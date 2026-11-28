@@ -281,6 +281,9 @@ export default defineConfig(({ mode }) => {
         precompressRendererPlugin(),
       ],
       build: {
+        // electron-vite defaults renderer `minify` to false; the remote listener
+        // serves these chunks over cellular links, so minify with esbuild.
+        minify: "esbuild",
         // Opt-in diagnostics: retain mappings without automatic browser downloads.
         sourcemap: process.env.CADENCR_RENDERER_SOURCEMAPS === "1" ? "hidden" : false,
         rollupOptions: {
