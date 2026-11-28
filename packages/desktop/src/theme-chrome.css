@@ -17,9 +17,11 @@
  * `frost-*`, so a theme duplicated from one of them arrived with the colors and
  * none of the shape. Any theme can now ask for any of it.
  *
- * The CadencR pair's *material* — pane elevation, lamplight, machined wells,
+ * The CadencR pair's *material* — pane elevation, machined wells,
  * prompt chrome — stays in `theme-cadencr-material.css`: it depends on tokens
  * only those themes declare, and it is a look rather than a structural choice.
+ * The root-pane lamplight only needs `--primary` and `color-scheme`, so it
+ * travels with `chassis: "rail"` here and adapts to any rail theme's primary.
  * ------------------------------------------------------------------------- */
 
 /* ── Chassis: rail ───────────────────────────────────────────────────────
@@ -136,6 +138,20 @@
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))
   [data-slot="resizable-handle"][data-app-shell-handle] {
   width: 0;
+}
+
+/* The root pane receives the CadencR lamplight — a subtle radial wash of the
+ * theme's `--primary` color from the top edge (4% on dark, 7% on light). */
+:root[data-chassis="rail"]:where(:not([data-shell="phone"])) [data-pane-root] {
+  background-image: radial-gradient(
+    90% 55% at 50% 0%,
+    light-dark(
+      color-mix(in srgb, var(--primary) 7%, transparent),
+      color-mix(in srgb, var(--primary) 4%, transparent)
+    ),
+    transparent 70%
+  );
+  background-repeat: no-repeat;
 }
 
 /* ── Tabs: segmented ─────────────────────────────────────────────────────
