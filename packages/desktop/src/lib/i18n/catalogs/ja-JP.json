@@ -1455,7 +1455,8 @@
           "noChanges": "変更なし"
         },
         "inlineDiffBody": {
-          "largeDiff": "差分が大きいため構文の強調表示を省略しました（約 {{bytes}}、変更 {{lines, number}} 行）"
+          "largeDiff": "差分が大きいため構文の強調表示を省略しました（約 {{bytes}}、変更 {{lines, number}} 行）",
+          "diff": "差分"
         },
         "internalError": "内部エラー：{{detail}}",
         "invalidTurn": "エージェントからのターン完了通知の形式が無効です。会話は変更されていません。",
@@ -6601,7 +6602,10 @@
       "fold": {
         "archived": "アーカイブ",
         "count_other": "{{label}} ({{count}})",
-        "dormant": "ドミトリー"
+        "dormant": "ドミトリー",
+        "loadingArchived": "アーカイブを読み込み中…",
+        "archivedLoadFailed": "アーカイブを読み込めませんでした",
+        "archivedCountFailed": "アーカイブ済みの会話数を読み込めませんでした"
       },
       "forMeDoneAction": {
         "markDone": "マーク 完了"
@@ -9935,6 +9939,10 @@
       "richViewer": {
         "copyTable": "表をコピー",
         "copyCode": "{{language}} をコピー"
+      },
+      "code": {
+        "highlighting": "構文を強調表示中…",
+        "highlightFailed": "構文の強調表示を読み込めませんでした。"
       }
     }
   }

@@ -1573,7 +1573,8 @@
           "noChanges": "No changes"
         },
         "inlineDiffBody": {
-          "largeDiff": "Large diff shown without syntax highlighting (about {{bytes}}, {{lines, number}} changed lines)"
+          "largeDiff": "Large diff shown without syntax highlighting (about {{bytes}}, {{lines, number}} changed lines)",
+          "diff": "diff"
         },
         "internalError": "Internal error: {{detail}}",
         "invalidTurn": "The agent sent an invalid turn-complete update. The conversation was not changed.",
@@ -6720,7 +6721,10 @@
         "archived": "Archived",
         "count_one": "{{label}} ({{count}})",
         "count_other": "{{label}} ({{count}})",
-        "dormant": "Dormant"
+        "dormant": "Dormant",
+        "loadingArchived": "Loading archived…",
+        "archivedLoadFailed": "Failed to load archived",
+        "archivedCountFailed": "Failed to load archived conversation count"
       },
       "forMeDoneAction": {
         "markDone": "Mark done"
@@ -10160,6 +10164,10 @@
       "richViewer": {
         "copyTable": "Copy table",
         "copyCode": "Copy {{language}}"
+      },
+      "code": {
+        "highlighting": "Highlighting…",
+        "highlightFailed": "Couldn’t load syntax highlighting."
       }
     }
   }

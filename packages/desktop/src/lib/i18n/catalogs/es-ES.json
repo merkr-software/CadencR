@@ -1543,7 +1543,8 @@
           "noChanges": "No hay cambios"
         },
         "inlineDiffBody": {
-          "largeDiff": "Diff grande mostrado sin resaltar sintaxis (alrededor de {{bytes}}, {{lines, number}} líneas cambiadas)"
+          "largeDiff": "Diff grande mostrado sin resaltar sintaxis (alrededor de {{bytes}}, {{lines, number}} líneas cambiadas)",
+          "diff": "diff"
         },
         "internalError": "Error interno: {{detail}}",
         "invalidTurn": "El agente envió una actualización inválida completa de turnos. La conversación no se cambió.",
@@ -6839,7 +6840,10 @@
         "count_many": "{{label}} ({{count}})",
         "count_one": "{{label}} ({{count}})",
         "count_other": "{{label}} ({{count}})",
-        "dormant": "Inactivas"
+        "dormant": "Inactivas",
+        "loadingArchived": "Cargando archivadas…",
+        "archivedLoadFailed": "No se han podido cargar las archivadas",
+        "archivedCountFailed": "No se ha podido cargar el número de conversaciones archivadas"
       },
       "forMeDoneAction": {
         "markDone": "Marca hecha"
@@ -10385,6 +10389,10 @@
       "richViewer": {
         "copyTable": "Copiar tabla",
         "copyCode": "Copiar {{language}}"
+      },
+      "code": {
+        "highlighting": "Resaltando sintaxis…",
+        "highlightFailed": "No se ha podido cargar el resaltado de sintaxis."
       }
     }
   }

@@ -1543,7 +1543,8 @@
           "noChanges": "Pas de changement"
         },
         "inlineDiffBody": {
-          "largeDiff": "Grand diff affiché sans mise en évidence syntaxique (environ {{bytes}}, {{lines, number}} lignes modifiées)"
+          "largeDiff": "Grand diff affiché sans mise en évidence syntaxique (environ {{bytes}}, {{lines, number}} lignes modifiées)",
+          "diff": "diff"
         },
         "internalError": "Erreur interne: {{detail}}",
         "invalidTurn": "L'agent a envoyé une mise à jour non valide. La conversation n'a pas été modifiée.",
@@ -6839,7 +6840,10 @@
         "count_many": "{{label}} ({{count}})",
         "count_one": "{{label}} ({{count}})",
         "count_other": "{{label}} ({{count}})",
-        "dormant": "Inactives"
+        "dormant": "Inactives",
+        "loadingArchived": "Chargement des archives…",
+        "archivedLoadFailed": "Échec du chargement des archives",
+        "archivedCountFailed": "Échec du chargement du nombre de conversations archivées"
       },
       "forMeDoneAction": {
         "markDone": "Marque faite"
@@ -10385,6 +10389,10 @@
       "richViewer": {
         "copyTable": "Copier le tableau",
         "copyCode": "Copier {{language}}"
+      },
+      "code": {
+        "highlighting": "Mise en évidence syntaxique…",
+        "highlightFailed": "Impossible de charger la mise en évidence syntaxique."
       }
     }
   }

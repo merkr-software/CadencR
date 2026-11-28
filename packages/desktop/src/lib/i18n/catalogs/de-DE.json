@@ -1499,7 +1499,8 @@
           "noChanges": "Keine Änderungen"
         },
         "inlineDiffBody": {
-          "largeDiff": "Großer Diff ohne Syntaxhervorhebung (ca. {{bytes}}, {{lines, number}} geänderte Zeilen)"
+          "largeDiff": "Großer Diff ohne Syntaxhervorhebung (ca. {{bytes}}, {{lines, number}} geänderte Zeilen)",
+          "diff": "Diff"
         },
         "internalError": "Interner Fehler: {{detail}}",
         "invalidTurn": "Der Agent hat ein ungültiges Ereignis zum Abschluss der Runde gesendet. Die Unterhaltung wurde nicht geändert.",
@@ -6720,7 +6721,10 @@
         "archived": "Archiviert",
         "count_one": "{{label}} ({{count}})",
         "count_other": "{{label}} ({{count}})",
-        "dormant": "Inaktiv"
+        "dormant": "Inaktiv",
+        "loadingArchived": "Archivierte werden geladen…",
+        "archivedLoadFailed": "Archivierte konnten nicht geladen werden",
+        "archivedCountFailed": "Anzahl archivierter Unterhaltungen konnte nicht geladen werden"
       },
       "forMeDoneAction": {
         "markDone": "Mark erledigt"
@@ -10160,6 +10164,10 @@
       "richViewer": {
         "copyTable": "Tabelle kopieren",
         "copyCode": "{{language}} kopieren"
+      },
+      "code": {
+        "highlighting": "Syntax wird hervorgehoben…",
+        "highlightFailed": "Syntaxhervorhebung konnte nicht geladen werden."
       }
     }
   }
