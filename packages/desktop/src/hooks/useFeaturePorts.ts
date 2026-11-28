@@ -7,6 +7,7 @@ import {
   type AllocatedPort,
 } from "@/api/generated";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
+import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";
 
 /** Stable reference so a row with no ports keeps its memoized props. */
@@ -48,12 +49,14 @@ function retryTransientScanFailure(failureCount: number, error: unknown): boolea
 export function useFeaturePorts(): Map<number, readonly AllocatedPort[]> {
   const connected = useConnectionStatusStore((s) => s.status === "connected");
   const lastConnectedAt = useConnectionStatusStore((s) => s.lastConnectedAt);
+  const { collapsed } = useSidebarCollapsed();
   const [mountedAt] = useState(Date.now);
   const portsQuery = useListFeaturePorts({
     query: {
       // A late response from a previous connection cannot populate this scan.
       queryKey: [...getListFeaturePortsQueryKey(), lastConnectedAt],
-      enabled: connected,
+      // Skip polling while the sidebar is hidden (closed phone drawer or collapsed rail).
+      enabled: connected && !collapsed,
       gcTime: 0,
       staleTime: PORT_STALE_TIME_MS,
       retry: retryTransientScanFailure,

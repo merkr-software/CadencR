@@ -88,24 +88,37 @@ pub async fn list_by_project(
     Ok(rows)
 }
 
-/// Lightweight project feature id lookup for endpoints (such as
-/// `GET /api/features/activity`) that only need matching ids without joining
-/// sessions, links, or user-message timestamps.
-pub async fn list_ids_by_project(
+/// Filter `candidate_ids` down to features belonging to `project_id` (and
+/// active-only when `!include_archived`). Used by `GET /api/features/activity`
+/// so idle projects with thousands of archived rows never scan or return
+/// zero-count entries.
+pub async fn filter_ids_by_project(
     pool: &SqlitePool,
     project_id: i64,
     include_archived: bool,
+    candidate_ids: &[i64],
 ) -> Result<Vec<i64>, AppError> {
-    let sql = if include_archived {
-        "SELECT id FROM features WHERE project_id = ?"
-    } else {
-        "SELECT id FROM features WHERE project_id = ? AND status = 'active'"
-    };
-    let ids = sqlx::query_scalar::<_, i64>(sql)
-        .bind(project_id)
-        .fetch_all(pool)
-        .await?;
-    Ok(ids)
+    if candidate_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut matched = Vec::new();
+    for chunk in candidate_ids.chunks(500) {
+        let mut builder =
+            sqlx::QueryBuilder::<sqlx::Sqlite>::new("SELECT id FROM features WHERE project_id = ");
+        builder.push_bind(project_id);
+        if !include_archived {
+            builder.push(" AND status = 'active'");
+        }
+        builder.push(" AND id IN (");
+        let mut separated = builder.separated(", ");
+        for id in chunk {
+            separated.push_bind(*id);
+        }
+        separated.push_unseparated(")");
+        let rows = builder.build_query_scalar::<i64>().fetch_all(pool).await?;
+        matched.extend(rows);
+    }
+    Ok(matched)
 }
 
 /// Every pinned conversation across all projects, for the global sidebar
@@ -847,7 +860,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn list_ids_by_project_filters_project_and_archive_status() {
+    async fn filter_ids_by_project_filters_project_and_archive_status() {
         let pool = setup_pool().await;
         sqlx::query(
             "INSERT INTO features (id, project_id, title, status, type) VALUES \
@@ -859,10 +872,19 @@ mod tests {
         .await
         .unwrap();
 
-        let active_ids = list_ids_by_project(&pool, 1, false).await.unwrap();
+        assert!(filter_ids_by_project(&pool, 1, true, &[])
+            .await
+            .unwrap()
+            .is_empty());
+
+        let active_ids = filter_ids_by_project(&pool, 1, false, &[1, 2, 3])
+            .await
+            .unwrap();
         assert_eq!(active_ids, vec![1]);
 
-        let mut all_p1_ids = list_ids_by_project(&pool, 1, true).await.unwrap();
+        let mut all_p1_ids = filter_ids_by_project(&pool, 1, true, &[1, 2, 3])
+            .await
+            .unwrap();
         all_p1_ids.sort_unstable();
         assert_eq!(all_p1_ids, vec![1, 2]);
     }
