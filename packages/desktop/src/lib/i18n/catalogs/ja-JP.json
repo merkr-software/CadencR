@@ -6604,7 +6604,7 @@
       "fold": {
         "archived": "アーカイブ",
         "count_other": "{{label}} ({{count}})",
-        "dormant": "ドミトリー",
+        "dormant": "休止中",
         "loadingArchived": "アーカイブを読み込み中…",
         "archivedLoadFailed": "アーカイブを読み込めませんでした",
         "archivedCountFailed": "アーカイブ済みの会話数を読み込めませんでした"
