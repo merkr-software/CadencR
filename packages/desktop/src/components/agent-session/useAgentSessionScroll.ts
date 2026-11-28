@@ -16,6 +16,8 @@ import { type FillHistoryGap, useHistoryGapFiller } from "./useHistoryGapFiller"
 interface UseAgentSessionScrollOptions {
   blocks: AgentBlockData[];
   conversationKey: string | null;
+  /** The agent is at work, writing the transcript: its output glides into view as it lands. */
+  liveOutput: boolean;
   /** Saved history not loaded yet; each gap's row fills as it nears the view. */
   historyGaps?: HistoryGap[];
   onFillGap?: FillHistoryGap;
@@ -244,10 +246,13 @@ export function useAgentSessionScroll(
   // Every scroll write names its intent through this writer; a jump or reveal
   // it performs releases bottom-stick through `prepareJump` (set below).
   const prepareJumpRef = useRef<() => () => void>(() => () => {});
+  const liveOutputRef = useRef(false);
+  liveOutputRef.current = options.liveOutput;
   const [writer] = useState(
     () =>
       new StreamScrollWriter({
         isFollowing: () => state.stickRef.current,
+        isLiveOutput: () => liveOutputRef.current,
         // A write the writer moves on its own (a reveal) holds until input.
         prepareJump: () => {
           prepareJumpRef.current();
@@ -294,6 +299,7 @@ export function useAgentSessionScroll(
     setAutoScrollEnabled: pinning.setAutoScrollEnabled,
     onScrollActivity: gaps.schedule,
     onUserInput: gaps.resumeFromInput,
+    pinToEnd: pinning.pinToEnd,
   });
   return useMemo(
     () => ({

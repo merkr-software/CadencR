@@ -24,7 +24,11 @@ const stickRef = { current: true };
 const params = {
   scrollerElRef: { current: null as HTMLElement | null },
   stickRef,
-  writer: new StreamScrollWriter({ isFollowing: () => stickRef.current, prepareJump: noop }),
+  writer: new StreamScrollWriter({
+    isFollowing: () => stickRef.current,
+    isLiveOutput: () => false,
+    prepareJump: noop,
+  }),
   // The guard is unit-tested on its own (stream-scroll-anchor.test.ts).
   anchorGuard: { attach: vi.fn(), detach: vi.fn() },
   lastScrollTopRef: { current: 0 },
@@ -33,6 +37,7 @@ const params = {
   setAutoScrollEnabled: noop,
   onScrollActivity: noop,
   onUserInput: noop,
+  pinToEnd: noop,
 };
 
 let scrollRef: ScrollRef;

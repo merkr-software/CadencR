@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo } from "react";
 import { ChevronDown, ChevronRight, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,23 +36,27 @@ export const SidebarProjectsHeader = memo(function SidebarProjectsHeader({
   fold,
   dragHandle,
 }: SidebarProjectsHeaderProps) {
+  const { t } = useUiTranslation();
   return (
     <div
       {...dragHandle}
       className={cn("group flex items-center justify-between px-2", SECTION_DIVIDER_CLASS)}
     >
       <SidebarLensMenu />
-      <div className="flex items-center gap-0.5">
-        <SidebarDisplayOptionsButton section="projects" className={HOVER_REVEAL_CLASS} />
+      <div className="flex items-center gap-0.5 phone:-mr-2 phone:gap-0">
+        <SidebarDisplayOptionsButton
+          section="projects"
+          className={cn(HOVER_REVEAL_CLASS, "phone:size-11")}
+        />
         {onRefresh && (
           <Button
             variant="ghost"
             size="icon-xs"
             onClick={onRefresh}
             disabled={isRefreshing}
-            title="Re-sort projects"
-            aria-label="Re-sort projects"
-            className={HOVER_REVEAL_CLASS}
+            title={t("sidebar.projectsHeader.reSortProjects", "Re-sort projects")}
+            aria-label={t("sidebar.projectsHeader.reSortProjects", "Re-sort projects")}
+            className={cn(HOVER_REVEAL_CLASS, "phone:size-11")}
           >
             <RefreshCw className={isRefreshing ? "animate-spin" : undefined} />
           </Button>
@@ -62,9 +67,9 @@ export const SidebarProjectsHeader = memo(function SidebarProjectsHeader({
             size="icon-xs"
             onClick={onAddProject}
             disabled={isAddingProject}
-            title="Add project"
-            aria-label="Add project"
-            className={HOVER_REVEAL_CLASS}
+            title={t("sidebar.projectsHeader.addProject", "Add project")}
+            aria-label={t("sidebar.projectsHeader.addProject", "Add project")}
+            className={cn(HOVER_REVEAL_CLASS, "phone:size-11")}
           >
             <Plus />
           </Button>
@@ -75,9 +80,17 @@ export const SidebarProjectsHeader = memo(function SidebarProjectsHeader({
           data-nav-item
           onClick={fold.toggle}
           aria-expanded={fold.expanded}
-          title={fold.expanded ? "Collapse projects" : "Expand projects"}
-          aria-label={fold.expanded ? "Collapse projects" : "Expand projects"}
-          className="text-foreground/65 hover:text-foreground"
+          title={
+            fold.expanded
+              ? t("sidebar.projectsHeader.collapseProjects", "Collapse projects")
+              : t("sidebar.projectsHeader.expandProjects", "Expand projects")
+          }
+          aria-label={
+            fold.expanded
+              ? t("sidebar.projectsHeader.collapseProjects", "Collapse projects")
+              : t("sidebar.projectsHeader.expandProjects", "Expand projects")
+          }
+          className="text-foreground/65 hover:text-foreground phone:size-11"
         >
           {fold.expanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </Button>

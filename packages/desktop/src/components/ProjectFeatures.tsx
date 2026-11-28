@@ -55,6 +55,10 @@ export function ProjectFeatures(props: ProjectFeaturesProps) {
         ) : (
           <ArchivedFeatureList
             features={controller.archivedFeatures}
+            count={controller.archivedCount}
+            isLoading={controller.isArchivedLoading}
+            error={controller.archivedError}
+            onRetry={controller.refetchArchived}
             expanded={controller.showArchived}
             onToggle={controller.toggleArchived}
             renderFeature={controller.renderFeature}
@@ -70,7 +74,7 @@ function DormantFeatureList({ controller }: { controller: ProjectFeaturesControl
   const [expanded, setExpanded] = useState(false);
   return (
     <ArchivedFeatureSection
-      label="Dormant"
+      dormant
       features={controller.dormantFeatures}
       expanded={expanded}
       onToggle={() => setExpanded((open) => !open)}

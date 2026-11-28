@@ -171,6 +171,11 @@ pub struct FeatureActivity {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
+pub struct ArchivedFeatureCount {
+    pub count: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
 pub struct WorkingDirResponse {
     pub path: Option<String>,
 }

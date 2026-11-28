@@ -1,3 +1,4 @@
+import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { memo } from "react";
 import { Play, Power, RotateCw, Square, TimerOff, type LucideIcon } from "lucide-react";
 import { useIsLatestBlock } from "@/hooks/useIsLatestBlock";
@@ -5,19 +6,21 @@ import { CONTINUE_PROMPT } from "@/lib/agent-error-presentation";
 import { formatStreamTimestamp } from "@/lib/date-utils";
 import {
   COMPACTION_STOPPED_INTERRUPTION,
+  QUIT_BACKGROUND_INTERRUPTION,
   QUIT_INTERRUPTION,
   RESTART_BACKGROUND_INTERRUPTION,
   RESTART_INTERRUPTION,
 } from "@/lib/agent-message-origin";
 import { useAgentSessionContext } from "./agent-session/agent-session-context";
 
-type InterruptionKind = "restart" | "background" | "quit" | "compact" | "user";
+type InterruptionKind = "restart" | "background" | "quit" | "quit-background" | "compact" | "user";
 
 /** Marker content → what stopped the work; anything else is a user stop. */
 const INTERRUPTION_KINDS = new Map<string, InterruptionKind>([
   [RESTART_INTERRUPTION, "restart"],
   [RESTART_BACKGROUND_INTERRUPTION, "background"],
   [QUIT_INTERRUPTION, "quit"],
+  [QUIT_BACKGROUND_INTERRUPTION, "quit-background"],
   [COMPACTION_STOPPED_INTERRUPTION, "compact"],
 ]);
 
@@ -28,38 +31,61 @@ const INTERRUPTION_KINDS = new Map<string, InterruptionKind>([
  */
 const BACKGROUND_STOPPED_PROMPT =
   "Cadencr restarted and stopped the background work you had left running, so you will not be notified about it. Check what it managed to do, re-run what is still needed, and continue where you left off.";
+const QUIT_BACKGROUND_STOPPED_PROMPT =
+  "The user quit Cadencr, which stopped the background work you had left running and cancelled any scheduled wake-up. Check what the work managed to do, re-run what is still needed, and continue where you left off.";
 
 const INTERRUPTIONS: Record<
   InterruptionKind,
-  { label: string; Icon: LucideIcon; iconClassName: string; resumePrompt: string | null }
+  {
+    label: (t: UiTranslator) => string;
+    Icon: LucideIcon;
+    iconClassName: string;
+    resumePrompt: string | null;
+  }
 > = {
   restart: {
-    label: "Interrupted by a Cadencr restart",
+    label: (t) =>
+      t("conversation.stream.turnInterruptedMarker.restart", "Interrupted by a Cadencr restart"),
     Icon: RotateCw,
     iconClassName: "size-3",
     resumePrompt: CONTINUE_PROMPT,
   },
   background: {
-    label: "Background tasks stopped by a Cadencr restart",
+    label: (t) =>
+      t(
+        "conversation.stream.turnInterruptedMarker.background",
+        "Background tasks stopped by a Cadencr restart",
+      ),
     Icon: TimerOff,
     iconClassName: "size-3",
     resumePrompt: BACKGROUND_STOPPED_PROMPT,
   },
+  "quit-background": {
+    label: (t) =>
+      t(
+        "conversation.stream.turnInterruptedMarker.quitBackground",
+        "Background tasks stopped when you quit Cadencr",
+      ),
+    Icon: Power,
+    iconClassName: "size-3",
+    resumePrompt: QUIT_BACKGROUND_STOPPED_PROMPT,
+  },
   quit: {
-    label: "Stopped when you quit Cadencr",
+    label: (t) =>
+      t("conversation.stream.turnInterruptedMarker.quit", "Stopped when you quit Cadencr"),
     Icon: Power,
     iconClassName: "size-3",
     resumePrompt: CONTINUE_PROMPT,
   },
   // A stopped compaction has no work to resume.
   compact: {
-    label: "Compaction stopped",
+    label: (t) => t("conversation.stream.turnInterruptedMarker.compaction", "Compaction stopped"),
     Icon: Square,
     iconClassName: "size-2.5 fill-current",
     resumePrompt: null,
   },
   user: {
-    label: "Stopped by you",
+    label: (t) => t("conversation.stream.turnInterruptedMarker.user", "Stopped by you"),
     Icon: Square,
     iconClassName: "size-2.5 fill-current",
     resumePrompt: CONTINUE_PROMPT,
@@ -67,8 +93,8 @@ const INTERRUPTIONS: Record<
 };
 
 /**
- * Where a turn was cut short — by the user, by quitting Cadencr and choosing
- * to stop the agents, or by a Cadencr restart (an app update, a rebuild, a
+ * Where a turn was cut short — by the user, by quitting Cadencr, or by a
+ * Cadencr restart (an app update, a rebuild, a
  * crash) — where a restart stopped the background work an agent had left
  * running after its turn, or where the user stopped a manual compaction
  * before it began.
@@ -86,6 +112,7 @@ export const TurnInterruptedMarker = memo(function TurnInterruptedMarker({
   blockId: string;
   cause: string;
 }) {
+  const { t } = useUiTranslation();
   const { wsSessionId, sendPrompt } = useAgentSessionContext();
   const isLatest = useIsLatestBlock(wsSessionId, blockId);
   const kind = INTERRUPTION_KINDS.get(cause) ?? "user";
@@ -99,7 +126,7 @@ export const TurnInterruptedMarker = memo(function TurnInterruptedMarker({
       <span className="h-px flex-1 bg-border/70" aria-hidden />
       <span className="inline-flex items-center gap-1.5">
         <Icon className={iconClassName} aria-hidden />
-        {label}
+        {label(t)}
       </span>
       {isLatest && resumePrompt && (
         <button
@@ -108,7 +135,7 @@ export const TurnInterruptedMarker = memo(function TurnInterruptedMarker({
           className="composer-instrument gap-1.5 text-foreground"
         >
           <Play className="size-3" aria-hidden />
-          Resume
+          {t("conversation.stream.turnInterruptedMarker.resume", "Resume")}
         </button>
       )}
       <span className="h-px flex-1 bg-border/70" aria-hidden />
@@ -127,12 +154,16 @@ export const RestartResumedDivider = memo(function RestartResumedDivider({
 }: {
   sentAt?: string;
 }) {
+  const { t } = useUiTranslation();
   return (
     <div className="flex items-center gap-3 py-3" data-restart-resumed role="note">
       <div className="h-px flex-1 bg-primary/30" />
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
         <RotateCw className="size-3" aria-hidden />
-        Resumed after restart
+        {t(
+          "conversation.stream.turnInterruptedMarker.resumedAfterRestart",
+          "Resumed after restart",
+        )}
         {sentAt && (
           <span className="font-normal text-muted-foreground tabular-nums">
             · {formatStreamTimestamp(sentAt)}

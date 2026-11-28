@@ -1,11 +1,12 @@
+import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { lazy, Suspense, type ReactElement, type ReactNode, type RefObject } from "react";
 import type { Components } from "streamdown";
 import { CodeBlockShell } from "@/components/CodeBlockShell";
 import { MarkdownImg } from "@/components/markdown-image";
 import type { HastNode } from "@/components/markdown/agent-file-href-sanitize";
-import { highlightCode } from "@/components/markdown/highlight-cache";
 import { MarkdownLink } from "@/components/markdown/markdown-link";
 import { LargeCodeBlock, isLargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
+import { MarkdownCodeBlock, MarkdownTable } from "@/components/markdown/RichBlocks";
 import { VisualLoading } from "@/components/visuals/VisualStatus";
 
 /** `load`, started at most once: its promise is shared by every caller. */
@@ -34,20 +35,28 @@ const RENDERED_FENCES = {
   mermaid: {
     highlight: "text",
     Component: MermaidDiagram,
-    loading: "Loading diagram…",
+    loading: (t: UiTranslator) =>
+      t("conversation.stream.visual.loadingDiagram", "Loading diagram…"),
     drafting: null,
   },
   "vega-lite": {
     highlight: "json",
     Component: VegaLiteChart,
-    loading: "Loading chart renderer…",
-    drafting: { label: "Writing chart…", preload: loadVegaLiteChart },
+    loading: (t: UiTranslator) =>
+      t("conversation.stream.visual.loadingChart", "Loading chart renderer…"),
+    drafting: {
+      label: (t: UiTranslator) => t("conversation.stream.visual.writingChart", "Writing chart…"),
+      preload: loadVegaLiteChart,
+    },
   },
   "cadencr-html": {
     highlight: "html",
     Component: HtmlVisual,
-    loading: "Loading visual…",
-    drafting: { label: "Writing visual…", preload: loadHtmlVisual },
+    loading: (t: UiTranslator) => t("conversation.stream.visual.loadingHtml", "Loading visual…"),
+    drafting: {
+      label: (t: UiTranslator) => t("conversation.stream.visual.writingHtml", "Writing visual…"),
+      preload: loadHtmlVisual,
+    },
   },
 } as const;
 type RenderedFence = keyof typeof RENDERED_FENCES;
@@ -112,9 +121,14 @@ type FencePosition = { start?: { line?: number }; end?: { line?: number } };
  * the text would rebuild the whole fence on every streamed delta. Includes the
  * closing line once written.
  */
-function writtenLines(position: FencePosition | undefined): string {
+function writtenLines(position: FencePosition | undefined, t: UiTranslator): string {
   const lines = Math.max((position?.end?.line ?? 0) - (position?.start?.line ?? 0), 0);
-  return lines === 1 ? "1 line" : `${lines} lines`;
+  return t("conversation.stream.visual.linesWritten", {
+    count: lines,
+    defaultValue_zero: "0 lines",
+    defaultValue_one: "{{count}} line",
+    defaultValue_other: "{{count}} lines",
+  });
 }
 
 /** Shown while a fence's renderer loads: bare for charts and visuals, in a code block for diagrams. */
@@ -125,14 +139,31 @@ function VisualFallback({
   language: RenderedFence;
   code: string;
 }): ReactElement {
+  const { t } = useUiTranslation();
   const { drafting, loading } = RENDERED_FENCES[language];
-  if (drafting) return <VisualLoading label={loading} />;
+  if (drafting) return <VisualLoading label={loading(t)} />;
   return (
     <CodeBlockShell language={language} code={code}>
-      <div className="p-3 text-xs text-muted-foreground">{loading}</div>
+      <div className="p-3 text-xs text-muted-foreground">{loading(t)}</div>
     </CodeBlockShell>
   );
 }
+
+function DraftingVisual({
+  label,
+  position,
+}: {
+  label: (t: UiTranslator) => string;
+  position?: FencePosition;
+}) {
+  const { t } = useUiTranslation();
+  return <VisualLoading label={label(t)} detail={writtenLines(position, t)} />;
+}
+
+/** Module-level, so a table keeps its identity (and an open viewer) across option changes. */
+const MarkdownTableOverride: NonNullable<Components["table"]> = ({ children }) => (
+  <MarkdownTable>{children}</MarkdownTable>
+);
 
 interface MarkdownComponentOptions {
   contentRef: RefObject<string>;
@@ -159,7 +190,7 @@ function buildCodeComponent({
       const drafting = fence && !isSettled ? RENDERED_FENCES[fence].drafting : null;
       if (drafting) {
         void drafting.preload();
-        return <VisualLoading label={drafting.label} detail={writtenLines(node?.position)} />;
+        return <DraftingVisual label={drafting.label} position={node?.position} />;
       }
       const code = extractText(children).replace(/\n$/, "");
       if (fence && isSettled && isFenceClosed(contentRef.current, node)) {
@@ -183,19 +214,16 @@ function buildCodeComponent({
           />
         );
       }
-      const highlighted =
-        highlightCode(highlightLanguage, code, { cache: cacheHighlights }) ?? children;
       return (
-        <CodeBlockShell
+        <MarkdownCodeBlock
           language={lang}
+          highlightLanguage={highlightLanguage}
           code={code}
+          fallback={children}
+          cacheHighlights={cacheHighlights}
           showTerminalButton={showTerminalButton}
           onSendToTerminal={sendToTerminal}
-        >
-          <pre className="overflow-x-auto p-3 text-xs leading-relaxed">
-            <code className="hljs">{highlighted}</code>
-          </pre>
-        </CodeBlockShell>
+        />
       );
     }
     return (
@@ -263,11 +291,7 @@ export function buildMarkdownComponents({
     // Streamdown sets `text-sm` on these, undoing preflight's smaller size.
     sub: ({ children }) => <sub className="text-[0.8em]">{children}</sub>,
     sup: ({ children }) => <sup className="text-[0.8em]">{children}</sup>,
-    table: ({ children }) => (
-      <div className="my-2 overflow-x-auto">
-        <table className="min-w-full border-collapse text-xs">{children}</table>
-      </div>
-    ),
+    table: MarkdownTableOverride,
     th: ({ children }) => (
       <th className="border border-border bg-muted px-2 py-1 text-left font-semibold">
         {children}

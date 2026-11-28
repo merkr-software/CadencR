@@ -1,3 +1,4 @@
+import { translateUi } from "@/lib/i18n/ui";
 import { useDeferredValue, useEffect, useMemo, useRef } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -15,7 +16,7 @@ import {
   matchesSidebarFilter,
   sidebarFilterTerms,
 } from "@/lib/sidebar-filter";
-import { FEATURE_WORKTREES_STALE_MS, featureActivityParams } from "@/lib/sidebar-queries";
+import { FEATURE_WORKTREES_STALE_MS } from "@/lib/sidebar-queries";
 
 export interface FilterableProject {
   id: number;
@@ -62,7 +63,7 @@ export function useSidebarFilterMatches(
 ): SidebarFilterMatches {
   const features = useQueries({
     queries: projects.map((project) =>
-      getListFeaturesQueryOptions(featureActivityParams(project.id)),
+      getListFeaturesQueryOptions({ project_id: project.id, include_archived: false }),
     ),
     combine: combineLists<Feature>,
   });
@@ -80,9 +81,18 @@ export function useSidebarFilterMatches(
 
   useEffect(() => {
     if (!error) return;
-    toast.error(apiErrorMessage(error, "Failed to load conversations to filter"), {
-      id: "sidebar-filter-load-error",
-    });
+    toast.error(
+      apiErrorMessage(
+        error,
+        translateUi(
+          "sidebar.useSidebarFilterMatches.failedToLoadConversationsToFilter",
+          "Failed to load conversations to filter",
+        ),
+      ),
+      {
+        id: "sidebar-filter-load-error",
+      },
+    );
   }, [error]);
 
   // Typing stays responsive on large workspaces; matching catches up.

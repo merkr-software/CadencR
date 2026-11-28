@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { deriveGitAction, resolveGitUpdateSource } from "./useGitAction";
 import type { GitStatusSnapshot, PrSummary } from "@/api/generated";
+import { uiI18n } from "@/lib/i18n/ui";
 
 function snapshot(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapshot {
   return {
@@ -98,11 +99,9 @@ describe("deriveGitAction", () => {
   });
 
   it("surfaces feature-scoped stash mutation exclusion without changing the primary action", () => {
-    const state = deriveGitAction(
-      snapshot({ uncommitted_count: 1, unstaged_count: 1 }),
-      false,
-      "Pop stash@{0} in progress",
-    );
+    const state = deriveGitAction(snapshot({ uncommitted_count: 1, unstaged_count: 1 }), {
+      stashMutationBlockedReason: "Pop stash@{0} in progress",
+    });
 
     expect(state.primary).toBe("commit");
     expect(state.disabled.stash).toBe("Pop stash@{0} in progress");
@@ -217,7 +216,9 @@ describe("deriveGitAction", () => {
   });
 
   it("blocks incompatible actions while an update request is pending", () => {
-    const state = deriveGitAction(snapshot({ behind_target: 2, ahead_of_target: 2 }), true);
+    const state = deriveGitAction(snapshot({ behind_target: 2, ahead_of_target: 2 }), {
+      updatePending: true,
+    });
 
     expect(state.primary).toBeNull();
     expect(state.label).toBe("Updating…");
@@ -288,12 +289,51 @@ describe("deriveGitAction", () => {
   });
 
   it("opens an existing proposal even when the branch has nothing left to compare", () => {
-    const state = deriveGitAction(snapshot(), false, null, pullRequest());
+    const state = deriveGitAction(snapshot(), { existingPr: pullRequest() });
 
     expect(state.primary).toBe("pr");
     expect(state.label).toBe("View pull request #42");
     expect(state.compareLabel).toBe("View pull request #42");
     expect(state.disabled.pr).toBeNull();
+  });
+
+  it.each([
+    ["Open pull request", "Ouvrir la pull request"],
+    ["Open merge request", "Ouvrir la requête de fusion"],
+    ["Open compare", "Ouvrir la comparaison"],
+    ["Open a Custom Review", "Open a Custom Review"],
+  ])("localizes the compare action %s and preserves custom labels", async (label, expected) => {
+    await uiI18n.loadLanguages("fr-FR");
+    const t = uiI18n.getFixedT("fr-FR", "ui");
+    const state = deriveGitAction(snapshot({ action_label: label, ahead_of_target: 1 }), {}, t);
+    expect(state.label).toBe(expected);
+    expect(state.compareLabel).toBe(expected);
+  });
+
+  it.each([
+    ["Pull request", "Afficher la pull request #42"],
+    ["Merge request", "Afficher la requête de fusion #42"],
+    ["Custom Review", "Afficher Custom Review #42"],
+  ])(
+    "localizes the action for an existing %s and preserves custom nouns",
+    async (pr_label, expected) => {
+      await uiI18n.loadLanguages("fr-FR");
+      const t = uiI18n.getFixedT("fr-FR", "ui");
+      const state = deriveGitAction(snapshot(), { existingPr: { ...pullRequest(), pr_label } }, t);
+      expect(state.label).toBe(expected);
+      expect(state.compareLabel).toBe(expected);
+    },
+  );
+
+  it("keeps existing proposals and update recovery accessible after a scan fails", () => {
+    const state = deriveGitAction(snapshot({ operation: "rebase", conflict_count: 0 }), {
+      statusError: "bad index",
+      existingPr: pullRequest(),
+    });
+    expect(state.label).toBe("Git status unavailable");
+    expect(state.disabled.commit).toBe("Git status unavailable");
+    expect(state.disabled.pr).toBeNull();
+    expect(state.recovery).toMatchObject({ operation: "rebase", abortDisabled: null });
   });
 
   it("primary=merge when compare is unavailable but target has commits to merge", () => {

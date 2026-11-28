@@ -1,6 +1,7 @@
 import { memo, type ComponentType, type ReactNode, useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
+import App from "@/App";
 import { installSessionIntegration } from "@/lib/session-integration";
 
 /**
@@ -19,19 +20,28 @@ interface MockRouterState {
   location: MockLocation;
 }
 
+/** What the real router holds: the committed matches too (the leaf follows the location here). */
+interface MockRouterSnapshot extends MockRouterState {
+  matches: { pathname: string }[];
+}
+
+function snapshot(state: MockRouterState): MockRouterSnapshot {
+  return { ...state, matches: [{ pathname: "/" }, { pathname: state.location.pathname }] };
+}
+
 const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   const renders = { root: 0, sidebar: 0, sonner: 0, palette: 0 };
-  let state: MockRouterState = {
+  let state: MockRouterSnapshot = snapshot({
     status: "idle",
     location: { pathname: "/ws-session/ws-feature-1", search: { featureId: 1, projectId: 1 } },
-  };
+  });
   return {
     renders,
     navigate: vi.fn(),
     getState: () => state,
     setState(next: MockRouterState) {
-      state = next;
+      state = snapshot(next);
       listeners.forEach((listener) => listener());
     },
     subscribe(listener: () => void) {
@@ -43,16 +53,23 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@tanstack/react-router", () => ({
   createRootRoute: (opts: { component: unknown }) => ({ options: opts }),
+  RouterProvider: () => <RootLayout />,
   Outlet: () => <div data-testid="outlet" />,
   useMatch: () => undefined,
   useNavigate: () => mocks.navigate,
   // Like the real hook: one subscription, compared by identity of the selection.
-  useRouterState: (options?: { select?: (state: MockRouterState) => unknown }) =>
+  useRouterState: (options?: { select?: (state: MockRouterSnapshot) => unknown }) =>
     useSyncExternalStore(mocks.subscribe, () => {
       const state = mocks.getState();
       return options?.select ? options.select(state) : state;
     }),
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
+
+// Mount the application shell, including its global notification host, on an onboarded workspace.
+vi.mock("@/router", () => ({ router: {} }));
+vi.mock("@/components/onboarding/OnboardingGate", () => ({
+  OnboardingGate: ({ children }: { children: ReactNode }) => children,
 }));
 
 vi.mock("@tanstack/react-hotkeys", () => ({ useHotkeys: vi.fn() }));
@@ -141,7 +158,7 @@ function resetRenders(): void {
 
 describe("root layout on a conversation switch", () => {
   it("renders the root once and leaves the sidebar and the toaster alone", () => {
-    render(<RootLayout />);
+    render(<App />);
     expect(screen.getByTestId("sidebar")).toBeInTheDocument();
     expect(mocks.renders.sonner).toBeGreaterThan(0);
     resetRenders();
@@ -154,7 +171,7 @@ describe("root layout on a conversation switch", () => {
   });
 
   it("ignores router updates that keep the location", () => {
-    render(<RootLayout />);
+    render(<App />);
     openConversation(3);
     resetRenders();
 

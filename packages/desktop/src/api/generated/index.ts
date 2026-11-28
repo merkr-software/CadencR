@@ -76,6 +76,16 @@ export interface AcpAgentEntry {
   [key: string]: unknown;
 }
 
+export interface ActiveCloseWork {
+  background_only: boolean;
+  feature_id: number;
+  label: string;
+  /** The label is a placeholder that clients can translate. */
+  label_uses_fallback: boolean;
+  session_id: number;
+  waiting_on_you: boolean;
+}
+
 export interface AgentDigestToolOutcome {
   /**
    * The start of a failed call's output, which says why, line breaks kept;
@@ -688,6 +698,10 @@ export interface ArchivedCleanupRunResponse {
   status: ArchivedCleanupRunStatus;
 }
 
+export interface ArchivedFeatureCount {
+  count: number;
+}
+
 export interface ForgeUser {
   /** @nullable */
   avatar_url?: string | null;
@@ -997,6 +1011,8 @@ export interface ChangedFile {
    * The frontend uses this to render a "staged" badge next to the file.
    */
   is_staged?: boolean;
+  /** The untracked file could not be read and its additions are unknown. */
+  line_count_unavailable?: boolean;
   /** @nullable */
   old_file?: string | null;
   /**
@@ -1009,6 +1025,11 @@ export interface ChangedFile {
 
 export interface CheckoutBody {
   branch: string;
+  /**
+   * Scope the checkout to this feature when switching branches from its workspace.
+   * @nullable
+   */
+  feature_id?: number | null;
   project_id: number;
 }
 
@@ -2083,6 +2104,8 @@ export interface DiffCommentsSuccessResponse {
 
 export interface DiffResponse {
   diff: string;
+  /** Untracked files that could not be read for a combined diff. */
+  omitted_untracked_files?: string[];
 }
 
 export interface DiffViewedFile {
@@ -2687,6 +2710,7 @@ export type GateCloseReason = (typeof GateCloseReason)[keyof typeof GateCloseRea
 export const GateCloseReason = {
   sleep: "sleep",
   escape: "escape",
+  quit: "quit",
 } as const;
 
 export interface GateClosePayload {
@@ -2786,6 +2810,12 @@ export interface GitStats {
   deletions: number;
   files_changed: number;
   insertions: number;
+  /**
+   * Number of untracked files whose line counts could not be read.
+   * When nonzero, insertions is the subtotal for files that could be read.
+   * @minimum 0
+   */
+  unavailable_line_counts?: number;
 }
 
 export type GitStatusSnapshotHost = null | GitHost;
@@ -6876,6 +6906,11 @@ export interface SessionUsageUpdatePayload {
  * event must preserve the live turn, pending receipts, and permission state.
  */
 export interface SessionWarningPayload {
+  /**
+   * Reason for presenting an auto-naming warning in the interface language.
+   * @nullable
+   */
+  auto_name_reason?: string | null;
   code: string;
   message: string;
 }
@@ -6945,6 +6980,11 @@ export interface SetScheduleEnabledRequest {
 }
 
 export interface SetSettingRequest {
+  /**
+   * When provided, replace only this stored scalar. The response always contains the current value.
+   * @nullable
+   */
+  expected_value?: string | null;
   value: string;
 }
 
@@ -7289,6 +7329,8 @@ export interface UncommittedFile {
   change_kind: string;
   conflict_kind?: UncommittedFileConflictKind;
   deletions?: number;
+  /** The untracked file could not be read and its additions are unknown. */
+  line_count_unavailable?: boolean;
   path: string;
   /** Typed equivalent of `status`; new consumers should prefer this field. */
   stage_state?: FileStageState;
@@ -8830,11 +8872,16 @@ export type TreeCountParams = {
 export type ListFeaturesParams = {
   project_id: number;
   include_archived?: boolean;
+  archived_only?: boolean;
 };
 
 export type ListFeatureActivityParams = {
   project_id: number;
   include_archived?: boolean;
+};
+
+export type GetArchivedFeatureCountParams = {
+  project_id: number;
 };
 
 export type ListRecentFeaturesParams = {
@@ -16516,6 +16563,127 @@ export function useListFeatureActivity<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getListFeatureActivityQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getArchivedFeatureCount = (
+  params: GetArchivedFeatureCountParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<ArchivedFeatureCount>({
+    url: `/api/features/archived-count`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetArchivedFeatureCountQueryKey = (params?: GetArchivedFeatureCountParams) => {
+  return [`/api/features/archived-count`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetArchivedFeatureCountQueryOptions = <
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetArchivedFeatureCountQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getArchivedFeatureCount>>> = ({
+    signal,
+  }) => getArchivedFeatureCount(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetArchivedFeatureCountQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getArchivedFeatureCount>>
+>;
+export type GetArchivedFeatureCountQueryError = ErrorType<unknown>;
+
+export function useGetArchivedFeatureCount<
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+          TError,
+          Awaited<ReturnType<typeof getArchivedFeatureCount>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetArchivedFeatureCount<
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+          TError,
+          Awaited<ReturnType<typeof getArchivedFeatureCount>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetArchivedFeatureCount<
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+export function useGetArchivedFeatureCount<
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetArchivedFeatureCountQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;
@@ -32897,6 +33065,177 @@ export const useRemoteSetTunnelHost = <TError = ErrorType<unknown>, TContext = u
   TContext
 > => {
   return useMutation(getRemoteSetTunnelHostMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary List conversations with active turns or background work for the close dialog.
+ */
+export const getActiveCloseWork = (signal?: AbortSignal) => {
+  return customInstance<ActiveCloseWork[]>({
+    url: `/api/restart-continuations/active-work`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetActiveCloseWorkQueryKey = () => {
+  return [`/api/restart-continuations/active-work`] as const;
+};
+
+export const getGetActiveCloseWorkQueryOptions = <
+  TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getActiveCloseWork>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetActiveCloseWorkQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getActiveCloseWork>>> = ({ signal }) =>
+    getActiveCloseWork(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getActiveCloseWork>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetActiveCloseWorkQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getActiveCloseWork>>
+>;
+export type GetActiveCloseWorkQueryError = ErrorType<unknown>;
+
+export function useGetActiveCloseWork<
+  TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getActiveCloseWork>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getActiveCloseWork>>,
+          TError,
+          Awaited<ReturnType<typeof getActiveCloseWork>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetActiveCloseWork<
+  TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getActiveCloseWork>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getActiveCloseWork>>,
+          TError,
+          Awaited<ReturnType<typeof getActiveCloseWork>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetActiveCloseWork<
+  TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getActiveCloseWork>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary List conversations with active turns or background work for the close dialog.
+ */
+
+export function useGetActiveCloseWork<
+  TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getActiveCloseWork>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetActiveCloseWorkQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Stop active work before the desktop quits, including its owned processes.
+ */
+export const stopLiveWorkForQuit = (signal?: AbortSignal) => {
+  return customInstance<void>({
+    url: `/api/restart-continuations/prepare-desktop-quit`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getStopLiveWorkForQuitMutationKey = () => ["stopLiveWorkForQuit"] as const;
+
+export const getStopLiveWorkForQuitMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof stopLiveWorkForQuit>>,
+    TError,
+    void,
+    TContext
+  >;
+}): UseMutationOptions<Awaited<ReturnType<typeof stopLiveWorkForQuit>>, TError, void, TContext> => {
+  const mutationKey = getStopLiveWorkForQuitMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof stopLiveWorkForQuit>>,
+    void
+  > = () => {
+    return stopLiveWorkForQuit();
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StopLiveWorkForQuitMutationResult = NonNullable<
+  Awaited<ReturnType<typeof stopLiveWorkForQuit>>
+>;
+
+export type StopLiveWorkForQuitMutationError = ErrorType<void>;
+
+/**
+ * @summary Stop active work before the desktop quits, including its owned processes.
+ */
+export const useStopLiveWorkForQuit = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof stopLiveWorkForQuit>>,
+      TError,
+      void,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof stopLiveWorkForQuit>>, TError, void, TContext> => {
+  return useMutation(getStopLiveWorkForQuitMutationOptions(options), queryClient);
 };
 
 /**

@@ -1,6 +1,18 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useRef, type ReactElement } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { PaletteSurface } from "@/components/command-palette/PaletteSurface";
+import { LazyBoundary } from "@/components/lazy/LazyBoundary";
+import { preloadableChunk } from "@/components/lazy/lazy-chunk";
+
+// Its own chunk (file icons, previews): under a mouse it is fetched once idle
+// after the first paint (`useKeyboardSurfacePrefetch`), under a finger when
+// it first opens.
+const paletteSurfaceChunk = preloadableChunk(() =>
+  import("@/components/command-palette/PaletteSurface").then((module) => module.PaletteSurface),
+);
+const PaletteSurface = paletteSurfaceChunk.Component;
+export const preloadCommandPalette = paletteSurfaceChunk.preload;
+export const prefetchCommandPalette = paletteSurfaceChunk.prefetch;
 
 interface CommandPaletteProps {
   open: boolean;
@@ -26,6 +38,7 @@ export function CommandPalette({
   activeProjectId,
   activeFeatureId,
 }: CommandPaletteProps): ReactElement {
+  const { t } = useUiTranslation();
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const pendingActionRef = useRef<(() => void) | null>(null);
   const backRef = useRef<(() => boolean) | null>(null);
@@ -61,13 +74,15 @@ export function CommandPalette({
           if (backRef.current?.()) event.preventDefault();
         }}
       >
-        <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <PaletteSurface
-          activeProjectId={activeProjectId}
-          activeFeatureId={activeFeatureId}
-          finish={finish}
-          backRef={backRef}
-        />
+        <DialogTitle className="sr-only">{t("palette.title", "Command palette")}</DialogTitle>
+        <LazyBoundary label={t("lazy.labels.commandPalette", "command palette")} variant="inline">
+          <PaletteSurface
+            activeProjectId={activeProjectId}
+            activeFeatureId={activeFeatureId}
+            finish={finish}
+            backRef={backRef}
+          />
+        </LazyBoundary>
       </DialogContent>
     </Dialog>
   );

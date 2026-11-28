@@ -6,20 +6,29 @@ import { act, fireEvent, render, screen } from "@/test-utils";
 import type { SessionPrompt } from "@/api/generated";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
+import { useWsSessionStore } from "@/stores/ws-session-store";
+import { createSessionEntry } from "@/stores/ws-session-types";
+import { AgentSessionProvider } from "./agent-session-context";
 import { MessageNavigator } from "./MessageNavigator";
 
 const promptsQuery = vi.hoisted(() => ({
   data: undefined as { prompts: SessionPrompt[] } | undefined,
+  isFetching: false,
+  calls: [] as Array<{ sessionDbId: number; enabled: boolean | undefined }>,
 }));
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
-  useListSessionPrompts: () => ({
-    data: promptsQuery.data,
-    isError: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
+  useListSessionPrompts: (sessionDbId: number, options?: { query?: { enabled?: boolean } }) => {
+    promptsQuery.calls.push({ sessionDbId, enabled: options?.query?.enabled });
+    return {
+      data: promptsQuery.data,
+      isFetching: promptsQuery.isFetching,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+  },
 }));
 
 // Every jump a test starts, stopped after it so no rAF loop outlives it.
@@ -28,6 +37,9 @@ const jumpCancels: (() => void)[] = [];
 afterEach(() => {
   for (const cancel of jumpCancels.splice(0)) cancel();
   promptsQuery.data = undefined;
+  promptsQuery.isFetching = false;
+  promptsQuery.calls.length = 0;
+  useWsSessionStore.setState({ sessions: {} });
   vi.restoreAllMocks();
 });
 
@@ -219,6 +231,50 @@ describe("MessageNavigator", () => {
     const { scrollToIndex } = setup({ mounted: ["a2", "msg-3"] });
     fireEvent.keyDown(document, { key: "ArrowUp", code: "ArrowUp", altKey: true });
     expect(scrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
+  });
+
+  it("defers the /prompts query until the user interacts with the rail", () => {
+    useWsSessionStore.setState({
+      sessions: {
+        "ws-feature-1": {
+          ...createSessionEntry(),
+          sessionDbId: 4236,
+          historyGaps: [{ id: "gap-1", afterId: null, beforeId: 100 }],
+        },
+      },
+    });
+    const scrollerRef = { current: makeScroller(["msg-1", "a1", "msg-2", "a2", "msg-3"], 0) };
+    const virtuosoRef = createRef<VirtuosoHandle>() as { current: VirtuosoHandle | null };
+    virtuosoRef.current = { scrollToIndex: vi.fn() } as unknown as VirtuosoHandle;
+    const controls = {
+      startJump: vi.fn(() => () => {}),
+      loadPromptTurn: vi.fn(() => Promise.resolve(true)),
+    };
+    render(
+      <AgentSessionProvider
+        value={{
+          wsSessionId: "ws-feature-1",
+          featureId: 1,
+          sendPrompt: vi.fn(),
+          openModelPicker: vi.fn(),
+        }}
+      >
+        <MessageNavigator
+          items={ITEMS}
+          virtuosoRef={virtuosoRef}
+          scrollerRef={scrollerRef}
+          controls={controls}
+          shortcutsEnabled
+        />
+      </AgentSessionProvider>,
+    );
+
+    expect(promptsQuery.calls.at(-1)).toEqual({ sessionDbId: 4236, enabled: false });
+
+    promptsQuery.isFetching = true;
+    fireEvent.pointerEnter(screen.getByTestId("message-navigator"));
+    expect(promptsQuery.calls.at(-1)).toEqual({ sessionDbId: 4236, enabled: true });
+    expect(screen.getByTestId("message-navigator")).toHaveAttribute("aria-busy", "true");
   });
 });
 

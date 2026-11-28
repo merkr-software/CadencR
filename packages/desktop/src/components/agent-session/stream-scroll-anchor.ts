@@ -40,6 +40,17 @@ function clampToward(requested: number, pending: number): number {
   return Math.sign(requested) * Math.min(Math.abs(requested), Math.abs(pending));
 }
 
+/**
+ * The row at absolute `itemIndex`, among the list's own children: it runs on
+ * every scroll, and a selector would walk every element of the rows above.
+ */
+function rowAtIndex(list: HTMLElement, itemIndex: string): Element | null {
+  for (const row of list.children) {
+    if (row.getAttribute(ITEM_INDEX_ATTRIBUTE) === itemIndex) return row;
+  }
+  return null;
+}
+
 function firstBlockId(row: Element): string | null {
   return row.querySelector(`[${BLOCK_ID_ATTRIBUTE}]`)?.getAttribute(BLOCK_ID_ATTRIBUTE) ?? null;
 }
@@ -52,7 +63,7 @@ function firstBlockId(row: Element): string | null {
  * the reader, so that row is still the one the reader was looking at.
  */
 function findAnchorRow(list: HTMLElement, anchor: Anchor): Element | null {
-  const byIndex = list.querySelector(`[${ITEM_INDEX_ATTRIBUTE}="${anchor.itemIndex}"]`);
+  const byIndex = rowAtIndex(list, anchor.itemIndex);
   if (byIndex && firstBlockId(byIndex) === anchor.blockId) return byIndex;
   const block =
     anchor.blockId === null
@@ -222,11 +233,22 @@ export class ScrollAnchorGuard {
   }
 
   private readonly onScroll = (): void => {
-    // Content coordinates don't move with the scroll offset, so this only
-    // keeps the anchor on screen; drift is measured against it by `check`.
-    // An anchor awaited back keeps its place: the scroll is Virtuoso's own.
+    // Keeps the anchor on screen. An anchor awaited back keeps its place: the
+    // scroll is Virtuoso's own.
     const attached = this.activeAttachment();
-    if (attached && !this.awaitingLostAnchor()) this.anchor = this.pickAnchor(attached);
+    if (!attached || this.awaitingLostAnchor()) return;
+    // Scroll events run before the frame's resize observations: a row that
+    // changed height since the last measurement without a list mutation (an
+    // image decoding, highlighted code) has not been reported yet. Its drift
+    // is measured against the standing anchor first — re-anchoring straight
+    // from this layout would take the moved row as the baseline, let the
+    // move through on screen, and refuse Virtuoso's compensation for it.
+    // Content coordinates don't move with the scroll offset, so the scroll
+    // itself measures no drift.
+    const anchor = this.anchor;
+    const row = anchor && findAnchorRow(attached.list, anchor);
+    if (anchor && row) this.measureDrift(attached, anchor, row);
+    this.anchor = this.pickAnchor(attached);
   };
 
   private readonly onListMutation = (records: MutationRecord[]): void => {
@@ -257,6 +279,12 @@ export class ScrollAnchorGuard {
       this.awaitingLostAnchor();
       return;
     }
+    this.measureDrift(attached, anchor, row);
+    this.anchor = this.pickAnchor(attached);
+  };
+
+  /** Bridges how far content above moved `row`, the anchor's row, since it was anchored. */
+  private measureDrift(attached: Attachment, anchor: Anchor, row: Element): void {
     // Back after Virtuoso scrolled by its estimate — and moved the list by
     // its deviation offset, which no `scrollBy` reports: the row goes back
     // where the reader saw it, whatever the scroll offset did meanwhile.
@@ -265,14 +293,12 @@ export class ScrollAnchorGuard {
         ? this.layoutTop(attached.scroller, row) - anchor.top
         : this.viewTop(attached.scroller, row) - anchor.viewTop;
     this.lostSince = null;
-    if (Math.abs(drift) > DRIFT_EPSILON_PX) {
-      this.holdScrollRange(attached);
-      this.pending += drift;
-      this.applyBridge();
-      this.scheduleFallbackSettle();
-    }
-    this.anchor = this.pickAnchor(attached);
-  };
+    if (Math.abs(drift) <= DRIFT_EPSILON_PX) return;
+    this.holdScrollRange(attached);
+    this.pending += drift;
+    this.applyBridge();
+    this.scheduleFallbackSettle();
+  }
 
   /** Virtuoso's `scrollBy`; false lets it run natively. */
   private readonly arbitrateScrollBy = (requestedTop: number): boolean => {

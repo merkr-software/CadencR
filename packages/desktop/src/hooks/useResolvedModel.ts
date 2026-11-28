@@ -1,3 +1,4 @@
+import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo } from "react";
 import { DEFAULT_PROVIDER } from "../shared/models";
 import type { AgentType } from "../types/agent-types";
@@ -8,13 +9,19 @@ import { toastError } from "@/lib/api-errors";
 
 const RESOLVED_MODEL_STALE_MS = 5 * 60 * 1000;
 
-export function useResolvedModel(featureId: number) {
+export function useResolvedModel(featureId: number, cwd?: string) {
   const selectionQuery = useResolvedSelection({ featureId });
-  const agentCatalog = useAgentCatalog({ staleTime: RESOLVED_MODEL_STALE_MS });
+  const agentCatalog = useAgentCatalog({ cwd, staleTime: RESOLVED_MODEL_STALE_MS });
 
   useEffect(() => {
     if (selectionQuery.error) {
-      toastError(selectionQuery.error, "Failed to resolve the runtime selection");
+      toastError(
+        selectionQuery.error,
+        translateUi(
+          "conversation.runtime.selectionError",
+          "Failed to resolve the runtime selection",
+        ),
+      );
     }
   }, [selectionQuery.error]);
 

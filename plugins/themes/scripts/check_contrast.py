@@ -6,7 +6,13 @@ import re
 import stat
 import sys
 
-THEMES = ("graphite", "ember", "fjord")
+ROOT = Path(__file__).resolve().parent.parent
+THEMES = tuple(entry["id"] for entry in json.loads((ROOT / "readiness.json").read_text())["themes"])
+DARK_TERMINAL_LIGHT_THEMES = frozenset({"fjord"})
+CHROME_VALUES = {"chassis": ("flat", "rail"), "tabs": ("underline", "segmented")}
+REQUIRED_KEYS = frozenset({"label", "appearance", "cssVars", "xterm"})
+ALLOWED_KEYS = REQUIRED_KEYS | {"chrome"}
+HEX_RE = re.compile(r"#[0-9a-fA-F]{6}")
 # Contract-tier snapshot reviewed against CadencR v0.13.0; not a schema validator.
 PAIRS = [('text', '--foreground', '--background', 4.5),
  ('text', '--card-foreground', '--card', 4.5),
@@ -53,16 +59,20 @@ TERMINAL_PAIRS = (
 
 
 def luminance(color):
-    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+    if not isinstance(color, str) or not HEX_RE.fullmatch(color):
         raise ValueError(f"expected opaque six-digit hex color, got {color!r}")
     channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in channels]
     return sum(v * w for v, w in zip(linear, (.2126, .7152, .0722)))
 
 
-def ratio(foreground, background):
-    low, high = sorted((luminance(foreground), luminance(background)))
+def ratio_luminance(lum_a, lum_b):
+    low, high = (lum_a, lum_b) if lum_a <= lum_b else (lum_b, lum_a)
     return (high + .05) / (low + .05)
+
+
+def ratio(foreground, background):
+    return ratio_luminance(luminance(foreground), luminance(background))
 
 
 def reject_constant(value):
@@ -89,32 +99,53 @@ def finite_tree(value):
             finite_tree(item)
 
 
-def check_document(document):
+def check_chrome(chrome):
+    if not isinstance(chrome, dict) or not chrome or not (chrome.keys() <= CHROME_VALUES.keys()):
+        raise ValueError("chrome must only set structural chassis/tabs values; no textures or assets")
+    for key, value in chrome.items():
+        if value not in CHROME_VALUES[key]:
+            raise ValueError(f"invalid chrome.{key}: {value!r}")
+
+
+def uses_dark_terminal(document, folder_name=None):
+    return document["appearance"] == "dark" or folder_name in DARK_TERMINAL_LIGHT_THEMES
+
+
+def check_document(document, *, require_dark_terminal=True):
     finite_tree(document)
-    if not isinstance(document, dict) or set(document) != {"label", "appearance", "cssVars", "xterm"}:
-        raise ValueError("original sources must contain only label, appearance, cssVars, xterm; no assets or executable data")
+    if not isinstance(document, dict) or not (REQUIRED_KEYS <= document.keys() <= ALLOWED_KEYS):
+        raise ValueError("original sources must contain only label, appearance, cssVars, xterm, and optional chrome; no assets or executable data")
+    if "chrome" in document:
+        check_chrome(document["chrome"])
     if not isinstance(document["label"], str) or not document["label"].strip():
         raise ValueError("missing theme label")
     if document["appearance"] not in ("dark", "light"):
         raise ValueError("invalid appearance")
+    lums = {}
     for section in ("cssVars", "xterm"):
         if not isinstance(document[section], dict):
             raise ValueError(f"{section} must be an object")
-        for color in document[section].values():
-            luminance(color)
+        lums[section] = {key: luminance(color) for key, color in document[section].items()}
+    css_lum = lums["cssVars"]
+    xterm_lum = lums["xterm"]
     rows = []
     for state, foreground, background, minimum in PAIRS:
-        actual = ratio(document["cssVars"][foreground], document["cssVars"][background])
+        actual = ratio_luminance(css_lum[foreground], css_lum[background])
         if actual < minimum:
             raise ValueError(f"{state}: {foreground} / {background}: {actual:.6f} < {minimum}")
         rows.append(actual)
-    terminal = document["xterm"]
-    if luminance(terminal["background"]) >= .03:
-        raise ValueError("terminal background must stay dark in every appearance (luminance < 0.03)")
-    if luminance(document["cssVars"]["--terminal-bg"]) >= .03:
-        raise ValueError("CSS terminal background must stay dark")
+    if document["appearance"] == "dark" or require_dark_terminal:
+        if xterm_lum["background"] >= .03:
+            raise ValueError("terminal background must stay dark (luminance < 0.03)")
+        if css_lum["--terminal-bg"] >= .03:
+            raise ValueError("CSS terminal background must stay dark")
+    else:
+        if xterm_lum["background"] < .7:
+            raise ValueError("light-terminal theme background must stay light (luminance >= 0.7)")
+        if css_lum["--terminal-bg"] < .7:
+            raise ValueError("CSS light-terminal background must stay light")
     for state, foreground, background in TERMINAL_PAIRS:
-        actual = ratio(terminal[foreground], terminal[background])
+        actual = ratio_luminance(xterm_lum[foreground], xterm_lum[background])
         if actual < 4.5:
             raise ValueError(f"{state}: {actual:.6f} < 4.5")
         rows.append(actual)
@@ -123,7 +154,7 @@ def check_document(document):
     return rows
 
 
-def check_folder(folder):
+def load_folder(folder):
     if folder.is_symlink() or not folder.is_dir():
         raise ValueError("theme folder must be a real directory")
     entries = list(folder.iterdir())
@@ -133,17 +164,23 @@ def check_folder(folder):
     mode = source.lstat().st_mode
     if not stat.S_ISREG(mode) or mode & 0o111:
         raise ValueError("theme.json must be a regular non-executable file")
-    document = json.loads(source.read_text(), parse_constant=reject_constant, object_pairs_hook=unique_object)
-    return check_document(document)
+    return json.loads(source.read_text(), parse_constant=reject_constant, object_pairs_hook=unique_object)
+
+
+def check_folder(folder):
+    document = load_folder(folder)
+    return check_document(document, require_dark_terminal=folder.name in DARK_TERMINAL_LIGHT_THEMES)
 
 
 def main():
-    root = Path(__file__).resolve().parent.parent
     failures = []
     for name in THEMES:
         try:
-            rows = check_folder(root / name)
-            print(f"{name}: PASS — {len(rows)} contrast checks; dark terminal")
+            document = load_folder(ROOT / name)
+            dark_terminal = uses_dark_terminal(document, name)
+            rows = check_document(document, require_dark_terminal=dark_terminal)
+            kind = "dark terminal" if dark_terminal else "light terminal"
+            print(f"{name}: PASS — {len(rows)} contrast checks; {kind}")
         except (ValueError, KeyError, TypeError, OSError) as error:
             failures.append(f"{name}: FAIL — {error}")
     for failure in failures:

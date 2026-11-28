@@ -25,8 +25,6 @@ import { buildMarkdownComponents } from "@/components/markdown/markdown-componen
 import { markdownTreeCache } from "@/components/markdown/markdown-tree-cache";
 import "./dracula-highlight.css";
 
-export { highlightCode as cachedHighlight } from "@/components/markdown/highlight-cache";
-
 type RehypePlugins = NonNullable<StreamdownProps["rehypePlugins"]>;
 
 interface MarkdownProps {

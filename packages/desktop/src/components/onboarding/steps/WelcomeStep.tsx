@@ -1,3 +1,5 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
+import { LanguageSetting } from "@/components/settings/LanguageSetting";
 import { useCallback, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useGetWorkspaceSetting } from "@/api/generated";
@@ -20,8 +22,16 @@ import { WelcomeIntro } from "./WelcomeIntro";
  * for the full fade-out animation (the cache update would otherwise flip
  * `persistedShown` to true mid-fade and unmount the intro instantly).
  */
-export function WelcomeStep({ isPersisting, onAdvance, onBack }: OnboardingStepProps) {
-  const introQuery = useGetWorkspaceSetting(ONBOARDING_INTRO_SHOWN_SETTING_KEY);
+export function WelcomeStep({
+  isPersisting,
+  onAdvance,
+  onBack,
+  showIntro = true,
+}: OnboardingStepProps & { showIntro?: boolean }) {
+  const { t } = useUiTranslation();
+  const introQuery = useGetWorkspaceSetting(ONBOARDING_INTRO_SHOWN_SETTING_KEY, {
+    query: { enabled: showIntro },
+  });
   const [introClosed, setIntroClosed] = useState(false);
   const onIntroComplete = useCallback(() => setIntroClosed(true), []);
   const animations = useAnimationsEnabled();
@@ -29,7 +39,7 @@ export function WelcomeStep({ isPersisting, onAdvance, onBack }: OnboardingStepP
   // Wait for the query to resolve before deciding — otherwise we'd flash the
   // welcome copy for one frame on first launch before the intro mounts.
   const persistedShown = introQuery.data?.value === "true";
-  const shouldShowIntro = !introQuery.isLoading && !persistedShown && !introClosed;
+  const shouldShowIntro = showIntro && !introQuery.isLoading && !persistedShown && !introClosed;
 
   return (
     <>
@@ -41,14 +51,18 @@ export function WelcomeStep({ isPersisting, onAdvance, onBack }: OnboardingStepP
         className="flex flex-col gap-8"
       >
         <div className="space-y-3">
-          <h1 className="text-3xl font-semibold tracking-tight">Welcome to Cadencr</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {t("onboarding.welcome.title", "Welcome to Cadencr")}
+          </h1>
           <p className="text-base text-muted-foreground leading-relaxed">
-            One workspace for Claude, OpenCode, and Codex. We&apos;ll take a minute to detect your
-            installed agent CLIs, pick a project folder, and choose a default agent — then drop you
-            straight into your first prompt.
+            {t(
+              "onboarding.welcome.description",
+              "One workspace for Claude, OpenCode, and Codex. We'll take a minute to detect your installed agent CLIs, pick a project folder, and choose a default agent — then drop you straight into your first prompt.",
+            )}
           </p>
         </div>
 
+        <LanguageSetting />
         <label
           htmlFor="onboarding-animations-toggle"
           className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-border bg-card/40 p-4"
@@ -58,10 +72,14 @@ export function WelcomeStep({ isPersisting, onAdvance, onBack }: OnboardingStepP
               <Sparkles className="size-4" aria-hidden />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-medium">Fluid animations</div>
+              <div className="text-sm font-medium">
+                {t("onboarding.welcome.animations", "Fluid animations")}
+              </div>
               <p className="mt-0.5 text-xs text-muted-foreground leading-snug">
-                Smooth fades and slides across menus, dialogs, and panels. You can change this any
-                time in Settings → Appearance.
+                {t(
+                  "onboarding.welcome.animationsDescription",
+                  "Smooth fades and slides across menus, dialogs, and panels. You can change this any time in Settings → Appearance.",
+                )}
               </p>
             </div>
           </div>
@@ -70,12 +88,12 @@ export function WelcomeStep({ isPersisting, onAdvance, onBack }: OnboardingStepP
             checked={animations.enabled}
             onCheckedChange={animations.setEnabled}
             disabled={animations.isLoading}
-            aria-label="Enable fluid animations"
+            aria-label={t("onboarding.welcome.animationsLabel", "Enable fluid animations")}
           />
         </label>
 
         <OnboardingFooter
-          primaryLabel="Get started"
+          primaryLabel={t("onboarding.welcome.start", "Get started")}
           primaryDisabled={isPersisting}
           onBack={onBack}
         />

@@ -1,8 +1,10 @@
+import { translateUi } from "@/lib/i18n/ui";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
+  getGetFeatureQueryOptions,
   getListFeaturesQueryOptions,
   useCreateFeature,
   useDeleteFeature,
@@ -18,6 +20,7 @@ import { useAppClose } from "@/hooks/useAppClose";
 import { useArchiveFeatureAction } from "@/hooks/useArchiveFeatureAction";
 import { useAutoUpdateBridge } from "@/hooks/useAutoUpdateBridge";
 import { useConnectionWatchdog } from "@/hooks/useConnectionWatchdog";
+import { useDockedSidebar } from "@/hooks/useDockedSidebar";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePowerBusySignal } from "@/hooks/usePowerBusySignal";
 import { usePowerEvents } from "@/hooks/usePowerEvents";
@@ -124,7 +127,11 @@ function useRootFeatureActions(route: RootRouteIds) {
           featureKnown: true,
         });
       },
-      onError: (error) => toastError(error, "Failed to create conversation"),
+      onError: (error) =>
+        toastError(
+          error,
+          translateUi("projects.conversation.createFailed", "Failed to create conversation"),
+        ),
       onSettled: () => {
         createSessionPendingRef.current = false;
       },
@@ -132,7 +139,8 @@ function useRootFeatureActions(route: RootRouteIds) {
   });
   const { mutate: deleteFeatureMutate } = useDeleteFeature({
     mutation: {
-      onError: () => toast.error("Failed to delete feature"),
+      onError: () =>
+        toast.error(translateUi("projects.conversation.deleteFailed", "Failed to delete feature")),
       onSuccess: (_data, variables) => {
         removeFeatureFromCachedLists(queryClient, variables.id);
         closeFeatureSession(variables.id);
@@ -154,7 +162,7 @@ function useRootFeatureActions(route: RootRouteIds) {
     (featureId: number): void => deleteFeatureMutate({ id: featureId }),
     [deleteFeatureMutate],
   );
-  const appClose = useAppClose(queryClient, route.activeFeatureId);
+  const appClose = useAppClose(route.activeFeatureId);
   const { mutate: createSessionMutate } = createSessionMutation;
   const createSession = useCallback(
     (projectId: number): void => {
@@ -193,12 +201,17 @@ async function prepareFeatureAction(
 } | null> {
   const listOptions = getListFeaturesQueryOptions({
     project_id: projectId,
-    include_archived: true,
+    include_archived: false,
   });
   const features = await queryClient.ensureQueryData({ ...listOptions, retry: false });
-  const feature = features.find((candidate) => candidate.id === featureId);
-  if (!feature) return null;
   const activeFeatures = features.filter((candidate) => candidate.status === "active");
+  const feature =
+    features.find((candidate) => candidate.id === featureId) ??
+    (await queryClient.ensureQueryData({
+      ...getGetFeatureQueryOptions(featureId),
+      retry: false,
+    }));
+  if (!feature) return null;
   const index = activeFeatures.findIndex((candidate) => candidate.id === featureId);
   const remaining = activeFeatures.filter((candidate) => candidate.id !== featureId);
   const target = index > 0 ? activeFeatures[index - 1] : (remaining[0] ?? null);
@@ -255,7 +268,9 @@ function useRootShortcuts(
     event.preventDefault();
     if (route.activeProjectId == null || route.activeFeatureId == null) return;
     const toastId = `feature-archive-check-${route.activeFeatureId}`;
-    toast.loading("Checking conversation…", { id: toastId });
+    toast.loading(translateUi("projects.conversation.checking", "Checking conversation…"), {
+      id: toastId,
+    });
     try {
       const prepared = await prepareFeatureAction(
         queryClient,
@@ -267,7 +282,7 @@ function useRootShortcuts(
       features.setArchiveActiveFeatures(prepared.activeFeatures);
       features.setConfirmAction(prepared.confirmAction);
     } catch (error) {
-      toastError(error, "Failed to load features");
+      toastError(error, translateUi("projects.conversation.loadFailed", "Failed to load features"));
     } finally {
       toast.dismiss(toastId);
     }
@@ -276,8 +291,9 @@ function useRootShortcuts(
 
 export function useRootLayoutController() {
   const isMobile = useIsMobile();
+  const dockedSidebar = useDockedSidebar();
   useRootEnvironment(isMobile);
-  const sidebar = useSidebarController(isMobile);
+  const sidebar = useSidebarController(isMobile, dockedSidebar);
   // Ids, not the location: the root renders once per conversation switch for
   // these, and its memoized children (shell, hosts, routed page) bail out.
   const { projectId: activeProjectId, featureId: activeFeatureId } = useRouteFeatureIds();
@@ -292,12 +308,13 @@ export function useRootLayoutController() {
   return useMemo(
     () => ({
       commandPaletteOpen,
+      dockedSidebar,
       features,
       isMobile,
       openCommandPalette,
       setCommandPaletteOpen,
       sidebar,
     }),
-    [commandPaletteOpen, features, isMobile, openCommandPalette, sidebar],
+    [commandPaletteOpen, dockedSidebar, features, isMobile, openCommandPalette, sidebar],
   );
 }

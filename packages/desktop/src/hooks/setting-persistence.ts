@@ -5,10 +5,12 @@ import {
   getGetWorkspaceSettingQueryKey,
   getWorkspaceSetting,
   setWorkspaceSetting,
+  type SetSettingRequest,
   type SettingValueResponse,
 } from "@/api/generated";
 import { getWorkspaceSettingsQueryKey, type SettingEntry } from "@/api/settings";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { translateUi } from "@/lib/i18n/ui";
 
 const settingValueResponseSchema: z.ZodType<SettingValueResponse> = z.object({
   value: z.string().nullable().optional(),
@@ -33,6 +35,7 @@ export async function fetchWorkspaceSetting(
  * writes nothing.
  */
 export type SettingUpdate = (confirmed: string | null | undefined) => string | null;
+export type SettingWrite = string | SettingUpdate | SetSettingRequest;
 
 interface SettingQueue {
   /** The last write queued for a key, so the next one waits for it. */
@@ -64,14 +67,14 @@ function queueFor(queryClient: QueryClient): SettingQueue {
  * The single write path for workspace settings. The cache only moves to the
  * value the backend answered with (no optimistic updates); a failure toasts,
  * leaves the confirmed value in place and re-reads it, in case the write landed
- * before the failure. The next write to that key waits for that re-read and
- * does not go out if it failed. Resolves true when the backend holds the value
- * (or there was nothing to write), false when the write failed. Never rejects.
+ * before the failure. The next write for the key waits for reconciliation.
+ * Conditional requests also publish the server's value on a mismatch.
+ * Resolves false on failure and never rejects.
  */
 export function writeSetting(
   queryClient: QueryClient,
   key: string,
-  next: string | SettingUpdate,
+  next: SettingWrite,
 ): Promise<boolean> {
   const queue = queueFor(queryClient);
   const previous = queue.writes.get(key) ?? Promise.resolve(true);
@@ -89,7 +92,7 @@ export function writeSetting(
 async function sendSetting(
   queryClient: QueryClient,
   key: string,
-  next: string | SettingUpdate,
+  next: SettingWrite,
   queue: SettingQueue,
 ): Promise<boolean> {
   if (queue.unreconciled.has(key) && !(await reconcileConfirmedSetting(queryClient, key))) {
@@ -97,15 +100,19 @@ async function sendSetting(
   }
   queue.unreconciled.delete(key);
   try {
-    const value = typeof next === "string" ? next : next(readConfirmedSetting(queryClient, key));
-    if (value === null) return true;
-    const saved = parseSettingResponse(await setWorkspaceSetting(key, { value }));
-    // A read begun before the write could replace its confirmed value.
-    await queryClient.cancelQueries({ queryKey: getGetWorkspaceSettingQueryKey(key), exact: true });
-    seedConfirmedSetting(queryClient, key, saved.value ?? null);
+    const update = typeof next === "function" ? next(readConfirmedSetting(queryClient, key)) : next;
+    if (update === null) return true;
+    const request = typeof update === "string" ? { value: update } : update;
+    const saved = parseSettingResponse(await setWorkspaceSetting(key, request));
+    await publishConfirmedSetting(queryClient, key, saved.value ?? null);
     return true;
   } catch (error: unknown) {
-    toast.error(`Could not save setting "${key}": ${apiErrorMessage(error, "Unknown error")}`);
+    toast.error(
+      translateUi("settings.save.error", 'Could not save setting "{{setting}}": {{reason}}', {
+        setting: key,
+        reason: apiErrorMessage(error, translateUi("errors.unknown", "Unknown error")),
+      }),
+    );
     queue.unreconciled.add(key);
     // Awaited: the next write must not merge into a value that may predate this
     // one. A failed read leaves the key unreconciled, so the next write reads
@@ -133,14 +140,33 @@ async function reconcileConfirmedSetting(queryClient: QueryClient, key: string):
       retry: false,
       networkMode: "always",
     });
-    seedConfirmedSetting(queryClient, key, fresh.value ?? null);
+    await publishConfirmedSetting(queryClient, key, fresh.value ?? null, true);
     return true;
   } catch (error: unknown) {
+    void queryClient.invalidateQueries({ queryKey: getWorkspaceSettingsQueryKey() });
     toast.error(
       `Could not reload setting "${key}" after a failed save: ${apiErrorMessage(error, "Unknown error")}`,
     );
     return false;
   }
+}
+
+/** Discard earlier reads before publishing a confirmed value in either cache. */
+async function publishConfirmedSetting(
+  queryClient: QueryClient,
+  key: string,
+  value: string | null,
+  refreshBulk = false,
+): Promise<void> {
+  const single = { queryKey: getGetWorkspaceSettingQueryKey(key), exact: true };
+  const bulk = { queryKey: getWorkspaceSettingsQueryKey(), exact: true };
+  const bulkWasFetching = queryClient.isFetching(bulk) > 0;
+  await Promise.all([
+    queryClient.cancelQueries(single),
+    bulkWasFetching ? queryClient.cancelQueries(bulk) : undefined,
+  ]);
+  seedConfirmedSetting(queryClient, key, value);
+  if (bulkWasFetching || refreshBulk) void queryClient.invalidateQueries(bulk);
 }
 
 /** The value the backend last confirmed for `key`, from either settings cache. */

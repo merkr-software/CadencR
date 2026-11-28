@@ -1,10 +1,23 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo } from "react";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { ImportConversationsDialog } from "./import/ImportConversationsDialog";
-import { NewProjectOnboardingDialog } from "./NewProjectOnboardingDialog";
-import { ProjectLocationDialog } from "./ProjectLocationDialog";
-import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
+import { LazyBoundary } from "./lazy/LazyBoundary";
+import { lazyChunk } from "./lazy/lazy-chunk";
 import type { ProjectTreeController } from "./ProjectTree";
+
+// Each project dialog is its own chunk, loaded when it opens.
+const ProjectSettingsDialog = lazyChunk(() =>
+  import("./ProjectSettingsDialog").then((module) => module.ProjectSettingsDialog),
+);
+const ProjectLocationDialog = lazyChunk(() =>
+  import("./ProjectLocationDialog").then((module) => module.ProjectLocationDialog),
+);
+const NewProjectOnboardingDialog = lazyChunk(() =>
+  import("./NewProjectOnboardingDialog").then((module) => module.NewProjectOnboardingDialog),
+);
+const ImportConversationsDialog = lazyChunk(() =>
+  import("./import/ImportConversationsDialog").then((module) => module.ImportConversationsDialog),
+);
 
 /** Memoized on the tree's controller, which keeps its identity across conversation switches. */
 export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
@@ -12,54 +25,94 @@ export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
 }: {
   controller: ProjectTreeController;
 }) {
+  const { t } = useUiTranslation();
   return (
     <>
       {controller.settingsProject && (
-        <ProjectSettingsDialog
-          projectId={controller.settingsProject.id}
-          projectName={controller.settingsProject.name}
-          authoringTarget={controller.settingsProject.authoringTarget}
-          open
-          onOpenChange={(open) => {
-            if (!open) controller.setSettingsProject(null);
-          }}
-        />
+        <LazyBoundary
+          label={t("lazy.labels.projectSettings", "project settings")}
+          variant="overlay"
+          onDismiss={() => controller.setSettingsProject(null)}
+        >
+          <ProjectSettingsDialog
+            projectId={controller.settingsProject.id}
+            projectName={controller.settingsProject.name}
+            authoringTarget={controller.settingsProject.authoringTarget}
+            open
+            onOpenChange={(open) => {
+              if (!open) controller.setSettingsProject(null);
+            }}
+          />
+        </LazyBoundary>
       )}
       {controller.locationTarget && (
-        <ProjectLocationDialog
-          key={`${controller.locationTarget.id}-${controller.locationTarget.mode}`}
-          target={controller.locationTarget}
-          onClose={() => controller.setLocationTarget(null)}
-        />
+        <LazyBoundary
+          label={t("lazy.labels.projectLocation", "project location")}
+          variant="overlay"
+          onDismiss={() => controller.setLocationTarget(null)}
+        >
+          <ProjectLocationDialog
+            key={`${controller.locationTarget.id}-${controller.locationTarget.mode}`}
+            target={controller.locationTarget}
+            onClose={() => controller.setLocationTarget(null)}
+          />
+        </LazyBoundary>
       )}
       {controller.onboarding.onboardingProject && (
-        <NewProjectOnboardingDialog
-          projectId={controller.onboarding.onboardingProject.id}
-          projectName={controller.onboarding.onboardingProject.name}
-          open
-          onOpenChange={(open) => {
-            if (!open) controller.onboarding.close();
-          }}
-        />
+        <LazyBoundary
+          label={t("lazy.labels.projectSetup", "project setup")}
+          variant="overlay"
+          onDismiss={() => controller.onboarding.close()}
+        >
+          <NewProjectOnboardingDialog
+            projectId={controller.onboarding.onboardingProject.id}
+            projectName={controller.onboarding.onboardingProject.name}
+            open
+            onOpenChange={(open) => {
+              if (!open) controller.onboarding.close();
+            }}
+          />
+        </LazyBoundary>
       )}
       {controller.importProject && (
-        <ImportConversationsDialog
-          projectId={controller.importProject.id}
-          projectName={controller.importProject.name}
-          open
-          onOpenChange={(open) => {
-            if (!open) controller.setImportProject(null);
-          }}
-        />
+        <LazyBoundary
+          label={t("lazy.labels.import", "import")}
+          variant="overlay"
+          onDismiss={() => controller.setImportProject(null)}
+        >
+          <ImportConversationsDialog
+            projectId={controller.importProject.id}
+            projectName={controller.importProject.name}
+            open
+            onOpenChange={(open) => {
+              if (!open) controller.setImportProject(null);
+            }}
+          />
+        </LazyBoundary>
       )}
+      <ProjectConfirmDialogs controller={controller} />
+    </>
+  );
+});
+
+/** The tree's confirmations: archive every session of a project, delete a project. */
+function ProjectConfirmDialogs({ controller }: { controller: ProjectTreeController }) {
+  const { t } = useUiTranslation();
+  return (
+    <>
       <ConfirmDialog
         open={controller.archiveSessionsProject !== null}
         onOpenChange={(open) => {
           if (!open) controller.setArchiveSessionsProject(null);
         }}
-        title={`Archive all sessions in "${controller.archiveSessionsProject?.name}"?`}
-        description="This will archive every session in this project that is not pinned and not currently running. Archived sessions are hidden from the sidebar and this cannot be undone."
-        confirmText="Archive"
+        title={t("project.treeDialogs.archiveTitle", 'Archive all sessions in "{{name}}"?', {
+          name: controller.archiveSessionsProject?.name ?? "",
+        })}
+        description={t(
+          "project.treeDialogs.archiveDescription",
+          "This will archive every session in this project that is not pinned and not currently running. Archived sessions are hidden from the sidebar and this cannot be undone.",
+        )}
+        confirmText={t("common.archive", "Archive")}
         variant="destructive"
         busy={controller.mutations.archiveProjectSessions.isPending}
         onConfirm={async () => {
@@ -79,9 +132,14 @@ export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
         onOpenChange={(open) => {
           if (!open) controller.setDeleteProject(null);
         }}
-        title={`Delete "${controller.deleteProject?.name}"?`}
-        description="This will permanently delete the project and all its features, plans, sessions, and settings. This action cannot be undone."
-        confirmText="Delete"
+        title={t("project.treeDialogs.deleteTitle", 'Delete "{{name}}"?', {
+          name: controller.deleteProject?.name ?? "",
+        })}
+        description={t(
+          "project.treeDialogs.deleteDescription",
+          "This will permanently delete the project and all its features, plans, sessions, and settings. This action cannot be undone.",
+        )}
+        confirmText={t("common.delete", "Delete")}
         variant="destructive"
         onConfirm={() => {
           if (controller.deleteProject)
@@ -90,4 +148,4 @@ export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
       />
     </>
   );
-});
+}
