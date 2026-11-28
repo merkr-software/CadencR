@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserWindow } from "electron";
+
+const appZoomFactor = vi.hoisted(() => ({ current: null as number | null }));
+vi.mock("./app-zoom", () => ({ appZoom: { current: () => appZoomFactor.current } }));
+
 import {
+  applyTrafficLights,
   parseTrafficLightsCenter,
   setTrafficLightsCenter,
   trafficLightsPosition,
@@ -44,7 +49,10 @@ describe("traffic lights", () => {
 
   describe("on macOS", () => {
     const platform = process.platform;
-    afterEach(() => Object.defineProperty(process, "platform", { value: platform }));
+    afterEach(() => {
+      Object.defineProperty(process, "platform", { value: platform });
+      appZoomFactor.current = null;
+    });
 
     it("returns the lights to the system position when the renderer reloads", () => {
       Object.defineProperty(process, "platform", { value: "darwin" });
@@ -56,6 +64,18 @@ describe("traffic lights", () => {
 
       emit("did-navigate");
       expect(win.setWindowButtonPosition).toHaveBeenLastCalledWith(null);
+    });
+
+    it("places the lights for the app zoom main accepted, before the page shows it", () => {
+      Object.defineProperty(process, "platform", { value: "darwin" });
+      const { win, asWindow } = fakeWindow();
+      setTrafficLightsCenter(asWindow, 24);
+      // No app zoom known yet: the window's own zoom (1 here).
+      expect(win.setWindowButtonPosition).toHaveBeenLastCalledWith({ x: 12, y: 17 });
+
+      appZoomFactor.current = 1.5;
+      applyTrafficLights(asWindow);
+      expect(win.setWindowButtonPosition).toHaveBeenLastCalledWith({ x: 12, y: 29 });
     });
   });
 });

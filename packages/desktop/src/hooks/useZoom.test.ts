@@ -60,10 +60,12 @@ function bridge(): CadencrDesktopBridge {
 }
 
 type Update = string | ((confirmed: string | null | undefined) => string | null);
+// One setting query, as `useSetting` and `useGetWorkspaceSetting` share it.
 const mockSettingValue = { current: null as string | null };
-const mockSettingLoading = { current: false };
-const mockSettingFetched = { current: true };
 const mockSettingError = { current: null as unknown };
+// Whether the query holds a confirmed value (an unset one included), and when.
+const mockSettingLoaded = { current: true };
+const mockSettingUpdatedAt = { current: 0 };
 const mockSettingKey = { current: "" };
 // The confirmed value each queued write reads, as `writeSetting` does.
 const mockConfirmed = { current: null as string | null | undefined };
@@ -76,17 +78,19 @@ vi.mock("./useSetting", () => ({
   useSetting: (key: string) => {
     mockSettingKey.current = key;
     return {
-      value: mockSettingValue.current,
+      value: mockSettingLoaded.current ? mockSettingValue.current : null,
       setValue: mockSetValue,
-      isLoading: mockSettingLoading.current,
-      isFetched: mockSettingFetched.current,
       isSaving: false,
     };
   },
 }));
 
 vi.mock("@/api/generated", () => ({
-  useGetWorkspaceSetting: () => ({ error: mockSettingError.current }),
+  useGetWorkspaceSetting: () => ({
+    data: mockSettingLoaded.current ? { value: mockSettingValue.current } : undefined,
+    dataUpdatedAt: mockSettingLoaded.current ? mockSettingUpdatedAt.current : 0,
+    error: mockSettingError.current,
+  }),
 }));
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -105,9 +109,10 @@ beforeEach(() => {
   mockSetValue.mockClear();
   vi.mocked(toast.error).mockClear();
   mockSettingValue.current = null;
-  mockSettingLoading.current = false;
-  mockSettingFetched.current = true;
   mockSettingError.current = null;
+  mockSettingLoaded.current = true;
+  // Confirmed during this session, after the hook's module loaded.
+  mockSettingUpdatedAt.current = Date.now();
   mockConfirmed.current = null;
   mockIsMobile.current = false;
   setDesktopBridgeOverrideForTests(bridge());
@@ -159,8 +164,7 @@ describe("useAppZoom", () => {
   });
 
   it("does not apply the default zoom while the persisted setting is still loading", () => {
-    mockSettingLoading.current = true;
-    mockSettingFetched.current = false;
+    mockSettingLoaded.current = false;
 
     renderHook(() => useAppZoom());
 
@@ -168,6 +172,7 @@ describe("useAppZoom", () => {
   });
 
   it("keeps the current zoom and reports the error when the level cannot be loaded", () => {
+    mockSettingLoaded.current = false;
     mockSettingError.current = new Error("service unreachable");
 
     const { rerender } = renderHook(() => useAppZoom());
@@ -179,9 +184,23 @@ describe("useAppZoom", () => {
 
     // A later fetch succeeds: the level is applied.
     mockSettingError.current = null;
+    mockSettingLoaded.current = true;
     mockSettingValue.current = "140";
     rerender();
     expect(mockSetZoom).toHaveBeenCalledWith(1.4);
+  });
+
+  it("keeps the current zoom while a level that never loaded is fetched again", () => {
+    mockSettingLoaded.current = false;
+    mockSettingError.current = new Error("service unreachable");
+    const { rerender } = renderHook(() => useAppZoom());
+
+    // A retry of a query without data clears its error while it runs (opening
+    // the settings refetches it): that is no reason to apply the default.
+    mockSettingError.current = null;
+    rerender();
+
+    expect(mockSetZoom).not.toHaveBeenCalled();
   });
 
   it("keeps applying a known level when a refetch fails, without an error toast", () => {
@@ -192,6 +211,20 @@ describe("useAppZoom", () => {
 
     expect(mockSetZoom).toHaveBeenCalledWith(1.3);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps the level the window opened at until a cached level is revalidated", () => {
+    // Restored from the previous session's cache: older than the level main read.
+    mockSettingValue.current = "120";
+    mockSettingUpdatedAt.current = 0;
+    const { rerender } = renderHook(() => useAppZoom());
+    expect(mockSetZoom).not.toHaveBeenCalled();
+
+    mockSettingValue.current = "130";
+    mockSettingUpdatedAt.current = Date.now();
+    rerender();
+    expect(mockSetZoom).toHaveBeenCalledTimes(1);
+    expect(mockSetZoom).toHaveBeenCalledWith(1.3);
   });
 
   it("zooms once the backend confirms a step, not before", () => {
@@ -224,6 +257,17 @@ describe("useAppZoom", () => {
 
     expect(mockSetZoom).not.toHaveBeenCalled();
     // 16px root × 1.5
+    expect(document.documentElement.style.fontSize).toBe("24px");
+  });
+
+  it("applies a cached level at once in a browser, which has no level of its own yet", () => {
+    setDesktopBridgeOverrideForTests({ ...bridge(), isElectron: false });
+    document.documentElement.style.removeProperty("font-size");
+    mockSettingValue.current = "150";
+    mockSettingUpdatedAt.current = 0;
+
+    renderHook(() => useAppZoom());
+
     expect(document.documentElement.style.fontSize).toBe("24px");
   });
 

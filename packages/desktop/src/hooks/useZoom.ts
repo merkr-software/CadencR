@@ -5,9 +5,15 @@ import { useGetWorkspaceSetting } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { desktopBridge, isDesktopShell } from "@/lib/desktop-bridge";
 import { notifyZoomApplied } from "@/lib/zoom-coordinator";
-import { parseZoomLevel, stepZoom, type ZoomStep } from "@/lib/zoom-level";
+import {
+  DESKTOP_ZOOM_SETTING,
+  parseZoomLevel,
+  stepZoom,
+  zoomFactor,
+  type ZoomStep,
+} from "@/shared/zoom-level";
 import { useShortcut } from "./useShortcut";
-import { useSetting, type Setting } from "./useSetting";
+import { useSetting } from "./useSetting";
 import { useIsMobile } from "./useIsMobile";
 
 // The app zoom scales the whole window. It is kept per DEVICE TYPE (desktop vs
@@ -18,7 +24,6 @@ import { useIsMobile } from "./useIsMobile";
 //
 // A zoom per workspace tab (agent, editor, terminal) would be a separate scope
 // applied inside the tab: the native factor below is shared by the whole window.
-const ZOOM_KEY_DESKTOP = "zoom_global";
 const ZOOM_KEY_MOBILE = "zoom_mobile";
 
 export type ZoomDevice = "desktop" | "mobile";
@@ -33,15 +38,20 @@ export function zoomDevice(inDesktopShell: boolean, isPhoneViewport: boolean): Z
 }
 
 function zoomSettingKey(device: ZoomDevice): string {
-  return device === "mobile" ? ZOOM_KEY_MOBILE : ZOOM_KEY_DESKTOP;
+  return device === "mobile" ? ZOOM_KEY_MOBILE : DESKTOP_ZOOM_SETTING;
 }
 
 // Browsers default the root font-size to 16px; mobile zoom scales from this.
 const ROOT_FONT_PX = 16;
 
+// A setting confirmed before this renderer started was restored from the
+// previous session's query cache.
+const SESSION_START = Date.now();
+
 function applyZoom(level: number): void {
-  const factor = level / 100;
-  // The Electron shell scales the whole webContents via the native zoom factor.
+  const factor = zoomFactor(level);
+  // The Electron shell scales the whole window natively, as a zoom of the view
+  // rather than one stored per URL (see electron/main/app-zoom.ts).
   if (isDesktopShell()) {
     void desktopBridge
       .setZoom(factor)
@@ -70,7 +80,6 @@ function applyZoom(level: number): void {
 interface ZoomState {
   key: string;
   device: ZoomDevice;
-  setting: Setting;
   zoomLevel: number;
   step: (step: ZoomStep) => void;
 }
@@ -78,8 +87,7 @@ interface ZoomState {
 function useZoomState(): ZoomState {
   const device = zoomDevice(isDesktopShell(), useIsMobile());
   const key = zoomSettingKey(device);
-  const setting = useSetting(key);
-  const { setValue } = setting;
+  const { value, setValue } = useSetting(key);
   // Each step applies to the level the backend confirmed when its write goes
   // out, so quick steps add up across callers. A level that never loaded is
   // left alone rather than overwritten from a guess.
@@ -91,7 +99,7 @@ function useZoomState(): ZoomState {
     },
     [setValue],
   );
-  return { key, device, setting, zoomLevel: parseZoomLevel(setting.value), step };
+  return { key, device, zoomLevel: parseZoomLevel(value), step };
 }
 
 /**
@@ -108,11 +116,14 @@ export function useZoom() {
  * Call only once (root layout); a second owner would re-apply on mount.
  */
 export function useAppZoom(): void {
-  const { key, setting, zoomLevel, step } = useZoomState();
-  const { error } = useGetWorkspaceSetting(key);
-  // Unset applies the default; a level that failed to load keeps the current
-  // zoom instead of resetting it until a later fetch succeeds.
-  const known = setting.value != null || (setting.isFetched && error == null);
+  const { key, zoomLevel, step } = useZoomState();
+  const { data, dataUpdatedAt, error } = useGetWorkspaceSetting(key);
+  // Unset applies the default; a level that never loaded keeps the current zoom
+  // until a fetch succeeds. Only data says so: retrying a query that has none
+  // clears its error while the retry runs. The desktop shell opened this
+  // document at the level main read this session, so a level restored from the
+  // previous session's cache, possibly older, waits for its revalidation.
+  const known = data !== undefined && (!isDesktopShell() || dataUpdatedAt >= SESSION_START);
 
   useEffect(() => {
     if (known) applyZoom(zoomLevel);

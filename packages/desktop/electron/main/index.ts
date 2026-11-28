@@ -46,6 +46,7 @@ import { PLUGIN_TAB_PRIVILEGED_SCHEME } from "./plugin-tabs/plugin-tab-ids";
 import { registerPluginTabIpc } from "./plugin-tabs/plugin-tab-ipc";
 import type { PluginTabManager } from "./plugin-tabs/plugin-tab-manager";
 import { windowIconOption } from "./app-icon";
+import { readStoredAppZoom } from "./app-zoom";
 import type { AppCloseRequest } from "../../src/shared/app-close";
 let mainWindow: BrowserWindow | null = null;
 let splash: SplashHandle | null = null;
@@ -94,7 +95,7 @@ async function prepareRuntime(): Promise<void> {
 async function adoptSidecar(handle: SidecarHandle): Promise<void> {
   sidecar = handle;
   setRuntimeConfig({ baseUrl: handle.baseUrl, authToken: handle.authToken });
-  await refreshBrowserOriginPolicy();
+  await Promise.all([refreshBrowserOriginPolicy(), readStoredAppZoom()]);
 }
 
 const packagedService = createPackagedService({
