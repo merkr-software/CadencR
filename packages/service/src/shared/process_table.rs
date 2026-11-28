@@ -118,15 +118,14 @@ mod platform {
 
     /// `None` when the process is gone or belongs to another user (EPERM).
     fn pid_cwd(pid: i32) -> io::Result<Option<PathBuf>> {
-        let info: libc::proc_vnodepathinfo =
-            match read_pid_info(pid, libc::PROC_PIDVNODEPATHINFO) {
-                Ok(Some(info)) => info,
-                Ok(None) => return Ok(None),
-                Err(error) if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) => {
-                    return Ok(None)
-                }
-                Err(error) => return Err(error),
-            };
+        let info: libc::proc_vnodepathinfo = match read_pid_info(pid, libc::PROC_PIDVNODEPATHINFO) {
+            Ok(Some(info)) => info,
+            Ok(None) => return Ok(None),
+            Err(error) if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) => {
+                return Ok(None)
+            }
+            Err(error) => return Err(error),
+        };
         let raw_len = size_of_val(&info.pvi_cdir.vip_path);
         // SAFETY: `vip_path` is a contiguous `[[c_char; 32]; 32]` (MAXPATHLEN = 1024)
         // populated as a NUL-terminated path by `proc_pidinfo`.
