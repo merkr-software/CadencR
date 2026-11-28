@@ -1549,7 +1549,9 @@
           "fullScreen": "Vollbild: {{image}}",
           "fullScreenLabel": "Vollbild",
           "image": "Bild",
-          "loadingImage": "Bild wird geladen"
+          "loadingImage": "Bild wird geladen",
+          "sizesReset": "Die auf diesem Gerät gespeicherten Bildgrößen waren unlesbar und wurden zurückgesetzt.",
+          "sizesSaveFailed": "Bildgrößen konnten auf diesem Gerät nicht gespeichert werden"
         },
         "markdownLink": {
           "openingConversation": "Unterhaltung wird geöffnet"

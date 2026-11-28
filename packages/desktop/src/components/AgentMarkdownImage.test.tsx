@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
 import { render } from "@/test-utils";
 import { Markdown } from "@/components/Markdown";
@@ -56,6 +56,21 @@ function renderChat(markdown: string) {
       <Markdown content={markdown} />
     </AgentImageScope>,
   );
+}
+
+/** Every image decodes at this natural size (happy-dom decodes nothing). */
+function stubNaturalSize(width: number, height: number): { restore: () => void } {
+  const proto = HTMLImageElement.prototype;
+  const widthDescriptor = Object.getOwnPropertyDescriptor(proto, "naturalWidth");
+  const heightDescriptor = Object.getOwnPropertyDescriptor(proto, "naturalHeight");
+  Object.defineProperty(proto, "naturalWidth", { configurable: true, get: () => width });
+  Object.defineProperty(proto, "naturalHeight", { configurable: true, get: () => height });
+  return {
+    restore: () => {
+      if (widthDescriptor) Object.defineProperty(proto, "naturalWidth", widthDescriptor);
+      if (heightDescriptor) Object.defineProperty(proto, "naturalHeight", heightDescriptor);
+    },
+  };
 }
 
 function requestedSources(): unknown[] {
@@ -154,11 +169,12 @@ describe("agent chat images", () => {
     expect(useImageLightboxStore.getState().images).toEqual([]);
   });
 
-  it("opens an inline data URL image full screen with its MIME type", () => {
+  it("opens an inline data URL image full screen with its MIME type", async () => {
     const dataUrl = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/";
     renderChat(`![Inline chart](${dataUrl})`);
 
-    fireEvent.click(screen.getByRole("button", { name: "Full screen: Inline chart" }));
+    // Decoded off screen first, so it enters the layout at its size.
+    fireEvent.click(await screen.findByRole("button", { name: "Full screen: Inline chart" }));
 
     const state = useImageLightboxStore.getState();
     expect(state.open).toBe(true);
@@ -190,6 +206,181 @@ describe("agent chat images", () => {
 
     expect(screen.queryByRole("button", { name: /Full screen/ })).toBeNull();
     expect(screen.getByTitle("Could not display this image.")).toBeInTheDocument();
+  });
+
+  it("holds a seen screenshot's box from the first layout when its row mounts again", async () => {
+    const natural = stubNaturalSize(1280, 800);
+    try {
+      const first = renderChat("![Remount](/tmp/qa/remount.png)");
+      const image = await screen.findByAltText("Remount");
+      // The off-screen decode found its size before the image entered the layout.
+      expect(image).toHaveAttribute("width", "1280");
+      expect(image).toHaveAttribute("height", "800");
+      first.unmount();
+
+      // Scrolled back to: the bytes load again, the box is already there.
+      let deliver: (blob: Blob) => void = () => {};
+      mocks.customInstance.mockImplementation(
+        () => new Promise<Blob>((resolve) => (deliver = resolve)),
+      );
+      renderChat("![Remount](/tmp/qa/remount.png)");
+      // An <img> of its own, so it sizes as the image does, in a table cell too.
+      const reserved = screen.getByAltText("Remount");
+      expect(reserved).toHaveAttribute("aria-busy", "true");
+      expect(reserved.getAttribute("src")).toMatch(/^data:image\/svg\+xml,/);
+      expect(reserved).toHaveAttribute("width", "1280");
+      expect(reserved).toHaveAttribute("height", "800");
+
+      deliver(new Blob(["png"], { type: "image/png" }));
+      await waitFor(() => expect(screen.getByAltText("Remount")).not.toHaveAttribute("aria-busy"));
+      const again = screen.getByAltText("Remount");
+      expect(again.getAttribute("src")).toMatch(/^blob:/);
+      expect(again).toHaveAttribute("width", "1280");
+      expect(again).toHaveAttribute("height", "800");
+    } finally {
+      natural.restore();
+    }
+  });
+
+  it("holds no box for a remembered screenshot once its file is gone", async () => {
+    const natural = stubNaturalSize(1280, 800);
+    try {
+      const seen = renderChat("![Deleted](/tmp/qa/deleted.png)");
+      await screen.findByAltText("Deleted");
+      seen.unmount();
+
+      mocks.customInstance.mockRejectedValue(
+        serviceError(404, "NOT_FOUND", "Not found: /tmp/qa/deleted.png"),
+      );
+      const failed = renderChat("![Deleted](/tmp/qa/deleted.png)");
+      await screen.findByTitle("Not found: /tmp/qa/deleted.png");
+      failed.unmount();
+
+      // Shown again: a loading chip, not a box the error would collapse.
+      mocks.customInstance.mockImplementation(() => new Promise<Blob>(() => {}));
+      renderChat("![Deleted](/tmp/qa/deleted.png)");
+      expect(screen.queryByAltText("Deleted")).toBeNull();
+      expect(screen.getByLabelText("Loading image")).toBeInTheDocument();
+    } finally {
+      natural.restore();
+    }
+  });
+
+  it("fits the box to a width the markdown gives, before and after the bytes load", async () => {
+    const natural = stubNaturalSize(1280, 800);
+    try {
+      const seen = renderChat('<img src="/tmp/qa/wide.png" alt="Wide" width="320">');
+      await waitFor(() => expect(screen.getByAltText("Wide")).toHaveAttribute("height", "200"));
+      expect(screen.getByAltText("Wide")).toHaveAttribute("width", "320");
+      seen.unmount();
+
+      mocks.customInstance.mockImplementation(() => new Promise<Blob>(() => {}));
+      renderChat('<img src="/tmp/qa/wide.png" alt="Wide" width="320">');
+      const reserved = screen.getByAltText("Wide");
+      expect(reserved).toHaveAttribute("aria-busy", "true");
+      expect(reserved).toHaveAttribute("width", "320");
+      expect(reserved).toHaveAttribute("height", "200");
+    } finally {
+      natural.restore();
+    }
+  });
+
+  it("shows an image the off-screen decode refused, and says so if it fails too", async () => {
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, "decode")
+      .mockRejectedValue(new Error("EncodingError"));
+    try {
+      renderChat("![Refused](/tmp/qa/refused.svg)");
+      const image = await screen.findByAltText("Refused");
+      expect(image).not.toHaveAttribute("width");
+
+      fireEvent.error(image);
+      expect(screen.getByTitle("Could not display this image.")).toBeInTheDocument();
+    } finally {
+      decode.mockRestore();
+    }
+  });
+
+  it("holds a box its markdown sizes on both sides until the image shows", async () => {
+    let finishDecode: () => void = () => {};
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, "decode")
+      .mockImplementation(() => new Promise<void>((resolve) => (finishDecode = resolve)));
+    const natural = stubNaturalSize(1200, 400);
+    let deliver: (blob: Blob) => void = () => {};
+    mocks.customInstance.mockImplementation(
+      () => new Promise<Blob>((resolve) => (deliver = resolve)),
+    );
+    try {
+      renderChat('<img src="/tmp/qa/both.png" alt="Both" width="300" height="100">');
+      expect(screen.getByAltText("Both")).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByAltText("Both")).toHaveAttribute("height", "100");
+
+      // Bytes in, decoding off screen: still the box, never a loading chip.
+      deliver(new Blob(["png"], { type: "image/png" }));
+      await waitFor(() => expect(decode).toHaveBeenCalled());
+      expect(screen.getByAltText("Both")).toHaveAttribute("aria-busy", "true");
+      expect(screen.queryByLabelText("Loading image")).toBeNull();
+
+      finishDecode();
+      await waitFor(() => expect(screen.getByAltText("Both")).not.toHaveAttribute("aria-busy"));
+      // Loaded, the width holds and the natural ratio sets the height.
+      expect(screen.getByAltText("Both")).toHaveAttribute("width", "300");
+      expect(screen.getByAltText("Both")).toHaveAttribute("height", "100");
+    } finally {
+      natural.restore();
+      decode.mockRestore();
+    }
+  });
+
+  it("holds no box for a remembered screenshot whose bytes stopped displaying", async () => {
+    const natural = stubNaturalSize(1280, 800);
+    try {
+      const seen = renderChat("![Broken](/tmp/qa/broken.png)");
+      fireEvent.error(await screen.findByAltText("Broken"));
+      expect(screen.getByTitle("Could not display this image.")).toBeInTheDocument();
+      seen.unmount();
+
+      mocks.customInstance.mockImplementation(() => new Promise<Blob>(() => {}));
+      renderChat("![Broken](/tmp/qa/broken.png)");
+      expect(screen.queryByAltText("Broken")).toBeNull();
+      expect(screen.getByLabelText("Loading image")).toBeInTheDocument();
+    } finally {
+      natural.restore();
+    }
+  });
+
+  it("does not pin an SVG to the fallback size the browser reports for it", async () => {
+    const natural = stubNaturalSize(240, 150);
+    try {
+      renderChat("![Diagram](/tmp/qa/diagram.svg)");
+      const image = await screen.findByAltText("Diagram");
+      fireEvent.load(image);
+
+      expect(screen.getByAltText("Diagram")).not.toHaveAttribute("width");
+      expect(screen.getByAltText("Diagram")).not.toHaveAttribute("height");
+    } finally {
+      natural.restore();
+    }
+  });
+
+  it("relearns a remembered size when the file behind it changed", async () => {
+    const natural = stubNaturalSize(800, 600);
+    try {
+      renderChat("![Replaced](/tmp/qa/replaced.png)");
+      const image = await screen.findByAltText("Replaced");
+      expect(image).toHaveAttribute("width", "800");
+
+      // The agent overwrote the screenshot with a smaller one.
+      Object.defineProperty(image, "naturalWidth", { value: 400, configurable: true });
+      Object.defineProperty(image, "naturalHeight", { value: 300, configurable: true });
+      fireEvent.load(image);
+
+      expect(screen.getByAltText("Replaced")).toHaveAttribute("width", "400");
+      expect(screen.getByAltText("Replaced")).toHaveAttribute("height", "300");
+    } finally {
+      natural.restore();
+    }
   });
 
   it("does not wrap a linked image badge in a fullscreen button", async () => {

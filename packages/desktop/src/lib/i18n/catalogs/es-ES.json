@@ -1595,7 +1595,9 @@
           "fullScreen": "Pantalla completa: {{image}}",
           "fullScreenLabel": "Pantalla completa",
           "image": "imagen",
-          "loadingImage": "Cargando imagen"
+          "loadingImage": "Cargando imagen",
+          "sizesReset": "Los tamaños de imagen guardados en este dispositivo no se podían leer y se han restablecido.",
+          "sizesSaveFailed": "No se pudieron guardar los tamaños de imagen en este dispositivo"
         },
         "markdownLink": {
           "openingConversation": "Intervención de apertura"

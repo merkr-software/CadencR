@@ -1503,7 +1503,9 @@
           "fullScreen": "フルスクリーン: {{image}}",
           "fullScreenLabel": "フルスクリーン",
           "image": "コンテンツ",
-          "loadingImage": "ローディングイメージ"
+          "loadingImage": "ローディングイメージ",
+          "sizesReset": "このデバイスに保存された画像サイズを読み取れなかったため、リセットしました。",
+          "sizesSaveFailed": "このデバイスに画像サイズを保存できませんでした"
         },
         "markdownLink": {
           "openingConversation": "オープニング・トーク"

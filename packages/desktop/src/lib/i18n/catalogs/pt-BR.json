@@ -1595,7 +1595,9 @@
           "fullScreen": "Tela cheia: {{image}}",
           "fullScreenLabel": "Tela cheia.",
           "image": "imagem",
-          "loadingImage": "Carregando imagem"
+          "loadingImage": "Carregando imagem",
+          "sizesReset": "Os tamanhos de imagem salvos neste dispositivo estavam ilegíveis e foram redefinidos.",
+          "sizesSaveFailed": "Não foi possível salvar os tamanhos de imagem neste dispositivo"
         },
         "markdownLink": {
           "openingConversation": "Conversa de abertura."

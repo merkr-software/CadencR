@@ -1595,7 +1595,9 @@
           "fullScreen": "Plein écran : {{image}}",
           "fullScreenLabel": "Plein écran",
           "image": "image",
-          "loadingImage": "Chargement de l'image"
+          "loadingImage": "Chargement de l'image",
+          "sizesReset": "Les tailles d’images enregistrées sur cet appareil étaient illisibles et ont été réinitialisées.",
+          "sizesSaveFailed": "Impossible d’enregistrer les tailles d’images sur cet appareil"
         },
         "markdownLink": {
           "openingConversation": "Ouverture de la conversation"

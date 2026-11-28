@@ -1623,7 +1623,9 @@
           "fullScreen": "Full screen: {{image}}",
           "fullScreenLabel": "Full screen",
           "image": "image",
-          "loadingImage": "Loading image"
+          "loadingImage": "Loading image",
+          "sizesReset": "Saved image sizes on this device were unreadable and have been reset.",
+          "sizesSaveFailed": "Could not save image sizes on this device"
         },
         "markdownLink": {
           "openingConversation": "Opening conversation"
