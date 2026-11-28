@@ -113,6 +113,7 @@ function renderGapScroll(
       useAgentSessionScroll({
         blocks: [makeBlock("1"), makeBlock("2")],
         conversationKey,
+        liveOutput: false,
         historyGaps,
         onFillGap,
       }),
@@ -420,6 +421,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
       useAgentSessionScroll({
         blocks: [makeBlock("1"), makeBlock("2")],
         conversationKey: "conversation-a",
+        liveOutput: false,
       }),
     );
     // `false`, not a callback: given any callback, Virtuoso also follows on
@@ -446,6 +448,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
       useAgentSessionScroll({
         blocks: [makeBlock("1"), makeBlock("2")],
         conversationKey: "conversation-a",
+        liveOutput: true,
       }),
     );
     const scroller = document.createElement("div");
@@ -487,7 +490,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
     onTestFinished(() => raf.mockRestore());
     const { result, rerender } = renderHook(
       ({ conversationKey }: { conversationKey: string }) =>
-        useAgentSessionScroll({ blocks: [makeBlock("1")], conversationKey }),
+        useAgentSessionScroll({ blocks: [makeBlock("1")], conversationKey, liveOutput: true }),
       { initialProps: { conversationKey: "conversation-a" } },
     );
     const scroller = document.createElement("div");
@@ -513,6 +516,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
       useAgentSessionScroll({
         blocks: [makeBlock("1"), makeBlock("2")],
         conversationKey: "conversation-a",
+        liveOutput: false,
       }),
     );
     const follow = result.current.followOutput;
@@ -525,6 +529,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
       useAgentSessionScroll({
         blocks: [makeBlock("1"), makeBlock("2")],
         conversationKey: "conversation-a",
+        liveOutput: false,
       }),
     );
     const scrollToIndex = vi.fn();
@@ -544,6 +549,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
       useAgentSessionScroll({
         blocks: [makeBlock("1"), makeBlock("2")],
         conversationKey: "conversation-a",
+        liveOutput: false,
       }),
     );
     const scrollToIndex = vi.fn();
