@@ -20,11 +20,15 @@ export function readLocalJson<T>(
   return null;
 }
 
-/** Store `value` as JSON (null removes it); a failure, e.g. a full quota, is toasted. */
-export function writeLocalJson(storageKey: string, value: unknown, failure: () => string): void {
+/**
+ * Store `value` as JSON (null removes it); a failure, e.g. a full quota, is
+ * toasted. Returns whether the value was stored.
+ */
+export function writeLocalJson(storageKey: string, value: unknown, failure: () => string): boolean {
   try {
     if (value === null) localStorage.removeItem(storageKey);
     else localStorage.setItem(storageKey, JSON.stringify(value));
+    return true;
   } catch (error) {
     toast.error(
       translateUi("common.labelWithDetail", "{{label}}: {{detail}}", {
@@ -32,5 +36,6 @@ export function writeLocalJson(storageKey: string, value: unknown, failure: () =
         detail: error instanceof Error ? error.message : String(error),
       }),
     );
+    return false;
   }
 }

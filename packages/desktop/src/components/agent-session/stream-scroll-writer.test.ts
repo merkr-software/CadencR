@@ -25,13 +25,22 @@ function scrollerWith({ scrollTop = 0, scrollHeight = 2000, clientHeight = 400 }
   return { scroller, writes };
 }
 
-function ownedWriter(following: boolean) {
-  const owner = { following, prepareJump: vi.fn() };
+/** Gives `scroller` Virtuoso's item list holding one row; returns the row. */
+function withRow(scroller: HTMLElement): HTMLElement {
+  const list = document.createElement("div");
+  list.setAttribute("data-testid", "virtuoso-item-list");
+  scroller.appendChild(list);
+  return list.appendChild(document.createElement("div"));
+}
+
+function ownedWriter(following: boolean, { liveOutput = true } = {}) {
+  const owner = { following, liveOutput, prepareJump: vi.fn() };
   owner.prepareJump.mockImplementation(() => {
     owner.following = false;
   });
   const writer = new StreamScrollWriter({
     isFollowing: () => owner.following,
+    isLiveOutput: () => owner.liveOutput,
     prepareJump: owner.prepareJump,
   });
   return { writer, owner };
@@ -133,10 +142,7 @@ describe("StreamScrollWriter", () => {
     vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
     const { scroller, writes } = scrollerWith({ scrollTop: 1568 });
-    const list = document.createElement("div");
-    list.setAttribute("data-testid", "virtuoso-item-list");
-    const row = list.appendChild(document.createElement("div"));
-    scroller.appendChild(list);
+    const row = withRow(scroller);
     const { writer } = ownedWriter(true);
     writer.attach(scroller);
 
@@ -150,14 +156,43 @@ describe("StreamScrollWriter", () => {
     expect(scroller.scrollTop).toBe(1568);
   });
 
+  it("pins growth that is not the agent's live output without a glide", () => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    const { scroller, writes } = scrollerWith({ scrollTop: 1568 });
+    const row = withRow(scroller);
+    // An image decoding in the last message of an idle conversation.
+    const { writer } = ownedWriter(true, { liveOutput: false });
+    writer.attach(scroller);
+
+    expect(writer.followBottom()).toBe(true);
+    expect(writes).toEqual([1600]);
+    expect(row.style.transform).toBe("");
+  });
+
+  it("does not glide a list laid out unpainted behind the opening preview", () => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    const { scroller, writes } = scrollerWith({ scrollTop: 1568 });
+    scroller.style.visibility = "hidden";
+    const row = withRow(scroller);
+    document.body.appendChild(scroller);
+    try {
+      const { writer } = ownedWriter(true);
+      writer.attach(scroller);
+
+      expect(writer.followBottom()).toBe(true);
+      expect(writes).toEqual([1600]);
+      // Shown mid-glide, the rows would slide up under the reader's eyes.
+      expect(row.style.transform).toBe("");
+    } finally {
+      scroller.remove();
+    }
+  });
+
   it("follows growth without a glide when animations are off", () => {
     document.documentElement.dataset.animations = "off";
     try {
       const { scroller, writes } = scrollerWith({ scrollTop: 1568 });
-      const list = document.createElement("div");
-      list.setAttribute("data-testid", "virtuoso-item-list");
-      const row = list.appendChild(document.createElement("div"));
-      scroller.appendChild(list);
+      const row = withRow(scroller);
       const { writer } = ownedWriter(true);
       writer.attach(scroller);
 
