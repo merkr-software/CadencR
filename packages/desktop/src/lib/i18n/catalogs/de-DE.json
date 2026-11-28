@@ -797,11 +797,26 @@
           "commentCount_other": "{{count}} Review-Kommentare"
         },
         "runningAgents": {
+          "agentCount_one": "{{count}} Agent",
+          "agentCount_other": "{{count}} Agenten",
+          "backgroundCount_one": "{{count}} Hintergrund",
+          "backgroundCount_other": "{{count}} Hintergrund",
           "cardNotLoaded": "Die Karte dieses Agenten befindet sich noch nicht in der geladenen Konversation.",
           "clickOneToFindItInThe": "Klicke auf einen Eintrag, um zur entsprechenden Stelle in der Unterhaltung zu springen",
+          "modelCount_one": "{{count}} Modell",
+          "modelCount_other": "{{count}} Modelle",
+          "moreAgents_one": "+{{count}} weiterer",
+          "moreAgents_other": "+{{count}} weitere",
+          "otherRunningAgents_one": "{{count}} weiterer laufender Agent",
+          "otherRunningAgents_other": "{{count}} weitere laufende Agenten",
           "runningAgents": "Laufende Agenten",
           "showAgent": "{{agent}} in der Unterhaltung anzeigen",
-          "showItInTheConversation": "In der Unterhaltung anzeigen"
+          "showAllAgents_one": "{{count}} laufenden Agenten anzeigen",
+          "showAllAgents_other": "{{count}} laufende Agenten anzeigen",
+          "showItInTheConversation": "In der Unterhaltung anzeigen",
+          "showMoreAgents_one": "{{count}} weiteren laufenden Agenten anzeigen",
+          "showMoreAgents_other": "{{count}} weitere laufende Agenten anzeigen",
+          "tapOneToFindItInThe": "Tippe auf einen Eintrag, um ihn in der Unterhaltung zu finden"
         },
         "runtimeModelPicker": {
           "empty": "Kein passendes Modell.",

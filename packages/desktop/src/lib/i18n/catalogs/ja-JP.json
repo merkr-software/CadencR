@@ -776,11 +776,19 @@
           "commentCount_other": "{{count}} レビューコメント"
         },
         "runningAgents": {
+          "agentCount_other": "{{count}} 件のエージェント",
+          "backgroundCount_other": "{{count}} バックグラウンド",
           "cardNotLoaded": "エージェントのカードは、まだ読み込まれた会話にはありません。",
           "clickOneToFindItInThe": "クリックして、会話で見つけます",
+          "modelCount_other": "{{count}} モデル",
+          "moreAgents_other": "他 {{count}} 件",
+          "otherRunningAgents_other": "他の実行中エージェント {{count}} 件",
           "runningAgents": "ランニングエージェント",
           "showAgent": "会話で{{agent}}を表示",
-          "showItInTheConversation": "会話で表示する"
+          "showAllAgents_other": "実行中のエージェント {{count}} 件を表示",
+          "showItInTheConversation": "会話で表示する",
+          "showMoreAgents_other": "他の実行中エージェント {{count}} 件を表示",
+          "tapOneToFindItInThe": "タップして会話内で見つけます"
         },
         "runtimeModelPicker": {
           "empty": "マッチングモデルはありません。",
