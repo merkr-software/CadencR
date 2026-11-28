@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { CodeIcon, Maximize2Icon } from "lucide-react";
 import { CodeBlockShell } from "@/components/CodeBlockShell";
 import { CopyButton } from "@/components/CopyButton";
-import { highlightCode } from "@/components/markdown/highlight-cache";
+import { HighlightedCode } from "@/components/markdown/HighlightedCode";
 import { isLargeCodeBlock, LargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
 import { Button } from "@/components/ui/button";
 import { SourceToggle } from "@/components/visuals/SourceToggle";
@@ -23,7 +23,7 @@ interface VisualFenceInfo {
 export function VisualSource({ code, language }: { code: string; language: string }) {
   return (
     <pre className="overflow-x-auto p-3 text-xs leading-relaxed">
-      <code className="hljs">{highlightCode(language, code) ?? code}</code>
+      <HighlightedCode language={language} code={code} />
     </pre>
   );
 }

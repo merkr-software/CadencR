@@ -4,7 +4,6 @@ import type { Components } from "streamdown";
 import { CodeBlockShell } from "@/components/CodeBlockShell";
 import { MarkdownImg } from "@/components/markdown-image";
 import type { HastNode } from "@/components/markdown/agent-file-href-sanitize";
-import { highlightCode } from "@/components/markdown/highlight-cache";
 import { MarkdownLink } from "@/components/markdown/markdown-link";
 import { LargeCodeBlock, isLargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
 import { MarkdownCodeBlock, MarkdownTable } from "@/components/markdown/RichBlocks";
@@ -215,13 +214,13 @@ function buildCodeComponent({
           />
         );
       }
-      const highlighted =
-        highlightCode(highlightLanguage, code, { cache: cacheHighlights }) ?? children;
       return (
         <MarkdownCodeBlock
           language={lang}
+          highlightLanguage={highlightLanguage}
           code={code}
-          highlighted={highlighted}
+          fallback={children}
+          cacheHighlights={cacheHighlights}
           showTerminalButton={showTerminalButton}
           onSendToTerminal={sendToTerminal}
         />
