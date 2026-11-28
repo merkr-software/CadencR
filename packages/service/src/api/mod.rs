@@ -289,17 +289,6 @@ pub fn build_api_routes() -> Router<AppState> {
         .route("/api/agent-runtime/selection", get(get_agent_selection))
 }
 
-/// Remote listener only: loopback bandwidth makes compression pure CPU (a
-/// 9 MB diff crosses loopback in ~2 ms; gzip at its fastest takes ~33 ms).
-/// Remote devices are bandwidth-bound, so Brotli at tower-http's default
-/// (quality 4: 19% of a diff in ~95 ms per 9 MB, where fastest gzip leaves
-/// 33%) wins on any link under ~25 MB/s; gzip serves clients without `br`.
-/// It sits OUTSIDE auth so 401 bodies also compress, and skips `Upgrade`
-/// (WebSocket) requests.
-fn remote_compression_layer() -> tower_http::compression::CompressionLayer {
-    tower_http::compression::CompressionLayer::new()
-}
-
 /// Loopback router for the local Electron renderer. Also hosts the loopback-only
 /// remote-access control endpoints (enable/disable/status/pairing-code/revoke),
 /// which a remote device can therefore never reach.
@@ -380,7 +369,7 @@ pub fn build_remote_router(
         .layer(axum::middleware::from_fn(
             middleware::cache_control_middleware,
         ))
-        .layer(remote_compression_layer())
+        .layer(crate::remote::remote_compression_layer())
         // Outermost: stamp CSP + hardening headers on every remote response,
         // including auth/rate-limit short-circuits and static SPA assets.
         .layer(axum::middleware::from_fn(

@@ -13,9 +13,9 @@ mod spa;
 mod tls;
 mod tunnel;
 
-pub use spa::spa_service;
 #[cfg(test)]
 pub(crate) use spa::test_support as spa_test_support;
+pub use spa::{remote_compression_layer, spa_service};
 pub use tunnel::{load_tunnel_host, sanitize_tunnel_host};
 
 use std::net::{IpAddr, SocketAddr};

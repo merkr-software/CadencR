@@ -191,6 +191,18 @@ const electronBundleContracts = {
   },
 } as const satisfies Record<"main" | "preload", ElectronBundleContract>;
 
+function rendererManualChunks(id: string): string | undefined {
+  // Group tree-shaken lucide icons into one shared chunk so Rollup doesn't emit
+  // dozens of ~1 KB icon micro-chunks that WebKit revalidates on every open.
+  if (
+    id.includes("/node_modules/lucide-react/") ||
+    id.includes("\\node_modules\\lucide-react\\")
+  ) {
+    return "lucide-icons";
+  }
+  return undefined;
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, "VITE_");
   const development = resolveRendererCspDevelopment(env);
@@ -291,6 +303,7 @@ export default defineConfig(({ mode }) => {
             index: path.resolve(__dirname, "index.html"),
             notch: path.resolve(__dirname, "notch.html"),
           },
+          output: { manualChunks: rendererManualChunks },
         },
       },
     },
