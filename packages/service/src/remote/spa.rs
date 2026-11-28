@@ -19,6 +19,21 @@ pub fn spa_service(renderer_dir: &Path) -> ServeDir<ServeFile> {
         .fallback(ServeFile::new(renderer_dir.join("index.html")).precompressed_br())
 }
 
+/// Remote listener only: loopback bandwidth makes compression pure CPU (a
+/// 9 MB diff crosses loopback in ~2 ms; gzip at its fastest takes ~33 ms).
+/// Remote devices are bandwidth-bound, so Brotli at tower-http's default
+/// (quality 4) wins on cellular links; gzip serves clients without `br`.
+/// Sits outside auth so 401 bodies also compress, skips `Upgrade` (WebSocket),
+/// and skips already-compressed WOFF/WOFF2 fonts.
+pub fn remote_compression_layer(
+) -> tower_http::compression::CompressionLayer<impl tower_http::compression::Predicate> {
+    use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
+    let predicate = DefaultPredicate::new()
+        .and(NotForContentType::new("font/woff2"))
+        .and(NotForContentType::new("font/woff"));
+    tower_http::compression::CompressionLayer::new().compress_when(predicate)
+}
+
 /// The remote router serving a renderer, for tests here and in `api`.
 #[cfg(test)]
 pub(crate) mod test_support {
@@ -113,5 +128,23 @@ mod tests {
         let plain = get(renderer.path(), "/assets/app.js", "identity").await;
         assert!(plain.headers().get("content-encoding").is_none());
         assert_eq!(body(plain).await, SCRIPT.repeat(4096).as_bytes());
+    }
+
+    #[tokio::test]
+    async fn does_not_recompress_woff2_fonts() {
+        let renderer = renderer(false);
+        let raw_woff2: Vec<u8> = (0..4096).map(|i| ((i * 31 + 17) & 0xff) as u8).collect();
+        std::fs::write(renderer.path().join("assets/inter.woff2"), &raw_woff2).unwrap();
+
+        let response = get(renderer.path(), "/assets/inter.woff2", "gzip, br").await;
+        assert!(response.status().is_success());
+        assert!(
+            response.headers().get("content-encoding").is_none(),
+            "woff2 must not be recompressed: {:?}",
+            response.headers().get("content-encoding")
+        );
+        let content_type = response.headers()["content-type"].to_str().unwrap();
+        assert!(content_type.contains("font/woff2"), "{content_type}");
+        assert_eq!(body(response).await, raw_woff2);
     }
 }

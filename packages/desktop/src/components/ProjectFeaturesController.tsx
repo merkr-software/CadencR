@@ -33,7 +33,7 @@ import { useGlobalShortcutById } from "@/hooks/useShortcut";
 import { useLiveFeatureMeta } from "@/hooks/useLiveFeatureMeta";
 import { useArchiveFeatureAction } from "@/hooks/useArchiveFeatureAction";
 import { useFeatureRowMutations } from "@/hooks/useFeatureRowMutations";
-import { useArchivedSectionOpen } from "@/hooks/useArchivedSectionOpen";
+import { useProjectArchivedFeatures } from "@/hooks/useProjectArchivedFeatures";
 import { SIDEBAR_COLLAPSED_SUBTREES_KEY, usePersistedIdSet } from "@/hooks/usePersistedIdSet";
 import { useStableFeatureOrder } from "@/hooks/useStableFeatureOrder";
 import { useManualConversationOrder } from "@/hooks/useManualConversationOrder";
@@ -61,10 +61,11 @@ function useProjectFeaturesData({
   activeFeatureId,
   filterMatch,
 }: ProjectFeaturesProps) {
-  const { data: features = [] } = useListFeatures({
+  const listedQuery = useListFeatures({
     project_id: projectId,
-    include_archived: true,
+    include_archived: false,
   });
+  const listedFeatures = listedQuery.data ?? [];
   const { data: featureWorktrees = [] } = useListFeatureWorktrees(
     { project_id: projectId },
     { query: { staleTime: FEATURE_WORKTREES_STALE_MS } },
@@ -75,17 +76,27 @@ function useProjectFeaturesData({
   const liveMeta = useLiveFeatureMeta();
   const activeFeatures = useStableFeatureOrder(
     useMemo(
-      () => features.filter((feature) => feature.status === ACTIVE_FEATURE_STATUS),
-      [features],
+      () => listedFeatures.filter((feature) => feature.status === ACTIVE_FEATURE_STATUS),
+      [listedFeatures],
     ),
   );
   // A quick filter leaves archives out: they are a click away once it clears.
   const isFiltering = filterMatch !== undefined;
-  const archivedFeatures = useMemo(
-    () =>
-      isFiltering ? [] : features.filter((feature) => feature.status === ARCHIVED_FEATURE_STATUS),
-    [features, isFiltering],
-  );
+  const archived = useProjectArchivedFeatures({
+    projectId,
+    activeFeatureId,
+    listedFeatures,
+    listedLoaded: !listedQuery.isPending,
+    isFiltering,
+  });
+  const features = useMemo(() => {
+    if (archived.archivedFeatures.length === 0) return listedFeatures;
+    const seen = new Set(listedFeatures.map((feature) => feature.id));
+    return [
+      ...listedFeatures,
+      ...archived.archivedFeatures.filter((feature) => !seen.has(feature.id)),
+    ];
+  }, [archived.archivedFeatures, listedFeatures]);
   const { sortedActiveFeatures, shownFeatures } = useSortedActiveFeatures(
     activeFeatures,
     filterMatch,
@@ -128,8 +139,7 @@ function useProjectFeaturesData({
   return {
     ...groupedFeatures,
     ...worktreeData,
-    activeFeature: features.find((feature) => feature.id === activeFeatureId),
-    archivedFeatures,
+    ...archived,
     browserCountsByFeatureId,
     dormantFeatures,
     downloadCountsByFeatureId,
@@ -328,10 +338,6 @@ function createFeatureRenderer(
 export function useProjectFeaturesController(props: ProjectFeaturesProps) {
   const [confirmFeatureId, setConfirmFeatureId] = useState<number | null>(null);
   const data = useProjectFeaturesData(props);
-  const { showArchived, toggleArchived } = useArchivedSectionOpen(
-    props.projectId,
-    data.activeFeature,
-  );
   const collapsedSubtrees = usePersistedIdSet(SIDEBAR_COLLAPSED_SUBTREES_KEY);
   const labels = useProjectFeatureLabels(data);
   const actions = useProjectFeatureActions(props, data);
@@ -365,7 +371,11 @@ export function useProjectFeaturesController(props: ProjectFeaturesProps) {
     actions,
     orderedIds: data.orderedIds,
     renderedActiveFeatureCount: data.shownFeatures.filter((feature) => !feature.is_pinned).length,
+    archivedCount: data.archivedCount,
+    archivedError: data.archivedError,
     archivedFeatures: data.archivedFeatures,
+    isArchivedLoading: data.isArchivedLoading,
+    refetchArchived: data.refetchArchived,
     dormantFeatures: data.dormantFeatures,
     confirmFeatureId,
     confirmation,
@@ -375,8 +385,8 @@ export function useProjectFeaturesController(props: ProjectFeaturesProps) {
     renderSubtree,
     reorderGroups: data.reorderGroups,
     setConfirmFeatureId,
-    showArchived,
-    toggleArchived,
+    showArchived: data.showArchived,
+    toggleArchived: data.toggleArchived,
     worktreeGroups: data.worktreeGroups,
   };
 }

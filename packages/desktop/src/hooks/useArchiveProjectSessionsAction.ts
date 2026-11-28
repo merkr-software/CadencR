@@ -71,7 +71,7 @@ export function useArchiveProjectSessionsAction({
   const queryClient = useQueryClient();
   const { data: features = [] } = useListFeatures({
     project_id: projectId,
-    include_archived: true,
+    include_archived: false,
   });
   return useArchiveProjectSessions({
     mutation: {

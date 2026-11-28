@@ -82,7 +82,7 @@ function useCrossProjectFeatureActions(feature: Feature | null) {
   const projectId = feature?.project_id ?? 0;
   const enabled = feature !== null;
   const { data: projectFeatures = NO_FEATURES } = useListFeatures(
-    { project_id: projectId, include_archived: true },
+    { project_id: projectId, include_archived: false },
     { query: { enabled } },
   );
   const { data: worktrees = NO_WORKTREES } = useListFeatureWorktrees(

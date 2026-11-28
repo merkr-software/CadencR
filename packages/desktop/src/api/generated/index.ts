@@ -698,6 +698,10 @@ export interface ArchivedCleanupRunResponse {
   status: ArchivedCleanupRunStatus;
 }
 
+export interface ArchivedFeatureCount {
+  count: number;
+}
+
 export interface ForgeUser {
   /** @nullable */
   avatar_url?: string | null;
@@ -8868,11 +8872,16 @@ export type TreeCountParams = {
 export type ListFeaturesParams = {
   project_id: number;
   include_archived?: boolean;
+  archived_only?: boolean;
 };
 
 export type ListFeatureActivityParams = {
   project_id: number;
   include_archived?: boolean;
+};
+
+export type GetArchivedFeatureCountParams = {
+  project_id: number;
 };
 
 export type ListRecentFeaturesParams = {
@@ -16554,6 +16563,127 @@ export function useListFeatureActivity<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getListFeatureActivityQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getArchivedFeatureCount = (
+  params: GetArchivedFeatureCountParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<ArchivedFeatureCount>({
+    url: `/api/features/archived-count`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetArchivedFeatureCountQueryKey = (params?: GetArchivedFeatureCountParams) => {
+  return [`/api/features/archived-count`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetArchivedFeatureCountQueryOptions = <
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetArchivedFeatureCountQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getArchivedFeatureCount>>> = ({
+    signal,
+  }) => getArchivedFeatureCount(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetArchivedFeatureCountQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getArchivedFeatureCount>>
+>;
+export type GetArchivedFeatureCountQueryError = ErrorType<unknown>;
+
+export function useGetArchivedFeatureCount<
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+          TError,
+          Awaited<ReturnType<typeof getArchivedFeatureCount>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetArchivedFeatureCount<
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+          TError,
+          Awaited<ReturnType<typeof getArchivedFeatureCount>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetArchivedFeatureCount<
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+export function useGetArchivedFeatureCount<
+  TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetArchivedFeatureCountParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getArchivedFeatureCount>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetArchivedFeatureCountQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

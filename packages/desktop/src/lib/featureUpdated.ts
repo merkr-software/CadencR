@@ -21,6 +21,7 @@ export const GLOBAL_FEATURE_LIST_URLS = [
   "/api/features/pinned",
   "/api/features/recent",
   "/api/features/active",
+  "/api/features/archived-count",
 ];
 
 /**

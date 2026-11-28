@@ -1,7 +1,8 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useEffect, useId, useMemo, type CSSProperties } from "react";
 import { FileWarningIcon } from "lucide-react";
-import { PatchDiffView } from "@/components/diff/PatchDiffView";
+import { LazyBoundary } from "@/components/lazy/LazyBoundary";
+import { preloadableChunk } from "@/components/lazy/lazy-chunk";
 import {
   recordHeavyInlineMounted,
   recordHeavyInlineUnmounted,
@@ -9,6 +10,13 @@ import {
 } from "@/lib/diff-render-diagnostics";
 import { formatBytes, utf8ByteLength } from "@/lib/diff-thresholds";
 import type { ThemeAppearance, ThemeId } from "@/lib/themes";
+
+// Loaded on first rendered inline diff so `@pierre/diffs` + Shiki stay out of
+// `AgentSession` (and out of desktop boot / phone inbox prefetch).
+const patchDiffChunk = preloadableChunk(() =>
+  import("@/components/diff/PatchDiffView").then((module) => module.PatchDiffView),
+);
+const LazyPatchDiffView = patchDiffChunk.Component;
 
 interface InlineDiffBodyProps {
   isLarge: boolean;
@@ -74,6 +82,7 @@ export function InlineDiffBody({
   themeAppearance,
   themeId,
 }: InlineDiffBodyProps) {
+  const { t } = useUiTranslation();
   const blockId = useId();
 
   useEffect(() => {
@@ -103,15 +112,17 @@ export function InlineDiffBody({
       {isLarge ? (
         <LargeInlineDiff patch={patch} patchLines={patchLines} />
       ) : (
-        <PatchDiffView
-          patch={patch}
-          mode="unified"
-          className="cadencr-patch-diff-inline max-h-[500px] overflow-auto"
-          themeAppearance={themeAppearance}
-          themeId={themeId}
-          disableFileHeader
-          hunkSeparators="simple"
-        />
+        <LazyBoundary label={t("conversation.stream.inlineDiffBody.diff", "diff")} variant="inline">
+          <LazyPatchDiffView
+            patch={patch}
+            mode="unified"
+            className="cadencr-patch-diff-inline max-h-[500px] overflow-auto"
+            themeAppearance={themeAppearance}
+            themeId={themeId}
+            disableFileHeader
+            hunkSeparators="simple"
+          />
+        </LazyBoundary>
       )}
     </div>
   );

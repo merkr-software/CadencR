@@ -9,9 +9,9 @@ import { toastError } from "@/lib/api-errors";
 
 const RESOLVED_MODEL_STALE_MS = 5 * 60 * 1000;
 
-export function useResolvedModel(featureId: number) {
+export function useResolvedModel(featureId: number, cwd?: string) {
   const selectionQuery = useResolvedSelection({ featureId });
-  const agentCatalog = useAgentCatalog({ staleTime: RESOLVED_MODEL_STALE_MS });
+  const agentCatalog = useAgentCatalog({ cwd, staleTime: RESOLVED_MODEL_STALE_MS });
 
   useEffect(() => {
     if (selectionQuery.error) {

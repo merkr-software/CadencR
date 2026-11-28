@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { TableIcon } from "lucide-react";
 import { CodeBlockShell } from "@/components/CodeBlockShell";
+import { HighlightedCode } from "@/components/markdown/HighlightedCode";
 import { useOpenDiffInEditor } from "@/components/diff/OpenDiffInEditorContext";
 import { useLinkRouting } from "@/components/links/LinkRoutingContext";
 import { RichExpandButton, RichPreviewFade } from "@/components/markdown/RichPreview";
@@ -85,9 +86,12 @@ function PhoneMarkdownTable({ children }: { children?: ReactNode }): ReactElemen
 
 interface MarkdownCodeBlockProps {
   language: string;
+  /** Language passed to the syntax highlighter (may differ for diagram fences). */
+  highlightLanguage?: string;
   code: string;
-  /** The highlighted tokens (or the raw children). */
-  highlighted: ReactNode;
+  /** Raw children shown before the lazy highlighter loads or when the language is unknown. */
+  fallback?: ReactNode;
+  cacheHighlights?: boolean;
   showTerminalButton: boolean;
   onSendToTerminal?: (command: string) => void;
 }
@@ -100,7 +104,15 @@ interface MarkdownCodeBlockProps {
 export function MarkdownCodeBlock(props: MarkdownCodeBlockProps): ReactElement {
   const phone = useIsMobile();
   if (phone) return <PhoneMarkdownCodeBlock {...props} />;
-  const { language, code, highlighted, showTerminalButton, onSendToTerminal } = props;
+  const {
+    language,
+    highlightLanguage = language,
+    code,
+    fallback,
+    cacheHighlights = true,
+    showTerminalButton,
+    onSendToTerminal,
+  } = props;
   return (
     <CodeBlockShell
       language={language}
@@ -109,7 +121,12 @@ export function MarkdownCodeBlock(props: MarkdownCodeBlockProps): ReactElement {
       onSendToTerminal={onSendToTerminal}
     >
       <pre className="overflow-x-auto p-3 text-xs leading-relaxed">
-        <code className="hljs">{highlighted}</code>
+        <HighlightedCode
+          language={highlightLanguage}
+          code={code}
+          cache={cacheHighlights}
+          fallback={fallback}
+        />
       </pre>
     </CodeBlockShell>
   );
@@ -117,8 +134,10 @@ export function MarkdownCodeBlock(props: MarkdownCodeBlockProps): ReactElement {
 
 function PhoneMarkdownCodeBlock({
   language,
+  highlightLanguage = language,
   code,
-  highlighted,
+  fallback,
+  cacheHighlights = true,
   showTerminalButton,
   onSendToTerminal,
 }: MarkdownCodeBlockProps): ReactElement {
@@ -131,11 +150,16 @@ function PhoneMarkdownCodeBlock({
       code,
       content: (
         <pre className="font-mono text-xs leading-relaxed">
-          <code className="hljs">{highlighted}</code>
+          <HighlightedCode
+            language={highlightLanguage}
+            code={code}
+            cache={cacheHighlights}
+            fallback={fallback}
+          />
         </pre>
       ),
     }),
-    [code, highlighted, language],
+    [cacheHighlights, code, fallback, highlightLanguage, language],
   );
   const openViewer = useRichViewerOpener(viewer);
   return (
@@ -161,7 +185,13 @@ function PhoneMarkdownCodeBlock({
           {/* A block as wide as its longest line (never narrower than the
               box): the overflow watch sees it grow when a streamed line only
               gets longer, which an inline `<code>` would not report. */}
-          <code className="hljs block w-max min-w-full">{highlighted}</code>
+          <HighlightedCode
+            language={highlightLanguage}
+            code={code}
+            cache={cacheHighlights}
+            fallback={fallback}
+            className="block w-max min-w-full"
+          />
         </pre>
         {wide && <RichPreviewFade wide tall={tall} />}
       </div>

@@ -3,25 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isUpdateAvailable } from "./update-check";
 
-// A Vite-built index.html shell pointing at a content-hashed entry bundle, in
-// the exact relative form the real build emits (`./assets/index-<hash>.js`).
-function indexHtml(entry: string): string {
-  return `<!doctype html><html><head>\
-<script type="module" crossorigin src="${entry}"></script>\
-<link rel="stylesheet" crossorigin href="./assets/index-x.css"></head><body></body></html>`;
-}
-
-function mockServed(entry: string): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({ ok: true, text: async () => indexHtml(entry) })),
-  );
+function mockServed(buildId: string): ReturnType<typeof vi.fn> {
+  const fetchSpy = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ schemaVersion: 1, buildId }),
+  }));
+  vi.stubGlobal("fetch", fetchSpy);
+  return fetchSpy;
 }
 
 describe("isUpdateAvailable", () => {
   beforeEach(() => {
-    // The running entry is read from the live DOM, mirroring the booted bundle.
     document.head.innerHTML = `<script type="module" crossorigin src="./assets/index-RUNNING.js"></script>`;
+    vi.stubGlobal("__APP_BUILD_ID__", "commit-a-darwin-111");
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -29,13 +23,16 @@ describe("isUpdateAvailable", () => {
     document.head.innerHTML = "";
   });
 
-  it("is true when the served entry bundle differs from the running one", async () => {
-    mockServed("./assets/index-NEW.js");
+  it("reads build-info.json and is true when the served buildId differs from the running one", async () => {
+    const fetchSpy = mockServed("commit-b-darwin-222");
     expect(await isUpdateAvailable()).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(`${location.origin}/build-info.json`, {
+      cache: "no-store",
+    });
   });
 
-  it("is false when the served entry bundle matches the running one", async () => {
-    mockServed("./assets/index-RUNNING.js");
+  it("is false when the served buildId matches the running one", async () => {
+    mockServed("commit-a-darwin-111");
     expect(await isUpdateAvailable()).toBe(false);
   });
 
@@ -59,11 +56,11 @@ describe("isUpdateAvailable", () => {
     expect(warn).toHaveBeenCalled();
   });
 
-  it("is false when the served document is unreadable (non-OK response)", async () => {
+  it("is false when build-info.json returns a non-OK response", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: false, status: 503, text: async () => "" })),
+      vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })),
     );
     expect(await isUpdateAvailable()).toBe(false);
   });

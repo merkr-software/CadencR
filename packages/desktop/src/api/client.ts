@@ -26,6 +26,7 @@ import {
   STRICT_MODE_STABLE_RESULT_TTL_MS,
   strictModeStableReadRequestKey,
 } from "./stable-read-requests";
+import { trackInFlightApiRequest } from "./in-flight";
 export { managedProviderOperationTimeout, publicationOperationTimeout } from "./operation-timeouts";
 export {
   __resetStableReadRequestsForTests,
@@ -98,6 +99,16 @@ export function __resetRuntimeConfigForTests(): void {
 
 const axiosInstance = Axios.create({ timeout: 30000 });
 const AUTH_HEADER = "X-Cadencr-Token";
+
+/** Run an Axios request while keeping the global in-flight counter balanced even on non-Axios throws. */
+async function sendAxios<T>(config: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+  const finish = trackInFlightApiRequest();
+  try {
+    return await axiosInstance<T>(config);
+  } finally {
+    finish();
+  }
+}
 
 // `main.tsx` awaits preload before mounting, so sync accessors are always
 // populated by the time a request fires.
@@ -187,7 +198,7 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
   if (isWorkspaceSettingsWrite(finalConfig)) {
     invalidateWorkspaceSettingsBulk();
     try {
-      return (await axiosInstance(finalConfig)).data as T;
+      return (await sendAxios<T>(finalConfig)).data;
     } finally {
       invalidateWorkspaceSettingsBulk();
     }
@@ -207,14 +218,14 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
     return executeStableReadRequest<T>(
       dedupeKey,
       finalConfig,
-      (requestConfig) => axiosInstance(requestConfig).then((response) => response.data as T),
+      (requestConfig) => sendAxios<T>(requestConfig).then((response) => response.data),
       {
         graceMs: isDev ? STRICT_MODE_ABORT_GRACE_MS : 0,
         resultTtlMs: isDev ? STRICT_MODE_STABLE_RESULT_TTL_MS : 0,
       },
     );
   }
-  const response = await axiosInstance(finalConfig);
+  const response = await sendAxios<T>(finalConfig);
   return response.data;
 }
 
@@ -224,7 +235,7 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
  * `customInstance`'s caching or dedupe applies to these.
  */
 export function customInstanceResponse<T>(config: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-  return axiosInstance<T>({ ...config, method: "GET" });
+  return sendAxios<T>({ ...config, method: "GET" });
 }
 
 function isWorkspaceSettingsWrite(config: Pick<AxiosRequestConfig, "method" | "url">): boolean {
@@ -237,14 +248,19 @@ function isWorkspaceSettingsBulkGet(config: Pick<AxiosRequestConfig, "method" | 
   return method === "GET" && config.url === WORKSPACE_SETTINGS_PATH;
 }
 
+/** Extract the decoded setting key from `/api/workspace/settings/<key>`, or null for any other URL. */
+export function parseWorkspaceSingleSettingUrl(url: string): string | null {
+  if (!url.startsWith(WORKSPACE_SETTINGS_SINGLE_PREFIX)) return null;
+  const key = url.slice(WORKSPACE_SETTINGS_SINGLE_PREFIX.length);
+  return key.length > 0 && !key.includes("/") ? decodeURIComponent(key) : null;
+}
+
 function workspaceSingleSettingKey(
   config: Pick<AxiosRequestConfig, "method" | "url">,
 ): string | null {
   const method = config.method?.toUpperCase() ?? "GET";
   if (method !== "GET" || typeof config.url !== "string") return null;
-  if (!config.url.startsWith(WORKSPACE_SETTINGS_SINGLE_PREFIX)) return null;
-  const key = config.url.slice(WORKSPACE_SETTINGS_SINGLE_PREFIX.length);
-  return key.length > 0 && !key.includes("/") ? decodeURIComponent(key) : null;
+  return parseWorkspaceSingleSettingUrl(config.url);
 }
 
 async function workspaceSettingFromBulkRequest(
@@ -259,7 +275,7 @@ async function workspaceSettingFromBulkRequest(
 async function fetchWorkspaceSettingsBulk(config: AxiosRequestConfig): Promise<unknown> {
   if (workspaceSettingsBulkRequest) return workspaceSettingsBulkRequest;
   const generation = workspaceSettingsGeneration;
-  const request = axiosInstance(config).then((response) => response.data as unknown);
+  const request = sendAxios<unknown>(config).then((response) => response.data);
   workspaceSettingsBulkRequest = request;
   try {
     const result = await request;

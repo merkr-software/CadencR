@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@/test-utils";
 import type { Feature, FeaturePendingGateResponse } from "@/api/generated";
+import { __resetInFlightApiForTests, trackInFlightApiRequest } from "@/api/in-flight";
 import { SidebarAttentionContext } from "@/components/SidebarAttentionProvider";
 import { ForMeDoneContext } from "@/components/SidebarForMeDoneAction";
 import type { ResolvedAttentionResult } from "@/hooks/useResolvedAttention";
@@ -112,6 +113,7 @@ function section(name: string): HTMLElement {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  __resetInFlightApiForTests();
   mocks.recent = { data: [], error: null, isPending: false };
   mocks.projects = {
     data: [
@@ -314,6 +316,27 @@ describe("PhoneInbox conversation view prefetch", () => {
       </SidebarAttentionContext.Provider>,
     );
     expect(mocks.prefetchAgentSession).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(CONVERSATION_VIEW_PREFETCH_TIMEOUT_MS));
+    expect(mocks.prefetchAgentSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("defers conversation prefetch until in-flight API requests and attention sections settle", () => {
+    vi.useFakeTimers();
+    const finishApi = trackInFlightApiRequest();
+    const { rerender } = renderInbox({ actionsLoading: true });
+    act(() => vi.advanceTimersByTime(CONVERSATION_VIEW_PREFETCH_TIMEOUT_MS));
+    expect(mocks.prefetchAgentSession).not.toHaveBeenCalled();
+
+    // Even once sections finish, an in-flight API call (such as PR statuses) holds off prefetch.
+    rerender(
+      <SidebarAttentionContext.Provider value={{ ...EMPTY, actionsLoading: false }}>
+        <PhoneInbox />
+      </SidebarAttentionContext.Provider>,
+    );
+    act(() => vi.advanceTimersByTime(CONVERSATION_VIEW_PREFETCH_TIMEOUT_MS));
+    expect(mocks.prefetchAgentSession).not.toHaveBeenCalled();
+
+    act(() => finishApi());
     act(() => vi.advanceTimersByTime(CONVERSATION_VIEW_PREFETCH_TIMEOUT_MS));
     expect(mocks.prefetchAgentSession).toHaveBeenCalledTimes(1);
   });

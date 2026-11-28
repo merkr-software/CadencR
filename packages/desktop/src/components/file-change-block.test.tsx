@@ -68,7 +68,7 @@ describe("renderFileChangeBlocks", () => {
     const headers = screen.getAllByTestId("inline-diff-header");
     await user.click(headers[0]);
 
-    const openDiffs = screen.getAllByTestId("diff-view");
+    const openDiffs = await screen.findAllByTestId("diff-view");
     expect(openDiffs).toHaveLength(1);
     expect(openDiffs[0]).toHaveAttribute("data-patch", expect.stringContaining("src/a.ts"));
 
@@ -76,12 +76,12 @@ describe("renderFileChangeBlocks", () => {
     expect(screen.queryAllByTestId("diff-view")).toHaveLength(0);
 
     await user.click(headers[1]);
-    const secondOpenDiffs = screen.getAllByTestId("diff-view");
+    const secondOpenDiffs = await screen.findAllByTestId("diff-view");
     expect(secondOpenDiffs).toHaveLength(1);
     expect(secondOpenDiffs[0]).toHaveAttribute("data-patch", expect.stringContaining("src/b.ts"));
 
     await user.click(headers[0]);
-    const bothOpenDiffs = screen.getAllByTestId("diff-view");
+    const bothOpenDiffs = await screen.findAllByTestId("diff-view");
     expect(bothOpenDiffs).toHaveLength(2);
     expect(bothOpenDiffs[0]).toHaveAttribute("data-patch", expect.stringContaining("src/a.ts"));
     expect(bothOpenDiffs[1]).toHaveAttribute("data-patch", expect.stringContaining("src/b.ts"));

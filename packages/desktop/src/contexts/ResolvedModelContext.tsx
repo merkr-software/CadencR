@@ -7,19 +7,21 @@ const ResolvedModelContext = createContext<ResolvedModelValue | null>(null);
 
 interface ResolvedModelProviderProps {
   featureId: number;
+  cwd?: string;
   children: ReactNode;
 }
 
 /**
- * Hosts a single `useResolvedModel(featureId)` call at the route
+ * Hosts a single `useResolvedModel(featureId, cwd)` call at the route
  * level so tab bodies can share the same settings/provider fetches on cold
  * open.
  */
 export function ResolvedModelProvider({
   featureId,
+  cwd,
   children,
 }: ResolvedModelProviderProps): ReactNode {
-  const value = useResolvedModel(featureId);
+  const value = useResolvedModel(featureId, cwd);
   return <ResolvedModelContext.Provider value={value}>{children}</ResolvedModelContext.Provider>;
 }
 

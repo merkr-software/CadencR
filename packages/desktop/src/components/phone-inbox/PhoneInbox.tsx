@@ -1,7 +1,9 @@
-import { useCallback, useEffect, type ReactElement } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
+import { useIsFetching } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { HistoryIcon, InboxIcon, Loader2Icon, LoaderIcon } from "lucide-react";
 import type { Feature } from "@/api/generated";
+import { useInFlightApiCount } from "@/api/in-flight";
 import { CenteredMessage, PhoneHomeFrame } from "@/components/PhoneHomeChrome";
 import { SidebarRowActionsProvider } from "@/components/SidebarRowActionsProvider";
 import { SidebarShowMoreButton } from "@/components/SidebarShowMore";
@@ -41,13 +43,18 @@ export function PhoneInbox(): ReactElement {
     [navigate, projectsById],
   );
   const openQuickReply = useOpenGateQuickReply();
-  usePrefetchConversationView(!inbox.projects.loading && !inbox.recent.loading);
+  const sectionsSettled =
+    !inbox.projects.loading &&
+    !inbox.recent.loading &&
+    !inbox.forMe.loading &&
+    !inbox.working.loading;
   return (
     <PhoneHomeFrame
       title={t("sidebar.unifiedAgentsSidebarLink.agents", "Agents")}
       menuBadge={false}
       actions={<NewConversation projects={inbox.projects.rows} variant="icon" />}
     >
+      <DeferredConversationPrefetch sectionsSettled={sectionsSettled} />
       <div
         data-phone-inbox
         className="h-full overflow-y-auto overscroll-contain px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]"
@@ -65,19 +72,51 @@ export function PhoneInbox(): ReactElement {
 export const CONVERSATION_VIEW_PREFETCH_TIMEOUT_MS = 2_000;
 
 /**
+ * Isolated leaf that subscribes to in-flight query/API counts only until the
+ * one-time idle prefetch runs, then unmounts its subscriber so background
+ * requests never re-render the inbox tree.
+ */
+function DeferredConversationPrefetch({
+  sectionsSettled,
+}: {
+  sectionsSettled: boolean;
+}): ReactElement | null {
+  const [done, setDone] = useState(false);
+  if (done) return null;
+  return (
+    <ConversationPrefetchWaiter sectionsSettled={sectionsSettled} onDone={() => setDone(true)} />
+  );
+}
+
+/**
  * The phone layout boots without the conversation view's chunk (the largest
  * one): fetched at boot, it would compete with pairing, the runtime config and
- * the inbox's own requests for the browser's six connections. It is fetched
- * at the first idle period once the cards are up, or as soon as a card is
- * pressed (`preloadPressedConversation`), whichever comes first.
+ * the inbox's own requests for the browser's six connections and cellular
+ * bandwidth. It is fetched at the first idle period once every initial inbox
+ * and API request has settled, or as soon as a card is pressed
+ * (`preloadPressedConversation`), whichever comes first.
  */
-function usePrefetchConversationView(cardsShown: boolean): void {
+function ConversationPrefetchWaiter({
+  sectionsSettled,
+  onDone,
+}: {
+  sectionsSettled: boolean;
+  onDone: () => void;
+}): null {
+  const isFetching = useIsFetching();
+  const inFlightApiCount = useInFlightApiCount();
+  const initialRequestsSettled = sectionsSettled && isFetching === 0 && inFlightApiCount === 0;
   useEffect(() => {
-    if (!cardsShown) return undefined;
-    return scheduleIdle(() => void prefetchAgentSession(), {
-      timeout: CONVERSATION_VIEW_PREFETCH_TIMEOUT_MS,
-    });
-  }, [cardsShown]);
+    if (!initialRequestsSettled) return undefined;
+    return scheduleIdle(
+      () => {
+        onDone();
+        void prefetchAgentSession();
+      },
+      { timeout: CONVERSATION_VIEW_PREFETCH_TIMEOUT_MS },
+    );
+  }, [initialRequestsSettled, onDone]);
+  return null;
 }
 
 interface ContentProps {

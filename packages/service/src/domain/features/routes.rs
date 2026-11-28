@@ -22,6 +22,13 @@ pub struct ListFeaturesParams {
     pub project_id: i64,
     #[serde(default)]
     pub include_archived: bool,
+    #[serde(default)]
+    pub archived_only: bool,
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct ArchivedFeatureCountParams {
+    pub project_id: i64,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -43,10 +50,24 @@ pub async fn list_features_handler(
     State(state): State<AppState>,
     Query(params): Query<ListFeaturesParams>,
 ) -> Result<Json<Vec<Feature>>, AppError> {
-    Ok(Json(
+    let rows = if params.archived_only {
+        service::list_archived_by_project(&state.read_pool, params.project_id).await?
+    } else {
         service::list_by_project(&state.read_pool, params.project_id, params.include_archived)
-            .await?,
-    ))
+            .await?
+    };
+    Ok(Json(rows))
+}
+
+#[utoipa::path(get, path = "/api/features/archived-count",
+    params(ArchivedFeatureCountParams),
+    responses((status = 200, body = ArchivedFeatureCount)))]
+pub async fn get_archived_feature_count_handler(
+    State(state): State<AppState>,
+    Query(params): Query<ArchivedFeatureCountParams>,
+) -> Result<Json<ArchivedFeatureCount>, AppError> {
+    let count = service::count_archived_by_project(&state.read_pool, params.project_id).await?;
+    Ok(Json(ArchivedFeatureCount { count }))
 }
 
 #[utoipa::path(post, path = "/api/features",
@@ -296,6 +317,10 @@ pub fn features_router() -> Router<AppState> {
             get(list_features_handler).post(create_feature_handler),
         )
         .route("/api/features/activity", get(list_feature_activity_handler))
+        .route(
+            "/api/features/archived-count",
+            get(get_archived_feature_count_handler),
+        )
         .route("/api/features/pinned", get(list_pinned_features_handler))
         .route(
             "/api/features/{id}",
