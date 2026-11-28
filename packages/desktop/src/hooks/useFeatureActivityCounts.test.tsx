@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SidebarContext } from "@/components/SidebarContext";
 import {
   clearDesktopBridgeOverrideForTests,
   desktopBridge,
@@ -7,17 +9,22 @@ import {
 } from "@/lib/desktop-bridge";
 
 const showBrowserError = vi.hoisted(() => vi.fn());
+const useListFeatureActivityMock = vi.hoisted(() =>
+  vi.fn((_params?: unknown, _options?: unknown) => ({ data: [], error: null })),
+);
 
 vi.mock("@/api/generated", () => ({
-  useListFeatureActivity: () => ({ data: [], error: null }),
+  useListFeatureActivity: useListFeatureActivityMock,
 }));
 vi.mock("@/components/browser/browser-errors", () => ({ showBrowserError }));
 
-const { useBrowserActivityBridge } = await import("./useFeatureActivityCounts");
+const { useBrowserActivityBridge, useFeatureActivityCounts } =
+  await import("./useFeatureActivityCounts");
 
 afterEach(() => {
   clearDesktopBridgeOverrideForTests();
   showBrowserError.mockReset();
+  useListFeatureActivityMock.mockClear();
 });
 
 describe("useBrowserActivityBridge", () => {
@@ -76,6 +83,34 @@ describe("useBrowserActivityBridge", () => {
     await act(async () => initial.reject(new Error("stale download hydration failed")));
 
     expect(showBrowserError).not.toHaveBeenCalled();
+  });
+});
+
+describe("useFeatureActivityCounts sidebar visibility gating", () => {
+  it("disables activity polling while the sidebar is collapsed and enables it when visible", () => {
+    let collapsed = true;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <SidebarContext.Provider value={{ collapsed, setCollapsed: vi.fn() }}>
+        {children}
+      </SidebarContext.Provider>
+    );
+
+    const { rerender } = renderHook(() => useFeatureActivityCounts(7), { wrapper });
+    expect(useListFeatureActivityMock).toHaveBeenLastCalledWith(
+      { project_id: 7, include_archived: true },
+      expect.objectContaining({
+        query: expect.objectContaining({ enabled: false }),
+      }),
+    );
+
+    collapsed = false;
+    rerender();
+    expect(useListFeatureActivityMock).toHaveBeenLastCalledWith(
+      { project_id: 7, include_archived: true },
+      expect.objectContaining({
+        query: expect.objectContaining({ enabled: true }),
+      }),
+    );
   });
 });
 

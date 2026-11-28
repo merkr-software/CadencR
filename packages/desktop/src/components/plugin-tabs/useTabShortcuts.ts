@@ -1,3 +1,4 @@
+import { type UiTranslator } from "@/lib/i18n/ui";
 import { useMemo } from "react";
 
 import type { TabShortcut } from "@/api/generated";
@@ -15,11 +16,13 @@ import type { PluginTabOwnShortcut } from "@/shared/plugin-tab-host";
 export function useResolvedTabShortcuts(
   shortcuts: readonly TabShortcut[],
   surface: "tab" | "editor" = "tab",
+  t?: UiTranslator,
 ): readonly ResolvedTabShortcut[] {
   const overrides = useShortcutOverridesStore((state) => state.overrides);
   return useMemo(
-    () => resolveTabShortcuts(shortcuts, appShortcutBindings(overrides, surface), PLATFORM_IS_MAC),
-    [shortcuts, overrides, surface],
+    () =>
+      resolveTabShortcuts(shortcuts, appShortcutBindings(overrides, surface, t), PLATFORM_IS_MAC),
+    [shortcuts, overrides, surface, t],
   );
 }
 

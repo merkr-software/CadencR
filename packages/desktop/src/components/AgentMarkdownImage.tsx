@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 /**
  * Images an agent posts in chat by local path — typically a QA screenshot,
  * `![after](/tmp/qa/after.png)`. Every local source loads through the service
@@ -9,6 +10,7 @@ import {
   useCallback,
   useContext,
   useId,
+  useMemo,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -21,6 +23,7 @@ import {
   ProxiedMarkdownImage,
   type MarkdownImageProps,
 } from "@/components/markdown-image";
+import { inlineImageSizeKey } from "@/components/markdown-image-size";
 import { useInsideMarkdownLink } from "@/components/markdown/markdown-link";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
@@ -68,6 +71,13 @@ function imageFileName(src: string): string | undefined {
   }
 }
 
+/**
+ * Images whose size is not remembered: Chromium reports a fallback natural
+ * size (fitted in 300×150) for an SVG that declares none, which pinned as its
+ * box would shrink a diagram that fills the line.
+ */
+const SVG_TYPE = "image/svg+xml";
+
 function dataUrlMediaType(src: string): string | undefined {
   return /^data:([^;,]+)/i.exec(src)?.[1];
 }
@@ -94,14 +104,19 @@ function DirectAgentImage(props: MarkdownImageProps & { src: string }): ReactEle
         {
           id: `agent-direct-image:${id}`,
           src: props.src,
-          alt: props.alt || "image",
+          alt: props.alt ?? "",
           mediaType: dataUrlMediaType(props.src),
         },
       ],
       0,
     );
   }, [id, props.alt, props.src]);
-  return <DecodedMarkdownImage key={props.src} {...props} onExpand={onExpand} />;
+  // An inline source is its own identity; its size is kept for the session only.
+  const sizeKey = useMemo(
+    () => (dataUrlMediaType(props.src) === SVG_TYPE ? undefined : inlineImageSizeKey(props.src)),
+    [props.src],
+  );
+  return <DecodedMarkdownImage key={props.src} {...props} onExpand={onExpand} sizeKey={sizeKey} />;
 }
 
 function LocalAgentImage({
@@ -113,6 +128,7 @@ function LocalAgentImage({
   src: string;
   insideLink: boolean;
 }): ReactElement {
+  const { t } = useUiTranslation();
   const query = useQuery({
     queryKey: agentImageBlobQueryKey(featureId, props.src),
     queryFn: ({ signal }) => agentImageBlob(featureId, props.src, signal),
@@ -132,8 +148,16 @@ function LocalAgentImage({
   });
   const url = useObjectUrl(query.data);
   const errorMessage = query.error
-    ? apiErrorMessage(query.error, "Could not load this image")
+    ? apiErrorMessage(
+        query.error,
+        t(
+          "conversation.stream.agentMarkdownImage.couldNotLoadThisImage",
+          "Could not load this image",
+        ),
+      )
     : null;
+  // Names this image for the lightbox and for its remembered size.
+  const imageKey = `agent-image:${featureId}:${props.src}`;
   const onExpand = useCallback(() => {
     const blob = query.data;
     if (!blob) return;
@@ -141,17 +165,17 @@ function LocalAgentImage({
     openImageLightbox(
       [
         {
-          id: `agent-image:${featureId}:${props.src}`,
+          id: imageKey,
           src: null,
           blob,
-          alt: props.alt || fileName || "image",
+          alt: props.alt || fileName || "",
           fileName,
           mediaType: blob.type || undefined,
         },
       ],
       0,
     );
-  }, [featureId, props.alt, props.src, query.data]);
+  }, [imageKey, props.alt, props.src, query.data]);
 
   return (
     <ProxiedMarkdownImage
@@ -159,6 +183,7 @@ function LocalAgentImage({
       url={url}
       errorMessage={errorMessage}
       onExpand={insideLink ? undefined : onExpand}
+      sizeKey={isSvgFile(props.src) ? undefined : imageKey}
     />
   );
 }

@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,6 +13,7 @@ import { EDITOR_VIM_MODE_LEVEL_KEY } from "@/lib/vim-mode-level";
 import { SettingsSwitchRow } from "./SettingsSwitchRow";
 
 export function VimMotionsSetting() {
+  const { t } = useUiTranslation();
   const client = useQueryClient();
   const backend = useGetWorkspaceSetting(EDITOR_BACKEND_KEY);
   const vim = useGetWorkspaceSetting(EDITOR_VIM_MODE_LEVEL_KEY);
@@ -40,7 +42,7 @@ export function VimMotionsSetting() {
   const loading = backend.isLoading || vim.isLoading;
   return (
     <SettingsSwitchRow
-      label="Vim motions"
+      label={t("workspace.editor.editorPage.vimMotion", "Vim motions")}
       description={
         backend.isError || vim.isError
           ? "Editor settings could not be loaded."
@@ -48,7 +50,10 @@ export function VimMotionsSetting() {
             ? "Loading Vim motions…"
             : saving
               ? "Saving Vim motions…"
-              : "Use modal editing in CodeMirror, independently of the selected editor."
+              : t(
+                  "workspace.editor.editorPage.vimMotionDescription",
+                  "Use modal editing in CodeMirror, independently of the selected editor.",
+                )
       }
       checked={vim.data?.value === "1"}
       disabled={saving || loading || backend.isError || vim.isError}

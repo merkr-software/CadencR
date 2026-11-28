@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -204,19 +207,22 @@ test("production and local Electron bundles retain explicit app-only resources",
   }
 });
 
-test("independent official plugin tag namespaces do not trigger desktop releases", () => {
+test("independent official plugin tag namespaces do not trigger desktop releases", async () => {
   const desktopTags = yaml(".github/workflows/desktop-release.yml").on.push.tags;
   assert.deepEqual(desktopTags, ["v*"]);
+  const themes = json("plugins/themes/readiness.json").themes;
   const tags = [
     ...providers.map(
       (manifest) => `plugins/provider-${providerTagId(manifest)}/v${manifest.version}`,
     ),
-    ...["graphite", "ember", "fjord"].map((name) => `plugins/theme-${name}/v0.1.0`),
+    ...themes.map((theme) => `plugins/theme-${theme.id}/v${theme.version}`),
   ];
-  for (const tag of tags) {
-    assert.equal(tag.startsWith("v"), false);
-    assert.equal(spawnSync("git", ["check-ref-format", `refs/tags/${tag}`]).status, 0);
-  }
+  await Promise.all(
+    tags.map(async (tag) => {
+      assert.equal(tag.startsWith("v"), false);
+      await execFileAsync("git", ["check-ref-format", `refs/tags/${tag}`]);
+    }),
+  );
   assert.equal(`v${json("packages/desktop/package.json").version}`.startsWith("v"), true);
 });
 

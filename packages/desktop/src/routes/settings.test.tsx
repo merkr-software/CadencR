@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@/test-utils";
 import React from "react";
+import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { FORGE_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
 import { SETTINGS_PAGES } from "@/components/settings/settings-catalog";
 import {
@@ -22,12 +23,14 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: (_path: string) => (opts: { component: unknown }) => ({
+  // The page is the lazy half of the route (`settings.lazy.tsx`).
+  createLazyFileRoute: (_path: string) => (opts: { component: unknown }) => ({
     options: opts,
     useSearch: mocks.mockUseSearch,
     useParams: vi.fn(() => ({})),
   }),
   useNavigate: () => vi.fn(),
+  useRouter: () => ({ history: { location: { state: { __TSR_index: 0 } }, go: vi.fn() } }),
   useSearch: (options?: { select?: (search: Record<string, unknown>) => unknown }) => {
     const search: Record<string, unknown> = mocks.mockUseSearch();
     return options?.select ? options.select(search) : search;
@@ -62,13 +65,17 @@ vi.mock("../components/ModelSelector", () => ({
   ),
 }));
 
-import { Route } from "./settings";
+import { Route } from "./settings.lazy";
 
 function SettingsPage() {
   const Component = (Route as unknown as { options: { component: React.ComponentType } }).options
     ?.component;
   if (!Component) return null;
-  return <Component />;
+  return (
+    <LanguageProvider>
+      <Component />
+    </LanguageProvider>
+  );
 }
 
 describe("SettingsPage route", () => {

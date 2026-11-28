@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test-utils";
+import { act, fireEvent, render, screen } from "@/test-utils";
 import { pluginTabSummary } from "@/components/plugin-tabs/plugin-tab-fixtures";
-import { useEditorNavigationStore } from "@/lib/editors/editor-navigation-store";
+import { setEditorFallback, useEditorNavigationStore } from "@/lib/editors/editor-navigation-store";
+import { useEditorStore } from "@/stores/editor-store";
 import { SelectedEditorSurface } from "./SelectedEditorSurface";
 vi.mock("./neovim/NeovimPane", () => ({
   default: ({ featureId }: { featureId: number }) => (
@@ -30,7 +31,10 @@ const props = {
   visible: true,
   children: <div data-testid="codemirror" />,
 };
-beforeEach(() => useEditorNavigationStore.setState({ fallbacks: {} }));
+beforeEach(() => {
+  useEditorNavigationStore.setState({ fallbacks: {} });
+  useEditorStore.setState({ features: {} });
+});
 describe("selected editor surface", () => {
   it("keeps CodeMirror as the standard editor", () => {
     render(<SelectedEditorSurface {...props} target={{ kind: "codemirror", id: "codemirror" }} />);
@@ -51,6 +55,46 @@ describe("selected editor surface", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Unavailable on mobile");
     expect(screen.queryByRole("button", { name: "Retry editor" })).not.toBeInTheDocument();
     expect(screen.getByTestId("codemirror")).toBeInTheDocument();
+  });
+  it("keeps the fallback mounted until edits in every split and untitled buffers are handled", () => {
+    const { featureId } = props;
+    const editor = useEditorStore.getState();
+    editor.initFeature(featureId);
+    editor.splitEditorPane(featureId, "main", "horizontal");
+    const split = useEditorStore.getState().features[featureId].activePaneId;
+    editor.openFile(featureId, split, "dirty.txt");
+    editor.setDirty(featureId, split, "dirty.txt", true);
+    editor.setActivePane(featureId, "main");
+    const fallback = { backendId: "plugin:example", reason: "The editor stopped." };
+    setEditorFallback(featureId, fallback.backendId, fallback.reason);
+    render(
+      <SelectedEditorSurface
+        {...props}
+        target={{ kind: "codemirror", id: fallback.backendId, reason: fallback.reason }}
+      />,
+    );
+    const codeMirror = screen.getByTestId("codemirror");
+    const retry = screen.getByRole("button", { name: "Retry editor" });
+    expect(retry).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Save or close unsaved files before retrying.",
+    );
+
+    fireEvent.click(retry);
+    expect(useEditorNavigationStore.getState().fallbacks[featureId]).toEqual(fallback);
+    expect(screen.getByTestId("codemirror")).toBe(codeMirror);
+
+    let untitled = "";
+    act(() => {
+      editor.setDirty(featureId, split, "dirty.txt", false);
+      untitled = editor.openUntitledBuffer(featureId, "main");
+      editor.setDirty(featureId, "main", untitled, false);
+    });
+    expect(retry).toBeDisabled();
+    act(() => editor.closeTab(featureId, "main", untitled));
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    expect(useEditorNavigationStore.getState().fallbacks[featureId]).toBeUndefined();
   });
   it("mounts a plugin with actual visibility rather than focus", () => {
     const plugin = pluginTabSummary({ editor: { label: "Editor", open_method: "files.open" } });

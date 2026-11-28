@@ -1,3 +1,4 @@
+import { translateUi } from "@/lib/i18n/ui";
 import type { PluginTabSummary } from "@/api/generated";
 import { backendUnavailableHere } from "@/components/plugin-tabs/plugin-tab-access";
 
@@ -43,6 +44,13 @@ export function resolveEditorTarget({
   if (id === "codemirror") return { kind: "codemirror", id };
   if (id !== "neovim" && !id.startsWith("plugin:"))
     return fallback("The selected editor is unknown. Showing CodeMirror.");
+  if (mobile && id === "neovim")
+    return fallback(
+      translateUi(
+        "workspace.editor.neovimMobileFallback.fullNeovimIsNotAvailableOnMobile",
+        "Full Neovim is not available on mobile — showing the standard editor instead.",
+      ),
+    );
   if (mobile) return fallback("The selected editor is unavailable on mobile. Showing CodeMirror.");
   // The built-in Neovim editor runs in non-mobile browsers too; only plugin
   // surfaces require the desktop shell.

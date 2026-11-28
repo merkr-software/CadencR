@@ -1,3 +1,5 @@
+import { translateUi } from "../../../src/shared/ui-i18n";
+import type { PluginTabReloadFailure } from "../../../src/shared/plugin-tab-host";
 import type { BrowserWindow } from "electron";
 
 import {
@@ -134,8 +136,9 @@ export class PluginSurfaceManager {
     if (!visible) this.enforceLimit();
   }
 
-  reload(instanceId: string): void {
-    const instance = this.require(instanceId);
+  reload(instanceId: string): PluginTabReloadFailure | void {
+    const instance = this.instances.get(instanceId);
+    if (!instance) return { kind: "unknown-instance", instanceId };
     if (instance.guest) {
       instance.guest.webContents.reload();
       return;
@@ -369,12 +372,23 @@ export class PluginSurfaceManager {
 
   private require(instanceId: string): PluginTabInstance {
     const instance = this.instances.get(instanceId);
-    if (!instance) throw new Error(`Unknown custom tab instance: ${instanceId}`);
+    if (!instance)
+      throw new Error(
+        translateUi("customTabs.native.unknownInstance", "Unknown custom tab instance: {{id}}", {
+          id: instanceId,
+        }),
+      );
     return instance;
   }
 
   private requireGuest(instance: PluginTabInstance): PluginTabGuest {
-    if (!instance.guest) throw new Error("This custom tab is not running; reload it first.");
+    if (!instance.guest)
+      throw new Error(
+        translateUi(
+          "customTabs.native.tabNotRunning",
+          "This custom tab is not running; reload it first.",
+        ),
+      );
     return instance.guest;
   }
 }

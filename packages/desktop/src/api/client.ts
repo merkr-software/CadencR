@@ -4,12 +4,16 @@ import Axios, {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from "axios";
+import type { RuntimeConfig } from "@/lib/desktop-bridge-types";
+import type { ConnectionReason } from "@/lib/connection-reason";
+import { LANGUAGE_SETTING } from "@/lib/i18n/languages";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { developmentApiBaseUrl } from "./runtime-origin";
 import { clearDeviceToken, isBrowserRemote, readDeviceToken } from "@/lib/remote/device-token";
 import {
   agentExtensionOperationTimeout,
   archiveOperationTimeout,
+  autoNameOperationTimeout,
   isNoTimeoutPath,
   managedProviderOperationTimeout,
   neovimOperationTimeout,
@@ -22,15 +26,12 @@ import {
   STRICT_MODE_STABLE_RESULT_TTL_MS,
   strictModeStableReadRequestKey,
 } from "./stable-read-requests";
+import { trackInFlightApiRequest } from "./in-flight";
 export { managedProviderOperationTimeout, publicationOperationTimeout } from "./operation-timeouts";
 export {
   __resetStableReadRequestsForTests,
   strictModeStableReadRequestKey,
 } from "./stable-read-requests";
-
-export interface RuntimeConfig {
-  baseUrl: string;
-}
 
 let runtimeConfig: RuntimeConfig | null = null;
 let runtimeConfigPromise: Promise<RuntimeConfig> | null = null;
@@ -53,7 +54,7 @@ async function loadRuntimeConfig(): Promise<RuntimeConfig> {
   try {
     const result = await desktopBridge.runtimeConfig();
     if (result && typeof result.baseUrl === "string") {
-      return { baseUrl: result.baseUrl };
+      return { baseUrl: result.baseUrl, preferredLanguages: result.preferredLanguages };
     }
   } catch (err) {
     console.warn("[runtime-config] desktop runtime config unavailable:", err);
@@ -97,6 +98,17 @@ export function __resetRuntimeConfigForTests(): void {
 }
 
 const axiosInstance = Axios.create({ timeout: 30000 });
+const AUTH_HEADER = "X-Cadencr-Token";
+
+/** Run an Axios request while keeping the global in-flight counter balanced even on non-Axios throws. */
+async function sendAxios<T>(config: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+  const finish = trackInFlightApiRequest();
+  try {
+    return await axiosInstance<T>(config);
+  } finally {
+    finish();
+  }
+}
 
 // `main.tsx` awaits preload before mounting, so sync accessors are always
 // populated by the time a request fires.
@@ -106,20 +118,24 @@ axiosInstance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   }
   const token = getAuthTokenSync();
   if (token) {
-    config.headers.set("X-Cadencr-Token", token);
+    config.headers.set(AUTH_HEADER, token);
   }
   return config;
 });
 
 // In a remote browser, a 401 means the paired device token is no longer valid
 // (revoked on the host, or expired). Drop it so we stop presenting a dead
-// credential — the user can re-pair with a fresh code. Harmless on loopback,
-// where the launch token never 401s mid-session.
+// credential — the user can re-pair with a fresh code. Only the token the
+// request carried is dropped: a request sent before pairing (without a token,
+// or with a revoked one) that fails after it must not erase the token pairing
+// just saved, or the page reloads onto the pairing screen again. Harmless on
+// loopback, where the launch token never 401s mid-session.
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     if (error.response?.status === 401 && isBrowserRemote()) {
-      clearDeviceToken();
+      const sent = error.config?.headers?.get(AUTH_HEADER);
+      if (typeof sent === "string" && sent === readDeviceToken()) clearDeviceToken();
     }
     await decodeBlobErrorBody(error);
     return Promise.reject(error);
@@ -171,6 +187,7 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
       neovimOperationTimeout(config) ??
       agentExtensionOperationTimeout(config) ??
       archiveOperationTimeout(config) ??
+      autoNameOperationTimeout(config) ??
       projectUpdateOperationTimeout(config);
     finalConfig =
       operationTimeout === undefined ? config : { ...config, timeout: operationTimeout };
@@ -181,13 +198,14 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
   if (isWorkspaceSettingsWrite(finalConfig)) {
     invalidateWorkspaceSettingsBulk();
     try {
-      return (await axiosInstance(finalConfig)).data as T;
+      return (await sendAxios<T>(finalConfig)).data;
     } finally {
       invalidateWorkspaceSettingsBulk();
     }
   }
   const workspaceSettingKey = workspaceSingleSettingKey(finalConfig);
-  if (workspaceSettingKey) {
+  // The single language read also resolves the one-time upgrade invitation.
+  if (workspaceSettingKey && workspaceSettingKey !== LANGUAGE_SETTING) {
     const cachedSetting = await workspaceSettingFromBulkRequest(workspaceSettingKey);
     if (cachedSetting !== undefined) return cachedSetting as T;
   }
@@ -200,14 +218,14 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
     return executeStableReadRequest<T>(
       dedupeKey,
       finalConfig,
-      (requestConfig) => axiosInstance(requestConfig).then((response) => response.data as T),
+      (requestConfig) => sendAxios<T>(requestConfig).then((response) => response.data),
       {
         graceMs: isDev ? STRICT_MODE_ABORT_GRACE_MS : 0,
         resultTtlMs: isDev ? STRICT_MODE_STABLE_RESULT_TTL_MS : 0,
       },
     );
   }
-  const response = await axiosInstance(finalConfig);
+  const response = await sendAxios<T>(finalConfig);
   return response.data;
 }
 
@@ -217,7 +235,7 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
  * `customInstance`'s caching or dedupe applies to these.
  */
 export function customInstanceResponse<T>(config: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-  return axiosInstance<T>({ ...config, method: "GET" });
+  return sendAxios<T>({ ...config, method: "GET" });
 }
 
 function isWorkspaceSettingsWrite(config: Pick<AxiosRequestConfig, "method" | "url">): boolean {
@@ -230,14 +248,19 @@ function isWorkspaceSettingsBulkGet(config: Pick<AxiosRequestConfig, "method" | 
   return method === "GET" && config.url === WORKSPACE_SETTINGS_PATH;
 }
 
+/** Extract the decoded setting key from `/api/workspace/settings/<key>`, or null for any other URL. */
+export function parseWorkspaceSingleSettingUrl(url: string): string | null {
+  if (!url.startsWith(WORKSPACE_SETTINGS_SINGLE_PREFIX)) return null;
+  const key = url.slice(WORKSPACE_SETTINGS_SINGLE_PREFIX.length);
+  return key.length > 0 && !key.includes("/") ? decodeURIComponent(key) : null;
+}
+
 function workspaceSingleSettingKey(
   config: Pick<AxiosRequestConfig, "method" | "url">,
 ): string | null {
   const method = config.method?.toUpperCase() ?? "GET";
   if (method !== "GET" || typeof config.url !== "string") return null;
-  if (!config.url.startsWith(WORKSPACE_SETTINGS_SINGLE_PREFIX)) return null;
-  const key = config.url.slice(WORKSPACE_SETTINGS_SINGLE_PREFIX.length);
-  return key.length > 0 && !key.includes("/") ? decodeURIComponent(key) : null;
+  return parseWorkspaceSingleSettingUrl(config.url);
 }
 
 async function workspaceSettingFromBulkRequest(
@@ -252,7 +275,7 @@ async function workspaceSettingFromBulkRequest(
 async function fetchWorkspaceSettingsBulk(config: AxiosRequestConfig): Promise<unknown> {
   if (workspaceSettingsBulkRequest) return workspaceSettingsBulkRequest;
   const generation = workspaceSettingsGeneration;
-  const request = axiosInstance(config).then((response) => response.data as unknown);
+  const request = sendAxios<unknown>(config).then((response) => response.data);
   workspaceSettingsBulkRequest = request;
   try {
     const result = await request;
@@ -304,7 +327,7 @@ function isWorkspaceSettingEntryArray(value: unknown): value is WorkspaceSetting
  * should flip the indicator within a few seconds, not half a minute.
  */
 export async function pingHealth(): Promise<
-  { ok: true } | { ok: false; reason: string; retryAfterMs?: number }
+  { ok: true } | { ok: false; reason: ConnectionReason; retryAfterMs?: number }
 > {
   try {
     await axiosInstance.get("/api/health", { timeout: 5000 });
@@ -312,27 +335,28 @@ export async function pingHealth(): Promise<
   } catch (err) {
     const axiosErr = err as AxiosError;
     if (axiosErr.code === "ECONNABORTED") {
-      return { ok: false, reason: "Backend not responding (timed out)" };
+      return { ok: false, reason: { kind: "backendTimedOut" } };
     }
     if (axiosErr.code === "ERR_NETWORK") {
-      return { ok: false, reason: "Backend unreachable" };
+      return { ok: false, reason: { kind: "backendUnreachable" } };
     }
     if (axiosErr.response) {
       // A 429 means the per-IP rate limit tripped (remote access). Surface the
       // Retry-After so reconnect logic can back off instead of hammering it.
-      if (axiosErr.response.status === 429) {
+      const { status, statusText, headers } = axiosErr.response;
+      if (status === 429) {
         return {
           ok: false,
-          reason: "Backend rate limit reached; backing off",
-          retryAfterMs: parseRetryAfterMs(axiosErr.response.headers),
+          reason: { kind: "backendRateLimited" },
+          retryAfterMs: parseRetryAfterMs(headers),
         };
       }
       return {
         ok: false,
-        reason: `Backend returned ${axiosErr.response.status} ${axiosErr.response.statusText}`,
+        reason: { kind: "httpError", status, statusText },
       };
     }
-    return { ok: false, reason: axiosErr.message ?? "Backend unreachable" };
+    return { ok: false, reason: axiosErr.message ?? { kind: "backendUnreachable" } };
   }
 }
 

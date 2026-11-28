@@ -1,3 +1,4 @@
+import { translateUi } from "@/lib/i18n/ui";
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -39,7 +40,9 @@ export function useEditorFileNavigator() {
   return useCallback(
     (featureId: number, params: EditorOpenFileParams, options: NavigationOptions = {}) => {
       const path = params.path;
-      const pending = toast.loading(`Opening ${path}…`);
+      const pending = toast.loading(
+        translateUi("workspace.editor.openEditorFile.opening", "Opening {{path}}…", { path }),
+      );
       const show = options.reveal ?? (() => activateBuiltinFeatureTab(featureId, "editor"));
       const fallback = (file: EditorOpenFileParams): void => {
         const editor = useEditorStore.getState();
@@ -99,7 +102,12 @@ export function useEditorFileNavigator() {
             failed: (reason) => setEditorFallback(featureId, targetId, reason),
           });
         } catch (error: unknown) {
-          toast.error(apiErrorMessage(error, "The file could not be opened"));
+          toast.error(
+            apiErrorMessage(
+              error,
+              translateUi("workspace.editor.openEditorFile.cannotOpen", "Cannot open file"),
+            ),
+          );
         } finally {
           toast.dismiss(pending);
         }

@@ -18,6 +18,20 @@ pub async fn list_by_project(
     repository::list_by_project(pool, project_id, include_archived).await
 }
 
+pub async fn list_archived_by_project(
+    pool: &SqlitePool,
+    project_id: i64,
+) -> Result<Vec<Feature>, AppError> {
+    repository::list_archived_by_project(pool, project_id).await
+}
+
+pub async fn count_archived_by_project(
+    pool: &SqlitePool,
+    project_id: i64,
+) -> Result<i64, AppError> {
+    repository::count_archived_by_project(pool, project_id).await
+}
+
 pub async fn list_pinned(pool: &SqlitePool) -> Result<Vec<Feature>, AppError> {
     repository::list_pinned(pool).await
 }
@@ -62,22 +76,27 @@ pub async fn list_activity(
     terminal_counts: HashMap<i64, i64>,
     custom_action_counts: HashMap<i64, i64>,
 ) -> Result<Vec<FeatureActivity>, AppError> {
-    let feature_ids = repository::list_ids_by_project(pool, project_id, include_archived).await?;
+    let mut totals: HashMap<i64, i64> = HashMap::new();
+    for (feature_id, count) in terminal_counts.into_iter().chain(custom_action_counts) {
+        if count > 0 {
+            *totals.entry(feature_id).or_insert(0) += count;
+        }
+    }
+    if totals.is_empty() {
+        return Ok(Vec::new());
+    }
+    let candidate_ids: Vec<i64> = totals.keys().copied().collect();
+    let feature_ids =
+        repository::filter_ids_by_project(pool, project_id, include_archived, &candidate_ids)
+            .await?;
     Ok(feature_ids
         .into_iter()
-        .map(|feature_id| {
-            let foreground_terminal_count = terminal_counts
-                .get(&feature_id)
-                .copied()
-                .unwrap_or_default();
-            let background_custom_action_count = custom_action_counts
-                .get(&feature_id)
-                .copied()
-                .unwrap_or_default();
-            FeatureActivity {
+        .filter_map(|feature_id| {
+            let shell_count = totals.get(&feature_id).copied().unwrap_or_default();
+            (shell_count > 0).then_some(FeatureActivity {
                 feature_id,
-                shell_count: foreground_terminal_count + background_custom_action_count,
-            }
+                shell_count,
+            })
         })
         .collect())
 }
@@ -240,7 +259,7 @@ pub async fn resolve_working_dir(
     )
     .await?;
     Ok(WorkingDirResponse {
-        path: Some(dir.cwd),
+        path: Some(dir.cwd()?.to_owned()),
     })
 }
 
@@ -254,11 +273,12 @@ pub async fn delete_feature(
 }
 
 /// Resolve the working directory for a feature without requiring the caller to
-/// know the `project_id`: its live worktree, else the project root.
+/// know the `project_id`: its recorded checkout or its project directory.
 pub async fn get_feature_cwd(pool: &SqlitePool, feature_id: i64) -> Result<String, AppError> {
     crate::domain::git::feature_dir::resolve_feature_dir(pool, feature_id)
         .await?
-        .map(|dir| dir.cwd)
+        .map(|dir| dir.cwd().map(str::to_owned))
+        .transpose()?
         .ok_or_else(|| AppError::NotFound(format!("feature {feature_id} not found")))
 }
 
@@ -322,5 +342,47 @@ mod tests {
             .unwrap();
         assert_eq!(first.shell_count, 1);
         assert_eq!(second.shell_count, 2);
+    }
+
+    #[tokio::test]
+    async fn list_activity_omits_zero_count_rows_and_keeps_archived_with_shells() {
+        let (pool, project_id, active_id, idle_id) = pool_with_features().await;
+        let archived_id: i64 = sqlx::query_scalar(
+            "INSERT INTO features (project_id, title, status) VALUES (?, 'arch', 'archived') RETURNING id",
+        )
+        .bind(project_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+        let empty = list_activity(&pool, project_id, true, HashMap::new(), HashMap::new())
+            .await
+            .unwrap();
+        assert!(empty.is_empty());
+
+        let terminal_counts = [(active_id, 1), (idle_id, 0), (archived_id, 3)]
+            .into_iter()
+            .collect();
+        let with_archived = list_activity(&pool, project_id, true, terminal_counts, HashMap::new())
+            .await
+            .unwrap();
+        let mut by_id: Vec<(i64, i64)> = with_archived
+            .into_iter()
+            .map(|a| (a.feature_id, a.shell_count))
+            .collect();
+        by_id.sort_unstable();
+        assert_eq!(by_id, vec![(active_id, 1), (archived_id, 3)]);
+
+        let active_only = list_activity(
+            &pool,
+            project_id,
+            false,
+            [(active_id, 1), (archived_id, 3)].into_iter().collect(),
+            HashMap::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(active_only.len(), 1);
+        assert_eq!(active_only[0].feature_id, active_id);
     }
 }

@@ -101,7 +101,7 @@ export const UnifiedAgentCard = memo(function UnifiedAgentCard({
       className={baseClass}
     >
       <AgentCardAttentionMark featureId={entry.feature.id} />
-      <ResolvedModelProvider featureId={entry.feature.id}>
+      <ResolvedModelProvider featureId={entry.feature.id} cwd={entry.project.path}>
         <WebSocketSessionFeatureBlock
           sessionId={wsSessionIdFromFeature(entry.feature.id)}
           cwd={entry.project.path}

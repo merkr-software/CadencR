@@ -1,3 +1,4 @@
+import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -13,13 +14,16 @@ import {
 import { useEditorFileNavigator } from "@/hooks/useOpenEditorFile";
 import { useAddProjectAtPath } from "@/hooks/useAddProjectAtPath";
 import { SETTINGS_ANCHORS } from "@/components/settings/settings-anchor-ids";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, toastError } from "@/lib/api-errors";
+import { navigateToConversation } from "@/lib/conversation-route";
 import { installCliCommand } from "@/lib/cli/cli-install";
 import { DEFAULT_WORKTREE_MODE_KEY, type DefaultWorktreeMode } from "@/lib/default-worktree-mode";
 import { desktopBridge } from "@/lib/desktop-bridge";
+import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { invalidateByUrlPrefix } from "@/lib/queryClient";
 import { requestConversationFind } from "@/stores/conversation-find-request-store";
 import { activateFeatureTab } from "@/stores/feature-layout-store";
+import { lookupFeature } from "@/stores/session-status-handlers";
 
 /** How a new conversation gets its working copy. */
 export type WorktreePick = { mode: "new" } | { mode: "skip" } | { mode: "reuse"; branch: string };
@@ -51,34 +55,70 @@ function useOpenFile(): PaletteOperations["openFile"] {
   return useCallback((featureId, path) => navigate(featureId, { path }), [navigate]);
 }
 
+function usePaletteFeatureMutations(refresh: (projectId?: number) => void) {
+  const refreshFeature = (_data: unknown, variables: { id: number }) =>
+    refresh(lookupFeature(variables.id)?.project_id);
+  const { mutate: updatePinned } = useUpdateFeaturePinned({
+    mutation: {
+      onSuccess: refreshFeature,
+      onError: (error) =>
+        toast.error(
+          apiErrorMessage(
+            error,
+            translateUi("palette.operations.pinError", "Couldn't update the pin"),
+          ),
+        ),
+    },
+  });
+  const { mutate: updateStatus } = useUpdateFeatureStatus({
+    mutation: {
+      onSuccess: refreshFeature,
+      onError: (error) =>
+        toast.error(
+          apiErrorMessage(
+            error,
+            translateUi("palette.operations.restoreError", "Couldn't restore the conversation"),
+          ),
+        ),
+    },
+  });
+  return { updatePinned, updateStatus };
+}
+
+function useAddProject(): PaletteOperations["addProject"] {
+  const addProjectAtPath = useAddProjectAtPath();
+  return useCallback(async () => {
+    try {
+      const folder = await desktopBridge.pickDirectory();
+      if (!folder) return;
+      await addProjectAtPath(folder);
+      toast.success(translateUi("palette.operations.projectAdded", "Project added"));
+    } catch (error) {
+      toastError(error, translateUi("project.tree.addFailed", "Couldn't add the project"));
+    }
+  }, [addProjectAtPath]);
+}
+
 /** What the palette does to the app; every failure ends in a toast. */
 export function usePaletteOperations(_activeFeatureId: number | null): PaletteOperations {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const refresh = useCallback(() => {
-    void invalidateByUrlPrefix(queryClient, "/api/features");
-    void invalidateByUrlPrefix(queryClient, "/api/search");
-  }, [queryClient]);
+  const refresh = useCallback(
+    (projectId?: number) => {
+      void invalidateFeatureLists(queryClient, projectId);
+      void invalidateByUrlPrefix(queryClient, "/api/search");
+    },
+    [queryClient],
+  );
   const { mutateAsync: createFeature } = useCreateFeature();
-  const addProjectAtPath = useAddProjectAtPath();
+  const addProject = useAddProject();
   const { mutateAsync: setProjectSetting } = useSetProjectSetting();
-  const onWriteError = (fallback: string) => (error: unknown) =>
-    toast.error(apiErrorMessage(error, fallback));
-  const { mutate: updatePinned } = useUpdateFeaturePinned({
-    mutation: { onSuccess: refresh, onError: onWriteError("Couldn't update the pin") },
-  });
-  const { mutate: updateStatus } = useUpdateFeatureStatus({
-    mutation: { onSuccess: refresh, onError: onWriteError("Couldn't restore the conversation") },
-  });
+  const { updatePinned, updateStatus } = usePaletteFeatureMutations(refresh);
   const openFile = useOpenFile();
 
   const openConversation = useCallback(
-    (projectId: number, featureId: number) => {
-      void navigate({
-        to: "/projects/$projectId/features/$featureId",
-        params: { projectId: String(projectId), featureId: String(featureId) },
-      });
-    },
+    (projectId: number, featureId: number) =>
+      navigateToConversation(navigate, projectId, featureId),
     [navigate],
   );
 
@@ -87,7 +127,9 @@ export function usePaletteOperations(_activeFeatureId: number | null): PaletteOp
       const data: CreateFeatureRequest = { project_id: projectId, type: "ws-session" };
       if (worktree) data.worktree_mode = worktree.mode;
       if (worktree?.mode === "reuse") data.reuse_branch = worktree.branch;
-      const toastId = toast.loading("Creating conversation…");
+      const toastId = toast.loading(
+        translateUi("palette.operations.creating", "Creating conversation…"),
+      );
       try {
         if (worktree && worktree.mode !== "reuse" && worktree.mode !== projectDefault) {
           await setProjectSetting({
@@ -96,26 +138,21 @@ export function usePaletteOperations(_activeFeatureId: number | null): PaletteOp
           });
         }
         const created = await createFeature({ data });
-        refresh();
-        openConversation(projectId, created.id);
+        refresh(projectId);
+        navigateToConversation(navigate, projectId, created.id, { featureKnown: true });
         toast.dismiss(toastId);
       } catch (error) {
-        toast.error(apiErrorMessage(error, "Couldn't create the conversation"), { id: toastId });
+        toast.error(
+          apiErrorMessage(
+            error,
+            translateUi("palette.operations.createError", "Couldn't create the conversation"),
+          ),
+          { id: toastId },
+        );
       }
     },
-    [createFeature, openConversation, refresh, setProjectSetting],
+    [createFeature, navigate, refresh, setProjectSetting],
   );
-
-  const addProject = useCallback(async () => {
-    try {
-      const folder = await desktopBridge.pickDirectory();
-      if (!folder) return;
-      await addProjectAtPath(folder);
-      toast.success("Project added");
-    } catch (error) {
-      toast.error(apiErrorMessage(error, "Couldn't add the project"));
-    }
-  }, [addProjectAtPath]);
 
   const installCli = useCallback(
     () =>

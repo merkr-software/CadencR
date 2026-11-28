@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -56,6 +57,7 @@ function useEditorBackendWriter(setValue: SettingWriter["setValue"]) {
 }
 
 export function EditorBackendSetting() {
+  const { t } = useUiTranslation();
   const setting = useSetting(EDITOR_BACKEND_KEY);
   const read = useGetWorkspaceSetting(EDITOR_BACKEND_KEY);
   const vim = useVimModeLevel();
@@ -75,10 +77,13 @@ export function EditorBackendSetting() {
     { value: "codemirror", label: "CodeMirror", description: "The built-in code editor." },
     {
       value: "neovim",
-      label: "Full Neovim",
+      label: t("workspace.editor.editorPage.vimNeovim", "Full Neovim"),
       description: mobile
         ? "Unavailable on mobile."
-        : "The built-in Neovim editor with your own configuration.",
+        : t(
+            "workspace.editor.editorPage.vimNeovimDescription",
+            "A real Neovim instance with your own config, plugins and UI, rendered in the editor panel.",
+          ),
       disabled: mobile,
     },
     ...(plugins.data ?? [])
@@ -140,7 +145,7 @@ export function EditorBackendSetting() {
         </p>
       )}
       <RadioCardGroup
-        ariaLabel="Editor backend"
+        ariaLabel={t("settings.nav.editor.entries.editor-backend.label", "Editor backend")}
         value={value}
         options={options}
         onChange={(next) => void select(next)}

@@ -1,4 +1,5 @@
 import { useGetStats, type Feature, type GitStats, type PrStatusSnapshot } from "@/api/generated";
+import { useSidebarCollapsed } from "@/components/SidebarContext";
 import type { DebouncedCallback } from "@/hooks/useDebouncedCallback";
 import { useFeaturePrefetch } from "@/hooks/useFeaturePrefetch";
 import { useFeatureAttention } from "@/hooks/useFeatureAttention";
@@ -41,6 +42,7 @@ export function useProjectFeatureRowState(
   // Pending request > working > unread reply > idle, across the row and any
   // collapsed children. Subscribes to just those ids, so another
   // conversation's status push doesn't re-render this row.
+  const { collapsed } = useSidebarCollapsed();
   const attention = useFeatureAttention(feature.id, hiddenDescendantIds);
   const runningSubagentCount = useFeatureRunningSubagentCount(feature.id);
   const prStatus = usePrStatusStore(selectPrStatus(feature.id));
@@ -48,9 +50,10 @@ export function useProjectFeatureRowState(
     { feature_id: feature.id, mode: "worktree" },
     {
       query: {
-        // Limit fan-out: fetch only for live worktrees or the active row (which
-        // the Git tab is already fetching). Other rows reuse the cache.
-        enabled: hasLiveWorktree || isActive,
+        // Limit fan-out: fetch only while the sidebar is visible, and only for
+        // live worktrees or the active row (which the Git tab is already
+        // fetching). Other rows reuse the cache.
+        enabled: !collapsed && (hasLiveWorktree || isActive),
         refetchInterval: 5 * 60 * 1000,
         retry: false,
       },

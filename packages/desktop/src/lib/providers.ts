@@ -1,9 +1,9 @@
-import claudeLogo from "../../assets/providers/claude.png";
-import claudeMonoLogo from "../../assets/providers/claude-mono.png";
-import codexLogo from "../../assets/providers/codex.png";
-import codexMonoLogo from "../../assets/providers/codex-mono.png";
-import opencodeLogo from "../../assets/providers/opencode.png";
-import opencodeMonoLogo from "../../assets/providers/opencode-mono.png";
+import claudeLogo from "../../assets/providers/claude.webp";
+import claudeMonoLogo from "../../assets/providers/claude-mono.webp";
+import codexLogo from "../../assets/providers/codex.webp";
+import codexMonoLogo from "../../assets/providers/codex-mono.webp";
+import opencodeLogo from "../../assets/providers/opencode.webp";
+import opencodeMonoLogo from "../../assets/providers/opencode-mono.webp";
 import { getCatalogProviderMetadata } from "./provider-catalog-registry";
 
 export const PROVIDER_IDS = {

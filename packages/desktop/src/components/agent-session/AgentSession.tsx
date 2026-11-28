@@ -133,6 +133,7 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
   const scroll = useAgentSessionScroll({
     blocks,
     conversationKey: wsSessionId ?? null,
+    liveOutput: props.status === "agent",
     historyGaps,
     onFillGap: fillGap,
   });

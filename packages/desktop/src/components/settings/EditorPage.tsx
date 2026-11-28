@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { LoaderCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -17,28 +18,38 @@ import { SETTINGS_ANCHORS } from "./settings-anchor-ids";
 
 /** Settings → Editor: the built-in code editor, its language servers and file tree. */
 export function EditorPage(): React.JSX.Element {
+  const { t } = useUiTranslation();
   const autoSave = useSetting("editor_auto_save");
   const gitBlame = useSetting("editor_git_blame");
 
   return (
     <SettingsPageSection pageId="editor">
-      <SettingsGroup id={SETTINGS_ANCHORS.editing} title="Editing">
+      <SettingsGroup
+        id={SETTINGS_ANCHORS.editing}
+        title={t("workspace.editor.editorPage.editing", "Editing")}
+      >
         <SettingsSubsection>
           <EditorBackendSetting />
           <NeovimPluginMigration />
         </SettingsSubsection>
         <VimMotionsSetting />
         <SettingsSwitchRow
-          label="Auto-save"
-          description="Save files automatically after a short delay."
+          label={t("workspace.editor.editorPage.autoSave", "Auto-save")}
+          description={t(
+            "workspace.editor.editorPage.saveFilesAutomaticallyAfterAShortDelay",
+            "Save files automatically after a short delay.",
+          )}
           checked={(autoSave.value ?? "false") === "true"}
           onCheckedChange={(checked) => void autoSave.setValue(checked ? "true" : "false")}
           saving={autoSave.isSaving}
           divided
         />
         <SettingsSwitchRow
-          label="Git blame"
-          description="Show who last changed the current line, and when."
+          label={t("workspace.editor.editorPage.gitBlame", "Git blame")}
+          description={t(
+            "workspace.editor.editorPage.showWhoLastChangedTheCurrentLine",
+            "Show who last changed the current line, and when.",
+          )}
           checked={(gitBlame.value ?? "false") === "true"}
           onCheckedChange={(checked) => void gitBlame.setValue(checked ? "true" : "false")}
           saving={gitBlame.isSaving}
@@ -47,15 +58,21 @@ export function EditorPage(): React.JSX.Element {
         <SettingsRow
           divided
           align="start"
-          label="Max open tabs"
-          description="The oldest tabs close once you go past the cap. Turn on Unlimited to keep them all."
+          label={t("workspace.editor.editorPage.maxOpenTabs", "Max open tabs")}
+          description={t(
+            "workspace.editor.editorPage.theOldestTabsCloseOnceYouGo",
+            "The oldest tabs close once you go past the cap. Turn on Unlimited to keep them all.",
+          )}
           control={<MaxOpenTabsControl />}
         />
       </SettingsGroup>
       <SettingsGroup
         id={SETTINGS_ANCHORS.lsp}
-        title="Language servers"
-        description="Choose completions, navigation and diagnostics for each language. Installed servers start when you open a matching file."
+        title={t("workspace.editor.editorPage.languageServers", "Language servers")}
+        description={t(
+          "workspace.editor.editorPage.chooseCompletionsNavigationAndDiagnosticsForEach",
+          "Choose completions, navigation and diagnostics for each language. Installed servers start when you open a matching file.",
+        )}
       >
         <SettingsSubsection>
           <LanguageServerSettings />
@@ -63,8 +80,11 @@ export function EditorPage(): React.JSX.Element {
       </SettingsGroup>
       <SettingsGroup
         id={SETTINGS_ANCHORS.fileTree}
-        title="File tree icons"
-        description="How much the file tree's icons say about each file, in every project."
+        title={t("workspace.editor.editorPage.fileTreeIcons", "File tree icons")}
+        description={t(
+          "workspace.editor.editorPage.howMuchTheFileTreeSIconsSay",
+          "How much the file tree's icons say about each file, in every project.",
+        )}
       >
         <SettingsSubsection>
           <FileTreeIconSetSelector />
@@ -78,6 +98,7 @@ export function EditorPage(): React.JSX.Element {
 const MAX_TABS_SAVE_DEBOUNCE_MS = 400;
 
 function MaxOpenTabsControl(): React.JSX.Element {
+  const { t } = useUiTranslation();
   // Typed and stepped values show at once as a draft, kept apart from the
   // saved cap: the backend's value replaces it once saved, or once saving fails.
   const maxTabs = useSettingDraft("editor_max_tabs", MAX_TABS_SAVE_DEBOUNCE_MS);
@@ -97,7 +118,7 @@ function MaxOpenTabsControl(): React.JSX.Element {
         onClick={() => setMaxTabsNum(maxTabsNum - 1)}
         disabled={!isLimited}
         className={stepClass}
-        aria-label="Decrease max tabs"
+        aria-label={t("workspace.editor.editorPage.decreaseMaxTabs", "Decrease max tabs")}
       >
         −
       </button>
@@ -107,7 +128,7 @@ function MaxOpenTabsControl(): React.JSX.Element {
         max={50}
         disabled={!isLimited}
         value={maxTabsNum}
-        aria-label="Max open tabs"
+        aria-label={t("workspace.editor.editorPage.maxOpenTabs", "Max open tabs")}
         onChange={(event) => setMaxTabsNum(parseInt(event.target.value, 10) || 1)}
         className="h-7 w-14 text-center disabled:opacity-50"
       />
@@ -116,7 +137,7 @@ function MaxOpenTabsControl(): React.JSX.Element {
         onClick={() => setMaxTabsNum(maxTabsNum + 1)}
         disabled={!isLimited}
         className={stepClass}
-        aria-label="Increase max tabs"
+        aria-label={t("workspace.editor.editorPage.increaseMaxTabs", "Increase max tabs")}
       >
         +
       </button>
@@ -124,7 +145,7 @@ function MaxOpenTabsControl(): React.JSX.Element {
         htmlFor="max-tabs-unlimited"
         className="ml-2 flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
       >
-        Unlimited
+        {t("workspace.editor.editorPage.unlimited", "Unlimited")}
         <Switch
           id="max-tabs-unlimited"
           size="sm"
@@ -133,7 +154,10 @@ function MaxOpenTabsControl(): React.JSX.Element {
         />
       </label>
       {maxTabs.isSaving && (
-        <LoaderCircle aria-label="Saving max open tabs" className="size-3.5 animate-spin" />
+        <LoaderCircle
+          aria-label={t("workspace.editor.editorPage.savingMaxOpenTabs", "Saving max open tabs")}
+          className="size-3.5 animate-spin"
+        />
       )}
     </div>
   );

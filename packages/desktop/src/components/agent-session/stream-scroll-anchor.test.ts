@@ -164,6 +164,7 @@ function guarded(stream: ReturnType<typeof createStream>) {
   // Virtuoso's `scrollBy` reaches the guard through the stream's writer.
   const writer = new StreamScrollWriter({
     isFollowing: () => engaged.current,
+    isLiveOutput: () => false,
     prepareJump: () => {},
   });
   writer.attach(stream.scroller);
@@ -238,6 +239,22 @@ describe("ScrollAnchorGuard", () => {
     expect(stream.visualTop(1001)).toBe(0);
     expect(stream.list.style.transform).toBe("translateY(-460px)");
     expect(stream.scroller.scrollTop).toBe(1100);
+  });
+
+  it("measures a resize above the reader that a scroll reaches before its observer reports it", () => {
+    const stream = readingMidList();
+    // An image decodes in the row above the reader: no list mutation, and the
+    // frame dispatches the reader's scroll before its resize observations.
+    const above = stream.state.rows[0] as RowSpec;
+    above.height = 300;
+    stream.state.scrollTop -= 40;
+    stream.scroll();
+
+    // The 200 px of growth stay off screen: only the reader's 40 px show.
+    expect(stream.visualTop(1001)).toBe(40);
+    // The late resize observation finds nothing left to compensate.
+    for (const observer of FakeResizeObserver.instances) observer.fire();
+    expect(stream.visualTop(1001)).toBe(40);
   });
 
   it("settles the bridge into the scroll offset on Virtuoso's next measurement", async () => {

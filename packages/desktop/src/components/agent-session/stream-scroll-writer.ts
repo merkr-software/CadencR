@@ -14,8 +14,15 @@ import { StreamFollowGlide } from "./stream-follow-glide";
  *   stays put (`ScrollAnchorGuard`). The view does not visibly move.
  * - `jump`: bring a message to the top (prompt rail, composer's agent list).
  * - `reveal`: bring a search match into view.
+ * - `resize-anchor`: put the reader's row back where it was once a viewport
+ *   resize (rotation, fold) settled (`observeResizeSettle`).
  */
-export type StreamScrollIntent = "follow-bottom" | "keep-anchor" | "jump" | "reveal";
+export type StreamScrollIntent =
+  | "follow-bottom"
+  | "keep-anchor"
+  | "jump"
+  | "reveal"
+  | "resize-anchor";
 
 /**
  * Raw `scrollTop` writes allowed on iOS. Virtuoso corrects position there
@@ -23,13 +30,15 @@ export type StreamScrollIntent = "follow-bottom" | "keep-anchor" | "jump" | "rev
  * momentum scrolling fights it and can loop forever (React #185 in the PWA).
  * `followOutput` keeps iOS pinned, and index scrolls go through Virtuoso,
  * which knows its own deviation. A search reveal is one write on a reader's
- * explicit request, never inside momentum, as before this module existed.
+ * explicit request, never inside momentum, as before this module existed; a
+ * resize anchor is one write after a rotation settled, dropped by a touch.
  */
 const RAW_WRITE_ON_IOS: Readonly<Record<StreamScrollIntent, boolean>> = {
   "follow-bottom": false,
   "keep-anchor": false,
   jump: false,
   reveal: true,
+  "resize-anchor": true,
 };
 
 /**
@@ -42,11 +51,22 @@ export type ScrollCompensationArbiter = (requestedTop: number) => boolean;
 interface StreamScrollOwner {
   /** Bottom-stick engaged: only then may `follow-bottom` write. */
   isFollowing: () => boolean;
+  /**
+   * The agent is at work, writing the transcript: only then does growth
+   * glide. Growth while it is idle (a conversation opening and its rows
+   * settling, an image decoding, highlighted code) is no motion the reader
+   * asked for, and is pinned in place.
+   */
+  isLiveOutput: () => boolean;
   /** Releases bottom-stick and the anchor guard before a jump or reveal moves the view. */
   prepareJump: () => void;
 }
 
-const DETACHED_OWNER: StreamScrollOwner = { isFollowing: () => false, prepareJump: () => {} };
+const DETACHED_OWNER: StreamScrollOwner = {
+  isFollowing: () => false,
+  isLiveOutput: () => false,
+  prepareJump: () => {},
+};
 
 const writers = new WeakMap<HTMLElement, StreamScrollWriter>();
 
@@ -80,6 +100,8 @@ const INDEX_SCROLL_RETRY_MS = 1250;
 export class StreamScrollWriter {
   private arbiter: ScrollCompensationArbiter | null = null;
   private lastIndexScrollAt = Number.NEGATIVE_INFINITY;
+  /** When a jump or reveal last took the viewport (`performance.now()`). */
+  private lastJumpAt = Number.NEGATIVE_INFINITY;
   /** Non-iOS only, like every raw follow write. */
   private glide: StreamFollowGlide | null = null;
 
@@ -153,8 +175,9 @@ export class StreamScrollWriter {
   /**
    * Follows new output to the bottom while bottom-stick holds. The pin is
    * immediate, so layout always sees the settled position; with animations on,
-   * the rows then glide up to it instead of jumping (`StreamFollowGlide`).
-   * Returns whether it wrote.
+   * growth while the agent is at work then glides up to it instead of jumping
+   * (`StreamFollowGlide`). Other growth is pinned without a glide, and a glide
+   * already under way carries on. Returns whether it wrote.
    */
   followBottom(): boolean {
     const scroller = this.scroller;
@@ -162,7 +185,7 @@ export class StreamScrollWriter {
     const before = scroller.scrollTop;
     if (!pinToBottom(scroller)) return false;
     if (animationsDisabled()) this.glide?.stop();
-    else this.glide?.absorb(scroller.scrollTop - before);
+    else if (this.owner.isLiveOutput()) this.glide?.absorb(scroller.scrollTop - before);
     return true;
   }
 
@@ -222,11 +245,16 @@ export class StreamScrollWriter {
     return Math.max(0, this.lastIndexScrollAt + INDEX_SCROLL_RETRY_MS - performance.now());
   }
 
+  /** Whether a jump or reveal took the viewport at or after `since` (`performance.now()`). */
+  jumpedSince(since: number): boolean {
+    return this.lastJumpAt >= since;
+  }
+
   /** A jump or reveal moves the view away from the bottom: follow lets go first. */
   private takeViewport(intent: StreamScrollIntent): void {
-    if ((intent === "jump" || intent === "reveal") && this.owner.isFollowing()) {
-      this.owner.prepareJump();
-    }
+    if (intent !== "jump" && intent !== "reveal") return;
+    this.lastJumpAt = performance.now();
+    if (this.owner.isFollowing()) this.owner.prepareJump();
   }
 
   private virtuosoScrollBy(scroller: HTMLElement, args: unknown[]): void {

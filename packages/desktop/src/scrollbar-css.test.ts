@@ -73,6 +73,19 @@ describe("scrollbar CSS", () => {
     expect(chromeCss).toContain('[data-tabs="segmented"]');
   });
 
+  it("gives every rail-chassis theme the root-pane lamplight derived from --primary", () => {
+    const rule = chromeRules.match(
+      /:root\[data-chassis="rail"\]:where\(:not\(\[data-shell="phone"\]\)\)\s*\[data-pane-root\]\s*{[^}]*}/s,
+    )?.[0];
+    expect(rule).toBeDefined();
+    expect(rule).toMatch(
+      /background-image:\s*radial-gradient\(\s*90%\s+55%\s+at\s+50%\s+0%,\s*light-dark\(\s*color-mix\(in srgb,\s*var\(--primary\)\s+7%,\s*transparent\),\s*color-mix\(in srgb,\s*var\(--primary\)\s+4%,\s*transparent\)\s*\),\s*transparent\s+70%\s*\);/s,
+    );
+    expect(rule).toMatch(/background-repeat:\s*no-repeat;/);
+    expect(cadencrMaterialCss).not.toContain("--lamplight");
+    expect(cadencrCss).not.toContain("--lamplight");
+  });
+
   it("gives a theme that opts into the rail or segmented tabs a fallback for every chrome token", () => {
     // Four of these are optional *theme* tokens and two are shadows the app
     // keeps. Either way a theme may leave them unset, and referenced bare, one

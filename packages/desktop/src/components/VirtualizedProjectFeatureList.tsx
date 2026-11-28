@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import {
   useCallback,
   useEffect,
@@ -6,13 +7,12 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { ChevronDownIcon, ChevronRightIcon, GitBranchIcon } from "lucide-react";
+import { GitBranchIcon } from "lucide-react";
 import { Virtuoso } from "react-virtuoso";
 import type { Feature } from "@/api/generated";
-import { Button } from "@/components/ui/button";
 import type { WorktreeFeatureGroup } from "@/lib/feature-grouping";
 import { descendantIdsOf, type FeatureTreeNode } from "@/lib/feature-hierarchy";
-import type { RenderFeature } from "@/components/FeatureSubtree";
+import { SubtreeToggle, type RenderFeature } from "@/components/FeatureSubtree";
 import { useSidebarVirtualList } from "@/hooks/useVirtualFeatureFocus";
 
 type FeatureEntry = {
@@ -124,6 +124,7 @@ function useCollapsedNodes(
 export function VirtualizedProjectFeatureList(
   props: VirtualizedProjectFeatureListProps,
 ): ReactElement {
+  const { t } = useUiTranslation();
   const [collapsed, toggleNode] = useCollapsedNodes(props);
   const entries = useMemo(
     () => buildEntries(props, collapsed),
@@ -146,7 +147,7 @@ export function VirtualizedProjectFeatureList(
       data-virtual-nav-list
       className="flex flex-col gap-0.5"
       role="list"
-      aria-label="Conversations"
+      aria-label={t("project.virtualizedProjectFeatureList.conversations", "Conversations")}
     >
       {list.scrollParent ? (
         <Virtuoso
@@ -186,25 +187,10 @@ function renderEntry(
     );
   }
   const control = entry.hasChildren ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      className="size-3 rounded-sm text-muted-foreground/70 hover:text-foreground"
-      aria-label={
-        collapsed.has(entry.feature.id) ? "Expand child sessions" : "Collapse child sessions"
-      }
-      onClick={(event) => {
-        event.stopPropagation();
-        toggleNode(entry.feature.id);
-      }}
-    >
-      {collapsed.has(entry.feature.id) ? (
-        <ChevronRightIcon className="size-3" />
-      ) : (
-        <ChevronDownIcon className="size-3" />
-      )}
-    </Button>
+    <SubtreeToggle
+      expanded={!collapsed.has(entry.feature.id)}
+      onToggle={() => toggleNode(entry.feature.id)}
+    />
   ) : null;
   return (
     <div

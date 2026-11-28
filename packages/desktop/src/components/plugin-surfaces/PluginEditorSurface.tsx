@@ -12,7 +12,8 @@ import { PluginTabActivityDialog } from "../plugin-tabs/PluginTabActivityDialog"
 import { useActiveTabShortcuts } from "../plugin-tabs/useTabShortcuts";
 import { useEditorAppearance } from "./useEditorAppearance";
 import { usePluginIdentity } from "./usePluginIdentity";
-import { usePluginSurface } from "./usePluginSurface";
+import { guestFailureDetail, usePluginSurface } from "./usePluginSurface";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { useFeatureLayoutContext } from "@/components/feature-layout/FeatureLayoutContext";
 import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
@@ -37,6 +38,7 @@ export const PluginEditorSurface = memo(function PluginEditorSurface({
   context,
   visible,
 }: PluginEditorSurfaceProps) {
+  const { t } = useUiTranslation();
   const instanceId = pluginEditorInstanceId(featureId, summary.id);
   const layoutFeatureId = useFeatureLayoutContext()?.featureId ?? featureId;
   useEffect(
@@ -83,7 +85,7 @@ export const PluginEditorSurface = memo(function PluginEditorSurface({
   const failure = !live
     ? "This plugin editor is unavailable. Check its enablement, consent and platform in Settings."
     : guest.phase.kind === "failed" || guest.phase.kind === "crashed"
-      ? (guest.phase.detail ?? "The plugin editor stopped.")
+      ? (guestFailureDetail(guest.phase.detail, t) ?? "The plugin editor stopped.")
       : null;
   return (
     <div

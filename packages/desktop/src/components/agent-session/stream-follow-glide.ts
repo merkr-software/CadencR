@@ -18,6 +18,17 @@ const MAX_FRAME_S = 0.1;
 const MAX_GLIDE_VIEWPORT_SHARE = 0.5;
 
 /**
+ * Whether the list is on screen. Behind the opening tail preview it is laid out
+ * but unpainted (`visibility: hidden`), as in a hidden pooled workspace: a glide
+ * started there would still be under way, the rows held down, when the list
+ * shows, and the reader would see them slide.
+ */
+function isPainted(list: HTMLElement): boolean {
+  // Visibility inherits: the list's own computed value tells.
+  return getComputedStyle(list).visibility !== "hidden";
+}
+
+/**
  * Bottom-stick's visible motion: the rows glide up toward where the bottom
  * pin has already put them, instead of jumping there.
  *
@@ -56,7 +67,7 @@ export class StreamFollowGlide {
   absorb(delta: number): boolean {
     const viewport = this.scroller.clientHeight;
     const list = findStreamItemList(this.scroller);
-    if (!list || delta <= 0 || delta > viewport * MAX_GLIDE_VIEWPORT_SHARE) {
+    if (!list || delta <= 0 || delta > viewport * MAX_GLIDE_VIEWPORT_SHARE || !isPainted(list)) {
       this.stop();
       return false;
     }

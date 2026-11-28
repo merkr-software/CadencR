@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { getListFeaturePortsQueryKey, type FeaturePorts } from "@/api/generated";
+import { SidebarContext } from "@/components/SidebarContext";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";
 import { server } from "@/test/msw-server";
 import { useFeaturePorts } from "./useFeaturePorts";
@@ -237,6 +238,35 @@ describe("useFeaturePorts live snapshots", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(requests).toHaveBeenCalledOnce();
+  });
+
+  it("skips port scans while the sidebar is collapsed and scans once opened", async () => {
+    const requests = vi.fn();
+    server.use(
+      http.get("*/api/features/ports", () => {
+        requests();
+        return HttpResponse.json(snapshot);
+      }),
+    );
+
+    let collapsed = true;
+    const sidebarWrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <SidebarContext.Provider value={{ collapsed, setCollapsed: vi.fn() }}>
+          {children}
+        </SidebarContext.Provider>
+      </QueryClientProvider>
+    );
+
+    const { result, rerender } = renderHook(useFeaturePorts, { wrapper: sidebarWrapper });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(requests).not.toHaveBeenCalled();
+    expect(result.current.size).toBe(0);
+
+    collapsed = false;
+    rerender();
+    await waitFor(() => expect(result.current.size).toBe(2));
     expect(requests).toHaveBeenCalledOnce();
   });
 });

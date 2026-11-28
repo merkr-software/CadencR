@@ -11,6 +11,8 @@ import {
   clearEditorFallback,
   useEditorNavigationStore,
 } from "@/lib/editors/editor-navigation-store";
+import { hasUnsavedEditorWork } from "@/stores/editor-helpers";
+import { useEditorStore } from "@/stores/editor-store";
 
 const NeovimPane = lazy(() => import("./neovim/NeovimPane"));
 const EMPTY_SETTINGS: Record<string, string> = {};
@@ -32,6 +34,9 @@ export const SelectedEditorSurface = memo(function SelectedEditorSurface(
   const canRetry = useEditorNavigationStore(
     (state) => state.fallbacks[props.featureId]?.backendId === target.id,
   );
+  const retryBlocked = useEditorStore(
+    (state) => canRetry && hasUnsavedEditorWork(state.features[props.featureId]),
+  );
   if (target.kind === "loading") return <EditorSurfaceLoading />;
   if (target.kind === "neovim")
     return (
@@ -47,9 +52,21 @@ export const SelectedEditorSurface = memo(function SelectedEditorSurface(
           role="status"
           className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2 text-xs text-muted-foreground"
         >
-          <span>{target.reason}</span>
+          <span>
+            {target.reason}
+            {retryBlocked && " Save or close unsaved files before retrying."}
+          </span>
           {canRetry && (
-            <Button variant="ghost" size="sm" onClick={() => clearEditorFallback(props.featureId)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={retryBlocked}
+              onClick={() => {
+                if (hasUnsavedEditorWork(useEditorStore.getState().features[props.featureId]))
+                  return;
+                clearEditorFallback(props.featureId);
+              }}
+            >
               Retry editor
             </Button>
           )}

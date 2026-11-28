@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
+import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import type { EditorAppearance, SurfaceIdentity, TabContext } from "@cadencr/tab-sdk/protocol";
 
 import { createBrowserViewportBoundsTracker } from "@/components/useBrowserViewportBounds";
@@ -11,15 +12,48 @@ import { registerLivePluginTab, reloadLivePluginTab } from "@/lib/plugin-tabs/li
 import { acquirePluginSurfacePresence } from "@/lib/plugin-tabs/surface-presence";
 import { ensurePluginTabThemeSync } from "@/lib/plugin-tabs/theme-sync";
 import { mountedEditorSurface } from "@/lib/editors/mounted-editor-surface";
-import type { PluginTabEventType, PluginTabOwnShortcut } from "@/shared/plugin-tab-host";
+import type {
+  PluginTabEventType,
+  PluginTabOwnShortcut,
+  PluginTabReloadFailure,
+} from "@/shared/plugin-tab-host";
+
+interface GuestBridgeFailure {
+  operation: "open" | "reload" | "reopen";
+  cause: unknown;
+}
 
 /** Where the guest view of a live instance stands. */
 export type GuestPhase =
   | { kind: "loading" }
   | { kind: "ready" }
   | { kind: "recycled" }
-  | { kind: "failed"; detail: string | null }
+  | { kind: "failed"; detail: string | GuestBridgeFailure | PluginTabReloadFailure | null }
   | { kind: "crashed"; detail: string | null };
+
+export function guestFailureDetail(
+  detail: Extract<GuestPhase, { kind: "failed" }>["detail"],
+  t: UiTranslator,
+): string | null {
+  if (detail === null || typeof detail === "string") return detail;
+  if ("kind" in detail) {
+    return t("customTabs.native.unknownInstance", "Unknown custom tab instance: {{id}}", {
+      id: detail.instanceId,
+    });
+  }
+  return apiErrorMessage(detail.cause, guestFailureLabel(detail.operation, t));
+}
+
+function guestFailureLabel(operation: "open" | "reload" | "reopen", t: UiTranslator): string {
+  switch (operation) {
+    case "open":
+      return t("customTabs.guest.openError", "The tab could not be opened");
+    case "reload":
+      return t("customTabs.guest.reloadError", "Reload failed");
+    case "reopen":
+      return t("customTabs.guest.reopenError", "The tab could not be reopened");
+  }
+}
 
 const LOADING: GuestPhase = { kind: "loading" };
 
@@ -46,10 +80,16 @@ function phaseOf(
  * stacking a toast per frame.
  */
 function reportBridgeError(error: unknown, what: string): void {
-  toast.error(`Plugin surface: ${what}`, {
-    id: "plugin-tab-bridge",
-    description: apiErrorMessage(error, "The desktop shell did not answer"),
-  });
+  toast.error(
+    translateUi("customTabs.guest.bridgeError", "Custom tab: {{detail}}", { detail: what }),
+    {
+      id: "plugin-tab-bridge",
+      description: apiErrorMessage(
+        error,
+        translateUi("customTabs.guest.shellError", "The desktop shell did not answer"),
+      ),
+    },
+  );
 }
 
 export interface PluginSurfaceOptions {
@@ -127,9 +167,13 @@ function startGuest({
     setPhase(phaseOf(event.type, event.detail));
   });
   const reloadGuest = (): void => {
-    void bridge.reload(instanceId).catch((error: unknown) => {
-      setPhase({ kind: "failed", detail: apiErrorMessage(error, "Reload failed") });
-    });
+    void bridge.reload(instanceId).then(
+      (failure) => {
+        if (failure) setPhase({ kind: "failed", detail: failure });
+      },
+      (error: unknown) =>
+        setPhase({ kind: "failed", detail: { operation: "reload", cause: error } }),
+    );
   };
   const offLive = registerLivePluginTab(instanceId, {
     pluginId,
@@ -149,7 +193,7 @@ function startGuest({
   void opened.catch((error: unknown) => {
     setPhase({
       kind: "failed",
-      detail: apiErrorMessage(error, "The plugin surface could not be opened"),
+      detail: { operation: "open", cause: error },
     });
   });
   return () => {
@@ -160,8 +204,27 @@ function startGuest({
     broker.dispose();
     void bridge
       .close(instanceId)
-      .catch((error: unknown) => reportBridgeError(error, "close failed"));
+      .catch((error: unknown) =>
+        reportBridgeError(error, translateUi("customTabs.guest.closeError", "close failed")),
+      );
   };
+}
+
+function useEditorSurfacePresence({
+  featureId,
+  instanceId,
+  live,
+  plugin,
+  surface,
+}: PluginSurfaceOptions): void {
+  const pluginId = plugin.id;
+  const isEditor = surface?.kind === "editor";
+  const hasBackend = plugin.hasBackend;
+  const name = plugin.name;
+  useEffect(() => {
+    if (!live || !isEditor || !hasBackend) return;
+    return acquirePluginSurfacePresence({ instanceId, pluginId, featureId, name });
+  }, [featureId, hasBackend, instanceId, isEditor, live, name, pluginId]);
 }
 
 /**
@@ -201,13 +264,7 @@ export function usePluginSurface(options: PluginSurfaceOptions): PluginSurface {
     });
   }, [featureId, instanceId, live, pluginId]);
 
-  const isEditor = surface?.kind === "editor";
-  const hasBackend = plugin.hasBackend;
-  const name = plugin.name;
-  useEffect(() => {
-    if (!live || !isEditor || !hasBackend) return;
-    return acquirePluginSurfacePresence({ instanceId, pluginId, featureId, name });
-  }, [featureId, hasBackend, instanceId, isEditor, live, name, pluginId]);
+  useEditorSurfacePresence(options);
 
   useEffect(() => {
     brokerRef.current?.setContext(context);
@@ -226,7 +283,12 @@ export function usePluginSurface(options: PluginSurfaceOptions): PluginSurface {
     if (!live) return;
     void desktopBridge.pluginTabs
       .setTabShortcuts(instanceId, shortcuts)
-      .catch((error: unknown) => reportBridgeError(error, "its shortcuts could not be set"));
+      .catch((error: unknown) =>
+        reportBridgeError(
+          error,
+          translateUi("customTabs.guest.shortcutsError", "its shortcuts could not be set"),
+        ),
+      );
   }, [instanceId, live, shortcuts]);
 
   // Over the live-guest cap a hidden guest is destroyed; showing it again
@@ -242,7 +304,7 @@ export function usePluginSurface(options: PluginSurfaceOptions): PluginSurface {
     void opened.catch((error: unknown) => {
       setPhase({
         kind: "failed",
-        detail: apiErrorMessage(error, "The plugin surface could not be reopened"),
+        detail: { operation: "reopen", cause: error },
       });
     });
   }, [instanceId, live, pluginId, recycled, visible]);
@@ -256,7 +318,9 @@ export function usePluginSurface(options: PluginSurfaceOptions): PluginSurface {
       onBounds: (bounds) => {
         void desktopBridge.pluginTabs
           .setBounds(instanceId, bounds)
-          .catch((error: unknown) => reportBridgeError(error, "layout failed"));
+          .catch((error: unknown) =>
+            reportBridgeError(error, translateUi("customTabs.guest.layoutError", "layout failed")),
+          );
       },
     });
     tracker.attach(placeholder);
@@ -268,7 +332,12 @@ export function usePluginSurface(options: PluginSurfaceOptions): PluginSurface {
     if (!live) return;
     void desktopBridge.pluginTabs
       .setVisible(instanceId, shown)
-      .catch((error: unknown) => reportBridgeError(error, "show/hide failed"));
+      .catch((error: unknown) =>
+        reportBridgeError(
+          error,
+          translateUi("customTabs.guest.visibilityError", "show/hide failed"),
+        ),
+      );
   }, [instanceId, live, shown]);
 
   useEffect(() => {

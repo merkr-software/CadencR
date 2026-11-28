@@ -8,6 +8,7 @@ use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::models::*;
 use crate::domain::features::service;
+use crate::domain::features::title::lock_title_updates;
 use crate::domain::features::worktree_settings::validate_reuse_branch_for_project;
 use crate::domain::features::worktree_validation::validate_worktree_mode;
 use crate::domain::terminal::activity::foreground_command_counts_by_feature;
@@ -21,6 +22,13 @@ pub struct ListFeaturesParams {
     pub project_id: i64,
     #[serde(default)]
     pub include_archived: bool,
+    #[serde(default)]
+    pub archived_only: bool,
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct ArchivedFeatureCountParams {
+    pub project_id: i64,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -42,10 +50,24 @@ pub async fn list_features_handler(
     State(state): State<AppState>,
     Query(params): Query<ListFeaturesParams>,
 ) -> Result<Json<Vec<Feature>>, AppError> {
-    Ok(Json(
+    let rows = if params.archived_only {
+        service::list_archived_by_project(&state.read_pool, params.project_id).await?
+    } else {
         service::list_by_project(&state.read_pool, params.project_id, params.include_archived)
-            .await?,
-    ))
+            .await?
+    };
+    Ok(Json(rows))
+}
+
+#[utoipa::path(get, path = "/api/features/archived-count",
+    params(ArchivedFeatureCountParams),
+    responses((status = 200, body = ArchivedFeatureCount)))]
+pub async fn get_archived_feature_count_handler(
+    State(state): State<AppState>,
+    Query(params): Query<ArchivedFeatureCountParams>,
+) -> Result<Json<ArchivedFeatureCount>, AppError> {
+    let count = service::count_archived_by_project(&state.read_pool, params.project_id).await?;
+    Ok(Json(ArchivedFeatureCount { count }))
 }
 
 #[utoipa::path(post, path = "/api/features",
@@ -172,6 +194,7 @@ pub async fn update_feature_title_handler(
     Path(id): Path<i64>,
     Json(body): Json<UpdateTitleRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
+    let _title_update = lock_title_updates(id).await;
     service::update_title_manually(&state.write_pool, id, &body.title).await?;
     broadcast_title_update(&state, id, &body.title).await;
     Ok(Json(SuccessResponse { success: true }))
@@ -294,6 +317,10 @@ pub fn features_router() -> Router<AppState> {
             get(list_features_handler).post(create_feature_handler),
         )
         .route("/api/features/activity", get(list_feature_activity_handler))
+        .route(
+            "/api/features/archived-count",
+            get(get_archived_feature_count_handler),
+        )
         .route("/api/features/pinned", get(list_pinned_features_handler))
         .route(
             "/api/features/{id}",

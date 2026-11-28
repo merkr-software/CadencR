@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
 import type { ReactElement } from "react";
 import { NumStat } from "@/components/NumStat";
@@ -8,7 +9,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatCombo } from "@/lib/shortcuts/format";
 import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { GitTabToggle, type GitViewMode } from "./GitTabToggle";
+import { PhoneGitViewPicker } from "./PhoneGitViewPicker";
 
 export interface GitTabToolbarProps {
   viewMode: GitViewMode;
@@ -34,6 +37,7 @@ export interface GitTabToolbarProps {
     isError: boolean;
     additions?: number;
     deletions?: number;
+    partial?: boolean;
     /** No diff to measure (its target branch does not exist): show nothing. */
     hidden?: boolean;
   };
@@ -66,6 +70,31 @@ export function GitTabToolbar({
   onToggleFileList,
   stats,
 }: GitTabToolbarProps): ReactElement {
+  const phone = useIsMobile();
+  if (phone) {
+    // Phone layout: no file list beside the diff to toggle, and the views in
+    // a sheet behind one 44px button instead of a strip of 24px tabs.
+    return (
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border pr-3 pl-1">
+        <PhoneGitViewPicker
+          value={viewMode}
+          onChange={onViewModeChange}
+          targetBranch={targetBranch}
+          prLabel={prLabel}
+          prNumber={prNumber}
+          prTone={prTone}
+          uncommittedCount={uncommittedCount}
+          conflictCount={conflictCount}
+          pendingViewMode={pendingViewMode}
+        />
+        {!isListView && (
+          <div className="ml-auto">
+            <GitToolbarNumStat {...stats} />
+          </div>
+        )}
+      </div>
+    );
+  }
   // `@container`: the tab strip drops its inactive labels by the width of this
   // bar, not the window — the Git tab is routinely a narrow floating column
   // beside the agent stream, and the two have nothing to do with each other.
@@ -118,12 +147,13 @@ function FileListToggle({
   unavailable: boolean;
   onToggle: () => void;
 }): ReactElement {
+  const { t } = useUiTranslation();
   const { keys } = useResolvedShortcut("diff-toggle-sidebar");
   const label = unavailable
-    ? "No file list in this view"
+    ? t("workspace.git.gitTabToolbar.noFileListInThisView", "No file list in this view")
     : collapsed
-      ? "Show file list"
-      : "Hide file list";
+      ? t("workspace.git.gitTabToolbar.showFileList", "Show file list")
+      : t("workspace.git.gitTabToolbar.hideFileList", "Hide file list");
   // With no list on screen, the "hide" glyph would name a panel that isn't
   // there — so the unavailable state shows the same icon as a collapsed one.
   const Icon = unavailable || collapsed ? PanelLeft : PanelLeftClose;
@@ -161,26 +191,33 @@ function GitToolbarNumStat({
   isError,
   additions,
   deletions,
+  partial,
   hidden = false,
 }: GitTabToolbarProps["stats"]): ReactElement | null {
+  const { t } = useUiTranslation();
   if (hidden) return null;
   if (isLoading) {
     return (
       <Skeleton
         className="h-3.5 w-16 shrink-0 rounded"
         role="status"
-        aria-label="Loading diff stats"
+        aria-label={t("workspace.git.gitTabToolbar.loadingDiffStats", "Loading diff stats")}
       />
     );
   }
   if (isError) {
-    return <span className="shrink-0 text-xs text-destructive">Stats unavailable</span>;
+    return (
+      <span className="shrink-0 text-xs text-destructive">
+        {t("workspace.git.gitTabToolbar.statsUnavailable", "Stats unavailable")}
+      </span>
+    );
   }
   return (
     <NumStat
       additions={additions}
       deletions={deletions}
       hideZero={false}
+      notice={partial ? t("workspace.git.gitTabToolbar.partialStats", "Partial stats") : undefined}
       className="shrink-0 text-[11.5px]"
     />
   );

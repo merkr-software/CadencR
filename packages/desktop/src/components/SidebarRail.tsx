@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, useCallback, useMemo, type CSSProperties, type ReactElement } from "react";
 import { Link } from "@tanstack/react-router";
 import { PanelLeft, Settings } from "lucide-react";
@@ -27,13 +28,17 @@ import { useShortcutLabel } from "@/hooks/useShortcutLabel";
  * agents are doing: projects with their aggregated badges, every conversation
  * with something going on, or only the ones waiting on you. A waiting
  * conversation's glyph opens its gate popover, so a request can be answered
- * without reopening the sidebar. Desktop only.
+ * without reopening the sidebar. On the desktop, and beside the page on a
+ * touch screen wide enough to dock the sidebar (`useDockedSidebar`), where its
+ * buttons grow to 44px, its tiles to 40px with a 44px touch target, and it
+ * clears the notch and the home indicator.
  */
 export const SidebarRail = memo(function SidebarRail({
   onExpand,
 }: {
   onExpand: () => void;
 }): ReactElement | null {
+  const { t } = useUiTranslation();
   const content = useSidebarOption("rail");
   const { featureId: activeFeatureId } = useRouteFeatureIds();
   const toggleSidebarCombo = useShortcutLabel("toggle-sidebar");
@@ -42,10 +47,11 @@ export const SidebarRail = memo(function SidebarRail({
   return (
     <TooltipProvider delayDuration={300}>
       <nav
-        aria-label="Collapsed sidebar"
+        aria-label={t("sidebar.rail.collapsedSidebar", "Collapsed sidebar")}
         data-sidebar-rail={content}
         className={cn(
           "glass-surface flex h-full w-12 shrink-0 flex-col items-center gap-1 bg-sidebar pb-2",
+          "phone:box-content phone:pt-[env(safe-area-inset-top)] phone:pb-[max(0.5rem,env(safe-area-inset-bottom))] phone:pl-[env(safe-area-inset-left)]",
           // The traffic lights straddle the rail's edge, so on Mac its hairline
           // starts under the titlebar band instead of cutting through them.
           HAS_MAC_WINDOW_CONTROLS
@@ -59,9 +65,11 @@ export const SidebarRail = memo(function SidebarRail({
         <Button
           variant="ghost"
           size="icon"
-          className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-          title={`Expand sidebar (${toggleSidebarCombo})`}
-          aria-label="Expand sidebar"
+          className="size-8 shrink-0 text-muted-foreground hover:text-foreground phone:size-11"
+          title={t("sidebar.expandWithShortcut", "Expand sidebar ({{shortcut}})", {
+            shortcut: toggleSidebarCombo,
+          })}
+          aria-label={t("sidebar.expandSidebar", "Expand sidebar")}
           onClick={onExpand}
         >
           <PanelLeft className="size-4" />
@@ -84,10 +92,12 @@ export const SidebarRail = memo(function SidebarRail({
           asChild
           variant="ghost"
           size="icon"
-          className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-          title={`Settings (${settingsCombo})`}
+          className="size-8 shrink-0 text-muted-foreground hover:text-foreground phone:size-11"
+          title={t("sidebar.rail.settingsWithShortcut", "Settings ({{shortcut}})", {
+            shortcut: settingsCombo,
+          })}
         >
-          <Link to="/settings" aria-label="Settings">
+          <Link to="/settings" aria-label={t("settings.nav.title", "Settings")}>
             <Settings className="size-4" />
           </Link>
         </Button>
@@ -133,6 +143,7 @@ export const RailProject = memo(function RailProject({
   counts: ProjectAttentionCounts | undefined;
   onOpen: (projectId: number) => void;
 }): ReactElement {
+  const { t } = useUiTranslation();
   const summary = counts ? attentionSummary(counts) : "";
   const ring = counts ? ringClass(counts) : "";
   const tint = useProjectTint(projectId);
@@ -141,11 +152,15 @@ export const RailProject = memo(function RailProject({
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={summary ? `${name}: ${summary}` : name}
+          aria-label={
+            summary
+              ? t("sidebar.rail.projectSummary", "{{name}}: {{summary}}", { name, summary })
+              : name
+          }
           onClick={() => onOpen(projectId)}
           style={tint}
           className={cn(
-            "sidebar-rail-tile relative size-8 shrink-0",
+            "sidebar-rail-tile relative size-8 shrink-0 phone:size-10 phone:hit-area",
             ring && `ring-2 ring-offset-1 ring-offset-sidebar ${ring}`,
           )}
         >
@@ -195,9 +210,12 @@ function useProjectTint(projectId: number): CSSProperties {
 }
 
 export function RailEmptyLine({ attentionOnly }: { attentionOnly: boolean }): ReactElement {
+  const { t } = useUiTranslation();
   return (
     <span className="px-1 pt-1 text-center text-[10px] leading-tight text-muted-foreground">
-      {attentionOnly ? "Nothing waiting" : "All quiet"}
+      {attentionOnly
+        ? t("sidebar.rail.nothingWaiting", "Nothing waiting")
+        : t("sidebar.rail.allQuiet", "All quiet")}
     </span>
   );
 }
@@ -209,12 +227,16 @@ function RailConversations({
   activeFeatureId: number | null;
   attentionOnly: boolean;
 }): ReactElement {
+  const { t } = useUiTranslation();
   const { items, queue, loadingStates } = useSidebarAttention();
   const navigate = useCrossProjectNavigate(activeFeatureId, noop);
   const shown = attentionOnly ? queue : items;
   if (shown.length === 0) {
     return (attentionOnly ? loadingStates.some(needsUser) : loadingStates.length > 0) ? (
-      <Skeleton aria-label="Loading conversations" className="size-8 shrink-0 rounded-md" />
+      <Skeleton
+        aria-label={t("sidebar.rail.loadingConversations", "Loading conversations")}
+        className="size-8 shrink-0 rounded-md phone:size-10"
+      />
     ) : (
       <RailEmptyLine attentionOnly={attentionOnly} />
     );
@@ -244,6 +266,7 @@ export const RailConversation = memo(function RailConversation({
   isActive: boolean;
   onOpen: (feature: Feature) => void;
 }): ReactElement {
+  const { t } = useUiTranslation();
   const { feature, state } = item;
   const attention = useMemo(() => ({ state, sourceFeatureId: feature.id }), [state, feature.id]);
   const open = useCallback(() => onOpen(feature), [onOpen, feature]);
@@ -254,11 +277,14 @@ export const RailConversation = memo(function RailConversation({
         <TooltipTrigger asChild>
           <button
             type="button"
-            aria-label={`${feature.title}: ${ATTENTION_LABEL[state]}`}
+            aria-label={t("sidebar.rail.conversationSummary", "{{title}}: {{status}}", {
+              title: feature.title,
+              status: ATTENTION_LABEL[state],
+            })}
             data-active={isActive || undefined}
             onClick={open}
             style={tint}
-            className="sidebar-rail-tile size-8"
+            className="sidebar-rail-tile size-8 phone:size-10 phone:hit-area"
           >
             {feature.title.slice(0, 1) || "#"}
           </button>

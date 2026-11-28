@@ -25,6 +25,7 @@ import {
   excalidrawFontFallbackVitePlugin,
 } from "./electron/excalidraw-font-fallback";
 import { rendererBuildInfo } from "./electron/renderer-build-info";
+import { precompressRendererPlugin } from "./electron/precompress-renderer";
 import pkg from "./package.json" with { type: "json" };
 
 const rendererDiagnostics = rendererBuildInfo(pkg.version);
@@ -190,6 +191,18 @@ const electronBundleContracts = {
   },
 } as const satisfies Record<"main" | "preload", ElectronBundleContract>;
 
+function rendererManualChunks(id: string): string | undefined {
+  // Group tree-shaken lucide icons into one shared chunk so Rollup doesn't emit
+  // dozens of ~1 KB icon micro-chunks that WebKit revalidates on every open.
+  if (
+    id.includes("/node_modules/lucide-react/") ||
+    id.includes("\\node_modules\\lucide-react\\")
+  ) {
+    return "lucide-icons";
+  }
+  return undefined;
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, "VITE_");
   const development = resolveRendererCspDevelopment(env);
@@ -200,6 +213,7 @@ export default defineConfig(({ mode }) => {
   );
   return {
     main: {
+      define: { __CADENCR_RENDERER__: "false" },
       plugins: [
         externalizeDepsPlugin(),
         electronBundleContractPlugin(electronBundleContracts.main),
@@ -241,6 +255,7 @@ export default defineConfig(({ mode }) => {
         proxy: serviceProxy.proxy,
       },
       define: {
+        __CADENCR_RENDERER__: "true",
         __APP_VERSION__: JSON.stringify(pkg.version),
         __APP_BUILD_ID__: JSON.stringify(rendererDiagnostics.buildId),
         __APP_BUILD_BRANCH__: JSON.stringify(resolveBuildBranch()),
@@ -274,8 +289,13 @@ export default defineConfig(({ mode }) => {
           generatedRouteTree: "src/routeTree.gen.ts",
           routeFileIgnorePattern: ".test.tsx?$",
         }),
+        // Last: compresses what every plugin above wrote into the output.
+        precompressRendererPlugin(),
       ],
       build: {
+        // electron-vite defaults renderer `minify` to false; the remote listener
+        // serves these chunks over cellular links, so minify with esbuild.
+        minify: "esbuild",
         // Opt-in diagnostics: retain mappings without automatic browser downloads.
         sourcemap: process.env.CADENCR_RENDERER_SOURCEMAPS === "1" ? "hidden" : false,
         rollupOptions: {
@@ -283,6 +303,7 @@ export default defineConfig(({ mode }) => {
             index: path.resolve(__dirname, "index.html"),
             notch: path.resolve(__dirname, "notch.html"),
           },
+          output: { manualChunks: rendererManualChunks },
         },
       },
     },
