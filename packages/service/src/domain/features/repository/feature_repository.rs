@@ -88,6 +88,37 @@ pub async fn list_by_project(
     Ok(rows)
 }
 
+/// Only archived conversations of `project_id`, loaded lazily when the
+/// sidebar's Archived section opens.
+pub async fn list_archived_by_project(
+    pool: &SqlitePool,
+    project_id: i64,
+) -> Result<Vec<Feature>, AppError> {
+    let rows = sqlx::query_as::<_, Feature>(AssertSqlSafe(by_activity_sql(
+        "f.project_id = ? AND f.status = 'archived'",
+    )))
+    .bind(project_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+/// Count of archived conversations in `project_id`, backed by
+/// `idx_features_project_status` so collapsed sidebar sections never fetch
+/// hundreds of archived feature rows just to show the counter.
+pub async fn count_archived_by_project(
+    pool: &SqlitePool,
+    project_id: i64,
+) -> Result<i64, AppError> {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM features WHERE project_id = ? AND status = 'archived'",
+    )
+    .bind(project_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(count)
+}
+
 /// Filter `candidate_ids` down to features belonging to `project_id` (and
 /// active-only when `!include_archived`). Used by `GET /api/features/activity`
 /// so idle projects with thousands of archived rows never scan or return
@@ -351,38 +382,6 @@ pub async fn is_empty(pool: &SqlitePool, id: i64) -> Result<bool, AppError> {
     .fetch_optional(pool)
     .await?;
     Ok(message_exists.is_none())
-}
-
-pub async fn delete_feature(pool: &SqlitePool, id: i64) -> Result<(), AppError> {
-    let mut tx = pool.begin().await?;
-    delete_feature_rows(&mut tx, id).await?;
-    tx.commit().await?;
-    Ok(())
-}
-
-/// Delete one feature and every row that references it without
-/// `ON DELETE CASCADE`, children first, inside the caller's transaction.
-/// [`delete_feature`] and project deletion share it, so a new non-cascading
-/// child table only needs adding here.
-pub(crate) async fn delete_feature_rows(
-    conn: &mut sqlx::SqliteConnection,
-    id: i64,
-) -> Result<(), sqlx::Error> {
-    // Session children, then sessions; tables declared with
-    // `ON DELETE CASCADE` follow on their own.
-    const STATEMENTS: [&str; 7] = [
-        "DELETE FROM session_runtime_ids WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?)",
-        "DELETE FROM agent_messages WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?)",
-        "DELETE FROM agent_sessions WHERE feature_id = ?",
-        "DELETE FROM feature_settings WHERE feature_id = ?",
-        "DELETE FROM diff_comments WHERE feature_id = ?",
-        "DELETE FROM diff_viewed_files WHERE feature_id = ?",
-        "DELETE FROM features WHERE id = ?",
-    ];
-    for statement in STATEMENTS {
-        sqlx::query(statement).bind(id).execute(&mut *conn).await?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -890,12 +889,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn archived_list_and_count_return_only_project_archived_rows() {
+        let pool = setup_pool().await;
+        sqlx::query(
+            "INSERT INTO features (id, project_id, title, status, type) VALUES \
+             (1, 1, 'p1-active', 'active', 'ws-session'), \
+             (2, 1, 'p1-archived-a', 'archived', 'ws-session'), \
+             (3, 1, 'p1-archived-b', 'archived', 'ws-session'), \
+             (4, 2, 'p2-archived', 'archived', 'ws-session')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        assert_eq!(count_archived_by_project(&pool, 1).await.unwrap(), 2);
+        assert_eq!(count_archived_by_project(&pool, 2).await.unwrap(), 1);
+        let archived = list_archived_by_project(&pool, 1).await.unwrap();
+        let mut ids: Vec<i64> = archived.into_iter().map(|f| f.id).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, vec![2, 3]);
+    }
+
+    #[tokio::test]
     async fn by_activity_uses_covering_indexes_without_full_message_scan() {
         use crate::shared::test_query_plan::{assert_no_full_scan, migrated_pool, plan_details};
         let pool = migrated_pool().await;
 
         for (filter, bind_project) in [
             ("f.project_id = ? AND f.status = 'active'", true),
+            ("f.project_id = ? AND f.status = 'archived'", true),
             ("f.project_id = ?", true),
             ("f.is_pinned != 0 AND f.status = 'active'", false),
             ("f.status = 'active'", false),

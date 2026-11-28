@@ -1,9 +1,10 @@
 import { useMemo } from "react";
-import { getGetWorkspaceSettingQueryKey, useGetWorkspaceSetting } from "@/api/generated";
 import { queryClient } from "@/lib/queryClient";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY } from "@/shared/permission-mode-settings";
 import type { PermissionMode } from "@/types/permission-mode";
+import { readConfirmedSetting } from "./setting-persistence";
+import { useSetting } from "./useSetting";
 
 const NO_OPT_IN_MODES: PermissionMode[] = [];
 const BYPASS_PERMISSION_MODES: PermissionMode[] = ["bypassPermissions"];
@@ -16,8 +17,8 @@ function modesForProvider(providerId: string, claudeBypassEnabled: boolean): Per
 }
 
 export function useEnabledOptInModes(activeProviderId: string): PermissionMode[] {
-  const claudeBypassSetting = useGetWorkspaceSetting(CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY);
-  const claudeBypassEnabled = claudeBypassSetting.data?.value === "true";
+  const claudeBypassSetting = useSetting(CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY);
+  const claudeBypassEnabled = claudeBypassSetting.value === "true";
 
   return useMemo(
     () => modesForProvider(activeProviderId, claudeBypassEnabled),
@@ -32,16 +33,13 @@ export function useEnabledOptInModes(activeProviderId: string): PermissionMode[]
  * cache hasn't seeded yet — same default behaviour as the hooks above.
  */
 export function getEnabledOptInModesFromCache(providerId: string): PermissionMode[] {
-  const claudeBypassEnabled =
-    queryClient.getQueryData<{ value?: string }>(
-      getGetWorkspaceSettingQueryKey(CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY),
-    )?.value === "true";
-  return modesForProvider(providerId, claudeBypassEnabled);
+  const value = readConfirmedSetting(queryClient, CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY);
+  return modesForProvider(providerId, value === "true");
 }
 
 export function useEnabledOptInModesByProvider(): (providerId: string) => PermissionMode[] {
-  const claudeBypassSetting = useGetWorkspaceSetting(CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY);
-  const claudeBypassEnabled = claudeBypassSetting.data?.value === "true";
+  const claudeBypassSetting = useSetting(CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY);
+  const claudeBypassEnabled = claudeBypassSetting.value === "true";
 
   return useMemo(
     () =>

@@ -82,6 +82,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
     }),
   ),
   useGetFeatureArchivePreview: mockUseArchivePreview,
+  useGetArchivedFeatureCount: vi.fn(() => ({ data: undefined })),
   useListFeatures: vi.fn(() => ({ data: currentMockFeatures })),
   useListFeaturePorts: vi.fn(() => ({ data: [], error: null })),
   useListFeatureActivity: vi.fn(() => ({ data: [], error: null })),
@@ -367,5 +368,54 @@ describe("ProjectFeatures archived section", () => {
       data: { status: "active" },
     });
     expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it("defers loading archived features until the section is expanded", async () => {
+    const user = userEvent.setup();
+    const { useGetArchivedFeatureCount, useListFeatures } = await import("@/api/generated");
+    vi.mocked(useGetArchivedFeatureCount).mockReturnValue({
+      data: { count: 1661 },
+    } as ReturnType<typeof useGetArchivedFeatureCount>);
+    const calls: Array<{ params: unknown; enabled: boolean | undefined }> = [];
+    vi.mocked(useListFeatures).mockImplementation(((
+      params?: { archived_only?: boolean },
+      options?: { query?: { enabled?: boolean } },
+    ) => {
+      calls.push({ params, enabled: options?.query?.enabled });
+      if (params?.archived_only) {
+        return { data: undefined, isPending: true, error: null, refetch: vi.fn() };
+      }
+      return { data: [defaultMockFeatures[0]] };
+    }) as unknown as typeof useListFeatures);
+
+    try {
+      renderProjectFeatures();
+      const archivedButton = screen.getByRole("button", { name: /archived \(1661\)/i });
+      expect(archivedButton).toHaveAttribute("aria-expanded", "false");
+      expect(
+        calls.some(
+          (call) =>
+            (call.params as { archived_only?: boolean } | undefined)?.archived_only &&
+            call.enabled === true,
+        ),
+      ).toBe(false);
+
+      await user.click(archivedButton);
+      expect(
+        calls.some(
+          (call) =>
+            (call.params as { archived_only?: boolean } | undefined)?.archived_only &&
+            call.enabled === true,
+        ),
+      ).toBe(true);
+      expect(screen.getByText("Loading archived…")).toBeInTheDocument();
+    } finally {
+      vi.mocked(useGetArchivedFeatureCount).mockReturnValue({
+        data: undefined,
+      } as ReturnType<typeof useGetArchivedFeatureCount>);
+      vi.mocked(useListFeatures).mockImplementation((() => ({
+        data: currentMockFeatures,
+      })) as unknown as typeof useListFeatures);
+    }
   });
 });

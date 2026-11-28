@@ -130,7 +130,7 @@ function RestoreConversation({
   const targetProjectId = searchProjectId ?? lastFeature?.projectId ?? fallbackProjectId;
 
   const featuresQuery = useListFeatures(
-    { project_id: targetProjectId ?? 0, include_archived: true },
+    { project_id: targetProjectId ?? 0, include_archived: false },
     { query: { enabled: targetProjectId != null } },
   );
   const activeFeatures = useMemo(

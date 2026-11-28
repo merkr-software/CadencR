@@ -2,7 +2,8 @@ import { translateUi, type UiTranslator, useUiTranslation } from "@/lib/i18n/ui"
 import { memo, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { getListFeaturesQueryKey, useGetImportJob, type SkipReason } from "@/api/generated";
+import { useGetImportJob, type SkipReason } from "@/api/generated";
+import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
 
@@ -36,9 +37,7 @@ function ImportProgressStepInner({ jobId, projectId, onClose }: ImportProgressSt
     finishedRef.current = true;
     // Scope the invalidation to this project's features list so we don't
     // refetch every feature-scoped query in the cache.
-    void queryClient.invalidateQueries({
-      queryKey: getListFeaturesQueryKey({ project_id: projectId, include_archived: true }),
-    });
+    void invalidateFeatureLists(queryClient, projectId);
     const count = job.imported.length;
     if (count > 0) {
       toast.success(

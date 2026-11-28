@@ -85,8 +85,11 @@ async function sendSetting(
       }),
     );
     // Not awaited: callers fall back to the confirmed value at once; a failed
-    // refetch leaves that value in place and shows on the query itself.
+    // refetch leaves that value in place and shows on the query itself. Also
+    // invalidate the bulk cache in case the write landed before the failure so
+    // bulk-seeded readers do not serve the old value.
     void queryClient.invalidateQueries({ queryKey: getGetWorkspaceSettingQueryKey(key) });
+    void queryClient.invalidateQueries({ queryKey: getWorkspaceSettingsQueryKey() });
     return false;
   }
 }

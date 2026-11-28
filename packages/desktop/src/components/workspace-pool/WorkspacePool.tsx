@@ -190,7 +190,7 @@ const WorkspaceContent = memo(function WorkspaceContent({
 }): ReactElement {
   return (
     <WorkspaceActivityProvider value={activity}>
-      <ResolvedModelProvider featureId={target.featureId}>
+      <ResolvedModelProvider featureId={target.featureId} cwd={target.cwd}>
         <WebSocketSessionFeatureBlock
           sessionId={target.sessionId}
           cwd={target.cwd}

@@ -47,6 +47,12 @@ export interface MessageNavigatorState {
   activeIndex: number;
   /** Key of a prompt whose turn is being loaded before the jump. */
   pendingKey: string | null;
+  /** True when the session has unloaded older history on the server. */
+  hasMoreHistory: boolean;
+  /** True while the full server prompt list is being loaded on demand. */
+  isLoadingPrompts: boolean;
+  /** Loads the full prompt list on demand when the user interacts with the rail. */
+  requestFullHistory: () => void;
   jumpTo: (index: number) => void;
 }
 
@@ -223,6 +229,15 @@ function useJumpToMark(
   return { jumpTo, pendingKey };
 }
 
+function crossesGap(items: readonly DisplayItem[], fromRow: number, toRow: number): boolean {
+  const start = Math.min(fromRow, toRow);
+  const end = Math.max(fromRow, toRow);
+  for (let i = start + 1; i < end; i += 1) {
+    if (items[i]?.kind === "gap") return true;
+  }
+  return false;
+}
+
 export function useMessageNavigator({
   items,
   virtuosoRef,
@@ -230,29 +245,76 @@ export function useMessageNavigator({
   controls,
   shortcutsEnabled,
 }: UseMessageNavigatorArgs): MessageNavigatorState {
-  const marks = useSessionPromptMarks(items);
+  const { marks, hasMoreHistory, isLoadingPrompts, hasServerPrompts, requestFullHistory } =
+    useSessionPromptMarks(items);
   const rowByBlockId = useRowByBlockId(items);
   const activeIndex = useActiveMarkIndex(marks, rowByBlockId, scrollerRef);
   const { jumpTo, pendingKey } = useJumpToMark(marks, virtuosoRef, scrollerRef, controls);
+  const pendingDirectionRef = useRef<-1 | 1 | null>(null);
+
+  const adjacentTarget = useCallback(
+    (direction: -1 | 1): { row: number; target: number } | null => {
+      const scroller = scrollerRef.current;
+      if (!scroller) return null;
+      const row = rowAtOffset(scroller, rowByBlockId(), TOP_PROBE_PX);
+      if (row === null) return null;
+      return { row, target: adjacentMarkIndex(marks, row, direction) };
+    },
+    [marks, rowByBlockId, scrollerRef],
+  );
 
   const jumpAdjacent = useCallback(
     (direction: -1 | 1): void => {
-      const scroller = scrollerRef.current;
-      if (!scroller) return;
-      const row = rowAtOffset(scroller, rowByBlockId(), TOP_PROBE_PX);
-      if (row === null) return;
-      const target = adjacentMarkIndex(marks, row, direction);
-      if (target >= 0) jumpTo(target);
+      const needsServerHistory = hasMoreHistory && !hasServerPrompts;
+      if (needsServerHistory) requestFullHistory();
+      const found = adjacentTarget(direction);
+      if (!found) return;
+      const { row, target } = found;
+      const targetRow = target >= 0 ? marks[target]?.rowIndex : null;
+      // Do not jump across an unloaded history gap to a far anchor (e.g. prompt
+      // #1) before `/prompts` arrives: wait for the full prompt list instead.
+      const skipsUnloadedGap =
+        needsServerHistory &&
+        (target < 0 || (targetRow != null && crossesGap(items, row, targetRow)));
+      if (skipsUnloadedGap) {
+        pendingDirectionRef.current = direction;
+        return;
+      }
+      if (target >= 0) {
+        pendingDirectionRef.current = null;
+        jumpTo(target);
+      }
     },
-    [jumpTo, marks, rowByBlockId, scrollerRef],
+    [adjacentTarget, hasMoreHistory, hasServerPrompts, items, jumpTo, marks, requestFullHistory],
   );
 
-  const shortcutOptions = { enabled: shortcutsEnabled && marks.length > 0, preventDefault: true };
+  // If ⌥↑ / ⌥↓ hit an unloaded history gap while `/prompts` was loading, finish
+  // the jump as soon as the on-demand prompt list arrives.
+  useEffect(() => {
+    const direction = pendingDirectionRef.current;
+    if (direction === null || !hasServerPrompts) return;
+    pendingDirectionRef.current = null;
+    const found = adjacentTarget(direction);
+    if (found && found.target >= 0) jumpTo(found.target);
+  }, [adjacentTarget, hasServerPrompts, jumpTo]);
+
+  const shortcutOptions = {
+    enabled: shortcutsEnabled && (marks.length > 0 || hasMoreHistory),
+    preventDefault: true,
+  };
   useScopedShortcut("agent-previous-message", () => jumpAdjacent(-1), "agent", shortcutOptions);
   useScopedShortcut("agent-next-message", () => jumpAdjacent(1), "agent", shortcutOptions);
 
   return useMemo(
-    () => ({ marks, activeIndex, pendingKey, jumpTo }),
-    [marks, activeIndex, pendingKey, jumpTo],
+    () => ({
+      marks,
+      activeIndex,
+      pendingKey,
+      hasMoreHistory,
+      isLoadingPrompts,
+      requestFullHistory,
+      jumpTo,
+    }),
+    [marks, activeIndex, pendingKey, hasMoreHistory, isLoadingPrompts, requestFullHistory, jumpTo],
   );
 }

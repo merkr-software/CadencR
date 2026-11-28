@@ -4,6 +4,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
+  getGetFeatureQueryOptions,
   getListFeaturesQueryOptions,
   useCreateFeature,
   useDeleteFeature,
@@ -202,12 +203,17 @@ async function prepareFeatureAction(
 } | null> {
   const listOptions = getListFeaturesQueryOptions({
     project_id: projectId,
-    include_archived: true,
+    include_archived: false,
   });
   const features = await queryClient.ensureQueryData({ ...listOptions, retry: false });
-  const feature = features.find((candidate) => candidate.id === featureId);
-  if (!feature) return null;
   const activeFeatures = features.filter((candidate) => candidate.status === "active");
+  const feature =
+    features.find((candidate) => candidate.id === featureId) ??
+    (await queryClient.ensureQueryData({
+      ...getGetFeatureQueryOptions(featureId),
+      retry: false,
+    }));
+  if (!feature) return null;
   const index = activeFeatures.findIndex((candidate) => candidate.id === featureId);
   const remaining = activeFeatures.filter((candidate) => candidate.id !== featureId);
   const target = index > 0 ? activeFeatures[index - 1] : (remaining[0] ?? null);

@@ -248,14 +248,19 @@ function isWorkspaceSettingsBulkGet(config: Pick<AxiosRequestConfig, "method" | 
   return method === "GET" && config.url === WORKSPACE_SETTINGS_PATH;
 }
 
+/** Extract the decoded setting key from `/api/workspace/settings/<key>`, or null for any other URL. */
+export function parseWorkspaceSingleSettingUrl(url: string): string | null {
+  if (!url.startsWith(WORKSPACE_SETTINGS_SINGLE_PREFIX)) return null;
+  const key = url.slice(WORKSPACE_SETTINGS_SINGLE_PREFIX.length);
+  return key.length > 0 && !key.includes("/") ? decodeURIComponent(key) : null;
+}
+
 function workspaceSingleSettingKey(
   config: Pick<AxiosRequestConfig, "method" | "url">,
 ): string | null {
   const method = config.method?.toUpperCase() ?? "GET";
   if (method !== "GET" || typeof config.url !== "string") return null;
-  if (!config.url.startsWith(WORKSPACE_SETTINGS_SINGLE_PREFIX)) return null;
-  const key = config.url.slice(WORKSPACE_SETTINGS_SINGLE_PREFIX.length);
-  return key.length > 0 && !key.includes("/") ? decodeURIComponent(key) : null;
+  return parseWorkspaceSingleSettingUrl(config.url);
 }
 
 async function workspaceSettingFromBulkRequest(

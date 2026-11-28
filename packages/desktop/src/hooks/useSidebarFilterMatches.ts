@@ -16,7 +16,7 @@ import {
   matchesSidebarFilter,
   sidebarFilterTerms,
 } from "@/lib/sidebar-filter";
-import { FEATURE_WORKTREES_STALE_MS, featureActivityParams } from "@/lib/sidebar-queries";
+import { FEATURE_WORKTREES_STALE_MS } from "@/lib/sidebar-queries";
 
 export interface FilterableProject {
   id: number;
@@ -63,7 +63,7 @@ export function useSidebarFilterMatches(
 ): SidebarFilterMatches {
   const features = useQueries({
     queries: projects.map((project) =>
-      getListFeaturesQueryOptions(featureActivityParams(project.id)),
+      getListFeaturesQueryOptions({ project_id: project.id, include_archived: false }),
     ),
     combine: combineLists<Feature>,
   });

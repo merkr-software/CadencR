@@ -21,7 +21,7 @@ export function useRowLabelEditor(feature: Feature): {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const { data: projectFeatures = NO_FEATURES } = useListFeatures(
-    { project_id: feature.project_id, include_archived: true },
+    { project_id: feature.project_id, include_archived: false },
     // Unsubscribed too while idle: the tree keeps this list live, and every
     // refetch would otherwise re-render each of the project's rows here.
     { query: { enabled: editing, subscribed: editing } },

@@ -117,6 +117,7 @@ describe("SidebarRowActionsProvider", () => {
         "/api/features/pinned",
         "/api/features/recent",
         "/api/features/active",
+        "/api/features/archived-count",
       ]);
     } finally {
       invalidateQueriesSpy.mockRestore();

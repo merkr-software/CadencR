@@ -18,6 +18,20 @@ pub async fn list_by_project(
     repository::list_by_project(pool, project_id, include_archived).await
 }
 
+pub async fn list_archived_by_project(
+    pool: &SqlitePool,
+    project_id: i64,
+) -> Result<Vec<Feature>, AppError> {
+    repository::list_archived_by_project(pool, project_id).await
+}
+
+pub async fn count_archived_by_project(
+    pool: &SqlitePool,
+    project_id: i64,
+) -> Result<i64, AppError> {
+    repository::count_archived_by_project(pool, project_id).await
+}
+
 pub async fn list_pinned(pool: &SqlitePool) -> Result<Vec<Feature>, AppError> {
     repository::list_pinned(pool).await
 }

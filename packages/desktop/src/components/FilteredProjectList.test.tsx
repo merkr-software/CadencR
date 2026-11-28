@@ -40,7 +40,7 @@ function seededClient(lists: Record<number, Feature[]>): QueryClient {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   for (const project of projects) {
     client.setQueryData(
-      getListFeaturesQueryKey({ project_id: project.id, include_archived: true }),
+      getListFeaturesQueryKey({ project_id: project.id, include_archived: false }),
       lists[project.id] ?? [],
     );
     client.setQueryData(getListFeatureWorktreesQueryKey({ project_id: project.id }), [

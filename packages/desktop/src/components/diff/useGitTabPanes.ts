@@ -47,12 +47,19 @@ export function useGitTabPanes(
   // so label the working-tree query "worktree" — the value ProjectFeatureRow and
   // the prefetch use — to share one cache entry instead of firing a duplicate
   // under the "uncommitted" key while the Git tab is open.
+  const statsParams =
+    viewMode === "vs-target"
+      ? {
+          feature_id: featureId,
+          mode: "branch" as const,
+          target_branch: diffTargetBranch,
+        }
+      : {
+          feature_id: featureId,
+          mode: "worktree" as const,
+        };
   const statsQuery = useGetStats(
-    {
-      feature_id: featureId,
-      mode: viewMode === "vs-target" ? "branch" : "worktree",
-      target_branch: diffTargetBranch,
-    },
+    statsParams,
     // The list views carry their own per-row stats, so skip the request.
     { query: { enabled: !isListView && !hideStats } },
   );
