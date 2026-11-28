@@ -64,16 +64,26 @@ export function SubagentModelLabel({
 }
 
 /** Tags a sub-agent that keeps running after its turn ends. */
-export function SubagentBackgroundTag({ className }: { className?: string }): ReactElement {
+export function SubagentBackgroundTag({
+  className,
+  children,
+}: {
+  className?: string;
+  children?: ReactNode;
+}): ReactElement {
   const { t } = useUiTranslation();
   return (
     <span
       className={cn("rounded-sm border border-border px-1 text-[10.5px] leading-[14px]", className)}
     >
-      {t("conversation.subagentCardParts.background", "background")}
+      {children ?? t("conversation.subagentCardParts.background", "background")}
     </span>
   );
 }
+
+/** Shared typography and tabular alignment for live sub-agent elapsed clocks. */
+export const ELAPSED_CLOCK_CLASS =
+  "shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums";
 
 /**
  * Elapsed time, ticking once a second while the sub-agent runs. Isolated so
@@ -93,7 +103,7 @@ export const ElapsedClock = memo(function ElapsedClock({
   if (elapsed == null) return null;
   return (
     <span
-      className={cn("shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums", className)}
+      className={cn(ELAPSED_CLOCK_CLASS, className)}
       title={
         running
           ? t("conversation.subagentCardParts.runningFor", "Running for")

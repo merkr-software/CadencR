@@ -78,6 +78,8 @@ interface StackSectionProps extends Omit<ComponentProps<"section">, "title"> {
    * nothing (see `RunningAgents`); by default it registers its own.
    */
   fold?: SectionFold;
+  /** Keep the section unfolded while an overlay (popover/sheet) opened from it is open. */
+  pinned?: boolean;
 }
 
 /** One section of the stack, washed in its tone: a header, then its body. */
@@ -93,6 +95,7 @@ export function StackSection({
   summary,
   opensOnArrival = true,
   fold: lentFold,
+  pinned = false,
   className,
   children,
   ...rest
@@ -100,7 +103,7 @@ export function StackSection({
   const { t, i18n } = useUiTranslation();
   const countLabel = count?.toLocaleString(i18n.language);
   const ownFold = useSectionFold(!lentFold && summary != null && title != null, opensOnArrival);
-  const fold = useShownFold(lentFold ?? ownFold);
+  const fold = useShownFold(lentFold ?? ownFold, pinned);
   const { folding } = lentFold ?? ownFold;
   return (
     <section
@@ -220,8 +223,14 @@ function StackHeader({
 }
 
 /** The rows of a section. */
-export function StackList({ children }: { children: ReactNode }): ReactElement {
-  return <ol className="flex flex-col gap-1">{children}</ol>;
+export function StackList({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}): ReactElement {
+  return <ol className={cn("flex flex-col gap-1", className)}>{children}</ol>;
 }
 
 /** Row chrome shared by every section: a lifted line on the tray. */

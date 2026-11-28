@@ -89,15 +89,16 @@ const FOLD_TOGGLE_ATTR = "data-stack-fold-toggle";
 
 /**
  * A section's fold as shown. It stays whole while it holds focus (a queued
- * message being edited, a control reached by Tab), so a section arriving
- * never folds away what the user is working in. Pressing a toggle unmounts
- * it, so focus moves to the other one.
+ * message being edited, a control reached by Tab) or while `pinned` is true
+ * (a portaled popover or phone sheet opened from inside it), so an arriving
+ * section or a portal focus transfer never folds away what the user is using.
+ * Pressing a toggle unmounts it, so focus moves to the other one.
  */
-export function useShownFold(fold: SectionFold) {
+export function useShownFold(fold: SectionFold, pinned = false) {
   const sectionRef = useRef<HTMLElement>(null);
   const [holdsFocus, setHoldsFocus] = useState(false);
   const toggledRef = useRef(false);
-  const folded = fold.folded && !holdsFocus;
+  const folded = fold.folded && !holdsFocus && !pinned;
   useLayoutEffect(() => {
     if (!toggledRef.current) return;
     toggledRef.current = false;

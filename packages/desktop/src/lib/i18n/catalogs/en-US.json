@@ -871,11 +871,26 @@
           "commentCount_other": "{{count}} review comments"
         },
         "runningAgents": {
+          "agentCount_one": "{{count}} agent",
+          "agentCount_other": "{{count}} agents",
+          "backgroundCount_one": "{{count}} background",
+          "backgroundCount_other": "{{count}} background",
           "cardNotLoaded": "That agent's card is not in the loaded conversation yet.",
           "clickOneToFindItInThe": "Click one to find it in the conversation",
+          "modelCount_one": "{{count}} model",
+          "modelCount_other": "{{count}} models",
+          "moreAgents_one": "+{{count}} more",
+          "moreAgents_other": "+{{count}} more",
+          "otherRunningAgents_one": "{{count}} other running agent",
+          "otherRunningAgents_other": "{{count}} other running agents",
           "runningAgents": "Running agents",
           "showAgent": "Show {{agent}} in the conversation",
-          "showItInTheConversation": "Show it in the conversation"
+          "showAllAgents_one": "Show {{count}} running agent",
+          "showAllAgents_other": "Show {{count}} running agents",
+          "showItInTheConversation": "Show it in the conversation",
+          "showMoreAgents_one": "Show {{count}} other running agent",
+          "showMoreAgents_other": "Show {{count}} other running agents",
+          "tapOneToFindItInThe": "Tap one to find it in the conversation"
         },
         "runtimeModelPicker": {
           "empty": "No matching model.",
