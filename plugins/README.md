@@ -7,12 +7,12 @@ first-party and third-party packages.
 
 ## Candidates
 
-| Plugin                        | Source                                                                       | Candidate version |
-| ----------------------------- | ---------------------------------------------------------------------------- | ----------------- |
-| Cursor provider               | [`providers/cursor`](providers/cursor/README.md)                             | `0.1.0`           |
-| Google Antigravity provider   | [`providers/antigravity`](providers/antigravity/README.md)                   | `0.1.0`           |
-| Graphite, Ember, Fjord themes | [`themes`](themes/README.md)                                                 | `0.1.0` each      |
-| TypeScript / JavaScript LSP   | [`lsp/typescript-language-server`](lsp/typescript-language-server/README.md) | `0.1.0`           |
+| Plugin                                                                                  | Source                                                                       | Candidate version |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------- |
+| Cursor provider                                                                         | [`providers/cursor`](providers/cursor/README.md)                             | `0.1.0`           |
+| Google Antigravity provider                                                             | [`providers/antigravity`](providers/antigravity/README.md)                   | `0.1.0`           |
+| Official themes (Graphite, Ember, Fjord, CadencR Mono/Cobalt/Amber/Violet Dark & Light) | [`themes`](themes/README.md)                                                 | `0.1.0` each      |
+| TypeScript / JavaScript LSP                                                             | [`lsp/typescript-language-server`](lsp/typescript-language-server/README.md) | `0.1.0`           |
 
 Pi is maintained outside this repository as
 [edjubert's independent connector](https://github.com/edjubert/cadencr-plugin-provider-pi).
@@ -77,7 +77,7 @@ changes here do not publish a signed catalog or transfer registry ownership.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cursor             | [`readiness.json`](providers/cursor/readiness.json): source/license digests, external runtime and native qualification state                | [`package-template.json`](providers/cursor/package-template.json): provider `cursor`, publisher `cadencr`, minimum app `0.16.0`; archive `PENDING`. No release-policy entry yet. |
 | Google Antigravity | [`readiness.json`](providers/antigravity/readiness.json) records source and license digests, the external runtime, and qualification state. | [`package-template.json`](providers/antigravity/package-template.json) declares provider `antigravity`, publisher `cadencr`, minimum app `0.16.4`, and pending archives.         |
-| Themes             | [`readiness.json`](themes/readiness.json): exact source/license/archive digests and visual evidence boundary                                | [`package-templates`](themes/package-templates/): three identities, document version, publisher `cadencr`, minimum app `0.15.0`                                                  |
+| Themes             | [`readiness.json`](themes/readiness.json): exact source/license/archive digests and visual evidence boundary                                | [`package-templates`](themes/package-templates/): eleven identities, document version, publisher `cadencr`, minimum app `0.15.0`                                                 |
 
 The canonical CLI owns schema/archive validation. Trusted release jobs consume
 reviewed Git data and never execute candidate build scripts.
