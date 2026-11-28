@@ -42,6 +42,70 @@
       "sha256": "05cd4fb4b1819bdae1a3316c5cb0d398fcefd9813dd30c220468828e7eebe14e",
       "archive_sha256": "7b9b7cff609f794dc73234e91ddc683ef97b2448718fa413bf4b8b3c9e8f727a",
       "package_template": "package-templates/fjord.json"
+    },
+    {
+      "id": "cadencr-mono-dark",
+      "version": "0.1.0",
+      "source": "cadencr-mono-dark/theme.json",
+      "sha256": "1c296c18dd0c6fb714f2e0db87373f2b2a7d4a93bb1b172f3fcca2dde6a70e6f",
+      "archive_sha256": "87f3600a9672fa6f83045e7767852ccb5608810b6fd94f010e2fda510073ed8e",
+      "package_template": "package-templates/cadencr-mono-dark.json"
+    },
+    {
+      "id": "cadencr-mono-light",
+      "version": "0.1.0",
+      "source": "cadencr-mono-light/theme.json",
+      "sha256": "9ae617d7259258fb1f608cba7ae2d5b84fb5c596e5de7faaa9f6863849983cc8",
+      "archive_sha256": "024ea7bbc70b16a3d65e50f11de7ae9f6305b114d7398e9a1f466ea068d5554f",
+      "package_template": "package-templates/cadencr-mono-light.json"
+    },
+    {
+      "id": "cadencr-cobalt-dark",
+      "version": "0.1.0",
+      "source": "cadencr-cobalt-dark/theme.json",
+      "sha256": "88d577c0db0c9b72fc5e14d00aa6e5bdd4f460bbed1bda77fe106483159c12b3",
+      "archive_sha256": "2f3e8300f13e7bd92aa4fa1cd5688aabbae83d5c4c88b914eca929fda6aaa899",
+      "package_template": "package-templates/cadencr-cobalt-dark.json"
+    },
+    {
+      "id": "cadencr-cobalt-light",
+      "version": "0.1.0",
+      "source": "cadencr-cobalt-light/theme.json",
+      "sha256": "6d8803a505edc781b07ace34071331fdf1c55e9ab936e29f7e33a8ad38bbf5d3",
+      "archive_sha256": "67f6080ee23f96bd4fe45ceba42e3e00dbc36f25242b30c8940ebd99d1634dc1",
+      "package_template": "package-templates/cadencr-cobalt-light.json"
+    },
+    {
+      "id": "cadencr-amber-dark",
+      "version": "0.1.0",
+      "source": "cadencr-amber-dark/theme.json",
+      "sha256": "771fbbbb5f627b54349ebeb9ef22ecd1ca0dea00f999f9fd59d71f6be4c436a0",
+      "archive_sha256": "de60fac36c49e86772b4d487c0c4c5c9a9d536794e1af0648536b2e4e19513c3",
+      "package_template": "package-templates/cadencr-amber-dark.json"
+    },
+    {
+      "id": "cadencr-amber-light",
+      "version": "0.1.0",
+      "source": "cadencr-amber-light/theme.json",
+      "sha256": "c10019acfc98b8d95373b4c22ee85f60729dcd834aaac126d6cb4236930dfb9f",
+      "archive_sha256": "3ab4116bfafbe90c9d2aacce3c2cec634b7e328f9bad04d86bf05aa0f7087a1a",
+      "package_template": "package-templates/cadencr-amber-light.json"
+    },
+    {
+      "id": "cadencr-violet-dark",
+      "version": "0.1.0",
+      "source": "cadencr-violet-dark/theme.json",
+      "sha256": "0eb9b83e4d7939f857bbc0adbcb4b76b47d8836b4b7500afac38631be742ede6",
+      "archive_sha256": "6d2b4b88b9144b8e78ecbc17ab28ffc34c41e2c9ca906e8939c3cc1a7fe369b1",
+      "package_template": "package-templates/cadencr-violet-dark.json"
+    },
+    {
+      "id": "cadencr-violet-light",
+      "version": "0.1.0",
+      "source": "cadencr-violet-light/theme.json",
+      "sha256": "93fdcf742c666b3cce27c698c1e9f2e7e52864c48a13782e97de8b457e51da3e",
+      "archive_sha256": "bd2b488b00323626b99b9f6655043d5c320248189464cea1226f6db479c07352",
+      "package_template": "package-templates/cadencr-violet-light.json"
     }
   ],
   "visual_evidence": {

@@ -1,26 +1,27 @@
+import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useMemo, useRef, useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  useGetFileBlobShas,
   useGetChangedFiles,
   getGetFileContentQueryKey,
-  useListDiffViewed,
-  useMarkDiffViewed,
-  useUnmarkDiffViewed,
-  useListDiffComments,
-  useCreateDiffComment,
-  useUpdateDiffComment,
-  useDeleteDiffComment,
   type FileContent,
   type FileContentBatchItem,
   type GetFileContentBatchBody,
-  getListDiffViewedQueryKey,
-  getListDiffCommentsQueryKey,
 } from "@/api/generated";
 import { findStalePendingCommentIds } from "@/lib/diff-comment-validity";
-import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
-import { selectGitMissingTargetBranch, useGitStatusStore } from "@/stores/useGitStatusStore";
+import {
+  apiErrorCode,
+  apiErrorMessage,
+  WORKTREE_UNAVAILABLE,
+  worktreeUnavailableMessage,
+} from "@/lib/api-errors";
+import {
+  selectGitCheckoutPending,
+  selectGitWorktreeError,
+  useGitStatusStore,
+} from "@/stores/useGitStatusStore";
+import { useCommentActions, useViewedFiles } from "./useDiffReviewQueries";
 
 // Module-scoped dedupe state for the auto-invalidation effect below. Multiple
 // `DiffViewer`s can mount simultaneously; using
@@ -94,24 +95,18 @@ export function seedBatchFileContentCache(
  */
 export type DiffMode = "worktree" | "branch" | "uncommitted";
 
-/**
- * Why review-comment checks are paused, or `null`. A target branch that does
- * not exist pauses them by design — without it, committed files cannot be
- * told from deleted ones — and the "vs target" view already says so: no
- * second message for that.
- */
-export function blobShasErrorMessage(
+export function changedFilesErrorMessage(
   isError: boolean,
   error: unknown,
-  targetMissing: boolean,
+  t: UiTranslator = translateUi,
 ): string | null {
-  if (!isError) return null;
-  if (targetMissing && apiErrorCode(error) === "CONFLICT") return null;
-  return apiErrorMessage(error, "Failed to read file versions");
-}
-
-export function changedFilesErrorMessage(isError: boolean, error: unknown): string | null {
-  return isError ? apiErrorMessage(error, "Failed to load changed files") : null;
+  return isError
+    ? apiErrorMessage(
+        error,
+        t("workspace.git.useDiffData.failedToLoadChangedFiles", "Failed to load changed files"),
+        t,
+      )
+    : null;
 }
 
 function useChangedFiles(
@@ -119,7 +114,10 @@ function useChangedFiles(
   mode: DiffMode,
   targetBranch: string | undefined,
   selectedCommit: string | null,
+  checkoutError: string | undefined,
+  checkingCheckout: boolean,
 ) {
+  const { t } = useUiTranslation();
   const diffParamsReady = mode !== "branch" || !!targetBranch || !!selectedCommit;
   const query = useGetChangedFiles(
     {
@@ -128,88 +126,20 @@ function useChangedFiles(
       target_branch: targetBranch,
       commit_sha: selectedCommit ?? undefined,
     },
-    { query: { enabled: diffParamsReady } },
+    { query: { enabled: diffParamsReady && !checkoutError && !checkingCheckout } },
   );
-  const changedFiles = useMemo(() => query.data ?? [], [query.data]);
+  const unavailable = checkoutError || apiErrorCode(query.error) === WORKTREE_UNAVAILABLE;
+  const data = unavailable || checkingCheckout ? undefined : query.data;
+  const changedFiles = useMemo(() => data ?? [], [data]);
   const fileNames = useMemo(() => changedFiles.map((file) => file.file), [changedFiles]);
-  const errorMessage = changedFilesErrorMessage(query.isError, query.error);
-  const isLoading = query.isLoading || !diffParamsReady;
+  const errorMessage = checkoutError
+    ? worktreeUnavailableMessage(t)
+    : changedFilesErrorMessage(query.isError, query.error, t);
+  const isLoading = !unavailable && (checkingCheckout || query.isLoading || !diffParamsReady);
   return useMemo(
     () => ({ changedFiles, fileNames, errorMessage, isLoading }),
     [changedFiles, errorMessage, fileNames, isLoading],
   );
-}
-
-function useViewedFiles(featureId: number, queryClient: QueryClient) {
-  const blobShasQuery = useGetFileBlobShas({ feature_id: featureId });
-  const blobShas: Record<string, string> = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const item of blobShasQuery.data ?? []) {
-      if (item.sha) map[item.file_path] = item.sha;
-    }
-    return map;
-  }, [blobShasQuery.data]);
-  const missingTargetBranch = useGitStatusStore(selectGitMissingTargetBranch(featureId));
-  const blobShasError = blobShasErrorMessage(
-    blobShasQuery.isError,
-    blobShasQuery.error,
-    missingTargetBranch !== undefined,
-  );
-  useEffect(() => {
-    if (!blobShasError) return;
-    toast.error(`Review comment checks paused: ${blobShasError}`, {
-      id: `diff-blob-shas-${featureId}`,
-    });
-  }, [blobShasError, featureId]);
-  const viewedQuery = useListDiffViewed(featureId);
-  const viewedFilesSet = useMemo(() => {
-    const set = new Set<string>();
-    for (const viewed of viewedQuery.data ?? []) {
-      const currentSha = blobShas[viewed.file_path];
-      if (currentSha && currentSha !== viewed.blob_sha) continue;
-      set.add(viewed.file_path);
-    }
-    return set;
-  }, [blobShas, viewedQuery.data]);
-  const markViewed = useMarkDiffViewed({
-    mutation: {
-      onSuccess: () =>
-        queryClient.invalidateQueries({ queryKey: getListDiffViewedQueryKey(featureId) }),
-    },
-  });
-  const unmarkViewed = useUnmarkDiffViewed({
-    mutation: {
-      onSuccess: () =>
-        queryClient.invalidateQueries({ queryKey: getListDiffViewedQueryKey(featureId) }),
-    },
-  });
-  const viewed = useMemo(
-    () => ({ blobShas, viewedFilesSet, markViewed, unmarkViewed }),
-    [blobShas, markViewed, unmarkViewed, viewedFilesSet],
-  );
-  // Kept out of the memo: the timestamp moves on every refetch, and only the
-  // stale-comment gate reads it.
-  return { viewed, blobShasUpdatedAt: successfulAt(blobShasQuery) };
-}
-
-/** When the query last succeeded, or `null` while loading or after an error. */
-function successfulAt(query: { isSuccess: boolean; dataUpdatedAt: number }): number | null {
-  return query.isSuccess ? query.dataUpdatedAt : null;
-}
-
-function useCommentActions(featureId: number, queryClient: QueryClient) {
-  const commentsQuery = useListDiffComments(featureId);
-  const comments = useMemo(() => commentsQuery.data ?? [], [commentsQuery.data]);
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: getListDiffCommentsQueryKey(featureId) });
-  const createComment = useCreateDiffComment({ mutation: { onSuccess: invalidate } });
-  const updateComment = useUpdateDiffComment({ mutation: { onSuccess: invalidate } });
-  const deleteComment = useDeleteDiffComment({ mutation: { onSuccess: invalidate } });
-  const actions = useMemo(
-    () => ({ comments, createComment, updateComment, deleteComment }),
-    [comments, createComment, deleteComment, updateComment],
-  );
-  return { actions, commentsUpdatedAt: successfulAt(commentsQuery) };
 }
 
 /**
@@ -244,7 +174,14 @@ function useStaleCommentInvalidation(
 ): void {
   const deleteCommentMutate = deleteComment.mutate;
   useEffect(() => {
-    if (!ready || comments.length === 0) return;
+    const git = useGitStatusStore.getState();
+    if (
+      !ready ||
+      comments.length === 0 ||
+      selectGitCheckoutPending(featureId)(git) ||
+      selectGitWorktreeError(featureId)(git)
+    )
+      return;
     const staleIds = findStalePendingCommentIds(comments, blobShas).filter(
       (id) => !inFlightStaleDeleteIds.has(id),
     );
@@ -252,8 +189,16 @@ function useStaleCommentInvalidation(
     const batchKey = [...staleIds].sort((a, b) => a - b).join(",");
     if (lastToastedStaleBatchKeys.get(featureId) !== batchKey) {
       lastToastedStaleBatchKeys.set(featureId, batchKey);
-      const noun = staleIds.length === 1 ? "comment" : "comments";
-      toast.info(`Removed ${staleIds.length} ${noun} on changed files`);
+      toast.info(
+        translateUi(
+          "workspace.git.useDiffData.removedStaleComments",
+          "Removed {{count, number}} comments on changed files",
+          {
+            count: staleIds.length,
+            defaultValue_one: "Removed {{count, number}} comment on changed files",
+          },
+        ),
+      );
     }
     for (const id of staleIds) {
       inFlightStaleDeleteIds.add(id);
@@ -262,8 +207,17 @@ function useStaleCommentInvalidation(
         {
           onSettled: () => inFlightStaleDeleteIds.delete(id),
           onError: (error: unknown) => {
-            const message = apiErrorMessage(error, "Unknown error");
-            toast.error(`Failed to remove stale comment: ${message}`);
+            const message = apiErrorMessage(
+              error,
+              translateUi("workspace.git.useDiffData.unknownError", "Unknown error"),
+            );
+            toast.error(
+              translateUi(
+                "workspace.git.useDiffData.failedToRemoveStaleCommentError",
+                "Failed to remove stale comment: {{error}}",
+                { error: message },
+              ),
+            );
           },
         },
       );
@@ -285,8 +239,21 @@ export function useDiffData(
 ) {
   const queryClient = useQueryClient();
   const selectedCommit = commitSha ?? null;
-  const changed = useChangedFiles(featureId, mode, targetBranch, selectedCommit);
-  const { viewed, blobShasUpdatedAt } = useViewedFiles(featureId, queryClient);
+  const checkoutError = useGitStatusStore(selectGitWorktreeError(featureId));
+  const checkingCheckout = useGitStatusStore(selectGitCheckoutPending(featureId));
+  const changed = useChangedFiles(
+    featureId,
+    mode,
+    targetBranch,
+    selectedCommit,
+    checkoutError,
+    checkingCheckout,
+  );
+  const { viewed, blobShasUpdatedAt, commentChecksNotice } = useViewedFiles(
+    featureId,
+    queryClient,
+    !checkoutError && !checkingCheckout,
+  );
   const { actions: commentActions, commentsUpdatedAt } = useCommentActions(featureId, queryClient);
   useStaleCommentInvalidation(
     featureId,
@@ -313,8 +280,9 @@ export function useDiffData(
       updateComment: commentActions.updateComment,
       deleteComment: commentActions.deleteComment,
       comments: commentActions.comments,
+      commentChecksNotice,
       hasInitializedCollapse,
     }),
-    [changed, commentActions, selectedCommit, viewed],
+    [changed, commentActions, commentChecksNotice, selectedCommit, viewed],
   );
 }

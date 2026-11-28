@@ -4,7 +4,10 @@ import json
 from pathlib import Path
 import unittest
 
+from check_contrast import REQUIRED_KEYS, THEMES
+
 ROOT = Path(__file__).resolve().parent.parent
+CHROME_KEYS = REQUIRED_KEYS | {'chrome'}
 
 
 class SourceReadinessTests(unittest.TestCase):
@@ -15,15 +18,23 @@ class SourceReadinessTests(unittest.TestCase):
         license_facts = facts['source_license']
         self.assertEqual(license_facts['declared_spdx'], 'Apache-2.0')
         self.assertEqual(license_facts['sha256'], hashlib.sha256((ROOT / 'LICENSE').read_bytes()).hexdigest())
-        self.assertEqual([theme['id'] for theme in facts['themes']], ['graphite', 'ember', 'fjord'])
+        readme = (ROOT / 'README.md').read_text()
+        on_disk = sorted(path.parent.name for path in ROOT.glob('*/theme.json'))
+        self.assertEqual(sorted(THEMES), on_disk)
+        self.assertEqual([theme['id'] for theme in facts['themes']], list(THEMES))
         for theme in facts['themes']:
             with self.subTest(theme=theme['id']):
                 source = ROOT / theme['source']
                 self.assertEqual(source, ROOT / theme['id'] / 'theme.json')
-                self.assertEqual(theme['sha256'], hashlib.sha256(source.read_bytes()).hexdigest())
+                raw = source.read_bytes()
+                self.assertEqual(theme['sha256'], hashlib.sha256(raw).hexdigest())
                 self.assertRegex(theme['archive_sha256'], r'^[a-f0-9]{64}$')
-                document = json.loads(source.read_text())
-                self.assertEqual(set(document), {'label', 'appearance', 'cssVars', 'xterm'})
+                self.assertIn(theme['archive_sha256'], readme)
+                document = json.loads(raw)
+                has_chrome = theme['id'].startswith('cadencr-')
+                self.assertEqual(set(document), CHROME_KEYS if has_chrome else REQUIRED_KEYS)
+                if has_chrome:
+                    self.assertEqual(document['chrome'], {'chassis': 'rail', 'tabs': 'segmented'})
                 template = json.loads((ROOT / theme['package_template']).read_text())
                 self.assertEqual(template['kind'], 'theme')
                 package = template['package']

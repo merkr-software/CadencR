@@ -1,3 +1,4 @@
+import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { memo, useEffect, useRef, useState, type ReactElement } from "react";
 import { Link } from "@tanstack/react-router";
 import { Settings, PanelLeftClose, Search, Maximize, Minimize, Share } from "lucide-react";
@@ -10,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { KbdShortcut, ResolvedShortcutHint } from "@/components/KbdShortcut";
+import { KeyboardOnlyShortcutHint, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarRowActionsProvider } from "@/components/SidebarRowActionsProvider";
 import { ShortcutHintsProvider } from "@/hooks/useNavShortcutHints";
@@ -29,7 +30,10 @@ import { AppEnvironmentBadge } from "@/components/AppEnvironmentBadge";
 import { CadencrLogo } from "@/components/CadencrLogo";
 import { MarketplaceSidebarLink } from "@/components/MarketplaceSidebarLink";
 import { SchedulesSidebarLink } from "@/components/SchedulesSidebarLink";
-import { UnifiedAgentsSidebarLink } from "@/components/UnifiedAgentsSidebarLink";
+import {
+  PhoneInboxSidebarLink,
+  UnifiedAgentsSidebarLink,
+} from "@/components/UnifiedAgentsSidebarLink";
 import { ConnectionStatusIndicator } from "@/components/ConnectionStatusIndicator";
 import { InternetStatusIndicator } from "@/components/InternetStatusIndicator";
 import { SidebarUpdateButton } from "@/components/SidebarUpdateButton";
@@ -39,6 +43,8 @@ import { StorageMaintenanceProgress } from "@/components/StorageMaintenanceProgr
 import { APP_ENVIRONMENT } from "@/lib/app-environment";
 import { getActiveFocusZone } from "@/lib/focus-zones";
 import { APP_VERSION } from "@/lib/app-version";
+import { formatExactNumber } from "@/lib/format-number";
+import { formattingLocale } from "@/lib/i18n/formatting-locale";
 import { SIDEBAR_FOOTER_PILL_CLASS } from "@/lib/changelog";
 import { cn } from "@/lib/utils";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
@@ -105,9 +111,10 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                   <div className="mb-2 shrink-0 px-1">
                     <SidebarSearchButton onSearch={onSearch} />
                   </div>
-                  {/* The unified agents grid is desktop-only — hide its entry on phones.
-            Schedules is a plain list, so it works everywhere. */}
-                  <div className="mb-2 flex shrink-0 flex-col gap-0.5 px-1">
+                  {/* The unified agents grid is desktop-only: a phone's "Agents" is the
+            inbox on the home page, first. Schedules is a plain list, so it works everywhere. */}
+                  <div data-sidebar-nav-links className="mb-2 flex shrink-0 flex-col gap-0.5 px-1">
+                    {isMobile && <PhoneInboxSidebarLink />}
                     <MarketplaceSidebarLink />
                     {!isMobile && <UnifiedAgentsSidebarLink />}
                     <SchedulesSidebarLink />
@@ -139,26 +146,32 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
 });
 
 function SidebarSearchButton({ onSearch }: { onSearch: () => void }): ReactElement {
+  const { t } = useUiTranslation();
   const terminalFocused = useIsTerminalFocusActive();
   const searchCombo = useShortcutLabel("command-palette");
   const title = terminalFocused
-    ? "Search unavailable while terminal is focused"
-    : `Search (${searchCombo})`;
+    ? t(
+        "sidebar.searchUnavailableWhileTerminalIsFocused",
+        "Search unavailable while terminal is focused",
+      )
+    : t("sidebar.searchWithShortcut", "Search ({{shortcut}})", { shortcut: searchCombo });
   return (
     <button
       type="button"
       onClick={onSearch}
       title={title}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md border border-border/60 bg-background/40 px-2 py-1.5",
+        "flex w-full items-center gap-2 rounded-md border border-border/60 bg-background/40 px-2 py-1.5 phone:min-h-11",
         "text-sm text-muted-foreground outline-none transition-colors",
         "hover:bg-accent/50 hover:text-foreground focus-visible:bg-accent focus-visible:outline-none",
       )}
     >
       <Search className="size-3.5 shrink-0" />
-      <span className="min-w-0 flex-1 truncate text-left">Search</span>
+      <span className="min-w-0 flex-1 truncate text-left">
+        {t("sidebar.searchButton", "Search")}
+      </span>
       {terminalFocused ? (
-        <InactiveShortcutHint />
+        <KeyboardOnlyShortcutHint keys={[]} disabled />
       ) : (
         <ResolvedShortcutHint shortcutId="command-palette" />
       )}
@@ -190,15 +203,8 @@ function useIsTerminalFocusActive(): boolean {
   return terminalFocused;
 }
 
-function InactiveShortcutHint(): ReactElement {
-  return (
-    <span aria-hidden="true" className="shrink-0">
-      <KbdShortcut keys={[]} variant="hint" disabled />
-    </span>
-  );
-}
-
 function SidebarHeader({ onCollapse }: { onCollapse: () => void }): ReactElement {
+  const { t } = useUiTranslation();
   const toggleSidebarCombo = useShortcutLabel("toggle-sidebar");
   // Reserve a dedicated strip for the macOS traffic-light buttons (they sit
   // at ~y=12 inside `titleBarStyle: "hiddenInset"`) so the lockup below can
@@ -206,6 +212,7 @@ function SidebarHeader({ onCollapse }: { onCollapse: () => void }): ReactElement
   // here, so they skip the strip.
   return (
     <div
+      data-sidebar-header
       className={cn("titlebar-drag group flex flex-col", HAS_MAC_WINDOW_CONTROLS ? "h-18" : "h-16")}
     >
       {HAS_MAC_WINDOW_CONTROLS && <div className="h-8 shrink-0" />}
@@ -219,12 +226,14 @@ function SidebarHeader({ onCollapse }: { onCollapse: () => void }): ReactElement
           <Button
             variant="ghost"
             size="icon"
-            className="size-7"
-            title={`Collapse sidebar (${toggleSidebarCombo})`}
+            className="size-7 phone:size-11"
+            title={t("sidebar.collapseWithShortcut", "Collapse sidebar ({{shortcut}})", {
+              shortcut: toggleSidebarCombo,
+            })}
             onClick={onCollapse}
           >
             <PanelLeftClose className="size-4" />
-            <span className="sr-only">Collapse sidebar</span>
+            <span className="sr-only">{t("sidebar.collapseSidebar", "Collapse sidebar")}</span>
           </Button>
         </div>
       </div>
@@ -233,6 +242,7 @@ function SidebarHeader({ onCollapse }: { onCollapse: () => void }): ReactElement
 }
 
 function SidebarFullscreenButton(): ReactElement | null {
+  const { t } = useUiTranslation();
   const isMobile = useIsMobile();
   const { supported, isFullscreen, isStandalone, toggle } = useFullscreen();
   // Phones only, and not when already chromeless (installed / Add-to-Home-Screen).
@@ -245,7 +255,11 @@ function SidebarFullscreenButton(): ReactElement | null {
         data-nav-item
         onClick={toggle}
         className={cn(SIDEBAR_FOOTER_PILL_CLASS, "text-foreground/80")}
-        title={isFullscreen ? "Exit full screen" : "Full screen"}
+        title={
+          isFullscreen
+            ? t("sidebar.exitFullScreen", "Exit full screen")
+            : t("sidebar.fullScreen", "Full screen")
+        }
       >
         <span className="flex items-center gap-2">
           {isFullscreen ? (
@@ -253,7 +267,11 @@ function SidebarFullscreenButton(): ReactElement | null {
           ) : (
             <Maximize className="size-4 shrink-0" />
           )}
-          <span>{isFullscreen ? "Exit full screen" : "Full screen"}</span>
+          <span>
+            {isFullscreen
+              ? t("sidebar.exitFullScreen", "Exit full screen")
+              : t("sidebar.fullScreen", "Full screen")}
+          </span>
         </span>
       </button>
     );
@@ -266,6 +284,10 @@ function SidebarFullscreenButton(): ReactElement | null {
 }
 
 function AddToHomeScreenDialog(): ReactElement {
+  const { t, i18n } = useUiTranslation();
+  const locale = formattingLocale(i18n.language);
+  const stepNumber = (number: number) =>
+    t("sidebar.homeScreenStepNumber", "{{number}}.", { number: formatExactNumber(number, locale) });
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -273,47 +295,63 @@ function AddToHomeScreenDialog(): ReactElement {
           type="button"
           data-nav-item
           className={cn(SIDEBAR_FOOTER_PILL_CLASS, "text-foreground/80")}
-          title="Full screen"
+          title={t("sidebar.fullScreen", "Full screen")}
         >
           <span className="flex items-center gap-2">
             <Maximize className="size-4 shrink-0" />
-            <span>Full screen</span>
+            <span>{t("sidebar.fullScreen", "Full screen")}</span>
           </span>
         </button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add to Home Screen</DialogTitle>
+          <DialogTitle>{t("sidebar.addToHomeScreen", "Add to Home Screen")}</DialogTitle>
           <DialogDescription>
-            iPhone browsers can’t go full screen from a web page. Add Cadencr to your Home Screen to
-            run it full screen, like an app.
+            {t(
+              "sidebar.iosFullscreenInstructions",
+              "iPhone browsers can’t go full screen from a web page. Add Cadencr to your Home Screen to run it full screen, like an app.",
+            )}
           </DialogDescription>
         </DialogHeader>
         <ol className="space-y-3 text-sm">
           <li className="flex items-center gap-2">
-            <span className="font-medium text-foreground">1.</span>
+            <span className="font-medium text-foreground">{stepNumber(1)}</span>
             <span>
-              Tap the <Share className="inline size-4 -translate-y-px" aria-label="Share" /> Share
-              button in your browser’s toolbar.
+              <UiTrans
+                i18nKey="sidebar.tapShare"
+                defaults="Tap the <icon/> Share button in your browser’s toolbar."
+                components={{
+                  icon: <Share className="inline size-4 -translate-y-px" aria-hidden />,
+                }}
+              />
             </span>
           </li>
           <li className="flex items-center gap-2">
-            <span className="font-medium text-foreground">2.</span>
+            <span className="font-medium text-foreground">{stepNumber(2)}</span>
             <span>
-              Scroll down and choose{" "}
-              <span className="font-medium text-foreground">Add to Home Screen</span>.
+              <UiTrans
+                i18nKey="sidebar.chooseAddToHomeScreen"
+                defaults="Scroll down and choose <action>Add to Home Screen</action>."
+                components={{ action: <span className="font-medium text-foreground" /> }}
+              />
             </span>
           </li>
           <li className="flex items-center gap-2">
-            <span className="font-medium text-foreground">3.</span>
+            <span className="font-medium text-foreground">{stepNumber(3)}</span>
             <span>
-              Open <span className="font-medium text-foreground">Cadencr</span> from the new icon —
-              it opens full screen.
+              <UiTrans
+                i18nKey="sidebar.openHomeScreenIcon"
+                defaults="Open <app>Cadencr</app> from the new icon — it opens full screen."
+                components={{ app: <span className="font-medium text-foreground" /> }}
+              />
             </span>
           </li>
         </ol>
         <p className="text-xs text-muted-foreground">
-          The first time you open it from the Home Screen, you’ll pair this device once more.
+          {t(
+            "sidebar.homeScreenPairing",
+            "The first time you open it from the Home Screen, you’ll pair this device once more.",
+          )}
         </p>
       </DialogContent>
     </Dialog>
@@ -321,26 +359,31 @@ function AddToHomeScreenDialog(): ReactElement {
 }
 
 function SidebarFooter({ anchorsToasts }: { anchorsToasts: boolean }): ReactElement {
+  const { t } = useUiTranslation();
   const settingsRowRef = useRef<HTMLDivElement>(null);
   useToastAnchor(settingsRowRef, anchorsToasts);
   return (
-    <div className="flex flex-col items-center gap-1 py-2">
+    <div data-sidebar-footer className="flex flex-col items-center gap-1 py-2">
       <SidebarFullscreenButton />
       <SidebarPushButton />
       <SidebarUpdateButton />
       <StorageMaintenanceProgress />
-      <div ref={settingsRowRef} className="flex w-[90%] items-center gap-1.5">
+      <div
+        ref={settingsRowRef}
+        data-sidebar-settings-row
+        className="flex w-[90%] items-center gap-1.5"
+      >
         <Link
           to="/settings"
           data-nav-item
           className={cn(
-            "flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-pill)] border border-transparent px-3 py-1.5 text-xs text-foreground/80 transition-colors",
+            "flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-pill)] border border-transparent px-3 py-1.5 text-xs text-foreground/80 transition-colors phone:min-h-11",
             "hover:border-border hover:bg-accent hover:text-foreground",
             "focus-visible:border-border focus-visible:bg-accent focus-visible:outline-none focus-visible:text-foreground",
           )}
         >
           <Settings className="size-4 shrink-0" />
-          <span>Settings</span>
+          <span>{t("settings.nav.title", "Settings")}</span>
         </Link>
         <RemoteAccessButton />
         <span className="flex shrink-0 items-center gap-1.5 px-1 text-[10px] text-muted-foreground tabular-nums">

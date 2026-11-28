@@ -8,6 +8,27 @@ import type { AgentBlockData } from "@/types/agent-block";
 
 /** The notch island's cadence: the digest is one indexed seek per conversation. */
 const ACTIVITY_POLL_MS = 2_500;
+const IDLE_STALE_MS = 30_000;
+
+/**
+ * Last live status observed per spawned feature across virtualized unmount/
+ * remount cycles so a card that scrolled off-screen while running refetches
+ * its final reply immediately when it returns as idle.
+ */
+const lastObservedStatus = new Map<number, LiveAgentStatus>();
+
+function recordObservedStatus(
+  featureId: number,
+  status: LiveAgentStatus,
+): LiveAgentStatus | undefined {
+  const prev = lastObservedStatus.get(featureId);
+  if (lastObservedStatus.size >= 256 && !lastObservedStatus.has(featureId)) {
+    const oldest = lastObservedStatus.keys().next().value;
+    if (oldest !== undefined) lastObservedStatus.delete(oldest);
+  }
+  lastObservedStatus.set(featureId, status);
+  return prev;
+}
 
 export interface SpawnedSessionActivity {
   /** The latest step, after the one it replaced so the head line can hand over. */
@@ -41,16 +62,22 @@ export function useSpawnedSessionActivity(
       const digest = await getAgentActivityDigest({ feature_ids: String(featureId) }, signal);
       return digest.entries.find((entry) => entry.feature_id === featureId) ?? null;
     },
-    staleTime: 0,
+    // Avoid immediate duplicate refetches on virtualized remounts while idle;
+    // status transitions (including off-screen completions) still force an
+    // immediate refetch in the effect below.
+    staleTime: status === "agent" ? ACTIVITY_POLL_MS : IDLE_STALE_MS,
     refetchInterval: status === "agent" && shown ? ACTIVITY_POLL_MS : false,
   });
   const { refetch } = query;
-  const seenStatus = useRef(status);
+  const seenStatus = useRef<LiveAgentStatus | undefined>(lastObservedStatus.get(featureId));
   useEffect(() => {
-    if (seenStatus.current === status) return;
+    const prev = seenStatus.current;
     seenStatus.current = status;
-    void refetch();
-  }, [refetch, status]);
+    recordObservedStatus(featureId, status);
+    if (prev !== undefined && prev !== status) {
+      void refetch();
+    }
+  }, [featureId, refetch, status]);
   const steps = useStepHistory(featureId, query.data);
   const results = useMemo(() => stepResults(steps.at(-1), query.data), [steps, query.data]);
   return useMemo(

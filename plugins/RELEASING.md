@@ -32,7 +32,8 @@ and the minimum macOS version remain separate qualification work.
 ## Scope
 
 - Tags: `plugins/theme-graphite/v0.1.0`,
-  `plugins/theme-ember/v0.1.0`, `plugins/theme-fjord/v0.1.0`.
+  `plugins/theme-ember/v0.1.0`, `plugins/theme-fjord/v0.1.0`,
+  `plugins/theme-cadencr-{mono,cobalt,amber,violet}-{dark,light}/v0.1.0`.
 - Never use desktop `v*` tags. Plugin versions do not change app versions.
 - `release-policy.json` records the explicit source identities, independent versions
   and reviewed blob mappings. Source templates carry full registry metadata.

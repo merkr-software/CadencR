@@ -1,12 +1,7 @@
-import {
-  AlertCircleIcon,
-  ChevronRightIcon,
-  CircleDashedIcon,
-  GitPullRequestIcon,
-  Loader2Icon,
-} from "lucide-react";
+import { useUiTranslation } from "@/lib/i18n/ui";
+import { AlertCircleIcon, ChevronRightIcon, GitPullRequestIcon, Loader2Icon } from "lucide-react";
 import { useMemo, useState, type ReactElement } from "react";
-import { formatDistanceToNowStrict } from "date-fns";
+import { formatRelativeDistance } from "@/lib/date-utils";
 import { type PrStatusSnapshot } from "@/api/generated";
 import { Markdown } from "@/components/Markdown";
 import { PR_MARKDOWN_CLASS } from "@/components/pr-markdown";
@@ -15,15 +10,20 @@ import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export function relativeTime(value: string): string {
+function relativeTime(value: string, language: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return formatDistanceToNowStrict(date, { addSuffix: true });
+  return formatRelativeDistance(date, language);
 }
 
 export function PrViewLoading(): ReactElement {
+  const { t } = useUiTranslation();
   return (
-    <div className="space-y-4 p-4" role="status" aria-label="Loading pull request">
+    <div
+      className="space-y-4 p-4"
+      role="status"
+      aria-label={t("workspace.git.featurePrViewParts.loadingPullRequest", "Loading pull request")}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2.5">
           <Skeleton className="h-5 w-64 max-w-full" />
@@ -40,7 +40,8 @@ export function PrViewLoading(): ReactElement {
         <Skeleton className="h-20 w-full rounded-lg" />
       </div>
       <span className="sr-only">
-        <Loader2Icon className="inline size-3 animate-spin" aria-hidden /> Loading pull request…
+        <Loader2Icon className="inline size-3 animate-spin" aria-hidden />{" "}
+        {t("workspace.git.featurePrViewParts.loadingPullRequestProgress", "Loading pull request…")}
       </span>
     </div>
   );
@@ -67,47 +68,6 @@ export function PrViewError({
   );
 }
 
-export function EmptyState({
-  title,
-  description,
-  detail,
-  action,
-  icon,
-}: {
-  title: string;
-  description: string;
-  /**
-   * Verbatim explanation from a forge, shown under the description. Clamped
-   * because it is not always a sentence — a rejected request can come back as a
-   * page of JSON, which would otherwise read as the card's own copy.
-   */
-  detail?: string | null;
-  action?: ReactElement;
-  icon?: ReactElement;
-}): ReactElement {
-  return (
-    <div className="grid h-full place-items-center px-6 py-10 text-center">
-      <div className="max-w-[18rem] space-y-3">
-        <div className="mx-auto grid size-10 place-items-center rounded-md border border-border bg-card text-muted-foreground">
-          {icon ?? <CircleDashedIcon className="size-5" aria-hidden />}
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-balance text-foreground">{title}</h2>
-          <p className="text-[12.5px] leading-relaxed text-pretty text-muted-foreground">
-            {description}
-          </p>
-          {detail ? (
-            <p className="line-clamp-3 text-[11.5px] leading-relaxed text-pretty text-muted-foreground/70">
-              {detail}
-            </p>
-          ) : null}
-        </div>
-        {action ? <div className="pt-1">{action}</div> : null}
-      </div>
-    </div>
-  );
-}
-
 export function PrEmptyIcon(): ReactElement {
   return <GitPullRequestIcon className="size-5" aria-hidden />;
 }
@@ -121,6 +81,7 @@ export function PrEmptyIcon(): ReactElement {
  * recognise, and one click gets the rest.
  */
 export function PrDescription({ status }: { status: PrStatusSnapshot }): ReactElement {
+  const { t } = useUiTranslation();
   const pr = status.pr!;
   const [open, setOpen] = useState(false);
   // The header re-renders on every pick and every keystroke; splitting a body
@@ -128,7 +89,11 @@ export function PrDescription({ status }: { status: PrStatusSnapshot }): ReactEl
   // happen again each time.
   const preview = useMemo(() => descriptionPreview(pr.body_markdown), [pr.body_markdown]);
   if (!pr.body_markdown.trim()) {
-    return <p className="text-[12.5px] text-muted-foreground">No description provided.</p>;
+    return (
+      <p className="text-[12.5px] text-muted-foreground">
+        {t("workspace.git.featurePrViewParts.noDescriptionProvided", "No description provided.")}
+      </p>
+    );
   }
   return (
     <section>
@@ -148,7 +113,9 @@ export function PrDescription({ status }: { status: PrStatusSnapshot }): ReactEl
           )}
           aria-hidden
         />
-        <span className={cn("shrink-0", EYEBROW_TEXT_CLASS)}>Description</span>
+        <span className={cn("shrink-0", EYEBROW_TEXT_CLASS)}>
+          {t("workspace.git.featurePrViewParts.description", "Description")}
+        </span>
         {!open && (
           <span className="min-w-0 truncate text-[12px] text-muted-foreground">{preview}</span>
         )}
@@ -183,4 +150,9 @@ function descriptionPreview(markdown: string): string {
     if (line) return line;
   }
   return "";
+}
+
+export function PrRelativeTime({ value }: { value: string }): ReactElement {
+  const { i18n } = useUiTranslation();
+  return <>{relativeTime(value, i18n.language)}</>;
 }

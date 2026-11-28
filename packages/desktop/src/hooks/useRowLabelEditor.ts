@@ -1,3 +1,4 @@
+import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useListFeatures, useUpdateFeatureLabel, type Feature } from "@/api/generated";
@@ -20,7 +21,7 @@ export function useRowLabelEditor(feature: Feature): {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const { data: projectFeatures = NO_FEATURES } = useListFeatures(
-    { project_id: feature.project_id, include_archived: true },
+    { project_id: feature.project_id, include_archived: false },
     // Unsubscribed too while idle: the tree keeps this list live, and every
     // refetch would otherwise re-render each of the project's rows here.
     { query: { enabled: editing, subscribed: editing } },
@@ -32,7 +33,16 @@ export function useRowLabelEditor(feature: Feature): {
         setEditing(false);
         invalidateFeatureQueries(variables.id, ["label"]);
       },
-      onError: (error) => toast.error(apiErrorMessage(error, "Failed to update feature label")),
+      onError: (error) =>
+        toast.error(
+          apiErrorMessage(
+            error,
+            translateUi(
+              "project.featuresController.labelUpdateFailed",
+              "Failed to update feature label",
+            ),
+          ),
+        ),
     },
   });
   const currentLabel = feature.label ?? "";

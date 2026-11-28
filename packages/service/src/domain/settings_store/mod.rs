@@ -17,9 +17,8 @@
 //! - Writes are atomic (temp file + rename) offloaded to `spawn_blocking` under
 //!   a process-wide async lock so concurrent read-modify-write calls can't lose
 //!   updates or block Tokio worker threads.
-//! - The loader is defensive: unknown keys produce a non-blocking warning but
-//!   are preserved; values that fail type/enum validation fall back to the
-//!   in-code default (see `registry`).
+//! - Runtime reads distinguish missing settings, read failures and malformed
+//!   documents. The JSON editor preserves raw text and validation warnings.
 //!
 //! The SQLite tables are intentionally left intact as a backup — this module
 //! stops reading/writing them but never drops them.
@@ -29,6 +28,7 @@ pub mod dir;
 pub mod ephemeral;
 pub mod file;
 pub mod generation;
+mod interface_language;
 pub mod lock;
 pub mod migrate;
 pub mod paths;
@@ -42,19 +42,18 @@ pub use cache::read_document;
 pub use dir::{global_dir, init};
 pub use paths::name_is_shared;
 pub use store::{
-    global_get, global_get_nonempty, global_get_object, global_list, global_map,
-    global_modify_object, global_read, global_read_for_edit, global_set, global_set_many,
+    global_get, global_get_nonempty, global_list, global_map, global_modify_object, global_read,
+    global_read_for_edit, global_read_object, global_set, global_set_if_current, global_set_many,
     global_snapshot, global_write_content, project_get, project_list, project_map, project_path,
     project_read_for_edit, project_rename, project_set, project_set_many, project_write_content,
 };
+pub(crate) use store::{global_inspect_document, global_update_document};
 
 use serde::Serialize;
 use tracing::{info, warn};
 use utoipa::ToSchema;
 
-/// One-time startup cleanups of the global settings file. Each step leaves a
-/// missing or corrupt file untouched; a failure is logged and never blocks
-/// startup.
+/// One-time startup adjustments of the global settings file.
 pub async fn tidy_global_at_startup() {
     // Per-device UI state (active tab, sidebar visibility, last-opened feature)
     // now lives in the frontend's localStorage.
@@ -68,6 +67,14 @@ pub async fn tidy_global_at_startup() {
         Ok(false) => {}
         Err(e) => warn!("failed to carry renamed settings keys: {e}"),
     }
+    if let Err(error) = interface_language_preference().await {
+        warn!("failed to initialize the interface language: {error}");
+    }
+}
+
+pub(crate) async fn interface_language_preference() -> Result<Option<String>, crate::error::AppError>
+{
+    interface_language::read(&paths::global_file(&dir::global_dir())).await
 }
 
 /// Which settings document a key/value lives in.

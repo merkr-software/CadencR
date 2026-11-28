@@ -295,13 +295,16 @@ jobs:
         run: |
           cli="$RUNNER_TEMP/official-plugin-cli/cadencr"
           work=$(mktemp -d "$RUNNER_TEMP/official-theme-packs.XXXXXX")
-          for theme in graphite ember fjord; do
-            "$cli" plugin validate "plugins/themes/$theme" --kind theme
-            "$cli" registry pack-theme --directory "plugins/themes/$theme" --output "$work/$theme-1.tar.gz"
-            "$cli" registry pack-theme --directory "plugins/themes/$theme" --output "$work/$theme-2.tar.gz"
-            cmp "$work/$theme-1.tar.gz" "$work/$theme-2.tar.gz"
-            test "$(tar -tzf "$work/$theme-1.tar.gz")" = "theme.json"
-          done
+          export cli work
+          python3 -c 'import json; print("\n".join(t["id"] for t in json.load(open("plugins/themes/readiness.json"))["themes"]))' \
+            | xargs -P "$(nproc)" -I{} sh -eu -c '
+                theme="$1"
+                "$cli" plugin validate "plugins/themes/$theme" --kind theme
+                "$cli" registry pack-theme --directory "plugins/themes/$theme" --output "$work/$theme-1.tar.gz"
+                "$cli" registry pack-theme --directory "plugins/themes/$theme" --output "$work/$theme-2.tar.gz"
+                cmp "$work/$theme-1.tar.gz" "$work/$theme-2.tar.gz"
+                test "$(tar -tzf "$work/$theme-1.tar.gz")" = "theme.json"
+              ' _ {}
 
   artifacts:
     name: Release artifact compatibility

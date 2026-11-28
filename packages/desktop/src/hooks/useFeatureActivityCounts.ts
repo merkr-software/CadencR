@@ -1,6 +1,8 @@
+import { translateUi } from "@/lib/i18n/ui";
 import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { useListFeatureActivity } from "@/api/generated";
+import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { showBrowserError } from "@/components/browser/browser-errors";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
@@ -18,23 +20,29 @@ interface FeatureActivityCounts {
 }
 
 export function useFeatureActivityCounts(projectId: number): FeatureActivityCounts {
+  const { collapsed } = useSidebarCollapsed();
   // Archived rows still surface a shell badge and the "Close N shells"
   // affordance — archiving a feature doesn't kill its shells by default — so we
-  // must keep `include_archived: true` to see those PTYs. The win here is the
-  // interval: shell-count badges are a secondary signal, so a slow 10s poll
-  // (down from 2s) is plenty, and React Query already pauses it while the window
-  // is unfocused, so an idle background window makes no requests at all.
+  // must keep `include_archived: true` to see those PTYs. Pause polling while
+  // the sidebar is hidden (collapsed on desktop or closed drawer on phone);
+  // opening it immediately resumes fresh fetches.
   const activityQuery = useListFeatureActivity(featureActivityParams(projectId), {
-    query: { refetchInterval: FEATURE_ACTIVITY_POLL_MS },
+    query: { enabled: !collapsed, refetchInterval: FEATURE_ACTIVITY_POLL_MS },
   });
   const browserCountsByFeatureId = useBrowserStore((state) => state.countsByScope);
   const downloadCountsByFeatureId = useBrowserStore((state) => state.activeDownloadCountsByScope);
 
   useEffect(() => {
     if (!activityQuery.error) return;
-    toast.error(apiErrorMessage(activityQuery.error, "Failed to load sidebar activity"), {
-      id: FEATURE_ACTIVITY_ERROR_TOAST_ID,
-    });
+    toast.error(
+      apiErrorMessage(
+        activityQuery.error,
+        translateUi("sidebar.activity.loadError", "Failed to load sidebar activity"),
+      ),
+      {
+        id: FEATURE_ACTIVITY_ERROR_TOAST_ID,
+      },
+    );
   }, [activityQuery.error]);
 
   const shellCountsByFeatureId = useMemo(() => {
@@ -67,7 +75,10 @@ export function useBrowserActivityBridge(): void {
         if (alive) useBrowserStore.getState().setCountsByScope(counts);
       })
       .catch((error: unknown) => {
-        showBrowserError(error, "Failed to load browser tab counts");
+        showBrowserError(
+          error,
+          translateUi("sidebar.activity.browserCountsError", "Failed to load browser tab counts"),
+        );
       });
     const unsubscribe = desktopBridge.onBrowserTabCounts((counts) => {
       useBrowserStore.getState().setCountsByScope(counts);
@@ -86,7 +97,13 @@ export function useBrowserActivityBridge(): void {
       })
       .catch((error: unknown) => {
         if (alive && downloadRevision === initialDownloadRevision) {
-          showBrowserError(error, "Failed to load browser download counts");
+          showBrowserError(
+            error,
+            translateUi(
+              "sidebar.activity.downloadCountsError",
+              "Failed to load browser download counts",
+            ),
+          );
         }
       });
     return () => {

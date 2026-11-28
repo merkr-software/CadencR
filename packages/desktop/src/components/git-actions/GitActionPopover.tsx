@@ -1,3 +1,4 @@
+import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 /**
  * Keyboard-first Git action picker for `GitActionButton`.
  */
@@ -33,7 +34,7 @@ import {
 } from "./useGitAction";
 
 export interface GitActionRegistration {
-  label: string;
+  label: (t: UiTranslator) => string;
   icon: ComponentType<{ className?: string }>;
   searchTerms?: readonly string[];
 }
@@ -42,22 +43,61 @@ export interface GitActionRegistration {
  * Additive registration seam for action-picker entries.
  */
 export const GIT_ACTION_REGISTRATIONS: Readonly<Record<GitAction, GitActionRegistration>> = {
-  commit: { label: "Commit", icon: GitCommit },
+  commit: { label: (t) => t("workspace.git.gitActionPopover.commit", "Commit"), icon: GitCommit },
   stash: {
-    label: "Stash changes",
+    label: (t) => t("workspace.git.gitActionPopover.stashChanges", "Stash changes"),
     icon: Archive,
     searchTerms: ["save", "tracked", "untracked", "changes"],
   },
-  update: { label: "Update", icon: RefreshCw },
-  push: { label: "Push", icon: Upload },
-  pr: { label: "Open compare", icon: GitPullRequest },
-  merge: { label: "Merge", icon: GitMerge },
+  update: { label: (t) => t("workspace.git.gitActionPopover.update", "Update"), icon: RefreshCw },
+  push: { label: (t) => t("workspace.git.gitActionPopover.push", "Push"), icon: Upload },
+  pr: {
+    label: (t) => t("workspace.git.gitActionPopover.openCompare", "Open compare"),
+    icon: GitPullRequest,
+  },
+  merge: { label: (t) => t("workspace.git.gitActionPopover.merge", "Merge"), icon: GitMerge },
 };
 
 const GIT_ACTION_ORDER: readonly GitAction[] = ["commit", "stash", "update", "push", "pr", "merge"];
 
 export function gitActionIcon(action: GitAction): ComponentType<{ className?: string }> {
   return GIT_ACTION_REGISTRATIONS[action].icon;
+}
+
+export interface GitActionRow {
+  action: GitAction;
+  label: string;
+  Icon: ComponentType<{ className?: string }>;
+  searchTerms: readonly string[];
+  /** Why the action can't run now; null when it can. */
+  reason: string | null;
+}
+
+/** The picker's rows, in order, as every Git action picker lists them. */
+export function gitActionRows(
+  state: GitActionState,
+  activities: GitActivities,
+  t: UiTranslator,
+): GitActionRow[] {
+  return GIT_ACTION_ORDER.map((action) => {
+    const {
+      label: registeredLabel,
+      icon: Icon,
+      searchTerms = [],
+    } = GIT_ACTION_REGISTRATIONS[action];
+    const activityAction = isActivityAction(action) ? action : null;
+    const activity = activityAction ? activities[activityAction] : null;
+    // A backgrounded run makes its row "view the output": always
+    // selectable, because that run is what the user wants to see.
+    const reason = activity ? null : state.disabled[action];
+    const label =
+      activityAction && activity
+        ? gitActivityHint(activityAction, activity, t)
+        : action === "pr"
+          ? state.compareLabel
+          : registeredLabel(t);
+    return { action, label, Icon, searchTerms, reason };
+  });
 }
 
 export interface GitUpdateRecoveryControls {
@@ -82,33 +122,23 @@ export function GitActionPopover({
   onPick,
   recoveryControls = null,
 }: GitActionPopoverProps): ReactElement {
+  const { t } = useUiTranslation();
   return (
     <Command>
-      <CommandInput autoFocus placeholder="Search git actions…" />
+      <CommandInput
+        autoFocus
+        placeholder={t("workspace.git.gitActionPopover.searchGitActions", "Search git actions…")}
+      />
       <CommandList>
-        <CommandEmpty>No matching git action.</CommandEmpty>
+        <CommandEmpty>
+          {t("workspace.git.gitActionPopover.noMatchingGitAction", "No matching git action.")}
+        </CommandEmpty>
         <CommandGroup>
-          {GIT_ACTION_ORDER.map((action) => {
-            const {
-              label: registeredLabel,
-              icon: Icon,
-              searchTerms,
-            } = GIT_ACTION_REGISTRATIONS[action];
-            const activityAction = isActivityAction(action) ? action : null;
-            const activity = activityAction ? activities[activityAction] : null;
-            // A backgrounded run makes its row "view the output": always
-            // selectable, because that run is what the user wants to see.
-            const reason = activity ? null : state.disabled[action];
-            const label =
-              activityAction && activity
-                ? gitActivityHint(activityAction, activity)
-                : action === "pr"
-                  ? state.compareLabel
-                  : registeredLabel;
-            return (
+          {gitActionRows(state, activities, t).map(
+            ({ action, label, Icon, searchTerms, reason }) => (
               <CommandItem
                 key={action}
-                value={[label, action, ...(searchTerms ?? [])].join(" ")}
+                value={[label, action, ...searchTerms].join(" ")}
                 disabled={reason !== null}
                 onSelect={() => onPick(action)}
                 title={reason ?? label}
@@ -118,17 +148,19 @@ export function GitActionPopover({
                   <Icon className="size-3.5 shrink-0" />
                   <span className="truncate">{label}</span>
                 </span>
-                {reason && (
+                {reason && !state.statusUnavailable && (
                   <span className="ml-3 max-w-[170px] truncate text-[10px] text-muted-foreground">
                     {reason}
                   </span>
                 )}
               </CommandItem>
-            );
-          })}
+            ),
+          )}
         </CommandGroup>
         {state.recovery && recoveryControls && (
-          <CommandGroup heading="Update recovery">
+          <CommandGroup
+            heading={t("workspace.git.gitActionPopover.updateRecovery", "Update recovery")}
+          >
             <RecoveryCommand
               action="continue"
               operation={state.recovery.operation}
@@ -173,8 +205,9 @@ function RecoveryCommand({
   pendingAction,
   onSelect,
 }: RecoveryCommandProps): ReactElement {
+  const { t } = useUiTranslation();
   const pending = pendingAction === action;
-  const label = gitUpdateActionLabel(action, operation);
+  const label = gitUpdateActionLabel(action, operation, t);
   const Icon = pending ? Loader2 : action === "continue" ? Play : Undo2;
   return (
     <CommandItem

@@ -1,7 +1,9 @@
 use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::super::models::{Feature, FeatureStatus};
-use super::super::title::{GeneratedTitlePolicy, MANUAL_TITLE_SETTING_KEY};
+use super::super::title::{
+    GeneratedTitlePolicy, MANUAL_TITLE_REVISION_SETTING_KEY, MANUAL_TITLE_SETTING_KEY,
+};
 use crate::error::AppError;
 
 const FEATURE_COLUMNS: &str = r#"f.id, f.project_id, f.title, f.status,
@@ -86,24 +88,68 @@ pub async fn list_by_project(
     Ok(rows)
 }
 
-/// Lightweight project feature id lookup for endpoints (such as
-/// `GET /api/features/activity`) that only need matching ids without joining
-/// sessions, links, or user-message timestamps.
-pub async fn list_ids_by_project(
+/// Only archived conversations of `project_id`, loaded lazily when the
+/// sidebar's Archived section opens.
+pub async fn list_archived_by_project(
+    pool: &SqlitePool,
+    project_id: i64,
+) -> Result<Vec<Feature>, AppError> {
+    let rows = sqlx::query_as::<_, Feature>(AssertSqlSafe(by_activity_sql(
+        "f.project_id = ? AND f.status = 'archived'",
+    )))
+    .bind(project_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+/// Count of archived conversations in `project_id`, backed by
+/// `idx_features_project_status` so collapsed sidebar sections never fetch
+/// hundreds of archived feature rows just to show the counter.
+pub async fn count_archived_by_project(
+    pool: &SqlitePool,
+    project_id: i64,
+) -> Result<i64, AppError> {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM features WHERE project_id = ? AND status = 'archived'",
+    )
+    .bind(project_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(count)
+}
+
+/// Filter `candidate_ids` down to features belonging to `project_id` (and
+/// active-only when `!include_archived`). Used by `GET /api/features/activity`
+/// so idle projects with thousands of archived rows never scan or return
+/// zero-count entries.
+pub async fn filter_ids_by_project(
     pool: &SqlitePool,
     project_id: i64,
     include_archived: bool,
+    candidate_ids: &[i64],
 ) -> Result<Vec<i64>, AppError> {
-    let sql = if include_archived {
-        "SELECT id FROM features WHERE project_id = ?"
-    } else {
-        "SELECT id FROM features WHERE project_id = ? AND status = 'active'"
-    };
-    let ids = sqlx::query_scalar::<_, i64>(sql)
-        .bind(project_id)
-        .fetch_all(pool)
-        .await?;
-    Ok(ids)
+    if candidate_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut matched = Vec::new();
+    for chunk in candidate_ids.chunks(500) {
+        let mut builder =
+            sqlx::QueryBuilder::<sqlx::Sqlite>::new("SELECT id FROM features WHERE project_id = ");
+        builder.push_bind(project_id);
+        if !include_archived {
+            builder.push(" AND status = 'active'");
+        }
+        builder.push(" AND id IN (");
+        let mut separated = builder.separated(", ");
+        for id in chunk {
+            separated.push_bind(*id);
+        }
+        separated.push_unseparated(")");
+        let rows = builder.build_query_scalar::<i64>().fetch_all(pool).await?;
+        matched.extend(rows);
+    }
+    Ok(matched)
 }
 
 /// Every pinned conversation across all projects, for the global sidebar
@@ -187,25 +233,40 @@ pub async fn update_title_manually(
         .bind(id)
         .execute(&mut *tx)
         .await?;
-    super::settings_repository::upsert_feature_setting(
-        &mut *tx,
-        id,
-        MANUAL_TITLE_SETTING_KEY,
-        "true",
-    )
-    .await?;
+    // Each edit invalidates an in-flight result, even when it restores the
+    // same title. Keep the revision, marker and title in one transaction.
+    let revision = uuid::Uuid::new_v4().to_string();
+    for (key, value) in [
+        (MANUAL_TITLE_SETTING_KEY, "true"),
+        (MANUAL_TITLE_REVISION_SETTING_KEY, revision.as_str()),
+    ] {
+        super::settings_repository::upsert_feature_setting(&mut *tx, id, key, value).await?;
+    }
     tx.commit().await?;
     Ok(())
 }
 
+pub(crate) async fn manual_title_revision(
+    pool: &SqlitePool,
+    id: i64,
+) -> Result<Option<String>, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT value FROM feature_settings WHERE feature_id = ? AND key = ?")
+            .bind(id)
+            .bind(MANUAL_TITLE_REVISION_SETTING_KEY)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
 /// Persist a generated title. Initial automatic naming preserves a manual
-/// rename that raced the provider; an explicit user-requested auto-name may
-/// intentionally replace it.
+/// rename. An explicit request can replace the manual title that existed at
+/// admission, as long as another manual edit has not committed since.
 pub async fn update_generated_title(
     pool: &SqlitePool,
     id: i64,
     title: &str,
-    policy: GeneratedTitlePolicy,
+    policy: GeneratedTitlePolicy<'_>,
 ) -> Result<bool, AppError> {
     let result = match policy {
         GeneratedTitlePolicy::PreserveManualTitle => {
@@ -222,12 +283,19 @@ pub async fn update_generated_title(
             .execute(pool)
             .await?
         }
-        GeneratedTitlePolicy::ReplaceManualTitle => {
-            sqlx::query("UPDATE features SET title = ? WHERE id = ?")
-                .bind(title)
-                .bind(id)
-                .execute(pool)
-                .await?
+        GeneratedTitlePolicy::ReplaceIfManualTitleUnchanged { revision } => {
+            // IS also matches an absent revision on a legacy or untouched row.
+            sqlx::query(
+                "UPDATE features SET title = ? WHERE id = ?
+                 AND (SELECT value FROM feature_settings
+                      WHERE feature_id = features.id AND key = ?) IS ?",
+            )
+            .bind(title)
+            .bind(id)
+            .bind(MANUAL_TITLE_REVISION_SETTING_KEY)
+            .bind(revision)
+            .execute(pool)
+            .await?
         }
     };
     Ok(result.rows_affected() > 0)
@@ -314,38 +382,6 @@ pub async fn is_empty(pool: &SqlitePool, id: i64) -> Result<bool, AppError> {
     .fetch_optional(pool)
     .await?;
     Ok(message_exists.is_none())
-}
-
-pub async fn delete_feature(pool: &SqlitePool, id: i64) -> Result<(), AppError> {
-    let mut tx = pool.begin().await?;
-    delete_feature_rows(&mut tx, id).await?;
-    tx.commit().await?;
-    Ok(())
-}
-
-/// Delete one feature and every row that references it without
-/// `ON DELETE CASCADE`, children first, inside the caller's transaction.
-/// [`delete_feature`] and project deletion share it, so a new non-cascading
-/// child table only needs adding here.
-pub(crate) async fn delete_feature_rows(
-    conn: &mut sqlx::SqliteConnection,
-    id: i64,
-) -> Result<(), sqlx::Error> {
-    // Session children, then sessions; tables declared with
-    // `ON DELETE CASCADE` follow on their own.
-    const STATEMENTS: [&str; 7] = [
-        "DELETE FROM session_runtime_ids WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?)",
-        "DELETE FROM agent_messages WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?)",
-        "DELETE FROM agent_sessions WHERE feature_id = ?",
-        "DELETE FROM feature_settings WHERE feature_id = ?",
-        "DELETE FROM diff_comments WHERE feature_id = ?",
-        "DELETE FROM diff_viewed_files WHERE feature_id = ?",
-        "DELETE FROM features WHERE id = ?",
-    ];
-    for statement in STATEMENTS {
-        sqlx::query(statement).bind(id).execute(&mut *conn).await?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -508,7 +544,9 @@ mod tests {
             &pool,
             1,
             "Requested Name",
-            GeneratedTitlePolicy::ReplaceManualTitle,
+            GeneratedTitlePolicy::ReplaceIfManualTitleUnchanged {
+                revision: manual_title_revision(&pool, 1).await.unwrap().as_deref(),
+            },
         )
         .await
         .unwrap());
@@ -821,7 +859,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn list_ids_by_project_filters_project_and_archive_status() {
+    async fn filter_ids_by_project_filters_project_and_archive_status() {
         let pool = setup_pool().await;
         sqlx::query(
             "INSERT INTO features (id, project_id, title, status, type) VALUES \
@@ -833,12 +871,43 @@ mod tests {
         .await
         .unwrap();
 
-        let active_ids = list_ids_by_project(&pool, 1, false).await.unwrap();
+        assert!(filter_ids_by_project(&pool, 1, true, &[])
+            .await
+            .unwrap()
+            .is_empty());
+
+        let active_ids = filter_ids_by_project(&pool, 1, false, &[1, 2, 3])
+            .await
+            .unwrap();
         assert_eq!(active_ids, vec![1]);
 
-        let mut all_p1_ids = list_ids_by_project(&pool, 1, true).await.unwrap();
+        let mut all_p1_ids = filter_ids_by_project(&pool, 1, true, &[1, 2, 3])
+            .await
+            .unwrap();
         all_p1_ids.sort_unstable();
         assert_eq!(all_p1_ids, vec![1, 2]);
+    }
+
+    #[tokio::test]
+    async fn archived_list_and_count_return_only_project_archived_rows() {
+        let pool = setup_pool().await;
+        sqlx::query(
+            "INSERT INTO features (id, project_id, title, status, type) VALUES \
+             (1, 1, 'p1-active', 'active', 'ws-session'), \
+             (2, 1, 'p1-archived-a', 'archived', 'ws-session'), \
+             (3, 1, 'p1-archived-b', 'archived', 'ws-session'), \
+             (4, 2, 'p2-archived', 'archived', 'ws-session')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        assert_eq!(count_archived_by_project(&pool, 1).await.unwrap(), 2);
+        assert_eq!(count_archived_by_project(&pool, 2).await.unwrap(), 1);
+        let archived = list_archived_by_project(&pool, 1).await.unwrap();
+        let mut ids: Vec<i64> = archived.into_iter().map(|f| f.id).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, vec![2, 3]);
     }
 
     #[tokio::test]
@@ -848,6 +917,7 @@ mod tests {
 
         for (filter, bind_project) in [
             ("f.project_id = ? AND f.status = 'active'", true),
+            ("f.project_id = ? AND f.status = 'archived'", true),
             ("f.project_id = ?", true),
             ("f.is_pinned != 0 AND f.status = 'active'", false),
             ("f.status = 'active'", false),

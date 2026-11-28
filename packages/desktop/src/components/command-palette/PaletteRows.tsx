@@ -1,17 +1,11 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement } from "react";
-import {
-  ArchiveIcon,
-  MessageCircleQuestionIcon,
-  PinIcon,
-  ShieldAlertIcon,
-  UserIcon,
-} from "lucide-react";
+import { PinIcon, UserIcon } from "lucide-react";
 import { Command as CommandPrimitive } from "cmdk";
 import { AgentIcon } from "@/components/AgentIcon";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { nextActionVerb } from "@/components/SidebarNextActionLine";
-import { StatusShape } from "@/components/StatusShape";
-import { PENDING_KIND_TEXT_CLASS, triggerPendingKind } from "@/components/sidebar-pending-gate";
+import { ConversationStatus, usePendingKind } from "@/components/ConversationStatus";
 import { FileSymbolIcon } from "@/components/editor/file-icons";
 import { parseUTCDateTime } from "@/lib/date-utils";
 import type { NextActionKind } from "@/lib/next-actions";
@@ -23,48 +17,13 @@ import type {
   PaletteEntry,
   ProjectEntry,
 } from "@/lib/command-palette/palette-types";
-import type { AttentionState } from "@/lib/sidebar-attention";
 import { formatSidebarRelativeTime } from "@/lib/sidebar-time";
 import { cn } from "@/lib/utils";
-import { useFeatureStatus } from "@/stores/session-status-selectors";
-import type { PendingKind } from "@/types/agent";
 import { HighlightedText, PaletteKeys, positionsToRanges, SnippetText } from "./PaletteText";
 
 function relativeTime(value: string, now: number): string {
   const date = parseUTCDateTime(value);
   return Number.isNaN(date.getTime()) ? "" : formatSidebarRelativeTime(date, now);
-}
-
-/** What a waiting conversation asks, from its live status (no request lookup). */
-function usePendingKind(featureId: number): PendingKind {
-  return triggerPendingKind(useFeatureStatus(featureId).kind, null);
-}
-
-/** The sidebar's status shapes; a pending request is its shield or question mark (answered once opened). */
-export function ConversationStatus({
-  featureId,
-  state,
-  archived,
-}: {
-  featureId: number;
-  state: AttentionState;
-  archived: boolean;
-}): ReactElement {
-  if (archived && state === "idle") {
-    return <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />;
-  }
-  if (state === "waiting") return <WaitingGlyph featureId={featureId} />;
-  return <StatusShape state={state} />;
-}
-
-function WaitingGlyph({ featureId }: { featureId: number }): ReactElement {
-  const kind = usePendingKind(featureId);
-  const className = cn("size-3.5", PENDING_KIND_TEXT_CLASS[kind]);
-  return kind === "question" ? (
-    <MessageCircleQuestionIcon aria-label="Asks a question" className={className} />
-  ) : (
-    <ShieldAlertIcon aria-label="Asks for permission" className={className} />
-  );
 }
 
 function NextActionVerb({
@@ -74,6 +33,7 @@ function NextActionVerb({
   featureId: number;
   kind: NextActionKind;
 }): ReactElement {
+  useUiTranslation();
   const verb = nextActionVerb(kind, usePendingKind(featureId));
   return <span className={cn("cp-verb", verb.className)}>{verb.label}</span>;
 }
@@ -87,6 +47,7 @@ function ConversationRow({
   projectName: string | undefined;
   now: number;
 }): ReactElement {
+  const { t } = useUiTranslation();
   const { conversation } = entry;
   const archived = conversation.status === "archived";
   return (
@@ -102,7 +63,10 @@ function ConversationRow({
         <HighlightedText text={conversation.title} ranges={entry.ranges} />
       </span>
       {conversation.is_pinned && !archived && (
-        <PinIcon aria-label="Pinned" className="!size-3 text-muted-foreground" />
+        <PinIcon
+          aria-label={t("palette.status.pinned", "Pinned")}
+          className="!size-3 text-muted-foreground"
+        />
       )}
       {conversation.label && <span className="cp-label">{conversation.label}</span>}
       <span className="cp-row-meta">
@@ -153,11 +117,16 @@ function FileRow({ entry }: { entry: FileEntry }): ReactElement {
 }
 
 function MessageRow({ entry, now }: { entry: MessageEntry; now: number }): ReactElement {
+  const { t } = useUiTranslation();
   const { hit } = entry;
   return (
     <>
       <span className="cp-row-icon">
-        {hit.role === "user" ? <UserIcon aria-label="You" /> : <AgentIcon aria-label="Agent" />}
+        {hit.role === "user" ? (
+          <UserIcon aria-label={t("palette.role.you", "You")} />
+        ) : (
+          <AgentIcon aria-label={t("palette.role.agent", "Agent")} />
+        )}
       </span>
       <span className="cp-row-title">
         <SnippetText snippet={hit.snippet} />
@@ -172,6 +141,7 @@ function MessageRow({ entry, now }: { entry: MessageEntry; now: number }): React
 }
 
 function ProjectRow({ entry }: { entry: ProjectEntry }): ReactElement {
+  const { t } = useUiTranslation();
   return (
     <>
       <span className="cp-row-icon">
@@ -182,8 +152,15 @@ function ProjectRow({ entry }: { entry: ProjectEntry }): ReactElement {
       </span>
       <span className="cp-row-meta">
         <span className="cp-row-meta-text">
-          {entry.activeCount} active
-          {entry.archivedCount > 0 && ` · ${entry.archivedCount} archived`}
+          {entry.archivedCount > 0
+            ? t(
+                "palette.rows.projectCounts",
+                "{{activeCount, number}} active · {{archivedCount, number}} archived",
+                { activeCount: entry.activeCount, archivedCount: entry.archivedCount },
+              )
+            : t("palette.rows.projectActiveCount", "{{count, number}} active", {
+                count: entry.activeCount,
+              })}
         </span>
       </span>
     </>
