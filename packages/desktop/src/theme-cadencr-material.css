@@ -2,20 +2,20 @@
  * CadencR material layer — the depth model for the Emerald Reserve pair.
  *
  * `theme-cadencr.css` owns the color tokens; this file owns the MATERIAL:
- * pane elevation, the workspace lamplight, machined code wells, the
- * prompt-bar chrome, overlay lift, and the Index-Dot heading marker.
+ * pane elevation, machined code wells, the prompt-bar chrome, overlay lift,
+ * and the Index-Dot heading marker.
  *
- * The pair's *structural* traits — the rail chassis and the segmented tab
- * control — are not here: they are declared as data on the theme
- * (`chrome.chassis` / `chrome.tabs`) and styled in `theme-chrome.css`, so a
- * theme duplicated from this pair keeps them and any other theme can ask for
- * them. What stays here is the material, which depends on tokens only these
- * two themes declare.
+ * The pair's *structural* traits — the rail chassis (including the root-pane
+ * lamplight) and the segmented tab control — are not here: they are declared
+ * as data on the theme (`chrome.chassis` / `chrome.tabs`) and styled in
+ * `theme-chrome.css`, so a theme duplicated from this pair keeps them and any
+ * other theme can ask for them. What stays here is the material, which depends
+ * on tokens only these two themes declare.
  *
  * Every rule is scoped to the CadencR pair — including the `data-theme`-absent
  * first paint, which resolves to CadencR Dark — so all other themes are
  * untouched. The `--pane-*`, `--well-*`, `--prompt-*`, `--glass-shadow-overlay`,
- * `--lamplight`, and `--md-h*` tokens consumed here exist ONLY in the CadencR
+ * and `--md-h*` tokens consumed here exist ONLY in the CadencR
  * theme blocks; components that reference them inline always carry a
  * `var(--x, legacy-fallback)` so the other themes keep their exact look.
  * ------------------------------------------------------------------------- */
@@ -86,15 +86,6 @@
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
   [data-pane-id]:not([data-pane-root])[data-pane-focused="true"] {
   border-color: var(--pane-border-focused);
-}
-
-/* The ROOT pane stays flush with the ground and receives the lamplight — an
- * emerald top glow at ≤4% alpha, the one place the brand color is allowed to
- * touch a large surface. */
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-pane-root] {
-  background-image: var(--lamplight);
-  background-repeat: no-repeat;
 }
 
 /* ── Prompt bar — the instrument the user actually plays ─────────────────

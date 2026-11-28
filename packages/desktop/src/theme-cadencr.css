@@ -159,11 +159,6 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 12px 32px -16px rgba(0, 0, 0, 0.65),
     0 2px 8px -4px rgba(0, 0, 0, 0.5);
   --pane-border-focused: color-mix(in srgb, var(--primary) 26%, #2c2f33);
-  --lamplight: radial-gradient(
-    90% 55% at 50% 0%,
-    color-mix(in srgb, var(--primary) 4%, transparent),
-    transparent 70%
-  );
   --well-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32);
   --glass-shadow-overlay: 0 16px 40px -16px rgba(0, 0, 0, 0.6), 0 2px 8px -4px rgba(0, 0, 0, 0.4);
   --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -303,17 +298,11 @@
   --terminal-warning-button-bg-hover: #e5e7e9;
 
   /* Material — light counterpart of the dark depth model above. Shadows do
-   * the pane separation so hairlines can stay quiet; the lamplight uses the
-   * deep emerald at 3% so the wash never reads as a green tint. */
+   * the pane separation so hairlines can stay quiet. */
   --pane-bg: #ffffff;
   --pane-border: #e2e4e9;
   --pane-shadow: 0 1px 2px rgba(23, 27, 33, 0.05), 0 12px 32px -20px rgba(23, 27, 33, 0.16);
   --pane-border-focused: color-mix(in srgb, var(--primary) 24%, #e2e4e9);
-  --lamplight: radial-gradient(
-    90% 55% at 50% 0%,
-    color-mix(in srgb, var(--primary) 3%, transparent),
-    transparent 70%
-  );
   --well-shadow: inset 0 1px 2px rgba(23, 27, 33, 0.06);
   --glass-shadow-overlay:
     0 16px 40px -16px rgba(23, 27, 33, 0.2), 0 2px 8px -4px rgba(23, 27, 33, 0.08);
