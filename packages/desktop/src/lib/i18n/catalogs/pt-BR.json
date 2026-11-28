@@ -1543,7 +1543,8 @@
           "noChanges": "Sem mudanças."
         },
         "inlineDiffBody": {
-          "largeDiff": "Diff grande mostrado sem realce de sintaxe (cerca de {{bytes}}, {{lines, number}} linhas mudadas)"
+          "largeDiff": "Diff grande mostrado sem realce de sintaxe (cerca de {{bytes}}, {{lines, number}} linhas mudadas)",
+          "diff": "diff"
         },
         "internalError": "Erro interno: {{detail}}",
         "invalidTurn": "O agente enviou um evento de conclusão de turno inválido. A conversa permanece como estava.",
@@ -1594,7 +1595,9 @@
           "fullScreen": "Tela cheia: {{image}}",
           "fullScreenLabel": "Tela cheia.",
           "image": "imagem",
-          "loadingImage": "Carregando imagem"
+          "loadingImage": "Carregando imagem",
+          "sizesReset": "Os tamanhos de imagem salvos neste dispositivo estavam ilegíveis e foram redefinidos.",
+          "sizesSaveFailed": "Não foi possível salvar os tamanhos de imagem neste dispositivo"
         },
         "markdownLink": {
           "openingConversation": "Conversa de abertura."
@@ -6839,7 +6842,10 @@
         "count_many": "{{label}} ({{count}})",
         "count_one": "{{label}} ({{count}})",
         "count_other": "{{label}} ({{count}})",
-        "dormant": "Inativas"
+        "dormant": "Inativas",
+        "loadingArchived": "Carregando arquivadas…",
+        "archivedLoadFailed": "Falha ao carregar arquivadas",
+        "archivedCountFailed": "Falha ao carregar a contagem de conversas arquivadas"
       },
       "forMeDoneAction": {
         "markDone": "Marcar como concluído"
@@ -10385,6 +10391,10 @@
       "richViewer": {
         "copyTable": "Copiar tabela",
         "copyCode": "Copiar {{language}}"
+      },
+      "code": {
+        "highlighting": "Realçando sintaxe…",
+        "highlightFailed": "Não foi possível carregar o realce de sintaxe."
       }
     }
   }

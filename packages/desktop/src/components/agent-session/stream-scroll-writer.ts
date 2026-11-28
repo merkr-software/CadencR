@@ -51,11 +51,22 @@ export type ScrollCompensationArbiter = (requestedTop: number) => boolean;
 interface StreamScrollOwner {
   /** Bottom-stick engaged: only then may `follow-bottom` write. */
   isFollowing: () => boolean;
+  /**
+   * The agent is at work, writing the transcript: only then does growth
+   * glide. Growth while it is idle (a conversation opening and its rows
+   * settling, an image decoding, highlighted code) is no motion the reader
+   * asked for, and is pinned in place.
+   */
+  isLiveOutput: () => boolean;
   /** Releases bottom-stick and the anchor guard before a jump or reveal moves the view. */
   prepareJump: () => void;
 }
 
-const DETACHED_OWNER: StreamScrollOwner = { isFollowing: () => false, prepareJump: () => {} };
+const DETACHED_OWNER: StreamScrollOwner = {
+  isFollowing: () => false,
+  isLiveOutput: () => false,
+  prepareJump: () => {},
+};
 
 const writers = new WeakMap<HTMLElement, StreamScrollWriter>();
 
@@ -164,8 +175,9 @@ export class StreamScrollWriter {
   /**
    * Follows new output to the bottom while bottom-stick holds. The pin is
    * immediate, so layout always sees the settled position; with animations on,
-   * the rows then glide up to it instead of jumping (`StreamFollowGlide`).
-   * Returns whether it wrote.
+   * growth while the agent is at work then glides up to it instead of jumping
+   * (`StreamFollowGlide`). Other growth is pinned without a glide, and a glide
+   * already under way carries on. Returns whether it wrote.
    */
   followBottom(): boolean {
     const scroller = this.scroller;
@@ -173,7 +185,7 @@ export class StreamScrollWriter {
     const before = scroller.scrollTop;
     if (!pinToBottom(scroller)) return false;
     if (animationsDisabled()) this.glide?.stop();
-    else this.glide?.absorb(scroller.scrollTop - before);
+    else if (this.owner.isLiveOutput()) this.glide?.absorb(scroller.scrollTop - before);
     return true;
   }
 
