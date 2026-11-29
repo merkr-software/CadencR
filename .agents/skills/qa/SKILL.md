@@ -130,8 +130,9 @@ pnpm -s qa cdp "<run>" targets
 (`click 'text=Default (recommended)'`) and pick Haiku (`click 'text=Haiku 5.5'`) before sending. Keep prompts
 trivial ("Reply with exactly the word: pong").
 
-After the cases, check the console (`eval` reading what the app logged, or `logs/desktop.log`) and
-`logs/service.log`.
+After the cases, check the console (`eval` reading what the app logged, or `logs/desktop.log`),
+`logs/service.log` (the service's console) and the service's own log file,
+`<run>/app/data/cache/logs/service.log` (a filtered subset, see `docs/TELEMETRY.md`).
 
 ## Step 5: Report
 

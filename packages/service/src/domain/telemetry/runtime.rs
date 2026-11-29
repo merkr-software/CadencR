@@ -146,6 +146,7 @@ impl Telemetry {
                 failed[1],
                 client_unavailable,
             ),
+            service_log: crate::shared::service_log::status(),
         })
     }
 

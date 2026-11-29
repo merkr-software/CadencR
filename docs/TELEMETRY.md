@@ -194,7 +194,70 @@ events cannot recover their original stack from uploaded maps.
   capture. If the service is unavailable, Electron cannot upload through it.
 - Existing local diagnostic reports are separate. They can include raw error
   text and remain local until manually shared; they are never uploaded as a
-  telemetry payload. See [renderer diagnostics](./RENDERER_DIAGNOSTICS.md).
+  telemetry payload. See [renderer diagnostics](./RENDERER_DIAGNOSTICS.md) and
+  the [local service log](#local-service-log).
+
+## Local service log
+
+Diagnostics carry no message, so the explanation of a service event is in a
+local file: the service keeps a filtered subset of its console output (below)
+with UTC timestamps and no colors, plus any panic and the error that stopped
+it. A failed request appears as `request failed` or `request rejected` with its
+code and error text. The file is **never uploaded**, whatever the telemetry
+settings; it stays on the machine until you share it yourself.
+**Settings → About → Privacy and telemetry** shows where it is, or why this run
+keeps none.
+
+### What the file can contain
+
+The console's information, warning and error lines (the service's own by
+default, `cadencr_service=info`; `RUST_LOG` can add other crates' or remove
+some, never anything more verbose than information): error text (database,
+Git, agent CLI and LSP server errors, which can quote paths, command output, an
+agent CLI's stderr when it exits abnormally and an LSP server's error lines),
+project, worktree and file paths, command names, provider, model and MCP server
+names, session and feature IDs, prompt lengths and timings.
+
+It never contains debug or trace output, whatever `RUST_LOG` makes the console
+show, nor the events that carry the user's words or raw provider messages: the
+JSON an SDK writes to an agent CLI's stdin (prompts, tool input, images), a raw
+field or line an SDK received and could not read (the error names its kind or
+size instead), an ACP agent's stderr, and any event with a `prompt` field. Those
+stay on the console, which is not written to disk.
+
+**Contributors:** never log raw user or provider content (prompts, replies,
+tool input, payloads, lines read from an agent) at info or above, in the message
+or in an error's text; log a size or a kind, and the content at debug if it
+helps.
+
+| Service run                                                        | File                                                                                          |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Installed app or `cadencr serve`, macOS                            | `~/.cadencr/cache/logs/service.log`                                                           |
+| Installed app or `cadencr serve`, Linux                            | `$XDG_CACHE_HOME/cadencr/logs/service.log`, defaulting to `~/.cache/cadencr/logs/service.log` |
+| Run with `--data-dir` (`pnpm qa:up`)                               | `<data-dir>/cache/logs/service.log`                                                           |
+| Another database anywhere in the installed app's `database` folder | `<logs dir above>/databases/<its path inside that folder>/service.log`                        |
+| Any other database (`pnpm dev`, a custom `--db-path`)              | `<database>.logs/service.log`, e.g. `packages/service/cadencr.local.db.logs/service.log`      |
+
+The log never creates anything inside the installed app's `database` folder.
+The installed app's file sits beside its renderer diagnostics. `service.log`
+rotates by size: past 10 MiB it becomes `service.1.log`, older files shift up to
+`service.4.log` and the oldest is deleted, so the log stays around 50 MiB (a
+single line longer than 10 MiB is still written whole). The directory is
+private to your user (`0700`, files `0600`). Each line is handed to the
+operating system when it is logged, without `fsync`: a crash or a forced quit of
+the service keeps everything before it, an operating system crash or power loss
+may not. If `service.log`, its lock or the whole folder is deleted, the first
+line logged at least a minute after the previous check recreates them (a
+rotation recreates them at once); lines logged in between are lost.
+
+Only the HTTP service keeps this file, one service per directory: a lock refuses
+a second writer, after waiting a few seconds for a service that is still
+exiting, and a stopping service releases it with its database. `mcp-serve` and
+`check-theme` subprocesses log to stderr only. If the file cannot be opened, a
+write, a rotation or a reopen fails, or another service took its folder after a
+deletion, the service stops writing it for the rest of the run, reports it once
+on stderr and in Settings, and keeps running with its console output alone; the
+next start tries again.
 
 ## Configure your existing free projects
 

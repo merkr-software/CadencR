@@ -7636,6 +7636,14 @@
         "noPromptsAgentRepliesCodeTerminalOutput": "No se envían instrucciones, respuestas de agentes, código, salidas de terminal, nombres de repositorios, rutas de archivos del espacio de trabajo, archivos de registro ni grabaciones de sesiones. Los informes detallados de Sentry y PostHog incluyen la versión de la aplicación, la plataforma y un identificador aleatorio de instalación que permite asociar los informes de esa instalación. Los mensajes de error y el texto del código de la pila se quedan en tu equipo. El contador de instalaciones activas funciona por separado: envía a PostHog un evento mínimo al mes con un identificador nuevo. No usa el identificador de telemetría detallada ni vincula la actividad entre meses. PostHog recibe la IP de la conexión al recibir cada evento, aunque los datos enviados impiden almacenarla o usarla para geolocalización.",
         "resetTelemetryId": "Reiniciar el ID de telemetría"
       },
+      "serviceLog": {
+        "label": "Registro del servicio:",
+        "offStarting": "El registro del servicio está desactivado: el servicio aún no lo ha abierto.",
+        "offInUse": "El registro del servicio está desactivado: otro servicio de Cadencr está escribiendo en su carpeta.",
+        "offOpenFailed": "El registro del servicio está desactivado: no se pudo abrir su carpeta o su archivo.",
+        "offWriteFailed": "El registro del servicio está desactivado: no se pudo escribir en él.",
+        "off": "El registro del servicio está desactivado."
+      },
       "telemetrySection": {
         "diagnosticsAndUsageStartOffTheMonthly": "Los diagnósticos y las estadísticas de uso están desactivados de forma predeterminada. Si está configurado, el contador mensual de instalaciones activas está activado y envía datos por separado, incluso antes de que elijas las opciones de telemetría detallada. Estas opciones se aplican a este equipo, incluidas las operaciones iniciadas desde dispositivos remotos.",
         "loadingPrivacyPreferences": "Cargando las preferencias de privacidad…",

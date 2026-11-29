@@ -6648,6 +6648,48 @@ export interface ScheduleRunResult {
   ran: boolean;
 }
 
+export type ServiceLogOffReason = (typeof ServiceLogOffReason)[keyof typeof ServiceLogOffReason];
+
+export const ServiceLogOffReason = {
+  starting: "starting",
+  in_use: "in_use",
+  open_failed: "open_failed",
+  write_failed: "write_failed",
+  stopped: "stopped",
+} as const;
+
+export type ServiceLogStatusOneOfState =
+  (typeof ServiceLogStatusOneOfState)[keyof typeof ServiceLogStatusOneOfState];
+
+export const ServiceLogStatusOneOfState = {
+  active: "active",
+} as const;
+
+/**
+ * Lines are written to this file.
+ */
+export type ServiceLogStatusOneOf = {
+  path: string;
+  state: ServiceLogStatusOneOfState;
+};
+
+export type ServiceLogStatusOneOfThreeState =
+  (typeof ServiceLogStatusOneOfThreeState)[keyof typeof ServiceLogStatusOneOfThreeState];
+
+export const ServiceLogStatusOneOfThreeState = {
+  off: "off",
+} as const;
+
+/**
+ * This run keeps no file; the console still has every line.
+ */
+export type ServiceLogStatusOneOfThree = {
+  reason: ServiceLogOffReason;
+  state: ServiceLogStatusOneOfThreeState;
+};
+
+export type ServiceLogStatus = ServiceLogStatusOneOf | ServiceLogStatusOneOfThree;
+
 export interface SessionAcknowledgedPayload {
   action: string;
 }
@@ -7293,6 +7335,11 @@ export interface TelemetryPreferences {
   diagnostics_status: DeliveryStatus;
   /** @nullable */
   installation_id?: string | null;
+  /**
+   * The service's local log file, which is never sent: where it is, or
+   * why this run keeps none.
+   */
+  service_log: ServiceLogStatus;
   usage_configured: boolean;
   usage_enabled: boolean;
   usage_status: DeliveryStatus;

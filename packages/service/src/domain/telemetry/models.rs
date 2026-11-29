@@ -32,6 +32,9 @@ pub struct TelemetryPreferences {
     pub diagnostics_status: DeliveryStatus,
     pub usage_status: DeliveryStatus,
     pub audience_status: DeliveryStatus,
+    /// The service's local log file, which is never sent: where it is, or
+    /// why this run keeps none.
+    pub service_log: crate::shared::service_log::ServiceLogStatus,
 }
 
 /// The wire contract deliberately has no message, URL, context or arbitrary properties.
@@ -269,10 +272,17 @@ mod tests {
             diagnostics_status: DeliveryStatus::Disabled,
             usage_status: DeliveryStatus::Disabled,
             audience_status: DeliveryStatus::NotConfigured,
+            service_log: crate::shared::service_log::ServiceLogStatus::Off {
+                reason: crate::shared::service_log::ServiceLogOffReason::Starting,
+            },
         };
         let value = serde_json::to_value(preferences).unwrap();
         assert!(value["decision_version"].is_null());
         assert_eq!(value["audience_status"], "not_configured");
+        assert_eq!(
+            value["service_log"],
+            serde_json::json!({"state": "off", "reason": "starting"})
+        );
     }
 
     #[test]

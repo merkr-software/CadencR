@@ -7636,6 +7636,14 @@
         "noPromptsAgentRepliesCodeTerminalOutput": "Aucune demande, réponse d’agent, ligne de code, sortie de terminal, nom de dépôt, chemin de fichier de l’espace de travail, donnée de journal ou relecture de session n’est envoyé. Les rapports détaillés de Sentry et PostHog contiennent la version de l’application, la plateforme et un identifiant d’installation aléatoire qui relie les rapports d’une même installation. Les messages d’erreur et le texte source de la pile d’appels restent sur votre machine. Le compteur d’audience mensuel approximatif envoie un seul événement PostHog minimal par mois, avec un nouvel identifiant. Il n’utilise pas l’identifiant de télémétrie détaillée et ne relie pas l’activité entre les mois. PostHog reçoit l’adresse IP de connexion lors de l’envoi d’un événement, même si les données transmises désactivent l’enregistrement de l’IP et la géolocalisation.",
         "resetTelemetryId": "Réinitialiser l’identifiant de télémétrie"
       },
+      "serviceLog": {
+        "label": "Journal du service :",
+        "offStarting": "Journal du service désactivé : le service ne l’a pas encore ouvert.",
+        "offInUse": "Journal du service désactivé : un autre service Cadencr écrit déjà dans son dossier.",
+        "offOpenFailed": "Journal du service désactivé : son dossier ou son fichier n’a pas pu être ouvert.",
+        "offWriteFailed": "Journal du service désactivé : l’écriture a échoué.",
+        "off": "Journal du service désactivé."
+      },
       "telemetrySection": {
         "diagnosticsAndUsageStartOffTheMonthly": "Les diagnostics et les statistiques d’utilisation sont désactivés par défaut. Le compteur mensuel des installations actives est activé s’il est configuré. Il envoie ses données indépendamment de la télémétrie détaillée, y compris avant votre choix. Ces réglages s’appliquent à cet hôte, même pour les opérations lancées depuis un appareil distant.",
         "loadingPrivacyPreferences": "Chargement des préférences de confidentialité…",

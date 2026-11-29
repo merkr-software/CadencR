@@ -15,6 +15,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { isBrowserRemote } from "@/lib/remote/device-token";
 import { Button } from "@/components/ui/button";
+import { ServiceLogLine } from "./ServiceLogLine";
 import { TelemetryDetails } from "./TelemetryDetails";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsSwitchRow } from "./SettingsSwitchRow";
@@ -129,6 +130,7 @@ function LocalTelemetrySection(): React.JSX.Element {
               reset.mutate();
             }}
           />
+          <ServiceLogLine status={state.service_log} />
         </>
       ) : null}
       <TelemetryNotice

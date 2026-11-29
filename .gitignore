@@ -26,6 +26,8 @@ target/
 *.db.fresh-clone
 # Content-addressed image store paired with local/custom SQLite databases.
 *.db.blobs/
+# Service log of a local/custom database (`shared::service_log`).
+*.db.logs/
 # Single-instance lock the service holds next to its database.
 *.db.service.lock
 .cadencr-processes-*/

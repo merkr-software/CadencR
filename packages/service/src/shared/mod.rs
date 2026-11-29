@@ -33,6 +33,7 @@ pub mod process_group;
 pub mod process_table;
 pub mod quarantine;
 pub mod security;
+pub mod service_log;
 pub mod setup_log;
 pub mod singleflight;
 pub mod slug;
