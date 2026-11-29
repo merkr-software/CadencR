@@ -1,6 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useEffect, useState, type ReactNode } from "react";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, retryUnlessSearchRootUnreadable } from "@/lib/api-errors";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useSetting } from "@/hooks/useSetting";
@@ -16,6 +16,7 @@ import { useEditorState } from "@/hooks/useEditorState";
 import { useOpenFileInNeovim } from "./neovim/useOpenFileInNeovim";
 import { FileSymbolIcon } from "./file-icons";
 import { displayGitPath, displayGitTreePath } from "@/lib/git-display-path";
+import { FileSearchNotes } from "@/components/FileSearchNotes";
 
 interface FileSearchDialogProps {
   projectId: number;
@@ -25,6 +26,7 @@ interface FileSearchDialogProps {
 }
 
 const DEBOUNCE_MS = 150;
+const NO_FILES: readonly FileMatchResult[] = [];
 
 export default function FileSearchDialog({
   projectId,
@@ -46,7 +48,13 @@ export default function FileSearchDialog({
 
   const { data, error, isLoading } = useFileSearch(
     { project_id: projectId, feature_id: featureId, query: debouncedQuery || undefined },
-    { query: { enabled: open, placeholderData: keepPreviousData } },
+    {
+      query: {
+        enabled: open,
+        placeholderData: keepPreviousData,
+        retry: retryUnlessSearchRootUnreadable,
+      },
+    },
   );
 
   // Reset search when dialog opens
@@ -62,7 +70,9 @@ export default function FileSearchDialog({
     onOpenChange(false);
   }
 
-  const files = data?.files ?? [];
+  // React Query keeps a query's last data when it fails: rows from before the
+  // failure would point into a folder the search can no longer read.
+  const files = error ? NO_FILES : (data?.files ?? NO_FILES);
   const firstPath = files[0]?.path ?? "";
   const [selectedValue, setSelectedValue] = useState("");
 
@@ -84,16 +94,17 @@ export default function FileSearchDialog({
         onValueChange={setSearchQuery}
       />
       <CommandList>
+        {!error && <FileSearchNotes gaps={data} className="px-3 pt-2 pb-1" />}
         {isLoading && files.length === 0 && (
           <div className="py-6 text-center text-sm text-muted-foreground">
             {t("search.files.loading", "Loading…")}
           </div>
         )}
-        {error && (
+        {error ? (
           <div role="alert" className="py-6 text-center text-sm text-destructive">
             {apiErrorMessage(error, t("palette.errors.files", "File search failed"))}
           </div>
-        )}
+        ) : null}
         {!error && !isLoading && files.length === 0 && (
           <CommandEmpty>{t("search.files.empty", "No files found.")}</CommandEmpty>
         )}

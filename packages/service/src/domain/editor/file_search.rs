@@ -7,6 +7,10 @@ use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use crate::error::AppError;
 
+mod listing;
+
+use listing::{Listing, ListingGaps};
+
 /// A file match result with path and matched character positions.
 pub struct FileMatch {
     pub path: String,
@@ -16,35 +20,44 @@ pub struct FileMatch {
     pub is_dir: bool,
 }
 
-/// Build the file-listing walker shared by `recent_files` and
-/// `fuzzy_search_files`. We turn off the dotfile filter (the default
-/// `WalkBuilder` hides `.env` along with everything else dot-prefixed)
-/// and skip `.git` for cost. Gitignored env files are pulled in
-/// separately by `env_file::find_env_files` at the call sites — the
-/// `ignore` crate's override matcher can't be used here without dropping
-/// every non-env file.
-fn list_walker(project: &Path) -> ignore::Walk {
-    let mut walker = ignore::WalkBuilder::new(project);
-    walker
-        .hidden(false)
-        .filter_entry(|entry| entry.file_name() != ".git");
-    walker.build()
+/// What a file search found, and what of the tree it could not cover.
+pub struct FileListing {
+    pub matches: Vec<FileMatch>,
+    /// Entries the walk could not read and left out, with everything under
+    /// a directory it could not list: `matches` may be missing some when
+    /// this is not zero.
+    pub skipped_entries: u32,
+    /// Ignore-file lines that could not be parsed and so were not applied:
+    /// `matches` may hold files they would have hidden.
+    pub invalid_ignore_rules: u32,
+}
+
+impl FileListing {
+    fn new(matches: Vec<FileMatch>, gaps: ListingGaps) -> Self {
+        Self {
+            matches,
+            skipped_entries: gaps.skipped_entries,
+            invalid_ignore_rules: gaps.invalid_ignore_rules,
+        }
+    }
 }
 
 /// Return the `limit` most recently modified entries under `project_root`,
 /// plus any env files (which would otherwise be hidden by `.gitignore`).
 /// When `include_dirs` is set, directories are returned alongside files
 /// (flagged via `FileMatch::is_dir`). `project_root` must already be canonical.
+/// Fails only when the root itself cannot be listed; see [`listing`].
 pub fn recent_files(
     project_root: &Path,
     limit: usize,
     include_dirs: bool,
-) -> Result<Vec<FileMatch>, AppError> {
+) -> Result<FileListing, AppError> {
     let project = project_root;
     let mut entries: Vec<(String, SystemTime, bool)> = Vec::new();
 
-    for result in list_walker(project) {
-        let entry = result.map_err(|e| AppError::internal(e.to_string()))?;
+    let mut listing = Listing::new(project);
+    for entry in listing.by_ref() {
+        let entry = entry?;
         let is_dir = entry.file_type().map(|ft| ft.is_dir()).unwrap_or(true);
         if is_dir && !include_dirs {
             continue;
@@ -68,6 +81,7 @@ pub fn recent_files(
 
         entries.push((relative, mtime, is_dir));
     }
+    let gaps = listing.finish();
 
     // Merge in env files that the standard walk missed because they're
     // gitignored. We resolve mtime so they sort naturally alongside the
@@ -89,14 +103,15 @@ pub fn recent_files(
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.1));
     entries.truncate(limit);
 
-    Ok(entries
+    let matches = entries
         .into_iter()
         .map(|(path, _, is_dir)| FileMatch {
             path,
             positions: vec![],
             is_dir,
         })
-        .collect())
+        .collect();
+    Ok(FileListing::new(matches, gaps))
 }
 
 /// Score one candidate against the fuzzy `pattern` and push it onto
@@ -127,12 +142,13 @@ fn try_score(
 /// Returns up to `limit` results sorted by match score, with match positions.
 /// When `include_dirs` is set, directories are scored alongside files
 /// (flagged via `FileMatch::is_dir`). `project_root` must already be canonical.
+/// Fails only when the root itself cannot be listed; see [`listing`].
 pub fn fuzzy_search_files(
     project_root: &Path,
     query: &str,
     limit: usize,
     include_dirs: bool,
-) -> Result<Vec<FileMatch>, AppError> {
+) -> Result<FileListing, AppError> {
     let project = project_root;
 
     let pattern = Pattern::parse(query, CaseMatching::Smart, Normalization::Smart);
@@ -144,8 +160,9 @@ pub fn fuzzy_search_files(
     // Score the main walk + the env-file pass through a single helper so
     // we stream entries straight into the scorer instead of materialising
     // an intermediate `candidates` Vec.
-    for result in list_walker(project) {
-        let entry = result.map_err(|e| AppError::internal(e.to_string()))?;
+    let mut listing = Listing::new(project);
+    for entry in listing.by_ref() {
+        let entry = entry?;
         let is_dir = entry.file_type().map(|ft| ft.is_dir()).unwrap_or(true);
         if is_dir && !include_dirs {
             continue;
@@ -169,6 +186,7 @@ pub fn fuzzy_search_files(
             &mut scored,
         );
     }
+    let gaps = listing.finish();
     for relative in crate::shared::env_file::find_env_files(project) {
         try_score(
             relative,
@@ -184,14 +202,15 @@ pub fn fuzzy_search_files(
     rank_matches(project, query, &mut scored);
     scored.truncate(limit);
 
-    Ok(scored
+    let matches = scored
         .into_iter()
         .map(|(path, _, positions, is_dir)| FileMatch {
             path,
             positions,
             is_dir,
         })
-        .collect())
+        .collect();
+    Ok(FileListing::new(matches, gaps))
 }
 
 /// How directly an entry's own name answers the query — what a person typing
@@ -274,8 +293,61 @@ mod ranking_tests {
         }
         let root = dir.path().canonicalize().unwrap();
         let results = fuzzy_search_files(&root, "invoices", 10, false).unwrap();
-        let paths: Vec<&str> = results.iter().map(|m| m.path.as_str()).collect();
+        let paths: Vec<&str> = results.matches.iter().map(|m| m.path.as_str()).collect();
         assert_eq!(paths[0], "src/api/invoices.ts");
         assert_eq!(paths[1], "src/InvoicesTable.tsx");
+    }
+
+    /// Both searches say how many ignore rules they could not apply.
+    #[test]
+    fn both_searches_report_ignore_rules_they_could_not_parse() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::write(root.join("app.ts"), "x").unwrap();
+        std::fs::write(root.join(".gitignore"), "{unclosed\n").unwrap();
+
+        let recent = recent_files(&root, 20, false).unwrap();
+        let fuzzy = fuzzy_search_files(&root, "app", 50, false).unwrap();
+
+        assert_eq!(
+            (recent.skipped_entries, recent.invalid_ignore_rules),
+            (0, 1)
+        );
+        assert_eq!((fuzzy.skipped_entries, fuzzy.invalid_ignore_rules), (0, 1));
+        assert_eq!(fuzzy.matches[0].path, "app.ts");
+    }
+}
+
+#[cfg(all(test, unix))]
+mod skipped_entry_tests {
+    use super::listing::tests::Locked;
+    use super::*;
+
+    /// Both searches list the readable rest of the tree and say how much
+    /// they left out, instead of failing the request.
+    #[test]
+    fn recent_and_fuzzy_search_report_an_unlistable_directory_as_skipped() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        for path in ["src/app.ts", "build/out/app.js"] {
+            let full = root.join(path);
+            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+            std::fs::write(full, "x").unwrap();
+        }
+        let Some(_locked) = Locked::new(&root.join("build/out")) else {
+            return;
+        };
+
+        let recent = recent_files(&root, 20, false).unwrap();
+        let fuzzy = fuzzy_search_files(&root, "app", 50, true).unwrap();
+
+        let recent_paths: Vec<&str> = recent.matches.iter().map(|m| m.path.as_str()).collect();
+        assert_eq!(recent_paths, ["src/app.ts"]);
+        assert_eq!(recent.skipped_entries, 1);
+        assert_eq!(recent.invalid_ignore_rules, 0);
+        assert_eq!(fuzzy.matches[0].path, "src/app.ts");
+        assert!(fuzzy.matches.iter().all(|m| m.path != "build/out/app.js"));
+        assert_eq!(fuzzy.skipped_entries, 1);
     }
 }

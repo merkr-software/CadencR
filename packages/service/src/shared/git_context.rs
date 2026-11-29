@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::error::AppError;
+use crate::error::{AppError, GitFailureKind, GitRejection};
 
 /// Plain folders need no Git subprocess at all. Discover metadata in canonical
 /// ancestors so subdirectories, symlinks and linked worktrees (`.git` files)
@@ -16,13 +16,15 @@ pub async fn has_git_metadata(path: &Path) -> Result<bool, AppError> {
 }
 
 /// Safety checks must reject unavailable repositories, never infer a clean or absent branch.
+/// The refusal is git's own `GIT_NOT_A_REPOSITORY`, found without running it. Its message is
+/// returned to the client, so it names no path.
 pub async fn require_git_metadata(path: &Path) -> Result<(), AppError> {
     if has_git_metadata(path).await? {
         Ok(())
     } else {
-        Err(AppError::git_command(format!(
-            "No Git metadata found for {}",
-            path.display()
+        Err(AppError::GitRejected(GitRejection::of_kind(
+            GitFailureKind::NotARepository,
+            "No Git metadata found: the folder is missing or not inside a Git repository",
         )))
     }
 }
@@ -71,6 +73,30 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert!(!has_git_metadata(dir.path()).await.unwrap());
         assert!(!has_git_metadata(&dir.path().join("missing")).await.unwrap());
+    }
+
+    /// A folder with no repository is git's own refusal, not a Cadencr
+    /// failure: a 422 the client can explain, never reported, and with no
+    /// path in its public message.
+    #[tokio::test]
+    async fn missing_metadata_is_a_not_a_repository_refusal_without_a_path() {
+        use axum::response::IntoResponse;
+        let dir = tempfile::tempdir().unwrap();
+        for path in [dir.path().to_path_buf(), dir.path().join("missing")] {
+            let error = require_git_metadata(&path).await.unwrap_err();
+            assert_eq!(error.code(), "GIT_NOT_A_REPOSITORY");
+            let (_, _, subcommand) = error.reported_site().expect("an origin");
+            assert!(subcommand.is_none());
+            let response = error.into_response();
+            assert_eq!(response.status(), 422);
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body = String::from_utf8(body.to_vec()).unwrap();
+            assert!(body.contains("No Git metadata found"), "{body}");
+            let name = dir.path().file_name().unwrap().to_string_lossy();
+            assert!(!body.contains(name.as_ref()), "{body}");
+        }
     }
 
     #[tokio::test]

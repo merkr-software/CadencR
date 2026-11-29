@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { createTestQueryClient, renderHook, waitFor } from "@/test-utils";
+import { createTestQueryClient, renderHook } from "@/test-utils";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
 import { usePersistedSessionLoader } from "./usePersistedSessionLoader";
@@ -9,16 +9,11 @@ import { usePersistedSessionLoader } from "./usePersistedSessionLoader";
 const mocks = vi.hoisted(() => ({
   owed: new Set<string>(),
   refresh: vi.fn(),
-  toastError: vi.fn(),
 }));
 
 vi.mock("@/lib/conversation-preload", () => ({
   CONVERSATION_SNAPSHOT_PARAMS: { limit: 40 },
   takeSnapshotHydration: (sessionId: string) => mocks.owed.delete(sessionId),
-}));
-vi.mock("@/lib/api-errors", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api-errors")>()),
-  toastError: mocks.toastError,
 }));
 
 const SESSION_ID = "ws-feature-5";
@@ -49,7 +44,6 @@ describe("catch-up of a conversation opened from a preloaded snapshot", () => {
     mocks.owed.add(SESSION_ID);
     mocks.refresh.mockReset();
     mocks.refresh.mockResolvedValue(undefined);
-    mocks.toastError.mockClear();
     useWsSessionStore.setState({ refreshSessionMessages: mocks.refresh });
   });
 
@@ -83,17 +77,5 @@ describe("catch-up of a conversation opened from a preloaded snapshot", () => {
     view.rerender({ session: hydrated({ serverSessionId: "server-1" }) });
 
     expect(mocks.refresh).not.toHaveBeenCalled();
-  });
-
-  it("says so when it fails", async () => {
-    const failure = new Error("socket closed");
-    mocks.refresh.mockRejectedValue(failure);
-    const view = renderLoader();
-
-    view.rerender({ session: hydrated({ serverSessionId: "server-1" }) });
-
-    await waitFor(() =>
-      expect(mocks.toastError).toHaveBeenCalledWith(failure, "Could not refresh this conversation"),
-    );
   });
 });

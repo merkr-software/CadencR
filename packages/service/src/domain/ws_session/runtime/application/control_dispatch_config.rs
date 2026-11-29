@@ -161,8 +161,7 @@ async fn runtime_options(
             row.id,
             &options.overrides,
         )
-        .await
-        .map_err(|error| AppError::database(error.to_string()))?;
+        .await?;
     }
     options.access_mode = runtime_access_mode(app_state, provider, row).await?;
     let selected_profile =

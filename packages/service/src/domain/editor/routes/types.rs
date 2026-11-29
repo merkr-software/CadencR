@@ -158,4 +158,15 @@ pub struct FileMatchResult {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct FileSearchResponse {
     pub files: Vec<FileMatchResult>,
+    /// Entries the search could not read (a folder or file it may not open)
+    /// and left out, with everything under them: `files` may be missing
+    /// matches when this is not zero. An entry removed mid-search is not
+    /// counted: nothing that exists is missing.
+    pub skipped_entries: u32,
+    /// Lines of applied ignore files (`.gitignore`, `.ignore`, `info/exclude`,
+    /// in the project or a parent folder) the search could not parse and so
+    /// did not apply: `files` may hold files they would have hidden. A
+    /// `.gitignore` outside the project's repository is not applied and not
+    /// counted; an ignore file that can't be read at all is skipped unseen.
+    pub invalid_ignore_rules: u32,
 }

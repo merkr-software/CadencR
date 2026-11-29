@@ -347,6 +347,8 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::telemetry::models::TelemetryConsent,
         crate::domain::telemetry::models::TelemetryPreferences,
         crate::domain::telemetry::models::DeliveryStatus,
+        crate::shared::service_log::ServiceLogStatus,
+        crate::shared::service_log::ServiceLogOffReason,
         crate::domain::telemetry::models::DiagnosticReport,
         crate::domain::telemetry::models::DiagnosticCategory,
         crate::domain::telemetry::models::DiagnosticFrame,

@@ -3,6 +3,7 @@
 
 mod audience;
 mod configuration;
+mod git_subcommand;
 pub mod models;
 mod payload;
 mod preferences;
@@ -17,6 +18,8 @@ use models::{
     TelemetryPreferences, TurnOutcome, TurnSummary,
 };
 use runtime::{Event, Telemetry};
+
+pub use git_subcommand::GitSubcommand;
 
 static TELEMETRY: OnceLock<Arc<Telemetry>> = OnceLock::new();
 static MUTATION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -98,6 +101,7 @@ pub fn diagnostic(category: DiagnosticCategory, frames: Vec<DiagnosticFrame>) {
         category,
         frames,
         build_id: None,
+        tag: None,
     });
 }
 

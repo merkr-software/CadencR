@@ -94,6 +94,15 @@ pub fn cleanup<T, E: Display>(result: Result<T, E>, what: &str) {
     }
 }
 
+/// A notice for the process's stderr when `tracing` cannot carry it: a failure
+/// of the log itself. `eprintln!` would panic on a closed stderr (`EPIPE`);
+/// here a stderr nobody reads any more just drops the notice, since nothing
+/// else is left to tell.
+pub fn stderr_notice(notice: impl Display) {
+    use std::io::Write as _;
+    drop(writeln!(std::io::stderr(), "{notice}"));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

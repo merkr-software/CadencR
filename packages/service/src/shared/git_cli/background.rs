@@ -1,13 +1,11 @@
+use std::future::Future;
 use std::path::Path;
 use std::process::Output;
 use std::time::Duration;
 
-use crate::error::AppError;
+use crate::error::{AppError, Origin};
 
-use super::redact::redact_paths;
-use super::{
-    bytes_to_string_lossy, git_failure, safe_path_args, safe_ref_args, validate_positionals,
-};
+use super::{bytes_to_string_lossy, safe_path_args, safe_ref_args, validate_positionals, GitCall};
 
 mod child;
 mod io;
@@ -62,35 +60,65 @@ impl GitReadDeadline {
 /// and must not be killed when their caller is cancelled.
 ///
 /// Bound by [`GitReadDeadline::Scan`]; see [`run_git_background_within`].
-pub async fn run_git_background(args: &[&str], cwd: &Path) -> Result<String, AppError> {
-    run_git_background_within(args, cwd, GitReadDeadline::Scan).await
+#[track_caller]
+pub fn run_git_background<'a>(
+    args: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    background_within(Origin::here(), args, cwd, GitReadDeadline::Scan)
 }
 
 /// [`run_git_background`] under an explicit [`GitReadDeadline`].
-pub async fn run_git_background_within(
+#[track_caller]
+pub fn run_git_background_within<'a>(
+    args: &'a [&'a str],
+    cwd: &'a Path,
+    deadline: GitReadDeadline,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    background_within(Origin::here(), args, cwd, deadline)
+}
+
+async fn background_within(
+    origin: Origin,
     args: &[&str],
     cwd: &Path,
     deadline: GitReadDeadline,
 ) -> Result<String, AppError> {
     let args = prepend_no_optional_locks(args);
-    run_checked_background(&args, cwd, deadline).await
+    run_checked_background(GitCall::new(origin, &args), cwd, deadline).await
 }
 
 /// Spawn a read-only Git command with `--no-optional-locks`, killed with its
 /// process group when dropped or past [`GitReadDeadline::Scan`], returning its
 /// raw [`Output`] even on non-zero exit (for commands like
 /// `merge-base --is-ancestor` whose exit code is a verdict).
-pub async fn run_git_output_background(args: &[&str], cwd: &Path) -> Result<Output, AppError> {
-    let args = prepend_no_optional_locks(args);
-    output_background(&args, cwd, GitReadDeadline::Scan.limit()).await
+#[track_caller]
+pub fn run_git_output_background<'a>(
+    args: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<Output, AppError>> + 'a {
+    let origin = Origin::here();
+    async move {
+        let args = prepend_no_optional_locks(args);
+        let call = GitCall::new(origin, &args);
+        output_background(call, cwd, GitReadDeadline::Scan.limit()).await
+    }
 }
 
 /// Resolve a ref without optional locks while distinguishing an absent ref
 /// from an actual repository or spawn failure.
-pub async fn git_ref_resolves_background(reference: &str, cwd: &Path) -> Result<bool, AppError> {
+#[track_caller]
+pub fn git_ref_resolves_background<'a>(
+    reference: &'a str,
+    cwd: &'a Path,
+) -> impl Future<Output = Result<bool, AppError>> + 'a {
+    ref_resolves(Origin::here(), reference, cwd)
+}
+
+async fn ref_resolves(origin: Origin, reference: &str, cwd: &Path) -> Result<bool, AppError> {
     validate_positionals(&[reference])?;
     let args = ["rev-parse", "--verify", "--quiet", reference];
-    Ok(run_git_probe_background(&args, cwd).await?.is_some())
+    Ok(probe(origin, &args, cwd).await?.is_some())
 }
 
 /// Run a background Git query whose "nothing there" answer is exit status 1
@@ -99,12 +127,18 @@ pub async fn git_ref_resolves_background(reference: &str, cwd: &Path) -> Result<
 /// `Ok(None)`; every other failure is an error, so a broken repository or a
 /// missing `git` never reads as an absent value. Callers guard any
 /// user-controlled positional first. Bound by [`GitReadDeadline::Probe`].
-pub async fn run_git_probe_background(
-    args: &[&str],
-    cwd: &Path,
-) -> Result<Option<String>, AppError> {
+#[track_caller]
+pub fn run_git_probe_background<'a>(
+    args: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<Option<String>, AppError>> + 'a {
+    probe(Origin::here(), args, cwd)
+}
+
+async fn probe(origin: Origin, args: &[&str], cwd: &Path) -> Result<Option<String>, AppError> {
     let args = prepend_no_optional_locks(args);
-    let output = output_background(&args, cwd, GitReadDeadline::Probe.limit()).await?;
+    let call = GitCall::new(origin, &args);
+    let output = output_background(call, cwd, GitReadDeadline::Probe.limit()).await?;
     if output.status.success() {
         return Ok(Some(bytes_to_string_lossy(output.stdout)));
     }
@@ -114,29 +148,37 @@ pub async fn run_git_probe_background(
     }
     // The same user-facing (path-redacted) error any other Git read reports:
     // the view that asked shows why, instead of an opaque internal error.
-    Err(git_failure(&args, &stderr))
+    Err(call.refusal(&output.stderr))
 }
 
 /// Read-only counterpart to `run_git_safe`. It preserves pathspec validation
 /// and the `--` separator while disabling Git's optional index refresh.
-pub async fn run_git_safe_background(
-    subcommand_args: &[&str],
-    flags: &[&str],
-    positionals: &[&str],
-    cwd: &Path,
-) -> Result<String, AppError> {
-    run_git_safe_background_within(
-        subcommand_args,
-        flags,
-        positionals,
-        cwd,
-        GitReadDeadline::Scan,
-    )
-    .await
+#[track_caller]
+pub fn run_git_safe_background<'a>(
+    subcommand_args: &'a [&'a str],
+    flags: &'a [&'a str],
+    positionals: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    let (origin, deadline) = (Origin::here(), GitReadDeadline::Scan);
+    safe_background_within(origin, subcommand_args, flags, positionals, cwd, deadline)
 }
 
 /// [`run_git_safe_background`] under an explicit [`GitReadDeadline`].
-pub async fn run_git_safe_background_within(
+#[track_caller]
+pub fn run_git_safe_background_within<'a>(
+    subcommand_args: &'a [&'a str],
+    flags: &'a [&'a str],
+    positionals: &'a [&'a str],
+    cwd: &'a Path,
+    deadline: GitReadDeadline,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    let origin = Origin::here();
+    safe_background_within(origin, subcommand_args, flags, positionals, cwd, deadline)
+}
+
+async fn safe_background_within(
+    origin: Origin,
     subcommand_args: &[&str],
     flags: &[&str],
     positionals: &[&str],
@@ -146,21 +188,25 @@ pub async fn run_git_safe_background_within(
     validate_positionals(positionals)?;
     let safe_args = safe_path_args(subcommand_args, flags, positionals);
     let args = prepend_no_optional_locks(&safe_args);
-    run_checked_background(&args, cwd, deadline).await
+    run_checked_background(GitCall::new(origin, &args), cwd, deadline).await
 }
 
 /// Read-only counterpart to `run_git_safe_refs`. Ref-like positionals remain
 /// injection-guarded while optional index refreshes stay disabled.
-pub async fn run_git_safe_refs_background(
-    subcommand_args: &[&str],
-    flags: &[&str],
-    positionals: &[&str],
-    cwd: &Path,
-) -> Result<String, AppError> {
-    validate_positionals(positionals)?;
-    let safe_args = safe_ref_args(subcommand_args, flags, positionals);
-    let args = prepend_no_optional_locks(&safe_args);
-    run_checked_background(&args, cwd, GitReadDeadline::Scan).await
+#[track_caller]
+pub fn run_git_safe_refs_background<'a>(
+    subcommand_args: &'a [&'a str],
+    flags: &'a [&'a str],
+    positionals: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    let origin = Origin::here();
+    async move {
+        validate_positionals(positionals)?;
+        let safe_args = safe_ref_args(subcommand_args, flags, positionals);
+        let args = prepend_no_optional_locks(&safe_args);
+        run_checked_background(GitCall::new(origin, &args), cwd, GitReadDeadline::Scan).await
+    }
 }
 
 /// Whether `HEAD` is the unborn branch of a repository with no commit yet,
@@ -170,18 +216,23 @@ pub async fn run_git_safe_refs_background(
 /// to a branch that does not exist at all; a branch ref that exists but cannot
 /// be read is reported by `for-each-ref` ("ignoring broken ref") and is not.
 /// Callers ask only once `HEAD` failed to resolve.
-pub async fn head_is_unborn(cwd: &Path) -> Result<bool, AppError> {
-    let Some(target) = run_git_probe_background(&["symbolic-ref", "--quiet", "HEAD"], cwd).await?
-    else {
+#[track_caller]
+pub fn head_is_unborn(cwd: &Path) -> impl Future<Output = Result<bool, AppError>> + '_ {
+    unborn(Origin::here(), cwd)
+}
+
+async fn unborn(origin: Origin, cwd: &Path) -> Result<bool, AppError> {
+    let Some(target) = probe(origin, &["symbolic-ref", "--quiet", "HEAD"], cwd).await? else {
         // A detached `HEAD` always names an object, broken or not.
         return Ok(false);
     };
     let target = target.trim();
     validate_positionals(&[target])?;
     let args = prepend_no_optional_locks(&["for-each-ref", "--format=%(refname)", target]);
-    let output = output_background(&args, cwd, GitReadDeadline::Probe.limit()).await?;
+    let call = GitCall::new(origin, &args);
+    let output = output_background(call, cwd, GitReadDeadline::Probe.limit()).await?;
     if !output.status.success() {
-        return Err(git_failure(&args, &String::from_utf8_lossy(&output.stderr)));
+        return Err(call.refusal(&output.stderr));
     }
     Ok(output.stdout.trim_ascii().is_empty() && output.stderr.trim_ascii().is_empty())
 }
@@ -189,16 +240,22 @@ pub async fn head_is_unborn(cwd: &Path) -> Result<bool, AppError> {
 /// Whether `HEAD` names a commit: `false` only for a proven unborn branch (see
 /// [`head_is_unborn`]); a `HEAD` that resolves to nothing for any other reason
 /// is an error.
-pub async fn head_commit_exists(cwd: &Path) -> Result<bool, AppError> {
-    if git_ref_resolves_background("HEAD", cwd).await? {
-        return Ok(true);
+#[track_caller]
+pub fn head_commit_exists(cwd: &Path) -> impl Future<Output = Result<bool, AppError>> + '_ {
+    let origin = Origin::here();
+    async move {
+        if ref_resolves(origin, "HEAD", cwd).await? {
+            return Ok(true);
+        }
+        if unborn(origin, cwd).await? {
+            return Ok(false);
+        }
+        Err(AppError::git_rejected_at(
+            origin,
+            None,
+            "HEAD does not name a commit: the branch it points to cannot be read",
+        ))
     }
-    if head_is_unborn(cwd).await? {
-        return Ok(false);
-    }
-    Err(AppError::git_rejected(
-        "HEAD does not name a commit: the branch it points to cannot be read",
-    ))
 }
 
 /// Whether the ref `refname` (`refs/heads/<branch>`, `refs/remotes/<name>`)
@@ -208,49 +265,49 @@ pub async fn head_commit_exists(cwd: &Path) -> Result<bool, AppError> {
 /// does — until `pack-refs` moves it into the case-sensitive `packed-refs`.
 /// `for-each-ref` lists refs under their real names, loose or packed. Bound
 /// by [`GitReadDeadline::Probe`]; a repository Git cannot read is an error.
-pub async fn ref_exists_exactly(refname: &str, cwd: &Path) -> Result<bool, AppError> {
-    validate_positionals(&[refname])?;
-    let args = prepend_no_optional_locks(&["for-each-ref", "--format=%(refname)", refname]);
-    let listing = run_checked_background(&args, cwd, GitReadDeadline::Probe).await?;
-    Ok(listing.lines().any(|line| line == refname))
+#[track_caller]
+pub fn ref_exists_exactly<'a>(
+    refname: &'a str,
+    cwd: &'a Path,
+) -> impl Future<Output = Result<bool, AppError>> + 'a {
+    let origin = Origin::here();
+    async move {
+        validate_positionals(&[refname])?;
+        let args = prepend_no_optional_locks(&["for-each-ref", "--format=%(refname)", refname]);
+        let call = GitCall::new(origin, &args);
+        let listing = run_checked_background(call, cwd, GitReadDeadline::Probe).await?;
+        Ok(listing.lines().any(|line| line == refname))
+    }
 }
 
 async fn run_checked_background(
-    args: &[&str],
+    call: GitCall<'_>,
     cwd: &Path,
     deadline: GitReadDeadline,
 ) -> Result<String, AppError> {
-    run_checked_background_with_stdin(args, cwd, None, deadline).await
+    run_checked_background_with_stdin(call, cwd, None, deadline).await
 }
 
 async fn run_checked_background_with_stdin(
-    args: &[&str],
+    call: GitCall<'_>,
     cwd: &Path,
     stdin_bytes: Option<&[u8]>,
     deadline: GitReadDeadline,
 ) -> Result<String, AppError> {
-    let output = child::capture_all(args, cwd, stdin_bytes, deadline.limit()).await?;
+    let output = child::capture_all(call, cwd, stdin_bytes, deadline.limit()).await?;
     if !output.status.success() {
-        return Err(git_failure(args, &String::from_utf8_lossy(&output.stderr)));
+        return Err(call.refusal(&output.stderr));
     }
     Ok(bytes_to_string_lossy(output.stdout))
 }
 
 /// Run a background Git to completion, without a cap on its output.
 async fn output_background(
-    args: &[&str],
+    call: GitCall<'_>,
     cwd: &Path,
     deadline: Option<Duration>,
 ) -> Result<Output, AppError> {
-    child::capture_all(args, cwd, None, deadline).await
-}
-
-fn timeout_error(args: &[&str], timeout: Duration) -> AppError {
-    AppError::git_command(format!(
-        "git {} timed out after {} seconds",
-        redact_paths(&args.join(" ")),
-        timeout.as_secs()
-    ))
+    child::capture_all(call, cwd, None, deadline).await
 }
 
 fn prepend_no_optional_locks<'a>(args: &[&'a str]) -> Vec<&'a str> {

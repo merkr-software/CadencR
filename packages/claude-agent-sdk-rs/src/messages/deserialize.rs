@@ -9,6 +9,7 @@ use super::task_lifecycle::TaskLifecycleEvent;
 mod convert;
 mod inner;
 mod lenient;
+mod schema_error;
 
 use inner::{SdkMessageInner, KNOWN_SYSTEM_SUBTYPES, KNOWN_TYPES};
 
@@ -33,7 +34,7 @@ impl SdkMessage {
         };
         let error = match SdkMessageInner::deserialize(&raw) {
             Ok(inner) => return SdkMessage::from(inner),
-            Err(error) => error.to_string(),
+            Err(error) => schema_error::describe(&error),
         };
         let message_type = raw.get("type").and_then(Value::as_str);
         let subtype = raw.get("subtype").and_then(Value::as_str);

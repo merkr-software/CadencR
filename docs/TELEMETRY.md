@@ -32,7 +32,7 @@ invalid configuration means no delivery for that category, even when enabled.
 
 | Category         | Destination | Allowlisted data                                                                                                                                                                                          |
 | ---------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Diagnostics      | Sentry      | Fixed failure category, timestamp and event ID, random installation ID, release, OS family, architecture, process, schema version; optional packaged app frame filename/line/column, CadencR service source line, and renderer build ID |
+| Diagnostics      | Sentry      | Fixed failure category, timestamp and event ID, random installation ID, release, OS family, architecture, process, schema version; optional packaged app frame filename/line/column, CadencR service source line, renderer build ID; for a `service_git` failure of one of the service's captured Git runners, the Git subcommand name from a fixed allowlist (`other` for an unlisted one); for a `service_database` or `service_database_busy` failure, the kind of database failure from a fixed list |
 | Usage analytics  | PostHog     | Fixed event name, timestamp, random installation ID, release, OS family, architecture, process and schema version; `turn_completed` also has fixed outcome, provider, actor and duration bucket values    |
 | Monthly audience | PostHog     | One `active_installation_monthly` event per UTC calendar month and installation, with a fresh event-only distinct ID and privacy controls; no persistent installation ID or other app metadata            |
 
@@ -108,7 +108,43 @@ activity, model choice, tokens, cost, prompts or individual feature clicks.
 - Electron: `electron_main` and `renderer_process_exit`. The accepted
   `electron_preload` and `service_process_exit` categories have no capture hooks
   in this MVP.
-- Service: `service_internal`, `service_database`, `service_git`, `service_panic`.
+- Service: `service_internal`, `service_database`, `service_database_busy`,
+  `service_git`, `service_panic`.
+
+`service_git` covers Git that could not run or produced unexpected output
+(`GIT_COMMAND_ERROR`) and refusals Git did not explain with a stable code
+(`GIT_COMMAND_FAILED`). Refusals with their own code (a folder in no repository,
+an unsafe repository, conflicts, unknown refs, rejected pushes…) are the user's
+to act on and are not sent. When the failure came from one of the service's
+captured Git runners (`shared::git_cli`, `git_output_error` included), the event
+carries a `git_subcommand` tag: a Git command name from a fixed list in the
+service (`status`, `diff`, `rev-parse`, `worktree`…), `other` for anything else
+(an alias, for instance). Global options are skipped to find it; no argument,
+path, branch name or Git output is sent. Failures built directly with
+`AppError::git_command` or `AppError::git_rejected`, and the refusal of a
+linked checkout whose marker is gone, carry no such tag.
+
+`service_database_busy` covers a database that stayed busy or locked, or a
+connection pool that timed out: the retryable `DATABASE_BUSY` (503).
+`service_database` covers every other unexpected database failure
+(`DATABASE_ERROR`). A uniqueness or foreign-key rejection is the user's data
+conflict (`CONSTRAINT_VIOLATION`) and is not sent. Both categories carry a
+`database_failure` tag whose value comes from fixed lists in the service
+(`src/error/database/failure.rs`):
+
+- for an error SQLite returned, the name of its primary result code
+  (`SQLITE_BUSY`, `SQLITE_LOCKED`, `SQLITE_IOERR`, `SQLITE_CORRUPT`,
+  `SQLITE_FULL`, `SQLITE_READONLY`, `SQLITE_CONSTRAINT`…); an extended code
+  such as `SQLITE_BUSY_SNAPSHOT` reads as its primary code;
+- for another driver failure, the `sqlx` error kind (`pool_timed_out`,
+  `pool_closed`, `io`, `protocol`, `row_not_found`, `column_not_found`,
+  `column_decode`, `decode`, `worker_crashed`, `migrate`…);
+- `app` for a failure CadencR found itself and described in its own message
+  (an update that matched no row, stored data it could not read);
+- `other` for anything else.
+
+The driver's message, SQL text, table and column names, values and paths are
+never sent.
 
 The category replaces the raw exception message. JavaScript frames retain only
 packaged `assets/<bundle>.js`, `main/index.js` or `preload/index.js` with numeric
@@ -128,7 +164,7 @@ exception monitor; startup and service-down recovery remain local.
 | Renderer `ErrorEvent` without usable stack frames | Its filename, line and column, only when they identify an allowlisted local bundle with valid positive positions. This also covers thrown primitives. |
 | `ResizeObserver loop` notifications (the exact messages listed in [renderer diagnostics](./RENDERER_DIAGNOSTICS.md)) | Not sent. The browser emits them without a location; they stay in local reports only. |
 | Other browser notifications without a location, string promise rejections, process exits | Category only. No synthetic capture-site stack is added. |
-| `service_internal`, `service_database`, `service_git` | One frame: the CadencR source line that built the `AppError`, or the `?` that converted a database error. Constructors such as `AppError::internal` are `#[track_caller]`; no native backtrace or function name. Failures built inside a shared async helper (for example git refusals from the `shared::git_cli` runners) report that helper's line. Sentry groups these events by category and source file, so moving lines does not split an issue. |
+| `service_internal`, `service_database`, `service_database_busy`, `service_git` | One frame: the CadencR source line that built the `AppError`, or the `?` that converted a database error. Constructors such as `AppError::internal` are `#[track_caller]`; no native backtrace or function name. The `shared::git_cli` runners whose failures are reported capture their caller's line before their future starts, so a Git failure reports the line that ran Git; other shared async helpers report their own line. Sentry groups these events by category and source file, so moving lines does not split an issue. |
 | `service_panic` | A curated CadencR source location when available, not a native backtrace. |
 
 The renderer fallback never uses the page URL of a rejection or React report as
@@ -158,7 +194,70 @@ events cannot recover their original stack from uploaded maps.
   capture. If the service is unavailable, Electron cannot upload through it.
 - Existing local diagnostic reports are separate. They can include raw error
   text and remain local until manually shared; they are never uploaded as a
-  telemetry payload. See [renderer diagnostics](./RENDERER_DIAGNOSTICS.md).
+  telemetry payload. See [renderer diagnostics](./RENDERER_DIAGNOSTICS.md) and
+  the [local service log](#local-service-log).
+
+## Local service log
+
+Diagnostics carry no message, so the explanation of a service event is in a
+local file: the service keeps a filtered subset of its console output (below)
+with UTC timestamps and no colors, plus any panic and the error that stopped
+it. A failed request appears as `request failed` or `request rejected` with its
+code and error text. The file is **never uploaded**, whatever the telemetry
+settings; it stays on the machine until you share it yourself.
+**Settings → About → Privacy and telemetry** shows where it is, or why this run
+keeps none.
+
+### What the file can contain
+
+The console's information, warning and error lines (the service's own by
+default, `cadencr_service=info`; `RUST_LOG` can add other crates' or remove
+some, never anything more verbose than information): error text (database,
+Git, agent CLI and LSP server errors, which can quote paths, command output, an
+agent CLI's stderr when it exits abnormally and an LSP server's error lines),
+project, worktree and file paths, command names, provider, model and MCP server
+names, session and feature IDs, prompt lengths and timings.
+
+It never contains debug or trace output, whatever `RUST_LOG` makes the console
+show, nor the events that carry the user's words or raw provider messages: the
+JSON an SDK writes to an agent CLI's stdin (prompts, tool input, images), a raw
+field or line an SDK received and could not read (the error names its kind or
+size instead), an ACP agent's stderr, and any event with a `prompt` field. Those
+stay on the console, which is not written to disk.
+
+**Contributors:** never log raw user or provider content (prompts, replies,
+tool input, payloads, lines read from an agent) at info or above, in the message
+or in an error's text; log a size or a kind, and the content at debug if it
+helps.
+
+| Service run                                                        | File                                                                                          |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Installed app or `cadencr serve`, macOS                            | `~/.cadencr/cache/logs/service.log`                                                           |
+| Installed app or `cadencr serve`, Linux                            | `$XDG_CACHE_HOME/cadencr/logs/service.log`, defaulting to `~/.cache/cadencr/logs/service.log` |
+| Run with `--data-dir` (`pnpm qa:up`)                               | `<data-dir>/cache/logs/service.log`                                                           |
+| Another database anywhere in the installed app's `database` folder | `<logs dir above>/databases/<its path inside that folder>/service.log`                        |
+| Any other database (`pnpm dev`, a custom `--db-path`)              | `<database>.logs/service.log`, e.g. `packages/service/cadencr.local.db.logs/service.log`      |
+
+The log never creates anything inside the installed app's `database` folder.
+The installed app's file sits beside its renderer diagnostics. `service.log`
+rotates by size: past 10 MiB it becomes `service.1.log`, older files shift up to
+`service.4.log` and the oldest is deleted, so the log stays around 50 MiB (a
+single line longer than 10 MiB is still written whole). The directory is
+private to your user (`0700`, files `0600`). Each line is handed to the
+operating system when it is logged, without `fsync`: a crash or a forced quit of
+the service keeps everything before it, an operating system crash or power loss
+may not. If `service.log`, its lock or the whole folder is deleted, the first
+line logged at least a minute after the previous check recreates them (a
+rotation recreates them at once); lines logged in between are lost.
+
+Only the HTTP service keeps this file, one service per directory: a lock refuses
+a second writer, after waiting a few seconds for a service that is still
+exiting, and a stopping service releases it with its database. `mcp-serve` and
+`check-theme` subprocesses log to stderr only. If the file cannot be opened, a
+write, a rotation or a reopen fails, or another service took its folder after a
+deletion, the service stops writing it for the rest of the run, reports it once
+on stderr and in Settings, and keeps running with its console output alone; the
+next start tries again.
 
 ## Configure your existing free projects
 

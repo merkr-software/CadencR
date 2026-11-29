@@ -5032,8 +5032,13 @@
       },
       "files": {
         "empty": "No files found.",
+        "invalidIgnoreRules_one": "{{count, number}} invalid pattern in an ignore file was skipped, so some ignored files may appear.",
+        "invalidIgnoreRules_other": "{{count, number}} invalid patterns in ignore files were skipped, so some ignored files may appear.",
         "loading": "Loading…",
         "placeholder": "Search files...",
+        "rootUnreadable": "The project folder can't be read",
+        "skipped_one": "{{count, number}} item couldn't be read, so results may be incomplete.",
+        "skipped_other": "{{count, number}} items couldn't be read, so results may be incomplete.",
         "title": "Search files"
       }
     },
@@ -7479,6 +7484,14 @@
         "illustrativeIDsAndAppVersionConfiguredRouting": "Illustrative IDs and app version. Configured routing keys are omitted.",
         "noPromptsAgentRepliesCodeTerminalOutput": "No prompts, agent replies, code, terminal output, repository names, workspace file paths, log files or session replay are sent. Detailed Sentry and PostHog reports include app version, platform and a random installation ID, which links reports from this installation. Error messages and stack source text stay local. The separate approximate monthly audience counter sends one minimal PostHog event per month with a fresh ID; it does not use this detailed telemetry ID or link activity across months. PostHog receives the connection IP when an event is delivered, even though the payload suppresses IP storage and geolocation.",
         "resetTelemetryId": "Reset telemetry ID"
+      },
+      "serviceLog": {
+        "label": "Service log:",
+        "offStarting": "Service log is off: the service has not opened it yet.",
+        "offInUse": "Service log is off: another Cadencr service is writing to its folder.",
+        "offOpenFailed": "Service log is off: its folder or file could not be opened.",
+        "offWriteFailed": "Service log is off: writing to it failed.",
+        "off": "Service log is off."
       },
       "telemetrySection": {
         "diagnosticsAndUsageStartOffTheMonthly": "Diagnostics and usage start off. The monthly audience counter starts on when configured and sends independently, including before your detailed telemetry choice. These choices apply to this host, including operations started from remote devices.",

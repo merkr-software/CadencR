@@ -4958,8 +4958,13 @@
       },
       "files": {
         "empty": "Keine Dateien gefunden.",
+        "invalidIgnoreRules_one": "{{count, number}} ungültiges Muster in einer Ignore-Datei wurde übersprungen, daher können einige ignorierte Dateien erscheinen.",
+        "invalidIgnoreRules_other": "{{count, number}} ungültige Muster in Ignore-Dateien wurden übersprungen, daher können einige ignorierte Dateien erscheinen.",
         "loading": "Wird geladen…",
         "placeholder": "Suchdateien...",
+        "rootUnreadable": "Der Projektordner kann nicht gelesen werden",
+        "skipped_one": "{{count, number}} Element konnte nicht gelesen werden, daher sind die Ergebnisse möglicherweise unvollständig.",
+        "skipped_other": "{{count, number}} Elemente konnten nicht gelesen werden, daher sind die Ergebnisse möglicherweise unvollständig.",
         "title": "Suchdateien"
       }
     },
@@ -7479,6 +7484,14 @@
         "illustrativeIDsAndAppVersionConfiguredRouting": "Illustrative IDs und App-Version. Konfigurierte Routing-Schlüssel werden weggelassen.",
         "noPromptsAgentRepliesCodeTerminalOutput": "Es werden keine Eingabeaufforderungen, Agentenantworten, Code, Terminalausgabe, Repository-Namen, Workspace-Dateipfade, Protokolldateien oder Sitzungswiedergabe gesendet. Detaillierte Sentry- und PostHog-Berichte enthalten App-Version, Plattform und eine zufällige Installations-ID, die Berichte dieser Installation verknüpft. Fehlermeldungen und Stack-Quelltext bleiben lokal. Der separate ungefähre monatliche Publikumszähler sendet ein minimales PostHog-Ereignis pro Monat mit einer neuen ID; er verwendet diese detaillierte Telemetrie-ID oder Link-Aktivität nicht über Monate hinweg. PostHog erhält die Verbindungs-IP, wenn ein Ereignis geliefert wird, obwohl die Nutzlast IP-Speicherung und Geolokalisierung unterdrückt.",
         "resetTelemetryId": "Telemetrie-ID zurücksetzen"
+      },
+      "serviceLog": {
+        "label": "Dienstprotokoll:",
+        "offStarting": "Dienstprotokoll ist aus: Der Dienst hat es noch nicht geöffnet.",
+        "offInUse": "Dienstprotokoll ist aus: Ein anderer Cadencr-Dienst schreibt in seinen Ordner.",
+        "offOpenFailed": "Dienstprotokoll ist aus: Sein Ordner oder seine Datei konnte nicht geöffnet werden.",
+        "offWriteFailed": "Dienstprotokoll ist aus: Das Schreiben ist fehlgeschlagen.",
+        "off": "Dienstprotokoll ist aus."
       },
       "telemetrySection": {
         "diagnosticsAndUsageStartOffTheMonthly": "Die Diagnose und die Nutzungsstatistiken sind zunächst deaktiviert. Der monatliche Zähler aktiver Installationen ist aktiviert, sofern er konfiguriert ist, und sendet unabhängig Daten, auch vor deiner Entscheidung über die detaillierte Telemetrie. Diese Einstellungen gelten für diesen Rechner, auch für Vorgänge, die von anderen Geräten gestartet wurden.",

@@ -64,15 +64,19 @@ export function MentionPlugin({ projectId, featureId }: MentionPluginProps) {
     return m.filteredItems.length > 0 ? m.filteredItems[m.selectedIndex].path : undefined;
   }, []);
 
+  // A failure opens the menu even with nothing listed: an empty list would
+  // hide why `@` finds no files.
+  const popoverOpen =
+    mention.isOpen && (mention.filteredItems.length > 0 || mention.error !== null);
   usePopoverKeyboardCommands(
     editor,
     mention.isOpen,
+    popoverOpen,
     mentionRef,
     getSelectedValue,
     handleSelect,
     listId,
   );
-  const popoverOpen = mention.isOpen && mention.filteredItems.length > 0;
   const popoverAnchor = useComposerPopoverAnchor(editor, popoverOpen);
 
   if (!popoverOpen || !popoverAnchor) return null;
@@ -85,6 +89,8 @@ export function MentionPlugin({ projectId, featureId }: MentionPluginProps) {
         selectedIndex={mention.selectedIndex}
         onSelect={handleSelect}
         maxHeight={popoverAnchor.maxHeight}
+        error={mention.error}
+        gaps={mention.gaps}
       />
     </AnchoredPopover>
   );

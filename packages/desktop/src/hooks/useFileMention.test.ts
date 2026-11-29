@@ -2,7 +2,19 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const { entries } = vi.hoisted(() => ({
+const { entries, search, cache } = vi.hoisted(() => ({
+  /** What the mocked endpoint answers to the next query it fetches. */
+  search: {
+    skippedEntries: 0,
+    invalidIgnoreRules: 0,
+    error: null as Error | null,
+    inFlight: false,
+    /** The key the hook asked for last, and the one whose fetch still runs. */
+    lastKey: null as string | null,
+    pendingKey: null as string | null,
+  },
+  /** Outcomes by query key: a disabled query still hands back what it cached. */
+  cache: new Map<string, { data: unknown; error: Error | null }>(),
   entries: [
     { path: "src", is_dir: true },
     { path: "src/components", is_dir: true },
@@ -15,18 +27,41 @@ const { entries } = vi.hoisted(() => ({
 
 const files = entries.map((e) => e.path);
 
-// Stand in for the backend fuzzy-search endpoint: substring-filter the entry
-// set by the query, and honour the `enabled` gate so the missing-project case
-// behaves like a disabled query (no data).
+function fetched(query: string, previous: unknown): { data: unknown; error: Error | null } {
+  if (search.error) return { data: previous, error: search.error };
+  const q = query.toLowerCase();
+  const matched = entries.filter((e) => !q || e.path.toLowerCase().includes(q));
+  const data = {
+    files: matched.map((e) => ({ ...e, positions: [] })),
+    skipped_entries: search.skippedEntries,
+    invalid_ignore_rules: search.invalidIgnoreRules,
+  };
+  return { data, error: null };
+}
+
+// Stand in for the backend fuzzy-search endpoint, the way React Query serves
+// it: a query fetches when its key changes (substring-filtering the entry set,
+// or failing with `search.error`), and each key keeps its last outcome, data
+// included after a failure. A disabled query hands that outcome back (nothing
+// for a key never fetched, as with a missing project); a fetch left in flight
+// (`search.inFlight`) shows it, with no new error, until another key settles.
 vi.mock("@/api/generated", () => ({
   useFileSearch: (
     params: { query?: string | null },
     options?: { query?: { enabled?: boolean } },
   ) => {
-    if (options?.query?.enabled === false) return { data: undefined };
-    const q = (params.query ?? "").toLowerCase();
-    const matched = entries.filter((e) => !q || e.path.toLowerCase().includes(q));
-    return { data: { files: matched.map((e) => ({ ...e, positions: [] })) } };
+    const key = JSON.stringify(params);
+    const cached = cache.get(key) ?? { data: undefined, error: null };
+    if (options?.query?.enabled === false) {
+      return { ...cached, isFetching: false, isPlaceholderData: false };
+    }
+    if (key !== search.lastKey) {
+      search.lastKey = key;
+      search.pendingKey = search.inFlight ? key : null;
+      if (!search.inFlight) cache.set(key, fetched(params.query ?? "", cached.data));
+    }
+    const outcome = cache.get(key) ?? cached;
+    return { ...outcome, isFetching: search.pendingKey === key, isPlaceholderData: false };
   },
 }));
 
@@ -50,9 +85,97 @@ function open(result: { current: MentionHook }, text: string, cursor: number) {
 describe("useFileMention", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    search.skippedEntries = 0;
+    search.invalidIgnoreRules = 0;
+    search.error = null;
+    search.inFlight = false;
+    search.lastKey = null;
+    search.pendingKey = null;
+    cache.clear();
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("passes on what the search couldn't cover, only while open", () => {
+    search.skippedEntries = 2;
+    search.invalidIgnoreRules = 1;
+    const { result } = renderHook(() => useFileMention(PARAMS));
+    expect(result.current.gaps).toBeUndefined();
+    open(result, "@src", 4);
+    expect(result.current.gaps).toMatchObject({ skipped_entries: 2, invalid_ignore_rules: 1 });
+    expect(result.current.error).toBeNull();
+
+    // Closed, the query is disabled but still hands back its cached answer.
+    act(() => result.current.close());
+    expect(result.current.gaps).toBeUndefined();
+  });
+
+  it("surfaces a failed search instead of an empty menu", () => {
+    search.error = new Error("network down");
+    const { result } = renderHook(() => useFileMention(PARAMS));
+    open(result, "@src", 4);
+    expect(result.current.filteredItems).toEqual([]);
+    expect(result.current.error).toBe("network down");
+  });
+
+  it("keeps a failure until the next request settles, and drops it on close", () => {
+    search.error = new Error("network down");
+    const { result } = renderHook(() => useFileMention(PARAMS));
+    open(result, "@src", 4);
+
+    search.error = null;
+    search.inFlight = true;
+    open(result, "@srcx", 5);
+    expect(result.current.error).toBe("network down");
+
+    search.inFlight = false;
+    open(result, "@src", 4);
+    expect(result.current.error).toBeNull();
+    expect(result.current.filteredItems.length).toBeGreaterThan(0);
+
+    search.error = new Error("network down");
+    open(result, "@srcy", 5);
+    expect(result.current.error).toBe("network down");
+    // Closed, the disabled query still hands back its cached failure.
+    act(() => result.current.close());
+    expect(result.current.error).toBeNull();
+  });
+
+  it("offers nothing to insert while a failure shows, even over the query's cached files", () => {
+    const { result } = renderHook(() => useFileMention(PARAMS));
+    open(result, "@src", 4);
+    open(result, "@srcx", 5);
+
+    // `src` was answered while the folder was readable; asked again, it fails.
+    search.error = new Error("network down");
+    open(result, "@src", 4);
+
+    expect(result.current.error).toBe("network down");
+    expect(result.current.filteredItems).toEqual([]);
+    expect(result.current.confirm("@src")).toBeNull();
+    const enter = { key: "Enter", preventDefault: () => {} };
+    expect(
+      result.current.handleKeyDown(enter as React.KeyboardEvent<HTMLTextAreaElement>, "@src"),
+    ).toBe(false);
+  });
+
+  it("shows a query's own cached answer at once instead of the last failure", () => {
+    const { result } = renderHook(() => useFileMention(PARAMS));
+    open(result, "@src", 4);
+    const cachedItems = result.current.filteredItems;
+
+    search.error = new Error("network down");
+    open(result, "@srcx", 5);
+    expect(result.current.error).toBe("network down");
+
+    // Back to a query answered before: its refetch is in flight, but its
+    // cached files are its own, not a placeholder.
+    search.error = null;
+    search.inFlight = true;
+    open(result, "@src", 4);
+    expect(result.current.error).toBeNull();
+    expect(result.current.filteredItems).toEqual(cachedItems);
   });
 
   it("starts closed", () => {

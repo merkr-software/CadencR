@@ -25,8 +25,43 @@ pub fn write_secret(path: &Path, bytes: &[u8]) -> Result<()> {
 /// Open a regular file without following a final symlink; never truncate it.
 /// chmod acts on the opened descriptor, so a renamed path cannot redirect it.
 pub fn open_owner_only(path: &Path, create: bool) -> Result<std::fs::File> {
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true).write(true).create(create);
+    open_private(
+        path,
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(create),
+    )
+}
+
+/// Like [`open_owner_only`], creating the file when missing, but every write
+/// lands at its end (`O_APPEND`): for a log that must never overwrite itself.
+pub fn open_owner_only_append(path: &Path) -> Result<std::fs::File> {
+    open_private(path, std::fs::OpenOptions::new().append(true).create(true))
+}
+
+/// Create (`0600`) or open the lock file at `path` and take its exclusive
+/// advisory lock without waiting: `None` when another open file holds it. The
+/// lock lasts as long as the returned file.
+pub fn try_lock_owner_only(path: &Path) -> std::io::Result<Option<std::fs::File>> {
+    let file = open_owner_only(path, true).map_err(into_io_error)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(error)) => Err(error),
+    }
+}
+
+/// An `anyhow` failure as an `io::Error` of the same kind, its context kept
+/// in the message.
+pub fn into_io_error(error: anyhow::Error) -> std::io::Error {
+    let kind = error
+        .downcast_ref::<std::io::Error>()
+        .map_or(std::io::ErrorKind::Other, std::io::Error::kind);
+    std::io::Error::new(kind, format!("{error:#}"))
+}
+
+fn open_private(path: &Path, options: &mut std::fs::OpenOptions) -> Result<std::fs::File> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -235,6 +270,44 @@ mod tests {
         let linked_dir = dir.path().join("linked-dir");
         symlink(dir.path(), &linked_dir).unwrap();
         assert!(create_dir_owner_only(&linked_dir).is_err());
+    }
+
+    #[test]
+    fn append_handles_create_private_files_and_never_overwrite() {
+        use std::io::Write;
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("service.log");
+        open_owner_only_append(&path)
+            .unwrap()
+            .write_all(b"one\n")
+            .unwrap();
+        assert_eq!(mode(&path), 0o600);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        open_owner_only_append(&path)
+            .unwrap()
+            .write_all(b"two\n")
+            .unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"one\ntwo\n");
+        assert_eq!(mode(&path), 0o600, "a loosened file is tightened again");
+
+        let link = dir.path().join("link.log");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        assert!(open_owner_only_append(&link).is_err());
+    }
+
+    #[test]
+    fn a_lock_is_exclusive_until_its_file_closes() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("x.lock");
+        let held = try_lock_owner_only(&path).unwrap().expect("first lock");
+        assert_eq!(mode(&path), 0o600);
+        assert!(try_lock_owner_only(&path).unwrap().is_none());
+        drop(held);
+        assert!(try_lock_owner_only(&path).unwrap().is_some());
+
+        let link = dir.path().join("link.lock");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        assert!(try_lock_owner_only(&link).is_err());
     }
 
     #[test]

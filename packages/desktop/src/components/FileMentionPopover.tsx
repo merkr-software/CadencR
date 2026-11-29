@@ -1,7 +1,9 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useEffect, useRef } from "react";
 import { FileIcon, FolderIcon } from "lucide-react";
+import type { FileSearchGaps } from "@/lib/file-search-notes";
 import { ComposerPopover, ComposerPopoverOption } from "./composer/ComposerPopover";
+import { FileSearchNotes } from "./FileSearchNotes";
 
 interface FileMentionItem {
   path: string;
@@ -14,6 +16,10 @@ interface FileMentionPopoverProps {
   selectedIndex: number;
   onSelect: (path: string) => void;
   maxHeight?: number;
+  /** Why the files could not be listed, if they could not. */
+  error?: string | null;
+  /** What the search behind `items` couldn't cover. */
+  gaps?: FileSearchGaps;
 }
 
 /** `dir/sub/` + `name`, so the name leads and the location stays legible. */
@@ -31,6 +37,8 @@ export function FileMentionPopover({
   selectedIndex,
   onSelect,
   maxHeight,
+  error = null,
+  gaps,
 }: FileMentionPopoverProps) {
   const { t } = useUiTranslation();
   const listRef = useRef<HTMLDivElement>(null);
@@ -46,6 +54,12 @@ export function FileMentionPopover({
       listId={listId}
       label={t("conversation.composer.fileMentionPopover.files", "Files")}
       maxHeight={maxHeight}
+      notice={error}
+      note={
+        error ? null : (
+          <FileSearchNotes gaps={gaps} className="shrink-0 border-b border-border/60 px-3 py-1.5" />
+        )
+      }
     >
       {items.map((item, index) => {
         const { dir, name } = splitPath(item.path);

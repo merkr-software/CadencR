@@ -49,17 +49,19 @@ Older links to a settings section (for example `?section=interface` or `?section
 
 Starting with **v0.16.0**, open **Settings → About Cadencr → Privacy and telemetry** on the host desktop to inspect the data examples, change each setting, check delivery status, or reset your random installation identifier.
 
-| Setting                                | Default                                       | What is sent                                                                                                                                             |
-| -------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Diagnostics — Sentry                   | Off; requires your permission                 | Filtered failure categories, version, OS family, architecture, process, and available positions in CadencR's own code                                    |
-| Detailed usage — PostHog               | Off; requires your permission                 | Session starts, successful project additions, provider availability, the first successful turn, and turn outcomes with provider and approximate duration |
-| Monthly installation counter — PostHog | On when configured; independently disableable | One minimal signal per UTC calendar month, with a fresh identifier used only for that signal                                                             |
+| Setting                                | Default                                       | What is sent                                                                                                                                                                                                      |
+| -------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Diagnostics — Sentry                   | Off; requires your permission                 | Filtered failure categories, version, OS family, architecture, process, available positions in CadencR's own code, and, from fixed lists, the Git command name of a Git failure or the kind of a database failure |
+| Detailed usage — PostHog               | Off; requires your permission                 | Session starts, successful project additions, provider availability, the first successful turn, and turn outcomes with provider and approximate duration                                                          |
+| Monthly installation counter — PostHog | On when configured; independently disableable | One minimal signal per UTC calendar month, with a fresh identifier used only for that signal                                                                                                                      |
 
 Existing users make an explicit choice about detailed telemetry after upgrading; new users make it during onboarding, including when skipping the other steps. Declining detailed telemetry lets you continue normally and preserves the monthly counter's current setting. The counter runs independently of that decision and has its own off switch here.
 
 Diagnostics and detailed usage use the same random, resettable installation identifier when enabled. It identifies an installation, not an account or a person. Resetting it changes future events; it does not delete events already received by either service. Disabling a category stops future delivery and discards its pending events.
 
 Remote telemetry excludes prompts, responses, conversation content, your code, project names and paths, terminal output, credentials, raw error messages, and diagnostic report files. There is no automatic click capture or session replay. PostHog events disable person profiles and geolocation; the services still receive the source IP at the network level.
+
+The service also keeps a local log of its errors and activity, so a failure can be explained after the fact; it is never uploaded, excludes prompts and raw agent messages, and Privacy and telemetry shows where it is.
 
 The monthly counter estimates active installations, not unique people: separate computers or fresh settings can count the same person more than once, while offline or failed sends can be missed. Restarting, resetting the detailed identifier, or toggling the counter does not create a second attempt in the same month. Detailed usage also does not report model choice, token counts, or cost; its actor field currently cannot distinguish human, delegated, and scheduled turns.
 

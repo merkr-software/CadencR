@@ -156,18 +156,18 @@ export function SlashCommandPlugin({
     return item && !isDisabled(item) ? item.name : undefined;
   }, [isDisabled]);
 
+  // An error opens the menu even when nothing matched: an empty list would
+  // read as "this provider has no commands".
+  const popoverOpen = slash.isOpen && (!!isLoading || !!error || slash.filteredItems.length > 0);
   usePopoverKeyboardCommands(
     editor,
     slash.isOpen,
+    popoverOpen,
     slashRef,
     getSelectedValue,
     handleSelect,
     listId,
   );
-
-  // An error opens the menu even when nothing matched: an empty list would
-  // read as "this provider has no commands".
-  const popoverOpen = slash.isOpen && (!!isLoading || !!error || slash.filteredItems.length > 0);
   const popoverAnchor = useComposerPopoverAnchor(editor, popoverOpen);
 
   if (!popoverOpen || !popoverAnchor) return null;

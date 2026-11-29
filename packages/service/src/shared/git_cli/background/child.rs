@@ -24,8 +24,7 @@ use crate::error::AppError;
 use crate::shared::bounded_command::{feed_capped, read_stream_capped, read_stream_tail};
 use crate::shared::process_group::KillGroupOnDrop;
 
-use super::super::{git_command, git_failure};
-use super::timeout_error;
+use super::super::{git_command, linked_checkout_env_for, GitCall};
 
 /// What a capture whose stdout has a cap produced.
 pub(super) enum Captured {
@@ -42,16 +41,16 @@ pub(super) fn background_git_command() -> tokio::process::Command {
 }
 
 fn spawn(
-    args: &[&str],
+    call: GitCall<'_>,
     cwd: &Path,
     piped_stdin: bool,
 ) -> Result<(Child, KillGroupOnDrop), AppError> {
     let mut command = background_git_command();
-    if let Some(env) = crate::shared::git_cli::linked_checkout_env(cwd)? {
+    if let Some(env) = linked_checkout_env_for(call.origin, cwd)? {
         command.envs(env);
     }
     command
-        .args(args)
+        .args(call.args)
         .current_dir(cwd)
         .stdin(if piped_stdin {
             Stdio::piped()
@@ -64,13 +63,13 @@ fn spawn(
     crate::shared::process_group::lead_new_process_group(&mut command);
     let child = command
         .spawn()
-        .map_err(|error| AppError::git_command(format!("Failed to spawn git: {error}")))?;
+        .map_err(|error| call.command_error(format!("Failed to spawn git: {error}")))?;
     let group = KillGroupOnDrop::new(child.id());
     Ok((child, group))
 }
 
-fn pipe<T>(pipe: Option<T>, name: &str) -> Result<T, AppError> {
-    pipe.ok_or_else(|| AppError::git_command(format!("Failed to capture git {name}")))
+fn pipe<T>(call: GitCall<'_>, pipe: Option<T>, name: &str) -> Result<T, AppError> {
+    pipe.ok_or_else(|| call.command_error(format!("Failed to capture git {name}")))
 }
 
 /// Why a capture stopped before Git exited.
@@ -79,43 +78,49 @@ enum Stop {
     Failed(AppError),
 }
 
-async fn read_stdout(reader: impl AsyncRead + Unpin, limit: usize) -> Result<Vec<u8>, Stop> {
+async fn read_stdout(
+    call: GitCall<'_>,
+    reader: impl AsyncRead + Unpin,
+    limit: usize,
+) -> Result<Vec<u8>, Stop> {
     read_stream_capped(reader, limit, 0).await.map_err(|error| {
         if error.is_output_exceeded() {
             Stop::StdoutExceeded
         } else {
-            Stop::Failed(AppError::git_command(format!(
-                "Failed to read git stdout: {error}"
-            )))
+            Stop::Failed(call.command_error(format!("Failed to read git stdout: {error}")))
         }
     })
 }
 
 /// Git's diagnostics: its last 1 MiB, however much it prints.
-async fn read_stderr(reader: ChildStderr) -> Result<Vec<u8>, AppError> {
+async fn read_stderr(call: GitCall<'_>, reader: ChildStderr) -> Result<Vec<u8>, AppError> {
     read_stream_tail(reader)
         .await
-        .map_err(|error| AppError::git_command(format!("Failed to read git stderr: {error}")))
+        .map_err(|error| call.command_error(format!("Failed to read git stderr: {error}")))
 }
 
-async fn reap(child: &mut Child, group: &mut KillGroupOnDrop) -> Result<ExitStatus, AppError> {
+async fn reap(
+    call: GitCall<'_>,
+    child: &mut Child,
+    group: &mut KillGroupOnDrop,
+) -> Result<ExitStatus, AppError> {
     let status = child
         .wait()
         .await
-        .map_err(|error| AppError::git_command(format!("Failed to wait for git: {error}")))?;
+        .map_err(|error| call.command_error(format!("Failed to wait for git: {error}")))?;
     group.disarm();
     Ok(status)
 }
 
 async fn within<T>(
-    args: &[&str],
+    call: GitCall<'_>,
     deadline: Option<Duration>,
     work: impl std::future::Future<Output = Result<T, AppError>>,
 ) -> Result<T, AppError> {
     match deadline {
         Some(limit) => tokio::time::timeout(limit, work)
             .await
-            .map_err(|_| timeout_error(args, limit))?,
+            .map_err(|_| call.timed_out(limit))?,
         None => work.await,
     }
 }
@@ -124,16 +129,16 @@ async fn within<T>(
 /// `stdout_limit` bytes of stdout. `deadline` is the wall-clock ceiling (none
 /// when `None`). A non-zero exit is an [`Output`], for the caller to judge.
 pub(super) async fn capture(
-    args: &[&str],
+    call: GitCall<'_>,
     cwd: &Path,
     stdin_bytes: Option<&[u8]>,
     stdout_limit: usize,
     deadline: Option<Duration>,
 ) -> Result<Captured, AppError> {
-    let (mut child, mut group) = spawn(args, cwd, stdin_bytes.is_some())?;
+    let (mut child, mut group) = spawn(call, cwd, stdin_bytes.is_some())?;
     let stdin = child.stdin.take();
-    let stdout = pipe(child.stdout.take(), "stdout")?;
-    let stderr = pipe(child.stderr.take(), "stderr")?;
+    let stdout = pipe(call, child.stdout.take(), "stdout")?;
+    let stderr = pipe(call, child.stderr.take(), "stderr")?;
     // Boxed: the read is nested deep inside request futures, whose layout
     // the compiler otherwise computes through every level.
     let work = Box::pin(async {
@@ -148,17 +153,17 @@ pub(super) async fn capture(
                 _ => Ok(()),
             })
         };
-        let stderr = async { read_stderr(stderr).await.map_err(Stop::Failed) };
-        let (written, stdout, stderr) =
-            match tokio::try_join!(write, read_stdout(stdout, stdout_limit), stderr) {
-                Ok(parts) => parts,
-                Err(Stop::StdoutExceeded) => return Ok(Captured::StdoutExceeded),
-                Err(Stop::Failed(error)) => return Err(error),
-            };
-        let status = reap(&mut child, &mut group).await?;
+        let stderr = async { read_stderr(call, stderr).await.map_err(Stop::Failed) };
+        let stdout = read_stdout(call, stdout, stdout_limit);
+        let (written, stdout, stderr) = match tokio::try_join!(write, stdout, stderr) {
+            Ok(parts) => parts,
+            Err(Stop::StdoutExceeded) => return Ok(Captured::StdoutExceeded),
+            Err(Stop::Failed(error)) => return Err(error),
+        };
+        let status = reap(call, &mut child, &mut group).await?;
         if status.success() {
             written.map_err(|error| {
-                AppError::git_command(format!("Failed to write git stdin: {error}"))
+                call.command_error(format!("Failed to write git stdin: {error}"))
             })?;
         }
         Ok(Captured::Output(Output {
@@ -167,17 +172,17 @@ pub(super) async fn capture(
             stderr,
         }))
     });
-    within(args, deadline, work).await
+    within(call, deadline, work).await
 }
 
 /// [`capture`] without a stdout cap.
 pub(super) async fn capture_all(
-    args: &[&str],
+    call: GitCall<'_>,
     cwd: &Path,
     stdin_bytes: Option<&[u8]>,
     deadline: Option<Duration>,
 ) -> Result<Output, AppError> {
-    match capture(args, cwd, stdin_bytes, usize::MAX, deadline).await? {
+    match capture(call, cwd, stdin_bytes, usize::MAX, deadline).await? {
         Captured::Output(output) => Ok(output),
         // A `Vec` cannot hold more than `usize::MAX` bytes anyway.
         Captured::StdoutExceeded => Err(AppError::internal("an uncapped read exceeded its cap")),
@@ -189,28 +194,28 @@ pub(super) async fn capture_all(
 /// breaks or the cap is reached; only a Git that reached the end of its
 /// output is held to its exit status.
 pub(super) async fn stream_stdout(
-    args: &[&str],
+    call: GitCall<'_>,
     cwd: &Path,
     max_bytes: usize,
     deadline: Option<Duration>,
     on_chunk: impl FnMut(&[u8]) -> ControlFlow<()>,
 ) -> Result<(), AppError> {
-    let (mut child, mut group) = spawn(args, cwd, false)?;
-    let stdout = pipe(child.stdout.take(), "stdout")?;
-    let stderr = pipe(child.stderr.take(), "stderr")?;
+    let (mut child, mut group) = spawn(call, cwd, false)?;
+    let stdout = pipe(call, child.stdout.take(), "stdout")?;
+    let stderr = pipe(call, child.stderr.take(), "stderr")?;
     // Boxed: the read is nested deep inside request futures, whose layout
     // the compiler otherwise computes through every level.
     let work = Box::pin(async {
         // Both pipes are drained together, so a chatty stderr cannot stall
         // stdout; an early stop drops the stderr read with the rest.
         let feed = feed_capped(stdout, max_bytes, on_chunk);
-        let stderr_read = read_stderr(stderr);
+        let stderr_read = read_stderr(call, stderr);
         tokio::pin!(feed, stderr_read);
         let mut stderr = None;
         let complete = loop {
             tokio::select! {
                 fed = &mut feed => break fed.map_err(|error| {
-                    AppError::git_command(format!("Failed to read git stdout: {error}"))
+                    call.command_error(format!("Failed to read git stdout: {error}"))
                 })?,
                 read = &mut stderr_read, if stderr.is_none() => stderr = Some(read?),
             }
@@ -222,13 +227,13 @@ pub(super) async fn stream_stdout(
             Some(bytes) => bytes,
             None => stderr_read.await?,
         };
-        let status = reap(&mut child, &mut group).await?;
+        let status = reap(call, &mut child, &mut group).await?;
         if !status.success() {
-            return Err(git_failure(args, &String::from_utf8_lossy(&stderr)));
+            return Err(call.refusal(&stderr));
         }
         Ok(())
     });
-    within(args, deadline, work).await
+    within(call, deadline, work).await
 }
 
 #[cfg(all(test, unix))]
@@ -282,7 +287,8 @@ mod tests {
         // Generous: the alias must start its `sleep` first, even under load.
         let wait = Duration::from_secs(3);
         let deadline = (!dropped).then_some(wait);
-        let read = capture(&["stall"], dir.path(), None, usize::MAX, deadline);
+        let call = GitCall::here(&["stall"]);
+        let read = capture(call, dir.path(), None, usize::MAX, deadline);
         if dropped {
             let read = tokio::time::timeout(wait, read).await;
             assert!(read.is_err(), "the alias should still be running");

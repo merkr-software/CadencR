@@ -109,7 +109,7 @@ pub fn data_dir() -> Result<PathBuf, String> {
 /// Root directory for Cadencr's user-editable configuration.
 ///
 /// Linux: `$XDG_CONFIG_HOME/cadencr` (default `~/.config/cadencr`).
-/// macOS: `~/.cadencr`.
+/// macOS: `~/.cadencr/config`.
 pub fn config_dir() -> Result<PathBuf, String> {
     resolve(Kind::Config)
 }
@@ -117,7 +117,7 @@ pub fn config_dir() -> Result<PathBuf, String> {
 /// Root directory for Cadencr's regeneratable cache data (logs, temp files).
 ///
 /// Linux: `$XDG_CACHE_HOME/cadencr` (default `~/.cache/cadencr`).
-/// macOS: `~/.cadencr`.
+/// macOS: `~/.cadencr/cache`.
 pub fn cache_dir() -> Result<PathBuf, String> {
     resolve(Kind::Cache)
 }
@@ -153,7 +153,11 @@ pub fn run_dir() -> Result<PathBuf, String> {
     Ok(data_dir()?.join("run"))
 }
 
-/// Root directory for service / app log files.
+/// Root directory for service / app log files: the service's `service.log`
+/// and the desktop's renderer diagnostics.
+///
+/// Linux: `$XDG_CACHE_HOME/cadencr/logs` (default `~/.cache/cadencr/logs`).
+/// macOS: `~/.cadencr/cache/logs`.
 pub fn logs_dir() -> Result<PathBuf, String> {
     Ok(cache_dir()?.join("logs"))
 }
@@ -247,6 +251,32 @@ mod tests {
         match prev {
             Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
             None => std::env::remove_var("XDG_CONFIG_HOME"),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_logs_dir_follows_xdg_cache_home_then_falls_back_to_dot_cache() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let xdg = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let prev_xdg = std::env::var_os("XDG_CACHE_HOME");
+        let prev_home = std::env::var_os("HOME");
+        std::env::set_var("XDG_CACHE_HOME", xdg.path());
+        assert_eq!(logs_dir().unwrap(), xdg.path().join("cadencr").join("logs"));
+        std::env::remove_var("XDG_CACHE_HOME");
+        std::env::set_var("HOME", home.path());
+        assert_eq!(
+            logs_dir().unwrap(),
+            home.path().join(".cache").join("cadencr").join("logs")
+        );
+        match prev_xdg {
+            Some(v) => std::env::set_var("XDG_CACHE_HOME", v),
+            None => std::env::remove_var("XDG_CACHE_HOME"),
+        }
+        match prev_home {
+            Some(v) => std::env::set_var("HOME", v),
+            None => std::env::remove_var("HOME"),
         }
     }
 

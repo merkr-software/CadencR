@@ -2065,6 +2065,7 @@ export const DiagnosticCategory = {
   service_process_exit: "service_process_exit",
   service_internal: "service_internal",
   service_database: "service_database",
+  service_database_busy: "service_database_busy",
   service_git: "service_git",
   service_panic: "service_panic",
 } as const;
@@ -2606,6 +2607,23 @@ export interface FileMutationBody {
 
 export interface FileSearchResponse {
   files: FileMatchResult[];
+  /**
+   * Lines of applied ignore files (`.gitignore`, `.ignore`, `info/exclude`,
+   * in the project or a parent folder) the search could not parse and so
+   * did not apply: `files` may hold files they would have hidden. A
+   * `.gitignore` outside the project's repository is not applied and not
+   * counted; an ignore file that can't be read at all is skipped unseen.
+   * @minimum 0
+   */
+  invalid_ignore_rules: number;
+  /**
+   * Entries the search could not read (a folder or file it may not open)
+   * and left out, with everything under them: `files` may be missing
+   * matches when this is not zero. An entry removed mid-search is not
+   * counted: nothing that exists is missing.
+   * @minimum 0
+   */
+  skipped_entries: number;
 }
 
 export interface FileTreeEntry {
@@ -6630,6 +6648,48 @@ export interface ScheduleRunResult {
   ran: boolean;
 }
 
+export type ServiceLogOffReason = (typeof ServiceLogOffReason)[keyof typeof ServiceLogOffReason];
+
+export const ServiceLogOffReason = {
+  starting: "starting",
+  in_use: "in_use",
+  open_failed: "open_failed",
+  write_failed: "write_failed",
+  stopped: "stopped",
+} as const;
+
+export type ServiceLogStatusOneOfState =
+  (typeof ServiceLogStatusOneOfState)[keyof typeof ServiceLogStatusOneOfState];
+
+export const ServiceLogStatusOneOfState = {
+  active: "active",
+} as const;
+
+/**
+ * Lines are written to this file.
+ */
+export type ServiceLogStatusOneOf = {
+  path: string;
+  state: ServiceLogStatusOneOfState;
+};
+
+export type ServiceLogStatusOneOfThreeState =
+  (typeof ServiceLogStatusOneOfThreeState)[keyof typeof ServiceLogStatusOneOfThreeState];
+
+export const ServiceLogStatusOneOfThreeState = {
+  off: "off",
+} as const;
+
+/**
+ * This run keeps no file; the console still has every line.
+ */
+export type ServiceLogStatusOneOfThree = {
+  reason: ServiceLogOffReason;
+  state: ServiceLogStatusOneOfThreeState;
+};
+
+export type ServiceLogStatus = ServiceLogStatusOneOf | ServiceLogStatusOneOfThree;
+
 export interface SessionAcknowledgedPayload {
   action: string;
 }
@@ -7275,6 +7335,11 @@ export interface TelemetryPreferences {
   diagnostics_status: DeliveryStatus;
   /** @nullable */
   installation_id?: string | null;
+  /**
+   * The service's local log file, which is never sent: where it is, or
+   * why this run keeps none.
+   */
+  service_log: ServiceLogStatus;
   usage_configured: boolean;
   usage_enabled: boolean;
   usage_status: DeliveryStatus;
@@ -15266,7 +15331,7 @@ export const getFileSearchQueryKey = (params?: FileSearchParams) => {
 
 export const getFileSearchQueryOptions = <
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options?: {
@@ -15288,11 +15353,11 @@ export const getFileSearchQueryOptions = <
 };
 
 export type FileSearchQueryResult = NonNullable<Awaited<ReturnType<typeof fileSearch>>>;
-export type FileSearchQueryError = ErrorType<unknown>;
+export type FileSearchQueryError = ErrorType<void>;
 
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options: {
@@ -15310,7 +15375,7 @@ export function useFileSearch<
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options?: {
@@ -15328,7 +15393,7 @@ export function useFileSearch<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options?: {
@@ -15339,7 +15404,7 @@ export function useFileSearch<
 
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options?: {

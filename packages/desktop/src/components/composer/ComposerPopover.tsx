@@ -1,4 +1,5 @@
-import { forwardRef, useId, type ReactNode } from "react";
+import { Children, forwardRef, useId, type ReactNode } from "react";
+import { CircleAlertIcon } from "lucide-react";
 import { KBD_HINT_PROPS, KbdShortcut } from "@/components/KbdShortcut";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
@@ -7,6 +8,8 @@ import { cn } from "@/lib/utils";
 export function composerOptionId(listId: string, index: number): string {
   return `${listId}-opt-${index}`;
 }
+
+type KeyHint = readonly [keys: readonly string[], label: string];
 
 /** Tallest a typeahead list grows; less when the room above the prompt is short. */
 export const COMPOSER_POPOVER_MAX_HEIGHT = 300;
@@ -19,10 +22,18 @@ interface ComposerPopoverProps {
   maxHeight?: number;
   /** Status row shown instead of options (loading, empty, error). */
   status?: ReactNode;
-  /** Alert shown above the options, which stay usable (a partial failure). */
-  notice?: ReactNode;
-  /** Keyboard hints in the footer; defaults to navigate · insert · close. */
-  hints?: ReadonlyArray<readonly [keys: readonly string[], label: string]>;
+  /** Why the options failed to load, as a red alert above them; the ones shown stay usable. */
+  notice?: string | null;
+  /**
+   * Quiet lines above the options saying what they may be missing (not an
+   * alert), rendered as given: the caller styles them.
+   */
+  note?: ReactNode;
+  /**
+   * Keyboard hints in the footer; defaults to navigate · insert · close, or
+   * close alone while no option shows (Enter and Tab then do nothing).
+   */
+  hints?: ReadonlyArray<KeyHint>;
   children?: ReactNode;
 }
 
@@ -37,15 +48,32 @@ interface ComposerPopoverProps {
  */
 export const ComposerPopover = forwardRef<HTMLDivElement, ComposerPopoverProps>(
   function ComposerPopover(
-    { listId, label, maxHeight = COMPOSER_POPOVER_MAX_HEIGHT, status, notice, hints, children },
+    {
+      listId,
+      label,
+      maxHeight = COMPOSER_POPOVER_MAX_HEIGHT,
+      status,
+      notice,
+      note,
+      hints,
+      children,
+    },
     ref,
   ) {
     const { t } = useUiTranslation();
-    const displayedHints = hints ?? [
-      [["up", "down"], t("conversation.composer.typeahead.navigate", "navigate")],
-      [["enter"], t("conversation.composer.typeahead.insert", "insert")],
-      [["escape"], t("conversation.composer.typeahead.close", "close")],
-    ];
+    const closeHint: KeyHint = [["escape"], t("conversation.composer.typeahead.close", "close")];
+    // A status row, or an empty list under a failure: nothing to move to or
+    // insert, so the footer offers only Esc.
+    const hasOptions = !status && Children.toArray(children).length > 0;
+    const displayedHints: ReadonlyArray<KeyHint> =
+      hints ??
+      (hasOptions
+        ? [
+            [["up", "down"], t("conversation.composer.typeahead.navigate", "navigate")],
+            [["enter"], t("conversation.composer.typeahead.insert", "insert")],
+            closeHint,
+          ]
+        : [closeHint]);
     return (
       <div
         data-composer-popover
@@ -57,9 +85,11 @@ export const ComposerPopover = forwardRef<HTMLDivElement, ComposerPopoverProps>(
             role="alert"
             className="flex shrink-0 items-start gap-2 border-b border-border/60 px-3 py-2 text-xs text-destructive"
           >
-            {notice}
+            <CircleAlertIcon className="mt-px size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{notice}</span>
           </div>
         ) : null}
+        {note}
         <div
           ref={ref}
           id={listId}

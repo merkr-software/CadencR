@@ -3,7 +3,7 @@
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
-use tracing::warn;
+use tracing::{debug, warn};
 
 /// Deserialize a field, falling back to its default when the CLI sends `null`
 /// or a shape that drifted from the typed schema. Pair with `#[serde(default)]`
@@ -22,12 +22,14 @@ where
     match T::deserialize(&value) {
         Ok(parsed) => Ok(parsed),
         Err(error) => {
+            let field_type = std::any::type_name::<T>();
             warn!(
-                field_type = std::any::type_name::<T>(),
-                %error,
-                received = %value,
+                field_type,
+                error = %super::schema_error::describe(&error),
                 "claude SDK: result field did not match its schema; using its default"
             );
+            // The value is the CLI's payload: debug only, never at info or above.
+            debug!(field_type, received = %value, "claude SDK: the result field it received");
             Ok(T::default())
         }
     }

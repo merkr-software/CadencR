@@ -146,6 +146,7 @@ impl Telemetry {
                 failed[1],
                 client_unavailable,
             ),
+            service_log: crate::shared::service_log::status(),
         })
     }
 
@@ -400,6 +401,7 @@ mod tests {
             category: DiagnosticCategory::ReactBoundary,
             frames: vec![],
             build_id: None,
+            tag: None,
         })
     }
 

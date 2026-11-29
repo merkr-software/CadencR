@@ -170,6 +170,10 @@ mod tests {
     async fn trusted_desktop_can_relay_curated_categories_but_not_backend_categories() {
         for (category, expected) in [
             ("react_boundary", StatusCode::NO_CONTENT),
+            ("service_internal", StatusCode::BAD_REQUEST),
+            ("service_database", StatusCode::BAD_REQUEST),
+            ("service_database_busy", StatusCode::BAD_REQUEST),
+            ("service_git", StatusCode::BAD_REQUEST),
             ("service_panic", StatusCode::BAD_REQUEST),
         ] {
             let response = app()
@@ -188,7 +192,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            assert_eq!(response.status(), expected);
+            assert_eq!(response.status(), expected, "{category}");
         }
     }
 
@@ -223,6 +227,14 @@ mod tests {
                 "/api/telemetry/diagnostics",
                 r#"{"category":"react_boundary","message":"secret"}"#,
             ),
+            (
+                "/api/telemetry/diagnostics",
+                r#"{"category":"react_boundary","database_failure":"SQLITE_BUSY"}"#,
+            ),
+            (
+                "/api/telemetry/diagnostics",
+                r#"{"category":"react_boundary","tag":"secret"}"#,
+            ),
         ] {
             let response = app()
                 .await
@@ -240,7 +252,11 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(
+                response.status(),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "{body}"
+            );
         }
     }
 }

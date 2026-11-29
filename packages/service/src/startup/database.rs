@@ -12,9 +12,8 @@ pub(super) struct Pools {
 }
 
 pub(super) async fn prepare(config: &Config, db_path: &str) -> anyhow::Result<Pools> {
-    // Freeze the data roots from Electron's launch env, then hydrate the
-    // login-shell env before any git, agent or PTY subprocess spawns.
-    shared::data_roots::pin_and_log(config.data_dir.as_deref())?;
+    // `run_server` pinned the data roots; hydrate the login-shell env before
+    // any git, agent or PTY subprocess spawns.
     shared::login_env::hydrate_from_login_shell().await;
 
     let write_pool = shared::db::create_write_pool(db_path).await?;

@@ -1,8 +1,7 @@
-import { translateUi } from "@/lib/i18n/ui";
 import { useEffect } from "react";
 import { useGetFeatureAgentState } from "@/api/generated";
 import type { UseWebSocketSessionOptions } from "@/hooks/useWebSocketSession";
-import { apiErrorMessage, toastError } from "@/lib/api-errors";
+import { apiErrorMessage } from "@/lib/api-errors";
 import { CONVERSATION_SNAPSHOT_PARAMS, takeSnapshotHydration } from "@/lib/conversation-preload";
 import { conversationSnapshot } from "@/lib/conversation-snapshot";
 import { useWsSessionStore } from "@/stores/ws-session-store";
@@ -63,14 +62,7 @@ export function usePersistedSessionLoader(
 function useSnapshotCatchUp(sessionId: string, isLive: boolean): void {
   useEffect(() => {
     if (!isLive || !takeSnapshotHydration(sessionId)) return;
-    useWsSessionStore
-      .getState()
-      .refreshSessionMessages(sessionId)
-      .catch((error: unknown) =>
-        toastError(
-          error,
-          translateUi("conversation.history.refreshError", "Could not refresh this conversation"),
-        ),
-      );
+    // Never rejects: a failed read is shown as the history failure, or retried by the reconnect.
+    void useWsSessionStore.getState().refreshSessionMessages(sessionId);
   }, [isLive, sessionId]);
 }

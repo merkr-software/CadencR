@@ -5,7 +5,7 @@
 //! instead of racing startup against a running instance.
 
 use std::fmt;
-use std::fs::{File, TryLockError};
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use crate::remote::secure_fs;
@@ -77,31 +77,29 @@ pub fn acquire_db_lock(db_path: &Path) -> Result<DbLockGuard, StartupLockError> 
     };
     if let Some(parent) = db_path.parent() {
         if !parent.as_os_str().is_empty() && !parent.exists() {
-            secure_fs::create_missing_dirs(parent)
-                .map_err(|error| io_error(&lock_path_for_db(db_path), into_io_error(error)))?;
+            secure_fs::create_missing_dirs(parent).map_err(|error| {
+                io_error(&lock_path_for_db(db_path), secure_fs::into_io_error(error))
+            })?;
         }
     }
     let resolved =
         resolve_db_path(db_path).map_err(|source| io_error(&lock_path_for_db(db_path), source))?;
     let lock_path = lock_path_for_db(&resolved);
 
-    let file = secure_fs::open_owner_only(&lock_path, true)
-        .map_err(|error| io_error(&lock_path, into_io_error(error)))?;
-
-    match file.try_lock() {
-        Ok(()) => Ok(DbLockGuard {
+    match secure_fs::try_lock_owner_only(&lock_path) {
+        Ok(Some(file)) => Ok(DbLockGuard {
             _file: file,
             database: resolved,
         }),
-        Err(TryLockError::WouldBlock) => Err(StartupLockError::WouldBlock { path: lock_path }),
-        Err(TryLockError::Error(source)) => Err(io_error(&lock_path, source)),
+        Ok(None) => Err(StartupLockError::WouldBlock { path: lock_path }),
+        Err(source) => Err(io_error(&lock_path, source)),
     }
 }
 
 /// The database's real path, so a symlink, a relative path or a `..` detour
 /// to the same file all land on one lock. A database not created yet resolves
 /// through its directory and keeps its own name.
-fn resolve_db_path(db_path: &Path) -> std::io::Result<PathBuf> {
+pub(crate) fn resolve_db_path(db_path: &Path) -> std::io::Result<PathBuf> {
     match std::fs::canonicalize(db_path) {
         Ok(resolved) => Ok(resolved),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -119,13 +117,6 @@ fn resolve_db_path(db_path: &Path) -> std::io::Result<PathBuf> {
         }
         Err(error) => Err(error),
     }
-}
-
-fn into_io_error(error: anyhow::Error) -> std::io::Error {
-    let kind = error
-        .downcast_ref::<std::io::Error>()
-        .map_or(std::io::ErrorKind::Other, std::io::Error::kind);
-    std::io::Error::new(kind, format!("{error:#}"))
 }
 
 #[cfg(test)]
