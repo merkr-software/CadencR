@@ -32,7 +32,8 @@ pub struct StageReceipt {
 }
 #[derive(Debug, Deserialize)]
 pub(crate) struct Target {
-    /// `tab`, `theme`, `backend-<platform>`, or a provider platform.
+    /// `tab`, `theme`, `backend-<platform>`, a provider platform, a plugin
+    /// member's `<kind>:<id>:<target>`, or listing media (`media:<slot>`).
     #[serde(default)]
     pub(crate) target: String,
     pub(crate) asset: String,
@@ -91,15 +92,43 @@ fn parse_targets(plan: &Value) -> Result<Vec<Target>, PublisherError> {
     } else {
         MAX_TARGETS
     };
-    if targets.len() > maximum {
+    // Listing media adds at most an icon and a full gallery.
+    let media = targets.iter().filter(|target| target.is_media()).count();
+    if targets.len() - media > maximum {
         return Err(PublisherError::new(format!(
             "publication exceeds {maximum} targets"
+        )));
+    }
+    if media > crate::media::MAX_MEDIA_TARGETS {
+        return Err(PublisherError::new(format!(
+            "publication exceeds {} listing-media targets",
+            crate::media::MAX_MEDIA_TARGETS
         )));
     }
     for target in &targets {
         safe_asset_name(&target.asset)?;
     }
     Ok(targets)
+}
+impl Target {
+    fn is_media(&self) -> bool {
+        cadencr_registry_core::media_target_slot(&self.target).is_some()
+    }
+    /// The most bytes this target's asset may hold.
+    fn max_bytes(&self) -> u64 {
+        if self.is_media() {
+            cadencr_registry_core::MAX_GALLERY_IMAGE_BYTES
+        } else {
+            MAX_ARCHIVE_BYTES
+        }
+    }
+    fn planned(&self) -> crate::media::PlannedAsset<'_> {
+        crate::media::PlannedAsset {
+            target: &self.target,
+            destination_url: &self.destination_url,
+            sha256: &self.sha256,
+        }
+    }
 }
 fn safe_asset_name(value: &str) -> Result<(), PublisherError> {
     if value.is_empty()
@@ -412,6 +441,114 @@ mod tests {
             &downloader
         )
         .is_err());
+    }
+
+    #[test]
+    fn listing_media_is_staged_and_verified_as_images() {
+        use crate::media::tests::{png, submission_media};
+        let root = tempfile::tempdir().unwrap();
+        let payload = root.path().join("payload");
+        std::fs::create_dir_all(payload.join("dist")).unwrap();
+        std::fs::write(payload.join("tab.json"),r#"{"schema_version":1,"kind":"tab","id":"graph","name":"Graph","version":"1.0.0","api_version":1,"entry":"dist/index.html"}"#).unwrap();
+        std::fs::write(payload.join("dist/index.html"), "<html>Graph</html>").unwrap();
+        let packed = cadencr_registry_core::pack_tab(
+            cadencr_registry_core::PackTabRequest::builder()
+                .directory(&payload)
+                .output(&root.path().join("tab.tar.gz"))
+                .build(),
+        )
+        .unwrap();
+        let (icon, shot) = (png(256, 256), png(1600, 1000));
+        let svg = b"<svg xmlns='http://www.w3.org/2000/svg'/>".to_vec();
+        let bodies = [
+            std::fs::read(&packed.archive).unwrap(),
+            icon.clone(),
+            shot.clone(),
+            svg.clone(),
+        ];
+        let downloader = || FixtureDownloader {
+            bodies: bodies
+                .iter()
+                .map(|body| (crate::hex(&Sha256::digest(body)), body.clone()))
+                .collect(),
+            calls: Mutex::new(Vec::new()),
+            fail_at: None,
+        };
+        let release = "https://github.com/acme/tabs/releases/download/v1.0.0";
+        let mut submission = json!({"schema_version":2,"package":{"kind":"tab","package":{"tab":{"id":"graph","name":"Graph","description":"Graph","version":"1.0.0","api_version":1,"license":"MIT","repository":"https://github.com/acme/tabs","distribution":{"archive":format!("{release}/tab.tar.gz"),"sha256":packed.sha256}},"host":{"publisher":"acme","compatibility":{"min_app_version":"0.1.0"}}}},"source":{"repository":"https://github.com/acme/tabs","commit":"a".repeat(40),"tag":"v1.0.0"},"changelog":"Release"});
+        submission["media"] = submission_media(
+            release,
+            &[
+                ("icon.png", &icon, 256, 256),
+                ("shot.png", &shot, 1600, 1000),
+            ],
+        );
+        let stage_into = |submission: &Value, name: &str| {
+            stage_loaded(
+                submission,
+                "cadencr/registry",
+                &root.path().join(name),
+                &downloader(),
+            )
+        };
+        let receipt = stage_into(&submission, "first").unwrap();
+        let sha = |bytes: &[u8]| crate::hex(&Sha256::digest(bytes));
+        let assets: Vec<&str> = receipt.artifacts.iter().map(|a| a.asset.as_str()).collect();
+        assert_eq!(
+            assets,
+            [
+                "tab.tar.gz".to_owned(),
+                format!("media-icon-{}.png", sha(&icon)),
+                format!("media-gallery-1-{}.png", sha(&shot)),
+            ]
+        );
+        assert_eq!(receipt.plan["mirrored_media"]["kind"], "media");
+        // Signed dimensions the header does not declare fail staging.
+        let mut stretched = submission.clone();
+        stretched["media"]["gallery"][0]["height"] = json!(900);
+        let error = stage_into(&stretched, "stretched").unwrap_err();
+        assert!(error.to_string().contains("dimensions"), "{error}");
+        // Bytes that are not an image never pass for one, even when bound.
+        let mut disguised = submission.clone();
+        disguised["media"]["gallery"][0]["sha256"] = json!(sha(&svg));
+        disguised["media"]["gallery"][0]["size"] = json!(svg.len());
+        let error = stage_into(&disguised, "disguised").unwrap_err();
+        assert!(error.to_string().contains("PNG, JPEG or WebP"), "{error}");
+        // A file already staged under a media asset name is re-verified.
+        let tampered = root.path().join("tampered");
+        std::fs::create_dir_all(&tampered).unwrap();
+        let mut forged = shot.clone();
+        forged[17] ^= 1;
+        std::fs::write(tampered.join(&receipt.artifacts[2].asset), forged).unwrap();
+        assert!(stage_into(&submission, "tampered").is_err());
+    }
+
+    #[test]
+    fn media_targets_are_counted_apart_from_package_targets() {
+        let target = |name: String| {
+            json!({"target":name,"asset":format!("{name}.bin").replace(':', "-"),
+                "source_url":"","destination_url":"","sha256":"a".repeat(64)})
+        };
+        let plan = |packages: usize, gallery: usize| {
+            let mut targets: Vec<Value> = (0..packages).map(|i| target(format!("t{i}"))).collect();
+            targets.push(target("media:icon".into()));
+            targets.extend((1..=gallery).map(|n| target(format!("media:gallery-{n}"))));
+            json!({"targets":targets,"mirrored_package":{"kind":"theme"}})
+        };
+        assert_eq!(
+            parse_targets(&plan(MAX_TARGETS, 8)).unwrap().len(),
+            MAX_TARGETS + 9
+        );
+        assert!(parse_targets(&plan(MAX_TARGETS + 1, 0)).is_err());
+        let mut extra = plan(1, 8);
+        extra["targets"]
+            .as_array_mut()
+            .unwrap()
+            .push(target("media:icon".into()));
+        assert!(parse_targets(&extra)
+            .unwrap_err()
+            .to_string()
+            .contains("listing-media"));
     }
 
     #[cfg(unix)]

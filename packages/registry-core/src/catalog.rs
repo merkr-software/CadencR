@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use serde_json::{json, Value};
 
 use crate::error::RegistryError;
-use crate::index::compare_packages;
 use crate::package::{identity, normalized_provider_id};
 use crate::signing::validate_signing_payload;
 
@@ -43,16 +42,17 @@ impl PreparedSigningPayload {
 /// Prepare the strict in-memory payload used by catalogue publication.
 ///
 /// This adds publication-wide identity and ownership checks without widening
-/// the policy accepted by ordinary index validation.
+/// the policy accepted by ordinary index validation. Entries are sorted by id
+/// and version, each listing-media entry right after the entry it describes.
 #[bon::builder]
 pub fn prepare_publication_index(
-    mut packages: Vec<Value>,
+    packages: Vec<Value>,
     #[builder(default)] provider_handoffs: Vec<crate::ProviderHandoff>,
     #[builder(default = 1)] schema_version: u64,
     generated_at: &str,
     expires_at: &str,
 ) -> Result<PreparedSigningPayload, RegistryError> {
-    packages.sort_by(compare_packages);
+    let packages = crate::media::sort_packages(packages)?;
     let mut payload = json!({
         "schema_version": schema_version,
         "generated_at": generated_at,

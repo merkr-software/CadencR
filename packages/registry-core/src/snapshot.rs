@@ -28,6 +28,7 @@ pub enum PreviousCatalog<'a> {
 pub struct CatalogSnapshot {
     schema_version: u64,
     administrative: bool,
+    media: bool,
     discovery_bootstrap: bool,
     canonical_payload: Vec<u8>,
     canonical_envelope: Vec<u8>,
@@ -408,6 +409,44 @@ mod tests {
                 .contains("whole-second")
         );
     }
+    #[test]
+    fn a_snapshot_says_whether_it_carries_listing_media() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("public.pem"), PUBLIC_KEY).unwrap();
+        std::fs::write(root.path().join("private.pem"), PRIVATE_KEY).unwrap();
+        let theme = crate::marketplace::tests::theme();
+        let release = "https://github.com/acme/themes/releases/download/v1";
+        let media = crate::media_entry(
+            &theme,
+            &json!({"icon":{"url":format!("{release}/i.png"),
+            "sha256":"a".repeat(64),"size":1,"media_type":"image/png","width":64,"height":64}}),
+        )
+        .unwrap();
+        for (packages, carries) in [(vec![theme.clone(), media], true), (vec![theme], false)] {
+            let generated =
+                (Utc::now() - Duration::minutes(1)).to_rfc3339_opts(SecondsFormat::Secs, true);
+            let expires =
+                (Utc::now() + Duration::days(1)).to_rfc3339_opts(SecondsFormat::Secs, true);
+            let payload = crate::prepare_publication_index()
+                .packages(packages)
+                .schema_version(2)
+                .generated_at(&generated)
+                .expires_at(&expires)
+                .call()
+                .unwrap();
+            let signed = crate::sign_prepared_index(
+                payload,
+                &root.path().join("private.pem"),
+                "release-2026",
+            )
+            .unwrap();
+            std::fs::write(root.path().join("candidate.json"), signed).unwrap();
+            let snapshot = prepare(root.path(), PreviousCatalog::Bootstrap);
+            assert_eq!(snapshot.media(), carries);
+            assert!(!snapshot.administrative());
+        }
+    }
+
     #[test]
     fn explicit_upgrade_bootstraps_only_new_namespace_and_keeps_baseline_provenance() {
         let root = tempfile::tempdir().unwrap();

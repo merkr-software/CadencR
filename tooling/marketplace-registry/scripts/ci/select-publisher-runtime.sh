@@ -39,6 +39,16 @@ if (result.status === 0) {
     }
 
   }
+  // The listing-media channel republishes media entries: an older CLI would
+  // refuse its baseline, so say why before any signing step.
+  if (/\/refs\/heads\/marketplace-v2-media\//.test(process.env.CADENCR_REGISTRY_CATALOG_URL ?? "")) {
+    const media = spawnSync(file, ["registry", "inspect-media", "--help"], {
+      stdio: "ignore", timeout: 30 * 1000,
+    });
+    if (media.error || media.status !== 0) {
+      throw new Error("released CLI lacks listing media support; update ci/released-cli.env before renewing marketplace-v2-media");
+    }
+  }
   appendFileSync(process.env.GITHUB_OUTPUT, `cli_file=${file}\n`);
 } else {
   throw new Error("released CLI verification failed; refusing legacy fallback");

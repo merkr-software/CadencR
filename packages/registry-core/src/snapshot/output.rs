@@ -34,6 +34,7 @@ pub(super) fn assemble_snapshot(
         format!("https://github.com/{repository}/releases/download/{tag}/managed-index.json");
     Ok(CatalogSnapshot {
         administrative: signed.get("provider_handoffs").is_some(),
+        media: crate::catalog_carries_media(signed),
         schema_version: signed["schema_version"].as_u64().expect("verified schema"),
         canonical_payload,
         canonical_envelope,
@@ -53,6 +54,11 @@ pub(super) fn assemble_snapshot(
 impl CatalogSnapshot {
     pub fn administrative(&self) -> bool {
         self.administrative
+    }
+    /// The catalog carries listing media (see
+    /// [`crate::validate_catalog_discovery_channel`]).
+    pub fn media(&self) -> bool {
+        self.media
     }
     /// A new isolated schema-2 namespace may bootstrap after authenticated schema-1 continuity.
     pub fn discovery_bootstrap(&self) -> bool {
@@ -115,6 +121,7 @@ mod tests {
     fn snapshot() -> CatalogSnapshot {
         CatalogSnapshot {
             administrative: false,
+            media: false,
             schema_version: 1,
             discovery_bootstrap: true,
             canonical_payload: vec![],

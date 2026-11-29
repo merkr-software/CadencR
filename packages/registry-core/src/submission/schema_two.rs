@@ -19,6 +19,7 @@ pub(super) fn validate_schema_two(value: &Value, errors: &mut Diagnostics) {
     {
         errors.push("submission package repository must equal source repository".into());
     }
+    crate::media::validate_submission_media(value, errors);
     let kind = crate::marketplace::kind(entry);
     if kind == "provider" {
         validate_marketplace_package(content, "submission.package", errors);

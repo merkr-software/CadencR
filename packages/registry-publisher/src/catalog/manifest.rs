@@ -20,6 +20,11 @@ pub(super) struct Manifest {
     pub(super) baseline: Option<Baseline>,
     #[serde(default)]
     pub(super) allow_schema_upgrade: bool,
+    /// Sign each publication's listing media (`mirrored_media`) after its
+    /// package. Only a catalog for the `marketplace-v2-media` channel may:
+    /// discovery refuses a media-bearing catalog on every other branch.
+    #[serde(default)]
+    pub(super) listing_media: bool,
 }
 
 #[derive(Deserialize)]
@@ -56,6 +61,9 @@ pub(super) fn validate_manifest(manifest: &Manifest) -> Result<(), PublisherErro
     }
     if manifest.schema_version == 1 && manifest.allow_schema_upgrade {
         return Err(PublisherError::new("schema1 cannot request schema upgrade"));
+    }
+    if manifest.schema_version == 1 && manifest.listing_media {
+        return Err(PublisherError::new("schema1 cannot carry listing media"));
     }
     if !cadencr_registry_core::valid_publication_repository(&manifest.repository) {
         return Err(PublisherError::new("manifest.repository is invalid"));
@@ -187,6 +195,7 @@ mod tests {
             Manifest {
                 provider_handoffs: Vec::new(),
                 allow_schema_upgrade: false,
+                listing_media: false,
                 baseline: None,
                 schema_version: 1,
                 repository: "invalid".into(),
@@ -195,6 +204,7 @@ mod tests {
             Manifest {
                 provider_handoffs: Vec::new(),
                 allow_schema_upgrade: false,
+                listing_media: false,
                 baseline: None,
                 schema_version: 1,
                 repository: "cadencr/registry".into(),
@@ -203,6 +213,7 @@ mod tests {
             Manifest {
                 provider_handoffs: Vec::new(),
                 allow_schema_upgrade: false,
+                listing_media: false,
                 baseline: None,
                 schema_version: 1,
                 repository: "cadencr/registry".into(),
@@ -211,6 +222,7 @@ mod tests {
             Manifest {
                 provider_handoffs: Vec::new(),
                 allow_schema_upgrade: false,
+                listing_media: false,
                 baseline: None,
                 schema_version: 1,
                 repository: "cadencr/registry".into(),
@@ -219,10 +231,20 @@ mod tests {
             Manifest {
                 provider_handoffs: Vec::new(),
                 allow_schema_upgrade: false,
+                listing_media: false,
                 baseline: None,
                 schema_version: 1,
                 repository: "cadencr/registry".into(),
                 publications: vec![entry("x", "y", "B")],
+            },
+            Manifest {
+                provider_handoffs: Vec::new(),
+                allow_schema_upgrade: false,
+                listing_media: true,
+                baseline: None,
+                schema_version: 1,
+                repository: "cadencr/registry".into(),
+                publications: vec![entry("x", "y", &"b".repeat(40))],
             },
         ] {
             assert!(validate_manifest(&value).is_err());

@@ -20,7 +20,7 @@ pub(crate) fn is_lower_hex(value: &str, len: usize) -> bool {
 }
 
 /// A lowercase-hex SHA-256.
-pub(crate) fn is_lower_sha256(value: &str) -> bool {
+pub fn is_lower_sha256(value: &str) -> bool {
     is_lower_hex(value, 64)
 }
 

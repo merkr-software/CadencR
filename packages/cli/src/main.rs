@@ -9,6 +9,7 @@ mod args;
 mod author_release;
 mod commands;
 mod lsp;
+mod media;
 mod metadata;
 mod output;
 mod pipeline;

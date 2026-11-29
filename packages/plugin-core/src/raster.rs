@@ -1,30 +1,80 @@
-//! Bounded raster-header validation, not a full image decoder.
-const MAX_SIDE: u32 = 4096;
-const MAX_PIXELS: u64 = 16_000_000;
+//! Bounded raster validation, not a full image decoder. The whole file's
+//! structure is walked: a PNG's chunks up to its final `IEND`, a JPEG's
+//! segments up to an 8-bit baseline or progressive frame (and its closing
+//! end-of-image marker), a WebP's RIFF chunks up to their declared length.
+//! What passes is one complete still image Chromium decodes; animation
+//! (APNG, animated WebP) and other frame types are refused.
+
+/// The PNG file signature.
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// A raster format the validator reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RasterFormat {
+    Png,
+    Jpeg,
+    Webp,
+}
+
+impl RasterFormat {
+    /// The format whose signature `bytes` start with, if any.
+    pub fn sniff(bytes: &[u8]) -> Option<Self> {
+        if bytes.starts_with(PNG_SIGNATURE) {
+            Some(Self::Png)
+        } else if bytes.starts_with(b"\xff\xd8") {
+            Some(Self::Jpeg)
+        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+            Some(Self::Webp)
+        } else {
+            None
+        }
+    }
+}
+
+/// The largest image a caller accepts: per side, and in total pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RasterLimits {
+    pub max_side: u32,
+    pub max_pixels: u64,
+}
+
+/// Why bytes are not an image a caller accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RasterError {
+    /// Not one complete, well-formed still image of its format, and why.
+    Malformed(&'static str),
+    /// A side is zero, or the image is larger than the caller's limits.
+    OutOfBounds,
+}
 
 type Dimensions = (u32, u32);
 type HeaderResult = Result<Dimensions, &'static str>;
 
-pub(super) fn dimensions(extension: &str, bytes: &[u8]) -> HeaderResult {
-    let size = match extension {
-        "png" => png(bytes),
-        "jpg" | "jpeg" => jpeg(bytes),
-        "webp" => webp(bytes),
-        _ => Err("distributed textures must be PNG, JPEG or WebP"),
-    }?;
-    if size.0 == 0
-        || size.1 == 0
-        || size.0 > MAX_SIDE
-        || size.1 > MAX_SIDE
-        || u64::from(size.0) * u64::from(size.1) > MAX_PIXELS
-    {
-        return Err("texture dimensions must be 1–4096 per side and at most 16 megapixels");
+/// The width and height of a complete `format` image within `limits`.
+pub fn raster_dimensions(
+    format: RasterFormat,
+    bytes: &[u8],
+    limits: RasterLimits,
+) -> Result<Dimensions, RasterError> {
+    let (width, height) = match format {
+        RasterFormat::Png => png(bytes),
+        RasterFormat::Jpeg => jpeg(bytes),
+        RasterFormat::Webp => webp(bytes),
     }
-    Ok(size)
+    .map_err(RasterError::Malformed)?;
+    if width == 0
+        || height == 0
+        || width > limits.max_side
+        || height > limits.max_side
+        || u64::from(width) * u64::from(height) > limits.max_pixels
+    {
+        return Err(RasterError::OutOfBounds);
+    }
+    Ok((width, height))
 }
 
 fn png(bytes: &[u8]) -> HeaderResult {
-    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+    if !bytes.starts_with(PNG_SIGNATURE) {
         return Err("invalid PNG signature");
     }
     let mut position = 8;
@@ -59,7 +109,7 @@ fn png(bytes: &[u8]) -> HeaderResult {
                 size = Some((width, height));
             }
             b"IHDR" => return Err("invalid or duplicate PNG IHDR"),
-            b"acTL" => return Err("animated distributed textures are not supported"),
+            b"acTL" => return Err("animated PNG is not supported"),
             b"IDAT" if size.is_some() => data = true,
             b"IEND" if length == 0 && data && end == bytes.len() => {
                 return size.ok_or("missing PNG IHDR")
@@ -188,86 +238,117 @@ fn u24(bytes: &[u8]) -> u32 {
     u32::from(bytes[0]) | u32::from(bytes[1]) << 8 | u32::from(bytes[2]) << 16
 }
 
+/// Complete, minimal images this validator accepts, for tests here and in
+/// the crates that build on this one (`features = ["test-support"]`).
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
+
 #[cfg(test)]
 mod tests {
+    use super::test_support::{jpeg, png, png_chunks, webp, webp_lossless};
     use super::*;
 
-    fn png(width: u32, height: u32) -> Vec<u8> {
-        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
-        let mut ihdr = width.to_be_bytes().to_vec();
-        ihdr.extend(height.to_be_bytes());
-        ihdr.extend([8, 2, 0, 0, 0]);
-        for (name, data) in [
-            (b"IHDR", ihdr.as_slice()),
-            (b"IDAT", &[0][..]),
-            (b"IEND", &[][..]),
-        ] {
-            bytes.extend((data.len() as u32).to_be_bytes());
-            bytes.extend(name);
-            bytes.extend(data);
-            bytes.extend([0; 4]);
-        }
-        bytes
-    }
+    const LIMITS: RasterLimits = RasterLimits {
+        max_side: 4096,
+        max_pixels: 16_000_000,
+    };
 
-    fn jpeg(width: u16, height: u16) -> Vec<u8> {
-        let mut bytes = vec![0xff, 0xd8, 0xff, 0xc0, 0, 11, 8];
-        bytes.extend(height.to_be_bytes());
-        bytes.extend(width.to_be_bytes());
-        bytes.extend([1, 1, 0x11, 0, 0xff, 0xd9]);
-        bytes
-    }
-
-    fn webp(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
-        let mut body = b"WEBP".to_vec();
-        body.extend(kind);
-        body.extend((payload.len() as u32).to_le_bytes());
-        body.extend(payload);
-        if payload.len() % 2 == 1 {
-            body.push(0);
-        }
-        let mut bytes = b"RIFF".to_vec();
-        bytes.extend((body.len() as u32).to_le_bytes());
-        bytes.extend(body);
-        bytes
+    fn dimensions(format: RasterFormat, bytes: &[u8]) -> Result<Dimensions, RasterError> {
+        raster_dimensions(format, bytes, LIMITS)
     }
 
     #[test]
     fn dimensions_reject_pixel_bombs_and_truncated_raster_headers() {
-        for (extension, mut bytes) in [
-            ("png", png(4, 5)),
-            ("jpg", jpeg(4, 5)),
-            ("webp", webp(b"VP8L", &[0x2f, 3, 0, 1, 0])),
+        for (format, mut bytes) in [
+            (RasterFormat::Png, png(4, 5)),
+            (RasterFormat::Jpeg, jpeg(4, 5)),
+            (RasterFormat::Webp, webp_lossless(4, 5)),
         ] {
-            assert_eq!(dimensions(extension, &bytes).unwrap(), (4, 5));
+            assert_eq!(RasterFormat::sniff(&bytes), Some(format));
+            assert_eq!(dimensions(format, &bytes).unwrap(), (4, 5));
             bytes.pop();
-            assert!(dimensions(extension, &bytes).is_err());
+            assert!(matches!(
+                dimensions(format, &bytes),
+                Err(RasterError::Malformed(_))
+            ));
         }
-        assert!(dimensions("png", &png(4097, 1)).is_err());
-        assert!(dimensions("png", &png(4096, 4096)).is_err());
-        assert!(dimensions("jpg", &jpeg(1, 4097)).is_err());
-        assert!(dimensions("png", &png(0, 1)).is_err());
-        let bits = (4097_u32 - 1).to_le_bytes();
-        let mut payload = vec![0x2f];
-        payload.extend(bits);
-        assert!(dimensions("webp", &webp(b"VP8L", &payload)).is_err());
-        assert!(dimensions("png", b"\x89PNG\r\n\x1a\n").is_err());
-        assert!(dimensions("jpg", b"\xff\xd8\xff\xd9").is_err());
+        let out_of_bounds = Err(RasterError::OutOfBounds);
+        assert_eq!(dimensions(RasterFormat::Png, &png(4097, 1)), out_of_bounds);
+        assert_eq!(
+            dimensions(RasterFormat::Png, &png(4096, 4096)),
+            out_of_bounds
+        );
+        assert_eq!(
+            dimensions(RasterFormat::Jpeg, &jpeg(1, 4097)),
+            out_of_bounds
+        );
+        assert_eq!(dimensions(RasterFormat::Png, &png(0, 1)), out_of_bounds);
+        assert_eq!(
+            dimensions(RasterFormat::Webp, &webp_lossless(4097, 1)),
+            out_of_bounds
+        );
+        let roomy = RasterLimits {
+            max_side: 8192,
+            max_pixels: 8192 * 8192,
+        };
+        assert_eq!(
+            raster_dimensions(RasterFormat::Png, &png(8192, 4097), roomy),
+            Ok((8192, 4097))
+        );
+        assert!(dimensions(RasterFormat::Png, b"\x89PNG\r\n\x1a\n").is_err());
+        assert!(dimensions(RasterFormat::Jpeg, b"\xff\xd8\xff\xd9").is_err());
+        assert_eq!(RasterFormat::sniff(b"<svg/>"), None);
+    }
+
+    #[test]
+    fn only_complete_still_images_of_decodable_frames_pass() {
+        let mut ihdr = 4u32.to_be_bytes().to_vec();
+        ihdr.extend(5u32.to_be_bytes());
+        ihdr.extend([8, 6, 0, 0, 0]);
+        let header_only = png_chunks(&[(b"IHDR", &ihdr)]);
+        let animated = png_chunks(&[
+            (b"IHDR", &ihdr),
+            (b"acTL", &[0; 8]),
+            (b"IDAT", &[0]),
+            (b"IEND", &[]),
+        ]);
+        for bytes in [header_only, animated] {
+            assert!(dimensions(RasterFormat::Png, &bytes).is_err());
+        }
+        let mut progressive = jpeg(4, 5);
+        progressive[3] = 0xc2;
+        assert_eq!(dimensions(RasterFormat::Jpeg, &progressive), Ok((4, 5)));
+        for frame in [0xc3, 0xc5, 0xc9, 0xcf] {
+            let mut unsupported = jpeg(4, 5);
+            unsupported[3] = frame;
+            assert!(
+                dimensions(RasterFormat::Jpeg, &unsupported).is_err(),
+                "{frame:#x}"
+            );
+        }
+        let mut twelve_bit = jpeg(4, 5);
+        twelve_bit[6] = 12;
+        assert!(dimensions(RasterFormat::Jpeg, &twelve_bit).is_err());
+        let animated_canvas = webp(b"VP8X", &[0x02, 0, 0, 0, 3, 0, 0, 4, 0, 0]);
+        assert!(dimensions(RasterFormat::Webp, &animated_canvas).is_err());
     }
 
     #[test]
     fn webp_supports_lossy_and_extended_headers_and_rejects_inconsistent_canvas() {
         let lossy = [0, 0, 0, 0x9d, 1, 0x2a, 4, 0, 5, 0];
-        assert_eq!(dimensions("webp", &webp(b"VP8 ", &lossy)).unwrap(), (4, 5));
+        assert_eq!(
+            dimensions(RasterFormat::Webp, &webp(b"VP8 ", &lossy)).unwrap(),
+            (4, 5)
+        );
         let mut extended = webp(b"VP8X", &[0, 0, 0, 0, 3, 0, 0, 4, 0, 0]);
-        let lossless = webp(b"VP8L", &[0x2f, 3, 0, 1, 0]);
+        let lossless = webp_lossless(4, 5);
         extended.extend(&lossless[12..]);
         let length = (extended.len() as u32 - 8).to_le_bytes();
         extended[4..8].copy_from_slice(&length);
-        assert_eq!(dimensions("webp", &extended).unwrap(), (4, 5));
+        assert_eq!(dimensions(RasterFormat::Webp, &extended).unwrap(), (4, 5));
         extended[24] = 7;
-        assert!(dimensions("webp", &extended).is_err());
+        assert!(dimensions(RasterFormat::Webp, &extended).is_err());
         extended[20] = 2;
-        assert!(dimensions("webp", &extended).is_err());
+        assert!(dimensions(RasterFormat::Webp, &extended).is_err());
     }
 }

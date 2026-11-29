@@ -32,7 +32,9 @@ pub(crate) fn validate_manifest_repository(
 struct PreparedEntry {
     directory: PathBuf,
     expected: Vec<ExpectedArtifact>,
-    package: Value,
+    /// The mirrored package, then its listing media when it has any.
+    packages: Vec<Value>,
+    media: Option<cadencr_registry_core::ListingMedia>,
 }
 
 #[bon::builder]
@@ -57,35 +59,30 @@ pub(crate) fn prepare(
     let mut input_bytes = 0_u64;
     let mut entries = Vec::with_capacity(manifest.publications.len());
     for (position, publication) in manifest.publications.iter().enumerate() {
-        let entry = entry::prepare(
-            publication,
-            position,
-            &manifest.repository,
-            base,
-            &mut input_bytes,
-        )?;
+        let entry = entry::prepare(publication, position, &manifest, base, &mut input_bytes)?;
         entries.push(entry);
     }
     let mut packages = Vec::with_capacity(entries.len());
     let mut verifications = Vec::with_capacity(entries.len());
     for entry in entries {
-        let kind = cadencr_registry_core::marketplace_package_kind(&entry.package)
+        let kind = entry
+            .packages
+            .first()
+            .and_then(cadencr_registry_core::marketplace_package_kind)
             .unwrap_or("provider")
             .to_owned();
-        packages.push(entry.package);
-        verifications.push((entry.directory, entry.expected, kind));
+        packages.extend(entry.packages);
+        verifications.push((entry.directory, entry.expected, kind, entry.media));
     }
     let payload = baseline::prepare(&manifest, base, packages, generated_at, expires_at)?;
-    for (directory, expected, kind) in verifications {
-        if kind == cadencr_registry_core::PLUGIN_KIND {
-            crate::promote::public::verify_plugin_package(&expected, &directory, downloader)?;
-        } else if kind == "tab" {
-            crate::promote::public::verify_tab_package(&expected, &directory, downloader)?;
-        } else if kind == "theme" {
-            crate::promote::public::verify_theme_package(&expected, &directory, downloader)?;
-        } else {
-            crate::promote::public::verify(&expected, &directory, downloader)?;
-        }
+    for (directory, expected, kind, media) in verifications {
+        crate::promote::public::verify_package()
+            .expected(&expected)
+            .directory(&directory)
+            .downloader(downloader)
+            .kind(&kind)
+            .maybe_media(media.as_ref())
+            .call()?;
     }
     Ok(payload)
 }

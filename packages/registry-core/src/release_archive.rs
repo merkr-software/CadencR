@@ -10,10 +10,21 @@ pub struct GitHubReleaseArchive {
 }
 
 pub fn parse_github_release_archive_url(raw: &str) -> Result<GitHubReleaseArchive, RegistryError> {
-    let invalid = || {
+    parse_github_release_asset_url(raw, |lower| {
+        lower.ends_with(".tar.gz") || lower.ends_with(".tgz")
+    })
+    .ok_or_else(|| {
         RegistryError::single("archive must be a canonical HTTPS GitHub release archive with a safe tag and asset name")
-    };
-    let url = url::Url::parse(raw).map_err(|_| invalid())?;
+    })
+}
+
+/// A canonical HTTPS GitHub release asset whose lowercased name `accept`s,
+/// under the same tag and asset-name policy as archives.
+pub(crate) fn parse_github_release_asset_url(
+    raw: &str,
+    accept: impl Fn(&str) -> bool,
+) -> Option<GitHubReleaseArchive> {
+    let url = url::Url::parse(raw).ok()?;
     let parts = url.path().split('/').collect::<Vec<_>>();
     if url.scheme() != "https"
         || url.host_str() != Some("github.com")
@@ -27,10 +38,10 @@ pub fn parse_github_release_archive_url(raw: &str) -> Result<GitHubReleaseArchiv
         || !parts[0].is_empty()
         || parts[3..5] != ["releases", "download"]
     {
-        return Err(invalid());
+        return None;
     }
     let repository = format!("https://github.com/{}/{}", parts[1], parts[2]);
-    let tag = submission::decode_uri_component(parts[5]).ok_or_else(invalid)?;
+    let tag = submission::decode_uri_component(parts[5])?;
     let segment = |part: &str| {
         !part.is_empty()
             && part != "."
@@ -47,11 +58,11 @@ pub fn parse_github_release_archive_url(raw: &str) -> Result<GitHubReleaseArchiv
         || submission::encode_uri_component(&tag) != parts[5]
         || !segment(asset)
         || asset.len() > 128
-        || (!lower.ends_with(".tar.gz") && !lower.ends_with(".tgz"))
+        || !accept(&lower)
     {
-        return Err(invalid());
+        return None;
     }
-    Ok(GitHubReleaseArchive {
+    Some(GitHubReleaseArchive {
         repository,
         tag,
         asset: asset.to_owned(),

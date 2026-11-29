@@ -57,10 +57,13 @@ pub fn preflight_publication_pipeline(
     let candidate = crate::parse_json_bytes(payload.canonical_payload())
         .map_err(|_| RegistryError::single("prepared payload is invalid"))?;
     crate::snapshot::continuity::validate_continuity(&prior["signed"], &candidate)?;
+    // Listing media is published with (and as part of) the entry it
+    // describes: requiring that entry covers its media.
     prior["signed"]["packages"]
         .as_array()
         .expect("verified packages")
         .iter()
+        .filter(|package| !crate::is_media_entry(package))
         .map(identity)
         .collect()
 }
@@ -170,5 +173,43 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("pinned public key"));
+    }
+
+    #[test]
+    fn listing_media_in_the_baseline_requires_only_its_entry() {
+        let root = tempfile::tempdir().unwrap();
+        let private = root.path().join("private.pem");
+        std::fs::write(&private, PRIVATE).unwrap();
+        let theme = crate::marketplace::tests::theme();
+        let release = "https://github.com/acme/themes/releases/download/v1";
+        let media = crate::media_entry(
+            &theme,
+            &serde_json::json!({"icon":{
+            "url":format!("{release}/icon.png"),"sha256":"a".repeat(64),"size":10,
+            "media_type":"image/png","width":64,"height":64}}),
+        )
+        .unwrap();
+        let catalog = |minutes: i64| {
+            let generated = Utc::now() - Duration::minutes(minutes);
+            crate::prepare_publication_index()
+                .packages(vec![media.clone(), theme.clone()])
+                .schema_version(2)
+                .generated_at(&generated.to_rfc3339_opts(SecondsFormat::Secs, true))
+                .expires_at(
+                    &(generated + Duration::days(1)).to_rfc3339_opts(SecondsFormat::Secs, true),
+                )
+                .call()
+                .unwrap()
+        };
+        let baseline = crate::sign_prepared_index(catalog(2), &private, "test-key").unwrap();
+        let required = preflight_publication_pipeline()
+            .payload(&catalog(1))
+            .previous_bytes(&baseline)
+            .public_key_bytes(PUBLIC.as_bytes())
+            .private_key_file(&private)
+            .key_id("test-key")
+            .call()
+            .unwrap();
+        assert_eq!(required, ["midnight@1.0.0"]);
     }
 }

@@ -146,6 +146,9 @@ pub(super) fn manifest(prepared: &PreparedPipeline) -> Value {
     if prepared.request.allow_schema_upgrade {
         manifest["allow_schema_upgrade"] = json!(true);
     }
+    if prepared.request.listing_media() {
+        manifest["listing_media"] = json!(true);
+    }
     if prepared.previous.is_some() {
         manifest["baseline"] = json!({
             "previous_index":"inputs/previous-index.json",

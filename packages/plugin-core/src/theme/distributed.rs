@@ -2,9 +2,15 @@
 use serde_json::Value;
 
 use super::{chrome, schema, validate, ThemeDocument, ThemeIssue};
+use crate::raster::{raster_dimensions, RasterError, RasterFormat, RasterLimits};
 
 pub const MAX_DISTRIBUTED_DOCUMENT_BYTES: usize = 256 * 1024;
 pub const MAX_DISTRIBUTED_ASSET_BYTES: usize = 512 * 1024;
+/// Distributed textures stay small: 4096 pixels per side, 16 megapixels.
+const TEXTURE_LIMITS: RasterLimits = RasterLimits {
+    max_side: 4096,
+    max_pixels: 16_000_000,
+};
 
 pub fn parse_distributed_document(bytes: &[u8]) -> Result<ThemeDocument, Vec<ThemeIssue>> {
     if bytes.len() > MAX_DISTRIBUTED_DOCUMENT_BYTES {
@@ -82,9 +88,23 @@ pub fn validate_distributed_asset(name: &str, bytes: &[u8]) -> Result<(), ThemeI
     }
     let extension = chrome::asset_extension(name)
         .ok_or_else(|| ThemeIssue::new(field, "invalid raster extension"))?;
-    super::raster::dimensions(extension, bytes)
-        .map(|_| ())
-        .map_err(|message| ThemeIssue::new(field, message))
+    texture(extension, bytes).map_err(|message| ThemeIssue::new(field, message))
+}
+
+fn texture(extension: &str, bytes: &[u8]) -> Result<(), &'static str> {
+    let format = match extension {
+        "png" => RasterFormat::Png,
+        "jpg" | "jpeg" => RasterFormat::Jpeg,
+        "webp" => RasterFormat::Webp,
+        _ => return Err("distributed textures must be PNG, JPEG or WebP"),
+    };
+    match raster_dimensions(format, bytes, TEXTURE_LIMITS) {
+        Ok(_) => Ok(()),
+        Err(RasterError::Malformed(problem)) => Err(problem),
+        Err(RasterError::OutOfBounds) => {
+            Err("texture dimensions must be 1–4096 per side and at most 16 megapixels")
+        }
+    }
 }
 
 #[cfg(test)]
@@ -150,5 +170,20 @@ mod tests {
             validate_distributed_asset("image.png", &vec![0; MAX_DISTRIBUTED_ASSET_BYTES + 1])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn textures_keep_their_own_size_limits() {
+        use crate::raster::test_support::png;
+        assert!(validate_distributed_asset("paper.png", &png(4096, 3906)).is_ok());
+        for (width, height) in [(4097, 1), (4096, 4096)] {
+            let issue = validate_distributed_asset("paper.png", &png(width, height)).unwrap_err();
+            assert!(
+                issue.message.contains("1–4096 per side"),
+                "{}",
+                issue.message
+            );
+        }
+        assert!(validate_distributed_asset("paper.jpg", &png(4, 4)).is_err());
     }
 }

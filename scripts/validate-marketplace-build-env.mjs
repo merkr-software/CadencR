@@ -18,6 +18,10 @@ export const THEME_ENV = "CADENCR_MANAGED_THEME_INDEX_URL";
 export const THEME_POLICY_ENV = "CADENCR_MANAGED_THEME_BLOCKLIST_URL";
 export const TAB_POLICY_ENV = "CADENCR_MANAGED_TAB_BLOCKLIST_URL";
 export const LSP_POLICY_ENV = "CADENCR_MANAGED_LSP_BLOCKLIST_URL";
+/** Catalog channels: legacy, administrative, and listing media (newest builds). */
+const CATALOG_CHANNELS = ["marketplace-v2", "marketplace-v2-admin", "marketplace-v2-media"];
+/** Revocation policies are signed and renewed only beside the legacy catalogs. */
+const POLICY_CHANNELS = ["marketplace-v2", "marketplace-v2-admin"];
 
 function httpsUrl(value, name) {
   let url;
@@ -152,7 +156,8 @@ export function validatedBuildEnv(env, { requireCatalog = false } = {}) {
       output[THEME_ENV],
       THEME_ENV,
       "managed-index.json",
-      "theme discovery must use the schema-2 marketplace-v2 branch managed-index.json feed",
+      CATALOG_CHANNELS,
+      "theme discovery must use a schema-2 marketplace-v2, marketplace-v2-admin or marketplace-v2-media branch managed-index.json feed",
     );
   }
   if (output[THEME_POLICY_ENV]) {
@@ -160,7 +165,8 @@ export function validatedBuildEnv(env, { requireCatalog = false } = {}) {
       output[THEME_POLICY_ENV],
       THEME_POLICY_ENV,
       "managed-theme-blocklist.json",
-      "theme revocations must use the separate marketplace-v2 managed-theme-blocklist.json feed",
+      POLICY_CHANNELS,
+      "theme revocations must use the separate marketplace-v2 or marketplace-v2-admin managed-theme-blocklist.json feed",
     );
     sameRepository(
       policy,
@@ -173,7 +179,8 @@ export function validatedBuildEnv(env, { requireCatalog = false } = {}) {
       output[TAB_POLICY_ENV],
       TAB_POLICY_ENV,
       "managed-tab-blocklist.json",
-      "custom tab revocations must use the separate marketplace-v2 managed-tab-blocklist.json feed",
+      POLICY_CHANNELS,
+      "custom tab revocations must use the separate marketplace-v2 or marketplace-v2-admin managed-tab-blocklist.json feed",
     );
     sameRepository(
       policy,
@@ -186,7 +193,8 @@ export function validatedBuildEnv(env, { requireCatalog = false } = {}) {
       output[LSP_POLICY_ENV],
       LSP_POLICY_ENV,
       "managed-lsp-blocklist.json",
-      "language server revocations must use the separate marketplace-v2 managed-lsp-blocklist.json feed",
+      POLICY_CHANNELS,
+      "language server revocations must use the separate marketplace-v2 or marketplace-v2-admin managed-lsp-blocklist.json feed",
     );
     sameRepository(
       policy,
@@ -198,13 +206,13 @@ export function validatedBuildEnv(env, { requireCatalog = false } = {}) {
 }
 
 /**
- * `value` as `https://raw.githubusercontent.com/<owner>/<repo>/refs/heads/marketplace-v2/<file>`,
- * else `message`.
+ * `value` as `https://raw.githubusercontent.com/<owner>/<repo>/refs/heads/<channel>/<file>`
+ * with `<channel>` one of `channels`, else `message`.
  */
-function marketplaceFeed(value, name, file, message) {
+function marketplaceFeed(value, name, file, channels, message) {
   const url = httpsUrl(value, name);
   const path = new RegExp(
-    `^/[^/]+/[^/]+/refs/heads/(?:marketplace-v2|marketplace-v2-admin)/${file.replaceAll(".", "\\.")}$`,
+    `^/[^/]+/[^/]+/refs/heads/(?:${channels.join("|")})/${file.replaceAll(".", "\\.")}$`,
   );
   if (url.hostname !== "raw.githubusercontent.com" || !path.test(url.pathname))
     throw new Error(message);

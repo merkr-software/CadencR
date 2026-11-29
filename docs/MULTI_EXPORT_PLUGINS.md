@@ -79,11 +79,16 @@ existing endpoint, which the desktop orchestrates. Revocation stays per member
 on the theme, tab and provider blocklists. Blocking a plugin means listing each
 member.
 
-**Forward compatibility.** A consumed catalog (`Rules::Consume`) now skips an
-entry, or a plugin member, of a kind this build does not know, instead of
-rejecting the whole catalog. Publication (`Rules::Publish`) still refuses it.
-Before this change, any new kind would have broken every released app's
-marketplace.
+**Forward compatibility.** Since `0.16.0` the Rust service's consumed-catalog
+rules (`Rules::Consume`) skip an entry, or a plugin member, of a kind the build
+does not know, instead of rejecting the whole catalog. Publication
+(`Rules::Publish`) still refuses it. The desktop is not as tolerant: released
+desktops up to `0.16.4` fail their whole Marketplace page on one entry of an
+unknown kind. A new kind is therefore never signed into a channel those
+releases read (`marketplace-v2`, `marketplace-v2-admin`); it ships on a new
+channel only builds that handle it read, as listing media does on
+`marketplace-v2-media` (see
+[Marketplace release configuration](./MARKETPLACE_RELEASE_CONFIG.md#listing-media-rollout)).
 
 ## Publication
 
