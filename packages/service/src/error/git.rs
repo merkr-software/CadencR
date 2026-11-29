@@ -10,15 +10,27 @@
 //! messages whatever the user's locale. Any wording not listed here still
 //! lands on the generic `GIT_COMMAND_FAILED` with its message, never on a
 //! masked 500.
+//!
+//! Both kinds of failure remember the code that ran git ([`Origin`]) and,
+//! when they came from a git command, its curated [`GitSubcommand`]: the only
+//! context telemetry receives.
+
+use std::fmt;
 
 use axum::http::StatusCode;
 
-use super::Origin;
+use super::{Detail, Origin};
+use crate::domain::telemetry::GitSubcommand;
 
 /// Why git refused the operation. Classification is a best-effort refinement
 /// of the always-available [`GitFailureKind::CommandFailed`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GitFailureKind {
+    /// The working directory is not (or no longer) inside a git repository.
+    NotARepository,
+    /// Git refuses a repository another user owns until it is listed in
+    /// `safe.directory`; git's message says how.
+    UnsafeRepository,
     /// A merge, rebase, cherry-pick or stash apply stopped on conflicts.
     MergeConflict,
     /// Local changes would be overwritten (checkout, merge, pull, rebase).
@@ -98,6 +110,28 @@ const SIGNATURES: &[(GitFailureKind, &[&str])] = &[
             "not something we can merge",
         ],
     ),
+    // Last: the classified text can quote other text (a rebase prints the
+    // subject of the commit it could not apply; `git_output_error` adds
+    // stdout), so these must not shadow a more specific refusal that quotes
+    // them. Only the "working directory is in no repository" forms: `not a git
+    // repository: '<dir>'` means a `GIT_DIR` or worktree pointer went stale,
+    // which may be Cadencr's doing and stays reported.
+    (
+        GitFailureKind::NotARepository,
+        &[
+            "not a git repository (or any of the parent directories)",
+            // Discovery stopped at a filesystem boundary (`/home`, `/Volumes/X`).
+            "not a git repository (or any parent up to mount point",
+        ],
+    ),
+    (
+        GitFailureKind::UnsafeRepository,
+        &[
+            "detected dubious ownership in repository",
+            // Git 2.30.3 – 2.35.x and distribution backports.
+            "unsafe repository (",
+        ],
+    ),
 ];
 
 impl GitFailureKind {
@@ -118,12 +152,19 @@ impl GitFailureKind {
             | Self::RepositoryLocked
             | Self::BranchInUse
             | Self::AlreadyExists => StatusCode::CONFLICT,
-            Self::RefNotFound | Self::CommandFailed => StatusCode::UNPROCESSABLE_ENTITY,
+            // 422 like any refusal git cannot act on; 404 would read as a
+            // deleted resource and 403 as a refused credential.
+            Self::NotARepository
+            | Self::UnsafeRepository
+            | Self::RefNotFound
+            | Self::CommandFailed => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 
     pub fn code(self) -> &'static str {
         match self {
+            Self::NotARepository => "GIT_NOT_A_REPOSITORY",
+            Self::UnsafeRepository => "GIT_UNSAFE_REPOSITORY",
             Self::MergeConflict => "GIT_MERGE_CONFLICT",
             Self::LocalChangesConflict => "GIT_LOCAL_CHANGES_CONFLICT",
             Self::PushRejected => "GIT_PUSH_REJECTED",
@@ -142,18 +183,96 @@ pub struct GitRejection {
     pub kind: GitFailureKind,
     pub message: String,
     pub origin: Origin,
+    /// The refusing command's subcommand; `None` when no git command refused.
+    pub subcommand: Option<GitSubcommand>,
 }
 
 impl GitRejection {
     /// Classify git's message. Callers must pass already sanitized text.
     #[track_caller]
     pub fn classify(message: impl Into<String>) -> Self {
+        Self::classify_at(Origin::here(), None, message)
+    }
+
+    /// [`GitRejection::classify`] on behalf of the code at `origin`.
+    pub(crate) fn classify_at(
+        origin: Origin,
+        subcommand: Option<GitSubcommand>,
+        message: impl Into<String>,
+    ) -> Self {
         let message = message.into();
         Self {
             kind: GitFailureKind::classify(&message),
             message,
-            origin: Origin::here(),
+            origin,
+            subcommand,
         }
+    }
+
+    /// A refusal Cadencr recognized itself, before or instead of running git.
+    #[track_caller]
+    pub(crate) fn of_kind(kind: GitFailureKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+            origin: Origin::here(),
+            subcommand: None,
+        }
+    }
+}
+
+/// Git could not be run or produced unexpected output. Reads as its message;
+/// the origin and subcommand only feed telemetry.
+#[derive(Clone)]
+pub struct GitCommandErrorDetail {
+    detail: Detail,
+    subcommand: Option<GitSubcommand>,
+}
+
+impl GitCommandErrorDetail {
+    #[track_caller]
+    pub fn new(message: impl Into<String>) -> Self {
+        Self::at(Origin::here(), None, message)
+    }
+
+    /// A failure of the git command `subcommand` run for the code at `origin`.
+    pub(crate) fn at(
+        origin: Origin,
+        subcommand: Option<GitSubcommand>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            detail: Detail::at(origin, message),
+            subcommand,
+        }
+    }
+
+    /// Rewords the message while keeping its origin and subcommand.
+    pub fn map(self, reword: impl FnOnce(String) -> String) -> Self {
+        Self {
+            detail: self.detail.map(reword),
+            subcommand: self.subcommand,
+        }
+    }
+
+    pub(crate) fn origin(&self) -> Origin {
+        self.detail.origin()
+    }
+
+    pub(crate) fn subcommand(&self) -> Option<GitSubcommand> {
+        self.subcommand
+    }
+}
+
+impl fmt::Display for GitCommandErrorDetail {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.detail, f)
+    }
+}
+
+impl fmt::Debug for GitCommandErrorDetail {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.detail, f)
     }
 }
 
@@ -216,6 +335,31 @@ mod tests {
                 "fatal: couldn't find remote ref refs/heads/nope",
                 GitFailureKind::RefNotFound,
             ),
+            (
+                "git status failed: fatal: not a git repository (or any of the parent directories): .git",
+                GitFailureKind::NotARepository,
+            ),
+            (
+                "fatal: not a git repository (or any parent up to mount point <path>)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).",
+                GitFailureKind::NotARepository,
+            ),
+            (
+                "fatal: detected dubious ownership in repository at '<path>'\nTo add an exception for this directory, call:\n\n\tgit config --global --add safe.directory <path>",
+                GitFailureKind::UnsafeRepository,
+            ),
+            (
+                "fatal: unsafe repository ('<path>' is owned by someone else)\nTo add an exception for this directory, call:\n\n\tgit config --global --add safe.directory <path>",
+                GitFailureKind::UnsafeRepository,
+            ),
+            // A commit subject quoting a repository refusal is still a conflict.
+            (
+                "error: could not apply abc1234... fix: not a git repository\nCONFLICT (content): Merge conflict in a",
+                GitFailureKind::MergeConflict,
+            ),
+            (
+                "git rebase main failed: error: could not apply abc1234... fix: not a git repository (or any of the parent directories)",
+                GitFailureKind::MergeConflict,
+            ),
         ];
         for (message, expected) in cases {
             assert_eq!(kind(message), expected, "{message}");
@@ -224,19 +368,43 @@ mod tests {
 
     #[test]
     fn unrecognized_or_localized_refusals_stay_generic() {
+        for message in [
+            "erreur : vos modifications locales seraient écrasées par l'extraction",
+            "fatal : ni ceci ni aucun de ses répertoires parents n'est un dépôt git : .git",
+            // A misconfigured remote is not the local repository missing.
+            "fatal: 'origin' does not appear to be a git repository\nfatal: Could not read from remote repository.",
+            // A stale `GIT_DIR` or worktree pointer may be Cadencr's doing
+            // (Git 2.54 prints `(null)` for a `.git` file's missing target).
+            "fatal: not a git repository: <path>",
+            "fatal: not a git repository: '<path>'",
+            "fatal: not a git repository: (null)",
+            "error: bad signature 0x00000000\nfatal: index file corrupt",
+        ] {
+            assert_eq!(kind(message), GitFailureKind::CommandFailed, "{message}");
+        }
+    }
+
+    /// Git's message, `safe.directory` hint included, is what the user sees.
+    #[test]
+    fn a_repository_refusal_keeps_git_message_verbatim() {
+        let message = "fatal: detected dubious ownership in repository at '<path>'\nTo add an exception for this directory, call:\n\n\tgit config --global --add safe.directory <path>";
+        let rejection = GitRejection::classify(message);
+        assert_eq!(rejection.kind.code(), "GIT_UNSAFE_REPOSITORY");
+        assert_eq!(rejection.message, message);
         assert_eq!(
-            kind("erreur : vos modifications locales seraient écrasées par l'extraction"),
-            GitFailureKind::CommandFailed
-        );
-        assert_eq!(
-            kind("fatal: not a git repository (or any of the parent directories): .git"),
-            GitFailureKind::CommandFailed
+            GitFailureKind::classify(
+                "fatal: not a git repository (or any of the parent directories): .git"
+            )
+            .code(),
+            "GIT_NOT_A_REPOSITORY"
         );
     }
 
     #[test]
     fn every_kind_is_a_client_error_with_a_git_code() {
         let kinds = [
+            GitFailureKind::NotARepository,
+            GitFailureKind::UnsafeRepository,
             GitFailureKind::MergeConflict,
             GitFailureKind::LocalChangesConflict,
             GitFailureKind::PushRejected,
@@ -249,6 +417,14 @@ mod tests {
         for kind in kinds {
             assert!(kind.status().is_client_error(), "{kind:?}");
             assert!(kind.code().starts_with("GIT_"), "{kind:?}");
+        }
+        let codes: std::collections::HashSet<_> = kinds.iter().map(|kind| kind.code()).collect();
+        assert_eq!(codes.len(), kinds.len(), "codes are distinct");
+        for kind in [
+            GitFailureKind::NotARepository,
+            GitFailureKind::UnsafeRepository,
+        ] {
+            assert_eq!(kind.status(), StatusCode::UNPROCESSABLE_ENTITY, "{kind:?}");
         }
     }
 }

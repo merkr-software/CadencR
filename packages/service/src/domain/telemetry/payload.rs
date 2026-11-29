@@ -65,13 +65,18 @@ pub(super) fn diagnostic(
             .expect("literal array")
             .push(json!(origin.filename));
     }
+    let mut tags =
+        json!({"process":process,"os":os(),"arch":std::env::consts::ARCH,"schema_version":"1"});
+    if let Some(subcommand) = report.git_subcommand {
+        tags["git_subcommand"] = json!(subcommand.as_str());
+    }
     let event_id = uuid::Uuid::new_v4().simple().to_string();
     let event = json!({
         "event_id":event_id, "timestamp": chrono::Utc::now().to_rfc3339(),
         "level":"error", "platform": if process == "service" {"native"} else {"javascript"},
         "release":release, "dist":report.build_id,
         "user":{"id":installation_id,"ip_address":"0.0.0.0"},
-        "tags":{"process":process,"os":os(),"arch":std::env::consts::ARCH,"schema_version":"1"},
+        "tags":tags,
         "fingerprint":fingerprint,
         "exception":{"values":[exception]},
     });
@@ -121,6 +126,7 @@ mod tests {
         let report = DiagnosticReport {
             category: DiagnosticCategory::ReactBoundary,
             build_id: Some("build".into()),
+            git_subcommand: None,
             frames: vec![
                 DiagnosticFrame {
                     filename: "assets/index-abc.js".into(),
@@ -161,6 +167,7 @@ mod tests {
             category: DiagnosticCategory::RendererUnhandledError,
             build_id: None,
             frames: vec![],
+            git_subcommand: None,
         };
         let envelope = diagnostic(&report, "id", "cadencr@1");
         let lines: Vec<_> = envelope.lines().collect();
@@ -189,9 +196,9 @@ mod tests {
                     lineno: 12,
                     colno: 4,
                 }],
+                git_subcommand: None,
             };
-            let envelope = diagnostic(&report, "id", "cadencr@1");
-            let event: Value = serde_json::from_str(envelope.lines().nth(2).unwrap()).unwrap();
+            let event = event_of(&report);
             assert_eq!(event["platform"], "native");
             assert!(event["dist"].is_null());
             let category = serde_json::to_value(category).unwrap();
@@ -211,19 +218,70 @@ mod tests {
             category: DiagnosticCategory::ServiceGit,
             build_id: None,
             frames: vec![],
+            git_subcommand: None,
         };
-        let event: Value = serde_json::from_str(
-            diagnostic(&report, "id", "cadencr@1")
-                .lines()
-                .nth(2)
-                .unwrap(),
-        )
-        .unwrap();
+        let event = event_of(&report);
         assert_eq!(
             event["fingerprint"],
             json!(["{{ default }}", "service_git"])
         );
         assert!(event["exception"]["values"][0].get("stacktrace").is_none());
+        assert!(event["tags"].get("git_subcommand").is_none());
+    }
+
+    fn event_of(report: &DiagnosticReport) -> Value {
+        event_in(&diagnostic(report, "id", "cadencr@1"))
+    }
+
+    /// The event line of an envelope.
+    fn event_in(envelope: &str) -> Value {
+        serde_json::from_str(envelope.lines().nth(2).unwrap()).unwrap()
+    }
+
+    /// The curated subcommand is a tag; the Git arguments it came from are not
+    /// anywhere in the event.
+    #[test]
+    fn a_git_failure_is_tagged_with_its_curated_subcommand_only() {
+        use crate::domain::telemetry::GitSubcommand;
+        let args = [
+            "-C",
+            "/Users/private/repo",
+            "worktree",
+            "add",
+            "secret-branch",
+        ];
+        let report = DiagnosticReport {
+            category: DiagnosticCategory::ServiceGit,
+            build_id: None,
+            frames: vec![DiagnosticFrame {
+                filename: "src/domain/git/commands/worktree.rs".into(),
+                lineno: 42,
+                colno: 9,
+            }],
+            git_subcommand: Some(GitSubcommand::of(&args)),
+        };
+        let envelope = diagnostic(&report, "id", "cadencr@1");
+        let event = event_in(&envelope);
+        assert_eq!(event["tags"]["git_subcommand"], "worktree");
+        assert_eq!(event["tags"]["process"], "service");
+        assert_eq!(
+            event["fingerprint"],
+            json!([
+                "{{ default }}",
+                "service_git",
+                "src/domain/git/commands/worktree.rs"
+            ])
+        );
+        for private in ["private", "secret-branch"] {
+            assert!(!envelope.contains(private), "{private}");
+        }
+        assert_private_context_absent(&event);
+
+        let unlisted = DiagnosticReport {
+            git_subcommand: Some(GitSubcommand::of(&["my-alias"])),
+            ..report
+        };
+        assert_eq!(event_of(&unlisted)["tags"]["git_subcommand"], "other");
     }
 
     fn assert_private_context_absent(event: &Value) {

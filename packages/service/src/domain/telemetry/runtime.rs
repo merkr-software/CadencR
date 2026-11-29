@@ -400,6 +400,7 @@ mod tests {
             category: DiagnosticCategory::ReactBoundary,
             frames: vec![],
             build_id: None,
+            git_subcommand: None,
         })
     }
 

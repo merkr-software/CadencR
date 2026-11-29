@@ -1,10 +1,15 @@
+//! The service's captured (non-PTY) Git runners. Each runner whose failures
+//! telemetry reports is a `#[track_caller]` function returning a future rather
+//! than an `async fn`, so they name the line that called it; see [`failure`].
+
 use std::future::Future;
 use std::path::{Path, PathBuf};
 
-use crate::error::AppError;
+use crate::error::{AppError, Origin};
 
 mod background;
 mod batch_check;
+mod failure;
 mod read_only;
 mod redact;
 mod spawn;
@@ -19,8 +24,9 @@ pub use background::{
     run_git_safe_refs_background_bounded, BoundedGitOutput, GitReadDeadline,
 };
 pub(crate) use batch_check::{parse_batch_check_line, BatchCheckEntry};
+pub use failure::git_output_error;
+use failure::GitCall;
 pub use read_only::{git_ref_resolves_readonly, run_git_readonly_bounded};
-use redact::redact_paths;
 pub use spawn::{git_command, git_std_command};
 
 tokio::task_local! {
@@ -47,16 +53,26 @@ pub(crate) fn in_linked_checkout<T, F: Future<Output = T>>(
     }
 }
 
-pub(crate) fn linked_checkout_env(
-    cwd: &Path,
-) -> Result<Option<[(&'static str, PathBuf); 2]>, AppError> {
+type CheckoutEnv = [(&'static str, PathBuf); 2];
+
+/// The `GIT_DIR` / `GIT_WORK_TREE` pinning a Git process in `cwd` to the
+/// operation's verified linked checkout, if [`in_linked_checkout`] bound one.
+#[track_caller]
+pub(crate) fn linked_checkout_env(cwd: &Path) -> Result<Option<CheckoutEnv>, AppError> {
+    linked_checkout_env_for(Origin::here(), cwd)
+}
+
+/// [`linked_checkout_env`] for the code at `origin`, which runs Git in `cwd`.
+fn linked_checkout_env_for(origin: Origin, cwd: &Path) -> Result<Option<CheckoutEnv>, AppError> {
     LINKED_CHECKOUT
         .try_with(|(root, feature_cwd, git_dir)| {
             if cwd == feature_cwd || cwd.starts_with(root) {
                 // Pin the admin directory selected by the resolver. The
                 // worktree's pointer can change while a request is running.
                 if !root.join(".git").is_file() {
-                    return Err(AppError::git_rejected(
+                    return Err(AppError::git_rejected_at(
+                        origin,
+                        None,
                         "The linked checkout marker is unavailable",
                     ));
                 }
@@ -71,9 +87,9 @@ pub(crate) fn linked_checkout_env(
         .unwrap_or(Ok(None))
 }
 
-fn git_command_in(cwd: &Path) -> Result<tokio::process::Command, AppError> {
+fn git_command_in(origin: Origin, cwd: &Path) -> Result<tokio::process::Command, AppError> {
     let mut command = git_command();
-    if let Some(env) = linked_checkout_env(cwd)? {
+    if let Some(env) = linked_checkout_env_for(origin, cwd)? {
         command.envs(env);
     }
     command.current_dir(cwd);
@@ -93,55 +109,37 @@ pub(crate) fn bytes_to_string_lossy(bytes: Vec<u8>) -> String {
 /// Prefer `run_git_safe` / `run_git_safe_refs` for new code — those validate
 /// user-controlled positionals against flag-prefix injection. This raw variant
 /// remains for call sites that compose fully static arg lists.
-pub async fn run_git(args: &[&str], cwd: &Path) -> Result<String, AppError> {
-    run_raw(args, cwd).await
+#[track_caller]
+pub fn run_git<'a>(
+    args: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    run_raw(GitCall::here(args), cwd)
 }
 
 /// Spawn a fully caller-controlled Git command and return its output even when
 /// Git exits unsuccessfully. Callers that pass user-controlled values must run
 /// [`guard_positionals`] first.
-pub async fn run_git_output_with_env(
-    args: &[&str],
+#[track_caller]
+pub fn run_git_output_with_env<'a>(
+    args: &'a [&'a str],
+    cwd: &'a Path,
+    env: &'a [(&'a str, &'a str)],
+) -> impl Future<Output = Result<std::process::Output, AppError>> + 'a {
+    output_with_env(GitCall::here(args), cwd, env)
+}
+
+async fn output_with_env(
+    call: GitCall<'_>,
     cwd: &Path,
     env: &[(&str, &str)],
 ) -> Result<std::process::Output, AppError> {
-    git_command_in(cwd)?
-        .args(args)
+    git_command_in(call.origin, cwd)?
+        .args(call.args)
         .envs(env.iter().copied())
         .output()
         .await
-        .map_err(|error| AppError::git_command(format!("Failed to spawn git: {error}")))
-}
-
-/// `git <args> failed: <stderr>` as a user-facing refusal. The arguments are
-/// path-redacted like stderr: a worktree or repository path in them would
-/// otherwise reach the response body, remote devices included.
-#[track_caller]
-pub(crate) fn git_failure(args: &[&str], stderr: &str) -> AppError {
-    AppError::git_rejected(format!(
-        "git {} failed: {}",
-        redact_paths(&args.join(" ")),
-        sanitize_git_stderr(stderr.trim())
-    ))
-}
-
-/// Convert a captured non-zero Git result into the standard user-facing error
-/// while retaining both output streams when Git split useful context between
-/// them.
-#[track_caller]
-pub fn git_output_error(args: &[&str], output: &std::process::Output) -> AppError {
-    let stderr = scrub_home_prefix(String::from_utf8_lossy(&output.stderr).trim());
-    let stdout = scrub_home_prefix(String::from_utf8_lossy(&output.stdout).trim());
-    let detail = match (stderr.as_str(), stdout.as_str()) {
-        ("", "") => "git exited without an error message".to_string(),
-        ("", stdout) => stdout.to_string(),
-        (stderr, "") => stderr.to_string(),
-        (stderr, stdout) => format!("{stderr} ({stdout})"),
-    };
-    AppError::git_rejected(format!(
-        "git {} failed: {detail}",
-        scrub_home_prefix(&args.join(" "))
-    ))
+        .map_err(|error| call.command_error(format!("Failed to spawn git: {error}")))
 }
 
 /// Run a git command with extra environment variables injected for this one
@@ -152,17 +150,24 @@ pub fn git_output_error(args: &[&str], output: &std::process::Output) -> AppErro
 ///
 /// Composes a fully-static (caller-controlled) arg list — there is no
 /// user-supplied positional here — so it does not run the flag-injection guard.
-pub async fn run_git_with_env(
-    args: &[&str],
+#[track_caller]
+pub fn run_git_with_env<'a>(
+    args: &'a [&'a str],
+    cwd: &'a Path,
+    env: &'a [(&'a str, &'a str)],
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    checked_with_env(GitCall::here(args), cwd, env)
+}
+
+async fn checked_with_env(
+    call: GitCall<'_>,
     cwd: &Path,
     env: &[(&str, &str)],
 ) -> Result<String, AppError> {
-    let output = run_git_output_with_env(args, cwd, env).await?;
-
+    let output = output_with_env(call, cwd, env).await?;
     if !output.status.success() {
-        return Err(git_failure(args, &String::from_utf8_lossy(&output.stderr)));
+        return Err(call.refusal(&output.stderr));
     }
-
     Ok(bytes_to_string_lossy(output.stdout))
 }
 
@@ -171,21 +176,32 @@ pub async fn run_git_with_env(
 /// `.git`, the commit only while `HEAD` does not resolve — so a folder created
 /// or copied by hand, or a creation interrupted after `init`, is completed on
 /// the next call and an existing history is never touched.
-pub async fn ensure_repository_with_initial_commit(
+#[track_caller]
+pub fn ensure_repository_with_initial_commit<'a>(
+    dir: &'a Path,
+    author_email: &'a str,
+    message: &'a str,
+) -> impl Future<Output = Result<(), AppError>> + 'a {
+    initial_commit(Origin::here(), dir, author_email, message)
+}
+
+async fn initial_commit(
+    origin: Origin,
     dir: &Path,
     author_email: &str,
     message: &str,
 ) -> Result<(), AppError> {
+    let call = |args| GitCall::new(origin, args);
     if !dir.join(".git").exists() {
         // `init -b` needs Git 2.28; naming the unborn branch works on any Git.
-        run_git(&["init", "-q"], dir).await?;
-        run_git(&["symbolic-ref", "HEAD", "refs/heads/main"], dir).await?;
+        run_raw(call(&["init", "-q"]), dir).await?;
+        run_raw(call(&["symbolic-ref", "HEAD", "refs/heads/main"]), dir).await?;
     }
-    let head = run_git_output_with_env(&["rev-parse", "--verify", "HEAD"], dir, &[]).await?;
+    let head = output_with_env(call(&["rev-parse", "--verify", "HEAD"]), dir, &[]).await?;
     if head.status.success() {
         return Ok(());
     }
-    run_git(&["add", "-A"], dir).await?;
+    run_raw(call(&["add", "-A"]), dir).await?;
     // A fresh repository inherits no identity of its own and `git commit`
     // refuses without one. `-c commit.gpgsign=false`: this commit is
     // Cadencr's, and a global signing config would stop it on a key prompt.
@@ -195,12 +211,8 @@ pub async fn ensure_repository_with_initial_commit(
         ("GIT_COMMITTER_NAME", "Cadencr"),
         ("GIT_COMMITTER_EMAIL", author_email),
     ];
-    run_git_with_env(
-        &["-c", "commit.gpgsign=false", "commit", "-qm", message],
-        dir,
-        &identity,
-    )
-    .await?;
+    let commit = ["-c", "commit.gpgsign=false", "commit", "-qm", message];
+    checked_with_env(call(&commit), dir, &identity).await?;
     Ok(())
 }
 
@@ -212,15 +224,19 @@ pub async fn ensure_repository_with_initial_commit(
 ///
 /// Use for subcommands whose trailing positionals are file paths: `diff`,
 /// `blame`, `log -- <path>`, `checkout -- <path>` (file-checkout form), etc.
-pub async fn run_git_safe(
-    subcommand_args: &[&str],
-    flags: &[&str],
-    positionals: &[&str],
-    cwd: &Path,
-) -> Result<String, AppError> {
-    validate_positionals(positionals)?;
-    let args = safe_path_args(subcommand_args, flags, positionals);
-    run_raw(&args, cwd).await
+#[track_caller]
+pub fn run_git_safe<'a>(
+    subcommand_args: &'a [&'a str],
+    flags: &'a [&'a str],
+    positionals: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    let origin = Origin::here();
+    async move {
+        validate_positionals(positionals)?;
+        let args = safe_path_args(subcommand_args, flags, positionals);
+        run_raw(GitCall::new(origin, &args), cwd).await
+    }
 }
 
 /// Run a git command whose positionals are refs (branches, SHAs) rather than
@@ -229,19 +245,33 @@ pub async fn run_git_safe(
 /// validate that positionals do not start with `-`.
 ///
 /// Layout: `git <subcommand_args>... <flags>... <positionals>...`
-pub async fn run_git_safe_refs(
-    subcommand_args: &[&str],
-    flags: &[&str],
-    positionals: &[&str],
-    cwd: &Path,
-) -> Result<String, AppError> {
-    validate_positionals(positionals)?;
-    let args = safe_ref_args(subcommand_args, flags, positionals);
-    run_raw(&args, cwd).await
+#[track_caller]
+pub fn run_git_safe_refs<'a>(
+    subcommand_args: &'a [&'a str],
+    flags: &'a [&'a str],
+    positionals: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    let origin = Origin::here();
+    async move {
+        let stdout = safe_refs_bytes(origin, subcommand_args, flags, positionals, cwd).await?;
+        Ok(bytes_to_string_lossy(stdout))
+    }
 }
 
 /// Raw-byte variant of [`run_git_safe_refs`] for binary blobs such as images.
-pub async fn run_git_safe_refs_bytes(
+#[track_caller]
+pub fn run_git_safe_refs_bytes<'a>(
+    subcommand_args: &'a [&'a str],
+    flags: &'a [&'a str],
+    positionals: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<Vec<u8>, AppError>> + 'a {
+    safe_refs_bytes(Origin::here(), subcommand_args, flags, positionals, cwd)
+}
+
+async fn safe_refs_bytes(
+    origin: Origin,
     subcommand_args: &[&str],
     flags: &[&str],
     positionals: &[&str],
@@ -249,7 +279,7 @@ pub async fn run_git_safe_refs_bytes(
 ) -> Result<Vec<u8>, AppError> {
     validate_positionals(positionals)?;
     let args = safe_ref_args(subcommand_args, flags, positionals);
-    run_raw_bytes(&args, cwd).await
+    run_raw_bytes(GitCall::new(origin, &args), cwd).await
 }
 
 fn safe_path_args<'a>(
@@ -309,22 +339,16 @@ pub fn guard_positionals(positionals: &[&str]) -> Result<(), AppError> {
 /// commit snapshot refreshes), use [`run_git_background`] instead so they
 /// pass `--no-optional-locks` and can't race a concurrent user-initiated
 /// mutation for `.git/index.lock`.
-async fn run_raw(args: &[&str], cwd: &Path) -> Result<String, AppError> {
-    let stdout = run_raw_bytes(args, cwd).await?;
+async fn run_raw(call: GitCall<'_>, cwd: &Path) -> Result<String, AppError> {
+    let stdout = run_raw_bytes(call, cwd).await?;
     Ok(bytes_to_string_lossy(stdout))
 }
 
-async fn run_raw_bytes(args: &[&str], cwd: &Path) -> Result<Vec<u8>, AppError> {
-    let output = git_command_in(cwd)?
-        .args(args)
-        .output()
-        .await
-        .map_err(|e| AppError::git_command(format!("Failed to spawn git: {e}")))?;
-
+async fn run_raw_bytes(call: GitCall<'_>, cwd: &Path) -> Result<Vec<u8>, AppError> {
+    let output = output_with_env(call, cwd, &[]).await?;
     if !output.status.success() {
-        return Err(git_failure(args, &String::from_utf8_lossy(&output.stderr)));
+        return Err(call.refusal(&output.stderr));
     }
-
     Ok(output.stdout)
 }
 
@@ -336,56 +360,24 @@ async fn run_raw_bytes(args: &[&str], cwd: &Path) -> Result<Vec<u8>, AppError> {
 /// flag-prefix injection.
 ///
 /// Layout: `git <subcommand_args>... <flags>... <positionals>...`
-pub async fn run_git_capture(
-    subcommand_args: &[&str],
-    flags: &[&str],
-    positionals: &[&str],
-    cwd: &Path,
-) -> Result<String, AppError> {
-    validate_positionals(positionals)?;
-    let mut args: Vec<&str> =
-        Vec::with_capacity(subcommand_args.len() + flags.len() + positionals.len());
-    args.extend_from_slice(subcommand_args);
-    args.extend_from_slice(flags);
-    args.extend_from_slice(positionals);
-
-    let output = git_command_in(cwd)?
-        .args(&args)
-        .output()
-        .await
-        .map_err(|e| AppError::git_command(format!("Failed to spawn git: {e}")))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let scrubbed = scrub_home_prefix(stderr.trim());
-        return Err(AppError::git_rejected(scrubbed));
-    }
-
-    Ok(bytes_to_string_lossy(output.stdout))
-}
-
-/// Replace the user's home directory with `~` so we don't leak the real
-/// filesystem layout, but otherwise preserve git's verbatim message.
-fn scrub_home_prefix(s: &str) -> String {
-    let Some(home) = dirs::home_dir() else {
-        return s.to_string();
-    };
-    let home_str = home.to_string_lossy();
-    if home_str.is_empty() {
-        return s.to_string();
-    }
-    s.replace(home_str.as_ref(), "~")
-}
-
-const GIT_STDERR_MAX_CHARS: usize = 200;
-
-/// Strip absolute paths and truncate stderr to avoid leaking filesystem info.
-/// Truncates on a character boundary: localized git output is not ASCII.
-fn sanitize_git_stderr(stderr: &str) -> String {
-    let cleaned = redact_paths(stderr);
-    match cleaned.char_indices().nth(GIT_STDERR_MAX_CHARS) {
-        Some((cut, _)) => format!("{}…", &cleaned[..cut]),
-        None => cleaned,
+#[track_caller]
+pub fn run_git_capture<'a>(
+    subcommand_args: &'a [&'a str],
+    flags: &'a [&'a str],
+    positionals: &'a [&'a str],
+    cwd: &'a Path,
+) -> impl Future<Output = Result<String, AppError>> + 'a {
+    let origin = Origin::here();
+    async move {
+        validate_positionals(positionals)?;
+        let args = safe_ref_args(subcommand_args, flags, positionals);
+        let call = GitCall::new(origin, &args);
+        let output = output_with_env(call, cwd, &[]).await?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(call.rejected(redact::scrub_home_prefix(stderr.trim())));
+        }
+        Ok(bytes_to_string_lossy(output.stdout))
     }
 }
 
@@ -393,24 +385,6 @@ fn sanitize_git_stderr(stderr: &str) -> String {
 mod tests {
     use super::*;
     use std::env::temp_dir;
-
-    #[test]
-    fn a_refusal_redacts_paths_in_its_arguments() {
-        let error = git_failure(
-            &[
-                "worktree",
-                "remove",
-                "/Users/someone/.cadencr/worktrees/demo",
-            ],
-            "fatal: '/Users/someone/.cadencr/worktrees/demo' is not a working tree",
-        );
-        let message = error.to_string();
-        assert!(!message.contains("someone"), "{message}");
-        assert!(
-            message.contains("git worktree remove <path> failed"),
-            "{message}"
-        );
-    }
 
     #[tokio::test]
     async fn run_git_safe_rejects_flag_positional() {
@@ -439,30 +413,6 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, AppError::BadRequest(_)), "{err:?}");
-    }
-
-    #[test]
-    fn scrub_home_prefix_replaces_home_dir() {
-        let home = dirs::home_dir().unwrap();
-        let home_str = home.to_string_lossy();
-        let input = format!("error in {home_str}/repo/foo");
-        let out = scrub_home_prefix(&input);
-        assert!(out.starts_with("error in ~/"), "{out}");
-        assert!(!out.contains(home_str.as_ref()), "{out}");
-    }
-
-    #[test]
-    fn sanitize_git_stderr_truncates_on_a_character_boundary() {
-        // 199 ASCII bytes put the 200-byte cut inside the two-byte `é`.
-        let stderr = format!("{}é{}", "a".repeat(199), "é".repeat(50));
-        let sanitized = sanitize_git_stderr(&stderr);
-        assert_eq!(
-            sanitized.chars().count(),
-            201,
-            "200 chars plus the ellipsis"
-        );
-        assert!(sanitized.ends_with("é…"), "{sanitized}");
-        assert_eq!(sanitize_git_stderr("short"), "short");
     }
 
     #[tokio::test]

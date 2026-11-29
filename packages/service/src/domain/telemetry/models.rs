@@ -42,6 +42,10 @@ pub struct DiagnosticReport {
     #[serde(default)]
     pub frames: Vec<DiagnosticFrame>,
     pub build_id: Option<String>,
+    /// Service-only: the curated subcommand of a failed Git command. Never
+    /// part of the wire contract, so a client cannot set it.
+    #[serde(skip)]
+    pub git_subcommand: Option<super::GitSubcommand>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
@@ -239,7 +243,14 @@ mod tests {
 
     #[test]
     fn rejects_content_and_unbounded_or_private_frames() {
-        for field in ["message", "url", "stack", "properties", "user"] {
+        for field in [
+            "message",
+            "url",
+            "stack",
+            "properties",
+            "user",
+            "git_subcommand",
+        ] {
             let mut value = serde_json::json!({"category":"react_boundary"});
             value[field] = serde_json::json!("secret prompt /Users/private token");
             assert!(serde_json::from_value::<DiagnosticReport>(value).is_err());
@@ -259,6 +270,7 @@ mod tests {
                     colno: 1,
                 }],
                 build_id: None,
+                git_subcommand: None,
             };
             assert!(!valid_report(&report));
         }

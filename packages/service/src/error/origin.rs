@@ -1,5 +1,7 @@
 //! Where a reported failure was created. Constructors are `#[track_caller]`, so
 //! the location is the line that built the error, or the `?` that converted it.
+//! `#[track_caller]` stops at an `async fn`, so async helpers (the Git runners)
+//! capture their caller's origin synchronously and build errors `at` it.
 //! Telemetry receives only that curated CadencR source position, never the message.
 
 use std::fmt;
@@ -39,9 +41,15 @@ pub struct Detail {
 impl Detail {
     #[track_caller]
     pub fn new(message: impl Into<String>) -> Self {
+        Self::at(Origin::here(), message)
+    }
+
+    /// A detail created on behalf of the code at `origin`: an async helper's
+    /// caller, which `#[track_caller]` cannot reach through the `async fn`.
+    pub(crate) fn at(origin: Origin, message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
-            origin: Origin::here(),
+            origin,
         }
     }
 

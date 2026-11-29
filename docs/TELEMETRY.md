@@ -32,7 +32,7 @@ invalid configuration means no delivery for that category, even when enabled.
 
 | Category         | Destination | Allowlisted data                                                                                                                                                                                          |
 | ---------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Diagnostics      | Sentry      | Fixed failure category, timestamp and event ID, random installation ID, release, OS family, architecture, process, schema version; optional packaged app frame filename/line/column, CadencR service source line, and renderer build ID |
+| Diagnostics      | Sentry      | Fixed failure category, timestamp and event ID, random installation ID, release, OS family, architecture, process, schema version; optional packaged app frame filename/line/column, CadencR service source line, renderer build ID, and for a `service_git` failure of one of the service's captured Git runners, the Git subcommand name from a fixed allowlist (`other` for an unlisted one) |
 | Usage analytics  | PostHog     | Fixed event name, timestamp, random installation ID, release, OS family, architecture, process and schema version; `turn_completed` also has fixed outcome, provider, actor and duration bucket values    |
 | Monthly audience | PostHog     | One `active_installation_monthly` event per UTC calendar month and installation, with a fresh event-only distinct ID and privacy controls; no persistent installation ID or other app metadata            |
 
@@ -110,6 +110,19 @@ activity, model choice, tokens, cost, prompts or individual feature clicks.
   in this MVP.
 - Service: `service_internal`, `service_database`, `service_git`, `service_panic`.
 
+`service_git` covers Git that could not run or produced unexpected output
+(`GIT_COMMAND_ERROR`) and refusals Git did not explain with a stable code
+(`GIT_COMMAND_FAILED`). Refusals with their own code (a folder in no repository,
+an unsafe repository, conflicts, unknown refs, rejected pushes…) are the user's
+to act on and are not sent. When the failure came from one of the service's
+captured Git runners (`shared::git_cli`, `git_output_error` included), the event
+carries a `git_subcommand` tag: a Git command name from a fixed list in the
+service (`status`, `diff`, `rev-parse`, `worktree`…), `other` for anything else
+(an alias, for instance). Global options are skipped to find it; no argument,
+path, branch name or Git output is sent. Failures built directly with
+`AppError::git_command` or `AppError::git_rejected`, and the refusal of a
+linked checkout whose marker is gone, carry no such tag.
+
 The category replaces the raw exception message. JavaScript frames retain only
 packaged `assets/<bundle>.js`, `main/index.js` or `preload/index.js` with numeric
 positions. Frames from user files, URLs, custom tabs and provider output are
@@ -128,7 +141,7 @@ exception monitor; startup and service-down recovery remain local.
 | Renderer `ErrorEvent` without usable stack frames | Its filename, line and column, only when they identify an allowlisted local bundle with valid positive positions. This also covers thrown primitives. |
 | `ResizeObserver loop` notifications (the exact messages listed in [renderer diagnostics](./RENDERER_DIAGNOSTICS.md)) | Not sent. The browser emits them without a location; they stay in local reports only. |
 | Other browser notifications without a location, string promise rejections, process exits | Category only. No synthetic capture-site stack is added. |
-| `service_internal`, `service_database`, `service_git` | One frame: the CadencR source line that built the `AppError`, or the `?` that converted a database error. Constructors such as `AppError::internal` are `#[track_caller]`; no native backtrace or function name. Failures built inside a shared async helper (for example git refusals from the `shared::git_cli` runners) report that helper's line. Sentry groups these events by category and source file, so moving lines does not split an issue. |
+| `service_internal`, `service_database`, `service_git` | One frame: the CadencR source line that built the `AppError`, or the `?` that converted a database error. Constructors such as `AppError::internal` are `#[track_caller]`; no native backtrace or function name. The `shared::git_cli` runners whose failures are reported capture their caller's line before their future starts, so a Git failure reports the line that ran Git; other shared async helpers report their own line. Sentry groups these events by category and source file, so moving lines does not split an issue. |
 | `service_panic` | A curated CadencR source location when available, not a native backtrace. |
 
 The renderer fallback never uses the page URL of a rejection or React report as

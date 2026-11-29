@@ -2,11 +2,14 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
+use crate::domain::telemetry::models::{DiagnosticCategory, DiagnosticFrame, DiagnosticReport};
+use crate::domain::telemetry::GitSubcommand;
+
 mod database;
 mod git;
 mod origin;
 
-pub use git::{GitFailureKind, GitRejection};
+pub use git::{GitCommandErrorDetail, GitFailureKind, GitRejection};
 pub use origin::{Detail, Origin};
 
 #[derive(Debug, Serialize)]
@@ -30,7 +33,7 @@ pub enum AppError {
     /// driver detail (SQL names) is logged, never returned.
     ConstraintViolation(String),
     /// Git could not be run or produced unexpected output — a masked 500.
-    GitCommandError(Detail),
+    GitCommandError(GitCommandErrorDetail),
     /// Git ran and refused the operation; its sanitized message is returned
     /// with a 4xx status and a stable `GIT_*` code.
     GitRejected(GitRejection),
@@ -110,7 +113,7 @@ impl IntoResponse for AppError {
             error => (error, None),
         };
         let (status, code) = error.status_and_code();
-        error.report(status, code);
+        error.report(status, code, crate::domain::telemetry::capture_diagnostic);
         let body = ErrorResponse {
             error: error.public_message(status),
             code: code.to_string(),
@@ -155,7 +158,17 @@ impl AppError {
 
     #[track_caller]
     pub fn git_command(message: impl Into<String>) -> Self {
-        Self::GitCommandError(Detail::new(message))
+        Self::GitCommandError(GitCommandErrorDetail::new(message))
+    }
+
+    /// [`AppError::git_command`] for the code at `origin`, which ran the git
+    /// command `subcommand`.
+    pub(crate) fn git_command_at(
+        origin: Origin,
+        subcommand: Option<GitSubcommand>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self::GitCommandError(GitCommandErrorDetail::at(origin, subcommand, message))
     }
 
     pub fn coded(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
@@ -192,6 +205,16 @@ impl AppError {
         Self::GitRejected(GitRejection::classify(message))
     }
 
+    /// [`AppError::git_rejected`] for the code at `origin`, which ran the git
+    /// command `subcommand`.
+    pub(crate) fn git_rejected_at(
+        origin: Origin,
+        subcommand: Option<GitSubcommand>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self::GitRejected(GitRejection::classify_at(origin, subcommand, message))
+    }
+
     fn status_and_code(&self) -> (StatusCode, &'static str) {
         match self {
             AppError::DatabaseError(_) => (StatusCode::INTERNAL_SERVER_ERROR, "DATABASE_ERROR"),
@@ -225,37 +248,54 @@ impl AppError {
         }
     }
 
-    /// Server errors are logged and reported; client errors whose public
-    /// message hides a detail (constraint text, git output) are still logged.
-    /// An unclassified git refusal is reported too: it may be plumbing that
-    /// failed rather than git declining the user's request.
-    fn report(&self, status: StatusCode, code: &'static str) {
-        use crate::domain::telemetry::{diagnostic, models::DiagnosticCategory};
-        if !status.is_server_error() {
-            if matches!(
-                self,
-                AppError::ConstraintViolation(_) | AppError::GitRejected(_)
-            ) {
-                tracing::warn!(code = code, error = %self, "request rejected");
-            }
-            if let AppError::GitRejected(rejection) = self {
-                if rejection.kind == GitFailureKind::CommandFailed {
-                    diagnostic(DiagnosticCategory::ServiceGit, self.origin_frames());
-                }
-            }
-            return;
+    /// Server errors are logged and reported (to `capture`); client errors
+    /// whose public message hides a detail (constraint text, git output) are
+    /// still logged.
+    fn report(
+        &self,
+        status: StatusCode,
+        code: &'static str,
+        capture: impl FnOnce(DiagnosticReport),
+    ) {
+        if status.is_server_error() {
+            tracing::error!(code = code, error = %self, "request failed");
+        } else if matches!(
+            self,
+            AppError::ConstraintViolation(_) | AppError::GitRejected(_)
+        ) {
+            tracing::warn!(code = code, error = %self, "request rejected");
         }
-        tracing::error!(code = code, error = %self, "request failed");
-        // Only curated application failures; never forward Display, trace fields or provider text.
-        let category = match self {
+        if let Some(report) = self.diagnostic_report(status) {
+            capture(report);
+        }
+    }
+
+    /// What telemetry receives for this failure: its category, origin frame
+    /// and, for a git command, its curated subcommand. Nothing else.
+    fn diagnostic_report(&self, status: StatusCode) -> Option<DiagnosticReport> {
+        Some(DiagnosticReport {
+            category: self.diagnostic_category(status)?,
+            frames: self.origin_frames(),
+            build_id: None,
+            git_subcommand: self.git_subcommand(),
+        })
+    }
+
+    /// Only curated application failures; never forward Display, trace fields
+    /// or provider text. An unclassified git refusal is reported too: it may
+    /// be plumbing that failed rather than git declining the user's request.
+    fn diagnostic_category(&self, status: StatusCode) -> Option<DiagnosticCategory> {
+        match self {
+            AppError::GitRejected(rejection) => (rejection.kind == GitFailureKind::CommandFailed)
+                .then_some(DiagnosticCategory::ServiceGit),
+            _ if !status.is_server_error() => None,
             AppError::DatabaseError(_) | AppError::DatabaseBusy(_) => {
-                DiagnosticCategory::ServiceDatabase
+                Some(DiagnosticCategory::ServiceDatabase)
             }
-            AppError::Internal(_) => DiagnosticCategory::ServiceInternal,
-            AppError::GitCommandError(_) => DiagnosticCategory::ServiceGit,
-            _ => return,
-        };
-        diagnostic(category, self.origin_frames());
+            AppError::Internal(_) => Some(DiagnosticCategory::ServiceInternal),
+            AppError::GitCommandError(_) => Some(DiagnosticCategory::ServiceGit),
+            _ => None,
+        }
     }
 
     /// The construction site of a failure that telemetry reports.
@@ -263,15 +303,33 @@ impl AppError {
         match self {
             AppError::DatabaseError(detail)
             | AppError::DatabaseBusy(detail)
-            | AppError::Internal(detail)
-            | AppError::GitCommandError(detail) => Some(detail.origin()),
+            | AppError::Internal(detail) => Some(detail.origin()),
+            AppError::GitCommandError(detail) => Some(detail.origin()),
             AppError::GitRejected(rejection) => Some(rejection.origin),
             _ => None,
         }
     }
 
-    fn origin_frames(&self) -> Vec<crate::domain::telemetry::models::DiagnosticFrame> {
+    fn origin_frames(&self) -> Vec<DiagnosticFrame> {
         self.origin().and_then(Origin::frame).into_iter().collect()
+    }
+
+    /// The curated subcommand of the git command a failure came from.
+    fn git_subcommand(&self) -> Option<GitSubcommand> {
+        match self {
+            AppError::GitCommandError(detail) => detail.subcommand(),
+            AppError::GitRejected(rejection) => rejection.subcommand,
+            _ => None,
+        }
+    }
+
+    /// The source file, line and git subcommand telemetry would receive for
+    /// this failure, whether or not its kind is reported.
+    #[cfg(test)]
+    pub(crate) fn reported_site(&self) -> Option<(String, u32, Option<&'static str>)> {
+        let [frame] = self.origin_frames().try_into().ok()?;
+        let subcommand = self.git_subcommand().map(GitSubcommand::as_str);
+        Some((frame.filename, frame.lineno, subcommand))
     }
 
     fn public_message(&self, status: StatusCode) -> String {
@@ -358,13 +416,124 @@ mod tests {
 
     #[tokio::test]
     async fn unclassified_git_refusal_is_still_user_facing() {
-        let message = "git status failed: fatal: not a git repository";
+        let message = "git status failed: fatal: index file corrupt";
         let (status, body) = response_parts(AppError::git_rejected(message)).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             body,
             serde_json::json!({ "error": message, "code": "GIT_COMMAND_FAILED" })
         );
+    }
+
+    #[tokio::test]
+    async fn a_missing_or_unsafe_repository_has_its_own_code() {
+        for (message, code) in [
+            (
+                "git status failed: fatal: not a git repository (or any of the parent directories): .git",
+                "GIT_NOT_A_REPOSITORY",
+            ),
+            (
+                "git status failed: fatal: detected dubious ownership in repository at '<path>'",
+                "GIT_UNSAFE_REPOSITORY",
+            ),
+        ] {
+            let (status, body) = response_parts(AppError::git_rejected(message)).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(body, serde_json::json!({ "error": message, "code": code }));
+        }
+    }
+
+    /// Only an unclassified refusal (and every server failure) reaches
+    /// telemetry; a refusal git explained to the user does not.
+    #[test]
+    fn only_unclassified_git_refusals_and_git_breakage_are_reported() {
+        let reported = |error: AppError| {
+            let (status, _) = error.status_and_code();
+            error
+                .diagnostic_report(status)
+                .map(|report| report.category)
+        };
+        for message in [
+            "fatal: not a git repository (or any of the parent directories): .git",
+            "fatal: detected dubious ownership in repository at '<path>'",
+            "error: pathspec 'nope' did not match any file(s) known to git",
+        ] {
+            assert!(
+                reported(AppError::git_rejected(message)).is_none(),
+                "{message}"
+            );
+        }
+        for error in [
+            AppError::git_rejected("fatal: index file corrupt"),
+            AppError::git_command("Failed to spawn git: ENOENT"),
+        ] {
+            assert!(matches!(
+                reported(error),
+                Some(DiagnosticCategory::ServiceGit)
+            ));
+        }
+        assert!(matches!(
+            reported(AppError::internal("boom")),
+            Some(DiagnosticCategory::ServiceInternal)
+        ));
+        assert!(reported(AppError::NotFound("missing".into())).is_none());
+    }
+
+    /// The report sent for a git failure carries its origin frame and curated
+    /// subcommand, and nothing else.
+    #[test]
+    fn a_git_failure_reports_its_origin_and_curated_subcommand() {
+        let (origin, line) = (Origin::here(), line!());
+        let args = ["--no-optional-locks", "status", "/Users/someone/repo"];
+        let subcommand = Some(GitSubcommand::of(&args));
+        let rejected = AppError::git_rejected_at(origin, subcommand, "fatal: index file corrupt");
+        let broken = AppError::git_command_at(origin, subcommand, "Failed to spawn git");
+        for error in [&rejected, &broken] {
+            let (status, _) = error.status_and_code();
+            let report = error.diagnostic_report(status).expect("reported");
+            assert!(matches!(report.category, DiagnosticCategory::ServiceGit));
+            assert_eq!(
+                report.git_subcommand.map(GitSubcommand::as_str),
+                Some("status")
+            );
+            let [frame] = report.frames.try_into().expect("one source frame");
+            assert_eq!(
+                (frame.filename.as_str(), frame.lineno),
+                ("src/error.rs", line)
+            );
+            assert!(report.build_id.is_none());
+        }
+        assert_eq!(
+            format!("{broken:?}"),
+            "GitCommandError(\"Failed to spawn git\")"
+        );
+        assert!(AppError::git_rejected("fatal: boom")
+            .git_subcommand()
+            .is_none());
+        assert!(AppError::git_command("boom").git_subcommand().is_none());
+    }
+
+    /// The report reaches telemetry whole, curated subcommand included.
+    #[test]
+    fn report_hands_telemetry_the_whole_curated_report() {
+        let subcommand = Some(GitSubcommand::of(&["status"]));
+        let error =
+            AppError::git_rejected_at(Origin::here(), subcommand, "fatal: index file corrupt");
+        let (status, code) = error.status_and_code();
+        let mut sent = None;
+        error.report(status, code, |report| sent = Some(report));
+        let sent = sent.expect("an unclassified refusal is reported");
+        assert!(matches!(sent.category, DiagnosticCategory::ServiceGit));
+        assert_eq!(sent.git_subcommand, subcommand);
+        assert_eq!(sent.frames.len(), 1);
+
+        let refusal = AppError::git_rejected(
+            "fatal: not a git repository (or any of the parent directories): .git",
+        );
+        let (status, code) = refusal.status_and_code();
+        refusal.report(status, code, |_| {
+            panic!("a classified refusal is not reported")
+        });
     }
 
     #[tokio::test]
@@ -422,8 +591,8 @@ mod tests {
     }
 
     fn origin_line(error: &AppError) -> (String, u32) {
-        let [frame] = error.origin_frames().try_into().expect("one source frame");
-        (frame.filename, frame.lineno)
+        let (filename, lineno, _) = error.reported_site().expect("one source frame");
+        (filename, lineno)
     }
 
     #[test]
