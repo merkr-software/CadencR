@@ -226,15 +226,16 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         _cwd: Option<&Path>,
         profile: Option<&str>,
     ) -> Result<ProviderCatalogEntry, RuntimeError> {
+        // A missing CLI must not hide invalid settings and trigger provider fallback.
+        // `profile` lets the prompt-area selector preview a non-active profile's
+        // models (Bedrock/Vertex model ids differ from Anthropic).
+        let (_, profile_env) =
+            super::profiles::resolve_profile_env_by_name(profile).map_err(RuntimeError::Profile)?;
         if let Err(error @ claude_agent_sdk_rs::SdkError::CliNotFound { .. }) =
             claude_agent_sdk_rs::transport::find_cli(None).await
         {
             return Ok(unavailable_catalog(error.to_string()));
         }
-        // `profile` lets the prompt-area selector preview a non-active profile's
-        // models (Bedrock/Vertex model ids differ from Anthropic).
-        let (_, profile_env) =
-            super::profiles::resolve_profile_env_by_name(profile).map_err(RuntimeError::Profile)?;
         let models = self.load_models_with_env(profile_env.clone()).await;
         if let Some(message) = self.model_probe_failure_message(profile_env.as_ref()).await {
             return Ok(unavailable_catalog(message));

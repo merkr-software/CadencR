@@ -49,12 +49,24 @@ exit 0
 /// Write an executable shell script named `name` into `dir`.
 pub fn write_script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
-    std::fs::write(&path, body).expect("write test script");
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-            .expect("mark test script executable");
+        // Create the executable in a separate process. On Linux, a concurrent
+        // fork from this test process could inherit a writable fd before
+        // close-on-exec, and temporarily cause ETXTBSY when launching the script.
+        let status = std::process::Command::new("/bin/sh")
+            .args([
+                "-c",
+                "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"",
+                "write-script",
+                body,
+            ])
+            .arg(&path)
+            .status()
+            .expect("start test script writer");
+        assert!(status.success(), "write executable test script: {status}");
     }
+    #[cfg(not(unix))]
+    std::fs::write(&path, body).expect("write test script");
     path
 }
