@@ -6,7 +6,12 @@ import {
   resolveEditorId,
   resolveEditorTarget,
 } from "@/lib/editors/editor-registry";
-import { useEditorNavigationStore } from "@/lib/editors/editor-navigation-store";
+import {
+  resolveEditorNavigationTarget,
+  useEditorNavigationStore,
+} from "@/lib/editors/editor-navigation-store";
+import { hasUnsavedEditorWork } from "@/stores/editor-helpers";
+import { useEditorStore } from "@/stores/editor-store";
 import { useIsMobile } from "./useIsMobile";
 import { usePluginTabFeatureProjects } from "@/lib/plugin-tabs/feature-projects";
 
@@ -35,6 +40,9 @@ export function useEditorBackend(featureId: number, projectId?: number) {
     },
   );
   const fallback = useEditorNavigationStore((state) => state.fallbacks[featureId]);
+  const hasUnsavedWork = useEditorStore(
+    (state) => id !== "codemirror" && hasUnsavedEditorWork(state.features[featureId]),
+  );
   return useMemo(() => {
     const loading =
       setting.isLoading ||
@@ -66,15 +74,14 @@ export function useEditorBackend(featureId: number, projectId?: number) {
         id,
         reason: "The editor context could not be loaded. Showing CodeMirror.",
       };
-    if (fallback?.backendId === id)
-      return { kind: "codemirror" as const, id, reason: fallback.reason };
-    return target;
+    return resolveEditorNavigationTarget(target, fallback, hasUnsavedWork);
   }, [
     desktop,
     effectiveProjectId,
     feature.isError,
     feature.isLoading,
     fallback,
+    hasUnsavedWork,
     id,
     mobile,
     plugins.data,

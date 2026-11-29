@@ -8340,7 +8340,8 @@
         "openEditorFile": {
           "cannotOpen": "Datei kann nicht geöffnet werden",
           "openFailed": "Der gewählte Editor konnte nicht geöffnet werden",
-          "opening": "{{path}} wird geöffnet…"
+          "opening": "{{path}} wird geöffnet…",
+          "unsavedFallback": "Speichern oder schließen Sie Ihre ungespeicherten Dateien, bevor Sie den Editor wechseln."
         },
         "pdfDocumentView": {
           "openFailed": "PDF konnte nicht geöffnet werden",

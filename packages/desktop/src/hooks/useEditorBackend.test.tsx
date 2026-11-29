@@ -1,10 +1,11 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   pluginTabSummary,
   linuxOnlyBackendTab,
 } from "@/components/plugin-tabs/plugin-tab-fixtures";
 import { usePluginTabFeatureProjects } from "@/lib/plugin-tabs/feature-projects";
+import { useEditorStore } from "@/stores/editor-store";
 const mocks = vi.hoisted(() => ({
   plugins: vi.fn(),
   projectId: 3 as number | undefined,
@@ -35,6 +36,7 @@ beforeEach(() => {
   mocks.loading = false;
   mocks.selected = "plugin:example";
   usePluginTabFeatureProjects.setState({ projects: {} });
+  useEditorStore.setState({ features: {} });
   mocks.plugins.mockImplementation((params?: { project_id: number }) => ({
     data: params?.project_id === 3 ? [editor] : [pluginTabSummary({ id: "example" })],
   }));
@@ -59,6 +61,26 @@ describe("project-scoped editor choice", () => {
     mocks.loading = true;
     usePluginTabFeatureProjects.setState({ projects: { 7: 3 } });
     const { result } = renderHook(() => useEditorBackend(7));
+    expect(result.current.kind).toBe("plugin");
+  });
+  it("keeps the same CodeMirror surface when the catalog recovers with unsaved work", () => {
+    mocks.plugins.mockReturnValue({ data: [] });
+    const { result, rerender } = renderHook(() => useEditorBackend(7));
+    expect(result.current.kind).toBe("codemirror");
+    const editorStore = useEditorStore.getState();
+    act(() => {
+      editorStore.initFeature(7);
+      editorStore.openFile(7, "main", "dirty.ts");
+      editorStore.setDirty(7, "main", "dirty.ts", true);
+    });
+    mocks.plugins.mockReturnValue({ data: [editor] });
+    rerender();
+    expect(result.current).toMatchObject({
+      kind: "codemirror",
+      id: "plugin:example",
+      reason: expect.stringContaining("unsaved files"),
+    });
+    act(() => editorStore.setDirty(7, "main", "dirty.ts", false));
     expect(result.current.kind).toBe("plugin");
   });
 });

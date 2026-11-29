@@ -8340,7 +8340,8 @@
         "openEditorFile": {
           "cannotOpen": "Cannot open file",
           "openFailed": "Could not open the selected editor",
-          "opening": "Opening {{path}}…"
+          "opening": "Opening {{path}}…",
+          "unsavedFallback": "Save or close your unsaved files before switching editors."
         },
         "pdfDocumentView": {
           "openFailed": "Could not open PDF",

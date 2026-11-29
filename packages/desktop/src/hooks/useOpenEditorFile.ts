@@ -8,9 +8,11 @@ import { editorNavigation } from "@/lib/editors/editor-runtime";
 import { readEditorTarget } from "@/lib/editors/editor-query";
 import {
   rememberEditorFile,
+  resolveEditorNavigationTarget,
   setEditorFallback,
   useEditorNavigationStore,
 } from "@/lib/editors/editor-navigation-store";
+import { hasUnsavedEditorWork } from "@/stores/editor-helpers";
 import { useEditorStore } from "@/stores/editor-store";
 import { activateBuiltinFeatureTab } from "@/lib/plugin-tabs/builtin-fallback";
 import { useIsMobile } from "./useIsMobile";
@@ -20,6 +22,15 @@ import { requestCodeMirrorFocus } from "@/lib/editors/code-mirror-focus";
 import { EDITOR_BACKEND_KEY, resolveEditorId } from "@/lib/editors/editor-registry";
 import { getGetWorkspaceSettingQueryKey, type SettingValueResponse } from "@/api/generated";
 import { useFeatureLayoutContext } from "@/components/feature-layout/FeatureLayoutContext";
+import {
+  useWorkspaceActivity,
+  type WorkspaceActivity,
+} from "@/components/workspace-pool/workspace-activity";
+import {
+  getFocusedTab,
+  selectFeatureLayout,
+  useFeatureLayoutStore,
+} from "@/stores/feature-layout-store";
 
 export type OpenEditorFile = (
   path: string,
@@ -30,12 +41,38 @@ export type OpenEditorFile = (
 interface NavigationOptions {
   paneId?: string;
   reveal?: () => void;
+  layoutFeatureId?: number;
+}
+
+/** Leaving the editor cancels the request's claim to focus, even if the user returns. */
+function trackEditorFocus(layoutFeatureId: number, activity: WorkspaceActivity) {
+  const selectLayout = selectFeatureLayout(layoutFeatureId);
+  const editorFocused = (state: ReturnType<typeof useFeatureLayoutStore.getState>): boolean =>
+    getFocusedTab(selectLayout(state)) === "editor";
+  let allowed = activity.isActive();
+  const stopLayout = useFeatureLayoutStore.subscribe((state, previous) => {
+    if (!allowed || selectLayout(state) === selectLayout(previous)) return;
+    if (editorFocused(previous) && !editorFocused(state)) allowed = false;
+  });
+  const stopActivity = activity.subscribe(() => {
+    if (!activity.isActive()) allowed = false;
+  });
+  return {
+    canReveal: () => allowed && activity.isActive(),
+    canFocus: () =>
+      allowed && activity.isActive() && editorFocused(useFeatureLayoutStore.getState()),
+    stop: () => {
+      stopLayout();
+      stopActivity();
+    },
+  };
 }
 
 /** All user file navigation enters here; Preview keeps its separate action. */
 export function useEditorFileNavigator() {
   const queryClient = useQueryClient();
   const mobile = useIsMobile();
+  const activity = useWorkspaceActivity();
   const { value: maxTabsValue } = useSetting("editor_max_tabs");
   return useCallback(
     (featureId: number, params: EditorOpenFileParams, options: NavigationOptions = {}) => {
@@ -43,7 +80,9 @@ export function useEditorFileNavigator() {
       const pending = toast.loading(
         translateUi("workspace.editor.openEditorFile.opening", "Opening {{path}}…", { path }),
       );
-      const show = options.reveal ?? (() => activateBuiltinFeatureTab(featureId, "editor"));
+      const layoutFeatureId = options.layoutFeatureId ?? featureId;
+      const focus = trackEditorFocus(layoutFeatureId, activity);
+      const show = options.reveal ?? (() => activateBuiltinFeatureTab(layoutFeatureId, "editor"));
       const fallback = (file: EditorOpenFileParams): void => {
         const editor = useEditorStore.getState();
         editor.initFeature(featureId);
@@ -58,7 +97,7 @@ export function useEditorFileNavigator() {
           file.line,
           file.column,
         );
-        requestCodeMirrorFocus(featureId);
+        requestCodeMirrorFocus(featureId, focus.canFocus);
       };
       const cachedBackend = queryClient.getQueryData<SettingValueResponse>(
         getGetWorkspaceSettingQueryKey(EDITOR_BACKEND_KEY),
@@ -82,13 +121,18 @@ export function useEditorFileNavigator() {
               );
               targetId = target.id;
               const previous = useEditorNavigationStore.getState().fallbacks[featureId];
-              return previous?.backendId === target.id
-                ? { kind: "codemirror", id: target.id, reason: previous.reason }
-                : target;
+              return resolveEditorNavigationTarget(
+                target,
+                previous,
+                hasUnsavedEditorWork(useEditorStore.getState().features[featureId]),
+              );
             },
             params,
-            reveal: show,
+            reveal: () => {
+              if (focus.canReveal()) show();
+            },
             fallback,
+            canFocus: focus.canFocus,
             isCurrent: () => {
               const backend = queryClient.getQueryData<SettingValueResponse>(
                 getGetWorkspaceSettingQueryKey(EDITOR_BACKEND_KEY),
@@ -109,11 +153,12 @@ export function useEditorFileNavigator() {
             ),
           );
         } finally {
+          focus.stop();
           toast.dismiss(pending);
         }
       })();
     },
-    [maxTabsValue, mobile, queryClient],
+    [activity, maxTabsValue, mobile, queryClient],
   );
 }
 
@@ -125,14 +170,7 @@ export function useOpenEditorFile(
   const layoutFeatureId = useFeatureLayoutContext()?.featureId ?? featureId;
   return useCallback(
     (path, line, column, reveal) =>
-      navigate(
-        featureId,
-        { path, line, column },
-        {
-          paneId,
-          reveal: reveal ?? (() => activateBuiltinFeatureTab(layoutFeatureId, "editor")),
-        },
-      ),
+      navigate(featureId, { path, line, column }, { paneId, layoutFeatureId, reveal }),
     [featureId, layoutFeatureId, navigate, paneId],
   );
 }

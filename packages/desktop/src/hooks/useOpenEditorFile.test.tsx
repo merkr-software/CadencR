@@ -12,6 +12,13 @@ import {
 } from "@/lib/plugin-tabs/builtin-fallback";
 import { useEditorNavigationStore } from "@/lib/editors/editor-navigation-store";
 import { useEditorStore } from "@/stores/editor-store";
+import {
+  activateFeatureTab,
+  getFocusedTab,
+  isTabVisible,
+  selectFeatureLayout,
+  useFeatureLayoutStore,
+} from "@/stores/feature-layout-store";
 import { createTestQueryClient } from "@/test-utils";
 
 const mocks = vi.hoisted(() => ({
@@ -56,6 +63,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.maxTabs = "10";
   useEditorStore.setState({ features: {} });
+  useFeatureLayoutStore.setState({ features: {} });
   useBuiltinTabFallbacks.setState({ replaced: {}, shown: {} });
   useEditorNavigationStore.setState({ engaged: {}, opened: {}, fallbacks: {} });
 });
@@ -175,6 +183,59 @@ describe("shared file opener", () => {
       pendingGoToColumn: 7,
     });
   });
+  it("still routes file opens to CodeMirror while recovered plugins wait for unsaved work", async () => {
+    const backend = vi.fn().mockResolvedValue({ result: null });
+    releases.push(
+      editorSurfaces.register("7:editor:example", { requestBackend: backend, focus: vi.fn() }),
+    );
+    const editor = useEditorStore.getState();
+    editor.initFeature(7);
+    editor.openFile(7, "main", "dirty.ts");
+    editor.setDirty(7, "main", "dirty.ts", true);
+    const { result } = setup();
+    act(() => result.current("another.ts"));
+    await waitFor(() =>
+      expect(useEditorStore.getState().features[7].panes.main.activeFilePath).toBe("another.ts"),
+    );
+    expect(backend).not.toHaveBeenCalled();
+    expect(useEditorStore.getState().features[7].panes.main.tabs).toEqual(
+      expect.arrayContaining([expect.objectContaining({ filePath: "dirty.ts", isDirty: true })]),
+    );
+    act(() => editor.setDirty(7, "main", "dirty.ts", false));
+    act(() => result.current("plugin.ts"));
+    await waitFor(() =>
+      expect(backend).toHaveBeenCalledExactlyOnceWith("files.open", { path: "plugin.ts" }),
+    );
+  });
+  it.each([false, true])(
+    "opens an acknowledged file without reclaiming focus after leaving the visible editor (returned: %s)",
+    async (returns) => {
+      let acknowledge!: (value: { result: null }) => void;
+      const backend = vi.fn(
+        () =>
+          new Promise<{ result: null }>((resolve) => {
+            acknowledge = resolve;
+          }),
+      );
+      const focus = vi.fn();
+      releases.push(
+        editorSurfaces.register("7:editor:example", { requestBackend: backend, focus }),
+      );
+      useFeatureLayoutStore.getState().splitTabAt(7, "editor", "root", "right");
+      const { result } = setup();
+      act(() => result.current("main.ts"));
+      await waitFor(() => expect(backend).toHaveBeenCalledOnce());
+      act(() => activateFeatureTab(7, "agent"));
+      const layout = () => selectFeatureLayout(7)(useFeatureLayoutStore.getState());
+      expect(isTabVisible(layout(), "editor")).toBe(true);
+      expect(getFocusedTab(layout())).toBe("agent");
+      if (returns) act(() => activateFeatureTab(7, "editor"));
+      await act(async () => acknowledge({ result: null }));
+      expect(focus).not.toHaveBeenCalled();
+      expect(useEditorNavigationStore.getState().opened[7]?.params.path).toBe("main.ts");
+      expect(getFocusedTab(layout())).toBe(returns ? "editor" : "agent");
+    },
+  );
   it("opens a visible CodeMirror fallback on a backend refusal, without automatic replay", async () => {
     const backend = vi.fn().mockResolvedValue({ error: { code: "REFUSED", message: "Denied" } });
     releases.push(

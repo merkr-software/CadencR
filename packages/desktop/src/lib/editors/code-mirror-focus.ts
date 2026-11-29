@@ -7,6 +7,8 @@ export function registerCodeMirrorFocus(featureId: number, focus: () => void): (
   };
 }
 
-export function requestCodeMirrorFocus(featureId: number): void {
-  requestAnimationFrame(() => editors.get(featureId)?.());
+export function requestCodeMirrorFocus(featureId: number, canFocus: () => boolean): void {
+  requestAnimationFrame(() => {
+    if (canFocus()) editors.get(featureId)?.();
+  });
 }

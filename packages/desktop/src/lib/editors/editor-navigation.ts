@@ -36,6 +36,7 @@ export interface EditorNavigationRequest {
   failed?: (reason: string) => void;
   timeoutMs?: number;
   isCurrent?: () => boolean;
+  canFocus?: () => boolean;
 }
 
 /** Each conversation owns its ordering; requests with effects are never replayed. */
@@ -75,6 +76,7 @@ export class EditorNavigationController {
     this.latest.set(request.featureId, token);
     const current = (): boolean =>
       this.latest.get(request.featureId) === token && (request.isCurrent?.() ?? true);
+    const canFocus = (): boolean => current() && (request.canFocus?.() ?? true);
     let params: EditorOpenFileParams | undefined;
     try {
       params = paramsSchema.parse(request.params);
@@ -87,7 +89,7 @@ export class EditorNavigationController {
         await this.deps.builtin.open(request.featureId, params, request.reveal, current);
         if (!current()) return;
         request.opened(params);
-        await this.deps.builtin.focus(request.featureId, current);
+        if (canFocus()) await this.deps.builtin.focus(request.featureId, canFocus);
       } else if (target.kind === "plugin") {
         request.reveal();
         const instanceId = pluginEditorInstanceId(request.featureId, target.plugin.id);
@@ -99,7 +101,7 @@ export class EditorNavigationController {
         if (response.error) throw new Error(response.error.message);
         if (!current() || !this.deps.surfaces.isCurrent(instanceId, controls)) return;
         request.opened(params);
-        await controls.focus();
+        if (canFocus()) await controls.focus();
       } else {
         throw new Error("The editor settings have not finished loading.");
       }

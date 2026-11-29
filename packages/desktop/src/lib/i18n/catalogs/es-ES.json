@@ -8507,7 +8507,8 @@
         "openEditorFile": {
           "cannotOpen": "No se puede abrir el archivo",
           "openFailed": "No se pudo abrir el editor seleccionado",
-          "opening": "Abriendo {{path}}…"
+          "opening": "Abriendo {{path}}…",
+          "unsavedFallback": "Guarda o cierra los archivos sin guardar antes de cambiar de editor."
         },
         "pdfDocumentView": {
           "openFailed": "No se ha podido abrir el PDF",

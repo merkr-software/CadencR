@@ -8507,7 +8507,8 @@
         "openEditorFile": {
           "cannotOpen": "Impossible d'ouvrir le fichier",
           "openFailed": "Impossible d’ouvrir l’éditeur sélectionné",
-          "opening": "Ouverture de {{path}}…"
+          "opening": "Ouverture de {{path}}…",
+          "unsavedFallback": "Enregistrez ou fermez vos fichiers non enregistrés avant de changer d’éditeur."
         },
         "pdfDocumentView": {
           "openFailed": "Impossible d'ouvrir le PDF",

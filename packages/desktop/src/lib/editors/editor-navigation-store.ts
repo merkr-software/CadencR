@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import type { EditorOpenFileParams } from "@cadencr/tab-sdk/protocol";
+import { translateUi } from "@/lib/i18n/ui";
+import type { EditorTarget } from "./editor-registry";
 
 interface OpenedEditorFile {
   backendId: string;
@@ -21,6 +23,25 @@ export const useEditorNavigationStore = create<EditorNavigationState>(() => ({
   opened: {},
   fallbacks: {},
 }));
+
+/** Keep rendering and file opens on CodeMirror while it holds unsaved work. */
+export function resolveEditorNavigationTarget(
+  target: EditorTarget,
+  fallback: EditorFallback | undefined,
+  hasUnsavedWork: boolean,
+): EditorTarget {
+  if (fallback?.backendId === target.id)
+    return { kind: "codemirror", id: target.id, reason: fallback.reason };
+  if (target.kind === "codemirror" || !hasUnsavedWork) return target;
+  return {
+    kind: "codemirror",
+    id: target.id,
+    reason: translateUi(
+      "workspace.editor.openEditorFile.unsavedFallback",
+      "Save or close your unsaved files before switching editors.",
+    ),
+  };
+}
 
 export function rememberEditorSurface(featureId: number, backendId: string): void {
   if (useEditorNavigationStore.getState().engaged[featureId] === backendId) return;
