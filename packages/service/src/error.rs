@@ -2,13 +2,16 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
-use crate::domain::telemetry::models::{DiagnosticCategory, DiagnosticFrame, DiagnosticReport};
+use crate::domain::telemetry::models::{
+    DiagnosticCategory, DiagnosticFrame, DiagnosticReport, DiagnosticTag,
+};
 use crate::domain::telemetry::GitSubcommand;
 
 mod database;
 mod git;
 mod origin;
 
+pub use database::{DatabaseDetail, DatabaseFailure};
 pub use git::{GitCommandErrorDetail, GitFailureKind, GitRejection};
 pub use origin::{Detail, Origin};
 
@@ -25,10 +28,10 @@ pub struct ErrorResponse {
 #[derive(Debug, Clone)]
 pub enum AppError {
     /// Unexpected database failure — a masked 500.
-    DatabaseError(Detail),
+    DatabaseError(DatabaseDetail),
     /// 503 — SQLite busy/locked or the pool timed out; retryable. The driver
     /// detail is logged, never returned.
-    DatabaseBusy(Detail),
+    DatabaseBusy(DatabaseDetail),
     /// 409 — a uniqueness or foreign-key constraint rejected the write. The
     /// driver detail (SQL names) is logged, never returned.
     ConstraintViolation(String),
@@ -148,12 +151,12 @@ impl AppError {
 
     #[track_caller]
     pub fn database(message: impl Into<String>) -> Self {
-        Self::DatabaseError(Detail::new(message))
+        Self::DatabaseError(DatabaseDetail::new(message))
     }
 
     #[track_caller]
     pub fn database_busy(message: impl Into<String>) -> Self {
-        Self::DatabaseBusy(Detail::new(message))
+        Self::DatabaseBusy(DatabaseDetail::new(message))
     }
 
     #[track_caller]
@@ -271,13 +274,13 @@ impl AppError {
     }
 
     /// What telemetry receives for this failure: its category, origin frame
-    /// and, for a git command, its curated subcommand. Nothing else.
+    /// and curated tag. Nothing else.
     fn diagnostic_report(&self, status: StatusCode) -> Option<DiagnosticReport> {
         Some(DiagnosticReport {
             category: self.diagnostic_category(status)?,
             frames: self.origin_frames(),
             build_id: None,
-            git_subcommand: self.git_subcommand(),
+            tag: self.diagnostic_tag(),
         })
     }
 
@@ -289,9 +292,8 @@ impl AppError {
             AppError::GitRejected(rejection) => (rejection.kind == GitFailureKind::CommandFailed)
                 .then_some(DiagnosticCategory::ServiceGit),
             _ if !status.is_server_error() => None,
-            AppError::DatabaseError(_) | AppError::DatabaseBusy(_) => {
-                Some(DiagnosticCategory::ServiceDatabase)
-            }
+            AppError::DatabaseError(_) => Some(DiagnosticCategory::ServiceDatabase),
+            AppError::DatabaseBusy(_) => Some(DiagnosticCategory::ServiceDatabaseBusy),
             AppError::Internal(_) => Some(DiagnosticCategory::ServiceInternal),
             AppError::GitCommandError(_) => Some(DiagnosticCategory::ServiceGit),
             _ => None,
@@ -301,9 +303,10 @@ impl AppError {
     /// The construction site of a failure that telemetry reports.
     fn origin(&self) -> Option<Origin> {
         match self {
-            AppError::DatabaseError(detail)
-            | AppError::DatabaseBusy(detail)
-            | AppError::Internal(detail) => Some(detail.origin()),
+            AppError::DatabaseError(detail) | AppError::DatabaseBusy(detail) => {
+                Some(detail.origin())
+            }
+            AppError::Internal(detail) => Some(detail.origin()),
             AppError::GitCommandError(detail) => Some(detail.origin()),
             AppError::GitRejected(rejection) => Some(rejection.origin),
             _ => None,
@@ -314,22 +317,30 @@ impl AppError {
         self.origin().and_then(Origin::frame).into_iter().collect()
     }
 
-    /// The curated subcommand of the git command a failure came from.
-    fn git_subcommand(&self) -> Option<GitSubcommand> {
+    /// The curated tag of a failure: the subcommand of the git command it
+    /// came from, or the kind of database failure.
+    fn diagnostic_tag(&self) -> Option<DiagnosticTag> {
         match self {
-            AppError::GitCommandError(detail) => detail.subcommand(),
-            AppError::GitRejected(rejection) => rejection.subcommand,
+            AppError::DatabaseError(detail) | AppError::DatabaseBusy(detail) => {
+                Some(DiagnosticTag::DatabaseFailure(detail.failure()))
+            }
+            AppError::GitCommandError(detail) => {
+                detail.subcommand().map(DiagnosticTag::GitSubcommand)
+            }
+            AppError::GitRejected(rejection) => {
+                rejection.subcommand.map(DiagnosticTag::GitSubcommand)
+            }
             _ => None,
         }
     }
 
-    /// The source file, line and git subcommand telemetry would receive for
-    /// this failure, whether or not its kind is reported.
+    /// The source file, line and curated tag value telemetry would receive
+    /// for this failure, whether or not its kind is reported.
     #[cfg(test)]
     pub(crate) fn reported_site(&self) -> Option<(String, u32, Option<&'static str>)> {
         let [frame] = self.origin_frames().try_into().ok()?;
-        let subcommand = self.git_subcommand().map(GitSubcommand::as_str);
-        Some((frame.filename, frame.lineno, subcommand))
+        let tag = self.diagnostic_tag().map(DiagnosticTag::value);
+        Some((frame.filename, frame.lineno, tag))
     }
 
     fn public_message(&self, status: StatusCode) -> String {
@@ -493,8 +504,8 @@ mod tests {
             let report = error.diagnostic_report(status).expect("reported");
             assert!(matches!(report.category, DiagnosticCategory::ServiceGit));
             assert_eq!(
-                report.git_subcommand.map(GitSubcommand::as_str),
-                Some("status")
+                report.tag.map(|tag| (tag.name(), tag.value())),
+                Some(("git_subcommand", "status"))
             );
             let [frame] = report.frames.try_into().expect("one source frame");
             assert_eq!(
@@ -508,9 +519,9 @@ mod tests {
             "GitCommandError(\"Failed to spawn git\")"
         );
         assert!(AppError::git_rejected("fatal: boom")
-            .git_subcommand()
+            .diagnostic_tag()
             .is_none());
-        assert!(AppError::git_command("boom").git_subcommand().is_none());
+        assert!(AppError::git_command("boom").diagnostic_tag().is_none());
     }
 
     /// The report reaches telemetry whole, curated subcommand included.
@@ -524,7 +535,7 @@ mod tests {
         error.report(status, code, |report| sent = Some(report));
         let sent = sent.expect("an unclassified refusal is reported");
         assert!(matches!(sent.category, DiagnosticCategory::ServiceGit));
-        assert_eq!(sent.git_subcommand, subcommand);
+        assert_eq!(sent.tag, subcommand.map(DiagnosticTag::GitSubcommand));
         assert_eq!(sent.frames.len(), 1);
 
         let refusal = AppError::git_rejected(
@@ -534,6 +545,71 @@ mod tests {
         refusal.report(status, code, |_| {
             panic!("a classified refusal is not reported")
         });
+    }
+
+    /// A busy database reports under its own category; both database
+    /// categories carry the curated failure kind, never the driver text.
+    #[test]
+    fn database_failures_report_their_category_and_curated_failure() {
+        let secret = "SELECT secret FROM private_table WHERE path = '/Users/private'";
+        let cases = [
+            (
+                AppError::from(sqlx::Error::PoolTimedOut),
+                DiagnosticCategory::ServiceDatabaseBusy,
+                "pool_timed_out",
+            ),
+            (
+                AppError::from(sqlx::Error::RowNotFound),
+                DiagnosticCategory::ServiceDatabase,
+                "row_not_found",
+            ),
+            (
+                AppError::from(sqlx::Error::Protocol(secret.into())),
+                DiagnosticCategory::ServiceDatabase,
+                "protocol",
+            ),
+            (
+                AppError::database(secret),
+                DiagnosticCategory::ServiceDatabase,
+                "app",
+            ),
+            (
+                AppError::database_busy(secret),
+                DiagnosticCategory::ServiceDatabaseBusy,
+                "app",
+            ),
+        ];
+        for (error, category, failure) in cases {
+            let (status, code) = error.status_and_code();
+            let mut sent = None;
+            error.report(status, code, |report| sent = Some(report));
+            let sent = sent.unwrap_or_else(|| panic!("{error:?} is reported"));
+            assert_eq!(sent.category, category, "{error:?}");
+            assert_eq!(
+                sent.tag.map(|tag| (tag.name(), tag.value())),
+                Some(("database_failure", failure)),
+                "{error:?}"
+            );
+            let [frame] = sent.frames.try_into().expect("one source frame");
+            assert_eq!(frame.filename, "src/error.rs");
+            assert!(sent.build_id.is_none());
+        }
+    }
+
+    /// A constraint the user's write hit is theirs to resolve: not reported.
+    #[tokio::test]
+    async fn a_constraint_violation_is_not_reported() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE t (name TEXT UNIQUE)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let insert = "INSERT INTO t (name) VALUES ('dup')";
+        sqlx::query(insert).execute(&pool).await.unwrap();
+        let error = AppError::from(sqlx::query(insert).execute(&pool).await.unwrap_err());
+        let (status, code) = error.status_and_code();
+        error.report(status, code, |_| panic!("a conflict is not reported"));
+        assert!(error.diagnostic_tag().is_none());
     }
 
     #[tokio::test]
@@ -615,14 +691,17 @@ mod tests {
 
     #[test]
     fn a_converted_database_error_records_the_question_mark() {
-        fn query() -> Result<(), AppError> {
-            Err(sqlx::Error::RowNotFound)?;
+        fn query(error: sqlx::Error) -> Result<(), AppError> {
+            Err(error)?;
             Ok(())
         }
         let line = line!() - 3;
-        let error = query().unwrap_err();
+        let error = query(sqlx::Error::RowNotFound).unwrap_err();
         assert!(matches!(error, AppError::DatabaseError(_)), "{error:?}");
         assert_eq!(origin_line(&error), ("src/error.rs".into(), line));
+        let busy = query(sqlx::Error::PoolTimedOut).unwrap_err();
+        assert!(matches!(busy, AppError::DatabaseBusy(_)), "{busy:?}");
+        assert_eq!(origin_line(&busy), ("src/error.rs".into(), line));
     }
 
     #[tokio::test]

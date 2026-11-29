@@ -2065,6 +2065,7 @@ export const DiagnosticCategory = {
   service_process_exit: "service_process_exit",
   service_internal: "service_internal",
   service_database: "service_database",
+  service_database_busy: "service_database_busy",
   service_git: "service_git",
   service_panic: "service_panic",
 } as const;

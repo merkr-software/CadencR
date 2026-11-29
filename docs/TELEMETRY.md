@@ -32,7 +32,7 @@ invalid configuration means no delivery for that category, even when enabled.
 
 | Category         | Destination | Allowlisted data                                                                                                                                                                                          |
 | ---------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Diagnostics      | Sentry      | Fixed failure category, timestamp and event ID, random installation ID, release, OS family, architecture, process, schema version; optional packaged app frame filename/line/column, CadencR service source line, renderer build ID, and for a `service_git` failure of one of the service's captured Git runners, the Git subcommand name from a fixed allowlist (`other` for an unlisted one) |
+| Diagnostics      | Sentry      | Fixed failure category, timestamp and event ID, random installation ID, release, OS family, architecture, process, schema version; optional packaged app frame filename/line/column, CadencR service source line, renderer build ID; for a `service_git` failure of one of the service's captured Git runners, the Git subcommand name from a fixed allowlist (`other` for an unlisted one); for a `service_database` or `service_database_busy` failure, the kind of database failure from a fixed list |
 | Usage analytics  | PostHog     | Fixed event name, timestamp, random installation ID, release, OS family, architecture, process and schema version; `turn_completed` also has fixed outcome, provider, actor and duration bucket values    |
 | Monthly audience | PostHog     | One `active_installation_monthly` event per UTC calendar month and installation, with a fresh event-only distinct ID and privacy controls; no persistent installation ID or other app metadata            |
 
@@ -108,7 +108,8 @@ activity, model choice, tokens, cost, prompts or individual feature clicks.
 - Electron: `electron_main` and `renderer_process_exit`. The accepted
   `electron_preload` and `service_process_exit` categories have no capture hooks
   in this MVP.
-- Service: `service_internal`, `service_database`, `service_git`, `service_panic`.
+- Service: `service_internal`, `service_database`, `service_database_busy`,
+  `service_git`, `service_panic`.
 
 `service_git` covers Git that could not run or produced unexpected output
 (`GIT_COMMAND_ERROR`) and refusals Git did not explain with a stable code
@@ -122,6 +123,28 @@ service (`status`, `diff`, `rev-parse`, `worktree`…), `other` for anything els
 path, branch name or Git output is sent. Failures built directly with
 `AppError::git_command` or `AppError::git_rejected`, and the refusal of a
 linked checkout whose marker is gone, carry no such tag.
+
+`service_database_busy` covers a database that stayed busy or locked, or a
+connection pool that timed out: the retryable `DATABASE_BUSY` (503).
+`service_database` covers every other unexpected database failure
+(`DATABASE_ERROR`). A uniqueness or foreign-key rejection is the user's data
+conflict (`CONSTRAINT_VIOLATION`) and is not sent. Both categories carry a
+`database_failure` tag whose value comes from fixed lists in the service
+(`src/error/database/failure.rs`):
+
+- for an error SQLite returned, the name of its primary result code
+  (`SQLITE_BUSY`, `SQLITE_LOCKED`, `SQLITE_IOERR`, `SQLITE_CORRUPT`,
+  `SQLITE_FULL`, `SQLITE_READONLY`, `SQLITE_CONSTRAINT`…); an extended code
+  such as `SQLITE_BUSY_SNAPSHOT` reads as its primary code;
+- for another driver failure, the `sqlx` error kind (`pool_timed_out`,
+  `pool_closed`, `io`, `protocol`, `row_not_found`, `column_not_found`,
+  `column_decode`, `decode`, `worker_crashed`, `migrate`…);
+- `app` for a failure CadencR found itself and described in its own message
+  (an update that matched no row, stored data it could not read);
+- `other` for anything else.
+
+The driver's message, SQL text, table and column names, values and paths are
+never sent.
 
 The category replaces the raw exception message. JavaScript frames retain only
 packaged `assets/<bundle>.js`, `main/index.js` or `preload/index.js` with numeric
@@ -141,7 +164,7 @@ exception monitor; startup and service-down recovery remain local.
 | Renderer `ErrorEvent` without usable stack frames | Its filename, line and column, only when they identify an allowlisted local bundle with valid positive positions. This also covers thrown primitives. |
 | `ResizeObserver loop` notifications (the exact messages listed in [renderer diagnostics](./RENDERER_DIAGNOSTICS.md)) | Not sent. The browser emits them without a location; they stay in local reports only. |
 | Other browser notifications without a location, string promise rejections, process exits | Category only. No synthetic capture-site stack is added. |
-| `service_internal`, `service_database`, `service_git` | One frame: the CadencR source line that built the `AppError`, or the `?` that converted a database error. Constructors such as `AppError::internal` are `#[track_caller]`; no native backtrace or function name. The `shared::git_cli` runners whose failures are reported capture their caller's line before their future starts, so a Git failure reports the line that ran Git; other shared async helpers report their own line. Sentry groups these events by category and source file, so moving lines does not split an issue. |
+| `service_internal`, `service_database`, `service_database_busy`, `service_git` | One frame: the CadencR source line that built the `AppError`, or the `?` that converted a database error. Constructors such as `AppError::internal` are `#[track_caller]`; no native backtrace or function name. The `shared::git_cli` runners whose failures are reported capture their caller's line before their future starts, so a Git failure reports the line that ran Git; other shared async helpers report their own line. Sentry groups these events by category and source file, so moving lines does not split an issue. |
 | `service_panic` | A curated CadencR source location when available, not a native backtrace. |
 
 The renderer fallback never uses the page URL of a rejection or React report as

@@ -101,7 +101,7 @@ pub fn diagnostic(category: DiagnosticCategory, frames: Vec<DiagnosticFrame>) {
         category,
         frames,
         build_id: None,
-        git_subcommand: None,
+        tag: None,
     });
 }
 

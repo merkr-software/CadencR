@@ -67,8 +67,8 @@ pub(super) fn diagnostic(
     }
     let mut tags =
         json!({"process":process,"os":os(),"arch":std::env::consts::ARCH,"schema_version":"1"});
-    if let Some(subcommand) = report.git_subcommand {
-        tags["git_subcommand"] = json!(subcommand.as_str());
+    if let Some(tag) = report.tag {
+        tags[tag.name()] = json!(tag.value());
     }
     let event_id = uuid::Uuid::new_v4().simple().to_string();
     let event = json!({
@@ -126,7 +126,7 @@ mod tests {
         let report = DiagnosticReport {
             category: DiagnosticCategory::ReactBoundary,
             build_id: Some("build".into()),
-            git_subcommand: None,
+            tag: None,
             frames: vec![
                 DiagnosticFrame {
                     filename: "assets/index-abc.js".into(),
@@ -167,7 +167,7 @@ mod tests {
             category: DiagnosticCategory::RendererUnhandledError,
             build_id: None,
             frames: vec![],
-            git_subcommand: None,
+            tag: None,
         };
         let envelope = diagnostic(&report, "id", "cadencr@1");
         let lines: Vec<_> = envelope.lines().collect();
@@ -186,6 +186,8 @@ mod tests {
     fn service_failures_send_their_curated_source_site_and_group_by_it() {
         for category in [
             DiagnosticCategory::ServiceInternal,
+            DiagnosticCategory::ServiceDatabase,
+            DiagnosticCategory::ServiceDatabaseBusy,
             DiagnosticCategory::ServicePanic,
         ] {
             let report = DiagnosticReport {
@@ -196,7 +198,7 @@ mod tests {
                     lineno: 12,
                     colno: 4,
                 }],
-                git_subcommand: None,
+                tag: None,
             };
             let event = event_of(&report);
             assert_eq!(event["platform"], "native");
@@ -212,13 +214,15 @@ mod tests {
                 exception["stacktrace"]["frames"][0]["filename"],
                 "src/main.rs"
             );
+            assert_eq!(event["tags"]["process"], "service");
+            assert!(event["tags"].get("database_failure").is_none());
             assert_private_context_absent(&event);
         }
         let report = DiagnosticReport {
             category: DiagnosticCategory::ServiceGit,
             build_id: None,
             frames: vec![],
-            git_subcommand: None,
+            tag: None,
         };
         let event = event_of(&report);
         assert_eq!(
@@ -242,6 +246,7 @@ mod tests {
     /// anywhere in the event.
     #[test]
     fn a_git_failure_is_tagged_with_its_curated_subcommand_only() {
+        use crate::domain::telemetry::models::DiagnosticTag;
         use crate::domain::telemetry::GitSubcommand;
         let args = [
             "-C",
@@ -258,7 +263,7 @@ mod tests {
                 lineno: 42,
                 colno: 9,
             }],
-            git_subcommand: Some(GitSubcommand::of(&args)),
+            tag: Some(DiagnosticTag::GitSubcommand(GitSubcommand::of(&args))),
         };
         let envelope = diagnostic(&report, "id", "cadencr@1");
         let event = event_in(&envelope);
@@ -277,11 +282,68 @@ mod tests {
         }
         assert_private_context_absent(&event);
 
+        assert!(event["tags"].get("database_failure").is_none());
+
         let unlisted = DiagnosticReport {
-            git_subcommand: Some(GitSubcommand::of(&["my-alias"])),
+            tag: Some(DiagnosticTag::GitSubcommand(GitSubcommand::of(&[
+                "my-alias",
+            ]))),
             ..report
         };
         assert_eq!(event_of(&unlisted)["tags"]["git_subcommand"], "other");
+    }
+
+    /// The curated failure kind is a tag; the driver error it came from (SQL,
+    /// table and column names, paths) is not anywhere in the event.
+    #[test]
+    fn a_database_failure_is_tagged_with_its_curated_kind_only() {
+        use crate::domain::telemetry::models::DiagnosticTag;
+        use crate::error::DatabaseFailure;
+        let secret = "SELECT secret_column FROM private_table WHERE path = '/Users/private/db'";
+        for (category, error, failure) in [
+            (
+                DiagnosticCategory::ServiceDatabaseBusy,
+                sqlx::Error::PoolTimedOut,
+                "pool_timed_out",
+            ),
+            (
+                DiagnosticCategory::ServiceDatabase,
+                sqlx::Error::ColumnNotFound(secret.into()),
+                "column_not_found",
+            ),
+        ] {
+            let report = DiagnosticReport {
+                category,
+                build_id: None,
+                frames: vec![DiagnosticFrame {
+                    filename: "src/domain/mcp/control/read_audit.rs".into(),
+                    lineno: 55,
+                    colno: 10,
+                }],
+                tag: Some(DiagnosticTag::DatabaseFailure(DatabaseFailure::of(
+                    &error, None,
+                ))),
+            };
+            let envelope = diagnostic(&report, "id", "cadencr@1");
+            let event = event_in(&envelope);
+            assert_eq!(event["tags"]["database_failure"], failure);
+            assert!(event["tags"].get("git_subcommand").is_none());
+            assert_eq!(event["tags"]["process"], "service");
+            let category = serde_json::to_value(category).unwrap();
+            assert_eq!(event["exception"]["values"][0]["type"], category);
+            assert_eq!(
+                event["fingerprint"],
+                json!([
+                    "{{ default }}",
+                    category,
+                    "src/domain/mcp/control/read_audit.rs"
+                ])
+            );
+            for private in ["secret", "private", "SELECT"] {
+                assert!(!envelope.contains(private), "{private}");
+            }
+            assert_private_context_absent(&event);
+        }
     }
 
     fn assert_private_context_absent(event: &Value) {
