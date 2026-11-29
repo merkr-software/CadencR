@@ -7,10 +7,12 @@ import type { EditorTarget } from "./editor-registry";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((done, failed) => {
     resolve = done;
+    reject = failed;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 function setup() {
@@ -80,40 +82,76 @@ describe("acknowledged editor navigation", () => {
     expect(focus).not.toHaveBeenCalled();
   });
 
-  it("prevents a late acknowledgement from focusing or replacing a newer navigation", async () => {
+  it("lets an in-flight plugin open finish before sending the latest requested file", async () => {
     const { controller, surfaces, request, opened } = setup();
-    const first = deferred<{ result: unknown }>();
+    const first = deferred<void>();
     const focus = vi.fn();
-    const backend = vi
-      .fn()
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce({ result: null });
+    let visibleFile: string | undefined;
+    const backend = vi.fn(async (_method: string, params: EditorOpenFileParams) => {
+      if (params.path === request.params.path) await first.promise;
+      visibleFile = params.path;
+      return { result: null };
+    });
     surfaces.register("7:editor:example-editor", { requestBackend: backend, focus });
     const opening = controller.open(request);
     await vi.waitFor(() => expect(backend).toHaveBeenCalledOnce());
-    const newer: EditorOpenFileParams = { path: "second.rs", line: 1 };
-    await controller.open({ ...request, params: newer });
-    first.resolve({ result: null });
-    await opening;
+    const superseded = controller.open({ ...request, params: { path: "second.rs" } });
+    const newer: EditorOpenFileParams = { path: "third.rs", line: 1 };
+    const latest = controller.open({ ...request, params: newer });
+    await Promise.resolve();
+
+    expect(backend).toHaveBeenCalledOnce();
+    expect(opened).not.toHaveBeenCalled();
+    first.resolve(undefined);
+    await Promise.all([opening, superseded, latest]);
+
+    expect(backend).toHaveBeenCalledTimes(2);
+    expect(backend).toHaveBeenNthCalledWith(2, "files.open", newer);
+    expect(visibleFile).toBe(newer.path);
     expect(opened).toHaveBeenCalledExactlyOnceWith(newer);
     expect(focus).toHaveBeenCalledOnce();
   });
 
+  it("continues with the queued open after the in-flight request rejects", async () => {
+    const { controller, surfaces, request, opened, fallback, report } = setup();
+    const first = deferred<{ result: null }>();
+    const backend = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue({ result: null });
+    surfaces.register("7:editor:example-editor", { requestBackend: backend, focus: vi.fn() });
+    const opening = controller.open(request);
+    await vi.waitFor(() => expect(backend).toHaveBeenCalledOnce());
+    const params = { path: "after-rejection.rs" };
+    const latest = controller.open({ ...request, params });
+    first.reject(new Error("The previous request did not complete."));
+    await Promise.all([opening, latest]);
+
+    expect(backend).toHaveBeenCalledTimes(2);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(params);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it("keeps navigation isolated between conversations", async () => {
     const { controller, surfaces, request, opened } = setup();
+    const first = deferred<{ result: null }>();
+    const backend = vi.fn().mockReturnValue(first.promise);
     const focus7 = vi.fn();
     const focus8 = vi.fn();
     surfaces.register("7:editor:example-editor", {
-      requestBackend: vi.fn().mockResolvedValue({ result: null }),
+      requestBackend: backend,
       focus: focus7,
     });
     surfaces.register("8:editor:example-editor", {
       requestBackend: vi.fn().mockResolvedValue({ result: null }),
       focus: focus8,
     });
-    await Promise.all([controller.open(request), controller.open({ ...request, featureId: 8 })]);
-    expect(focus7).toHaveBeenCalledOnce();
+    const opening = controller.open(request);
+    await vi.waitFor(() => expect(backend).toHaveBeenCalledOnce());
+    await controller.open({ ...request, featureId: 8 });
+    expect(focus7).not.toHaveBeenCalled();
     expect(focus8).toHaveBeenCalledOnce();
+    first.resolve({ result: null });
+    await opening;
+    expect(focus7).toHaveBeenCalledOnce();
     expect(opened).toHaveBeenCalledTimes(2);
   });
 

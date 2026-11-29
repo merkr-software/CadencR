@@ -1,4 +1,4 @@
-import type { EditorOpenFileParams } from "@cadencr/tab-sdk/protocol";
+import type { BackendRequestResult, EditorOpenFileParams } from "@cadencr/tab-sdk/protocol";
 import { z } from "zod";
 import { pluginEditorInstanceId } from "@/lib/plugin-tabs/instance-id";
 import type { EditorTarget } from "./editor-registry";
@@ -43,6 +43,7 @@ export interface EditorNavigationRequest {
 /** Each conversation owns its ordering; requests with effects are never replayed. */
 export class EditorNavigationController {
   private readonly latest = new Map<number, symbol>();
+  private readonly pendingPluginOpens = new Map<number, Promise<void>>();
 
   constructor(
     private readonly deps: {
@@ -54,6 +55,24 @@ export class EditorNavigationController {
 
   isOpening(featureId: number): boolean {
     return this.latest.has(featureId);
+  }
+
+  private async trackPluginOpen(
+    featureId: number,
+    result: Promise<BackendRequestResult>,
+  ): Promise<BackendRequestResult> {
+    // A refused open releases the next request. The original await handles the error.
+    const settled = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.pendingPluginOpens.set(featureId, settled);
+    try {
+      return await result;
+    } finally {
+      if (this.pendingPluginOpens.get(featureId) === settled)
+        this.pendingPluginOpens.delete(featureId);
+    }
   }
 
   async focus(featureId: number, target: EditorTarget, isCurrent = () => true): Promise<void> {
@@ -96,11 +115,16 @@ export class EditorNavigationController {
         const instanceId = pluginEditorInstanceId(request.featureId, target.plugin.id);
         if (!revealed && !this.deps.surfaces.has(instanceId) && !request.preparePluginSurface?.())
           return;
+        // A superseded acknowledgement cannot undo a file change already sent to the backend.
+        await this.pendingPluginOpens.get(request.featureId);
+        if (!current()) return;
         const controls = await this.deps.surfaces.wait(instanceId, request.timeoutMs);
         if (!current()) return;
         const method = target.plugin.editor?.open_method;
         if (!method) throw new Error("The selected plugin does not contribute an editor.");
-        const response = responseSchema.parse(await controls.requestBackend(method, params));
+        const response = responseSchema.parse(
+          await this.trackPluginOpen(request.featureId, controls.requestBackend(method, params)),
+        );
         if (response.error) throw new Error(response.error.message);
         if (!current() || !this.deps.surfaces.isCurrent(instanceId, controls)) return;
         request.opened(params);

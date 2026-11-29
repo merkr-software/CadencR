@@ -17,8 +17,8 @@ export interface ConnectionEvents {
   onEvent(event: string, payload: unknown): void;
   onConnectionChange(connected: boolean): void;
   onError(error: CadencrError): void;
-  /** A new port replaced the previous one, before its handshake completes. */
-  onPortReplaced?(): void;
+  /** The current port was lost or replaced, before pending calls are rejected. */
+  onPortInvalidated?(): void;
 }
 
 export interface ConnectionOptions {
@@ -130,7 +130,7 @@ export class Connection {
 
   private attach(port: MessagePort): void {
     if (this.closed) return;
-    if (this.current) this.events.onPortReplaced?.();
+    if (this.current) this.events.onPortInvalidated?.();
     this.current?.dispose(disconnected("The Cadencr host replaced the connection"));
     const conn: RpcConnection = new RpcConnection(
       port,
@@ -177,6 +177,7 @@ export class Connection {
 
   private lose(conn: RpcConnection): void {
     if (this.current !== conn) return;
+    this.events.onPortInvalidated?.();
     conn.dispose(disconnected("The Cadencr host closed the connection"));
     this.current = null;
     this.handshake = null;

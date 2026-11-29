@@ -102,53 +102,59 @@ it("re-subscribes after a host reload and never replays backend requests", async
   }
 });
 
-it("keeps a logical subscription alive when a rebind is interrupted by another host replacement", async () => {
-  const { host, client } = await connected({ capabilities: ["backend.subscribe"] });
-  const seen = vi.fn();
-  const onResync = vi.fn();
-  const onError = vi.fn();
-  try {
-    const sub = await client.backend.subscribe("clock.tick", seen, { onResync, onError });
-    let rebinds = 0;
-    host.handle("backend.subscribe", () => {
-      rebinds += 1;
-      // The first rebind stays pending until its port is replaced.
-      if (rebinds === 1) return new Promise<{ subscriptionId: string }>(() => {});
-      return { subscriptionId: `backend-rebound-${rebinds}` };
-    });
-    host.reconnect();
-    // Wait until the first rebind request is in flight (held by the handler).
-    await vi.waitFor(() => {
-      expect(host.requests.filter((r) => r.method === "backend.subscribe")).toHaveLength(2);
-    });
-    host.reconnect();
-    await vi.waitFor(() => {
-      expect(host.requests.filter((r) => r.method === "backend.subscribe")).toHaveLength(3);
-    });
-    // The interrupted rebind is transient: no error, and the second
-    // replacement rebound the original logical subscription.
-    expect(onError).not.toHaveBeenCalled();
-    expect(onResync).toHaveBeenCalledTimes(1);
-    host.emit("backend.event", {
-      subscriptionId: "backend-rebound-2",
-      topic: "clock.tick",
-      runId: "run-1",
-      seq: 1,
-      processSeq: 1,
-      payload: { tick: 1 },
-    });
-    await vi.waitFor(() => {
-      expect(seen).toHaveBeenCalledTimes(1);
-    });
-    sub.unsubscribe();
-    await vi.waitFor(() => {
-      expect(host.requests.some((r) => r.method === "backend.unsubscribe")).toBe(true);
-    });
-  } finally {
-    client.close();
-    host.close();
-  }
-});
+it.each([false, true])(
+  "keeps a logical subscription alive when a rebind is interrupted (disconnected first: %s)",
+  async (disconnectFirst) => {
+    const { host, client } = await connected({ capabilities: ["backend.subscribe"] });
+    const seen = vi.fn();
+    const onResync = vi.fn();
+    const onError = vi.fn();
+    try {
+      const sub = await client.backend.subscribe("clock.tick", seen, { onResync, onError });
+      let rebinds = 0;
+      host.handle("backend.subscribe", () => {
+        rebinds += 1;
+        // The first rebind stays pending until the host stops using its port.
+        if (rebinds === 1) return new Promise<{ subscriptionId: string }>(() => {});
+        return { subscriptionId: `backend-rebound-${rebinds}` };
+      });
+      host.reconnect();
+      // Wait until the first rebind request is in flight (held by the handler).
+      await vi.waitFor(() => {
+        expect(host.requests.filter((r) => r.method === "backend.subscribe")).toHaveLength(2);
+      });
+      if (disconnectFirst) {
+        host.disconnect();
+        await vi.waitFor(() => expect(client.connected).toBe(false));
+      }
+      host.reconnect();
+      await vi.waitFor(() => {
+        expect(host.requests.filter((r) => r.method === "backend.subscribe")).toHaveLength(3);
+      });
+      // The next handshake rebound the original logical subscription.
+      expect(onError).not.toHaveBeenCalled();
+      expect(onResync).toHaveBeenCalledTimes(1);
+      host.emit("backend.event", {
+        subscriptionId: "backend-rebound-2",
+        topic: "clock.tick",
+        runId: "run-1",
+        seq: 1,
+        processSeq: 1,
+        payload: { tick: 1 },
+      });
+      await vi.waitFor(() => {
+        expect(seen).toHaveBeenCalledTimes(1);
+      });
+      sub.unsubscribe();
+      await vi.waitFor(() => {
+        expect(host.requests.some((r) => r.method === "backend.unsubscribe")).toBe(true);
+      });
+    } finally {
+      client.close();
+      host.close();
+    }
+  },
+);
 
 it("releases an acknowledged subscription when the client closes during registration", async () => {
   const { host, client } = await connected({ capabilities: ["backend.subscribe"] });
@@ -176,7 +182,7 @@ it("binds the initial subscribe to the replacement registration, not a stale id"
   await flush();
   expect(requests).toEqual(["backend.subscribe"]);
   // A replacement arrives while the initial registration is still pending.
-  streams.connectionReplaced();
+  streams.connectionInvalidated();
   streams.resubscribeAll();
   await flush();
   expect(requests).toEqual(["backend.subscribe", "backend.subscribe"]);
@@ -185,7 +191,7 @@ it("binds the initial subscribe to the replacement registration, not a stale id"
   await flush();
   expect(requests).toEqual(["backend.subscribe", "backend.subscribe", "backend.unsubscribe"]);
   // A second replacement supersedes the rebind that was still pending.
-  streams.connectionReplaced();
+  streams.connectionInvalidated();
   streams.resubscribeAll();
   await flush();
   answers[1]!({ subscriptionId: "backend-replaced" });

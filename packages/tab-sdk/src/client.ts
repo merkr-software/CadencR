@@ -89,7 +89,7 @@ export class CadencrClient {
           if (!connected) this.surfaceState.setFocused(false);
           this.connectionChanges.emit(connected);
         },
-        onPortReplaced: () => this.backendStreams.connectionReplaced(),
+        onPortInvalidated: () => this.backendStreams.connectionInvalidated(),
         onError: (error) => this.reportError(error),
       },
     );

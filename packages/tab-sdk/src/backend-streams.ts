@@ -49,8 +49,7 @@ interface Subscription {
 export class BackendStreams {
   private readonly subscriptions = new Set<Subscription>();
   private readonly byId = new Map<string, Subscription>();
-  /** Bumped when a new host connection replaces the previous one; in-flight
-   *  rebinds of the replaced connection are stale against it. */
+  /** Invalidates in-flight registrations when their host connection goes away. */
   private connectionGeneration = 0;
 
   constructor(
@@ -79,8 +78,7 @@ export class BackendStreams {
     this.subscriptions.add(sub);
     const generation = this.connectionGeneration;
     void this.open(sub, false, generation).catch((error: unknown) => {
-      // A newer connection took over while registering: it rebinds this
-      // logical subscription, so the failure is transient, not terminal.
+      // If the port went away during registration, the next handshake rebinds it.
       if (!sub.active || generation !== this.connectionGeneration) return;
       sub.bound.reject(error);
     });
@@ -96,9 +94,7 @@ export class BackendStreams {
     }
   }
 
-  /** Called when the host delivers a new port: the previous connection's
-   *  in-flight rebinds must not close logical subscriptions. */
-  connectionReplaced(): void {
+  connectionInvalidated(): void {
     this.connectionGeneration++;
   }
 
@@ -108,8 +104,7 @@ export class BackendStreams {
     for (const sub of this.subscriptions) {
       sub.id = null;
       void this.open(sub, true, generation).catch((error: unknown) => {
-        // A newer connection replaced this one mid-rebind: the failure is
-        // transient and the next successful handshake rebinds the subscription.
+        // An interrupted rebind is retried after the next successful handshake.
         if (!sub.active || generation !== this.connectionGeneration) return;
         this.close(sub);
         this.fail(sub, toCadencrError(error));
