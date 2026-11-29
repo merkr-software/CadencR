@@ -29,6 +29,34 @@ export interface UseHaloOverrideResult {
   isSaving: boolean;
 }
 
+function useHaloOverrideState(themeId: ThemeId) {
+  const setting = useSetting(THEME_HALO_OVERRIDES_SETTING_KEY);
+  const queryClient = useQueryClient();
+  const store = useMemo(() => haloOverrideDraft(queryClient), [queryClient]);
+  const getDraft = useCallback(() => store.getDraft(themeId), [store, themeId]);
+  const draft = useSyncExternalStore(store.subscribe, getDraft, getDraft);
+
+  // Parsed off the raw string, not off a settings map: the map is rebuilt on
+  // every unrelated settings write, and a fresh override object each time would
+  // re-render every halo layer behind the app.
+  const raw = setting.value;
+  const parsed = useMemo(() => parseHaloOverrides(raw), [raw]);
+  const override = useMemo(
+    () => draft ?? overrideFor(parsed.value ?? {}, themeId),
+    [draft, parsed, themeId],
+  );
+
+  return useMemo(
+    () => ({ setting, queryClient, store, draft, override, parseError: parsed.error }),
+    [setting, queryClient, store, draft, override, parsed.error],
+  );
+}
+
+/** Reading an appearance does not flush a pending edit as the palette moves. */
+export function useHaloOverrideValue(themeId: ThemeId): HaloOverride {
+  return useHaloOverrideState(themeId).override;
+}
+
 /**
  * The halo tuning for one theme, persisted as a single workspace setting.
  *
@@ -42,22 +70,9 @@ export interface UseHaloOverrideResult {
  * into the latest confirmed map when the serialized writer sends the request.
  */
 export function useHaloOverride(themeId: ThemeId): UseHaloOverrideResult {
-  const setting = useSetting(THEME_HALO_OVERRIDES_SETTING_KEY);
-  const queryClient = useQueryClient();
-  const store = useMemo(() => haloOverrideDraft(queryClient), [queryClient]);
-  const getDraft = useCallback(() => store.getDraft(themeId), [store, themeId]);
-  const draft = useSyncExternalStore(store.subscribe, getDraft, getDraft);
-
-  // Parsed off the raw string, not off a settings map: the map is rebuilt on
-  // every unrelated settings write, and a fresh override object each time would
-  // re-render every halo layer behind the app.
-  const raw = setting.value;
+  const { setting, queryClient, store, draft, override, parseError } =
+    useHaloOverrideState(themeId);
   const canEdit = setting.isFetched && setting.error === null;
-  const parsed = useMemo(() => parseHaloOverrides(raw), [raw]);
-  const override = useMemo(
-    () => draft ?? overrideFor(parsed.value ?? {}, themeId),
-    [draft, parsed, themeId],
-  );
 
   // Closing the drawer or switching themes still saves the last gesture.
   useEffect(() => () => store.flush(themeId), [store, themeId]);
@@ -86,7 +101,7 @@ export function useHaloOverride(themeId: ThemeId): UseHaloOverrideResult {
       setOverride,
       reset,
       retry,
-      error: setting.error ?? parsed.error,
+      error: setting.error ?? parseError,
       canEdit,
       isLoading: setting.isLoading,
       isSaving: setting.isSaving || draft !== null,
@@ -97,7 +112,7 @@ export function useHaloOverride(themeId: ThemeId): UseHaloOverrideResult {
       reset,
       retry,
       setting.error,
-      parsed.error,
+      parseError,
       canEdit,
       setting.isLoading,
       setting.isSaving,

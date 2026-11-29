@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef } from "react";
-import { useHaloOverride } from "@/hooks/useHaloOverride";
+import { useThemeAppearance } from "@/hooks/useThemeAppearance";
 import { useLavaMotion } from "@/hooks/useLavaMotion";
 import { useTheme } from "@/hooks/useTheme";
 import { chromeOf, hasTexture, type ThemeHalo, type ThemeTexture } from "@/lib/themes/chrome";
@@ -21,7 +21,7 @@ import {
  * its field, and any other theme describe one of its own. A theme with no
  * texture renders nothing at all: no element, no blend, no compositing.
  *
- * The user's tuning of halos and grain (`useHaloOverride`) is applied here, on
+ * The selected appearance's tuning of halos and grain is applied here, on
  * the way to the DOM, so the theme's data stays the theme's and the override
  * stays a transform over it.
  *
@@ -36,8 +36,8 @@ import {
  * `aria-hidden` because it is pure decoration.
  */
 export function AmbientBackground(): React.JSX.Element | null {
-  const { theme } = useTheme();
-  const { override } = useHaloOverride(theme.id);
+  const { theme: confirmedTheme } = useTheme();
+  const { theme, override } = useThemeAppearance(confirmedTheme);
   const texture = useMemo(
     () => resolveTextureHalos(chromeOf(theme).texture, override, theme.appearance),
     [theme, override],

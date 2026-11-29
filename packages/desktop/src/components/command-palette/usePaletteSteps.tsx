@@ -1,7 +1,7 @@
 import { themeAppearanceLabel, themeDisplayLabel } from "@/lib/themes/display";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { localizedSearchKeywords } from "@/lib/i18n/search-keywords";
-import { useEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import {
   BanIcon,
   FolderGit2Icon,
@@ -16,7 +16,7 @@ import {
   type Project,
 } from "@/api/generated";
 import { useTheme } from "@/hooks/useTheme";
-import { useHaloOverride } from "@/hooks/useHaloOverride";
+import { useThemePreviewStore } from "@/stores/theme-preview-store";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
   commandEntry,
@@ -36,15 +36,7 @@ import {
   defaultWorktreeModeFromSettings,
   type DefaultWorktreeMode,
 } from "@/lib/default-worktree-mode";
-import {
-  allThemes,
-  applyHaloAppearance,
-  applyThemeToDocument,
-  DEFAULT_HALO_OVERRIDE,
-  getTheme,
-  type ThemeDefinition,
-  type ThemeId,
-} from "@/lib/themes";
+import { allThemes, type ThemeDefinition, type ThemeId } from "@/lib/themes";
 import type { PaletteOperations, WorktreePick } from "./usePaletteOperations";
 
 export interface StepView {
@@ -268,11 +260,6 @@ function useThemeStep(
 ): StepView | null {
   const { t } = useUiTranslation();
   const theme = useTheme();
-  const { override } = useHaloOverride(theme.themeId);
-  const activeThemeRef = useRef(theme.themeId);
-  const activeOverrideRef = useRef(override);
-  activeThemeRef.current = theme.themeId;
-  activeOverrideRef.current = override;
   const themes = useMemo(() => (active ? allThemes() : []), [active]);
   const commands = useMemo<PaletteCommand[]>(
     () =>
@@ -311,20 +298,10 @@ function useThemeStep(
     [themes],
   );
   const previewId = previewByKey.get(selectedKey) ?? null;
-  // A local preview while the selection moves, never written: closing the
-  // palette puts the confirmed theme back, and a picked one shows once saved.
-  useEffect(() => {
-    if (!active || !previewId) return;
-    applyThemeToDocument(previewId);
-    applyHaloAppearance(getTheme(previewId), DEFAULT_HALO_OVERRIDE);
-  }, [active, previewId]);
-  useEffect(() => {
-    if (!active) return undefined;
-    return () => {
-      applyThemeToDocument(activeThemeRef.current);
-      applyHaloAppearance(getTheme(activeThemeRef.current), activeOverrideRef.current);
-    };
-  }, [active]);
+  useLayoutEffect(() => {
+    useThemePreviewStore.setState({ themeId: previewId });
+  }, [previewId]);
+  useLayoutEffect(() => () => useThemePreviewStore.setState({ themeId: null }), []);
   return useMemo(
     () =>
       active

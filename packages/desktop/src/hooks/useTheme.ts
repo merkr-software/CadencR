@@ -1,9 +1,9 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useSettingWriter } from "@/hooks/useSetting";
 import { useSystemAppearance } from "@/hooks/useSystemAppearance";
-import { useHaloOverride } from "@/hooks/useHaloOverride";
+import { useThemeAppearance } from "@/hooks/useThemeAppearance";
 import { settingsArrayToMap, useGetWorkspaceSettings } from "@/api/settings";
 import {
   applyThemeToDocument,
@@ -142,40 +142,28 @@ export function useTheme(): UseThemeResult {
  */
 export function useThemeSync(): void {
   const theme = useTheme();
-  const { override } = useHaloOverride(theme.themeId);
+  const { theme: displayedTheme, override } = useThemeAppearance(theme.theme);
   const halosEnabled = override.enabled;
   const grainOpacity = override.grainOpacity;
   useUserThemeRegistry();
   const didToastSystemThemeErrorRef = useRef(false);
 
+  useLayoutEffect(() => {
+    applyThemeToDocument(displayedTheme.id);
+  }, [displayedTheme]);
+
+  useLayoutEffect(() => {
+    applyHaloAppearance(displayedTheme, { enabled: halosEnabled, grainOpacity });
+  }, [displayedTheme, halosEnabled, grainOpacity]);
+
   useEffect(() => {
-    applyThemeToDocument(theme.themeId);
     writePersistedThemeSettings({
       followSystem: theme.followSystemTheme,
       manualTheme: theme.manualThemeId,
       systemLightTheme: theme.systemLightThemeId,
       systemDarkTheme: theme.systemDarkThemeId,
     });
-    // `theme.theme` is in the deps deliberately: editing a user theme's file
-    // changes its token values without changing its id, and re-applying is what
-    // re-injects them.
   }, [
-    theme.themeId,
-    theme.theme,
-    theme.followSystemTheme,
-    theme.manualThemeId,
-    theme.systemLightThemeId,
-    theme.systemDarkThemeId,
-  ]);
-
-  useEffect(() => {
-    applyHaloAppearance(theme.theme, { enabled: halosEnabled, grainOpacity });
-  }, [
-    theme.theme,
-    halosEnabled,
-    grainOpacity,
-    // The theme effect also runs when a system-follow preference changes.
-    // Reapply the field after that effect restores the authored texture base.
     theme.followSystemTheme,
     theme.manualThemeId,
     theme.systemLightThemeId,

@@ -30,7 +30,7 @@ vi.mock("@/hooks/useTheme", () => ({
 }));
 
 vi.mock("@/hooks/useHaloOverride", () => ({
-  useHaloOverride: (): { override: HaloOverride } => ({ override: haloOverride }),
+  useHaloOverrideValue: (): HaloOverride => haloOverride,
 }));
 
 const HALO = {
