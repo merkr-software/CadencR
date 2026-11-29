@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::manifest::{resolve_input, Publication};
+use super::manifest::{resolve_input, Manifest, Publication};
 use super::{checked_budget, PreparedEntry, MAX_INPUT_BYTES, MAX_SUBMISSION_BYTES};
 use crate::binding::{build_publication_prebinding, read_publication_receipt};
 use crate::fs::read_bounded;
@@ -9,10 +9,11 @@ use crate::{PublisherError, StageArtifact, StageReceipt};
 pub(super) fn prepare(
     publication: &Publication,
     position: usize,
-    repository: &str,
+    manifest: &Manifest,
     base: &Path,
     input_bytes: &mut u64,
 ) -> Result<PreparedEntry, PublisherError> {
+    let repository = manifest.repository.as_str();
     let submission_file = resolve_input(base, &publication.submission);
     let directory = resolve_input(base, &publication.directory);
     crate::publication_local::validate_existing_directory(&directory, "catalog signing")?;
@@ -68,14 +69,20 @@ pub(super) fn prepare(
         .ok_or_else(|| {
             PublisherError::new("publication receipt is required for catalog signing")
         })?;
-    let package = staged
-        .plan
-        .get("mirrored_package")
-        .cloned()
-        .ok_or_else(|| PublisherError::new("publication plan mirrored package is missing"))?;
+    if staged.plan.get("mirrored_package").is_none() {
+        return Err(PublisherError::new(
+            "publication plan mirrored package is missing",
+        ));
+    }
+    // Media is verified (and signed) only for a catalog that carries it.
+    let media = match manifest.listing_media {
+        true => crate::media::plan_media(&staged.plan)?,
+        false => None,
+    };
     Ok(PreparedEntry {
         directory,
         expected: binding.expected,
-        package,
+        media,
+        packages: crate::media::catalog_entries(&staged.plan, manifest.listing_media).collect(),
     })
 }

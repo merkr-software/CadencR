@@ -4,7 +4,7 @@
  * a drop, the retry, and what the new socket replays.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AxiosError } from "axios";
+import { AxiosError, AxiosHeaders } from "axios";
 import { toast } from "sonner";
 import * as api from "@/api/generated";
 import { clearRateLimit, RECONNECT_INTERVAL_MS, WS_RATE_LIMIT_RETRY_MS } from "@/lib/ws-reconnect";
@@ -129,13 +129,18 @@ function session() {
 }
 
 describe("agent session socket lifecycle", () => {
+  /** Wait out the retry floor after a drop, then open the socket its retry created. */
+  async function openNextSocket(index: number): Promise<MockWebSocket> {
+    await vi.advanceTimersByTimeAsync(WS_RATE_LIMIT_RETRY_MS);
+    const socket = MockWebSocket.instances[index];
+    socket.open();
+    await vi.advanceTimersByTimeAsync(0);
+    return socket;
+  }
+
   async function reopenSession() {
     runningSession().dropAbnormally();
-    await vi.advanceTimersByTimeAsync(WS_RATE_LIMIT_RETRY_MS);
-    const reopened = MockWebSocket.instances[1];
-    reopened.open();
-    await vi.advanceTimersByTimeAsync(0);
-    return reopened;
+    return openNextSocket(1);
   }
 
   it("retries a failed history read on the open socket without replaying commands", async () => {
@@ -197,6 +202,87 @@ describe("agent session socket lifecycle", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(session().lastAppliedMessageId).toBe(12);
     expect(session().historyLoadFailure).toBeNull();
+  });
+
+  /**
+   * The reopened socket's resync waits for the previous socket's read; by the
+   * time it reads, the service is closing that socket too (CLOSING, close
+   * event not yet delivered), so the read runs without an open socket.
+   */
+  async function readOnClosingSocket(failure: Error) {
+    const firstSocketRead = Promise.withResolvers<api.FeatureAgentStateResponse>();
+    const read = vi
+      .spyOn(api, "getFeatureAgentState")
+      .mockReturnValueOnce(firstSocketRead.promise)
+      .mockRejectedValueOnce(failure);
+    const first = runningSession();
+    const firstResync = useWsSessionStore.getState().refreshSessionMessages("s1");
+    first.dropAbnormally();
+    const closing = await openNextSocket(1);
+    closing.readyState = 2;
+    firstSocketRead.reject(new AxiosError("Network Error", "ERR_NETWORK"));
+    await firstResync;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read).toHaveBeenCalledTimes(2);
+    return { read, closing };
+  }
+
+  async function reopenAfterClose(closing: MockWebSocket) {
+    closing.readyState = 3;
+    closing.fire("close", { code: 1006 });
+    await openNextSocket(2);
+  }
+
+  it("leaves a network failure on a closing socket to its reconnect, without an unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const { read, closing } = await readOnClosingSocket(
+        new AxiosError("Network Error", "ERR_NETWORK"),
+      );
+      expect(unhandled).toEqual([]);
+      // Nothing to report: the service is unreachable, which the connection
+      // status shows, and the reconnect reads again from the confirmed cursor.
+      expect(session().historyLoadFailure).toBeNull();
+      expect(session().lastAppliedMessageId).toBeNull();
+      expect(session().blocks.at(-1)?.errorCode).toBe(WS_RECONNECTING_CODE);
+      expect(toast.error).not.toHaveBeenCalled();
+
+      read.mockResolvedValue(recovered);
+      await reopenAfterClose(closing);
+      expect(read).toHaveBeenCalledTimes(3);
+      expect(session().blocks.map((b) => b.content)).toEqual(["Written while disconnected"]);
+      expect(session().lastAppliedMessageId).toBe(12);
+      expect(session().historyLoadFailure).toBeNull();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("shows a service error on a closing socket until its reconnect reads the history", async () => {
+    const refused = new AxiosError("Request failed", "ERR_BAD_RESPONSE", undefined, undefined, {
+      status: 500,
+      statusText: "Internal Server Error",
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: { error: "database is locked" },
+    });
+    const { read, closing } = await readOnClosingSocket(refused);
+    expect(session().historyLoadFailure).toEqual({
+      resyncSessionDbId: 7,
+      retrying: false,
+      message: "database is locked",
+    });
+    // The socket is still down: its reconnect notice stays until it is back.
+    expect(session().blocks.at(-1)?.errorCode).toBe(WS_RECONNECTING_CODE);
+
+    read.mockResolvedValue(recovered);
+    await reopenAfterClose(closing);
+    expect(session().historyLoadFailure).toBeNull();
+    expect(session().blocks.map((b) => b.content)).toEqual(["Written while disconnected"]);
+    expect(session().lastAppliedMessageId).toBe(12);
   });
 
   it("abandons a scheduled read when the session is disconnected", async () => {

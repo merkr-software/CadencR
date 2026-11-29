@@ -27,7 +27,7 @@ import {
   type WorkspaceActivity,
 } from "@/components/workspace-pool/workspace-activity";
 import {
-  getFocusedTab,
+  getFocusedLeaf,
   selectFeatureLayout,
   useFeatureLayoutStore,
 } from "@/stores/feature-layout-store";
@@ -44,23 +44,43 @@ interface NavigationOptions {
   layoutFeatureId?: number;
 }
 
-/** Leaving the editor cancels the request's claim to focus, even if the user returns. */
+/** A focus change cancels the request's claim to focus, even if the user returns. */
 function trackEditorFocus(layoutFeatureId: number, activity: WorkspaceActivity) {
   const selectLayout = selectFeatureLayout(layoutFeatureId);
-  const editorFocused = (state: ReturnType<typeof useFeatureLayoutStore.getState>): boolean =>
-    getFocusedTab(selectLayout(state)) === "editor";
   let allowed = activity.isActive();
+  let revealing = false;
   const stopLayout = useFeatureLayoutStore.subscribe((state, previous) => {
-    if (!allowed || selectLayout(state) === selectLayout(previous)) return;
-    if (editorFocused(previous) && !editorFocused(state)) allowed = false;
+    if (!allowed || revealing) return;
+    const layout = selectLayout(state);
+    const previousLayout = selectLayout(previous);
+    if (layout === previousLayout) return;
+    const focused = getFocusedLeaf(layout);
+    const previouslyFocused = getFocusedLeaf(previousLayout);
+    if (
+      focused?.id !== previouslyFocused?.id ||
+      focused?.activeTabId !== previouslyFocused?.activeTabId
+    ) {
+      allowed = false;
+    }
   });
   const stopActivity = activity.subscribe(() => {
     if (!activity.isActive()) allowed = false;
   });
   return {
-    canReveal: () => allowed && activity.isActive(),
+    reveal: (show: () => void): void => {
+      if (!allowed || !activity.isActive()) return;
+      // The reveal can move focus to the editor synchronously.
+      revealing = true;
+      try {
+        show();
+      } finally {
+        revealing = false;
+      }
+    },
     canFocus: () =>
-      allowed && activity.isActive() && editorFocused(useFeatureLayoutStore.getState()),
+      allowed &&
+      activity.isActive() &&
+      getFocusedLeaf(selectLayout(useFeatureLayoutStore.getState()))?.activeTabId === "editor",
     stop: () => {
       stopLayout();
       stopActivity();
@@ -128,9 +148,7 @@ export function useEditorFileNavigator() {
               );
             },
             params,
-            reveal: () => {
-              if (focus.canReveal()) show();
-            },
+            reveal: () => focus.reveal(show),
             fallback,
             canFocus: focus.canFocus,
             isCurrent: () => {

@@ -1569,7 +1569,8 @@
           "theDownloadCouldNotBeStarted": "O download não pôde ser iniciado."
         },
         "lightboxCanvas": {
-          "thisImageIsNoLongerHeldIn": "A imagem não está mais na memória. Recarregue a conversa para obtê-la novamente."
+          "thisImageIsNoLongerHeldIn": "A imagem não está mais na memória. Recarregue a conversa para obtê-la novamente.",
+          "loadingImage": "Carregando imagem"
         },
         "lightboxRail": {
           "show": "Mostre {{image}}"
@@ -3717,6 +3718,18 @@
         "runsNativeCodeWithYourRights": "Executa código nativo com suas permissões de usuário",
         "versionPlatforms": "A versão <version>{{version}}</version> está disponível para {{platforms}}.",
         "why": "Por que:"
+      },
+      "pluginGallery": {
+        "screenshots_one": "Capturas de tela · {{count}}",
+        "screenshots_many": "Capturas de tela · {{count}}",
+        "screenshots_other": "Capturas de tela · {{count}}",
+        "screenshotOf": "Captura {{position}} de {{total}}",
+        "gallery": "Galeria",
+        "someImagesFailed": "Não foi possível carregar algumas imagens: {{reason}}",
+        "retry": "Tentar novamente",
+        "imageUnavailable": "Imagem indisponível",
+        "loadingImage": "Carregando imagem",
+        "connectionLost": "A conexão com o Cadencr foi perdida ou o tempo limite foi excedido."
       }
     },
     "native": {
@@ -5041,8 +5054,15 @@
       },
       "files": {
         "empty": "Nenhum arquivo encontrado.",
+        "invalidIgnoreRules_many": "{{count, number}} padrões inválidos em arquivos de exclusão foram ignorados, então alguns arquivos ignorados podem aparecer.",
+        "invalidIgnoreRules_one": "{{count, number}} padrão inválido em um arquivo de exclusão foi ignorado, então alguns arquivos ignorados podem aparecer.",
+        "invalidIgnoreRules_other": "{{count, number}} padrões inválidos em arquivos de exclusão foram ignorados, então alguns arquivos ignorados podem aparecer.",
         "loading": "Carregando…",
         "placeholder": "Buscar arquivos…",
+        "rootUnreadable": "Não é possível ler a pasta do projeto",
+        "skipped_many": "{{count, number}} itens não puderam ser lidos, então os resultados podem estar incompletos.",
+        "skipped_one": "{{count, number}} item não pôde ser lido, então os resultados podem estar incompletos.",
+        "skipped_other": "{{count, number}} itens não puderam ser lidos, então os resultados podem estar incompletos.",
         "title": "Buscar arquivos"
       }
     },
@@ -7618,6 +7638,14 @@
         "illustrativeIDsAndAppVersionConfiguredRouting": "Os IDs e a versão do aplicativo são ilustrativos. As chaves de roteamento configuradas são omitidas.",
         "noPromptsAgentRepliesCodeTerminalOutput": "Prompts, respostas dos agentes, código, saída do terminal, nomes de repositórios, caminhos de arquivos do espaço de trabalho, arquivos de log e gravações de sessão nunca são enviados. Os relatórios detalhados do Sentry e do PostHog incluem a versão do aplicativo, a plataforma e um ID aleatório que vincula os relatórios desta instalação. Mensagens de erro e trechos de código da pilha de chamadas permanecem no dispositivo. O contador mensal de instalações ativas é separado e aproximado. Ele envia ao PostHog um evento mensal com o mínimo de dados e um novo ID, sem usar o ID de telemetria detalhada nem vincular a atividade de meses diferentes. O PostHog recebe o IP da conexão ao receber um evento, embora os dados enviados desativem o armazenamento do IP e a geolocalização.",
         "resetTelemetryId": "Redefinir ID de telemetria"
+      },
+      "serviceLog": {
+        "label": "Log do serviço:",
+        "offStarting": "O log do serviço está desativado: o serviço ainda não o abriu.",
+        "offInUse": "O log do serviço está desativado: outro serviço do Cadencr está gravando na pasta dele.",
+        "offOpenFailed": "O log do serviço está desativado: não foi possível abrir a pasta ou o arquivo dele.",
+        "offWriteFailed": "O log do serviço está desativado: falha ao gravar nele.",
+        "off": "O log do serviço está desativado."
       },
       "telemetrySection": {
         "diagnosticsAndUsageStartOffTheMonthly": "Diagnósticos e análise de uso começam desativados. Quando configurado, o contador mensal de instalações ativas começa ativado e envia dados de forma independente, mesmo antes de você escolher sobre a telemetria detalhada. As escolhas valem para este host, inclusive para operações iniciadas em dispositivos remotos.",

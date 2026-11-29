@@ -8,7 +8,9 @@ import {
 } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useFileSearch } from "@/api/generated";
+import { useFileSearch, type FileSearchResponse } from "@/api/generated";
+import { apiErrorMessage, retryUnlessSearchRootUnreadable } from "@/lib/api-errors";
+import { useUiTranslation } from "@/lib/i18n/ui";
 
 interface FileMentionState {
   isOpen: boolean;
@@ -99,37 +101,74 @@ function useMentionKeyboard(
   );
 }
 
-export function useFileMention({ projectId, featureId }: UseFileMentionParams) {
-  const [state, setState] = useState<FileMentionState>(INITIAL_STATE);
+interface MentionSearch {
+  /** The latest answer, only while the menu is open. */
+  data: FileSearchResponse | undefined;
+  /** Why the last request that settled failed, if it did. */
+  error: string | null;
+}
 
-  // Source of truth is the backend fuzzy search (same as the file picker), so
-  // freshly created files are always reachable — no stale client-side list.
-  // We only query while the mention popover is open.
-  const debouncedQuery = useDebouncedValue(state.query, DEBOUNCE_MS);
-  const { data } = useFileSearch(
+/**
+ * The menu's file search, run only while it is open. A failure stays from the
+ * moment its request settles until the next one does: dropping it while a new
+ * query is in flight would close the menu only to reopen it, announcing the
+ * alert again. A query with its own cached answer (not the previous query's
+ * placeholder) shows that answer's state at once, even while it refetches.
+ */
+function useMentionSearch(
+  { projectId, featureId }: UseFileMentionParams,
+  query: string,
+  isOpen: boolean,
+): MentionSearch {
+  const { t } = useUiTranslation();
+  const search = useFileSearch(
     {
       project_id: projectId ?? 0,
       feature_id: featureId,
-      query: debouncedQuery || undefined,
+      query: query || undefined,
       include_dirs: true,
     },
     {
       query: {
-        enabled: state.isOpen && projectId != null,
+        enabled: isOpen && projectId != null,
         placeholderData: keepPreviousData,
+        retry: retryUnlessSearchRootUnreadable,
       },
     },
   );
+  const [shownError, setShownError] = useState<unknown>(null);
+  const ownAnswer = search.data !== undefined && !search.isPlaceholderData;
+  let settledError: unknown = shownError;
+  if (!isOpen) settledError = null;
+  else if (!search.isFetching || ownAnswer) settledError = search.error;
+  if (settledError !== shownError) setShownError(settledError);
+  return {
+    data: isOpen ? search.data : undefined,
+    error: settledError
+      ? apiErrorMessage(settledError, t("palette.errors.files", "File search failed"))
+      : null,
+  };
+}
+
+export function useFileMention(params: UseFileMentionParams) {
+  const [state, setState] = useState<FileMentionState>(INITIAL_STATE);
+
+  // Source of truth is the backend fuzzy search (same as the file picker), so
+  // freshly created files are always reachable — no stale client-side list.
+  const debouncedQuery = useDebouncedValue(state.query, DEBOUNCE_MS);
+  const { data, error } = useMentionSearch(params, debouncedQuery, state.isOpen);
 
   const filteredItems = useMemo<MentionItem[]>(() => {
-    if (!state.isOpen) return [];
+    // Under a failure, nothing to pick: a failed query keeps its last data,
+    // whose paths point into a folder the search can no longer read.
+    if (!state.isOpen || error !== null) return [];
     // Directories carry a trailing slash so the inserted mention reads as a
     // folder (e.g. `@src/components/`).
     return (data?.files ?? []).map((f) => ({
       path: f.is_dir ? `${f.path}/` : f.path,
       isDir: f.is_dir,
     }));
-  }, [state.isOpen, data]);
+  }, [state.isOpen, data, error]);
 
   const close = useCallback(() => {
     setState(INITIAL_STATE);
@@ -165,11 +204,14 @@ export function useFileMention({ projectId, featureId }: UseFileMentionParams) {
       query: state.query,
       selectedIndex: state.selectedIndex,
       filteredItems,
+      error,
+      /** What the search couldn't cover; undefined while closed. */
+      gaps: data,
       handleChange,
       handleKeyDown,
       confirm,
       close,
     }),
-    [close, confirm, filteredItems, handleChange, handleKeyDown, state],
+    [close, confirm, data, error, filteredItems, handleChange, handleKeyDown, state],
   );
 }

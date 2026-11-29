@@ -1,7 +1,8 @@
 import { createRef } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, act, fireEvent } from "@/test-utils";
+import { AxiosError, AxiosHeaders } from "axios";
+import { render, screen, act, fireEvent, waitFor } from "@/test-utils";
 import {
   getGetFeatureQueryKey,
   getGetProjectSettingsQueryKey,
@@ -30,10 +31,32 @@ vi.mock("@/hooks/useDebouncedValue", () => ({
   useDebouncedValue: <T,>(value: T): T => value,
 }));
 
+/** What the mocked `@` file search answers (it only runs with a mention project). */
+const fileSearch = vi.hoisted(() => ({
+  result: { data: undefined, error: null, isFetching: false } as {
+    data: unknown;
+    error: unknown;
+    isFetching: boolean;
+  },
+}));
+
+/** The service's answer when the project folder can't be listed. */
+function rootUnreadable(): AxiosError {
+  const config = { headers: new AxiosHeaders() };
+  return new AxiosError("Conflict", "ERR_BAD_REQUEST", config, null, {
+    data: { error: "Can't list files", code: "FILE_SEARCH_ROOT_UNREADABLE" },
+    status: 409,
+    statusText: "Conflict",
+    headers: {},
+    config,
+  });
+}
+
 vi.mock("@/api/generated", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/generated")>();
   return {
     ...actual,
+    useFileSearch: vi.fn(() => fileSearch.result),
     useListConversationReferences: vi.fn(() => ({
       data: [
         {
@@ -527,6 +550,88 @@ describe("PromptEditor", () => {
     expect(
       screen.getByRole("textbox").querySelector('[data-conversation-feature-id="42"]'),
     ).not.toBeNull();
+  });
+
+  it("opens @ on a file search failure and keeps it while the next query runs", async () => {
+    fileSearch.result = { data: undefined, error: rootUnreadable(), isFetching: false };
+    const ref = createRef<PromptEditorHandle>();
+    render(<PromptEditor ref={ref} mentionProjectId={3} mentionFeatureId={7} />);
+
+    await act(async () => {
+      ref.current!.setText("See @src");
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The project folder can't be read");
+
+    fileSearch.result = { data: undefined, error: null, isFetching: true };
+    await act(async () => {
+      ref.current!.setText("See @srcx");
+    });
+    // The same node: the menu neither closed nor announced the alert again.
+    expect(screen.getByRole("alert")).toBe(alert);
+    fileSearch.result = { data: undefined, error: null, isFetching: false };
+  });
+
+  it("never sends from under the @ failure alert: Esc closes it, then Enter sends", async () => {
+    fileSearch.result = { data: undefined, error: rootUnreadable(), isFetching: false };
+    const onEnterSend = vi.fn(() => true);
+    const ref = createRef<PromptEditorHandle>();
+    render(
+      <PromptEditor
+        ref={ref}
+        mentionProjectId={3}
+        mentionFeatureId={7}
+        onEnterSend={onEnterSend}
+      />,
+    );
+    await act(async () => {
+      ref.current!.setText("@gu");
+    });
+    await screen.findByRole("alert");
+    const textbox = screen.getByRole("textbox");
+
+    fireEvent.keyDown(textbox, { key: "Enter" });
+    fireEvent.keyDown(textbox, { key: "Tab" });
+
+    expect(onEnterSend).not.toHaveBeenCalled();
+    expect(ref.current!.getText()).toBe("@gu");
+    // Nothing to insert: the footer offers only Esc.
+    expect(screen.queryByText("insert")).not.toBeInTheDocument();
+    expect(screen.getByText("close")).toBeInTheDocument();
+
+    fireEvent.keyDown(textbox, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    fireEvent.keyDown(textbox, { key: "Enter" });
+
+    expect(onEnterSend).toHaveBeenCalledOnce();
+    fileSearch.result = { data: undefined, error: null, isFetching: false };
+  });
+
+  it("still sends with Enter when @ matched nothing and its menu stayed closed", async () => {
+    fileSearch.result = {
+      data: { files: [], skipped_entries: 0, invalid_ignore_rules: 0 },
+      error: null,
+      isFetching: false,
+    };
+    const onEnterSend = vi.fn(() => true);
+    const ref = createRef<PromptEditorHandle>();
+    render(
+      <PromptEditor
+        ref={ref}
+        mentionProjectId={3}
+        mentionFeatureId={7}
+        onEnterSend={onEnterSend}
+      />,
+    );
+    await act(async () => {
+      ref.current!.setText("Ask @nobody");
+    });
+    expect(screen.queryByRole("listbox", { name: "Files" })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+
+    expect(onEnterSend).toHaveBeenCalledOnce();
+    fileSearch.result = { data: undefined, error: null, isFetching: false };
   });
 
   it("restores serialized conversation references as editor tokens", async () => {

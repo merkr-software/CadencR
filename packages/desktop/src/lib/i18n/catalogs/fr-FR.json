@@ -1569,7 +1569,8 @@
           "theDownloadCouldNotBeStarted": "Le téléchargement n'a pas pu être démarré"
         },
         "lightboxCanvas": {
-          "thisImageIsNoLongerHeldIn": "Cette image n'est plus conservée en mémoire. Rechargez la conversation pour la récupérer."
+          "thisImageIsNoLongerHeldIn": "Cette image n'est plus conservée en mémoire. Rechargez la conversation pour la récupérer.",
+          "loadingImage": "Chargement de l’image"
         },
         "lightboxRail": {
           "show": "Afficher {{image}}"
@@ -3717,6 +3718,18 @@
         "runsNativeCodeWithYourRights": "Exécute du code natif avec vos droits",
         "versionPlatforms": "La version <version>{{version}}</version> est disponible pour {{platforms}}.",
         "why": "Pourquoi :"
+      },
+      "pluginGallery": {
+        "screenshots_one": "Captures d’écran · {{count}}",
+        "screenshots_many": "Captures d’écran · {{count}}",
+        "screenshots_other": "Captures d’écran · {{count}}",
+        "screenshotOf": "Capture {{position}} sur {{total}}",
+        "gallery": "Galerie",
+        "someImagesFailed": "Certaines images n’ont pas pu être chargées : {{reason}}",
+        "retry": "Réessayer",
+        "imageUnavailable": "Image indisponible",
+        "loadingImage": "Chargement de l’image",
+        "connectionLost": "La connexion à Cadencr a été perdue ou a expiré."
       }
     },
     "native": {
@@ -5041,8 +5054,15 @@
       },
       "files": {
         "empty": "Aucun fichier trouvé.",
+        "invalidIgnoreRules_many": "{{count, number}} motifs invalides de fichiers d'exclusion ont été écartés : certains fichiers ignorés peuvent apparaître.",
+        "invalidIgnoreRules_one": "{{count, number}} motif invalide d'un fichier d'exclusion a été écarté : certains fichiers ignorés peuvent apparaître.",
+        "invalidIgnoreRules_other": "{{count, number}} motifs invalides de fichiers d'exclusion ont été écartés : certains fichiers ignorés peuvent apparaître.",
         "loading": "Chargement…",
         "placeholder": "Rechercher des fichiers…",
+        "rootUnreadable": "Impossible de lire le dossier du projet",
+        "skipped_many": "{{count, number}} éléments n'ont pas pu être lus : les résultats peuvent être incomplets.",
+        "skipped_one": "{{count, number}} élément n'a pas pu être lu : les résultats peuvent être incomplets.",
+        "skipped_other": "{{count, number}} éléments n'ont pas pu être lus : les résultats peuvent être incomplets.",
         "title": "Recherche de fichiers"
       }
     },
@@ -7618,6 +7638,14 @@
         "illustrativeIDsAndAppVersionConfiguredRouting": "Les identifiants et la version de l’application sont donnés à titre d’exemple. Les clés de routage configurées sont masquées.",
         "noPromptsAgentRepliesCodeTerminalOutput": "Aucune demande, réponse d’agent, ligne de code, sortie de terminal, nom de dépôt, chemin de fichier de l’espace de travail, donnée de journal ou relecture de session n’est envoyé. Les rapports détaillés de Sentry et PostHog contiennent la version de l’application, la plateforme et un identifiant d’installation aléatoire qui relie les rapports d’une même installation. Les messages d’erreur et le texte source de la pile d’appels restent sur votre machine. Le compteur d’audience mensuel approximatif envoie un seul événement PostHog minimal par mois, avec un nouvel identifiant. Il n’utilise pas l’identifiant de télémétrie détaillée et ne relie pas l’activité entre les mois. PostHog reçoit l’adresse IP de connexion lors de l’envoi d’un événement, même si les données transmises désactivent l’enregistrement de l’IP et la géolocalisation.",
         "resetTelemetryId": "Réinitialiser l’identifiant de télémétrie"
+      },
+      "serviceLog": {
+        "label": "Journal du service :",
+        "offStarting": "Journal du service désactivé : le service ne l’a pas encore ouvert.",
+        "offInUse": "Journal du service désactivé : un autre service Cadencr écrit déjà dans son dossier.",
+        "offOpenFailed": "Journal du service désactivé : son dossier ou son fichier n’a pas pu être ouvert.",
+        "offWriteFailed": "Journal du service désactivé : l’écriture a échoué.",
+        "off": "Journal du service désactivé."
       },
       "telemetrySection": {
         "diagnosticsAndUsageStartOffTheMonthly": "Les diagnostics et les statistiques d’utilisation sont désactivés par défaut. Le compteur mensuel des installations actives est activé s’il est configuré. Il envoie ses données indépendamment de la télémétrie détaillée, y compris avant votre choix. Ces réglages s’appliquent à cet hôte, même pour les opérations lancées depuis un appareil distant.",

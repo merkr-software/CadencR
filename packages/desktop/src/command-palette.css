@@ -333,14 +333,18 @@
   font-size: 11.5px;
 }
 
+/* A note can be a whole sentence: it wraps and grows (the phone layout's text
+   width fits about 40 characters), while a one-line note keeps the row's
+   height. */
 .cp-section-note {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--cp-row-height);
-  padding: 0 10px;
+  min-height: var(--cp-row-height);
+  padding: 8px 10px;
   color: var(--muted-foreground);
   font-size: 12px;
+  line-height: 16px;
 }
 
 .cp-section-note[data-tone="error"] {

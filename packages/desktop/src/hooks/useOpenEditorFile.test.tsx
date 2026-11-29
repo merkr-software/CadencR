@@ -208,6 +208,36 @@ describe("shared file opener", () => {
     );
   });
   it.each([false, true])(
+    "keeps the user's tab when the editor target is still loading (returned: %s)",
+    async (returns) => {
+      const target = { kind: "codemirror", id: "codemirror" } as const;
+      const { result } = setup(target);
+      let finishRead!: (value: EditorTarget) => void;
+      mocks.read.mockImplementationOnce(
+        () =>
+          new Promise<EditorTarget>((resolve) => {
+            finishRead = resolve;
+          }),
+      );
+      const focusedTab = () =>
+        getFocusedTab(selectFeatureLayout(7)(useFeatureLayoutStore.getState()));
+
+      expect(focusedTab()).toBe("agent");
+      act(() => result.current("from-conversation.ts"));
+      expect(mocks.read).toHaveBeenCalledOnce();
+      act(() => activateFeatureTab(7, "terminal"));
+      expect(focusedTab()).toBe("terminal");
+      if (returns) act(() => activateFeatureTab(7, "agent"));
+
+      await act(async () => finishRead(target));
+      expect(useEditorStore.getState().features[7]?.panes.main.activeFilePath).toBe(
+        "from-conversation.ts",
+      );
+      expect(focusedTab()).toBe(returns ? "agent" : "terminal");
+      expect(mocks.dismiss).toHaveBeenCalledWith("pending");
+    },
+  );
+  it.each([false, true])(
     "opens an acknowledged file without reclaiming focus after leaving the visible editor (returned: %s)",
     async (returns) => {
       let acknowledge!: (value: { result: null }) => void;

@@ -1,5 +1,5 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { ImageOffIcon } from "lucide-react";
+import { ImageOffIcon, Loader2Icon } from "lucide-react";
 import { memo, type ReactElement } from "react";
 import { cn } from "@/lib/utils";
 import type { LightboxImage } from "@/stores/image-lightbox-store";
@@ -37,7 +37,11 @@ function LightboxRailImpl({ images, index, onSelect }: LightboxRailProps): React
               <img src={image.src} alt="" className="size-full object-cover" draggable={false} />
             ) : (
               <span className="flex size-full items-center justify-center bg-white/5">
-                <ImageOffIcon className="size-4 text-white/50" aria-hidden="true" />
+                {image.loading ? (
+                  <Loader2Icon className="size-4 animate-spin text-white/50" aria-hidden="true" />
+                ) : (
+                  <ImageOffIcon className="size-4 text-white/50" aria-hidden="true" />
+                )}
               </span>
             )}
           </button>

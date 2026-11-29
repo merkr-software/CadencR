@@ -1569,7 +1569,8 @@
           "theDownloadCouldNotBeStarted": "La descarga no se puede iniciar"
         },
         "lightboxCanvas": {
-          "thisImageIsNoLongerHeldIn": "Esta imagen ya no se mantiene en memoria. Recargar la conversación para buscarla de nuevo."
+          "thisImageIsNoLongerHeldIn": "Esta imagen ya no se mantiene en memoria. Recargar la conversación para buscarla de nuevo.",
+          "loadingImage": "Cargando imagen"
         },
         "lightboxRail": {
           "show": "Mostrar {{image}}"
@@ -3717,6 +3718,18 @@
         "runsNativeCodeWithYourRights": "Corre código nativo con sus derechos",
         "versionPlatforms": "Versión <version>{{version}}</version> barcos para {{platforms}}.",
         "why": "¿Por qué?"
+      },
+      "pluginGallery": {
+        "screenshots_one": "Capturas de pantalla · {{count}}",
+        "screenshots_many": "Capturas de pantalla · {{count}}",
+        "screenshots_other": "Capturas de pantalla · {{count}}",
+        "screenshotOf": "Captura {{position}} de {{total}}",
+        "gallery": "Galería",
+        "someImagesFailed": "No se pudieron cargar algunas imágenes: {{reason}}",
+        "retry": "Reintentar",
+        "imageUnavailable": "Imagen no disponible",
+        "loadingImage": "Cargando imagen",
+        "connectionLost": "Se perdió la conexión con Cadencr o se agotó el tiempo de espera."
       }
     },
     "native": {
@@ -5041,8 +5054,15 @@
       },
       "files": {
         "empty": "No hay archivos encontrados.",
+        "invalidIgnoreRules_many": "Se han omitido {{count, number}} patrones no válidos de archivos de exclusión, así que pueden aparecer algunos archivos ignorados.",
+        "invalidIgnoreRules_one": "Se ha omitido {{count, number}} patrón no válido de un archivo de exclusión, así que pueden aparecer algunos archivos ignorados.",
+        "invalidIgnoreRules_other": "Se han omitido {{count, number}} patrones no válidos de archivos de exclusión, así que pueden aparecer algunos archivos ignorados.",
         "loading": "Cargando…",
         "placeholder": "Buscar archivos…",
+        "rootUnreadable": "No se puede leer la carpeta del proyecto",
+        "skipped_many": "No se han podido leer {{count, number}} elementos, así que puede que falten resultados.",
+        "skipped_one": "No se ha podido leer {{count, number}} elemento, así que puede que falten resultados.",
+        "skipped_other": "No se han podido leer {{count, number}} elementos, así que puede que falten resultados.",
         "title": "Buscar archivos"
       }
     },
@@ -7618,6 +7638,14 @@
         "illustrativeIDsAndAppVersionConfiguredRouting": "IDs ilustrativas y versión de aplicación. Las claves de enrutamiento configuradas se omiten.",
         "noPromptsAgentRepliesCodeTerminalOutput": "No se envían instrucciones, respuestas de agentes, código, salidas de terminal, nombres de repositorios, rutas de archivos del espacio de trabajo, archivos de registro ni grabaciones de sesiones. Los informes detallados de Sentry y PostHog incluyen la versión de la aplicación, la plataforma y un identificador aleatorio de instalación que permite asociar los informes de esa instalación. Los mensajes de error y el texto del código de la pila se quedan en tu equipo. El contador de instalaciones activas funciona por separado: envía a PostHog un evento mínimo al mes con un identificador nuevo. No usa el identificador de telemetría detallada ni vincula la actividad entre meses. PostHog recibe la IP de la conexión al recibir cada evento, aunque los datos enviados impiden almacenarla o usarla para geolocalización.",
         "resetTelemetryId": "Reiniciar el ID de telemetría"
+      },
+      "serviceLog": {
+        "label": "Registro del servicio:",
+        "offStarting": "El registro del servicio está desactivado: el servicio aún no lo ha abierto.",
+        "offInUse": "El registro del servicio está desactivado: otro servicio de Cadencr está escribiendo en su carpeta.",
+        "offOpenFailed": "El registro del servicio está desactivado: no se pudo abrir su carpeta o su archivo.",
+        "offWriteFailed": "El registro del servicio está desactivado: no se pudo escribir en él.",
+        "off": "El registro del servicio está desactivado."
       },
       "telemetrySection": {
         "diagnosticsAndUsageStartOffTheMonthly": "Los diagnósticos y las estadísticas de uso están desactivados de forma predeterminada. Si está configurado, el contador mensual de instalaciones activas está activado y envía datos por separado, incluso antes de que elijas las opciones de telemetría detallada. Estas opciones se aplican a este equipo, incluidas las operaciones iniciadas desde dispositivos remotos.",

@@ -89,6 +89,7 @@ cadencr plugin validate <folder> --kind plugin [--no-run]
 cadencr registry validate --base <directory> --candidate <directory>
 cadencr registry validate-metadata <file.json>...  # 1–32 local files; NOT authentication
 cadencr registry validate-submission <submission.json>...  # 1–32 local files
+cadencr registry inspect-media --file <image> --url <release-asset-url> [--caption <text>]
 cadencr registry check-metadata-expiry <envelope.json>... [--warning-hours <1..336>]
 cadencr registry build-index --packages <directory> \
   --generated-at <timestamp> --expires-at <timestamp> \
@@ -266,6 +267,33 @@ platform, mirrored as `backend-<platform>-<sha256>.tar.gz` under the
 `tab-<id>-v<version>` registry release, and `stage-publication` verifies each
 backend archive (digests, single 0755 entry, native format) without executing
 it. Failures use `TAB_BACKEND_PACKAGING_FAILED`.
+
+### Listing media boundary
+
+A schema-2 submission of any top-level kind may carry a top-level
+`media: {icon?, gallery?}` (rules in
+[AUTHORING.md](../../tooling/marketplace-registry/AUTHORING.md#listing-media)).
+`inspect-media` prints each image object to paste there; `validate-submission`
+checks shape, limits and that every image is an asset of the release holding
+the package archives. `plan-publication` appends one target per image after
+the package targets, `media:icon` (asset `media-icon-<sha256>.<ext>`) and
+`media:gallery-<n>` (asset `media-gallery-<n>-<sha256>.<ext>`), in the
+package's own registry release, and adds `mirrored_media`: the signed catalog
+entry the publisher places right after `mirrored_package`. Staging verifies
+each image's size and SHA-256, and that it is one complete still image of its
+signed format and dimensions; signing a `marketplace-v2-media` catalog checks
+the public bytes the same way, while other channels (which sign no media)
+check the mirrored images' size and SHA-256 only. Plans without media keep
+their exact shape.
+
+Only a catalog for the `marketplace-v2-media` discovery channel signs
+`mirrored_media`: a protected request names that `discovery_branch`, a manual
+publication manifest sets `"listing_media": true`. Every other channel gets the
+same entries without their media (released desktops up to 0.16.4 fail on a
+catalog kind they do not know), and `publish-registry` / `advance-catalog`
+refuse a media-bearing catalog on any other branch. The registry template's
+opt-in `renew-media-catalog.yml`, configured with
+`CADENCR_REGISTRY_MEDIA_CATALOG_URL`, renews and watches that channel.
 
 `sign-tab-blocklist`/`verify-tab-blocklist` handle the custom-tab revocation
 feed: a separate `kind: "tab-blocklist"` policy signed with the catalog key,
@@ -496,11 +524,12 @@ against the old binary or infer release qualification from a local build.
 
 ### Standalone metadata diagnostics
 
-| Command                                     | Contract                                                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registry validate-metadata <files>...`     | 1–32 local package/unsigned-index/signed-index files; all three package kinds; strict semantic shape validation, **not** signature authentication |
-| `registry validate-submission <files>...`   | 1–32 source-pinned submissions; shared ownership/URL/kind rules; no network, archive download or executable invocation                            |
-| `registry check-metadata-expiry <files>...` | 1–3 local signed envelopes, including domain policies; read-only timestamp scheduling, **not** contract/signature verification                    |
+| Command                                                                | Contract                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `registry validate-metadata <files>...`                                | 1–32 local package/unsigned-index/signed-index files; all three package kinds; strict semantic shape validation, **not** signature authentication                                                                                                                              |
+| `registry validate-submission <files>...`                              | 1–32 source-pinned submissions; shared ownership/URL/kind rules; no network, archive download or executable invocation                                                                                                                                                         |
+| `registry inspect-media --file <image> --url <url> [--caption <text>]` | Prints one listing-media image object (`url`, `sha256`, `size`, `media_type`, `width`, `height`[, `caption`]) of a complete, still local PNG, JPEG or WebP (at most 8 MiB); no network. Placement and limits are `validate-submission`'s; errors use `MEDIA_INSPECTION_FAILED` |
+| `registry check-metadata-expiry <files>...`                            | 1–3 local signed envelopes, including domain policies; read-only timestamp scheduling, **not** contract/signature verification                                                                                                                                                 |
 
 Metadata/catalog reads are bounded to 32 MiB per file; submissions to 1 MiB.
 Symlinks and special files are refused. Expiry uses the current UTC clock and

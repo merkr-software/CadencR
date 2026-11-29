@@ -5,9 +5,11 @@
 
 use std::path::Path;
 
-use cadencr_service::{config, dev_env, domain, shutdown, startup};
+use cadencr_service::{config, dev_env, domain, shared, shutdown, startup};
 
 use clap::Parser;
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::util::SubscriberInitExt as _;
 
 use config::{Command, Config};
 
@@ -79,6 +81,8 @@ async fn run_service() -> anyhow::Result<()> {
 }
 
 /// MCP subprocess mode writes to stderr to keep stdout clean for JSON-RPC.
+/// The HTTP service also keeps the same lines in its log file
+/// (`shared::service_log`), which startup opens once it knows where.
 fn init_tracing(to_stderr: bool) {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| "cadencr_service=info".into());
@@ -89,6 +93,10 @@ fn init_tracing(to_stderr: bool) {
             .with_writer(std::io::stderr)
             .init();
     } else {
-        tracing_subscriber::fmt().with_env_filter(filter).init();
+        tracing_subscriber::registry()
+            .with(filter)
+            .with(tracing_subscriber::fmt::layer())
+            .with(shared::service_log::layer())
+            .init();
     }
 }

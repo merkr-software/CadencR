@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "target": {
+    "kind": "provider",
+    "id": "cursor"
+  },
+  "icon": {
+    "path": "icon.png"
+  },
+  "gallery": [
+    {
+      "path": "gallery-1.webp",
+      "caption": "A Cursor Agent conversation in Cadencr: thinking, file edits and replies with code blocks."
+    },
+    {
+      "path": "gallery-2.webp",
+      "caption": "The model picker lists the models of the installed Cursor CLI."
+    },
+    {
+      "path": "gallery-3.webp",
+      "caption": "Cursor's Agent, Plan and Ask modes in the composer's autonomy picker."
+    }
+  ]
+}

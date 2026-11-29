@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "target": {
+    "kind": "theme",
+    "id": "cadencr-cobalt-light"
+  },
+  "icon": {
+    "path": "icon.png"
+  },
+  "gallery": [
+    {
+      "path": "gallery-1.webp",
+      "caption": "Agent conversation in CadencR Cobalt Light: a Claude Code reply with a TypeScript code block."
+    },
+    {
+      "path": "gallery-2.webp",
+      "caption": "Git changes in CadencR Cobalt Light: the agent's edit shown as a highlighted unified diff."
+    },
+    {
+      "path": "gallery-3.webp",
+      "caption": "Code editor in CadencR Cobalt Light: a TypeScript file next to the project file tree."
+    }
+  ]
+}

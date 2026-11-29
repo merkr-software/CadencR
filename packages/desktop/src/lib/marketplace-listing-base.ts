@@ -1,6 +1,7 @@
 import { newerVersion, sortVersions } from "./marketplace-versions";
 import type { TabVersionUnavailable } from "@/api/generated";
 import type { TabNativeCode } from "./marketplace-tab-package";
+import type { ListingMedia } from "./marketplace-media";
 
 /**
  * What a marketplace package adds to Cadencr — the single kinds the signed
@@ -47,6 +48,8 @@ export interface ListingVersion {
   blocked?: string;
   /** Theme archive digest — keys verified previews to this exact archive. */
   sha256?: string;
+  /** The icon and gallery the catalog signs for this exact version, if any. */
+  media?: ListingMedia;
   /** Plugin: the members this release contributes, in catalog order. */
   members?: PluginMemberRef[];
   /** Plugin: member kinds this Cadencr does not know (it needs a newer one). */

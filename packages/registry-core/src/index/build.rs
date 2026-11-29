@@ -1,4 +1,4 @@
-use super::{compare_packages, validate_index, validate_window};
+use super::{validate_index, validate_window};
 use crate::{
     diagnostics::Diagnostics,
     json::canonical_json,
@@ -50,7 +50,7 @@ pub fn build_index(
             }
         }
     }
-    packages.sort_by(compare_packages);
+    let packages = crate::media::sort_packages(packages)?;
     let mut index = json!({"schema_version": schema_version, "generated_at": generated_at, "expires_at": expires_at, "packages": packages});
     if !provider_handoffs.is_empty() {
         crate::provider_handoff::validate_records(&provider_handoffs)?;

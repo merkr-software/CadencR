@@ -70,6 +70,7 @@ function remoteSection<T>(
     entries: toEntries(results.items),
     loading: results.loading ? "spinner" : undefined,
     error: results.error ?? undefined,
+    notes: results.notes,
   };
 }
 

@@ -12,6 +12,7 @@ mod download;
 mod error;
 mod fs;
 mod github;
+mod media;
 mod mirror;
 mod pipeline;
 mod policy_publish;

@@ -2,6 +2,8 @@
 //! Recheck these values and the child-journal fixtures against a new CLI release.
 
 pub(crate) const VERIFIED_CLI_VERSION: &str = "1.5.14";
+pub(crate) const GLOBAL_CONFIG_DIR: &str = ".gemini/config";
+pub(crate) const CUSTOMIZATION_ROOTS: [&str; 4] = [".agents", ".agent", "_agents", "_agent"];
 
 /// Steering is an agy extension introduced in 1.5.0. ACP v1 alone does not
 /// guarantee it. Requalify concurrent prompts before enabling a new CLI major.

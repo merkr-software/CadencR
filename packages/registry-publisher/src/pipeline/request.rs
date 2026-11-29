@@ -39,6 +39,14 @@ struct Publication {
     registry_commit: Option<String>,
 }
 
+impl Request {
+    /// Whether this request's catalog signs listing media: only on the media
+    /// channel. Elsewhere a plan's mirrored images stay release assets only.
+    pub(super) fn listing_media(&self) -> bool {
+        self.discovery_branch == cadencr_registry_core::MEDIA_DISCOVERY_BRANCH
+    }
+}
+
 // Missing is optional; a present field must be a string, never JSON null.
 fn present_registry_commit<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
 where
@@ -161,11 +169,12 @@ pub(super) fn validate_catalog(prepared: &PreparedPipeline) -> Result<Vec<String
     let payload = candidate_payload(prepared)?;
     let value = cadencr_registry_core::parse_json_bytes(payload.canonical_payload())
         .map_err(|e| PublisherError::new(format!("prepared catalog is invalid: {e}")))?;
-    cadencr_registry_core::validate_catalog_discovery_channel(
-        prepared.request.schema_version,
-        value.get("provider_handoffs").is_some(),
-        &prepared.request.discovery_branch,
-    )?;
+    cadencr_registry_core::validate_catalog_discovery_channel()
+        .schema(prepared.request.schema_version)
+        .administrative(value.get("provider_handoffs").is_some())
+        .media(cadencr_registry_core::catalog_carries_media(&value))
+        .branch(&prepared.request.discovery_branch)
+        .call()?;
     cadencr_registry_core::preflight_publication_pipeline()
         .payload(&payload)
         .maybe_previous_bytes(prepared.previous.as_deref())
@@ -180,6 +189,7 @@ pub(super) fn validate_catalog(prepared: &PreparedPipeline) -> Result<Vec<String
 pub(super) fn candidate_payload(
     prepared: &PreparedPipeline,
 ) -> Result<cadencr_registry_core::PreparedSigningPayload, PublisherError> {
+    let listing_media = prepared.request.listing_media();
     cadencr_registry_core::prepare_incremental_publication_index()
         .maybe_previous_bytes(prepared.previous.as_deref())
         .maybe_trust(prepared.trust.as_ref().map(|inputs| &inputs.verified))
@@ -192,7 +202,7 @@ pub(super) fn candidate_payload(
             prepared
                 .entries
                 .iter()
-                .map(|entry| entry.plan["mirrored_package"].clone())
+                .flat_map(|entry| crate::media::catalog_entries(&entry.plan, listing_media))
                 .collect(),
         )
         .generated_at(&prepared.request.generated_at)
@@ -209,11 +219,11 @@ fn validate_request(request: &Request, repository: &str) -> Result<(), Publisher
     }
     cadencr_registry_core::validate_signing_key_id(&request.key_id)?;
     cadencr_registry_core::validate_discovery_branch(&request.discovery_branch)?;
-    cadencr_registry_core::validate_catalog_discovery_channel(
-        request.schema_version,
-        !request.provider_handoffs.is_empty(),
-        &request.discovery_branch,
-    )?;
+    cadencr_registry_core::validate_catalog_discovery_channel()
+        .schema(request.schema_version)
+        .administrative(!request.provider_handoffs.is_empty())
+        .branch(&request.discovery_branch)
+        .call()?;
     if request.publications.len() > 100
         || (request.publications.is_empty() && request.previous_index == "bootstrap")
     {

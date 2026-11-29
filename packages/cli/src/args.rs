@@ -259,6 +259,7 @@ impl Cli {
             })) | Some(Command::Registry(RegistryArgs {
                 command: RegistryCommand::Diagnostics(
                     crate::metadata::MetadataCommand::CheckMetadataExpiry { .. }
+                        | crate::metadata::MetadataCommand::InspectMedia { .. }
                 ) | RegistryCommand::PackProvider { .. }
                     | RegistryCommand::PackTheme { .. }
                     | RegistryCommand::PackTab { .. }

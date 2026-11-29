@@ -1,12 +1,38 @@
 use crate::RegistryError;
 use serde_json::{json, Value};
 
+mod media;
+pub use media::media_target_slot;
+
+/// A schema-2 plan: the package's targets, then its listing media's (if
+/// any), all assets of the one plan release. `mirrored_media` is present
+/// only when the submission carries media, so other plans keep their shape.
 pub(crate) fn create(submission: &Value, repository: &str) -> Result<Value, RegistryError> {
+    let mut plan = create_package(submission, repository)?;
+    let tag = plan["release"]["tag"]
+        .as_str()
+        .ok_or_else(|| RegistryError::single("publication plan release tag is missing"))?;
+    let release = format!("https://github.com/{repository}/releases/download/{tag}");
+    if let Some(mirrored) = media::mirror_media(submission, &plan["mirrored_package"], &release)? {
+        plan["targets"]
+            .as_array_mut()
+            .ok_or_else(|| RegistryError::single("publication plan targets are missing"))?
+            .extend(mirrored.targets);
+        plan["mirrored_media"] = mirrored.entry;
+    }
+    Ok(plan)
+}
+
+fn create_package(submission: &Value, repository: &str) -> Result<Value, RegistryError> {
     let entry = &submission["package"];
     if crate::marketplace::kind(entry) == "provider" {
         let mut legacy = submission.clone();
         legacy["schema_version"] = json!(1);
         legacy["package"] = entry["package"].clone();
+        // Listing media is schema-2 only; it is planned below.
+        if let Some(object) = legacy.as_object_mut() {
+            object.remove("media");
+        }
         let mut plan = crate::create_publication_plan(&legacy, repository)?;
         plan["schema_version"] = json!(2);
         plan["source"]["submission"] = submission.clone();

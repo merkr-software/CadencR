@@ -1,8 +1,8 @@
 //! Server-mode startup, in the order it has to happen. `main` only parses the
 //! command line and picks a mode; each step lives in its own submodule.
 //!
-//! 1. Hold the database lock and probe the port before any slow work
-//!    ([`run_server`]).
+//! 1. Hold the database lock and probe the port before any slow work, then
+//!    pin the data roots and open the service log ([`run_server`]).
 //! 2. Open and migrate the database ([`database`]).
 //! 3. Bind the settings directory before anything reads settings
 //!    ([`settings`]).
@@ -49,6 +49,26 @@ pub async fn run_server(
     // Before login_env, migrations or VACUUM: a second instance on the same
     // database fails here instead of racing this one's startup.
     let db_lock = startup_lock::acquire_db_lock(Path::new(&db_path))?;
+    let result = serve_holding(config, &db_path, &db_lock, parent_watch).await;
+    // In this order, whether the service stopped or failed: the failure is the
+    // log's last line, then the log's lock goes before the database's, so a
+    // successor that takes the database finds the log free too. `main`
+    // prints the failure on stderr.
+    if let Err(error) = &result {
+        tracing::error!(error = %format!("{error:#}"), "service stopped");
+    }
+    shared::service_log::close();
+    drop(db_lock);
+    result
+}
+
+/// Everything the service does while it holds its database.
+async fn serve_holding(
+    config: Config,
+    db_path: &str,
+    db_lock: &startup_lock::DbLockGuard,
+    parent_watch: Option<shutdown::ParentWatch>,
+) -> anyhow::Result<()> {
     let database = db_lock
         .database()
         .to_str()
@@ -57,9 +77,13 @@ pub async fn run_server(
     // ECONNREFUSED until ready: the real listener is bound in `serve`.
     let addr = format!("127.0.0.1:{}", config.port);
     drop(serve::bind_listener(&addr).await?);
+    // Freeze the data roots from Electron's launch env before anything
+    // resolves a per-user path; the service log follows them too.
+    shared::data_roots::pin_and_log(config.data_dir.as_deref())?;
+    shared::service_log::start(db_lock.database(), config.data_dir.is_some()).await;
 
     let pools = database::prepare(&config, database).await?;
-    let settings_dir = settings::prepare(&config, &db_path, &pools).await?;
+    let settings_dir = settings::prepare(&config, db_path, &pools).await?;
     recovery::recover_interrupted_work(&pools.write, &config, db_lock.database()).await?;
 
     let state = build_state(&config, pools, database.to_owned())?;
@@ -73,9 +97,7 @@ pub async fn run_server(
     background::spawn_background_work(&state).await?;
     remote::restore_at_startup(&state, config.skip_remote_restore).await;
 
-    serve::serve(state, &config, &addr, parent_watch).await?;
-    drop(db_lock);
-    Ok(())
+    serve::serve(state, &config, &addr, parent_watch).await
 }
 
 /// Run the MCP stdio server an agent CLI spawned for one session.

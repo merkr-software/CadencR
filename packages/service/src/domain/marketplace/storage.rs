@@ -4,7 +4,7 @@
 //! catalog cache (historically `plugins/managed-themes`).
 /// A storage-layer failure about `path`; it names the path, which says
 /// which kind's store it belongs to.
-fn unsafe_path(path: &Path, problem: &str) -> AppError {
+pub(crate) fn unsafe_path(path: &Path, problem: &str) -> AppError {
     AppError::coded(
         axum::http::StatusCode::BAD_REQUEST,
         "MARKETPLACE_STORAGE_INVALID",

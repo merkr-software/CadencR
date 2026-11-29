@@ -59,6 +59,11 @@ pub(crate) fn validate_index_with(
         if errors.is_full() {
             break;
         }
+        if schema == Some(2) && crate::media::is_media_entry(package) {
+            // Placement and shape are publication rules (below); a consumed
+            // catalog never fails for media it cannot use.
+            continue;
+        }
         if schema == Some(2) {
             crate::marketplace::validate_with(
                 package,
@@ -83,6 +88,9 @@ pub(crate) fn validate_index_with(
             }
         }
     }
+    if schema == Some(2) && rules == Rules::Publish {
+        crate::media::validate_catalog_media(packages, &mut errors);
+    }
     if !errors.is_empty() {
         return Err(RegistryError::from_messages(errors.into_messages()));
     }
@@ -102,10 +110,7 @@ pub(crate) fn validate_index_with(
     {
         errors.push("index.packages contains duplicate id@version entries".into());
     }
-    if packages
-        .windows(2)
-        .any(|pair| compare_packages(&pair[0], &pair[1]).is_gt())
-    {
+    if !sorted(packages, rules) {
         errors.push("index.packages must be sorted by provider id and semantic version".into());
     }
     if errors.is_empty() {
@@ -168,6 +173,19 @@ pub(crate) fn validate_fresh_window(
     } else {
         Err(RegistryError::from_messages(errors.into_messages()))
     }
+}
+
+/// Whether `packages` are sorted by id and version. A catalog being
+/// published compares every entry with an identity across what sits between
+/// them (listing media), not only neighbours.
+fn sorted(packages: &[Value], rules: Rules) -> bool {
+    let ordered = match rules {
+        Rules::Publish => packages.iter().filter(|p| identity(p).is_some()).collect(),
+        Rules::Consume => packages.iter().collect::<Vec<_>>(),
+    };
+    ordered
+        .windows(2)
+        .all(|pair| !compare_packages(pair[0], pair[1]).is_gt())
 }
 
 pub(crate) fn compare_packages(left: &Value, right: &Value) -> Ordering {
@@ -358,6 +376,41 @@ mod tests {
     fn catalog(packages: Vec<Value>) -> Value {
         let (generated, expires) = window();
         json!({"schema_version":2,"generated_at":generated,"expires_at":expires,"packages":packages})
+    }
+
+    #[test]
+    fn listing_media_is_built_after_its_entry_and_cannot_hide_misordering() {
+        let theme = |id: &str| {
+            let mut theme = crate::marketplace::tests::theme();
+            theme["package"]["theme"]["id"] = json!(id);
+            theme
+        };
+        let media = |target: &Value| {
+            let release = "https://github.com/acme/themes/releases/download/v1";
+            crate::media_entry(target, &json!({"icon":{"url":format!("{release}/icon.webp"),
+                "sha256":"a".repeat(64),"size":10,"media_type":"image/webp","width":64,"height":64}}))
+            .unwrap()
+        };
+        let root = tempfile::tempdir().unwrap();
+        write_package(root.path(), "a-media.json", &media(&theme("zeta")));
+        write_package(root.path(), "b-alpha.json", &theme("alpha"));
+        write_package(root.path(), "c-zeta.json", &theme("zeta"));
+        let (generated, expires) = window();
+        let bytes = build_index()
+            .packages_dir(root.path())
+            .schema_version(2)
+            .generated_at(&generated)
+            .expires_at(&expires)
+            .call()
+            .unwrap();
+        let index: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            index["packages"],
+            json!([theme("alpha"), theme("zeta"), media(&theme("zeta"))])
+        );
+        let misordered = catalog(vec![theme("zeta"), media(&theme("zeta")), theme("alpha")]);
+        let error = validate_index_with(&misordered, Utc::now(), false, Rules::Publish);
+        assert!(error.unwrap_err().to_string().contains("must be sorted"));
     }
 
     #[test]

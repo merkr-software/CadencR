@@ -5,23 +5,58 @@ use crate::{valid_publication_repository, CatalogSnapshot, PolicyKind, RegistryE
 pub const DISCOVERY_FILENAME: &str = "managed-index.json";
 pub const MAX_DISCOVERY_BYTES: usize = crate::MAX_CATALOG_BYTES;
 
+pub const LEGACY_DISCOVERY_BRANCH: &str = "marketplace-v2";
 pub const ADMINISTRATIVE_DISCOVERY_BRANCH: &str = "marketplace-v2-admin";
+/// The successor of the administrative channel for builds that know listing
+/// media: provider handoffs and `media` entries.
+pub const MEDIA_DISCOVERY_BRANCH: &str = "marketplace-v2-media";
 
 /// Fixed, separately maintained client channels. Administrative metadata must
-/// never reach the legacy schema-2 feed consumed by released 0.16 clients.
+/// never reach the legacy schema-2 feed consumed by released 0.16 clients,
+/// and listing media (`media`) reaches only [`MEDIA_DISCOVERY_BRANCH`]:
+/// released desktops up to 0.16.4 fail their Marketplace page on any entry
+/// of a kind they do not know, so a new kind is never signed into a channel
+/// they read.
+#[bon::builder]
 pub fn validate_catalog_discovery_channel(
     schema: u64,
+    /// The payload carries provider handoff records.
+    #[builder(default)]
     administrative: bool,
+    /// The payload carries listing-media entries.
+    #[builder(default)]
+    media: bool,
     branch: &str,
 ) -> Result<(), RegistryError> {
     validate_discovery_branch(branch)?;
-    let mixed = matches!(branch, "marketplace-v2" | ADMINISTRATIVE_DISCOVERY_BRANCH);
-    if (schema == 2) != mixed || administrative && branch != ADMINISTRATIVE_DISCOVERY_BRANCH {
+    let mixed = matches!(
+        branch,
+        LEGACY_DISCOVERY_BRANCH | ADMINISTRATIVE_DISCOVERY_BRANCH | MEDIA_DISCOVERY_BRANCH
+    );
+    let handoffs = matches!(
+        branch,
+        ADMINISTRATIVE_DISCOVERY_BRANCH | MEDIA_DISCOVERY_BRANCH
+    );
+    if (schema == 2) != mixed || administrative && !handoffs {
         return Err(RegistryError::single(
-            "schema2 requires an isolated marketplace-v2 channel; provider handoffs require marketplace-v2-admin",
+            "schema2 requires an isolated marketplace-v2 channel; provider handoffs require marketplace-v2-admin or marketplace-v2-media",
+        ));
+    }
+    if media && branch != MEDIA_DISCOVERY_BRANCH {
+        return Err(RegistryError::single(
+            "listing media requires the marketplace-v2-media channel: released desktops up to 0.16.4 fail on a catalog kind they do not know",
         ));
     }
     Ok(())
+}
+
+/// Whether a catalog payload carries listing media, which only
+/// [`MEDIA_DISCOVERY_BRANCH`] may receive.
+pub fn catalog_carries_media(payload: &serde_json::Value) -> bool {
+    payload
+        .get("packages")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|packages| packages.iter().any(crate::is_media_entry))
 }
 
 pub fn validate_discovery_branch(branch: &str) -> Result<(), RegistryError> {
@@ -115,20 +150,67 @@ mod tests {
 
     use super::*;
 
+    fn channel(schema: u64, administrative: bool, media: bool, branch: &str) -> bool {
+        validate_catalog_discovery_channel()
+            .schema(schema)
+            .administrative(administrative)
+            .media(media)
+            .branch(branch)
+            .call()
+            .is_ok()
+    }
+
     #[test]
     fn administrative_metadata_cannot_advance_the_legacy_client_channel() {
-        assert!(validate_catalog_discovery_channel(2, false, "marketplace-v2").is_ok());
-        assert!(validate_catalog_discovery_channel(2, true, "marketplace-v2").is_err());
-        assert!(
-            validate_catalog_discovery_channel(2, true, ADMINISTRATIVE_DISCOVERY_BRANCH).is_ok()
-        );
-        assert!(
-            validate_catalog_discovery_channel(2, false, ADMINISTRATIVE_DISCOVERY_BRANCH).is_ok()
-        );
-        assert!(
-            validate_catalog_discovery_channel(1, false, ADMINISTRATIVE_DISCOVERY_BRANCH).is_err()
-        );
-        assert!(validate_catalog_discovery_channel(2, true, "arbitrary").is_err());
+        assert!(channel(2, false, false, LEGACY_DISCOVERY_BRANCH));
+        assert!(!channel(2, true, false, LEGACY_DISCOVERY_BRANCH));
+        assert!(channel(2, true, false, ADMINISTRATIVE_DISCOVERY_BRANCH));
+        assert!(channel(2, false, false, ADMINISTRATIVE_DISCOVERY_BRANCH));
+        assert!(!channel(1, false, false, ADMINISTRATIVE_DISCOVERY_BRANCH));
+        assert!(!channel(2, true, false, "arbitrary"));
+        assert!(validate_catalog_discovery_channel()
+            .schema(1)
+            .branch("catalog")
+            .call()
+            .is_ok());
+    }
+
+    #[test]
+    fn listing_media_reaches_only_the_media_channel() {
+        for (administrative, media) in [(false, false), (true, false), (false, true), (true, true)]
+        {
+            assert!(channel(2, administrative, media, MEDIA_DISCOVERY_BRANCH));
+        }
+        assert!(!channel(1, false, false, MEDIA_DISCOVERY_BRANCH));
+        for branch in [
+            LEGACY_DISCOVERY_BRANCH,
+            ADMINISTRATIVE_DISCOVERY_BRANCH,
+            "catalog",
+        ] {
+            let error = validate_catalog_discovery_channel()
+                .schema(2)
+                .media(true)
+                .branch(branch)
+                .call()
+                .unwrap_err();
+            assert!(
+                error.to_string().contains("marketplace-v2"),
+                "{branch}: {error}"
+            );
+        }
+        let theme = crate::marketplace::tests::theme();
+        let release = "https://github.com/acme/themes/releases/download/v1";
+        let media = crate::media_entry(
+            &theme,
+            &json!({"icon":{"url":format!("{release}/i.png"),
+            "sha256":"a".repeat(64),"size":1,"media_type":"image/png","width":64,"height":64}}),
+        )
+        .unwrap();
+        assert!(catalog_carries_media(
+            &json!({"packages":[theme.clone(), media]})
+        ));
+        assert!(!catalog_carries_media(&json!({"packages":[theme]})));
+        assert!(!catalog_carries_media(&json!({})));
     }
 
     // Deterministic synthetic 0x07 fixture key; never a production credential.

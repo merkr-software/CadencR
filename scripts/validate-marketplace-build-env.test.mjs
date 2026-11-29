@@ -297,12 +297,42 @@ test("LSP policy is optional for existing feeds and requires the same reviewed m
 });
 
 test("administrative discovery is isolated while legacy policies stay independently renewed", () => {
-  const env = {
-    ...configured(),
-    [THEME_ENV]: mixed.replace("marketplace-v2", "marketplace-v2-admin"),
-    [TRUST_ENV[2]]: mixed.replace("marketplace-v2", "marketplace-v2-admin"),
-    [THEME_POLICY_ENV]: policy,
-    [TAB_POLICY_ENV]: tabPolicy,
-  };
-  assert.deepEqual(validatedBuildEnv(env), env);
+  for (const channel of ["marketplace-v2-admin", "marketplace-v2-media"]) {
+    const env = {
+      ...configured(),
+      [THEME_ENV]: mixed.replace("marketplace-v2", channel),
+      [TRUST_ENV[2]]: mixed.replace("marketplace-v2", channel),
+      [THEME_POLICY_ENV]: policy,
+      [TAB_POLICY_ENV]: tabPolicy,
+    };
+    assert.deepEqual(validatedBuildEnv(env), env, channel);
+  }
+  for (const channel of ["marketplace-v2-media2", "marketplace-v2-other"])
+    assert.throws(
+      () =>
+        validatedBuildEnv({
+          ...configured(),
+          [THEME_ENV]: mixed.replace("marketplace-v2", channel),
+        }),
+      channel,
+    );
+  // The media channel carries no revocation policy: none is signed or renewed there.
+  const media = (url) => url.replace("marketplace-v2", "marketplace-v2-media");
+  for (const [name, value] of [
+    [THEME_POLICY_ENV, policy],
+    [TAB_POLICY_ENV, tabPolicy],
+    [LSP_POLICY_ENV, mixed.replace("managed-index.json", "managed-lsp-blocklist.json")],
+  ])
+    assert.throws(
+      () =>
+        validatedBuildEnv({
+          ...configured(),
+          [THEME_ENV]: media(mixed),
+          [THEME_POLICY_ENV]: policy,
+          [TAB_POLICY_ENV]: tabPolicy,
+          [name]: media(value),
+        }),
+      /revocations must use the separate marketplace-v2 or marketplace-v2-admin/,
+      name,
+    );
 });

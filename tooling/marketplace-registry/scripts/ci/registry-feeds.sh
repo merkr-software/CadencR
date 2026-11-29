@@ -4,7 +4,8 @@
 # the reviewed publisher. It contains orchestration and guards only: signing,
 # verification and publication are done by the pinned released Rust CLI.
 #
-#   gate <renewal|watch>             inert-until-configured check (no secrets)
+#   gate <renewal|watch> [all|catalog [channel]]  inert-until-configured check (no secrets);
+#                                    a catalog-only channel is marketplace-v2-admin (default) or marketplace-v2-media
 #   fetch <dir> <catalog|policies|all>  bounded, redirect-free public downloads
 #   prepare <snapshot> <request>     build the renewal-only request (no secrets)
 #   publish <request> <state>        re-assert renewal-only, then publish
@@ -127,6 +128,12 @@ gate)
   esac
   scope=${3:-all}
   case "$scope" in catalog|all) ;; *) fail "unknown gate scope: $scope" ;; esac
+  CATALOG_CHANNEL=${4:-marketplace-v2-admin}
+  case "$CATALOG_CHANNEL" in
+    marketplace-v2-admin|marketplace-v2-media) ;;
+    *) fail "unknown catalog-only channel: $CATALOG_CHANNEL" ;;
+  esac
+  export CATALOG_CHANNEL
   # Catalog-only channels share the independently renewed policy feeds.
   required="CADENCR_REGISTRY_CATALOG_URL"
   if [ "$scope" = all ]; then
@@ -149,9 +156,10 @@ gate)
   [ "$trust" -eq 0 ] || [ "$trust" -eq 3 ] || fail "trust manifest, root key id and root public key must be configured together"
   if [ "$scope" = catalog ]; then
     node_script <<'NODE'
+    const channel = process.env.CATALOG_CHANNEL;
     const match = feedUrl(process.env.CADENCR_REGISTRY_CATALOG_URL, CATALOG_FILE);
     if (!match || match[1].toLowerCase() !== process.env.GITHUB_REPOSITORY.toLowerCase()
-      || match[2] !== "marketplace-v2-admin") throw new Error("catalog-only automation requires this registry's marketplace-v2-admin feed");
+      || match[2] !== channel) throw new Error(`catalog-only automation requires this registry's ${channel} feed`);
 NODE
   fi
   echo "configured=true" >> "$GITHUB_OUTPUT"
@@ -203,8 +211,12 @@ prepare)
   if (!signed || typeof signed !== "object") fail("downloaded catalog has no signed payload");
   const schema = signed.schema_version;
   if (schema !== 1 && schema !== 2) fail("downloaded catalog has an unsupported schema version");
-  if ((schema === 2) !== ["marketplace-v2", "marketplace-v2-admin"].includes(branch)) fail("catalog schema does not match its discovery branch");
-  if (signed.provider_handoffs && branch !== "marketplace-v2-admin") fail("administrative catalog cannot renew on the legacy channel");
+  if ((schema === 2) !== ["marketplace-v2", "marketplace-v2-admin", "marketplace-v2-media"].includes(branch)) fail("catalog schema does not match its discovery branch");
+  if (signed.provider_handoffs && !["marketplace-v2-admin", "marketplace-v2-media"].includes(branch)) fail("administrative catalog cannot renew on the legacy channel");
+  // Released desktops up to 0.16.4 fail on a catalog kind they do not know:
+  // listing media lives on the media channel only.
+  if (Array.isArray(signed.packages) && signed.packages.some((entry) => entry?.kind === "media")
+    && branch !== "marketplace-v2-media") fail("a catalog with listing media renews only on the marketplace-v2-media channel");
   if (![signed.generated_at, signed.expires_at].every((v) => TIMESTAMP.test(v ?? ""))) {
     fail("downloaded catalog has non-canonical timestamps");
   }

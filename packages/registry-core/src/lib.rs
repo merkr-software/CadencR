@@ -8,6 +8,7 @@ pub use blocklist::{Blocklist, PreparedBlocklist};
 mod catalog;
 mod diagnostics;
 mod digest;
+pub use digest::is_lower_sha256;
 mod discovery;
 mod error;
 mod gzip;
@@ -17,7 +18,7 @@ mod metadata;
 pub use marketplace::theme_distribution_repository;
 pub use metadata::{check_metadata_expiry, validate_metadata_file, validate_submission_file};
 mod marketplace_plan;
-pub use marketplace_plan::{plugin_web_archive_kind, split_plugin_target};
+pub use marketplace_plan::{media_target_slot, plugin_web_archive_kind, split_plugin_target};
 mod lsp;
 mod lsp_types;
 mod marketplace_types;
@@ -44,6 +45,13 @@ pub use plugin_package::{
     PLUGIN_MEMBER_KINDS,
 };
 mod json;
+mod media;
+pub use media::{
+    catalog_media, inspect_media_bytes, is_media_entry, listing_media, media_entry,
+    media_release_asset, verify_media_bytes, GalleryImage, ListingMedia, MediaImage, MediaInfo,
+    MediaSlot, MediaTarget, MediaType, MAX_GALLERY_IMAGES, MAX_GALLERY_IMAGE_BYTES, MAX_ICON_BYTES,
+    MEDIA_KIND, MEDIA_TARGET_KINDS,
+};
 mod package;
 mod pipeline_preflight;
 mod policy;
@@ -119,7 +127,10 @@ pub use discovery::{
     assess_discovery_head, discovery_object_url, discovery_url, validate_discovery_branch,
     DISCOVERY_FILENAME, MAX_DISCOVERY_BYTES,
 };
-pub use discovery::{validate_catalog_discovery_channel, ADMINISTRATIVE_DISCOVERY_BRANCH};
+pub use discovery::{
+    catalog_carries_media, validate_catalog_discovery_channel, ADMINISTRATIVE_DISCOVERY_BRANCH,
+    LEGACY_DISCOVERY_BRANCH, MEDIA_DISCOVERY_BRANCH,
+};
 pub use error::RegistryError;
 pub use index::build_index;
 pub use json::{canonical_json_bytes, parse_json as parse_json_bytes};

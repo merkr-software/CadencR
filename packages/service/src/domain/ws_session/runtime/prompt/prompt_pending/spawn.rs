@@ -6,7 +6,7 @@ use super::super::prompt_receipt::confirm_prompt_delivery;
 use super::super::user_shell_context::PendingUserShellContext;
 use super::{delivery_lifecycle, reported_failure, runtime_registration, PendingPromptContext};
 use crate::domain::agents::adapter::AgentRuntimeAdapter;
-use tracing::{error, info};
+use tracing::{debug, error, info};
 
 pub(in crate::domain::ws_session) async fn spawn_runtime(
     mut context: PendingPromptContext,
@@ -133,10 +133,17 @@ async fn report_spawn_error(context: PendingPromptContext, message: String) {
         .await;
 }
 
+/// The prompt's text only at debug: info and above reach the service log on
+/// disk, which never keeps the user's words (`shared::service_log`).
 fn log_spawn(context: &PendingPromptContext) {
-    info!(
+    debug!(
         context.db_session_id,
         prompt = %context.payload.text,
+        "runtime query prompt"
+    );
+    info!(
+        context.db_session_id,
+        prompt_len = context.payload.text.chars().count(),
         model = ?context.options.model,
         provider = %context.provider_id,
         mcp_count = context.options.mcp_servers.as_ref().map_or(0, std::collections::HashMap::len),

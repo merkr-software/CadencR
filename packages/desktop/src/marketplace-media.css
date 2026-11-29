@@ -1,0 +1,86 @@
+/*
+ * Listing media — the signed icon and gallery a catalog entry is shown with
+ * (marketplace-media.ts). Imported right after marketplace.css.
+ */
+
+/* A signed listing icon is drawn as a whole tile, over the fallback it replaces
+   (a package icon or the monogram): a transparent icon (an official mark without
+   a background) shows the tile, never the fallback. The wrapper generates no box,
+   so the fallback lays out exactly as it would on its own. */
+.mp-mark {
+  position: relative;
+}
+.mp-mark-fallback {
+  display: contents;
+}
+.mp-mark:has(> .mp-mark-icon) > .mp-mark-fallback {
+  visibility: hidden;
+}
+.mp-mark .mp-mark-icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/* A signed screenshot over a kind's schematic art, anchored at its top left. */
+.mp-art-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+
+/* ── Gallery ───────────────────────────────────────────────────────────── */
+.mp-gallery {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+}
+.mp-gallery-item {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  scroll-snap-align: start;
+}
+.mp-gallery-thumb {
+  display: block;
+  height: 200px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+  border-radius: var(--radius);
+  background: var(--card);
+  cursor: zoom-in;
+  transition: border-color 150ms ease;
+}
+.mp-gallery-thumb:hover {
+  border-color: color-mix(in oklab, var(--foreground) 24%, var(--border));
+}
+.mp-gallery-thumb:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.mp-gallery-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* As wide as its image, never wider: the caption follows the thumbnail. */
+.mp-gallery-caption {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

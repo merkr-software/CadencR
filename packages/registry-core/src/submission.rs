@@ -17,12 +17,13 @@ pub(crate) fn validate_submission(value: &Value, errors: &mut Diagnostics) {
         errors.push("submission must be an object".into());
         return;
     };
-    reject_unknown(
-        object,
-        &["schema_version", "package", "source", "changelog"],
-        "submission",
-        errors,
-    );
+    // Listing media ships only beside schema-2 packages.
+    let allowed: &[&str] = if value.get("schema_version") == Some(&Value::from(2)) {
+        &["schema_version", "package", "source", "changelog", "media"]
+    } else {
+        &["schema_version", "package", "source", "changelog"]
+    };
+    reject_unknown(object, allowed, "submission", errors);
     if let Some(package) = value.get("package") {
         if let Some(error) = crate::reserved_publisher::package_reserved_publisher_error_for(
             package,

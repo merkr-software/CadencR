@@ -119,6 +119,7 @@ an error.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `CADENCR_REGISTRY_CATALOG_URL`                                                                                                                          | Legacy catalog feed and activation switch for its renewal and watch. Keep older clients on this channel. |
 | `CADENCR_REGISTRY_ADMINISTRATIVE_CATALOG_URL`                                                                                                           | Administrative catalog feed; independently enables `renew-administrative-catalog` and its expiry watch. |
+| `CADENCR_REGISTRY_MEDIA_CATALOG_URL`                                                                                                                    | Listing-media catalog feed (`marketplace-v2-media`); independently enables `renew-media-catalog` and its expiry watch. |
 | `CADENCR_REGISTRY_LSP_BLOCKLIST_URL`                                                                                                                    | Legacy `marketplace-v2/managed-lsp-blocklist.json` URL; includes the signed LSP policy in legacy renewal and expiry monitoring. |
 | `CADENCR_REGISTRY_PROVIDER_BLOCKLIST_URL`, `CADENCR_REGISTRY_THEME_BLOCKLIST_URL`, `CADENCR_REGISTRY_TAB_BLOCKLIST_URL`                                 | The three signed revocation policy feeds the watch checks (mirrors the desktop `*_BLOCKLIST_URL` pins). |
 | `CADENCR_REGISTRY_KEY_ID`, `CADENCR_REGISTRY_PUBLIC_KEY_PEM`                                                                                            | Public signing identity (PEM, not the base64 form used by desktop builds); no private material.         |
@@ -534,6 +535,65 @@ Administrative maintenance covers only its catalog. Keep the legacy
 `marketplace-v2/managed-lsp-blocklist.json` URL so they also renew and watch the
 LSP policy. A fresh catalog cannot extend that policy's signed expiry; an expired
 policy prevents LSP installation even when the catalog remains valid.
+
+## Listing media rollout
+
+[Listing media](./MARKETPLACE_V1.md#listing-media) is signed into its own
+discovery channel, `marketplace-v2-media`, and never into a channel a released
+client reads. Released desktops up to `0.16.4` fail their whole Marketplace page
+on any catalog entry of a kind they do not know (the Rust service has skipped
+such entries since `0.16.0`, the desktop has not), so a `media` entry on
+`marketplace-v2` or `marketplace-v2-admin` would break every one of them.
+
+`marketplace-v2-media` succeeds `marketplace-v2-admin` for builds from this
+change: it carries provider handoffs **and** media. The shared validators
+enforce the split before any publication write: a payload with a `media` entry
+is refused on every other branch (`validate-submission` is unaffected; the
+check is on the signed catalog's channel). One publication is signed into each
+live channel: on the media channel its catalog entry is followed by its media
+entry; on `marketplace-v2` and `marketplace-v2-admin` the same entry is signed
+without it. The mirrored images are assets of the entry's registry release in
+both cases; on the older channels no catalog names them.
+
+Activate it in this order:
+
+1. Release a CLI built from a source with listing media support (`cli/vX.Y.Z`),
+   qualify it, and pin it in
+   [`ci/released-cli.env`](../tooling/marketplace-registry/ci/released-cli.env)
+   for every registry workflow at once (contribution CI, protected publication,
+   the legacy, administrative and media renewals, and the expiry watch). A CLI
+   that predates listing media refuses `submission.media` and refuses to
+   republish a baseline containing a `media` entry, renewal included.
+2. Authenticate and archive the exact current `marketplace-v2-admin` head, then
+   create `marketplace-v2-media` at that exact head, as the administrative fork
+   was made from the legacy head: same authenticated catalog bytes, ordinary
+   existing-baseline compare-and-swap afterwards, never an empty `bootstrap`
+   request. Do it **before** admitting any submission with media: a version
+   already signed when the fork is made can never gain media on the new channel.
+3. Set `CADENCR_REGISTRY_MEDIA_CATALOG_URL` to this registry's exact
+   `refs/heads/marketplace-v2-media/managed-index.json` URL to activate the
+   `renew-media-catalog` renewal and watch (see the registry
+   [operator runbook](../tooling/marketplace-registry/OPERATIONS.md#listing-media-catalog-channel)).
+   Keep the legacy and administrative renewals enabled: their channels stay live
+   for released clients.
+4. Point builds from this change at the media channel for their catalog feeds:
+   `CADENCR_MANAGED_PROVIDER_INDEX_URL` and `CADENCR_MANAGED_THEME_INDEX_URL`
+   name `refs/heads/marketplace-v2-media/managed-index.json` (the shared mixed
+   catalog, custom tabs and language servers included). Revocation policy URLs
+   stay on `marketplace-v2`. `scripts/validate-marketplace-build-env.mjs`
+   accepts the media branch for the catalog feeds only and refuses it for the
+   revocation policies.
+5. Admit submissions with media. Publish each one to every live channel with
+   the same submission; only the media-channel request
+   (`discovery_branch: "marketplace-v2-media"`) signs its media. For a manual
+   `sign-publication-catalog` run, `"listing_media": true` in the publication
+   manifest does the same, and `advance-catalog` refuses such a catalog on any
+   other branch.
+
+Never move the CLI pin back to one without media support while the media
+channel holds a media entry: its next renewal would fail and the catalog would
+expire. Media cannot be added to an already published version; an author
+publishes a new version with it.
 
 ## Language server revocation
 

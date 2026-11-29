@@ -1,6 +1,6 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { memo, useRef, useEffect, type ReactNode } from "react";
-import { CircleAlertIcon, TerminalIcon, Loader2Icon, SparklesIcon } from "lucide-react";
+import { TerminalIcon, Loader2Icon, SparklesIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CadencrLogo } from "@/components/CadencrLogo";
 import { SlidingText } from "@/components/SlidingText";
@@ -189,13 +189,7 @@ export function SlashCommandPopover({
   ) : items.length === 0 && !error ? (
     t("conversation.composer.slashCommandPopover.noCommands", "No matching commands")
   ) : null;
-  const notice =
-    error && !isLoading ? (
-      <>
-        <CircleAlertIcon className="mt-px size-3.5 shrink-0" />
-        <span className="min-w-0 break-words">{error}</span>
-      </>
-    ) : null;
+  const notice = error && !isLoading ? error : null;
 
   return (
     <ComposerPopover

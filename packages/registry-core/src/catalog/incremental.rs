@@ -127,7 +127,13 @@ pub fn prepare_incremental_publication_index(
     Ok(prepared)
 }
 
+/// A catalog entry's immutable key: `(id, version)`, or for listing media
+/// `(media:<kind>:<id>, version)` of the entry it describes.
 fn package_key(package: &Value) -> Result<(String, String), RegistryError> {
+    if crate::is_media_entry(package) {
+        return crate::media::media_key(package)
+            .ok_or_else(|| RegistryError::single("listing media must name its target entry"));
+    }
     identity(package)
         .map(|(id, version)| (id.to_owned(), version.to_owned()))
         .ok_or_else(|| RegistryError::single("publication package identity is invalid"))
@@ -198,10 +204,15 @@ mod tests {
     }
 
     fn baseline(packages: Vec<Value>) -> (Vec<u8>, Vec<u8>) {
+        signed_baseline(packages, 1)
+    }
+
+    fn signed_baseline(packages: Vec<Value>, schema_version: u64) -> (Vec<u8>, Vec<u8>) {
         let key = SigningKey::from_bytes(&[7; 32]);
         let (generated, expires) = window(3);
         let prepared = super::super::prepare_publication_index()
             .packages(packages)
+            .schema_version(schema_version)
             .generated_at(&generated)
             .expires_at(&expires)
             .call()
@@ -232,6 +243,78 @@ mod tests {
             .generated_at(&generated)
             .expires_at(&expires)
             .call()
+    }
+
+    fn theme(version: &str) -> Value {
+        let mut theme = crate::marketplace::tests::theme();
+        theme["package"]["theme"]["version"] = json!(version);
+        theme
+    }
+
+    fn media(theme: &Value, caption: &str) -> Value {
+        let release = "https://github.com/acme/themes/releases/download/v1";
+        crate::media_entry(
+            theme,
+            &json!({"gallery":[{"url":format!("{release}/shot.png"),
+            "sha256":"a".repeat(64),"size":10,"media_type":"image/png","width":10,"height":10,
+            "caption":caption}]}),
+        )
+        .unwrap()
+    }
+
+    fn prepare_v2(bytes: &[u8], key: &[u8], packages: Vec<Value>) -> Result<Value, RegistryError> {
+        let (generated, expires) = window(1);
+        let prepared = prepare_incremental_publication_index()
+            .previous_bytes(bytes)
+            .public_key_bytes(key)
+            .key_id("test-key")
+            .schema_version(2)
+            .packages(packages)
+            .generated_at(&generated)
+            .expires_at(&expires)
+            .call()?;
+        Ok(serde_json::from_slice(prepared.canonical_payload()).unwrap())
+    }
+
+    #[test]
+    fn media_republishes_grows_with_its_version_and_stays_immutable() {
+        let (first, second) = (theme("1.0.0"), theme("2.0.0"));
+        let signed = vec![first.clone(), media(&first, "One")];
+        let (bytes, key) = signed_baseline(signed.clone(), 2);
+        let renewed = prepare_v2(&bytes, &key, vec![]).unwrap();
+        assert_eq!(renewed["packages"], json!(signed));
+        // A new version brings its media; the delta's order does not matter.
+        let grown = prepare_v2(
+            &bytes,
+            &key,
+            vec![media(&second, "Two"), second.clone(), signed[1].clone()],
+        )
+        .unwrap();
+        let expected = [signed.clone(), vec![second.clone(), media(&second, "Two")]].concat();
+        assert_eq!(grown["packages"], json!(expected));
+        let mutated = prepare_v2(&bytes, &key, vec![media(&first, "Changed")]);
+        assert!(mutated.unwrap_err().to_string().contains("mutates"));
+        let twice = prepare_v2(
+            &bytes,
+            &key,
+            vec![second.clone(), media(&second, "Two"), media(&second, "Two")],
+        );
+        assert!(twice.unwrap_err().to_string().contains("duplicate"));
+        let orphan = prepare_v2(&bytes, &key, vec![media(&second, "Two")]);
+        assert!(orphan.unwrap_err().to_string().contains("no catalog entry"));
+        // A published version never gains media later.
+        let (bare, key) = signed_baseline(vec![first.clone()], 2);
+        let late = prepare_v2(&bare, &key, vec![media(&first, "Late")]);
+        assert!(late.unwrap_err().to_string().contains("adds listing media"));
+        // Nor loses it.
+        let baseline: Value = serde_json::from_slice(&bytes).unwrap();
+        let mut removed = renewed.clone();
+        removed["packages"] = json!([first]);
+        let error = crate::snapshot::continuity::validate_continuity(&baseline["signed"], &removed);
+        assert!(error
+            .unwrap_err()
+            .to_string()
+            .contains("previous listing media"));
     }
 
     #[test]

@@ -119,9 +119,13 @@ impl CliProcess {
                     if line.is_empty() {
                         continue; // skip blank lines
                     }
-                    return serde_json::from_str(&line)
-                        .map(Some)
-                        .map_err(|e| SdkError::ProtocolError { line, source: e });
+                    return serde_json::from_str(&line).map(Some).map_err(|source| {
+                        tracing::debug!(%line, "malformed JSON line from the CLI");
+                        SdkError::ProtocolError {
+                            bytes: line.len(),
+                            source,
+                        }
+                    });
                 }
                 Ok(None) => return Ok(None), // EOF
                 Err(e) => return Err(SdkError::IoError(e)),

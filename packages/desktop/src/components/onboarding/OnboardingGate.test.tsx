@@ -53,6 +53,7 @@ const SAVED_DECISION: TelemetryState = {
   audience_status: "disabled",
   diagnostics_status: "disabled",
   usage_status: "disabled",
+  service_log: { state: "off", reason: "starting" },
 };
 const NO_DECISION: TelemetryState = {
   ...SAVED_DECISION,

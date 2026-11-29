@@ -34,6 +34,7 @@ const initial: TelemetryState = {
   usage_configured: false,
   diagnostics_status: "disabled",
   usage_status: "disabled",
+  service_log: { state: "active", path: "/Users/u/.cadencr/cache/logs/service.log" },
 };
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -49,6 +50,27 @@ beforeEach(() => {
   vi.mocked(readTelemetry).mockResolvedValue(initial);
 });
 describe("telemetry preferences", () => {
+  it("shows where the service log is, or why there is none", async () => {
+    mount();
+    expect(await screen.findByText("/Users/u/.cadencr/cache/logs/service.log")).toBeVisible();
+    expect(screen.getByText(/Service log:/)).toBeVisible();
+  });
+  it("says when the service log stopped", async () => {
+    vi.mocked(readTelemetry).mockResolvedValue({
+      ...initial,
+      service_log: { state: "off", reason: "write_failed" },
+    });
+    mount();
+    expect(await screen.findByText("Service log is off: writing to it failed.")).toBeVisible();
+  });
+  it("says the service log is off when it cannot tell why", async () => {
+    vi.mocked(readTelemetry).mockResolvedValue({
+      ...initial,
+      service_log: { state: "off", reason: "unknown" },
+    });
+    mount();
+    expect(await screen.findByText("Service log is off.")).toBeVisible();
+  });
   it("starts with separate detailed off switches and the independent audience switch on and explains the data boundary", async () => {
     mount();
     expect(await screen.findByRole("switch", { name: "Technical diagnostics" })).toHaveAttribute(

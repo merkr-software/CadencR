@@ -3,6 +3,7 @@ import { memo, type ReactElement } from "react";
 import { Command as CommandPrimitive } from "cmdk";
 import { Loader2Icon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchOmissionIcon } from "@/components/SearchOmissionNote";
 import type { PaletteEntry, PaletteSection } from "@/lib/command-palette/palette-types";
 import { PaletteRow } from "./PaletteRows";
 
@@ -65,11 +66,16 @@ export const PaletteResults = memo(function PaletteResults({
 }: PaletteResultsProps): ReactElement {
   const { t } = useUiTranslation();
   const visible = sections.filter(
+    (section) =>
+      section.entries.length > 0 || section.loading || section.error || section.notes?.length,
+  );
+  // Notes alone (no match, some entries unreadable) leave nothing to pick.
+  const matched = visible.some(
     (section) => section.entries.length > 0 || section.loading || section.error,
   );
   return (
     <CommandPrimitive.List className="cp-list" label={t("palette.results.label", "Results")}>
-      {visible.length === 0 && (
+      {!matched && (
         <>
           <div className="cp-empty">
             <span className="cp-empty-title">{emptyTitle}</span>
@@ -104,6 +110,12 @@ export const PaletteResults = memo(function PaletteResults({
           }
         >
           <SectionState section={section} />
+          {section.notes?.map((note) => (
+            <div key={note.key} className="cp-section-note" role="status">
+              <SearchOmissionIcon icon={note.icon} className="size-3.5" />
+              {note.text}
+            </div>
+          ))}
           {section.entries.map((entry) => (
             <PaletteRow
               key={entry.key}
