@@ -1,7 +1,7 @@
 import { themeAppearanceLabel, themeDisplayLabel } from "@/lib/themes/display";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { localizedSearchKeywords } from "@/lib/i18n/search-keywords";
-import { useLayoutEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   BanIcon,
   FolderGit2Icon,
@@ -16,7 +16,6 @@ import {
   type Project,
 } from "@/api/generated";
 import { useTheme } from "@/hooks/useTheme";
-import { useThemePreviewStore } from "@/stores/theme-preview-store";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
   commandEntry,
@@ -43,6 +42,7 @@ export interface StepView {
   chip: { icon: React.ReactNode; label: string };
   placeholder: string;
   sections: PaletteSection[];
+  previewThemeByKey?: ReadonlyMap<string, ThemeId>;
 }
 
 /** Commands ranked by `text`, or in their own order when it is empty. */
@@ -248,16 +248,7 @@ function ThemeStripes({ theme }: { theme: ThemeDefinition }) {
   );
 }
 
-/**
- * The theme list, previewed live as the selection moves; leaving without a
- * pick puts the active theme back.
- */
-function useThemeStep(
-  active: boolean,
-  text: string,
-  selectedKey: string,
-  context: RankContext,
-): StepView | null {
+function useThemeStep(active: boolean, text: string, context: RankContext): StepView | null {
   const { t } = useUiTranslation();
   const theme = useTheme();
   const themes = useMemo(() => (active ? allThemes() : []), [active]);
@@ -287,7 +278,7 @@ function useThemeStep(
       }),
     [t, theme, themes],
   );
-  const previewByKey = useMemo(
+  const previewThemeByKey = useMemo(
     () =>
       new Map(
         themes.map((definition) => [
@@ -297,17 +288,13 @@ function useThemeStep(
       ),
     [themes],
   );
-  const previewId = previewByKey.get(selectedKey) ?? null;
-  useLayoutEffect(() => {
-    useThemePreviewStore.setState({ themeId: previewId });
-  }, [previewId]);
-  useLayoutEffect(() => () => useThemePreviewStore.setState({ themeId: null }), []);
   return useMemo(
     () =>
       active
         ? {
             chip: { icon: <PaletteIcon />, label: t("palette.steps.theme.label", "Theme") },
             placeholder: t("palette.steps.theme.placeholder", "Find a theme…"),
+            previewThemeByKey,
             sections: [
               {
                 id: "themes",
@@ -317,14 +304,13 @@ function useThemeStep(
             ],
           }
         : null,
-    [active, commands, context, t, text],
+    [active, commands, context, previewThemeByKey, t, text],
   );
 }
 
 export interface PaletteStepsInput {
   step: PaletteStep | null;
   text: string;
-  selectedKey: string;
   projects: readonly Project[];
   conversations: readonly ConversationIndexEntry[];
   activeProjectId: number | null;
@@ -335,9 +321,9 @@ export interface PaletteStepsInput {
 /** The view of the current step, or `null` in the plain search. */
 export function usePaletteSteps(input: PaletteStepsInput): StepView | null {
   const { t } = useUiTranslation();
-  const { step, text, projects, conversations, activeProjectId, ops, context, selectedKey } = input;
+  const { step, text, projects, conversations, activeProjectId, ops, context } = input;
   const worktree = useWorktreeStep(step, text, projects, ops, context);
-  const theme = useThemeStep(step?.kind === "theme", text, selectedKey, context);
+  const theme = useThemeStep(step?.kind === "theme", text, context);
   if (step?.kind === "new-conversation")
     return projectStep(text, projects, conversations, activeProjectId, t);
   if (step?.kind === "worktree") return worktree;

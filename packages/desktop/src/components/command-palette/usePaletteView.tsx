@@ -1,5 +1,12 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { GlobeIcon, HashIcon, ListIcon } from "lucide-react";
 import { useGlobalShortcutById } from "@/hooks/useShortcut";
 import {
@@ -18,6 +25,7 @@ import type {
   PaletteEntry,
   PaletteSection,
 } from "@/lib/command-palette/palette-types";
+import { useThemePreviewStore } from "@/stores/theme-preview-store";
 import { itemActions } from "./palette-item-actions";
 import { MODE_ICON, modeLabel } from "./PaletteInputRow";
 import { usePaletteCommands } from "./usePaletteCommands";
@@ -155,7 +163,6 @@ export function usePaletteView(props: PaletteSurfaceProps) {
   const stepView = usePaletteSteps({
     step: flow.view.kind === "step" ? flow.view.step : null,
     text: flow.text,
-    selectedKey: flow.selectedKey,
     projects: sources.projects,
     conversations: sources.conversations,
     activeProjectId: props.activeProjectId,
@@ -177,6 +184,11 @@ export function usePaletteView(props: PaletteSurfaceProps) {
     [flow, t],
   );
   const { selectedKey, selected } = useSelection(sections, fallback, flow.selectedKey);
+  const previewThemeId = stepView?.previewThemeByKey?.get(selectedKey) ?? null;
+  useLayoutEffect(() => {
+    useThemePreviewStore.setState({ themeId: previewThemeId });
+  }, [previewThemeId]);
+  useLayoutEffect(() => () => useThemePreviewStore.setState({ themeId: null }), []);
   useEffect(() => {
     props.backRef.current = flow.back;
   }, [flow.back, props.backRef]);
