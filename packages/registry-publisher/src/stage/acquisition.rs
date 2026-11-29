@@ -47,6 +47,9 @@ fn stage_locked(
     policy: StagingPolicy,
 ) -> Result<StageReceipt, PublisherError> {
     validate_existing_receipt(directory, &plan)?;
+    // Bind media targets to the plan's media before anything is fetched.
+    let media = crate::media::plan_media(&plan)?;
+    crate::media::check_plan_targets(media.as_ref(), targets.iter().map(Target::planned))?;
     let artifacts = match policy {
         StagingPolicy::Source => stage_source_targets(directory, &targets, downloader)?,
         StagingPolicy::Managed { max_total_bytes } => {
@@ -56,6 +59,16 @@ fn stage_locked(
     let mirrored = &plan["mirrored_package"];
     for (target, artifact) in targets.iter().zip(&artifacts) {
         let archive = directory.join(&artifact.asset);
+        // Listing media is an image of the plan's media, never an archive
+        // (and never a plugin member's).
+        if let Some(slot) = cadencr_registry_core::media_target_slot(&target.target) {
+            let image = media
+                .as_ref()
+                .and_then(|media| media.image(slot))
+                .ok_or_else(|| PublisherError::new("publication plan listing media is missing"))?;
+            crate::media::verify_media_file(image, &archive)?;
+            continue;
+        }
         let (entry, name) = if cadencr_registry_core::marketplace_package_kind(mirrored)
             == Some(cadencr_registry_core::PLUGIN_KIND)
         {
@@ -185,7 +198,7 @@ fn stage_source_targets(
                 target,
                 downloader,
                 &target.source_url,
-                MAX_ARCHIVE_BYTES,
+                target.max_bytes(),
             )
         })
         .collect()
@@ -204,7 +217,7 @@ fn stage_managed_targets(
         .map(|(target, retained)| match retained {
             Some(artifact) => Ok(artifact),
             None => {
-                let max_bytes = budget.saturating_sub(used).min(MAX_ARCHIVE_BYTES);
+                let max_bytes = budget.saturating_sub(used).min(target.max_bytes());
                 if max_bytes == 0 {
                     return Err(budget_error());
                 }

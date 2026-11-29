@@ -18,6 +18,17 @@ pub(crate) enum MetadataCommand {
         #[arg(required = true, num_args = 1..=32)]
         files: Vec<PathBuf>,
     },
+    /// Print the listing-media image object (icon or gallery) of a local PNG, JPEG or WebP file.
+    InspectMedia {
+        #[arg(long)]
+        file: PathBuf,
+        /// The image's asset URL in the release holding the package archives.
+        #[arg(long)]
+        url: String,
+        /// Gallery images only: what the image shows (1 to 160 characters).
+        #[arg(long)]
+        caption: Option<String>,
+    },
     /// Report UNAUTHENTICATED expiry scheduling diagnostics; not publication authority.
     CheckMetadataExpiry {
         #[arg(required = true, num_args = 1..=3)]
@@ -42,6 +53,9 @@ pub(crate) fn run(command: &MetadataCommand) -> Result<Option<String>, Diagnosti
                     .map_err(|error| operation_error("REGISTRY_VALIDATION_FAILED", error))?;
             }
             Ok(Some("valid submissions".into()))
+        }
+        MetadataCommand::InspectMedia { file, url, caption } => {
+            crate::media::inspect(file, url, caption.as_deref())
         }
         MetadataCommand::CheckMetadataExpiry {
             files,

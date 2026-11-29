@@ -29,6 +29,34 @@ pub async fn download_archive(
         .await
         .map_err(|error| kind.invalid(format!("archive download failed: {error}")))
 }
+/// A listing-media image: an asset of a public GitHub release (the one its
+/// signed entry's archives are in), fetched like an archive and never more
+/// than `limit` bytes, its signed size.
+pub(super) async fn download_media(
+    url: &str,
+    media_type: cadencr_registry_core::MediaType,
+    limit: usize,
+) -> Result<Vec<u8>, AppError> {
+    let asset = release_asset(url, media_type)?;
+    response_bytes(
+        asset,
+        limit,
+        DownloadKind::Artifact,
+        client(DownloadKind::Artifact)?,
+    )
+    .await
+}
+/// `url` when it is a canonical GitHub release asset named for `media_type`,
+/// under the registry's one release-asset policy.
+fn release_asset(
+    url: &str,
+    media_type: cadencr_registry_core::MediaType,
+) -> Result<reqwest::Url, AppError> {
+    cadencr_registry_core::media_release_asset(url, media_type).ok_or_else(|| {
+        invalid("media must be a canonical GitHub release asset named for its media type")
+    })?;
+    checked_url(url)
+}
 fn allowed_redirect(url: &reqwest::Url) -> bool {
     url.scheme() == "https"
         && matches!(
@@ -139,6 +167,16 @@ async fn body_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
+    async fn to_exact() -> axum::http::Response<axum::body::Body> {
+        axum::http::Response::builder()
+            .status(302)
+            .header(
+                "location",
+                "https://release-assets.githubusercontent.com/exact",
+            )
+            .body(axum::body::Body::empty())
+            .unwrap()
+    }
     async fn tls_fixture() -> (reqwest::Client, axum_server::Handle<std::net::SocketAddr>) {
         use axum::{body::Body, http::Response, routing::get, Router};
         let _ = rustls::crypto::ring::default_provider().install_default();
@@ -159,16 +197,11 @@ mod tests {
         let app = Router::new()
             .route(
                 "/cadencr/registry/releases/download/theme-midnight-v1/theme.tar.gz",
-                get(|| async {
-                    Response::builder()
-                        .status(302)
-                        .header(
-                            "location",
-                            "https://release-assets.githubusercontent.com/exact",
-                        )
-                        .body(Body::empty())
-                        .unwrap()
-                }),
+                get(to_exact),
+            )
+            .route(
+                "/cadencr/registry/releases/download/theme-midnight-v1/media-icon.png",
+                get(to_exact),
             )
             .route("/exact", get(|| async { "fresh TLS fixture archive" }))
             .route(
@@ -351,6 +384,44 @@ mod tests {
             .await
             .is_err());
         }
+    }
+    #[tokio::test]
+    async fn media_downloads_only_from_github_release_assets() {
+        use cadencr_registry_core::MediaType::{Jpeg, Png};
+        for url in [
+            "http://github.com/acme/themes/releases/download/v1/icon.png",
+            "https://127.0.0.1/acme/themes/releases/download/v1/icon.png",
+            "https://release-assets.githubusercontent.com/acme/themes/releases/download/v1/icon.png",
+            "https://github.com/acme/themes/raw/main/icon.png",
+            "https://github.com/acme/themes/releases/download//icon.png",
+            "https://github.com/acme/themes/releases/download/v1/icon.png?token=1",
+            "https://user@github.com/acme/themes/releases/download/v1/icon.png",
+            "https://github.com/acme/themes/releases/download/v1/icon.png#top",
+            "https://github.com/acme/themes/releases/download/v1/icon.jpg",
+            "https://github.com/acme/themes/releases/download/v1%2F../icon.png",
+        ] {
+            assert!(release_asset(url, Png).is_err(), "{url}");
+            assert!(download_media(url, Png, 10).await.is_err(), "{url}");
+        }
+        let url = "https://github.com/acme/themes/releases/download/v1/icon.png";
+        assert!(release_asset(url, Png).is_ok());
+        assert!(
+            release_asset(url, Jpeg).is_err(),
+            "named for its media type"
+        );
+    }
+    #[tokio::test]
+    async fn media_follows_github_redirects_within_its_signed_size() {
+        let (client, handle) = tls_fixture().await;
+        let asset = release_asset(
+            "https://github.com/cadencr/registry/releases/download/theme-midnight-v1/media-icon.png",
+            cadencr_registry_core::MediaType::Png,
+        )
+        .unwrap();
+        let fetch = |limit| response_bytes(asset.clone(), limit, DownloadKind::Artifact, &client);
+        assert_eq!(fetch(1024).await.unwrap(), b"fresh TLS fixture archive");
+        assert!(fetch(8).await.is_err(), "the signed size bounds the body");
+        handle.shutdown();
     }
     #[test]
     fn redirect_policy_permits_only_public_github_asset_hosts() {

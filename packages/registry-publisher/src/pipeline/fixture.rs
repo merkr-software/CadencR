@@ -322,6 +322,143 @@ mod theme_tests {
         fixture
     }
 
+    /// The theme fixture with an icon and a one-image gallery attached.
+    fn fixture_with_media() -> (Fixture, Value) {
+        let fixture = fixture();
+        let base = fixture.request.parent().unwrap();
+        let path = base.join("submission.json");
+        let mut submission: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let release = "https://github.com/acme/themes/releases/download/v1";
+        let (icon, shot) = (
+            crate::media::tests::png(128, 128),
+            crate::media::tests::png(1600, 1000),
+        );
+        submission["media"] = crate::media::tests::submission_media(
+            release,
+            &[
+                ("icon.png", &icon, 128, 128),
+                ("shot.png", &shot, 1600, 1000),
+            ],
+        );
+        submission["media"]["gallery"][0]["caption"] = json!("Midnight in a conversation");
+        std::fs::write(&path, serde_json::to_vec(&submission).unwrap()).unwrap();
+        let mut bytes = fixture.client.bytes.borrow_mut();
+        bytes.insert(format!("{release}/icon.png"), icon);
+        bytes.insert(format!("{release}/shot.png"), shot);
+        drop(bytes);
+        (fixture, submission)
+    }
+
+    /// Point the fixture's request and discovery at `branch`.
+    fn use_channel(fixture: &Fixture, branch: &str) {
+        fixture.client.branch.replace(branch.into());
+        let mut request = fixture.request_value();
+        request["discovery_branch"] = json!(branch);
+        fixture.write_request(request);
+    }
+
+    /// Turn the fixture's request into an empty renewal of `catalog`.
+    fn renew_from(fixture: &mut Fixture, catalog: &[u8], state: &str) {
+        let base = fixture.request.parent().unwrap().to_path_buf();
+        std::fs::write(base.join("previous.json"), catalog).unwrap();
+        let mut request = fixture.request_value();
+        request["previous_index"] = json!("previous.json");
+        request["publications"] = json!([]);
+        let timestamp =
+            chrono::DateTime::parse_from_rfc3339(request["generated_at"].as_str().unwrap())
+                .unwrap()
+                + chrono::Duration::seconds(1);
+        request["generated_at"] =
+            json!(timestamp.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+        fixture.write_request(request);
+        fixture.state = base.join(state);
+    }
+
+    fn signed_packages(fixture: &Fixture) -> (Vec<u8>, Value) {
+        let catalog = std::fs::read(fixture.state.join("managed-index.json")).unwrap();
+        let document: Value = serde_json::from_slice(&catalog).unwrap();
+        (catalog, document["signed"]["packages"].clone())
+    }
+
+    #[test]
+    fn released_client_channels_never_receive_listing_media() {
+        for branch in [
+            cadencr_registry_core::LEGACY_DISCOVERY_BRANCH,
+            cadencr_registry_core::ADMINISTRATIVE_DISCOVERY_BRANCH,
+        ] {
+            let (fixture, _) = fixture_with_media();
+            use_channel(&fixture, branch);
+            fixture.run().unwrap();
+            let (_, packages) = signed_packages(&fixture);
+            assert_eq!(packages.as_array().unwrap().len(), 1, "{branch}");
+            assert_eq!(packages[0]["kind"], "theme");
+            // The images are still mirrored: harmless assets no catalog names.
+            let bytes = fixture.client.bytes.borrow();
+            assert!(
+                bytes.keys().any(|url| url.contains("/media-icon-")),
+                "{branch}"
+            );
+        }
+    }
+
+    #[test]
+    fn theme_media_is_signed_into_the_media_channel_and_renewed_there_only() {
+        let (mut fixture, submission) = fixture_with_media();
+        use_channel(&fixture, cadencr_registry_core::MEDIA_DISCOVERY_BRANCH);
+        fixture.run().unwrap();
+        let (catalog, packages) = signed_packages(&fixture);
+        let packages = packages.as_array().unwrap().clone();
+        assert_eq!(packages.len(), 2);
+        assert_eq!(packages[0]["kind"], "theme");
+        let midnight = cadencr_registry_core::MediaTarget {
+            kind: "theme".into(),
+            id: "midnight".into(),
+            version: "1.0.0".into(),
+        };
+        let media = cadencr_registry_core::listing_media(&packages, &midnight)
+            .expect("signed media follows its theme");
+        let release =
+            format!("https://github.com/{REPOSITORY}/releases/download/theme-midnight-v1.0.0");
+        let icon = media.icon.as_ref().unwrap();
+        assert_eq!(
+            icon.url,
+            format!("{release}/media-icon-{}.png", icon.sha256)
+        );
+        assert_eq!(icon.sha256, submission["media"]["icon"]["sha256"]);
+        let shot = media
+            .image(cadencr_registry_core::MediaSlot::Gallery(1))
+            .unwrap();
+        assert_eq!(
+            shot.url,
+            format!("{release}/media-gallery-1-{}.png", shot.sha256)
+        );
+        assert_eq!(shot.caption.as_deref(), Some("Midnight in a conversation"));
+        // The mirrored images are the published release's own assets.
+        for image in [icon, shot] {
+            let bytes = fixture.client.bytes.borrow();
+            cadencr_registry_core::verify_media_bytes(&bytes[&image.url], image).unwrap();
+        }
+        // Renewal keeps the media verbatim without its author's release.
+        renew_from(&mut fixture, &catalog, "renewal-state");
+        fixture.client.dead_sources.set(true);
+        fixture.run().unwrap();
+        assert_eq!(signed_packages(&fixture).1, json!(packages));
+        // A media-bearing baseline never feeds a released client channel.
+        renew_from(&mut fixture, &catalog, "admin-state");
+        use_channel(
+            &fixture,
+            cadencr_registry_core::ADMINISTRATIVE_DISCOVERY_BRANCH,
+        );
+        let error = fixture
+            .prepare()
+            .err()
+            .expect("media refused on the admin channel");
+        assert!(
+            error.to_string().contains("marketplace-v2-media"),
+            "{error}"
+        );
+    }
+
     #[test]
     fn theme_publication_replays_and_renews_without_source_archives() {
         let mut fixture = fixture();

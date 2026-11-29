@@ -49,6 +49,7 @@ describe("signed catalog parsing", () => {
     expect(catalogPlugins([plugin])[0].contributes[1]).toEqual({
       kind: "unknown",
       declared: "skill",
+      package: {},
     });
   });
 
@@ -94,6 +95,19 @@ describe("catalog members", () => {
   it("skips unknown kinds at the top level and inside plugins", () => {
     const plugin = auroraPlugin("1.0.0", [auroraTab("1.0.0"), { kind: "skill", package: {} }]);
     expect(memberIds([{ kind: "skill", package: {} }, plugin])).toEqual(["aurora-tab"]);
+  });
+
+  it("reads an already parsed catalog again, unknown kinds included", () => {
+    // The language-server catalog response is parsed once, then every listing
+    // builder reads its packages again: a newer registry's kind (listing media,
+    // a plugin member) must not fail that second read and with it the page.
+    const plugin = auroraPlugin("1.0.0", [auroraTab("1.0.0"), { kind: "skill", package: {} }]);
+    const media = { kind: "media", package: { media: { target: { kind: "theme" } } } };
+    const parsed = signedMixedCatalogSchema.parse(signedCatalog([midnight, media, plugin]));
+    expect(memberIds(parsed.signed.packages)).toEqual(["midnight", "aurora-tab"]);
+    expect(catalogPlugins(parsed.signed.packages).map((entry) => entry.plugin.id)).toEqual([
+      "aurora",
+    ]);
   });
 
   it("feeds every kind's grouping, so a member installs like a standalone package", () => {

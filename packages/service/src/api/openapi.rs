@@ -289,6 +289,7 @@ use crate::domain::ws_session::routes as ws_routes;
         remote_routes::pair_handler,
         crate::domain::marketplace::trust::get_marketplace_trust,
         crate::domain::marketplace::trust::set_aside_marketplace_trust,
+        crate::domain::marketplace::media::routes::get_marketplace_listing_media,
         crate::domain::themes::managed::routes::get_managed_themes,
         crate::domain::themes::managed::routes::get_managed_theme_catalog,
         crate::domain::themes::managed::routes::refresh_managed_theme_catalog,

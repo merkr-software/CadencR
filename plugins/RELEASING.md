@@ -59,6 +59,7 @@ environment. Both jobs independently verify build provenance, source files,
 and qualification evidence and repackage the payloads without executing them.
 The upload publishes source release assets; registry submission and signing
 follow the [registry contribution flow](../tooling/marketplace-registry/AUTHORING.md).
+A provider can also publish [listing media](#native-providers).
 
 ### Tracked payloads
 
@@ -77,6 +78,7 @@ source-build fallback in production.
 | `payloads.<target>.directory` | Source root for reviewed payload blobs                                 |
 | `files.<destination>`         | SHA-256 and output mode; optional source path and exact source mode    |
 | `closed_directories`          | Exact runtime subtrees: extra/missing files fail rather than disappear |
+| `media` (optional)            | Reviewed listing media blobs; see [Listing media](#listing-media)      |
 | `publication` (top level)     | `APPROVED` only through a reviewed change; preparation never sets it   |
 
 Themes have exact closed `theme.json` trees. Explicit readme/license/icon blobs
@@ -97,11 +99,12 @@ marketplace identity. Final schema-2 `package.json` and `submission.json` pass
 Rust's shared `plan-publication` validation, including source repository/tag.
 No Python/JavaScript registry-validator or archive implementation is introduced.
 
-Public output contains every archive, `SHA256SUMS`, full `package.json`, full
-`submission.json` and source-bound `release.json`. The latter is a preparation
-receipt, **not** a substitute for registry-consumable package metadata. CLI logs,
-local paths, environment and private scratch are excluded. Namespaced source-tag
-URLs are canonical encoded GitHub Release URLs validated by shared Rust rules.
+Public output contains every archive, any reviewed listing-media image,
+`SHA256SUMS`, full `package.json`, full `submission.json` and source-bound
+`release.json`. The latter is a preparation receipt, **not** a substitute for
+registry-consumable package metadata. CLI logs, local paths, environment and
+private scratch are excluded. Namespaced source-tag URLs are canonical encoded
+GitHub Release URLs validated by shared Rust rules.
 
 The source templates record known identity/license/runtime facts, the official
 publisher (`cadencr`) and the first compatible desktop (`min_app_version`). Archive
@@ -113,6 +116,120 @@ There is no fixed platform matrix. A provider template declares in
 marketplace filters by the user's platform. `payloads` in `release-policy.json` and
 the template's `distribution.binary` must name the same targets, and a target is
 added only after its own native qualification passed.
+
+### Listing media
+
+A plugin release may carry the icon and gallery its marketplace listing shows.
+Media is opt-in per policy entry: an entry without `media` prepares the same bytes
+as before, and media files present in the source but not declared are ignored.
+
+The source is `plugins/media/<kind>-<id>/media.json` with its images beside it:
+
+```json
+{
+  "schema_version": 1,
+  "target": { "kind": "theme", "id": "ember" },
+  "icon": { "path": "icon.png" },
+  "gallery": [{ "path": "gallery-1.webp", "caption": "Conversation view in Ember" }]
+}
+```
+
+The policy entry reviews the manifest and every image as payload-style blobs,
+keyed by their path relative to the manifest's directory:
+
+```json
+"media": {
+  "manifest": "plugins/media/theme-ember/media.json",
+  "files": {
+    "media.json": { "sha256": "<sha256>", "mode": "100644" },
+    "icon.png": { "sha256": "<sha256>", "mode": "100644" },
+    "gallery-1.webp": { "sha256": "<sha256>", "mode": "100644" }
+  }
+}
+```
+
+- `manifest` is exactly `plugins/media/<kind>-<id>/media.json`. The directory is
+  closed: its tracked files are exactly `files`, which are exactly the manifest
+  and the images it names. Each is a regular non-executable (`100644`) Git blob
+  with the reviewed SHA-256; symlinks, submodules, hidden paths and `..` fail.
+- The manifest's `target` names the policy entry's kind and id. It declares an
+  `icon`, a `gallery` of one to eight images, or both; only gallery images take a
+  `caption` (1 to 160 characters, not blank, no control characters).
+- Images are PNG, JPEG or WebP, never SVG. The preparer reads the type and
+  dimensions from the file header only, as `registry-core`'s `media/image.rs`
+  does, and the lowercase extension (`.png`, `.jpg`/`.jpeg`, `.webp`) must match
+  that type. The icon is square, 64 to 2048 px and at most 1 MiB. Each gallery
+  image is at most 8 MiB and 8192 px on each side.
+- All of this is checked from the same bounded Git batch as payloads, before the
+  CLI runs. A failure leaves no output.
+
+Each image becomes a release asset named after its slot, with the canonical
+extension of its type (`png`, `jpg` or `webp`):
+
+| Image                               | Release asset             |
+| ----------------------------------- | ------------------------- |
+| `icon`                              | `media-icon.<ext>`        |
+| `gallery[n - 1]`, in manifest order | `media-gallery-<n>.<ext>` |
+
+- The assets sit beside the archives and follow them in `SHA256SUMS`.
+  `release.json` lists them as `media: [{slot, name, sha256, size}]`.
+- `submission.json` gains a top-level `media: {icon?, gallery?}`. Each image has
+  `url`, `sha256`, `size`, `media_type`, `width`, `height` and, for gallery images,
+  its `caption`. The URL is an asset of the source tag release, built like archive
+  URLs: `https://github.com/merkr-software/CadencR/releases/download/<url-encoded tag>/<asset>`.
+  `package.json` does not change: media is not package metadata.
+- The protected author stage binds each media asset from `release.json` and
+  appends it to the request's `additional_archives`, after the archives, so
+  `publish-release` uploads it to the same release. The engine takes at most
+  fourteen additional assets.
+
+Media ships with a plugin version: the policy and the media blobs are read from
+the tagged source commit, so changing them needs a new version tag.
+
+#### Native providers
+
+Cursor and Antigravity do not use `release-policy.json`. Their reviewed home is
+`MEDIA` in `scripts/native_provider_release_prepare.py`, beside the `PROVIDERS`
+and `RELEASE_NOTES` tables the trusted `main` author job already reads. It maps
+the provider id to a declaration of the same shape, for
+`plugins/media/provider-<id>/media.json`:
+
+```python
+MEDIA = {"cursor": {"manifest": "plugins/media/provider-cursor/media.json",
+                    "files": {"media.json": {"sha256": "<sha256>", "mode": "100644"}, ...}}}
+```
+
+The native preparer reads the media blobs at the reviewed source commit with the
+same shared rules, before it packages anything. It writes the same asset names
+beside the four archives, adds the same `media` to `submission.json` and appends
+the assets to `request.json`'s `additional_archives` after the archives. The
+protected `cursor-provider-author.yml` jobs then inspect and publish that request
+unchanged. A provider without a `MEDIA` entry prepares the same bytes as before.
+
+#### Activating listing media
+
+No policy entry or `MEDIA` entry declares media yet. The released CLIs pinned for
+preparation predate listing media and reject `submission.media`, so a declaration
+fails preparation: `plan-publication` with the CLI in
+`tooling/marketplace-registry/ci/released-cli.env` for tracked payloads, and
+`validate-submission` with the author CLI in `scripts/official-plugin-author-cli.env`
+for native providers. To activate:
+
+1. Release a CLI built from a source whose shared registry validators accept
+   submission media, then qualify it.
+2. Pin it in `tooling/marketplace-registry/ci/released-cli.env` (production and
+   author preparation) and `scripts/cli-qualification.env` (qualification runs).
+   The registry must run a CLI with the same support before it accepts such a
+   submission. For tracked payloads the author CLI pin needs no change: media
+   assets upload as ordinary additional release assets. Native providers also
+   need it in `scripts/official-plugin-author-cli.env`, which changes the author
+   policy's pinned digests and qualification evidence under the same review.
+   `scripts/official-plugin-media.test.mjs` (policy entries) and
+   `scripts/test_native_provider_release.py` (`MEDIA`) refuse a checked-in
+   declaration while a pin they need is `0.15.9` or older.
+3. In a reviewed change, add `media` to the policy entries or `MEDIA` entries
+   that ship it, with the digests of the committed files, and release a new
+   version of each.
 
 ## Publication gate
 

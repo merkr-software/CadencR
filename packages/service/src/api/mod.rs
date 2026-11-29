@@ -271,6 +271,7 @@ pub fn build_api_routes() -> Router<AppState> {
         .merge(crate::domain::maintenance::routes::routes())
         .merge(themes_router())
         .merge(crate::domain::marketplace::trust::router())
+        .merge(crate::domain::marketplace::media::routes::router())
         .merge(crate::domain::plugin_tabs::plugin_tabs_router())
         .merge(crate::domain::plugin_tabs::managed::routes::router())
         .merge(prompt_commands_router())

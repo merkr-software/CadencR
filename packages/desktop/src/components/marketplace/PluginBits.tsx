@@ -8,11 +8,13 @@ import {
   RotateCw,
   ShieldAlert,
 } from "lucide-react";
-import type { MarketplaceListing } from "@/lib/marketplace-listings";
+import { displayVersion, type MarketplaceListing } from "@/lib/marketplace-listings";
+import { versionMedia } from "@/lib/marketplace-media";
 import { Badge } from "@/components/ui/badge";
 import { ProviderIconGraphic, useProviderMetadata } from "@/lib/provider-icons";
 import { cn } from "@/lib/utils";
 import { KINDS, type MarketplaceKind } from "./kinds";
+import { ListingIcon } from "./ListingImages";
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
@@ -80,9 +82,11 @@ export function initials(name: string): string {
 }
 
 /**
- * The plugin's identity mark: its own package icon once Cadencr has it (an
- * installed provider, resolved like every other provider icon), else a
- * monogram in the kind's tone. Catalog entries serve no icon before install.
+ * The plugin's identity mark: the icon its signed listing media carries for
+ * the version it stands for, else its own package icon once Cadencr has it
+ * (an installed provider, resolved like every other provider icon), else a
+ * monogram in the kind's tone. The fallback stays underneath the media icon,
+ * hidden once that loads (a transparent icon never shows it).
  */
 export function PluginMark({
   listing,
@@ -93,17 +97,21 @@ export function PluginMark({
 }): React.JSX.Element {
   const installedProvider = listing.kind === "provider" && !!listing.installed;
   const metadata = useProviderMetadata(installedProvider ? listing.id : null);
+  const media = versionMedia(listing.versions, displayVersion(listing));
   return (
     <span
       aria-hidden="true"
       className={cn("mp-mark", KINDS[listing.kind].tone)}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
     >
-      {installedProvider && metadata?.iconSrc ? (
-        <ProviderIconGraphic providerId={listing.id} metadata={metadata} alt="" className="" />
-      ) : (
-        initials(listing.name)
-      )}
+      <span className="mp-mark-fallback">
+        {installedProvider && metadata?.iconSrc ? (
+          <ProviderIconGraphic providerId={listing.id} metadata={metadata} alt="" className="" />
+        ) : (
+          initials(listing.name)
+        )}
+      </span>
+      {media?.icon && <ListingIcon media={media} />}
     </span>
   );
 }

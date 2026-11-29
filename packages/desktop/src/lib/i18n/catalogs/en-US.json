@@ -1597,7 +1597,8 @@
           "theDownloadCouldNotBeStarted": "The download could not be started"
         },
         "lightboxCanvas": {
-          "thisImageIsNoLongerHeldIn": "This image is no longer held in memory. Reload the conversation to fetch it again."
+          "thisImageIsNoLongerHeldIn": "This image is no longer held in memory. Reload the conversation to fetch it again.",
+          "loadingImage": "Loading image"
         },
         "lightboxRail": {
           "show": "Show {{image}}"
@@ -3713,6 +3714,17 @@
         "runsNativeCodeWithYourRights": "Runs native code with your rights",
         "versionPlatforms": "Version <version>{{version}}</version> ships for {{platforms}}.",
         "why": "Why:"
+      },
+      "pluginGallery": {
+        "screenshots_one": "Screenshots · {{count}}",
+        "screenshots_other": "Screenshots · {{count}}",
+        "screenshotOf": "Screenshot {{position}} of {{total}}",
+        "gallery": "Gallery",
+        "someImagesFailed": "Some images could not be loaded: {{reason}}",
+        "retry": "Retry",
+        "imageUnavailable": "Image unavailable",
+        "loadingImage": "Loading image",
+        "connectionLost": "The connection to Cadencr was lost or timed out."
       }
     },
     "native": {

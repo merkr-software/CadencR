@@ -169,14 +169,20 @@ export function installedRevision(entry?: ManagedProviderInventoryEntry): boolea
   return !!entry?.version && !!entry.digest;
 }
 
+const transportErrorSchema = z.object({
+  code: z.enum(["ECONNABORTED", "ETIMEDOUT", "ERR_NETWORK"]),
+});
+
+/** The request never got an answer from the service: the connection was lost or timed out. */
+export function isTransportError(error: unknown): boolean {
+  return transportErrorSchema.safeParse(error).success;
+}
+
 /** Display only the service's stable error shape; never arbitrary provider output. */
 export function marketplaceError(error: unknown, t: UiTranslator = translateUi): string | null {
   if (!error) return null;
   if (error instanceof MarketplaceOperationError) return error.text(t);
-  const transport = z
-    .object({ code: z.enum(["ECONNABORTED", "ETIMEDOUT", "ERR_NETWORK"]) })
-    .safeParse(error);
-  if (transport.success)
+  if (isTransportError(error))
     return t(
       "marketplace.activity.unknownOutcome",
       "Connection lost or timed out. The operation outcome is unknown; recheck Installed before retrying.",

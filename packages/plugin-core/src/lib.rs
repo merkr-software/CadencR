@@ -6,6 +6,7 @@
 //! not constitute publication approval.
 
 pub mod plugin;
+pub mod raster;
 pub mod tab;
 pub mod theme;
 

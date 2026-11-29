@@ -13,12 +13,10 @@
   },
   "artwork": {
     "file": "icon.svg",
-    "sha256": "84bd31fae23ae64fbea5688e7a2ad5ff060fee609f2e5cb580bf1faa47341951",
-    "observed_content": "original-local-svg-rect-two-paths-and-three-circles-no-external-references",
-    "authorship": "created-during-cadencr-source-maintenance-2026-11-01",
-    "declared_spdx": "Apache-2.0",
+    "sha256": "0375fe0bba07813d31cdac4a3bdd45f60669273ecf9bdb1ae34dd5935d1f4612",
+    "declared_spdx": "NOASSERTION",
     "creation_record": "README.md#connector-artwork",
-    "review": "source-creation-record-not-legal-attestation"
+    "source": "https://cursor.com/favicon.svg"
   },
   "runtime": {
     "kind": "native-rust-connector-external-cursor-agent-cli",

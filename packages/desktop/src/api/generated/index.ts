@@ -9183,6 +9183,15 @@ export type LspRootParams = {
   lsp_id?: string | null;
 };
 
+export type GetMarketplaceListingMediaParams = {
+  /**
+   * The signed image's SHA-256 (64 lowercase hex digits), as the catalog
+   * lists it: the image is served only while the verified catalog signs
+   * exactly these bytes, so the response may be cached for good.
+   */
+  sha256: string;
+};
+
 export type PluginTabListParams = {
   project_id?: number;
   /**
@@ -26696,6 +26705,201 @@ export const useUpdate2 = <TError = ErrorType<unknown>, TContext = unknown>(
 > => {
   return useMutation(getUpdate2MutationOptions(options), queryClient);
 };
+
+/**
+ * @summary The verified bytes of a marketplace entry's icon or gallery image, from
+the signed catalog this service holds, when it signs the `sha256` the
+request names. Errors keep the `{error, code}` shape: 400 `BAD_REQUEST`
+without a lowercase SHA-256 and 400 `MARKETPLACE_STORAGE_INVALID` when
+the image cache is unsafe or unreadable; 404 `MARKETPLACE_MEDIA_NOT_FOUND`
+when no verified catalog signs that image or it signs other bytes there;
+502 `MARKETPLACE_MEDIA_UNAVAILABLE` when it could not be downloaded or did
+not match its signed digest, size, type or dimensions.
+ */
+export const getMarketplaceListingMedia = (
+  kind: string,
+  id: string,
+  version: string,
+  slot: string,
+  params: GetMarketplaceListingMediaParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<Blob>({
+    url: `/api/marketplace/media/${kind}/${id}/${version}/${slot}`,
+    method: "GET",
+    params,
+    responseType: "blob",
+    signal,
+  });
+};
+
+export const getGetMarketplaceListingMediaQueryKey = (
+  kind: string,
+  id: string,
+  version: string,
+  slot: string,
+  params?: GetMarketplaceListingMediaParams,
+) => {
+  return [
+    `/api/marketplace/media/${kind}/${id}/${version}/${slot}`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetMarketplaceListingMediaQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
+  TError = ErrorType<void>,
+>(
+  kind: string,
+  id: string,
+  version: string,
+  slot: string,
+  params: GetMarketplaceListingMediaParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMarketplaceListingMedia>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getGetMarketplaceListingMediaQueryKey(kind, id, version, slot, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMarketplaceListingMedia>>> = ({
+    signal,
+  }) => getMarketplaceListingMedia(kind, id, version, slot, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled:
+      kind !== null &&
+      kind !== undefined &&
+      id !== null &&
+      id !== undefined &&
+      version !== null &&
+      version !== undefined &&
+      slot !== null &&
+      slot !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getMarketplaceListingMedia>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetMarketplaceListingMediaQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMarketplaceListingMedia>>
+>;
+export type GetMarketplaceListingMediaQueryError = ErrorType<void>;
+
+export function useGetMarketplaceListingMedia<
+  TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
+  TError = ErrorType<void>,
+>(
+  kind: string,
+  id: string,
+  version: string,
+  slot: string,
+  params: GetMarketplaceListingMediaParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMarketplaceListingMedia>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
+          TError,
+          Awaited<ReturnType<typeof getMarketplaceListingMedia>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetMarketplaceListingMedia<
+  TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
+  TError = ErrorType<void>,
+>(
+  kind: string,
+  id: string,
+  version: string,
+  slot: string,
+  params: GetMarketplaceListingMediaParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMarketplaceListingMedia>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
+          TError,
+          Awaited<ReturnType<typeof getMarketplaceListingMedia>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetMarketplaceListingMedia<
+  TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
+  TError = ErrorType<void>,
+>(
+  kind: string,
+  id: string,
+  version: string,
+  slot: string,
+  params: GetMarketplaceListingMediaParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMarketplaceListingMedia>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The verified bytes of a marketplace entry's icon or gallery image, from
+the signed catalog this service holds, when it signs the `sha256` the
+request names. Errors keep the `{error, code}` shape: 400 `BAD_REQUEST`
+without a lowercase SHA-256 and 400 `MARKETPLACE_STORAGE_INVALID` when
+the image cache is unsafe or unreadable; 404 `MARKETPLACE_MEDIA_NOT_FOUND`
+when no verified catalog signs that image or it signs other bytes there;
+502 `MARKETPLACE_MEDIA_UNAVAILABLE` when it could not be downloaded or did
+not match its signed digest, size, type or dimensions.
+ */
+
+export function useGetMarketplaceListingMedia<
+  TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
+  TError = ErrorType<void>,
+>(
+  kind: string,
+  id: string,
+  version: string,
+  slot: string,
+  params: GetMarketplaceListingMediaParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMarketplaceListingMedia>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetMarketplaceListingMediaQueryOptions(
+    kind,
+    id,
+    version,
+    slot,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getManagedTabs = (signal?: AbortSignal) => {
   return customInstance<ManagedTabInventoryEntry[]>({

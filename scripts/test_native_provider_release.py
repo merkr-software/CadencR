@@ -3,18 +3,29 @@ import argparse
 import copy
 import importlib.util
 import json
+import os
 import pathlib
+import re
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import native_provider_release_prepare as prepare
+from test_official_plugin_media import extended, jpeg, png
 
 SPEC = importlib.util.spec_from_file_location(
     "native_provider_stage", pathlib.Path(__file__).with_name("native-provider-release-stage.py"))
 stage = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(stage)
 SOURCE = "a" * 40
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+# Real Git for fixture repositories: tests patch subprocess.run to observe CLI validation.
+RUN = subprocess.run
+
+
+def git(repo, *args, **kwargs):
+    return RUN(["git", "-C", str(repo), *args], stdout=subprocess.PIPE, check=True, timeout=30, **kwargs).stdout
 
 
 class PayloadTests:
@@ -144,22 +155,28 @@ class ProvenanceTests:
 
 
 class RequestTests:
+    source = SOURCE
+
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp(prefix="native-provider-request-test-"))
+        self.sources()
         self.template = (pathlib.Path(__file__).parent.parent /
                          f"plugins/providers/{self.provider.id}/package-template.json").read_bytes()
         self.version = json.loads(self.template)["package"]["agent"]["version"]
         self.inputs = self.root / "inputs"
         self.inputs.mkdir()
         for target in prepare.TARGETS:
-            directory = self.inputs / f"{self.provider.id}-native-{target}-{SOURCE}"
+            directory = self.inputs / f"{self.provider.id}-native-{target}-{self.source}"
             (directory / "bin").mkdir(parents=True)
             binary = b"inert test payload " + target.encode()
             (directory / "bin/provider").write_bytes(binary)
             for name in ("LICENSE", "README.md", "icon.svg"):
                 (directory / name).write_bytes(name.encode())
-            evidence = self.provider.evidence(target, SOURCE, self.version, prepare.digest(binary))
+            evidence = self.provider.evidence(target, self.source, self.version, prepare.digest(binary))
             (directory / "qualification.json").write_text(json.dumps(evidence))
+
+    def sources(self):
+        """No Git objects: without media nothing beyond the patched documents is read."""
 
     def tracked(self, repo, commit, provider, name):
         self.assertEqual(provider.id, self.provider.id)
@@ -170,6 +187,8 @@ class RequestTests:
         return name.encode()
 
     def pack(self, args, **kwargs):
+        if args[0] == "git":
+            return git(*args[2:], stderr=kwargs.get("stderr"))
         self.assertEqual(args[:2], ["/trusted/cli", "registry"])
         self.assertEqual(args[2], "pack-provider")
         target = args[args.index("--target") + 1]
@@ -186,12 +205,13 @@ class RequestTests:
     def build(self, name):
         args = argparse.Namespace(provider=self.provider.id, input=self.inputs,
                                   output=self.root / name, source_repo=self.root,
-                                  source_commit=SOURCE, cli=pathlib.Path("/trusted/cli"))
+                                  source_commit=self.source, cli=pathlib.Path("/trusted/cli"))
         with patch.object(prepare, "tracked", side_effect=self.tracked), \
                 patch.object(prepare.subprocess, "check_output", side_effect=self.pack), \
                 patch.object(prepare.subprocess, "run") as validate:
             digest = prepare.prepare(args)
             self.assertEqual(validate.call_count, 2)
+            self.assertEqual(validate.call_args.args[0][2:], ["validate-submission", str(args.output / "submission.json")])
         return digest, args.output
 
     def test_inspect_and_publish_reconstruction_have_identical_request_bytes(self):
@@ -200,7 +220,9 @@ class RequestTests:
         self.assertEqual(first, second)
         self.assertEqual((one / "request.json").read_bytes(), (two / "request.json").read_bytes())
         request = json.loads((one / "request.json").read_bytes())
-        self.assertEqual(request["source_commit"], SOURCE)
+        self.assertEqual(request["source_commit"], self.source)
+        self.assertNotIn("media", json.loads((one / "submission.json").read_bytes()))
+        self.assertFalse(any(path.name.startswith("media-") for path in one.iterdir()))
         self.assertEqual(request["tag"], f"plugins/provider-{self.provider.id}/v{self.version}")
         self.assertEqual(len(request["additional_archives"]), 3)
         for item in [request["metadata"], request["archive"], *request["additional_archives"]]:
@@ -208,10 +230,104 @@ class RequestTests:
 
     def test_changed_artifact_is_refused_before_request_creation(self):
         target = prepare.TARGETS[0]
-        (self.inputs / f"{self.provider.id}-native-{target}-{SOURCE}" / "bin/provider").write_bytes(b"changed")
+        (self.inputs / f"{self.provider.id}-native-{target}-{self.source}" / "bin/provider").write_bytes(b"changed")
         with self.assertRaises(ValueError):
             self.build("refused")
         self.assertFalse((self.root / "refused/request.json").exists())
+
+
+class MediaRequestTests(RequestTests):
+    """Listing media read from a real Git commit, as the trusted checkout provides it."""
+    images = {"icon.png": png(256, 256), "gallery-1.webp": extended(1600, 1000), "gallery-2.jpg": jpeg(1280, 800)}
+
+    def sources(self):
+        directory = self.root / f"plugins/media/provider-{self.provider.id}"
+        directory.mkdir(parents=True)
+        manifest = {"schema_version": 1, "target": {"kind": "provider", "id": self.provider.id},
+                    "icon": {"path": "icon.png"},
+                    "gallery": [{"path": "gallery-1.webp", "caption": "Agent picker"}, {"path": "gallery-2.jpg"}]}
+        files = dict(self.images, **{"media.json": json.dumps(manifest).encode()})
+        for name, data in files.items():
+            (directory / name).write_bytes(data)
+        self.declaration = {"manifest": f"plugins/media/provider-{self.provider.id}/media.json",
+                            "files": {name: {"sha256": prepare.digest(data), "mode": "100644"}
+                                      for name, data in files.items()}}
+        self.source = self.commit()
+
+    def commit(self):
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.root), "GIT_CONFIG_NOSYSTEM": "1",
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "Synthetic fixture",
+               "GIT_AUTHOR_EMAIL": "fixture@example.invalid", "GIT_COMMITTER_NAME": "Synthetic fixture",
+               "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
+        for args in (["init", "-q"], ["add", "-A", "plugins"],
+                     ["-c", "commit.gpgsign=false", "commit", "-qm", "synthetic media"]):
+            git(self.root, *args, env=env)
+        return git(self.root, "rev-parse", "HEAD").decode().strip()
+
+    def test_declared_media_only_add_assets_submission_media_and_request_entries(self):
+        _, plain = self.build("plain")
+        with patch.dict(prepare.MEDIA, {self.provider.id: self.declaration}):
+            first, one = self.build("media")
+            second, two = self.build("repeat")
+        self.assertEqual(first, second)
+        names = ["media-icon.png", "media-gallery-1.webp", "media-gallery-2.jpg"]
+        self.assertEqual(sorted(path.name for path in one.iterdir()),
+                         sorted([path.name for path in plain.iterdir()] + names))
+        for path in plain.iterdir():
+            if path.name not in ("submission.json", "request.json"):
+                self.assertEqual(path.read_bytes(), (one / path.name).read_bytes(), path.name)
+        for path in one.iterdir():
+            self.assertEqual(path.read_bytes(), (two / path.name).read_bytes(), path.name)
+        for name, data in zip(names, self.images.values()):
+            self.assertEqual((one / name).read_bytes(), data)
+        submission = json.loads((one / "submission.json").read_bytes())
+        release = f"https://github.com/{prepare.REPOSITORY}/releases/download/plugins%2Fprovider-{self.provider.id}%2Fv{self.version}/"
+        self.assertEqual(submission["media"]["icon"], {"url": release + names[0], "sha256": prepare.digest(self.images["icon.png"]),
+                                                       "size": len(self.images["icon.png"]), "media_type": "image/png",
+                                                       "width": 256, "height": 256})
+        self.assertEqual([(image["url"], image.get("caption")) for image in submission["media"]["gallery"]],
+                         [(release + names[1], "Agent picker"), (release + names[2], None)])
+        del submission["media"]
+        self.assertEqual(submission, json.loads((plain / "submission.json").read_bytes()))
+        request = json.loads((one / "request.json").read_bytes())
+        baseline = json.loads((plain / "request.json").read_bytes())
+        self.assertEqual(request["additional_archives"][:3], baseline["additional_archives"])
+        self.assertEqual(request["additional_archives"][3:], [
+            {"name": name, "sha256": prepare.digest(data), "size": len(data)}
+            for name, data in zip(names, self.images.values())])
+        self.assertEqual(dict(request, additional_archives=baseline["additional_archives"]), baseline)
+
+    def test_unreviewed_media_fail_before_output_or_packaging(self):
+        changed = copy.deepcopy(self.declaration)
+        changed["files"]["icon.png"]["sha256"] = "0" * 64
+        link = self.root / f"plugins/media/provider-{self.provider.id}/gallery-2.jpg"
+        for name, declaration, reason in (("digest", changed, "content mismatch"),
+                                          ("symlink", self.declaration, "non-regular file")):
+            if name == "symlink":
+                link.unlink()
+                link.symlink_to("icon.png")
+                self.source = self.commit()
+            with self.subTest(name=name), patch.dict(prepare.MEDIA, {self.provider.id: declaration}), \
+                    patch.object(prepare.tempfile, "mkdtemp", side_effect=AssertionError("packaging began")), \
+                    self.assertRaisesRegex(SystemExit, reason):
+                self.build(name)
+            self.assertFalse((self.root / name).exists())
+
+
+class ListingMediaActivationTests(unittest.TestCase):
+    """Native providers validate with the author CLI; registries consume with theirs."""
+    last_pre_media_cli = (0, 15, 9)
+
+    def test_declarations_need_media_capable_pinned_clis_and_reviewed_digests(self):
+        if prepare.MEDIA:
+            for pin in ("scripts/official-plugin-author-cli.env", "tooling/marketplace-registry/ci/released-cli.env"):
+                version = re.search(r"^CADENCR_RELEASE_VERSION=(\d+)\.(\d+)\.(\d+)", (ROOT / pin).read_text(), re.M)
+                self.assertGreater(tuple(map(int, version.groups())), self.last_pre_media_cli, f"{pin} predates listing media")
+        for provider, declaration in prepare.MEDIA.items():
+            self.assertIn(provider, prepare.PROVIDERS)
+            directory = (ROOT / declaration["manifest"]).parent
+            for name, reviewed in declaration["files"].items():
+                self.assertEqual(prepare.digest((directory / name).read_bytes()), reviewed["sha256"], name)
 
 
 class CursorPayloadTests(PayloadTests, unittest.TestCase):
@@ -235,6 +351,14 @@ class CursorRequestTests(RequestTests, unittest.TestCase):
 
 
 class AntigravityRequestTests(RequestTests, unittest.TestCase):
+    provider = prepare.PROVIDERS["antigravity"]
+
+
+class CursorMediaRequestTests(MediaRequestTests, unittest.TestCase):
+    provider = prepare.PROVIDERS["cursor"]
+
+
+class AntigravityMediaRequestTests(MediaRequestTests, unittest.TestCase):
     provider = prepare.PROVIDERS["antigravity"]
 
 

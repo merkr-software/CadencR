@@ -1523,7 +1523,8 @@
           "theDownloadCouldNotBeStarted": "Der Download konnte nicht gestartet werden"
         },
         "lightboxCanvas": {
-          "thisImageIsNoLongerHeldIn": "Das Bild ist nicht mehr im Arbeitsspeicher. Lade die Unterhaltung neu, um es erneut abzurufen."
+          "thisImageIsNoLongerHeldIn": "Das Bild ist nicht mehr im Arbeitsspeicher. Lade die Unterhaltung neu, um es erneut abzurufen.",
+          "loadingImage": "Bild wird geladen"
         },
         "lightboxRail": {
           "show": "{{image}} anzeigen"
@@ -3639,6 +3640,17 @@
         "runsNativeCodeWithYourRights": "Führt nativen Code mit deinen Rechten aus",
         "versionPlatforms": "Fassung <version>{{version}}</version> Schiffe für {{platforms}}.",
         "why": "Warum:"
+      },
+      "pluginGallery": {
+        "screenshots_one": "Screenshots · {{count}}",
+        "screenshots_other": "Screenshots · {{count}}",
+        "screenshotOf": "Screenshot {{position}} von {{total}}",
+        "gallery": "Galerie",
+        "someImagesFailed": "Einige Bilder konnten nicht geladen werden: {{reason}}",
+        "retry": "Erneut versuchen",
+        "imageUnavailable": "Bild nicht verfügbar",
+        "loadingImage": "Bild wird geladen",
+        "connectionLost": "Die Verbindung zu Cadencr wurde unterbrochen oder hat das Zeitlimit überschritten."
       }
     },
     "native": {

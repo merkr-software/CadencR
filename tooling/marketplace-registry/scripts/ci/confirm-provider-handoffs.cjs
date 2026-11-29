@@ -38,7 +38,8 @@ function confirmHandoffs(request) {
   }
   if (!Array.isArray(delta) || !Array.isArray(previous))
     throw new Error("handoff history and delta must be arrays");
-  if (request.discovery_branch !== "marketplace-v2-admin") {
+  // The media channel succeeds the administrative one and carries handoffs too.
+  if (!["marketplace-v2-admin", "marketplace-v2-media"].includes(request.discovery_branch)) {
     if (delta.length || previous.length)
       throw new Error("administrative handoffs require the administrative channel");
     return;

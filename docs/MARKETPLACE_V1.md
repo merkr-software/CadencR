@@ -28,17 +28,86 @@ Authors follow [AUTHORING.md](../tooling/marketplace-registry/AUTHORING.md).
 
 ## Package kinds
 
-| Kind      | Contract                                                                                                       | Notes                                                                             |
-| --------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Provider  | Executable ACP connector (`version`, `models --format acp-config-options-v1`, `run --protocol acp-v1`)         | Per-platform archives; native CLI setup and authentication stay the user's job.  |
-| Theme     | Declarative `theme.json` tree                                                                                  | Platform-neutral.                                                                 |
-| Tab       | Isolated web UI, optionally with a native backend ([protocol](./TAB_BACKEND_PROTOCOL.md))                      | Native backends need per-platform executables and explicit execution consent.    |
-| Plugin    | One release combining several of the kinds above                                                               | Each member keeps its own installer, receipts, consent and revocation.           |
-| LSP       | Prepared language-server archive                                                                               | Requires the LSP revocation policy to install or start; min. app version `0.16.1`. |
+| Kind     | Contract                                                                                               | Notes                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Provider | Executable ACP connector (`version`, `models --format acp-config-options-v1`, `run --protocol acp-v1`) | Per-platform archives; native CLI setup and authentication stay the user's job.    |
+| Theme    | Declarative `theme.json` tree                                                                          | Platform-neutral.                                                                  |
+| Tab      | Isolated web UI, optionally with a native backend ([protocol](./TAB_BACKEND_PROTOCOL.md))              | Native backends need per-platform executables and explicit execution consent.      |
+| Plugin   | One release combining several of the kinds above                                                       | Each member keeps its own installer, receipts, consent and revocation.             |
+| LSP      | Prepared language-server archive                                                                       | Requires the LSP revocation policy to install or start; min. app version `0.16.1`. |
+| Media    | Icon and gallery of the entry it follows ([listing media](#listing-media)); never installed            | Catalog entry, not a package; signed only on the `marketplace-v2-media` channel.   |
 
 There is no fixed platform matrix: each provider and native tab declares its own
 OS/architecture targets, and the client hides packages without a build for the
 current platform.
+
+### Listing media
+
+Any top-level entry above may carry listing media: an icon and a gallery of up
+to eight PNG, JPEG or WebP images, never SVG (rules and submission shape in
+[AUTHORING.md](../tooling/marketplace-registry/AUTHORING.md#listing-media)).
+The signed schema-2 catalog carries it as an entry of its own kind, `media`,
+placed immediately after the entry it describes and naming that entry's kind,
+id and version:
+
+```json
+{
+  "kind": "media",
+  "package": {
+    "media": {
+      "target": { "kind": "theme", "id": "ember", "version": "1.0.0" },
+      "icon": {
+        "url": "…/media-icon-<sha256>.png",
+        "sha256": "…",
+        "size": 48213,
+        "media_type": "image/png",
+        "width": 512,
+        "height": 512
+      },
+      "gallery": [
+        {
+          "url": "…/media-gallery-1-<sha256>.webp",
+          "sha256": "…",
+          "size": 301877,
+          "media_type": "image/webp",
+          "width": 1600,
+          "height": 1000,
+          "caption": "Conversation view in Ember"
+        }
+      ]
+    }
+  }
+}
+```
+
+- **Channel.** Media is signed only into the `marketplace-v2-media` discovery
+  channel, which only builds that know listing media read. The Rust service has
+  skipped entries of an unknown kind since `0.16.0`, but released desktops up to
+  `0.16.4` fail their whole Marketplace page on one, so a new kind is never
+  signed into a channel those releases read (`marketplace-v2`,
+  `marketplace-v2-admin`): the same publication is signed there without its
+  media entry, and its mirrored images stay unreferenced release assets (see
+  [Marketplace release configuration](./MARKETPLACE_RELEASE_CONFIG.md#listing-media-rollout)).
+  A media entry has no package identity and cannot collide with the entry it
+  describes.
+- **Consumers** never reject a catalog for media: an entry that is misplaced,
+  names another entry, or uses a format or field the build does not know is
+  dropped image by image, never the catalog.
+- **Publication** is strict: the entry is closed and directly follows its
+  target, at most one per entry, and every image is an asset of the registry
+  release holding that entry's archives, bound by SHA-256, size, type and
+  dimensions.
+- **Immutability.** Media is published with its version and keyed apart from
+  it (`media:<kind>:<id>` and the version): like a package, it is never changed
+  or removed, and a published version never gains media later.
+- **Serving.** The service downloads an image only from the verified signed
+  catalog, checks its bytes against the signed image and serves it from its own
+  origin; the app never loads listing media from GitHub directly. The renderer
+  fetches `GET /api/marketplace/media/{kind}/{id}/{version}/{slot}?sha256=<sha256>`
+  (`slot` is `icon` or `gallery-<n>`): the required `sha256` is the signed
+  image's digest (64 lowercase hex digits, else 400), and a catalog that signs
+  other bytes for that slot answers 404 `MARKETPLACE_MEDIA_NOT_FOUND`, so each
+  URL names exact bytes and is cached `private, immutable`.
 
 ## Trust model
 
@@ -77,13 +146,14 @@ them (dev builds, forks) shows the marketplace as unavailable.
 
 ## Hosting and data ownership
 
-| Data                                             | Owner and location                         | Rule                                                                                                                                  |
-| ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Source, tests, native setup instructions         | Author repository                          | Pin the source revision for every submission; retain license and provenance.                                                          |
-| Identity, maintainers, approved version metadata | Registry Git history                       | PR review; authors need no direct write access.                                                                                       |
-| Approved platform archives                       | Registry-owned GitHub Release assets       | Copy exact reviewed bytes; verify SHA-256 before and after publication. Never store binaries in Git or overwrite an existing version. |
-| Signed catalog and policy snapshots              | Registry-owned versioned publication assets | Sign only after the referenced archives are available.                                                                                |
-| Current discovery                                | `marketplace-v2` branch of the registry    | Separate catalog and policy files; an arbitrary package release never becomes the catalog's `latest`.                                 |
+| Data                                             | Owner and location                                                                                                   | Rule                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source, tests, native setup instructions         | Author repository                                                                                                    | Pin the source revision for every submission; retain license and provenance.                                                                                                                                                                                                           |
+| Identity, maintainers, approved version metadata | Registry Git history                                                                                                 | PR review; authors need no direct write access.                                                                                                                                                                                                                                        |
+| Approved platform archives                       | Registry-owned GitHub Release assets                                                                                 | Copy exact reviewed bytes; verify SHA-256 before and after publication. Never store binaries in Git or overwrite an existing version.                                                                                                                                                  |
+| Listing media (icon, gallery)                    | Author release, mirrored into the entry's registry release                                                           | Same release as the entry's archives; verified as complete still images (size, SHA-256, format, dimensions) when staged, and again after publication when a `marketplace-v2-media` catalog signs them (other channels check the mirrored copies' size and SHA-256 only); never in Git. |
+| Signed catalog and policy snapshots              | Registry-owned versioned publication assets                                                                          | Sign only after the referenced archives are available.                                                                                                                                                                                                                                 |
+| Current discovery                                | `marketplace-v2` branch of the registry, plus the `marketplace-v2-admin` and `marketplace-v2-media` catalog channels | Separate catalog and policy files; an arbitrary package release never becomes the catalog's `latest`. A channel never receives a kind its clients cannot read.                                                                                                                         |
 
 GitHub Packages, LFS and Actions artifacts are not used as the end-user package
 store. GitHub is transport and storage, not a replacement for Cadencr signatures,

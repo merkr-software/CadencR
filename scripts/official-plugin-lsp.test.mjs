@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, cpSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { lspFixture, lspTag, preparationFiles } from "./official-plugin-lsp-fixtures.mjs";
-import { fixture as authorFixture } from "./official-plugin-author-fixtures.mjs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { lspFixture, lspTag } from "./official-plugin-lsp-fixtures.mjs";
+import { fixture as authorFixture, useRealPreparer } from "./official-plugin-author-fixtures.mjs";
 
 test("official LSP closed archive, tag, policy and packaging boundaries", () => {
   const result = spawnSync("python3", ["-B", "scripts/test_official_plugin_lsp.py"], {
@@ -47,13 +47,7 @@ test("protected author reconstruction admits only the policy-bound flat LSP tag 
   const source = lspFixture(t);
   source.policy.publication = "APPROVED";
   source.save();
-  writeFileSync(join(author.root, "plugins/release-policy.json"), source.files["plugins/release-policy.json"]);
-  for (const name of preparationFiles)
-    cpSync(resolve("scripts", name), join(author.root, "scripts", name));
-  cpSync(join(source.root, "mock/git"), join(author.root, "mock/git"));
-  const fetch = join(author.root, "tooling/marketplace-registry/scripts/ci");
-  mkdirSync(fetch, { recursive: true });
-  writeFileSync(join(fetch, "fetch-released-cli.sh"), `#!/bin/sh\nprintf '%s\\n' '${source.root}/cli'\n`);
+  useRealPreparer(author, source);
   const first = author.stage("0".repeat(64), lspTag);
   assert.equal(first.status, 0, first.stderr);
   const request = JSON.parse(readFileSync(join(first.output, "request.json")));

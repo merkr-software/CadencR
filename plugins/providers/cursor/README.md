@@ -316,13 +316,11 @@ the `cursor` id.
 
 ## Connector artwork
 
-`icon.svg` was created during AI-assisted Cadencr source maintenance on
-2026-11-01 as a neutral connector symbol: a 64-unit rounded background, one
-chevron-shaped proxy path, one short output line and three circular nodes,
-built from basic local SVG primitives. It is not the Cursor logo, contains no
-Cursor artwork, and does not imply endorsement by Anysphere/Cursor. The asset is
-licensed under this connector's Apache-2.0 `LICENSE`; its SVG carries an SPDX
-notice.
+The provider uses the [Cursor app icon](https://cursor.com/favicon.svg),
+byte-identical to the file Cursor serves: the cube mark on its dark rounded
+tile, which stays legible on light and dark Cadencr themes. Anysphere owns the
+mark, and its use does not imply endorsement. The connector's Apache-2.0
+license applies to its code, not to the mark.
 
 ## Source review and package inputs
 

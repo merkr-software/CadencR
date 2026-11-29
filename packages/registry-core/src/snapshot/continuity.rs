@@ -33,11 +33,14 @@ pub(crate) fn validate_continuity(
         .collect::<HashMap<_, _>>();
     for prior in packages(previous) {
         let Some(id) = identity(prior) else {
-            // An entry of a kind this build does not know: kept verbatim.
+            // Listing media, or an entry of a kind this build does not know:
+            // kept verbatim.
             if !packages(candidate).contains(prior) {
-                return Err(RegistryError::single(
-                    "catalog removes or mutates a previous entry of an unknown kind",
-                ));
+                return Err(RegistryError::single(if crate::is_media_entry(prior) {
+                    "catalog removes or mutates previous listing media"
+                } else {
+                    "catalog removes or mutates a previous entry of an unknown kind"
+                }));
             }
             continue;
         };
@@ -59,6 +62,7 @@ pub(crate) fn validate_continuity(
             )));
         }
     }
+    validate_media_continuity(previous, candidate)?;
     crate::provider_handoff::continuity(previous, candidate)?;
     let prior_active = crate::provider_handoff::active_packages(previous)?;
     let next_active = crate::provider_handoff::active_packages(candidate)?;
@@ -76,6 +80,30 @@ pub(crate) fn validate_continuity(
         {
             return Err(RegistryError::single(format!(
                 "provider {id} changes publisher or source ownership"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Listing media belongs to the version it describes: it is signed together
+/// with that version or never, so a previous version never gains media.
+fn validate_media_continuity(previous: &Value, candidate: &Value) -> Result<(), RegistryError> {
+    let prior = packages(previous);
+    for entry in packages(candidate) {
+        if !crate::is_media_entry(entry) || prior.contains(entry) {
+            continue;
+        }
+        let Some(target) = crate::media::declared_target(entry) else {
+            continue;
+        };
+        if prior
+            .iter()
+            .any(|package| identity(package) == Some((&target.id, &target.version)))
+        {
+            return Err(RegistryError::single(format!(
+                "catalog adds listing media to previous package {}@{}",
+                target.id, target.version
             )));
         }
     }

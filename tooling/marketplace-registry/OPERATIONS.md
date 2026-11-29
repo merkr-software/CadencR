@@ -85,6 +85,41 @@ reviewed root records. Legacy publication ignores unrelated root administrative
 history but refuses handoffs in its own baseline/delta. Renewals preserve records
 from their authenticated channel baseline and cannot add a handoff.
 
+## Listing-media catalog channel
+
+`marketplace-v2-media` succeeds `marketplace-v2-admin` for clients that know
+listing media (an icon and gallery per entry, signed as `media` catalog
+entries). It carries provider handoffs and media; `marketplace-v2` and
+`marketplace-v2-admin` never carry media, because released desktops up to
+0.16.4 fail their Marketplace page on any entry of a kind they do not know.
+The shared Rust validators refuse a media-bearing payload on any other branch
+before publication writes, and the renewal helper refuses to renew one there.
+
+- **Fork.** Before admitting any submission with media, authenticate and
+  archive the exact current `marketplace-v2-admin` head, then create
+  `marketplace-v2-media` at that exact head with the same authenticated catalog
+  bytes. Continue with ordinary existing-baseline CAS; never an empty
+  `bootstrap` request. A version signed before the fork never gains media on
+  the new channel.
+- **Publication.** Publish each submission to every live channel. The plan,
+  its mirrored release and its staged images are the same everywhere; only a
+  request with `discovery_branch: "marketplace-v2-media"` signs the media entry
+  after the package. A manual catalog signs it with `"listing_media": true` in
+  its publication manifest, and `advance-catalog` refuses that catalog
+  elsewhere.
+- **Renewal and watch.** `renew-media-catalog` is inert until the public
+  variable `CADENCR_REGISTRY_MEDIA_CATALOG_URL` names this registry's exact
+  `refs/heads/marketplace-v2-media/managed-index.json` URL. It renews and
+  watches only that catalog, in the existing protected renewal environment and
+  shared `marketplace-publication` lane, like the administrative workflow; keep
+  the legacy and administrative workflows enabled. Revocation policies keep
+  their legacy URLs.
+- **CLI.** Pin a qualified CLI with listing media support atomically before the
+  fork. The runtime selector refuses a CLI without `registry inspect-media` when
+  the catalog URL names the media channel; an older CLI also refuses
+  `submission.media` and cannot republish a baseline with media. Never pin back
+  while the media channel holds media.
+
 ## Optional LSP revocation policy
 
 Set `CADENCR_REGISTRY_LSP_BLOCKLIST_URL` to this registry's exact legacy

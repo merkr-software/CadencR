@@ -420,6 +420,90 @@ revoking `aurora-tab` in the custom-tab blocklist does not touch
 (or the `plugin` kind itself) skips that entry instead of rejecting the
 catalog.
 
+## Listing media
+
+A marketplace entry may show an **icon** (its main visual, typically a logo)
+on its tiles and detail page, and a **gallery** of up to eight images on its
+detail page. Media is optional and belongs to a schema-2 submission of any
+top-level kind: provider, theme, custom tab, language server or plugin. A
+plugin carries one icon and gallery for the whole plugin; its members carry
+none of their own.
+
+Attach every image as an asset of the **same author release as the package
+archives** (the `source.tag` release). An image hosted anywhere else, even in
+another release of the same repository, is refused.
+
+| Rule       | Icon                                                           | Gallery image                                                                                           |
+| ---------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Format     | PNG, JPEG or WebP, never SVG                                   | PNG, JPEG or WebP, never SVG                                                                            |
+| Asset name | ends in `.png`, `.jpg`/`.jpeg` or `.webp`, matching the format | same                                                                                                    |
+| Size       | 1 byte to 1 MiB                                                | 1 byte to 8 MiB                                                                                         |
+| Dimensions | square, 64 to 2048 px                                          | 1 to 8192 px on each side                                                                               |
+| Count      | at most one                                                    | 1 to 8, shown in submission order                                                                       |
+| `caption`  | not allowed                                                    | optional: 1 to 160 characters, not blank, no control characters; it is also the image's accessible name |
+
+The format and dimensions are read from the file header only, and bound with
+the exact size and SHA-256. Print the object for each image with:
+
+```bash
+cadencr registry inspect-media --file ./icon.png \
+  --url https://github.com/acme/ember/releases/download/v1.0.0/icon.png
+cadencr registry inspect-media --file ./gallery-1.webp \
+  --url https://github.com/acme/ember/releases/download/v1.0.0/gallery-1.webp \
+  --caption "Conversation view in Ember"
+```
+
+It prints `{url, sha256, size, media_type, width, height[, caption]}` as one
+JSON line, reading nothing but the file (no network). Place the objects in a
+top-level `media` next to `package`; it declares an `icon`, a `gallery`, or
+both:
+
+```json
+{
+  "schema_version": 2,
+  "package": { "kind": "theme", "package": { "theme": { "id": "ember" } } },
+  "media": {
+    "icon": {
+      "url": "https://github.com/acme/ember/releases/download/v1.0.0/icon.png",
+      "sha256": "<lowercase sha256>",
+      "size": 48213,
+      "media_type": "image/png",
+      "width": 512,
+      "height": 512
+    },
+    "gallery": [
+      {
+        "url": "https://github.com/acme/ember/releases/download/v1.0.0/gallery-1.webp",
+        "sha256": "<lowercase sha256>",
+        "size": 301877,
+        "media_type": "image/webp",
+        "width": 1600,
+        "height": 1000,
+        "caption": "Conversation view in Ember"
+      }
+    ]
+  },
+  "source": { "repository": "https://github.com/acme/ember", "commit": "…", "tag": "v1.0.0" },
+  "changelog": "…"
+}
+```
+
+`media` and every image object are closed: unknown fields are errors.
+`validate-submission` checks all the rules above offline, and
+`plan-publication` lists one extra target per image. The publisher mirrors
+each image into the entry's registry release as `media-icon-<sha256>.<ext>`
+and `media-gallery-<n>-<sha256>.<ext>` (`n` from 1, `ext` `png`, `jpg` or
+`webp`), and verifies the staged and published bytes against the signed size,
+SHA-256, format and dimensions. The signed catalog carries the media as a
+separate `media` entry right after the entry it describes, on the registry's
+`marketplace-v2-media` channel only, which only apps that know listing media
+read. Older apps keep reading a catalog with the same entry and no media.
+
+Media is part of the version it ships with: published images can never be
+changed or removed, and a version published without media never gains any.
+To change them, publish a new version. A registry whose pinned CLI predates
+listing media refuses `submission.media`.
+
 ## Prepare the review submission
 
 Pin the source commit and release tag, record the changelog, and embed your final

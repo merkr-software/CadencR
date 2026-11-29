@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { KINDS } from "./kinds";
 import { useMarketplaceState } from "./MarketplaceContext";
 import { FactsSection, VersionsSection } from "./PluginDetailSections";
+import { PluginGallery } from "./PluginGallery";
 import { DetailHero, DetailStage } from "./PluginHero";
 import { IncludesSection, PluginTrustSection } from "./PluginIncludes";
 import { PluginManage } from "./PluginManage";
@@ -39,6 +40,7 @@ export function PluginPackageBody({ listing }: { listing: MarketplaceListing }):
         </div>
         <DetailStage listing={listing} version={version} />
       </section>
+      <PluginGallery listing={listing} version={version} />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid min-w-0 content-start gap-10">
           <IncludesSection members={members} version={version} unknownKinds={unknownKinds} />

@@ -531,6 +531,59 @@ const editRequest = (change) => (directory) => {
   writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 };
 
+test("prepare renews a catalog with listing media only on the media channel", (t) => {
+  const withMedia = catalog(60, {
+    packages: [{ kind: "theme" }, { kind: "media", package: { media: {} } }],
+  });
+  for (const [branch, ok] of [
+    ["marketplace-v2", false],
+    ["marketplace-v2-admin", false],
+    ["marketplace-v2-media", true],
+  ]) {
+    const due = prepare(t, withMedia, { CADENCR_REGISTRY_CATALOG_URL: url(branch) });
+    assert.equal(due.result.status === 0, ok, `${branch}: ${due.result.stderr}`);
+    if (!ok) {
+      assert.match(due.result.stderr, /marketplace-v2-media/);
+      assert.equal(due.output, "", branch);
+      continue;
+    }
+    const request = JSON.parse(
+      readFileSync(path.join(due.request, "publication-request.json"), "utf8"),
+    );
+    assert.equal(request.discovery_branch, "marketplace-v2-media");
+    assert.deepEqual(request.publications, []);
+  }
+  // The media channel succeeds the administrative one: handoffs renew there too.
+  const handoffs = prepare(t, catalog(60, { provider_handoffs: [] }), {
+    CADENCR_REGISTRY_CATALOG_URL: url("marketplace-v2-media"),
+  });
+  assert.equal(handoffs.result.status, 0, handoffs.result.stderr);
+  const legacy = prepare(t, catalog(60, { provider_handoffs: [] }));
+  assert.notEqual(legacy.result.status, 0);
+});
+
+test("the media channel renews and watches only its own catalog, inert until configured", () => {
+  const media = readFileSync(readUrl("../.github/workflows/renew-media-catalog.yml"), "utf8");
+  const workflow = parse(media);
+  assert.equal(
+    workflow.env.CADENCR_REGISTRY_CATALOG_URL,
+    "${{ vars.CADENCR_REGISTRY_MEDIA_CATALOG_URL }}",
+  );
+  assert.equal(workflow.concurrency.group, "marketplace-publication");
+  assert.equal(workflow.concurrency["cancel-in-progress"], false);
+  assert.deepEqual(workflow.permissions, { contents: "read" });
+  assert.equal(workflow.jobs.renew.environment, "protected-marketplace-renewal");
+  const runs = Object.values(workflow.jobs).flatMap((job) =>
+    job.steps.map((step) => step.run ?? ""),
+  );
+  assert.ok(
+    runs.includes("sh scripts/ci/registry-feeds.sh gate renewal catalog marketplace-v2-media"),
+  );
+  for (const run of runs.filter((run) => /registry-feeds\.sh (fetch|check-expiry)/.test(run)))
+    assert.match(run, / catalog$/, run);
+  assert.doesNotMatch(media, /ADMINISTRATIVE|admin-/);
+});
+
 test("publish forwards the exact digest of a renewal-only request to the released CLI", (t) => {
   const run = renewalDirectory(t);
   assert.equal(run.result.status, 0, run.result.stderr);

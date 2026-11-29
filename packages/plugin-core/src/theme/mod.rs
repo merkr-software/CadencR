@@ -4,7 +4,6 @@ pub mod chrome;
 pub mod color;
 mod distributed;
 mod folder;
-mod raster;
 pub use folder::{validate_theme_folder, ValidatedThemeFolder};
 pub mod models;
 pub mod schema;

@@ -56,6 +56,12 @@ def relative(value):
     return value
 
 
+def release_url(tag, name):
+    """Canonical asset URL in the source tag's GitHub release (namespaced tags encoded)."""
+    return ("https://github.com/" + REPOSITORY + "/releases/download/"
+            + urllib.parse.quote(tag, safe="-_.!~*\'()") + "/" + name)
+
+
 def pack(run, work, entry, package, stages, tag, version):
     kind = entry["kind"]
     if kind == "lsp":
@@ -87,8 +93,7 @@ def pack(run, work, entry, package, stages, tag, version):
             name += "-" + target
         name += ".tar.gz"
         selected = targets[target]
-        selected["archive"] = ("https://github.com/" + REPOSITORY + "/releases/download/"
-                               + urllib.parse.quote(tag, safe="-_.!~*\'()") + "/" + name)
+        selected["archive"] = release_url(tag, name)
         selected["sha256"] = "0" * 64
         names[target] = name
     archives = []

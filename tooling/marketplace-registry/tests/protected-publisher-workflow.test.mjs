@@ -368,6 +368,8 @@ test("deployed workflows use only the registry's allowed action pins", () => {
     "publish-protected-catalog.yml",
     "bootstrap-revocation-policies.yml",
     "renew-protected-catalog.yml",
+    "renew-administrative-catalog.yml",
+    "renew-media-catalog.yml",
     "watch-registry-expiry.yml",
   ]) {
     const uses = [...readFileSync(new URL(name, directory), "utf8").matchAll(/uses:\s*(\S+)/g)];
