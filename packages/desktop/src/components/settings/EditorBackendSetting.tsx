@@ -1,5 +1,5 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetWorkspaceSettingQueryKey,
@@ -32,7 +32,7 @@ const NEOVIM_PLUGIN_EDITOR_ID = "plugin:neovim";
  */
 function useEditorBackendWriter(setValue: SettingWriter["setValue"]) {
   const queryClient = useQueryClient();
-  const migrate = useMigrateToPluginRoute();
+  const { mutateAsync, isPending: switching } = useMigrateToPluginRoute();
   const select = useCallback(
     async (next: string): Promise<void> => {
       if (next !== NEOVIM_PLUGIN_EDITOR_ID) {
@@ -40,7 +40,7 @@ function useEditorBackendWriter(setValue: SettingWriter["setValue"]) {
         return;
       }
       try {
-        await migrate.mutateAsync();
+        await mutateAsync();
         await Promise.all([
           queryClient.invalidateQueries({
             queryKey: getGetWorkspaceSettingQueryKey(EDITOR_BACKEND_KEY),
@@ -51,9 +51,9 @@ function useEditorBackendWriter(setValue: SettingWriter["setValue"]) {
         toastError(error, "The editor could not be switched");
       }
     },
-    [migrate, queryClient, setValue],
+    [mutateAsync, queryClient, setValue],
   );
-  return { select, switching: migrate.isPending };
+  return useMemo(() => ({ select, switching }), [select, switching]);
 }
 
 export function EditorBackendSetting() {

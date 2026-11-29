@@ -121,6 +121,7 @@ async fn neovim_plugin_migration_end_to_end() {
     assert_eq!(status.status, StatusCode::OK);
     let body = status.json();
     assert_eq!(body["plugin"], "not_installed");
+    assert_eq!(body["current_backend"], Value::Null);
     assert_eq!(body["target"], "plugin:neovim");
     assert_eq!(body["sessions_running"], json!([]));
     let refused = send(&app, Method::POST, "/api/neovim/migration", None).await;
@@ -193,4 +194,39 @@ async fn neovim_plugin_migration_end_to_end() {
     let status = send(&app, Method::GET, "/api/neovim/migration", None).await;
     assert_eq!(status.json()["current_backend"], "plugin:neovim");
     assert_eq!(status.json()["plugin"], "ready");
+
+    // 6. Report settings errors before selecting an editor or spawning one.
+    let settings = root.path().join("settings/settings.json");
+    let mut invalid_backend: Value =
+        serde_json::from_slice(&std::fs::read(&settings).unwrap()).unwrap();
+    invalid_backend["editor_backend"] = json!({ "invalid": true });
+    for (contents, status, code) in [
+        (
+            invalid_backend.to_string().into_bytes(),
+            StatusCode::BAD_REQUEST,
+            "SETTINGS_INVALID",
+        ),
+        (
+            vec![0xff],
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "SETTINGS_READ_FAILED",
+        ),
+    ] {
+        std::fs::write(&settings, &contents).unwrap();
+        for (method, path, body) in [
+            (Method::GET, "/api/neovim/migration", None),
+            (Method::POST, "/api/neovim/migration", None),
+            (Method::POST, "/api/neovim/start", Some(json!(1))),
+        ] {
+            let refused = send(&app, method.clone(), path, body).await;
+            assert_eq!(
+                refused.status,
+                status,
+                "{method} {path}: {:?}",
+                refused.json()
+            );
+            assert_eq!(refused.json()["code"], code, "{method} {path}");
+        }
+        assert_eq!(std::fs::read(&settings).unwrap(), contents);
+    }
 }

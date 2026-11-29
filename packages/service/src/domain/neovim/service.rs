@@ -6,7 +6,6 @@ use portable_pty::CommandBuilder;
 use sqlx::SqlitePool;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
-use crate::domain::settings_store;
 use crate::domain::terminal::cwd::resolve_cwd;
 use crate::domain::terminal::service::{PtyKind, PtyManager};
 use crate::error::AppError;
@@ -14,7 +13,7 @@ use crate::error::AppError;
 #[cfg(test)]
 use nvim_rs::rpc::handler::Dummy;
 
-use super::migration::{EDITOR_BACKEND_KEY, NEOVIM_PLUGIN_EDITOR_ID};
+use super::migration::{current_backend, NEOVIM_PLUGIN_EDITOR_ID};
 use super::protocol::NeovimStartResponse;
 
 mod file;
@@ -83,9 +82,7 @@ impl NeovimManager {
         if self.is_running(feature_id).await {
             return Ok(());
         }
-        if settings_store::global_get(EDITOR_BACKEND_KEY).as_deref()
-            == Some(NEOVIM_PLUGIN_EDITOR_ID)
-        {
+        if current_backend()?.as_deref() == Some(NEOVIM_PLUGIN_EDITOR_ID) {
             return Err(AppError::coded(
                 axum::http::StatusCode::CONFLICT,
                 "NEOVIM_EDITOR_MIGRATED",

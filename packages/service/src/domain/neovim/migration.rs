@@ -207,8 +207,8 @@ async fn load_gate(state: &AppState) -> Result<PluginGate, AppError> {
     }
 }
 
-async fn current_backend() -> Option<String> {
-    settings_store::global_get(EDITOR_BACKEND_KEY)
+pub(super) fn current_backend() -> Result<Option<String>, AppError> {
+    settings_store::global_read(EDITOR_BACKEND_KEY)
 }
 
 #[utoipa::path(
@@ -224,7 +224,7 @@ pub async fn migration_status_route(
     Ok(Json(NeovimMigrationStatus {
         plugin: plugin_state(&gate),
         sessions_running,
-        current_backend: current_backend().await,
+        current_backend: current_backend()?,
         target: NEOVIM_PLUGIN_EDITOR_ID.to_string(),
     }))
 }
@@ -251,7 +251,7 @@ async fn migrate_to_plugin(
 ) -> Result<Json<NeovimMigrationResponse>, AppError> {
     let startup_guard = neovim.lock_startup().await;
     let sessions_running = neovim.running_features().await;
-    let current = current_backend().await;
+    let current = current_backend()?;
     match decide(gate, &sessions_running, current.as_deref())? {
         Decision::AlreadyMigrated => Ok(Json(NeovimMigrationResponse {
             migrated: false,
