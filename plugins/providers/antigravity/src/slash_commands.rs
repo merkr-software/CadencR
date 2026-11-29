@@ -16,9 +16,10 @@ use serde::Deserialize;
 
 use files::optional_file;
 
-use crate::native_compat::{BUNDLED_SKILLS, PROMPT_COMMANDS};
+use crate::native_compat::{
+    BUNDLED_SKILLS, CUSTOMIZATION_ROOTS, GLOBAL_CONFIG_DIR, PROMPT_COMMANDS,
+};
 
-const ROOTS: [&str; 4] = [".agents", ".agent", "_agents", "_agent"];
 const FILE_LIMIT: u64 = 256 * 1024;
 
 pub fn commands(cwd: &Path, home: Option<&Path>) -> io::Result<Vec<SlashCommand>> {
@@ -33,10 +34,10 @@ pub fn commands(cwd: &Path, home: Option<&Path>) -> io::Result<Vec<SlashCommand>
     // Native discovery visits the repo root before nested directories.
     workspace.reverse();
     let mut skills = BTreeMap::new();
-    let global = home.map(|d| d.join(".gemini/config"));
+    let global = home.map(|d| d.join(GLOBAL_CONFIG_DIR));
     let scan = manifests::Discovery::new(home, root, global.as_deref())?;
     for base in workspace {
-        for dir in ROOTS {
+        for dir in CUSTOMIZATION_ROOTS {
             scan.customizations(&base.join(dir), base, &mut skills)?;
         }
     }
