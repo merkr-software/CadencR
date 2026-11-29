@@ -1,5 +1,5 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { ImageOffIcon } from "lucide-react";
+import { ImageOffIcon, Loader2Icon } from "lucide-react";
 import { useEffect, useState, type ReactElement, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import type { LightboxImage } from "@/stores/image-lightbox-store";
@@ -58,6 +58,12 @@ export function LightboxCanvas({
             "max-h-full max-w-full rounded-sm object-contain shadow-2xl select-none",
             zoom.panning ? "cursor-grabbing" : zoom.zoomed ? "cursor-grab" : "cursor-zoom-in",
           )}
+        />
+      ) : image.loading ? (
+        <Loader2Icon
+          role="status"
+          aria-label={t("conversation.stream.lightboxCanvas.loadingImage", "Loading image")}
+          className="size-8 animate-spin text-white/60"
         />
       ) : (
         <UnavailableImage />

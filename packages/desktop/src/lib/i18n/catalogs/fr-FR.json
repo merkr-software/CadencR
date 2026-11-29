@@ -1569,7 +1569,8 @@
           "theDownloadCouldNotBeStarted": "Le téléchargement n'a pas pu être démarré"
         },
         "lightboxCanvas": {
-          "thisImageIsNoLongerHeldIn": "Cette image n'est plus conservée en mémoire. Rechargez la conversation pour la récupérer."
+          "thisImageIsNoLongerHeldIn": "Cette image n'est plus conservée en mémoire. Rechargez la conversation pour la récupérer.",
+          "loadingImage": "Chargement de l’image"
         },
         "lightboxRail": {
           "show": "Afficher {{image}}"
@@ -3717,6 +3718,18 @@
         "runsNativeCodeWithYourRights": "Exécute du code natif avec vos droits",
         "versionPlatforms": "La version <version>{{version}}</version> est disponible pour {{platforms}}.",
         "why": "Pourquoi :"
+      },
+      "pluginGallery": {
+        "screenshots_one": "Captures d’écran · {{count}}",
+        "screenshots_many": "Captures d’écran · {{count}}",
+        "screenshots_other": "Captures d’écran · {{count}}",
+        "screenshotOf": "Capture {{position}} sur {{total}}",
+        "gallery": "Galerie",
+        "someImagesFailed": "Certaines images n’ont pas pu être chargées : {{reason}}",
+        "retry": "Réessayer",
+        "imageUnavailable": "Image indisponible",
+        "loadingImage": "Chargement de l’image",
+        "connectionLost": "La connexion à Cadencr a été perdue ou a expiré."
       }
     },
     "native": {

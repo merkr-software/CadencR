@@ -125,6 +125,33 @@ describe("ImageLightboxHost", () => {
     expect(useImageLightboxStore.getState().open).toBe(false);
   });
 
+  it("shows an image still loading as such, then once it arrives", async () => {
+    const createObjectURL = vi.fn(() => "blob:late");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    let finish: (blob: Blob) => void = () => {};
+    const load = () =>
+      new Promise<Blob>((resolve) => {
+        finish = resolve;
+      });
+    render(<ImageLightboxHost />);
+    act(() => openImageLightbox([image("a"), { ...image("b", null), load }], 1));
+
+    expect(screen.getByRole("status", { name: "Loading image" })).toBeInTheDocument();
+    expect(screen.queryByText(/no longer held in memory/)).toBeNull();
+    await act(async () => finish(new Blob(["b"], { type: "image/png" })));
+    expect(screen.getByAltText("Attached image b")).toHaveAttribute("src", "blob:late");
+  });
+
+  it("shows an image whose load failed as unavailable", async () => {
+    render(<ImageLightboxHost />);
+    await act(async () =>
+      openImageLightbox([{ ...image("a", null), load: () => Promise.reject(new Error("502")) }]),
+    );
+    expect(screen.queryByRole("status", { name: "Loading image" })).toBeNull();
+    expect(screen.getByText(/no longer held in memory/)).toBeInTheDocument();
+  });
+
   it("explains an unresolvable payload and disables the actions that need it", () => {
     render(<ImageLightboxHost />);
     act(() => openImageLightbox([image("a", null)], 0));

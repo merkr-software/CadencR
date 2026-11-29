@@ -1477,7 +1477,8 @@
           "theDownloadCouldNotBeStarted": "ダウンロードは開始できませんでした"
         },
         "lightboxCanvas": {
-          "thisImageIsNoLongerHeldIn": "画像がメモリに残っていません。会話を再読み込みすると画像も取得し直します。"
+          "thisImageIsNoLongerHeldIn": "画像がメモリに残っていません。会話を再読み込みすると画像も取得し直します。",
+          "loadingImage": "画像を読み込み中"
         },
         "lightboxRail": {
           "show": "ショー {{image}}"
@@ -3561,6 +3562,16 @@
         "runsNativeCodeWithYourRights": "ユーザーと同じ権限でネイティブコードを実行",
         "versionPlatforms": "バージョン <version>{{version}}</version> の対応プラットフォーム：{{platforms}}。",
         "why": "理由："
+      },
+      "pluginGallery": {
+        "screenshots_other": "スクリーンショット・{{count}}",
+        "screenshotOf": "スクリーンショット {{total}} 枚中 {{position}} 枚目",
+        "gallery": "ギャラリー",
+        "someImagesFailed": "一部の画像を読み込めませんでした: {{reason}}",
+        "retry": "再試行",
+        "imageUnavailable": "画像を表示できません",
+        "loadingImage": "画像を読み込み中",
+        "connectionLost": "Cadencr との接続が切れたか、タイムアウトしました。"
       }
     },
     "native": {

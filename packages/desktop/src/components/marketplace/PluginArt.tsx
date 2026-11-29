@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button";
 import { useThemeArt } from "@/hooks/useThemePreview";
 import { marketplaceError } from "@/lib/marketplace";
 import { displayVersion, type MarketplaceListing } from "@/lib/marketplace-listings";
+import { versionMedia } from "@/lib/marketplace-media";
 import { pluginMembers } from "@/lib/marketplace-plugin-listings";
 import { useMarketplaceState } from "./MarketplaceContext";
+import { ListingCover } from "./ListingImages";
 import { ProviderStage, ThemeStage } from "./PluginStages";
 
 type Variant = "tile" | "spotlight" | "detail";
@@ -26,8 +28,15 @@ export function PluginArt({
 }): React.JSX.Element {
   if (listing.kind === "plugin")
     return <PluginPackageArt listing={listing} variant={variant} version={version} />;
-  if (listing.kind === "lsp") return <LspArt listing={listing} />;
-  if (listing.kind === "tab") return <TabArt listing={listing} />;
+  if (listing.kind === "lsp" || listing.kind === "tab") {
+    const media = versionMedia(listing.versions, version);
+    return (
+      <>
+        {listing.kind === "lsp" ? <LspArt listing={listing} /> : <TabArt listing={listing} />}
+        {media?.gallery.length ? <ListingCover media={media} /> : null}
+      </>
+    );
+  }
   if (listing.kind === "provider")
     return <ProviderStage listing={listing} compact={variant === "tile"} />;
   return <ThemeArt key={version} listing={listing} variant={variant} version={version} />;

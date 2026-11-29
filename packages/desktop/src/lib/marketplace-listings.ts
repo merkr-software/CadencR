@@ -18,6 +18,7 @@ import { z } from "zod";
 import { groupPackages, installedRevision, providerCatalogPackages } from "./marketplace";
 import { groupTabPackages } from "./marketplace-catalog";
 import { pluginListings } from "./marketplace-plugin-listings";
+import { catalogMedia, mediaKey, type ListingMedia } from "./marketplace-media";
 import { matchesSidebarFilter } from "./sidebar-filter";
 import {
   baseListing,
@@ -288,6 +289,7 @@ export function buildListings(
       ),
     ),
   );
+  const media = catalogMedia(pluginCatalogs(sources));
   // A provider inventory row without a revision is a failed install, not an installation.
   return [
     ...members.map((listing) => {
@@ -296,8 +298,24 @@ export function buildListings(
     }),
     ...plugins,
   ]
+    .map((listing) => withMedia(listing, media))
     .filter((listing) => listing.inCatalog || listing.installed)
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Each version's signed icon and gallery; listings without any are returned as is. */
+function withMedia(
+  listing: MarketplaceListing,
+  media: ReadonlyMap<string, ListingMedia>,
+): MarketplaceListing {
+  if (media.size === 0) return listing;
+  let found = false;
+  const versions = listing.versions.map((entry) => {
+    const signed = media.get(mediaKey(listing.kind, listing.id, entry.version));
+    found ||= signed !== undefined;
+    return signed ? { ...entry, media: signed } : entry;
+  });
+  return found ? { ...listing, versions } : listing;
 }
 
 /** Every signed package list that can carry plugin entries (schema 2). */

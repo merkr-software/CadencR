@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { previewManagedThemePackage, type SignedMixedCatalog } from "@/api/generated";
 import { MarketplaceOperationError } from "@/lib/marketplace";
+import { requestSlots } from "@/lib/request-slots";
 import type { MarketplaceListing } from "@/lib/marketplace-listings";
 import {
   managedThemeDataSchema,
@@ -20,23 +21,7 @@ type ThemeIndex = SignedMixedCatalog | null | undefined;
  * a whole GitHub round trip, and the browser allows only six per host: a full
  * shelf fetched at once would stall every other API call behind it.
  */
-const PREVIEW_CONCURRENCY = 2;
-let previewsInFlight = 0;
-const previewQueue: (() => void)[] = [];
-
-async function withPreviewSlot<T>(signal: AbortSignal, run: () => Promise<T>): Promise<T> {
-  if (previewsInFlight < PREVIEW_CONCURRENCY) previewsInFlight += 1;
-  // A finishing preview hands its slot straight to the next one in line.
-  else await new Promise<void>((resolve) => previewQueue.push(resolve));
-  try {
-    signal.throwIfAborted();
-    return await run();
-  } finally {
-    const next = previewQueue.shift();
-    if (next) next();
-    else previewsInFlight -= 1;
-  }
-}
+const withPreviewSlot = requestSlots(2);
 
 /**
  * A verified preview of one exact catalog version. The key carries the archive

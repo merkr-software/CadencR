@@ -17,6 +17,7 @@ import { useMarketplaceState } from "./MarketplaceContext";
 import { MarketplaceActivity } from "./MarketplaceActivity";
 import { MarketplaceTrustNotice } from "./MarketplaceTrustNotice";
 import { MarketplaceEmpty } from "./MarketplaceStates";
+import { PluginGallery } from "./PluginGallery";
 import { DetailHero, DetailStage } from "./PluginHero";
 import { FactsSection, TrustSection, VersionsSection } from "./PluginDetailSections";
 import { HistorySection } from "./PluginHistory";
@@ -144,6 +145,7 @@ function PluginDetailBody({ listing }: { listing: MarketplaceListing }): React.J
         </div>
         <DetailStage listing={listing} version={version} />
       </section>
+      <PluginGallery listing={listing} version={version} />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className={cn("grid min-w-0 content-start gap-10", providerEntry && "xl:grid-cols-2")}>
           <VersionsSection listing={listing} version={version} onVersionChange={setChosen} />
