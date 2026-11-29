@@ -1,6 +1,8 @@
 import { SessionTransportRegistry } from "./ws-session-transport";
 import { describe, expect, it, vi } from "vitest";
+import { AxiosError } from "axios";
 import { toast } from "sonner";
+import * as api from "@/api/generated";
 
 import type { AgentBlockData } from "@/types/agent-block";
 import { handleMessageBatch } from "./ws-message-envelope-handler";
@@ -111,6 +113,63 @@ describe("handleEnvelope turn_complete", () => {
     );
     warnSpy.mockRestore();
   });
+
+  it.each([
+    {
+      name: "reports a network error on the open socket",
+      socketOpen: true,
+      failure: new AxiosError("Network Error", "ERR_NETWORK"),
+      reported: "Network Error",
+    },
+    {
+      name: "reports a service error once the socket is gone",
+      socketOpen: false,
+      failure: new AxiosError("Request failed with status code 500", "ERR_BAD_RESPONSE"),
+      reported: "Request failed with status code 500",
+    },
+    {
+      name: "leaves a network error once the socket is gone to the next turn end",
+      socketOpen: false,
+      failure: new AxiosError("Network Error", "ERR_NETWORK"),
+      reported: null,
+    },
+  ])(
+    "$name when the post-turn repair fails, and keeps the repair armed",
+    async ({ socketOpen, failure, reported }) => {
+      vi.mocked(toast.error).mockClear();
+      const read = vi.spyOn(api, "getFeatureAgentState").mockRejectedValue(failure);
+      try {
+        const session = { ...createSessionEntry(), featureId: 42, sessionDbId: 7 };
+        session.lifecycle = transitionTurn(session.lifecycle, { type: "prompt_sent" });
+        session.streamingState.tailRepairNeeded = true;
+        const ctx = createTestContext(session);
+        ctx.transport.ensure("s1").conn = {
+          isOpen: () => socketOpen,
+          isConnecting: () => false,
+          send: vi.fn(() => true),
+          sendJson: vi.fn(() => true),
+          close: vi.fn(),
+        };
+
+        handleEnvelope(ctx, "s1", { domain: "session", action: "turn_complete", payload: {} });
+        await vi.waitFor(() =>
+          expect(ctx.getSession("s1").streamingState.tailRepairNeeded).toBe(true),
+        );
+
+        expect(read).toHaveBeenCalledWith(42, { session: 7 });
+        if (reported === null) {
+          expect(toast.error).not.toHaveBeenCalled();
+        } else {
+          expect(toast.error).toHaveBeenCalledWith("Could not refresh this conversation", {
+            id: "tail-repair:s1",
+            description: reported,
+          });
+        }
+      } finally {
+        read.mockRestore();
+      }
+    },
+  );
 });
 
 describe("handleEnvelope RATE_LIMITED", () => {

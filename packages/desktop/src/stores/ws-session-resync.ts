@@ -16,7 +16,12 @@ import { HistoryReadError } from "@/lib/history-read-error";
  * blocks, then merges the batch by canonical UUID / DB id.
  */
 import type { WsConnection } from "@/lib/ws-connection";
-import { recoverConnectedHistory, withoutReconnectNotices } from "./ws-session-history-recovery";
+import {
+  isLiveSocket,
+  recoverConnectedHistory,
+  recoverDisconnectedHistory,
+  withoutReconnectNotices,
+} from "./ws-session-history-recovery";
 import { getFeatureAgentState } from "@/api/generated";
 import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState";
 import { applyToolCallUpdates } from "@/hooks/useFeatureAgentState-merge";
@@ -51,6 +56,11 @@ export async function resyncRecoveredPersistence(
   }
 }
 
+/**
+ * Without a target, a failed read never rejects: it is shown as the session's
+ * `historyLoadFailure` or left to the socket's reconnect (see
+ * `ws-session-history-recovery`). A targeted read rejects for its caller to report.
+ */
 export function resyncMessagesOnReconnect(
   ctx: StoreAccessors,
   sessionId: string,
@@ -73,10 +83,11 @@ export function resyncMessagesOnReconnect(
     if (ctx.get().sessions[sessionId]?.sessionDbId !== dbId) return;
     invalidateFeatureSubagents(featureId);
     const fetchHistory = () => performMessageResync(ctx, sessionId);
+    // Checked when the read runs: it may have waited for the previous socket's read.
     if (connection?.isOpen()) {
       await recoverConnectedHistory(ctx, sessionId, connection, fetchHistory);
     } else {
-      await fetchHistory();
+      await recoverDisconnectedHistory(ctx, sessionId, connection, fetchHistory);
     }
   };
   const pending = (existing ? existing.pending.then(read, read) : read()).finally(() => {
@@ -140,7 +151,7 @@ async function performMessageResync(
     incomingWithUpdates,
     current.promptReceiptsAtSubmission,
   );
-  const caughtUp = connection?.isOpen() && ctx.transport.get(sessionId)?.conn === connection;
+  const caughtUp = !!connection && isLiveSocket(ctx, sessionId, connection);
   const merged =
     caughtUp || incomingWithUpdates.some(isServiceStopMarker)
       ? withoutReconnectNotices(blocks)
@@ -275,9 +286,8 @@ export function trackStreamSeq(
     received: seq,
   });
   state.tailRepairNeeded = true;
-  resyncMessagesOnReconnect(ctx, sessionId).catch((err: unknown) => {
-    console.warn("[ws-session] gap resync failed; tail repair will retry at turn end", err);
-  });
+  // Never rejects: a failed read is shown as the history failure, or retried by the reconnect.
+  void resyncMessagesOnReconnect(ctx, sessionId);
 }
 
 /**
