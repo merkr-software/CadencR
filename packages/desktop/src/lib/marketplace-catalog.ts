@@ -20,13 +20,26 @@ const memberEntrySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("lsp"), package: lspPackageSchema }).strict(),
 ]);
 
-/** An entry of a kind this build does not know: only its declared kind is kept. */
-const unknownEntrySchema = z
-  .object({
-    kind: z.string().refine((kind) => !isListingKind(kind), "known kind"),
-    package: z.unknown(),
-  })
-  .transform((entry) => ({ kind: "unknown" as const, declared: entry.kind }));
+/**
+ * An entry of a kind this build does not know: only its declared kind is
+ * kept. Reading is idempotent: a catalog parsed once (the language-server
+ * catalog response) is read again by every listing builder, so the kept form
+ * must read back as itself, or one unknown entry would fail the whole page.
+ */
+const unknownEntrySchema = z.union([
+  z.object({ kind: z.literal("unknown"), declared: z.string(), package: z.unknown() }).strict(),
+  z
+    .object({
+      kind: z.string().refine((kind) => !isListingKind(kind), "known kind"),
+      package: z.unknown(),
+    })
+    // The body is kept as signed: a reader of that kind (listing media) still finds it.
+    .transform((entry) => ({
+      kind: "unknown" as const,
+      declared: entry.kind,
+      package: entry.package,
+    })),
+]);
 
 const pluginPackageSchema = z
   .object({
