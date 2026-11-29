@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ConversationIndexEntry, MessageSearchHit, Project } from "@/api/generated";
 import type { NextActionKind } from "@/lib/next-actions";
+import type { SearchNote } from "@/lib/file-search-notes";
 import type { AttentionState } from "@/lib/sidebar-attention";
 import type { ShortcutId } from "@/lib/shortcuts/registry";
 import type { PrefixMode } from "./palette-query";
@@ -93,4 +94,6 @@ export interface PaletteSection {
   loading?: "skeleton" | "spinner";
   /** Why the section is empty, shown in place of rows. */
   error?: string;
+  /** Quiet lines above the rows on what they may be missing or hold by mistake. */
+  notes?: readonly SearchNote[];
 }

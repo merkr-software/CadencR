@@ -4958,8 +4958,13 @@
       },
       "files": {
         "empty": "Keine Dateien gefunden.",
+        "invalidIgnoreRules_one": "{{count, number}} ungültiges Muster in einer Ignore-Datei wurde übersprungen, daher können einige ignorierte Dateien erscheinen.",
+        "invalidIgnoreRules_other": "{{count, number}} ungültige Muster in Ignore-Dateien wurden übersprungen, daher können einige ignorierte Dateien erscheinen.",
         "loading": "Wird geladen…",
         "placeholder": "Suchdateien...",
+        "rootUnreadable": "Der Projektordner kann nicht gelesen werden",
+        "skipped_one": "{{count, number}} Element konnte nicht gelesen werden, daher sind die Ergebnisse möglicherweise unvollständig.",
+        "skipped_other": "{{count, number}} Elemente konnten nicht gelesen werden, daher sind die Ergebnisse möglicherweise unvollständig.",
         "title": "Suchdateien"
       }
     },

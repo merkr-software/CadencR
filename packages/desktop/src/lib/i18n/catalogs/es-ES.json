@@ -5054,8 +5054,15 @@
       },
       "files": {
         "empty": "No hay archivos encontrados.",
+        "invalidIgnoreRules_many": "Se han omitido {{count, number}} patrones no válidos de archivos de exclusión, así que pueden aparecer algunos archivos ignorados.",
+        "invalidIgnoreRules_one": "Se ha omitido {{count, number}} patrón no válido de un archivo de exclusión, así que pueden aparecer algunos archivos ignorados.",
+        "invalidIgnoreRules_other": "Se han omitido {{count, number}} patrones no válidos de archivos de exclusión, así que pueden aparecer algunos archivos ignorados.",
         "loading": "Cargando…",
         "placeholder": "Buscar archivos…",
+        "rootUnreadable": "No se puede leer la carpeta del proyecto",
+        "skipped_many": "No se han podido leer {{count, number}} elementos, así que puede que falten resultados.",
+        "skipped_one": "No se ha podido leer {{count, number}} elemento, así que puede que falten resultados.",
+        "skipped_other": "No se han podido leer {{count, number}} elementos, así que puede que falten resultados.",
         "title": "Buscar archivos"
       }
     },

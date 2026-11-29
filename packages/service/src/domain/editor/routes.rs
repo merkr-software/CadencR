@@ -245,7 +245,10 @@ pub async fn content_search_handler(
 
 #[utoipa::path(get, path = "/api/editor/search",
     params(SearchParams),
-    responses((status = 200, body = FileSearchResponse)))]
+    responses(
+        (status = 200, body = FileSearchResponse),
+        (status = 409, description = "FILE_SEARCH_ROOT_UNREADABLE: the project folder is gone, not a folder, or not readable"),
+    ))]
 pub async fn search_handler(
     State(state): State<AppState>,
     Query(params): Query<SearchParams>,
@@ -255,26 +258,30 @@ pub async fn search_handler(
     let query = params.query.unwrap_or_default();
     let include_dirs = params.include_dirs;
 
-    let files: Vec<FileMatchResult> =
-        tokio::task::spawn_blocking(move || -> Result<Vec<FileMatchResult>, AppError> {
-            let matches = if query.is_empty() {
-                service::recent_files(&project_root, 20, include_dirs)?
-            } else {
-                service::fuzzy_search_files(&project_root, &query, 50, include_dirs)?
-            };
-            Ok(matches
-                .into_iter()
-                .map(|m| FileMatchResult {
-                    path: m.path,
-                    positions: m.positions,
-                    is_dir: m.is_dir,
-                })
-                .collect())
-        })
-        .await
-        .map_err(|e| AppError::internal(format!("Blocking task failed: {e}")))??;
+    let listing = tokio::task::spawn_blocking(move || {
+        if query.is_empty() {
+            service::recent_files(&project_root, 20, include_dirs)
+        } else {
+            service::fuzzy_search_files(&project_root, &query, 50, include_dirs)
+        }
+    })
+    .await
+    .map_err(|e| AppError::internal(format!("Blocking task failed: {e}")))??;
 
-    Ok(axum::Json(FileSearchResponse { files }))
+    let files = listing
+        .matches
+        .into_iter()
+        .map(|m| FileMatchResult {
+            path: m.path,
+            positions: m.positions,
+            is_dir: m.is_dir,
+        })
+        .collect();
+    Ok(axum::Json(FileSearchResponse {
+        files,
+        skipped_entries: listing.skipped_entries,
+        invalid_ignore_rules: listing.invalid_ignore_rules,
+    }))
 }
 
 // ---------------------------------------------------------------------------

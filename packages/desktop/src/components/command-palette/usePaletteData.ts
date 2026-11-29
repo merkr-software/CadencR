@@ -13,7 +13,8 @@ import {
 } from "@/api/generated";
 import { useAttentionIndex } from "@/hooks/useAttentionIndex";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, retryUnlessSearchRootUnreadable } from "@/lib/api-errors";
+import { fileSearchNotes, type SearchNote } from "@/lib/file-search-notes";
 import {
   readFrecency,
   recordPick,
@@ -31,6 +32,7 @@ const REMOTE_DEBOUNCE_MS = 160;
 const NO_CONVERSATIONS: readonly ConversationIndexEntry[] = [];
 const NO_PROJECTS: readonly Project[] = [];
 const NO_HITS: readonly MessageSearchHit[] = [];
+const NO_FILE_HITS: readonly FileHit[] = [];
 
 export interface PaletteSources {
   conversations: readonly ConversationIndexEntry[];
@@ -116,6 +118,8 @@ export interface RemoteResults<T> {
   items: readonly T[];
   loading: boolean;
   error: string | null;
+  /** Quiet lines on what `items` may be missing or hold by mistake. */
+  notes?: readonly SearchNote[];
 }
 
 const NO_RESULTS = { items: [], loading: false, error: null } as const;
@@ -185,7 +189,14 @@ export function usePaletteFiles(
       feature_id: options.featureId,
       query: debounced || undefined,
     },
-    { query: { enabled, placeholderData: keepPreviousData, staleTime: 10_000 } },
+    {
+      query: {
+        enabled,
+        placeholderData: keepPreviousData,
+        staleTime: 10_000,
+        retry: retryUnlessSearchRootUnreadable,
+      },
+    },
   );
   const items = useMemo(
     () =>
@@ -196,16 +207,17 @@ export function usePaletteFiles(
     [options.limit, query.data],
   );
   const fetching = query.isFetching || debounced !== text.trim();
-  const { error } = query;
-  return useMemo(
-    () =>
-      enabled
-        ? remoteResults(items, {
-            fetching,
-            error,
-            failure: () => t("palette.errors.files", "File search failed"),
-          })
-        : NO_RESULTS,
-    [enabled, error, fetching, items, t],
-  );
+  const { data, error } = query;
+  return useMemo(() => {
+    if (!enabled) return NO_RESULTS;
+    // A failed query keeps its last data: rows from before the failure would
+    // point into a folder the search can no longer read.
+    const results = remoteResults(error ? NO_FILE_HITS : items, {
+      fetching,
+      error,
+      failure: () => t("palette.errors.files", "File search failed"),
+    });
+    const notes = error ? [] : fileSearchNotes(t, data);
+    return notes.length === 0 ? results : { ...results, notes };
+  }, [data, enabled, error, fetching, items, t]);
 }

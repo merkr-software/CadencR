@@ -4862,8 +4862,11 @@
       },
       "files": {
         "empty": "ファイルが見つかりません。",
+        "invalidIgnoreRules_other": "除外設定ファイル内の無効なパターン {{count, number}} 件を適用できなかったため、無視対象のファイルが表示される場合があります。",
         "loading": "読み込み中…",
         "placeholder": "ファイルを検索…",
+        "rootUnreadable": "プロジェクトのフォルダーを読み取れません",
+        "skipped_other": "{{count, number}} 件の項目を読み取れなかったため、結果が不完全な可能性があります。",
         "title": "ファイル検索"
       }
     },

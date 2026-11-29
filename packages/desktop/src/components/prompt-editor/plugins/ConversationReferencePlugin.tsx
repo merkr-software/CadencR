@@ -57,8 +57,10 @@ export function ConversationReferencePlugin({
     },
     [handleSelect],
   );
+  // Shown whenever open: it says why there is nothing to pick.
   usePopoverKeyboardCommands(
     editor,
+    reference.isOpen,
     reference.isOpen,
     referenceRef,
     getSelectedValue,

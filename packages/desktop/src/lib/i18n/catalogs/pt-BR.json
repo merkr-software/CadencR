@@ -5054,8 +5054,15 @@
       },
       "files": {
         "empty": "Nenhum arquivo encontrado.",
+        "invalidIgnoreRules_many": "{{count, number}} padrões inválidos em arquivos de exclusão foram ignorados, então alguns arquivos ignorados podem aparecer.",
+        "invalidIgnoreRules_one": "{{count, number}} padrão inválido em um arquivo de exclusão foi ignorado, então alguns arquivos ignorados podem aparecer.",
+        "invalidIgnoreRules_other": "{{count, number}} padrões inválidos em arquivos de exclusão foram ignorados, então alguns arquivos ignorados podem aparecer.",
         "loading": "Carregando…",
         "placeholder": "Buscar arquivos…",
+        "rootUnreadable": "Não é possível ler a pasta do projeto",
+        "skipped_many": "{{count, number}} itens não puderam ser lidos, então os resultados podem estar incompletos.",
+        "skipped_one": "{{count, number}} item não pôde ser lido, então os resultados podem estar incompletos.",
+        "skipped_other": "{{count, number}} itens não puderam ser lidos, então os resultados podem estar incompletos.",
         "title": "Buscar arquivos"
       }
     },

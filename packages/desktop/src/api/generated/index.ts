@@ -2606,6 +2606,23 @@ export interface FileMutationBody {
 
 export interface FileSearchResponse {
   files: FileMatchResult[];
+  /**
+   * Lines of applied ignore files (`.gitignore`, `.ignore`, `info/exclude`,
+   * in the project or a parent folder) the search could not parse and so
+   * did not apply: `files` may hold files they would have hidden. A
+   * `.gitignore` outside the project's repository is not applied and not
+   * counted; an ignore file that can't be read at all is skipped unseen.
+   * @minimum 0
+   */
+  invalid_ignore_rules: number;
+  /**
+   * Entries the search could not read (a folder or file it may not open)
+   * and left out, with everything under them: `files` may be missing
+   * matches when this is not zero. An entry removed mid-search is not
+   * counted: nothing that exists is missing.
+   * @minimum 0
+   */
+  skipped_entries: number;
 }
 
 export interface FileTreeEntry {
@@ -15266,7 +15283,7 @@ export const getFileSearchQueryKey = (params?: FileSearchParams) => {
 
 export const getFileSearchQueryOptions = <
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options?: {
@@ -15288,11 +15305,11 @@ export const getFileSearchQueryOptions = <
 };
 
 export type FileSearchQueryResult = NonNullable<Awaited<ReturnType<typeof fileSearch>>>;
-export type FileSearchQueryError = ErrorType<unknown>;
+export type FileSearchQueryError = ErrorType<void>;
 
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options: {
@@ -15310,7 +15327,7 @@ export function useFileSearch<
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options?: {
@@ -15328,7 +15345,7 @@ export function useFileSearch<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options?: {
@@ -15339,7 +15356,7 @@ export function useFileSearch<
 
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: FileSearchParams,
   options?: {

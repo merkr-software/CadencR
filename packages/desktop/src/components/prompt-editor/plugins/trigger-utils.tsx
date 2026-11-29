@@ -111,10 +111,16 @@ interface TriggerHookState {
  * on the editor while the popover is open, and — when `listId` is given —
  * points the editor root's combobox ARIA at the popover's listbox so screen
  * readers announce the highlighted option.
+ *
+ * `shown` says the popover is on screen. Shown with no option to pick
+ * (loading, failed), it owns Enter and Tab and does nothing: they never send
+ * the draft from under it, Esc closes it first. Open but not shown (nothing
+ * matched), Enter and Tab fall through to the editor as usual.
  */
 export function usePopoverKeyboardCommands<T>(
   editor: LexicalEditor,
   isOpen: boolean,
+  shown: boolean,
   hookRef: RefObject<TriggerHookState>,
   getSelectedValue: () => T | undefined,
   onSelect: (value: T) => void,
@@ -132,6 +138,19 @@ export function usePopoverKeyboardCommands<T>(
         metaKey: false,
         altKey: false,
       }) as React.KeyboardEvent<HTMLTextAreaElement>;
+
+    /** Enter or Tab: pick the highlighted option, or swallow the key under a shown empty list. */
+    const confirm = (e: KeyboardEvent | null): boolean => {
+      const val = getSelectedValue();
+      if (val === undefined) {
+        if (!shown || hookRef.current.filteredItems.length > 0) return false;
+        e?.preventDefault();
+        return true;
+      }
+      e?.preventDefault();
+      onSelect(val);
+      return true;
+    };
 
     const commands = [
       editor.registerCommand(
@@ -152,28 +171,8 @@ export function usePopoverKeyboardCommands<T>(
         },
         COMMAND_PRIORITY_HIGH,
       ),
-      editor.registerCommand(
-        KEY_ENTER_COMMAND,
-        (e) => {
-          const val = getSelectedValue();
-          if (val === undefined) return false;
-          e?.preventDefault();
-          onSelect(val);
-          return true;
-        },
-        COMMAND_PRIORITY_HIGH,
-      ),
-      editor.registerCommand(
-        KEY_TAB_COMMAND,
-        (e) => {
-          const val = getSelectedValue();
-          if (val === undefined) return false;
-          e?.preventDefault();
-          onSelect(val);
-          return true;
-        },
-        COMMAND_PRIORITY_HIGH,
-      ),
+      editor.registerCommand(KEY_ENTER_COMMAND, confirm, COMMAND_PRIORITY_HIGH),
+      editor.registerCommand(KEY_TAB_COMMAND, confirm, COMMAND_PRIORITY_HIGH),
       editor.registerCommand(
         KEY_ESCAPE_COMMAND,
         (e) => {
@@ -189,7 +188,7 @@ export function usePopoverKeyboardCommands<T>(
     ];
 
     return () => commands.forEach((unregister) => unregister());
-  }, [editor, isOpen, hookRef, getSelectedValue, onSelect]);
+  }, [editor, isOpen, shown, hookRef, getSelectedValue, onSelect]);
 }
 
 /** Mirror an open typeahead onto the editor root's combobox attributes. */

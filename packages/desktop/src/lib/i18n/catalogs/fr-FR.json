@@ -5054,8 +5054,15 @@
       },
       "files": {
         "empty": "Aucun fichier trouvé.",
+        "invalidIgnoreRules_many": "{{count, number}} motifs invalides de fichiers d'exclusion ont été écartés : certains fichiers ignorés peuvent apparaître.",
+        "invalidIgnoreRules_one": "{{count, number}} motif invalide d'un fichier d'exclusion a été écarté : certains fichiers ignorés peuvent apparaître.",
+        "invalidIgnoreRules_other": "{{count, number}} motifs invalides de fichiers d'exclusion ont été écartés : certains fichiers ignorés peuvent apparaître.",
         "loading": "Chargement…",
         "placeholder": "Rechercher des fichiers…",
+        "rootUnreadable": "Impossible de lire le dossier du projet",
+        "skipped_many": "{{count, number}} éléments n'ont pas pu être lus : les résultats peuvent être incomplets.",
+        "skipped_one": "{{count, number}} élément n'a pas pu être lu : les résultats peuvent être incomplets.",
+        "skipped_other": "{{count, number}} éléments n'ont pas pu être lus : les résultats peuvent être incomplets.",
         "title": "Recherche de fichiers"
       }
     },

@@ -5032,8 +5032,13 @@
       },
       "files": {
         "empty": "No files found.",
+        "invalidIgnoreRules_one": "{{count, number}} invalid pattern in an ignore file was skipped, so some ignored files may appear.",
+        "invalidIgnoreRules_other": "{{count, number}} invalid patterns in ignore files were skipped, so some ignored files may appear.",
         "loading": "Loading…",
         "placeholder": "Search files...",
+        "rootUnreadable": "The project folder can't be read",
+        "skipped_one": "{{count, number}} item couldn't be read, so results may be incomplete.",
+        "skipped_other": "{{count, number}} items couldn't be read, so results may be incomplete.",
         "title": "Search files"
       }
     },
