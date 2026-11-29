@@ -124,15 +124,20 @@ case "$1" in */cli-qualification.env) printf '%s\\n' '${realCli ?? root + "/cli"
   );
 }
 
+// Every trusted module the preparer imports, copied into each isolated fixture.
+export const preparationFiles = [
+  "official-plugin-release.sh",
+  "official-plugin-prepare.py",
+  "official_plugin_pack.py",
+  "official_plugin_tags.py",
+  "official_plugin_lsp.py",
+  "official_plugin_lsp_archive.py",
+  "official_plugin_media.py",
+  "official_plugin_git.py",
+];
+
 function copyPreparation(root) {
-  for (const name of [
-    "official-plugin-release.sh",
-    "official-plugin-prepare.py",
-    "official_plugin_pack.py",
-    "official_plugin_tags.py",
-    "official_plugin_lsp.py",
-    "official_plugin_lsp_archive.py",
-  ])
+  for (const name of preparationFiles)
     cpSync(resolve("scripts", name), join(root, "scripts", name));
 }
 

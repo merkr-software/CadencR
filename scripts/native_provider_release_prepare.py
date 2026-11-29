@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 
+from official_plugin_media import prepare_media
 from official_plugin_pack import REPOSITORY, digest, json_bytes, parse_json
 
 TARGETS = ("darwin-aarch64", "darwin-x86_64", "linux-aarch64", "linux-x86_64")
@@ -59,6 +60,10 @@ RELEASE_NOTES = {
     ),
 }
 
+# Reviewed listing media per provider, in the `release-policy.json` `media` shape.
+# Off until media-capable CLIs are pinned: see plugins/RELEASING.md#activating-listing-media.
+MEDIA = {}
+
 
 def require(condition, message):
     if not condition:
@@ -105,6 +110,14 @@ def payload(directory, target, commit, version, documents, provider):
     return evidence, executable
 
 
+def listing_media(args, provider, tag):
+    """The provider's reviewed listing media at the source commit, or None."""
+    if provider.id not in MEDIA:
+        return None
+    entry = {"kind": "provider", "id": provider.id, "media": MEDIA[provider.id]}
+    return prepare_media(args.source_repo, args.source_commit, entry, f"provider-{provider.id}", tag)
+
+
 def prepare(args):
     require(re.fullmatch("[0-9a-f]{40}", args.source_commit), "full source SHA required")
     require(not args.output.exists() and not args.output.is_symlink(), "output must be new")
@@ -117,6 +130,8 @@ def prepare(args):
     require(set(targets) == set(TARGETS), "unexpected native provider target set")
     documents = {name: tracked(args.source_repo, args.source_commit, provider, name) for name in DOCUMENTS}
     tag = provider.tag(version)
+    # Checked before any output or CLI run; without media every output is unchanged.
+    media = listing_media(args, provider, tag)
     scratch = pathlib.Path(tempfile.mkdtemp(prefix=f"{provider.id}-package-"))
     print(f"Private packaging scratch retained: {scratch}")
     args.output.mkdir(mode=0o700)
@@ -147,11 +162,17 @@ def prepare(args):
         require(parse_json(result) == receipt, "packaging receipt mismatch")
         targets[target]["sha256"] = asset["sha256"]
         archives.append(asset)
+    media_assets = []
+    for record in media.records if media else ():
+        (args.output / record["name"]).write_bytes(media.assets[record["name"]])
+        media_assets.append({key: record[key] for key in ("name", "sha256", "size")})
     package = json_bytes(metadata)
     (args.output / "package.json").write_bytes(package)
     submission = {"schema_version": 2, "package": metadata, "source": {
         "repository": f"https://github.com/{REPOSITORY}", "commit": args.source_commit, "tag": tag},
         "changelog": RELEASE_NOTES.get((provider.id, version), provider.changelog)}
+    if media:
+        submission["media"] = media.submission
     (args.output / "submission.json").write_bytes(json_bytes(submission))
     (args.output / "qualification.json").write_bytes(json_bytes(evidence))
     for command, path in (("validate-metadata", "package.json"), ("validate-submission", "submission.json")):
@@ -160,7 +181,7 @@ def prepare(args):
     request = {"schema_version": 1, "repository": REPOSITORY, "expected_repository_id": policy["repository_id"],
                "expected_account": policy["author_account"], "tag": tag, "source_commit": args.source_commit,
                "release_notes": submission["changelog"], "prerelease": False, "archive": archives[0],
-               "additional_archives": archives[1:], "metadata": {"name": "package.json", "size": len(package), "sha256": digest(package)}}
+               "additional_archives": archives[1:] + media_assets, "metadata": {"name": "package.json", "size": len(package), "sha256": digest(package)}}
     data = (json.dumps(request, sort_keys=True, separators=(",", ":")) + "\n").encode()
     (args.output / "request.json").write_bytes(data)
     return digest(data)

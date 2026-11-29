@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { testTempDir } from "./test-temp-dir.mjs";
+import { preparationFiles } from "./official-plugin-fixtures.mjs";
 const sha = "a".repeat(40);
 const zero = "0".repeat(64);
 const hash = (data) => createHash("sha256").update(data).digest("hex");
@@ -125,6 +126,23 @@ MOCK
     return spawnSync("sh", [join(root, "scripts", script), ...args], { env, encoding: "utf8" });
   }
   return { root, env, approve, run, stage: makeStage(root, run), policyPath };
+}
+
+/** Stage through the real trusted preparer over `source`'s inert Git objects and fixture CLI. */
+export function useRealPreparer(f, source) {
+  writeFileSync(
+    join(f.root, "plugins/release-policy.json"),
+    source.files["plugins/release-policy.json"],
+  );
+  for (const name of preparationFiles)
+    cpSync(resolve("scripts", name), join(f.root, "scripts", name));
+  cpSync(join(source.root, "mock/git"), join(f.root, "mock/git"));
+  const fetch = join(f.root, "tooling/marketplace-registry/scripts/ci");
+  mkdirSync(fetch, { recursive: true });
+  writeFileSync(
+    join(fetch, "fetch-released-cli.sh"),
+    `#!/bin/sh\nprintf '%s\\n' '${source.root}/cli'\n`,
+  );
 }
 
 function makeStage(root, run) {

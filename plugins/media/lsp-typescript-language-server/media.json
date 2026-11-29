@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "target": {
+    "kind": "lsp",
+    "id": "typescript-language-server"
+  },
+  "icon": {
+    "path": "icon.png"
+  },
+  "gallery": [
+    {
+      "path": "gallery-1.webp",
+      "caption": "TypeScript completions from the language server while typing in the Cadencr editor."
+    },
+    {
+      "path": "gallery-2.webp",
+      "caption": "Hover shows a function's signature and its doc comment."
+    },
+    {
+      "path": "gallery-3.webp",
+      "caption": "Type errors from the language server are underlined, with the message on hover."
+    }
+  ]
+}

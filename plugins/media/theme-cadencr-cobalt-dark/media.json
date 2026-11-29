@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "target": {
+    "kind": "theme",
+    "id": "cadencr-cobalt-dark"
+  },
+  "icon": {
+    "path": "icon.png"
+  },
+  "gallery": [
+    {
+      "path": "gallery-1.webp",
+      "caption": "Agent conversation in CadencR Cobalt Dark: a Claude Code reply with a TypeScript code block."
+    },
+    {
+      "path": "gallery-2.webp",
+      "caption": "Git changes in CadencR Cobalt Dark: the agent's edit shown as a highlighted unified diff."
+    },
+    {
+      "path": "gallery-3.webp",
+      "caption": "Code editor in CadencR Cobalt Dark: a TypeScript file next to the project file tree."
+    }
+  ]
+}

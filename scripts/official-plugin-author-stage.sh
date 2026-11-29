@@ -93,15 +93,21 @@ try:
     archives = metadata.get('archives')
     if metadata.get('schema_version') != 2 or not isinstance(archives,list) or not archives: fail('AUTHOR_ASSET_INVALID')
     names = [item['name'] for item in archives]
-    if len(names) != len(set(names)): fail('AUTHOR_ASSET_INVALID')
-    for item in archives:
+    # Listing media is opt-in: without a `media` receipt the request is unchanged.
+    media = metadata.get('media', [])
+    if not isinstance(media,list) or ('media' in metadata and not media): fail('AUTHOR_ASSET_INVALID')
+    media_names = [item['name'] for item in media]
+    if not all(re.fullmatch(r'media-(?:icon|gallery-[1-8])\.(?:png|jpg|webp)',name) for name in media_names): fail('AUTHOR_ASSET_INVALID')
+    # The author engine accepts at most 14 additional assets beside the primary archive.
+    if len(names+media_names) != len(set(names+media_names)) or len(names+media_names) > 15: fail('AUTHOR_ASSET_INVALID')
+    for item in archives + media:
         bound = asset(item['name'])
         if bound['size'] != item['size'] or bound['sha256'] != item['sha256']: fail('AUTHOR_ASSET_INVALID')
     package = asset('package.json')
     if metadata.get('package') != package: fail('AUTHOR_ASSET_INVALID')
-    allowed = set(names + ['package.json','submission.json','release.json','SHA256SUMS'])
+    allowed = set(names + media_names + ['package.json','submission.json','release.json','SHA256SUMS'])
     if {path.name for path in out.iterdir()} != allowed: fail('AUTHOR_EXTRA_CONTENT')
-    request = {'schema_version':1,'repository':policy['repository'],'expected_repository_id':policy['repository_id'],'expected_account':policy['author_account'],'tag':tag,'source_commit':commit,'release_notes':notes,'prerelease':False,'archive':asset(names[0]),'metadata':package,'additional_archives':[asset(name) for name in names[1:]]}
+    request = {'schema_version':1,'repository':policy['repository'],'expected_repository_id':policy['repository_id'],'expected_account':policy['author_account'],'tag':tag,'source_commit':commit,'release_notes':notes,'prerelease':False,'archive':asset(names[0]),'metadata':package,'additional_archives':[asset(name) for name in names[1:]+media_names]}
     data = (json.dumps(request,sort_keys=True,separators=(',',':'))+'\n').encode()
     actual = digest(data)
     if expected_digest != '0'*64 and actual != expected_digest: fail('AUTHOR_REQUEST_DIGEST_MISMATCH')

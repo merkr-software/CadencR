@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync, cpSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fixture as releaseFixture } from "./official-plugin-fixtures.mjs";
-import { fixture } from "./official-plugin-author-fixtures.mjs";
+import { fixture, useRealPreparer } from "./official-plugin-author-fixtures.mjs";
 const sha = "a".repeat(40);
 const zero = "0".repeat(64);
 const hash = (data) => createHash("sha256").update(data).digest("hex");
@@ -188,26 +188,7 @@ for (const kind of ["theme", "provider", "tab"]) {
     c.policy.publication = "APPROVED";
     c.files["plugins/release-policy.json"] = JSON.stringify(c.policy);
     c.save();
-    writeFileSync(
-      join(f.root, "plugins/release-policy.json"),
-      c.files["plugins/release-policy.json"],
-    );
-    for (const name of [
-      "official-plugin-release.sh",
-      "official-plugin-prepare.py",
-      "official_plugin_pack.py",
-      "official_plugin_tags.py",
-      "official_plugin_lsp.py",
-      "official_plugin_lsp_archive.py",
-    ])
-      cpSync(resolve("scripts", name), join(f.root, "scripts", name));
-    cpSync(join(c.root, "mock/git"), join(f.root, "mock/git"));
-    const fetch = join(f.root, "tooling/marketplace-registry/scripts/ci");
-    mkdirSync(fetch, { recursive: true });
-    writeFileSync(
-      join(fetch, "fetch-released-cli.sh"),
-      `#!/bin/sh\nprintf '%s\\n' '${c.root}/cli'\n`,
-    );
+    useRealPreparer(f, c);
     const tag = `plugins/${c.plugin}/v${c.version}`;
     const inspected = f.stage(zero, tag);
     assert.equal(inspected.status, 0, inspected.stderr);

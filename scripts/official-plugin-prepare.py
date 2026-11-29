@@ -11,22 +11,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 
+from official_plugin_git import MAX_FILE, git, read_blobs, tracked_tree
+from official_plugin_media import prepare_media
 from official_plugin_pack import REPOSITORY, digest, fail, json_bytes, pack, parse_json, relative
 from official_plugin_tags import release_tag
 
-MAX_FILE = 32 * 1024 * 1024
-MAX_TREE = 64 * 1024 * 1024
 # LSP archives may reach the core 64 MiB ceiling; one bounded 16 MiB lock accompanies them.
 MAX_LSP_FILE = 64 * 1024 * 1024
 MAX_LSP_TREE = 80 * 1024 * 1024
 PREPARATION_ERRORS = (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError)
-
-
-def git(repo, *args):
-    return subprocess.check_output(
-        ["git", "-C", repo, *args], stderr=subprocess.DEVNULL, timeout=30)
 
 
 def source(repo, commit, path, expected_mode="100644"):
@@ -67,47 +61,6 @@ def read_policy(repo, commit, tag, mode):
     return policy, entry, plugin, version
 
 
-def read_blobs(repo, objects, *, max_file=MAX_FILE, max_tree=MAX_TREE):
-    process = subprocess.Popen(["git", "-C", repo, "cat-file", "--batch"],
-                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    timer = threading.Timer(60, process.kill)
-    timer.start()
-    remaining = max_tree
-    try:
-        for name, object_id in objects:
-            if not re.fullmatch("[0-9a-f]{40}", object_id):
-                fail("invalid tracked blob identity")
-            process.stdin.write(object_id.encode() + b"\n")
-            process.stdin.flush()
-            header = process.stdout.readline(128).split()
-            if (len(header) != 3 or header[:2] != [object_id.encode(), b"blob"]
-                    or not header[2].isdigit()):
-                fail("invalid tracked blob response")
-            size = int(header[2])
-            if size > max_file or size > remaining:
-                fail("source payload exceeds preparation limit")
-            remaining -= size
-            data = process.stdout.read(size)
-            if len(data) != size or process.stdout.read(1) != b"\n":
-                fail("incomplete tracked blob response")
-            yield name, data
-        process.stdin.close()
-        if process.wait(timeout=30) != 0:
-            fail("tracked blob snapshot failed")
-    finally:
-        timer.cancel()
-        timer.join()
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-        process.stdin.close()
-        process.stdout.close()
-
-
 def stage_payload(repo, commit, entry, target, specification, stage):
     if set(specification) - {"directory", "files", "closed_directories"} or not {"directory", "files"} <= set(specification):
         fail("invalid reviewed payload specification")
@@ -130,13 +83,7 @@ def stage_payload(repo, commit, entry, target, specification, stage):
     closed = specification.get("closed_directories", ["."])
     if not isinstance(closed, list) or not closed:
         fail("reviewed closed runtime directories required")
-    actual = {}
-    for record in git(repo, "ls-tree", "-r", "-z", commit, "--", directory + "/").split(b"\0"):
-        if not record:
-            continue
-        header, path = record.decode().split("\t", 1)
-        file_mode, file_type, object_id = header.split()
-        actual[path.removeprefix(directory + "/")] = (file_mode, file_type, object_id)
+    actual = tracked_tree(repo, commit, directory)
     for subtree in closed:
         prefix = "" if subtree == "." else relative(subtree) + "/"
         if ({name for name in actual if name.startswith(prefix)}
@@ -251,16 +198,19 @@ def report_diagnostics(out, diagnostics):
         print("Private CLI diagnostics: " + log.name, file=sys.stderr)
 
 
-def write_release(out, work, release, metadata_file):
+def write_release(out, work, release, metadata_file, media_assets=None):
     archives = release["archives"]
     out.mkdir(mode=0o700)
     try:
         for archive in archives:
             name = archive["name"]
             shutil.copyfile(work / name, out / name)
+        for name, data in (media_assets or {}).items():
+            (out / name).write_bytes(data)
         (out / "package.json").write_bytes(metadata_file)
         shutil.copyfile(work / "submission.json", out / "submission.json")
-        (out / "SHA256SUMS").write_text("".join(a["sha256"] + "  " + a["name"] + "\n" for a in archives))
+        assets = archives + release.get("media", [])
+        (out / "SHA256SUMS").write_text("".join(a["sha256"] + "  " + a["name"] + "\n" for a in assets))
         (out / "release.json").write_bytes(json_bytes(release))
     except BaseException:
         shutil.rmtree(out)
@@ -307,11 +257,15 @@ def prepare(mode, repo, commit, tag, output):
                 stage = parent / (entry["id"] if entry["kind"] == "tab" else "stage")
                 stage_payload(repo, commit, entry, target, specification, stage)
                 stages[target] = stage
+            # Media is checked before the CLI runs; absent, every output is unchanged.
+            media = prepare_media(repo, commit, entry, plugin, tag)
             run = load_cli(mode, work, diagnostics)
             archives = pack(run, work, entry, package, stages, tag, version)
             submission = {"schema_version": 2, "package": package,
                           "source": {"repository": "https://github.com/" + REPOSITORY, "commit": commit, "tag": tag},
                           "changelog": "Official plugin release " + tag}
+            if media:
+                submission["media"] = media.submission
             submission_file = work / "submission.json"
             submission_file.write_bytes(json_bytes(submission))
             # Existing Rust submission and publication validators are authoritative.
@@ -322,7 +276,9 @@ def prepare(mode, repo, commit, tag, output):
                        "source_commit": commit, "source_path": entry["source_path"], "tag": tag,
                        "archives": archives, "package": {"name": "package.json", "sha256": digest(metadata_file), "size": len(metadata_file)},
                        "publication": policy["publication"], "authority": mode}
-            write_release(out, work, release, metadata_file)
+            if media:
+                release["media"] = media.records
+            write_release(out, work, release, metadata_file, media and media.assets)
     except (SystemExit, *PREPARATION_ERRORS):
         report_diagnostics(out, diagnostics)
         raise

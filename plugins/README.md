@@ -71,6 +71,11 @@ See [`RELEASING.md`](RELEASING.md) for source/tag binding, sanitized artifact ou
 and protected publication. The registry remains a separate repository; source
 changes here do not publish a signed catalog or transfer registry ownership.
 
+A release can also publish the listing's icon and gallery from
+`media/<kind>-<id>/`, once its policy entry (or, for Cursor and Antigravity, its
+native `MEDIA` entry) reviews them. See [Listing media](RELEASING.md#listing-media);
+this stays off until a CLI that accepts submission media is pinned.
+
 ## Source/package readiness
 
 | Source             | Machine-readable facts                                                                                                                      | Source-owned package inputs                                                                                                                                                      |
