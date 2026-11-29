@@ -22,6 +22,10 @@ export class PluginSurfaceRegistry {
     return this.surfaces.get(instanceId) === controls;
   }
 
+  has(instanceId: string): boolean {
+    return this.surfaces.has(instanceId);
+  }
+
   async focus(instanceId: string): Promise<boolean> {
     const controls = this.surfaces.get(instanceId);
     if (!controls) return false;

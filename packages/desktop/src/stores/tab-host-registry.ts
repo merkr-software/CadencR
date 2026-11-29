@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { TabKind } from "./feature-layout-schema";
 
 /**
  * DOM host registry for the tab content portal layer.
@@ -19,6 +20,23 @@ interface TabHostRegistry {
 
 export function makeTabHostKey(featureId: number, paneId: string): string {
   return `${featureId}:${paneId}`;
+}
+
+const mountListeners = new Map<number, (tab: TabKind) => void>();
+
+export function registerTabMountListener(featureId: number, listener: (tab: TabKind) => void) {
+  mountListeners.set(featureId, listener);
+  return () => {
+    if (mountListeners.get(featureId) === listener) mountListeners.delete(featureId);
+  };
+}
+
+/** Mount a tab's content independently of its visibility. */
+export function requestTabMount(featureId: number, tab: TabKind): boolean {
+  const listener = mountListeners.get(featureId);
+  if (!listener) return false;
+  listener(tab);
+  return true;
 }
 
 export function selectFeatureTabHosts(featureId: number) {

@@ -12,7 +12,7 @@ import { act, render } from "@testing-library/react";
 
 import { flatLayoutState, type TabKind } from "@/stores/feature-layout-schema";
 import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
-import { makeTabHostKey, useTabHostRegistry } from "@/stores/tab-host-registry";
+import { makeTabHostKey, requestTabMount, useTabHostRegistry } from "@/stores/tab-host-registry";
 
 import { TabContentRegistry } from "./TabContentRegistry";
 import type { FeatureTabs } from "./types";
@@ -81,6 +81,26 @@ describe("TabContentRegistry", () => {
       "preview",
       "terminal",
     ]);
+  });
+
+  it("mounts the requested editor content hidden in the current layout", () => {
+    const view = render(
+      <TabContentRegistry
+        featureId={FEATURE_ID}
+        tabs={tabs}
+        layoutState={flatLayoutState("terminal")}
+        mountVisibleOnly
+      />,
+    );
+    expect(mountedTabs()).toEqual(["terminal"]);
+    expect(requestTabMount(FEATURE_ID + 1, "editor")).toBe(false);
+    act(() => expect(requestTabMount(FEATURE_ID, "editor")).toBe(true));
+    expect(mountedTabs().sort()).toEqual(["editor", "terminal"]);
+    expect(document.querySelector<HTMLElement>('[data-tab-mount="editor"]')?.style.display).toBe(
+      "none",
+    );
+    view.unmount();
+    expect(requestTabMount(FEATURE_ID, "editor")).toBe(false);
   });
 
   // The visited-tab effect is keyed on a joined string rather than on

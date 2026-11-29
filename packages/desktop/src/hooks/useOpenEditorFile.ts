@@ -14,7 +14,7 @@ import {
 } from "@/lib/editors/editor-navigation-store";
 import { hasUnsavedEditorWork } from "@/stores/editor-helpers";
 import { useEditorStore } from "@/stores/editor-store";
-import { activateBuiltinFeatureTab } from "@/lib/plugin-tabs/builtin-fallback";
+import { activateBuiltinFeatureTab, isReplacementShown } from "@/lib/plugin-tabs/builtin-fallback";
 import { useIsMobile } from "./useIsMobile";
 import { useSetting } from "./useSetting";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -31,6 +31,7 @@ import {
   selectFeatureLayout,
   useFeatureLayoutStore,
 } from "@/stores/feature-layout-store";
+import { requestTabMount } from "@/stores/tab-host-registry";
 
 export type OpenEditorFile = (
   path: string,
@@ -67,8 +68,8 @@ function trackEditorFocus(layoutFeatureId: number, activity: WorkspaceActivity) 
     if (!activity.isActive()) allowed = false;
   });
   return {
-    reveal: (show: () => void): void => {
-      if (!allowed || !activity.isActive()) return;
+    reveal: (show: () => void): boolean => {
+      if (!allowed || !activity.isActive()) return false;
       // The reveal can move focus to the editor synchronously.
       revealing = true;
       try {
@@ -76,6 +77,7 @@ function trackEditorFocus(layoutFeatureId: number, activity: WorkspaceActivity) 
       } finally {
         revealing = false;
       }
+      return true;
     },
     canFocus: () =>
       allowed &&
@@ -149,6 +151,10 @@ export function useEditorFileNavigator() {
             },
             params,
             reveal: () => focus.reveal(show),
+            preparePluginSurface: () =>
+              activity.isActive() &&
+              !isReplacementShown(layoutFeatureId, "editor") &&
+              requestTabMount(layoutFeatureId, "editor"),
             fallback,
             canFocus: focus.canFocus,
             isCurrent: () => {

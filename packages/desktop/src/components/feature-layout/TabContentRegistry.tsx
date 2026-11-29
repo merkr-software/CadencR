@@ -14,6 +14,7 @@ import {
 } from "@/stores/feature-layout-store";
 import {
   makeTabHostKey,
+  registerTabMountListener,
   selectFeatureTabHosts,
   useTabHostRegistry,
 } from "@/stores/tab-host-registry";
@@ -91,6 +92,13 @@ export function TabContentRegistry({
   const placements = useMemo(() => placeTabs(layoutState, tabIds), [layoutState, tabIds]);
   const visibleTabs = tabIds.filter((tab) => placements.get(tab)?.isVisible);
   const visibleTabsKey = tabIdsKey(visibleTabs);
+
+  useLayoutEffect(() => {
+    if (!mountVisibleOnly) return;
+    return registerTabMountListener(featureId, (tab) => {
+      setVisitedTabs((previous) => (previous[tab] ? previous : { ...previous, [tab]: true }));
+    });
+  }, [featureId, mountVisibleOnly]);
 
   // Keyed on `visibleTabsKey`, deliberately not on `visibleTabs`/`layoutState`:
   // the string is identity-stable, while both of those get a fresh identity on

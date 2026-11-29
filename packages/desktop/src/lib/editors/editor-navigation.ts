@@ -30,7 +30,8 @@ export interface EditorNavigationRequest {
   featureId: number;
   target: EditorTarget | (() => Promise<EditorTarget>);
   params: EditorOpenFileParams;
-  reveal: () => void;
+  reveal: () => boolean | void;
+  preparePluginSurface?: () => boolean;
   fallback: (params: EditorOpenFileParams, reason?: string) => void;
   opened: (params: EditorOpenFileParams) => void;
   failed?: (reason: string) => void;
@@ -91,8 +92,10 @@ export class EditorNavigationController {
         request.opened(params);
         if (canFocus()) await this.deps.builtin.focus(request.featureId, canFocus);
       } else if (target.kind === "plugin") {
-        request.reveal();
+        const revealed = request.reveal() !== false;
         const instanceId = pluginEditorInstanceId(request.featureId, target.plugin.id);
+        if (!revealed && !this.deps.surfaces.has(instanceId) && !request.preparePluginSurface?.())
+          return;
         const controls = await this.deps.surfaces.wait(instanceId, request.timeoutMs);
         if (!current()) return;
         const method = target.plugin.editor?.open_method;

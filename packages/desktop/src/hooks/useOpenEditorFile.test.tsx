@@ -19,6 +19,7 @@ import {
   selectFeatureLayout,
   useFeatureLayoutStore,
 } from "@/stores/feature-layout-store";
+import { registerTabMountListener } from "@/stores/tab-host-registry";
 import { createTestQueryClient } from "@/test-utils";
 
 const mocks = vi.hoisted(() => ({
@@ -237,6 +238,61 @@ describe("shared file opener", () => {
       expect(mocks.dismiss).toHaveBeenCalledWith("pending");
     },
   );
+  it("opens a file in a cold plugin without revealing the editor after a tab change", async () => {
+    const { result } = setup();
+    let finishRead!: (value: EditorTarget) => void;
+    mocks.read.mockImplementationOnce(
+      () =>
+        new Promise<EditorTarget>((resolve) => {
+          finishRead = resolve;
+        }),
+    );
+    const focus = vi.fn();
+    const backend = vi.fn().mockResolvedValue({ result: null });
+    const mount = vi.fn();
+    releases.push(registerTabMountListener(7, mount));
+
+    act(() => result.current("cold.ts"));
+    act(() => activateFeatureTab(7, "terminal"));
+    await act(async () => finishRead(external));
+    expect(mount).toHaveBeenCalledExactlyOnceWith("editor");
+    expect(backend).not.toHaveBeenCalled();
+    releases.push(editorSurfaces.register("7:editor:example", { requestBackend: backend, focus }));
+
+    await waitFor(() =>
+      expect(useEditorNavigationStore.getState().opened[7]?.params.path).toBe("cold.ts"),
+    );
+    expect(backend).toHaveBeenCalledExactlyOnceWith("files.open", { path: "cold.ts" });
+    expect(getFocusedTab(selectFeatureLayout(7)(useFeatureLayoutStore.getState()))).toBe(
+      "terminal",
+    );
+    expect(focus).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+    expect(useEditorNavigationStore.getState().fallbacks[7]).toBeUndefined();
+    expect(mocks.dismiss).toHaveBeenCalledWith("pending");
+  });
+  it("preserves the custom tab the user selects while the editor target is loading", async () => {
+    const { result } = setup();
+    let finishRead!: (value: EditorTarget) => void;
+    mocks.read.mockImplementationOnce(
+      () =>
+        new Promise<EditorTarget>((resolve) => {
+          finishRead = resolve;
+        }),
+    );
+    const mount = vi.fn();
+    releases.push(registerTabMountListener(7, mount));
+    setReplacedTabs(7, { editor: "replacement" }, { editor: "replacement" });
+
+    act(() => result.current("deferred.ts"));
+    act(() => activateFeatureTab(7, "editor"));
+    await act(async () => finishRead(external));
+
+    expect(mount).not.toHaveBeenCalled();
+    expect(builtinFallbacks(7)).toEqual({});
+    expect(useEditorNavigationStore.getState().fallbacks[7]).toBeUndefined();
+    expect(mocks.dismiss).toHaveBeenCalledWith("pending");
+  });
   it.each([false, true])(
     "opens an acknowledged file without reclaiming focus after leaving the visible editor (returned: %s)",
     async (returns) => {
