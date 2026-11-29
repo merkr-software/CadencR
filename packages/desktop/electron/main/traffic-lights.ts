@@ -1,4 +1,5 @@
 import type { BrowserWindow, Point } from "electron";
+import { appZoom } from "./app-zoom";
 import { requiredNumber } from "./browser-arg-validation";
 
 // Where macOS draws the window buttons under `titleBarStyle: "hiddenInset"`
@@ -43,9 +44,13 @@ export function setTrafficLightsCenter(win: BrowserWindow, center: number | null
   win.webContents.on("did-navigate", () => setTrafficLightsCenter(win, null));
 }
 
-/** Re-places the buttons for the window's current zoom. No-op off macOS. */
+/**
+ * Re-places the buttons for the app zoom, which main accepts just before the
+ * preload applies it (see app-zoom.ts). No-op off macOS.
+ */
 export function applyTrafficLights(win: BrowserWindow): void {
   if (process.platform !== "darwin") return;
   const center = requestedCenters.get(win) ?? null;
-  win.setWindowButtonPosition(trafficLightsPosition(center, win.webContents.getZoomFactor()));
+  const zoomFactor = appZoom.current() ?? win.webContents.getZoomFactor();
+  win.setWindowButtonPosition(trafficLightsPosition(center, zoomFactor));
 }

@@ -246,7 +246,10 @@ function createWindow(bounds: Electron.Rectangle): BrowserWindow {
   return win;
 }
 
-/** Use a separate dev origin so the app's zoom never scales the islands. */
+/**
+ * A separate dev origin, so no zoom Chromium stored for the app's origin (older
+ * builds zoomed the app per origin) ever scales the islands.
+ */
 export function notchPageUrl(rendererUrl: string): string {
   const url = new URL("notch.html", rendererUrl);
   if (url.hostname === "127.0.0.1") url.hostname = "localhost";

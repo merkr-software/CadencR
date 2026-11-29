@@ -14,6 +14,9 @@ import {
 } from "electron";
 import { supportedLocale } from "../../src/lib/i18n/languages";
 import { changeUiLanguage, translateUi } from "../../src/shared/ui-i18n";
+import { APP_ZOOM_CHANNELS, ZOOM_FACTOR_MAX, ZOOM_FACTOR_MIN } from "../../src/shared/zoom-level";
+import { appZoom } from "./app-zoom";
+import { requiredNumber } from "./browser-arg-validation";
 import { getRendererRuntimeConfig } from "./runtime-config";
 import { isMainRendererFrame, type RendererTarget } from "./renderer-trust";
 import { rendererLoadTarget } from "./renderer-window-security";
@@ -110,11 +113,17 @@ export function registerIpc({ getMainWindow }: IpcOptions): void {
   registerRendererDiagnosticsIpc(getMainWindow, (event) =>
     assertTrustedSender(event, getMainWindow),
   );
-  ipcMain.handle("webview:set-zoom", (event, factor: unknown) => {
+  // The preload applies the app zoom; main keeps the factor for the next
+  // document (electron/main/app-zoom.ts).
+  ipcMain.on(APP_ZOOM_CHANNELS.current, (event) => {
+    // Synchronous: every sender must get an answer, or its renderer blocks.
+    const trusted = senderRejection(event, getMainWindow) === null;
+    event.returnValue = trusted ? appZoom.current() : null;
+  });
+  ipcMain.handle(APP_ZOOM_CHANNELS.set, (event, factor: unknown) => {
     assertTrustedSender(event, getMainWindow);
-    const win = requireMainWindow(getMainWindow);
-    win.webContents.setZoomFactor(parseZoomFactor(factor));
-    applyTrafficLights(win);
+    appZoom.remember(parseZoomFactor(factor));
+    applyTrafficLights(requireMainWindow(getMainWindow));
   });
   ipcMain.handle("window:set-traffic-lights-center", (event, center: unknown) => {
     assertTrustedSender(event, getMainWindow);
@@ -168,18 +177,30 @@ export function clearRegisteredFilePaths(): void {
   fileHandles.clear();
 }
 
+/** Why the sender is not the main renderer, or null when it is. */
+function senderRejection(
+  event: IpcMainEvent | IpcMainInvokeEvent,
+  getMainWindow: () => BrowserWindow | null,
+  target: RendererTarget = rendererLoadTarget(),
+): string | null {
+  const mainWindow = getMainWindow();
+  if (!mainWindow) return "Main window is not available.";
+  if (event.sender.id !== mainWindow.webContents.id) {
+    return "Rejected IPC call from an untrusted window.";
+  }
+  if (!isMainRendererFrame(event.senderFrame, mainWindow.webContents.mainFrame, target)) {
+    return "Rejected IPC call from an untrusted renderer origin or frame.";
+  }
+  return null;
+}
+
 export function assertTrustedSender(
   event: IpcMainEvent | IpcMainInvokeEvent,
   getMainWindow: () => BrowserWindow | null,
   target: RendererTarget = rendererLoadTarget(),
 ): void {
-  const mainWindow = requireMainWindow(getMainWindow);
-  if (event.sender.id !== mainWindow.webContents.id) {
-    throw new Error("Rejected IPC call from an untrusted window.");
-  }
-  if (!isMainRendererFrame(event.senderFrame, mainWindow.webContents.mainFrame, target)) {
-    throw new Error("Rejected IPC call from an untrusted renderer origin or frame.");
-  }
+  const rejection = senderRejection(event, getMainWindow, target);
+  if (rejection !== null) throw new Error(rejection);
 }
 
 export async function registerFilePaths(
@@ -344,11 +365,11 @@ async function saveFileDialog(
 }
 
 export function parseZoomFactor(rawFactor: unknown): number {
-  if (typeof rawFactor !== "number" || !Number.isFinite(rawFactor)) {
-    throw new Error("Expected a numeric zoom factor.");
+  const factor = requiredNumber(rawFactor, "a numeric zoom factor");
+  if (factor < ZOOM_FACTOR_MIN || factor > ZOOM_FACTOR_MAX) {
+    throw new Error(`Zoom factor must be between ${ZOOM_FACTOR_MIN} and ${ZOOM_FACTOR_MAX}.`);
   }
-  if (rawFactor < 0.5 || rawFactor > 2) throw new Error("Zoom factor must be between 0.5 and 2.");
-  return rawFactor;
+  return factor;
 }
 
 export function parseNotifyOptions(rawOpts: unknown): NotifyOptions {

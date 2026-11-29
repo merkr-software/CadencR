@@ -28,9 +28,12 @@ import type { AppCloseRequest } from "../../src/shared/app-close";
 import type { ServiceStatus } from "../../src/shared/service-status";
 import { UPDATE_STATE_CHANNEL, type UpdateSnapshot } from "../../src/shared/update-state";
 import type { RuntimeConfig } from "../../src/lib/desktop-bridge-types";
+import { applyDocumentAppZoom, setAppZoom } from "./app-zoom";
 import { cliHostBridge } from "./cli-host-bridge";
 import { notchHostBridge } from "./notch-host-bridge";
 import { installPluginTabPortRelay, pluginTabsHostBridge } from "./plugin-tabs-host-bridge";
+
+applyDocumentAppZoom();
 
 type RouteType = "workflow" | "session";
 type DesktopTheme = "light" | "dark";
@@ -198,7 +201,7 @@ contextBridge.exposeInMainWorld("cadencr", {
     ipcRenderer.invoke("app:telemetry-relay-status"),
   reportRendererError: (payload: RendererErrorReportPayload): Promise<void> =>
     ipcRenderer.invoke("app:renderer-error", payload),
-  setZoom: (factor: number): Promise<void> => ipcRenderer.invoke("webview:set-zoom", factor),
+  setZoom: setAppZoom,
   setTrafficLightsCenter: (center: number | null): Promise<void> =>
     ipcRenderer.invoke("window:set-traffic-lights-center", center),
   currentTheme: (): Promise<DesktopTheme> => ipcRenderer.invoke("theme:current"),
