@@ -50,7 +50,6 @@ interface FeatureRowMetaLineProps extends RowMetaInput {
 
 export interface FeatureLabelEditing {
   draft: string;
-  suggestions: readonly string[];
   isSaving: boolean;
   onDraftChange: (value: string) => void;
   onSave: (override?: string) => void;
@@ -184,7 +183,7 @@ function MetaLineLabel({
   return (
     <FeatureLabelEditor
       value={editor.draft}
-      suggestions={editor.suggestions}
+      projectId={feature.project_id}
       isSaving={editor.isSaving}
       trigger={
         feature.label ? (

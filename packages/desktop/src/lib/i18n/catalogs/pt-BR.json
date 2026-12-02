@@ -6916,7 +6916,9 @@
         "save": "Salvar",
         "saving": "Salvando etiqueta…",
         "shortcuts": "Tab preenche · Enter salva · Esc cancela",
-        "title": "Definir etiqueta da conversa"
+        "title": "Definir etiqueta da conversa",
+        "loadingLabels": "Carregando etiquetas existentes…",
+        "loadFailed": "Falha ao carregar as etiquetas existentes"
       },
       "lensGroup": {
         "conversations": "Conversas",

@@ -27,13 +27,14 @@ describe("invalidateFeatureQueries", () => {
     mockInvalidateByUrlPrefix.mockClear();
   });
 
-  it("refreshes the Pinned and Recent blocks when a title or label changes", () => {
+  it("refreshes the Pinned and Recent blocks and the label suggestions when a label changes", () => {
     invalidateFeatureQueries(42, ["label"]);
     expect(mockInvalidateByUrlPrefix).toHaveBeenCalledWith(expect.anything(), [
       "/api/features/pinned",
       "/api/features/recent",
       "/api/features/active",
       "/api/features/archived-count",
+      "/api/features/labels",
     ]);
     mockInvalidateByUrlPrefix.mockClear();
     invalidateFeatureQueries(42, ["settings"]);

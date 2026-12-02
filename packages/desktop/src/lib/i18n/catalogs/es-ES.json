@@ -6916,7 +6916,9 @@
         "save": "Guardar",
         "saving": "Guardando la etiqueta…",
         "shortcuts": "Autocompletes de pestaña · Introdúzcase guarda · Esc cancela",
-        "title": "Distribución de la función"
+        "title": "Distribución de la función",
+        "loadingLabels": "Cargando etiquetas existentes…",
+        "loadFailed": "No se han podido cargar las etiquetas existentes"
       },
       "lensGroup": {
         "conversations": "Conversaciones",

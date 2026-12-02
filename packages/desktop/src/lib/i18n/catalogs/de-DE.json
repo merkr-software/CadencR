@@ -6794,7 +6794,9 @@
         "save": "Speichern",
         "saving": "Label sparen...",
         "shortcuts": "Tab autocompletes · Enter speichert · Esc storniert",
-        "title": "Unterhaltung markieren"
+        "title": "Unterhaltung markieren",
+        "loadingLabels": "Bestehende Etiketten werden geladen…",
+        "loadFailed": "Bestehende Etiketten konnten nicht geladen werden"
       },
       "lensGroup": {
         "conversations": "Unterhaltungen",

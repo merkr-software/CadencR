@@ -32,6 +32,11 @@ pub struct ArchivedFeatureCountParams {
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct ListFeatureLabelsParams {
+    pub project_id: i64,
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct ResolveWorkingDirParams {
     pub project_id: i64,
 }
@@ -68,6 +73,18 @@ pub async fn get_archived_feature_count_handler(
 ) -> Result<Json<ArchivedFeatureCount>, AppError> {
     let count = service::count_archived_by_project(&state.read_pool, params.project_id).await?;
     Ok(Json(ArchivedFeatureCount { count }))
+}
+
+#[utoipa::path(get, path = "/api/features/labels",
+    params(ListFeatureLabelsParams),
+    responses((status = 200, body = Vec<String>)))]
+pub async fn list_feature_labels_handler(
+    State(state): State<AppState>,
+    Query(params): Query<ListFeatureLabelsParams>,
+) -> Result<Json<Vec<String>>, AppError> {
+    Ok(Json(
+        service::list_labels_by_project(&state.read_pool, params.project_id).await?,
+    ))
 }
 
 #[utoipa::path(post, path = "/api/features",
@@ -321,6 +338,7 @@ pub fn features_router() -> Router<AppState> {
             "/api/features/archived-count",
             get(get_archived_feature_count_handler),
         )
+        .route("/api/features/labels", get(list_feature_labels_handler))
         .route("/api/features/pinned", get(list_pinned_features_handler))
         .route(
             "/api/features/{id}",
