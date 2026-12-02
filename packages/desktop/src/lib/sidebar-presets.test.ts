@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SIDEBAR_CONFIG, LEGACY_PROVIDER_LOGOS_KEY } from "./sidebar-config";
+import {
+  DEFAULT_SIDEBAR_CONFIG,
+  LEGACY_PROVIDER_LOGOS_KEY,
+  SIDEBAR_OPTIONS,
+} from "./sidebar-config";
 import {
   matchSidebarPreset,
   nearestSidebarPreset,
   SIDEBAR_PRESETS,
   sidebarDisplayValues,
   sidebarPresetValues,
+  sidebarResetValues,
 } from "./sidebar-presets";
 
 const BEHAVIOUR_KEYS = [
@@ -93,6 +98,12 @@ describe("sidebar presets", () => {
       sidebar_row_ports: null,
       [LEGACY_PROVIDER_LOGOS_KEY]: null,
     });
+  });
+
+  it("resets every option, the behaviour ones presets skip included, and nothing else", () => {
+    const { foldedSections: _, ...options } = SIDEBAR_OPTIONS;
+    const keys = [...Object.values(options).map((option) => option.key), LEGACY_PROVIDER_LOGOS_KEY];
+    expect(sidebarResetValues()).toEqual(Object.fromEntries(keys.map((key) => [key, null])));
   });
 
   it("puts back a whole config for undo, clearing the options at their default", () => {
