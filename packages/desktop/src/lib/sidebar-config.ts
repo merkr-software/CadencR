@@ -78,7 +78,7 @@ export const SIDEBAR_OPTIONS = {
   activity: boolOption("sidebar_row_activity", true),
   label: enumOption("sidebar_row_label", ["chip", "dot", "hidden"], "chip"),
   provider: enumOption("sidebar_row_provider", ["logo", "logo_model", "hidden"], "logo"),
-  typeToFilter: boolOption("sidebar_type_to_filter", true),
+  typeToFilter: boolOption("sidebar_type_to_filter", false),
   pendingRequest: boolOption("sidebar_row_pending_request", true),
   preview: enumOption("sidebar_row_preview", ["none", "last_message"], "none"),
   todos: boolOption("sidebar_row_todos", false),

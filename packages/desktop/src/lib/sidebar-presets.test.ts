@@ -8,6 +8,20 @@ import {
   sidebarPresetValues,
 } from "./sidebar-presets";
 
+const BEHAVIOUR_KEYS = [
+  "sidebar_type_to_filter",
+  "sidebar_reveal_active",
+  "sidebar_gate_popover",
+  "sidebar_auto_collapse",
+  "sidebar_lens",
+  "sidebar_conversation_sort",
+  "sidebar_project_sort",
+  "sidebar_sticky_headers",
+  "sidebar_for_me_ack",
+  "sidebar_block_order",
+  "sidebar_folded_blocks",
+];
+
 describe("sidebar presets", () => {
   it("makes Classic the defaults", () => {
     expect(matchSidebarPreset(DEFAULT_SIDEBAR_CONFIG)).toBe("classic");
@@ -46,14 +60,11 @@ describe("sidebar presets", () => {
   });
 
   it("leaves behaviour switches out of presets", () => {
-    expect(matchSidebarPreset({ ...DEFAULT_SIDEBAR_CONFIG, typeToFilter: false })).toBe("classic");
-    const values = sidebarPresetValues("focus");
-    expect(values).not.toHaveProperty("sidebar_type_to_filter");
-    expect(values).not.toHaveProperty("sidebar_block_order");
-    expect(values).not.toHaveProperty("sidebar_folded_blocks");
-    expect(values).not.toHaveProperty("sidebar_reveal_active");
-    expect(values).not.toHaveProperty("sidebar_gate_popover");
-    expect(values).not.toHaveProperty("sidebar_auto_collapse");
+    expect(matchSidebarPreset({ ...DEFAULT_SIDEBAR_CONFIG, typeToFilter: true })).toBe("classic");
+    for (const preset of SIDEBAR_PRESETS) {
+      const written = Object.keys(sidebarPresetValues(preset.id));
+      expect(written.filter((key) => BEHAVIOUR_KEYS.includes(key))).toEqual([]);
+    }
     expect(matchSidebarPreset({ ...DEFAULT_SIDEBAR_CONFIG, gatePopover: "click" })).toBe("classic");
   });
 
