@@ -52,7 +52,7 @@ describe("SidebarSection", () => {
     const { user } = render(<SidebarSection />, { queryClient: seededClient() });
     await user.click(screen.getByRole("switch", { name: /Type to filter/ }));
     await waitFor(() =>
-      expect(mocks.writes).toEqual([{ key: "sidebar_type_to_filter", value: "false" }]),
+      expect(mocks.writes).toEqual([{ key: "sidebar_type_to_filter", value: "true" }]),
     );
 
     await user.click(screen.getByRole("button", { name: /Reset/ }));

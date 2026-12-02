@@ -94,7 +94,8 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
         | "sidebar_block_recent"
         | "sidebar_auto_collapse"
         | "sidebar_row_todos"
-        | "sidebar_compact_rows" => SettingSpec::new(BOOL, Some("false")),
+        | "sidebar_compact_rows"
+        | "sidebar_type_to_filter" => SettingSpec::new(BOOL, Some("false")),
         "sidebar_row_worktree_icon"
         | "sidebar_row_diff"
         | "sidebar_row_pr"
@@ -105,8 +106,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
         | "sidebar_hide_empty_blocks"
         | "sidebar_flash_on_change"
         | "sidebar_sticky_headers"
-        | "sidebar_uniform_rows"
-        | "sidebar_type_to_filter" => SettingSpec::new(BOOL, Some("true")),
+        | "sidebar_uniform_rows" => SettingSpec::new(BOOL, Some("true")),
         _ => return None,
     };
     Some(spec)
@@ -165,6 +165,8 @@ mod tests {
         assert!(!conversation_sort.is_valid("name"));
         let auto_collapse = workspace_spec("sidebar_auto_collapse").unwrap();
         assert_eq!(auto_collapse.default, Some("false"));
+        let type_to_filter = workspace_spec("sidebar_type_to_filter").unwrap();
+        assert_eq!(type_to_filter.default, Some("false"));
         let lens = workspace_spec("sidebar_lens").unwrap();
         assert_eq!(lens.default, Some("project"));
         assert!(lens.is_valid("date"));
