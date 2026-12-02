@@ -48,6 +48,10 @@ describe("persistedQueries", () => {
     expect(shouldDehydrateQuery(makeQuery("/api/features/ports"))).toBe(false);
   });
 
+  it("does NOT persist the label suggestions as if they were a feature detail", () => {
+    expect(shouldDehydrateQuery(makeQuery("/api/features/labels"))).toBe(false);
+  });
+
   it("does NOT persist git endpoints (volatile)", () => {
     expect(shouldDehydrateQuery(makeQuery("/api/git/diff"))).toBe(false);
     expect(shouldDehydrateQuery(makeQuery("/api/git/branch"))).toBe(false);

@@ -130,6 +130,7 @@ use crate::domain::ws_session::routes as ws_routes;
         features_routes::list_features_handler,
         features_routes::list_feature_activity_handler,
         features_routes::get_archived_feature_count_handler,
+        features_routes::list_feature_labels_handler,
         ports_routes::list_feature_ports_handler,
         features_routes::list_pinned_features_handler,
         features_recent_routes::list_recent_features_handler,

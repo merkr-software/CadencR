@@ -51,10 +51,17 @@ const mockDeleteWorktree = vi.fn();
 const mockDeleteBranch = vi.fn();
 const mockDisconnectSession = vi.fn();
 
-const { mockCopyToClipboard } = vi.hoisted(() => ({
+const { mockCopyToClipboard, mockListFeatureLabels } = vi.hoisted(() => ({
   mockCopyToClipboard: vi.fn<(text: string, successLabel: string) => Promise<void>>(() =>
     Promise.resolve(),
   ),
+  mockListFeatureLabels:
+    vi.fn<
+      (
+        params: unknown,
+        options?: unknown,
+      ) => { data: string[] | undefined; isLoading: boolean; error: Error | null }
+    >(),
 }));
 interface MockFeatureWorktreeInfo {
   feature_id: number;
@@ -144,6 +151,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
     error: null,
   })),
   useListFeatures: vi.fn(() => ({ data: mockFeatures })),
+  useListFeatureLabels: mockListFeatureLabels,
   useListFeaturePorts: vi.fn(() => ({ data: [], error: null })),
   useListFeatureActivity: vi.fn(() => ({
     data: [
@@ -240,6 +248,8 @@ describe("ProjectFeatures", () => {
     resetMockIds();
     mockNavigate.mockClear();
     mockUpdateLabel.mockClear();
+    mockListFeatureLabels.mockReset();
+    mockListFeatureLabels.mockReturnValue({ data: [], isLoading: false, error: null });
     mockUpdateStatus.mockClear();
     mockUpdatePinned.mockClear();
     mockDelete.mockClear();
@@ -692,6 +702,80 @@ describe("ProjectFeatures", () => {
     await user.type(input, "QA{Enter}");
 
     expect(mockUpdateLabel).toHaveBeenCalledWith({ id: 1, data: { label: "QA" } });
+  });
+
+  it("suggests labels that only archived conversations use, without listing those", async () => {
+    const user = userEvent.setup();
+    mockListFeatureLabels.mockReturnValue({
+      data: ["Blocked", "Shipped"],
+      isLoading: false,
+      error: null,
+    });
+    vi.mocked(useListFeatures).mockClear();
+    render(
+      <ProjectFeatures
+        projectId={1}
+        projectPath="/test/path"
+        activeFeatureId={null}
+        onSelectFeature={vi.fn()}
+      />,
+    );
+    expect(mockListFeatureLabels).not.toHaveBeenCalled();
+
+    await openLabelEditor(user, "Feature One");
+
+    expect(mockListFeatureLabels).toHaveBeenLastCalledWith({ project_id: 1 }, expect.anything());
+    await user.clear(screen.getByDisplayValue("Review"));
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Blocked",
+      "Shipped",
+    ]);
+
+    await user.click(screen.getByRole("option", { name: "Shipped" }));
+    expect(mockUpdateLabel).toHaveBeenCalledWith({ id: 1, data: { label: "Shipped" } });
+    for (const [params, options] of vi.mocked(useListFeatures).mock.calls) {
+      expect(params?.include_archived).not.toBe(true);
+      if (params?.archived_only) expect(options?.query?.enabled).toBe(false);
+    }
+  });
+
+  it("shows that the label suggestions are loading", async () => {
+    const user = userEvent.setup();
+    mockListFeatureLabels.mockReturnValue({ data: undefined, isLoading: true, error: null });
+    render(
+      <ProjectFeatures
+        projectId={1}
+        projectPath="/test/path"
+        activeFeatureId={null}
+        onSelectFeature={vi.fn()}
+      />,
+    );
+
+    await openLabelEditor(user, "Feature One");
+
+    expect(screen.getByText("Loading existing labels…")).toBeInTheDocument();
+  });
+
+  it("keeps the labels it has when refreshing them failed, and says so", async () => {
+    const user = userEvent.setup();
+    mockListFeatureLabels.mockReturnValue({
+      data: ["Review"],
+      isLoading: false,
+      error: new Error("Service unreachable"),
+    });
+    render(
+      <ProjectFeatures
+        projectId={1}
+        projectPath="/test/path"
+        activeFeatureId={null}
+        onSelectFeature={vi.fn()}
+      />,
+    );
+
+    await openLabelEditor(user, "Feature One");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Service unreachable");
+    expect(screen.getByRole("option", { name: "Review" })).toBeInTheDocument();
   });
 
   it("opens the active feature label editor with Cmd+Shift+L", () => {

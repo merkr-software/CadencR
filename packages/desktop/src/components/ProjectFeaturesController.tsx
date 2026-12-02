@@ -18,7 +18,7 @@ import { getFocusedTabForFeature, type FeatureNavigateOptions } from "@/lib/feat
 import { partitionActiveFeatures } from "@/lib/feature-grouping";
 import { invalidateFeatureQueries } from "@/lib/featureUpdated";
 import { buildFeatureForest } from "@/lib/feature-hierarchy";
-import { normalizeLabel, uniqueLabels } from "@/lib/feature-labels";
+import { normalizeLabel } from "@/lib/feature-labels";
 import { sortConversations } from "@/lib/sidebar-lens";
 import { flattenForestIds, projectReorderGroups } from "@/lib/sidebar-manual-order";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
@@ -135,7 +135,6 @@ function useProjectFeaturesData({
     (id: number): boolean => liveMeta[wsSessionIdFromFeature(id)]?.isAutoNaming ?? false,
     [liveMeta],
   );
-  const labelSuggestions = useMemo(() => uniqueLabels(features), [features]);
   return {
     ...groupedFeatures,
     ...worktreeData,
@@ -146,7 +145,6 @@ function useProjectFeaturesData({
     features,
     getLiveTitle,
     isAutoNaming,
-    labelSuggestions,
     orderedIds,
     portsByFeatureId,
     reorderGroups,
@@ -317,7 +315,6 @@ function createFeatureRenderer(
       ports={data.portsByFeatureId.get(feature.id) ?? NO_PORTS}
       isEditingLabel={labels.editingFeatureId === feature.id}
       labelDraft={labels.editingFeatureId === feature.id ? labels.draft : ""}
-      labelSuggestions={data.labelSuggestions}
       isSavingLabel={labels.isSaving && labels.editingFeatureId === feature.id}
       onNavigate={actions.navigateToFeature}
       onStartLabelEdit={labels.start}

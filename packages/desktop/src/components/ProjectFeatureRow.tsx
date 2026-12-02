@@ -55,7 +55,6 @@ interface ProjectFeatureRowProps {
   ports: readonly AllocatedPort[];
   isEditingLabel: boolean;
   labelDraft: string;
-  labelSuggestions: readonly string[];
   isSavingLabel: boolean;
   onNavigate: FeatureNavigate;
   onStartLabelEdit: (feature: Feature) => void;
@@ -111,7 +110,6 @@ function FeatureRowDetails({
     ports,
     isEditingLabel,
     labelDraft,
-    labelSuggestions,
     isSavingLabel,
     onLabelDraftChange,
     onSaveLabel,
@@ -153,7 +151,6 @@ function FeatureRowDetails({
         isEditingLabel
           ? {
               draft: labelDraft,
-              suggestions: labelSuggestions,
               isSaving: isSavingLabel,
               onDraftChange: onLabelDraftChange,
               onSave: (override) => onSaveLabel(feature.id, override),
@@ -216,8 +213,7 @@ function FeatureRowMenu({
 /**
  * Memoized: rendered N times per project in the sidebar. A parent update
  * (label edit, project rename) must not re-render every row. The parent
- * passes stable callback refs and a stable `labelSuggestions` reference, so
- * default shallow-prop comparison is sufficient.
+ * passes stable callback refs, so default shallow-prop comparison is sufficient.
  */
 export const ProjectFeatureRow = memo(function ProjectFeatureRow(
   props: ProjectFeatureRowProps,

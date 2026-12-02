@@ -9015,6 +9015,10 @@ export type GetArchivedFeatureCountParams = {
   project_id: number;
 };
 
+export type ListFeatureLabelsParams = {
+  project_id: number;
+};
+
 export type ListRecentFeaturesParams = {
   /**
    * How many conversations to return (1–50, default 5).
@@ -16824,6 +16828,108 @@ export function useGetArchivedFeatureCount<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getGetArchivedFeatureCountQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const listFeatureLabels = (params: ListFeatureLabelsParams, signal?: AbortSignal) => {
+  return customInstance<string[]>({ url: `/api/features/labels`, method: "GET", params, signal });
+};
+
+export const getListFeatureLabelsQueryKey = (params?: ListFeatureLabelsParams) => {
+  return [`/api/features/labels`, ...(params ? [params] : [])] as const;
+};
+
+export const getListFeatureLabelsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFeatureLabels>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListFeatureLabelsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureLabels>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFeatureLabelsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFeatureLabels>>> = ({ signal }) =>
+    listFeatureLabels(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFeatureLabels>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListFeatureLabelsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFeatureLabels>>
+>;
+export type ListFeatureLabelsQueryError = ErrorType<unknown>;
+
+export function useListFeatureLabels<
+  TData = Awaited<ReturnType<typeof listFeatureLabels>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListFeatureLabelsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureLabels>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureLabels>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureLabels>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListFeatureLabels<
+  TData = Awaited<ReturnType<typeof listFeatureLabels>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListFeatureLabelsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureLabels>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureLabels>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureLabels>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListFeatureLabels<
+  TData = Awaited<ReturnType<typeof listFeatureLabels>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListFeatureLabelsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureLabels>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+export function useListFeatureLabels<
+  TData = Awaited<ReturnType<typeof listFeatureLabels>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListFeatureLabelsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureLabels>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListFeatureLabelsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;
