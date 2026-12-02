@@ -28,7 +28,7 @@ export function ShellCommandModeMarker({ onClear }: ShellCommandModeMarkerProps)
         "conversation.composer.shellCommandModeMarker.exitShellCommandModeAndKeepThe",
         "Exit shell command mode and keep the command text",
       )}
-      className="mr-1.5 shrink-0 rounded-sm px-1 font-mono text-sm leading-[22px] text-primary transition-colors phone:text-base pointer-coarse:text-base hover:bg-foreground/10 focus-visible:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      className="mr-1.5 shrink-0 rounded-sm px-1 font-mono text-sm leading-[22px] text-primary transition-colors phone:text-base pointer-coarse:text-base hover:bg-foreground/10 focus-visible:bg-foreground/10"
     >
       ❯
     </button>

@@ -8,6 +8,7 @@ import {
   getGetProjectSettingsQueryKey,
   type Feature,
 } from "@/api/generated";
+import { tabMovesFocus } from "../agent-prompt-focus";
 import { PromptEditor, type PromptEditorHandle } from "./PromptEditor";
 import type { PromptCommandPolicy } from "@/lib/prompt-command-policy";
 
@@ -111,6 +112,16 @@ describe("PromptEditor", () => {
 
     rerender(<PromptEditor disabled />);
     expect(screen.getByRole("textbox")).toHaveAttribute("contenteditable", "false");
+  });
+
+  it("leaves Shift+Tab to the composer's shortcut, even when reached with Tab", () => {
+    render(<PromptEditor />);
+    const prompt = screen.getByRole("textbox");
+    fireEvent.keyDown(window, { key: "Tab" });
+    prompt.focus();
+    expect(prompt).toHaveFocus();
+    const event = new KeyboardEvent("keydown", { key: "Tab", shiftKey: true });
+    expect(tabMovesFocus(event, null)).toBe(false);
   });
 
   it("does not format markdown syntax as rich text", async () => {

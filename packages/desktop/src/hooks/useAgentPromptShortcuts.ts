@@ -1,11 +1,13 @@
 /**
  * Keyboard shortcuts for `AgentPromptBar`, extracted to keep that file within
- * its line-count budget. Behaviour is unchanged: each binding no-ops when its
- * handler is absent, and the bindings are scoped to the `agent` group (except
- * stop, which is global but gated on focus being inside the bar, and needs a
- * second Esc inside `STOP_ARM_WINDOW_MS` — see `stop-arm-store`).
+ * its line-count budget. Each binding no-ops when its handler is absent, and
+ * the bindings are scoped to the `agent` group (except stop, which is global
+ * but gated on focus being inside the bar, and needs a second Esc inside
+ * `STOP_ARM_WINDOW_MS` — see `stop-arm-store`). The mode leaves Shift+Tab to
+ * the browser where it walks back between controls (`tabMovesFocus`).
  */
 import { type RefObject } from "react";
+import { tabMovesFocus } from "@/components/agent-prompt-focus";
 import { useScopedShortcut, useShortcut } from "@/hooks/useShortcut";
 import { focusInSkillWizard } from "@/components/composer/skill-wizard-focus";
 import { useStopArmStore } from "@/stores/stop-arm-store";
@@ -62,6 +64,7 @@ export function useAgentPromptShortcuts({
     "agent-permission-mode",
     (e) => {
       if (!onPermissionModeToggle || focusInSkillWizard(wrapperRef.current ?? document)) return;
+      if (tabMovesFocus(e, wrapperRef.current)) return;
       e.preventDefault();
       onPermissionModeToggle();
     },

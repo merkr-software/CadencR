@@ -625,6 +625,36 @@ describe("AgentPromptBar", () => {
     expect(onToggleMaximize).not.toHaveBeenCalled();
   });
 
+  it("Shift+Tab cycles the mode, but walks back from a control reached with Tab", () => {
+    const onPermissionModeToggle = vi.fn();
+    const preventDefault = vi.fn();
+    render(
+      <AgentPromptBar
+        onSend={onSend}
+        onStop={onStop}
+        status="idle"
+        onPermissionModeToggle={onPermissionModeToggle}
+      />,
+    );
+
+    callHotkey("Shift+Tab", { preventDefault });
+    expect(onPermissionModeToggle).toHaveBeenCalledTimes(1);
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+
+    const control = screen.getByRole("button", { name: "More composer actions" });
+    fireEvent.pointerDown(control);
+    control.focus();
+    callHotkey("Shift+Tab", { preventDefault });
+    expect(onPermissionModeToggle).toHaveBeenCalledTimes(2);
+
+    control.blur();
+    fireEvent.keyDown(window, { key: "Tab" });
+    control.focus();
+    callHotkey("Shift+Tab", { preventDefault });
+    expect(onPermissionModeToggle).toHaveBeenCalledTimes(2);
+    expect(preventDefault).toHaveBeenCalledTimes(2);
+  });
+
   it("escape still works when agentTabActive is false (focus-gated, not tab-gated)", () => {
     render(
       <AgentPromptBar onSend={onSend} onStop={onStop} status="agent" agentTabActive={false} />,

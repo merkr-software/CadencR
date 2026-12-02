@@ -77,7 +77,7 @@ export function PromptBarActions({
           {showSendButton && (
             <button
               type="button"
-              data-composer-action
+              data-composer-action="filled"
               onClick={queuesOnEnter && onQueue ? onQueue : onSend}
               disabled={!canSend}
               aria-label={runLabel(t, isRunning, queuesOnEnter)}

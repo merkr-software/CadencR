@@ -56,7 +56,7 @@ function ContextMeterTrigger({
               display: contextMeterDisplayLabel(t, display),
             },
           )}
-          className="composer-instrument gap-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="composer-instrument gap-2"
           {...hover.triggerProps}
           onClick={(event) => {
             // Clicking changes the reading; the card stays where hover put it.
