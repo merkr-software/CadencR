@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@/test-utils";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
 import { DEFAULT_SIDEBAR_CONFIG, SIDEBAR_SETTING_KEYS } from "@/lib/sidebar-config";
+import { sidebarResetValues } from "@/lib/sidebar-presets";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useSidebarPreviewStore } from "@/stores/sidebar-preview-store";
 import { SidebarConfigProvider } from "./SidebarConfigProvider";
@@ -100,8 +101,7 @@ describe("SidebarDisplayOptionsForm", () => {
   it("resets every option, the legacy logo switch included, in one write", async () => {
     const { user } = render(<SidebarDisplayOptionsForm />, { queryClient: clientWith({}) });
     await user.click(screen.getByRole("button", { name: /Reset/ }));
-    expect(mocks.batches).toHaveLength(1);
-    expect(mocks.batches[0]).toMatchObject({ sidebar_density: null, sidebar_provider_logos: null });
+    expect(mocks.batches).toEqual([sidebarResetValues()]);
   });
 
   it("shows the essentials and folds the other groups", async () => {
