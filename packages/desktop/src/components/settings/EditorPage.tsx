@@ -1,13 +1,14 @@
-import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { LoaderCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useSetting } from "@/hooks/useSetting";
 import { useSettingDraft } from "@/hooks/useSettingDraft";
-import { parseVimModeLevel, type VimModeLevel } from "@/lib/vim-mode-level";
 import { FileTreeIconSetSelector } from "./FileTreeIconSetSelector";
 import { LanguageServerSettings } from "./LanguageServerSettings";
-import { RadioCardGroup, type RadioCardOption } from "./RadioCardGroup";
+import { EditorBackendSetting } from "./EditorBackendSetting";
+import { NeovimPluginMigration } from "./NeovimPluginMigration";
+import { VimMotionsSetting } from "./VimMotionsSetting";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsPageSection } from "./SettingsPageSection";
@@ -15,39 +16,9 @@ import { SettingsSubsection } from "./SettingsSubsection";
 import { SettingsSwitchRow } from "./SettingsSwitchRow";
 import { SETTINGS_ANCHORS } from "./settings-anchor-ids";
 
-function vimModeOptions(t: UiTranslator): RadioCardOption<VimModeLevel>[] {
-  return [
-    {
-      value: "0",
-      label: t("workspace.editor.editorPage.vimOff", "Off"),
-      description: t(
-        "workspace.editor.editorPage.vimOffDescription",
-        "Standard editing, no vim motions.",
-      ),
-    },
-    {
-      value: "1",
-      label: t("workspace.editor.editorPage.vimMotion", "Vim motion"),
-      description: t(
-        "workspace.editor.editorPage.vimMotionDescription",
-        "Modal editing via the built-in vim emulation.",
-      ),
-    },
-    {
-      value: "2",
-      label: t("workspace.editor.editorPage.vimNeovim", "Full Neovim"),
-      description: t(
-        "workspace.editor.editorPage.vimNeovimDescription",
-        "A real Neovim instance with your own config, plugins and UI, rendered in the editor panel.",
-      ),
-    },
-  ];
-}
-
 /** Settings → Editor: the built-in code editor, its language servers and file tree. */
 export function EditorPage(): React.JSX.Element {
   const { t } = useUiTranslation();
-  const vimModeLevel = useSetting("editor_vim_mode_level");
   const autoSave = useSetting("editor_auto_save");
   const gitBlame = useSetting("editor_git_blame");
 
@@ -58,25 +29,10 @@ export function EditorPage(): React.JSX.Element {
         title={t("workspace.editor.editorPage.editing", "Editing")}
       >
         <SettingsSubsection>
-          <div className="mb-3 space-y-0.5">
-            <div className="text-sm font-medium">
-              {t("workspace.editor.editorPage.vimMode", "Vim mode")}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t(
-                "workspace.editor.editorPage.howVimMotionsApplyToTheBuiltIn",
-                "How vim motions apply to the built-in editor.",
-              )}
-            </p>
-          </div>
-          <RadioCardGroup<VimModeLevel>
-            ariaLabel={t("workspace.editor.editorPage.vimModeLabel", "Vim mode level")}
-            value={parseVimModeLevel(vimModeLevel.value)}
-            onChange={(next) => vimModeLevel.setValue(next)}
-            options={vimModeOptions(t)}
-            layout="stack"
-          />
+          <EditorBackendSetting />
+          <NeovimPluginMigration />
         </SettingsSubsection>
+        <VimMotionsSetting />
         <SettingsSwitchRow
           label={t("workspace.editor.editorPage.autoSave", "Auto-save")}
           description={t(

@@ -5157,6 +5157,9 @@
               "keywords": "アイコンテーマ",
               "label": "ファイルツリーのアイコン"
             },
+            "editor-backend": {
+              "label": "エディターのバックエンド"
+            },
             "git-blame": {
               "keywords": "アノテーション",
               "label": "Git blame"
@@ -7900,7 +7903,6 @@
           "fileTreeIcons": "ファイルツリーのアイコン",
           "gitBlame": "Git blame",
           "howMuchTheFileTreeSIconsSay": "ファイルツリーのアイコンに表示する情報量を設定します。すべてのプロジェクトに適用されます。",
-          "howVimMotionsApplyToTheBuiltIn": "組み込みエディターでの Vim 操作を設定します。",
           "increaseMaxTabs": "開けるタブの上限を増やす",
           "languageServers": "言語サーバー",
           "maxOpenTabs": "開けるタブの上限",
@@ -7909,14 +7911,10 @@
           "showWhoLastChangedTheCurrentLine": "現在の行を最後に変更した人と日時を表示します。",
           "theOldestTabsCloseOnceYouGo": "上限に達すると古いタブから閉じます。「無制限」にするとすべてのタブを開いたままにできます。",
           "unlimited": "無制限",
-          "vimMode": "Vim モード",
-          "vimModeLabel": "Vim モードの種類",
           "vimMotion": "Vim モーション",
-          "vimMotionDescription": "組み込みの Vim エミュレーションでモード切り替えによる編集を利用できます。",
+          "vimMotionDescription": "選択したエディターに関係なく、CodeMirror でモーダル編集を使用します。",
           "vimNeovim": "Neovim",
-          "vimNeovimDescription": "エディターパネル内で Neovim を動かし、自分の設定、プラグイン、UI を使えます。",
-          "vimOff": "オフ",
-          "vimOffDescription": "Vim のキー操作を使わず標準のエディターで編集します。"
+          "vimNeovimDescription": "エディターパネル内で Neovim を動かし、自分の設定、プラグイン、UI を使えます。"
         },
         "editorPane": {
           "emptyPane": "サイドバーからファイルを開くか、<newBuffer /> を押して新しいバッファへ保存するか、または <fuzzy /> を使用します。",
@@ -8194,6 +8192,12 @@
           "startFailed": "Neovim を起動できませんでした：{{error}}",
           "terminalError": "ターミナル設定エラー：{{error}}"
         },
+        "openEditorFile": {
+          "cannotOpen": "ファイルを開けませんでした",
+          "openFailed": "選択したエディターを開けませんでした",
+          "opening": "{{path}} を開いています…",
+          "unsavedFallback": "エディターを切り替える前に、未保存のファイルを保存するか閉じてください。"
+        },
         "pdfDocumentView": {
           "openFailed": "PDF を開けませんでした",
           "openingPdf": "PDF を開く",
@@ -8357,11 +8361,6 @@
           "passwordProtected": "このファイルはパスワードで保護されています",
           "tooLarge": "ファイルが大きすぎるためプレビューできません",
           "unsupportedEncryption": "このファイルは Cadencr が対応していない方法で暗号化されています"
-        },
-        "useOpenFileInNeovim": {
-          "cannotOpen": "ファイルを開けませんでした",
-          "openFailed": "Neovim で {{path}} を開けませんでした",
-          "opening": "Neovimで{{path}}を開く..."
         },
         "useSaveAsDialog": {
           "dialogFailed": "保存ダイアログを開けませんでした",

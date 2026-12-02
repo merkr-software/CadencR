@@ -5367,6 +5367,9 @@
               "keywords": "tema de ícones",
               "label": "Ícones da árvore de arquivos"
             },
+            "editor-backend": {
+              "label": "Backend do editor"
+            },
             "git-blame": {
               "keywords": "blame, anotação, autoria",
               "label": "Git blame"
@@ -8230,7 +8233,6 @@
           "fileTreeIcons": "Ícones de árvore de arquivos",
           "gitBlame": "Git culpa.",
           "howMuchTheFileTreeSIconsSay": "O quanto os ícones da árvore de arquivos dizem sobre cada arquivo, em cada projeto.",
-          "howVimMotionsApplyToTheBuiltIn": "Como os comandos de movimento do Vim funcionam no editor integrado.",
           "increaseMaxTabs": "Aumente as abas máximas.",
           "languageServers": "Servidores de linguagem",
           "maxOpenTabs": "Max abra as abas.",
@@ -8239,14 +8241,10 @@
           "showWhoLastChangedTheCurrentLine": "Mostre quem mudou a linha atual e quando.",
           "theOldestTabsCloseOnceYouGo": "As abas mais antigas fecham depois de passar pela tampa, ligue Ilimitado para manter todas.",
           "unlimited": "Ilimitado.",
-          "vimMode": "\"Modo Vim\"",
-          "vimModeLabel": "Nível do modo Vim.",
-          "vimMotion": "Moção Vim.",
-          "vimMotionDescription": "Edição modal com a emulação integrada do Vim.",
+          "vimMotion": "Movimentos do Vim",
+          "vimMotionDescription": "Use a edição modal no CodeMirror, independentemente do editor selecionado.",
           "vimNeovim": "Neovim completo.",
-          "vimNeovimDescription": "Uma verdadeira instância Neovim com sua própria configuração, plugins e UI, renderizada no painel do editor.",
-          "vimOff": "Desativado",
-          "vimOffDescription": "Edição padrão, sem movimento."
+          "vimNeovimDescription": "Uma verdadeira instância Neovim com sua própria configuração, plugins e UI, renderizada no painel do editor."
         },
         "editorPane": {
           "emptyPane": "Abra um arquivo da barra lateral, pressione <newBuffer /> para um novo buffer, ou use <fuzzy />",
@@ -8534,6 +8532,12 @@
           "startFailed": "Neovim não pôde começar: {{error}}",
           "terminalError": "Erro de configuração do terminal: {{error}}"
         },
+        "openEditorFile": {
+          "cannotOpen": "Não é possível abrir o arquivo",
+          "openFailed": "Não foi possível abrir o editor selecionado",
+          "opening": "Abrindo {{path}}…",
+          "unsavedFallback": "Salve ou feche os arquivos não salvos antes de trocar de editor."
+        },
         "pdfDocumentView": {
           "openFailed": "Não foi possível abrir PDF",
           "openingPdf": "Abrindo PDF...",
@@ -8709,11 +8713,6 @@
           "passwordProtected": "Este arquivo é protegido por senha.",
           "tooLarge": "Este arquivo é muito grande para pré-visualizar",
           "unsupportedEncryption": "Este arquivo usa uma criptografia que Cadencr não pode abrir."
-        },
-        "useOpenFileInNeovim": {
-          "cannotOpen": "Não é possível abrir o arquivo",
-          "openFailed": "Não foi possível abrir {{path}} em Neovim.",
-          "opening": "Abrindo {{path}} em Neovim..."
         },
         "useSaveAsDialog": {
           "dialogFailed": "Não foi possível abrir o diálogo de gravação",

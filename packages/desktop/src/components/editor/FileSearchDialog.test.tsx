@@ -6,28 +6,17 @@ import FileSearchDialog from "./FileSearchDialog";
 import type { FileMatchResult } from "@/api/generated";
 import { retryUnlessSearchRootUnreadable } from "@/lib/api-errors";
 
-const { mockFileSearch, mockOpenFile, mockOpenInNeovim } = vi.hoisted(() => ({
+const { mockFileSearch, mockOpenFile } = vi.hoisted(() => ({
   mockFileSearch: vi.fn(),
   mockOpenFile: vi.fn(),
-  mockOpenInNeovim: vi.fn(),
 }));
 
 vi.mock("@/api/generated", () => ({
   useFileSearch: mockFileSearch,
 }));
 
-vi.mock("@/hooks/useEditorState", () => ({
-  useEditorState: () => ({ activePaneId: "main", openFile: mockOpenFile }),
-}));
-
-// `undefined` unless the pane is actually showing Neovim — the hook's own
-// contract. Tests that care about the Neovim route override the return value.
-vi.mock("./neovim/useOpenFileInNeovim", () => ({
-  useOpenFileInNeovim: () => mockOpenInNeovim(),
-}));
-
-vi.mock("@/hooks/useSetting", () => ({
-  useSetting: () => ({ value: "10" }),
+vi.mock("@/hooks/useOpenEditorFile", () => ({
+  useOpenEditorFile: () => mockOpenFile,
 }));
 
 // Identity debounce so a typed query reaches the search params synchronously.
@@ -73,9 +62,6 @@ describe("FileSearchDialog", () => {
   beforeEach(() => {
     mockFileSearch.mockReset();
     mockOpenFile.mockReset();
-    mockOpenInNeovim.mockReset();
-    // Default: no Neovim pane, so opens go to the CodeMirror tab store.
-    mockOpenInNeovim.mockReturnValue(undefined);
   });
 
   it("opens the clicked file", async () => {
@@ -85,7 +71,7 @@ describe("FileSearchDialog", () => {
 
     await userEvent.click(screen.getByText("beta.ts"));
 
-    expect(mockOpenFile).toHaveBeenCalledWith("main", "src/beta.ts", 10);
+    expect(mockOpenFile).toHaveBeenCalledWith("src/beta.ts");
   });
 
   it("opens the highlighted file when Enter is pressed", async () => {
@@ -95,22 +81,7 @@ describe("FileSearchDialog", () => {
 
     await userEvent.keyboard("{Enter}");
 
-    expect(mockOpenFile).toHaveBeenCalledWith("main", "src/alpha.ts", 10);
-  });
-
-  it("routes to Neovim instead of the tab store when the pane shows Neovim", async () => {
-    // Neovim owns its own buffers, so adding a tab to the editor store would
-    // open the file into a pane nobody is looking at.
-    const openInNeovim = vi.fn();
-    mockOpenInNeovim.mockReturnValue(openInNeovim);
-    mockResult([file("src/alpha.ts")]);
-    renderDialog();
-    await typeQuery();
-
-    await userEvent.keyboard("{Enter}");
-
-    expect(openInNeovim).toHaveBeenCalledWith("src/alpha.ts");
-    expect(mockOpenFile).not.toHaveBeenCalled();
+    expect(mockOpenFile).toHaveBeenCalledWith("src/alpha.ts");
   });
 
   it("shows a name holding a newline escaped and opens the real path", async () => {
@@ -121,7 +92,7 @@ describe("FileSearchDialog", () => {
     expect(screen.getByText('src/"a\\nb.txt"')).toBeInTheDocument();
     await userEvent.click(screen.getByText('"a\\nb.txt"'));
 
-    expect(mockOpenFile).toHaveBeenCalledWith("main", "src/a\nb.txt", 10);
+    expect(mockOpenFile).toHaveBeenCalledWith("src/a\nb.txt");
   });
 
   it("says how many items it couldn't read, above results that stay usable", async () => {
@@ -133,7 +104,7 @@ describe("FileSearchDialog", () => {
       "3 items couldn't be read, so results may be incomplete.",
     );
     await userEvent.keyboard("{Enter}");
-    expect(mockOpenFile).toHaveBeenCalledWith("main", "src/alpha.ts", 10);
+    expect(mockOpenFile).toHaveBeenCalledWith("src/alpha.ts");
   });
 
   it("says an ignore rule couldn't be applied, on its own line", async () => {

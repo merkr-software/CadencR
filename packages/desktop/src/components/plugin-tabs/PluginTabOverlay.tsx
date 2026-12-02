@@ -1,4 +1,4 @@
-import { type UiTranslator, useUiTranslation } from "@/lib/i18n/ui";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import type { ReactElement } from "react";
 import {
   BanIcon,
@@ -13,7 +13,7 @@ import {
 import type { TabIssue } from "@/api/generated";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { guestFailureDetail } from "../plugin-surfaces/usePluginSurface";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import type { GuestPhase } from "./usePluginTabGuest";
@@ -163,30 +163,6 @@ function GuestFailureOverlay({
           action={<ReloadButton onReload={onReload} />}
         />
       );
-  }
-}
-
-function guestFailureDetail(
-  detail: Extract<GuestPhase, { kind: "failed" }>["detail"],
-  t: UiTranslator,
-): string | null {
-  if (detail === null || typeof detail === "string") return detail;
-  if ("kind" in detail) {
-    return t("customTabs.native.unknownInstance", "Unknown custom tab instance: {{id}}", {
-      id: detail.instanceId,
-    });
-  }
-  return apiErrorMessage(detail.cause, guestFailureLabel(detail.operation, t));
-}
-
-function guestFailureLabel(operation: "open" | "reload" | "reopen", t: UiTranslator): string {
-  switch (operation) {
-    case "open":
-      return t("customTabs.guest.openError", "The tab could not be opened");
-    case "reload":
-      return t("customTabs.guest.reloadError", "Reload failed");
-    case "reopen":
-      return t("customTabs.guest.reopenError", "The tab could not be reopened");
   }
 }
 

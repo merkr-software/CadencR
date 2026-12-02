@@ -25,6 +25,11 @@ function editorPage(t: SettingsTranslator): SettingsPageMeta {
     description: "The built-in code editor, its language servers and the file tree.",
     entries: [
       {
+        ...settingsLabel(t, "settings.nav.editor.entries.editor-backend.label", "Editor backend"),
+        anchor: A.editing,
+        keywords: ["neovim", "codemirror", "plugin"],
+      },
+      {
         ...settingsLabel(t, "settings.nav.editor.entries.vim-mode.label", "Vim mode"),
         anchor: A.editing,
         keywords: settingsKeywords(

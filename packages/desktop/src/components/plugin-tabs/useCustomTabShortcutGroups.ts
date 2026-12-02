@@ -33,7 +33,7 @@ export function customTabShortcutGroups(
   isMac: boolean,
   t: UiTranslator = translateUi,
 ): CustomTabShortcutGroup[] {
-  const app = appShortcutBindings(overrides, t);
+  const app = appShortcutBindings(overrides, "tab", t);
   return tabs.flatMap((tab) => {
     if (tab.shortcuts.length === 0 || staticOverlayState(tab, true) !== null) return [];
     const items = activeShortcuts(resolveTabShortcuts(tab.shortcuts, app, isMac)).map(

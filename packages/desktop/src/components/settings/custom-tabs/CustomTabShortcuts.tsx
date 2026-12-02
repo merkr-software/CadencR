@@ -15,7 +15,7 @@ export function CustomTabShortcuts({
   tab: Pick<PluginTabSummary, "shortcuts">;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
-  const resolved = useResolvedTabShortcuts(tab.shortcuts, t);
+  const resolved = useResolvedTabShortcuts(tab.shortcuts, "tab", t);
   return (
     <ul
       className="space-y-2"

@@ -5367,6 +5367,9 @@
               "keywords": "thème d’icônes",
               "label": "Icônes de l'arborescence des fichiers"
             },
+            "editor-backend": {
+              "label": "Moteur d’édition"
+            },
             "git-blame": {
               "keywords": "annotation",
               "label": "Git blame"
@@ -8230,7 +8233,6 @@
           "fileTreeIcons": "Icônes de l'arborescence des fichiers",
           "gitBlame": "Git blame",
           "howMuchTheFileTreeSIconsSay": "Choisissez le niveau de détail des icônes de fichiers dans l’arborescence de tous les projets.",
-          "howVimMotionsApplyToTheBuiltIn": "Configurez les déplacements Vim dans l’éditeur intégré.",
           "increaseMaxTabs": "Augmenter la limite d’onglets ouverts",
           "languageServers": "Serveurs de langage",
           "maxOpenTabs": "Nombre maximal d’onglets ouverts",
@@ -8239,14 +8241,10 @@
           "showWhoLastChangedTheCurrentLine": "Afficher l’auteur et la date de la dernière modification de la ligne actuelle.",
           "theOldestTabsCloseOnceYouGo": "Les onglets les plus anciens se ferment dès que la limite est dépassée. Activez « Illimité » pour les garder tous ouverts.",
           "unlimited": "Illimité",
-          "vimMode": "Mode Vim",
-          "vimModeLabel": "Type de mode Vim",
-          "vimMotion": "Déplacements Vim",
-          "vimMotionDescription": "Édition modale avec l’émulation Vim intégrée.",
+          "vimMotion": "Mouvements Vim",
+          "vimMotionDescription": "Utiliser l’édition modale dans CodeMirror, quel que soit l’éditeur sélectionné.",
           "vimNeovim": "Neovim complet",
-          "vimNeovimDescription": "Une véritable instance Neovim avec votre propre configuration, plugins et UI, rendue dans le panneau de l'éditeur.",
-          "vimOff": "Désactivé",
-          "vimOffDescription": "Édition standard, sans les déplacements Vim."
+          "vimNeovimDescription": "Une véritable instance Neovim avec votre propre configuration, plugins et UI, rendue dans le panneau de l'éditeur."
         },
         "editorPane": {
           "emptyPane": "Ouvrez un fichier depuis la barre latérale, appuyez sur <newBuffer /> pour créer un document ou utilisez <fuzzy />.",
@@ -8534,6 +8532,12 @@
           "startFailed": "Neovim n'a pas pu démarrer: {{error}}",
           "terminalError": "Erreur de configuration du terminal: {{error}}"
         },
+        "openEditorFile": {
+          "cannotOpen": "Impossible d'ouvrir le fichier",
+          "openFailed": "Impossible d’ouvrir l’éditeur sélectionné",
+          "opening": "Ouverture de {{path}}…",
+          "unsavedFallback": "Enregistrez ou fermez vos fichiers non enregistrés avant de changer d’éditeur."
+        },
         "pdfDocumentView": {
           "openFailed": "Impossible d'ouvrir le PDF",
           "openingPdf": "Ouverture du PDF…",
@@ -8709,11 +8713,6 @@
           "passwordProtected": "Ce fichier est protégé par mot de passe",
           "tooLarge": "Fichier trop volumineux pour l’aperçu",
           "unsupportedEncryption": "Cadencr ne prend pas en charge le chiffrement de ce fichier"
-        },
-        "useOpenFileInNeovim": {
-          "cannotOpen": "Impossible d'ouvrir le fichier",
-          "openFailed": "Impossible d'ouvrir {{path}} dans Neovim",
-          "opening": "Ouverture de {{path}} dans Neovim…"
         },
         "useSaveAsDialog": {
           "dialogFailed": "Impossible d’ouvrir la boîte de dialogue d’enregistrement",

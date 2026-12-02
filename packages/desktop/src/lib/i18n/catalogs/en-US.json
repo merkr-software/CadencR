@@ -5336,6 +5336,9 @@
               "keywords": "icon theme",
               "label": "File tree icons"
             },
+            "editor-backend": {
+              "label": "Editor backend"
+            },
             "git-blame": {
               "keywords": "annotation",
               "label": "Git blame"
@@ -8065,7 +8068,6 @@
           "fileTreeIcons": "File tree icons",
           "gitBlame": "Git blame",
           "howMuchTheFileTreeSIconsSay": "How much the file tree's icons say about each file, in every project.",
-          "howVimMotionsApplyToTheBuiltIn": "How vim motions apply to the built-in editor.",
           "increaseMaxTabs": "Increase max tabs",
           "languageServers": "Language servers",
           "maxOpenTabs": "Max open tabs",
@@ -8074,14 +8076,10 @@
           "showWhoLastChangedTheCurrentLine": "Show who last changed the current line, and when.",
           "theOldestTabsCloseOnceYouGo": "The oldest tabs close once you go past the cap. Turn on Unlimited to keep them all.",
           "unlimited": "Unlimited",
-          "vimMode": "Vim mode",
-          "vimModeLabel": "Vim mode level",
-          "vimMotion": "Vim motion",
-          "vimMotionDescription": "Modal editing via the built-in vim emulation.",
+          "vimMotion": "Vim motions",
+          "vimMotionDescription": "Use modal editing in CodeMirror, independently of the selected editor.",
           "vimNeovim": "Full Neovim",
-          "vimNeovimDescription": "A real Neovim instance with your own config, plugins and UI, rendered in the editor panel.",
-          "vimOff": "Off",
-          "vimOffDescription": "Standard editing, no vim motions."
+          "vimNeovimDescription": "A real Neovim instance with your own config, plugins and UI, rendered in the editor panel."
         },
         "editorPane": {
           "emptyPane": "Open a file from the sidebar, press <newBuffer /> for a new buffer, or use <fuzzy />",
@@ -8364,6 +8362,12 @@
           "startFailed": "Neovim could not start: {{error}}",
           "terminalError": "Terminal configuration error: {{error}}"
         },
+        "openEditorFile": {
+          "cannotOpen": "Cannot open file",
+          "openFailed": "Could not open the selected editor",
+          "opening": "Opening {{path}}…",
+          "unsavedFallback": "Save or close your unsaved files before switching editors."
+        },
         "pdfDocumentView": {
           "openFailed": "Could not open PDF",
           "openingPdf": "Opening PDF…",
@@ -8533,11 +8537,6 @@
           "passwordProtected": "This file is password-protected",
           "tooLarge": "This file is too large to preview",
           "unsupportedEncryption": "This file uses an encryption Cadencr can't open"
-        },
-        "useOpenFileInNeovim": {
-          "cannotOpen": "Cannot open file",
-          "openFailed": "Could not open {{path}} in Neovim",
-          "opening": "Opening {{path}} in Neovim…"
         },
         "useSaveAsDialog": {
           "dialogFailed": "Failed to open save dialog",
