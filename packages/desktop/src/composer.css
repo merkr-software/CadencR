@@ -113,12 +113,24 @@
   flex-shrink: 0;
 }
 .composer-instrument:hover,
+.composer-instrument:focus-visible,
 .composer-instrument[data-state="open"] {
   background-color: color-mix(in oklab, var(--foreground) 7%, transparent);
 }
-.composer-instrument:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--ring, var(--primary)) 70%, transparent);
-  outline-offset: 1px;
+/* Keyboard focus: one ring for every control of the card, drawn inside its
+ * edge — the instrument zones clip (labels truncate), so an outer ring loses
+ * its top and bottom. Solid `--primary`: a thin line has to clear 3:1 on every
+ * theme's card, which the softer `--control-focus-ring` doesn't on dark ones. */
+:is(.composer-instrument, [data-composer-card] button):focus-visible {
+  outline: 1.5px solid var(--primary);
+  outline-offset: -1.5px;
+}
+/* On the filled Send and its chevron the ring takes the label's ink, inset
+ * enough to read against the fill. */
+[data-composer-card]
+  :is([data-composer-action="filled"], [data-composer-action-compact]):focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3.5px;
 }
 .composer-instrument:disabled {
   opacity: 0.4;

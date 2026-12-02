@@ -25,14 +25,20 @@ const FOCUS_NAVIGATION_KEYS = new Set([
 const NAVIGATION_WINDOW_MS = 300;
 
 let lastNavigationAt = Number.NEGATIVE_INFINITY;
+/** When Tab was pressed, until any other key or a pointer press. */
+let lastTabAt = Number.NEGATIVE_INFINITY;
+/** The last element Tab moved the focus to, until a pointer press. */
+let tabbedElement: WeakRef<EventTarget> | null = null;
 
 export function noteFocusNavigationKey(event: KeyboardEvent): void {
+  lastTabAt = Number.NEGATIVE_INFINITY;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (!FOCUS_NAVIGATION_KEYS.has(event.key)) return;
   // Shift only reverses Tab. `Shift+Arrow`/`Shift+Home` extend a text
   // selection, which moves the caret, not focus.
   if (event.shiftKey && event.key !== "Tab") return;
   lastNavigationAt = performance.now();
+  if (event.key === "Tab") lastTabAt = lastNavigationAt;
 }
 
 /**
@@ -46,11 +52,40 @@ export function focusFollowedKeyboardNavigation(): boolean {
   return followed;
 }
 
+/**
+ * Arrows don't count: they move inside a menu or a list, whose opener stays the
+ * control the user tabbed to.
+ */
+export function noteFocus(event: FocusEvent): void {
+  if (event.target && performance.now() - lastTabAt < NAVIGATION_WINDOW_MS) {
+    tabbedElement = new WeakRef(event.target);
+  }
+}
+
+/** A press takes over: the focus it causes is the pointer's, whatever was typed just before. */
+export function notePointerPress(): void {
+  lastTabAt = Number.NEGATIVE_INFINITY;
+  tabbedElement = null;
+}
+
+/**
+ * Whether Tab is what last took the user to a control, and that control is
+ * `element`. Unlike the question above, it can be asked at any time, and stays
+ * true when a menu the element opened hands the focus back to it.
+ */
+export function wasTabbedTo(element: Element): boolean {
+  return tabbedElement?.deref() === element;
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", noteFocusNavigationKey, { capture: true });
+  window.addEventListener("focus", noteFocus, { capture: true });
+  window.addEventListener("pointerdown", notePointerPress, { capture: true });
   // Vite re-executes this module on every hot update; without this the
   // listeners stack up for the rest of the dev session.
   import.meta.hot?.dispose(() => {
     window.removeEventListener("keydown", noteFocusNavigationKey, { capture: true });
+    window.removeEventListener("focus", noteFocus, { capture: true });
+    window.removeEventListener("pointerdown", notePointerPress, { capture: true });
   });
 }
