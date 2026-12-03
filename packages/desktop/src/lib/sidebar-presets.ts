@@ -4,6 +4,7 @@ import {
   LEGACY_PROVIDER_LOGOS_KEY,
   serializeSidebarOption,
   SIDEBAR_OPTIONS,
+  SIDEBAR_SETTING_KEYS,
   type SidebarConfig,
   type SidebarOptionId,
 } from "@/lib/sidebar-config";
@@ -215,4 +216,17 @@ export function sidebarDisplayValues(config: SidebarConfig): Record<string, stri
       value === DEFAULT_SIDEBAR_CONFIG[id] ? null : serializeSidebarOption(value);
   }
   return written;
+}
+
+/**
+ * The batch write that clears every display option, the behaviour ones a preset
+ * leaves alone included. Folded blocks are the sidebar's state, not an option.
+ */
+export function sidebarResetValues(): Record<string, null> {
+  return Object.fromEntries(
+    SIDEBAR_SETTING_KEYS.filter((key) => key !== SIDEBAR_OPTIONS.foldedSections.key).map((key) => [
+      key,
+      null,
+    ]),
+  );
 }

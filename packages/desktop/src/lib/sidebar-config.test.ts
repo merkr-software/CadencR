@@ -22,6 +22,14 @@ describe("parseSidebarConfig", () => {
     expect(config.time).toBe("relative");
   });
 
+  it("leaves type-to-filter off unless the user switched it on", () => {
+    const read = (values: Record<string, string>) =>
+      parseSidebarConfig(reader(values)).typeToFilter;
+    expect(read({})).toBe(false);
+    expect(read({ sidebar_type_to_filter: "true" })).toBe(true);
+    expect(read({ sidebar_type_to_filter: "false" })).toBe(false);
+  });
+
   it("keeps provider logos off for users who turned the old switch off", () => {
     expect(parseSidebarConfig(reader({ [LEGACY_PROVIDER_LOGOS_KEY]: "false" })).provider).toBe(
       "hidden",

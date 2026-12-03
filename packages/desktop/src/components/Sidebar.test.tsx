@@ -1,5 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@/test-utils";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
+import { act, render, screen, waitFor, fireEvent } from "@/test-utils";
+import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
+import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
+import { useSidebarFilterStore } from "@/stores/sidebar-filter-store";
 import { formatCompactCombo } from "@/lib/shortcuts/format";
 import { getRegistryShortcut } from "@/lib/shortcuts/resolve";
 import { Sidebar } from "./Sidebar";
@@ -256,6 +259,23 @@ describe("Sidebar", () => {
 
     terminal.remove();
     outsideButton.remove();
+  });
+
+  it("filters as the user types only once type-to-filter is on", () => {
+    onTestFinished(() => {
+      useSidebarConfigStore.setState({ config: DEFAULT_SIDEBAR_CONFIG });
+      useSidebarFilterStore.getState().close();
+    });
+    render(<Sidebar onSearch={() => {}} />);
+    const collapse = screen.getByTitle(COLLAPSE_TITLE);
+    fireEvent.keyDown(collapse, { key: "f" });
+    expect(screen.queryByRole("textbox", { name: "Filter conversations" })).not.toBeInTheDocument();
+
+    act(() =>
+      useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, typeToFilter: true } }),
+    );
+    fireEvent.keyDown(collapse, { key: "f" });
+    expect(screen.getByRole("textbox", { name: "Filter conversations" })).toHaveValue("f");
   });
 
   it("renders ProjectTree with projects", () => {
