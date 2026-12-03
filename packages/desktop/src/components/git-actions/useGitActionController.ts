@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import {
@@ -13,6 +13,7 @@ import { useSessionStatusStore } from "@/stores/session-status-store";
 import { getCompareUrl, getGetGitStatusQueryKey, type GitStatusSnapshot } from "@/api/generated";
 import { toastError, WORKTREE_UNAVAILABLE, worktreeUnavailableMessage } from "@/lib/api-errors";
 import { openExternalUrl } from "@/lib/open-external";
+import { useIsQueryFetching } from "@/hooks/useIsQueryFetching";
 import {
   isActivityAction,
   useGitAction,
@@ -99,8 +100,9 @@ function useGitStatusRetry(featureId: number): GitStatusRetry {
   const queryClient = useQueryClient();
   const health = useGitStatusStore(selectGitStatusHealth(featureId));
   const queryKey = useMemo(() => getGetGitStatusQueryKey({ feature_id: featureId }), [featureId]);
-  const isFetching = useIsFetching({ queryKey, exact: true }) > 0;
   const isConnected = useSessionStatusStore((state) => state.isConnected);
+  // A live retry lasts until its subscription answers, an offline one until its request settles.
+  const retryingOverHttp = useIsQueryFetching(queryKey, !isConnected);
   const subscribing = useGitStatusStore(
     (state) => state.subscriptionByFeature[featureId] === "pending",
   );
@@ -116,7 +118,7 @@ function useGitStatusRetry(featureId: number): GitStatusRetry {
         socket.connect();
     }
   }, [featureId, queryClient, queryKey]);
-  const pending = subscribing || (!isConnected && isFetching);
+  const pending = subscribing || retryingOverHttp;
   return useMemo(() => {
     const watch = health?.watcherError
       ? {
