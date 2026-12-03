@@ -6,6 +6,7 @@ import {
 } from "@/components/diff/OpenDiffInEditorContext";
 import { LinkRoutingProvider } from "@/components/links/LinkRoutingProvider";
 import { FeatureContentSearchShortcut } from "@/components/FeatureContentSearchShortcut";
+import { FeatureGitStatusSync } from "@/components/FeatureGitStatusSync";
 import { FeatureTopBar } from "@/components/FeatureTopBar";
 import { FeatureLayoutProvider } from "@/components/feature-layout/FeatureLayoutContext";
 import { FeatureLayoutShell } from "@/components/feature-layout/FeatureLayoutShell";
@@ -105,6 +106,7 @@ function useRequestedTabFocus({
 interface SessionFeatureViewProps {
   props: WebSocketSessionFeatureBlockProps & { layoutFeatureId: number };
   data: ReturnType<typeof useSessionFeatureData>;
+  gitMetadataEnabled: boolean;
   refs: ReturnType<typeof useSessionRefs>;
   tabs: ReturnType<typeof useFeatureBlockTabs>;
   sectionRef: RefObject<HTMLElement | null>;
@@ -117,6 +119,7 @@ interface SessionFeatureViewProps {
 function SessionFeatureView({
   props,
   data,
+  gitMetadataEnabled,
   refs,
   tabs,
   sectionRef,
@@ -159,6 +162,7 @@ function SessionFeatureView({
           onDrop={agentDropZone.onDrop}
           className="group/agent-section flex h-full min-h-0 flex-col outline-none"
         >
+          <FeatureGitStatusSync featureId={featureId} enabled={gitMetadataEnabled} />
           {!embedded && (
             <FeatureContentSearchShortcut
               featureId={featureId}
@@ -226,16 +230,8 @@ export function WebSocketSessionFeatureBlock(
 function WebSocketSessionFeatureBody(
   props: WebSocketSessionFeatureBlockProps & { layoutFeatureId: number },
 ): ReactElement {
-  const {
-    sessionId,
-    cwd,
-    featureId,
-    projectId,
-    layoutFeatureId,
-    embedded = false,
-    hotkeysEnabled = true,
-    requestedFocusTab,
-  } = props;
+  const { sessionId, cwd, featureId, projectId, layoutFeatureId } = props;
+  const { embedded = false, hotkeysEnabled = true, requestedFocusTab } = props;
   const isMobile = useIsMobile();
   const splitsEnabled = !embedded && !isMobile;
   // Primitive slices only: the whole layout state changes on every pane focus
@@ -254,8 +250,9 @@ function WebSocketSessionFeatureBody(
     sessionId,
   });
 
+  const gitMetadataEnabled = readiness.workEnabled && (!embedded || gitVisible);
   const data = useSessionFeatureData(sessionId, cwd, featureId, projectId, {
-    gitMetadataEnabled: readiness.workEnabled && (!embedded || gitVisible),
+    gitMetadataEnabled,
     projectLookupEnabled: readiness.workEnabled,
   });
   const controls = useSessionControls(sessionId, featureId, projectId, data.effectiveCwd, {
@@ -322,6 +319,7 @@ function WebSocketSessionFeatureBody(
     <SessionFeatureView
       props={props}
       data={data}
+      gitMetadataEnabled={gitMetadataEnabled}
       refs={refs}
       tabs={tabs}
       sectionRef={sectionRef}

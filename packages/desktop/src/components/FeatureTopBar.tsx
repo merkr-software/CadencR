@@ -266,7 +266,7 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
         {/*
          * Git header controls render in BOTH `feature` and `session` modes.
          * The session view drives the same `useGitStatusStore` (via
-         * `useGitStatusSubscription` in `ws-session.$sessionId.tsx`), so the
+         * `FeatureGitStatusSync`), so the
          * commit / push / open-PR action and the current → target chip are
          * relevant there too. On phones it is "…", whose sheet also holds the
          * label, the branch and the worktree row.
