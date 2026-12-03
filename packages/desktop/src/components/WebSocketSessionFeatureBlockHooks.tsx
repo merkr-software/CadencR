@@ -2,8 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObjec
 import type { AgentSessionHandle } from "@/components/agent-session";
 import type { FeatureTerminalTabHandle } from "@/components/FeatureTerminalTab";
 import { useGetBranch, useGetFeatureSettings, useListProjects } from "@/api/generated";
-import { useInitialGitStatus } from "@/hooks/useInitialGitStatus";
-import { useGitStatusSubscription } from "@/hooks/useGitStatusSubscription";
 import { useAgentLetterFocus } from "@/hooks/useAgentLetterFocus";
 import { useScopedShortcut } from "@/hooks/useShortcut";
 import { focusInSkillWizard } from "@/components/composer/skill-wizard-focus";
@@ -70,8 +68,6 @@ export function useSessionFeatureData(
   const projectPath = project?.path;
   const projectName = project?.name;
   const worktreePath = useFeatureWorktreePath(featureId, projectId);
-  useGitStatusSubscription(gitMetadataEnabled ? featureId : null);
-  useInitialGitStatus(featureId, gitMetadataEnabled);
   const { data: branchData } = useGetBranch(
     { project_id: projectId },
     { query: { enabled: gitMetadataEnabled } },

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryObserver } from "@tanstack/react-query";
 import { act, renderHook, within } from "@testing-library/react";
-import { render, screen } from "@/test-utils";
-import type { GitStatusSnapshot } from "@/api/generated";
+import { createTestQueryClient, render, screen } from "@/test-utils";
+import { getGetGitStatusQueryKey, type GitStatusSnapshot } from "@/api/generated";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useGitStatusSubscription } from "@/hooks/useGitStatusSubscription";
@@ -162,6 +163,80 @@ describe("GitActionButton status recovery", () => {
     act(() => git.setStatus({ ...snapshot, computed_at: 3 }, null));
     expect(screen.queryByText(/inotify limit/)).not.toBeInTheDocument();
   });
+
+  it("shows an offline retry until its own HTTP request settles", async () => {
+    const queryClient = createTestQueryClient();
+    const requests = new Map<number, (status: GitStatusSnapshot) => void>();
+    const observe = (featureId: number): (() => void) =>
+      new QueryObserver(queryClient, {
+        queryKey: getGetGitStatusQueryKey({ feature_id: featureId }),
+        queryFn: () =>
+          new Promise<GitStatusSnapshot>((resolve) => requests.set(featureId, resolve)),
+        initialData: makeMergeableSnapshot(featureId),
+        staleTime: Infinity,
+      }).subscribe(() => {});
+    const stopObserving = [observe(42), observe(43)];
+    useGitStatusStore
+      .getState()
+      .setStatusError({ feature_id: 42, error: "Cannot read Git status" });
+    const { user } = render(<GitActionButton featureId={42} projectId={7} />, { queryClient });
+
+    // Another conversation's request is not this button's retry.
+    act(() => {
+      void queryClient.refetchQueries({
+        queryKey: getGetGitStatusQueryKey({ feature_id: 43 }),
+        exact: true,
+      });
+    });
+    await act(() => vi.waitFor(() => expect(requests.has(43)).toBe(true)));
+    const retry = screen.getByRole("button", { name: "Git status unavailable" });
+    expect(retry).toBeEnabled();
+    await act(async () => requests.get(43)?.(makeMergeableSnapshot(43)));
+
+    await user.click(retry);
+    expect(await screen.findByRole("button", { name: "Refreshing Git status…" })).toBeDisabled();
+    await act(async () => requests.get(42)?.(makeMergeableSnapshot(42)));
+    expect(await screen.findByRole("button", { name: "Git status unavailable" })).toBeEnabled();
+    for (const stop of stopObserving) stop();
+  });
+
+  it("stops showing an HTTP retry as pending once the socket is back", async () => {
+    const queryClient = createTestQueryClient();
+    const queryKey = getGetGitStatusQueryKey({ feature_id: 42 });
+    const stopObserving = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn: () => new Promise<GitStatusSnapshot>(() => {}),
+    }).subscribe(() => {});
+    useGitStatusStore
+      .getState()
+      .setStatusError({ feature_id: 42, error: "Cannot read Git status" });
+    render(<GitActionButton featureId={42} projectId={7} />, { queryClient });
+
+    expect(screen.getByRole("button", { name: "Refreshing Git status…" })).toBeDisabled();
+    act(() => useSessionStatusStore.setState({ isConnected: true }));
+    expect(screen.getByRole("button", { name: "Git status unavailable" })).toBeEnabled();
+    act(() => useSessionStatusStore.setState({ isConnected: false }));
+    expect(screen.getByRole("button", { name: "Refreshing Git status…" })).toBeDisabled();
+    stopObserving();
+  });
+
+  it.each([true, false])(
+    "never walks the query cache when another query changes (connected: %s)",
+    async (isConnected) => {
+      useSessionStatusStore.setState({ isConnected });
+      useGitStatusStore.getState().setStatus(makeMergeableSnapshot(42));
+      const queryClient = createTestQueryClient();
+      render(<GitActionButton featureId={42} projectId={7} />, { queryClient });
+      const walk = vi.spyOn(queryClient.getQueryCache(), "getAll");
+
+      await act(async () => {
+        for (let i = 0; i < 20; i += 1) queryClient.setQueryData(["unrelated", i], i);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+
+      expect(walk).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("GitActionButton shortcuts", () => {

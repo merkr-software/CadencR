@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetGitStatusQueryKey, getGitStatus, useGetGitStatus } from "@/api/generated";
 import {
@@ -9,36 +9,62 @@ import {
 import { apiErrorCode, apiErrorMessage, WORKTREE_UNAVAILABLE } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
 import { clearGitCheckoutQueries, notifyGitStatusHealth } from "@/stores/git-status-health";
+import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 
+/** How long a conversation shown again leaves its live subscription to answer first. */
+const LIVE_ANSWER_WAIT_MS = 500;
+
+/**
+ * Asks for the Git status over HTTP while the live subscription has not answered.
+ *
+ * At once for a first view (installing a watcher can take long) and for a fresh
+ * subscription of the conversation on screen (retry, new worktree). A workspace
+ * shown again asks only if its subscription has not answered after
+ * {@link LIVE_ANSWER_WAIT_MS}, or at once without a socket; one being left never
+ * asks. Work that closed while hidden (`enabled`) reopens as a first view.
+ */
 export function useInitialGitStatus(featureId: number, enabled: boolean): void {
   const activity = useWorkspaceActivity();
   const active = useSettledWorkspaceActive();
   const queryClient = useQueryClient();
-  const wsAnswered = useGitStatusStore(
+  const isConnected = useSessionStatusStore((state) => state.isConnected);
+  const answered = useGitStatusStore(
     (state) => state.subscriptionByFeature[featureId] === "answered",
   );
+  const [awaitingLive, setAwaitingLive] = useState(false);
   useEffect(() => {
     if (!enabled) return undefined;
     const filters = { queryKey: getGetGitStatusQueryKey({ feature_id: featureId }), exact: true };
-    let reactivating = false;
-    return whileActive(activity, () => {
-      if (
-        reactivating &&
-        useGitStatusStore.getState().subscriptionByFeature[featureId] !== "answered"
-      ) {
-        void queryClient.refetchQueries({ ...filters, type: "active" });
+    let shownAgain = false;
+    const stopFollowing = whileActive(activity, () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      if (shownAgain) {
+        // Back before the hide settled: no render asks again for what it cancelled.
+        if (!useSessionStatusStore.getState().isConnected) {
+          void queryClient.refetchQueries({ ...filters, type: "active" });
+        }
+        timer = setTimeout(() => setAwaitingLive(false), LIVE_ANSWER_WAIT_MS);
       }
-      reactivating = true;
+      shownAgain = true;
       return () => {
+        clearTimeout(timer);
+        // Not in a transition: a late one would overwrite what the next view decides.
+        setAwaitingLive(true);
         void queryClient.cancelQueries(filters);
       };
     });
+    return () => {
+      stopFollowing();
+      setAwaitingLive(false);
+    };
   }, [activity, enabled, featureId, queryClient]);
   const params = { feature_id: featureId };
+  // Leaving ends the subscription before `active` settles: `awaitingLive` covers the gap.
+  const wanted = enabled && active && !answered && !(awaitingLive && isConnected);
   useGetGitStatus(params, {
     query: {
-      enabled: enabled && active && !wsAnswered,
+      enabled: wanted,
       staleTime: 0,
       retry: (failures, error) => failures < 1 && apiErrorCode(error) !== WORKTREE_UNAVAILABLE,
       // Hydrate only from a request made for this view. Cached successes and

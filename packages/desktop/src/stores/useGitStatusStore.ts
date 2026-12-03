@@ -3,8 +3,8 @@
  *
  * Mirrors the `GitStatusSnapshot` envelopes the backend pushes on
  * `domain="git" action="status"` and `action="status_error"`. The store is the
- * single source of truth for live Git counts. HTTP supplies the initial result
- * until the active subscription has reported a status or calculation error.
+ * single source of truth for live Git counts. HTTP stands in until the active
+ * subscription has reported a status or calculation error (`useInitialGitStatus`).
  *
  * Consumers must read via the exported selectors (per
  * `frontend-performance.md` — never call the store hook without a selector).

@@ -1,6 +1,12 @@
 import { act, fireEvent, render } from "@/test-utils";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  WorkspaceActivityProvider,
+  createWorkspaceActivity,
+} from "@/components/workspace-pool/workspace-activity";
+import { useSessionStatusStore } from "@/stores/session-status-store";
+import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { WebSocketSessionFeatureBlock } from "./WebSocketSessionFeatureBlock";
 
 const mocks = vi.hoisted(() => ({
@@ -343,6 +349,58 @@ describe("WebSocketSessionFeatureBlock", () => {
     expect(mocks.useSessionTabs).toHaveBeenLastCalledWith(
       expect.objectContaining({ tabReady: expect.objectContaining({ editor: true }) }),
     );
+  });
+
+  describe("Git status", () => {
+    const git = () => useGitStatusStore.getState();
+    const subscribeGitStatus = vi.fn((featureId: number) => {
+      git().setSubscription(featureId, "pending");
+      return () => git().setSubscription(featureId);
+    });
+    const block = { sessionId: "ws-feature-1", cwd: "/repo", featureId: 1, projectId: 2 };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      useSessionStatusStore.setState({ isConnected: true, subscribeGitStatus });
+    });
+    afterEach(() => {
+      useSessionStatusStore.setState(useSessionStatusStore.getInitialState());
+      useGitStatusStore.setState(useGitStatusStore.getInitialState());
+    });
+
+    it("is followed once the deferred work opens", () => {
+      render(<WebSocketSessionFeatureBlock {...block} />);
+      expect(subscribeGitStatus).not.toHaveBeenCalled();
+      flushTabReadiness();
+      expect(subscribeGitStatus).toHaveBeenCalledWith(1);
+    });
+
+    it("is not followed by an embedded card whose Git tab is hidden", () => {
+      render(<WebSocketSessionFeatureBlock {...block} embedded />);
+      flushTabReadiness();
+      expect(subscribeGitStatus).not.toHaveBeenCalled();
+    });
+
+    it("renders nothing of the workspace again when it is hidden and shown", async () => {
+      const activity = createWorkspaceActivity(true);
+      render(
+        <WorkspaceActivityProvider value={activity}>
+          <WebSocketSessionFeatureBlock {...block} />
+        </WorkspaceActivityProvider>,
+      );
+      flushTabReadiness();
+      act(() => git().setSubscription(1, "answered"));
+      mocks.FeatureLayoutShell.mockClear();
+      mocks.useSessionFeatureData.mockClear();
+
+      await act(async () => activity.set(false));
+      await act(async () => activity.set(true));
+      act(() => git().setSubscription(1, "answered"));
+
+      expect(subscribeGitStatus).toHaveBeenCalledTimes(2);
+      expect(mocks.useSessionFeatureData).not.toHaveBeenCalled();
+      expect(mocks.FeatureLayoutShell).not.toHaveBeenCalled();
+    });
   });
 
   it("stamps the agent section as the drop zone and highlights only on file drags", () => {
