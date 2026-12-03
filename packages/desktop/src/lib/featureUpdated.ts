@@ -14,14 +14,16 @@ import {
 type FeatureChangedField = "title" | "label" | "settings";
 
 /**
- * The cross-project conversation lists (Pinned, Recent, the lenses and views),
- * siblings of `/api/features` that its array-prefix key can't reach.
+ * The conversation lists and their summaries (Pinned, Recent, the lenses and
+ * views, the archived count, the labels), siblings of `/api/features` that its
+ * array-prefix key can't reach.
  */
 export const GLOBAL_FEATURE_LIST_URLS = [
   "/api/features/pinned",
   "/api/features/recent",
   "/api/features/active",
   "/api/features/archived-count",
+  "/api/features/labels",
 ];
 
 /**

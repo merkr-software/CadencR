@@ -6919,7 +6919,9 @@
         "save": "Enregistrer",
         "saving": "Étiquette d'enregistrement…",
         "shortcuts": "Onglet autocomplète · Entrée sauvegardes · Annulations d'Esc",
-        "title": "Définir l’étiquette de la tâche"
+        "title": "Définir l’étiquette de la tâche",
+        "loadingLabels": "Chargement des étiquettes existantes…",
+        "loadFailed": "Échec du chargement des étiquettes existantes"
       },
       "lensGroup": {
         "conversations": "Conversations",

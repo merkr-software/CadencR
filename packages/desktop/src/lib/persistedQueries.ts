@@ -38,16 +38,17 @@ const PERSISTED_ROUTES: readonly RegExp[] = [
   "/api/agent-catalog",
 ].map((route) => new RegExp(`^${route}(?:\\?.*)?$`));
 
-/** Live routes that share a shape with a persisted `/api/features/{id}` detail. */
-const LIVE_FEATURE_ROUTES: ReadonlySet<string> = new Set([
+/** Routes never persisted that share a shape with a persisted `/api/features/{id}` detail. */
+const UNPERSISTED_FEATURE_ROUTES: ReadonlySet<string> = new Set([
   "/api/features/active",
   "/api/features/activity",
+  "/api/features/labels",
   "/api/features/ports",
 ]);
 
 function isPersistedRoute(url: string): boolean {
   const path = url.split("?", 1)[0] ?? url;
-  if (LIVE_FEATURE_ROUTES.has(path)) return false;
+  if (UNPERSISTED_FEATURE_ROUTES.has(path)) return false;
   return PERSISTED_ROUTES.some((route) => route.test(url));
 }
 

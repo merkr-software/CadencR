@@ -6797,7 +6797,9 @@
         "save": "Save",
         "saving": "Saving label…",
         "shortcuts": "Tab autocompletes · Enter saves · Esc cancels",
-        "title": "Set feature label"
+        "title": "Set feature label",
+        "loadingLabels": "Loading existing labels…",
+        "loadFailed": "Failed to load existing labels"
       },
       "lensGroup": {
         "conversations": "Conversations",

@@ -7,6 +7,9 @@ import {
 } from "react";
 import { Loader2Icon } from "lucide-react";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { useListFeatureLabels } from "@/api/generated";
+import { apiErrorMessage } from "@/lib/api-errors";
+import { sortLabels } from "@/lib/feature-labels";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -20,7 +23,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 interface FeatureLabelEditorProps {
   value: string;
-  suggestions: readonly string[];
+  /** The editor suggests the labels of this project. */
+  projectId: number;
   isSaving: boolean;
   trigger: ReactNode;
   onChange: (value: string) => void;
@@ -36,7 +40,7 @@ interface FeatureLabelEditorProps {
 interface FeatureLabelCommandProps {
   inputRef: RefObject<HTMLInputElement | null>;
   value: string;
-  suggestions: readonly string[];
+  projectId: number;
   isSaving: boolean;
   onChange: (value: string) => void;
   onSave: (override?: string) => void;
@@ -47,7 +51,7 @@ interface FeatureLabelCommandProps {
 function FeatureLabelCommand({
   inputRef,
   value,
-  suggestions,
+  projectId,
   isSaving,
   onChange,
   onSave,
@@ -65,7 +69,6 @@ function FeatureLabelCommand({
         value={value}
         disabled={isSaving}
         aria-label={t("sidebar.labelEditor.label", "Feature label")}
-        autoFocus
         data-ignore-feature-row-keydown
         placeholder={
           isSaving
@@ -76,25 +79,7 @@ function FeatureLabelCommand({
         onValueChange={onChange}
         onKeyDown={onKeyDown}
       />
-      {suggestions.length > 0 && (
-        <CommandList className="max-h-36">
-          <CommandEmpty className="py-3 text-center text-xs">
-            {t("sidebar.labelEditor.noMatches", "No matching labels.")}
-          </CommandEmpty>
-          <CommandGroup heading={t("sidebar.labelEditor.existingLabels", "Existing labels")}>
-            {suggestions.map((label) => (
-              <CommandItem
-                key={label}
-                value={label}
-                className="text-xs"
-                onSelect={() => onSuggestionSelect(label)}
-              >
-                {label}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </CommandList>
-      )}
+      <FeatureLabelSuggestions projectId={projectId} onSelect={onSuggestionSelect} />
       <div className="flex items-center justify-between gap-2 border-t p-2">
         <span className="text-[10.5px] text-muted-foreground">
           {t("sidebar.labelEditor.shortcuts", "Tab autocompletes · Enter saves · Esc cancels")}
@@ -113,9 +98,70 @@ function FeatureLabelCommand({
   );
 }
 
+/**
+ * Every label used in the project, on archived conversations too. The sidebar
+ * does not hold those, so this reads the labels on their own, here, where it is
+ * mounted only while a label is being edited.
+ */
+function FeatureLabelSuggestions({
+  projectId,
+  onSelect,
+}: {
+  projectId: number;
+  onSelect: (label: string) => void;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  const {
+    data: labels = [],
+    isLoading,
+    error,
+  } = useListFeatureLabels({ project_id: projectId }, { query: { select: sortLabels } });
+  return (
+    <>
+      {isLoading && (
+        <div
+          role="status"
+          aria-busy="true"
+          className="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground"
+        >
+          <Loader2Icon className="size-3 shrink-0 animate-spin" aria-hidden />
+          <span>{t("sidebar.labelEditor.loadingLabels", "Loading existing labels…")}</span>
+        </div>
+      )}
+      {error != null && (
+        <div role="alert" className="px-3 py-2 text-xs text-destructive">
+          {apiErrorMessage(
+            error,
+            t("sidebar.labelEditor.loadFailed", "Failed to load existing labels"),
+          )}
+        </div>
+      )}
+      {labels.length > 0 && (
+        <CommandList className="max-h-36">
+          <CommandEmpty className="py-3 text-center text-xs">
+            {t("sidebar.labelEditor.noMatches", "No matching labels.")}
+          </CommandEmpty>
+          <CommandGroup heading={t("sidebar.labelEditor.existingLabels", "Existing labels")}>
+            {labels.map((label) => (
+              <CommandItem
+                key={label}
+                value={label}
+                className="text-xs"
+                onSelect={() => onSelect(label)}
+              >
+                {label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      )}
+    </>
+  );
+}
+
 export function FeatureLabelEditor({
   value,
-  suggestions,
+  projectId,
   isSaving,
   trigger,
   onChange,
@@ -191,6 +237,8 @@ export function FeatureLabelEditor({
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
         onEscapeKeyDown={onCancel}
+        // Radix skips this when the input already has the focus, so the input
+        // must not set `autoFocus`: its text would stay unselected.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           focusInput();
@@ -201,7 +249,7 @@ export function FeatureLabelEditor({
         <FeatureLabelCommand
           inputRef={inputRef}
           value={value}
-          suggestions={suggestions}
+          projectId={projectId}
           isSaving={isSaving}
           onChange={onChange}
           onSave={onSave}
