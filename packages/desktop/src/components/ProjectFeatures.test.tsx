@@ -739,6 +739,28 @@ describe("ProjectFeatures", () => {
     }
   });
 
+  it("selects the current label when the editor opens, so typing replaces it", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProjectFeatures
+        projectId={1}
+        projectPath="/test/path"
+        activeFeatureId={null}
+        onSelectFeature={vi.fn()}
+      />,
+    );
+
+    await openLabelEditor(user, "Feature One");
+    const input = screen.getByDisplayValue<HTMLInputElement>("Review");
+    await waitFor(() => expect(input).toHaveFocus());
+    await waitFor(() =>
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, "Review".length]),
+    );
+
+    await user.keyboard("QA{Enter}");
+    expect(mockUpdateLabel).toHaveBeenCalledWith({ id: 1, data: { label: "QA" } });
+  });
+
   it("shows that the label suggestions are loading", async () => {
     const user = userEvent.setup();
     mockListFeatureLabels.mockReturnValue({ data: undefined, isLoading: true, error: null });
@@ -805,9 +827,11 @@ describe("ProjectFeatures", () => {
     );
 
     await openLabelEditor(user, "Feature One");
+    await waitFor(() => expect(screen.getByDisplayValue("Review")).toHaveFocus());
     await user.keyboard("{Enter}");
 
     expect(mockUpdateLabel).not.toHaveBeenCalled();
+    expect(screen.queryByText("Set feature label")).not.toBeInTheDocument();
   });
 
   it("opens the label editor popover from the context menu", async () => {
