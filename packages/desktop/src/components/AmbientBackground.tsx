@@ -1,6 +1,13 @@
-import { memo, useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
+import { useLavaMotion } from "@/hooks/useLavaMotion";
 import { useTheme } from "@/hooks/useTheme";
-import { chromeOf, hasTexture, type ThemeHalo, type ThemeTexture } from "@/lib/themes/chrome";
+import {
+  chromeOf,
+  hasTexture,
+  type ThemeHalo,
+  type ThemeMotion,
+  type ThemeTexture,
+} from "@/lib/themes/chrome";
 
 /**
  * The texture behind the app — the active theme's drifting halos, image and
@@ -18,6 +25,11 @@ import { chromeOf, hasTexture, type ThemeHalo, type ThemeTexture } from "@/lib/t
  * and let CSS pause the animation, so a backgrounded window composites zero
  * frames. Drift also freezes under the global motion kill-switch
  * (`html[data-animations="off"]`, which reflects OS reduced-motion).
+ *
+ * `lava` is the exception: blobs that slide around each other cannot be a
+ * keyframe, so `useLavaMotion` simulates them and writes `transform` per halo.
+ * `circular` turns the whole `.ambient` box around the viewport centre, so
+ * every halo orbits one fixed point instead of tracing its own circle.
  *
  * `aria-hidden` because it is pure decoration.
  */
@@ -60,18 +72,49 @@ const TextureLayers = memo(function TextureLayers({
   texture: ThemeTexture;
   assets: Record<string, string>;
 }): React.JSX.Element {
-  const { base, halos, image, grain, veil, intensity } = texture;
+  const { base, halos, image, grain, veil, motion, drift, intensity } = texture;
   const imageUrl = image ? assets[image.asset] : undefined;
+  const ambientRef = useRef<HTMLDivElement>(null);
+
+  // One duration for the motions that move the field as a whole (`circular`
+  // orbit, `lava` simulation). A legacy theme without `chrome.texture.drift`
+  // falls back on the slowest authored per-halo duration, so a field that used
+  // to move keeps moving.
+  const fieldDrift =
+    drift ??
+    halos.reduce((slowest, halo) => Math.max(slowest, halo.drift ?? 0), 0);
+  const orbitSeconds =
+    motion === "circular" && fieldDrift > 0 ? fieldDrift : null;
+  const lavaSeconds = motion === "lava" && fieldDrift > 0 ? fieldDrift : null;
+  useLavaMotion(ambientRef, halos, lavaSeconds);
 
   return (
     <>
       <div
+        ref={ambientRef}
         className="ambient"
         aria-hidden="true"
-        style={base === null ? undefined : { backgroundColor: base }}
+        // `circular` turns the whole field around the viewport centre, which is
+        // the one thing a per-halo transform cannot do. The attribute also
+        // lifts `overflow: hidden` — a rotated box would otherwise clip the
+        // halos at its own edges.
+        data-orbit={orbitSeconds === null ? undefined : ""}
+        style={{
+          backgroundColor: base ?? undefined,
+          animationName: orbitSeconds === null ? undefined : "cadencr-orbit",
+          animationDuration:
+            orbitSeconds === null ? undefined : `${orbitSeconds}s`,
+        }}
       >
         {halos.map((halo, index) => (
-          <Halo key={index} halo={halo} index={index} intensity={intensity} />
+          <Halo
+            key={index}
+            halo={halo}
+            index={index}
+            motion={motion}
+            drift={drift ?? halo.drift ?? 0}
+            intensity={intensity}
+          />
         ))}
       </div>
 
@@ -81,7 +124,8 @@ const TextureLayers = memo(function TextureLayers({
           aria-hidden="true"
           style={{
             backgroundImage: `url("${imageUrl}")`,
-            backgroundSize: image.fit === "tile" ? `${image.scale}px` : image.fit,
+            backgroundSize:
+              image.fit === "tile" ? `${image.scale}px` : image.fit,
             backgroundRepeat: image.fit === "tile" ? "repeat" : "no-repeat",
             opacity: image.opacity,
             mixBlendMode: image.blend,
@@ -115,21 +159,27 @@ const TextureLayers = memo(function TextureLayers({
 /**
  * A halo is positioned by its centre, so `size` (a diameter in `vw`) is pulled
  * back by half on each axis with margins rather than a transform — `transform`
- * belongs to the drift animation, and the two would fight.
+ * belongs to the motion, and the two would fight.
+ *
+ * Under `lava` the halo gets no CSS animation at all: the simulation owns
+ * `transform`, and a keyframe on the same property would win over the inline
+ * value the loop writes.
  */
 function Halo({
   halo,
   index,
+  motion,
+  drift,
   intensity,
 }: {
   halo: ThemeHalo;
   index: number;
+  motion: ThemeMotion;
+  drift: number;
   intensity: number;
 }): React.JSX.Element {
-  const motion = halo.motion ?? "circular";
-  const drift = halo.drift ?? 0;
   const effectiveOpacity = Math.min(halo.opacity * intensity, 1.0);
-  const animated = motion !== "still" && drift > 0;
+  const animated = motion !== "still" && motion !== "lava" && drift > 0;
 
   const style = useMemo(() => {
     const base: React.CSSProperties = {
@@ -148,13 +198,6 @@ function Halo({
 
     if (!animated) return base;
 
-    if (motion === "lava") {
-      return {
-        ...base,
-        animationName: "cadencr-lava",
-        animationDuration: `${drift}s`,
-      };
-    }
     if (motion === "glow") {
       return {
         ...base,
@@ -164,7 +207,8 @@ function Halo({
         animationDuration: `${drift}s`,
       };
     }
-    // circular (default): three drift paths, handed out in rotation.
+    // circular (default): three drift paths, handed out in rotation, on top of
+    // the whole-field orbit the `.ambient` box runs.
     return {
       ...base,
       animationName: `cadencr-drift-${(index % 3) + 1}`,

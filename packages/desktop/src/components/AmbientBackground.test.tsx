@@ -21,7 +21,12 @@ vi.mock("@/hooks/useTheme", () => ({
       logo: CADENCR_THEME_LOGOS.dark,
       chrome: { chassis: "flat", tabs: "underline", texture },
       assets,
-      swatch: { background: "#000", foreground: "#fff", primary: "#f0f", accent: "#0ff" },
+      swatch: {
+        background: "#000",
+        foreground: "#fff",
+        primary: "#f0f",
+        accent: "#0ff",
+      },
       xterm: {} as ThemeDefinition["xterm"],
     },
   }),
@@ -40,7 +45,10 @@ const HALO = {
 let focused = true;
 
 function setHidden(hidden: boolean): void {
-  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    value: hidden,
+  });
 }
 
 function isPaused(): boolean {
@@ -54,12 +62,20 @@ describe("AmbientBackground", () => {
     texture = { ...NO_TEXTURE, halos: [HALO] };
     assets = {};
     vi.spyOn(document, "hasFocus").mockImplementation(() => focused);
+    // The lava simulation drives frames; keep them manual so no real frame
+    // runs during a style assertion.
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
   });
 
   afterEach(() => {
     cleanup();
     document.documentElement.removeAttribute(PAUSED_ATTR);
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   describe("what the theme asked for", () => {
@@ -98,16 +114,174 @@ describe("AmbientBackground", () => {
       };
       const { container } = render(<AmbientBackground />);
 
-      const names = [...container.querySelectorAll<HTMLElement>(".halo")].map(
-        (halo) => halo.style.animationName,
+      const halos = Array.from(
+        container.querySelectorAll<HTMLElement>(".halo"),
       );
-      expect(names.slice(0, 4)).toEqual([
+      expect(halos.map((halo) => halo.style.animationDuration)).toEqual([
+        "28s",
+        "28s",
+        "28s",
+        "28s",
+        "",
+      ]);
+      expect(halos.map((halo) => halo.style.animationName)).toEqual([
         "cadencr-drift-1",
         "cadencr-drift-2",
         "cadencr-drift-3",
         "cadencr-drift-1",
+        "",
       ]);
-      expect(names[4]).toBe("");
+    });
+
+    it.each([
+      { motion: "still", names: ["", "", ""] },
+      {
+        motion: "circular",
+        names: ["cadencr-drift-1", "cadencr-drift-2", "cadencr-drift-3"],
+      },
+      { motion: "lava", names: ["", "", ""] },
+      {
+        motion: "glow",
+        names: ["cadencr-glow", "cadencr-glow", "cadencr-glow"],
+      },
+    ] as const)(
+      "applies the texture's $motion and duration to all halos",
+      ({ motion, names }) => {
+        const { drift: legacyDuration, ...haloWithoutDrift } = HALO;
+        texture = {
+          ...NO_TEXTURE,
+          motion,
+          drift: 8,
+          halos: [
+            { ...HALO, drift: legacyDuration },
+            { ...HALO, drift: 0 },
+            haloWithoutDrift,
+          ],
+        };
+        const { container } = render(<AmbientBackground />);
+
+        const styles = Array.from(
+          container.querySelectorAll<HTMLElement>(".halo"),
+          (halo) => halo.style,
+        );
+        expect(styles.map((style) => style.animationName)).toEqual(names);
+        // Under `lava` the simulation owns `transform`, so the halos carry no
+        // keyframe at all; every CSS motion runs all halos at the shared duration.
+        expect(styles.map((style) => style.animationDuration)).toEqual(
+          motion === "still" || motion === "lava"
+            ? ["", "", ""]
+            : ["8s", "8s", "8s"],
+        );
+      },
+    );
+
+    it("orbits the whole field around the viewport centre in circular mode", () => {
+      texture = {
+        ...NO_TEXTURE,
+        motion: "circular",
+        drift: 8,
+        halos: [HALO, HALO],
+      };
+      const { container } = render(<AmbientBackground />);
+
+      const ambient = container.querySelector<HTMLElement>(".ambient");
+      expect(ambient?.hasAttribute("data-orbit")).toBe(true);
+      expect(ambient?.style.animationName).toBe("cadencr-orbit");
+      expect(ambient?.style.animationDuration).toBe("8s");
+      // The halos keep their own drift paths on top of the shared rotation.
+      const halos = Array.from(
+        container.querySelectorAll<HTMLElement>(".halo"),
+      );
+      expect(halos.map((halo) => halo.style.animationName)).toEqual([
+        "cadencr-drift-1",
+        "cadencr-drift-2",
+      ]);
+    });
+
+    it("falls back on the slowest legacy halo duration for the orbit", () => {
+      texture = {
+        ...NO_TEXTURE,
+        motion: "circular",
+        drift: null,
+        halos: [
+          { ...HALO, drift: 28 },
+          { ...HALO, drift: 42 },
+          { ...HALO, drift: 0 },
+        ],
+      };
+      const { container } = render(<AmbientBackground />);
+
+      const ambient = container.querySelector<HTMLElement>(".ambient");
+      expect(ambient?.style.animationName).toBe("cadencr-orbit");
+      expect(ambient?.style.animationDuration).toBe("42s");
+    });
+
+    it("runs the lava simulation instead of a per-halo keyframe", () => {
+      texture = {
+        ...NO_TEXTURE,
+        motion: "lava",
+        drift: 8,
+        halos: [HALO, HALO],
+      };
+      const { container } = render(<AmbientBackground />);
+
+      const halos = Array.from(
+        container.querySelectorAll<HTMLElement>(".halo"),
+      );
+      expect(halos.map((halo) => halo.style.animationName)).toEqual(["", ""]);
+      // The loop asked for a frame, and the orbit belongs to circular only.
+      expect(window.requestAnimationFrame).toHaveBeenCalled();
+      expect(
+        container.querySelector(".ambient")?.hasAttribute("data-orbit"),
+      ).toBe(false);
+    });
+
+    it("stops every halo and the orbit at a global drift of zero, even with legacy durations", () => {
+      texture = {
+        ...NO_TEXTURE,
+        motion: "circular",
+        drift: 8,
+        halos: [HALO, HALO],
+      };
+      const { container, rerender } = render(<AmbientBackground />);
+
+      const halos = Array.from(
+        container.querySelectorAll<HTMLElement>(".halo"),
+      );
+      const ambient = container.querySelector<HTMLElement>(".ambient");
+      expect(halos.map((halo) => halo.style.animationDuration)).toEqual([
+        "8s",
+        "8s",
+      ]);
+      expect(ambient?.style.animationName).toBe("cadencr-orbit");
+
+      texture = { ...texture, drift: 0 };
+      rerender(<AmbientBackground />);
+      expect(halos.map((halo) => halo.style.animationName)).toEqual(["", ""]);
+      expect(ambient?.style.animationName).toBe("");
+      expect(ambient?.hasAttribute("data-orbit")).toBe(false);
+    });
+
+    it("uses the texture intensity for pulsing and static halos", () => {
+      texture = {
+        ...NO_TEXTURE,
+        motion: "glow",
+        intensity: 2,
+        halos: [
+          { ...HALO, opacity: 0.4 },
+          { ...HALO, opacity: 0.7, drift: 0 },
+        ],
+      };
+      const { container, rerender } = render(<AmbientBackground />);
+      const [pulsing, still] = container.querySelectorAll<HTMLElement>(".halo");
+
+      expect(pulsing.style.getPropertyValue("--halo-base-opacity")).toBe("0.8");
+      expect(still.style.opacity).toBe("1");
+
+      texture = { ...texture, intensity: 0 };
+      rerender(<AmbientBackground />);
+      expect(pulsing.style.getPropertyValue("--halo-base-opacity")).toBe("0");
+      expect(still.style.opacity).toBe("0");
     });
 
     it("paints grain in the theme's own color, masked by the noise", () => {
@@ -149,7 +323,9 @@ describe("AmbientBackground", () => {
       const { container } = render(<AmbientBackground />);
 
       const layer = container.querySelector<HTMLElement>(".texture-image");
-      expect(layer?.style.backgroundImage).toBe('url("data:image/png;base64,AAAA")');
+      expect(layer?.style.backgroundImage).toBe(
+        'url("data:image/png;base64,AAAA")',
+      );
       expect(layer?.style.backgroundSize).toBe("320px");
       expect(layer?.style.backgroundRepeat).toBe("repeat");
     });
