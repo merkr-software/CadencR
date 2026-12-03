@@ -39,7 +39,7 @@ export type {
   ThemeGrain,
   ThemeHalo,
   ThemeImageFit,
-  /** How a halo moves: `still`, `circular`, `lava`, or `glow`. */
+  /** How the texture's halos move: `still`, `circular`, `lava`, or `glow`. */
   ThemeMotion,
   /** How the active pane tab is drawn: `underline` or `segmented`. */
   ThemeTabs,
@@ -59,6 +59,10 @@ export interface ThemeTexture {
   image: ThemeImage | null;
   grain: ThemeGrain | null;
   veil: boolean;
+  /** Motion shared by all animated halos. */
+  motion: ThemeMotion;
+  /** Shared animation duration in seconds. `null` reads the legacy halo durations. */
+  drift: number | null;
   /** Multiplier applied to every halo's opacity at render time. */
   intensity: number;
 }
@@ -77,6 +81,8 @@ export const NO_TEXTURE: ThemeTexture = {
   image: null,
   grain: null,
   veil: false,
+  motion: "circular",
+  drift: null,
   intensity: 1.0,
 };
 

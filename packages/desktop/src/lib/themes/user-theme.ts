@@ -87,6 +87,8 @@ function toThemeChrome(chrome: ApiThemeChrome | undefined): ThemeChrome {
       image: texture?.image ?? null,
       grain: texture?.grain ?? null,
       veil: texture?.veil ?? false,
+      motion: texture?.motion ?? PLAIN_CHROME.texture.motion,
+      drift: texture?.drift ?? null,
       intensity: texture?.intensity ?? 1.0,
     },
   };

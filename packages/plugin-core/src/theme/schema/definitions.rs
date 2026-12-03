@@ -58,6 +58,20 @@ fn texture() -> Value {
                      each one is a full-screen layer the compositor repaints.",
                 ),
             },
+            "motion": {
+                "enum": names(ThemeMotion::ALL),
+                "default": "circular",
+                "description": "Animation mode shared by all halos. `still` holds them \
+                                in place; `circular` drifts them slowly; `lava` morphs \
+                                them organically; `glow` pulses their opacity.",
+            },
+            "drift": {
+                "type": ["number", "null"],
+                "minimum": HALO_DRIFT.0,
+                "maximum": HALO_DRIFT.1,
+                "description": "Duration in seconds shared by all halos. Zero keeps them \
+                                still. If omitted, older themes keep their per-halo durations.",
+            },
             "image": {
                 "oneOf": [{ "$ref": "#/$defs/image" }, { "type": "null" }],
             },
@@ -98,14 +112,13 @@ fn halo() -> Value {
             "blur": number(HALO_BLUR, "Blur radius, in px. Large is the point — \
                                        a halo should read as a field, not a circle."),
             "opacity": number(OPACITY, "0–1."),
-            "drift": number(HALO_DRIFT, "Seconds for one drift cycle. Ignored when \
-                                         `motion` is `still`."),
-            "motion": {
-                "enum": names(ThemeMotion::ALL),
-                "default": "circular",
-                "description": "How the halo moves. `still` holds it in place; \
-                                `circular` drifts it slowly; `lava` morphs it \
-                                organically; `glow` pulses its opacity.",
+            "drift": {
+                "type": ["number", "null"],
+                "minimum": HALO_DRIFT.0,
+                "maximum": HALO_DRIFT.1,
+                "deprecated": true,
+                "description": "Legacy per-halo duration, used only when \
+                                `chrome.texture.drift` is omitted.",
             },
         },
         "additionalProperties": false,

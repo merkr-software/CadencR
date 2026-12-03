@@ -1682,19 +1682,6 @@ export interface ThemeGrain {
 }
 
 /**
- * How a halo moves. `drift` sets the cycle duration for the animated motions;
- * `still` ignores it.
- */
-export type ThemeMotion = (typeof ThemeMotion)[keyof typeof ThemeMotion];
-
-export const ThemeMotion = {
-  still: "still",
-  circular: "circular",
-  lava: "lava",
-  glow: "glow",
-} as const;
-
-/**
  * One drifting, heavily-blurred field of color.
  *
  * Position is the halo's *center*, as a percentage of the viewport, so a
@@ -1704,10 +1691,12 @@ export interface ThemeHalo {
   /** Gaussian blur radius, in px. */
   blur: number;
   color: string;
-  /** Seconds for one drift cycle. Ignored when `motion` is `still`. */
-  drift?: number;
-  /** How the halo moves. Defaults to `circular`. */
-  motion?: ThemeMotion;
+  /**
+   * Legacy per-halo duration in seconds, used only when the texture omits
+   * its shared duration. New themes set `chrome.texture.drift` instead.
+   * @nullable
+   */
+  drift?: number | null;
   opacity: number;
   /** Diameter, in `vw`. */
   size: number;
@@ -1741,6 +1730,19 @@ export interface ThemeImage {
   scale: number;
 }
 
+/**
+ * How the texture's halos move. The texture's `drift` sets the duration;
+ * `still` ignores it.
+ */
+export type ThemeMotion = (typeof ThemeMotion)[keyof typeof ThemeMotion];
+
+export const ThemeMotion = {
+  still: "still",
+  circular: "circular",
+  lava: "lava",
+  glow: "glow",
+} as const;
+
 export type ThemeTextureGrain = null | ThemeGrain;
 
 export type ThemeTextureImage = null | ThemeImage;
@@ -1758,6 +1760,12 @@ export interface ThemeTexture {
    * @nullable
    */
   base?: string | null;
+  /**
+   * Duration in seconds shared by all halos. Zero holds them still.
+   * If omitted, each halo uses its legacy duration or stays still.
+   * @nullable
+   */
+  drift?: number | null;
   grain?: ThemeTextureGrain;
   halos?: ThemeHalo[];
   image?: ThemeTextureImage;
@@ -1767,6 +1775,7 @@ export interface ThemeTexture {
    * at render time).
    */
   intensity?: number;
+  motion?: ThemeMotion;
   /**
    * Wash the finished field with the page background, so surfaces above it
    * keep their contrast. This is what keeps a lively texture legible.

@@ -133,7 +133,16 @@ the app — which is the right answer for most themes.
 "chrome": {
   "chassis": "rail",
   "tabs": "segmented",
-  "texture": { "base": "#131416", "halos": [], "image": null, "grain": null, "veil": false, "intensity": 1.0 }
+  "texture": {
+    "base": "#131416",
+    "halos": [],
+    "motion": "circular",
+    "drift": 12,
+    "image": null,
+    "grain": null,
+    "veil": false,
+    "intensity": 1.0
+  }
 }
 ```
 
@@ -168,8 +177,15 @@ full-screen layer the compositor repaints, which is why the cap is low.
 | `y` | `-200 … 200` | Center, as a percentage of viewport height. |
 | `blur` | `0 … 400` | Blur radius in px. Large is the point — a halo should read as a field, not a circle. |
 | `opacity` | `0 … 1` | |
-| `drift` | `0 … 600` | Seconds for one motion cycle. Ignored when `motion` is `still`. |
-| `motion` | `still`, `circular`, `lava`, `glow` | How the halo moves. `still` holds it in place; `circular` drifts it slowly (default); `lava` morphs it organically; `glow` pulses its opacity. |
+
+**`motion`** — animation mode shared by all halos. `still` holds them in place,
+`circular` drifts them slowly (default), `lava` morphs them organically, and
+`glow` pulses their opacity.
+
+**`drift`** — `0 … 600` seconds. Sets the animation duration for every halo.
+A smaller value makes the motion faster. `0` keeps all halos still, and
+the `still` mode ignores the duration. Omit `drift` for a static texture
+or to keep the durations of an older theme.
 
 **`image`** — a file from this folder. Drop it in beside `theme.json` and name
 it; Cadencr reads and inlines it, so it travels with the theme.

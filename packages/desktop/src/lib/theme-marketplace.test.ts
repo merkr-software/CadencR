@@ -105,6 +105,58 @@ describe("theme label Rust parity", () => {
   });
 });
 
+describe("managed theme texture", () => {
+  const halo = { color: "#fff", size: 64, x: 18, y: 32, blur: 64, opacity: 0.5 };
+  const withTexture = (texture: unknown) => ({
+    ...entry,
+    theme: { ...theme, theme: { ...theme.theme, chrome: { texture } } },
+  });
+
+  it.each(["still", "circular", "lava", "glow"])(
+    "preserves %s motion for the texture",
+    (motion) => {
+      const texture = { halos: [halo, halo], motion, drift: 8, intensity: 2 };
+      expect(
+        managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture,
+      ).toEqual(texture);
+    },
+  );
+
+  it.each([0, 600])("preserves a shared drift of %s seconds", (drift) => {
+    const texture = { halos: [halo], drift };
+    expect(
+      managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture,
+    ).toEqual(texture);
+  });
+
+  it("accepts null drift as an unspecified duration", () => {
+    const texture = { halos: [{ ...halo, drift: null }], drift: null };
+    expect(
+      managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture,
+    ).toEqual(texture);
+  });
+
+  it("preserves legacy per-halo drift when the texture omits it", () => {
+    const texture = { halos: [{ ...halo, drift: 8 }, halo] };
+    expect(
+      managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture,
+    ).toEqual(texture);
+  });
+
+  it.each([
+    { motion: "bounce" },
+    { intensity: -0.1 },
+    { intensity: 2.1 },
+    { drift: -0.1 },
+    { drift: 600.1 },
+    { drift: "8" },
+    { halos: [{ ...halo, drift: 600.1 }] },
+    { halos: [{ ...halo, motion: "glow" }] },
+  ])("rejects a texture with invalid halo settings: %j", (texture) => {
+    expect(managedThemeEntrySchema.safeParse(withTexture(texture)).success).toBe(false);
+  });
+});
+
 afterEach(async () => {
   await uiI18n.changeLanguage("en");
   uiI18n.removeResourceBundle("fr", "ui");

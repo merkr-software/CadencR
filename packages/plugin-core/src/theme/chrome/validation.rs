@@ -28,6 +28,9 @@ pub fn validate(chrome: &ThemeChrome) -> Vec<ThemeIssue> {
     if let Some(base) = &texture.base {
         check_color("chrome.texture.base", base, &mut issues);
     }
+    if let Some(drift) = texture.drift {
+        check_range("chrome.texture.drift", drift, HALO_DRIFT, &mut issues);
+    }
     if texture.halos.len() > MAX_HALOS {
         issues.push(ThemeIssue::new(
             "chrome.texture.halos",
@@ -84,7 +87,9 @@ fn validate_halo(index: usize, halo: &ThemeHalo, issues: &mut Vec<ThemeIssue>) {
     check_range(&at("y"), halo.y, HALO_OFFSET, issues);
     check_range(&at("blur"), halo.blur, HALO_BLUR, issues);
     check_range(&at("opacity"), halo.opacity, OPACITY, issues);
-    check_range(&at("drift"), halo.drift, HALO_DRIFT, issues);
+    if let Some(drift) = halo.drift {
+        check_range(&at("drift"), drift, HALO_DRIFT, issues);
+    }
 }
 
 /// An asset is a plain file name in the theme's own folder. Anything that could
@@ -164,8 +169,7 @@ mod tests {
             y: 32.0,
             blur: 80.0,
             opacity: 0.5,
-            drift: 28.0,
-            motion: ThemeMotion::Circular,
+            drift: Some(28.0),
         }
     }
 
@@ -183,6 +187,71 @@ mod tests {
     }
 
     #[test]
+    fn motion_is_shared_by_the_texture_and_defaults_to_circular() {
+        let halo = halo();
+        let mut json = serde_json::json!({ "texture": { "halos": [&halo, &halo] } });
+        let chrome: ThemeChrome = serde_json::from_value(json.clone()).expect("legacy texture");
+        assert_eq!(chrome.texture.motion, ThemeMotion::Circular);
+        assert_eq!(chrome.texture.halos, vec![halo.clone(), halo]);
+
+        for &motion in ThemeMotion::ALL {
+            json["texture"]["motion"] = serde_json::json!(motion);
+            let chrome: ThemeChrome = serde_json::from_value(json.clone()).expect("texture motion");
+            assert_eq!(chrome.texture.motion, motion);
+        }
+
+        json["texture"]["halos"][0]["motion"] = serde_json::json!("still");
+        let error = serde_json::from_value::<ThemeChrome>(json).expect_err("misplaced motion");
+        assert!(error.to_string().contains("unknown field `motion`"));
+    }
+
+    #[test]
+    fn texture_drift_is_optional_and_keeps_an_explicit_zero() {
+        let mut json = serde_json::json!({
+            "texture": { "halos": [halo(), ThemeHalo { drift: None, ..halo() }] }
+        });
+        let legacy: ThemeChrome = serde_json::from_value(json.clone()).expect("legacy texture");
+        assert_eq!(legacy.texture.drift, None);
+        assert_eq!(legacy.texture.halos[0].drift, Some(28.0));
+        let serialized = serde_json::to_value(&legacy.texture).expect("serializes");
+        assert!(serialized.get("drift").is_none());
+        assert!(serialized["halos"][1].get("drift").is_none());
+
+        json["texture"]["drift"] = serde_json::Value::Null;
+        let unspecified: ThemeChrome = serde_json::from_value(json.clone()).expect("null duration");
+        assert_eq!(unspecified, legacy);
+
+        json["texture"]["drift"] = serde_json::json!(0);
+        let still: ThemeChrome = serde_json::from_value(json).expect("zero duration");
+        assert_eq!(still.texture.drift, Some(0.0));
+        let serialized = serde_json::to_value(&still.texture).expect("serializes");
+        assert_eq!(serialized["drift"].as_f64(), Some(0.0));
+        assert!(validate(&still).is_empty());
+    }
+
+    #[test]
+    fn validates_shared_and_legacy_duration_ranges() {
+        let mut chrome = ThemeChrome::default();
+        chrome.texture.drift = Some(HALO_DRIFT.1);
+        chrome.texture.halos.push(halo());
+        assert!(validate(&chrome).is_empty());
+
+        chrome.texture.drift = Some(HALO_DRIFT.1 + 1.0);
+        chrome.texture.halos[0].drift = Some(-1.0);
+        let issues = validate(&chrome);
+        assert_eq!(
+            issues
+                .iter()
+                .map(|issue| issue.token.as_deref())
+                .collect::<Vec<_>>(),
+            [
+                Some("chrome.texture.drift"),
+                Some("chrome.texture.halos[0].drift")
+            ]
+        );
+    }
+
+    #[test]
     fn accepts_a_full_texture() {
         let chrome = ThemeChrome {
             chassis: ThemeChassis::Rail,
@@ -190,6 +259,8 @@ mod tests {
             texture: ThemeTexture {
                 base: Some("oklch(0.165 0.018 262)".into()),
                 halos: vec![halo(), halo()],
+                motion: ThemeMotion::Lava,
+                drift: Some(12.0),
                 image: Some(ThemeImage {
                     asset: "paper.png".into(),
                     opacity: 0.2,

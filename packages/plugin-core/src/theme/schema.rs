@@ -190,7 +190,7 @@ fn xterm() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::chrome::{ThemeChrome, ThemeGrain, ThemeHalo, ThemeImage, ThemeMotion};
+    use crate::theme::chrome::{ThemeChrome, ThemeGrain, ThemeHalo, ThemeImage, ThemeTexture};
     use crate::theme::test_support::valid_document;
     use regex_lite::Regex;
 
@@ -240,7 +240,10 @@ mod tests {
         );
         assert_eq!(
             properties(&schema, "/$defs/texture"),
-            keys_of(&ThemeChrome::default().texture)
+            keys_of(&ThemeTexture {
+                drift: Some(12.0),
+                ..Default::default()
+            })
         );
         assert_eq!(properties(&schema, "/$defs/halo"), keys_of(&halo_value()));
         assert_eq!(properties(&schema, "/$defs/grain"), keys_of(&grain_value()));
@@ -299,6 +302,7 @@ mod tests {
         for (pointer, values) in [
             ("/$defs/chrome/properties/chassis", names(ThemeChassis::ALL)),
             ("/$defs/chrome/properties/tabs", names(ThemeTabs::ALL)),
+            ("/$defs/texture/properties/motion", names(ThemeMotion::ALL)),
             ("/$defs/grain/properties/blend", names(ThemeBlend::ALL)),
             ("/$defs/image/properties/fit", names(ThemeImageFit::ALL)),
         ] {
@@ -350,6 +354,15 @@ mod tests {
         let blur = &schema["$defs"]["halo"]["properties"]["blur"];
         assert_eq!(blur["minimum"], json!(HALO_BLUR.0));
         assert_eq!(blur["maximum"], json!(HALO_BLUR.1));
+        for parent in ["texture", "halo"] {
+            let drift = &schema["$defs"][parent]["properties"]["drift"];
+            assert_eq!(drift["minimum"], json!(HALO_DRIFT.0));
+            assert_eq!(drift["maximum"], json!(HALO_DRIFT.1));
+        }
+        assert_eq!(
+            schema["$defs"]["halo"]["properties"]["drift"]["deprecated"],
+            json!(true)
+        );
         assert_eq!(
             schema["$defs"]["texture"]["properties"]["halos"]["maxItems"],
             json!(MAX_HALOS)
@@ -371,8 +384,7 @@ mod tests {
             y: 32.0,
             blur: 80.0,
             opacity: 0.5,
-            drift: 28.0,
-            motion: ThemeMotion::Circular,
+            drift: Some(28.0),
         }
     }
 

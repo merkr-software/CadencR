@@ -113,7 +113,7 @@ impl ThemeImageFit {
     pub const ALL: &'static [Self] = &[Self::Tile, Self::Cover, Self::Contain];
 }
 
-/// How a halo moves. `drift` sets the cycle duration for the animated motions;
+/// How the texture's halos move. The texture's `drift` sets the duration;
 /// `still` ignores it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -151,12 +151,10 @@ pub struct ThemeHalo {
     /// Gaussian blur radius, in px.
     pub blur: f32,
     pub opacity: f32,
-    /// Seconds for one drift cycle. Ignored when `motion` is `still`.
-    #[serde(default)]
-    pub drift: f32,
-    /// How the halo moves. Defaults to `circular`.
-    #[serde(default)]
-    pub motion: ThemeMotion,
+    /// Legacy per-halo duration in seconds, used only when the texture omits
+    /// its shared duration. New themes set `chrome.texture.drift` instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drift: Option<f32>,
 }
 
 /// Fine noise laid over the field. The speckle itself is generated; a theme
@@ -195,6 +193,12 @@ pub struct ThemeTexture {
     /// Flat color behind every layer. `None` leaves the page background alone.
     pub base: Option<String>,
     pub halos: Vec<ThemeHalo>,
+    /// Animation mode shared by every halo. Defaults to `circular`.
+    pub motion: ThemeMotion,
+    /// Duration in seconds shared by all halos. Zero holds them still.
+    /// If omitted, each halo uses its legacy duration or stays still.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drift: Option<f32>,
     pub image: Option<ThemeImage>,
     pub grain: Option<ThemeGrain>,
     /// Wash the finished field with the page background, so surfaces above it
@@ -211,6 +215,8 @@ impl Default for ThemeTexture {
         Self {
             base: None,
             halos: Vec::new(),
+            motion: ThemeMotion::default(),
+            drift: None,
             image: None,
             grain: None,
             veil: false,
@@ -234,6 +240,3 @@ pub const MAX_HALOS: usize = 8;
 pub const MAX_ASSET_NAME_LEN: usize = 64;
 /// Extensions that a browser will actually paint as a `background-image`.
 pub const ASSET_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "svg", "avif"];
-
-/// Global halo intensity multiplier: 0–200%.
-pub const INTENSITY: (f32, f32) = (0.0, 2.0);
