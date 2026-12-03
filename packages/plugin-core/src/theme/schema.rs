@@ -24,9 +24,9 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 
 use super::chrome::{
-    Range, ThemeBlend, ThemeChassis, ThemeImageFit, ThemeTabs, ASSET_EXTENSIONS, GRAIN_SCALE,
-    HALO_BLUR, HALO_DRIFT, HALO_OFFSET, HALO_SIZE, IMAGE_SCALE, MAX_ASSET_NAME_LEN, MAX_HALOS,
-    OPACITY,
+    Range, ThemeBlend, ThemeChassis, ThemeImageFit, ThemeMotion, ThemeTabs, ASSET_EXTENSIONS,
+    GRAIN_SCALE, HALO_BLUR, HALO_DRIFT, HALO_OFFSET, HALO_SIZE, IMAGE_SCALE, INTENSITY,
+    MAX_ASSET_NAME_LEN, MAX_HALOS, OPACITY,
 };
 use super::tokens::{OPTIONAL_TOKENS, REQUIRED_TOKENS};
 use super::validate::MAX_LABEL_LEN;
@@ -190,7 +190,7 @@ fn xterm() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::chrome::{ThemeChrome, ThemeGrain, ThemeHalo, ThemeImage};
+    use crate::theme::chrome::{ThemeChrome, ThemeGrain, ThemeHalo, ThemeImage, ThemeMotion};
     use crate::theme::test_support::valid_document;
     use regex_lite::Regex;
 
@@ -372,6 +372,7 @@ mod tests {
             blur: 80.0,
             opacity: 0.5,
             drift: 28.0,
+            motion: ThemeMotion::Circular,
         }
     }
 

@@ -29,6 +29,7 @@ import type {
   ThemeHalo,
   ThemeImage,
   ThemeImageFit,
+  ThemeMotion,
   ThemeTabs,
 } from "@/api/generated";
 
@@ -38,6 +39,8 @@ export type {
   ThemeGrain,
   ThemeHalo,
   ThemeImageFit,
+  /** How a halo moves: `still`, `circular`, `lava`, or `glow`. */
+  ThemeMotion,
   /** How the active pane tab is drawn: `underline` or `segmented`. */
   ThemeTabs,
   /** An image from the theme's own folder, laid over the field. */
@@ -56,6 +59,8 @@ export interface ThemeTexture {
   image: ThemeImage | null;
   grain: ThemeGrain | null;
   veil: boolean;
+  /** Multiplier applied to every halo's opacity at render time. */
+  intensity: number;
 }
 
 /** The shape of a theme, as opposed to its palette. */
@@ -72,6 +77,7 @@ export const NO_TEXTURE: ThemeTexture = {
   image: null,
   grain: null,
   veil: false,
+  intensity: 1.0,
 };
 
 /**

@@ -133,7 +133,7 @@ the app — which is the right answer for most themes.
 "chrome": {
   "chassis": "rail",
   "tabs": "segmented",
-  "texture": { "base": "#131416", "halos": [], "image": null, "grain": null, "veil": false }
+  "texture": { "base": "#131416", "halos": [], "image": null, "grain": null, "veil": false, "intensity": 1.0 }
 }
 ```
 
@@ -168,7 +168,8 @@ full-screen layer the compositor repaints, which is why the cap is low.
 | `y` | `-200 … 200` | Center, as a percentage of viewport height. |
 | `blur` | `0 … 400` | Blur radius in px. Large is the point — a halo should read as a field, not a circle. |
 | `opacity` | `0 … 1` | |
-| `drift` | `0 … 600` | Seconds for one drift cycle. `0` holds it still. |
+| `drift` | `0 … 600` | Seconds for one motion cycle. Ignored when `motion` is `still`. |
+| `motion` | `still`, `circular`, `lava`, `glow` | How the halo moves. `still` holds it in place; `circular` drifts it slowly (default); `lava` morphs it organically; `glow` pulses its opacity. |
 
 **`image`** — a file from this folder. Drop it in beside `theme.json` and name
 it; Cadencr reads and inlines it, so it travels with the theme.
@@ -193,6 +194,10 @@ color and strength, so it tints with the palette instead of being baked in.
 
 **`veil`** — `true` washes the finished field back down with `--background` so
 the UI above it stays legible. Worth turning on for anything lively.
+
+**`intensity`** — `0 … 2`, default `1.0`. Multiplier applied to every halo's
+opacity at render time. `0` hides all halos; `2` doubles them (capped at 1.0
+per halo).
 
 `blend` is one of `normal`, `multiply`, `screen`, `overlay`, `soft-light`,
 `hard-light`, `difference`, `luminosity`.

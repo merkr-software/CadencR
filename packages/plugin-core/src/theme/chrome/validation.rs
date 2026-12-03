@@ -18,6 +18,8 @@ pub const HALO_DRIFT: Range = (0.0, 600.0);
 pub const OPACITY: Range = (0.0, 1.0);
 pub const GRAIN_SCALE: Range = (4.0, 2048.0);
 pub const IMAGE_SCALE: Range = (4.0, 4096.0);
+/// Global halo intensity multiplier: 0–200%.
+pub const INTENSITY: Range = (0.0, 2.0);
 
 pub fn validate(chrome: &ThemeChrome) -> Vec<ThemeIssue> {
     let texture = &chrome.texture;
@@ -65,6 +67,12 @@ pub fn validate(chrome: &ThemeChrome) -> Vec<ThemeIssue> {
             &mut issues,
         );
     }
+    check_range(
+        "chrome.texture.intensity",
+        texture.intensity,
+        INTENSITY,
+        &mut issues,
+    );
     issues
 }
 
@@ -157,6 +165,7 @@ mod tests {
             blur: 80.0,
             opacity: 0.5,
             drift: 28.0,
+            motion: ThemeMotion::Circular,
         }
     }
 
@@ -195,6 +204,7 @@ mod tests {
                     scale: 180.0,
                 }),
                 veil: true,
+                intensity: 1.0,
             },
         };
         assert_eq!(messages(&chrome), Vec::<String>::new());

@@ -1682,6 +1682,19 @@ export interface ThemeGrain {
 }
 
 /**
+ * How a halo moves. `drift` sets the cycle duration for the animated motions;
+ * `still` ignores it.
+ */
+export type ThemeMotion = (typeof ThemeMotion)[keyof typeof ThemeMotion];
+
+export const ThemeMotion = {
+  still: "still",
+  circular: "circular",
+  lava: "lava",
+  glow: "glow",
+} as const;
+
+/**
  * One drifting, heavily-blurred field of color.
  *
  * Position is the halo's *center*, as a percentage of the viewport, so a
@@ -1691,8 +1704,10 @@ export interface ThemeHalo {
   /** Gaussian blur radius, in px. */
   blur: number;
   color: string;
-  /** Seconds for one drift cycle. `0` holds the halo still. */
-  drift: number;
+  /** Seconds for one drift cycle. Ignored when `motion` is `still`. */
+  drift?: number;
+  /** How the halo moves. Defaults to `circular`. */
+  motion?: ThemeMotion;
   opacity: number;
   /** Diameter, in `vw`. */
   size: number;
@@ -1746,6 +1761,12 @@ export interface ThemeTexture {
   grain?: ThemeTextureGrain;
   halos?: ThemeHalo[];
   image?: ThemeTextureImage;
+  /**
+   * Multiplier applied to every halo's opacity. 1.0 keeps the authored
+   * opacity; 0.0 hides all halos; 2.0 doubles them (capped at 1.0 per halo
+   * at render time).
+   */
+  intensity?: number;
   /**
    * Wash the finished field with the page background, so surfaces above it
    * keep their contrast. This is what keeps a lively texture legible.

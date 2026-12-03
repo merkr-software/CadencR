@@ -113,6 +113,27 @@ impl ThemeImageFit {
     pub const ALL: &'static [Self] = &[Self::Tile, Self::Cover, Self::Contain];
 }
 
+/// How a halo moves. `drift` sets the cycle duration for the animated motions;
+/// `still` ignores it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThemeMotion {
+    /// No movement.
+    Still,
+    /// Slow orbital drift — the default field motion.
+    #[default]
+    Circular,
+    /// Organic blob-like morphing, like a lava lamp.
+    Lava,
+    /// Pulsing glow that breathes in and out.
+    Glow,
+}
+
+impl ThemeMotion {
+    /// See [`ThemeChassis::ALL`].
+    pub const ALL: &'static [Self] = &[Self::Still, Self::Circular, Self::Lava, Self::Glow];
+}
+
 /// One drifting, heavily-blurred field of color.
 ///
 /// Position is the halo's *center*, as a percentage of the viewport, so a
@@ -130,8 +151,12 @@ pub struct ThemeHalo {
     /// Gaussian blur radius, in px.
     pub blur: f32,
     pub opacity: f32,
-    /// Seconds for one drift cycle. `0` holds the halo still.
+    /// Seconds for one drift cycle. Ignored when `motion` is `still`.
+    #[serde(default)]
     pub drift: f32,
+    /// How the halo moves. Defaults to `circular`.
+    #[serde(default)]
+    pub motion: ThemeMotion,
 }
 
 /// Fine noise laid over the field. The speckle itself is generated; a theme
@@ -164,7 +189,7 @@ pub struct ThemeImage {
 /// the UI on top stays readable.
 ///
 /// The default is empty — no layers, nothing rendered, nothing to pay for.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct ThemeTexture {
     /// Flat color behind every layer. `None` leaves the page background alone.
@@ -175,6 +200,23 @@ pub struct ThemeTexture {
     /// Wash the finished field with the page background, so surfaces above it
     /// keep their contrast. This is what keeps a lively texture legible.
     pub veil: bool,
+    /// Multiplier applied to every halo's opacity. 1.0 keeps the authored
+    /// opacity; 0.0 hides all halos; 2.0 doubles them (capped at 1.0 per halo
+    /// at render time).
+    pub intensity: f32,
+}
+
+impl Default for ThemeTexture {
+    fn default() -> Self {
+        Self {
+            base: None,
+            halos: Vec::new(),
+            image: None,
+            grain: None,
+            veil: false,
+            intensity: 1.0,
+        }
+    }
 }
 
 /// The shape of a theme, as opposed to its palette.
@@ -192,3 +234,6 @@ pub const MAX_HALOS: usize = 8;
 pub const MAX_ASSET_NAME_LEN: usize = 64;
 /// Extensions that a browser will actually paint as a `background-image`.
 pub const ASSET_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "svg", "avif"];
+
+/// Global halo intensity multiplier: 0–200%.
+pub const INTENSITY: (f32, f32) = (0.0, 2.0);

@@ -168,7 +168,7 @@ describe("duplicating a theme", () => {
     expect(payloadFor(DRACULA_THEME).chrome).toEqual({
       chassis: "flat",
       tabs: "underline",
-      texture: { base: null, halos: [], image: null, grain: null, veil: false },
+      texture: { base: null, halos: [], image: null, grain: null, veil: false, intensity: 1.0 },
     });
   });
 
@@ -217,6 +217,7 @@ describe("duplicating a theme", () => {
           halos: [],
           grain: null,
           veil: false,
+          intensity: 1.0,
           image: { asset: "paper.png", opacity: 0.2, blend: "multiply", fit: "tile", scale: 320 },
         },
       },

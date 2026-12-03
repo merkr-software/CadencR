@@ -259,7 +259,7 @@ async fn write_file(id: &str, content: &str) -> Result<(), AppError> {
 mod tests {
     use super::*;
     use crate::domain::themes::chrome::{
-        ThemeBlend, ThemeChassis, ThemeGrain, ThemeHalo, ThemeTabs, ThemeTexture,
+        ThemeBlend, ThemeChassis, ThemeGrain, ThemeHalo, ThemeMotion, ThemeTabs, ThemeTexture,
     };
     use crate::domain::themes::test_support::{dracula_css_vars, dracula_xterm};
 
@@ -380,6 +380,7 @@ mod tests {
                     blur: 80.0,
                     opacity: 0.56,
                     drift: 28.0,
+                    motion: ThemeMotion::Circular,
                 }],
                 image: None,
                 grain: Some(ThemeGrain {
@@ -389,6 +390,7 @@ mod tests {
                     scale: 180.0,
                 }),
                 veil: true,
+                intensity: 1.0,
             },
         };
         let created = create()

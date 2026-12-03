@@ -71,6 +71,15 @@ fn texture() -> Value {
                                 background so the UI above it stays legible. \
                                 Worth turning on for anything lively.",
             },
+            "intensity": {
+                "type": "number",
+                "default": 1.0,
+                "minimum": INTENSITY.0,
+                "maximum": INTENSITY.1,
+                "description": "Multiplier applied to every halo's opacity. \
+                                1.0 keeps the authored opacity; 0.0 hides all \
+                                halos; 2.0 doubles them.",
+            },
         },
         "additionalProperties": false,
     })
@@ -79,7 +88,7 @@ fn texture() -> Value {
 fn halo() -> Value {
     json!({
         "type": "object",
-        "required": ["color", "size", "x", "y", "blur", "opacity", "drift"],
+        "required": ["color", "size", "x", "y", "blur", "opacity"],
         "properties": {
             "color": { "type": "string", "description": COLOR },
             "size": number(HALO_SIZE, "Diameter, in `vw`."),
@@ -89,8 +98,15 @@ fn halo() -> Value {
             "blur": number(HALO_BLUR, "Blur radius, in px. Large is the point — \
                                        a halo should read as a field, not a circle."),
             "opacity": number(OPACITY, "0–1."),
-            "drift": number(HALO_DRIFT, "Seconds for one drift cycle. `0` holds \
-                                         the halo still."),
+            "drift": number(HALO_DRIFT, "Seconds for one drift cycle. Ignored when \
+                                         `motion` is `still`."),
+            "motion": {
+                "enum": names(ThemeMotion::ALL),
+                "default": "circular",
+                "description": "How the halo moves. `still` holds it in place; \
+                                `circular` drifts it slowly; `lava` morphs it \
+                                organically; `glow` pulses its opacity.",
+            },
         },
         "additionalProperties": false,
     })

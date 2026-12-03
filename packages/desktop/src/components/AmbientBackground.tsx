@@ -60,7 +60,7 @@ const TextureLayers = memo(function TextureLayers({
   texture: ThemeTexture;
   assets: Record<string, string>;
 }): React.JSX.Element {
-  const { base, halos, image, grain, veil } = texture;
+  const { base, halos, image, grain, veil, intensity } = texture;
   const imageUrl = image ? assets[image.asset] : undefined;
 
   return (
@@ -71,7 +71,7 @@ const TextureLayers = memo(function TextureLayers({
         style={base === null ? undefined : { backgroundColor: base }}
       >
         {halos.map((halo, index) => (
-          <Halo key={index} halo={halo} index={index} />
+          <Halo key={index} halo={halo} index={index} intensity={intensity} />
         ))}
       </div>
 
@@ -117,9 +117,22 @@ const TextureLayers = memo(function TextureLayers({
  * back by half on each axis with margins rather than a transform — `transform`
  * belongs to the drift animation, and the two would fight.
  */
-function Halo({ halo, index }: { halo: ThemeHalo; index: number }): React.JSX.Element {
-  const style = useMemo(
-    () => ({
+function Halo({
+  halo,
+  index,
+  intensity,
+}: {
+  halo: ThemeHalo;
+  index: number;
+  intensity: number;
+}): React.JSX.Element {
+  const motion = halo.motion ?? "circular";
+  const drift = halo.drift ?? 0;
+  const effectiveOpacity = Math.min(halo.opacity * intensity, 1.0);
+  const animated = motion !== "still" && drift > 0;
+
+  const style = useMemo(() => {
+    const base: React.CSSProperties = {
       width: `${halo.size}vw`,
       height: `${halo.size}vw`,
       left: `${halo.x}%`,
@@ -130,15 +143,35 @@ function Halo({ halo, index }: { halo: ThemeHalo; index: number }): React.JSX.El
       // No `filter` at all at zero, rather than `blur(0px)`: any filter value
       // gives the element its own rasterization pass, redone on every resize.
       filter: halo.blur > 0 ? `blur(${halo.blur}px)` : undefined,
-      opacity: halo.opacity,
-      // Three drift paths, handed out in rotation: a theme with several halos
-      // gets motion that never lines up. `steps()` caps the composited frames
-      // at a few per second — see `theme-chrome.css`.
-      animationName: halo.drift > 0 ? `cadencr-drift-${(index % 3) + 1}` : undefined,
-      animationDuration: halo.drift > 0 ? `${halo.drift}s` : undefined,
-    }),
-    [halo, index],
-  );
+      opacity: effectiveOpacity,
+    };
+
+    if (!animated) return base;
+
+    if (motion === "lava") {
+      return {
+        ...base,
+        animationName: "cadencr-lava",
+        animationDuration: `${drift}s`,
+      };
+    }
+    if (motion === "glow") {
+      return {
+        ...base,
+        // Glow animates opacity via keyframes; pass the base opacity as a CSS var.
+        ["--halo-base-opacity" as string]: effectiveOpacity,
+        animationName: "cadencr-glow",
+        animationDuration: `${drift}s`,
+      };
+    }
+    // circular (default): three drift paths, handed out in rotation.
+    return {
+      ...base,
+      animationName: `cadencr-drift-${(index % 3) + 1}`,
+      animationDuration: `${drift}s`,
+    };
+  }, [halo, index, motion, drift, effectiveOpacity, animated]);
+
   return <div className="halo" style={style} />;
 }
 
