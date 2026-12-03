@@ -69,7 +69,6 @@ function FeatureLabelCommand({
         value={value}
         disabled={isSaving}
         aria-label={t("sidebar.labelEditor.label", "Feature label")}
-        autoFocus
         data-ignore-feature-row-keydown
         placeholder={
           isSaving
@@ -238,6 +237,8 @@ export function FeatureLabelEditor({
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
         onEscapeKeyDown={onCancel}
+        // Radix skips this when the input already has the focus, so the input
+        // must not set `autoFocus`: its text would stay unselected.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           focusInput();
