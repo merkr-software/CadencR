@@ -1,6 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { describe, expect, it } from "vitest";
 import type { AgentActivityDigestEntry } from "@/api/generated";
+import { NOTCH_TITLE_MAX_CHARS, notchSnapshotSchema } from "@/shared/notch";
 import {
   aggregateFeatureStatuses,
   composeNotchSnapshot,
@@ -165,5 +166,25 @@ describe("composeNotchSnapshot", () => {
   it("drops digest entries the island no longer tracks", () => {
     const snapshot = composeNotchSnapshot(input({ digest: [digest(42)] }));
     expect(snapshot.agents).toEqual([]);
+  });
+
+  it("clamps over-long digest titles and project names to the wire schema limits", () => {
+    const snapshot = composeNotchSnapshot(
+      input({
+        live: new Map([[1, running]]),
+        digest: [
+          digest(1, {
+            feature_title: `Fix ${"x".repeat(300)}`,
+            project_name: `proj${"y".repeat(300)}`,
+          }),
+        ],
+      }),
+    );
+    // The main process parses every pushed snapshot with this schema.
+    expect(() => notchSnapshotSchema.parse(snapshot)).not.toThrow();
+    const agent = snapshot.agents[0];
+    expect(agent?.title).toHaveLength(NOTCH_TITLE_MAX_CHARS);
+    expect(agent?.title?.endsWith("…")).toBe(true);
+    expect(agent?.projectName).toHaveLength(200);
   });
 });

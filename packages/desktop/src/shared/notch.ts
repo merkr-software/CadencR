@@ -11,8 +11,11 @@
 import { z } from "zod";
 import { matchSystemLocale } from "../lib/i18n/languages";
 
+/** Display strings are capped on the wire; the database does not cap them. */
+export const NOTCH_TITLE_MAX_CHARS = 200;
+export const NOTCH_PROJECT_NAME_MAX_CHARS = 200;
 /** A missing title uses the receiving renderer's interface language. */
-const title = z.string().min(1).max(200).nullable();
+const title = z.string().min(1).max(NOTCH_TITLE_MAX_CHARS).nullable();
 const text = z.string().max(600);
 const id = z.number().int().positive();
 const epochMs = z.number().int().nonnegative();
@@ -40,7 +43,7 @@ export const notchAgentSchema = z.object({
   featureId: id,
   projectId: id,
   title,
-  projectName: z.string().max(200),
+  projectName: z.string().max(NOTCH_PROJECT_NAME_MAX_CHARS),
   status: z.enum(["running", "question", "done"]),
   /** Only set while `status === "question"`. */
   pendingKind: z.enum(["permission", "question"]).nullable(),
