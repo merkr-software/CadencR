@@ -1,5 +1,6 @@
 import {
   diagnosticRecordsSchema,
+  diagnosticRecordsForExport,
   retainDiagnosticRecord,
   rendererErrorSchema,
   type DiagnosticContext,
@@ -33,7 +34,12 @@ export async function exportBrowserDiagnostics(
   current: DiagnosticContext,
 ): Promise<{ canceled: boolean }> {
   const report = JSON.stringify(
-    { schemaVersion: 1, exportedAt: new Date().toISOString(), current, reports: readRecords() },
+    {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      current,
+      reports: diagnosticRecordsForExport(readRecords()),
+    },
     null,
     2,
   );

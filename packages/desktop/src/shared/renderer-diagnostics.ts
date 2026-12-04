@@ -116,6 +116,15 @@ export function isResizeObserverNoise(
   return error.source === "error" && resizeObserverNoiseMessages.has(error.message);
 }
 
+/** Omit locationless browser notifications from shared reports, keeping local evidence intact. */
+export function diagnosticRecordsForExport(records: DiagnosticRecord[]): DiagnosticRecord[] {
+  return records.filter(
+    ({ error }) =>
+      !isResizeObserverNoise(error) ||
+      Boolean(error.stack || error.componentStack || error.line || error.column),
+  );
+}
+
 export function retainDiagnosticRecord(
   records: DiagnosticRecord[],
   record: DiagnosticRecord,

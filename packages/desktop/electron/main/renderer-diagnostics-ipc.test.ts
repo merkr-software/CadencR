@@ -117,3 +117,32 @@ it("preserves corrupt history while still recording the crash in the independent
     "new crash",
   );
 });
+
+it("omits legacy locationless ResizeObserver notifications from export without changing either local log", async () => {
+  invoke("app:renderer-error", {
+    source: "react-boundary",
+    message: "real crash",
+    diagnostics: context,
+  });
+  invoke("app:renderer-error", { source: "error", message: "ResizeObserver loop limit exceeded." });
+  const history = path.join(state.directory, "renderer-diagnostics.json");
+  const textLog = path.join(state.directory, "renderer-errors.log");
+  const records = JSON.parse(readFileSync(history, "utf8"));
+  // Reopen a history with the reporter's shape: one crash and nine older notices.
+  writeFileSync(
+    history,
+    JSON.stringify([records[0], ...Array.from({ length: 9 }, () => records[1])]),
+  );
+  const stored = readFileSync(history, "utf8");
+  const raw = readFileSync(textLog, "utf8");
+  registerRendererDiagnosticsIpc(() => window, trusted);
+  const target = path.join(state.directory, "export-filtered.json");
+  state.save.mockResolvedValue({ canceled: false, filePath: target });
+  await invoke("app:export-renderer-diagnostics", context);
+  const exported = JSON.parse(readFileSync(target, "utf8"));
+  expect(exported.reports).toEqual([records[0]]);
+  expect(exported.current).toEqual(context);
+  expect(readFileSync(history, "utf8")).toBe(stored);
+  expect(readFileSync(textLog, "utf8")).toBe(raw);
+  expect(raw).toContain("ResizeObserver loop limit exceeded.");
+});

@@ -50,6 +50,14 @@ opt-in Sentry diagnostics. Other errors and unhandled rejections
 keep their priority; capture and console/text logging are unchanged. This policy
 does not establish any causal link with React #185 or demonstrate its resolution.
 
+Exports omit these exact notifications when they have no JavaScript stack,
+component stack, line or column. This also applies to previously retained history;
+a history containing only these notifications exports an empty `reports` array.
+Errors with a stack or location, other messages and other error sources remain in
+the export unchanged. Exporting does not modify retained history, raw text logs
+or the existing Sentry policy. Filtering an export does not identify or fix the
+layout activity that produced a notification.
+
 React root hooks report `react-boundary`, `react-uncaught` and `react-recoverable`.
 Root and boundary notifications for the same error object in one commit are
 consolidated before persistence, retaining the fuller component stack. Suppressed

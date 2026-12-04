@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   createDiagnosticGate,
   diagnosticContextSchema,
+  diagnosticRecordsForExport,
   rendererErrorSchema,
   type DiagnosticRecord,
 } from "../../src/shared/renderer-diagnostics";
@@ -70,7 +71,7 @@ export function registerRendererDiagnosticsIpc(
   ipcMain.handle("app:export-renderer-diagnostics", async (event, rawContext: unknown) => {
     assertTrusted(event);
     const current = diagnosticContextSchema.parse(rawContext);
-    const reports = readDiagnosticRecords(historyPath());
+    const reports = diagnosticRecordsForExport(readDiagnosticRecords(historyPath()));
     const window = getMainWindow();
     if (!window)
       throw new Error(
