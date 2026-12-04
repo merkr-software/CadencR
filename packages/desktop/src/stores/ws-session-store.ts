@@ -79,6 +79,7 @@ function forceReconnectSession(ctx: StoreAccessors, sessionId: string): void {
       updateSession(get(), sessionId, {
         isConnected: false,
         isConnecting: false,
+        runtimeConfigReady: false,
         initRequestId: initRequestIdAfterDrop(session, resources.outboundQueue),
       }),
     );

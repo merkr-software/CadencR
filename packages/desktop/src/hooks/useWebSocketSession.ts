@@ -99,6 +99,7 @@ export interface UseWebSocketSessionReturn {
   };
   runtimeOverridesPending: boolean;
   runtimeSessionId: string;
+  runtimeConfigReady: boolean;
   sessionConfig: RuntimeSessionConfigSnapshot | null;
   sessionConfigLoading: boolean;
   sessionConfigSupported: boolean | null;
@@ -297,6 +298,7 @@ function useSessionSnapshot(
       runtimeOverrides: session?.runtimeOverrides,
       runtimeOverridesPending: session?.runtimeOverridesPending ?? false,
       runtimeSessionId: session?.runtimeSessionId ?? "",
+      runtimeConfigReady: session?.runtimeConfigReady ?? false,
       sessionConfig: session?.sessionConfig ?? null,
       sessionConfigLoading: session?.sessionConfigLoading ?? false,
       sessionConfigSupported: session?.sessionConfigSupported ?? null,

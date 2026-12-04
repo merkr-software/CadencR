@@ -25,6 +25,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { restrictPermissionModesToSession } from "@/lib/host-rendered-config-options";
 import { useResolvedModelContext } from "@/contexts/ResolvedModelContext";
 import { useWebSocketSession } from "@/hooks/useWebSocketSession";
+import { useSessionConfigLoader } from "@/hooks/useSessionConfigLoader";
 import { useEnabledOptInModes } from "@/hooks/useEnabledOptInModes";
 import {
   DEFAULT_WORKTREE_MODE_KEY,
@@ -324,22 +325,7 @@ export function useSessionControls(
     supportsProfiles ? claudeProfile.catalogProfile : undefined,
     resolvedProviderId,
   );
-  useEffect(() => {
-    if (
-      ws.runtimeSessionId &&
-      ws.sessionConfigSupported === null &&
-      !ws.sessionConfigLoading &&
-      !ws.sessionConfigError
-    ) {
-      void ws.requestSessionConfig();
-    }
-  }, [
-    ws.requestSessionConfig,
-    ws.runtimeSessionId,
-    ws.sessionConfigError,
-    ws.sessionConfigLoading,
-    ws.sessionConfigSupported,
-  ]);
+  useSessionConfigLoader(ws);
   const access = useAccessControls(ws, runtime.activeProviderId);
   const handlePermissionModeToggle = usePermissionModeToggle(
     sessionId,

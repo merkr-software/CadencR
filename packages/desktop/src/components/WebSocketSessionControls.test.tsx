@@ -3,6 +3,10 @@ import { act, renderHook } from "@/test-utils";
 import { PROVIDER_IDS } from "@/lib/providers";
 import type { useAccessModeSetting } from "@/hooks/useAccessModeSetting";
 import type { RuntimeSessionConfigSnapshot } from "@/api/generated";
+import {
+  createWorkspaceActivity,
+  WorkspaceActivityProvider,
+} from "./workspace-pool/workspace-activity";
 
 const mocks = vi.hoisted(() => ({
   useAgentCatalog: vi.fn(),
@@ -54,6 +58,7 @@ function ws(currentProviderId?: string) {
     setProfile: vi.fn(),
     blocks: [],
     runtimeSessionId: "",
+    runtimeConfigReady: false,
     accessMode: "default",
     setAccessMode: vi.fn(),
     sendPrompt: vi.fn(),
@@ -78,6 +83,56 @@ describe("useSessionControls catalog scoping", () => {
       claudeProfilesError: false,
       handleClaudeProfileChange: vi.fn(),
     });
+  });
+
+  it("does not probe a saved inactive runtime when reopening its conversation", () => {
+    const session = {
+      ...ws(PROVIDER_IDS.CLAUDE_CODE),
+      runtimeSessionId: "saved-runtime",
+      sessionConfigSupported: null,
+    };
+    mocks.useWebSocketSession.mockReturnValue(session);
+
+    const first = renderHook(() => useSessionControls("session", 1, 1, "/work"));
+    first.unmount();
+    renderHook(() => useSessionControls("session", 1, 1, "/work"));
+
+    expect(session.requestSessionConfig).not.toHaveBeenCalled();
+  });
+
+  it("loads configuration when the saved runtime actually becomes ready", () => {
+    const session = {
+      ...ws(PROVIDER_IDS.CLAUDE_CODE),
+      runtimeSessionId: "saved-runtime",
+      sessionConfigSupported: null,
+    };
+    mocks.useWebSocketSession.mockReturnValue(session);
+    const { rerender } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
+    expect(session.requestSessionConfig).not.toHaveBeenCalled();
+
+    mocks.useWebSocketSession.mockReturnValue({ ...session, runtimeConfigReady: true });
+    rerender();
+    expect(session.requestSessionConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("defers a hidden workspace's configuration probe until it is visible", () => {
+    const activity = createWorkspaceActivity(false);
+    const session = {
+      ...ws(PROVIDER_IDS.CLAUDE_CODE),
+      runtimeSessionId: "live-runtime",
+      runtimeConfigReady: true,
+      sessionConfigSupported: null,
+    };
+    mocks.useWebSocketSession.mockReturnValue(session);
+    renderHook(() => useSessionControls("session", 1, 1, "/work"), {
+      wrapper: ({ children }) => (
+        <WorkspaceActivityProvider value={activity}>{children}</WorkspaceActivityProvider>
+      ),
+    });
+    expect(session.requestSessionConfig).not.toHaveBeenCalled();
+
+    act(() => activity.set(true));
+    expect(session.requestSessionConfig).toHaveBeenCalledTimes(1);
   });
 
   it("switches to a mode that moves the project default only once the backend saves it", () => {

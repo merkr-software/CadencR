@@ -199,7 +199,9 @@ mod tests {
 
         let env =
             WsEnvelope::session_event(&WsSessionEvent::RuntimeSessionId(RuntimeSessionIdPayload {
+                session_id: "7".to_string(),
                 runtime_session_id: "runtime-1".to_string(),
+                config_ready: true,
             }))
             .unwrap();
 
@@ -207,7 +209,7 @@ mod tests {
         assert_eq!(env.action, "runtime_session_id");
         assert_eq!(
             env.payload,
-            serde_json::json!({ "runtime_session_id": "runtime-1" })
+            serde_json::json!({ "session_id": "7", "runtime_session_id": "runtime-1", "config_ready": true })
         );
     }
 

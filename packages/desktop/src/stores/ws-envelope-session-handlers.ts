@@ -113,6 +113,8 @@ export function handleInitialized(ctx: StoreAccessors, sessionId: string, payloa
   const session = ctx.getSession(sessionId);
   const updates: Partial<SessionEntry> = {
     serverSessionId: p.session_id ?? "",
+    runtimeConfigReady: p.config_ready,
+    ...(p.runtime_session_id ? { runtimeSessionId: p.runtime_session_id } : {}),
     lifecycle: transitionTurn(session.lifecycle, { type: "initialized" }),
     mcpServers: null,
     mcpServersError: null,
@@ -123,6 +125,12 @@ export function handleInitialized(ctx: StoreAccessors, sessionId: string, payloa
     // recovery or turn end may have been missed) no longer applies.
     streamHealth: createStreamHealth(),
   };
+  if (
+    (p.config_ready && !session.runtimeConfigReady) ||
+    (p.runtime_session_id && p.runtime_session_id !== session.runtimeSessionId)
+  ) {
+    Object.assign(updates, createSessionConfigState());
+  }
   if (p.sessionDbId != null) updates.sessionDbId = p.sessionDbId;
   // Empty models are valid for providers that negotiate models at runtime.
   // Older initialization payloads also omit the model; never retain another
@@ -382,6 +390,7 @@ export function handleCleared(ctx: StoreAccessors, sessionId: string, payload: u
       pendingPlanApproval: null,
       hasFileChanges: false,
       runtimeSessionId: "",
+      runtimeConfigReady: false,
       mcpServers: null,
       mcpServersError: null,
     }),

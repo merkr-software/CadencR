@@ -1,4 +1,4 @@
-use super::super::send_runtime_session_id;
+use super::super::helpers::runtime_session_id_message;
 use super::mcp_servers::mcp_servers_message_if_init;
 use super::stream_reader_resume::runtime_allows_resume_persistence;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
@@ -100,7 +100,12 @@ impl StreamReaderTask {
         state.runtime_session_id = Some(runtime_sid.clone());
         state.usage_state.set_root_session_id(runtime_sid.as_str());
         let Some(persisted_sid) = durable else {
-            send_runtime_session_id(&self.sender, runtime_sid.as_str());
+            self.publish(runtime_session_id_message(
+                self.db_session_id,
+                runtime_sid.as_str(),
+                true,
+            ))
+            .await;
             return;
         };
         info!(self.db_session_id, runtime_session_id = %persisted_sid, "stream_reader: persisting runtime session_id to DB");
@@ -115,7 +120,12 @@ impl StreamReaderTask {
             "its resume point",
         )
         .await;
-        send_runtime_session_id(&self.sender, persisted_sid.as_str());
+        self.publish(runtime_session_id_message(
+            self.db_session_id,
+            persisted_sid.as_str(),
+            true,
+        ))
+        .await;
     }
 
     pub(super) async fn send_mcp_servers_if_init(&self, runtime_event: &RuntimeEvent) {
@@ -568,6 +578,8 @@ mod tests {
         task.runtime_provider = "pi".into();
         let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
         task.sender = sender.into();
+        let (viewer, mut viewer_receiver) = tokio::sync::mpsc::unbounded_channel();
+        task.feature_senders.register(task.feature_id, viewer).await;
         let mut state =
             StreamReaderState::new(crate::domain::runtime_stream::RuntimeUsageSnapshot {
                 input_tokens: 0,
@@ -606,6 +618,21 @@ mod tests {
             .to_text()
             .unwrap()
             .contains("owner-bound:native-session"));
+        let envelope: crate::domain::ws_session::protocol::WsEnvelope =
+            serde_json::from_str(message.to_text().unwrap()).unwrap();
+        assert_eq!(envelope.payload["config_ready"], true);
+        assert_eq!(
+            envelope.payload["session_id"],
+            task.db_session_id.to_string()
+        );
+        let mirrored: crate::domain::ws_session::protocol::WsEnvelope =
+            serde_json::from_str(viewer_receiver.try_recv().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(mirrored.id, envelope.id);
+        assert_eq!(
+            mirrored.payload["session_id"],
+            task.db_session_id.to_string()
+        );
+        assert_eq!(mirrored.payload["config_ready"], true);
         assert_eq!(state.runtime_session_id.as_deref(), Some("native-session"));
     }
 }

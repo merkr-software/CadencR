@@ -57,11 +57,19 @@ export function handleRuntimeSessionId(
 ): void {
   const p = parseRuntimeSessionIdPayload(payload);
   const sessionIdValue = p?.runtime_session_id;
-  if (sessionIdValue && sessionIdValue !== ctx.getSession(sessionId).runtimeSessionId) {
+  if (sessionIdValue) {
+    const session = ctx.getSession(sessionId);
+    if (p.session_id !== undefined && p.session_id !== session.serverSessionId) return;
+    const runtimeChanged = sessionIdValue !== session.runtimeSessionId;
+    const becameReady = p.config_ready && !session.runtimeConfigReady;
+    if (!runtimeChanged && p.config_ready === session.runtimeConfigReady) return;
     ctx.set(
       updateSession(ctx.get(), sessionId, {
         runtimeSessionId: sessionIdValue,
-        ...createSessionConfigState(),
+        runtimeConfigReady: p.config_ready,
+        ...(becameReady || (runtimeChanged && session.runtimeSessionId !== "")
+          ? createSessionConfigState()
+          : {}),
       }),
     );
   }

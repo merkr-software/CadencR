@@ -1314,6 +1314,115 @@ describe("ws-session-store", () => {
     expect(sessionsAfterSecond["s1"].runtimeSessionId).toBe("uuid-abc-123");
   });
 
+  it("applies mirrored runtime readiness only to its current canonical session binding", async () => {
+    const { ws: viewerA } = await connectInitializedSession("s1");
+    const { ws: viewerB } = await connectInitializedSession("s2");
+    useWsSessionStore.setState((state) => ({
+      sessions: {
+        ...state.sessions,
+        s1: { ...state.sessions.s1, featureId: 7 },
+        s2: { ...state.sessions.s2, featureId: 7 },
+      },
+    }));
+    viewerB.simulateMessage({
+      domain: "session",
+      action: "initialized",
+      payload: { session_id: "srv-2" },
+    });
+    const event = {
+      domain: "session",
+      action: "runtime_session_id",
+      payload: { session_id: "srv-1", runtime_session_id: "runtime-A", config_ready: true },
+    };
+    viewerA.simulateMessage(event);
+    const beforeB = useWsSessionStore.getState().sessions.s2;
+    viewerB.simulateMessage(event);
+    expect(useWsSessionStore.getState().sessions.s1.runtimeSessionId).toBe("runtime-A");
+    expect(useWsSessionStore.getState().sessions.s1.runtimeConfigReady).toBe(true);
+    expect(useWsSessionStore.getState().sessions.s2).toBe(beforeB);
+
+    viewerA.simulateMessage({
+      domain: "session",
+      action: "initialized",
+      payload: { session_id: "srv-2" },
+    });
+    const rebound = useWsSessionStore.getState().sessions.s1;
+    viewerA.simulateMessage(event);
+    expect(useWsSessionStore.getState().sessions.s1).toBe(rebound);
+    expect(rebound.runtimeConfigReady).toBe(false);
+  });
+
+  it("distinguishes a saved runtime id from the same runtime becoming ready", async () => {
+    const { ws } = await connectInitializedSession();
+    ws.simulateMessage({
+      domain: "session",
+      action: "runtime_session_id",
+      payload: { runtime_session_id: "saved-id", config_ready: false },
+    });
+    expect(useWsSessionStore.getState().sessions.s1.runtimeConfigReady).toBe(false);
+
+    useWsSessionStore.setState((state) =>
+      updateSession(state, "s1", {
+        sessionConfigSupported: false,
+        sessionConfigError: { kind: "provider", message: "old runtime" },
+      }),
+    );
+
+    ws.simulateMessage({
+      domain: "session",
+      action: "runtime_session_id",
+      payload: { runtime_session_id: "saved-id", config_ready: true },
+    });
+    const ready = useWsSessionStore.getState().sessions.s1;
+    expect(ready.runtimeSessionId).toBe("saved-id");
+    expect(ready.runtimeConfigReady).toBe(true);
+    expect(ready.sessionConfigSupported).toBeNull();
+    expect(ready.sessionConfigError).toBeNull();
+
+    ws.fireEvent("close");
+    expect(useWsSessionStore.getState().sessions.s1.runtimeConfigReady).toBe(false);
+  });
+
+  it.each(["", "older-runtime"])(
+    "keeps one configuration read when rebinding from %j",
+    async (oldId) => {
+      const { store, ws } = await connectInitializedSession();
+      if (oldId) {
+        ws.simulateMessage({
+          domain: "session",
+          action: "runtime_session_id",
+          payload: { runtime_session_id: oldId, config_ready: false },
+        });
+      }
+      ws.simulateMessage({
+        domain: "session",
+        action: "initialized",
+        payload: { session_id: "srv-1", runtime_session_id: "live-id", config_ready: true },
+      });
+      const session = useWsSessionStore.getState().sessions.s1;
+      expect(session.runtimeSessionId).toBe("live-id");
+      expect(session.runtimeConfigReady).toBe(true);
+      const load = store.requestSessionConfig("s1");
+      const request = lastSentEnvelope(ws, "config.get");
+      ws.simulateMessage({
+        domain: "session",
+        action: "runtime_session_id",
+        payload: { runtime_session_id: "live-id", config_ready: true },
+      });
+      await store.requestSessionConfig("s1");
+      expect(ws.sent.filter((raw) => JSON.parse(raw).action === "config.get")).toHaveLength(1);
+      expect(useWsSessionStore.getState().sessions.s1.sessionConfigLoading).toBe(true);
+      ws.simulateMessage({
+        domain: "session",
+        action: "config.snapshot",
+        ref: request.id as string,
+        payload: { session_id: "srv-1", config: { options: [] } },
+      });
+      await load;
+      expect(useWsSessionStore.getState().sessions.s1.sessionConfigSupported).toBe(true);
+    },
+  );
+
   it("preserves serverSessionId and runtimeSessionId across transient transport drops", async () => {
     const store = useWsSessionStore.getState();
     store.connect("s1");

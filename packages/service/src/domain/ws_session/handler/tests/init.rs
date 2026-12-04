@@ -520,6 +520,7 @@ async fn test_init_resume_sends_runtime_session_id_message() {
             .as_str()
             .unwrap();
         assert_eq!(sid, resume_sid);
+        assert_eq!(env.payload["config_ready"], false);
     } else {
         panic!("expected text message for runtime_session_id");
     }
@@ -639,6 +640,7 @@ async fn init_does_not_overwrite_concurrent_active_or_spawning_runtime_with_pend
     )
     .await;
     assert_eq!(payload.model.as_deref(), Some("opus"));
+    assert!(payload.config_ready);
     assert!(matches!(
         canonical.lock().await[&db_session_id].state,
         QueryState::Active { .. }

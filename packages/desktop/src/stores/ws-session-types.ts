@@ -218,6 +218,8 @@ export interface SessionEntry extends SessionConfigState {
    */
   currentSelection: RuntimeSelection | null;
   runtimeSessionId: string;
+  /** Confirmed by a live binding or stream, never inferred from a persisted resume id. */
+  runtimeConfigReady: boolean;
   mcpServers: McpServerStatus[] | null;
   /** Why the runtime could not report its MCP servers; `mcpServers` is then empty. */
   mcpServersError: string | null;
@@ -312,6 +314,7 @@ export function createSessionEntry(): SessionEntry {
     pendingManualCompact: false,
     currentSelection: null,
     runtimeSessionId: "",
+    runtimeConfigReady: false,
     ...createSessionConfigState(),
     currentProfile: undefined,
     mcpServers: null,

@@ -31,6 +31,11 @@ pub struct SessionUsageUpdatePayload {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SessionInitializedPayload {
     pub session_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_session_id: Option<String>,
+    /// A live runtime can answer config.get, independently of durable resume support.
+    #[serde(default)]
+    pub config_ready: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -362,7 +367,12 @@ pub struct RuntimeOverridesChangedPayload {
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RuntimeSessionIdPayload {
+    /// Canonical Cadencr session binding, required when this event is mirrored by feature.
+    pub session_id: String,
     pub runtime_session_id: String,
+    /// A runtime is present to answer config.get; a saved resume id alone is not enough.
+    #[serde(default)]
+    pub config_ready: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

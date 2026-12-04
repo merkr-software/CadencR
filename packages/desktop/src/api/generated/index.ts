@@ -6438,7 +6438,11 @@ export interface RuntimeSessionConfigSnapshot {
 export type RuntimeSessionConfigValue = string | boolean;
 
 export interface RuntimeSessionIdPayload {
+  /** A runtime is present to answer config.get; a saved resume id alone is not enough. */
+  config_ready?: boolean;
   runtime_session_id: string;
+  /** Canonical Cadencr session binding, required when this event is mirrored by feature. */
+  session_id: string;
 }
 
 export interface SaveDraftRequest {
@@ -6841,6 +6845,8 @@ export interface SessionInitializedPayload {
   access_mode?: string | null;
   /** @nullable */
   codex_permission_mode?: string | null;
+  /** A live runtime can answer config.get, independently of durable resume support. */
+  config_ready?: boolean;
   /**
    * @minimum 0
    * @nullable
@@ -6873,6 +6879,8 @@ export interface SessionInitializedPayload {
   /** @nullable */
   provider?: string | null;
   runtime_overrides: RuntimeConfigOverrides;
+  /** @nullable */
+  runtime_session_id?: string | null;
   session_id: string;
   supports_prompt_receipts?: boolean;
   /** @nullable */
