@@ -95,10 +95,14 @@ function optionalCommandKind(
 
 export function parseRuntimeSessionIdPayload(
   payload: unknown,
-): { runtime_session_id?: string } | null {
+): { session_id?: string; runtime_session_id?: string; config_ready: boolean } | null {
   const record = asRecord(payload);
   if (!record) return null;
-  return { runtime_session_id: optionalString(record, "runtime_session_id") };
+  return {
+    runtime_session_id: optionalString(record, "runtime_session_id"),
+    session_id: optionalString(record, "session_id"),
+    config_ready: optionalBoolean(record, "config_ready") ?? false,
+  };
 }
 
 export function parseSessionConfigSnapshotPayload(
@@ -222,6 +226,8 @@ export function parseMcpServersPayload(
 
 export function parseInitializedPayload(payload: unknown): {
   session_id?: string;
+  runtime_session_id?: string;
+  config_ready: boolean;
   sessionDbId?: number;
   provider?: string;
   model?: string;
@@ -260,6 +266,8 @@ export function parseInitializedPayload(payload: unknown): {
       : undefined;
   return {
     session_id: sessionId,
+    runtime_session_id: optionalString(record, "runtime_session_id"),
+    config_ready: optionalBoolean(record, "config_ready") ?? false,
     sessionDbId: explicitSessionDbId ?? sessionDbIdFromSessionId(sessionId),
     provider: optionalString(record, "provider"),
     model: optionalString(record, "model"),

@@ -328,6 +328,8 @@ pub(super) async fn handle_init(
         .call();
 
     let pending_payload = SessionInitializedPayload {
+        config_ready: false,
+        runtime_session_id: None,
         session_id: db_session_id.to_string(),
         provider: Some(effective_provider.clone()),
         model: effective_model,

@@ -90,6 +90,7 @@ function handleConnectionDrop(context: SessionConnectionContext, drop: SocketDro
     updateSession(get(), context.sessionId, {
       isConnected: false,
       isConnecting: false,
+      runtimeConfigReady: false,
       initRequestId: initRequestIdAfterDrop(session, transport.outboundQueue),
       // Session IDs are stable across transport hiccups; the reopen replays init.
       lifecycle: transitionTurn(session?.lifecycle ?? createSessionEntry().lifecycle, {

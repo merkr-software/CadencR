@@ -299,6 +299,7 @@ function handleProviderSetOk(ctx: StoreAccessors, sessionId: string, payload: un
       fastMode: p.fast_mode ?? (providerChanged ? false : session.fastMode),
       mcpServers: null,
       mcpServersError: null,
+      ...(providerChanged ? { runtimeConfigReady: false } : {}),
       ...createSessionConfigState(),
       supportsPromptReceipts: p.supports_prompt_receipts ?? false,
       promptReceiptsAtSubmission: p.prompt_receipts_at_submission ?? false,

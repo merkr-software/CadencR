@@ -346,16 +346,32 @@ pub(in crate::domain::ws_session) async fn seed_known_subagents(
 /// Notify the frontend of the runtime session ID (used for --resume).
 pub(in crate::domain::ws_session) fn send_runtime_session_id(
     sender: &impl OutputTarget,
+    session_id: i64,
     cli_sid: &str,
+    config_ready: bool,
 ) {
+    sender
+        .send(runtime_session_id_message(
+            session_id,
+            cli_sid,
+            config_ready,
+        ))
+        .ignore_closed();
+}
+
+pub(in crate::domain::ws_session) fn runtime_session_id_message(
+    session_id: i64,
+    cli_sid: &str,
+    config_ready: bool,
+) -> Message {
     let envelope =
         WsEnvelope::session_event(&WsSessionEvent::RuntimeSessionId(RuntimeSessionIdPayload {
+            session_id: session_id.to_string(),
             runtime_session_id: cli_sid.to_string(),
+            config_ready,
         }))
         .expect("runtime session id payload should serialize");
-    sender
-        .send(Message::Text(String::from(envelope).into()))
-        .ignore_closed();
+    Message::Text(String::from(envelope).into())
 }
 
 #[cfg(test)]

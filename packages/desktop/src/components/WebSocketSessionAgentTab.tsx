@@ -70,7 +70,7 @@ function useSessionConfigControls(
 ): SessionConfigControls | undefined {
   return useMemo<SessionConfigControls | undefined>(
     () =>
-      controls.ws.runtimeSessionId
+      controls.ws.runtimeConfigReady || controls.ws.runtimeSessionId
         ? {
             config: controls.ws.sessionConfig,
             loading: controls.ws.sessionConfigLoading,
@@ -85,6 +85,7 @@ function useSessionConfigControls(
       controls.ws.pendingSessionConfigId,
       controls.ws.requestSessionConfig,
       controls.ws.runtimeSessionId,
+      controls.ws.runtimeConfigReady,
       controls.ws.sessionConfig,
       controls.ws.sessionConfigError,
       controls.ws.sessionConfigLoading,
