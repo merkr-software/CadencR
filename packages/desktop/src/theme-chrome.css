@@ -48,8 +48,7 @@
  * classes stand, so a rail theme gets the same flat mobile chrome as every
  * other one.
  * The `:where()` keeps each selector's specificity what it was. */
-:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
-  [data-feature-chrome="standard"] {
+:root[data-chassis="rail"]:where(:not([data-shell="phone"])) [data-feature-chrome="standard"] {
   background-color: var(--sidebar);
 }
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))
@@ -71,9 +70,7 @@
 /* Once the sidebar is gone, the page reaches the window edge and should no
  * longer expose a chassis-colored wedge. The global animation kill-switch
  * makes this radius change instant when fluid animations are disabled. */
-:root[data-chassis="rail"]:where(
-    :not([data-shell="phone"])
-  )[data-sidebar-collapsed="true"]
+:root[data-chassis="rail"]:where(:not([data-shell="phone"]))[data-sidebar-collapsed="true"]
   [data-feature-chrome="standard"]
   [data-feature-layout-shell] {
   border-top-left-radius: 0;
@@ -127,12 +124,10 @@
  * mobile the sidebar is a drawer floating over the content, so it keeps its
  * own hairline to separate itself from what's underneath. */
 :root[data-chassis="rail"]:where(:not([data-shell="phone"])) [data-app-sidebar],
-:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
-  [data-sidebar-rail] {
+:root[data-chassis="rail"]:where(:not([data-shell="phone"])) [data-sidebar-rail] {
   border-right-color: transparent;
 }
-:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
-  [data-sidebar-rail]::before {
+:root[data-chassis="rail"]:where(:not([data-shell="phone"])) [data-sidebar-rail]::before {
   display: none;
 }
 
@@ -237,14 +232,10 @@
   [data-pane-frame="floating"]
   [data-pane-tab-strip]
   [data-slot="tabs-trigger"],
-:root[data-tabs="segmented"]
-  [data-pane-tab-strip]
-  [data-slot="tabs-trigger"][data-tab-closable] {
+:root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-tab-closable] {
   padding-inline-end: 2rem;
 }
-:root[data-tabs="segmented"]
-  [data-pane-tab-strip]
-  [data-slot="tabs-trigger"]::after {
+:root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"]::after {
   content: none;
 }
 :root[data-tabs="segmented"]
@@ -253,9 +244,7 @@
   color: var(--foreground);
   background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
-:root[data-tabs="segmented"]
-  [data-pane-tab-strip]
-  [data-slot="tabs-trigger"][data-state="active"] {
+:root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-state="active"] {
   background-color: var(
     --tab-active-bg,
     color-mix(in srgb, var(--foreground) 16%, var(--background))
@@ -427,11 +416,12 @@ html[data-animations="off"] .halo {
   }
 }
 
-/* Freeze the motion when the window is hidden or unfocused
+/* Freeze the motion when the window is hidden, i.e. minimized
  * (`data-ambient-paused` is toggled by <AmbientBackground/>). The animations run
- * at the display refresh rate, so without this a backgrounded or off-screen
- * window keeps the GPU compositing a fresh frame every vsync for motion no one
- * can see. The orbit is paused with the halos — same cost, same reason. */
+ * at the display refresh rate, so without this a hidden window keeps the GPU
+ * compositing a fresh frame every vsync for motion no one can see. The orbit is
+ * paused with the halos — same cost, same reason. An unfocused but visible
+ * window deliberately keeps animating. */
 :root[data-ambient-paused] .halo,
 :root[data-ambient-paused] .ambient {
   animation-play-state: paused;

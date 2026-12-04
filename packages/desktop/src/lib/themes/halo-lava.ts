@@ -122,21 +122,10 @@ export function createLavaBodies(
   return halos.map((halo, index) => ({
     // Clamped to the play area: a theme may place a halo outside it (Frost's
     // top bloom sits at y=0), and starting there would snap on the first frame.
-    x: clamp(
-      ((halo.x - 50) / 100) * viewport.width,
-      -bounds.halfWidth,
-      bounds.halfWidth,
-    ),
-    y: clamp(
-      ((halo.y - 50) / 100) * viewport.height,
-      -bounds.halfHeight,
-      bounds.halfHeight,
-    ),
+    x: clamp(((halo.x - 50) / 100) * viewport.width, -bounds.halfWidth, bounds.halfWidth),
+    y: clamp(((halo.y - 50) / 100) * viewport.height, -bounds.halfHeight, bounds.halfHeight),
     vx: 0,
-    radius: Math.min(
-      (halo.size / 100) * viewport.width * 0.5 * LAVA_COLLISION_RATIO,
-      maxRadius,
-    ),
+    radius: Math.min((halo.size / 100) * viewport.width * 0.5 * LAVA_COLLISION_RATIO, maxRadius),
     direction: halo.y > 50 ? -1 : 1,
     rise: RISE_MULTIPLIERS[index % RISE_MULTIPLIERS.length],
     sway: index * golden,
@@ -145,10 +134,7 @@ export function createLavaBodies(
 }
 
 /** The play area for a viewport. */
-export function lavaBounds(viewport: {
-  width: number;
-  height: number;
-}): LavaBounds {
+export function lavaBounds(viewport: { width: number; height: number }): LavaBounds {
   return {
     halfWidth: viewport.width * LAVA_TRAVEL_RATIO,
     halfHeight: viewport.height * LAVA_TRAVEL_RATIO,
@@ -176,21 +162,14 @@ export function stepLava(
 }
 
 /** Travel one body, easing into the turn at each end. */
-function advance(
-  body: LavaBody,
-  dt: number,
-  bounds: LavaBounds,
-  speed: number,
-): void {
+function advance(body: LavaBody, dt: number, bounds: LavaBounds, speed: number): void {
   const { x, y, vx, direction, rise, sway, swayRate } = body;
 
   // Slow down near the ends. A hard reversal at the boundary reads as a ball
   // hitting a wall; a blob that coasts to a stop and comes back reads as one
   // that cooled at the top of the lamp.
   const room = Math.max(0, bounds.halfHeight - Math.abs(y));
-  const ease =
-    TURN_FLOOR +
-    (1 - TURN_FLOOR) * Math.min(1, room / (bounds.halfHeight * TURN_ZONE));
+  const ease = TURN_FLOOR + (1 - TURN_FLOOR) * Math.min(1, room / (bounds.halfHeight * TURN_ZONE));
 
   let nextY = y + direction * speed * rise * ease * dt;
   let nextDirection = direction;

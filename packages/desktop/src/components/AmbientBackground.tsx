@@ -18,12 +18,12 @@ import {
  * its field, and any other theme describe one of its own. A theme with no
  * texture renders nothing at all: no element, no blend, no compositing.
  *
- * The one piece of JS motion gating: drift runs at the display refresh rate
- * (e.g. 120fps), which keeps the GPU compositing every vsync even when the
- * window is hidden or sitting unfocused on another monitor — pure battery
- * waste. We toggle `data-ambient-paused` on <html> on visibility/focus changes
- * and let CSS pause the animation, so a backgrounded window composites zero
- * frames. Drift also freezes under the global motion kill-switch
+ * The one piece of JS motion gating: the animations run at the display refresh
+ * rate (e.g. 120fps), which keeps the GPU compositing every vsync even when the
+ * window is minimized — pure battery waste. We toggle `data-ambient-paused` on
+ * <html> on visibility changes and let CSS pause the animation, so a hidden
+ * window composites zero frames. An unfocused but visible window keeps moving.
+ * Motion also freezes under the global motion kill-switch
  * (`html[data-animations="off"]`, which reflects OS reduced-motion).
  *
  * `lava` is the exception: blobs that slide around each other cannot be a
@@ -42,17 +42,15 @@ export function AmbientBackground(): React.JSX.Element | null {
     if (!painted) return;
     const root = document.documentElement;
     const sync = (): void => {
-      const paused = document.hidden || !document.hasFocus();
-      root.toggleAttribute("data-ambient-paused", paused);
+      // Only a hidden window pauses the motion. An unfocused but visible
+      // window keeps moving: that is exactly where an ambient background is
+      // meant to be seen.
+      root.toggleAttribute("data-ambient-paused", document.hidden);
     };
     sync();
     document.addEventListener("visibilitychange", sync);
-    window.addEventListener("focus", sync);
-    window.addEventListener("blur", sync);
     return () => {
       document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("focus", sync);
-      window.removeEventListener("blur", sync);
       root.removeAttribute("data-ambient-paused");
     };
   }, [painted]);
@@ -81,10 +79,8 @@ const TextureLayers = memo(function TextureLayers({
   // falls back on the slowest authored per-halo duration, so a field that used
   // to move keeps moving.
   const fieldDrift =
-    drift ??
-    halos.reduce((slowest, halo) => Math.max(slowest, halo.drift ?? 0), 0);
-  const orbitSeconds =
-    motion === "circular" && fieldDrift > 0 ? fieldDrift : null;
+    drift ?? halos.reduce((slowest, halo) => Math.max(slowest, halo.drift ?? 0), 0);
+  const orbitSeconds = motion === "circular" && fieldDrift > 0 ? fieldDrift : null;
   const lavaSeconds = motion === "lava" && fieldDrift > 0 ? fieldDrift : null;
   useLavaMotion(ambientRef, halos, lavaSeconds);
 
@@ -102,8 +98,7 @@ const TextureLayers = memo(function TextureLayers({
         style={{
           backgroundColor: base ?? undefined,
           animationName: orbitSeconds === null ? undefined : "cadencr-orbit",
-          animationDuration:
-            orbitSeconds === null ? undefined : `${orbitSeconds}s`,
+          animationDuration: orbitSeconds === null ? undefined : `${orbitSeconds}s`,
         }}
       >
         {halos.map((halo, index) => (
@@ -124,8 +119,7 @@ const TextureLayers = memo(function TextureLayers({
           aria-hidden="true"
           style={{
             backgroundImage: `url("${imageUrl}")`,
-            backgroundSize:
-              image.fit === "tile" ? `${image.scale}px` : image.fit,
+            backgroundSize: image.fit === "tile" ? `${image.scale}px` : image.fit,
             backgroundRepeat: image.fit === "tile" ? "repeat" : "no-repeat",
             opacity: image.opacity,
             mixBlendMode: image.blend,

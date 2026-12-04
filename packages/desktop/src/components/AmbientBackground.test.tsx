@@ -114,9 +114,7 @@ describe("AmbientBackground", () => {
       };
       const { container } = render(<AmbientBackground />);
 
-      const halos = Array.from(
-        container.querySelectorAll<HTMLElement>(".halo"),
-      );
+      const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
       expect(halos.map((halo) => halo.style.animationDuration)).toEqual([
         "28s",
         "28s",
@@ -144,36 +142,27 @@ describe("AmbientBackground", () => {
         motion: "glow",
         names: ["cadencr-glow", "cadencr-glow", "cadencr-glow"],
       },
-    ] as const)(
-      "applies the texture's $motion and duration to all halos",
-      ({ motion, names }) => {
-        const { drift: legacyDuration, ...haloWithoutDrift } = HALO;
-        texture = {
-          ...NO_TEXTURE,
-          motion,
-          drift: 8,
-          halos: [
-            { ...HALO, drift: legacyDuration },
-            { ...HALO, drift: 0 },
-            haloWithoutDrift,
-          ],
-        };
-        const { container } = render(<AmbientBackground />);
+    ] as const)("applies the texture's $motion and duration to all halos", ({ motion, names }) => {
+      const { drift: legacyDuration, ...haloWithoutDrift } = HALO;
+      texture = {
+        ...NO_TEXTURE,
+        motion,
+        drift: 8,
+        halos: [{ ...HALO, drift: legacyDuration }, { ...HALO, drift: 0 }, haloWithoutDrift],
+      };
+      const { container } = render(<AmbientBackground />);
 
-        const styles = Array.from(
-          container.querySelectorAll<HTMLElement>(".halo"),
-          (halo) => halo.style,
-        );
-        expect(styles.map((style) => style.animationName)).toEqual(names);
-        // Under `lava` the simulation owns `transform`, so the halos carry no
-        // keyframe at all; every CSS motion runs all halos at the shared duration.
-        expect(styles.map((style) => style.animationDuration)).toEqual(
-          motion === "still" || motion === "lava"
-            ? ["", "", ""]
-            : ["8s", "8s", "8s"],
-        );
-      },
-    );
+      const styles = Array.from(
+        container.querySelectorAll<HTMLElement>(".halo"),
+        (halo) => halo.style,
+      );
+      expect(styles.map((style) => style.animationName)).toEqual(names);
+      // Under `lava` the simulation owns `transform`, so the halos carry no
+      // keyframe at all; every CSS motion runs all halos at the shared duration.
+      expect(styles.map((style) => style.animationDuration)).toEqual(
+        motion === "still" || motion === "lava" ? ["", "", ""] : ["8s", "8s", "8s"],
+      );
+    });
 
     it("orbits the whole field around the viewport centre in circular mode", () => {
       texture = {
@@ -189,9 +178,7 @@ describe("AmbientBackground", () => {
       expect(ambient?.style.animationName).toBe("cadencr-orbit");
       expect(ambient?.style.animationDuration).toBe("8s");
       // The halos keep their own drift paths on top of the shared rotation.
-      const halos = Array.from(
-        container.querySelectorAll<HTMLElement>(".halo"),
-      );
+      const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
       expect(halos.map((halo) => halo.style.animationName)).toEqual([
         "cadencr-drift-1",
         "cadencr-drift-2",
@@ -225,15 +212,11 @@ describe("AmbientBackground", () => {
       };
       const { container } = render(<AmbientBackground />);
 
-      const halos = Array.from(
-        container.querySelectorAll<HTMLElement>(".halo"),
-      );
+      const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
       expect(halos.map((halo) => halo.style.animationName)).toEqual(["", ""]);
       // The loop asked for a frame, and the orbit belongs to circular only.
       expect(window.requestAnimationFrame).toHaveBeenCalled();
-      expect(
-        container.querySelector(".ambient")?.hasAttribute("data-orbit"),
-      ).toBe(false);
+      expect(container.querySelector(".ambient")?.hasAttribute("data-orbit")).toBe(false);
     });
 
     it("stops every halo and the orbit at a global drift of zero, even with legacy durations", () => {
@@ -245,14 +228,9 @@ describe("AmbientBackground", () => {
       };
       const { container, rerender } = render(<AmbientBackground />);
 
-      const halos = Array.from(
-        container.querySelectorAll<HTMLElement>(".halo"),
-      );
+      const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
       const ambient = container.querySelector<HTMLElement>(".ambient");
-      expect(halos.map((halo) => halo.style.animationDuration)).toEqual([
-        "8s",
-        "8s",
-      ]);
+      expect(halos.map((halo) => halo.style.animationDuration)).toEqual(["8s", "8s"]);
       expect(ambient?.style.animationName).toBe("cadencr-orbit");
 
       texture = { ...texture, drift: 0 };
@@ -323,9 +301,7 @@ describe("AmbientBackground", () => {
       const { container } = render(<AmbientBackground />);
 
       const layer = container.querySelector<HTMLElement>(".texture-image");
-      expect(layer?.style.backgroundImage).toBe(
-        'url("data:image/png;base64,AAAA")',
-      );
+      expect(layer?.style.backgroundImage).toBe('url("data:image/png;base64,AAAA")');
       expect(layer?.style.backgroundSize).toBe("320px");
       expect(layer?.style.backgroundRepeat).toBe("repeat");
     });
@@ -351,43 +327,48 @@ describe("AmbientBackground", () => {
   });
 
   describe("drift gating", () => {
-    it("does not pause the halo drift while the window is visible and focused", () => {
+    it("does not pause the motion while the window is visible", () => {
       render(<AmbientBackground />);
       expect(isPaused()).toBe(false);
     });
 
-    it("pauses on blur and resumes on focus", () => {
+    it("keeps running when the window loses focus", () => {
       render(<AmbientBackground />);
 
       focused = false;
       window.dispatchEvent(new Event("blur"));
-      expect(isPaused()).toBe(true);
+      expect(isPaused()).toBe(false);
 
       focused = true;
       window.dispatchEvent(new Event("focus"));
       expect(isPaused()).toBe(false);
     });
 
-    it("pauses when the window is hidden", () => {
+    it("pauses when the window is hidden and resumes when it is shown again", () => {
       render(<AmbientBackground />);
 
       setHidden(true);
       document.dispatchEvent(new Event("visibilitychange"));
       expect(isPaused()).toBe(true);
+
+      setHidden(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(isPaused()).toBe(false);
     });
 
     it("clears the paused state and stops reacting after unmount", () => {
       const { unmount } = render(<AmbientBackground />);
 
-      focused = false;
-      window.dispatchEvent(new Event("blur"));
+      setHidden(true);
+      document.dispatchEvent(new Event("visibilitychange"));
       expect(isPaused()).toBe(true);
 
       unmount();
       expect(isPaused()).toBe(false);
 
       // Listeners are gone: further events must not re-add the attribute.
-      window.dispatchEvent(new Event("blur"));
+      setHidden(true);
+      document.dispatchEvent(new Event("visibilitychange"));
       expect(isPaused()).toBe(false);
     });
   });

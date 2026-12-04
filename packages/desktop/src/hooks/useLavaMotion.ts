@@ -83,8 +83,7 @@ export function useLavaMotion(
     let accumulator = 0;
 
     const paused = (): boolean =>
-      document.documentElement.hasAttribute("data-ambient-paused") ||
-      animationsDisabled();
+      document.documentElement.hasAttribute("data-ambient-paused") || animationsDisabled();
 
     const tick = (now: number): void => {
       const elapsed = Math.min((now - last) / 1000, 0.25);
@@ -109,8 +108,7 @@ export function useLavaMotion(
       // One full traverse of the play area (top to bottom) per authored
       // duration, so `chrome.texture.drift` reads the same way for lava as for
       // the CSS motions: lower is faster, zero holds the blobs still.
-      const pace =
-        (2 * LAVA_TRAVEL_RATIO * viewport.height) / traverseRef.current;
+      const pace = (2 * LAVA_TRAVEL_RATIO * viewport.height) / traverseRef.current;
       accumulator += elapsed;
       let stepped = false;
       while (accumulator >= LAVA_STEP_SECONDS) {

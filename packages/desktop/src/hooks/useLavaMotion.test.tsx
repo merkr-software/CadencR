@@ -55,23 +55,15 @@ function frame(ms: number): void {
 }
 
 function transforms(container: HTMLElement): string[] {
-  return [...container.querySelectorAll<HTMLElement>(".halo")].map(
-    (h) => h.style.transform,
-  );
+  return [...container.querySelectorAll<HTMLElement>(".halo")].map((h) => h.style.transform);
 }
 
 function renderedCenter(container: HTMLElement): { x: number; y: number } {
   const halo = container.querySelector<HTMLElement>(".halo")!;
-  const match = /translate3d\(([-\d.e]+)px, ([-\d.e]+)px, 0\)/.exec(
-    halo.style.transform,
-  );
+  const match = /translate3d\(([-\d.e]+)px, ([-\d.e]+)px, 0\)/.exec(halo.style.transform);
   return {
-    x:
-      (Number.parseFloat(halo.style.left) / 100) * window.innerWidth +
-      Number(match?.[1] ?? 0),
-    y:
-      (Number.parseFloat(halo.style.top) / 100) * window.innerHeight +
-      Number(match?.[2] ?? 0),
+    x: (Number.parseFloat(halo.style.left) / 100) * window.innerWidth + Number(match?.[1] ?? 0),
+    y: (Number.parseFloat(halo.style.top) / 100) * window.innerHeight + Number(match?.[2] ?? 0),
   };
 }
 
@@ -99,27 +91,21 @@ describe("useLavaMotion", () => {
   });
 
   it("does nothing at all when the field is not a lava lamp", () => {
-    const { container } = render(
-      <Harness halos={[HALO]} traverseSeconds={null} />,
-    );
+    const { container } = render(<Harness halos={[HALO]} traverseSeconds={null} />);
 
     expect(pending).toBeNull();
     expect(transforms(container)).toEqual([""]);
   });
 
   it("does nothing at a zero traverse, which holds the blobs still", () => {
-    const { container } = render(
-      <Harness halos={[HALO]} traverseSeconds={0} />,
-    );
+    const { container } = render(<Harness halos={[HALO]} traverseSeconds={0} />);
 
     expect(pending).toBeNull();
     expect(transforms(container)).toEqual([""]);
   });
 
   it("moves the halos once frames start arriving", () => {
-    const { container } = render(
-      <Harness halos={[HALO, HALO]} traverseSeconds={30} />,
-    );
+    const { container } = render(<Harness halos={[HALO, HALO]} traverseSeconds={30} />);
     expect(pending).not.toBeNull();
 
     // The first frame only starts the clock: a frame that ran no simulation
@@ -136,9 +122,7 @@ describe("useLavaMotion", () => {
   });
 
   it("starts moving from the authored center rather than adding its offset twice", () => {
-    const { container } = render(
-      <Harness halos={[HALO]} traverseSeconds={30} />,
-    );
+    const { container } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
     const before = renderedCenter(container);
 
     frame(60);
@@ -150,9 +134,7 @@ describe("useLavaMotion", () => {
   });
 
   it("keeps the authored anchor after the viewport is resized", () => {
-    const { container } = render(
-      <Harness halos={[HALO]} traverseSeconds={30} />,
-    );
+    const { container } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
     frame(60);
     vi.stubGlobal("innerWidth", 1600);
     vi.stubGlobal("innerHeight", 1000);
@@ -166,9 +148,7 @@ describe("useLavaMotion", () => {
   });
 
   it("writes nothing while the ambient layer is paused", () => {
-    const { container } = render(
-      <Harness halos={[HALO]} traverseSeconds={30} />,
-    );
+    const { container } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
     document.documentElement.setAttribute("data-ambient-paused", "");
 
     frame(0);
@@ -178,9 +158,7 @@ describe("useLavaMotion", () => {
   });
 
   it("writes nothing under the global motion kill-switch", () => {
-    const { container } = render(
-      <Harness halos={[HALO]} traverseSeconds={30} />,
-    );
+    const { container } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
     document.documentElement.setAttribute("data-animations", "off");
 
     frame(0);
@@ -190,23 +168,17 @@ describe("useLavaMotion", () => {
   });
 
   it("hands the halos back to their theme positions on unmount", () => {
-    const { container, unmount } = render(
-      <Harness halos={[HALO]} traverseSeconds={30} />,
-    );
+    const { container, unmount } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
     frame(0);
     frame(500);
     expect(transforms(container)[0]).not.toBe("");
 
     unmount();
-    expect(
-      container.querySelector<HTMLElement>(".halo")?.style.transform ?? "",
-    ).toBe("");
+    expect(container.querySelector<HTMLElement>(".halo")?.style.transform ?? "").toBe("");
   });
 
   it("keeps the blobs where they are when the duration changes", () => {
-    const { container, rerender } = render(
-      <Harness halos={[HALO]} traverseSeconds={30} />,
-    );
+    const { container, rerender } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
     frame(0);
     frame(500);
     const before = transforms(container)[0];
@@ -217,16 +189,12 @@ describe("useLavaMotion", () => {
   });
 
   it("re-seeds when the theme's composition changes", () => {
-    const { container, rerender } = render(
-      <Harness halos={[HALO]} traverseSeconds={30} />,
-    );
+    const { container, rerender } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
     frame(0);
     frame(500);
     const before = transforms(container)[0];
 
-    rerender(
-      <Harness halos={[{ ...HALO, x: 79, y: 61 }]} traverseSeconds={30} />,
-    );
+    rerender(<Harness halos={[{ ...HALO, x: 79, y: 61 }]} traverseSeconds={30} />);
     frame(0);
     frame(500);
 

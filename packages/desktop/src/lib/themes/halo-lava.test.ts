@@ -84,10 +84,7 @@ describe("createLavaBodies", () => {
 describe("lavaBounds", () => {
   it("lets a centre stray a fraction of the viewport from the middle", () => {
     expect(BOUNDS.halfWidth).toBeCloseTo(VIEWPORT.width * LAVA_TRAVEL_RATIO, 5);
-    expect(BOUNDS.halfHeight).toBeCloseTo(
-      VIEWPORT.height * LAVA_TRAVEL_RATIO,
-      5,
-    );
+    expect(BOUNDS.halfHeight).toBeCloseTo(VIEWPORT.height * LAVA_TRAVEL_RATIO, 5);
   });
 });
 
@@ -125,12 +122,7 @@ describe("rising and sinking", () => {
   });
 
   it("eases into the turn instead of hitting the end at full speed", () => {
-    const middle = stepLava(
-      [body({ y: 0, direction: -1 })],
-      0.5,
-      BOUNDS,
-      SPEED,
-    )[0];
+    const middle = stepLava([body({ y: 0, direction: -1 })], 0.5, BOUNDS, SPEED)[0];
     const nearEnd = stepLava(
       [body({ y: -BOUNDS.halfHeight + 2, direction: -1 })],
       0.5,
@@ -166,10 +158,7 @@ describe("collisions", () => {
   it("slides two overlapping blobs apart over a few ticks", () => {
     // They start 20px apart with 100px of combined radius. The overlap is
     // resolved at a rate rather than in one jump, so it takes a moment.
-    const [a, b] = run(
-      [body({ x: -10, radius: 50 }), body({ x: 10, radius: 50 })],
-      1,
-    );
+    const [a, b] = run([body({ x: -10, radius: 50 }), body({ x: 10, radius: 50 })], 1);
     // They end up clear of each other, and keep drifting apart: the sideways
     // nudge is a velocity, not a one-off displacement.
     expect(b.x - a.x).toBeGreaterThanOrEqual(100);
@@ -190,10 +179,7 @@ describe("collisions", () => {
   });
 
   it("keeps both blobs travelling the way they were going", () => {
-    const before = [
-      body({ x: -10, y: 0, radius: 50 }),
-      body({ x: 10, y: 0, radius: 50 }),
-    ];
+    const before = [body({ x: -10, y: 0, radius: 50 }), body({ x: 10, y: 0, radius: 50 })];
     const after = run(before, 1);
     // Both were rising; a bounce would have sent one back down.
     expect(after[0].y).toBeLessThan(0);
@@ -212,12 +198,7 @@ describe("collisions", () => {
   });
 
   it("breaks the tie when two blobs land on the exact same point", () => {
-    const [a, b] = stepLava(
-      [body({ x: 0 }), body({ x: 0 })],
-      0.05,
-      BOUNDS,
-      SPEED,
-    );
+    const [a, b] = stepLava([body({ x: 0 }), body({ x: 0 })], 0.05, BOUNDS, SPEED);
     expect(Number.isFinite(a.x)).toBe(true);
     expect(Number.isFinite(b.x)).toBe(true);
     expect(a.vx).not.toBe(b.vx);
