@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Feature, FeatureWorktreeInfo, Project } from "@/api/generated";
 import type { LensContext } from "@/lib/sidebar-lens";
+import { parseSidebarViewQuery } from "@/lib/sidebar-view-query";
 import {
   applySidebarView,
   buildSidebarGroups,
   isSidebarListReorderable,
-  parseSidebarViewQuery,
   parseSidebarViews,
   sidebarListMode,
 } from "@/lib/sidebar-views";
@@ -86,6 +86,60 @@ describe("sidebar views", () => {
 
   it("excludes titles containing an /exclude: value, as the Agents grid does", () => {
     expect(show("/exclude:login")).toEqual([2, 3, 4]);
+  });
+
+  it("negates any filter with a leading -", () => {
+    expect(show("-/label:bug")).toEqual([2, 3, 4]);
+    expect(show("-/label:bug|infra")).toEqual([2, 4]);
+    expect(show("-/status:waiting -/status:failed")).toEqual([1, 4]);
+    expect(show("-/provider:codex")).toEqual([1, 4]);
+    expect(show("-/project:billing-api")).toEqual([1, 3, 4]);
+    expect(show("-/pin:true")).toEqual([1, 3, 4]);
+    expect(show("-/worktree:yes")).toEqual([1, 2, 4]);
+    expect(show("-/last:25")).toEqual([3, 4]);
+    expect(show("-login")).toEqual([2, 3, 4]);
+    expect(show("/provider:codex -/label:infra")).toEqual([2]);
+  });
+
+  it("keeps the - of /sort: values as the ascending order", () => {
+    expect(show("-/label:bug /sort:-created")).toEqual([4, 3, 2]);
+  });
+
+  it("combines filters with OR and parentheses, AND binding tighter", () => {
+    expect(show("/label:bug OR /status:failed")).toEqual([1, 3]);
+    expect(show("login OR billing")).toEqual([1, 3]);
+    expect(show("/provider:codex /pin:true OR /label:bug")).toEqual([1, 2]);
+    expect(show("(/label:bug OR /pin:true) /provider:codex")).toEqual([2]);
+    expect(show("-(/provider:codex /status:waiting)")).toEqual([1, 3, 4]);
+    expect(show("/provider:codex (/pin:true OR /worktree:yes) -/label:infra")).toEqual([2]);
+    expect(show("(/provider:codex /sort:-created)")).toEqual([3, 2]);
+  });
+
+  it("repeats a key as AND, unlike the Agents grid that keeps the last one", () => {
+    expect(show("/provider:codex /status:waiting|failed /status:failed")).toEqual([3]);
+  });
+
+  it("tolerates unbalanced parentheses and dangling operators", () => {
+    expect(show("(/label:bug OR /status:failed")).toEqual([1, 3]);
+    expect(show("/label:bug)")).toEqual([1]);
+    expect(show("/status:waiting OR")).toEqual([2]);
+    expect(show("-")).toEqual([1, 2, 3, 4]);
+    expect(show("()")).toEqual([1, 2, 3, 4]);
+    // A filter that names nothing known is ignored, in an OR too.
+    expect(show("/label:bug OR /pin:false")).toEqual([1]);
+  });
+
+  it("keeps parentheses inside quoted values", () => {
+    const quoted = [feature(7, { title: "Fix (auth) flow" }), feature(8)];
+    const shown = applySidebarView(
+      quoted,
+      parseSidebarViewQuery('/exclude:"(auth)"', projects),
+      context,
+    );
+    expect(shown.map((f) => f.id)).toEqual([8]);
+    // Unquoted, the parentheses group: "(auth)" is the word auth.
+    const unquoted = parseSidebarViewQuery("/exclude:(auth)", projects);
+    expect(applySidebarView(quoted, unquoted, context).map((f) => f.id)).toEqual([7]);
   });
 
   it("reads SQLite's UTC timestamps (no zone suffix) for /last:", () => {

@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { useCrossProjectConversations } from "@/hooks/useCrossProjectConversations";
 import { useSidebarViews } from "@/hooks/useSidebarViews";
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
-import { applySidebarView, parseSidebarViewQuery, type SidebarView } from "@/lib/sidebar-views";
+import { parseSidebarViewQuery } from "@/lib/sidebar-view-query";
+import { applySidebarView, type SidebarView } from "@/lib/sidebar-views";
 import { SettingsGroup } from "./SettingsGroup";
 import { SETTINGS_ANCHORS } from "./settings-anchor-ids";
 
@@ -19,6 +20,7 @@ const QUERY_FILTERS = {
   label: "/label:",
   provider: "/provider:",
   worktree: "/worktree:yes|no",
+  example: "(/status:waiting OR /pin:true) -/label:keep",
 };
 
 /**
@@ -49,7 +51,7 @@ export function SidebarViewsSettings(): ReactElement {
       title={t("sidebar.settings.views.title", "Saved views")}
       description={t(
         "sidebar.settings.views.description",
-        "Named queries over every conversation. Pick one from the menu on the sidebar's Projects header: it replaces the project list until you pick a grouping again. Queries use the Agents grid filters ({{grid}}) plus {{status}}, {{label}}, {{provider}} and {{worktree}}; other words search titles.",
+        "Named queries over every conversation. Pick one from the menu on the sidebar's Projects header: it replaces the project list until you pick a grouping again. Queries use the Agents grid filters ({{grid}}) plus {{status}}, {{label}}, {{provider}} and {{worktree}}; other words search titles. Filters side by side must all match; join alternatives with OR, group with parentheses, and put - before a filter, a word or a group to exclude it: {{example}}. Quote values that contain parentheses.",
         QUERY_FILTERS,
       )}
     >
