@@ -64,7 +64,7 @@ it("compresses the renderer output once every plugin has written it", async () =
     plugins: [precompressRendererPlugin(), lateWriter],
     build: {
       minify: false,
-      rollupOptions: { input: path.join(root, "index.js"), output: { entryFileNames: "out.js" } },
+      rolldownOptions: { input: path.join(root, "index.js"), output: { entryFileNames: "out.js" } },
     },
   });
   expect(existsSync(path.join(root, "dist/out.js.br"))).toBe(true);

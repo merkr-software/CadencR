@@ -2,18 +2,13 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { build, optimizeDeps, resolveConfig, type DepOptimizationOptions } from "vite";
+import { build, optimizeDeps, resolveConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import {
-  excalidrawFontFallbackEsbuildPlugin,
+  excalidrawFontFallbackOptimizerPlugin,
   excalidrawFontFallbackVitePlugin,
   rewriteExcalidrawFontFallback,
 } from "./excalidraw-font-fallback";
-
-type EsbuildPlugin = NonNullable<
-  NonNullable<DepOptimizationOptions["esbuildOptions"]>["plugins"]
->[number];
-type PluginBuild = Parameters<EsbuildPlugin["setup"]>[0];
 
 const prodDir = path.dirname(createRequire(import.meta.url).resolve("@excalidraw/excalidraw"));
 
@@ -52,7 +47,7 @@ async function buildWithFakeExcalidraw(code: string): Promise<string> {
     build: {
       write: false,
       minify: false,
-      rollupOptions: { input: path.join(root, "index.js") },
+      rolldownOptions: { input: path.join(root, "index.js") },
     },
   }).finally(() => rmSync(root, { recursive: true, force: true }));
   const [result] = Array.isArray(output) ? output : [output];
@@ -104,47 +99,14 @@ describe("excalidrawFontFallbackVitePlugin", () => {
   });
 });
 
-describe("excalidrawFontFallbackEsbuildPlugin", () => {
-  type OnLoad = (args: { path: string }) => Promise<{ contents: string } | undefined>;
-  type OnEnd = (result: { errors: unknown[] }) => void;
-
-  function setUp(): { onLoad: OnLoad; onEnd: OnEnd } {
-    const hooks: { onLoad?: OnLoad; onEnd?: OnEnd } = {};
-    const fakeBuild = {
-      onStart: (callback: () => void) => callback(),
-      onLoad: (_options: unknown, callback: OnLoad) => (hooks.onLoad = callback),
-      onEnd: (callback: OnEnd) => (hooks.onEnd = callback),
-    };
-    void excalidrawFontFallbackEsbuildPlugin().setup(fakeBuild as unknown as PluginBuild);
-    if (!hooks.onLoad || !hooks.onEnd) throw new Error("plugin registered no hooks");
-    return { onLoad: hooks.onLoad, onEnd: hooks.onEnd };
-  }
-
-  it("rewrites the installed dev build in the dependency pre-bundle", async () => {
-    const { onLoad, onEnd } = setUp();
-    const loaded = await onLoad({ path: installedFallbackFile("dev").file });
-    expect(loaded?.contents).toContain("if (urls.length === 0) urls.push(");
-    expect(() => onEnd({ errors: [] })).not.toThrow();
-  });
-
-  it("fails a pre-bundle that loaded Excalidraw without finding the fallback", async () => {
-    const { onLoad, onEnd } = setUp();
-    const { file } = installedFallbackFile("dev");
-    const other = readdirSync(path.dirname(file)).find(
-      (name) =>
-        name.endsWith(".js") &&
-        !readFileSync(path.join(path.dirname(file), name), "utf8").includes("esm.sh"),
-    );
-    expect(await onLoad({ path: path.join(path.dirname(file), other!) })).toBeUndefined();
-    expect(() => onEnd({ errors: [] })).toThrow(STALE);
-  });
-});
-
-describe("dependency pre-bundle cache", () => {
+describe("excalidrawFontFallbackOptimizerPlugin", () => {
   const fallback = "    urls.push(new URL(assetUrl, _ExcalidrawFontFace.ASSETS_FALLBACK_URL));";
+  const rewrites = (marker: string) => [
+    { from: fallback, to: `    if (urls.length === 0) urls.push("${marker}");` },
+  ];
 
-  /** A project whose `@excalidraw/excalidraw` dev build adds the fallback. */
-  function fakeProject(): string {
+  /** A project whose `@excalidraw/excalidraw` dev build holds `body`. */
+  function fakeProject(body: string): string {
     const root = mkdtempSync(path.join(os.tmpdir(), "cadencr-excalidraw-prebundle-"));
     const pkg = path.join(root, "node_modules/@excalidraw/excalidraw");
     mkdirSync(path.join(pkg, "dist/dev"), { recursive: true });
@@ -157,19 +119,16 @@ describe("dependency pre-bundle cache", () => {
         module: "dist/dev/index.js",
       }),
     );
-    writeFileSync(
-      path.join(pkg, "dist/dev/index.js"),
-      "const _ExcalidrawFontFace = { ASSETS_FALLBACK_URL: 'https://esm.sh/x/' };\n" +
-        `export function urlsOf(assetUrl) {\n  const urls = [];\n${fallback}\n  return urls;\n}\n`,
-    );
+    writeFileSync(path.join(pkg, "dist/dev/index.js"), body);
     return root;
   }
 
+  const withFallback =
+    "const _ExcalidrawFontFace = { ASSETS_FALLBACK_URL: 'https://esm.sh/x/' };\n" +
+    `export function urlsOf(assetUrl) {\n  const urls = [];\n${fallback}\n  return urls;\n}\n`;
+
   /** Pre-bundles the fake Excalidraw as Vite dev does, reusing `.vite` when its key matches. */
   async function preBundle(root: string, marker: string): Promise<string> {
-    const plugin = excalidrawFontFallbackEsbuildPlugin([
-      { from: fallback, to: `    if (urls.length === 0) urls.push("${marker}");` },
-    ]);
     const config = await resolveConfig(
       {
         root,
@@ -180,7 +139,7 @@ describe("dependency pre-bundle cache", () => {
         optimizeDeps: {
           noDiscovery: true,
           include: ["@excalidraw/excalidraw"],
-          esbuildOptions: { plugins: [plugin] },
+          rolldownOptions: { plugins: [excalidrawFontFallbackOptimizerPlugin(rewrites(marker))] },
         },
       },
       "serve",
@@ -190,10 +149,19 @@ describe("dependency pre-bundle cache", () => {
   }
 
   it("rebuilds the pre-bundle when the rewrites change", async () => {
-    const root = fakeProject();
+    const root = fakeProject(withFallback);
     try {
       expect(await preBundle(root, "first rewrites")).toContain('"first rewrites"');
       expect(await preBundle(root, "second rewrites")).toContain('"second rewrites"');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fails a pre-bundle that loaded Excalidraw without finding the fallback", async () => {
+    const root = fakeProject("export const u = 1;\n");
+    try {
+      await expect(preBundle(root, "unused")).rejects.toThrow(STALE);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

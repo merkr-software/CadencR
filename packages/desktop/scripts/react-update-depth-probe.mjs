@@ -118,7 +118,7 @@ async function main() {
       emptyOutDir: false,
       minify: false,
       sourcemap: false,
-      rollupOptions: { input: path.join(desktop, "index.html") },
+      rolldownOptions: { input: path.join(desktop, "index.html") },
     },
   });
   const env = loadEnv("production", desktop, "VITE_");

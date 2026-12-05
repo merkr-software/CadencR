@@ -13,7 +13,7 @@ it("refuses to copy a retained diagnostic probe into ordinary renderer output", 
     root,
     configFile: false as const,
     logLevel: "silent" as const,
-    build: { write: false, rollupOptions: { input: path.join(root, "index.js") } },
+    build: { write: false, rolldownOptions: { input: path.join(root, "index.js") } },
   };
   await expect(build({ ...options, plugins: [rendererBuildInfo("test").plugin] })).rejects.toThrow(
     /diagnostic probes must not ship/,

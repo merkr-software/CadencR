@@ -1,10 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import type { DepOptimizationOptions, Plugin } from "vite";
+import type { Plugin } from "vite";
 
-type EsbuildPlugin = NonNullable<
-  NonNullable<DepOptimizationOptions["esbuildOptions"]>["plugins"]
->[number];
 type FallbackRewrites = ReadonlyArray<{ from: string; to: string }>;
 
 /**
@@ -14,8 +10,8 @@ type FallbackRewrites = ReadonlyArray<{ from: string; to: string }>;
  * scene logged ~460 refusals even though the local fonts load. These rewrites
  * keep the CDN only when no local base is set (`excalidraw-asset-path.ts`
  * always sets one), in each published build of the package: `dist/dev` (Vite
- * dev, through the esbuild dependency pre-bundle) and `dist/prod` (production
- * build, through Rollup).
+ * dev, through the dependency pre-bundle) and `dist/prod` (production build).
+ * Both run through Rolldown, so one plugin serves the two.
  */
 const FALLBACK_REWRITES: FallbackRewrites = [
   {
@@ -80,20 +76,21 @@ class RewriteTally {
   }
 }
 
-/** Production build: Rollup transform over Excalidraw's `dist/prod`. */
-export function excalidrawFontFallbackVitePlugin(): Plugin {
+/** The Rolldown transform shared by the production build and the dev pre-bundle. */
+function fallbackRewritePlugin(name: string, rewrites: FallbackRewrites): Plugin {
   let tally = new RewriteTally();
   return {
-    name: PLUGIN_NAME,
-    enforce: "pre",
-    apply: "build",
+    name,
     buildStart() {
       tally = new RewriteTally();
     },
-    transform(code, id) {
-      const rewritten = rewriteExcalidrawFontFallback(code, id);
-      tally.record(id, rewritten !== null);
-      return rewritten === null ? null : { code: rewritten, map: null };
+    transform: {
+      filter: { id: EXCALIDRAW_DIST_FILE },
+      handler(code, id) {
+        const rewritten = rewriteExcalidrawFontFallback(code, id, rewrites);
+        tally.record(id, rewritten !== null);
+        return rewritten === null ? null : { code: rewritten, map: null };
+      },
     },
     buildEnd(error) {
       if (!error) tally.assertComplete();
@@ -101,11 +98,20 @@ export function excalidrawFontFallbackVitePlugin(): Plugin {
   };
 }
 
+/** Production build over Excalidraw's `dist/prod`. */
+export function excalidrawFontFallbackVitePlugin(): Plugin {
+  return {
+    ...fallbackRewritePlugin(PLUGIN_NAME, FALLBACK_REWRITES),
+    enforce: "pre",
+    apply: "build",
+  };
+}
+
 /**
  * The rewrites and the code applying them, as a short hash. Vite keys its
- * dependency pre-bundle cache (`.vite/deps`) on the optimizer's esbuild plugin
- * names, not on their code, so a pre-bundle made with other rewrites would
- * otherwise be served again until the lockfile changed.
+ * dependency pre-bundle cache (`.vite/deps`) on the optimizer's plugin names,
+ * not on their code, so a pre-bundle made with other rewrites would otherwise
+ * be served again until the lockfile changed.
  */
 function rewritesFingerprint(rewrites: FallbackRewrites): string {
   const applied = [EXCALIDRAW_DIST_FILE.source, FALLBACK_MARKERS, rewrites];
@@ -116,29 +122,12 @@ function rewritesFingerprint(rewrites: FallbackRewrites): string {
 }
 
 /**
- * Vite dev: esbuild dependency pre-bundle over Excalidraw's `dist/dev`. Its
- * name carries the rewrites' fingerprint, which keys the pre-bundle cache.
+ * Vite dev: the dependency pre-bundle over Excalidraw's `dist/dev`, which
+ * skips the app's Vite plugins. Its name carries the rewrites' fingerprint,
+ * which keys the pre-bundle cache.
  */
-export function excalidrawFontFallbackEsbuildPlugin(
+export function excalidrawFontFallbackOptimizerPlugin(
   rewrites: FallbackRewrites = FALLBACK_REWRITES,
-): EsbuildPlugin {
-  return {
-    name: `${PLUGIN_NAME}-${rewritesFingerprint(rewrites)}`,
-    setup(build) {
-      let tally = new RewriteTally();
-      build.onStart(() => {
-        tally = new RewriteTally();
-      });
-      build.onLoad({ filter: EXCALIDRAW_DIST_FILE }, async ({ path }) => {
-        const code = await readFile(path, "utf8");
-        const rewritten = rewriteExcalidrawFontFallback(code, path, rewrites);
-        tally.record(path, rewritten !== null);
-        return rewritten === null ? undefined : { contents: rewritten, loader: "js" };
-      });
-      build.onEnd((result) => {
-        if (result.errors.length > 0) return;
-        tally.assertComplete();
-      });
-    },
-  };
+): Plugin {
+  return fallbackRewritePlugin(`${PLUGIN_NAME}-${rewritesFingerprint(rewrites)}`, rewrites);
 }

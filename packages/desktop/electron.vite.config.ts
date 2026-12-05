@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { defineConfig, externalizeDepsPlugin } from "electron-vite";
+import { defineConfig } from "electron-vite";
+import { Features } from "lightningcss";
 import type { Plugin } from "vite";
 import { loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
@@ -21,11 +22,12 @@ import {
 import { macNativeAddonPlugin } from "./electron/mac-native-addon";
 import { devServiceProxy } from "./electron/dev-service-proxy";
 import {
-  excalidrawFontFallbackEsbuildPlugin,
+  excalidrawFontFallbackOptimizerPlugin,
   excalidrawFontFallbackVitePlugin,
 } from "./electron/excalidraw-font-fallback";
 import { rendererBuildInfo } from "./electron/renderer-build-info";
 import { precompressRendererPlugin } from "./electron/precompress-renderer";
+import { startupChunkGroups } from "./electron/renderer-startup-chunks";
 import pkg from "./package.json" with { type: "json" };
 
 const rendererDiagnostics = rendererBuildInfo(pkg.version);
@@ -191,17 +193,10 @@ const electronBundleContracts = {
   },
 } as const satisfies Record<"main" | "preload", ElectronBundleContract>;
 
-function rendererManualChunks(id: string): string | undefined {
-  // Group tree-shaken lucide icons into one shared chunk so Rollup doesn't emit
-  // dozens of ~1 KB icon micro-chunks that WebKit revalidates on every open.
-  if (
-    id.includes("/node_modules/lucide-react/") ||
-    id.includes("\\node_modules\\lucide-react\\")
-  ) {
-    return "lucide-icons";
-  }
-  return undefined;
-}
+const RENDERER_ENTRIES = {
+  index: path.resolve(__dirname, "index.html"),
+  notch: path.resolve(__dirname, "notch.html"),
+};
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, "VITE_");
@@ -215,23 +210,19 @@ export default defineConfig(({ mode }) => {
     main: {
       define: { __CADENCR_RENDERER__: "false" },
       plugins: [
-        externalizeDepsPlugin(),
         electronBundleContractPlugin(electronBundleContracts.main),
         macNativeAddonPlugin(__dirname),
       ],
       build: {
-        rollupOptions: {
+        rolldownOptions: {
           input: path.resolve(__dirname, "electron/main/index.ts"),
         },
       },
     },
     preload: {
-      plugins: [
-        externalizeDepsPlugin(),
-        electronBundleContractPlugin(electronBundleContracts.preload),
-      ],
+      plugins: [electronBundleContractPlugin(electronBundleContracts.preload)],
       build: {
-        rollupOptions: {
+        rolldownOptions: {
           input: {
             index: path.resolve(__dirname, "electron/preload/index.ts"),
             // The notch island's own, minimal preload (see electron/preload/notch.ts).
@@ -265,15 +256,22 @@ export default defineConfig(({ mode }) => {
           "@": path.resolve(__dirname, "src"),
         },
       },
-      // The Office preview engine loads its parser `.wasm` and render workers
-      // via `new URL(…, import.meta.url)`; Vite < 8's dependency optimizer
-      // moves the module and breaks those paths (production builds are fine).
+      css: {
+        // The minifier runs Lightning CSS against `build.cssTarget`. Leave the
+        // features Tailwind's own pass leaves too: lowering `light-dark()`
+        // reads only bundled `color-scheme` rules, so themes injected at
+        // runtime (user themes) would get the dark arm.
+        lightningcss: {
+          exclude: Features.LightDark | Features.LogicalProperties | Features.DirSelector,
+        },
+      },
       optimizeDeps: {
+        // The Office preview engine loads its parser `.wasm` and render workers
+        // via `new URL(…, import.meta.url)`, which the dependency optimizer
+        // breaks by moving the module (production builds are fine).
         exclude: ["@silurus/ooxml"],
-        // Dev serves Excalidraw from this pre-bundle, which Rollup plugins skip.
-        // Vite 6's optimizer runs esbuild; a Rolldown-based Vite needs this moved,
-        // along with the fingerprinted plugin name that keys the pre-bundle cache.
-        esbuildOptions: { plugins: [excalidrawFontFallbackEsbuildPlugin()] },
+        // Dev serves Excalidraw from this pre-bundle, which the app plugins skip.
+        rolldownOptions: { plugins: [excalidrawFontFallbackOptimizerPlugin()] },
       },
       plugins: [
         rendererDiagnostics.plugin,
@@ -294,16 +292,24 @@ export default defineConfig(({ mode }) => {
       ],
       build: {
         // electron-vite defaults renderer `minify` to false; the remote listener
-        // serves these chunks over cellular links, so minify with esbuild.
-        minify: "esbuild",
+        // serves these chunks over cellular links, so minify with Oxc.
+        minify: "oxc",
+        // The remote listener also serves Safari, which needs prefixed twins
+        // such as -webkit-user-select. Lightning CSS minifies against this
+        // target (default: electron-vite's Chrome-only one); these are Vite's
+        // own browser baseline.
+        cssTarget: ["chrome111", "safari16.4"],
         // Opt-in diagnostics: retain mappings without automatic browser downloads.
         sourcemap: process.env.CADENCR_RENDERER_SOURCEMAPS === "1" ? "hidden" : false,
-        rollupOptions: {
-          input: {
-            index: path.resolve(__dirname, "index.html"),
-            notch: path.resolve(__dirname, "notch.html"),
+        rolldownOptions: {
+          input: RENDERER_ENTRIES,
+          output: {
+            codeSplitting: {
+              // They also gather every lucide icon (both pages import the
+              // barrel) instead of one micro-chunk per icon.
+              groups: startupChunkGroups(RENDERER_ENTRIES.index, RENDERER_ENTRIES.notch),
+            },
           },
-          output: { manualChunks: rendererManualChunks },
         },
       },
     },

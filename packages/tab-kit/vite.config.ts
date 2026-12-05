@@ -8,7 +8,7 @@ const desktopSrc = resolve(__dirname, "../desktop/src");
  *  lucide bundled in; only React stays external (a peer dependency). */
 export default defineConfig({
   resolve: { alias: { "@": desktopSrc } },
-  esbuild: { jsx: "automatic" },
+  oxc: { jsx: { runtime: "automatic" } },
   plugins: [thirdPartyLicenses()],
   build: {
     outDir: "dist",
@@ -20,14 +20,12 @@ export default defineConfig({
       formats: ["es"],
       fileName: () => "index.js",
     },
-    rollupOptions: {
+    rolldownOptions: {
       external: [/^react($|\/)/, /^react-dom($|\/)/],
       onwarn(warning, warn) {
         // Radix (and a few desktop components) start with "use client", which
-        // means nothing in a client bundle; rollup also fails to map that
-        // directive's location back through the TSX transform.
+        // means nothing in a client bundle.
         if (warning.code === "MODULE_LEVEL_DIRECTIVE") return;
-        if (warning.code === "SOURCEMAP_ERROR" && warning.loc?.line === 1) return;
         warn(warning);
       },
     },
