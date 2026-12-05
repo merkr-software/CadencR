@@ -1,15 +1,15 @@
 import { type UiTranslator, useUiTranslation } from "@/lib/i18n/ui";
 import { memo } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, type LucideIcon } from "lucide-react";
-import { TERMINAL_KEYS } from "@/lib/terminal-keys";
+import type { TerminalKey } from "@/lib/terminal-keys";
 
 interface MobileTerminalKeyBarProps {
   /** Whether the sticky Ctrl modifier is currently armed. */
   ctrlArmed: boolean;
   /** Toggle the sticky Ctrl modifier (folds into the next typed character). */
   onToggleCtrl: () => void;
-  /** Send a raw byte sequence to the active pane (Esc/Tab/arrows). */
-  onSendKey: (seq: string) => void;
+  /** Press a key the soft keyboard lacks (Esc/Tab/arrows) in the active pane. */
+  onSendKey: (key: TerminalKey) => void;
 }
 
 const KEY_BTN_BASE =
@@ -19,35 +19,35 @@ const KEY_BTN_IDLE =
 const KEY_BTN_ARMED = "bg-[var(--terminal-panel-icon-hover)] text-[var(--terminal-bg)]";
 
 interface KeyDef {
-  seq: string;
+  key: TerminalKey;
   label?: string;
   icon?: LucideIcon;
   ariaLabel?: (t: UiTranslator) => string;
 }
 
 const TEXT_KEYS: KeyDef[] = [
-  { seq: TERMINAL_KEYS.esc, label: "esc" },
-  { seq: TERMINAL_KEYS.tab, label: "tab" },
+  { key: "Escape", label: "esc" },
+  { key: "Tab", label: "tab" },
 ];
 
 const ARROW_KEYS: KeyDef[] = [
   {
-    seq: TERMINAL_KEYS.arrowLeft,
+    key: "ArrowLeft",
     icon: ArrowLeft,
     ariaLabel: (t) => t("workspace.tools.mobileTerminalKeyBar.left", "Left"),
   },
   {
-    seq: TERMINAL_KEYS.arrowDown,
+    key: "ArrowDown",
     icon: ArrowDown,
     ariaLabel: (t) => t("workspace.tools.mobileTerminalKeyBar.down", "Down"),
   },
   {
-    seq: TERMINAL_KEYS.arrowUp,
+    key: "ArrowUp",
     icon: ArrowUp,
     ariaLabel: (t) => t("workspace.tools.mobileTerminalKeyBar.up", "Up"),
   },
   {
-    seq: TERMINAL_KEYS.arrowRight,
+    key: "ArrowRight",
     icon: ArrowRight,
     ariaLabel: (t) => t("workspace.tools.mobileTerminalKeyBar.right", "Right"),
   },
@@ -65,20 +65,20 @@ export const MobileTerminalKeyBar = memo(function MobileTerminalKeyBar({
   onSendKey,
 }: MobileTerminalKeyBarProps) {
   const { t } = useUiTranslation();
-  // Fire on pointer-down and preventDefault so the xterm textarea keeps focus —
+  // Fire on pointer-down and preventDefault so the terminal input keeps focus —
   // otherwise tapping a key would dismiss the on-screen keyboard.
   const press = (action: () => void) => (e: React.PointerEvent) => {
     e.preventDefault();
     action();
   };
 
-  const renderKey = ({ seq, label, icon: Icon, ariaLabel }: KeyDef) => (
+  const renderKey = ({ key, label, icon: Icon, ariaLabel }: KeyDef) => (
     <button
-      key={seq}
+      key={key}
       type="button"
       aria-label={ariaLabel?.(t)}
       className={`${KEY_BTN_BASE} ${KEY_BTN_IDLE}`}
-      onPointerDown={press(() => onSendKey(seq))}
+      onPointerDown={press(() => onSendKey(key))}
     >
       {Icon ? <Icon className="size-4" /> : label}
     </button>

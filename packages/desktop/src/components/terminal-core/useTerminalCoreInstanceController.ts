@@ -23,7 +23,7 @@ import {
 import { useLinkRouting } from "@/components/links/LinkRoutingContext";
 import { attachTouchScroll } from "./terminal-touch-scroll";
 import { attachNavigationKeys } from "./terminal-navigation-keys";
-import { pasteTerminalText } from "./terminal-paste";
+import { pasteTerminalText, pressTerminalKey } from "./terminal-native-input";
 import type {
   TerminalCoreInstanceProps,
   TerminalCoreInstanceHandle,
@@ -426,7 +426,7 @@ export function useTerminalCoreInstanceController(
           t?.blur();
         },
         markForKill: () => (refs.shouldKillRef.current = true),
-        write: (data: string) => t?.write(data),
+        pressKey: (key) => pressTerminalKey(hostRef.current, key),
         getSelection: () => t?.getSelection() ?? null,
         paste: (text: string) => pasteTerminalText(hostRef.current, text),
       };

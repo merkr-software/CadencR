@@ -10030,6 +10030,9 @@
           "splitTerminalVertically": "Split-Terminal vertikal",
           "splitVertical": "Getrennt vertikal"
         },
+        "terminalNativeInput": {
+          "terminalIsNotReadyForInput": "Das Terminal ist noch nicht für Eingaben bereit"
+        },
         "terminalPaste": {
           "terminalIsNotReadyToPaste": "Terminal ist nicht bereit zum Einfügen"
         },

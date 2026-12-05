@@ -1,16 +1,9 @@
 /**
- * Byte sequences for terminal keys that a touch keyboard can't produce on its
- * own. Used by the mobile terminal key bar and the PTY input path so phones can
- * send Esc, Tab, arrows, and Ctrl-combinations.
+ * Keys the mobile terminal key bar presses for a phone soft keyboard that lacks
+ * them, as `KeyboardEvent.key` names. The renderer encodes them like a real
+ * keystroke, so arrows follow the terminal's application cursor mode.
  */
-export const TERMINAL_KEYS = {
-  esc: "\x1b",
-  tab: "\t",
-  arrowUp: "\x1b[A",
-  arrowDown: "\x1b[B",
-  arrowRight: "\x1b[C",
-  arrowLeft: "\x1b[D",
-} as const;
+export type TerminalKey = "Escape" | "Tab" | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
 
 /**
  * Convert a single printable character into its Ctrl-modified control byte

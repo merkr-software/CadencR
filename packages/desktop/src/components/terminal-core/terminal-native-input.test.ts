@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pasteTerminalText } from "./terminal-paste";
+import { pasteTerminalText, pressTerminalKey } from "./terminal-native-input";
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -55,5 +55,26 @@ describe("native terminal clipboard routing", () => {
   });
   it("ignores an empty clipboard", () => {
     expect(() => pasteTerminalText(null, "")).not.toThrow();
+  });
+});
+
+describe("native terminal key presses", () => {
+  it.each(["Tab", "Escape", "ArrowUp"] as const)(
+    "dispatches %s as a keydown the renderer encodes",
+    (key) => {
+      const host = document.createElement("div");
+      const input = document.createElement("textarea");
+      host.appendChild(input);
+      const received: KeyboardEvent[] = [];
+      host.addEventListener("keydown", (event) => received.push(event));
+      pressTerminalKey(host, key);
+      expect(received).toHaveLength(1);
+      expect(received[0]?.target).toBe(input);
+      expect(received[0]?.key).toBe(key);
+      expect(received[0]?.cancelable).toBe(true);
+    },
+  );
+  it("reports an unavailable input instead of bypassing the renderer", () => {
+    expect(() => pressTerminalKey(null, "Tab")).toThrow("Terminal is not ready for input");
   });
 });
