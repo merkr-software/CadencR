@@ -234,6 +234,29 @@ describe("AmbientBackground", () => {
       expect(container.querySelectorAll(".ambient-orbit")).toHaveLength(2);
     });
 
+    it("restarts all orbit groups together when a legacy halo stops moving", () => {
+      texture = {
+        ...NO_TEXTURE,
+        halos: [HALO, { ...HALO, x: 40 }, { ...HALO, x: 60, drift: 42 }],
+      };
+      const { container, rerender } = render(<AmbientBackground />);
+      const originalOrbit = container.querySelector(".ambient-orbit");
+      expect(originalOrbit?.querySelectorAll(".halo")).toHaveLength(3);
+
+      const [first, middle, last] = texture.halos;
+      texture = { ...texture, halos: [first, { ...middle, drift: 0 }, last] };
+      rerender(<AmbientBackground />);
+
+      // Reusing the first wrapper would keep its running CSS animation.
+      expect(originalOrbit).not.toBeInTheDocument();
+      expect(
+        Array.from(
+          container.querySelectorAll<HTMLElement>(".halo"),
+          (halo) => halo.closest<HTMLElement>(".ambient-orbit")?.style.animationDuration,
+        ),
+      ).toEqual(["42s", undefined, "42s"]);
+    });
+
     it("runs the lava simulation instead of a per-halo keyframe", () => {
       texture = {
         ...NO_TEXTURE,

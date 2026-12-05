@@ -149,6 +149,11 @@ function HaloField({ texture }: { texture: ThemeTexture }): React.JSX.Element {
   // still determines whether it participates when a shared duration is absent.
   const fieldDrift = layers.reduce((slowest, layer) => Math.max(slowest, layer.drift), 0);
   const orbits = motion === "circular" && fieldDrift > 0;
+  // Remount every rotating wrapper on membership changes so their animations
+  // start together, even when one group splits into several.
+  const orbitKey = orbits
+    ? layers.flatMap(({ index, drift }) => (drift > 0 ? [index] : [])).join(",")
+    : "";
   useLavaMotion(ambientRef, layers, motion === "lava" ? fieldDrift : null);
 
   const renderHalo = ({ halo, index, drift }: HaloLayer): React.JSX.Element => (
@@ -175,7 +180,7 @@ function HaloField({ texture }: { texture: ThemeTexture }): React.JSX.Element {
         if (orbiting) {
           return (
             <div
-              key={key}
+              key={`${orbitKey}:${key}`}
               className="ambient-orbit"
               style={{ animationName: "cadencr-orbit", animationDuration: `${fieldDrift}s` }}
             >
