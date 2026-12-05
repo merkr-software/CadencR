@@ -154,7 +154,9 @@ function HaloField({ texture }: { texture: ThemeTexture }): React.JSX.Element {
   const orbitKey = orbits
     ? layers.flatMap(({ index, drift }) => (drift > 0 ? [index] : [])).join(",")
     : "";
-  useLavaMotion(ambientRef, layers, motion === "lava" ? fieldDrift : null);
+  // Only an explicit shared zero keeps a stopped simulation alive.
+  const lavaSeconds = motion === "lava" && (fieldDrift > 0 || drift === 0) ? fieldDrift : null;
+  useLavaMotion(ambientRef, layers, lavaSeconds);
 
   const renderHalo = ({ halo, index, drift }: HaloLayer): React.JSX.Element => (
     <Halo

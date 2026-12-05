@@ -16,8 +16,8 @@ interface LavaHalo {
 
 /**
  * Keep the simulation and its transforms for the current lava composition.
- * A zero duration pauses the existing field. Switching modes or changing the
- * authored geometry hands the halos back to their authored positions.
+ * Zero pauses the existing field. A null duration or a geometry change hands
+ * the halos back to their authored positions.
  */
 export function useLavaMotion(
   containerRef: React.RefObject<HTMLDivElement | null>,
@@ -26,11 +26,11 @@ export function useLavaMotion(
 ): void {
   const motionRef = useRef<ReturnType<typeof createLavaMotion> | null>(null);
   const geometryKey = layers.map(({ halo }) => `${halo.size}:${halo.x}:${halo.y}`).join("|");
-  const isLava = traverseSeconds !== null;
+  const hasSimulation = traverseSeconds !== null;
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!isLava || !container) return;
+    if (!hasSimulation || !container) return;
 
     const motion = createLavaMotion(container);
     motionRef.current = motion;
@@ -38,7 +38,7 @@ export function useLavaMotion(
       motion.dispose();
       motionRef.current = null;
     };
-  }, [containerRef, isLava, geometryKey]);
+  }, [containerRef, hasSimulation, geometryKey]);
 
   useEffect(() => {
     motionRef.current?.update(layers, traverseSeconds ?? 0);

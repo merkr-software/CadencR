@@ -302,6 +302,31 @@ describe("AmbientBackground", () => {
       expect([moving, fixed, missing].map((halo) => halo.style.transform)).toEqual(transforms);
     });
 
+    it("restores legacy-static lava halos when the shared duration is removed", () => {
+      const { drift: _drift, ...haloWithoutDrift } = HALO;
+      texture = {
+        ...NO_TEXTURE,
+        motion: "lava",
+        drift: 8,
+        halos: [
+          { ...HALO, drift: 0 },
+          { ...haloWithoutDrift, x: 60 },
+        ],
+      };
+      const { container, rerender } = render(<AmbientBackground />);
+      const [fixed, missing] = container.querySelectorAll<HTMLElement>(".halo");
+      vi.mocked(window.requestAnimationFrame).mock.lastCall?.[0](performance.now() + 100);
+
+      expect(fixed.style.transform).toMatch(/^translate3d\(/);
+      expect(missing.style.transform).toMatch(/^translate3d\(/);
+
+      texture = { ...texture, drift: null };
+      rerender(<AmbientBackground />);
+
+      expect(fixed.style.transform).toBe("");
+      expect(missing.style.transform).toBe("");
+    });
+
     it("stops every halo and the orbit at a global drift of zero, even with legacy durations", () => {
       texture = {
         ...NO_TEXTURE,
