@@ -93,6 +93,10 @@ vi.mock("@/api/generated", () => ({
   useListBranches: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
   useUpdateTargetBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),
   getCompareUrl: vi.fn(),
+  // Season-mode button in the collapsed sidebar chrome (useSeasonMode → useDebouncedSetting).
+  useGetWorkspaceSetting: vi.fn(() => ({ data: { value: null }, isLoading: false })),
+  useSetWorkspaceSetting: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  getGetWorkspaceSettingQueryKey: vi.fn((key: string) => ["workspace", "setting", key]),
 }));
 
 // The embedded (unified-grid) header reads live attention; the full store

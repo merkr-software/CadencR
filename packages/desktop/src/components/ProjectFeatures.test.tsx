@@ -537,6 +537,25 @@ describe("ProjectFeatures", () => {
     expect(featureEl).toHaveClass("bg-sidebar-accent");
   });
 
+  it("only lets the active feature hold season-mode snow", () => {
+    render(
+      <ProjectFeatures
+        projectId={1}
+        projectPath="/test/path"
+        activeFeatureId={1}
+        onSelectFeature={vi.fn()}
+      />,
+    );
+    const active = screen.getByText("Feature One").closest("[role=button]");
+    expect(active).toHaveAttribute("data-season-surface", "feature-1");
+    expect(active).not.toHaveAttribute("data-season-inert");
+
+    // The other rows stay snow surfaces by name but are inert: no snow stays on them.
+    const inactive = screen.getByText("Feature Two").closest("[role=button]");
+    expect(inactive).toHaveAttribute("data-season-surface", "feature-2");
+    expect(inactive).toHaveAttribute("data-season-inert");
+  });
+
   it("navigates to feature on click", async () => {
     const user = userEvent.setup();
     render(

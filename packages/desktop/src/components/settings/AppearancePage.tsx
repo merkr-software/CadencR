@@ -5,6 +5,7 @@ import { AgentSummaryModeToggle } from "./AgentSummaryModeToggle";
 import { AgentVerbositySettings } from "./AgentVerbositySettings";
 import { AnimationsToggle } from "./AnimationsToggle";
 import { FontSelector } from "./FontSelector";
+import { SeasonModeToggle } from "./SeasonModeToggle";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsPageSection } from "./SettingsPageSection";
 import { SettingsSubsection } from "./SettingsSubsection";
@@ -25,6 +26,7 @@ export function AppearancePage(): React.JSX.Element {
       >
         <ThemeSelector />
         <AnimationsToggle divided />
+        <SeasonModeToggle divided />
       </SettingsGroup>
       <SettingsGroup
         id={SETTINGS_ANCHORS.font}

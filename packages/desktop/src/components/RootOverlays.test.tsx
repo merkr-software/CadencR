@@ -80,6 +80,10 @@ vi.mock("@/components/theme/ThemeDrawer", () => ({
   ThemeDrawer: () => null,
 }));
 
+vi.mock("@/components/season/SeasonEffects", () => ({
+  SeasonEffects: () => null,
+}));
+
 vi.mock("@/components/ArchiveCleanupNotices", () => ({
   ArchiveCleanupNotices: () => null,
 }));

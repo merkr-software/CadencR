@@ -108,6 +108,7 @@ export function CodeBlock({ content, language }: { content: string; language?: s
   return (
     <div
       data-code-block
+      data-season-surface="code"
       className="my-1 rounded-md border border-border bg-muted/50 overflow-hidden group/codeblock"
     >
       {language && (

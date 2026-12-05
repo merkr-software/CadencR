@@ -9,6 +9,17 @@ import { useUnreadStore } from "@/stores/unread-store";
 import { SidebarAttentionProvider } from "./SidebarAttentionProvider";
 import { SidebarRail } from "./SidebarRail";
 
+const season = vi.hoisted(() => ({ toggle: vi.fn() }));
+vi.mock("@/lib/season/season-setting", () => ({
+  useSeasonMode: () => ({
+    enabled: false,
+    setEnabled: vi.fn(),
+    toggle: season.toggle,
+    isLoading: false,
+    isSaving: false,
+  }),
+}));
+
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, ...props }: { children: unknown; to: string }) => {
     const React = require("react");
@@ -98,6 +109,15 @@ describe("SidebarRail", () => {
     const nav = expand.closest("nav");
     expect(nav?.firstElementChild?.nextElementSibling).toBe(expand);
     expect(nav?.lastElementChild).toBe(settings);
+  });
+
+  it("keeps the season-mode toggle one tap away, just above Settings", async () => {
+    const { user } = renderRail("projects");
+    const toggle = screen.getByRole("button", { name: "Turn on season mode (holiday snow)" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle.nextElementSibling).toBe(screen.getByRole("link", { name: "Settings" }));
+    await user.click(toggle);
+    expect(season.toggle).toHaveBeenCalledTimes(1);
   });
 
   it("is gone when switched off", () => {

@@ -176,7 +176,10 @@ export function InlineDiffBlock({
 
   if (oldContent === newContent) {
     return (
-      <div className="rounded-lg border border-[var(--editor-border)] bg-[var(--editor-bg)] px-3 py-2 text-xs text-[var(--editor-comment)]">
+      <div
+        data-season-surface="file-change"
+        className="rounded-lg border border-[var(--editor-border)] bg-[var(--editor-bg)] px-3 py-2 text-xs text-[var(--editor-comment)]"
+      >
         {t("conversation.stream.inlineDiffBlock.noChanges", "No changes")}
       </div>
     );
@@ -185,7 +188,10 @@ export function InlineDiffBlock({
   const { additions, deletions } = stats;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-[var(--editor-border)] bg-[var(--editor-bg)]">
+    <div
+      data-season-surface="file-change"
+      className="overflow-hidden rounded-lg border border-[var(--editor-border)] bg-[var(--editor-bg)]"
+    >
       <InlineDiffHeader
         additions={additions}
         deletions={deletions}

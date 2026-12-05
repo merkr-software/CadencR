@@ -1,0 +1,172 @@
+/* -------------------------------------------------------------------------
+ * Season mode (holiday overlay)
+ *
+ * Styles for the theme-independent season layer: the garlands hung at the top
+ * of the window (a pine garland with a string of lights draped over it) and the
+ * full-viewport snow canvas. Both are `pointer-events: none` overlays, so they
+ * never intercept interaction. Colours are fixed palette values on purpose —
+ * the overlay must read on every theme, light and dark.
+ *
+ * The bulbs twinkle through CSS animations. The global
+ * `html[data-animations="off"]` kill-switch in theme.css only shrinks the
+ * duration, which would leave an infinite animation strobing at a random
+ * phase, so it is stopped explicitly below.
+ * ------------------------------------------------------------------------- */
+
+.season-garland {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 56px;
+  z-index: 60;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* Pine garland ----------------------------------------------------------- */
+
+.season-pine-rope-shadow,
+.season-pine-rope {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.season-pine-rope-shadow {
+  stroke: #0f3320;
+  stroke-width: 6;
+}
+
+.season-pine-rope {
+  stroke: #1c5a36;
+  stroke-width: 3.6;
+}
+
+.season-needles {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 1.15;
+}
+
+.season-needles-dark {
+  stroke: #174a2c;
+}
+
+.season-needles-mid {
+  stroke: #28804a;
+}
+
+.season-needles-light {
+  stroke: #54b36d;
+}
+
+.season-berries circle {
+  fill: #e5343f;
+}
+
+.season-bauble {
+  stroke: rgb(0 0 0 / 0.3);
+  stroke-width: 0.5;
+}
+
+.season-bow-tail {
+  fill: #8c1425;
+}
+
+.season-bow-loop {
+  fill: #d3202f;
+  stroke: #8c1425;
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.season-bow-knot {
+  fill: #a8182a;
+}
+
+/* String of lights ------------------------------------------------------- */
+
+.season-wire {
+  fill: none;
+  stroke: #2f6e47;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.season-socket {
+  fill: #1d3a2a;
+  stroke: #4b8261;
+  stroke-width: 0.5;
+}
+
+.season-bulb-lit[data-pattern="0"] {
+  animation: season-twinkle-pulse 2.6s ease-in-out infinite;
+}
+
+.season-bulb-lit[data-pattern="1"] {
+  animation: season-twinkle-slow 4.2s ease-in-out infinite;
+}
+
+.season-bulb-lit[data-pattern="2"] {
+  animation: season-twinkle-flicker 3.4s linear infinite;
+}
+
+@keyframes season-twinkle-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes season-twinkle-slow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  35% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.8;
+  }
+}
+
+@keyframes season-twinkle-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  6% {
+    opacity: 0.4;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.95;
+  }
+  57% {
+    opacity: 0.5;
+  }
+  63% {
+    opacity: 1;
+  }
+}
+
+html[data-animations="off"] .season-bulb-lit {
+  animation: none !important;
+  opacity: 1;
+}
+
+/* Snow ------------------------------------------------------------------- */
+
+.season-snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 60;
+  pointer-events: none;
+}

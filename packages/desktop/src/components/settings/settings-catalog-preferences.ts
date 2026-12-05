@@ -130,6 +130,15 @@ function appearancePage(t: SettingsTranslator): SettingsPageMeta {
         ),
       },
       {
+        ...settingsLabel(t, "settings.nav.appearance.entries.season-mode.label", "Season mode"),
+        anchor: A.theme,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.appearance.entries.season-mode.keywords",
+          "snow, christmas, holiday, winter, garland, lights",
+        ),
+      },
+      {
         ...settingsLabel(
           t,
           "settings.nav.appearance.entries.monospace-font.label",

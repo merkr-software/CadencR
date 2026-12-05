@@ -14,6 +14,7 @@ import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
 import { SchedulesShortcut } from "@/components/SchedulesShortcut";
 import { UnifiedAgentsShortcut } from "@/components/UnifiedAgentsShortcut";
 import { PostUpdateChangelogDialog } from "@/components/PostUpdateChangelogDialog";
+import { SeasonEffects } from "@/components/season/SeasonEffects";
 import { ThemeDrawer } from "@/components/theme/ThemeDrawer";
 import { PluginTabPresenceKeeper } from "@/components/plugin-tabs/PluginTabPresenceKeeper";
 import { PluginEditorPresenceKeeper } from "@/components/editor/PluginEditorPresenceKeeper";
@@ -88,6 +89,7 @@ export const RootOverlays = memo(function RootOverlays({
       <ServiceStatusNotifier />
       <PostUpdateChangelogDialog />
       <ThemeDrawer />
+      <SeasonEffects />
       <ImageLightboxHost />
       <MermaidFullscreenHost />
       <VisualFullscreenHost />

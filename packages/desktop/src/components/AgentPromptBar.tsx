@@ -188,6 +188,7 @@ function PromptSurface({
       data-composer-card
       data-shell-command-mode={controller.isShellCommandMode || undefined}
       data-running={controller.isRunning || undefined}
+      data-season-surface="prompt-box"
       className="glass-surface flex max-h-[max(calc(var(--app-vh,100dvh)*0.4),16rem)] min-h-0 flex-col rounded-lg border border-transparent bg-muted/40 transition-colors focus-within:bg-muted/55"
       onClick={editorActions.handleSurfaceClick}
     >

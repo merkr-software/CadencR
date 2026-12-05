@@ -70,4 +70,13 @@ describe("UserMessageBlock", () => {
     expect(screen.getByText("requirements.pdf")).toBeInTheDocument();
     expect(screen.queryByRole("img")).toBeNull();
   });
+
+  it("offers its bubble — not the full-width row — as a season-mode snow surface", () => {
+    render(<UserMessageBlock content="hello" />);
+
+    expect(screen.getByTestId("user-message-bubble")).toHaveAttribute(
+      "data-season-surface",
+      "user-bubble",
+    );
+  });
 });
