@@ -1,39 +1,22 @@
 import { uiI18n } from "@/lib/i18n/ui";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_NOTCH_PREFS,
-  type NotchAgent,
   type NotchBridge,
   type NotchPrefs,
   type NotchPrimaryStyle,
   type NotchNotification,
+  type NotchSnapshot,
 } from "@/shared/notch";
+import { notchAgent as agent } from "./notch-fixtures";
 import { NotchIsland } from "./NotchIsland";
-
-function agent(featureId: number, status: NotchAgent["status"]): NotchAgent {
-  return {
-    featureId,
-    projectId: 1,
-    title: `Agent ${featureId}`,
-    projectName: "cadencr",
-    status,
-    pendingKind: status === "question" ? "permission" : null,
-    providerLabel: null,
-    providerIconSrc: null,
-    providerIconMono: false,
-    turnStartedAtMs: null,
-    lastActivityAtMs: null,
-    lastAction: null,
-    preview: null,
-    unread: false,
-  };
-}
 
 interface BridgeHandles {
   bridge: NotchBridge;
   notify: (notification: NotchNotification) => void;
   hover: (hovering: boolean) => void;
+  snapshot: (snapshot: NotchSnapshot) => void;
   snoozed: (until: number | null) => void;
   updateLocale: (locale: string) => void;
 }
@@ -47,6 +30,7 @@ function installBridge(
   const off = () => () => {};
   let notify: (notification: NotchNotification) => void = () => {};
   let hover: (hovering: boolean) => void = () => {};
+  let snapshot: (next: NotchSnapshot) => void = () => {};
   let updateLocale: (locale: string) => void = () => {};
   let snoozed: (until: number | null) => void = () => {};
   const bridge: NotchBridge = {
@@ -70,7 +54,10 @@ function installBridge(
     dismiss: vi.fn(() => Promise.resolve()),
     collapse: vi.fn(() => Promise.resolve()),
     snooze: vi.fn(() => Promise.resolve()),
-    onSnapshot: off,
+    onSnapshot: (cb) => {
+      snapshot = cb;
+      return () => {};
+    },
     onNotification: (cb) => {
       notify = cb;
       return () => {};
@@ -95,6 +82,7 @@ function installBridge(
     bridge,
     notify: (n: NotchNotification) => notify(n),
     hover: (h: boolean) => hover(h),
+    snapshot: (next: NotchSnapshot) => snapshot(next),
     updateLocale: (locale: string) => updateLocale(locale),
     snoozed: (until: number | null) => snoozed(until),
   };
@@ -459,14 +447,63 @@ describe("NotchIsland compact ears", () => {
   });
 });
 
-describe("NotchIsland snooze and close", () => {
-  const ALWAYS_ON: NotchPrefs = DEFAULT_NOTCH_PREFS;
-  const mode = (container: HTMLElement) =>
-    container.querySelector(".island")?.getAttribute("data-mode");
+const mode = (container: HTMLElement) =>
+  container.querySelector(".island")?.getAttribute("data-mode");
+const island = (container: HTMLElement): HTMLElement => {
+  const element = container.querySelector<HTMLElement>(".island");
+  if (!element) throw new Error("No island");
+  return element;
+};
+/** Lets pending bridge promises settle, so a late extra call would show. */
+const flush = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
 
+const finished: NotchNotification = {
+  id: "n1",
+  featureId: 1,
+  projectId: 1,
+  status: "completed",
+  title: "Agent finished",
+  body: "",
+};
+const permission: NotchNotification = {
+  id: "ask-1",
+  featureId: 1,
+  projectId: 1,
+  status: "needs_input",
+  title: "Agent needs approval",
+  body: "",
+};
+
+type Rendered = BridgeHandles & NotchBridge & { container: HTMLElement };
+
+/** A notification peeking out of the compact island. */
+async function peeking(
+  notification = finished,
+  agents?: Parameters<typeof installBridge>[2],
+): Promise<Rendered> {
+  const handles = installBridge(DEFAULT_NOTCH_PREFS, true, agents);
+  const { container } = render(<NotchIsland />);
+  await waitFor(() => expect(mode(container)).toBe("compact"));
+  act(() => handles.notify(notification));
+  expect(mode(container)).toBe("peek");
+  return Object.assign(handles, { container });
+}
+
+/** The same, with the pointer resting on it. */
+async function heldPeek(
+  notification = finished,
+  agents?: Parameters<typeof installBridge>[2],
+): Promise<Rendered> {
+  const handles = await peeking(notification, agents);
+  act(() => handles.hover(true));
+  await screen.findByRole("button", { name: "Close" });
+  return handles;
+}
+
+describe("NotchIsland snooze and close", () => {
   it("tucks the compact ears away while snoozed, and brings them back once it ends", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    installBridge(ALWAYS_ON, true, undefined, Date.now() + 60_000);
+    installBridge(DEFAULT_NOTCH_PREFS, true, undefined, Date.now() + 60_000);
     const { container } = render(<NotchIsland />);
     await waitFor(() => expect(mode(container)).toBe("idle"));
 
@@ -478,7 +515,7 @@ describe("NotchIsland snooze and close", () => {
   it.each(["strip_4", "strip_8", "builtin"] as const)(
     "honors snooze and resume in primary style %s",
     async (primaryStyle) => {
-      const handles = installBridge({ ...ALWAYS_ON, primaryStyle }, false);
+      const handles = installBridge({ ...DEFAULT_NOTCH_PREFS, primaryStyle }, false);
       const { container } = render(<NotchIsland />);
       await waitFor(() => expect(mode(container)).toBe("compact"));
       act(() => handles.snoozed(Date.now() + 60_000));
@@ -489,32 +526,16 @@ describe("NotchIsland snooze and close", () => {
     },
   );
 
-  /** A notification peeking out, with the pointer resting on it. */
-  async function heldPeek(): Promise<BridgeHandles & { container: HTMLElement }> {
-    const handles = installBridge(ALWAYS_ON);
-    const { container } = render(<NotchIsland />);
-    await waitFor(() => expect(mode(container)).toBe("compact"));
-    act(() =>
-      handles.notify({
-        id: "n1",
-        featureId: 1,
-        projectId: 1,
-        status: "completed",
-        title: "Agent finished",
-        body: "",
-      }),
-    );
-    act(() => handles.hover(true));
-    await screen.findByRole("button", { name: "Close" });
-    return { ...handles, container };
-  }
+  it.each([
+    ["its close button", () => fireEvent.click(screen.getByRole("button", { name: "Close" }))],
+    ["a swipe up", (container: HTMLElement) => fireEvent.wheel(island(container), { deltaY: 80 })],
+  ])("closes a held peek with %s, without opening its conversation", async (_, close) => {
+    const { bridge, container } = await heldPeek();
 
-  it("closes a held peek without opening its conversation", async () => {
-    const { bridge } = await heldPeek();
+    close(container);
+    await flush();
 
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-
-    expect(bridge.collapse).toHaveBeenCalled();
+    expect(bridge.collapse).toHaveBeenCalledTimes(1);
     expect(bridge.openFeature).not.toHaveBeenCalled();
     expect(screen.queryByText("Agent finished")).toBeNull();
   });
@@ -539,5 +560,172 @@ describe("NotchIsland snooze and close", () => {
     });
     expect(screen.queryByText("Agent finished")).toBeNull();
     expect(mode(container)).not.toBe("compact");
+  });
+});
+
+describe("NotchIsland answered gates", () => {
+  const running = { agents: [agent(1, "running"), agent(2, "running")] };
+
+  it("retracts a permission peek once the user answers it in the app", async () => {
+    const { container, snapshot, bridge } = await peeking(permission);
+
+    act(() => snapshot(running));
+
+    expect(screen.queryByText("Agent needs approval")).toBeNull();
+    expect(mode(container)).toBe("compact");
+    expect(bridge.collapse).not.toHaveBeenCalled();
+  });
+
+  it("keeps the peek while its agent still waits, even as others change", async () => {
+    const { container, snapshot } = await peeking(permission);
+
+    act(() => snapshot({ agents: [agent(1, "question"), agent(2, "done")] }));
+
+    expect(mode(container)).toBe("peek");
+    expect(screen.getByText("Agent needs approval")).toBeInTheDocument();
+  });
+
+  it("keeps the peek through a snapshot that lost its agent", async () => {
+    const { container, snapshot } = await peeking(permission);
+
+    act(() => snapshot({ agents: [] }));
+
+    expect(mode(container)).toBe("peek");
+  });
+
+  it("waits until the snapshot has shown the agent waiting before retracting", async () => {
+    const { container, snapshot } = await peeking(permission, [agent(1, "running")]);
+
+    act(() => snapshot({ agents: [agent(1, "running")] }));
+    expect(mode(container)).toBe("peek");
+    act(() => snapshot({ agents: [agent(1, "question")] }));
+    act(() => snapshot({ agents: [agent(1, "running")] }));
+
+    expect(mode(container)).toBe("compact");
+  });
+
+  it("closes the island once when the peek under the pointer is answered", async () => {
+    const { container, snapshot, bridge } = await heldPeek(permission);
+
+    act(() => snapshot(running));
+    await flush();
+
+    expect(screen.queryByText("Agent needs approval")).toBeNull();
+    expect(mode(container)).not.toBe("expanded");
+    expect(bridge.collapse).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes a held request its agent shows no wait for only once", async () => {
+    const { bridge } = await heldPeek(permission, [agent(1, "running")]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await flush();
+
+    expect(bridge.collapse).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows why opening a held request failed instead of closing", async () => {
+    const handles = await heldPeek(permission, [agent(1, "running")]);
+    handles.openFeature = vi.fn(() => Promise.reject(new Error("The Cadencr window is not open.")));
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Agent needs approval" }));
+
+    expect(await screen.findByText("The Cadencr window is not open.")).toBeInTheDocument();
+    expect(mode(handles.container)).toBe("expanded");
+    expect(handles.collapse).not.toHaveBeenCalled();
+  });
+
+  it("leaves the list open when a replaced held request is answered later", async () => {
+    const { container, notify, snapshot, bridge } = await heldPeek(permission);
+    act(() => notify({ ...permission, id: "ask-1-again" }));
+    expect(mode(container)).toBe("expanded");
+
+    act(() => snapshot(running));
+    await flush();
+
+    expect(mode(container)).toBe("expanded");
+    expect(bridge.collapse).not.toHaveBeenCalled();
+  });
+});
+
+describe("NotchIsland swipe up to close", () => {
+  async function openPanel(): Promise<BridgeHandles & { container: HTMLElement }> {
+    const handles = installBridge(DEFAULT_NOTCH_PREFS);
+    const { container } = render(<NotchIsland />);
+    await waitFor(() => expect(mode(container)).toBe("compact"));
+    act(() => handles.hover(true));
+    await waitFor(() => expect(mode(container)).toBe("expanded"));
+    return { ...handles, container };
+  }
+
+  it("folds the open panel back into the notch", async () => {
+    const { container, bridge } = await openPanel();
+
+    fireEvent.wheel(island(container), { deltaY: 30 });
+    expect(bridge.collapse).not.toHaveBeenCalled();
+    fireEvent.wheel(island(container), { deltaY: 30 });
+
+    expect(bridge.collapse).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a pull down", { deltaY: -200 }],
+    ["a sideways swipe", { deltaX: 200, deltaY: 40 }],
+  ])("ignores %s", async (_, wheel) => {
+    const { container, bridge } = await openPanel();
+
+    fireEvent.wheel(island(container), wheel);
+    fireEvent.wheel(island(container), wheel);
+
+    expect(bridge.collapse).not.toHaveBeenCalled();
+  });
+
+  it("ignores a pinch", async () => {
+    const { container, bridge } = await openPanel();
+
+    // The test DOM drops `ctrlKey` from a wheel event's init.
+    const pinch = createEvent.wheel(island(container), { deltaY: 200 });
+    Object.defineProperty(pinch, "ctrlKey", { value: true });
+    fireEvent(island(container), pinch);
+
+    expect(bridge.collapse).not.toHaveBeenCalled();
+  });
+
+  it("scrolls a long agent list instead of closing", async () => {
+    const { container, bridge } = await openPanel();
+    const list = container.querySelector<HTMLElement>('.layer[data-active="true"] .panel-list');
+    if (!list) throw new Error("No panel list");
+    list.style.overflowY = "auto";
+    Object.defineProperties(list, {
+      scrollHeight: { value: 600 },
+      clientHeight: { value: 452 },
+      scrollTop: { value: 0 },
+    });
+
+    fireEvent.wheel(list, { deltaY: 200 });
+    fireEvent.wheel(list, { deltaY: 200 });
+
+    expect(bridge.collapse).not.toHaveBeenCalled();
+  });
+
+  it("does nothing while the island is closed", async () => {
+    const handles = installBridge(DEFAULT_NOTCH_PREFS);
+    const { container } = render(<NotchIsland />);
+    await waitFor(() => expect(mode(container)).toBe("compact"));
+
+    fireEvent.wheel(island(container), { deltaY: 200 });
+
+    expect(handles.bridge.collapse).not.toHaveBeenCalled();
+  });
+
+  it("never dismisses a peek that pops up under a scroll already under way", async () => {
+    const { container, hover, bridge } = await peeking();
+
+    act(() => hover(true));
+    fireEvent.wheel(island(container), { deltaY: 200 });
+    fireEvent.wheel(island(container), { deltaY: 200 });
+
+    expect(bridge.collapse).not.toHaveBeenCalled();
+    expect(screen.getByText("Agent finished")).toBeInTheDocument();
   });
 });

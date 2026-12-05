@@ -1,24 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { NotchAgent } from "@/shared/notch";
 import { ambientAgents, compactDots } from "./notch-ambient";
+import { notchAgent } from "./notch-fixtures";
 
 function agent(featureId: number, status: NotchAgent["status"], unread = false): NotchAgent {
-  return {
-    featureId,
-    projectId: 1,
-    title: `Agent ${featureId}`,
-    projectName: "cadencr",
-    status,
-    pendingKind: status === "question" ? "permission" : null,
-    providerLabel: null,
-    providerIconSrc: null,
-    providerIconMono: false,
-    turnStartedAtMs: null,
-    lastActivityAtMs: null,
-    lastAction: null,
-    preview: null,
-    unread,
-  };
+  return notchAgent(featureId, status, { unread });
 }
 
 describe("ambientAgents", () => {

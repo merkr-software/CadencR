@@ -18,47 +18,16 @@ import {
   islandRadius,
   islandSize,
   isStripStyle,
-  type IslandMode,
   type IslandSize,
 } from "./notch-island-layout";
 import { aggregateOrbState, NotchPanel, PanelEars } from "./NotchPanel";
 import { NotchPeek, PeekEars, peekTone, type NotchTone } from "./NotchPeek";
+import { useIslandMode } from "./useIslandMode";
 import { useNotchFeed, type NotchFeed } from "./useNotchFeed";
+import { useSwipeUpToClose } from "./useSwipeUpToClose";
 
 /** Slack around the drawn shape the pointer may stray into before the island lets go. */
 const HOT_SLACK = 10;
-
-/**
- * Peek wins over the list unless the user was already browsing it; a peek the
- * pointer lands on is *held* (countdown paused, clickable) rather than swapped
- * for the list under the cursor.
- */
-function useIslandMode(
-  feed: NotchFeed,
-  hasAmbient: boolean,
-  statusHidden: boolean,
-): { mode: IslandMode; held: boolean } {
-  const { engaged, peek, prefs, snoozedUntil } = feed;
-  // Only the moment of engagement decides between holding a peek and browsing.
-  // Decided while rendering, so the panel never flashes in for a frame first.
-  const [hold, setHold] = useState<{ engaged: boolean; peekId: string | null }>({
-    engaged,
-    peekId: null,
-  });
-  let holdPeekId = hold.peekId;
-  if (hold.engaged !== engaged) {
-    holdPeekId = engaged ? (peek?.id ?? null) : null;
-    setHold({ engaged, peekId: holdPeekId });
-  }
-
-  const held = peek != null && holdPeekId === peek.id;
-  if (peek && (statusHidden || !engaged || held)) return { mode: "peek", held };
-  if (statusHidden) return { mode: "idle", held: false };
-  if (engaged) return { mode: "expanded", held: false };
-  // Out while something needs a glance; "always on" off or a snooze tucks it away between peeks.
-  const ambient = prefs.alwaysOn && hasAmbient && snoozedUntil == null;
-  return { mode: ambient ? "compact" : "idle", held: false };
-}
 
 /** Tell the main process where the pointer counts as "on the island" (in points). */
 function useHotRect(
@@ -198,7 +167,7 @@ const PeekLayer = memo(function PeekLayer({
   error: string | null;
   onOpen: (featureId: number | null, projectId: number | null) => void;
   onDrop: (id: string) => void;
-  onClose: () => void;
+  onClose: (id: string) => void;
   onSnooze: (minutes: NotchSnoozeMinutes | null) => void;
   onHeight: (height: number) => void;
 }): React.JSX.Element {
@@ -222,10 +191,7 @@ const PeekLayer = memo(function PeekLayer({
             onDrop(notification.id);
           }}
           onExpire={() => onDrop(notification.id)}
-          onClose={() => {
-            onDrop(notification.id);
-            onClose();
-          }}
+          onClose={() => onClose(notification.id)}
           onSnooze={onSnooze}
           onHeight={onHeight}
         />
@@ -294,7 +260,7 @@ function IslandView({
   feed: NotchFeed;
   geometry: NotchGeometry;
 }): React.JSX.Element {
-  const { snapshot, peek, dropPeek, release, reportError } = feed;
+  const { snapshot, peek, dropPeek, closePeek, reportError } = feed;
   const ambient = useMemo(() => ambientAgents(snapshot.agents), [snapshot.agents]);
   const style = geometry.hardware ? "builtin" : feed.prefs.primaryStyle;
   const statusHidden = style === "none";
@@ -304,6 +270,7 @@ function IslandView({
   const [peekHeight, setPeekHeight] = useState(104);
   const bodies = { peek: peekHeight, panel: panelHeight };
   const { open, openAgent, dismissAgent, snooze } = useIslandActions(feed);
+  const swipeUpToClose = useSwipeUpToClose(feed, mode);
   // Ambient calm: the closed island only animates with "Always animate" on. Not gated on
   // the mode, so the compact layer keeps the logo while it fades out under a peek or panel.
   const still = !feed.prefs.alwaysAnimate;
@@ -334,6 +301,7 @@ function IslandView({
       data-flat={lowProfile}
       data-shrinking={shrinking}
       data-hidden={mode === "idle" && !geometry.hardware}
+      onWheel={swipeUpToClose}
       style={
         {
           "--iw": `${size.width}px`,
@@ -367,7 +335,7 @@ function IslandView({
         error={feed.error}
         onOpen={open}
         onDrop={dropPeek}
-        onClose={release}
+        onClose={closePeek}
         onSnooze={snooze}
         onHeight={setPeekHeight}
       />
