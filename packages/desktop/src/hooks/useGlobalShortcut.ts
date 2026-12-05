@@ -1,4 +1,4 @@
-import { matchesKeyboardEvent, parseHotkey } from "@tanstack/hotkeys";
+import { matchesKeyboardEvent, parseHotkey, type ParsedHotkeyChord } from "@tanstack/hotkeys";
 import { useEffect, useRef } from "react";
 import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
 import { expandCharacterHotkey } from "@/lib/shortcuts/character-hotkeys";
@@ -22,7 +22,7 @@ function normalizeTanStackShortcut(shortcut: string): string {
  * but not which key it is. Chords without Alt keep the layout-aware match, so
  * ⌘⇧! on QWERTY never reads as ⌘1.
  */
-function matchesAltDigitByCode(e: KeyboardEvent, parsed: ReturnType<typeof parseHotkey>): boolean {
+function matchesAltDigitByCode(e: KeyboardEvent, parsed: ParsedHotkeyChord): boolean {
   const key = parsed.key ?? "";
   if (!parsed.alt || !/^[0-9]$/.test(key) || e.code !== `Digit${key}`) return false;
   return e.altKey && e.ctrlKey === parsed.ctrl && e.metaKey === parsed.meta;

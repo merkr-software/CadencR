@@ -1,4 +1,4 @@
-import { parseHotkey, type Hotkey, type HotkeyCallback } from "@tanstack/hotkeys";
+import { parseHotkey, type HotkeyCallback, type HotkeyChord } from "@tanstack/hotkeys";
 
 /** Invoke a mocked registration with the event and context the engine supplies. */
 export function invokeRegisteredHotkey(
@@ -6,14 +6,14 @@ export function invokeRegisteredHotkey(
   hotkey: string,
   overrides: Partial<KeyboardEvent> = {},
 ): void {
-  const parsedHotkey = parseHotkey(hotkey);
+  const parsedChord = parseHotkey(hotkey);
   const event = new KeyboardEvent("keydown", {
-    key: overrides.key ?? parsedHotkey.key,
-    code: overrides.code ?? parsedHotkey.code,
-    ctrlKey: overrides.ctrlKey ?? parsedHotkey.ctrl,
-    shiftKey: overrides.shiftKey ?? parsedHotkey.shift,
-    altKey: overrides.altKey ?? parsedHotkey.alt,
-    metaKey: overrides.metaKey ?? parsedHotkey.meta,
+    key: overrides.key ?? parsedChord.key,
+    code: overrides.code ?? parsedChord.code,
+    ctrlKey: overrides.ctrlKey ?? parsedChord.ctrl,
+    shiftKey: overrides.shiftKey ?? parsedChord.shift,
+    altKey: overrides.altKey ?? parsedChord.alt,
+    metaKey: overrides.metaKey ?? parsedChord.meta,
     isComposing: overrides.isComposing,
     repeat: overrides.repeat,
     location: overrides.location,
@@ -24,5 +24,5 @@ export function invokeRegisteredHotkey(
   for (const method of ["preventDefault", "stopPropagation"] as const) {
     if (overrides[method]) Object.defineProperty(event, method, { value: overrides[method] });
   }
-  callback(event, { hotkey: hotkey as Hotkey, parsedHotkey });
+  callback(event, { kind: "chord", hotkey: hotkey as HotkeyChord, parsedChord });
 }
