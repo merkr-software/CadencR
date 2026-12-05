@@ -19,11 +19,14 @@ overrides:
   brace-expansion@>=2.0.0 <2.1.7: 2.1.7
   brace-expansion@>=5.0.0 <5.0.12: 5.0.12
   browserslist@>=4.0.0 <4.28.7: 4.28.7
+  cross-spawn@>=7.0.0 <7.1.1: 7.1.2
   devalue@>=5.0.0 <5.9.3: 5.9.3
   dompurify@>=3.0.0 <3.5.0: 3.5.0
   '@astrojs/rss>fast-xml-parser@<=5.12.0': 5.12.1
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
   follow-redirects@>=1.16.0 <1.16.2: 1.16.2
+  '@electron/asar@3.4.1>glob': 14.0.6
+  rimraf@2.6.3>glob: 14.0.6
   '@electron/get@3>global-agent': 4.1.3
   http-cache-semantics@>=4.0.0 <4.3.0: 4.3.0
   immutable@>=4.0.0 <4.3.9: 4.3.9
@@ -32,7 +35,7 @@ overrides:
   linkify-it@>=5.0.0 <5.0.2: 5.0.2
   lodash-es@>=4.0.0 <4.18.0: 4.18.0
   markdown-it@>=14.0.0 <14.3.3: 14.3.3
-  minimatch@<11.0.9: 11.0.9
+  minimatch@<11.0.10: 11.0.10
   nanoid@>=3.0.0 <3.3.18: 3.3.18
   '@excalidraw/mermaid-to-excalidraw@2.2.2>nanoid': 5.1.16
   postcss@>=8.0.0 <8.5.23: 8.5.23
@@ -42,7 +45,7 @@ overrides:
   smol-toml@>=1.0.0 <1.9.0: 1.9.0
   source-map-js@>=1.0.0 <1.2.2: 1.2.2
   svgo@>=4.0.0 <4.1.0: 4.1.0
-  tar@>=7.0.0 <=7.5.20: 7.5.21
+  tar@<8.0.0: 8.0.5
   tinypool@>=2.0.0 <2.1.2: 2.1.2
   undici@>=6.0.0 <6.29.1: 6.29.1
   undici@>=7.0.0 <7.30.1: 7.30.1
@@ -54,11 +57,12 @@ overrides:
   zod@>=4.0.0 <4.6.6: 4.6.6
 
 patchedDependencies:
-  '@electron/asar@3.4.1': a97f163a52b0e5eb8bf3bb10580ec372dcf024c6edd7ccb967095234791a5f66
+  '@electron/asar@3.4.1': 60860cbf3af6e375f0831d60c3c38eeaacaf3edf4b208bc39f668f47403da383
   '@pierre/trees@1.0.0-beta.4': 6263fb7c1eff6a0bf8383407884b0b3007ca986811e7529a7edb71ddf14c0be6
   dir-compare@4.2.0: e7105815fed68ac9909670f4742dc1939a40e4acfa6927cb332f029ad492bd01
-  glob@7.2.3: e9580abf56c45faa7d4bb4c958a3c09d764aeb55deaefe87df6a1eae802ddb72
   http-cache-semantics@4.3.0: 2f8203ed48fc8832bc2436e3dd7a442898b5b8b620ee2fa9c8c8c9b321ac4d19
+  node-gyp@12.4.0: ae74e2ac405291721c9bc2279f1a21e1b70997dbbbe92774a1c73287d32bd33b
+  rimraf@2.6.3: e437e0bb628bf79a268497cf3e3693d1a4584562d88a4b6be7bce44dd4709637
 
 importers:
 
@@ -1897,10 +1901,6 @@ packages:
     peerDependenciesMeta:
       '@types/node':
         optional: true
-
-  '@isaacs/fs-minipass@4.0.1':
-    resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
-    engines: {node: '>=18.0.0'}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -5601,10 +5601,6 @@ packages:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
 
-  chownr@3.0.0:
-    resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
-    engines: {node: '>=18'}
-
   chromium-pickle-js@0.2.0:
     resolution: {integrity: sha512-1R5Fho+jBq0DDydt+/vHWj5KJNJCKdARKOCwZUen84I5BreWoLqRLANH1U87eJy1tiASPtMnGqJJq0ZsLoRPOw==}
 
@@ -5744,8 +5740,8 @@ packages:
     engines: {node: '>=10.14', npm: '>=6', yarn: '>=1'}
     hasBin: true
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crossws@0.3.5:
@@ -6446,9 +6442,6 @@ packages:
     resolution: {integrity: sha512-hcg3ZmepS30/7BSFqRvoo3DOMQu7IjqxO5nCDt+zM9XWjb33Wg7ziNT+Qvqbuc3+gWpzO02JubVyk2G4Zvo1OQ==}
     engines: {node: '>=10'}
 
-  fs.realpath@1.0.0:
-    resolution: {integrity: sha512-OO0pH2lK6a0hZnAdau5ItzHPI6pUlvI7jMVnxUQRtw4owF2wk8lOSabtGDCTP4Ggrg2MbGnWO9X8K1t4+fGMDw==}
-
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
@@ -6503,9 +6496,9 @@ packages:
   github-slugger@2.0.0:
     resolution: {integrity: sha512-IaOQ9puYtjrkq7Y0Ygl9KDZnrf/aiUJYUpVf89y8kyaxbRG7Y1SrX/jaumrv81vc61+kiMempujsM3Yw7w5qcw==}
 
-  glob@7.2.3:
-    resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
-    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+  glob@14.0.6:
+    resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
+    engines: {node: 18 || 20 || >=22}
 
   global-agent@4.1.3:
     resolution: {integrity: sha512-KUJEViiuFT3I97t+GYMikLPJS2Lfo/S2F+DQuBWzuzaMPnvt5yyZePzArx36fBzpGTxZjIpDbXLeySLgh+k76g==}
@@ -6698,10 +6691,6 @@ packages:
   indent-string@4.0.0:
     resolution: {integrity: sha512-EdDDZu4A2OyIK7Lr/2zG+w5jmbuk1DVBnEwREQvBzspBJkCEbRa8GxU1lghYcaGJCnRWibjDXlq779X1/y5xwg==}
     engines: {node: '>=8'}
-
-  inflight@1.0.6:
-    resolution: {integrity: sha512-k92I/b08q4wvFscXCLvqfsHCrjrF7yiXsQuIVvVE7N82W3+aqpzuUdBbfhWcy/FZR3/4IgflMgKLOsvPDrGCJA==}
-    deprecated: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
 
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
@@ -7290,8 +7279,8 @@ packages:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
 
-  minimatch@11.0.9:
-    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -7300,10 +7289,6 @@ packages:
   minipass@7.1.3:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
     engines: {node: '>=16 || 14 >=14.17'}
-
-  minizlib@3.1.0:
-    resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
-    engines: {node: '>= 18'}
 
   mkdirp@0.5.6:
     resolution: {integrity: sha512-FP+p8RB8OWpF3YZBCrP5gtADmtXApB5AMLn+vdyA+PyxCjrCs00mjyUozssO33cwDeT3wNGdLxJ5M//YqtHAJw==}
@@ -7699,10 +7684,6 @@ packages:
     resolution: {integrity: sha512-enSlaiat05iasnzmgNxRj8reFdj3puY2QpNgP1aPIaVfT6nn9ICuPoFlKHk8EN22HcwewshO+mN2DGbkCEOtqQ==}
     engines: {node: '>=14.0.0'}
 
-  path-is-absolute@1.0.1:
-    resolution: {integrity: sha512-AVbw3UJ2e9bq64vSaS9Am0fje1Pa8pbGqTTsmXfaIiMpnr5DlDhfJOuLj9Sf95ZPVDAUerDfEk88MPmPe7UCQg==}
-    engines: {node: '>=0.10.0'}
-
   path-key@3.1.1:
     resolution: {integrity: sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==}
     engines: {node: '>=8'}
@@ -7710,6 +7691,10 @@ packages:
   path-key@4.0.0:
     resolution: {integrity: sha512-haREypq7xkM7ErfgIyA0z+Bj4AGKlMSdlQE2jvJo6huWD1EdkKYV+G/T4nq0YEF2vgTT8kqMFKo1uHn950r4SQ==}
     engines: {node: '>=12'}
+
+  path-scurry@3.0.0:
+    resolution: {integrity: sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg==}
+    engines: {node: 18 || 20 || >=22}
 
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
@@ -8385,9 +8370,9 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@7.5.21:
-    resolution: {integrity: sha512-XdhtCvlMywwxpCW8YEq3lOXBJpUPTR2OHHcwLPO3HwsJqOHa2Ok/oJ7ruGzp+JrKoRPVCzJwAdEjqLW/vNRPHA==}
-    engines: {node: '>=18'}
+  tar@8.0.5:
+    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+    engines: {node: '>=22'}
 
   temp-file@3.4.0:
     resolution: {integrity: sha512-C5tjlC/HCtVUOi3KWVokd4vHVViOmGjtLwIh4MuzPo/nMYTV/p1urt3RnMz2IWXDdKEGJH3k5+KPxtqRsUYGtg==}
@@ -9225,10 +9210,6 @@ packages:
   yallist@4.0.0:
     resolution: {integrity: sha512-3wdGidZyq5PB084XLES5TpOSRA3wjXAlIWMhum2kRcv/41Sn2emQ0dycQW4uZXLejwKvg6EsvbdlVL+FYEct7A==}
 
-  yallist@5.0.0:
-    resolution: {integrity: sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==}
-    engines: {node: '>=18'}
-
   yaml-language-server@1.23.0:
     resolution: {integrity: sha512-3qVyCOexLCWw06PQa5kRPwvMWMZ/eZeCRWUvgD6a0OkqL/4iCnxy2WumbWifa937Uo5xhyWJ0uxlU39ljhNh7A==}
     hasBin: true
@@ -10043,11 +10024,11 @@ snapshots:
 
   '@electron-internal/extract-zip@1.0.4': {}
 
-  '@electron/asar@3.4.1(patch_hash=a97f163a52b0e5eb8bf3bb10580ec372dcf024c6edd7ccb967095234791a5f66)':
+  '@electron/asar@3.4.1(patch_hash=60860cbf3af6e375f0831d60c3c38eeaacaf3edf4b208bc39f668f47403da383)':
     dependencies:
       commander: 5.1.0
-      glob: 7.2.3(patch_hash=e9580abf56c45faa7d4bb4c958a3c09d764aeb55deaefe87df6a1eae802ddb72)
-      minimatch: 11.0.9
+      glob: 14.0.6
+      minimatch: 11.0.10
 
   '@electron/fuses@1.8.0':
     dependencies:
@@ -10107,19 +10088,19 @@ snapshots:
       debug: 4.4.3(supports-color@7.2.0)
       node-abi: 4.31.0
       node-api-version: 0.2.1
-      node-gyp: 12.4.0
+      node-gyp: 12.4.0(patch_hash=ae74e2ac405291721c9bc2279f1a21e1b70997dbbbe92774a1c73287d32bd33b)
       read-binary-file-arch: 1.0.6(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
   '@electron/universal@2.0.3(supports-color@7.2.0)':
     dependencies:
-      '@electron/asar': 3.4.1(patch_hash=a97f163a52b0e5eb8bf3bb10580ec372dcf024c6edd7ccb967095234791a5f66)
+      '@electron/asar': 3.4.1(patch_hash=60860cbf3af6e375f0831d60c3c38eeaacaf3edf4b208bc39f668f47403da383)
       '@malept/cross-spawn-promise': 2.0.0
       debug: 4.4.3(supports-color@7.2.0)
       dir-compare: 4.2.0(patch_hash=e7105815fed68ac9909670f4742dc1939a40e4acfa6927cb332f029ad492bd01)
       fs-extra: 11.4.1
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       plist: 3.1.0
     transitivePeerDependencies:
       - supports-color
@@ -10607,10 +10588,6 @@ snapshots:
     optionalDependencies:
       '@types/node': 22.19.17
 
-  '@isaacs/fs-minipass@4.0.1':
-    dependencies:
-      minipass: 7.1.3
-
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -10940,7 +10917,7 @@ snapshots:
 
   '@malept/cross-spawn-promise@2.0.0':
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
   '@malept/flatpak-bundler@0.4.0(supports-color@7.2.0)':
     dependencies:
@@ -13845,7 +13822,7 @@ snapshots:
 
   app-builder-lib@26.18.0(dmg-builder@26.18.0)(electron-builder-squirrel-windows@26.18.0)(supports-color@7.2.0):
     dependencies:
-      '@electron/asar': 3.4.1(patch_hash=a97f163a52b0e5eb8bf3bb10580ec372dcf024c6edd7ccb967095234791a5f66)
+      '@electron/asar': 3.4.1(patch_hash=60860cbf3af6e375f0831d60c3c38eeaacaf3edf4b208bc39f668f47403da383)
       '@electron/fuses': 1.8.0
       '@electron/get': 3.1.0(supports-color@7.2.0)
       '@electron/notarize': 2.5.0(supports-color@7.2.0)
@@ -13877,13 +13854,13 @@ snapshots:
       js-yaml: 4.3.2
       json5: 2.2.3
       lazy-val: 1.0.5
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       pkijs: 3.4.0
       plist: 3.1.0
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.7.4
-      tar: 7.5.21
+      tar: 8.0.5
       temp-file: 3.4.0
       tiny-async-pool: 1.3.0
       unzipper: 0.12.3
@@ -14113,7 +14090,7 @@ snapshots:
       '@types/debug': 4.1.13
       builder-util-runtime: 9.7.0(supports-color@7.2.0)
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
       fs-extra: 10.1.0
       http-proxy-agent: 7.0.2(supports-color@7.2.0)
@@ -14192,8 +14169,6 @@ snapshots:
   chokidar@5.0.0:
     dependencies:
       readdirp: 5.0.0
-
-  chownr@3.0.0: {}
 
   chromium-pickle-js@0.2.0: {}
 
@@ -14303,9 +14278,9 @@ snapshots:
 
   cross-env@7.0.3:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -14690,7 +14665,7 @@ snapshots:
 
   dir-compare@4.2.0(patch_hash=e7105815fed68ac9909670f4742dc1939a40e4acfa6927cb332f029ad492bd01):
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       p-limit: 3.1.0
 
   dmg-builder@26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@7.2.0):
@@ -14821,7 +14796,7 @@ snapshots:
 
   electron-winstaller@5.4.0(supports-color@7.2.0):
     dependencies:
-      '@electron/asar': 3.4.1(patch_hash=a97f163a52b0e5eb8bf3bb10580ec372dcf024c6edd7ccb967095234791a5f66)
+      '@electron/asar': 3.4.1(patch_hash=60860cbf3af6e375f0831d60c3c38eeaacaf3edf4b208bc39f668f47403da383)
       debug: 4.4.3(supports-color@7.2.0)
       fs-extra: 7.0.1
       lodash: 4.18.1
@@ -15015,7 +14990,7 @@ snapshots:
   execa@9.6.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       figures: 6.1.0
       get-stream: 9.0.1
       human-signals: 8.0.1
@@ -15075,7 +15050,7 @@ snapshots:
 
   filelist@1.0.6:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
 
   flattie@1.1.1: {}
 
@@ -15141,8 +15116,6 @@ snapshots:
       jsonfile: 6.2.1
       universalify: 2.0.1
 
-  fs.realpath@1.0.0: {}
-
   fsevents@2.3.3:
     optional: true
 
@@ -15195,14 +15168,11 @@ snapshots:
 
   github-slugger@2.0.0: {}
 
-  glob@7.2.3(patch_hash=e9580abf56c45faa7d4bb4c958a3c09d764aeb55deaefe87df6a1eae802ddb72):
+  glob@14.0.6:
     dependencies:
-      fs.realpath: 1.0.0
-      inflight: 1.0.6
-      inherits: 2.0.4
-      minimatch: 11.0.9
-      once: 1.4.0
-      path-is-absolute: 1.0.1
+      minimatch: 11.0.10
+      minipass: 7.1.3
+      path-scurry: 3.0.0
 
   global-agent@4.1.3:
     dependencies:
@@ -15533,11 +15503,6 @@ snapshots:
   import-meta-resolve@4.2.0: {}
 
   indent-string@4.0.0: {}
-
-  inflight@1.0.6:
-    dependencies:
-      once: 1.4.0
-      wrappy: 1.0.2
 
   inherits@2.0.4: {}
 
@@ -16329,7 +16294,7 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  minimatch@11.0.9:
+  minimatch@11.0.10:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -16337,10 +16302,6 @@ snapshots:
   minimist@1.2.8: {}
 
   minipass@7.1.3: {}
-
-  minizlib@3.1.0:
-    dependencies:
-      minipass: 7.1.3
 
   mkdirp@0.5.6:
     dependencies:
@@ -16408,7 +16369,7 @@ snapshots:
 
   node-fetch-native@1.6.7: {}
 
-  node-gyp@12.4.0:
+  node-gyp@12.4.0(patch_hash=ae74e2ac405291721c9bc2279f1a21e1b70997dbbbe92774a1c73287d32bd33b):
     dependencies:
       env-paths: 2.2.1
       exponential-backoff: 3.1.3
@@ -16416,7 +16377,7 @@ snapshots:
       nopt: 9.0.0
       proc-log: 6.1.0
       semver: 7.8.5
-      tar: 7.5.21
+      tar: 8.0.5
       tinyglobby: 0.2.17
       undici: 6.29.1
       which: 6.0.1
@@ -16709,11 +16670,14 @@ snapshots:
 
   path-expression-matcher@1.6.2: {}
 
-  path-is-absolute@1.0.1: {}
-
   path-key@3.1.1: {}
 
   path-key@4.0.0: {}
+
+  path-scurry@3.0.0:
+    dependencies:
+      lru-cache: 11.5.3
+      minipass: 7.1.3
 
   pathe@2.0.3: {}
 
@@ -17187,9 +17151,9 @@ snapshots:
 
   rettime@0.11.12: {}
 
-  rimraf@2.6.3:
+  rimraf@2.6.3(patch_hash=e437e0bb628bf79a268497cf3e3693d1a4584562d88a4b6be7bce44dd4709637):
     dependencies:
-      glob: 7.2.3(patch_hash=e9580abf56c45faa7d4bb4c958a3c09d764aeb55deaefe87df6a1eae802ddb72)
+      glob: 14.0.6
 
   robust-predicates@3.0.3: {}
 
@@ -17596,13 +17560,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@7.5.21:
-    dependencies:
-      '@isaacs/fs-minipass': 4.0.1
-      chownr: 3.0.0
-      minipass: 7.1.3
-      minizlib: 3.1.0
-      yallist: 5.0.0
+  tar@8.0.5: {}
 
   temp-file@3.4.0:
     dependencies:
@@ -17612,7 +17570,7 @@ snapshots:
   temp@0.9.4:
     dependencies:
       mkdirp: 0.5.6
-      rimraf: 2.6.3
+      rimraf: 2.6.3(patch_hash=e437e0bb628bf79a268497cf3e3693d1a4584562d88a4b6be7bce44dd4709637)
 
   tiny-async-pool@1.3.0:
     dependencies:
@@ -18406,8 +18364,6 @@ snapshots:
   yallist@3.1.1: {}
 
   yallist@4.0.0: {}
-
-  yallist@5.0.0: {}
 
   yaml-language-server@1.23.0:
     dependencies:

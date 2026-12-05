@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,18 +52,27 @@ test("dir-compare applies include and exclude globs with the named minimatch exp
   assert.equal((await compare.compare(source, other, { compareContent: true })).same, false);
 });
 
-test("legacy glob and filelist preserve recursive and brace matches with minimatch 11", (context) => {
+test("filelist preserves recursive and brace matches with minimatch 11", (context) => {
   const { source } = fixture(context);
-  const glob = require("glob");
-  assert.deepEqual(glob.sync("**/*.{js,node}", { cwd: source }).sort(), [
-    "index.js",
-    "native/binding.node",
-  ]);
   const { FileList } = require("filelist");
   const files = new FileList();
   files.include(join(source, "**", "*.{js,node}"));
   files.exclude(join(source, "**", "*.node"));
   assert.deepEqual(files.toArray(), [join(source, "index.js")]);
+});
+
+test("ASAR crawls a sorted file list with dotfiles through glob 14", async (context) => {
+  const { root, source } = fixture(context);
+  const asar = require("@electron/asar");
+  context.after(() => asar.uncacheAll());
+  const archive = join(root, "listed.asar");
+  await asar.createPackage(source, archive);
+  assert.deepEqual(asar.listPackage(archive), [
+    "/.hidden",
+    "/index.js",
+    "/native",
+    "/native/binding.node",
+  ]);
 });
 
 test("packaging minimatch bounds globparts amplification without dropping normal matches", () => {
@@ -78,33 +87,19 @@ test("packaging minimatch bounds globparts amplification without dropping normal
   assert.equal(matcher.match("README.md"), false);
 });
 
-test("legacy glob keeps dotfile and nonull brace alternatives in sync and callback modes", async (context) => {
+test("rimraf 2 removes glob matches through glob 14 in callback and sync modes", async (context) => {
   const { source } = fixture(context);
-  const glob = require("glob");
-  const callbackGlob = (pattern, options) =>
-    new Promise((resolve, reject) => {
-      glob(pattern, options, (error, matches) => (error ? reject(error) : resolve(matches)));
-    });
-  for (const run of [glob.sync, callbackGlob]) {
-    assert.deepEqual((await run("{.*,*.js}", { cwd: source })).sort(), [".hidden", "index.js"]);
-    assert.deepEqual((await run("missing/*.{js,node}", { cwd: source, nonull: true })).sort(), [
-      "missing/*.js",
-      "missing/*.node",
-    ]);
-    assert.deepEqual(await run("*.js", { cwd: source }), ["index.js"]);
-    assert.deepEqual(await run("*.node", { cwd: source }), []);
-    assert.deepEqual((await run("*.@(js|node)", { cwd: source })).sort(), ["index.js"]);
-  }
-});
+  const winstallerRequire = createRequire(require.resolve("electron-winstaller/package.json"));
+  const tempRequire = createRequire(winstallerRequire.resolve("temp/package.json"));
+  const rimraf = tempRequire("rimraf");
+  assert.equal(tempRequire("rimraf/package.json").version, "2.6.3");
+  for (const name of ["a.tmp", "b.tmp", "c.tmp"]) writeFileSync(join(source, name), "temp\n");
 
-test("legacy glob preserves escaped metacharacters on POSIX", async (context) => {
-  const { source } = fixture(context);
-  const glob = require("glob");
-  writeFileSync(join(source, "literal*.js"), "escaped fixture\n");
-  const pattern = String.raw`literal\*.js`;
-  assert.deepEqual(glob.sync(pattern, { cwd: source }), ["literal*.js"]);
-  const matches = await new Promise((resolve, reject) => {
-    glob(pattern, { cwd: source }, (error, files) => (error ? reject(error) : resolve(files)));
+  await new Promise((resolve, reject) => {
+    rimraf(join(source, "{a,b}.tmp"), (error) => (error ? reject(error) : resolve()));
   });
-  assert.deepEqual(matches, ["literal*.js"]);
+  rimraf.sync(join(source, "*.tmp"));
+  rimraf.sync(join(source, "native"));
+
+  assert.deepEqual(readdirSync(source).sort(), [".hidden", "index.js"]);
 });
