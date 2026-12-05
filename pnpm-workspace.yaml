@@ -56,6 +56,9 @@ minimumReleaseAgeExclude:
   - "@vitest/snapshot@4.1.12"
   - "@vitest/spy@4.1.12"
   - "@vitest/utils@4.1.12"
+  # GHSA-hrxw-jjj6-2g2j: sanitize mermaid output with the first fixed release.
+  # Remove after 2026-12-06T14:32:04.961Z (14 days after publication).
+  - "dompurify@3.5.0"
   # GHSA-r7fv-28h4-cvq7, GHSA-gfr2-rv44-r23c, GHSA-vfgh-jcmw-g37q.
   # Remove after 2026-10-30T01:47:54.675Z (14 days after publication).
   - "markdown-it@14.3.3"
@@ -116,7 +119,7 @@ overrides:
   # Keep direct and transitive consumers on the same release.
   "@codemirror/language": 6.13.1
   "@codemirror/state": 6.7.6
-  "@codemirror/view": 6.43.14
+  "@codemirror/view": 6.43.15
   "@lezer/common": 1.5.3
   "@lezer/highlight": 1.2.5
   # Apply the HTML tag-closing fix inside Markdown as well as standalone HTML.
@@ -130,9 +133,10 @@ overrides:
   "brace-expansion@>=5.0.0 <5.0.12": 5.0.12
   "browserslist@>=4.0.0 <4.28.7": 4.28.7
   "devalue@>=5.0.0 <5.9.3": 5.9.3
-  "dompurify@>=3.0.0 <3.4.17": 3.4.17
+  # GHSA-hrxw-jjj6-2g2j: 3.5.0 is the first fixed release (mermaid pins ^3).
+  "dompurify@>=3.0.0 <3.5.0": 3.5.0
   # GHSA-474x-hrwr-fgx4: first published fix within the RSS dependency range.
-  "@astrojs/rss>fast-xml-parser@<=5.11.2": 5.12.0
+  "@astrojs/rss>fast-xml-parser@<=5.12.0": 5.12.1
   "fast-uri@>=3.0.0 <3.1.9": 3.1.9
   "follow-redirects@>=1.16.0 <1.16.2": 1.16.2
   # global-agent v4 preserves bootstrap() and removes roarr/sprintf-js,
@@ -147,7 +151,7 @@ overrides:
   "lodash-es@>=4.0.0 <4.18.0": 4.18.0
   "markdown-it@>=14.0.0 <14.3.3": 14.3.3
   # Legacy default-import consumers are adapted by the patches below.
-  "minimatch@<11.0.1": 11.0.1
+  "minimatch@<11.0.9": 11.0.9
   "nanoid@>=3.0.0 <3.3.18": 3.3.18
   # Upstream pins vulnerable Nano ID 4.0.2 exactly. Scope the required v5
   # replacement to its ESM consumer instead of rewriting every Nano ID edge.
@@ -169,6 +173,8 @@ overrides:
   "vite@>=6.0.0 <6.4.5": 6.4.5
   "vite@>=8.0.0 <8.1.6": 8.1.6
   volar-service-yaml: 0.0.71
+  # GHSA-37g9-w4hg-h9qr: happy-dom pins the vulnerable 8.x line.
+  "ws@>=8.0.0 <8.23.0": 8.23.0
   "zod@>=4.0.0 <4.6.6": 4.6.6
 
 allowBuilds:

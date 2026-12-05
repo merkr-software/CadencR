@@ -70,8 +70,8 @@ test("packaging minimatch bounds globparts amplification without dropping normal
   const builderRequire = createRequire(require.resolve("app-builder-lib/package.json"));
   const { Minimatch } = builderRequire("minimatch");
   const options = { optimizationLevel: 2, braceExpandMax: 16 };
-  const amplified = new Minimatch("**/../a/b/".repeat(8) + "file", options);
-  assert.ok(amplified.globParts.length <= options.braceExpandMax);
+  // The patched minimatch refuses an amplified pattern outright instead of truncating it.
+  assert.throws(() => new Minimatch("**/../a/b/".repeat(8) + "file", options), RangeError);
   const matcher = new Minimatch("**/*.{js,node}", options);
   assert.equal(matcher.match("native/binding.node"), true);
   assert.equal(matcher.match("index.js"), true);
