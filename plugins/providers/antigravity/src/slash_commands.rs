@@ -102,7 +102,7 @@ fn read_skill(dir: &Path, skills: &mut Skills) -> io::Result<()> {
             start = header.len();
             continue;
         }
-        if let Ok(meta) = serde_yaml_ng::from_slice::<Frontmatter>(&header[..start]) {
+        if let Ok(meta) = serde_saphyr::from_slice::<Frontmatter>(&header[..start]) {
             let name = meta
                 .name
                 .as_deref()

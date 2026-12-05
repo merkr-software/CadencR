@@ -1,6 +1,10 @@
 [advisories]
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste is pulled in by utoipa-axum 0.2; no fixed utoipa-axum release is available and this is an unmaintained warning, not a known exploitable vulnerability." },
+    { id = "RUSTSEC-2026-0620", reason = "The AVX-512 backend of curve25519-dalek 5.0.0 needs --cfg curve25519_dalek_backend=\"avx512\" or target_feature=+avx512ifma, which no build sets; the serial/AVX2 backends we compile are unaffected. Remove once 5.1.0 is 14 days old (2026-12-13) and adopted." },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 comes from elliptic-curve 0.13 under jwt-simple 0.12, which web-push 0.11 (its latest release) requires; it only signs VAPID tokens locally, out of an attacker's timing reach. The fix is in crypto-bigint 0.7, used once web-push moves to jwt-simple 0.15." },
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, with no known vulnerability. It is part of the service's API types, sqlx columns and schedules, and of ironcalc; moving to jiff is a separate migration." },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz is unmaintained, with no known vulnerability; it follows chrono (see RUSTSEC-2026-0543) and ironcalc depends on it." },
 ]
 
 [licenses]
@@ -16,6 +20,15 @@ allow = [
     "Zlib",
     "CC0-1.0",
     "MPL-2.0",
+    # libbz2-rs-sys (bzip2 for zip): the permissive libbzip2 license.
+    "bzip2-1.0.6",
+    # webpki-roots: the Mozilla root certificate data.
+    "CDLA-Permissive-2.0",
+]
+exceptions = [
+    # The service's Neovim integration. LGPL obligations apply to the
+    # statically linked sidecar; accepted as a known exception.
+    { allow = ["LGPL-3.0"], crate = "nvim-rs" },
 ]
 
 [sources]

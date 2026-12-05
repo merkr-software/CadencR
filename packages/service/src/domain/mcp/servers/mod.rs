@@ -12,7 +12,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use rmcp::model::{
-    CacheScope, Implementation, ListToolsResult, ProtocolVersion, ServerCapabilities, ServerInfo,
+    CacheScope, Implementation, ListToolsResult, ProtocolVersion, ServerCapabilities, ServerConfig,
     Tool,
 };
 
@@ -163,9 +163,9 @@ fn normalize_tool_args(
 /// Build the `initialize` result for the named Cadencr server: tools-only
 /// capabilities, a legacy fallback version, and orchestration instructions
 /// for `cadencr-project`.
-fn server_info(name: &str) -> ServerInfo {
+fn server_info(name: &str) -> ServerConfig {
     let caps = ServerCapabilities::builder().enable_tools().build();
-    let mut info = ServerInfo::new(caps).with_server_info(Implementation::new(name, "1.0.0"));
+    let mut info = ServerConfig::new(caps).with_server_info(Implementation::new(name, "1.0.0"));
     info.protocol_version = DEFAULT_PROTOCOL_VERSION;
     if name == "cadencr-project" {
         return info.with_instructions(
