@@ -336,6 +336,14 @@
  * exposed. */
 .ambient[data-orbit] {
   overflow: visible;
+}
+/* The rotating layer. Halos that own no motion stay in `.ambient` itself, so
+ * the rotation cannot carry a legacy `drift: 0` halo away from the position the
+ * theme authored. */
+.ambient-orbit {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
@@ -396,7 +404,7 @@
 /* The kill-switch zeroes `animation-duration`, which on an infinite animation
  * means "run as fast as the compositor can" rather than "stop". Freeze the
  * orbit and the per-halo animations outright. */
-html[data-animations="off"] .ambient[data-orbit] {
+html[data-animations="off"] .ambient-orbit {
   animation: none !important;
 }
 html[data-animations="off"] .halo {
@@ -423,6 +431,6 @@ html[data-animations="off"] .halo {
  * paused with the halos — same cost, same reason. An unfocused but visible
  * window deliberately keeps animating. */
 :root[data-ambient-paused] .halo,
-:root[data-ambient-paused] .ambient {
+:root[data-ambient-paused] .ambient-orbit {
   animation-play-state: paused;
 }

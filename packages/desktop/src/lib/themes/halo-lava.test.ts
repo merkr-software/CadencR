@@ -4,6 +4,7 @@ import {
   lavaBounds,
   LAVA_COLLISION_RATIO,
   LAVA_TRAVEL_RATIO,
+  resizeLavaBodies,
   stepLava,
   type LavaBody,
 } from "./halo-lava";
@@ -52,6 +53,13 @@ describe("createLavaBodies", () => {
     expect(bodies[1].y).toBeCloseTo(88, 5);
   });
 
+  it("starts a halo outside the play area at its authored centre", () => {
+    // Frost's top bloom sits at y: 0, 50% above centre: -400px, beyond the
+    // -320px play area. Clamping it here would jump on the first frame.
+    const [bloom] = createLavaBodies([{ size: 140, x: 50, y: 0 }], VIEWPORT);
+    expect(bloom.y).toBeCloseTo(-400, 5);
+  });
+
   it("sizes the collision radius from the halo's painted size", () => {
     const [first] = createLavaBodies([{ size: 72, x: 50, y: 50 }], VIEWPORT);
     // 72vw across a 1000px viewport is 720px, so 360px of radius, of which the
@@ -85,6 +93,62 @@ describe("lavaBounds", () => {
   it("lets a centre stray a fraction of the viewport from the middle", () => {
     expect(BOUNDS.halfWidth).toBeCloseTo(VIEWPORT.width * LAVA_TRAVEL_RATIO, 5);
     expect(BOUNDS.halfHeight).toBeCloseTo(VIEWPORT.height * LAVA_TRAVEL_RATIO, 5);
+  });
+});
+
+describe("easing into the play area", () => {
+  it("moves an outside blob in gradually instead of snapping it", () => {
+    const [start] = createLavaBodies([{ size: 140, x: 50, y: 0 }], VIEWPORT);
+
+    const [first] = stepLava([{ ...start }], 1 / 20, BOUNDS, SPEED);
+    // Still outside on the first step, but closer: no hard clamp to -320.
+    expect(first.y).toBeLessThan(-BOUNDS.halfHeight);
+    expect(first.y).toBeGreaterThan(start.y);
+
+    const settled = run([{ ...start }], 3)[0];
+    expect(Math.abs(settled.y)).toBeLessThanOrEqual(BOUNDS.halfHeight + 1);
+  });
+
+  it("brings an off-screen horizontal centre back without a jump", () => {
+    const [start] = createLavaBodies([{ size: 60, x: 95, y: 50 }], VIEWPORT);
+
+    const [first] = stepLava([{ ...start }], 1 / 20, BOUNDS, SPEED);
+    expect(first.x).toBeGreaterThan(BOUNDS.halfWidth);
+    expect(first.x).toBeLessThan(start.x);
+
+    const settled = run([{ ...start }], 3)[0];
+    expect(Math.abs(settled.x)).toBeLessThanOrEqual(BOUNDS.halfWidth + 1);
+  });
+});
+
+describe("resizeLavaBodies", () => {
+  it("scales the running positions instead of resetting them to the anchors", () => {
+    const [running] = createLavaBodies([{ size: 72, x: 28, y: 32 }], VIEWPORT);
+    running.x = 120;
+    running.y = -80;
+
+    const [resized] = resizeLavaBodies([running], [{ size: 72 }], VIEWPORT, {
+      width: 2000,
+      height: 1600,
+    });
+
+    expect(resized.x).toBeCloseTo(240, 5);
+    expect(resized.y).toBeCloseTo(-160, 5);
+    // A re-seed would have put it back at the authored anchor, (-220, -144).
+    expect(resized.x).not.toBeCloseTo(-220, 5);
+  });
+
+  it("scales the collision radius with the viewport and caps it", () => {
+    const [running] = createLavaBodies([{ size: 72, x: 50, y: 50 }], VIEWPORT);
+
+    const [resized] = resizeLavaBodies([running], [{ size: 72 }], VIEWPORT, {
+      width: 2000,
+      height: 1600,
+    });
+
+    // 72vw across 2000px is 1440px, so 720px of radius, of which the solid core
+    // is a fraction.
+    expect(resized.radius).toBeCloseTo(720 * LAVA_COLLISION_RATIO, 5);
   });
 });
 

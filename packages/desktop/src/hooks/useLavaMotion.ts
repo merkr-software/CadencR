@@ -5,6 +5,7 @@ import {
   createLavaBodies,
   LAVA_TRAVEL_RATIO,
   lavaBounds,
+  resizeLavaBodies,
   stepLava,
   type LavaBody,
 } from "@/lib/themes/halo-lava";
@@ -32,7 +33,8 @@ import {
  * - **Seeded once per composition.** The simulation starts from the theme's own
  *   layout, so switching the motion on does not teleport the field, and it is
  *   re-seeded only when that layout changes — not when the duration changes,
- *   which would snap every blob back to its start.
+ *   which would snap every blob back to its start. A viewport change scales the
+ *   running positions instead of re-seeding, so a resize does not jump either.
  */
 export function useLavaMotion(
   containerRef: React.RefObject<HTMLDivElement | null>,
@@ -70,12 +72,13 @@ export function useLavaMotion(
     let bounds = lavaBounds(viewport);
     let bodies: LavaBody[] = createLavaBodies(halosRef.current, viewport);
 
-    const reseed = (): void => {
+    const resize = (): void => {
+      const previous = viewport;
       viewport = { width: window.innerWidth, height: window.innerHeight };
       bounds = lavaBounds(viewport);
-      bodies = createLavaBodies(halosRef.current, viewport);
+      bodies = resizeLavaBodies(bodies, halosRef.current, previous, viewport);
     };
-    window.addEventListener("resize", reseed);
+    window.addEventListener("resize", resize);
 
     let frame = 0;
     let observer: MutationObserver | null = null;
@@ -139,7 +142,7 @@ export function useLavaMotion(
     return () => {
       cancelAnimationFrame(frame);
       observer?.disconnect();
-      window.removeEventListener("resize", reseed);
+      window.removeEventListener("resize", resize);
       // Hand the halos back to their theme positions, so leaving lava mode does
       // not leave them parked wherever the simulation stopped.
       for (const node of nodes) node.style.transform = "";

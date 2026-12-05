@@ -58,6 +58,11 @@ function transforms(container: HTMLElement): string[] {
   return [...container.querySelectorAll<HTMLElement>(".halo")].map((h) => h.style.transform);
 }
 
+function displacement(transform: string): { x: number; y: number } {
+  const match = /translate3d\(([-\d.e]+)px, ([-\d.e]+)px, 0\)/.exec(transform);
+  return { x: Number(match?.[1] ?? 0), y: Number(match?.[2] ?? 0) };
+}
+
 function renderedCenter(container: HTMLElement): { x: number; y: number } {
   const halo = container.querySelector<HTMLElement>(".halo")!;
   const match = /translate3d\(([-\d.e]+)px, ([-\d.e]+)px, 0\)/.exec(halo.style.transform);
@@ -145,6 +150,23 @@ describe("useLavaMotion", () => {
     expect(Math.abs(after.x - 1600 * 0.28)).toBeLessThan(1);
     expect(after.y - 1000 * 0.32).toBeGreaterThan(0);
     expect(after.y - 1000 * 0.32).toBeLessThan(5);
+  });
+
+  it("scales the running positions when the viewport changes instead of re-seeding", () => {
+    const { container } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
+    // Let the blob travel well away from its authored anchor.
+    for (let step = 0; step < 400; step += 1) frame(50);
+    expect(transforms(container)[0]).not.toBe("");
+
+    vi.stubGlobal("innerWidth", 1600);
+    vi.stubGlobal("innerHeight", 1000);
+    window.dispatchEvent(new Event("resize"));
+    frame(50);
+
+    const after = displacement(transforms(container)[0]);
+    // A re-seed would put the blob back on its anchor and leave a near-zero
+    // displacement; scaling keeps the distance it had already travelled.
+    expect(Math.hypot(after.x, after.y)).toBeGreaterThan(10);
   });
 
   it("writes nothing while the ambient layer is paused", () => {

@@ -185,7 +185,8 @@ full-screen layer the compositor repaints, which is why the cap is low.
 **`drift`** — `0 … 600` seconds. Sets the animation duration for every halo.
 A smaller value makes the motion faster. `0` keeps all halos still, and
 the `still` mode ignores the duration. Omit `drift` for a static texture
-or to keep the durations of an older theme.
+or to keep the durations of an older theme. A legacy halo with `drift: 0`
+keeps its authored position and stays out of the shared `circular` orbit.
 
 **`image`** — a file from this folder. Drop it in beside `theme.json` and name
 it; Cadencr reads and inlines it, so it travels with the theme.

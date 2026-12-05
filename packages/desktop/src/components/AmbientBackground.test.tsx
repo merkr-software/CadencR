@@ -115,19 +115,21 @@ describe("AmbientBackground", () => {
       const { container } = render(<AmbientBackground />);
 
       const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
+      // The halo with no motion is hoisted out of the rotating layer, so it
+      // comes first in document order; the drifting ones keep their order.
       expect(halos.map((halo) => halo.style.animationDuration)).toEqual([
-        "28s",
-        "28s",
-        "28s",
-        "28s",
         "",
+        "28s",
+        "28s",
+        "28s",
+        "28s",
       ]);
       expect(halos.map((halo) => halo.style.animationName)).toEqual([
+        "",
         "cadencr-drift-1",
         "cadencr-drift-2",
         "cadencr-drift-3",
         "cadencr-drift-1",
-        "",
       ]);
     });
 
@@ -175,8 +177,11 @@ describe("AmbientBackground", () => {
 
       const ambient = container.querySelector<HTMLElement>(".ambient");
       expect(ambient?.hasAttribute("data-orbit")).toBe(true);
-      expect(ambient?.style.animationName).toBe("cadencr-orbit");
-      expect(ambient?.style.animationDuration).toBe("8s");
+      // The rotation lives on its own layer, so a stationary halo can stay out
+      // of it.
+      const orbit = container.querySelector<HTMLElement>(".ambient-orbit");
+      expect(orbit?.style.animationName).toBe("cadencr-orbit");
+      expect(orbit?.style.animationDuration).toBe("8s");
       // The halos keep their own drift paths on top of the shared rotation.
       const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
       expect(halos.map((halo) => halo.style.animationName)).toEqual([
@@ -198,9 +203,30 @@ describe("AmbientBackground", () => {
       };
       const { container } = render(<AmbientBackground />);
 
-      const ambient = container.querySelector<HTMLElement>(".ambient");
-      expect(ambient?.style.animationName).toBe("cadencr-orbit");
-      expect(ambient?.style.animationDuration).toBe("42s");
+      const orbit = container.querySelector<HTMLElement>(".ambient-orbit");
+      expect(orbit?.style.animationName).toBe("cadencr-orbit");
+      expect(orbit?.style.animationDuration).toBe("42s");
+      // The legacy halo with no duration has no motion of its own, so it stays
+      // outside the rotating layer and keeps its authored position.
+      const fixed = Array.from(container.querySelectorAll<HTMLElement>(".ambient > .halo"));
+      expect(fixed).toHaveLength(1);
+      expect(fixed[0].style.animationName).toBe("");
+      expect(orbit?.querySelectorAll(".halo")).toHaveLength(2);
+    });
+
+    it("keeps a legacy halo with no duration out of the rotating layer", () => {
+      texture = {
+        ...NO_TEXTURE,
+        motion: "circular",
+        halos: [HALO, { ...HALO, drift: 0 }],
+      };
+      const { container } = render(<AmbientBackground />);
+
+      const orbit = container.querySelector<HTMLElement>(".ambient-orbit");
+      expect(orbit?.querySelectorAll(".halo")).toHaveLength(1);
+      const fixed = Array.from(container.querySelectorAll<HTMLElement>(".ambient > .halo"));
+      expect(fixed).toHaveLength(1);
+      expect(fixed[0].style.animationName).toBe("");
     });
 
     it("runs the lava simulation instead of a per-halo keyframe", () => {
@@ -229,14 +255,22 @@ describe("AmbientBackground", () => {
       const { container, rerender } = render(<AmbientBackground />);
 
       const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
-      const ambient = container.querySelector<HTMLElement>(".ambient");
       expect(halos.map((halo) => halo.style.animationDuration)).toEqual(["8s", "8s"]);
-      expect(ambient?.style.animationName).toBe("cadencr-orbit");
+      expect(container.querySelector<HTMLElement>(".ambient-orbit")?.style.animationName).toBe(
+        "cadencr-orbit",
+      );
 
       texture = { ...texture, drift: 0 };
       rerender(<AmbientBackground />);
-      expect(halos.map((halo) => halo.style.animationName)).toEqual(["", ""]);
-      expect(ambient?.style.animationName).toBe("");
+      // With no shared duration the field is flat again: no rotating layer.
+      expect(container.querySelector(".ambient-orbit")).toBeNull();
+      expect(
+        Array.from(
+          container.querySelectorAll<HTMLElement>(".halo"),
+          (halo) => halo.style.animationName,
+        ),
+      ).toEqual(["", ""]);
+      const ambient = container.querySelector<HTMLElement>(".ambient");
       expect(ambient?.hasAttribute("data-orbit")).toBe(false);
     });
 

@@ -104,6 +104,16 @@ const TURN_ZONE = 0.3;
 const TURN_FLOOR = 0.15;
 
 /**
+ * How fast a blob that starts outside the play area eases back into it, per
+ * second.
+ *
+ * A theme may place a halo beyond the travel area (Frost's top bloom sits at
+ * `y: 0`, above `-40%`). Snapping it in on the first step reads as a jump, so
+ * the excess decays over a couple of seconds instead.
+ */
+const BOUNDS_RETURN_RATE = 2;
+
+/**
  * The starting bodies for a set of halos.
  *
  * Positions come from the theme's own composition, so switching the motion on
@@ -120,10 +130,11 @@ export function createLavaBodies(
   const bounds = lavaBounds(viewport);
   const maxRadius = bounds.halfHeight * MAX_RADIUS_RATIO;
   return halos.map((halo, index) => ({
-    // Clamped to the play area: a theme may place a halo outside it (Frost's
-    // top bloom sits at y=0), and starting there would snap on the first frame.
-    x: clamp(((halo.x - 50) / 100) * viewport.width, -bounds.halfWidth, bounds.halfWidth),
-    y: clamp(((halo.y - 50) / 100) * viewport.height, -bounds.halfHeight, bounds.halfHeight),
+    // The authored centre, unclamped. Moving a halo that sits outside the play
+    // area in on the first frame is the jump `advance` now avoids by easing it
+    // in over a couple of seconds.
+    x: ((halo.x - 50) / 100) * viewport.width,
+    y: ((halo.y - 50) / 100) * viewport.height,
     vx: 0,
     radius: Math.min((halo.size / 100) * viewport.width * 0.5 * LAVA_COLLISION_RATIO, maxRadius),
     direction: halo.y > 50 ? -1 : 1,
@@ -139,6 +150,35 @@ export function lavaBounds(viewport: { width: number; height: number }): LavaBou
     halfWidth: viewport.width * LAVA_TRAVEL_RATIO,
     halfHeight: viewport.height * LAVA_TRAVEL_RATIO,
   };
+}
+
+/**
+ * Carry a running simulation across a viewport change.
+ *
+ * Re-seeding here would put every blob back where the theme authored it, which
+ * by then is a visible jump: the field has moved on. Scaling the current
+ * positions and radii keeps the same point of the animation at the same
+ * relative place, so a resize is invisible.
+ */
+export function resizeLavaBodies(
+  bodies: LavaBody[],
+  halos: { size: number }[],
+  previous: { width: number; height: number },
+  viewport: { width: number; height: number },
+): LavaBody[] {
+  const scaleX = previous.width === 0 ? 1 : viewport.width / previous.width;
+  const scaleY = previous.height === 0 ? 1 : viewport.height / previous.height;
+  const maxRadius = lavaBounds(viewport).halfHeight * MAX_RADIUS_RATIO;
+  bodies.forEach((body, index) => {
+    body.x *= scaleX;
+    body.y *= scaleY;
+    const size = halos[index]?.size;
+    body.radius =
+      size === undefined
+        ? Math.min(body.radius * scaleX, maxRadius)
+        : Math.min((size / 100) * viewport.width * 0.5 * LAVA_COLLISION_RATIO, maxRadius);
+  });
+  return bodies;
 }
 
 /**
@@ -173,7 +213,15 @@ function advance(body: LavaBody, dt: number, bounds: LavaBounds, speed: number):
 
   let nextY = y + direction * speed * rise * ease * dt;
   let nextDirection = direction;
-  if (nextY <= -bounds.halfHeight) {
+  if (Math.abs(y) > bounds.halfHeight) {
+    // Started outside the play area: ease back in and keep travelling until it
+    // is inside. Clamping here would teleport it on the first step.
+    const excess = clamp(nextY, -bounds.halfHeight, bounds.halfHeight) - nextY;
+    nextY += excess * Math.min(1, BOUNDS_RETURN_RATE * dt);
+    // Close enough: settle on the boundary instead of leaving the exponential's
+    // residue outside it.
+    if (Math.abs(excess) < 2) nextY = clamp(nextY, -bounds.halfHeight, bounds.halfHeight);
+  } else if (nextY <= -bounds.halfHeight) {
     nextY = -bounds.halfHeight;
     nextDirection = 1;
   } else if (nextY >= bounds.halfHeight) {
@@ -187,7 +235,14 @@ function advance(body: LavaBody, dt: number, bounds: LavaBounds, speed: number):
   let nextVx = vx + Math.sin(nextSway) * SWAY_FORCE * dt;
 
   let nextX = x + nextVx * dt;
-  if (nextX < -bounds.halfWidth) {
+  if (Math.abs(x) > bounds.halfWidth) {
+    const excess = clamp(nextX, -bounds.halfWidth, bounds.halfWidth) - nextX;
+    nextX += excess * Math.min(1, BOUNDS_RETURN_RATE * dt);
+    if (Math.abs(excess) < 2) nextX = clamp(nextX, -bounds.halfWidth, bounds.halfWidth);
+    // Do not let the sway push it back out while it is settling.
+    if (nextX > bounds.halfWidth) nextVx = Math.min(nextVx, 0);
+    else if (nextX < -bounds.halfWidth) nextVx = Math.max(nextVx, 0);
+  } else if (nextX < -bounds.halfWidth) {
     nextX = -bounds.halfWidth;
     nextVx = Math.abs(nextVx);
   } else if (nextX > bounds.halfWidth) {

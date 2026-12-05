@@ -84,6 +84,29 @@ const TextureLayers = memo(function TextureLayers({
   const lavaSeconds = motion === "lava" && fieldDrift > 0 ? fieldDrift : null;
   useLavaMotion(ambientRef, halos, lavaSeconds);
 
+  // A legacy halo with `drift: 0` has no motion of its own and must keep its
+  // authored position, so it stays outside the rotating layer. Skipping its
+  // keyframe would not hold it still: the parent rotation carries every child
+  // around the viewport centre. Halos without a shared duration, and every
+  // non-circular motion, render flat in `.ambient`.
+  const layers = halos.map((halo, index) => ({
+    halo,
+    index,
+    drift: drift ?? halo.drift ?? 0,
+  }));
+  const stationary = orbitSeconds === null ? layers : layers.filter((layer) => layer.drift <= 0);
+  const orbiting = orbitSeconds === null ? [] : layers.filter((layer) => layer.drift > 0);
+  const renderHalo = (layer: (typeof layers)[number]): React.JSX.Element => (
+    <Halo
+      key={layer.index}
+      halo={layer.halo}
+      index={layer.index}
+      motion={motion}
+      drift={layer.drift}
+      intensity={intensity}
+    />
+  );
+
   return (
     <>
       <div
@@ -94,23 +117,21 @@ const TextureLayers = memo(function TextureLayers({
         // the one thing a per-halo transform cannot do. The attribute also
         // lifts `overflow: hidden` — a rotated box would otherwise clip the
         // halos at its own edges.
-        data-orbit={orbitSeconds === null ? undefined : ""}
-        style={{
-          backgroundColor: base ?? undefined,
-          animationName: orbitSeconds === null ? undefined : "cadencr-orbit",
-          animationDuration: orbitSeconds === null ? undefined : `${orbitSeconds}s`,
-        }}
+        data-orbit={orbiting.length > 0 ? "" : undefined}
+        style={{ backgroundColor: base ?? undefined }}
       >
-        {halos.map((halo, index) => (
-          <Halo
-            key={index}
-            halo={halo}
-            index={index}
-            motion={motion}
-            drift={drift ?? halo.drift ?? 0}
-            intensity={intensity}
-          />
-        ))}
+        {stationary.map(renderHalo)}
+        {orbiting.length > 0 ? (
+          <div
+            className="ambient-orbit"
+            style={{
+              animationName: "cadencr-orbit",
+              animationDuration: orbitSeconds === null ? undefined : `${orbitSeconds}s`,
+            }}
+          >
+            {orbiting.map(renderHalo)}
+          </div>
+        ) : null}
       </div>
 
       {image && imageUrl ? (
