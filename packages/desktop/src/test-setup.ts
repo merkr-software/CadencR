@@ -33,10 +33,10 @@ beforeEach(() => {
 // (`vi.mock("@/api/generated", …)`), which short-circuits before the request
 // reaches MSW.
 //
-// `onUnhandledRequest: "bypass"` keeps non-API fetches (asset URLs, etc.)
+// `onUnhandledFrame: "bypass"` keeps non-API fetches (asset URLs, etc.)
 // silent — unmatched requests just fall through to the (absent) network.
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: "bypass" });
+  server.listen({ onUnhandledFrame: "bypass" });
   // MSW's interceptor installs `globalThis.WebSocket` as a non-writable
   // property. WebSocket-focused tests (`ws-connection.test.ts`,
   // `useTerminalWebSocket.test.ts`) swap `globalThis.WebSocket` for a

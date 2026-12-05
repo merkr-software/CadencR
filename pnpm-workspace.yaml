@@ -45,17 +45,6 @@ minimumReleaseAgeExclude:
   # GHSA-4qv8-2p9j-2685, GHSA-f72v-6w45-q472, GHSA-xjj6-f33q-929c.
   # Remove after 2026-10-29T15:05:34.415Z (14 days after the latest publication).
   - "undici@6.29.1 || 7.30.1 || 8.12.2"
-  # GHSA-qxg6-89mg-rqv8, GHSA-xp26-3454-mjgp: keep the fixed Vitest suite aligned.
-  # Remove after 2026-10-29T15:00:00Z (14 days after publication).
-  - "vitest@4.1.12"
-  - "@vitest/coverage-v8@4.1.12"
-  - "@vitest/expect@4.1.12"
-  - "@vitest/mocker@4.1.12"
-  - "@vitest/pretty-format@4.1.12"
-  - "@vitest/runner@4.1.12"
-  - "@vitest/snapshot@4.1.12"
-  - "@vitest/spy@4.1.12"
-  - "@vitest/utils@4.1.12"
   # GHSA-hrxw-jjj6-2g2j: sanitize mermaid output with the first fixed release.
   # Remove after 2026-12-06T14:32:04.961Z (14 days after publication).
   - "dompurify@3.5.0"

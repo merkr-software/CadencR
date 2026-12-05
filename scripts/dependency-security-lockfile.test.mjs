@@ -135,6 +135,8 @@ test("desktop, landing, coverage and Vitest internals stay on one patched versio
   assert.equal(desktop.devDependencies["@vitest/coverage-v8"], version);
   assert.equal(landing.devDependencies.vitest, version);
   for (const key of Object.keys(lock.packages)) {
+    // The @vitest/istanbul-lib-* forks keep their own version line.
+    if (key.startsWith("@vitest/istanbul-lib-")) continue;
     if (key.startsWith("@vitest/") || key.startsWith("vitest@")) {
       assert.equal(key.slice(key.lastIndexOf("@") + 1), version, `${key} is out of sync`);
     }
