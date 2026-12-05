@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef } from "react";
 import { useLavaMotion } from "@/hooks/useLavaMotion";
 import { useTheme } from "@/hooks/useTheme";
 import {
@@ -28,8 +28,7 @@ import {
  *
  * `lava` is the exception: blobs that slide around each other cannot be a
  * keyframe, so `useLavaMotion` simulates them and writes `transform` per halo.
- * `circular` turns the whole `.ambient` box around the viewport centre, so
- * every halo orbits one fixed point instead of tracing its own circle.
+ * `circular` turns the animated halos around the viewport centre.
  *
  * `aria-hidden` because it is pure decoration.
  */
@@ -70,69 +69,12 @@ const TextureLayers = memo(function TextureLayers({
   texture: ThemeTexture;
   assets: Record<string, string>;
 }): React.JSX.Element {
-  const { base, halos, image, grain, veil, motion, drift, intensity } = texture;
+  const { image, grain, veil } = texture;
   const imageUrl = image ? assets[image.asset] : undefined;
-  const ambientRef = useRef<HTMLDivElement>(null);
-
-  // One duration for the motions that move the field as a whole (`circular`
-  // orbit, `lava` simulation). A legacy theme without `chrome.texture.drift`
-  // falls back on the slowest authored per-halo duration, so a field that used
-  // to move keeps moving.
-  const fieldDrift =
-    drift ?? halos.reduce((slowest, halo) => Math.max(slowest, halo.drift ?? 0), 0);
-  const orbitSeconds = motion === "circular" && fieldDrift > 0 ? fieldDrift : null;
-  const lavaSeconds = motion === "lava" && fieldDrift > 0 ? fieldDrift : null;
-  useLavaMotion(ambientRef, halos, lavaSeconds);
-
-  // A legacy halo with `drift: 0` has no motion of its own and must keep its
-  // authored position, so it stays outside the rotating layer. Skipping its
-  // keyframe would not hold it still: the parent rotation carries every child
-  // around the viewport centre. Halos without a shared duration, and every
-  // non-circular motion, render flat in `.ambient`.
-  const layers = halos.map((halo, index) => ({
-    halo,
-    index,
-    drift: drift ?? halo.drift ?? 0,
-  }));
-  const stationary = orbitSeconds === null ? layers : layers.filter((layer) => layer.drift <= 0);
-  const orbiting = orbitSeconds === null ? [] : layers.filter((layer) => layer.drift > 0);
-  const renderHalo = (layer: (typeof layers)[number]): React.JSX.Element => (
-    <Halo
-      key={layer.index}
-      halo={layer.halo}
-      index={layer.index}
-      motion={motion}
-      drift={layer.drift}
-      intensity={intensity}
-    />
-  );
 
   return (
     <>
-      <div
-        ref={ambientRef}
-        className="ambient"
-        aria-hidden="true"
-        // `circular` turns the whole field around the viewport centre, which is
-        // the one thing a per-halo transform cannot do. The attribute also
-        // lifts `overflow: hidden` — a rotated box would otherwise clip the
-        // halos at its own edges.
-        data-orbit={orbiting.length > 0 ? "" : undefined}
-        style={{ backgroundColor: base ?? undefined }}
-      >
-        {stationary.map(renderHalo)}
-        {orbiting.length > 0 ? (
-          <div
-            className="ambient-orbit"
-            style={{
-              animationName: "cadencr-orbit",
-              animationDuration: orbitSeconds === null ? undefined : `${orbitSeconds}s`,
-            }}
-          >
-            {orbiting.map(renderHalo)}
-          </div>
-        ) : null}
-      </div>
+      <HaloField texture={texture} />
 
       {image && imageUrl ? (
         <div
@@ -170,6 +112,82 @@ const TextureLayers = memo(function TextureLayers({
     </>
   );
 });
+
+interface HaloLayer {
+  halo: ThemeHalo;
+  index: number;
+  drift: number;
+}
+
+function groupHaloLayers(
+  layers: HaloLayer[],
+  orbits: boolean,
+): { orbiting: boolean; layers: HaloLayer[] }[] {
+  // Wrap only consecutive orbiting halos together so the wrappers and fixed
+  // halos paint in the order declared by the theme.
+  const groups: { orbiting: boolean; layers: HaloLayer[] }[] = [];
+  for (const layer of layers) {
+    const orbiting = orbits && layer.drift > 0;
+    const previous = groups.at(-1);
+    if (previous?.orbiting === orbiting) {
+      previous.layers.push(layer);
+    } else {
+      groups.push({ orbiting, layers: [layer] });
+    }
+  }
+  return groups;
+}
+
+function HaloField({ texture }: { texture: ThemeTexture }): React.JSX.Element {
+  const { base, halos, motion, drift, intensity } = texture;
+  const ambientRef = useRef<HTMLDivElement>(null);
+  const layers = useMemo(
+    () => halos.map((halo, index) => ({ halo, index, drift: drift ?? halo.drift ?? 0 })),
+    [halos, drift],
+  );
+  // The slowest legacy halo sets the common pace. Each halo's own duration
+  // still determines whether it participates when a shared duration is absent.
+  const fieldDrift = layers.reduce((slowest, layer) => Math.max(slowest, layer.drift), 0);
+  const orbits = motion === "circular" && fieldDrift > 0;
+  useLavaMotion(ambientRef, layers, motion === "lava" ? fieldDrift : null);
+
+  const renderHalo = ({ halo, index, drift }: HaloLayer): React.JSX.Element => (
+    <Halo
+      key={index}
+      halo={halo}
+      index={index}
+      motion={motion}
+      drift={drift}
+      intensity={intensity}
+    />
+  );
+
+  return (
+    <div
+      ref={ambientRef}
+      className="ambient"
+      aria-hidden="true"
+      data-orbit={orbits ? "" : undefined}
+      style={{ backgroundColor: base ?? undefined }}
+    >
+      {groupHaloLayers(layers, orbits).map(({ orbiting, layers: group }) => {
+        const key = group[0].index;
+        if (orbiting) {
+          return (
+            <div
+              key={key}
+              className="ambient-orbit"
+              style={{ animationName: "cadencr-orbit", animationDuration: `${fieldDrift}s` }}
+            >
+              {group.map(renderHalo)}
+            </div>
+          );
+        }
+        return <Fragment key={key}>{group.map(renderHalo)}</Fragment>;
+      })}
+    </div>
+  );
+}
 
 /**
  * A halo is positioned by its centre, so `size` (a diameter in `vw`) is pulled
@@ -222,8 +240,7 @@ function Halo({
         animationDuration: `${drift}s`,
       };
     }
-    // circular (default): three drift paths, handed out in rotation, on top of
-    // the whole-field orbit the `.ambient` box runs.
+    // circular (default): three drift paths on top of the shared orbit.
     return {
       ...base,
       animationName: `cadencr-drift-${(index % 3) + 1}`,

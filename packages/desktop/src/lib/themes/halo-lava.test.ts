@@ -119,6 +119,24 @@ describe("easing into the play area", () => {
     const settled = run([{ ...start }], 3)[0];
     expect(Math.abs(settled.x)).toBeLessThanOrEqual(BOUNDS.halfWidth + 1);
   });
+
+  it.each([-1, 1])("turns a blob travelling outward back from a corner (%i)", (side) => {
+    const start = body({
+      x: side * (BOUNDS.halfWidth + 4),
+      y: side * (BOUNDS.halfHeight + 4),
+      vx: side * 70,
+      direction: side,
+    });
+    const [first] = stepLava([{ ...start }], 1 / 20, BOUNDS, 80);
+
+    expect(Math.abs(first.x)).toBeLessThan(Math.abs(start.x));
+    expect(Math.abs(first.y)).toBeLessThan(Math.abs(start.y));
+    expect(first.direction).toBe(-side);
+
+    const [settled] = run([first], 3);
+    expect(Math.abs(settled.x)).toBeLessThanOrEqual(BOUNDS.halfWidth);
+    expect(Math.abs(settled.y)).toBeLessThanOrEqual(BOUNDS.halfHeight);
+  });
 });
 
 describe("resizeLavaBodies", () => {
@@ -219,6 +237,48 @@ describe("rising and sinking", () => {
 });
 
 describe("collisions", () => {
+  it.each([-1, 1])(
+    "keeps centres inside the play area after a collision at a corner (%i)",
+    (side) => {
+      const [outer, inner] = stepLava(
+        [
+          body({
+            x: side * (BOUNDS.halfWidth - 1),
+            y: side * (BOUNDS.halfHeight - 1),
+            direction: -side,
+          }),
+          body({
+            x: side * (BOUNDS.halfWidth - 5),
+            y: side * (BOUNDS.halfHeight - 5),
+            direction: -side,
+          }),
+        ],
+        1 / 20,
+        BOUNDS,
+        SPEED,
+      );
+
+      expect(outer.x).toBe(side * BOUNDS.halfWidth);
+      expect(outer.y).toBe(side * BOUNDS.halfHeight);
+      expect(Math.abs(inner.x)).toBeLessThan(BOUNDS.halfWidth - 5);
+      expect(Math.abs(inner.y)).toBeLessThan(BOUNDS.halfHeight - 5);
+    },
+  );
+
+  it("lets an authored offscreen blob keep its gradual return during a collision", () => {
+    const outside = body({ y: -BOUNDS.halfHeight - 30, direction: 1 });
+    const [unobstructed] = stepLava([{ ...outside }], 1 / 20, BOUNDS, SPEED);
+    const [colliding] = stepLava(
+      [outside, body({ y: -BOUNDS.halfHeight + 10, direction: 1 })],
+      1 / 20,
+      BOUNDS,
+      SPEED,
+    );
+
+    expect(colliding.y).toBe(unobstructed.y);
+    expect(colliding.y).toBeLessThan(-BOUNDS.halfHeight);
+  });
+
   it("slides two overlapping blobs apart over a few ticks", () => {
     // They start 20px apart with 100px of combined radius. The overlap is
     // resolved at a rate rather than in one jump, so it takes a moment.

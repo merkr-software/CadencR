@@ -197,8 +197,15 @@ export function stepLava(
   // Mutated in place: the array belongs to the caller's loop and is never
   // shared with React, so cloning it twice a tick would buy nothing.
   for (const body of bodies) advance(body, dt, bounds, speed);
-  resolveCollisions(bodies, dt);
+  resolveCollisions(bodies, dt, bounds);
   return bodies;
+}
+
+function easeIntoBounds(position: number, limit: number, dt: number): number {
+  const bounded = clamp(position, -limit, limit);
+  const excess = bounded - position;
+  // Settle the last couple of pixels so the return completes in finite time.
+  return Math.abs(excess) < 2 ? bounded : position + excess * Math.min(1, BOUNDS_RETURN_RATE * dt);
 }
 
 /** Travel one body, easing into the turn at each end. */
@@ -209,18 +216,17 @@ function advance(body: LavaBody, dt: number, bounds: LavaBounds, speed: number):
   // hitting a wall; a blob that coasts to a stop and comes back reads as one
   // that cooled at the top of the lamp.
   const room = Math.max(0, bounds.halfHeight - Math.abs(y));
-  const ease = TURN_FLOOR + (1 - TURN_FLOOR) * Math.min(1, room / (bounds.halfHeight * TURN_ZONE));
+  const ease =
+    room === 0
+      ? TURN_FLOOR
+      : TURN_FLOOR + (1 - TURN_FLOOR) * Math.min(1, room / (bounds.halfHeight * TURN_ZONE));
 
-  let nextY = y + direction * speed * rise * ease * dt;
-  let nextDirection = direction;
-  if (Math.abs(y) > bounds.halfHeight) {
-    // Started outside the play area: ease back in and keep travelling until it
-    // is inside. Clamping here would teleport it on the first step.
-    const excess = clamp(nextY, -bounds.halfHeight, bounds.halfHeight) - nextY;
-    nextY += excess * Math.min(1, BOUNDS_RETURN_RATE * dt);
-    // Close enough: settle on the boundary instead of leaving the exponential's
-    // residue outside it.
-    if (Math.abs(excess) < 2) nextY = clamp(nextY, -bounds.halfHeight, bounds.halfHeight);
+  const outsideVertically = Math.abs(y) > bounds.halfHeight;
+  // Turn inward before advancing so outward travel cannot cancel the return.
+  let nextDirection = outsideVertically ? -Math.sign(y) : direction;
+  let nextY = y + nextDirection * speed * rise * ease * dt;
+  if (outsideVertically && y * nextY > 0) {
+    nextY = easeIntoBounds(nextY, bounds.halfHeight, dt);
   } else if (nextY <= -bounds.halfHeight) {
     nextY = -bounds.halfHeight;
     nextDirection = 1;
@@ -234,14 +240,11 @@ function advance(body: LavaBody, dt: number, bounds: LavaBounds, speed: number):
   const nextSway = sway + swayRate * dt;
   let nextVx = vx + Math.sin(nextSway) * SWAY_FORCE * dt;
 
+  const outsideHorizontally = Math.abs(x) > bounds.halfWidth;
+  if (outsideHorizontally && x * nextVx > 0) nextVx = 0;
   let nextX = x + nextVx * dt;
-  if (Math.abs(x) > bounds.halfWidth) {
-    const excess = clamp(nextX, -bounds.halfWidth, bounds.halfWidth) - nextX;
-    nextX += excess * Math.min(1, BOUNDS_RETURN_RATE * dt);
-    if (Math.abs(excess) < 2) nextX = clamp(nextX, -bounds.halfWidth, bounds.halfWidth);
-    // Do not let the sway push it back out while it is settling.
-    if (nextX > bounds.halfWidth) nextVx = Math.min(nextVx, 0);
-    else if (nextX < -bounds.halfWidth) nextVx = Math.max(nextVx, 0);
+  if (outsideHorizontally && x * nextX > 0) {
+    nextX = easeIntoBounds(nextX, bounds.halfWidth, dt);
   } else if (nextX < -bounds.halfWidth) {
     nextX = -bounds.halfWidth;
     nextVx = Math.abs(nextVx);
@@ -257,6 +260,12 @@ function advance(body: LavaBody, dt: number, bounds: LavaBounds, speed: number):
   body.sway = nextSway;
 }
 
+function separateWithinBounds(position: number, offset: number, limit: number): number {
+  // An authored centre outside the play area can keep easing inward without
+  // being pushed farther out or being snapped to the edge by a collision.
+  return clamp(position + offset, Math.min(-limit, position), Math.max(limit, position));
+}
+
 /**
  * Push overlapping pairs apart and steer them around each other.
  *
@@ -265,7 +274,7 @@ function advance(body: LavaBody, dt: number, bounds: LavaBounds, speed: number):
  * One pass per step, not a solver — a blob pushed into a third one is resolved
  * on the next tick, 50ms later, which is invisible at this speed.
  */
-function resolveCollisions(bodies: LavaBody[], dt: number): void {
+function resolveCollisions(bodies: LavaBody[], dt: number, bounds: LavaBounds): void {
   for (let i = 0; i < bodies.length; i += 1) {
     for (let j = i + 1; j < bodies.length; j += 1) {
       const a = bodies[i];
@@ -285,10 +294,12 @@ function resolveCollisions(bodies: LavaBody[], dt: number): void {
       const overlap = stacked ? minimum / 2 : (minimum - distance) / 2;
 
       const separation = overlap * Math.min(1, SEPARATION_RATE * dt);
-      a.x -= nx * separation;
-      a.y -= ny * separation;
-      b.x += nx * separation;
-      b.y += ny * separation;
+      const offsetX = nx * separation;
+      const offsetY = ny * separation;
+      a.x = separateWithinBounds(a.x, -offsetX, bounds.halfWidth);
+      a.y = separateWithinBounds(a.y, -offsetY, bounds.halfHeight);
+      b.x = separateWithinBounds(b.x, offsetX, bounds.halfWidth);
+      b.y = separateWithinBounds(b.y, offsetY, bounds.halfHeight);
 
       // A pair stacked straight up has no side to pick either, so the order
       // breaks that tie too — otherwise they would ride on top of each other

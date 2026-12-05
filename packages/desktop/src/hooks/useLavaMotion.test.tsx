@@ -27,7 +27,11 @@ function Harness({
   traverseSeconds: number | null;
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
-  useLavaMotion(ref, halos, traverseSeconds);
+  useLavaMotion(
+    ref,
+    halos.map((halo) => ({ halo, drift: traverseSeconds ?? 0 })),
+    traverseSeconds,
+  );
   return (
     <div ref={ref}>
       {halos.map((halo, index) => (
@@ -208,6 +212,29 @@ describe("useLavaMotion", () => {
     // A duration change must not re-seed: the value is edited mid-motion.
     rerender(<Harness halos={[HALO]} traverseSeconds={12} />);
     expect(transforms(container)[0]).toBe(before);
+  });
+
+  it("pauses at zero, resumes in place, and resets when leaving lava", () => {
+    const { container, rerender } = render(<Harness halos={[HALO]} traverseSeconds={30} />);
+    for (let step = 0; step < 50; step += 1) frame(50);
+    const before = transforms(container)[0];
+    expect(Math.abs(displacement(before).y)).toBeGreaterThan(10);
+
+    rerender(<Harness halos={[HALO]} traverseSeconds={0} />);
+    expect(pending).toBeNull();
+    frame(5000);
+    expect(transforms(container)[0]).toBe(before);
+
+    rerender(<Harness halos={[HALO]} traverseSeconds={30} />);
+    expect(transforms(container)[0]).toBe(before);
+    frame(50);
+    const after = transforms(container)[0];
+    expect(after).not.toBe(before);
+    expect(Math.abs(displacement(after).y - displacement(before).y)).toBeLessThan(3);
+
+    rerender(<Harness halos={[HALO]} traverseSeconds={null} />);
+    expect(pending).toBeNull();
+    expect(transforms(container)[0]).toBe("");
   });
 
   it("re-seeds when the theme's composition changes", () => {

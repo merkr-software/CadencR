@@ -115,21 +115,19 @@ describe("AmbientBackground", () => {
       const { container } = render(<AmbientBackground />);
 
       const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
-      // The halo with no motion is hoisted out of the rotating layer, so it
-      // comes first in document order; the drifting ones keep their order.
       expect(halos.map((halo) => halo.style.animationDuration)).toEqual([
+        "28s",
+        "28s",
+        "28s",
+        "28s",
         "",
-        "28s",
-        "28s",
-        "28s",
-        "28s",
       ]);
       expect(halos.map((halo) => halo.style.animationName)).toEqual([
-        "",
         "cadencr-drift-1",
         "cadencr-drift-2",
         "cadencr-drift-3",
         "cadencr-drift-1",
+        "",
       ]);
     });
 
@@ -214,19 +212,26 @@ describe("AmbientBackground", () => {
       expect(orbit?.querySelectorAll(".halo")).toHaveLength(2);
     });
 
-    it("keeps a legacy halo with no duration out of the rotating layer", () => {
+    it("preserves paint order when fixed halos split the orbit into multiple layers", () => {
+      const { drift: _drift, ...haloWithoutDrift } = HALO;
       texture = {
         ...NO_TEXTURE,
         motion: "circular",
-        halos: [HALO, { ...HALO, drift: 0 }],
+        halos: [
+          HALO,
+          { ...HALO, x: 29, drift: 0 },
+          { ...HALO, x: 30, drift: 42 },
+          { ...haloWithoutDrift, x: 31 },
+        ],
       };
       const { container } = render(<AmbientBackground />);
 
-      const orbit = container.querySelector<HTMLElement>(".ambient-orbit");
-      expect(orbit?.querySelectorAll(".halo")).toHaveLength(1);
-      const fixed = Array.from(container.querySelectorAll<HTMLElement>(".ambient > .halo"));
-      expect(fixed).toHaveLength(1);
-      expect(fixed[0].style.animationName).toBe("");
+      const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
+      expect(halos.map((halo) => halo.style.left)).toEqual(["28%", "29%", "30%", "31%"]);
+      expect(
+        halos.map((halo) => halo.closest<HTMLElement>(".ambient-orbit")?.style.animationDuration),
+      ).toEqual(["42s", undefined, "42s", undefined]);
+      expect(container.querySelectorAll(".ambient-orbit")).toHaveLength(2);
     });
 
     it("runs the lava simulation instead of a per-halo keyframe", () => {
@@ -243,6 +248,35 @@ describe("AmbientBackground", () => {
       // The loop asked for a frame, and the orbit belongs to circular only.
       expect(window.requestAnimationFrame).toHaveBeenCalled();
       expect(container.querySelector(".ambient")?.hasAttribute("data-orbit")).toBe(false);
+    });
+
+    it("moves only legacy halos with a duration, until a positive shared duration overrides it", () => {
+      const { drift: _drift, ...haloWithoutDrift } = HALO;
+      texture = {
+        ...NO_TEXTURE,
+        motion: "lava",
+        halos: [HALO, { ...HALO, drift: 0 }, haloWithoutDrift],
+      };
+      const request = vi.mocked(window.requestAnimationFrame);
+      const { container, rerender } = render(<AmbientBackground />);
+      const [moving, fixed, missing] = container.querySelectorAll<HTMLElement>(".halo");
+      request.mock.lastCall?.[0](performance.now() + 100);
+
+      expect(moving.style.transform).toMatch(/^translate3d\(/);
+      expect(fixed.style.transform).toBe("");
+      expect(missing.style.transform).toBe("");
+
+      texture = { ...texture, drift: 8 };
+      rerender(<AmbientBackground />);
+      request.mock.lastCall?.[0](performance.now() + 200);
+
+      expect(fixed.style.transform).toMatch(/^translate3d\(/);
+      expect(missing.style.transform).toMatch(/^translate3d\(/);
+
+      const transforms = [moving, fixed, missing].map((halo) => halo.style.transform);
+      texture = { ...texture, drift: 0 };
+      rerender(<AmbientBackground />);
+      expect([moving, fixed, missing].map((halo) => halo.style.transform)).toEqual(transforms);
     });
 
     it("stops every halo and the orbit at a global drift of zero, even with legacy durations", () => {
