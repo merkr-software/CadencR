@@ -228,3 +228,14 @@ describe("BashBlock server-truncated output", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
+
+describe("BashBlock snow surface", () => {
+  it("offers the whole shell card as a season-mode snow surface", () => {
+    const { container } = render(<BashBlock command="echo hi" content="hi" />);
+
+    const block = container.querySelector("[data-bash-block]");
+    expect(block).toHaveAttribute("data-season-surface", "shell");
+    // The surface is the card itself, not a sibling or an inner row.
+    expect(block).toContainElement(screen.getByText("hi"));
+  });
+});

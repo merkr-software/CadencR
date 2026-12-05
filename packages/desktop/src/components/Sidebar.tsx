@@ -39,6 +39,7 @@ import { InternetStatusIndicator } from "@/components/InternetStatusIndicator";
 import { SidebarUpdateButton } from "@/components/SidebarUpdateButton";
 import { SidebarPushButton } from "@/components/SidebarPushButton";
 import { RemoteAccessButton } from "@/components/remote/RemoteAccessButton";
+import { SeasonModeButton } from "@/components/season/SeasonModeButton";
 import { StorageMaintenanceProgress } from "@/components/StorageMaintenanceProgress";
 import { APP_ENVIRONMENT } from "@/lib/app-environment";
 import { getActiveFocusZone } from "@/lib/focus-zones";
@@ -386,6 +387,7 @@ function SidebarFooter({ anchorsToasts }: { anchorsToasts: boolean }): ReactElem
           <span>{t("settings.nav.title", "Settings")}</span>
         </Link>
         <RemoteAccessButton />
+        <SeasonModeButton />
         <span className="flex shrink-0 items-center gap-1.5 px-1 text-[10px] text-muted-foreground tabular-nums">
           <InternetStatusIndicator />
           <span>v{APP_VERSION}</span>

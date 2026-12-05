@@ -114,7 +114,7 @@ function SettingsPage() {
           groups={groups}
         />
         {showIndex ? null : (
-          <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto">
+          <main ref={mainRef} data-season-clip className="relative min-w-0 flex-1 overflow-y-auto">
             <div
               key={pageId}
               className={cn(

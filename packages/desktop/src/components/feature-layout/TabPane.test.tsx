@@ -232,6 +232,40 @@ describe("TabPane", () => {
     expect(terminalTab).toHaveClass("data-[state=active]:after:bg-transparent");
   });
 
+  it("lets the focused pane's tab strip hold season-mode snow", () => {
+    const view = render(
+      <DndContext>
+        <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={tabs} />
+      </DndContext>,
+    );
+
+    const strip = view.container.querySelector("[data-slot='tabs-list']");
+    expect(strip).toHaveAttribute("data-season-surface", `pane-tabs-${ROOT_LEAF_ID}`);
+    expect(strip).not.toHaveAttribute("data-season-inert");
+  });
+
+  it("keeps an unfocused pane's tab strip bare for season-mode snow", () => {
+    useFeatureLayoutStore.getState().setState(FEATURE_ID, {
+      version: 1,
+      splitRoot: {
+        type: "split",
+        orientation: "horizontal",
+        children: [leaf, { type: "leaf", id: "other", tabIds: ["git"], activeTabId: "git" }],
+      },
+      focusedPaneId: "other",
+      appliedLayoutId: null,
+    });
+    const view = render(
+      <DndContext>
+        <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={tabs} />
+      </DndContext>,
+    );
+
+    expect(view.container.querySelector("[data-slot='tabs-list']")).toHaveAttribute(
+      "data-season-inert",
+    );
+  });
+
   it("only counts switching to another tab as a manual layout change", () => {
     render(
       <DndContext>

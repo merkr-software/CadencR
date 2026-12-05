@@ -69,6 +69,7 @@ export function UserMessageBlock({
         <div
           ref={bubbleRef}
           data-testid="user-message-bubble"
+          data-season-surface="user-bubble"
           data-prompt-delivery-state={deliveryState}
           className={cn(
             "self-stretch rounded-md border px-3 py-1.5 text-sm transition-colors duration-500 ease-[var(--ease-fluid)]",

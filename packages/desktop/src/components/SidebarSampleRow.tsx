@@ -52,6 +52,8 @@ export const SidebarSampleRow = memo(function SidebarSampleRow({
       tabIndex={0}
       data-sidebar-flash-target
       data-sidebar-sample-row
+      data-season-surface={`feature-${feature.id}`}
+      data-season-inert={isActive ? undefined : ""}
       className={cn(
         "sidebar-row relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
         variant === "block" ? "pl-2 pr-1.5" : "px-1.5",

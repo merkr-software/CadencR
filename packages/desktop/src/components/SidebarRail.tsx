@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { attentionSummary } from "@/components/ProjectAttentionBadges";
 import { useSidebarAttention } from "@/components/SidebarAttentionProvider";
 import { ProjectBadge } from "@/components/ProjectBadge";
+import { SeasonModeButton } from "@/components/season/SeasonModeButton";
 import { SidebarStatusIndicator } from "@/components/SidebarStatusIndicator";
 import { useCrossProjectNavigate } from "@/hooks/useCrossProjectNavigate";
 import { useOrderedProjects } from "@/hooks/useOrderedProjects";
@@ -86,6 +87,10 @@ export const SidebarRail = memo(function SidebarRail({
             </SidebarSurfaceContext.Provider>
           )}
         </div>
+        <SeasonModeButton
+          appearance="icon"
+          className="size-8 shrink-0 text-muted-foreground hover:text-foreground phone:size-11"
+        />
         {/* The sidebar footer's Settings entry, kept reachable while collapsed:
             the titlebar stays free of chrome so the page title owns it. */}
         <Button

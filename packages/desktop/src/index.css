@@ -36,6 +36,7 @@
 @import "./touch-shell.css";
 @import "./phone-tab-bar.css";
 @import "./phone-side-strip.css";
+@import "./season.css";
 
 /* Reveal-on-hover only where hover actually exists. On touch devices (no hover)
  * `can-hover:` rules never apply, so hover-gated affordances stay fully visible

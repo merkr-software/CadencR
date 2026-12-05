@@ -114,6 +114,8 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
         data-nav-id={String(feature.id)}
         data-nav-project-id={String(feature.project_id)}
         data-sidebar-pointed={state.isPointed || undefined}
+        data-season-surface={`feature-${feature.id}`}
+        data-season-inert={isActive ? undefined : ""}
         {...reorder}
         {...swipe.rowProps}
         className={`sidebar-row group/pinned relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md pl-2 pr-1.5 outline-none transition-colors hover:bg-sidebar-accent ${

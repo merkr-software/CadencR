@@ -276,6 +276,8 @@ export const ProjectFeatureRow = memo(function ProjectFeatureRow(
           data-nav-project-id={String(projectId)}
           data-feature-depth={hierarchyDepth}
           data-sidebar-pointed={state.isPointed || undefined}
+          data-season-surface={`feature-${feature.id}`}
+          data-season-inert={state.isActive ? undefined : ""}
           {...reorder}
           {...swipe.rowProps}
           className={`sidebar-row group/feature relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 outline-none transition-colors hover:bg-sidebar-accent ${

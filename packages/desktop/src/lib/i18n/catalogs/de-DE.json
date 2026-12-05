@@ -255,6 +255,13 @@
         "title": "Themenbibliothek",
         "unknownValidationError": "unbekannter Fehler"
       },
+      "season": {
+        "description": "Fallender Schnee bleibt auf Unterhaltungsfeldern, Codeblöcken, Tabs und dem Eingabefeld liegen, unter einer Tannengirlande und einer Lichterkette. Funktioniert mit jedem Thema; schnelles Scrollen oder Verschieben des Fensters schüttelt den Schnee ab. Folgt der Einstellung „Flüssige Animationen“.",
+        "label": "Saisonmodus (Schnee zur Weihnachtszeit)",
+        "stopped": "Der Saisonschnee wurde angehalten: {{message}}",
+        "turnOff": "Saisonmodus ausschalten",
+        "turnOn": "Saisonmodus einschalten (Schnee zur Weihnachtszeit)"
+      },
       "theme": {
         "change": "Änderungsthema",
         "closePicker": "Designauswahl schließen",
@@ -3952,6 +3959,11 @@
           "description": "Finde das Gespräch, in dem etwas gesagt wurde. Geben Sie # überall ein, um zu beginnen.",
           "keywords": "Volltext, Geschichte, finden, sagte, Transkript",
           "title": "Suchnachrichten..."
+        },
+        "toggle-season-mode": {
+          "description": "Schnee zur Weihnachtszeit und Girlanden ein- oder ausschalten.",
+          "keywords": "Schnee, Weihnachten, Feiertage, Winter, Girlande, Lichterkette",
+          "title": "Saisonmodus umschalten"
         }
       },
       "empty": {
@@ -5195,6 +5207,10 @@
             "monospace-font": {
               "keywords": "Schriftart, Codeschrift",
               "label": "Monospace-Schrift"
+            },
+            "season-mode": {
+              "keywords": "Schnee, Weihnachten, Feiertage, Winter, Girlande, Lichterkette",
+              "label": "Saisonmodus"
             },
             "summary-mode": {
               "keywords": "Zusammenfassung, Rückblick",

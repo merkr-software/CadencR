@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { PanelLeft, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PhoneMenuAttentionDot } from "@/components/PhoneMenuAttentionDot";
+import { SeasonModeButton } from "@/components/season/SeasonModeButton";
 import { useDockedSidebar } from "@/hooks/useDockedSidebar";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useTrafficLightsAnchor } from "@/hooks/useTrafficLightsAnchor";
@@ -154,6 +155,7 @@ function TitlebarActions({ onExpand }: { onExpand: () => void }): ReactElement {
             <span className="sr-only">{settings}</span>
           </Link>
         </Button>
+        <SeasonModeButton appearance="icon" size={actionButtonSize} className={actionButtonClass} />
       </div>
       <div className="ml-3 mr-1 h-5 w-px self-center bg-border" />
     </>

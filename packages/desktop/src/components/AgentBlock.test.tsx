@@ -264,6 +264,16 @@ describe("AgentBlock", () => {
       expect(screen.getByText("const x = 1;")).toBeInTheDocument();
     });
 
+    it("is a season-mode snow surface", () => {
+      const { container } = render(
+        <AgentBlock block={makeBlock({ type: "code", content: "const x = 1;", language: "ts" })} />,
+      );
+      expect(container.querySelector("[data-code-block]")).toHaveAttribute(
+        "data-season-surface",
+        "code",
+      );
+    });
+
     it("renders code without language", () => {
       render(<AgentBlock block={makeBlock({ type: "code", content: "some code" })} />);
       expect(screen.getByText("some code")).toBeInTheDocument();
