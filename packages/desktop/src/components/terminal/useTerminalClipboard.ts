@@ -42,8 +42,8 @@ export function useTerminalClipboard(paneRefs: RefObject<Map<string, TerminalCor
     async (paneId: string): Promise<void> => {
       try {
         const text = await navigator.clipboard.readText();
-        // `write` is local-only injection (used for initialNotice) and never
-        // reaches the shell — `paste` sends it through the PTY, as if typed.
+        // `paste` goes through the renderer's native input, keeping its
+        // bracketed-paste mode and sanitization.
         if (text) paneRefs.current.get(paneId)?.paste(text);
       } catch {
         toast.error(

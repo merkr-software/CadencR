@@ -10256,6 +10256,9 @@
           "splitTerminalVertically": "Terminal de división verticalmente",
           "splitVertical": "Dividir en vertical"
         },
+        "terminalNativeInput": {
+          "terminalIsNotReadyForInput": "El terminal aún no está listo para recibir entradas"
+        },
         "terminalPaste": {
           "terminalIsNotReadyToPaste": "Terminal no está listo para pegar"
         },

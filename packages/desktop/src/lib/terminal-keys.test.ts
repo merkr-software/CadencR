@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TERMINAL_KEYS, toControlChar } from "@/lib/terminal-keys";
+import { toControlChar } from "@/lib/terminal-keys";
 
 describe("toControlChar", () => {
   it("maps letters to their control byte regardless of case", () => {
@@ -26,16 +26,5 @@ describe("toControlChar", () => {
   it("returns null for anything that is not a single character", () => {
     expect(toControlChar("")).toBeNull();
     expect(toControlChar("ab")).toBeNull();
-  });
-});
-
-describe("TERMINAL_KEYS", () => {
-  it("exposes the escape sequences a soft keyboard can't produce", () => {
-    expect(TERMINAL_KEYS.esc).toBe("\x1b");
-    expect(TERMINAL_KEYS.tab).toBe("\t");
-    expect(TERMINAL_KEYS.arrowUp).toBe("\x1b[A");
-    expect(TERMINAL_KEYS.arrowDown).toBe("\x1b[B");
-    expect(TERMINAL_KEYS.arrowRight).toBe("\x1b[C");
-    expect(TERMINAL_KEYS.arrowLeft).toBe("\x1b[D");
   });
 });

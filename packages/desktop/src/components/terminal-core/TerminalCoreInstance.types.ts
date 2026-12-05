@@ -1,3 +1,4 @@
+import type { TerminalKey } from "@/lib/terminal-keys";
 import type { XTermPalette } from "@/lib/themes";
 
 export interface TerminalCoreInstanceProps {
@@ -25,8 +26,9 @@ export interface TerminalCoreInstanceHandle {
   clearInput: () => void;
   blur: () => void;
   markForKill: () => void;
-  /** Local injection — never reaches the shell. Used for initialNotice. */
-  write: (data: string) => void;
+  /** Press a key a soft keyboard lacks through the renderer's native input,
+   *  exactly as if typed. Throws while the renderer is not mounted. */
+  pressKey: (key: TerminalKey) => void;
   /** The current selection, celeritty's own text-mode buffer copy — there is
    *  no DOM selection to read (the terminal draws to a WebGPU canvas). */
   getSelection: () => string | null;

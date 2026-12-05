@@ -7,6 +7,7 @@ import type { UseTerminalWebSocketOptions } from "@/hooks/useTerminalWebSocket";
 
 const mocks = vi.hoisted(() => ({
   paste: vi.fn(),
+  pressKey: vi.fn(),
   socket: {
     connect: vi.fn(),
     disconnect: vi.fn(),
@@ -23,7 +24,10 @@ const mocks = vi.hoisted(() => ({
   optionsError: null as string | null,
 }));
 
-vi.mock("./terminal-paste", () => ({ pasteTerminalText: mocks.paste }));
+vi.mock("./terminal-native-input", () => ({
+  pasteTerminalText: mocks.paste,
+  pressTerminalKey: mocks.pressKey,
+}));
 vi.mock("./useTerminalOptions", () => ({
   useTerminalOptions: () => ({
     options: mocks.optionsError ? undefined : {},
@@ -83,6 +87,18 @@ describe("shell terminal startup and reconnect", () => {
     ref.current?.paste("clipboard\ntext");
     expect(mocks.paste).toHaveBeenCalledExactlyOnceWith(host, "clipboard\ntext");
     expect(mocks.socket.write).not.toHaveBeenCalled();
+  });
+  it("presses key-bar keys through native input rather than raw socket writes", () => {
+    const ref = createRef<TerminalCoreInstanceHandle>();
+    const { result } = renderHook(() =>
+      useTerminalCoreInstanceController({ featureId: 1, projectId: 2 }, ref),
+    );
+    const host = document.createElement("div");
+    result.current.hostRef.current = host;
+    ref.current?.pressKey("Tab");
+    expect(mocks.pressKey).toHaveBeenCalledExactlyOnceWith(host, "Tab");
+    expect(mocks.socket.write).not.toHaveBeenCalled();
+    expect(mocks.terminal.write).not.toHaveBeenCalled();
   });
   it("delivers startup output and replays reconnects without rebuilding the transport", async () => {
     const { rerender } = renderHook(() =>

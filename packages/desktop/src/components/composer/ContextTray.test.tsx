@@ -87,7 +87,7 @@ function CaptureSelection({ view }: { view: EditorView }) {
     clearInput: vi.fn(),
     blur: vi.fn(),
     markForKill: vi.fn(),
-    write: vi.fn(),
+    pressKey: vi.fn(),
     getSelection: () => "$ ls\nsrc/",
     paste: vi.fn(),
   };

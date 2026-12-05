@@ -9,6 +9,7 @@ import {
   useState,
   type ForwardedRef,
 } from "react";
+import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   findAdjacentLeaf,
@@ -21,6 +22,7 @@ import { useWorktreeTerminalAutoSwitch } from "@/hooks/useWorktreeTerminalAutoSw
 import { useMonoFont } from "@/lib/fonts/mono-font-setting";
 import { useTheme } from "@/hooks/useTheme";
 import type { TerminalCoreInstanceHandle } from "@/components/terminal-core";
+import type { TerminalKey } from "@/lib/terminal-keys";
 import { useAddTerminalSelectionToPrompt } from "./useAddTerminalSelectionToPrompt";
 import {
   useTerminalCopyPasteShortcuts,
@@ -137,9 +139,13 @@ function useTerminalPaneFocus(leaves: TerminalLeaves) {
   );
   const resolvedActivePaneId = leaves[activeIndex]?.id ?? null;
   const sendKeyToActivePane = useCallback(
-    (sequence: string): void => {
+    (key: TerminalKey): void => {
       const id = resolvedActivePaneId ?? leaves[0]?.id;
-      if (id) paneRefs.current.get(id)?.write(sequence);
+      try {
+        if (id) paneRefs.current.get(id)?.pressKey(key);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
       setCtrlArmed(false);
     },
     [leaves, resolvedActivePaneId],

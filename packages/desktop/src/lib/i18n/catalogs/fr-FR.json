@@ -10256,6 +10256,9 @@
           "splitTerminalVertically": "Scinder le terminal verticalement",
           "splitVertical": "Scinder verticalement"
         },
+        "terminalNativeInput": {
+          "terminalIsNotReadyForInput": "Le terminal n’est pas encore prêt à recevoir une saisie"
+        },
         "terminalPaste": {
           "terminalIsNotReadyToPaste": "Impossible de coller pour le moment dans le terminal"
         },
