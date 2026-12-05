@@ -7106,7 +7106,7 @@
           "delete": "Ansicht löschen",
           "deleteNamed": "{{name}} löschen",
           "deleteUnnamed": "Diese Ansicht löschen",
-          "description": "Benannte Suchabfragen für alle Unterhaltungen. Wähle im Menü der Überschrift „Projekte“ in der Seitenleiste eine Ansicht aus. Sie ersetzt die Projektliste bis zur Auswahl einer anderen Gruppierung. Neben den Filtern der Agentenübersicht ({{grid}}) stehen {{status}}, {{label}}, {{provider}} und {{worktree}} zur Verfügung. Andere Wörter suchen in Titeln.",
+          "description": "Benannte Suchabfragen für alle Unterhaltungen. Wähle im Menü der Überschrift „Projekte“ in der Seitenleiste eine Ansicht aus. Sie ersetzt die Projektliste bis zur Auswahl einer anderen Gruppierung. Neben den Filtern der Agentenübersicht ({{grid}}) stehen {{status}}, {{label}}, {{provider}} und {{worktree}} zur Verfügung. Andere Wörter suchen in Titeln. Nebeneinanderstehende Filter müssen alle zutreffen. Verbinde Alternativen mit OR, gruppiere sie mit Klammern und setze - vor einen Filter, ein Wort oder eine Gruppe, um sie auszuschließen: {{example}}. Setze Werte mit Klammern in Anführungszeichen.",
           "matchCount_one": "{{count, number}} Treffer",
           "matchCount_other": "{{count, number}} Treffer",
           "matchCount_zero": "{{count, number}} Treffer",
