@@ -64,7 +64,7 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate", "bzi
 # Document preview: recalculates workbooks saved without formula results
 # (openpyxl / xlsxwriter output). Pinned: the engine is 0.x and its results are
 # written into users' previews.
-ironcalc = "=0.8.3"
+ironcalc = "=0.9.1"
 roxmltree = "0.19"
 ed25519-dalek = "3.0.0"
 # `web-push` depends on `ece -> openssl`. In release builds that previously
