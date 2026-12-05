@@ -264,6 +264,13 @@
         "title": "Bibliothèque thématique",
         "unknownValidationError": "erreur inconnue"
       },
+      "season": {
+        "description": "La neige tombe et se pose sur les boîtes de conversation, les blocs de code, les onglets et la zone de saisie, sous une guirlande de sapin et une guirlande lumineuse. Fonctionne avec n’importe quel thème ; un défilement rapide ou un déplacement de la fenêtre fait tomber la neige. Suit le réglage « Animations fluides ».",
+        "label": "Mode saison (neige des fêtes)",
+        "stopped": "La neige de saison s’est arrêtée : {{message}}",
+        "turnOff": "Désactiver le mode saison",
+        "turnOn": "Activer le mode saison (neige des fêtes)"
+      },
       "theme": {
         "change": "Thème du changement",
         "closePicker": "Fermer le sélectionneur de thème",
@@ -4033,6 +4040,11 @@
           "description": "Retrouvez la conversation dans laquelle un message a été écrit. Tapez # pour lancer la recherche.",
           "keywords": "texte complet, historique, trouver, dit, transcription",
           "title": "Messages de recherche…"
+        },
+        "toggle-season-mode": {
+          "description": "Active ou désactive la neige des fêtes et les guirlandes.",
+          "keywords": "neige, noël, fêtes, hiver, guirlande, lumières",
+          "title": "Activer ou désactiver le mode saison"
         }
       },
       "empty": {
@@ -5300,6 +5312,10 @@
             "monospace-font": {
               "keywords": "police de caractères, police de code",
               "label": "Police à chasse fixe"
+            },
+            "season-mode": {
+              "keywords": "neige, noël, fêtes, hiver, guirlande, lumières",
+              "label": "Mode saison"
             },
             "summary-mode": {
               "keywords": "Résumé",

@@ -13,6 +13,7 @@ import {
   MessageSquarePlusIcon,
   PaletteIcon,
   SettingsIcon,
+  SnowflakeIcon,
   SquarePenIcon,
   SquareTerminalIcon,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import { runShortcutAction, useShortcutActionStore } from "@/lib/command-palette
 import { useCustomActionPaletteStore } from "@/lib/custom-actions/palette-commands";
 import type { PaletteCommand } from "@/lib/command-palette/palette-types";
 import { isDesktopShell } from "@/lib/desktop-bridge";
+import { useSeasonModeToggle } from "@/lib/season/season-setting";
 import { slugify } from "@/lib/utils";
 import type { ShortcutId } from "@/lib/shortcuts/registry";
 
@@ -251,7 +253,11 @@ function createCommands(context: PaletteCommandContext, t: UiTranslator): Palett
   return commands;
 }
 
-function modeCommands(context: PaletteCommandContext, t: UiTranslator): PaletteCommand[] {
+function modeCommands(
+  context: PaletteCommandContext,
+  t: UiTranslator,
+  toggleSeasonMode: () => void,
+): PaletteCommand[] {
   const commands: PaletteCommand[] = [];
   if (context.activeFeatureId != null) {
     commands.push({
@@ -303,6 +309,22 @@ function modeCommands(context: PaletteCommandContext, t: UiTranslator): PaletteC
         "Preview each theme as you move through the list.",
       ),
       step: { kind: "theme" },
+    },
+    {
+      id: "toggle-season-mode",
+      title: t("palette.commands.toggle-season-mode.title", "Toggle season mode"),
+      group: "View",
+      icon: <SnowflakeIcon />,
+      keywords: localizedSearchKeywords(
+        t,
+        "palette.commands.toggle-season-mode.keywords",
+        "snow, christmas, holiday, winter, garland, lights",
+      ),
+      description: t(
+        "palette.commands.toggle-season-mode.description",
+        "Turn the holiday snow and garlands on or off.",
+      ),
+      run: toggleSeasonMode,
     },
   );
   return commands;
@@ -358,10 +380,11 @@ export function usePaletteCommands(context: PaletteCommandContext): PaletteComma
     useShallow((state) => Object.keys(state.byId) as ShortcutId[]),
   );
   const actionCommands = useCustomActionPaletteStore((state) => state.commands);
+  const toggleSeasonMode = useSeasonModeToggle();
   return useMemo(() => {
     const all = [
       ...createCommands(context, t),
-      ...modeCommands(context, t),
+      ...modeCommands(context, t, toggleSeasonMode),
       ...navigationCommands(navigate, t),
       ...shortcutCommands(ids, context.activeFeatureId != null, t),
       ...(context.activeFeatureId != null ? actionCommands : []),
@@ -375,5 +398,5 @@ export function usePaletteCommands(context: PaletteCommandContext): PaletteComma
       byId.get("go-agents"),
     ].filter((command): command is PaletteCommand => command !== undefined);
     return { all, suggestions };
-  }, [actionCommands, context, ids, navigate, t]);
+  }, [actionCommands, context, ids, navigate, t, toggleSeasonMode]);
 }

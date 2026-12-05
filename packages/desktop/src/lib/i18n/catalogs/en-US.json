@@ -322,6 +322,13 @@
         "title": "Theme library",
         "unknownValidationError": "unknown error"
       },
+      "season": {
+        "description": "Falling snow settles on conversation boxes, code blocks, tabs and the prompt box, under a pine garland and a string of lights. Works on top of any theme; scrolling hard or moving the window shakes the snow off. Follows the Fluid animations setting.",
+        "label": "Season mode (holiday snow)",
+        "stopped": "Season snow stopped: {{message}}",
+        "turnOff": "Turn off season mode",
+        "turnOn": "Turn on season mode (holiday snow)"
+      },
       "theme": {
         "change": "Change theme",
         "closePicker": "Close theme picker",
@@ -4026,6 +4033,11 @@
           "description": "Find the conversation where something was said. Type # anywhere to start.",
           "keywords": "full text, history, find, said, transcript",
           "title": "Search messages…"
+        },
+        "toggle-season-mode": {
+          "description": "Turn the holiday snow and garlands on or off.",
+          "keywords": "snow, christmas, holiday, winter, garland, lights",
+          "title": "Toggle season mode"
         }
       },
       "empty": {
@@ -5269,6 +5281,10 @@
             "monospace-font": {
               "keywords": "typeface, code font",
               "label": "Monospace font"
+            },
+            "season-mode": {
+              "keywords": "snow, christmas, holiday, winter, garland, lights",
+              "label": "Season mode"
             },
             "summary-mode": {
               "keywords": "recap",

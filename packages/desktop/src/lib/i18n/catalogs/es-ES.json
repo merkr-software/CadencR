@@ -264,6 +264,13 @@
         "title": "Biblioteca temática",
         "unknownValidationError": "error desconocido"
       },
+      "season": {
+        "description": "La nieve cae y se acumula sobre los cuadros de conversación, los bloques de código, las pestañas y el cuadro de entrada, bajo una guirnalda de pino y una tira de luces. Funciona con cualquier tema; al desplazarte rápido o mover la ventana, la nieve se sacude. Sigue el ajuste «Animaciones fluidas».",
+        "label": "Modo de temporada (nieve navideña)",
+        "stopped": "La nieve de temporada se ha detenido: {{message}}",
+        "turnOff": "Desactivar el modo de temporada",
+        "turnOn": "Activar el modo de temporada (nieve navideña)"
+      },
       "theme": {
         "change": "Tema del cambio",
         "closePicker": "Cierre tema picker",
@@ -4033,6 +4040,11 @@
           "description": "Encuentra la conversación donde se dijo algo. Escribe # donde empezar.",
           "keywords": "texto completo, historia, encontrar, dicho, transcripción",
           "title": "Buscar mensajes…"
+        },
+        "toggle-season-mode": {
+          "description": "Activa o desactiva la nieve navideña y las guirnaldas.",
+          "keywords": "nieve, navidad, fiestas, invierno, guirnalda, luces",
+          "title": "Alternar el modo de temporada"
         }
       },
       "empty": {
@@ -5300,6 +5312,10 @@
             "monospace-font": {
               "keywords": "tipografía, código fuente",
               "label": "Fuente monoespacial"
+            },
+            "season-mode": {
+              "keywords": "nieve, navidad, fiestas, invierno, guirnalda, luces",
+              "label": "Modo de temporada"
             },
             "summary-mode": {
               "keywords": "resumen",
