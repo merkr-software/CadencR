@@ -84,8 +84,10 @@ async fn status_connection_tracks_the_stdio_catalog_and_process_exit() {
     .expect("tool discovery and stdio shutdown must reach the observer");
 }
 
-/// Keep the initialize(2026-07-28) path from issue #208 covered: its tool
-/// response must now include every field required by the negotiated version.
+/// Keep the initialize(2026-07-28) path from issue #208 covered. 2026-07-28
+/// has no `initialize` handshake, so the server answers with the newest
+/// version that does, and its tool list carries that version's fields: the
+/// cache fields, but not the modern `resultType` Claude Code rejected in #208.
 #[tokio::test]
 async fn test_mcp_modern_initialize_returns_conformant_tools() {
     let (_tmp, db_path) = setup_browser_test_db().await;
@@ -101,7 +103,7 @@ async fn test_mcp_modern_initialize_returns_conformant_tools() {
         .expect("timed out waiting for initialize response")
         .unwrap();
     let init_resp: serde_json::Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(init_resp["result"]["protocolVersion"], "2026-07-28");
+    assert_eq!(init_resp["result"]["protocolVersion"], "2025-11-25");
 
     let initialized = r#"{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}"#;
     write_json_line(&mut process.stdin, initialized).await;
@@ -114,7 +116,7 @@ async fn test_mcp_modern_initialize_returns_conformant_tools() {
         .expect("timed out waiting for tools/list response")
         .unwrap();
     let tools_resp: serde_json::Value = serde_json::from_str(&tools_line).unwrap();
-    assert_eq!(tools_resp["result"]["resultType"], "complete");
+    assert!(tools_resp["result"].get("resultType").is_none());
     assert_eq!(tools_resp["result"]["ttlMs"], 0);
     assert_eq!(tools_resp["result"]["cacheScope"], "private");
     assert!(!tools_resp["result"]["tools"].as_array().unwrap().is_empty());

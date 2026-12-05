@@ -5,7 +5,7 @@ use rmcp::{
     handler::server::ServerHandler,
     model::{
         CallToolRequestParams, CallToolResponse, ErrorData, ListToolsResult,
-        PaginatedRequestParams, ServerInfo,
+        PaginatedRequestParams, ServerConfig,
     },
     service::{RequestContext, RoleServer},
 };
@@ -27,7 +27,7 @@ impl ProjectServer {
 }
 
 impl ServerHandler for ProjectServer {
-    fn get_info(&self) -> ServerInfo {
+    fn get_info(&self) -> ServerConfig {
         server_info("cadencr-project")
     }
 

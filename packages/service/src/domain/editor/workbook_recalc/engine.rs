@@ -56,7 +56,7 @@ impl Evaluated {
     /// errors, so they must not be shown as the formula's value.
     pub fn result(&self, sheet: u32, row: i32, column: i32) -> Option<CellResult> {
         let cell = self.0.workbook.worksheet(sheet).ok()?.cell(row, column)?;
-        let value = match cell {
+        let value = match cell.as_ref() {
             Cell::CellFormula { v, .. } | Cell::ArrayFormula { v, .. } => v,
             _ => return None,
         };

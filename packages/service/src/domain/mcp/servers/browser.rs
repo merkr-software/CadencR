@@ -5,7 +5,7 @@ use rmcp::{
     handler::server::ServerHandler,
     model::{
         CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
-        ListToolsResult, PaginatedRequestParams, ServerInfo, Tool,
+        ListToolsResult, PaginatedRequestParams, ServerConfig, Tool,
     },
     service::{RequestContext, RoleServer},
 };
@@ -277,7 +277,7 @@ async fn run_browser_tool(name: &str, args: serde_json::Value, feature_id: i64) 
 }
 
 impl ServerHandler for BrowserServer {
-    fn get_info(&self) -> ServerInfo {
+    fn get_info(&self) -> ServerConfig {
         server_info("cadencr-browser")
     }
 

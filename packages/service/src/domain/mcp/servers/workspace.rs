@@ -5,7 +5,7 @@ use rmcp::{
     handler::server::ServerHandler,
     model::{
         CallToolRequestParams, CallToolResponse, ErrorData, ListToolsResult,
-        PaginatedRequestParams, ServerInfo, Tool,
+        PaginatedRequestParams, ServerConfig, Tool,
     },
     service::{RequestContext, RoleServer},
 };
@@ -184,7 +184,7 @@ fn property_description(tool_name: &str, property: &str) -> String {
 }
 
 impl ServerHandler for WorkspaceServer {
-    fn get_info(&self) -> ServerInfo {
+    fn get_info(&self) -> ServerConfig {
         server_info("cadencr-workspace")
     }
 
