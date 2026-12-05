@@ -1,7 +1,7 @@
 import { useMemo, useRef, type DependencyList } from "react";
 import { useHotkeys as useTanStackHotkeys } from "@tanstack/react-hotkeys";
 import {
-  normalizeRegisterableHotkey,
+  normalizeHotkey,
   type ConflictBehavior,
   type HotkeyCallback,
   type HotkeyCallbackContext,
@@ -13,6 +13,7 @@ import {
   type WorkspaceActivity,
 } from "@/components/workspace-pool/workspace-activity";
 import { expandCharacterHotkey } from "@/lib/shortcuts/character-hotkeys";
+import { isTypingIntoField } from "@/lib/shortcuts/hotkey-compat";
 import { shellOwnsKeyEvent } from "@/lib/shortcuts/shell-keys";
 
 export type ShortcutKeys = string | string[];
@@ -61,12 +62,14 @@ function toTanStackOptions(options: ShortcutHotkeyOptions | undefined): UseHotke
     // key left to the terminal (or an exact-key mismatch) keeps its default.
     preventDefault: false,
     stopPropagation: false,
-    ignoreInputs: resolveIgnoreInputs(options),
+    // Checked in `toHotkeyCallback`: the engine's own check also skips keys in
+    // buttons and ARIA widgets (see `hotkey-compat`).
+    ignoreInputs: false,
   };
 }
 
 function normalizeShortcutInput(hotkey: string): string {
-  return normalizeRegisterableHotkey(hotkey as RegisterableHotkey);
+  return normalizeHotkey(hotkey);
 }
 
 function dedupeHotkeys(hotkeys: ExpandedHotkey[]): ExpandedHotkey[] {
@@ -102,8 +105,10 @@ function toHotkeyCallback(
     // Read when the key arrives: re-binding on every switch would re-render
     // each shortcut's host in two whole workspaces.
     if (!activity.isActive()) return;
+    if (resolveIgnoreInputs(options) && isTypingIntoField(event)) return;
     // Optional Shift is already expanded explicitly for layout-produced glyphs.
-    if (event.shiftKey !== context.parsedHotkey.shift) return;
+    const chord = context.kind === "chord" ? context.parsedChord : context.parsedSequence.at(-1);
+    if (event.shiftKey !== chord?.shift) return;
     if (definition.exactKeys && !definition.exactKeys.includes(event.key)) return;
     if (shellOwnsKeyEvent(event)) return;
     if (options?.preventDefault) event.preventDefault();

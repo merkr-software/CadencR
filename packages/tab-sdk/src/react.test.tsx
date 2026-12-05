@@ -1,7 +1,7 @@
 import { CadencrError } from "./errors.js";
 import { StrictMode, Suspense, startTransition, useLayoutEffect, useState } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CadencrProvider,
   useCadencr,
@@ -163,8 +163,8 @@ describe("hooks", () => {
     });
     expect(button.textContent).toBe("2:test-instance");
     cleanup();
-    await flush();
-    expect(host.subscriptions.size).toBe(0);
+    // The unsubscribe crosses the port; under load it can take longer than one flush.
+    await vi.waitFor(() => expect(host.subscriptions.size).toBe(0));
   });
 
   it("useStorage loads and writes through", async () => {

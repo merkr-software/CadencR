@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { parseHotkey, type Hotkey, type HotkeyCallbackContext } from "@tanstack/hotkeys";
+import { parseHotkey, type HotkeyChord, type HotkeyChordCallbackContext } from "@tanstack/hotkeys";
 import type { ShortcutId } from "@/lib/shortcuts/registry";
 
 /**
@@ -70,6 +70,6 @@ export function paletteKeyboardEvent(): KeyboardEvent {
 }
 
 /** The context TanStack hands a hotkey callback, for the chord `hotkey`. */
-export function paletteHotkeyContext(hotkey: string): HotkeyCallbackContext {
-  return { hotkey: hotkey as Hotkey, parsedHotkey: parseHotkey(hotkey) };
+export function paletteHotkeyContext(hotkey: string): HotkeyChordCallbackContext {
+  return { kind: "chord", hotkey: hotkey as HotkeyChord, parsedChord: parseHotkey(hotkey) };
 }

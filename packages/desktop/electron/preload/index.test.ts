@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const electron = vi.hoisted(() => ({
   exposeInMainWorld: vi.fn<(key: string, api: Record<string, unknown>) => void>(),
@@ -27,6 +27,11 @@ vi.mock("./plugin-tabs-host-bridge", () => ({
 }));
 
 describe("main window preload", () => {
+  // Each test evaluates the preload anew: Vitest clears mock calls between tests.
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
   it("opens the document at main's zoom before the page can run", async () => {
     await import("./index");
 
