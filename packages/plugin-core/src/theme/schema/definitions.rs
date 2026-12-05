@@ -58,6 +58,20 @@ fn texture() -> Value {
                      each one is a full-screen layer the compositor repaints.",
                 ),
             },
+            "motion": {
+                "enum": names(ThemeMotion::ALL),
+                "default": "circular",
+                "description": "Animation mode shared by all halos. `still` holds them \
+                                in place; `circular` drifts them slowly; `lava` morphs \
+                                them organically; `glow` pulses their opacity.",
+            },
+            "drift": {
+                "type": ["number", "null"],
+                "minimum": HALO_DRIFT.0,
+                "maximum": HALO_DRIFT.1,
+                "description": "Duration in seconds shared by all halos. Zero keeps them \
+                                still. If omitted, older themes keep their per-halo durations.",
+            },
             "image": {
                 "oneOf": [{ "$ref": "#/$defs/image" }, { "type": "null" }],
             },
@@ -71,6 +85,15 @@ fn texture() -> Value {
                                 background so the UI above it stays legible. \
                                 Worth turning on for anything lively.",
             },
+            "intensity": {
+                "type": "number",
+                "default": 1.0,
+                "minimum": INTENSITY.0,
+                "maximum": INTENSITY.1,
+                "description": "Multiplier applied to every halo's opacity. \
+                                1.0 keeps the authored opacity; 0.0 hides all \
+                                halos; 2.0 doubles them.",
+            },
         },
         "additionalProperties": false,
     })
@@ -79,7 +102,7 @@ fn texture() -> Value {
 fn halo() -> Value {
     json!({
         "type": "object",
-        "required": ["color", "size", "x", "y", "blur", "opacity", "drift"],
+        "required": ["color", "size", "x", "y", "blur", "opacity"],
         "properties": {
             "color": { "type": "string", "description": COLOR },
             "size": number(HALO_SIZE, "Diameter, in `vw`."),
@@ -89,8 +112,14 @@ fn halo() -> Value {
             "blur": number(HALO_BLUR, "Blur radius, in px. Large is the point — \
                                        a halo should read as a field, not a circle."),
             "opacity": number(OPACITY, "0–1."),
-            "drift": number(HALO_DRIFT, "Seconds for one drift cycle. `0` holds \
-                                         the halo still."),
+            "drift": {
+                "type": ["number", "null"],
+                "minimum": HALO_DRIFT.0,
+                "maximum": HALO_DRIFT.1,
+                "deprecated": true,
+                "description": "Legacy per-halo duration, used only when \
+                                `chrome.texture.drift` is omitted.",
+            },
         },
         "additionalProperties": false,
     })

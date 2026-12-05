@@ -48,6 +48,19 @@ describe("toThemeDefinition", () => {
     expect(theme.swatch.background).toBe("#000");
   });
 
+  it("uses the texture motion, duration and intensity and defaults older themes", () => {
+    const authored = toThemeDefinition(
+      "a",
+      document_({
+        chrome: { texture: { motion: "lava", drift: 0, intensity: 0 } },
+      }),
+    );
+    const older = toThemeDefinition("b", document_({ chrome: { texture: {} } }));
+
+    expect(authored.chrome?.texture).toMatchObject({ motion: "lava", drift: 0, intensity: 0 });
+    expect(older.chrome?.texture).toMatchObject({ motion: "circular", drift: null, intensity: 1 });
+  });
+
   it("picks the logo from the declared appearance", () => {
     expect(toThemeDefinition("a", document_({ appearance: "light" })).logo.variant).toBe("light");
     expect(toThemeDefinition("a", document_({ appearance: "dark" })).logo.variant).toBe("dark");

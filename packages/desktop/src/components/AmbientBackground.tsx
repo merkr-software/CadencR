@@ -1,6 +1,13 @@
-import { memo, useEffect, useMemo } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef } from "react";
+import { useLavaMotion } from "@/hooks/useLavaMotion";
 import { useTheme } from "@/hooks/useTheme";
-import { chromeOf, hasTexture, type ThemeHalo, type ThemeTexture } from "@/lib/themes/chrome";
+import {
+  chromeOf,
+  hasTexture,
+  type ThemeHalo,
+  type ThemeMotion,
+  type ThemeTexture,
+} from "@/lib/themes/chrome";
 
 /**
  * The texture behind the app — the active theme's drifting halos, image and
@@ -11,13 +18,17 @@ import { chromeOf, hasTexture, type ThemeHalo, type ThemeTexture } from "@/lib/t
  * its field, and any other theme describe one of its own. A theme with no
  * texture renders nothing at all: no element, no blend, no compositing.
  *
- * The one piece of JS motion gating: drift runs at the display refresh rate
- * (e.g. 120fps), which keeps the GPU compositing every vsync even when the
- * window is hidden or sitting unfocused on another monitor — pure battery
- * waste. We toggle `data-ambient-paused` on <html> on visibility/focus changes
- * and let CSS pause the animation, so a backgrounded window composites zero
- * frames. Drift also freezes under the global motion kill-switch
+ * The one piece of JS motion gating: the animations run at the display refresh
+ * rate (e.g. 120fps), which keeps the GPU compositing every vsync even when the
+ * window is minimized — pure battery waste. We toggle `data-ambient-paused` on
+ * <html> on visibility changes and let CSS pause the animation, so a hidden
+ * window composites zero frames. An unfocused but visible window keeps moving.
+ * Motion also freezes under the global motion kill-switch
  * (`html[data-animations="off"]`, which reflects OS reduced-motion).
+ *
+ * `lava` is the exception: blobs that slide around each other cannot be a
+ * keyframe, so `useLavaMotion` simulates them and writes `transform` per halo.
+ * `circular` turns the animated halos around the viewport centre.
  *
  * `aria-hidden` because it is pure decoration.
  */
@@ -30,17 +41,15 @@ export function AmbientBackground(): React.JSX.Element | null {
     if (!painted) return;
     const root = document.documentElement;
     const sync = (): void => {
-      const paused = document.hidden || !document.hasFocus();
-      root.toggleAttribute("data-ambient-paused", paused);
+      // Only a hidden window pauses the motion. An unfocused but visible
+      // window keeps moving: that is exactly where an ambient background is
+      // meant to be seen.
+      root.toggleAttribute("data-ambient-paused", document.hidden);
     };
     sync();
     document.addEventListener("visibilitychange", sync);
-    window.addEventListener("focus", sync);
-    window.addEventListener("blur", sync);
     return () => {
       document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("focus", sync);
-      window.removeEventListener("blur", sync);
       root.removeAttribute("data-ambient-paused");
     };
   }, [painted]);
@@ -60,20 +69,12 @@ const TextureLayers = memo(function TextureLayers({
   texture: ThemeTexture;
   assets: Record<string, string>;
 }): React.JSX.Element {
-  const { base, halos, image, grain, veil } = texture;
+  const { image, grain, veil } = texture;
   const imageUrl = image ? assets[image.asset] : undefined;
 
   return (
     <>
-      <div
-        className="ambient"
-        aria-hidden="true"
-        style={base === null ? undefined : { backgroundColor: base }}
-      >
-        {halos.map((halo, index) => (
-          <Halo key={index} halo={halo} index={index} />
-        ))}
-      </div>
+      <HaloField texture={texture} />
 
       {image && imageUrl ? (
         <div
@@ -112,14 +113,116 @@ const TextureLayers = memo(function TextureLayers({
   );
 });
 
+interface HaloLayer {
+  halo: ThemeHalo;
+  index: number;
+  drift: number;
+}
+
+function groupHaloLayers(
+  layers: HaloLayer[],
+  orbits: boolean,
+): { orbiting: boolean; layers: HaloLayer[] }[] {
+  // Wrap only consecutive orbiting halos together so the wrappers and fixed
+  // halos paint in the order declared by the theme.
+  const groups: { orbiting: boolean; layers: HaloLayer[] }[] = [];
+  for (const layer of layers) {
+    const orbiting = orbits && layer.drift > 0;
+    const previous = groups.at(-1);
+    if (previous?.orbiting === orbiting) {
+      previous.layers.push(layer);
+    } else {
+      groups.push({ orbiting, layers: [layer] });
+    }
+  }
+  return groups;
+}
+
+function HaloField({ texture }: { texture: ThemeTexture }): React.JSX.Element {
+  const { base, halos, motion, drift, intensity } = texture;
+  const ambientRef = useRef<HTMLDivElement>(null);
+  const layers = useMemo(
+    () => halos.map((halo, index) => ({ halo, index, drift: drift ?? halo.drift ?? 0 })),
+    [halos, drift],
+  );
+  // The slowest legacy halo sets the common pace. Each halo's own duration
+  // still determines whether it participates when a shared duration is absent.
+  const fieldDrift = layers.reduce((slowest, layer) => Math.max(slowest, layer.drift), 0);
+  const orbits = motion === "circular" && fieldDrift > 0;
+  // Remount every rotating wrapper on membership changes so their animations
+  // start together, even when one group splits into several.
+  const orbitKey = orbits
+    ? layers.flatMap(({ index, drift }) => (drift > 0 ? [index] : [])).join(",")
+    : "";
+  // Only an explicit shared zero keeps a stopped simulation alive.
+  const lavaSeconds = motion === "lava" && (fieldDrift > 0 || drift === 0) ? fieldDrift : null;
+  useLavaMotion(ambientRef, layers, lavaSeconds);
+
+  const renderHalo = ({ halo, index, drift }: HaloLayer): React.JSX.Element => (
+    <Halo
+      key={index}
+      halo={halo}
+      index={index}
+      motion={motion}
+      drift={drift}
+      intensity={intensity}
+    />
+  );
+
+  return (
+    <div
+      ref={ambientRef}
+      className="ambient"
+      aria-hidden="true"
+      data-orbit={orbits ? "" : undefined}
+      style={{ backgroundColor: base ?? undefined }}
+    >
+      {groupHaloLayers(layers, orbits).map(({ orbiting, layers: group }) => {
+        const key = group[0].index;
+        if (orbiting) {
+          return (
+            <div
+              key={`${orbitKey}:${key}`}
+              className="ambient-orbit"
+              style={{ animationName: "cadencr-orbit", animationDuration: `${fieldDrift}s` }}
+            >
+              {group.map(renderHalo)}
+            </div>
+          );
+        }
+        return <Fragment key={key}>{group.map(renderHalo)}</Fragment>;
+      })}
+    </div>
+  );
+}
+
 /**
  * A halo is positioned by its centre, so `size` (a diameter in `vw`) is pulled
  * back by half on each axis with margins rather than a transform — `transform`
- * belongs to the drift animation, and the two would fight.
+ * belongs to the motion, and the two would fight.
+ *
+ * Under `lava` the halo gets no CSS animation at all: the simulation owns
+ * `transform`, and a keyframe on the same property would win over the inline
+ * value the loop writes.
  */
-function Halo({ halo, index }: { halo: ThemeHalo; index: number }): React.JSX.Element {
-  const style = useMemo(
-    () => ({
+function Halo({
+  halo,
+  index,
+  motion,
+  drift,
+  intensity,
+}: {
+  halo: ThemeHalo;
+  index: number;
+  motion: ThemeMotion;
+  drift: number;
+  intensity: number;
+}): React.JSX.Element {
+  const effectiveOpacity = Math.min(halo.opacity * intensity, 1.0);
+  const animated = motion !== "still" && motion !== "lava" && drift > 0;
+
+  const style = useMemo(() => {
+    const base: React.CSSProperties = {
       width: `${halo.size}vw`,
       height: `${halo.size}vw`,
       left: `${halo.x}%`,
@@ -130,15 +233,28 @@ function Halo({ halo, index }: { halo: ThemeHalo; index: number }): React.JSX.El
       // No `filter` at all at zero, rather than `blur(0px)`: any filter value
       // gives the element its own rasterization pass, redone on every resize.
       filter: halo.blur > 0 ? `blur(${halo.blur}px)` : undefined,
-      opacity: halo.opacity,
-      // Three drift paths, handed out in rotation: a theme with several halos
-      // gets motion that never lines up. `steps()` caps the composited frames
-      // at a few per second — see `theme-chrome.css`.
-      animationName: halo.drift > 0 ? `cadencr-drift-${(index % 3) + 1}` : undefined,
-      animationDuration: halo.drift > 0 ? `${halo.drift}s` : undefined,
-    }),
-    [halo, index],
-  );
+      opacity: effectiveOpacity,
+    };
+
+    if (!animated) return base;
+
+    if (motion === "glow") {
+      return {
+        ...base,
+        // Glow animates opacity via keyframes; pass the base opacity as a CSS var.
+        ["--halo-base-opacity" as string]: effectiveOpacity,
+        animationName: "cadencr-glow",
+        animationDuration: `${drift}s`,
+      };
+    }
+    // circular (default): three drift paths on top of the shared orbit.
+    return {
+      ...base,
+      animationName: `cadencr-drift-${(index % 3) + 1}`,
+      animationDuration: `${drift}s`,
+    };
+  }, [halo, index, motion, drift, effectiveOpacity, animated]);
+
   return <div className="halo" style={style} />;
 }
 

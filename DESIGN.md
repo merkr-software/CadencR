@@ -214,17 +214,48 @@ typography:
         weight: 700,
         role: "Agent stream — agent-section heading (.cds-section h3.green)",
       }
-    body: { size: 14px, weight: 400, line_height: 1.55, role: "Default body — html/body" }
-    body_stream: { size: 13.5px, line_height: 1.55, role: "Agent stream prose (.cds-stream)" }
-    bubble: { size: 13px, line_height: 1.55, role: "User bubble (.cds-user-bubble)" }
+    body:
+      {
+        size: 14px,
+        weight: 400,
+        line_height: 1.55,
+        role: "Default body — html/body",
+      }
+    body_stream:
+      {
+        size: 13.5px,
+        line_height: 1.55,
+        role: "Agent stream prose (.cds-stream)",
+      }
+    bubble:
+      { size: 13px, line_height: 1.55, role: "User bubble (.cds-user-bubble)" }
     tab: { size: 12.5px, weight: 500, role: "Tab strip label" }
     feature_row: { size: 12.5px, role: "Sidebar feature row" }
     chip: { size: 11.5px, weight: 500, role: "Action-bar chip" }
-    tool_call: { size: 11.5px, family: mono, role: ".cds-tool — collapsed tool-call row" }
-    tool_term: { size: 11px, family: mono, line_height: 1.65, role: "Bash tool output" }
-    diff: { size: 12px, family: mono, line_height: 1.7, role: "Diff body / code blocks" }
-    git_diff: { size: 11.5px, family: mono, line_height: 1.65, role: "Git tab diff body" }
-    editor: { size: 11.5px, family: mono, line_height: 1.7, role: "Editor pane code" }
+    tool_call:
+      {
+        size: 11.5px,
+        family: mono,
+        role: ".cds-tool — collapsed tool-call row",
+      }
+    tool_term:
+      { size: 11px, family: mono, line_height: 1.65, role: "Bash tool output" }
+    diff:
+      {
+        size: 12px,
+        family: mono,
+        line_height: 1.7,
+        role: "Diff body / code blocks",
+      }
+    git_diff:
+      {
+        size: 11.5px,
+        family: mono,
+        line_height: 1.65,
+        role: "Git tab diff body",
+      }
+    editor:
+      { size: 11.5px, family: mono, line_height: 1.7, role: "Editor pane code" }
     eyebrow:
       {
         size: 11px,
@@ -236,8 +267,10 @@ typography:
       }
     meta_user: { size: 10.5px, family: mono, role: "User/agent timestamp meta" }
     context_bar: { size: 10.5px, family: mono, role: "Context % footer" }
-    beta_badge: { size: 8px, weight: 700, transform: uppercase, role: "BETA/dev badge" }
-    git_meta: { size: 11px, family: mono, role: "Branch + +/- counters in tab strip" }
+    beta_badge:
+      { size: 8px, weight: 700, transform: uppercase, role: "BETA/dev badge" }
+    git_meta:
+      { size: 11px, family: mono, role: "Branch + +/- counters in tab strip" }
 
 # ─── Spacing scale (extracted from kit.css) ───────────────────────────────
 spacing:
@@ -372,7 +405,7 @@ one-dark      → One Dark
 | `tabs`    | `underline` · `segmented` | Whether the active pane tab is a hairline indicator or a raised pill in a recessed track.                                                                                                                                                                                                             |
 | `texture` | layers                    | What is painted behind the app: a flat `base`, drifting blurred `halos`, an `image` from the theme's own folder, generated `grain`, and a `veil` that washes the field back down with `--background` so surfaces stay legible. The Frost pair is one instance of this vocabulary, not a special case. |
 
-`applyThemeToDocument` publishes the first two as `<html data-chassis data-tabs>`; the texture is rendered by `<AmbientBackground/>` and laid out by `theme-chrome.css`, which must never contain a `data-theme` selector. A texture that declares a `base` also makes `:root` opaque and `body` transparent — required for `backdrop-filter` to paint at all.
+`applyThemeToDocument` publishes the first two as `<html data-chassis data-tabs>`. The texture is rendered by `<AmbientBackground/>` and laid out by `ambient-background.css`, which must never contain a `data-theme` selector. The texture can set a shared `motion` mode and `drift` duration for all halos, plus an `intensity` multiplier for their opacity. Without a shared duration, only halos with a positive legacy `drift` move. `circular` rotates the moving halos around the viewport centre and preserves their paint order. `lava` runs a small simulation (`useLavaMotion`) and holds the current positions while the shared duration is zero. A texture that declares a `base` also makes `:root` opaque and `body` transparent so `backdrop-filter` can paint.
 
 Floating overlays above an opaque texture base share backdrop blur, including
 user and managed themes. Dialogs also blur the interface behind their scrim and

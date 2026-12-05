@@ -247,8 +247,9 @@ async fn append(path: &Path, addition: &str) -> Result<(), AppError> {
 mod tests {
     use super::*;
     use crate::domain::themes::chrome::{
-        ThemeBlend, ThemeChassis, ThemeImageFit, ThemeTabs, ASSET_EXTENSIONS, GRAIN_SCALE,
-        HALO_BLUR, HALO_DRIFT, HALO_OFFSET, HALO_SIZE, IMAGE_SCALE, MAX_HALOS, OPACITY,
+        ThemeBlend, ThemeChassis, ThemeImageFit, ThemeMotion, ThemeTabs, ASSET_EXTENSIONS,
+        GRAIN_SCALE, HALO_BLUR, HALO_DRIFT, HALO_OFFSET, HALO_SIZE, IMAGE_SCALE, MAX_HALOS,
+        OPACITY,
     };
     use crate::domain::themes::paths;
     use crate::domain::themes::schema::names;
@@ -271,6 +272,7 @@ mod tests {
             .chain(names(ThemeTabs::ALL))
             .chain(names(ThemeBlend::ALL))
             .chain(names(ThemeImageFit::ALL))
+            .chain(names(ThemeMotion::ALL))
         {
             assert!(
                 REFERENCE.contains(&format!("`{value}`")),
