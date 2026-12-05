@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use crate::domain::agents::adapter::RuntimeMcpServerConfig;
-use crate::domain::mcp::servers::cadencr_mcp_uses_approval_elicitation;
+use crate::domain::mcp::servers::{
+    cadencr_mcp_tool_timeout, cadencr_mcp_uses_approval_elicitation,
+};
 use serde_json::{json, Value};
 
 pub(super) fn thread_config(
@@ -54,11 +56,17 @@ fn mcp_server_value(name: &str, config: RuntimeMcpServerConfig) -> Value {
                     "elicitation".to_string(),
                 );
             }
-            json!({
+            let mut value = json!({
                 "command": command,
                 "args": args.unwrap_or_default(),
                 "env": env,
-            })
+            });
+            // Codex bounds every MCP call by default, far below a tool that
+            // waits on the user (`project_ask_ui`).
+            if let Some(timeout) = cadencr_mcp_tool_timeout(name) {
+                value["tool_timeout_sec"] = json!(timeout.as_secs_f64());
+            }
+            value
         }
     }
 }
@@ -97,6 +105,29 @@ mod tests {
             config["mcp_servers"]["cadencr-browser"]["command"],
             json!("svc")
         );
+    }
+
+    #[test]
+    fn the_project_server_gets_a_tool_timeout_beyond_an_interactive_ui_ask() {
+        let server = |name| {
+            mcp_server_value(
+                name,
+                RuntimeMcpServerConfig::Stdio {
+                    command: "server".to_string(),
+                    args: None,
+                    env: None,
+                },
+            )
+        };
+
+        let timeout = server("cadencr-project")["tool_timeout_sec"]
+            .as_f64()
+            .expect("project tool timeout");
+        assert!(timeout >= 1800.0, "{timeout}");
+        assert!(server("cadencr-workspace")
+            .get("tool_timeout_sec")
+            .is_none());
+        assert!(server("custom").get("tool_timeout_sec").is_none());
     }
 
     #[test]

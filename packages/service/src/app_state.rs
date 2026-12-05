@@ -26,6 +26,7 @@ use crate::domain::push::PushNotifier;
 use crate::domain::schedules::models::ScheduleRanEvent;
 use crate::domain::session_status::SessionStatusBroadcaster;
 use crate::domain::terminal::service::PtyManager;
+use crate::domain::ui_asks::UiAskRegistry;
 use crate::domain::workflow::worktree::WorktreeSetupRegistry;
 use crate::domain::ws_session::persistence_health::SessionPersistenceHealth;
 use crate::domain::ws_session::runtime::{turns::ActiveTurnRegistry, SessionRuntimeRegistry};
@@ -213,6 +214,8 @@ pub struct AppState {
     /// Process-global pending gate registry. Both human WebSocket responses and
     /// MCP parent responses atomically claim the same entry, so first answer wins.
     pub pending_gates: Arc<GateRegistry>,
+    /// Interactive UI asks agents wait on (`project_ask_ui`), in memory only.
+    pub ui_asks: Arc<UiAskRegistry>,
     /// Authoritative live runtime cell for each persisted session.
     pub(crate) session_runtimes: Arc<SessionRuntimeRegistry>,
     /// Active explicit auto-rename requests keyed by feature_id. Prevents
@@ -356,6 +359,7 @@ impl AppState {
             user_shell_runs: Arc::new(UserShellRunRegistry::new()),
             worktree_setup_runs: WorktreeSetupRegistry::new(),
             pending_gates: Arc::new(GateRegistry::new()),
+            ui_asks: Arc::new(UiAskRegistry::new()),
             session_runtimes: Arc::new(SessionRuntimeRegistry::new()),
             auto_name_runs: Arc::new(FeatureRunRegistry::new()),
             archive_cleanup_runs: Arc::new(FeatureRunRegistry::new()),
@@ -450,6 +454,7 @@ impl AppState {
             user_shell_runs: Arc::new(UserShellRunRegistry::new()),
             worktree_setup_runs: WorktreeSetupRegistry::new(),
             pending_gates: Arc::new(GateRegistry::new()),
+            ui_asks: Arc::new(UiAskRegistry::new()),
             session_runtimes: Arc::new(SessionRuntimeRegistry::new()),
             auto_name_runs: Arc::new(FeatureRunRegistry::new()),
             archive_cleanup_runs: Arc::new(FeatureRunRegistry::new()),

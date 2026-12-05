@@ -19,6 +19,12 @@ use crate::domain::agents::adapter::RuntimeMcpServerConfig;
 /// [`normalized_server_name`].
 const RESERVED_SERVER_PREFIX: &str = "cadencr";
 
+/// Project tools allowed in every permission mode: they read nothing of the
+/// project and change nothing, and the widget `project_ask_ui` shows is
+/// itself the question to the user, so a permission prompt first would only
+/// ask twice.
+const ASKS_THE_USER_ITSELF: [&str; 2] = ["project_get_ui_catalog", "project_ask_ui"];
+
 /// The built-in servers attached to this runtime, minus any shadowed names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CadencrMcpTrust {
@@ -69,9 +75,9 @@ impl CadencrMcpTrust {
         match server {
             "cadencr-browser" => self.browser && is_auto_trusted_browser_tool(tool),
             "cadencr-project" => {
-                automatic
-                    && self.project
+                self.project
                     && AgentType::Project.owns_tool(tool)
+                    && (automatic || ASKS_THE_USER_ITSELF.contains(&tool))
                     && tool != "project_respond_gate"
             }
             "cadencr-workspace" => {
@@ -277,6 +283,27 @@ mod tests {
         let shadowed = trust.shadowed_by(["Cadencr.Workspace"]);
         assert!(!shadowed.allows("cadencr-workspace", "workspace_list_projects", true));
         assert!(shadowed.allows("cadencr-project", "project_list_sessions", true));
+    }
+
+    #[test]
+    fn interactive_ui_tools_need_no_permission_prompt_in_any_mode() {
+        let servers = super::test_support::injected_servers(&["project"]);
+        let trust = CadencrMcpTrust::injected_in(Some(&servers));
+        for automatic in [false, true] {
+            for name in [
+                "mcp__cadencr-project__project_get_ui_catalog",
+                "mcp__cadencr-project__project_ask_ui",
+            ] {
+                assert!(trust.allows_in_mode(name, automatic), "{name}");
+            }
+        }
+        assert!(!trust.allows_in_mode("mcp__cadencr-project__project_spawn_session", false));
+        assert!(!CadencrMcpTrust::default().allows("cadencr-project", "project_ask_ui", false));
+        assert!(!trust.shadowed_by(["cadencr_project"]).allows(
+            "cadencr-project",
+            "project_ask_ui",
+            false
+        ));
     }
 
     #[test]

@@ -6,6 +6,7 @@ use crate::domain::mcp::tools::helpers::require_i64;
 
 mod agent_providers;
 mod archive_session;
+mod ask_ui;
 mod create_schedule;
 mod link_sessions;
 mod manage_schedule;
@@ -14,6 +15,7 @@ mod settings;
 
 pub(crate) use agent_providers::list_agent_providers;
 pub(crate) use archive_session::archive_session;
+pub(crate) use ask_ui::ask_ui;
 pub(crate) use create_schedule::create_schedule;
 pub(crate) use link_sessions::link_sessions;
 pub(crate) use manage_schedule::{delete_schedule, update_schedule};

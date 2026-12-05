@@ -1,20 +1,15 @@
-use crate::domain::ws_session::protocol::WsSessionEvent;
-use axum::extract::ws::Message;
-
 use crate::domain::restart_continuations::{mark_running_after_stop, TurnHandoff};
 use crate::domain::sessions::message_dispatch::{self, DispatchClaim};
 use crate::domain::sessions::models::AgentMessageOrigin;
-use crate::domain::sessions::user_messages::{
-    canonical_user_message_uuid, PersistUserMessageError, PersistedUserMessage,
-};
-use crate::domain::ws_session::persistence::WsSessionPersistence;
-use crate::domain::ws_session::protocol::{
-    PromptSendPayload, UserMessageDeliveryState, UserMessagePayload, WsEnvelope,
-};
+use crate::domain::sessions::user_messages::{canonical_user_message_uuid, PersistedUserMessage};
+use crate::domain::ws_session::protocol::PromptSendPayload;
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 
-use super::super::WsSender;
-use super::user_message_delivery::{CanonicalUserMessageOutcome, UserMessageDeliveryError};
+use super::prompt_origin::prompt_origin;
+use super::user_message_delivery::{
+    persist_and_publish_user_message, publish_user_message, CanonicalUserMessageMode,
+    CanonicalUserMessageRequest,
+};
 use crate::domain::ws_session::runtime::output::OutputTarget;
 
 #[derive(Debug)]
@@ -101,7 +96,7 @@ pub(in crate::domain::ws_session) async fn persist_and_publish_prompt(
         session_id,
         content,
         message_uuid,
-        origin: None,
+        origin: prompt_origin(payload),
         mode: if payload.track_prompt_receipt {
             CanonicalUserMessageMode::DispatchTrackedPrompt
         } else {
@@ -114,6 +109,9 @@ pub(in crate::domain::ws_session) async fn persist_and_publish_prompt(
         tracing::warn!(feature_id, session_id, error = %error, "canonical user-message owner disconnected");
     }
     let message = outcome.message;
+    // Every event about this message carries its origin, retries included:
+    // the desktop hides a widget submission from the transcript.
+    let origin = outcome.origin;
     match message_dispatch::claim(pool, message.id)
         .await
         .map_err(|error| error.to_string())?
@@ -127,6 +125,7 @@ pub(in crate::domain::ws_session) async fn persist_and_publish_prompt(
                 feature_id,
                 session_id,
                 message,
+                origin,
             )
             .await;
             let (message, retried) = match reopened {
@@ -156,6 +155,7 @@ pub(in crate::domain::ws_session) async fn persist_and_publish_prompt(
                 feature_id,
                 session_id,
                 message,
+                origin,
             )
             .await?;
             Ok(PromptPersistenceOutcome::Dispatched(message))
@@ -176,6 +176,7 @@ async fn reopen_retried_delivery(
     feature_id: i64,
     session_id: i64,
     mut message: PersistedUserMessage,
+    origin: Option<AgentMessageOrigin>,
 ) -> Result<(PersistedUserMessage, bool), String> {
     let undelivered = matches!(
         message.delivery_state.as_deref(),
@@ -198,7 +199,7 @@ async fn reopen_retried_delivery(
         sender.recipient(),
         feature_id,
         &message,
-        None,
+        origin,
         true,
     )
     .await
@@ -215,6 +216,7 @@ async fn resolve_dispatched_pending_state(
     feature_id: i64,
     session_id: i64,
     mut message: PersistedUserMessage,
+    origin: Option<AgentMessageOrigin>,
 ) -> Result<PersistedUserMessage, String> {
     if message.delivery_state.as_deref() != Some("pending_agent") {
         return Ok(message);
@@ -246,133 +248,12 @@ async fn resolve_dispatched_pending_state(
         sender.recipient(),
         feature_id,
         &message,
-        None,
+        origin,
         true,
     )
     .await
     .map_err(|error| error.to_string())?;
     Ok(message)
-}
-
-/// Persist and publish one canonical user message through the shared live
-/// event path. All interactive ingress points use this helper so persistence
-/// and WebSocket identity cannot drift into separate implementations.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum CanonicalUserMessageMode {
-    PersistOnly,
-    RejectedPrompt,
-    DispatchPrompt,
-    DispatchTrackedPrompt,
-}
-
-impl CanonicalUserMessageMode {
-    fn dispatch_prompt(self) -> bool {
-        matches!(self, Self::DispatchPrompt | Self::DispatchTrackedPrompt)
-    }
-
-    fn delivery_state(self) -> Option<&'static str> {
-        match self {
-            Self::DispatchTrackedPrompt => Some("pending_agent"),
-            Self::RejectedPrompt => Some("delivery_failed"),
-            _ => None,
-        }
-    }
-}
-
-pub(crate) struct CanonicalUserMessageRequest<'a> {
-    pub pool: &'a sqlx::SqlitePool,
-    pub feature_senders: &'a WsFeatureSenderRegistry,
-    pub owner: Option<&'a WsSender>,
-    pub feature_id: i64,
-    pub session_id: i64,
-    pub content: &'a str,
-    pub message_uuid: uuid::Uuid,
-    pub origin: Option<AgentMessageOrigin>,
-    pub mode: CanonicalUserMessageMode,
-}
-
-pub(crate) async fn persist_and_publish_user_message(
-    request: CanonicalUserMessageRequest<'_>,
-) -> Result<CanonicalUserMessageOutcome, PersistUserMessageError> {
-    let persistence = WsSessionPersistence::with_session_id(
-        request.pool.clone(),
-        request.feature_id,
-        Some(request.session_id),
-    );
-    let message = if request.mode.dispatch_prompt() {
-        persistence
-            .persist_prompt_user_message(
-                request.content,
-                request.message_uuid,
-                request.mode.delivery_state(),
-            )
-            .await?
-    } else {
-        persistence
-            .persist_user_message_with_delivery(
-                request.content,
-                request.message_uuid,
-                request.mode.delivery_state(),
-            )
-            .await?
-    };
-    let delivery = publish_user_message(
-        request.feature_senders,
-        request.owner,
-        request.feature_id,
-        &message,
-        request.origin,
-        matches!(
-            request.mode,
-            CanonicalUserMessageMode::DispatchTrackedPrompt
-        ),
-    )
-    .await;
-    Ok(CanonicalUserMessageOutcome { message, delivery })
-}
-
-/// Publish the one canonical persisted user-message shape to every viewer.
-/// The owner receives the same event as passive viewers; there is no separate
-/// sender-side block creation path.
-pub(crate) async fn publish_user_message(
-    feature_senders: &WsFeatureSenderRegistry,
-    owner: Option<&WsSender>,
-    feature_id: i64,
-    message: &PersistedUserMessage,
-    origin: Option<AgentMessageOrigin>,
-    pending_agent_receipt: bool,
-) -> Result<(), UserMessageDeliveryError> {
-    let env = WsEnvelope::session_event(&WsSessionEvent::UserMessage(UserMessagePayload {
-        message_id: message.id,
-        message_uuid: message.message_uuid.clone(),
-        text: message.content.clone(),
-        created_at: message.created_at.clone(),
-        origin,
-        prompt_delivery_state: message
-            .delivery_state
-            .as_deref()
-            .and_then(UserMessageDeliveryState::from_db)
-            .or_else(|| pending_agent_receipt.then_some(UserMessageDeliveryState::PendingAgent)),
-    }))
-    .expect("session event payload should serialize");
-    let ws_message = Message::Text(String::from(env).into());
-    if let Some(owner) = owner {
-        let owner_closed = feature_senders
-            .send_and_mirror(feature_id, owner, ws_message)
-            .await;
-        if owner_closed {
-            feature_senders.unregister_sender(owner).await;
-            return Err(UserMessageDeliveryError::new(feature_id));
-        }
-        return Ok(());
-    }
-    feature_senders.notify_observers(feature_id, &ws_message);
-    for sender in feature_senders.get_senders(feature_id).await {
-        if sender.send(ws_message.clone()).is_err() {
-            feature_senders.unregister_sender(&sender).await;
-        }
-    }
-    Ok(())
 }
 
 pub(crate) async fn mark_agent_running(
@@ -404,105 +285,7 @@ pub(crate) async fn mark_agent_running(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn persisted_user_message() -> PersistedUserMessage {
-        PersistedUserMessage {
-            id: 42,
-            message_uuid: "a48cc11a-8a72-47f7-8577-d5c533d7909c".to_string(),
-            content: "hello".to_string(),
-            created_at: "2026-07-12 20:00:00".to_string(),
-            delivery_state: Some("pending_agent".to_string()),
-            inserted: true,
-        }
-    }
-
-    #[tokio::test]
-    async fn canonical_user_message_reaches_owner_with_both_identities() {
-        let registry = WsFeatureSenderRegistry::new();
-        let (owner, mut receiver) = tokio::sync::mpsc::unbounded_channel();
-        registry.register(7, owner.clone()).await;
-
-        publish_user_message(
-            &registry,
-            Some(&owner),
-            7,
-            &persisted_user_message(),
-            None,
-            true,
-        )
-        .await
-        .unwrap();
-
-        let Message::Text(raw) = receiver.try_recv().unwrap() else {
-            panic!("expected text envelope");
-        };
-        let json: serde_json::Value = serde_json::from_str(&raw).unwrap();
-        assert_eq!(json["action"], "user_message");
-        assert_eq!(json["payload"]["message_id"], 42);
-        assert_eq!(
-            json["payload"]["message_uuid"],
-            "a48cc11a-8a72-47f7-8577-d5c533d7909c"
-        );
-        assert_eq!(json["payload"]["prompt_delivery_state"], "pending_agent");
-    }
-
-    #[tokio::test]
-    async fn canonical_user_message_reports_and_prunes_disconnected_owner() {
-        let registry = WsFeatureSenderRegistry::new();
-        let (owner, receiver) = tokio::sync::mpsc::unbounded_channel();
-        registry.register(7, owner.clone()).await;
-        drop(receiver);
-
-        let result = publish_user_message(
-            &registry,
-            Some(&owner),
-            7,
-            &persisted_user_message(),
-            None,
-            false,
-        )
-        .await;
-
-        assert!(result.is_err());
-        assert!(registry.get_senders(7).await.is_empty());
-    }
-
-    #[tokio::test]
-    async fn generated_user_message_is_broadcast_to_every_passive_viewer() {
-        let registry = WsFeatureSenderRegistry::new();
-        let (first, mut first_rx) = tokio::sync::mpsc::unbounded_channel();
-        let (second, mut second_rx) = tokio::sync::mpsc::unbounded_channel();
-        registry.register(7, first).await;
-        registry.register(7, second).await;
-        let origin = AgentMessageOrigin {
-            origin_kind: "session_generated".to_string(),
-            source_session_id: Some(9),
-            source_feature_id: Some(8),
-            source_project_id: Some(1),
-            source_message_id: None,
-            note: Some("delegated".to_string()),
-            created_at: None,
-        };
-
-        publish_user_message(
-            &registry,
-            None,
-            7,
-            &persisted_user_message(),
-            Some(origin),
-            true,
-        )
-        .await
-        .unwrap();
-
-        for raw in [first_rx.try_recv().unwrap(), second_rx.try_recv().unwrap()] {
-            let Message::Text(raw) = raw else {
-                panic!("expected text envelope");
-            };
-            let json: serde_json::Value = serde_json::from_str(&raw).unwrap();
-            assert_eq!(json["payload"]["origin"]["sourceSessionId"], 9);
-        }
-    }
+    use axum::extract::ws::Message;
 
     #[tokio::test]
     async fn repeated_prompt_uuid_has_one_insert_and_one_dispatch_winner() {
@@ -545,6 +328,7 @@ mod tests {
             new_project_branch: None,
             track_prompt_receipt: true,
             message_uuid: Some(message_uuid.clone()),
+            source: None,
         };
 
         let first = persist_and_publish_prompt()
@@ -652,6 +436,7 @@ mod tests {
             new_project_branch: None,
             track_prompt_receipt: false,
             message_uuid: None,
+            source: None,
         };
 
         let outcome = persist_and_publish_prompt()
@@ -683,6 +468,157 @@ mod tests {
                 .unwrap();
         assert_eq!(stored_uuid, event_uuid);
         assert_eq!(delivery_state, None);
+        // A typed prompt is the person's own: no origin, stored or published.
+        assert!(event["payload"].get("origin").is_none());
+        let origins: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_message_origins")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(origins, 0);
+    }
+
+    async fn persist_prompt(
+        pool: &sqlx::SqlitePool,
+        registry: &WsFeatureSenderRegistry,
+        sender: &tokio::sync::mpsc::UnboundedSender<Message>,
+        payload: &PromptSendPayload,
+    ) -> Result<PromptPersistenceOutcome, String> {
+        persist_and_publish_prompt()
+            .pool(pool)
+            .feature_senders(registry)
+            .sender(sender)
+            .feature_id(7)
+            .session_id(payload.session_id.parse().unwrap())
+            .payload(payload)
+            .content(&payload.text)
+            .internal_replay(false)
+            .call()
+            .await
+    }
+
+    fn published_origin(
+        receiver: &mut tokio::sync::mpsc::UnboundedReceiver<Message>,
+    ) -> serde_json::Value {
+        let Message::Text(raw) = receiver.try_recv().unwrap() else {
+            panic!("expected canonical user-message event");
+        };
+        let event: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(event["action"], "user_message");
+        event["payload"]["origin"].clone()
+    }
+
+    /// A widget submission reaches the agent like any prompt but is stored
+    /// and published as Cadencr-generated, once, retries included, and the
+    /// reloaded transcript keeps that origin.
+    #[tokio::test]
+    async fn a_ui_submission_is_stored_and_published_as_generated() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        crate::shared::migrate::run_migrations(
+            &crate::shared::migrate::MigrationContext::pool_only(&pool),
+        )
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO features (id, project_id, title, status, type)
+             VALUES (7, 1, 'f', 'active', 'ws-session')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let session_id: i64 = sqlx::query_scalar(
+            "INSERT INTO agent_sessions (feature_id, agent_type, status, runtime_provider, model)
+             VALUES (7, 'session', 'paused', 'codex', 'gpt-5.4') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let registry = WsFeatureSenderRegistry::new();
+        let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+        registry.register(7, sender.clone()).await;
+        let message_uuid = uuid::Uuid::new_v4().to_string();
+        let payload: PromptSendPayload = serde_json::from_value(serde_json::json!({
+            "session_id": session_id.to_string(),
+            "text": "{\"engine\":\"sqlite\"}",
+            "message_uuid": message_uuid,
+            "track_prompt_receipt": true,
+            "source": "ui_submission",
+        }))
+        .unwrap();
+        let expected =
+            serde_json::json!({ "originKind": "system_generated", "note": "ui_submission" });
+        let matches = |origin: &serde_json::Value| {
+            origin["originKind"] == expected["originKind"] && origin["note"] == expected["note"]
+        };
+
+        let first = persist_prompt(&pool, &registry, &sender, &payload)
+            .await
+            .unwrap();
+        assert!(first.should_dispatch() && first.inserted());
+        assert!(matches(&published_origin(&mut receiver)), "first publish");
+        // The dispatch failed: a retry with the same UUID reopens the message.
+        let (message_id, claim_token) = first.dispatch_claim().unwrap();
+        message_dispatch::mark_failed(&pool, message_id, claim_token, "spawn failed")
+            .await
+            .unwrap();
+        crate::domain::sessions::user_messages::update_delivery_state(
+            &pool,
+            session_id,
+            &message_uuid,
+            "delivery_failed",
+        )
+        .await
+        .unwrap();
+        // Even a retry that no longer says where it came from keeps the
+        // origin the message was stored with.
+        let mut retried = payload.clone();
+        retried.source = None;
+        let retry = persist_prompt(&pool, &registry, &sender, &retried)
+            .await
+            .unwrap();
+        assert!(retry.should_dispatch() && !retry.inserted());
+        assert_eq!(retry.message_id(), Some(message_id));
+        assert!(matches(&published_origin(&mut receiver)), "retry publish");
+        assert!(
+            matches(&published_origin(&mut receiver)),
+            "reopened publish"
+        );
+
+        let origins: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT origin_kind, note FROM agent_message_origins WHERE message_id = ?",
+        )
+        .bind(message_id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            origins,
+            vec![(
+                "system_generated".to_string(),
+                Some(super::super::prompt_origin::UI_SUBMISSION_NOTE.to_string())
+            )]
+        );
+        // Not a prompt the person wrote: the usage counter leaves it out.
+        let counted = crate::domain::usage_stats::repository::list_recent(&pool, 1)
+            .await
+            .unwrap();
+        assert!(
+            counted.iter().all(|row| row.user_messages == 0),
+            "{counted:?}"
+        );
+        let state = crate::domain::sessions::repository::get_feature_agent_state(
+            &pool, 7, None, None, None, None,
+        )
+        .await
+        .unwrap();
+        let block = &state.sessions[0].blocks[0];
+        assert_eq!(block.type_, "user_message");
+        let origin = block.origin.as_ref().expect("reloaded origin");
+        assert_eq!(origin.origin_kind, "system_generated");
+        assert_eq!(origin.note.as_deref(), Some("ui_submission"));
     }
 
     /// A prompt starts a new turn: a restart during it resumes it, whatever

@@ -71,6 +71,32 @@ async fn test_prompt_send_without_init_returns_session_not_found() {
     }
 }
 
+/// Give `db_id` a live runtime on its spawned selection: a prompt steers it
+/// and the receiver gets what the runtime was sent.
+async fn activate_recording_session(
+    sdk_sessions: &SdkSessions,
+    db_id: i64,
+) -> mpsc::Receiver<Value> {
+    let (prompt_tx, prompt_rx) = mpsc::channel(1);
+    let mut sessions = sdk_sessions.lock().await;
+    let handle = sessions.get_mut(&db_id).unwrap();
+    let (permission_tx, _permission_rx) = session_prompt::permission_response_channel();
+    let (_message_tx, message_rx) = mpsc::channel(1);
+    handle.state = QueryState::Active {
+        query: Arc::new(RwLock::new(Box::new(RecordingPromptSession {
+            tx: prompt_tx,
+            message_rx: Some(message_rx),
+        }))),
+        permission_tx,
+    };
+    handle.spawned_model = handle.desired_model.clone();
+    handle.spawned_permission_mode = handle.desired_permission_mode.clone();
+    handle.spawned_access_mode = handle.desired_access_mode.clone();
+    handle.spawned_thinking_effort = handle.desired_thinking_effort.clone();
+    handle.spawned_claude_profile = handle.desired_claude_profile.clone();
+    prompt_rx
+}
+
 #[tokio::test]
 async fn public_replay_flag_is_ignored_and_legacy_prompt_gets_canonical_identity() {
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -78,26 +104,7 @@ async fn public_replay_flag_is_ignored_and_legacy_prompt_gets_canonical_identity
     let app_state = make_test_app_state().await;
     let session_id = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
     let db_id: i64 = session_id.parse().unwrap();
-    let (prompt_tx, mut prompt_rx) = mpsc::channel(1);
-
-    {
-        let mut sessions = sdk_sessions.lock().await;
-        let handle = sessions.get_mut(&db_id).unwrap();
-        let (permission_tx, _permission_rx) = session_prompt::permission_response_channel();
-        let (_message_tx, message_rx) = mpsc::channel(1);
-        handle.state = QueryState::Active {
-            query: Arc::new(RwLock::new(Box::new(RecordingPromptSession {
-                tx: prompt_tx,
-                message_rx: Some(message_rx),
-            }))),
-            permission_tx,
-        };
-        handle.spawned_model = handle.desired_model.clone();
-        handle.spawned_permission_mode = handle.desired_permission_mode.clone();
-        handle.spawned_access_mode = handle.desired_access_mode.clone();
-        handle.spawned_thinking_effort = handle.desired_thinking_effort.clone();
-        handle.spawned_claude_profile = handle.desired_claude_profile.clone();
-    }
+    let mut prompt_rx = activate_recording_session(&sdk_sessions, db_id).await;
 
     let envelope = make_envelope(
         "session",
@@ -129,6 +136,57 @@ async fn public_replay_flag_is_ignored_and_legacy_prompt_gets_canonical_identity
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].0, "legacy steering prompt");
     assert!(uuid::Uuid::parse_str(&rows[0].1).is_ok());
+}
+
+/// The agent waits in `project_ask_ui` and the person types instead: its
+/// call returns `cancelled`/`user` and the prompt reaches it. Another
+/// session's ask keeps waiting.
+#[tokio::test]
+async fn a_user_prompt_cancels_the_ui_asks_its_session_waits_on() {
+    use crate::domain::ui_asks::{NewUiAsk, UiAskCancelReason, UiAskResult};
+
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+    let app_state = make_test_app_state().await;
+    let session_id = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
+    let db_id: i64 = session_id.parse().unwrap();
+    let mut prompt_rx = activate_recording_session(&sdk_sessions, db_id).await;
+    let ask = |session_id: i64| NewUiAsk {
+        session_id,
+        feature_id: 1,
+        title: None,
+        spec: serde_json::json!({ "root": "main", "elements": {} }),
+    };
+    let (_ticket, answer) = app_state.ui_asks.register(ask(db_id));
+    let (other, mut other_answer) = app_state.ui_asks.register(ask(db_id + 1));
+
+    let envelope = make_envelope(
+        "session",
+        "prompt.send",
+        serde_json::json!({ "session_id": session_id, "text": "Use Postgres instead" }),
+    );
+    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
+
+    let answered = tokio::time::timeout(std::time::Duration::from_secs(2), answer)
+        .await
+        .expect("the ask was answered")
+        .unwrap();
+    assert_eq!(answered, UiAskResult::cancelled(UiAskCancelReason::User));
+    let streamed = tokio::time::timeout(std::time::Duration::from_secs(2), prompt_rx.recv())
+        .await
+        .expect("the prompt was dispatched");
+    assert_eq!(streamed, Some(serde_json::json!("Use Postgres instead")));
+    assert!(
+        other_answer.try_recv().is_err(),
+        "another session's ask waits"
+    );
+    let pending: Vec<String> = app_state
+        .ui_asks
+        .pending_for_feature(1)
+        .into_iter()
+        .map(|ask| ask.request_id)
+        .collect();
+    assert_eq!(pending, vec![other.request_id().to_string()]);
 }
 
 #[test]

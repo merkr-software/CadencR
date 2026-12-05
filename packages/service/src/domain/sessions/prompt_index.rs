@@ -143,14 +143,16 @@ mod tests {
              (5, 1, 'user', '<cadencr-reply>', 'user_message', NULL, NULL, NULL), \
              (6, 1, 'user', 'Imported prompt', 'user_message', NULL, NULL, NULL), \
              (7, 2, 'user', 'Other session', 'user_message', NULL, NULL, NULL), \
-             (8, 1, 'user', '[not json', 'user_message', NULL, NULL, NULL)",
+             (8, 1, 'user', '[not json', 'user_message', NULL, NULL, NULL), \
+             (9, 1, 'user', '{\"engine\":\"sqlite\"}', 'user_message', NULL, 'u-9', NULL)",
         )
         .bind(&structured)
         .execute(&pool)
         .await
         .unwrap();
         sqlx::query(
-            "INSERT INTO agent_message_origins VALUES (5, 'session_generated'), (6, 'imported')",
+            "INSERT INTO agent_message_origins VALUES \
+             (5, 'session_generated'), (6, 'imported'), (9, 'system_generated')",
         )
         .execute(&pool)
         .await

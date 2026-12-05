@@ -3,6 +3,7 @@ use crate::domain::ws_session::protocol::PromptSendPayload;
 use crate::domain::ws_session::runtime::prompt::content::{
     build_persist_content, payload_attachments,
 };
+use crate::domain::ws_session::runtime::prompt::prompt_origin;
 use crate::error::AppError;
 
 use super::super::{send_error, SdkSessions, WsSender};
@@ -48,7 +49,8 @@ pub(super) async fn report_settings_refusal(
                     session_id,
                     content: &content,
                     message_uuid,
-                    origin: None,
+                    // A refused widget submission stays out of the transcript too.
+                    origin: prompt_origin(payload),
                     mode: CanonicalUserMessageMode::RejectedPrompt,
                 })
                 .await;

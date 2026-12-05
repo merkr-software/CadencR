@@ -35,6 +35,7 @@ pub mod subagents;
 pub mod telemetry;
 pub mod terminal;
 pub mod themes;
+pub mod ui_asks;
 pub mod usage_stats;
 pub mod visual_frame;
 pub mod workflow;

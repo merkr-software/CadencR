@@ -8,7 +8,7 @@ use crate::domain::mcp::settings_tool::SettingsTool;
 mod descriptions;
 
 use descriptions::{property_description, tool_description};
-pub(super) const PROJECT_TOOL_NAMES: [&str; 20] = [
+pub(super) const PROJECT_TOOL_NAMES: [&str; 22] = [
     "project_list_sessions",
     "project_read_session",
     "project_read_session_tail",
@@ -29,6 +29,8 @@ pub(super) const PROJECT_TOOL_NAMES: [&str; 20] = [
     "project_archive_session",
     "project_get_settings",
     "project_update_settings",
+    "project_get_ui_catalog",
+    "project_ask_ui",
 ];
 pub(super) fn tools() -> Vec<Tool> {
     PROJECT_TOOL_NAMES
@@ -120,6 +122,7 @@ fn tool_schema(name: &str) -> Value {
             super::project_schedule_schema::schema(name)
         }
         "project_archive_session" => super::project_archive_schema::schema(),
+        "project_get_ui_catalog" | "project_ask_ui" => super::project_ui_schema::schema(name),
         "project_get_settings" => super::settings_schema::get_schema(SettingsTool::Project),
         "project_update_settings" => super::settings_schema::update_schema(SettingsTool::Project),
         _ => json!({ "type": "object", "properties": {} }),

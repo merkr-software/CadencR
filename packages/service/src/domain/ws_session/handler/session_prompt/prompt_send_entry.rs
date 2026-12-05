@@ -1,5 +1,6 @@
 use super::prompt_send_pending::spawn_pending_prompt;
 use crate::app_state::AppState;
+use crate::domain::ui_asks::UiAskCancelReason;
 use crate::domain::ws_session::protocol::WsEnvelope;
 
 use super::super::{send_error, SdkSessions, WsSender};
@@ -52,6 +53,7 @@ pub(crate) async fn handle_prompt_send(
             Ok(stored) => stored,
             Err((code, message)) => return send_error(sender, &envelope.id, code, &message),
         };
+    cancel_pending_ui_asks(app_state, prepared.db_session_id);
     let Some(payload) = dispatch_local_phase()
         .envelope(&envelope)
         .sender(sender)
@@ -88,6 +90,24 @@ pub(crate) async fn handle_prompt_send(
         payload,
     )
     .await;
+}
+
+/// The person wrote to the agent instead of answering the widget it waits on
+/// in `project_ask_ui`: the agent's call returns `cancelled`/`user` now and it
+/// reads this prompt next. Otherwise the call would hold the prompt (a steer
+/// reaches the agent only once its tool call returns) until the ask times
+/// out. Every phase below delivers the prompt to the agent, idle or mid-turn.
+fn cancel_pending_ui_asks(app_state: &AppState, session_id: i64) {
+    let cancelled = app_state
+        .ui_asks
+        .cancel_session(session_id, UiAskCancelReason::User);
+    if cancelled > 0 {
+        tracing::info!(
+            session_id,
+            cancelled,
+            "a user prompt cancelled the interactive asks it supersedes"
+        );
+    }
 }
 
 pub(super) fn report_prompt_result(

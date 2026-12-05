@@ -249,6 +249,7 @@ pub fn build_api_routes() -> Router<AppState> {
         .merge(prompt_queue_router())
         .merge(subagents_router())
         .merge(side_question_router())
+        .merge(crate::domain::ui_asks::routes::ui_asks_router())
         .merge(sessions_router())
         .merge(schedules_router())
         .merge(terminal_router())

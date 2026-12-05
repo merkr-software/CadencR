@@ -144,6 +144,8 @@ fn assert_tool_catalog(agent: AgentType, result: &Value) {
             "project_archive_session",
             "project_get_settings",
             "project_update_settings",
+            "project_get_ui_catalog",
+            "project_ask_ui",
         ],
         AgentType::Workspace => &[
             "workspace_list_projects",

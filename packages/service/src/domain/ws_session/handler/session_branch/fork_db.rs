@@ -5,7 +5,7 @@
 //! stays a thin orchestration layer.
 
 mod copy;
-use copy::{copy_subagent_runs, copy_worktree_settings, record_fork_lineage};
+use copy::{copy_message_origins, copy_subagent_runs, copy_worktree_settings, record_fork_lineage};
 
 /// What a fork produced: the new feature + session, plus the project they live
 /// under (the originating client navigates to `project_id`/`new_feature_id`).
@@ -104,6 +104,7 @@ pub(super) async fn create_forked_feature(
         message_id,
     )
     .await?;
+    copy_message_origins(&mut tx, new_session_id, source_session_id, message_id).await?;
 
     tx.commit().await?;
     Ok(ForkResult {
@@ -154,7 +155,7 @@ mod tests {
              CREATE TABLE agent_message_origins (
                 message_id INTEGER PRIMARY KEY, origin_kind TEXT NOT NULL,
                 source_session_id INTEGER, source_feature_id INTEGER,
-                source_message_id INTEGER, note TEXT,
+                source_project_id INTEGER, source_message_id INTEGER, note TEXT,
                 created_at TEXT DEFAULT (datetime('now')));
              INSERT INTO features (id, project_id, title, status, type)
                 VALUES (9, 3, 'My feature', 'active', 'ws-session');
@@ -429,6 +430,94 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(source_live, "running", "the source run is untouched");
+    }
+
+    /// Every copied message keeps its origin: a widget answer still reads as
+    /// one in the fork. The first message keeps the fork's lineage marker.
+    #[tokio::test]
+    async fn fork_keeps_the_origins_of_copied_messages() {
+        let pool = pool_with_source_feature().await;
+        sqlx::raw_sql(
+            "INSERT INTO agent_messages (id, session_id, role, content, message_type) VALUES
+                (5, 1, 'user', '<cadencr-ui-submit>{}</cadencr-ui-submit>', 'user_message'),
+                (6, 1, 'assistant', 'a3', 'text'),
+                (7, 1, 'user', 'q4', 'user_message');
+             INSERT INTO agent_message_origins
+                (message_id, origin_kind, source_session_id, source_feature_id, note, created_at)
+             VALUES
+                (1, 'system_generated', NULL, NULL, 'restart_continuation', 't1'),
+                (3, 'session_generated', 4, 8, 'delegated', 't3'),
+                (5, 'system_generated', NULL, NULL, 'ui_submission', 't5'),
+                (7, 'system_generated', NULL, NULL, 'ui_submission', 't7');",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        // A gap in the source's ids: copies pair with sources by position.
+        sqlx::query("DELETE FROM agent_messages WHERE id = 2")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let fork = create_forked_feature(&pool, 1, 9, 7, "q4", None)
+            .await
+            .unwrap();
+
+        /// Content, origin kind, note, source message.
+        type CopiedMessage = (String, Option<String>, Option<String>, Option<i64>);
+        let copied: Vec<CopiedMessage> = sqlx::query_as(
+            "SELECT m.content, o.origin_kind, o.note, o.source_message_id
+             FROM agent_messages m LEFT JOIN agent_message_origins o ON o.message_id = m.id
+             WHERE m.session_id = ? ORDER BY m.id",
+        )
+        .bind(fork.new_session_id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let kind = |kind: &str| Some(kind.to_string());
+        assert_eq!(
+            copied,
+            vec![
+                (
+                    "q1".into(),
+                    kind("session_generated"),
+                    kind("Forked conversation"),
+                    Some(7)
+                ),
+                (
+                    "q2".into(),
+                    kind("session_generated"),
+                    kind("delegated"),
+                    None
+                ),
+                ("a2".into(), None, None, None),
+                (
+                    "<cadencr-ui-submit>{}</cadencr-ui-submit>".into(),
+                    kind("system_generated"),
+                    kind("ui_submission"),
+                    None
+                ),
+                ("a3".into(), None, None, None),
+            ]
+        );
+        let delegated: (Option<i64>, Option<i64>, String) = sqlx::query_as(
+            "SELECT source_session_id, source_feature_id, created_at FROM agent_message_origins
+             WHERE note = 'delegated' AND message_id IN
+                (SELECT id FROM agent_messages WHERE session_id = ?)",
+        )
+        .bind(fork.new_session_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(delegated, (Some(4), Some(8), "t3".to_string()));
+        let source_origins: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM agent_message_origins
+             WHERE message_id IN (SELECT id FROM agent_messages WHERE session_id = 1)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(source_origins, 4, "the source keeps its origins");
     }
 
     #[tokio::test]

@@ -4,12 +4,14 @@ mod project_archive_schema;
 mod project_gate_schema;
 mod project_schedule_schema;
 mod project_schema;
+mod project_ui_schema;
 mod send_message_schema;
 mod settings_schema;
 pub mod workspace;
 
 use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 
 use rmcp::model::{
     CacheScope, Implementation, ListToolsResult, ProtocolVersion, ServerCapabilities, ServerConfig,
@@ -74,6 +76,16 @@ pub fn cadencr_mcp_required_tools(server_name: &str) -> &'static [&'static str] 
         "cadencr-workspace" => &["workspace_list_projects", "workspace_send_session_message"],
         _ => &[],
     }
+}
+
+/// How long an agent CLI should let one call to the named server's tools run,
+/// for a CLI that bounds MCP calls by default; `None` keeps its default.
+/// `cadencr-project` holds `project_ask_ui` open until the user answers, and
+/// the service ends that wait itself after `UI_ASK_TIMEOUT`: the CLI's bound
+/// leaves a margin so the agent reads that outcome, not a transport timeout.
+pub fn cadencr_mcp_tool_timeout(server_name: &str) -> Option<Duration> {
+    (server_name == mcp_server_name(AgentType::Project))
+        .then(|| crate::domain::ui_asks::UI_ASK_TIMEOUT + Duration::from_secs(60))
 }
 
 /// Whether the named server runs any tool that requires the elicitation
@@ -203,6 +215,16 @@ mod tests {
             cadencr_mcp_required_tools("cadencr-workspace"),
             &["workspace_list_projects", "workspace_send_session_message"]
         );
+    }
+
+    #[test]
+    fn only_the_project_server_outlasts_an_interactive_ui_ask() {
+        let project = super::cadencr_mcp_tool_timeout("cadencr-project").unwrap();
+        assert!(project > crate::domain::ui_asks::UI_ASK_TIMEOUT);
+        assert!(project.as_secs() >= 1800);
+        for name in ["cadencr-browser", "cadencr-workspace", "custom"] {
+            assert_eq!(super::cadencr_mcp_tool_timeout(name), None, "{name}");
+        }
     }
 
     #[test]

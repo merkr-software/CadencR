@@ -24,6 +24,7 @@ mod mcp_service_writes;
 mod mcp_spawn;
 mod message_content_revision_migration;
 mod migration_versions;
+mod project_mcp_ask_ui;
 mod project_mcp_compare;
 mod project_mcp_links;
 mod project_mcp_tail;

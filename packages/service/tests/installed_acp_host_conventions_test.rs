@@ -363,6 +363,7 @@ fn prompt_payload(session_id: &str, text: &str) -> PromptSendPayload {
         new_project_branch: None,
         message_uuid: None,
         track_prompt_receipt: false,
+        source: None,
     }
 }
 

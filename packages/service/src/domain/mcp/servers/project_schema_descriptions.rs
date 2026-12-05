@@ -21,6 +21,9 @@ pub(super) fn tool_description(name: &str) -> &'static str {
         | "project_update_schedule"
         | "project_delete_schedule" => super::super::project_schedule_schema::description(name),
         "project_archive_session" => super::super::project_archive_schema::DESCRIPTION,
+        "project_get_ui_catalog" | "project_ask_ui" => {
+            super::super::project_ui_schema::description(name)
+        }
         "project_get_settings" => {
             super::super::settings_schema::get_description(SettingsTool::Project)
         }

@@ -9,16 +9,17 @@ const EXCERPT_MESSAGE_CHARS: usize = 900;
 /// first kilobytes, and the prose around it is what the excerpt is for.
 const EXCERPT_READ_CHARS: usize = 24_000;
 
-/// Fences the transcript renders as a chart, visual or diagram, with what
-/// stands in for each. Their source tells the side agent nothing, and a fence
-/// cut mid-way by the excerpt would render broken in the side conversation's
-/// first message. Mirrors `RENDERED_FENCES` in the desktop's
+/// Fences the transcript renders as a chart, visual, diagram or interactive
+/// UI, with what stands in for each. Their source tells the side agent
+/// nothing, and a fence cut mid-way by the excerpt would render broken in the
+/// side conversation's first message. Mirrors `RENDERED_FENCES` in the desktop's
 /// `components/markdown/markdown-components.tsx` (same exact, case-sensitive
 /// names).
-const RENDERED_FENCES: [(&str, &str); 3] = [
+const RENDERED_FENCES: [(&str, &str); 4] = [
     ("vega-lite", "[chart omitted]"),
     ("cadencr-html", "[visual omitted]"),
     ("mermaid", "[diagram omitted]"),
+    ("cadencr-ui", "[interactive UI omitted]"),
 ];
 
 #[derive(sqlx::FromRow)]
@@ -175,6 +176,20 @@ mod tests {
     }
 
     #[test]
+    fn interactive_ui_becomes_a_placeholder() {
+        let reply = "Pick one:\n\n```cadencr-ui\n{\"root\": \"main\", \"elements\": {}}\n```\n\
+                     Then reply.";
+        assert_eq!(
+            strip_rendered_fences(reply),
+            "Pick one:\n\n[interactive UI omitted]\nThen reply."
+        );
+        assert_eq!(
+            strip_rendered_fences("Form:\n```cadencr-ui\n{\"root\": \"ma"),
+            "Form:\n[interactive UI omitted]"
+        );
+    }
+
+    #[test]
     fn an_unclosed_visual_runs_to_the_end() {
         assert_eq!(
             strip_rendered_fences("Look:\n```cadencr-html\n<div>cut mid-wa"),
@@ -191,6 +206,8 @@ mod tests {
     #[test]
     fn names_match_the_renderer_exactly() {
         let reply = "```Mermaid\ngraph TD\n```";
+        assert_eq!(strip_rendered_fences(reply), reply);
+        let reply = "```Cadencr-UI\n{}\n```";
         assert_eq!(strip_rendered_fences(reply), reply);
     }
 

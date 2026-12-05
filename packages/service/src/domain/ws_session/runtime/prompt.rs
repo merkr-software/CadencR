@@ -11,6 +11,7 @@ pub(in crate::domain::ws_session) mod mcp_servers;
 mod permission_responses;
 mod prompt_checkpoint;
 pub(in crate::domain::ws_session) mod prompt_followup;
+mod prompt_origin;
 pub(in crate::domain::ws_session) mod prompt_pending;
 mod prompt_pending_mcp;
 mod prompt_receipt;
@@ -62,10 +63,11 @@ pub(crate) use permission_responses::{
     permission_response_channel, PermissionDeliveryError, PermissionResponseSender,
     PermissionWaiter,
 };
+pub(in crate::domain::ws_session) use prompt_origin::prompt_origin;
 pub(in crate::domain::ws_session) use prompt_status::mark_agent_running;
-pub(crate) use prompt_status::{
+#[allow(unused_imports)]
+pub(crate) use stream_reader::spawn_stream_reader;
+pub(crate) use user_message_delivery::{
     persist_and_publish_user_message, publish_user_message, CanonicalUserMessageMode,
     CanonicalUserMessageRequest,
 };
-#[allow(unused_imports)]
-pub(crate) use stream_reader::spawn_stream_reader;

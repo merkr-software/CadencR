@@ -5520,6 +5520,19 @@ export interface PromptReceivedPayload {
 
 export type PromptSendPayloadNewProjectBranch = null | NewProjectBranchPayload;
 
+/**
+ * What produced a prompt the person did not type. The service records such
+ * a prompt as Cadencr-generated (`agent_message_origins`): the transcript
+ * and the prompt history leave it out.
+ */
+export type PromptSource = (typeof PromptSource)[keyof typeof PromptSource];
+
+export const PromptSource = {
+  ui_submission: "ui_submission",
+} as const;
+
+export type PromptSendPayloadSource = null | PromptSource;
+
 export interface PromptSendPayload {
   attachments?: PromptAttachmentPayload[];
   /** @nullable */
@@ -5536,6 +5549,7 @@ export interface PromptSendPayload {
   /** @nullable */
   profile?: string | null;
   session_id: string;
+  source?: PromptSendPayloadSource;
   text: string;
   track_prompt_receipt?: boolean;
   /** @nullable */
@@ -7440,6 +7454,66 @@ export interface TreeCountResponse {
 export interface TunnelHostRequest {
   /** @nullable */
   host?: string | null;
+}
+
+/**
+ * The widget state sent along, a JSON object of at most 64 KiB.
+ */
+export type UiAskAnswerRequestValuesAnyOf = { [key: string]: unknown };
+
+/**
+ * The widget state sent along, a JSON object of at most 64 KiB.
+ * @nullable
+ */
+export type UiAskAnswerRequestValues = UiAskAnswerRequestValuesAnyOf | null;
+
+/**
+ * What the user did with an ask.
+ */
+export type UiAskOutcome = (typeof UiAskOutcome)[keyof typeof UiAskOutcome];
+
+export const UiAskOutcome = {
+  submitted: "submitted",
+  cancelled: "cancelled",
+} as const;
+
+/**
+ * The user's answer to a pending ask. `button` and `values` are read only
+ * when the outcome is `submitted`.
+ */
+export interface UiAskAnswerRequest {
+  /**
+   * Which submit button the user pressed (e.g. `approve`) when the widget
+   * has several, at most 100 characters.
+   * @nullable
+   */
+  button?: string | null;
+  outcome: UiAskOutcome;
+  /**
+   * The widget state sent along, a JSON object of at most 64 KiB.
+   * @nullable
+   */
+  values?: UiAskAnswerRequestValues;
+}
+
+/**
+ * The json-render spec of the widget (`root`, `state`, `elements`).
+ */
+export type UiAskDtoSpec = { [key: string]: unknown };
+
+/**
+ * One ask waiting on the user.
+ */
+export interface UiAskDto {
+  /** When the agent asked, RFC 3339. */
+  created_at: string;
+  request_id: string;
+  /** The session whose agent waits on the answer. */
+  session_id: number;
+  /** The json-render spec of the widget (`root`, `state`, `elements`). */
+  spec: UiAskDtoSpec;
+  /** @nullable */
+  title?: string | null;
 }
 
 export type UncommittedFileConflictKind = null | ConflictKind;
@@ -18656,6 +18730,213 @@ export function useListFeatureSubagents<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+/**
+ * @summary The interactive UI asks waiting on the user in this conversation, oldest
+first.
+ */
+export const listFeatureUiAsks = (featureId: number, signal?: AbortSignal) => {
+  return customInstance<UiAskDto[]>({
+    url: `/api/features/${featureId}/ui-asks`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getListFeatureUiAsksQueryKey = (featureId: number) => {
+  return [`/api/features/${featureId}/ui-asks`] as const;
+};
+
+export const getListFeatureUiAsksQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureUiAsks>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFeatureUiAsksQueryKey(featureId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFeatureUiAsks>>> = ({ signal }) =>
+    listFeatureUiAsks(featureId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: featureId !== null && featureId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listFeatureUiAsks>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type ListFeatureUiAsksQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFeatureUiAsks>>
+>;
+export type ListFeatureUiAsksQueryError = ErrorType<unknown>;
+
+export function useListFeatureUiAsks<
+  TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureUiAsks>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureUiAsks>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureUiAsks>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListFeatureUiAsks<
+  TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureUiAsks>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureUiAsks>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureUiAsks>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListFeatureUiAsks<
+  TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureUiAsks>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The interactive UI asks waiting on the user in this conversation, oldest
+first.
+ */
+
+export function useListFeatureUiAsks<
+  TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureUiAsks>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListFeatureUiAsksQueryOptions(featureId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Answer (or dismiss) a pending ask; the waiting agent's tool call returns
+with it.
+ */
+export const answerFeatureUiAsk = (
+  featureId: number,
+  requestId: string,
+  uiAskAnswerRequest: UiAskAnswerRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/features/${featureId}/ui-asks/${requestId}`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: uiAskAnswerRequest,
+    signal,
+  });
+};
+
+export const getAnswerFeatureUiAskMutationKey = () => ["answerFeatureUiAsk"] as const;
+
+export const getAnswerFeatureUiAskMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof answerFeatureUiAsk>>,
+    TError,
+    AnswerFeatureUiAskMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof answerFeatureUiAsk>>,
+  TError,
+  AnswerFeatureUiAskMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAnswerFeatureUiAskMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof answerFeatureUiAsk>>,
+    AnswerFeatureUiAskMutationVariables
+  > = (props) => {
+    const { featureId, requestId, data } = props ?? {};
+
+    return answerFeatureUiAsk(featureId, requestId, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AnswerFeatureUiAskMutationResult = NonNullable<
+  Awaited<ReturnType<typeof answerFeatureUiAsk>>
+>;
+export type AnswerFeatureUiAskMutationBody = UiAskAnswerRequest;
+export type AnswerFeatureUiAskMutationError = ErrorType<void>;
+export type AnswerFeatureUiAskMutationVariables = {
+  featureId: number;
+  requestId: string;
+  data: UiAskAnswerRequest;
+};
+
+/**
+ * @summary Answer (or dismiss) a pending ask; the waiting agent's tool call returns
+with it.
+ */
+export const useAnswerFeatureUiAsk = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof answerFeatureUiAsk>>,
+      TError,
+      AnswerFeatureUiAskMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof answerFeatureUiAsk>>,
+  TError,
+  AnswerFeatureUiAskMutationVariables,
+  TContext
+> => {
+  return useMutation(getAnswerFeatureUiAskMutationOptions(options), queryClient);
+};
 
 export const getFeature = (id: number, signal?: AbortSignal) => {
   return customInstance<Feature>({ url: `/api/features/${id}`, method: "GET", signal });

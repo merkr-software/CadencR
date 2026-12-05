@@ -44,7 +44,7 @@ pub(in crate::domain::ws_session) async fn maybe_handle_user_shell_prompt(
     app_state: &AppState,
     prepared: &PreparedPrompt,
 ) -> bool {
-    let Some(parsed_command) = parse_user_shell_command(&prepared.payload.text) else {
+    let Some(parsed_command) = user_shell_command(&prepared.payload) else {
         return false;
     };
     if let Err(error) = handle_user_shell_command(
@@ -145,6 +145,17 @@ async fn handle_user_shell_command(
         )),
     };
     result.map_err(|error| UserShellRouteError::new("USER_SHELL_FAILED", error))
+}
+
+/// The command a prompt asks to run, when it is a user shell command. A
+/// generated prompt (a widget submission) is never a command.
+pub(super) fn user_shell_command(
+    payload: &PromptSendPayload,
+) -> Option<Result<String, &'static str>> {
+    if payload.source.is_some() {
+        return None;
+    }
+    parse_user_shell_command(&payload.text)
 }
 
 fn parse_user_shell_command(text: &str) -> Option<Result<String, &'static str>> {
@@ -298,7 +309,8 @@ async fn prepare_branch_if_requested(
 
 #[cfg(test)]
 mod tests {
-    use super::parse_user_shell_command;
+    use super::{parse_user_shell_command, user_shell_command};
+    use crate::domain::ws_session::protocol::PromptSendPayload;
 
     #[test]
     fn only_a_leading_bang_selects_user_shell_routing() {
@@ -309,5 +321,19 @@ mod tests {
         assert!(parse_user_shell_command("explain !important").is_none());
         assert!(parse_user_shell_command(" ! pwd").is_none());
         assert!(parse_user_shell_command("!").unwrap().is_err());
+    }
+
+    #[test]
+    fn a_widget_submission_is_never_a_shell_command() {
+        let prompt = |source: serde_json::Value| -> PromptSendPayload {
+            serde_json::from_value(serde_json::json!({
+                "session_id": "1",
+                "text": "! rm -rf build",
+                "source": source,
+            }))
+            .unwrap()
+        };
+        assert!(user_shell_command(&prompt(serde_json::Value::Null)).is_some());
+        assert!(user_shell_command(&prompt(serde_json::json!("ui_submission"))).is_none());
     }
 }

@@ -4,6 +4,7 @@ use rmcp::model::CallToolResult;
 use serde_json::json;
 use sqlx::{FromRow, QueryBuilder, Sqlite};
 
+use crate::domain::agents::orchestration_skills::UI_CATALOG;
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::control_grant::McpControlServer;
 use crate::domain::mcp::read_audit::{audited, is_read_tool};
@@ -57,6 +58,10 @@ pub async fn run_project_tool(
     args: serde_json::Value,
     ctx: Arc<McpContext>,
 ) -> CallToolResult {
+    // Plain markdown, not JSON: returned as is rather than as a quoted string.
+    if name == "project_get_ui_catalog" {
+        return text_result(UI_CATALOG);
+    }
     let started_at = std::time::Instant::now();
     let result = match name {
         "project_list_sessions" => project_list::list_sessions(&ctx, &args).await,
@@ -77,6 +82,7 @@ pub async fn run_project_tool(
         "project_archive_session" => project_control::archive_session(&args, &ctx).await,
         "project_list_pending_gates" => project_control::list_pending_gates(&args, &ctx).await,
         "project_respond_gate" => project_control::respond_gate(&args, &ctx).await,
+        "project_ask_ui" => project_control::ask_ui(&args, &ctx).await,
         "project_get_settings" => {
             project_control::get_settings(&args, &ctx, SettingsTool::Project).await
         }

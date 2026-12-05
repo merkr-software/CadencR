@@ -24,6 +24,7 @@ pub(in crate::domain::ws_session) fn replay_payload(
         new_project_branch: None,
         message_uuid,
         track_prompt_receipt,
+        source: None,
     }
 }
 

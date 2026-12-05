@@ -6,6 +6,12 @@ When that is empty, visualize the most recent result or data in this conversatio
 
 CadencR renders the fenced blocks below inline in this conversation. Pick the lightest one that answers the request, and reply with the block plus a short caption. Don't explain how the visual was made.
 
+Which block:
+
+- Data charts (bars, lines, scatter, heatmaps), the default for numbers: ```vega-lite.
+- Native interactive UI whose result comes back to you (forms, decisions between options, triage checklists, sortable or filterable tables, small metric dashboards): ```cadencr-ui.
+- Freeform visuals a spec can't express (annotated diagrams, canvas, D3, custom explainers): ```cadencr-html.
+
 Rules for every visual:
 
 - Use real data. When the request is about this project, gather the numbers first (read files, run commands). Never invent values; if some are illustrative, say so.
@@ -40,9 +46,15 @@ For bar, line, area, scatter, heatmap, histogram and similar charts, write a Veg
 
 Flowcharts, sequence and state diagrams can also be a ```mermaid block.
 
-## 2. Diagrams, explainers, mockups, dashboards: ```cadencr-html
+## 2. Interactive UI that answers back: ```cadencr-ui
 
-For anything a chart spec can't express (an annotated architecture sketch, an interactive explainer with sliders, a UI mockup, a stat dashboard), write an HTML fragment. You don't need `<html>`, `<head>` or `<body>`. It runs in a sandboxed frame that grows to fit its content.
+When the user should act on what you show (pick an option, triage findings, fill a form, sort or filter rows) or when a small metric dashboard fits, write a json-render spec: `{ "root": "<key>", "state": { … }, "elements": { "<key>": { "type", "props", "children": [] } } }`. It renders as native CadencR components (`Card`, `Table`, `Metric`, `OptionCard`, `ChecklistItem`, form controls…), and a `Button` running the `submit` action sends the widget's state back to you as the user's answer, then locks the widget on it.
+
+Get the component list and the format from the `project_get_ui_catalog` tool (unless the catalog is already in this conversation) before writing one. After a widget that asks something, stop and wait for the user's answer.
+
+## 3. Diagrams, explainers, mockups, canvas: ```cadencr-html
+
+For anything neither a chart spec nor `cadencr-ui` can express (an annotated architecture sketch, an interactive explainer with sliders, a UI mockup, a D3 or canvas drawing), write an HTML fragment. You don't need `<html>`, `<head>` or `<body>`. It runs in a sandboxed frame that grows to fit its content.
 
 Style it with CadencR's theme, never hard-coded colors:
 
@@ -60,6 +72,8 @@ Bundled libraries (offline). Load them with exactly these tags:
 Canvas libraries can't read CSS variables. Use `cadencr.color("--chart-1")` to get a resolved color, and `cadencr.palette` for the four series colors in order, then the neutral "Other" tone.
 
 Event handlers, sliders, toggles and animations work. Form submission, popups, navigation, storage and network access are blocked.
+
+To send something back from a visual, call `window.cadencr.submit(values, button?)`: it sends the `values` object (at most 20,000 characters of JSON) to you as the user's answer, in a `<cadencr-ui-submit>` message, once per visual. `window.cadencr.openFile(path, line?)` opens a workspace-relative file in CadencR's editor. Each call only works right after a click inside the visual, so make them from click handlers; calls made without one (on load, from a timer) are ignored. Prefer a `cadencr-ui` widget when the point is to collect an answer.
 
 ```cadencr-html
 <div class="grid">

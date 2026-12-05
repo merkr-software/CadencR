@@ -15,6 +15,7 @@ use super::super::{send_error, QueryState, SdkHandle, SdkSessions, WsSender};
 use super::prompt_send_entry::report_prompt_result;
 use super::prompt_send_refusal::report_settings_refusal;
 use super::prompt_validation;
+use super::user_shell::user_shell_command;
 use crate::domain::ws_session::runtime::prompt::prompt_followup::{
     handle_followup_prompt, DeliveryWait, FollowupPromptContext,
 };
@@ -45,7 +46,7 @@ pub(in crate::domain::ws_session) async fn prepare_prompt(
     }
     // Reused runtimes bypass MCP attachment. Check before accepting a new
     // provider prompt, including one that would be deferred by compaction.
-    if !payload.text.starts_with('!') {
+    if user_shell_command(&payload).is_none() {
         if let Err(error) = McpSettings::read() {
             report_settings_refusal()
                 .sender(sender)

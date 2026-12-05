@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 mod agent_providers;
 mod archive_session;
+mod ask_ui;
 pub(crate) mod audit;
 mod create_schedule;
 pub(crate) mod gate_answer;
@@ -41,6 +42,10 @@ mod spawn_session;
 mod spawn_thinking;
 
 pub(crate) use scope::is_active_db_state;
+
+/// Where the service answers `project_ask_ui`; the request stays open until
+/// the user answers.
+pub(crate) const ASK_UI_ENDPOINT: &str = "/internal/mcp/project/ask-ui";
 
 /// Trim a borrowed optional string, treating whitespace-only values as absent.
 /// Shared by the spawn submodules (`spawn_session`, `spawn_resolve`, `spawn_persist`).
@@ -137,6 +142,7 @@ pub fn control_router() -> Router<AppState> {
             "/internal/mcp/project/link-sessions",
             post(link_sessions::link_sessions_handler),
         )
+        .route(ASK_UI_ENDPOINT, post(ask_ui::ask_ui_handler))
         .merge(read_audit::routes())
         .merge(settings_routes(SettingsTool::Project))
         .merge(settings_routes(SettingsTool::Workspace))

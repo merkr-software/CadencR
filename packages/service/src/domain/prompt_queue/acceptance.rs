@@ -1,9 +1,15 @@
+use axum::http::StatusCode;
+
 use crate::app_state::AppState;
 use crate::domain::ws_session::protocol::PromptSendPayload;
 use crate::domain::ws_session::runtime::prompt::McpSettings;
 use crate::error::AppError;
 
 use super::{delivery, store};
+
+/// A prompt Cadencr generated (a widget submission) arrived while compaction
+/// holds prompts back; it was not accepted and can be sent again.
+const GENERATED_PROMPT_NOT_QUEUED: &str = "GENERATED_PROMPT_NOT_QUEUED";
 
 pub(super) fn validated(content: &str) -> Result<&str, AppError> {
     let trimmed = content.trim();
@@ -49,15 +55,10 @@ pub(crate) async fn defer_if_required(
         return Ok(false);
     }
     McpSettings::read()?;
-    if !payload.attachments.is_empty() || !payload.images.is_empty() {
-        return Err(AppError::BadRequest(
-            "Compaction is in progress. Keep attachments in the composer until it finishes.".into(),
-        ));
-    }
     if store::enqueue_deferred(
         &state.write_pool,
         session_id,
-        validated(&payload.text)?,
+        deferrable_text(payload)?,
         message_uuid,
     )
     .await?
@@ -65,6 +66,26 @@ pub(crate) async fn defer_if_required(
         accepted(state, session_id).await;
     }
     Ok(true)
+}
+
+/// The text a prompt held back by compaction is queued with, or why it can't
+/// wait in the queue and must be sent again later.
+fn deferrable_text(payload: &PromptSendPayload) -> Result<&str, AppError> {
+    // The queue shows its prompts above the composer, editable, and delivers
+    // them as the person's own: a widget submission would lose its origin.
+    if payload.source.is_some() {
+        return Err(AppError::coded(
+            StatusCode::CONFLICT,
+            GENERATED_PROMPT_NOT_QUEUED,
+            "Compaction is in progress. Submit again once it finishes.",
+        ));
+    }
+    if !payload.attachments.is_empty() || !payload.images.is_empty() {
+        return Err(AppError::BadRequest(
+            "Compaction is in progress. Keep attachments in the composer until it finishes.".into(),
+        ));
+    }
+    validated(&payload.text)
 }
 
 pub(crate) async fn already_deferred(
@@ -111,5 +132,37 @@ async fn accepted(state: &AppState, session_id: i64) {
     // the queue row; rejecting acceptance would also restore the composer.
     if let Err(error) = delivery::drain_next_if_idle(state, session_id).await {
         tracing::warn!(session_id, %error, "queued prompt could not be delivered right away");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn payload(extra: serde_json::Value) -> PromptSendPayload {
+        let mut payload = serde_json::json!({ "session_id": "1", "text": " Next step " });
+        payload
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(payload).unwrap()
+    }
+
+    #[test]
+    fn a_typed_prompt_waits_for_compaction_but_a_widget_submission_does_not() {
+        assert_eq!(
+            deferrable_text(&payload(serde_json::json!({}))).unwrap(),
+            "Next step"
+        );
+        let refused = deferrable_text(&payload(serde_json::json!({ "source": "ui_submission" })))
+            .unwrap_err();
+        assert_eq!(refused.code(), GENERATED_PROMPT_NOT_QUEUED);
+        let with_image = payload(serde_json::json!({
+            "images": [{ "base64": "AAAA", "mimeType": "image/png" }],
+        }));
+        assert_eq!(
+            deferrable_text(&with_image).unwrap_err().code(),
+            "BAD_REQUEST"
+        );
     }
 }

@@ -70,6 +70,21 @@ pub struct PromptSendPayload {
     pub message_uuid: Option<String>,
     #[serde(default)]
     pub track_prompt_receipt: bool,
+    /// What produced the prompt when the person did not type it; absent for
+    /// a prompt written in the composer. The provider receives the text alike.
+    #[serde(default)]
+    pub source: Option<PromptSource>,
+}
+
+/// What produced a prompt the person did not type. The service records such
+/// a prompt as Cadencr-generated (`agent_message_origins`): the transcript
+/// and the prompt history leave it out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PromptSource {
+    /// The state of an interactive `cadencr-ui` widget whose submit button
+    /// the user pressed.
+    UiSubmission,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -168,4 +183,37 @@ pub struct FastModeSetPayload {
 pub struct ProfileSetPayload {
     pub session_id: String,
     pub profile: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn prompt(extra: serde_json::Value) -> Result<PromptSendPayload, serde_json::Error> {
+        let mut payload = serde_json::json!({ "session_id": "s1", "text": "hi" });
+        payload
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(payload)
+    }
+
+    #[test]
+    fn prompt_source_is_optional_and_closed() {
+        let submitted = prompt(serde_json::json!({ "source": "ui_submission" })).unwrap();
+        assert_eq!(submitted.source, Some(PromptSource::UiSubmission));
+        assert_eq!(prompt(serde_json::json!({})).unwrap().source, None);
+        assert_eq!(
+            prompt(serde_json::json!({ "source": null }))
+                .unwrap()
+                .source,
+            None
+        );
+        let unknown = prompt(serde_json::json!({ "source": "composer" })).unwrap_err();
+        assert!(unknown.to_string().contains("unknown variant"), "{unknown}");
+        assert_eq!(
+            serde_json::to_value(PromptSource::UiSubmission).unwrap(),
+            "ui_submission"
+        );
+    }
 }

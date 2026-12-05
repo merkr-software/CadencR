@@ -288,7 +288,7 @@ mod tests {
         let receipts = [Uuid::new_v4(), Uuid::new_v4()];
         for (text, id) in ["P2", "P3"].into_iter().zip(receipts) {
             persistence
-                .persist_user_message_with_delivery(text, id, Some("pending_agent"))
+                .persist_user_message_with_delivery(text, id, Some("pending_agent"), None)
                 .await
                 .unwrap();
         }

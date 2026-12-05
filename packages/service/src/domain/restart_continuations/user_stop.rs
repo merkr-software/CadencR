@@ -225,7 +225,7 @@ mod tests {
         let persistence = WsSessionPersistence::with_session_id(pool.clone(), feature_id, Some(id));
 
         persistence
-            .persist_prompt_user_message("New turn", uuid::Uuid::new_v4(), None)
+            .persist_prompt_user_message("New turn", uuid::Uuid::new_v4(), None, None)
             .await
             .unwrap();
         mark_running_after_stop(&pool, id, TurnHandoff::Prompt)

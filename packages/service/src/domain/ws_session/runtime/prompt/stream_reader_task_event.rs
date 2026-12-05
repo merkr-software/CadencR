@@ -412,6 +412,7 @@ mod tests {
                 "Still preparing to send",
                 message_uuid,
                 Some("pending_agent"),
+                None,
             )
             .await
             .unwrap();
