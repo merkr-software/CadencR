@@ -187,4 +187,17 @@ describe("composeNotchSnapshot", () => {
     expect(agent?.title?.endsWith("…")).toBe(true);
     expect(agent?.projectName).toHaveLength(200);
   });
+
+  it("moves the clamp cut back when it would split an emoji", () => {
+    const snapshot = composeNotchSnapshot(
+      input({
+        live: new Map([[1, running]]),
+        digest: [digest(1, { feature_title: `${"a".repeat(198)}😀tail` })],
+      }),
+    );
+    expect(() => notchSnapshotSchema.parse(snapshot)).not.toThrow();
+    const title = snapshot.agents[0]?.title ?? "";
+    expect(title).toBe(`${"a".repeat(198)}…`);
+    expect(title).toHaveLength(199);
+  });
 });

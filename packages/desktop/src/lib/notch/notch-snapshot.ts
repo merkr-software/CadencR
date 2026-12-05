@@ -126,10 +126,18 @@ function parseIsoMs(iso: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
 /** The wire schema caps display strings, the database does not; keep one char for the ellipsis. */
 function clampDisplayText(value: string, maxChars: number): string {
   const trimmed = value.trim();
-  return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars - 1)}…` : trimmed;
+  if (trimmed.length <= maxChars) return trimmed;
+  // Never split a surrogate pair: half of an emoji would reach the island as broken text.
+  let cut = maxChars - 1;
+  if (cut > 0 && isLowSurrogate(trimmed.charCodeAt(cut))) cut -= 1;
+  return `${trimmed.slice(0, cut)}…`;
 }
 
 function toAgent(input: NotchComposeInput, entry: AgentActivityDigestEntry): NotchAgent {
