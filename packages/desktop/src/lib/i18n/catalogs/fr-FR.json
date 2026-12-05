@@ -2018,7 +2018,10 @@
           "loadingHtml": "Chargement du visuel…",
           "visual": "Visuel",
           "writingChart": "Écriture du graphique…",
-          "writingHtml": "Écriture du visuel…"
+          "writingHtml": "Écriture du visuel…",
+          "interactiveUi": "Interface interactive",
+          "writingInteractiveUi": "Écriture de l’interface interactive…",
+          "loadingInteractiveUi": "Chargement de l’interface interactive…"
         },
         "visualChrome": {
           "copySource": "Copier la source",
@@ -2083,6 +2086,46 @@
         },
         "messageActionsMenu": {
           "messageActions": "Actions du message"
+        },
+        "generativeUi": {
+          "issues_many": "{{count}} parties de cette interface ont été ignorées, dont : {{first}}",
+          "issues_one": "Une partie de cette interface a été ignorée : {{first}}",
+          "issues_other": "{{count}} parties de cette interface ont été ignorées, dont : {{first}}",
+          "sending": "Envoi…",
+          "sentAt": "Envoyé à l’agent à {{time}}",
+          "sent": "Envoyé à l’agent",
+          "submitFailed": "Non envoyé : {{error}}",
+          "notDelivered": "L’agent n’a pas reçu ces réponses. Renvoyez-les.",
+          "notConfirmed": "CadencR n’a pas confirmé ces réponses. Renvoyez-les.",
+          "alreadySent": "Ces réponses ont déjà été envoyées à l’agent.",
+          "terminalTitle": "Exécuter cette commande ?",
+          "terminalDescription": "L’interface interactive de l’agent veut envoyer cette commande au terminal. Elle s’exécute avec vos permissions : lisez-la avant de la lancer.",
+          "terminalPaste": "Coller seulement",
+          "terminalRun": "Exécuter dans le terminal",
+          "askRegion": "Question de l’agent",
+          "askDefaultTitle": "L’agent attend votre réponse",
+          "askDismiss": "Ignorer",
+          "askLoadFailed": "Impossible de charger la question de l’agent : {{error}}",
+          "renderFailed": "L’interface interactive n’a pas pu s’afficher : {{error}}",
+          "filterRows": "Filtrer les lignes",
+          "noRows": "Aucune ligne",
+          "decisionFix": "Corriger",
+          "decisionSkip": "Ignorer",
+          "decisionExplain": "Expliquer",
+          "severityInfo": "Info",
+          "severityLow": "Faible",
+          "severityMedium": "Moyenne",
+          "severityHigh": "Élevée",
+          "severityCritical": "Critique",
+          "notePlaceholder": "Ajouter une note (facultatif)",
+          "note": "Note",
+          "recommended": "Recommandé",
+          "invalidElement": "{{name}} n’a pas pu être affiché : {{detail}}",
+          "unavailable": "Disponible uniquement dans une conversation.",
+          "invalidAction": "L’interface interactive a demandé une action qu’elle n’a pas le droit d’exécuter.",
+          "stateTooLarge": "La réponse est trop volumineuse pour être envoyée.",
+          "fileRefused": "Impossible d’ouvrir {{path}} : {{reason}}",
+          "copied": "Copié dans le presse-papiers"
         }
       },
       "subagent-presentation": {
@@ -2149,6 +2192,7 @@
       "webSocketSessionAgentTab": {
         "agentTab": "Agent",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "Les pièces jointes restent dans la zone de saisie jusqu’à la fin de la compression du contexte.",
+        "submitAgainAfterCompaction": "Compression du contexte en cours. Renvoyez une fois qu’elle sera terminée.",
         "messageNotSent": "Message non envoyé"
       },
       "webSocketSessionControls": {

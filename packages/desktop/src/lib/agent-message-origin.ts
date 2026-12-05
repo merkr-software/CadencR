@@ -47,16 +47,32 @@ export function isServiceStopMarker(block: AgentBlockData): boolean {
 /** `agent_message_origins.note` of the prompt Cadencr sends after a restart. */
 const RESTART_CONTINUATION_NOTE = "restart_continuation";
 
+/** A user message Cadencr itself wrote, marked with `note`. */
+function isSystemGeneratedMessage(block: AgentBlockData, note: string): boolean {
+  return (
+    block.type === "user_message" &&
+    block.origin?.originKind === "system_generated" &&
+    block.origin.note === note
+  );
+}
+
 /**
  * Cadencr's own "continue" prompt, sent when a restart (an app update, a
  * rebuild, a crash) cut the conversation's turn off — not the person's words.
  */
 export function isRestartContinuationMessage(block: AgentBlockData): boolean {
-  return (
-    block.type === "user_message" &&
-    block.origin?.originKind === "system_generated" &&
-    block.origin.note === RESTART_CONTINUATION_NOTE
-  );
+  return isSystemGeneratedMessage(block, RESTART_CONTINUATION_NOTE);
+}
+
+/** `agent_message_origins.note` of a `cadencr-ui` widget's answer (`prompt.send` `source`). */
+const UI_SUBMISSION_NOTE = "ui_submission";
+
+/**
+ * The state a `cadencr-ui` widget sent when the user pressed its submit
+ * button: the agent reads it, the transcript shows the locked widget instead.
+ */
+export function isUiSubmissionMessage(block: AgentBlockData): boolean {
+  return isSystemGeneratedMessage(block, UI_SUBMISSION_NOTE);
 }
 
 /** Translate the generated interruption while preserving the canonical transcript. */

@@ -18,6 +18,7 @@ const VisualSource = lazyChunk(() =>
 );
 const VegaLiteChart = lazy(() => import("@/components/visuals/VegaLiteChart"));
 const HtmlVisual = lazy(() => import("@/components/visuals/HtmlVisual"));
+const GenerativeUiFence = lazy(() => import("@/components/generative-ui/GenerativeUiFence"));
 
 function visualMeta(t: UiTranslator, kind: FullscreenVisual["kind"]) {
   const meta = {
@@ -31,13 +32,18 @@ function visualMeta(t: UiTranslator, kind: FullscreenVisual["kind"]) {
       sourceLanguage: "html",
       loading: t("conversation.stream.visual.loadingHtml", "Loading visual…"),
     },
+    "cadencr-ui": {
+      label: t("conversation.stream.visual.interactiveUi", "Interactive UI"),
+      sourceLanguage: "json",
+      loading: t("conversation.stream.visual.loadingInteractiveUi", "Loading interactive UI…"),
+    },
   } as const;
   return meta[kind];
 }
 
 /**
- * The app's single full-screen visualization view (`vega-lite` chart or
- * `cadencr-html` visual), mounted once beside `MermaidFullscreenHost` and
+ * The app's single full-screen visualization view (`vega-lite` chart,
+ * `cadencr-html` visual or `cadencr-ui` widget), mounted once beside `MermaidFullscreenHost` and
  * `ImageLightboxHost`.
  */
 export function VisualFullscreenHost(): ReactElement {
@@ -131,8 +137,17 @@ function VisualFullscreenContent({
         <Suspense fallback={<VisualLoading label={loading} />}>
           {visual.kind === "vega-lite" ? (
             <VegaLiteChart code={visual.code} variant="fullscreen" />
+          ) : visual.kind === "cadencr-ui" ? (
+            <div className="mx-auto w-full max-w-4xl overflow-y-auto">
+              <GenerativeUiFence code={visual.code} variant="fullscreen" actions={visual.actions} />
+            </div>
           ) : (
-            <HtmlVisual code={visual.code} variant="fullscreen" onEscape={onClose} />
+            <HtmlVisual
+              code={visual.code}
+              variant="fullscreen"
+              onEscape={onClose}
+              actions={visual.actions}
+            />
           )}
         </Suspense>
       </div>

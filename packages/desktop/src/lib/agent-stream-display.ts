@@ -8,6 +8,7 @@ import {
 import { collapseTurnsToSummary, isCountableTool } from "@/lib/agent-stream-summary";
 import {
   isRestartContinuationMessage,
+  isUiSubmissionMessage,
   isRestartInterruptionMarker,
 } from "@/lib/agent-message-origin";
 import { isAgentCardCarrier } from "@/lib/spawned-session";
@@ -156,6 +157,8 @@ function groupDisplayItems(blocks: AgentBlockData[], options: GroupOptions): Dis
 }
 
 function isHiddenByRenderer(block: AgentBlockData): boolean {
+  // A widget's answer shows as the widget it locked, not as a message.
+  if (isUiSubmissionMessage(block)) return true;
   if (shouldGateFullContent(block)) return false;
   if (block.type === "thinking") return !block.content.trim();
   // A todo update draws nothing (the composer's todos instrument shows it); as

@@ -2038,7 +2038,10 @@
           "loadingHtml": "Loading visual…",
           "visual": "Visual",
           "writingChart": "Writing chart…",
-          "writingHtml": "Writing visual…"
+          "writingHtml": "Writing visual…",
+          "interactiveUi": "Interactive UI",
+          "writingInteractiveUi": "Writing interactive UI…",
+          "loadingInteractiveUi": "Loading interactive UI…"
         },
         "visualChrome": {
           "copySource": "Copy source",
@@ -2103,6 +2106,45 @@
         },
         "messageActionsMenu": {
           "messageActions": "Message actions"
+        },
+        "generativeUi": {
+          "issues_one": "Part of this UI was ignored: {{first}}",
+          "issues_other": "{{count}} parts of this UI were ignored, first: {{first}}",
+          "sending": "Sending…",
+          "sentAt": "Sent to the agent at {{time}}",
+          "sent": "Sent to the agent",
+          "submitFailed": "Not sent: {{error}}",
+          "notDelivered": "The agent did not receive these answers. Send them again.",
+          "notConfirmed": "CadencR did not confirm these answers. Send them again.",
+          "alreadySent": "These answers were already sent to the agent.",
+          "terminalTitle": "Run this command?",
+          "terminalDescription": "The agent's interactive UI wants to send this command to the terminal. It runs with your permissions: read it before running it.",
+          "terminalPaste": "Paste only",
+          "terminalRun": "Run in terminal",
+          "askRegion": "Question from the agent",
+          "askDefaultTitle": "The agent is waiting for your answer",
+          "askDismiss": "Dismiss",
+          "askLoadFailed": "Could not load the agent's question: {{error}}",
+          "renderFailed": "The interactive UI failed to render: {{error}}",
+          "filterRows": "Filter rows",
+          "noRows": "No rows",
+          "decisionFix": "Fix",
+          "decisionSkip": "Skip",
+          "decisionExplain": "Explain",
+          "severityInfo": "Info",
+          "severityLow": "Low",
+          "severityMedium": "Medium",
+          "severityHigh": "High",
+          "severityCritical": "Critical",
+          "notePlaceholder": "Add a note (optional)",
+          "note": "Note",
+          "recommended": "Recommended",
+          "invalidElement": "{{name}} could not be shown: {{detail}}",
+          "unavailable": "This works only inside a conversation.",
+          "invalidAction": "The interactive UI asked for an action it is not allowed to run.",
+          "stateTooLarge": "The answer is too large to send.",
+          "fileRefused": "Cannot open {{path}}: {{reason}}",
+          "copied": "Copied to clipboard"
         }
       },
       "subagent-presentation": {
@@ -2168,6 +2210,7 @@
       "webSocketSessionAgentTab": {
         "agentTab": "Agent",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "Keep attachments in the composer until compaction finishes.",
+        "submitAgainAfterCompaction": "Compaction is in progress. Submit again once it finishes.",
         "messageNotSent": "Message not sent"
       },
       "webSocketSessionControls": {

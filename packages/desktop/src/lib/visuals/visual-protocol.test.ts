@@ -22,6 +22,13 @@ describe("parseVisualFrameMessage", () => {
     expect(parseVisualFrameMessage({ type: "cadencr-visual:escape" })).toEqual({
       type: "cadencr-visual:escape",
     });
+    expect(
+      parseVisualFrameMessage({
+        type: "cadencr-visual:action",
+        name: "submit",
+        params: { values: { go: true } },
+      }),
+    ).toEqual({ type: "cadencr-visual:action", name: "submit", params: { values: { go: true } } });
   });
 
   it("rejects anything else posted to the window", () => {
@@ -32,6 +39,7 @@ describe("parseVisualFrameMessage", () => {
       { type: "cadencr-visual:size", height: Number.POSITIVE_INFINITY },
       { type: "cadencr-visual:render", html: "<p>" },
       { type: "cadencr-visual:error", message: "x".repeat(5000) },
+      { type: "cadencr-visual:action", name: "sendToTerminal", params: { command: "ls" } },
     ]) {
       expect(parseVisualFrameMessage(data)).toBeNull();
     }

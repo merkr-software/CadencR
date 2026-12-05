@@ -22,6 +22,11 @@ interface UseFeaturePendingGateOptions {
 
 interface UseFeaturePendingGateResult {
   gate: FeaturePendingGateResponse | undefined;
+  /**
+   * The session waits on a request no gate answers: the agent asked through
+   * an interactive UI (`project_ask_ui`), answered in the conversation only.
+   */
+  conversationOnly: boolean;
   isLoading: boolean;
   isError: boolean;
   errorMessage: string | null;
@@ -98,9 +103,11 @@ export function useFeaturePendingGate({
   const gate =
     data && (liveRequestId == null || data.request_id === liveRequestId) ? data : undefined;
 
+  const conversationOnly = liveRequestId != null && query.data === null;
   const live = useMemo(
     () => ({
       gate,
+      conversationOnly,
       isLoading: query.isLoading,
       isError: query.isError && gate == null,
       errorMessage:
@@ -113,7 +120,7 @@ export function useFeaturePendingGate({
       isSubmitting,
       respond,
     }),
-    [gate, isSubmitting, query.error, query.isError, query.isLoading, respond, t],
+    [conversationOnly, gate, isSubmitting, query.error, query.isError, query.isLoading, respond, t],
   );
   const sampled = useMemo(() => sample && sampleGate(sample, featureId), [sample, featureId]);
   return sampled ?? live;
@@ -141,6 +148,7 @@ async function fetchOpenGate(
 function sampleGate(sample: SidebarSampleData, featureId: number): UseFeaturePendingGateResult {
   return {
     gate: sample.gates.get(featureId),
+    conversationOnly: false,
     isLoading: false,
     isError: false,
     errorMessage: null,

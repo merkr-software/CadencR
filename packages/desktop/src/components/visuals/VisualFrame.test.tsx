@@ -49,6 +49,64 @@ function postFrom(source: unknown, data: unknown) {
 }
 
 describe("VisualFrame", () => {
+  it("drops a visual's action when the user never comes into it", () => {
+    vi.useFakeTimers();
+    try {
+      const onAction = vi.fn();
+      render(<VisualFrame html="<p>hello</p>" theme={THEME} onAction={onAction} />);
+      const frame = stubFrameWindow();
+      postFrom(frame, {
+        type: "cadencr-visual:action",
+        name: "submit",
+        params: { values: { x: 1 } },
+      });
+      act(() => vi.advanceTimersByTime(1100));
+      act(() => screen.getByTitle("Agent visual").focus());
+      act(() => vi.advanceTimersByTime(100));
+      expect(onAction).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands over an action once the click that sent it focuses the frame", async () => {
+    const onAction = vi.fn();
+    render(<VisualFrame html="<p>hello</p>" theme={THEME} onAction={onAction} />);
+    const frame = stubFrameWindow();
+    const action = {
+      type: "cadencr-visual:action",
+      name: "submit",
+      params: { values: { a: "hi" } },
+    };
+    // The frame's message can arrive before the parent sees the focus move.
+    postFrom(frame, action);
+    act(() => screen.getByTitle("Agent visual").focus());
+    await waitFor(() => expect(onAction).toHaveBeenCalledWith(action));
+    postFrom(frame, { ...action, name: "sendToTerminal" });
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("needs a new click for each action: delivering one takes the focus back", async () => {
+    vi.useFakeTimers();
+    try {
+      const onAction = vi.fn();
+      render(<VisualFrame html="<p>hello</p>" theme={THEME} onAction={onAction} />);
+      const frame = stubFrameWindow();
+      const element = screen.getByTitle("Agent visual");
+      const action = { type: "cadencr-visual:action", name: "openFile", params: { path: "a.ts" } };
+      act(() => element.focus());
+      postFrom(frame, action);
+      expect(onAction).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).not.toBe(element);
+      // A timer inside the visual firing later, with no click: dropped.
+      postFrom(frame, action);
+      act(() => vi.advanceTimersByTime(1100));
+      expect(onAction).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("answers the shell's ready with the assembled document", async () => {
     render(<VisualFrame html="<p>hello</p>" theme={THEME} />);
     const frame = stubFrameWindow();

@@ -9,7 +9,7 @@ import { isNewConversation } from "@/components/agent-session/AgentSessionHistor
 import { resolveWorktreeChoice } from "@/lib/worktree-mode";
 import { toastError } from "@/lib/api-errors";
 import { checkoutSelectedBranch, saveWorktreeChoice } from "@/components/worktree-send-helpers";
-import type { FirstPromptBranchSetup } from "@/lib/ws-envelope";
+import type { FirstPromptBranchSetup, PromptDispatchOptions } from "@/lib/ws-envelope";
 import type { FeatureTabDef } from "@/components/feature-layout/types";
 import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
@@ -246,6 +246,7 @@ function useAgentSendHandler(args: {
   text: string,
   attachments?: PromptAttachmentPayload[],
   claudeProfile?: string,
+  options?: Pick<PromptDispatchOptions, "source" | "messageUuid">,
 ) => Promise<void> {
   const { t } = useUiTranslation();
   const { featureId, projectId } = args;
@@ -256,7 +257,7 @@ function useAgentSendHandler(args: {
   // and so the composer's context, on every stream delta.
   const latest = useLatestRef(args);
   return useCallback(
-    async (text, attachments, claudeProfile) => {
+    async (text, attachments, claudeProfile, options) => {
       const { data, controls } = latest.current;
       if (text.trim() === "/clear") {
         controls.ws.clearSession();
@@ -314,16 +315,30 @@ function useAgentSendHandler(args: {
             ),
           );
         }
+        // The service would refuse it: only typed prompts wait out a compaction.
+        if (controls.ws.isCompacting && options?.source) {
+          throw new Error(
+            translateUi(
+              "conversation.webSocketSessionAgentTab.submitAgainAfterCompaction",
+              "Compaction is in progress. Submit again once it finishes.",
+            ),
+          );
+        }
         await controls.ws.deliverPrompt(text, {
           attachments,
           branchSetup,
           claudeProfile: claudeProfile ?? claudeProfileForPrompt(controls),
+          source: options?.source,
+          messageUuid: options?.messageUuid,
         });
       } catch (error) {
-        toastError(
-          error,
-          t("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
-        );
+        // A widget's answer says it under the widget instead.
+        if (!options?.source) {
+          toastError(
+            error,
+            t("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
+          );
+        }
         throw error;
       }
     },

@@ -146,7 +146,7 @@ export function parseCanonicalUserMessagePayload(payload: unknown): {
   text: string;
   createdAt: string;
   origin?: AgentMessageOrigin;
-  promptDeliveryState?: "pending_agent";
+  promptDeliveryState?: "pending_agent" | "delivery_failed";
 } | null {
   const record = asRecord(payload);
   if (!record) return null;
@@ -166,7 +166,11 @@ export function parseCanonicalUserMessagePayload(payload: unknown): {
   }
   const origin = parseMessageOrigin(record.origin);
   const deliveryState = optionalString(record, "prompt_delivery_state");
-  const promptDeliveryState = deliveryState === "pending_agent" ? deliveryState : undefined;
+  // A prompt refused before dispatch (it waits for a manual retry) echoes as failed.
+  const promptDeliveryState =
+    deliveryState === "pending_agent" || deliveryState === "delivery_failed"
+      ? deliveryState
+      : undefined;
   return {
     messageId,
     messageUuid,

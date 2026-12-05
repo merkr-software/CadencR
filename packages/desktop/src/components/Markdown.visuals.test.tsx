@@ -10,10 +10,19 @@ vi.mock("@/components/visuals/VegaLiteChart", () => ({
 vi.mock("@/components/visuals/HtmlVisual", () => ({
   default: ({ code }: { code: string }) => <div data-testid="html-visual">{code}</div>,
 }));
+vi.mock("@/components/generative-ui/GenerativeUiFence", () => ({
+  default: ({ code, streaming }: { code: string; streaming?: boolean }) => (
+    <div data-testid="cadencr-ui" data-streaming={streaming ? "true" : "false"}>
+      {code}
+    </div>
+  ),
+}));
 
 const CHART = '```vega-lite\n{"mark": "bar"}\n```';
 const HTML = '```cadencr-html\n<div class="card">Hi</div>\n```';
 const HTML_EXAMPLE = '```html\n<div class="card">Hi</div>\n```';
+const UI =
+  '```cadencr-ui\n{"root":"t","elements":{"t":{"type":"Text","props":{"text":"Hi"}}}}\n```';
 
 describe("Markdown visual fences", () => {
   beforeEach(() => cache.clear());
@@ -55,5 +64,19 @@ describe("Markdown visual fences", () => {
     render(<Markdown content={HTML_EXAMPLE} cacheKey="example" />);
     expect(screen.queryByTestId("html-visual")).not.toBeInTheDocument();
     expect(screen.getByText("html")).toBeInTheDocument();
+  });
+
+  it("renders a settled cadencr-ui fence as an interactive widget", async () => {
+    render(<Markdown content={UI} cacheKey="ui" />);
+    const widget = await screen.findByTestId("cadencr-ui");
+    expect(widget).toHaveAttribute("data-streaming", "false");
+    expect(widget).toHaveTextContent('"type":"Text"');
+  });
+
+  it("draws a cadencr-ui fence progressively while the reply streams", async () => {
+    render(<Markdown content={'```cadencr-ui\n{"root":"t","elements":{'} isStreaming />);
+    const widget = await screen.findByTestId("cadencr-ui");
+    expect(widget).toHaveAttribute("data-streaming", "true");
+    expect(screen.queryByText("Writing interactive UI…")).not.toBeInTheDocument();
   });
 });

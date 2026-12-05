@@ -72,7 +72,11 @@ describe("assembleVisualDocument", () => {
     const doc = assemble("<!DOCTYPE html><p>hello</p>");
     expect(doc.match(/<!doctype/gi)).toHaveLength(1);
     expect(doc.indexOf("cadencr-visual:size")).toBeLessThan(doc.indexOf("<p>hello</p>"));
-    expect(doc).toContain("window.cadencr = { color: color, palette: palette.slice() }");
+    expect(doc).toContain("window.cadencr = {");
+    expect(doc).toContain("palette: palette.slice(),");
+    expect(doc).toContain('act("submit", params);');
+    expect(doc).toContain('act("openFile", params);');
+    expect(doc).toContain("cadencr-visual:action");
     expect(doc).toContain('var palette = ["#2db47d"]');
   });
 });

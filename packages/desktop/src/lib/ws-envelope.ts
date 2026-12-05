@@ -4,6 +4,7 @@ import type {
   CommandsGetPayload,
   GateCloseReason,
   PermissionRespondPayload,
+  PromptSource,
   RuntimeConfigOverrides,
 } from "@/api/generated";
 export type { GateCloseReason } from "@/api/generated";
@@ -78,6 +79,8 @@ export interface PromptDispatchOptions {
   claudeProfile?: string;
   /** Stable Cadencr identity generated before dispatch and preserved on retries. */
   messageUuid?: string;
+  /** A prompt the person did not type (a widget's answer); the transcript hides it. */
+  source?: PromptSource;
 }
 
 export interface PromptSendOptions extends PromptDispatchOptions {
@@ -106,6 +109,7 @@ export function createPromptSend(
     message_uuid: messageUuid,
     ...(options.trackPromptReceipt ? { track_prompt_receipt: true } : {}),
     ...(options.claudeProfile ? { profile: options.claudeProfile } : {}),
+    ...(options.source ? { source: options.source } : {}),
   });
 }
 

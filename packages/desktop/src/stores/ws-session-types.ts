@@ -27,7 +27,7 @@ import { defaultEditModeFor } from "../lib/provider-modes";
 import type { PermissionMode } from "../types/permission-mode";
 import type { AccessMode } from "@/types/access-mode";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
-import type { RuntimeSessionConfigSnapshot } from "@/api/generated";
+import type { PromptSource, RuntimeSessionConfigSnapshot } from "@/api/generated";
 import type { PersistenceStatus } from "./ws-persistence-status";
 
 export type { PermissionMode };
@@ -101,6 +101,7 @@ export interface QueuedPrompt {
   attachments?: PromptAttachmentPayload[];
   branchSetup?: FirstPromptBranchSetup;
   claudeProfile?: string;
+  source?: PromptSource;
 }
 
 export interface McpServerStatus {

@@ -181,7 +181,10 @@ export function actionView(
 export function useWaitingActionView(featureId: number): NextActionView {
   const { t } = useUiTranslation();
   const { kind: liveKind } = useFeatureStatus(featureId);
-  const { gate, errorMessage } = useFeaturePendingGate({ featureId, enabled: true });
+  const { gate, conversationOnly, errorMessage } = useFeaturePendingGate({
+    featureId,
+    enabled: true,
+  });
   const gateKind = gate ? effectiveGateKind(gate) : null;
   const verb = WAITING_VERBS[gate || liveKind ? triggerPendingKind(liveKind, gateKind) : "unknown"];
   // A plan is read in the conversation: the line only says it waits.
@@ -195,7 +198,8 @@ export function useWaitingActionView(featureId: number): NextActionView {
       (errorMessage
         ? t("sidebar.nextActionLine.requestDetailsUnavailable", "Request details unavailable")
         : null),
-    quickReply: gateKind !== "plan",
+    // An interactive UI ask has no gate to answer from here.
+    quickReply: gateKind !== "plan" && !conversationOnly,
   };
 }
 

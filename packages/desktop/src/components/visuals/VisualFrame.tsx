@@ -23,6 +23,7 @@ import {
   parseVisualFrameMessage,
   VISUAL_MESSAGE,
   visualFrameSrc,
+  type VisualFrameMessage,
 } from "@/lib/visuals/visual-protocol";
 
 /** Placeholder height before the visual reports its own. */
@@ -74,19 +75,35 @@ interface VisualFrameProps {
   variant?: "inline" | "fullscreen";
   /** Invoked when Escape is pressed while focus is inside the sandboxed frame. */
   onEscape?: () => void;
+  /**
+   * A `window.cadencr.submit` / `openFile` request from the visual. Only
+   * delivered once the frame holds focus, i.e. after the user clicked into
+   * it: a visual cannot act on load.
+   */
+  onAction?: (action: VisualAction) => void;
 }
+
+export type VisualAction = Extract<VisualFrameMessage, { type: typeof VISUAL_MESSAGE.action }>;
 
 /**
  * One HTML visual in the service's sandboxed shell: answers the shell's
  * `ready` with the assembled document, then sizes the frame to the height the
  * visual reports and surfaces its script errors.
  */
-export function VisualFrame({ html, theme, variant = "inline", onEscape }: VisualFrameProps) {
+export function VisualFrame({
+  html,
+  theme,
+  variant = "inline",
+  onEscape,
+  onAction,
+}: VisualFrameProps) {
   const { t, i18n } = useUiTranslation();
   const fullscreen = variant === "fullscreen";
   const frameRef = useRef<HTMLIFrameElement>(null);
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
+  const onActionRef = useRef(onAction);
+  onActionRef.current = onAction;
   const [src] = useState(visualFrameSrc);
   const [height, setHeight] = useState(() =>
     fullscreen ? INITIAL_HEIGHT : (rememberedHeight(html) ?? INITIAL_HEIGHT),
@@ -98,6 +115,7 @@ export function VisualFrame({ html, theme, variant = "inline", onEscape }: Visua
   useVisualFrameLifecycle({
     frameRef,
     onEscapeRef,
+    onActionRef,
     fullscreen,
     html,
     libraries,
@@ -146,9 +164,41 @@ export function VisualFrame({ html, theme, variant = "inline", onEscape }: Visua
   );
 }
 
+/**
+ * How long an action may wait for the user to be inside its frame: the click
+ * that triggers it moves focus into the frame, but the parent can receive
+ * the frame's message before it sees that focus.
+ */
+const ACTION_FOCUS_GRACE_MS = 1000;
+
+/**
+ * Runs `deliver` once the user is inside `frame` (it holds the parent's
+ * focus), now or within `ACTION_FOCUS_GRACE_MS`; drops it otherwise. A visual
+ * acting on load, without a click into it, is never heard. Each delivery
+ * takes the focus back, so the next action needs the user inside again.
+ */
+function whenFrameFocused(
+  frame: HTMLIFrameElement,
+  isCancelled: () => boolean,
+  deliver: () => void,
+): void {
+  const deadline = performance.now() + ACTION_FOCUS_GRACE_MS;
+  const check = (): void => {
+    if (isCancelled()) return;
+    if (document.activeElement === frame) {
+      frame.blur();
+      deliver();
+    } else if (performance.now() < deadline) {
+      window.setTimeout(check, 50);
+    }
+  };
+  check();
+}
+
 interface VisualFrameLifecycleOptions {
   frameRef: RefObject<HTMLIFrameElement | null>;
   onEscapeRef: RefObject<(() => void) | undefined>;
+  onActionRef: RefObject<((action: VisualAction) => void) | undefined>;
   fullscreen: boolean;
   html: string;
   libraries: readonly VisualLibrary[];
@@ -161,6 +211,7 @@ interface VisualFrameLifecycleOptions {
 function useVisualFrameLifecycle({
   frameRef,
   onEscapeRef,
+  onActionRef,
   fullscreen,
   html,
   libraries,
@@ -228,6 +279,12 @@ function useVisualFrameLifecycle({
         }
       } else if (message.type === VISUAL_MESSAGE.escape) {
         onEscapeRef.current?.();
+      } else if (message.type === VISUAL_MESSAGE.action) {
+        whenFrameFocused(
+          frame,
+          () => cancelled,
+          () => onActionRef.current?.(message),
+        );
       } else {
         addError(message.message);
       }
@@ -238,5 +295,16 @@ function useVisualFrameLifecycle({
       window.clearTimeout(timeout);
       window.removeEventListener("message", onMessage);
     };
-  }, [frameRef, onEscapeRef, fullscreen, html, libraries, theme, setErrors, setHeight, setPhase]);
+  }, [
+    frameRef,
+    onEscapeRef,
+    onActionRef,
+    fullscreen,
+    html,
+    libraries,
+    theme,
+    setErrors,
+    setHeight,
+    setPhase,
+  ]);
 }

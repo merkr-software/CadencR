@@ -1910,7 +1910,10 @@
           "loadingHtml": "ビジュアルを読み込み中…",
           "visual": "ビジュアル",
           "writingChart": "グラフを書く...",
-          "writingHtml": "ビジュアルを書く..."
+          "writingHtml": "ビジュアルを書く...",
+          "interactiveUi": "インタラクティブ UI",
+          "writingInteractiveUi": "インタラクティブ UI を作成中…",
+          "loadingInteractiveUi": "インタラクティブ UI を読み込み中…"
         },
         "visualChrome": {
           "copySource": "コピーソース",
@@ -1975,6 +1978,44 @@
         },
         "messageActionsMenu": {
           "messageActions": "メッセージのアクション"
+        },
+        "generativeUi": {
+          "issues_other": "この UI の {{count}} 箇所が無視されました（最初：{{first}}）",
+          "sending": "送信中…",
+          "sentAt": "{{time}} にエージェントへ送信済み",
+          "sent": "エージェントへ送信済み",
+          "submitFailed": "送信できませんでした: {{error}}",
+          "notDelivered": "エージェントはこの回答を受け取っていません。もう一度送信してください。",
+          "notConfirmed": "CadencR がこの回答を確認できませんでした。もう一度送信してください。",
+          "alreadySent": "この回答はすでにエージェントへ送信されています。",
+          "terminalTitle": "このコマンドを実行しますか？",
+          "terminalDescription": "エージェントのインタラクティブ UI がこのコマンドをターミナルに送ろうとしています。あなたの権限で実行されるため、実行前に内容を確認してください。",
+          "terminalPaste": "貼り付けのみ",
+          "terminalRun": "ターミナルで実行",
+          "askRegion": "エージェントからの質問",
+          "askDefaultTitle": "エージェントが回答を待っています",
+          "askDismiss": "閉じる",
+          "askLoadFailed": "エージェントの質問を読み込めませんでした：{{error}}",
+          "renderFailed": "インタラクティブ UI を表示できませんでした：{{error}}",
+          "filterRows": "行を絞り込む",
+          "noRows": "行がありません",
+          "decisionFix": "修正",
+          "decisionSkip": "スキップ",
+          "decisionExplain": "説明",
+          "severityInfo": "情報",
+          "severityLow": "低",
+          "severityMedium": "中",
+          "severityHigh": "高",
+          "severityCritical": "重大",
+          "notePlaceholder": "メモを追加（任意）",
+          "note": "メモ",
+          "recommended": "おすすめ",
+          "invalidElement": "{{name}} を表示できませんでした：{{detail}}",
+          "unavailable": "これは会話の中でのみ使えます。",
+          "invalidAction": "インタラクティブ UI が、実行を許可されていない操作を要求しました。",
+          "stateTooLarge": "回答が大きすぎて送信できません。",
+          "fileRefused": "{{path}} を開けません：{{reason}}",
+          "copied": "クリップボードにコピーしました"
         }
       },
       "subagent-presentation": {
@@ -2039,6 +2080,7 @@
       "webSocketSessionAgentTab": {
         "agentTab": "エージェント",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "コンプレッションが終了するまで、コンポーザに添付ファイルを保持します。",
+        "submitAgainAfterCompaction": "コンパクト化を実行中です。完了してからもう一度送信してください。",
         "messageNotSent": "送信されていないメッセージ"
       },
       "webSocketSessionControls": {

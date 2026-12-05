@@ -82,12 +82,24 @@ export function useAgentSessionModelAndProfile(
   );
 
   const handleSend = useCallback(
-    (message: string, images?: Parameters<AgentSessionProps["onSend"]>[1]) => {
+    (
+      message: string,
+      images?: Parameters<AgentSessionProps["onSend"]>[1],
+      options?: Parameters<AgentSessionProps["onSend"]>[3],
+    ) => {
       scrollToBottom();
       const claudeProfile = sendsProfile ? profile.promptProfile : undefined;
-      return onSend(message, images, claudeProfile);
+      return onSend(message, images, claudeProfile, options);
     },
     [onSend, profile.promptProfile, scrollToBottom, sendsProfile],
+  );
+
+  // A `cadencr-ui` widget's answer: Cadencr-generated, so the transcript
+  // hides it and the widget shows what it sent.
+  const sendUiSubmission = useCallback(
+    (text: string, messageUuid: string) =>
+      Promise.resolve(handleSend(text, undefined, { source: "ui_submission", messageUuid })),
+    [handleSend],
   );
 
   const visibleProviders = useMemo(
@@ -103,6 +115,7 @@ export function useAgentSessionModelAndProfile(
     isClaudeProvider: supportsProfiles || isClaudeProvider,
     profile,
     handleSend,
+    sendUiSubmission,
     visibleProviders,
     isFastModePending,
     handleFastModeChange,

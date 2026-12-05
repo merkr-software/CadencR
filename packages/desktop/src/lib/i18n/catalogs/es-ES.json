@@ -2018,7 +2018,10 @@
           "loadingHtml": "Cargando visual…",
           "visual": "Visualización",
           "writingChart": "Escribir el gráfico…",
-          "writingHtml": "Escribiendo visual…"
+          "writingHtml": "Escribiendo visual…",
+          "interactiveUi": "Interfaz interactiva",
+          "writingInteractiveUi": "Escribiendo la interfaz interactiva…",
+          "loadingInteractiveUi": "Cargando la interfaz interactiva…"
         },
         "visualChrome": {
           "copySource": "Fuente de copia",
@@ -2083,6 +2086,46 @@
         },
         "messageActionsMenu": {
           "messageActions": "Acciones del mensaje"
+        },
+        "generativeUi": {
+          "issues_many": "Se ignoraron {{count}} partes de esta interfaz; la primera: {{first}}",
+          "issues_one": "Se ignoró una parte de esta interfaz: {{first}}",
+          "issues_other": "Se ignoraron {{count}} partes de esta interfaz; la primera: {{first}}",
+          "sending": "Enviando…",
+          "sentAt": "Enviado al agente a las {{time}}",
+          "sent": "Enviado al agente",
+          "submitFailed": "No enviado: {{error}}",
+          "notDelivered": "El agente no recibió estas respuestas. Vuelve a enviarlas.",
+          "notConfirmed": "CadencR no confirmó estas respuestas. Vuelve a enviarlas.",
+          "alreadySent": "Estas respuestas ya se enviaron al agente.",
+          "terminalTitle": "¿Ejecutar este comando?",
+          "terminalDescription": "La interfaz interactiva del agente quiere enviar este comando a la terminal. Se ejecuta con tus permisos: léelo antes de ejecutarlo.",
+          "terminalPaste": "Solo pegar",
+          "terminalRun": "Ejecutar en la terminal",
+          "askRegion": "Pregunta del agente",
+          "askDefaultTitle": "El agente espera tu respuesta",
+          "askDismiss": "Descartar",
+          "askLoadFailed": "No se pudo cargar la pregunta del agente: {{error}}",
+          "renderFailed": "No se pudo mostrar la interfaz interactiva: {{error}}",
+          "filterRows": "Filtrar filas",
+          "noRows": "No hay filas",
+          "decisionFix": "Corregir",
+          "decisionSkip": "Omitir",
+          "decisionExplain": "Explicar",
+          "severityInfo": "Info",
+          "severityLow": "Baja",
+          "severityMedium": "Media",
+          "severityHigh": "Alta",
+          "severityCritical": "Crítica",
+          "notePlaceholder": "Añadir una nota (opcional)",
+          "note": "Nota",
+          "recommended": "Recomendado",
+          "invalidElement": "No se pudo mostrar {{name}}: {{detail}}",
+          "unavailable": "Esto solo funciona dentro de una conversación.",
+          "invalidAction": "La interfaz interactiva pidió una acción que no tiene permitido ejecutar.",
+          "stateTooLarge": "La respuesta es demasiado grande para enviarla.",
+          "fileRefused": "No se puede abrir {{path}}: {{reason}}",
+          "copied": "Copiado al portapapeles"
         }
       },
       "subagent-presentation": {
@@ -2149,6 +2192,7 @@
       "webSocketSessionAgentTab": {
         "agentTab": "Agente",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "Mantenga los apegos en el compositor hasta que termine la compactación.",
+        "submitAgainAfterCompaction": "La compactación está en curso. Vuelve a enviarlo cuando termine.",
         "messageNotSent": "Mensaje no enviado"
       },
       "webSocketSessionControls": {

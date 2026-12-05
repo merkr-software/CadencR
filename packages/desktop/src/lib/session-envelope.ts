@@ -9,7 +9,7 @@ const ATTRIBUTE_PATTERN = /([a-z-]+)="([^"]*)"/g;
 
 export function parseSessionEnvelope(
   content: string,
-  tag: "cadencr-reply" | "cadencr-gate",
+  tag: "cadencr-reply" | "cadencr-gate" | "cadencr-ui-submit",
 ): ParsedSessionEnvelope | null {
   const pattern = new RegExp(`^<${tag}\\s+([^>]+)>\\r?\\n?([\\s\\S]*?)\\r?\\n?</${tag}>\\s*$`);
   const match = pattern.exec(content.trim());
@@ -34,6 +34,15 @@ export function matchesGeneratedSessionOrigin(
   if (origin.sourceFeatureId && origin.sourceFeatureId !== featureId) return false;
   if (origin.sourceProjectId && origin.sourceProjectId !== projectId) return false;
   return true;
+}
+
+export function encodeXmlAttribute(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 }
 
 export function decodeXmlAttribute(value: string | undefined): string | undefined {

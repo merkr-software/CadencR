@@ -10,7 +10,9 @@ import { MAX_VISUAL_ERROR_LENGTH, VISUAL_MESSAGE } from "./visual-protocol";
  * Runs first in the visual's `<head>`: reports the content height (the frame
  * grows to fit) and every script error or blocked resource to the renderer,
  * and exposes `window.cadencr` — `color(name)` resolves a theme variable for
- * canvas libraries, `palette` holds the categorical series colors.
+ * canvas libraries, `palette` holds the categorical series colors, and
+ * `submit(values?, button?)` / `openFile(path, line?)` ask the app to act (the
+ * host decides whether to: see `VISUAL_MESSAGE.action`).
  */
 export function visualBridgeScript(palette: readonly string[]): string {
   return `(function () {
@@ -44,7 +46,22 @@ export function visualBridgeScript(palette: readonly string[]): string {
     if (d[3] === 255) return "rgb(" + d[0] + ", " + d[1] + ", " + d[2] + ")";
     return "rgba(" + d[0] + ", " + d[1] + ", " + d[2] + ", " + (d[3] / 255).toFixed(3) + ")";
   }
-  window.cadencr = { color: color, palette: palette.slice() };
+  function act(name, params) { post({ type: "${VISUAL_MESSAGE.action}", name: name, params: params }); }
+  window.cadencr = {
+    color: color,
+    palette: palette.slice(),
+    submit: function (values, button) {
+      var params = {};
+      if (values !== undefined) params.values = values;
+      if (button !== undefined) params.button = String(button);
+      act("submit", params);
+    },
+    openFile: function (path, line) {
+      var params = { path: String(path) };
+      if (typeof line === "number") params.line = line;
+      act("openFile", params);
+    }
+  };
   var lastHeight = -1;
   function report() {
     var height = Math.ceil(document.documentElement.getBoundingClientRect().height);

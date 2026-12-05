@@ -3,6 +3,7 @@ import { memo, useCallback, useMemo, type RefObject, type ReactElement } from "r
 import { parseThinkingEffort } from "@/shared/thinking-effort";
 import { contextUsageToShow } from "@/types/agent";
 import { AgentPromptBar, type AgentPromptBarHandle } from "../AgentPromptBar";
+import type { AgentPromptBarProps } from "../agent-prompt-bar-types";
 import { ContextUsageBar } from "../ContextUsageBar";
 import type { AgentSessionProps } from "./types";
 import { MetaBar, type MetaBarHandle, type MetaBarSection } from "./MetaBar";
@@ -20,7 +21,7 @@ export interface AgentSessionComposerProps {
   sessionProps: AgentSessionProps;
   promptBarRef: RefObject<AgentPromptBarHandle | null>;
   metaBarRef: RefObject<MetaBarHandle | null>;
-  onSend: AgentSessionProps["onSend"];
+  onSend: AgentPromptBarProps["onSend"];
   onCollapse: () => void;
   onToggleAutoScroll: () => void;
   shouldShowPromptBar: boolean;

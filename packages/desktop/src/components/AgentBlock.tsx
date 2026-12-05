@@ -15,6 +15,7 @@ import {
 import { ToolCallBlock } from "@/components/AgentToolCallBlock";
 import { renderFileChangeBlocks } from "@/components/file-change-block";
 import { UserMessageBlock } from "@/components/UserMessageBlock";
+import { ConversationUiActionsContext } from "@/components/generative-ui/ConversationUiActionsContext";
 import { AgentMessageSender } from "@/components/AgentMessageSender";
 import {
   interruptedToolResultText,
@@ -68,7 +69,36 @@ interface AgentBlockProps {
   contentMode?: "normal" | "preview" | "loaded-full";
 }
 
-export const AgentBlock = memo(function AgentBlock({
+export const AgentBlock = memo(function AgentBlock(props: AgentBlockProps) {
+  return (
+    <WidgetActionScope block={props.block}>
+      <AgentBlockBody {...props} />
+    </WidgetActionScope>
+  );
+});
+
+/**
+ * Only the agent's own reply runs its `cadencr-ui` widgets' actions: a
+ * widget drafted in thinking, pasted in a user bubble, written by a
+ * sub-agent (inside its tool card) or by another session (a reply card)
+ * keeps its local state and answers no one.
+ */
+function WidgetActionScope({
+  block,
+  children,
+}: {
+  block: AgentBlockData;
+  children: ReactNode;
+}): ReactNode {
+  if (block.type === "text" && !block.parentToolUseId) return children;
+  return (
+    <ConversationUiActionsContext.Provider value={null}>
+      {children}
+    </ConversationUiActionsContext.Provider>
+  );
+}
+
+function AgentBlockBody({
   block,
   isStreaming,
   basePath,
@@ -168,7 +198,7 @@ export const AgentBlock = memo(function AgentBlock({
     default:
       return null;
   }
-});
+}
 
 /** Prose past this sits under the preview mask anyway; parsing it only costs. */
 const PROSE_PREVIEW_CHARS = 16 * 1024;

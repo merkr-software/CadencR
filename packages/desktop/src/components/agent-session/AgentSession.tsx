@@ -40,12 +40,13 @@ import { AgentSessionHistoryFailure } from "./AgentSessionHistoryFailure";
 import { AgentSessionStreamNotice } from "./AgentSessionStreamNotice";
 import { AgentSessionFrame } from "./AgentSessionFrame";
 import { AgentSessionStreamContent } from "./AgentSessionStreamContent";
-import { AgentSessionProvider } from "./agent-session-context";
+import { AgentSessionScope } from "./AgentSessionScope";
+import { UiAskGate } from "@/components/generative-ui/UiAskGate";
 import { BranchConfirmDialog } from "./BranchConfirmDialog";
 import { useAgentSessionBranchEffects } from "./useAgentSessionBranchEffects";
 import { useAgentSessionImperativeHandle } from "./useAgentSessionImperativeHandle";
 import { SubagentCards } from "./subagent-cards";
-import { SubagentLinkContext, type SubagentLink } from "./subagent-reveal";
+import type { SubagentLink } from "./subagent-reveal";
 
 function useAgentSessionCollapsible(props: AgentSessionProps, ref: Ref<AgentSessionHandle>) {
   const { status, open: controlledOpen, onToggle, wsSessionId } = props;
@@ -250,6 +251,7 @@ function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHan
     isClaudeProvider,
     profile,
     handleSend,
+    sendUiSubmission,
     visibleProviders,
     isFastModePending,
     handleFastModeChange,
@@ -290,6 +292,7 @@ function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHan
     isClaudeProvider,
     profile,
     handleSend,
+    sendUiSubmission,
     isFastModePending,
     handleFastModeChange,
     showWorktreeChip,
@@ -335,6 +338,7 @@ export const AgentSession = memo(
         )}
         <AgentSessionPersistenceNotice sessionId={props.wsSessionId} />
         <AgentSessionStreamNotice sessionId={props.wsSessionId} />
+        <UiAskGate featureId={props.featureId} />
         <AgentSessionComposer
           sessionProps={props}
           promptBarRef={s.promptBarRef}
@@ -371,38 +375,36 @@ export const AgentSession = memo(
     );
 
     return (
-      <AgentSessionProvider value={s.agentSessionContextValue}>
-        <SubagentLinkContext.Provider value={s.subagentLink}>
-          {props.wsSessionId && <BranchConfirmDialog wsSessionId={props.wsSessionId} />}
-          <AgentSessionFrame
-            containerRef={s.containerRef}
-            headerRef={s.headerRef}
-            collapsible={props.collapsible ?? false}
-            className={props.className}
-            navAgentIndex={props.navAgentIndex}
-            maximized={props.maximized}
-            isOpen={s.isOpen}
-            isIdle={s.isIdle}
-            status={props.status}
-            blocks={props.blocks}
-            streamContent={
-              <AgentImageScope featureId={props.featureId}>{streamContent}</AgentImageScope>
-            }
-            bottomContent={bottomSection}
-            onToggle={s.handleToggle}
-            IconComponent={s.IconComponent}
-            badge={s.badge}
-            displayLabel={s.displayLabel}
-            onMarkDone={props.onMarkDone}
-            resumable={props.resumable}
-            onResume={props.onResume}
-            canDelete={props.canDelete}
-            onDelete={props.onDelete}
-            onToggleMaximize={props.onToggleMaximize}
-            wsSessionId={props.wsSessionId}
-          />
-        </SubagentLinkContext.Provider>
-      </AgentSessionProvider>
+      <AgentSessionScope state={s} blocks={props.blocks}>
+        {props.wsSessionId && <BranchConfirmDialog wsSessionId={props.wsSessionId} />}
+        <AgentSessionFrame
+          containerRef={s.containerRef}
+          headerRef={s.headerRef}
+          collapsible={props.collapsible ?? false}
+          className={props.className}
+          navAgentIndex={props.navAgentIndex}
+          maximized={props.maximized}
+          isOpen={s.isOpen}
+          isIdle={s.isIdle}
+          status={props.status}
+          blocks={props.blocks}
+          streamContent={
+            <AgentImageScope featureId={props.featureId}>{streamContent}</AgentImageScope>
+          }
+          bottomContent={bottomSection}
+          onToggle={s.handleToggle}
+          IconComponent={s.IconComponent}
+          badge={s.badge}
+          displayLabel={s.displayLabel}
+          onMarkDone={props.onMarkDone}
+          resumable={props.resumable}
+          onResume={props.onResume}
+          canDelete={props.canDelete}
+          onDelete={props.onDelete}
+          onToggleMaximize={props.onToggleMaximize}
+          wsSessionId={props.wsSessionId}
+        />
+      </AgentSessionScope>
     );
   }),
   shallowEqualSkipFunctions,

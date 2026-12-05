@@ -31,6 +31,7 @@ import type { RuntimeSelection } from "@/shared/models";
 import type { RuntimeSessionConfigSnapshot, RuntimeSessionConfigValue } from "@/api/generated";
 
 import type { SessionConfigError } from "@/stores/ws-session-types";
+import type { PromptDispatchOptions } from "@/lib/ws-envelope";
 
 export interface SessionConfigControls {
   config: RuntimeSessionConfigSnapshot | null;
@@ -79,6 +80,8 @@ export interface AgentSessionProps {
     message: string,
     attachments?: PromptAttachmentPayload[],
     claudeProfile?: string,
+    /** `source` marks a prompt the person did not type (a widget's answer). */
+    options?: Pick<PromptDispatchOptions, "source" | "messageUuid">,
   ) => void | Promise<void>;
   /** Called when the user clicks the stop button */
   onStop: () => void;

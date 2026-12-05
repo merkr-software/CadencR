@@ -52,6 +52,19 @@ describe("agentStreamDisplay", () => {
     expect(countRenderableDisplayRows([marker, resume])).toBe(1);
   });
 
+  it("hides a widget's answer, which shows as the locked widget instead", () => {
+    const widget = block("widget", "```cadencr-ui\n{}\n```");
+    const answer = block("answer", '<cadencr-ui-submit widget="w">\n{}\n</cadencr-ui-submit>', {
+      type: "user_message",
+      origin: { originKind: "system_generated", note: "ui_submission" },
+    });
+    // The same text typed by the person stays a message.
+    const typed = block("typed", answer.content, { type: "user_message" });
+
+    expect(filterRenderableBlocks([widget, answer, typed])).toEqual([widget, typed]);
+    expect(countRenderableDisplayRows([widget, answer])).toBe(1);
+  });
+
   it("keeps the stopped-background-work marker above the resume", () => {
     const marker = block("marker", "restart_background", { type: "turn_interrupted" });
     const resume = block("resume", "Cadencr restarted after your previous turn ended", {

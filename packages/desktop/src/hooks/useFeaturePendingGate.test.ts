@@ -216,6 +216,21 @@ describe("useFeaturePendingGate", () => {
     expect(getPendingGate).toHaveBeenCalledTimes(2);
   });
 
+  it("says a question no gate backs is answered in the conversation (an interactive UI ask)", async () => {
+    getPendingGate.mockRejectedValue(notFound());
+    useSessionStatusStore.setState({
+      bySession: {
+        1: { status: "question", kind: "question", featureId: 10, seq: 1, requestId: "ask-1" },
+      },
+    });
+    const { result } = renderHook(() => useFeaturePendingGate({ featureId: 10, enabled: true }), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.conversationOnly).toBe(true));
+    expect(result.current.gate).toBeUndefined();
+    expect(result.current.isError).toBe(false);
+  });
+
   it("still reports a failure that is not the service's no-gate answer", async () => {
     getPendingGate.mockRejectedValueOnce(new AxiosError("Network Error", "ERR_NETWORK"));
     useSessionStatusStore.setState({

@@ -9,7 +9,11 @@ import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { act, render, screen, waitFor } from "@/test-utils";
 import { SidebarPendingGatePopover } from "./SidebarPendingGatePopover";
 
-const mocks = vi.hoisted(() => ({ setOption: vi.fn(), mobile: false }));
+const mocks = vi.hoisted(() => ({
+  setOption: vi.fn(),
+  mobile: false,
+  conversationOnly: false,
+}));
 
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => mocks.mobile }));
 vi.mock("@/hooks/useSidebarSettings", () => ({ useSetSidebarOption: () => mocks.setOption }));
@@ -17,7 +21,10 @@ vi.mock("@/hooks/useFeaturePendingGate", () => ({
   useFeaturePendingGate: () => ({
     isLoading: false,
     isSubmitting: false,
-    gate: { request_id: "request-1", kind: "permission", payload: {} },
+    gate: mocks.conversationOnly
+      ? undefined
+      : { request_id: "request-1", kind: "permission", payload: {} },
+    conversationOnly: mocks.conversationOnly,
   }),
 }));
 vi.mock("@/components/sidebar-gate/PendingGateBody", async () => {
@@ -106,6 +113,17 @@ beforeEach(() => {
 });
 
 describe("SidebarPendingGatePopover", () => {
+  it("offers no quick reply when no gate backs the question (an interactive UI ask)", () => {
+    mocks.conversationOnly = true;
+    try {
+      render(row());
+      expect(screen.queryByTestId("gate-body")).not.toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /^Pending/ })).toBeInTheDocument();
+    } finally {
+      mocks.conversationOnly = false;
+    }
+  });
+
   it("opens by itself with a header naming the conversation and its project", async () => {
     render(row());
     expect(await screen.findByText("Fix login")).toBeInTheDocument();

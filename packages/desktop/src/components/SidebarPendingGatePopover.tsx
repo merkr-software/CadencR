@@ -62,7 +62,7 @@ export const SidebarPendingGatePopover = memo(function SidebarPendingGatePopover
   const mode = useSidebarOption("gatePopover");
   const { kind: livePendingKind } = useFeatureStatus(featureId);
   // Shares its query with the request line: a plan is only known once fetched.
-  const { gate } = useFeaturePendingGate({
+  const { gate, conversationOnly } = useFeaturePendingGate({
     featureId,
     enabled: mode !== "off",
   });
@@ -74,7 +74,10 @@ export const SidebarPendingGatePopover = memo(function SidebarPendingGatePopover
   }, [requestId, isPlan]);
   const kind = triggerPendingKind(livePendingKind, gateKind);
 
-  if (isPlan || mode === "off") return <PlainStatusIcon kind={kind} isPlan={isPlan} />;
+  // An interactive UI ask (`project_ask_ui`) is answered in the conversation only.
+  if (isPlan || mode === "off" || conversationOnly) {
+    return <PlainStatusIcon kind={kind} isPlan={isPlan} />;
+  }
   return (
     <QuickReply
       featureId={featureId}

@@ -17,17 +17,21 @@ function once<T>(load: () => Promise<T>): () => Promise<T> {
 
 const loadVegaLiteChart = once(() => import("@/components/visuals/VegaLiteChart"));
 const loadHtmlVisual = once(() => import("@/components/visuals/HtmlVisual"));
+const loadGenerativeUi = once(() => import("@/components/generative-ui/GenerativeUiFence"));
 const MermaidDiagram = lazy(() => import("@/components/MermaidDiagram"));
 const VegaLiteChart = lazy(loadVegaLiteChart);
 const HtmlVisual = lazy(loadHtmlVisual);
+const GenerativeUiFence = lazy(loadGenerativeUi);
 
 /**
  * Fences rendered as visuals once complete (the `/cadencr:visualize` skill
- * documents the last two). While streaming, a diagram shows as code,
+ * documents the last three). While streaming, a diagram shows as code,
  * highlighted as the language it is written in. A chart or visual instead
  * holds its place with a loader (`drafting`) — its source means little to
  * read and the rendered result replaces it — and fetches its renderer
- * meanwhile, so the result can paint as soon as the reply settles.
+ * meanwhile, so the result can paint as soon as the reply settles. An
+ * interactive UI (`progressive`) renders what has arrived while it streams,
+ * read-only until the reply settles.
  */
 // The service drops these same fences from a side question's excerpt
 // (`side_question/excerpt.rs`, `RENDERED_FENCES`): keep both lists in step.
@@ -58,8 +62,21 @@ const RENDERED_FENCES = {
       preload: loadHtmlVisual,
     },
   },
+  "cadencr-ui": {
+    highlight: "json",
+    Component: GenerativeUiFence,
+    loading: (t: UiTranslator) =>
+      t("conversation.stream.visual.loadingInteractiveUi", "Loading interactive UI…"),
+    drafting: {
+      label: (t: UiTranslator) =>
+        t("conversation.stream.visual.writingInteractiveUi", "Writing interactive UI…"),
+      preload: loadGenerativeUi,
+    },
+  },
 } as const;
 type RenderedFence = keyof typeof RENDERED_FENCES;
+/** Fences drawn from their partial source while they stream. */
+const PROGRESSIVE_FENCES: ReadonlySet<RenderedFence> = new Set(["cadencr-ui"]);
 
 function isRenderedFence(language: string): language is RenderedFence {
   return Object.hasOwn(RENDERED_FENCES, language);
@@ -188,6 +205,13 @@ function buildCodeComponent({
       const fence = isRenderedFence(lang) ? lang : null;
       // A settled reply with an unclosed fence was cut off: its code is all there is.
       const drafting = fence && !isSettled ? RENDERED_FENCES[fence].drafting : null;
+      if (drafting && fence && PROGRESSIVE_FENCES.has(fence)) {
+        return (
+          <Suspense fallback={<DraftingVisual label={drafting.label} position={node?.position} />}>
+            <GenerativeUiFence code={extractText(children)} streaming />
+          </Suspense>
+        );
+      }
       if (drafting) {
         void drafting.preload();
         return <DraftingVisual label={drafting.label} position={node?.position} />;

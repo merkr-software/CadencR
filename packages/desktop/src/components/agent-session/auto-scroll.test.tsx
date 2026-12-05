@@ -490,7 +490,7 @@ describe("AgentSession auto-scroll", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Hi there" } });
     await user.click(screen.getByLabelText("Send message"));
 
-    expect(onSend).toHaveBeenCalledWith("Hi there", undefined, "bedrock");
+    expect(onSend).toHaveBeenCalledWith("Hi there", undefined, "bedrock", undefined);
   });
 
   // Embedded Unified Agents cards disable the catalog, so the provider comes
@@ -522,7 +522,7 @@ describe("AgentSession auto-scroll", () => {
       fireEvent.change(screen.getByRole("textbox"), { target: { value: "Hi there" } });
       await user.click(screen.getByLabelText("Send message"));
 
-      expect(onSend).toHaveBeenCalledWith("Hi there", undefined, profile);
+      expect(onSend).toHaveBeenCalledWith("Hi there", undefined, profile, undefined);
     },
   );
 
