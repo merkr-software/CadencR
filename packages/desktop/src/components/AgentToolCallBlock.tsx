@@ -84,6 +84,7 @@ function GenericToolCallBlock({
     <div
       data-tool-family={isEdit ? "edit" : "generic"}
       data-tool-failed={failed || undefined}
+      data-season-surface="tool"
       className={cn("my-1 rounded-md border", wrapperClass)}
     >
       <button

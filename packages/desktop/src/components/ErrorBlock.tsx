@@ -42,6 +42,7 @@ function InlineError({ content, code }: ErrorBlockProps) {
   return (
     <div
       role="alert"
+      data-season-surface="error"
       className="my-1 flex gap-2 rounded-md border border-[var(--acc-red)]/40 bg-[var(--acc-red)]/8 px-3 py-2 text-xs"
     >
       <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-[var(--acc-red)]" />
@@ -68,6 +69,7 @@ function TurnError({ content, code, blockId }: ErrorBlockProps & { blockId: stri
   return (
     <div
       role="alert"
+      data-season-surface="error"
       className="my-1 flex gap-2.5 rounded-md border border-[var(--acc-red)]/40 bg-[var(--acc-red)]/8 px-3 py-2.5 text-xs"
     >
       <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-[var(--acc-red)]" />

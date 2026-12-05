@@ -363,3 +363,13 @@ it("uses the theme-owned file-change identity for edit tool-call headers", () =>
     "bg-[color-mix(in_srgb,var(--block-edit-accent,var(--numstat-add-fg))_15%,var(--editor-bg))]",
   );
 });
+
+it("is a season-mode snow surface, with or without changes", () => {
+  const { container, rerender } = render(
+    <InlineDiffBlock filePath="src/foo.ts" oldContent="a" newContent="b" />,
+  );
+  expect(container.querySelector("[data-season-surface='file-change']")).not.toBeNull();
+
+  rerender(<InlineDiffBlock filePath="src/foo.ts" oldContent="a" newContent="a" />);
+  expect(screen.getByText("No changes")).toHaveAttribute("data-season-surface", "file-change");
+});

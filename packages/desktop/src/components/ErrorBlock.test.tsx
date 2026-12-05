@@ -52,6 +52,22 @@ describe("ErrorBlock", () => {
     expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["a plain error", <ErrorBlock key="plain" content="Something broke" />],
+    [
+      "a turn-ending error",
+      <ErrorBlock
+        key="turn"
+        blockId="msg-11"
+        code="ERROR_DURING_EXECUTION"
+        content="Claude Code ended the turn with an error (error_during_execution): 529 overloaded"
+      />,
+    ],
+  ])("holds season-mode snow on %s", (_name, block) => {
+    render(block);
+    expect(screen.getByRole("alert")).toHaveAttribute("data-season-surface", "error");
+  });
+
   it("shows an unreadable setting's cause up front, without a turn to continue", () => {
     render(
       <ErrorBlock

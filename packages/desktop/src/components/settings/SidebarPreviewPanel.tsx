@@ -45,6 +45,7 @@ function PreviewFrame(): ReactElement {
     <section
       ref={frameRef}
       aria-label={t("sidebar.settings.preview.label", "Sidebar preview")}
+      data-season-surface="sidebar-preview"
       {...displayAttributes}
       className="glass-surface flex max-h-[min(36rem,calc(100vh-4rem))] flex-col overflow-hidden rounded-xl border border-border/60 bg-sidebar"
     >
@@ -61,7 +62,7 @@ function PreviewFrame(): ReactElement {
         </span>
         {preview && <SampleReplayButton onReplay={preview.replay} />}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div data-season-clip className="min-h-0 flex-1 overflow-y-auto p-2">
         <SampleScope>
           <PreviewSections />
           <SidebarSampleRail />

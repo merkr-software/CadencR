@@ -260,7 +260,12 @@ function PaneTabs({
       onValueChange={onTabChange}
       className="flex min-w-0 flex-1"
     >
-      <TabsList ref={listRef} className="flex-1 overflow-x-auto overflow-y-hidden border-b-0">
+      <TabsList
+        ref={listRef}
+        data-season-surface={`pane-tabs-${leaf.id}`}
+        data-season-inert={isFocused ? undefined : ""}
+        className="flex-1 overflow-x-auto overflow-y-hidden border-b-0"
+      >
         {leaf.tabIds.length === 0 && (
           <span className="px-3 py-2 text-xs italic text-muted-foreground">
             {t("workspace.tools.paneChrome.dragTabsHere", "Drag tabs here")}
