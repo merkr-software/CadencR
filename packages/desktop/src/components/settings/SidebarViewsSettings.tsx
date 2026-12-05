@@ -42,7 +42,7 @@ export function SidebarViewsSettings(): ReactElement {
 
   const addView = (): void => {
     const name = translateUi("sidebar.settings.views.newName", "New view");
-    commit([...drafts, { id: crypto.randomUUID(), name, query: "" }]);
+    commit([...drafts, { id: crypto.randomUUID(), name, query: "", version: 2 }]);
   };
 
   return (

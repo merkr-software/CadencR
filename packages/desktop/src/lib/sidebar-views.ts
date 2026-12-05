@@ -2,6 +2,8 @@ import { translateUi } from "@/shared/ui-i18n";
 import { z } from "zod";
 import type { Feature, Project } from "@/api/generated";
 import type { UnifiedAgentsSortOrder } from "@/components/UnifiedAgentsFilterState";
+import { tokenizeFilterText } from "@/components/UnifiedAgentsFilterLanguage";
+import { normalizeFilterValue, splitFilterValues } from "@/components/unified-agents-filter-values";
 import { parseJsonSetting } from "@/lib/json-setting";
 import {
   groupConversations,
@@ -15,6 +17,7 @@ import {
   type SidebarLens,
 } from "@/lib/sidebar-lens";
 import {
+  filterKeyOf,
   matchesSidebarView,
   parseSidebarViewQuery,
   type SidebarViewFilter,
@@ -24,11 +27,52 @@ import {
 export const SIDEBAR_VIEWS_KEY = "sidebar_views";
 export const SIDEBAR_ACTIVE_VIEW_KEY = "sidebar_active_view";
 
-const viewSchema = z.object({
-  id: z.string().min(1),
-  name: z.string(),
-  query: z.string(),
-});
+/**
+ * A view saved without `version` predates the boolean syntax (`OR`, `-`,
+ * parentheses): reading it rewrites its query to keep what it matched.
+ */
+const viewSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string(),
+    query: z.string(),
+    version: z.literal(2).optional(),
+  })
+  .transform(({ version, ...view }) => ({
+    ...view,
+    query: version === 2 ? view.query : migrateLegacyQuery(view.query),
+    version: 2 as const,
+  }));
+
+/**
+ * Before the boolean syntax, a repeated key kept its last value (every
+ * `/sort:` was read, the last valid one winning) and every other word joined
+ * one title phrase, operators included. Parentheses inside a value were literal.
+ */
+function migrateLegacyQuery(query: string): string {
+  const keys = new Map<string, string>();
+  const sorts: string[] = [];
+  const words: string[] = [];
+  for (const { text } of tokenizeFilterText(query)) {
+    const key = filterKeyOf(text);
+    if (key === "sort") sorts.push(text);
+    else if (key !== null) {
+      keys.delete(key);
+      keys.set(key, quoteParentheses(text));
+    } else if (!text.endsWith(":")) words.push(text.replace(/["“”]/g, ""));
+  }
+  const phrase = words.filter(Boolean).join(" ");
+  return [...keys.values(), ...sorts, ...(phrase ? [`"${phrase}"`] : [])].join(" ");
+}
+
+function quoteParentheses(token: string): string {
+  if (!/[()]/.test(token)) return token;
+  const colon = token.indexOf(":");
+  const quoted = splitFilterValues(token.slice(colon + 1)).map(
+    (value) => `"${normalizeFilterValue(value)}"`,
+  );
+  return `${token.slice(0, colon + 1)}${quoted.join("|")}`;
+}
 
 /** A saved sidebar view: a name and a query in the Agents grid filter language. */
 export type SidebarView = z.infer<typeof viewSchema>;

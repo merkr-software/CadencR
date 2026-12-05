@@ -13,7 +13,9 @@ vi.mock("@/hooks/useCrossProjectConversations", () => {
 
 vi.mock("@/hooks/useSidebarViews", () => {
   const state = {
-    views: [{ id: "existing", name: "New view", query: "/status:waiting /project:Équipe" }],
+    views: [
+      { id: "existing", name: "New view", query: "/status:waiting /project:Équipe", version: 2 },
+    ],
     activeView: null,
     loaded: true,
     saveViews,
@@ -60,7 +62,7 @@ it("keeps existing fields in place, uses plural zero, and seeds a new name in th
 
   await user.click(screen.getByRole("button", { name: "Ajouter une vue" }));
   expect(saveViews).toHaveBeenCalledWith([
-    { id: "existing", name: "New view", query: "/status:waiting /project:Équipe" },
-    { id: expect.any(String), name: "Nouvelle vue", query: "" },
+    { id: "existing", name: "New view", query: "/status:waiting /project:Équipe", version: 2 },
+    { id: expect.any(String), name: "Nouvelle vue", query: "", version: 2 },
   ]);
 });
