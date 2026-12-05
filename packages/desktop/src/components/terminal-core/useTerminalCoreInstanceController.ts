@@ -272,8 +272,9 @@ function useInitialNoticeAndCommand(
  * The pending request is also dropped when the feature layout moves focus to
  * a different pane (e.g. the user clicks the editor while the terminal engine
  * is still initializing). `TabPane` updates `focusedPaneId` on pointer/focus
- * without calling this pane's `blur()`, so without this guard the flush
- * below would steal keyboard focus from the editor once the engine is ready.
+ * (splits on) or tab activation without calling this pane's `blur()`, so
+ * without this guard the flush below would steal keyboard focus from the
+ * editor once the engine is ready.
  * The same applies when a layout hydrates with a non-terminal pane focused
  * after an early focus request: the transition from no layout state has no
  * previous terminal leaf, so the cancel condition keys off the next focused

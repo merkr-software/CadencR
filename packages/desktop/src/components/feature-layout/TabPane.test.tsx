@@ -12,9 +12,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import { noteUserLayoutChange } from "@/lib/auto-layout/auto-layout-controller";
-import { BUILTIN_TAB_KINDS, ROOT_LEAF_ID, type LayoutLeaf } from "@/stores/feature-layout-schema";
+import {
+  BUILTIN_TAB_KINDS,
+  ROOT_LEAF_ID,
+  flatLayoutState,
+  type LayoutLeaf,
+  type TabKind,
+} from "@/stores/feature-layout-schema";
 import {
   findLeafById,
+  getFocusedTab,
   useFeatureLayoutStore,
   useFocusedPaneId,
 } from "@/stores/feature-layout-store";
@@ -95,6 +102,45 @@ describe("TabPane", () => {
     expect(onTerminalActivate).toHaveBeenCalledOnce();
     const stored = useFeatureLayoutStore.getState().features[FEATURE_ID];
     expect(stored && findLeafById(stored.splitRoot, ROOT_LEAF_ID)?.activeTabId).toBe("terminal");
+  });
+
+  // The phone renders a flat view of the stored layout, which may still hold
+  // the desktop's panes (a preloaded conversation hydrates its saved layout).
+  // Tapping Terminal used to target the stored root pane, which does not hold
+  // it: nothing happened, and any tap in the pane refocused that root.
+  it("phone bar opens a tab that the stored layout keeps in another pane", () => {
+    const store = useFeatureLayoutStore.getState();
+    store.ensureInitialized(FEATURE_ID);
+    store.splitTabAt(FEATURE_ID, "terminal", ROOT_LEAF_ID, "right");
+    store.setFocusedPane(FEATURE_ID, ROOT_LEAF_ID);
+    const onTerminalActivate = vi.fn();
+    const { container } = render(
+      <DndContext>
+        <TabPane
+          featureId={FEATURE_ID}
+          leaf={leaf}
+          tabs={tabs}
+          splitsEnabled={false}
+          tabPlacement="bottom"
+          onTerminalActivate={onTerminalActivate}
+        />
+      </DndContext>,
+    );
+    const focusedTab = (): TabKind | null =>
+      getFocusedTab(useFeatureLayoutStore.getState().features[FEATURE_ID] ?? flatLayoutState());
+
+    fireEvent.click(screen.getByRole("tab", { name: "Terminal" }));
+    expect(focusedTab()).toBe("terminal");
+    expect(onTerminalActivate).toHaveBeenCalledOnce();
+
+    const pane = container.querySelector<HTMLElement>("[data-pane-id]");
+    if (!pane) throw new Error("pane not rendered");
+    // Stored focus now sits on the terminal's pane; the one pane on screen
+    // still reads as focused.
+    expect(pane.getAttribute("data-pane-focused")).toBe("true");
+    fireEvent.pointerDown(pane);
+    fireEvent.focus(pane);
+    expect(focusedTab()).toBe("terminal");
   });
 
   it("calls activation handlers when terminal or editor tabs become active", () => {
