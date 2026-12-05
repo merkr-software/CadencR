@@ -1,7 +1,13 @@
 import type { UiTranslator } from "@/lib/i18n/ui";
 import type { AgentActivityDigestEntry } from "@/api/generated";
 import type { LiveAgentStatus, PendingKind } from "@/types/agent";
-import { NOTCH_MAX_AGENTS, type NotchAgent, type NotchSnapshot } from "@/shared/notch";
+import {
+  NOTCH_MAX_AGENTS,
+  NOTCH_PROJECT_NAME_MAX_CHARS,
+  NOTCH_TITLE_MAX_CHARS,
+  type NotchAgent,
+  type NotchSnapshot,
+} from "@/shared/notch";
 import { serverToLocalMs } from "@/lib/server-clock";
 import { notchActionKind, notchActionLabel, plainPreview } from "./notch-action";
 
@@ -120,6 +126,20 @@ function parseIsoMs(iso: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
+/** The wire schema caps display strings, the database does not; keep one char for the ellipsis. */
+function clampDisplayText(value: string, maxChars: number): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  // Never split a surrogate pair: half of an emoji would reach the island as broken text.
+  let cut = maxChars - 1;
+  if (cut > 0 && isLowSurrogate(trimmed.charCodeAt(cut))) cut -= 1;
+  return `${trimmed.slice(0, cut)}…`;
+}
+
 function toAgent(input: NotchComposeInput, entry: AgentActivityDigestEntry): NotchAgent {
   const live = input.live.get(entry.feature_id);
   const status = statusOf(live);
@@ -128,8 +148,8 @@ function toAgent(input: NotchComposeInput, entry: AgentActivityDigestEntry): Not
   return {
     featureId: entry.feature_id,
     projectId: entry.project_id,
-    title: entry.feature_title.trim() || null,
-    projectName: entry.project_name,
+    title: clampDisplayText(entry.feature_title, NOTCH_TITLE_MAX_CHARS) || null,
+    projectName: clampDisplayText(entry.project_name, NOTCH_PROJECT_NAME_MAX_CHARS),
     status,
     pendingKind: status === "question" ? (live?.kind ?? null) : null,
     providerLabel: provider?.label ?? null,
