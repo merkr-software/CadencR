@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { settingsNavGroups } from "@/components/settings/settings-catalog";
 
 import { DEFAULT_LANGUAGE, languageOptions } from "./languages";
@@ -10,6 +10,8 @@ import { DEFAULT_LANGUAGE, languageOptions } from "./languages";
 const desktop = fileURLToPath(new URL("../../..", import.meta.url));
 const catalogs = join(desktop, "src/lib/i18n/catalogs");
 const locales = Object.keys(languageOptions);
+/** Parsing `src/` and `electron/` once outweighs the default 5 s test budget. */
+const SOURCE_SCAN_TIMEOUT_MS = 30_000;
 const language = new Map([
   ["language.label", "Language"],
   ["language.system", "System ({{language}})"],
@@ -312,6 +314,12 @@ function messageTokens(value: string) {
 
 describe("interface translation catalogs", () => {
   let messages: ReadonlyMap<string, Message>;
+  // Parsing every source file costs a second or two here and several on a loaded
+  // CI shard: build it once, outside the per-locale budget, so the first locale
+  // case cannot time out before it has run.
+  beforeAll(() => {
+    messages = sourceMessages();
+  }, SOURCE_SCAN_TIMEOUT_MS);
   it("ships exactly one catalog per supported locale", () => {
     expect(
       readdirSync(catalogs)
