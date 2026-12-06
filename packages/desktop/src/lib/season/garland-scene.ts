@@ -73,8 +73,12 @@ function sagVariation(index: number, step: number): number {
  * `attachLeft` fastens the garland to a first hook just inside the left edge —
  * for a window whose top-left corner is taken (macOS traffic lights). Otherwise
  * it comes in from beyond the edge, as if hung across the whole window.
+ *
+ * `scale` is the size the scene will be drawn at. The pine keeps its design
+ * density, but the bulbs keep their on-screen spacing: a smaller garland gets
+ * fewer twinkling bulbs instead of more of them packed closer.
  */
-export function buildGarlandScene(rawWidth: number, attachLeft = false): GarlandScene {
+export function buildGarlandScene(rawWidth: number, attachLeft = false, scale = 1): GarlandScene {
   const width = Math.ceil(rawWidth / WIDTH_BUCKET) * WIDTH_BUCKET;
   const firstHookX = attachLeft ? ATTACHED_START_X : -PINE_PHASE;
   const hooks = evenHooks(width, PINE_SPAN, -firstHookX, PINE_HOOK_Y);
@@ -97,7 +101,7 @@ export function buildGarlandScene(rawWidth: number, attachLeft = false): Garland
     },
     lights: {
       wire: curvePath(lightCurves),
-      bulbs: placeBulbs(lightSamples, hooks, BULB_SPACING, BULB_COLOR_COUNT, SEED + 2),
+      bulbs: placeBulbs(lightSamples, hooks, BULB_SPACING / scale, BULB_COLOR_COUNT, SEED + 2),
     },
   };
 }

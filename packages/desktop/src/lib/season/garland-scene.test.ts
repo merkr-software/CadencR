@@ -51,6 +51,20 @@ describe("buildGarlandScene", () => {
   });
 });
 
+describe("buildGarlandScene drawn smaller", () => {
+  it("keeps the bulbs' on-screen spacing instead of packing more of them", () => {
+    const full = buildGarlandScene(1600).lights.bulbs.length;
+    const small = buildGarlandScene(1600, false, 0.6).lights.bulbs.length;
+    expect(small).toBeLessThan(full * 0.7);
+    expect(small).toBeGreaterThan(full * 0.5);
+  });
+
+  it("keeps the pine as dense as its design", () => {
+    const full = buildGarlandScene(1600).pine;
+    expect(buildGarlandScene(1600, false, 0.6).pine).toEqual(full);
+  });
+});
+
 describe("buildGarlandScene with the garland fastened on the left", () => {
   it("ties the first bow just inside the left edge, with nothing hanging left of it", () => {
     const { pine, lights } = buildGarlandScene(1000, true);
