@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use tokio::sync::oneshot;
+use tokio::sync::{broadcast, oneshot};
 
-use super::model::{UiAskCancelReason, UiAskDto, UiAskResult};
+use super::model::{UiAskCancelReason, UiAskDto, UiAskResult, UiAsksChangedEvent};
+use crate::shared::discard::IgnoreClosed;
 
 /// What an agent asks the user.
 #[derive(Debug)]
@@ -39,15 +40,41 @@ struct Asks {
 pub struct UiAskNotFound;
 
 /// Process-wide registry of pending asks. Each entry belongs to the control
-/// request waiting on it, through the [`UiAskTicket`] that removes it.
-#[derive(Debug, Default)]
+/// request waiting on it, through the [`UiAskTicket`] that removes it. Every
+/// ask added or removed is announced on `subscribe()` with its conversation,
+/// so each device lists the asks again: two asks can wait in one session
+/// while it shows a single gate, which then does not change when one ends.
+#[derive(Debug)]
 pub struct UiAskRegistry {
     asks: Mutex<Asks>,
+    changes: broadcast::Sender<UiAsksChangedEvent>,
+}
+
+impl Default for UiAskRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl UiAskRegistry {
     pub fn new() -> Self {
-        Self::default()
+        let (changes, _) = broadcast::channel(32);
+        Self {
+            asks: Mutex::new(Asks::default()),
+            changes,
+        }
+    }
+
+    /// Every change to the pending asks, as the conversation it concerns.
+    pub fn subscribe(&self) -> broadcast::Receiver<UiAsksChangedEvent> {
+        self.changes.subscribe()
+    }
+
+    fn notify(&self, feature_id: i64) {
+        // No subscriber is fine: no device is connected right now.
+        self.changes
+            .send(UiAsksChangedEvent { feature_id })
+            .ignore_closed();
     }
 
     /// Record `ask` under a fresh request id. The receiver gets the user's
@@ -58,6 +85,7 @@ impl UiAskRegistry {
     ) -> (UiAskTicket, oneshot::Receiver<UiAskResult>) {
         let request_id = uuid::Uuid::new_v4().to_string();
         let session_id = ask.session_id;
+        let feature_id = ask.feature_id;
         let (answer, receiver) = oneshot::channel();
         let mut asks = self.lock();
         let seq = asks.next_seq;
@@ -72,6 +100,7 @@ impl UiAskRegistry {
             },
         );
         drop(asks);
+        self.notify(feature_id);
         let ticket = UiAskTicket {
             registry: Arc::clone(self),
             request_id,
@@ -127,6 +156,9 @@ impl UiAskRegistry {
             asks.pending = kept;
             cancelled
         };
+        if let Some(pending) = cancelled.values().next() {
+            self.notify(pending.ask.feature_id);
+        }
         // A waiter that left between its last poll and its ticket's drop
         // gets nothing, as for an answer.
         cancelled
@@ -134,6 +166,22 @@ impl UiAskRegistry {
             .map(|pending| pending.answer.send(UiAskResult::cancelled(reason)))
             .filter(Result::is_ok)
             .count()
+    }
+
+    /// The person wrote to the agent instead of answering the widgets it
+    /// waits on in `project_ask_ui`: each call returns `cancelled`/`user` and
+    /// the agent reads the prompt next. The call would otherwise hold it (a
+    /// steer reaches the agent only once its tool call returns) until the
+    /// ask times out.
+    pub fn supersede_with_prompt(&self, session_id: i64) {
+        let cancelled = self.cancel_session(session_id, UiAskCancelReason::User);
+        if cancelled > 0 {
+            tracing::info!(
+                session_id,
+                cancelled,
+                "a user prompt cancelled the interactive asks it supersedes"
+            );
+        }
     }
 
     /// Hand `result` to the agent waiting on `request_id`, which must belong
@@ -154,13 +202,17 @@ impl UiAskRegistry {
             }
         }
         .ok_or(UiAskNotFound)?;
+        self.notify(feature_id);
         // The waiter left between its last poll and its ticket's drop: the
         // answer reaches nobody, so it is not reported as delivered.
         pending.answer.send(result).map_err(|_| UiAskNotFound)
     }
 
     fn withdraw(&self, request_id: &str) {
-        drop(self.lock().pending.remove(request_id));
+        let removed = self.lock().pending.remove(request_id);
+        if let Some(pending) = removed {
+            self.notify(pending.ask.feature_id);
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, Asks> {
@@ -354,6 +406,38 @@ mod tests {
         );
         assert_eq!(second.withdraw_for_next(), None);
         assert_eq!(registry.cancel_session(7, UiAskCancelReason::User), 0);
+    }
+
+    #[test]
+    fn every_ask_raised_or_ended_is_announced_with_its_conversation() {
+        let registry = Arc::new(UiAskRegistry::new());
+        let mut changes = registry.subscribe();
+        let mut announced = || {
+            let mut features = Vec::new();
+            while let Ok(event) = changes.try_recv() {
+                features.push(event.feature_id);
+            }
+            features
+        };
+
+        let (answered, _answered_rx) = registry.register(ask(7, 1, "Answered"));
+        let (withdrawn, _withdrawn_rx) = registry.register(ask(8, 2, "Withdrawn"));
+        let (_cancelled, _cancelled_rx) = registry.register(ask(9, 3, "Cancelled"));
+        assert_eq!(announced(), vec![1, 2, 3]);
+
+        assert_eq!(
+            registry.answer(1, answered.request_id(), submitted("a")),
+            Ok(())
+        );
+        withdrawn.withdraw();
+        registry.supersede_with_prompt(9);
+        assert_eq!(announced(), vec![1, 2, 3]);
+
+        // Ending an ask already gone says nothing new.
+        drop(answered);
+        drop(withdrawn);
+        assert_eq!(registry.cancel_session(9, UiAskCancelReason::User), 0);
+        assert_eq!(announced(), Vec::<i64>::new());
     }
 
     #[test]

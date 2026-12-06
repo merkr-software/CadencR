@@ -2042,7 +2042,7 @@
           "submitFailed": "Nicht gesendet: {{error}}",
           "notDelivered": "Der Agent hat diese Antworten nicht erhalten. Sende sie erneut.",
           "notConfirmed": "CadencR hat diese Antworten nicht bestätigt. Sende sie erneut.",
-          "alreadySent": "Diese Antworten wurden bereits an den Agenten gesendet.",
+          "tooManyElements": "Diese Oberfläche würde mehr als {{limit}} Elemente zeichnen und wird daher nicht angezeigt.",
           "terminalTitle": "Diesen Befehl ausführen?",
           "terminalDescription": "Die interaktive Oberfläche des Agenten möchte diesen Befehl an das Terminal senden. Er läuft mit Ihren Berechtigungen: Lesen Sie ihn, bevor Sie ihn ausführen.",
           "terminalPaste": "Nur einfügen",

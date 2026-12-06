@@ -13,6 +13,8 @@ import {
 } from "@/api/generated";
 import { invalidateScheduleLists } from "@/lib/schedules/invalidate";
 import { invalidatePromptQueue } from "@/lib/prompt-queue";
+import { invalidateUiAsks } from "@/lib/generative-ui/ui-ask-invalidation";
+import { optionalNumber } from "@/stores/ws-envelope-payload-primitives";
 import { applyCustomActionEvent } from "@/lib/custom-actions/events";
 import { invalidateFeatureLists, invalidateFeatureQueries } from "@/lib/featureUpdated";
 import { isViewingFeature, notifyAgentDone, notifyAgentNeedsInput } from "@/lib/notify-agent-done";
@@ -221,6 +223,11 @@ export function handleAppEnvelope(
   if (domain === "app" && action === "prompt_queue_changed") {
     // Bare ping ({session_id}, or nothing after a lagged stream): re-fetch.
     invalidatePromptQueue(typeof payload.session_id === "number" ? payload.session_id : undefined);
+    return true;
+  }
+  if (domain === "app" && action === "ui_asks_changed") {
+    // Bare ping ({feature_id}, or nothing after a lagged stream): re-fetch.
+    invalidateUiAsks(queryClient, optionalNumber(payload, "feature_id"));
     return true;
   }
   if (domain === "app" && action === "custom_action_event") {

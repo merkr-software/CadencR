@@ -64,6 +64,12 @@ pub(in crate::domain::ws_session) struct FollowupPromptContext {
     pub internal_replay: bool,
     /// How long the caller waits for provider delivery before returning.
     pub delivery_wait: DeliveryWait,
+    /// The `project_ask_ui` asks waiting on the person.
+    pub ui_asks: Arc<crate::domain::ui_asks::UiAskRegistry>,
+    /// A prompt from the conversation: once accepted for delivery, one the
+    /// person typed cancels the asks its session waits on. Any other prompt
+    /// (a widget's answer, another agent's message) leaves them shown.
+    pub cancels_ui_asks: bool,
 }
 
 struct PreparedFollowup {
@@ -227,6 +233,11 @@ async fn persist_followup_user_message(
         context
             .feature_events_tx
             .emit(context.feature_id, None, FeatureEventAction::Reordered);
+    }
+    // Not for a widget's answer, nor a duplicate of a prompt already sent.
+    let delivers = matches!(outcome, PromptPersistenceOutcome::Dispatch { .. });
+    if delivers && context.cancels_ui_asks && payload.source.is_none() {
+        context.ui_asks.supersede_with_prompt(context.db_session_id);
     }
     Ok(outcome)
 }

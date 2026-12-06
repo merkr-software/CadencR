@@ -1,8 +1,10 @@
 use crate::domain::restart_continuations::{mark_running_after_stop, TurnHandoff};
 use crate::domain::sessions::message_dispatch::{self, DispatchClaim};
 use crate::domain::sessions::models::AgentMessageOrigin;
-use crate::domain::sessions::user_messages::{canonical_user_message_uuid, PersistedUserMessage};
-use crate::domain::ws_session::protocol::PromptSendPayload;
+use crate::domain::sessions::user_messages::{
+    canonical_user_message_uuid, find_user_message, PersistUserMessageError, PersistedUserMessage,
+};
+use crate::domain::ws_session::protocol::{PromptSendPayload, PromptSource};
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 
 use super::prompt_origin::prompt_origin;
@@ -88,7 +90,8 @@ pub(in crate::domain::ws_session) async fn persist_and_publish_prompt(
     }
     let message_uuid = canonical_user_message_uuid(payload.message_uuid.as_deref())
         .map_err(|_| "prompt has an invalid canonical message UUID".to_string())?;
-    let outcome = persist_and_publish_user_message(CanonicalUserMessageRequest {
+    let widget_answer = payload.source == Some(PromptSource::UiSubmission);
+    let persisted = persist_and_publish_user_message(CanonicalUserMessageRequest {
         pool,
         feature_senders,
         owner: sender.recipient(),
@@ -103,15 +106,58 @@ pub(in crate::domain::ws_session) async fn persist_and_publish_prompt(
             CanonicalUserMessageMode::DispatchPrompt
         },
     })
-    .await
-    .map_err(|error| error.to_string())?;
+    .await;
+    let outcome = match persisted {
+        Ok(outcome) => outcome,
+        // Another device answered this widget first, with other values.
+        Err(PersistUserMessageError::IdentityConflict { .. }) if widget_answer => {
+            return republish_widget_answer()
+                .pool(pool)
+                .feature_senders(feature_senders)
+                .sender(sender)
+                .feature_id(feature_id)
+                .session_id(session_id)
+                .message_uuid(&message_uuid.to_string())
+                .call()
+                .await;
+        }
+        Err(error) => return Err(error.to_string()),
+    };
     if let Err(error) = outcome.delivery {
         tracing::warn!(feature_id, session_id, error = %error, "canonical user-message owner disconnected");
     }
-    let message = outcome.message;
     // Every event about this message carries its origin, retries included:
     // the desktop hides a widget submission from the transcript.
-    let origin = outcome.origin;
+    claim_dispatch()
+        .pool(pool)
+        .feature_senders(feature_senders)
+        .sender(sender)
+        .feature_id(feature_id)
+        .session_id(session_id)
+        .message(outcome.message)
+        .maybe_origin(outcome.origin)
+        .widget_answer(widget_answer)
+        .call()
+        .await
+}
+
+/// Claim `message` for dispatch, or say why it does not go. A widget's
+/// answer already dispatched or being dispatched (another device's, or this
+/// device's resent after a lost echo) reaches the agent once: it was just
+/// published again, so the sender's widget locks on it, and its delivery
+/// state is left to its own receipt. One stored but never claimed (a send
+/// that was cut short) goes now, like any prompt.
+#[bon::builder]
+async fn claim_dispatch(
+    pool: &sqlx::SqlitePool,
+    feature_senders: &WsFeatureSenderRegistry,
+    sender: &impl OutputTarget,
+    feature_id: i64,
+    session_id: i64,
+    message: PersistedUserMessage,
+    origin: Option<AgentMessageOrigin>,
+    widget_answer: bool,
+) -> Result<PromptPersistenceOutcome, String> {
     match message_dispatch::claim(pool, message.id)
         .await
         .map_err(|error| error.to_string())?
@@ -147,6 +193,9 @@ pub(in crate::domain::ws_session) async fn persist_and_publish_prompt(
                 retried,
             })
         }
+        DispatchClaim::Dispatched | DispatchClaim::InProgress if widget_answer => {
+            Ok(PromptPersistenceOutcome::Dispatched(message))
+        }
         DispatchClaim::Dispatched => {
             let message = resolve_dispatched_pending_state(
                 pool,
@@ -165,6 +214,40 @@ pub(in crate::domain::ws_session) async fn persist_and_publish_prompt(
             message.message_uuid
         )),
     }
+}
+
+/// The answer another device sent first for the same widget (same identity,
+/// other values): published again so this device's widget locks on it, and
+/// never dispatched.
+#[bon::builder]
+async fn republish_widget_answer(
+    pool: &sqlx::SqlitePool,
+    feature_senders: &WsFeatureSenderRegistry,
+    sender: &impl OutputTarget,
+    feature_id: i64,
+    session_id: i64,
+    message_uuid: &str,
+) -> Result<PromptPersistenceOutcome, String> {
+    let message = find_user_message(pool, session_id, message_uuid)
+        .await
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| format!("message {message_uuid} is gone from session {session_id}"))?;
+    let origin = crate::domain::sessions::repository::get_message_origin(pool, message.id)
+        .await
+        .map_err(|error| error.to_string())?;
+    if let Err(error) = publish_user_message(
+        feature_senders,
+        sender.recipient(),
+        feature_id,
+        &message,
+        origin,
+        false,
+    )
+    .await
+    {
+        tracing::warn!(feature_id, session_id, error = %error, "widget answer owner disconnected");
+    }
+    Ok(PromptPersistenceOutcome::Dispatched(message))
 }
 
 /// A retry dispatches a message that read as not delivered (or unknown) again:
@@ -265,6 +348,28 @@ pub(crate) async fn mark_agent_running(
     db_session_id: i64,
     feature_id: i64,
 ) {
+    record_agent_running(
+        write_pool,
+        feature_senders,
+        active_turns,
+        owner,
+        db_session_id,
+        feature_id,
+    )
+    .await;
+    session_status_tx.broadcast_running(db_session_id, feature_id);
+}
+
+/// What `mark_agent_running` records, without announcing "working": the
+/// turn's owner and the running mark its reader relies on.
+pub(crate) async fn record_agent_running(
+    write_pool: &sqlx::SqlitePool,
+    feature_senders: &WsFeatureSenderRegistry,
+    active_turns: &super::super::ActiveTurnRegistry,
+    owner: &super::super::SdkSessions,
+    db_session_id: i64,
+    feature_id: i64,
+) {
     // The owner pointer lets a remote device answer a gate against this turn.
     active_turns.begin_turn(db_session_id, owner).await;
     // The reader reads this status to tell a crash from a deliberate close;
@@ -279,7 +384,6 @@ pub(crate) async fn mark_agent_running(
         running,
     )
     .await;
-    session_status_tx.broadcast_running(db_session_id, feature_id);
 }
 
 #[cfg(test)]
@@ -394,6 +498,107 @@ mod tests {
             (sent[0].model_id.as_str(), sent[0].user_messages),
             ("gpt-5.4", 1)
         );
+    }
+
+    /// Another device answering the same widget (same identity), or this one
+    /// resending after a lost echo: the first answer reaches the agent once,
+    /// is published again to the sender, and keeps its pending receipt.
+    #[tokio::test]
+    async fn a_widget_answer_reaches_the_agent_once() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        crate::shared::migrate::run_migrations(
+            &crate::shared::migrate::MigrationContext::pool_only(&pool),
+        )
+        .await
+        .unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p');
+             INSERT INTO features (id, project_id, title, status, type)
+             VALUES (7, 1, 'f', 'active', 'ws-session');
+             INSERT INTO agent_sessions (id, feature_id, agent_type, status)
+             VALUES (3, 7, 'session', 'paused');",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let registry = WsFeatureSenderRegistry::new();
+        let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+        registry.register(7, sender.clone()).await;
+        let answer = |text: &str| PromptSendPayload {
+            session_id: "3".to_string(),
+            text: text.to_string(),
+            profile: None,
+            claude_profile: None,
+            images: Vec::new(),
+            attachments: Vec::new(),
+            use_worktree: None,
+            new_project_branch: None,
+            track_prompt_receipt: true,
+            message_uuid: Some("488bdee5-2a73-83c3-a03b-72ffc3c5e655".to_string()),
+            source: Some(PromptSource::UiSubmission),
+        };
+        let send = |payload: PromptSendPayload| {
+            let (pool, registry, sender) = (pool.clone(), registry.clone(), sender.clone());
+            async move {
+                persist_and_publish_prompt()
+                    .pool(&pool)
+                    .feature_senders(&registry)
+                    .sender(&sender)
+                    .feature_id(7)
+                    .session_id(3)
+                    .payload(&payload)
+                    .content(&payload.text)
+                    .internal_replay(false)
+                    .call()
+                    .await
+            }
+        };
+
+        let first = send(answer("postgres")).await.unwrap();
+        assert!(first.should_dispatch());
+        while receiver.try_recv().is_ok() {}
+
+        // Same values while the first is still being dispatched, then other values.
+        for text in ["postgres", "sqlite"] {
+            let again = send(answer(text)).await.unwrap();
+            assert!(!again.should_dispatch(), "{text} is not dispatched again");
+            assert_eq!(again.message_id(), first.message_id());
+            let Message::Text(published) = receiver.try_recv().unwrap() else {
+                panic!("expected the stored answer to be published again");
+            };
+            assert!(published.contains(r#""text":"postgres""#), "{published}");
+        }
+        let (message_id, token) = first.dispatch_claim().unwrap();
+        message_dispatch::mark_succeeded(&pool, message_id, token)
+            .await
+            .unwrap();
+        assert!(!send(answer("postgres")).await.unwrap().should_dispatch());
+        let state: Option<String> =
+            sqlx::query_scalar("SELECT delivery_state FROM agent_messages WHERE id = ?")
+                .bind(message_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(state.as_deref(), Some("pending_agent"));
+
+        // A typed prompt reusing an identity with other content is still refused.
+        let typed = PromptSendPayload {
+            source: None,
+            ..answer("typed")
+        };
+        let refused = send(typed).await.unwrap_err();
+        assert!(refused.contains("different content"), "{refused}");
+
+        // An answer stored but never claimed (its send was cut short) goes now.
+        sqlx::query(
+            "UPDATE agent_message_dispatches SET status = 'pending', claim_token = NULL
+             WHERE message_id = ?",
+        )
+        .bind(message_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(send(answer("postgres")).await.unwrap().should_dispatch());
     }
 
     #[tokio::test]

@@ -1987,7 +1987,7 @@
           "submitFailed": "送信できませんでした: {{error}}",
           "notDelivered": "エージェントはこの回答を受け取っていません。もう一度送信してください。",
           "notConfirmed": "CadencR がこの回答を確認できませんでした。もう一度送信してください。",
-          "alreadySent": "この回答はすでにエージェントへ送信されています。",
+          "tooManyElements": "このUIは{{limit}}個を超える要素を描画するため、表示されません。",
           "terminalTitle": "このコマンドを実行しますか？",
           "terminalDescription": "エージェントのインタラクティブ UI がこのコマンドをターミナルに送ろうとしています。あなたの権限で実行されるため、実行前に内容を確認してください。",
           "terminalPaste": "貼り付けのみ",

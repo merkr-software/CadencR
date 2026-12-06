@@ -105,6 +105,15 @@ describe("UiAskGate", () => {
     );
   });
 
+  it("drops an ask another device answered first", async () => {
+    api.listUiAsks.mockResolvedValueOnce([ASK]).mockResolvedValue([]);
+    api.answerUiAsk.mockRejectedValue(new Error("UI_ASK_NOT_FOUND"));
+    renderGate();
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(screen.queryByText("Pick the storage engine")).toBeNull());
+    expect(api.listUiAsks).toHaveBeenCalledTimes(2);
+  });
+
   it("stays out of the way unless the session awaits the user", () => {
     api.status = { status: "agent", kind: null };
     const { container } = renderGate();

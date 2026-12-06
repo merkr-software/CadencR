@@ -13,7 +13,7 @@ use std::sync::Arc;
 use super::super::ActiveTurnRegistry;
 use super::followup_withdrawal::end_turn_idle;
 use super::prompt_followup::FollowupPromptContext;
-use super::prompt_status::mark_agent_running;
+use super::prompt_status::record_agent_running;
 use crate::domain::session_status::SessionStatusBroadcaster;
 use crate::domain::ws_session::runtime::followup_stops::{
     AcceptedFollowup, IdleArrival, ReservedStart,
@@ -215,9 +215,8 @@ impl FollowupDelivery {
 
 /// Mark the session working for the turn `context`'s prompt starts.
 pub(super) async fn mark_running(context: &FollowupPromptContext) {
-    mark_agent_running(
+    record_agent_running(
         &context.write_pool,
-        &context.session_status_tx,
         &context.ws_feature_senders,
         &context.active_turns,
         &context.sdk_sessions,
@@ -225,4 +224,18 @@ pub(super) async fn mark_running(context: &FollowupPromptContext) {
         context.feature_id,
     )
     .await;
+    // Checked after the awaits above, right before announcing: an ask this
+    // prompt did not cancel (a widget's answer, another agent's message), or
+    // one raised meanwhile, still waits on the person, and the session keeps
+    // showing its gate. "Working" would hide it until the ask ends, when its
+    // gate closes onto "working" anyway.
+    if context
+        .ui_asks
+        .oldest_in_session(context.db_session_id)
+        .is_none()
+    {
+        context
+            .session_status_tx
+            .broadcast_running(context.db_session_id, context.feature_id);
+    }
 }

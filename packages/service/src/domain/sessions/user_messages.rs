@@ -64,6 +64,24 @@ pub async fn persist_user_message(
     Ok(existing.into_persisted(false))
 }
 
+/// The canonical user message stored under `message_uuid` in `session_id`.
+pub async fn find_user_message(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+    message_uuid: &str,
+) -> Result<Option<PersistedUserMessage>, sqlx::Error> {
+    let row = sqlx::query_as::<_, CanonicalUserMessageRow>(
+        "SELECT id, message_uuid, content, created_at, delivery_state
+         FROM agent_messages
+         WHERE session_id = ? AND message_uuid = ?",
+    )
+    .bind(session_id)
+    .bind(message_uuid)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(|row| row.into_persisted(false)))
+}
+
 /// Blob maintenance may replace an inline image body with its content-addressed
 /// reference after the original send. A retry intentionally reuses the UUID
 /// and reconstructs the inline body, so compare both forms after applying the

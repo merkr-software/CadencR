@@ -26,6 +26,8 @@ export interface WidgetSubmission {
    * the widget so the user can send it again.
    */
   delivery: "sending" | "sent" | "failed" | "unknown";
+  /** Which of the widget's answers this is (0 first): the next one names `attempt + 1`. */
+  attempt: number;
 }
 
 interface DraftEntry {
@@ -57,7 +59,9 @@ function evictOldest(widgets: Record<string, DraftEntry>): Record<string, DraftE
 }
 
 function sameSubmission(a: WidgetSubmission, b: WidgetSubmission): boolean {
-  return a.messageUuid === b.messageUuid && a.delivery === b.delivery;
+  // An older page loading renumbers the latest answer: the next one must not
+  // reuse the identity of an answer it now knows about.
+  return a.messageUuid === b.messageUuid && a.delivery === b.delivery && a.attempt === b.attempt;
 }
 
 /**
@@ -145,6 +149,11 @@ export function waitForWidgetSubmission(
     },
     cancel: stop,
   };
+}
+
+/** The attempt number of the widget's next answer (see `uiSubmissionMessageUuid()`). */
+export function nextSubmissionAttempt(scope: string | null, hash: string): number {
+  return (submissionOf(useGenerativeUiStore.getState(), scope, hash)?.attempt ?? -1) + 1;
 }
 
 /** The answer that locks a widget: one that reached, or is reaching, the agent. */

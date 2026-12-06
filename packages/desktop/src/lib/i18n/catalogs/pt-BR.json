@@ -2097,7 +2097,7 @@
           "submitFailed": "Não enviado: {{error}}",
           "notDelivered": "O agente não recebeu estas respostas. Envie-as novamente.",
           "notConfirmed": "O CadencR não confirmou estas respostas. Envie-as novamente.",
-          "alreadySent": "Estas respostas já foram enviadas ao agente.",
+          "tooManyElements": "Esta interface desenharia mais de {{limit}} elementos, por isso não é exibida.",
           "terminalTitle": "Executar este comando?",
           "terminalDescription": "A interface interativa do agente quer enviar este comando ao terminal. Ele é executado com suas permissões: leia-o antes de executá-lo.",
           "terminalPaste": "Apenas colar",

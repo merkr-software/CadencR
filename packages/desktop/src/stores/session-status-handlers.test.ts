@@ -139,3 +139,19 @@ describe("lookupListedFeature", () => {
     expect(lookupListedFeature(7)?.updatedAt).toBe(0);
   });
 });
+
+describe("handleAppEnvelope · app/ui_asks_changed", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("lists the conversation's asks again, or every conversation's after a bare ping", () => {
+    const spy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+
+    expect(handleAppEnvelope("app", "ui_asks_changed", { feature_id: 3 })).toBe(true);
+    expect(spy).toHaveBeenLastCalledWith({ queryKey: ["/api/features/3/ui-asks"] });
+
+    expect(handleAppEnvelope("app", "ui_asks_changed", {})).toBe(true);
+    const predicate = getInvalidatePredicate(spy.mock.calls[1]?.[0]);
+    expect(predicate({ queryKey: ["/api/features/9/ui-asks", "req-1"] })).toBe(true);
+    expect(predicate({ queryKey: ["/api/sessions/9/prompt-queue"] })).toBe(false);
+  });
+});

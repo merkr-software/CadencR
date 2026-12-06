@@ -9,6 +9,7 @@ import { cadencrUiCatalog } from "@/lib/generative-ui/catalog";
 import { getAtPointer, setAtPointer } from "@/lib/generative-ui/json-safety";
 import {
   createWidgetStateStore,
+  nextSubmissionAttempt,
   syncScopeSubmissions,
   useGenerativeUiStore,
   waitForWidgetSubmission,
@@ -20,6 +21,7 @@ import {
   buildUiSubmissionText,
   collectUiSubmissions,
   parseUiSubmissionText,
+  uiSubmissionMessageUuid,
   uiSubmissionSignature,
 } from "@/lib/generative-ui/ui-submission";
 import { checkWorkspacePath } from "@/lib/generative-ui/workspace-path";
@@ -153,7 +155,7 @@ describe("widget state store", () => {
 });
 
 function submission(state: Record<string, unknown>): WidgetSubmission {
-  return { messageUuid: "m-1", button: null, state, sentAt: null, delivery: "sent" };
+  return { messageUuid: "m-1", button: null, state, sentAt: null, delivery: "sent", attempt: 0 };
 }
 
 function answerBlock(content: string, extra: Partial<AgentBlockData> = {}): AgentBlockData {
@@ -209,12 +211,34 @@ describe("ui submissions", () => {
       state: { v: 2 },
       sentAt: "2026-12-05T10:00:00.000Z",
       delivery: "sending",
+      // The second answer of the widget (the typed message does not count).
+      attempt: 1,
     });
     const signature = uiSubmissionSignature(blocks);
     expect(signature).toBe("m-1:|m-3:pending_agent|");
     blocks[2] = { ...blocks[2], promptDeliveryState: "received_agent" };
     expect(uiSubmissionSignature(blocks)).not.toBe(signature);
     expect(collectUiSubmissions(blocks).get("w")?.delivery).toBe("sent");
+  });
+});
+
+describe("uiSubmissionMessageUuid", () => {
+  it("names each answer of a widget the same way on every device", async () => {
+    const first = await uiSubmissionMessageUuid("w", 0);
+    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await uiSubmissionMessageUuid("w", 0)).toBe(first);
+    expect(await uiSubmissionMessageUuid("w", 1)).not.toBe(first);
+    expect(await uiSubmissionMessageUuid("v", 0)).not.toBe(first);
+  });
+
+  it("numbers the next answer after the ones in the transcript", () => {
+    expect(nextSubmissionAttempt("ws-1", "w")).toBe(0);
+    syncScopeSubmissions(
+      "ws-1",
+      new Map([["w", { ...submission({}), delivery: "failed" as const, attempt: 2 }]]),
+    );
+    expect(nextSubmissionAttempt("ws-1", "w")).toBe(3);
+    expect(nextSubmissionAttempt("ws-2", "w")).toBe(0);
   });
 });
 

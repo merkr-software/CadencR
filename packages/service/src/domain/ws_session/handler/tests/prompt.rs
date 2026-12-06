@@ -189,6 +189,71 @@ async fn a_user_prompt_cancels_the_ui_asks_its_session_waits_on() {
     assert_eq!(pending, vec![other.request_id().to_string()]);
 }
 
+/// A widget's answer is not the person writing instead: the agent's
+/// `project_ask_ui` call keeps waiting, and the session keeps showing it.
+#[tokio::test]
+async fn a_widget_answer_leaves_the_ui_asks_waiting() {
+    use crate::domain::ui_asks::NewUiAsk;
+
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+    let app_state = make_test_app_state().await;
+    let session_id = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
+    let db_id: i64 = session_id.parse().unwrap();
+    let mut prompt_rx = activate_recording_session(&sdk_sessions, db_id).await;
+    let (ticket, mut answer) = app_state.ui_asks.register(NewUiAsk {
+        session_id: db_id,
+        feature_id: 1,
+        title: None,
+        spec: serde_json::json!({ "root": "main", "elements": {} }),
+    });
+    // As `project_ask_ui` shows it while it waits.
+    app_state.session_status_tx.broadcast_gate(
+        db_id,
+        1,
+        crate::domain::session_status::PendingKind::Question,
+        ticket.request_id().to_string(),
+    );
+    let mut statuses = app_state.session_status_tx.subscribe();
+
+    let text = "<cadencr-ui-submit widget=\"w\">\n{}\n</cadencr-ui-submit>";
+    let envelope = make_envelope(
+        "session",
+        "prompt.send",
+        serde_json::json!({ "session_id": session_id, "text": text, "source": "ui_submission" }),
+    );
+    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
+
+    let streamed = tokio::time::timeout(std::time::Duration::from_secs(2), prompt_rx.recv())
+        .await
+        .expect("the answer was dispatched");
+    assert_eq!(streamed, Some(serde_json::json!(text)));
+    assert!(answer.try_recv().is_err(), "the ask still waits");
+    let pending: Vec<String> = app_state
+        .ui_asks
+        .pending_for_feature(1)
+        .into_iter()
+        .map(|ask| ask.request_id)
+        .collect();
+    assert_eq!(pending, vec![ticket.request_id().to_string()]);
+    // Still shown as waiting on the person, never flipped to "working".
+    while let Ok(event) = statuses.try_recv() {
+        assert_ne!(
+            event.status,
+            crate::domain::session_status::AgentStatus::Agent,
+            "the session never reads as working while the ask waits"
+        );
+    }
+    let shown = &app_state.session_status_tx.snapshot().states[&session_id];
+    assert_eq!(
+        (shown.status, shown.request_id.as_deref()),
+        (
+            crate::domain::session_status::AgentStatus::Question,
+            Some(ticket.request_id())
+        )
+    );
+}
+
 #[test]
 fn first_prompt_spawn_path_releases_sdk_session_lock_before_awaits() {
     let source = include_str!("../session_prompt/prompt_send_pending.rs");

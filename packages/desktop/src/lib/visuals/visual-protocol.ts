@@ -7,8 +7,8 @@ import { VISUAL_FRAME_PATH } from "@/shared/visual-frame";
  * Messages between the renderer and the sandboxed visual shell the service
  * serves at `/visual-frame` (`domain::visual_frame`, whose bootstrap speaks
  * the `ready`/`render` half), plus the bridge script written into each visual.
- * `action` is the return path (`window.cadencr.submit` / `openFile`): the host
- * honours it only after the user clicked into the frame.
+ * `action` is the return path (`window.cadencr.openFile`): the host honours
+ * it only after the user clicked into the frame.
  */
 export const VISUAL_MESSAGE = {
   render: "cadencr-visual:render",
@@ -20,7 +20,7 @@ export const VISUAL_MESSAGE = {
 } as const;
 
 /** What a visual may ask of the app; the params pass the `cadencr-ui` action schemas. */
-export const VISUAL_ACTIONS = ["submit", "openFile"] as const;
+export const VISUAL_ACTIONS = ["openFile"] as const;
 
 /** Longest error text a visual may report. */
 export const MAX_VISUAL_ERROR_LENGTH = 2000;

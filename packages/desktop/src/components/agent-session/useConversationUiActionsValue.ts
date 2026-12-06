@@ -3,8 +3,8 @@ import type { ConversationUiActions } from "@/components/generative-ui/Conversat
 import { useOpenDiffInEditor } from "@/components/diff/OpenDiffInEditorContext";
 import { useTerminalStore } from "@/hooks/useTerminalState";
 import { useLatestRef } from "@/hooks/useLatestRef";
-import { waitForWidgetSubmission } from "@/lib/generative-ui/ui-state-store";
-import { buildUiSubmissionText } from "@/lib/generative-ui/ui-submission";
+import { nextSubmissionAttempt, waitForWidgetSubmission } from "@/lib/generative-ui/ui-state-store";
+import { buildUiSubmissionText, uiSubmissionMessageUuid } from "@/lib/generative-ui/ui-submission";
 import { translateUi } from "@/lib/i18n/ui";
 import { activateBuiltinFeatureTab } from "@/lib/plugin-tabs/builtin-fallback";
 
@@ -49,7 +49,10 @@ export function useConversationUiActionsValue({
             ),
           );
         }
-        const messageUuid = crypto.randomUUID();
+        const messageUuid = await uiSubmissionMessageUuid(
+          submission.widget,
+          nextSubmissionAttempt(scope, submission.widget),
+        );
         // Listening before the send, so a fast echo is not missed; the clock
         // only starts once the prompt left (a session still starting holds it).
         const echo = waitForWidgetSubmission(scope, submission.widget, messageUuid);

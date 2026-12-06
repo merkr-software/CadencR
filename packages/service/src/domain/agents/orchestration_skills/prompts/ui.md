@@ -16,4 +16,3 @@ Keep it small: the fewest elements that get a usable answer, plain text, real da
 If the `project_ask_ui` tool is available, it is the blocking variant: it shows the same spec and returns the user's answer inside this turn. Use it only when you must continue this turn with the answer; otherwise prefer the fence.
 
 The full catalog follows.
-

@@ -2116,7 +2116,7 @@
           "submitFailed": "Not sent: {{error}}",
           "notDelivered": "The agent did not receive these answers. Send them again.",
           "notConfirmed": "CadencR did not confirm these answers. Send them again.",
-          "alreadySent": "These answers were already sent to the agent.",
+          "tooManyElements": "This UI would draw more than {{limit}} elements, so it is not shown.",
           "terminalTitle": "Run this command?",
           "terminalDescription": "The agent's interactive UI wants to send this command to the terminal. It runs with your permissions: read it before running it.",
           "terminalPaste": "Paste only",

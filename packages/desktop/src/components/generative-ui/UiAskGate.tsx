@@ -15,6 +15,7 @@ import {
   type UiAskAnswerRequest,
   type UiAskDto,
 } from "@/api/generated";
+import { invalidateUiAsks } from "@/lib/generative-ui/ui-ask-invalidation";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useFeaturePendingRequestId } from "@/stores/pending-gate-popover-selectors";
 import { useFeatureStatus } from "@/stores/session-status-selectors";
@@ -34,10 +35,11 @@ function UiAskCard({ ask, featureId }: { ask: UiAskDto; featureId: number }): Re
   const queryClient = useQueryClient();
   const answer = useMutation({
     mutationFn: (body: UiAskAnswerRequest) => answerFeatureUiAsk(featureId, ask.request_id, body),
-    // Read the list again: answering one of two asks leaves the session's
-    // gate on the other, so no status change would drop this card.
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: getListFeatureUiAsksQueryKey(featureId) }),
+    // Read the list again, whatever came back: answering one of two asks
+    // leaves the session's gate on the other, and an ask already answered
+    // elsewhere (`UI_ASK_NOT_FOUND`) drops its card. `app.ui_asks_changed`
+    // tells the other devices.
+    onSettled: () => invalidateUiAsks(queryClient, featureId),
   });
   const { mutateAsync } = answer;
   const actions = useMemo<ConversationUiActions | null>(
@@ -99,8 +101,9 @@ function UiAskCard({ ask, featureId }: { ask: UiAskDto; featureId: number }): Re
 /**
  * The agent's pending `project_ask_ui` requests for this conversation, above
  * its composer. They are read again whenever the session's gate changes
- * (the service raises a question gate per request), so the list follows
- * the service without any local bookkeeping.
+ * (the service raises a question gate per request) and on every
+ * `app.ui_asks_changed`, so the list follows the service without any local
+ * bookkeeping.
  */
 export const UiAskGate = memo(function UiAskGate({
   featureId,

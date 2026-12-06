@@ -2,6 +2,13 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The asks pending in a conversation changed (one was raised, answered or
+/// withdrawn): `app.ui_asks_changed` tells each device to list them again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct UiAsksChangedEvent {
+    pub feature_id: i64,
+}
+
 /// How an ask ended, as the agent's `project_ask_ui` call reads it:
 /// `{"outcome":"submitted","button":…,"values":…}` or
 /// `{"outcome":"cancelled","reason":"user"|"interrupted"|"timeout"}`.

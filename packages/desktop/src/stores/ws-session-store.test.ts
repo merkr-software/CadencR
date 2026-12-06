@@ -447,6 +447,53 @@ describe("ws-session-store", () => {
     expect(session.rootBlocks.at(-1)?.id).toBe(pending?.id);
   });
 
+  it("waits for the agent's receipt of a widget's answer even between turns", async () => {
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    const ws = getWs();
+    ws.simulateMessage({
+      domain: "session",
+      action: "initialized",
+      payload: { session_id: "srv-1", provider: "opencode", supports_prompt_receipts: true },
+    });
+
+    store.sendPrompt("s1", "typed while idle");
+    store.sendPrompt("s1", '<cadencr-ui-submit widget="w">{}</cadencr-ui-submit>', {
+      source: "ui_submission",
+    });
+
+    const [typed, answer] = ws.sent.slice(-2).map((raw) => JSON.parse(raw));
+    expect(typed.payload.track_prompt_receipt).toBeUndefined();
+    expect(answer.payload).toMatchObject({ source: "ui_submission", track_prompt_receipt: true });
+  });
+
+  it("waits for the receipt of a widget's answer queued before the session initialized", async () => {
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    const ws = getWs();
+    store.sendPrompt("s1", "typed before init");
+    store.sendPrompt("s1", '<cadencr-ui-submit widget="w">{}</cadencr-ui-submit>', {
+      source: "ui_submission",
+    });
+    expect(ws.sent).toHaveLength(0);
+
+    ws.simulateMessage({
+      domain: "session",
+      action: "initialized",
+      payload: { session_id: "srv-1", provider: "opencode", supports_prompt_receipts: true },
+    });
+
+    const prompts = ws.sent
+      .map((raw) => JSON.parse(raw))
+      .filter((envelope) => envelope.action === "prompt.send");
+    expect(prompts.map((envelope) => envelope.payload.track_prompt_receipt)).toEqual([
+      undefined,
+      true,
+    ]);
+  });
+
   it("prompt_received clears the pending receipt indicator", async () => {
     const store = useWsSessionStore.getState();
     store.connect("s1");

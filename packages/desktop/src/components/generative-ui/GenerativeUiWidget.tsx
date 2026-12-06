@@ -1,6 +1,6 @@
 import type { Spec, StateModel } from "@json-render/core";
-import { JSONUIProvider, Renderer } from "@json-render/react";
-import { memo, useMemo, type ReactElement } from "react";
+import { JSONUIProvider, Renderer, useStateStore } from "@json-render/react";
+import { memo, useMemo, type ReactElement, type ReactNode } from "react";
 import { InfoIcon } from "lucide-react";
 import type { ConversationUiActions } from "@/components/generative-ui/ConversationUiActionsContext";
 import {
@@ -11,6 +11,8 @@ import { UiErrorBoundary } from "@/components/generative-ui/UiErrorBoundary";
 import { UnknownUiElement, uiRegistry } from "@/components/generative-ui/registry";
 import { UiInteractionContext } from "@/components/generative-ui/ui-interaction";
 import { useUiActionHandlers } from "@/components/generative-ui/useUiActionHandlers";
+import { VisualError } from "@/components/visuals/VisualStatus";
+import { MAX_RENDERED_ELEMENTS, renderedElementCount } from "@/lib/generative-ui/spec-budget";
 import {
   createMemoryStateStore,
   createWidgetStateStore,
@@ -68,6 +70,31 @@ function IssuesNote({ issues }: { issues: readonly string[] }): ReactElement {
 }
 
 /**
+ * Draws the widget only while its repeats expand to at most
+ * `MAX_RENDERED_ELEMENTS` instances over its current state, checked again on
+ * every state change (adding rows grows it); past that, says why. It reads
+ * the provider's state, so it adds no subscription of its own.
+ */
+function RenderBudget({ spec, children }: { spec: Spec; children: ReactNode }): ReactNode {
+  const { t } = useUiTranslation();
+  const { state } = useStateStore();
+  const fits = useMemo(
+    () => renderedElementCount(spec, state) <= MAX_RENDERED_ELEMENTS,
+    [spec, state],
+  );
+  if (fits) return children;
+  return (
+    <VisualError
+      message={t(
+        "conversation.stream.generativeUi.tooManyElements",
+        "This UI would draw more than {{limit}} elements, so it is not shown.",
+        { limit: MAX_RENDERED_ELEMENTS },
+      )}
+    />
+  );
+}
+
+/**
  * A parsed `cadencr-ui` spec drawn with CadencR's own components. A settled
  * widget keeps its state in `useGenerativeUiStore` (so scrolling it away and
  * back, or opening it full screen, shows the same answers). Its submit
@@ -105,12 +132,14 @@ export const GenerativeUiWidget = memo(function GenerativeUiWidget({
       <UiInteractionContext.Provider value={ui.mode}>
         <UiErrorBoundary resetKey={code}>
           <JSONUIProvider registry={uiRegistry} store={store} handlers={ui.handlers}>
-            <Renderer
-              spec={spec}
-              registry={uiRegistry}
-              loading={streaming}
-              fallback={UnknownUiElement}
-            />
+            <RenderBudget spec={spec}>
+              <Renderer
+                spec={spec}
+                registry={uiRegistry}
+                loading={streaming}
+                fallback={UnknownUiElement}
+              />
+            </RenderBudget>
           </JSONUIProvider>
         </UiErrorBoundary>
       </UiInteractionContext.Provider>

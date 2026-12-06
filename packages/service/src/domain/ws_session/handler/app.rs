@@ -35,6 +35,13 @@ pub(super) async fn handle_app_action(
             "prompt_queue_changed",
             OnLag::ResendBare,
         ),
+        // A bare ping after a lag: the client lists every conversation's asks again.
+        "subscribe.ui_ask_events" => forward_app_events(
+            sender,
+            app_state.ui_asks.subscribe(),
+            "ui_asks_changed",
+            OnLag::ResendBare,
+        ),
         "subscribe.custom_action_events" => forward_app_events(
             sender,
             app_state.custom_action_events_tx.subscribe(),

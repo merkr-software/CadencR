@@ -73,7 +73,7 @@ Canvas libraries can't read CSS variables. Use `cadencr.color("--chart-1")` to g
 
 Event handlers, sliders, toggles and animations work. Form submission, popups, navigation, storage and network access are blocked.
 
-To send something back from a visual, call `window.cadencr.submit(values, button?)`: it sends the `values` object (at most 20,000 characters of JSON) to you as the user's answer, in a `<cadencr-ui-submit>` message, once per visual. `window.cadencr.openFile(path, line?)` opens a workspace-relative file in CadencR's editor. Each call only works right after a click inside the visual, so make them from click handlers; calls made without one (on load, from a timer) are ignored. Prefer a `cadencr-ui` widget when the point is to collect an answer.
+`window.cadencr.openFile(path, line?)` opens a workspace-relative file in CadencR's editor. It only works right after a click inside the visual, so call it from a click handler; a call made without one (on load, from a timer) is ignored. A visual cannot send anything back to you: to collect the user's answer, use a `cadencr-ui` widget.
 
 ```cadencr-html
 <div class="grid">

@@ -2097,7 +2097,7 @@
           "submitFailed": "Non envoyé : {{error}}",
           "notDelivered": "L’agent n’a pas reçu ces réponses. Renvoyez-les.",
           "notConfirmed": "CadencR n’a pas confirmé ces réponses. Renvoyez-les.",
-          "alreadySent": "Ces réponses ont déjà été envoyées à l’agent.",
+          "tooManyElements": "Cette interface afficherait plus de {{limit}} éléments, elle n’est donc pas affichée.",
           "terminalTitle": "Exécuter cette commande ?",
           "terminalDescription": "L’interface interactive de l’agent veut envoyer cette commande au terminal. Elle s’exécute avec vos permissions : lisez-la avant de la lancer.",
           "terminalPaste": "Coller seulement",

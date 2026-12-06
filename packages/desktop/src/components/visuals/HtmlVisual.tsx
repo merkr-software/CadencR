@@ -6,8 +6,8 @@ import {
   useConversationUiActions,
   type ConversationUiActions,
 } from "@/components/generative-ui/ConversationUiActionsContext";
-import { VisualFrame } from "@/components/visuals/VisualFrame";
-import { useVisualActions } from "@/components/visuals/useVisualActions";
+import { openWorkspaceFile } from "@/components/generative-ui/widget-actions";
+import { VisualFrame, type VisualAction } from "@/components/visuals/VisualFrame";
 import { useVisualTheme } from "@/lib/visuals/live-theme";
 import { openVisualFullscreen } from "@/stores/visual-fullscreen-store";
 
@@ -19,7 +19,11 @@ interface HtmlVisualProps {
   actions?: ConversationUiActions | null;
 }
 
-/** A ` ```cadencr-html ` fence: the agent's visual, sandboxed, with its source one click away. */
+/**
+ * A ` ```cadencr-html ` fence: the agent's visual, sandboxed, with its source
+ * one click away. `window.cadencr.openFile` opens a file of the
+ * conversation's workspace; a visual never answers the agent.
+ */
 const HtmlVisual = memo(function HtmlVisual({
   code,
   variant = "inline",
@@ -33,7 +37,10 @@ const HtmlVisual = memo(function HtmlVisual({
     () => openVisualFullscreen({ kind: "cadencr-html", code, actions }),
     [actions, code],
   );
-  const { onAction, panel } = useVisualActions(code, actions);
+  const onAction = useCallback(
+    (action: VisualAction) => openWorkspaceFile(actions, action.params, t),
+    [actions, t],
+  );
   // The sandbox shell takes one document per load, so a new theme (canvas
   // libraries bake colors in at draw time) or a new source gets a new frame.
   const frame = (
@@ -47,14 +54,7 @@ const HtmlVisual = memo(function HtmlVisual({
     />
   );
 
-  if (variant === "fullscreen") {
-    return (
-      <>
-        {frame}
-        {panel}
-      </>
-    );
-  }
+  if (variant === "fullscreen") return frame;
 
   return (
     <VisualChrome
@@ -65,7 +65,6 @@ const HtmlVisual = memo(function HtmlVisual({
       onExpand={expand}
     >
       {frame}
-      {panel}
     </VisualChrome>
   );
 });

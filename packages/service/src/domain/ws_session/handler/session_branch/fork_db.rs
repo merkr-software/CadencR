@@ -80,13 +80,20 @@ pub(super) async fn create_forked_feature(
     .await?
     .last_insert_rowid();
 
-    // Copy messages [0, message_id) into the new session, preserving order.
+    // Copy messages [0, message_id) into the new session, preserving order,
+    // with what is known of their delivery: a widget answer that failed must
+    // not read as sent (and lock its widget) in the fork. One still on its
+    // way has no receipt to wait for there, so it reads as unconfirmed.
     sqlx::query(
         "INSERT INTO agent_messages \
             (session_id, role, content, message_type, tool_name, tool_use_id, \
-             parent_tool_use_id, model, provider_message_uuid, message_uuid, created_at) \
+             parent_tool_use_id, model, provider_message_uuid, message_uuid, \
+             delivery_state, created_at) \
          SELECT ?, role, content, message_type, tool_name, tool_use_id, \
-             parent_tool_use_id, model, provider_message_uuid, message_uuid, created_at \
+             parent_tool_use_id, model, provider_message_uuid, message_uuid, \
+             CASE delivery_state WHEN 'pending_agent' THEN 'delivery_unknown' \
+                 ELSE delivery_state END, \
+             created_at \
          FROM agent_messages WHERE session_id = ? AND id < ? ORDER BY id",
     )
     .bind(new_session_id)
@@ -142,7 +149,8 @@ mod tests {
                 id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL,
                 role TEXT, content TEXT, message_type TEXT, tool_name TEXT,
                 tool_use_id TEXT, parent_tool_use_id TEXT, model TEXT,
-                provider_message_uuid TEXT, message_uuid TEXT, created_at TEXT);
+                provider_message_uuid TEXT, message_uuid TEXT, delivery_state TEXT,
+                created_at TEXT);
              CREATE TABLE agent_subagent_runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL,
                 tool_use_id TEXT NOT NULL, parent_tool_use_id TEXT, status TEXT NOT NULL,
@@ -518,6 +526,38 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(source_origins, 4, "the source keeps its origins");
+    }
+
+    #[tokio::test]
+    async fn fork_keeps_what_is_known_of_each_delivery() {
+        let pool = pool_with_source_feature().await;
+        sqlx::raw_sql(
+            "UPDATE agent_messages SET delivery_state = 'delivery_failed' WHERE id = 1;
+             UPDATE agent_messages SET delivery_state = 'pending_agent' WHERE id = 3;",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let fork = create_forked_feature(&pool, 1, 9, 4, "q3", None)
+            .await
+            .unwrap();
+
+        let states: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT content, delivery_state FROM agent_messages WHERE session_id = ? ORDER BY id",
+        )
+        .bind(fork.new_session_id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            states,
+            vec![
+                ("q1".to_string(), Some("delivery_failed".to_string())),
+                ("a1".to_string(), None),
+                ("q2".to_string(), Some("delivery_unknown".to_string())),
+            ]
+        );
     }
 
     #[tokio::test]

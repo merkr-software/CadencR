@@ -74,8 +74,8 @@ describe("assembleVisualDocument", () => {
     expect(doc.indexOf("cadencr-visual:size")).toBeLessThan(doc.indexOf("<p>hello</p>"));
     expect(doc).toContain("window.cadencr = {");
     expect(doc).toContain("palette: palette.slice(),");
-    expect(doc).toContain('act("submit", params);');
     expect(doc).toContain('act("openFile", params);');
+    expect(doc).not.toContain("submit:");
     expect(doc).toContain("cadencr-visual:action");
     expect(doc).toContain('var palette = ["#2db47d"]');
   });

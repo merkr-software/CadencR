@@ -74,14 +74,30 @@ function sanitizeBindings(
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-function sanitizeRepeat(raw: unknown): UIElement["repeat"] {
+/**
+ * The field json-render reads off each repeated item for its React key. It
+ * reads it with `item[key]`, so a name every object inherits (`constructor`,
+ * `toString`…) would give every row the same key.
+ */
+function sanitizeRepeatKey(raw: unknown, issues: string[]): string | undefined {
+  const key = shortString(raw, MAX_KEY);
+  if (key === null) return undefined;
+  if (key in Object.prototype) {
+    issues.push(`Ignored the repeat key "${key}": every item inherits it.`);
+    return undefined;
+  }
+  return key;
+}
+
+function sanitizeRepeat(raw: unknown, issues: string[]): UIElement["repeat"] {
   if (!isRecord(raw)) return undefined;
-  const key = shortString(raw.key, MAX_KEY) ?? undefined;
+  const key = sanitizeRepeatKey(raw.key, issues);
   if (typeof raw.statePath === "string" && isSafePointer(raw.statePath)) {
     return { statePath: raw.statePath, key };
   }
-  if (isRecord(raw.statePath) && typeof raw.statePath.$item === "string") {
-    return { statePath: { $item: raw.statePath.$item }, key };
+  const item = isRecord(raw.statePath) ? raw.statePath.$item : undefined;
+  if (typeof item === "string" && isSafePointer(item)) {
+    return { statePath: { $item: item }, key };
   }
   return undefined;
 }
@@ -110,7 +126,7 @@ function sanitizeElement(raw: unknown, issues: string[]): UIElement | null {
   const element: UIElement = { type, props, children };
   const visible = cloneJson(fields.visible);
   if (visible !== undefined) element.visible = visible as UIElement["visible"];
-  const repeat = sanitizeRepeat(fields.repeat);
+  const repeat = sanitizeRepeat(fields.repeat, issues);
   if (repeat) element.repeat = repeat;
   const on = sanitizeBindings(fields.on, ALLOWED_ACTIONS, issues, false);
   if (on) element.on = on;
@@ -143,11 +159,13 @@ function pruneTree(
   pruneMissing: boolean,
   issues: string[],
 ): Record<string, UIElement> {
-  const kept: Record<string, UIElement> = {};
+  // Null-prototype: json-render reads children as `elements[key]`, so a
+  // child named `toString` must find nothing, not an inherited function.
+  const kept: Record<string, UIElement> = Object.create(null);
   let budget = MAX_TREE_NODES;
   const visit = (key: string, ancestors: ReadonlySet<string>, depth: number): void => {
+    if (!Object.hasOwn(elements, key) || budget <= 0) return;
     const element = elements[key];
-    if (!element || budget <= 0) return;
     budget -= 1;
     const path = new Set(ancestors).add(key);
     const children = (element.children ?? []).filter((child) => {

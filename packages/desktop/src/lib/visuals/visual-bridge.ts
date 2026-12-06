@@ -11,8 +11,10 @@ import { MAX_VISUAL_ERROR_LENGTH, VISUAL_MESSAGE } from "./visual-protocol";
  * grows to fit) and every script error or blocked resource to the renderer,
  * and exposes `window.cadencr` — `color(name)` resolves a theme variable for
  * canvas libraries, `palette` holds the categorical series colors, and
- * `submit(values?, button?)` / `openFile(path, line?)` ask the app to act (the
- * host decides whether to: see `VISUAL_MESSAGE.action`).
+ * `openFile(path, line?)` asks the app to open a workspace file (the host
+ * decides whether to: see `VISUAL_MESSAGE.action`). A visual cannot answer
+ * the agent: its buttons are the agent's own drawing, so nothing proves the
+ * user pressed them; answers go through a `cadencr-ui` widget.
  */
 export function visualBridgeScript(palette: readonly string[]): string {
   return `(function () {
@@ -50,12 +52,6 @@ export function visualBridgeScript(palette: readonly string[]): string {
   window.cadencr = {
     color: color,
     palette: palette.slice(),
-    submit: function (values, button) {
-      var params = {};
-      if (values !== undefined) params.values = values;
-      if (button !== undefined) params.button = String(button);
-      act("submit", params);
-    },
     openFile: function (path, line) {
       var params = { path: String(path) };
       if (typeof line === "number") params.line = line;

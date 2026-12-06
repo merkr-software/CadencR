@@ -303,7 +303,8 @@ mod tests {
         assert!(expanded.contains("```cadencr-ui"));
         // An agent cannot run `/cadencr:ui`; the catalog tool is its way in.
         assert!(expanded.contains("project_get_ui_catalog"));
-        assert!(expanded.contains("window.cadencr.submit"));
+        assert!(expanded.contains("window.cadencr.openFile"));
+        assert!(!expanded.contains("window.cadencr.submit"));
         // Points at the catalog instead of inlining it.
         assert!(!expanded.contains("## Components"));
         // No orchestration preamble: drawing needs no MCP tool.

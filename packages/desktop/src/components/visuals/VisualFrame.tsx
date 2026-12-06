@@ -76,7 +76,7 @@ interface VisualFrameProps {
   /** Invoked when Escape is pressed while focus is inside the sandboxed frame. */
   onEscape?: () => void;
   /**
-   * A `window.cadencr.submit` / `openFile` request from the visual. Only
+   * A `window.cadencr.openFile` request from the visual. Only
    * delivered once the frame holds focus, i.e. after the user clicked into
    * it: a visual cannot act on load.
    */

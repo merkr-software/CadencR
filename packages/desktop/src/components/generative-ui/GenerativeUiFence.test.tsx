@@ -90,7 +90,14 @@ function echo(
       new Map([
         [
           widgetHash(code),
-          { messageUuid: "m-1", button: null, state, sentAt: "2026-12-05 10:00:00", delivery },
+          {
+            messageUuid: "m-1",
+            button: null,
+            state,
+            sentAt: "2026-12-05 10:00:00",
+            delivery,
+            attempt: 0,
+          },
         ],
       ]),
     ),
@@ -261,6 +268,22 @@ describe("GenerativeUiFence", () => {
     renderFence(spec, makeActions());
     expect(screen.getByText("still here")).toBeInTheDocument();
     expect(screen.getAllByRole("alert")).toHaveLength(3);
+  });
+
+  it("refuses to draw repeats that expand past the element budget", () => {
+    const hundred = Array.from({ length: 100 }, (_, index) => index);
+    const spec = JSON.stringify({
+      root: "rows",
+      state: { rows: hundred, cells: hundred },
+      elements: {
+        rows: { type: "Stack", props: {}, repeat: { statePath: "/rows" }, children: ["row"] },
+        row: { type: "Stack", props: {}, repeat: { statePath: "/cells" }, children: ["cell"] },
+        cell: { type: "Text", props: { text: "cell" }, children: [] },
+      },
+    });
+    renderFence(spec, makeActions());
+    expect(screen.getByRole("alert")).toHaveTextContent(/more than 2000 elements/);
+    expect(screen.queryByText("cell")).not.toBeInTheDocument();
   });
 
   it("shows why an unreadable spec failed, beside its source", () => {

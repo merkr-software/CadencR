@@ -25,10 +25,10 @@ describe("parseVisualFrameMessage", () => {
     expect(
       parseVisualFrameMessage({
         type: "cadencr-visual:action",
-        name: "submit",
-        params: { values: { go: true } },
+        name: "openFile",
+        params: { path: "src/a.ts" },
       }),
-    ).toEqual({ type: "cadencr-visual:action", name: "submit", params: { values: { go: true } } });
+    ).toEqual({ type: "cadencr-visual:action", name: "openFile", params: { path: "src/a.ts" } });
   });
 
   it("rejects anything else posted to the window", () => {
@@ -40,6 +40,8 @@ describe("parseVisualFrameMessage", () => {
       { type: "cadencr-visual:render", html: "<p>" },
       { type: "cadencr-visual:error", message: "x".repeat(5000) },
       { type: "cadencr-visual:action", name: "sendToTerminal", params: { command: "ls" } },
+      // A visual's buttons are its own drawing: it cannot answer the agent.
+      { type: "cadencr-visual:action", name: "submit", params: { values: { go: true } } },
     ]) {
       expect(parseVisualFrameMessage(data)).toBeNull();
     }

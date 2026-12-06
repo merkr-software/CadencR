@@ -216,6 +216,8 @@ pub(super) fn build_followup_context(
         provider_id,
         internal_replay: false,
         delivery_wait: DeliveryWait::None,
+        ui_asks: app_state.ui_asks.clone(),
+        cancels_ui_asks: true,
     }
 }
 

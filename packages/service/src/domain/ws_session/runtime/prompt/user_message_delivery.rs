@@ -120,10 +120,13 @@ pub(crate) async fn persist_and_publish_user_message(
         request.feature_id,
         &message,
         origin.clone(),
-        matches!(
-            request.mode,
-            CanonicalUserMessageMode::DispatchTrackedPrompt
-        ),
+        // A row stored earlier keeps its own state: one sent untracked never
+        // gets a receipt, so calling it pending would leave it pending.
+        message.inserted
+            && matches!(
+                request.mode,
+                CanonicalUserMessageMode::DispatchTrackedPrompt
+            ),
     )
     .await;
     Ok(CanonicalUserMessageOutcome {

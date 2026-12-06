@@ -55,6 +55,8 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   sendAppEnvelope(ws, "subscribe.plugin_tab_events");
   // Prompts queued for after a turn: delivery happens server-side at turn end.
   sendAppEnvelope(ws, "subscribe.prompt_queue_events");
+  // Agents' project_ask_ui asks: one answered on another device leaves here.
+  sendAppEnvelope(ws, "subscribe.ui_ask_events");
   sendAppEnvelope(ws, "subscribe.custom_action_events");
   sendAppEnvelope(ws, "subscribe.alacritty_config_events");
   sendAppEnvelope(ws, "subscribe.storage_maintenance_events");

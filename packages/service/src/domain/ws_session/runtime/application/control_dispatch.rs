@@ -113,6 +113,9 @@ async fn dispatch_to_active_owner(
                     PromptOrigin::UserQueue => DeliveryWait::Submission,
                     PromptOrigin::Control { .. } => DeliveryWait::Settlement,
                 },
+                ui_asks: app_state.ui_asks.clone(),
+                // Sent after the turn that asked, or by another agent.
+                cancels_ui_asks: false,
             }),
             QueryState::Pending(_) => None,
         };

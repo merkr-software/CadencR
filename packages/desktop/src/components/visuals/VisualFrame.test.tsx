@@ -57,8 +57,8 @@ describe("VisualFrame", () => {
       const frame = stubFrameWindow();
       postFrom(frame, {
         type: "cadencr-visual:action",
-        name: "submit",
-        params: { values: { x: 1 } },
+        name: "openFile",
+        params: { path: "src/a.ts" },
       });
       act(() => vi.advanceTimersByTime(1100));
       act(() => screen.getByTitle("Agent visual").focus());
@@ -75,13 +75,16 @@ describe("VisualFrame", () => {
     const frame = stubFrameWindow();
     const action = {
       type: "cadencr-visual:action",
-      name: "submit",
-      params: { values: { a: "hi" } },
+      name: "openFile",
+      params: { path: "src/a.ts", line: 3 },
     };
     // The frame's message can arrive before the parent sees the focus move.
     postFrom(frame, action);
     act(() => screen.getByTitle("Agent visual").focus());
     await waitFor(() => expect(onAction).toHaveBeenCalledWith(action));
+    // Only `openFile` crosses the bridge: a visual cannot answer the agent.
+    act(() => screen.getByTitle("Agent visual").focus());
+    postFrom(frame, { ...action, name: "submit", params: { values: { a: "hi" } } });
     postFrom(frame, { ...action, name: "sendToTerminal" });
     expect(onAction).toHaveBeenCalledTimes(1);
   });

@@ -203,6 +203,57 @@ describe("parseUiSpec", () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
+  it("reports a patch whose pointer is not a string instead of throwing", () => {
+    const lines = [
+      '{"op":"add","path":"/root","value":"a"}',
+      '{"op":"add","path":5,"value":true}',
+      '{"op":"move","path":"/x","from":["a"]}',
+      '{"op":"add","path":"/elements/a","value":{"type":"Text","props":{"text":"x"},"children":[]}}',
+    ].join("\n");
+    const parsed = ok(parseUiSpec(lines, false));
+    expect(parsed.issues).toContain("Line 2 is not a JSON patch.");
+    expect(parsed.issues).toContain("Line 3 is not a JSON patch.");
+    expect(Object.keys(parsed.spec.elements)).toEqual(["a"]);
+  });
+
+  it("never resolves a child to something every object inherits", () => {
+    // Streaming keeps children still to come: one named `toString` must not
+    // find Object.prototype.toString when json-render looks it up.
+    const source = JSON.stringify({
+      root: "main",
+      elements: { main: { type: "Stack", props: {}, children: ["toString", "valueOf"] } },
+    });
+    const parsed = ok(parseUiSpec(source, true));
+    expect(parsed.spec.elements.main.children).toEqual(["toString", "valueOf"]);
+    expect(parsed.spec.elements.toString).toBeUndefined();
+    expect(parsed.spec.elements.valueOf).toBeUndefined();
+  });
+
+  it("ignores a repeat key every item inherits", () => {
+    const source = JSON.stringify({
+      root: "list",
+      state: { rows: [{ id: "a" }, { id: "b" }] },
+      elements: {
+        list: {
+          type: "Stack",
+          props: {},
+          repeat: { statePath: "/rows", key: "constructor" },
+          children: ["row"],
+        },
+        row: { type: "Text", props: { text: { $item: "id" } }, children: [] },
+      },
+    });
+    const parsed = ok(parseUiSpec(source, false));
+    expect(parsed.spec.elements.list.repeat).toEqual({ statePath: "/rows", key: undefined });
+    expect(parsed.issues).toContain(
+      'Ignored the repeat key "constructor": every item inherits it.',
+    );
+    expect(parseUiSpec(source.replace('"constructor"', '"id"'), false)).toMatchObject({
+      status: "ok",
+      issues: [],
+    });
+  });
+
   it("bounds the element count", () => {
     const elements: Record<string, unknown> = {
       root: { type: "Stack", props: {}, children: Array.from({ length: 400 }, (_, i) => `e${i}`) },
