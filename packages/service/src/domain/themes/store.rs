@@ -381,7 +381,7 @@ mod tests {
                     opacity: 0.56,
                     drift: None,
                 }],
-                motion: ThemeMotion::Glow,
+                motion: Some(ThemeMotion::Glow),
                 drift: Some(28.0),
                 image: None,
                 grain: Some(ThemeGrain {
@@ -407,6 +407,7 @@ mod tests {
         assert_eq!(created.theme.expect("valid").chrome, chrome);
         let json: serde_json::Value = serde_json::from_str(&created.content).expect("serializes");
         let texture = &json["chrome"]["texture"];
+        assert_eq!(texture["motion"].as_str(), Some("glow"));
         assert_eq!(texture["drift"].as_f64(), Some(28.0));
         assert!(texture["halos"][0].get("drift").is_none());
         assert!(

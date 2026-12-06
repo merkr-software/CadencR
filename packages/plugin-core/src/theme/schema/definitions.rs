@@ -60,10 +60,10 @@ fn texture() -> Value {
             },
             "motion": {
                 "enum": names(ThemeMotion::ALL),
-                "default": "circular",
-                "description": "Animation mode shared by all halos. `still` holds them \
-                                in place; `circular` drifts them slowly; `lava` morphs \
-                                them organically; `glow` pulses their opacity.",
+                "description": "Optional animation mode shared by all halos. Without a mode, \
+                                moving halos drift near their authored anchors. `circular` \
+                                makes them orbit the viewport center. `still` holds them in \
+                                place. `lava` morphs them organically. `glow` pulses their opacity.",
             },
             "drift": {
                 "type": ["number", "null"],

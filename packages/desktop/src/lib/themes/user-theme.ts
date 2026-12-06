@@ -71,9 +71,8 @@ export function toThemeDefinition(
  * Fill in a chrome block the file left partly unsaid.
  *
  * Every field is optional over the wire — the backend defaults them so a theme
- * written before chrome existed still loads — while the renderer wants a total
- * value it can read without a chain of `?.`. An older theme therefore lands on
- * exactly the plain chrome it had before.
+ * written before chrome existed still loads. The renderer normalizes layer
+ * defaults and keeps motion optional so older themes use local drift.
  */
 function toThemeChrome(chrome: ApiThemeChrome | undefined): ThemeChrome {
   if (!chrome) return PLAIN_CHROME;
@@ -87,7 +86,7 @@ function toThemeChrome(chrome: ApiThemeChrome | undefined): ThemeChrome {
       image: texture?.image ?? null,
       grain: texture?.grain ?? null,
       veil: texture?.veil ?? false,
-      motion: texture?.motion ?? PLAIN_CHROME.texture.motion,
+      motion: texture?.motion ?? undefined,
       drift: texture?.drift ?? null,
       intensity: texture?.intensity ?? 1.0,
     },

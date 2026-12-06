@@ -107,19 +107,23 @@ describe("AmbientBackground", () => {
       expect(halos[1].style.marginLeft).toBe("-33vw");
     });
 
-    it("gives consecutive halos different drift paths, and a still halo none", () => {
+    it("keeps legacy drift local when the texture omits motion", () => {
+      const { drift: _drift, ...haloWithoutDrift } = HALO;
       texture = {
         ...NO_TEXTURE,
-        halos: [HALO, HALO, HALO, HALO, { ...HALO, drift: 0 }],
+        halos: [HALO, { ...HALO, drift: 42 }, HALO, HALO, { ...HALO, drift: 0 }, haloWithoutDrift],
       };
       const { container } = render(<AmbientBackground />);
 
-      const halos = Array.from(container.querySelectorAll<HTMLElement>(".halo"));
+      expect(container.querySelector(".ambient-orbit")).toBeNull();
+      expect(container.querySelector(".ambient")).not.toHaveAttribute("data-orbit");
+      const halos = Array.from(container.querySelectorAll<HTMLElement>(".ambient > .halo"));
       expect(halos.map((halo) => halo.style.animationDuration)).toEqual([
         "28s",
+        "42s",
         "28s",
         "28s",
-        "28s",
+        "",
         "",
       ]);
       expect(halos.map((halo) => halo.style.animationName)).toEqual([
@@ -128,10 +132,15 @@ describe("AmbientBackground", () => {
         "cadencr-drift-3",
         "cadencr-drift-1",
         "",
+        "",
       ]);
     });
 
     it.each([
+      {
+        motion: undefined,
+        names: ["cadencr-drift-1", "cadencr-drift-2", "cadencr-drift-3"],
+      },
       { motion: "still", names: ["", "", ""] },
       {
         motion: "circular",
@@ -162,6 +171,9 @@ describe("AmbientBackground", () => {
       expect(styles.map((style) => style.animationDuration)).toEqual(
         motion === "still" || motion === "lava" ? ["", "", ""] : ["8s", "8s", "8s"],
       );
+      expect(container.querySelectorAll(".ambient-orbit")).toHaveLength(
+        motion === "circular" ? 1 : 0,
+      );
     });
 
     it("orbits the whole field around the viewport centre in circular mode", () => {
@@ -188,7 +200,7 @@ describe("AmbientBackground", () => {
       ]);
     });
 
-    it("falls back on the slowest legacy halo duration for the orbit", () => {
+    it("uses the slowest legacy halo duration when circular motion is explicit", () => {
       texture = {
         ...NO_TEXTURE,
         motion: "circular",
@@ -237,6 +249,7 @@ describe("AmbientBackground", () => {
     it("restarts all orbit groups together when a legacy halo stops moving", () => {
       texture = {
         ...NO_TEXTURE,
+        motion: "circular",
         halos: [HALO, { ...HALO, x: 40 }, { ...HALO, x: 60, drift: 42 }],
       };
       const { container, rerender } = render(<AmbientBackground />);

@@ -162,6 +162,7 @@ describe("duplicating a theme", () => {
     expect(texture.halos.length).toBeGreaterThan(0);
     expect(texture.grain).not.toBeNull();
     expect(texture.veil).toBe(true);
+    expect(texture).not.toHaveProperty("motion");
   });
 
   it("gives a theme that declares no chrome the plain default rather than undefined", () => {
@@ -174,7 +175,6 @@ describe("duplicating a theme", () => {
         image: null,
         grain: null,
         veil: false,
-        motion: "circular",
         drift: null,
         intensity: 1.0,
       },

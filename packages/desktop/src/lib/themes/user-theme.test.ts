@@ -48,7 +48,7 @@ describe("toThemeDefinition", () => {
     expect(theme.swatch.background).toBe("#000");
   });
 
-  it("uses the texture motion, duration and intensity and defaults older themes", () => {
+  it("uses authored motion, duration and intensity and leaves legacy motion unspecified", () => {
     const authored = toThemeDefinition(
       "a",
       document_({
@@ -58,7 +58,8 @@ describe("toThemeDefinition", () => {
     const older = toThemeDefinition("b", document_({ chrome: { texture: {} } }));
 
     expect(authored.chrome?.texture).toMatchObject({ motion: "lava", drift: 0, intensity: 0 });
-    expect(older.chrome?.texture).toMatchObject({ motion: "circular", drift: null, intensity: 1 });
+    expect(older.chrome?.texture).toMatchObject({ drift: null, intensity: 1 });
+    expect(older.chrome?.texture.motion).toBeUndefined();
   });
 
   it("picks the logo from the declared appearance", () => {

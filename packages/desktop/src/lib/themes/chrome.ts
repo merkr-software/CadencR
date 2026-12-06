@@ -13,13 +13,12 @@
  * which names a file in the theme's own folder — the backend reads it and hands
  * back a `data:` URL, so nothing here ever fetches a URL a theme chose.
  *
- * Mirror of `packages/service/src/domain/themes/chrome.rs` — which is to say,
+ * Mirror of `packages/plugin-core/src/theme/chrome.rs` — which is to say,
  * of the types orval generates from it. The leaf types are re-exported from
  * there rather than restated here: they are already total, and a second copy
  * would be a mirror with nothing holding it in line. Only the two containers
- * are local, because the generated `ThemeChrome` and `ThemeTexture` have every
- * field optional (chrome is `#[serde(default)]` on the wire) while a theme
- * definition in this folder always has all of them.
+ * are local so the renderer can use normalized defaults for layers that the
+ * generated `ThemeChrome` and `ThemeTexture` leave optional.
  */
 
 import type {
@@ -59,8 +58,8 @@ export interface ThemeTexture {
   image: ThemeImage | null;
   grain: ThemeGrain | null;
   veil: boolean;
-  /** Motion shared by all animated halos. */
-  motion: ThemeMotion;
+  /** Motion shared by all animated halos. Omit for local drift. */
+  motion?: ThemeMotion;
   /** Shared animation duration in seconds. `null` reads the legacy halo durations. */
   drift: number | null;
   /** Multiplier applied to every halo's opacity at render time. */
@@ -81,7 +80,6 @@ export const NO_TEXTURE: ThemeTexture = {
   image: null,
   grain: null,
   veil: false,
-  motion: "circular",
   drift: null,
   intensity: 1.0,
 };

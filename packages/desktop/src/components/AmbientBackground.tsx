@@ -1,13 +1,7 @@
 import { Fragment, memo, useEffect, useMemo, useRef } from "react";
 import { useLavaMotion } from "@/hooks/useLavaMotion";
 import { useTheme } from "@/hooks/useTheme";
-import {
-  chromeOf,
-  hasTexture,
-  type ThemeHalo,
-  type ThemeMotion,
-  type ThemeTexture,
-} from "@/lib/themes/chrome";
+import { chromeOf, hasTexture, type ThemeHalo, type ThemeTexture } from "@/lib/themes/chrome";
 
 /**
  * The texture behind the app — the active theme's drifting halos, image and
@@ -214,7 +208,7 @@ function Halo({
 }: {
   halo: ThemeHalo;
   index: number;
-  motion: ThemeMotion;
+  motion: ThemeTexture["motion"];
   drift: number;
   intensity: number;
 }): React.JSX.Element {
@@ -247,7 +241,7 @@ function Halo({
         animationDuration: `${drift}s`,
       };
     }
-    // circular (default): three drift paths on top of the shared orbit.
+    // Three local drift paths, also used inside an explicit circular orbit.
     return {
       ...base,
       animationName: `cadencr-drift-${(index % 3) + 1}`,

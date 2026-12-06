@@ -241,6 +241,7 @@ mod tests {
         assert_eq!(
             properties(&schema, "/$defs/texture"),
             keys_of(&ThemeTexture {
+                motion: Some(ThemeMotion::Circular),
                 drift: Some(12.0),
                 ..Default::default()
             })
@@ -312,6 +313,14 @@ mod tests {
                 .clone();
             assert_eq!(listed, values.iter().map(|v| json!(v)).collect::<Vec<_>>());
         }
+    }
+
+    #[test]
+    fn the_schema_does_not_default_the_motion_mode() {
+        let schema = document();
+        assert!(schema["$defs"]["texture"]["properties"]["motion"]
+            .get("default")
+            .is_none());
     }
 
     /// A completion the schema offers has to be a value the app accepts —

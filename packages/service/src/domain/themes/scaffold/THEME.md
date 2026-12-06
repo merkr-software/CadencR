@@ -178,15 +178,16 @@ full-screen layer the compositor repaints, which is why the cap is low.
 | `blur` | `0 … 400` | Blur radius in px. Large is the point — a halo should read as a field, not a circle. |
 | `opacity` | `0 … 1` | |
 
-**`motion`** — animation mode shared by all halos. `still` holds them in place,
-`circular` drifts them slowly (default), `lava` morphs them organically, and
-`glow` pulses their opacity.
+**`motion`** — optional animation mode shared by all halos. Omit it to let
+moving halos drift near their authored anchors. Set it to `circular` to make
+moving halos orbit the viewport center. `still` holds halos in place, `lava`
+morphs them organically, and `glow` pulses their opacity.
 
 **`drift`** — `0 … 600` seconds. Sets the animation duration for every halo.
-A smaller value makes the motion faster. `0` keeps all halos still, and
-the `still` mode ignores the duration. Omit `drift` for a static texture
-or to keep the durations of an older theme. A legacy halo with `drift: 0`
-keeps its authored position and stays out of the shared `circular` orbit.
+A smaller value makes the motion faster. `0` keeps all halos still and
+freezes the current positions in `lava` mode. The `still` mode ignores the
+duration. Omit the shared `drift` to keep the durations of an older theme.
+A legacy halo with a zero or omitted duration stays at its authored anchor.
 
 **`image`** — a file from this folder. Drop it in beside `theme.json` and name
 it; Cadencr reads and inlines it, so it travels with the theme.

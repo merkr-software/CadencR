@@ -187,17 +187,21 @@ mod tests {
     }
 
     #[test]
-    fn motion_is_shared_by_the_texture_and_defaults_to_circular() {
+    fn motion_is_optional_and_shared_by_the_texture() {
         let halo = halo();
         let mut json = serde_json::json!({ "texture": { "halos": [&halo, &halo] } });
         let chrome: ThemeChrome = serde_json::from_value(json.clone()).expect("legacy texture");
-        assert_eq!(chrome.texture.motion, ThemeMotion::Circular);
+        assert_eq!(chrome.texture.motion, None);
         assert_eq!(chrome.texture.halos, vec![halo.clone(), halo]);
+        let serialized = serde_json::to_value(&chrome.texture).expect("serializes");
+        assert!(serialized.get("motion").is_none());
 
         for &motion in ThemeMotion::ALL {
             json["texture"]["motion"] = serde_json::json!(motion);
             let chrome: ThemeChrome = serde_json::from_value(json.clone()).expect("texture motion");
-            assert_eq!(chrome.texture.motion, motion);
+            assert_eq!(chrome.texture.motion, Some(motion));
+            let serialized = serde_json::to_value(&chrome.texture).expect("serializes");
+            assert_eq!(serialized["motion"], json["texture"]["motion"]);
         }
 
         json["texture"]["halos"][0]["motion"] = serde_json::json!("still");
@@ -259,7 +263,7 @@ mod tests {
             texture: ThemeTexture {
                 base: Some("oklch(0.165 0.018 262)".into()),
                 halos: vec![halo(), halo()],
-                motion: ThemeMotion::Lava,
+                motion: Some(ThemeMotion::Lava),
                 drift: Some(12.0),
                 image: Some(ThemeImage {
                     asset: "paper.png".into(),

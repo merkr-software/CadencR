@@ -1747,6 +1747,8 @@ export type ThemeTextureGrain = null | ThemeGrain;
 
 export type ThemeTextureImage = null | ThemeImage;
 
+export type ThemeTextureMotion = null | ThemeMotion;
+
 /**
  * Everything painted behind the app, bottom to top: a flat base, drifting
  * halos, an image, grain, then an optional veil that dims the lot back down so
@@ -1775,7 +1777,7 @@ export interface ThemeTexture {
    * at render time).
    */
   intensity?: number;
-  motion?: ThemeMotion;
+  motion?: ThemeTextureMotion;
   /**
    * Wash the finished field with the page background, so surfaces above it
    * keep their contrast. This is what keeps a lively texture legible.

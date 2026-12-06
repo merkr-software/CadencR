@@ -115,13 +115,12 @@ impl ThemeImageFit {
 
 /// How the texture's halos move. The texture's `drift` sets the duration;
 /// `still` ignores it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum ThemeMotion {
     /// No movement.
     Still,
-    /// Slow orbital drift — the default field motion.
-    #[default]
+    /// Moving halos orbit the viewport center.
     Circular,
     /// Organic blob-like morphing, like a lava lamp.
     Lava,
@@ -193,8 +192,10 @@ pub struct ThemeTexture {
     /// Flat color behind every layer. `None` leaves the page background alone.
     pub base: Option<String>,
     pub halos: Vec<ThemeHalo>,
-    /// Animation mode shared by every halo. Defaults to `circular`.
-    pub motion: ThemeMotion,
+    /// Animation mode shared by every halo. If omitted, moving halos drift
+    /// near their authored anchors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<ThemeMotion>,
     /// Duration in seconds shared by all halos. Zero holds them still.
     /// If omitted, each halo uses its legacy duration or stays still.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -215,7 +216,7 @@ impl Default for ThemeTexture {
         Self {
             base: None,
             halos: Vec::new(),
-            motion: ThemeMotion::default(),
+            motion: None,
             drift: None,
             image: None,
             grain: None,
