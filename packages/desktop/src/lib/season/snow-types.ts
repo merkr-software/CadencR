@@ -62,6 +62,8 @@ export interface SnowSimulationOptions {
   columnWidth?: number;
   maxMoundHeight?: number;
   maxSlope?: number;
+  /** Snow melting off every drift, in px/s. */
+  meltPerSecond?: number;
   /** Injectable RNG so tests are deterministic. Defaults to Math.random. */
   random?: () => number;
 }

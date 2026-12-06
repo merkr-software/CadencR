@@ -17,7 +17,6 @@
   position: fixed;
   top: 0;
   right: 0;
-  height: 56px;
   z-index: 60;
   pointer-events: none;
   overflow: visible;

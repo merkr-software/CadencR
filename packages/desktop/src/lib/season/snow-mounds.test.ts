@@ -8,6 +8,7 @@ import {
   createMound,
   loadExcess,
   maxHeightFor,
+  meltMound,
   relaxMound,
   takeSnow,
 } from "./snow-mounds";
@@ -45,20 +46,32 @@ describe("capAt", () => {
 
   it("keeps a usable cap on a chip only a few columns wide", () => {
     const chip = makeMound(20);
-    expect(Math.max(...chip.heights.map((_, c) => capAt(chip, c)))).toBeGreaterThan(2);
+    expect(Math.max(...chip.heights.map((_, c) => capAt(chip, c)))).toBeGreaterThan(1);
   });
 });
 
 describe("maxHeightFor", () => {
   it("scales with the box width, within the global ceiling", () => {
     const rect = (width: number) => ({ id: "box", x: 0, y: 0, width });
-    expect(maxHeightFor(rect(10), 10)).toBe(4);
-    expect(maxHeightFor(rect(30), 10)).toBe(6);
+    expect(maxHeightFor(rect(10), 10)).toBe(2);
+    expect(maxHeightFor(rect(50), 10)).toBeCloseTo(4);
     expect(maxHeightFor(rect(900), 10)).toBe(10);
   });
 
   it("keeps the window-bottom snow strip thin", () => {
-    expect(maxHeightFor({ id: FLOOR_ID, x: 0, y: 0, width: 1200 }, 10)).toBe(5);
+    expect(maxHeightFor({ id: FLOOR_ID, x: 0, y: 0, width: 1200 }, 10)).toBe(2.5);
+  });
+});
+
+describe("meltMound", () => {
+  it("thins every column by the same amount, never below bare", () => {
+    const mound = makeMound();
+    mound.heights[3] = 2;
+    mound.heights[4] = 0.1;
+    meltMound(mound, 0.5);
+    expect(mound.heights[3]).toBeCloseTo(1.5);
+    expect(mound.heights[4]).toBe(0);
+    expect(mound.heights[5]).toBe(0);
   });
 });
 

@@ -32,6 +32,18 @@ describe("SeasonGarland", () => {
     expect(container.querySelectorAll(".season-bulb-lit").length).toBeGreaterThan(10);
   });
 
+  it("draws a slim trim: the design is shrunk into a short strip", () => {
+    setHostWidth(900);
+    const { container } = render(<SeasonGarland />);
+
+    const svg = container.querySelector("svg");
+    expect(svg).toHaveAttribute("width", "900");
+    expect(Number(svg?.getAttribute("height"))).toBeLessThanOrEqual(36);
+    const [, , viewWidth] = (svg?.getAttribute("viewBox") ?? "").split(" ").map(Number);
+    // Laid out over a wider design width, then scaled down to fit.
+    expect(viewWidth).toBeGreaterThan(1400);
+  });
+
   it("is decorative: hidden from assistive tech", () => {
     setHostWidth(900);
     const { container } = render(<SeasonGarland />);

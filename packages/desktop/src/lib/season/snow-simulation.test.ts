@@ -14,8 +14,8 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-function makeSim(seed = 42): SnowSimulation {
-  return new SnowSimulation({ width: 400, height: 600, random: seededRandom(seed) });
+function makeSim(seed = 42, meltPerSecond?: number): SnowSimulation {
+  return new SnowSimulation({ width: 400, height: 600, random: seededRandom(seed), meltPerSecond });
 }
 
 function stepSeconds(sim: SnowSimulation, seconds: number): void {
@@ -83,7 +83,15 @@ describe("SnowSimulation", () => {
     // A shaken pile throws its snow down as clumps at 380-580 px/s. At the 50 ms
     // frame cap a step covers ~25 px, more than the contact band around a box
     // top, so the top can fall between two sampled positions.
-    const sim = new SnowSimulation({ width: 400, height: 900, random: () => 0.1 });
+    // No melt and a pile thick enough to shed clumps: the test is about where
+    // the clumps land, not how much snow a box holds.
+    const sim = new SnowSimulation({
+      width: 400,
+      height: 900,
+      random: () => 0.1,
+      maxMoundHeight: 4,
+      meltPerSecond: 0,
+    });
     sim.setSurfaces([
       { id: "upper", x: 0, y: 100, width: 400 },
       { id: "lower", x: 0, y: 500, width: 400 },
@@ -109,7 +117,7 @@ describe("SnowSimulation", () => {
   it("only piles snow where flakes landed — no film along the whole edge", () => {
     const sim = makeSim(21);
     sim.setSurfaces([{ id: "box", x: 0, y: 300, width: 400 }]);
-    stepSeconds(sim, 4);
+    stepSeconds(sim, 10);
     const mound = moundById(sim, "box");
     expect(mound).toBeDefined();
     const bare = mound!.heights.filter((h) => h === 0).length;
@@ -141,11 +149,18 @@ describe("SnowSimulation", () => {
     upper!.heights.fill(upper!.maxHeight * 0.9);
     const upperBefore = moundTotal(sim, "upper");
 
-    const clumps = observe(sim, 6, "clump");
-    expect(clumps.size).toBeGreaterThan(0);
+    const seen = { clump: 0, powder: 0 };
+    for (let i = 0; i < 6 * 60; i++) {
+      sim.step(1 / 60);
+      for (const flake of sim.getFlakes()) {
+        if (flake.kind === "clump") seen.clump += 1;
+        if (flake.kind === "powder") seen.powder += 1;
+      }
+    }
+    expect(seen.clump).toBeGreaterThan(0);
     expect(moundTotal(sim, "upper")).toBeLessThan(upperBefore);
     // Powder only exists when a clump hit something.
-    expect(observe(sim, 6, "powder").size).toBeGreaterThan(0);
+    expect(seen.powder).toBeGreaterThan(0);
   });
 
   it("clumps fall in front of their own box instead of re-landing on it", () => {
@@ -162,7 +177,7 @@ describe("SnowSimulation", () => {
   });
 
   it("hands a full drift's overflow down instead of swallowing it", () => {
-    const sim = makeSim(8);
+    const sim = makeSim(8, 0);
     sim.setSurfaces([
       { id: "upper", x: 150, y: 300, width: 50 },
       { id: "lower", x: 150, y: 360, width: 50 },
@@ -174,22 +189,44 @@ describe("SnowSimulation", () => {
     expect(moundTotal(sim, "lower")).toBeGreaterThan(0);
   });
 
-  it("keeps a drift's thickness self-regulating instead of piling up forever", () => {
+  it("keeps a drift a light dusting instead of piling up forever", () => {
     const sim = new SnowSimulation({ width: 1210, height: 1400, random: seededRandom(9) });
     sim.setSurfaces([{ id: "wide", x: 273, y: 310, width: 951 }]);
-    const clumps = observe(sim, 300, "clump");
+    stepSeconds(sim, 300);
     const wide = moundById(sim, "wide");
     expect(wide).toBeDefined();
     const mean = wide!.heights.reduce((sum, h) => sum + h, 0) / wide!.heights.length;
-    expect(clumps.size).toBeGreaterThan(5);
-    expect(mean).toBeLessThan(wide!.maxHeight * 0.75);
+    const covered = wide!.heights.filter((h) => h > 0.5).length;
+    expect(mean).toBeGreaterThan(0);
+    expect(mean).toBeLessThan(wide!.maxHeight * 0.25);
+    expect(covered).toBeLessThan(wide!.heights.length * 0.6);
     for (const h of wide!.heights) expect(h).toBeLessThanOrEqual(wide!.maxHeight + 1e-9);
   });
 
+  it("melts a pile no flake reaches any more", () => {
+    const sim = makeSim(8);
+    // Off to the right of the 400 px sky: nothing falls on it.
+    sim.setSurfaces([{ id: "aside", x: 1000, y: 300, width: 120 }]);
+    stepSeconds(sim, 0.1);
+    moundById(sim, "aside")!.heights.fill(1);
+    stepSeconds(sim, 20);
+    expect(moundTotal(sim, "aside")).toBeLessThan(moundById(sim, "aside")!.heights.length * 0.7);
+    stepSeconds(sim, 40);
+    expect(moundTotal(sim, "aside")).toBe(0);
+  });
+
+  it("sheds fewer flakes than a blizzard: a sparse sky", () => {
+    const sim = new SnowSimulation({ width: 1500, height: 1000, random: seededRandom(3) });
+    stepSeconds(sim, 30);
+    const flakes = sim.getFlakes().filter((flake) => flake.kind === "flake").length;
+    expect(flakes).toBeGreaterThan(8);
+    expect(flakes).toBeLessThanOrEqual(25);
+  });
+
   it("lets flakes pass through an inert surface instead of landing on it", () => {
-    const sim = makeSim(14);
+    const sim = makeSim(14, 0);
     sim.setSurfaces([{ id: "away", x: -50, y: 200, width: 500, inert: true }]);
-    stepSeconds(sim, 12);
+    stepSeconds(sim, 20);
     expect(moundById(sim, "away")).toBeUndefined();
     expect(moundTotal(sim, FLOOR_ID)).toBeGreaterThan(0);
   });
@@ -319,7 +356,7 @@ describe("SnowSimulation", () => {
     // Past the first minute the sky must still be populated below the wide
     // error box — the snow can't have died out on the boxes above it.
     const belowBoxes = sim.getFlakes().filter((f) => f.x > 300 && f.y > 400 && f.y < 1290);
-    expect(sim.getFlakes().length).toBeGreaterThan(40);
+    expect(sim.getFlakes().length).toBeGreaterThan(12);
     expect(belowBoxes.length).toBeGreaterThan(0);
   });
 });

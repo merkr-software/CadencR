@@ -36,6 +36,7 @@ import {
   fitColumns,
   loadExcess,
   maxHeightFor,
+  meltMound,
   relaxMound,
   takeSnow,
 } from "./snow-mounds";
@@ -69,7 +70,12 @@ const HARD_FLAKE_CAP = 260;
  * on purpose: the rest sails on, so snow keeps falling past wide boxes instead
  * of dying on the first one, and every box further down gets its share.
  */
-const SKY_STICK_CHANCE = 0.5;
+const SKY_STICK_CHANCE = 0.25;
+/**
+ * Snow melting off every drift (px/s). Keeps the piles to a light dusting that
+ * comes and goes: a box never ends up buried, however long the mode stays on.
+ */
+const MELT_PER_SECOND = 0.05;
 /** Flakes thrown up by a shake settle back onto the nearest surface. */
 const LIFTED_STICK_CHANCE = 0.85;
 /** Radius range (px) of a clump when it breaks off a drift. */
@@ -104,12 +110,15 @@ export class SnowSimulation {
   private readonly columnWidth: number;
   private readonly maxMoundHeight: number;
   private readonly maxSlope: number;
+  private readonly meltPerSecond: number;
   private readonly random: () => number;
   private flakes: SnowFlake[] = [];
   private readonly mounds = new Map<string, SnowMound>();
   private shakeTime = 0;
   private spawnCredit = 0;
   private tick = 0;
+  /** Simulated seconds since mounds were last relaxed. */
+  private sinceRelax = 0;
   /** Simulated seconds elapsed. */
   private time = 0;
   /** Scrollers (by group id) whose surfaces take no new snow until that time. */
@@ -119,8 +128,9 @@ export class SnowSimulation {
     this.width = options.width;
     this.height = options.height;
     this.columnWidth = options.columnWidth ?? 6;
-    this.maxMoundHeight = options.maxMoundHeight ?? 10;
+    this.maxMoundHeight = options.maxMoundHeight ?? 3;
     this.maxSlope = options.maxSlope ?? 4;
+    this.meltPerSecond = options.meltPerSecond ?? MELT_PER_SECOND;
     this.random = options.random ?? Math.random;
     this.mounds.set(FLOOR_ID, createMound(this.floorRect(), this.columnWidth, this.maxMoundHeight));
   }
@@ -182,8 +192,12 @@ export class SnowSimulation {
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
     this.spawn(dt);
     this.integrate(dt);
+    this.sinceRelax += dt;
     // Relax at ~20 Hz even on 60+ Hz displays: mound creep reads calmer.
-    if (this.tick % 3 === 0) this.relaxMounds();
+    if (this.tick % 3 === 0) {
+      this.relaxMounds(this.sinceRelax * this.meltPerSecond);
+      this.sinceRelax = 0;
+    }
   }
 
   /**
@@ -252,8 +266,8 @@ export class SnowSimulation {
   }
 
   private targetFlakeCount(): number {
-    const byArea = Math.round((this.width * this.height) / 16000);
-    return Math.max(60, Math.min(200, byArea));
+    const byArea = Math.round((this.width * this.height) / 70000);
+    return Math.max(14, Math.min(45, byArea));
   }
 
   private spawn(dt: number): void {
@@ -391,12 +405,13 @@ export class SnowSimulation {
     this.puff(clump.x, mound.rect.y - mound.heights[col], clump.radius);
   }
 
-  private relaxMounds(): void {
+  private relaxMounds(melt: number): void {
     for (const mound of this.mounds.values()) {
       if (mound.rect.inert) {
         this.drain(mound);
         continue;
       }
+      meltMound(mound, melt);
       relaxMound(mound, this.maxSlope);
       if (mound.rect.id !== FLOOR_ID) this.maybeAvalanche(mound);
     }

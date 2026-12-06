@@ -13,10 +13,10 @@ export const FLOOR_ID = "__season_floor__";
 /** Column height gained per unit of flake radius when a flake lands. */
 export const SNOW_PER_RADIUS = 0.85;
 
-const FLOOR_MAX_HEIGHT = 5;
-const MIN_MOUND_HEIGHT = 4;
+const FLOOR_MAX_HEIGHT = 2.5;
+const MIN_MOUND_HEIGHT = 2;
 /** Drift ceiling relative to the box width, so small chips carry small caps. */
-const HEIGHT_PER_WIDTH = 0.2;
+const HEIGHT_PER_WIDTH = 0.08;
 /** How low a drift's ceiling dips between its rolling crests. */
 const MIN_CAP_RATIO = 0.62;
 /** Columns over which a drift tapers off toward each end of its box. */
@@ -151,6 +151,16 @@ export function loadExcess(mound: SnowMound, col: number): number {
   const threshold = cap * LOAD_THRESHOLD_RATIO;
   if (mean <= threshold) return 0;
   return (mean - threshold) / Math.max(1e-6, cap - threshold);
+}
+
+/**
+ * Let `amount` px of snow melt off every column, so a drift only stays a thin
+ * dusting: it keeps up with the snowfall instead of growing into a blanket.
+ */
+export function meltMound(mound: SnowMound, amount: number): void {
+  if (amount <= 0) return;
+  const heights = mound.heights;
+  for (let c = 0; c < heights.length; c++) heights[c] = Math.max(0, heights[c] - amount);
 }
 
 /** Sandpile relaxation: snow slides to a lower neighbour past `maxSlope`. */
