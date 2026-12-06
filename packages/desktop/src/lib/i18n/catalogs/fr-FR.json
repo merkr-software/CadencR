@@ -8835,8 +8835,7 @@
           "loadingChanges": "Chargement des modifications…",
           "preCommitHooksAreRunningYouCanKeep": "Les hooks de pré-commit sont en cours d’exécution. Vous pouvez garder cette fenêtre ouverte ou poursuivre en arrière-plan.",
           "retryCommit": "Réessayer de créer le commit",
-          "reviewTheOutputFixTheProblemThen": "Examinez la sortie, corrigez le problème, puis mettez à jour le message ou la sélection et réessayez.",
-          "runInBackground": "Exécuter en arrière-plan"
+          "reviewTheOutputFixTheProblemThen": "Examinez la sortie, corrigez le problème, puis mettez à jour le message ou la sélection et réessayez."
         },
         "commitOutputPane": {
           "preCommitHooksAreRunningYouCan": "Les hooks de pré-commit sont en cours d’exécution. Vous pouvez poursuivre en arrière-plan."
@@ -9310,7 +9309,12 @@
           "overflow_one": "+ {{count, number}} fichier supplémentaire",
           "overflow_other": "+ {{count, number}} fichiers supplémentaires",
           "remoteTargetsSuchAsOriginMainAreMerged": "Une cible distante comme origin/main est fusionnée dans la branche locale correspondante, par exemple main.",
-          "saveAsDefault": "Enregistrer par défaut"
+          "saveAsDefault": "Enregistrer par défaut",
+          "retryMerge": "Réessayer la fusion",
+          "mergingBranch": "Fusion de la branche en cours",
+          "mergeFailedTitle": "Échec de la fusion",
+          "youCanKeepThisOpen": "Vous pouvez garder cette fenêtre ouverte ou poursuivre en arrière-plan.",
+          "mergeRunningHint": "La fusion est en cours. Vous pouvez poursuivre en arrière-plan."
         },
         "openPullRequestError": "Impossible d’ouvrir la vue de la pull request.",
         "prApprovalsFact": {
@@ -9495,7 +9499,6 @@
           "retryForcepushwithlease": "Réessayer l’envoi forcé avec vérification du dépôt distant",
           "retryPush": "Réessayer l’envoi",
           "reviewTheOutputThenRetryPossibly": "Consultez la sortie, puis réessayez, si nécessaire avec un autre mode d’envoi.",
-          "runInBackground": "Exécuter en arrière-plan",
           "send": "Envoyer",
           "youCanKeepThisOpenOrContinue": "Vous pouvez laisser cette fenêtre ouverte ou poursuivre en arrière-plan."
         },
@@ -9624,7 +9627,6 @@
           "behindTarget": "En retard sur la branche cible",
           "behindUpstream": "En retard sur la branche amont",
           "cancel": "Annuler",
-          "couldNotUpdateTheCurrentBranch": "Impossible de mettre à jour la branche actuelle.",
           "exactTarget": "Référence exacte de la cible : <ref>{{branch}}</ref>",
           "exactUpstream": "Référence amont exacte : <ref>{{branch}}</ref>",
           "merge": "Fusionner",
@@ -9637,7 +9639,11 @@
           "updateStrategy": "Stratégie de mise à jour",
           "updatedBranchFromSource": "{{branch}} mise à jour depuis {{source}}",
           "updates": "mises à jour",
-          "updating": "Mise à jour…"
+          "updatingCurrentBranch": "Mise à jour de la branche actuelle",
+          "updateFailedTitle": "Échec de la mise à jour",
+          "youCanKeepThisOpen": "Vous pouvez garder cette fenêtre ouverte ou poursuivre en arrière-plan.",
+          "updateRunningHint": "La mise à jour est en cours. Vous pouvez poursuivre en arrière-plan.",
+          "retryUpdate": "Réessayer la mise à jour"
         },
         "useCommitSubmission": {
           "backgroundCommitCompleted": "Commit terminé en arrière-plan",
@@ -9855,6 +9861,29 @@
           "conflicted_other": "{{count}} en conflit",
           "currentView": "Vue Git : {{view}}",
           "title": "Vue Git"
+        },
+        "gitActivity": {
+          "merging": "Fusion en cours",
+          "mergeFailed": "Échec de la fusion",
+          "updating": "Mise à jour en cours",
+          "updateFailed": "Échec de la mise à jour",
+          "mergeProgress": "Afficher la progression de la fusion",
+          "mergeError": "Afficher l’erreur de fusion",
+          "updateProgress": "Afficher la progression de la mise à jour",
+          "updateError": "Afficher l’erreur de mise à jour"
+        },
+        "useMergeSubmission": {
+          "mergeFailed": "Échec de la fusion",
+          "openTheMergeOutput": "Ouvrez la sortie de la fusion pour consulter l’erreur.",
+          "backgroundMergeCompleted": "Fusion en arrière-plan terminée"
+        },
+        "useUpdateSubmission": {
+          "updateFailed": "Échec de la mise à jour",
+          "openTheUpdateOutput": "Ouvrez la sortie de la mise à jour pour consulter l’erreur.",
+          "backgroundUpdateCompleted": "Mise à jour en arrière-plan terminée"
+        },
+        "runInBackgroundFooter": {
+          "runInBackground": "Exécuter en arrière-plan"
         }
       },
       "links": {

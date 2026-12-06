@@ -66,7 +66,7 @@ mod tests {
         let fixture = RepoFixture::new();
         fixture.create_two_commit_rebase_conflict();
         assert!(matches!(
-            start(&fixture.feature, UpdateBranchStrategy::Rebase, "main")
+            start(&fixture.feature, UpdateBranchStrategy::Rebase, "main", None)
                 .await
                 .unwrap(),
             GitOperationResponse::Conflicts { .. }
@@ -119,6 +119,7 @@ mod tests {
             &fixture.feature,
             &["create-rebase-lock"],
             GitOperationKind::Rebase,
+            None,
         )
         .await
         .unwrap();
@@ -144,6 +145,7 @@ mod tests {
             &fixture.feature,
             &["fail-index-lock"],
             GitOperationKind::Rebase,
+            None,
         )
         .await
         .unwrap_err();

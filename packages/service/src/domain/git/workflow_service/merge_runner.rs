@@ -12,6 +12,7 @@ use std::fmt;
 use std::path::Path;
 
 use super::merge::MergeMode;
+use super::streaming::{emit_captured, emit_command, OutputTx};
 use crate::domain::git::commands::unmerged_paths;
 use crate::domain::git::models::MergeResult;
 use crate::error::AppError;
@@ -27,10 +28,14 @@ pub(super) enum MergeOutcome {
     Failed { stdout: String, stderr: String },
 }
 
+/// Run `git merge` and forward what it printed to the run's output once it
+/// exits. Captured rather than PTY-streamed: the failure path needs stdout
+/// and stderr apart (see [`build_failure_result`]).
 pub(super) async fn invoke_merge(
     repo: &Path,
     source_branch: &str,
     mode: MergeMode,
+    stream: &OutputTx,
 ) -> Result<MergeOutcome, AppError> {
     guard_positionals(&[source_branch])?;
     let mut args: Vec<&str> = Vec::with_capacity(mode.flags().len() + 2);
@@ -38,7 +43,9 @@ pub(super) async fn invoke_merge(
     args.extend_from_slice(mode.flags());
     args.push(source_branch);
 
+    emit_command(stream, &args);
     let output = run_git_output_with_env(&args, repo, &[]).await?;
+    emit_captured(stream, &output);
 
     if output.status.success() {
         return Ok(MergeOutcome::Succeeded);
@@ -119,11 +126,16 @@ pub(super) async fn read_original_head(repo: &Path) -> Result<OriginalHead, AppE
 pub(super) async fn restore_original_head(
     repo: &Path,
     original: &OriginalHead,
+    stream: &OutputTx,
 ) -> Result<(), AppError> {
     let (flags, target): (&[&str], &str) = match original {
         OriginalHead::Branch(name) => (&[], name),
         OriginalHead::Detached(sha) => (&["--detach"], sha),
     };
+    let mut echoed = vec!["checkout"];
+    echoed.extend_from_slice(flags);
+    echoed.push(target);
+    emit_command(stream, &echoed);
     run_git_safe_refs(&["checkout"], flags, &[target], repo).await?;
     Ok(())
 }

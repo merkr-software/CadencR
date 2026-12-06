@@ -8657,8 +8657,7 @@
           "loadingChanges": "Änderungen werden geladen …",
           "preCommitHooksAreRunningYouCanKeep": "Pre-Commit-Hooks laufen. Du kannst dieses Fenster geöffnet lassen oder im Hintergrund fortfahren.",
           "retryCommit": "Commit erneut versuchen",
-          "reviewTheOutputFixTheProblemThen": "Prüfe die Ausgabe und behebe das Problem. Passe dann die Commit-Nachricht oder die Auswahl an und versuche es erneut.",
-          "runInBackground": "Im Hintergrund fortsetzen"
+          "reviewTheOutputFixTheProblemThen": "Prüfe die Ausgabe und behebe das Problem. Passe dann die Commit-Nachricht oder die Auswahl an und versuche es erneut."
         },
         "commitOutputPane": {
           "preCommitHooksAreRunningYouCan": "Pre-Commit-Hooks laufen. Du kannst bedenkenlos im Hintergrund fortfahren."
@@ -9111,7 +9110,12 @@
           "overflow_one": "+ {{count, number}} weitere Datei",
           "overflow_other": "+ {{count, number}} weitere Dateien",
           "remoteTargetsSuchAsOriginMainAreMerged": "Remote-Ziele wie origin/main werden in den zugehörigen lokalen Branch zusammengeführt, z. B. main.",
-          "saveAsDefault": "Als Standard speichern"
+          "saveAsDefault": "Als Standard speichern",
+          "retryMerge": "Zusammenführen erneut versuchen",
+          "mergingBranch": "Branch wird zusammengeführt",
+          "mergeFailedTitle": "Zusammenführen fehlgeschlagen",
+          "youCanKeepThisOpen": "Du kannst dieses Fenster geöffnet lassen oder im Hintergrund fortfahren.",
+          "mergeRunningHint": "Das Zusammenführen läuft. Du kannst bedenkenlos im Hintergrund fortfahren."
         },
         "openPullRequestError": "Die Pull-Request-Ansicht konnte nicht geöffnet werden.",
         "prApprovalsFact": {
@@ -9287,7 +9291,6 @@
           "retryForcepushwithlease": "Erzwungenen Push mit Schutzprüfung erneut versuchen",
           "retryPush": "Push erneut versuchen",
           "reviewTheOutputThenRetryPossibly": "Prüfe die Ausgabe und versuche es erneut. Wähle bei Bedarf einen anderen Push-Modus.",
-          "runInBackground": "Im Hintergrund fortsetzen",
           "send": "Senden",
           "youCanKeepThisOpenOrContinue": "Du kannst dieses Fenster geöffnet lassen oder im Hintergrund fortfahren."
         },
@@ -9416,7 +9419,6 @@
           "behindTarget": "Hinter dem Ziel",
           "behindUpstream": "Hinter dem Upstream-Branch",
           "cancel": "Abbrechen",
-          "couldNotUpdateTheCurrentBranch": "Der aktuelle Branch konnte nicht aktualisiert werden.",
           "exactTarget": "Genaue Ziel-Referenz: <ref>{{branch}}</ref>",
           "exactUpstream": "Genaue Upstream-Referenz: <ref>{{branch}}</ref>",
           "merge": "Zusammenführen",
@@ -9429,7 +9431,11 @@
           "updateStrategy": "Aktualisierungsstrategie",
           "updatedBranchFromSource": "{{branch}} aus {{source}} aktualisiert",
           "updates": "Updates",
-          "updating": "Wird aktualisiert…"
+          "updatingCurrentBranch": "Aktueller Branch wird aktualisiert",
+          "updateFailedTitle": "Aktualisierung fehlgeschlagen",
+          "youCanKeepThisOpen": "Du kannst dieses Fenster geöffnet lassen oder im Hintergrund fortfahren.",
+          "updateRunningHint": "Die Aktualisierung läuft. Du kannst bedenkenlos im Hintergrund fortfahren.",
+          "retryUpdate": "Aktualisierung erneut versuchen"
         },
         "useCommitSubmission": {
           "backgroundCommitCompleted": "Commit im Hintergrund abgeschlossen",
@@ -9641,6 +9647,29 @@
           "conflicted_other": "{{count}} mit Konflikten",
           "currentView": "Git-Ansicht: {{view}}",
           "title": "Git-Ansicht"
+        },
+        "gitActivity": {
+          "merging": "Zusammenführen läuft",
+          "mergeFailed": "Zusammenführen fehlgeschlagen",
+          "updating": "Aktualisierung läuft",
+          "updateFailed": "Aktualisierung fehlgeschlagen",
+          "mergeProgress": "Fortschritt des Zusammenführens anzeigen",
+          "mergeError": "Fehler beim Zusammenführen anzeigen",
+          "updateProgress": "Fortschritt der Aktualisierung anzeigen",
+          "updateError": "Aktualisierungsfehler anzeigen"
+        },
+        "useMergeSubmission": {
+          "mergeFailed": "Zusammenführen fehlgeschlagen",
+          "openTheMergeOutput": "Öffne die Ausgabe des Zusammenführens, um den Fehler zu überprüfen.",
+          "backgroundMergeCompleted": "Zusammenführen im Hintergrund abgeschlossen"
+        },
+        "useUpdateSubmission": {
+          "updateFailed": "Aktualisierung fehlgeschlagen",
+          "openTheUpdateOutput": "Öffne die Ausgabe der Aktualisierung, um den Fehler zu überprüfen.",
+          "backgroundUpdateCompleted": "Aktualisierung im Hintergrund abgeschlossen"
+        },
+        "runInBackgroundFooter": {
+          "runInBackground": "Im Hintergrund fortsetzen"
         }
       },
       "links": {

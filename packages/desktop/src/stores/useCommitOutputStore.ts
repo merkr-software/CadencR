@@ -14,6 +14,9 @@ import { createGitOutputStore } from "./createGitOutputStore";
 
 const bundle = createGitOutputStore();
 
+/** The whole bundle, for consumers shared with the other Git runs. */
+export const commitOutput = bundle;
+
 export const useCommitOutputStore = bundle.useStore;
 
 /** Narrow selector: the buffer for a single feature, or `""` when absent. */

@@ -8,6 +8,7 @@ import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useGitStatusSubscription } from "@/hooks/useGitStatusSubscription";
 import { useCommitOutputStore } from "@/stores/useCommitOutputStore";
 import { usePushOutputStore } from "@/stores/usePushOutputStore";
+import { mergeOutput, updateOutput } from "@/stores/gitRunOutputStores";
 import { toast } from "sonner";
 import { PhoneCommitBar } from "../diff/PhoneCommitBar";
 import { GitActionButton } from "./GitActionButton";
@@ -85,6 +86,8 @@ beforeEach(() => {
   useSessionStatusStore.setState({ isConnected: false });
   useCommitOutputStore.setState({ byFeature: {} });
   usePushOutputStore.setState({ byFeature: {} });
+  mergeOutput.useStore.setState({ byFeature: {} });
+  updateOutput.useStore.setState({ byFeature: {} });
   resetStashMutationCoordinatorForTest();
 });
 
@@ -306,6 +309,48 @@ describe("GitActionButton shortcuts", () => {
 
     await user.click(screen.getByRole("button", { name: "Push failed" }));
     expect(await screen.findByRole("dialog", { name: "Push progress" })).toBeInTheDocument();
+  });
+
+  it("replaces the primary action with a clickable Merging control", async () => {
+    useGitStatusStore.getState().setStatus(makeMergeableSnapshot(42));
+    mergeOutput.useStore.getState().start(42);
+
+    const { user } = render(<GitActionButton featureId={42} projectId={7} />);
+
+    const progressButton = screen.getByRole("button", { name: "Merging" });
+    expect(progressButton.querySelector(".animate-spin")).not.toBeNull();
+    await user.click(progressButton);
+
+    expect(await screen.findByRole("dialog", { name: "Merge branch" })).toBeInTheDocument();
+  });
+
+  it("keeps a backgrounded merge failure reachable from the Git actions menu", async () => {
+    // Once the merge is rolled back, nothing in the snapshot tells it apart
+    // from a branch never merged: only the run itself can show the error.
+    useGitStatusStore.getState().setStatus(makeMergeableSnapshot(42));
+    const store = mergeOutput.useStore.getState();
+    store.start(42);
+    store.append(42, "CONFLICT (content): Merge conflict in a.txt\n");
+    store.complete(42, false);
+
+    const { user } = render(<GitActionButton featureId={42} projectId={7} />);
+
+    expect(screen.getByRole("button", { name: "Merge failed" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /more git actions/i }));
+    await user.click(await screen.findByRole("option", { name: /View merge error/ }));
+    expect(await screen.findByRole("dialog", { name: "Merge branch" })).toBeInTheDocument();
+  });
+
+  it("reopens a backgrounded update from its Updating control", async () => {
+    useGitStatusStore.getState().setStatus({ ...makeMergeableSnapshot(42), behind_target: 3 });
+    updateOutput.useStore.getState().start(42);
+
+    const { user } = render(<GitActionButton featureId={42} projectId={7} />);
+
+    await user.click(screen.getByRole("button", { name: "Updating" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Update current branch" }),
+    ).toBeInTheDocument();
   });
 
   it("prefers commit over push when both are running", () => {

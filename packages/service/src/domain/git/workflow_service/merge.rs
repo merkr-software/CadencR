@@ -19,6 +19,7 @@ use super::merge_runner::{
     attach_cleanup_problem, build_failure_result, inspect_failed_merge, invoke_merge,
     read_original_head, restore_original_head, roll_back_failed_merge, MergeOutcome,
 };
+use super::streaming::{broadcast_complete, emit_command, stream_git_run, GitStreamOp, OutputTx};
 use super::{
     broadcast_after_write, local_branch_exists, mutation_guard_error, remote_branch_exists,
     resolve_target_branch,
@@ -123,6 +124,9 @@ pub async fn merge_feature_branch(
         )));
     }
     source_checkout.validate().await?;
+    // Refused before the run streams, and before a remote target gets a
+    // local branch: other clients never see a merge that did not happen.
+    ensure_clean(&merge_repo, "target branch worktree").await?;
     if let Some(remote_target) = create_from {
         run_git_safe_refs(
             &["branch"],
@@ -132,20 +136,67 @@ pub async fn merge_feature_branch(
         )
         .await?;
     }
-    let result = run_merge(&merge_repo, &source_branch, &target_branch, mode).await?;
+    // From here the merge streams like a commit: a dialog closed mid-run
+    // leaves it running, and the `merge.*` envelopes bring it back. Each step
+    // echoes its own command, so the header is empty.
+    let run = stream_git_run(
+        state,
+        feature_id,
+        GitStreamOp::Merge,
+        String::new(),
+        |output| run_merge(&merge_repo, &source_branch, &target_branch, mode, output),
+    )
+    .await;
     drop(permit);
-    if result.success {
-        if body.save_as_default {
-            workspace::service::set_setting(
-                &state.write_pool,
-                SETTING_GIT_MERGE_MODE,
-                mode.as_setting(),
-            )
-            .await?;
-        }
-        broadcast_after_write(state, feature_id).await;
+    let outcome = match run.result {
+        Ok(result) => Ok(finish_merge(state, feature_id, mode, body.save_as_default, result).await),
+        Err(error) => Err(error),
+    };
+    // Every exit after `merge.start` reports `merge.complete`: a client that
+    // did not start the merge has nothing else to end its "Merging" state.
+    let (success, error) = match &outcome {
+        Ok(result) => (result.success, result.error.clone()),
+        Err(error) => (false, Some(error.to_string())),
+    };
+    broadcast_complete(
+        &run.senders,
+        feature_id,
+        GitStreamOp::Merge,
+        success,
+        &error,
+    );
+    outcome
+}
+
+/// After the merge itself: keep the mode as the default when asked, and tell
+/// watchers the branches moved. A setting that fails to save does not undo a
+/// committed merge, so it is reported as a warning on the merge.
+async fn finish_merge(
+    state: &AppState,
+    feature_id: i64,
+    mode: MergeMode,
+    save_as_default: bool,
+    mut result: MergeResult,
+) -> MergeResult {
+    if !result.success {
+        return result;
     }
-    Ok(result)
+    if save_as_default {
+        if let Err(error) = workspace::service::set_setting(
+            &state.write_pool,
+            SETTING_GIT_MERGE_MODE,
+            mode.as_setting(),
+        )
+        .await
+        {
+            attach_cleanup_problem(
+                &mut result,
+                format!("The merge option could not be saved as the default: {error}."),
+            );
+        }
+    }
+    broadcast_after_write(state, feature_id).await;
+    result
 }
 
 async fn resolve_project_id(
@@ -204,15 +255,16 @@ async fn run_merge(
     source_branch: &str,
     target_branch: &str,
     mode: MergeMode,
+    output: OutputTx,
 ) -> Result<MergeResult, AppError> {
-    ensure_clean(repo, "target branch worktree").await?;
     let original = read_original_head(repo).await?;
     let switched = !original.is_branch(target_branch);
     if switched {
+        emit_command(&output, &["checkout", target_branch]);
         run_git_safe_refs(&["checkout"], &[], &[target_branch], repo).await?;
     }
 
-    let mut result = match invoke_merge(repo, source_branch, mode).await {
+    let mut result = match invoke_merge(repo, source_branch, mode, &output).await {
         Ok(MergeOutcome::Succeeded) => MergeResult {
             success: true,
             error: None,
@@ -236,7 +288,7 @@ async fn run_merge(
     };
 
     if switched {
-        if let Err(error) = restore_original_head(repo, &original).await {
+        if let Err(error) = restore_original_head(repo, &original, &output).await {
             // A failing hook can run after Git already moved HEAD, so report
             // where the worktree actually is rather than assuming.
             let now = match read_original_head(repo).await {
@@ -317,6 +369,11 @@ mod tests {
     use super::*;
     use crate::shared::git_cli::run_git;
     use sqlx::sqlite::SqlitePoolOptions;
+
+    /// An output channel nobody reads: these tests assert on the result.
+    fn discarded_output() -> OutputTx {
+        tokio::sync::mpsc::unbounded_channel().0
+    }
 
     async fn setup_merge_state(project: &Path, source: &Path) -> AppState {
         let pool = SqlitePoolOptions::new()
@@ -509,31 +566,28 @@ mod tests {
 
     #[tokio::test]
     async fn merge_still_rejects_dirty_target_worktree() {
-        let dir = init_repo().await;
+        let (dir, _worktree_parent, source) = repo_with_feature_worktree().await;
         let repo = dir.path();
-        run_git(&["branch", "-M", "main"], repo).await.unwrap();
-        run_git(&["checkout", "-q", "-b", "feature/x"], repo)
-            .await
-            .unwrap();
-        tokio::fs::write(repo.join("committed.txt"), "committed\n")
-            .await
-            .unwrap();
-        run_git(&["add", "committed.txt"], repo).await.unwrap();
-        run_git(&["commit", "-q", "-m", "feature commit"], repo)
-            .await
-            .unwrap();
-        run_git(&["checkout", "-q", "main"], repo).await.unwrap();
+        commit_file(&source, "committed.txt").await;
         tokio::fs::write(repo.join("dirty-target.txt"), "dirty\n")
             .await
             .unwrap();
+        let state = setup_merge_state(repo, &source).await;
+        let main_before = run_git(&["rev-parse", "main"], repo).await.unwrap();
 
-        let err = run_merge(repo, "feature/x", "main", MergeMode::NoFf)
+        let err = merge_feature_branch(&state, merge_body())
             .await
             .unwrap_err();
 
-        assert!(err
-            .to_string()
-            .contains("target branch worktree has uncommitted changes"));
+        assert!(
+            err.to_string()
+                .contains("target branch worktree has uncommitted changes"),
+            "{err}"
+        );
+        assert_eq!(
+            run_git(&["rev-parse", "main"], repo).await.unwrap(),
+            main_before
+        );
     }
 
     /// `main` (checked out in the project root) and `feature/x` (in its own
@@ -657,9 +711,15 @@ mod tests {
             .unwrap();
         let detached = run_git(&["rev-parse", "HEAD"], repo).await.unwrap();
 
-        let result = run_merge(repo, "feature/x", "main", MergeMode::NoFf)
-            .await
-            .unwrap();
+        let result = run_merge(
+            repo,
+            "feature/x",
+            "main",
+            MergeMode::NoFf,
+            discarded_output(),
+        )
+        .await
+        .unwrap();
 
         assert!(result.success, "{:?}", result.error);
         assert!(result.warning.is_none(), "{:?}", result.warning);
@@ -670,6 +730,38 @@ mod tests {
             run_git(&["rev-parse", "HEAD"], repo).await.unwrap(),
             detached
         );
+    }
+
+    /// The merge dialog's output pane: every step the run takes, then what
+    /// `git merge` printed, in order.
+    #[tokio::test]
+    async fn merge_streams_its_steps_and_git_output() {
+        let dir = init_repo().await;
+        let repo = dir.path();
+        run_git(&["branch", "-M", "main"], repo).await.unwrap();
+        run_git(&["checkout", "-q", "-b", "feature/x"], repo)
+            .await
+            .unwrap();
+        commit_file(repo, "feature.txt").await;
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+
+        let result = run_merge(repo, "feature/x", "main", MergeMode::NoFf, tx)
+            .await
+            .unwrap();
+
+        assert!(result.success, "{:?}", result.error);
+        let mut streamed = String::new();
+        while let Some((_stream, chunk)) = rx.recv().await {
+            streamed.push_str(&chunk);
+        }
+        let position = |needle: &str| streamed.find(needle).expect(&streamed);
+        let steps = [
+            position("$ git checkout main\n"),
+            position("$ git merge --no-ff --no-edit feature/x\n"),
+            position("Merge made by"),
+            position("$ git checkout feature/x\n"),
+        ];
+        assert!(steps.is_sorted(), "{streamed}");
     }
 
     #[cfg(unix)]
@@ -696,9 +788,15 @@ mod tests {
         .unwrap();
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-        let result = run_merge(repo, "feature/x", "main", MergeMode::NoFf)
-            .await
-            .unwrap();
+        let result = run_merge(
+            repo,
+            "feature/x",
+            "main",
+            MergeMode::NoFf,
+            discarded_output(),
+        )
+        .await
+        .unwrap();
 
         assert!(result.success, "{:?}", result.error);
         let warning = result

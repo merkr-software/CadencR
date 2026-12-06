@@ -12,7 +12,8 @@ import {
   retryGitStatusLabel,
   type GitStatusRetry,
 } from "@/components/git-actions/GitActionPopoverContent";
-import { activeGitActivity, type GitAction } from "@/components/git-actions/useGitAction";
+import { activeGitActivity } from "@/components/git-actions/gitActivity";
+import type { GitAction } from "@/components/git-actions/useGitAction";
 import { PhoneSheetContent, PhoneSheetHeading } from "@/components/PhoneSheet";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";

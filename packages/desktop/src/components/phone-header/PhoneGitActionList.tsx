@@ -4,10 +4,10 @@ import { Loader2, Play, Undo2 } from "lucide-react";
 
 import { gitActionRows } from "@/components/git-actions/GitActionPopover";
 import { gitUpdateActionLabel } from "@/components/git-actions/gitUpdateMessages";
+import type { GitActivities } from "@/components/git-actions/gitActivity";
 import type {
   GitAction,
   GitActionState,
-  GitActivities,
   GitUpdateRecoveryActionState,
 } from "@/components/git-actions/useGitAction";
 import { useGitUpdateRecoveryActions } from "@/components/git-actions/useGitUpdateRecoveryActions";

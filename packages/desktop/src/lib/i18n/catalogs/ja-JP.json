@@ -8479,8 +8479,7 @@
           "loadingChanges": "変更を読み込み中…",
           "preCommitHooksAreRunningYouCanKeep": "pre-commit フックを実行中です。この画面を開いたまま待つことも、バックグラウンドで処理を続けることもできます。",
           "retryCommit": "コミットを再試行",
-          "reviewTheOutputFixTheProblemThen": "出力を確認して問題を修正し、メッセージや選択範囲を更新してから再試行してください。",
-          "runInBackground": "バックグラウンドで実行"
+          "reviewTheOutputFixTheProblemThen": "出力を確認して問題を修正し、メッセージや選択範囲を更新してから再試行してください。"
         },
         "commitOutputPane": {
           "preCommitHooksAreRunningYouCan": "pre-commit フックを実行中です。バックグラウンドで安全に処理を続けられます。"
@@ -8912,7 +8911,12 @@
           "mergedWithFlag": "{{flag}} を指定してマージしました",
           "overflow_other": "ほか {{count, number}} ファイル",
           "remoteTargetsSuchAsOriginMainAreMerged": "origin/main などのリモート追跡ブランチを指定すると、対応するローカルブランチ（例：main）にマージされます。",
-          "saveAsDefault": "既定値に設定"
+          "saveAsDefault": "既定値に設定",
+          "retryMerge": "マージを再試行",
+          "mergingBranch": "ブランチをマージ中",
+          "mergeFailedTitle": "マージに失敗しました",
+          "youCanKeepThisOpen": "この画面を開いたまま待つことも、バックグラウンドで処理を続けることもできます。",
+          "mergeRunningHint": "マージを実行中です。バックグラウンドで安全に処理を続けられます。"
         },
         "openPullRequestError": "プルリクエストの画面を開けませんでした。",
         "prApprovalsFact": {
@@ -9079,7 +9083,6 @@
           "retryForcepushwithlease": "強制プッシュ（リース付き）で再試行",
           "retryPush": "プッシュを再試行",
           "reviewTheOutputThenRetryPossibly": "出力を確認してから再試行してください。必要に応じてプッシュ方法を変更できます。",
-          "runInBackground": "バックグラウンドで実行",
           "send": "送信",
           "youCanKeepThisOpenOrContinue": "この画面を開いたまま待つことも、バックグラウンドで処理を続けることもできます。"
         },
@@ -9208,7 +9211,6 @@
           "behindTarget": "対象ブランチより遅延",
           "behindUpstream": "上流ブランチより遅延",
           "cancel": "キャンセル",
-          "couldNotUpdateTheCurrentBranch": "現在のブランチを更新できませんでした。",
           "exactTarget": "対象ブランチの正確な参照：<ref>{{branch}}</ref>",
           "exactUpstream": "上流ブランチの正確な参照：<ref>{{branch}}</ref>",
           "merge": "マージ",
@@ -9221,7 +9223,11 @@
           "updateStrategy": "更新方法",
           "updatedBranchFromSource": "{{source}} から {{branch}} を更新しました",
           "updates": "更新",
-          "updating": "更新中…"
+          "updatingCurrentBranch": "現在のブランチを更新中",
+          "updateFailedTitle": "更新に失敗しました",
+          "youCanKeepThisOpen": "この画面を開いたまま待つことも、バックグラウンドで処理を続けることもできます。",
+          "updateRunningHint": "更新を実行中です。バックグラウンドで安全に処理を続けられます。",
+          "retryUpdate": "更新を再試行"
         },
         "useCommitSubmission": {
           "backgroundCommitCompleted": "背景コミット完了",
@@ -9427,6 +9433,29 @@
           "conflicted_other": "競合 {{count}} 件",
           "currentView": "Git ビュー：{{view}}",
           "title": "Git ビュー"
+        },
+        "gitActivity": {
+          "merging": "マージ中",
+          "mergeFailed": "マージ失敗",
+          "updating": "更新中",
+          "updateFailed": "更新失敗",
+          "mergeProgress": "マージの進行状況を表示",
+          "mergeError": "マージエラーを表示",
+          "updateProgress": "更新の進行状況を表示",
+          "updateError": "更新エラーを表示"
+        },
+        "useMergeSubmission": {
+          "mergeFailed": "マージに失敗しました",
+          "openTheMergeOutput": "マージの出力を開き、エラーを確認してください。",
+          "backgroundMergeCompleted": "バックグラウンドのマージが完了しました"
+        },
+        "useUpdateSubmission": {
+          "updateFailed": "更新に失敗しました",
+          "openTheUpdateOutput": "更新の出力を開き、エラーを確認してください。",
+          "backgroundUpdateCompleted": "バックグラウンドの更新が完了しました"
+        },
+        "runInBackgroundFooter": {
+          "runInBackground": "バックグラウンドで実行"
         }
       },
       "links": {

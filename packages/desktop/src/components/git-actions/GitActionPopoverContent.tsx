@@ -4,7 +4,8 @@ import { BranchChip } from "@/components/branch-chip/BranchChip";
 import { Button } from "@/components/ui/button";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { GitActionPopover, type GitUpdateRecoveryControls } from "./GitActionPopover";
-import type { GitAction, GitActionState, GitActivities } from "./useGitAction";
+import type { GitActivities } from "./gitActivity";
+import type { GitAction, GitActionState } from "./useGitAction";
 import { useGitUpdateRecoveryActions } from "./useGitUpdateRecoveryActions";
 
 export interface GitStatusRetry {

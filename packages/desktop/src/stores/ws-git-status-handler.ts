@@ -26,6 +26,8 @@ import { translateUi } from "@/lib/i18n/ui";
 import { gitStatusSnapshotsEqual, useGitStatusStore } from "@/stores/useGitStatusStore";
 import { useCommitOutputStore } from "@/stores/useCommitOutputStore";
 import { usePushOutputStore } from "@/stores/usePushOutputStore";
+import { mergeOutput, updateOutput } from "@/stores/gitRunOutputStores";
+import type { GitOutputStoreBundle } from "@/stores/createGitOutputStore";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 
 /** Fields a commit, amend, reset, push, pull or checkout moves. `staged_count`
@@ -52,72 +54,76 @@ export function handleGitEnvelope(action: string, payload: Record<string, unknow
     handleStatusEnvelope(action, payload);
     return;
   }
-  // Streaming commit lifecycle: drives the commit dialog's terminal pane
-  // (see `useCommitOutputStore`). Each line is broadcast verbatim so the
-  // dialog can render pre-commit-hook output as it happens.
-  if (action === "commit.start") {
-    const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
-    if (featureId == null) return;
-    useCommitOutputStore.getState().start(featureId);
+  const run = GIT_RUN_ACTIONS.get(action);
+  if (run) handleGitRunEnvelope(run, payload);
+}
+
+type GitRunStore = GitOutputStoreBundle["useStore"];
+type GitRunPhase = "start" | "output" | "complete";
+
+interface GitRunAction {
+  store: GitRunStore;
+  phase: GitRunPhase;
+  isPush: boolean;
+}
+
+/**
+ * Output lifecycle of a Git action the user can send to the background:
+ * `<op>.start` resets the feature's buffer, each `<op>.output` appends one
+ * raw chunk (a PTY read for commit and push: partial lines, `\r` progress),
+ * `<op>.complete` ends the run. One store per action, so a commit and a push
+ * running together never trample each other. Keyed by the full action, so a
+ * chunk (hundreds a second from a chatty hook) is routed without parsing.
+ */
+const GIT_RUN_ACTIONS: ReadonlyMap<string, GitRunAction> = new Map(
+  (
+    [
+      ["commit", useCommitOutputStore],
+      ["push", usePushOutputStore],
+      ["merge", mergeOutput.useStore],
+      ["update", updateOutput.useStore],
+    ] as const
+  ).flatMap(([op, store]) =>
+    (["start", "output", "complete"] as const).map((phase): [string, GitRunAction] => [
+      `${op}.${phase}`,
+      { store, phase, isPush: op === "push" },
+    ]),
+  ),
+);
+
+function handleGitRunEnvelope(
+  { store, phase, isPush }: GitRunAction,
+  payload: Record<string, unknown>,
+): void {
+  const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
+  if (featureId == null) return;
+  if (phase === "start") {
+    store.getState().start(featureId);
     return;
   }
-  if (action === "commit.output") {
-    const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
-    // Backend ships raw PTY chunks under `text`; older senders may emit
-    // a single `line` field — handle both for forward-compatibility.
+  if (phase === "output") {
+    // Backend ships chunks under `text`; older senders may emit a single
+    // `line` field — handle both for forward-compatibility.
     const text =
       typeof payload.text === "string"
         ? payload.text
         : typeof payload.line === "string"
           ? `${payload.line}\n`
           : null;
-    if (featureId == null || text == null) return;
-    useCommitOutputStore.getState().append(featureId, text);
+    if (text != null) store.getState().append(featureId, text);
     return;
   }
-  if (action === "commit.complete") {
-    const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
-    const success = typeof payload.success === "boolean" ? payload.success : null;
-    if (featureId == null || success == null) return;
-    useCommitOutputStore.getState().complete(featureId, success);
-    return;
-  }
-  // Push lifecycle: identical shape to commit, but routed to its own store
-  // so concurrent commit + push (across features) don't trample each other.
-  // Prompt detection happens in the dialog from the streamed buffer; the
-  // backend just forwards raw PTY chunks here.
-  if (action === "push.start") {
-    const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
-    if (featureId == null) return;
-    usePushOutputStore.getState().start(featureId);
-    return;
-  }
-  if (action === "push.output") {
-    const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
-    const text =
-      typeof payload.text === "string"
-        ? payload.text
-        : typeof payload.line === "string"
-          ? `${payload.line}\n`
-          : null;
-    if (featureId == null || text == null) return;
-    usePushOutputStore.getState().append(featureId, text);
-    return;
-  }
-  if (action === "push.complete") {
-    const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
-    const success = typeof payload.success === "boolean" ? payload.success : null;
-    if (featureId == null || success == null) return;
-    usePushOutputStore.getState().complete(featureId, success);
-    // The backend broadcasts the post-push status first, so a push that moved
-    // `ahead_of_remote` is already refetching history; join that fetch rather
-    // than restarting it. This call matters when the counts stay put — a first
-    // `-u` push, a force-push — and only the remote-tracking ref moved.
-    if (success) {
-      void invalidateGitQueriesForFeature(featureId, GIT_HISTORY_INVALIDATION_PREFIXES, {
-        cancelRefetch: false,
-      });
-    }
+  const success = typeof payload.success === "boolean" ? payload.success : null;
+  if (success == null) return;
+  store.getState().complete(featureId, success);
+  // The backend broadcasts the post-push status first, so a push that moved
+  // `ahead_of_remote` is already refetching history; join that fetch rather
+  // than restarting it. This call matters when the counts stay put — a first
+  // `-u` push, a force-push — and only the remote-tracking ref moved.
+  if (isPush && success) {
+    void invalidateGitQueriesForFeature(featureId, GIT_HISTORY_INVALIDATION_PREFIXES, {
+      cancelRefetch: false,
+    });
   }
 }
 

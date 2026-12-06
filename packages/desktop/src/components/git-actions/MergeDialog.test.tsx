@@ -20,6 +20,10 @@ const mocks = vi.hoisted(() => {
   };
 });
 
+vi.mock("@/components/ToastScope", () => ({
+  scopedToastDescription: (_scope: unknown, description?: unknown) => description,
+}));
+
 vi.mock("@/api/generated", () => ({
   getGetWorkspaceSettingQueryKey: (key: string): string[] => ["workspace-setting", key],
   useGetWorkspaceSetting: vi.fn(() => ({ data: null })),
@@ -34,9 +38,38 @@ vi.mock("sonner", () => ({
   },
 }));
 
+import { useState, type ReactElement } from "react";
+import { mergeOutput } from "@/stores/gitRunOutputStores";
 import MergeDialog from "./MergeDialog";
+import { useMergeSubmission } from "./useMergeSubmission";
+
+/** The dialog with its submission lifted above it, as the header mounts it. */
+function MergeHarness({
+  onOpenChange = vi.fn(),
+}: {
+  onOpenChange?: (open: boolean) => void;
+}): ReactElement {
+  const [open, setOpen] = useState(true);
+  const submission = useMergeSubmission({
+    featureId: 1076,
+    open,
+    onOpenChange: (next) => {
+      onOpenChange(next);
+      setOpen(next);
+    },
+  });
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        reopen
+      </button>
+      {open && <MergeDialog featureId={1076} open submission={submission} />}
+    </>
+  );
+}
 
 beforeEach(() => {
+  mergeOutput.useStore.setState({ byFeature: {} });
   mocks.mergeMutateAsync.mockReset();
   mocks.useMergeFeatureBranch.mockClear();
   mocks.toastSuccess.mockReset();
@@ -56,7 +89,7 @@ describe("MergeDialog errors", () => {
       },
     });
 
-    const { user } = render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    const { user } = render(<MergeHarness onOpenChange={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Merge" }));
 
     const message =
@@ -79,7 +112,7 @@ describe("MergeDialog errors", () => {
       conflict_files: ["src/foo.ts", "src/bar.ts"],
     });
 
-    const { user } = render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    const { user } = render(<MergeHarness onOpenChange={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Merge" }));
 
     // Sentence is surfaced verbatim (no doubled "Merge failed:" prefix).
@@ -100,7 +133,7 @@ describe("MergeDialog errors", () => {
       conflict_files: ["src/foo.ts"],
     });
 
-    const { user } = render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    const { user } = render(<MergeHarness onOpenChange={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Merge" }));
 
     const alert = await screen.findByRole("alert");
@@ -118,7 +151,7 @@ describe("MergeDialog errors", () => {
       conflict_files: files,
     });
 
-    const { user } = render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    const { user } = render(<MergeHarness onOpenChange={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Merge" }));
 
     const list = await screen.findByRole("list");
@@ -135,12 +168,14 @@ describe("MergeDialog errors", () => {
       error: "git merge feature/x failed with no output — run it manually to see why.",
     });
 
-    const { user } = render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    const { user } = render(<MergeHarness />);
     await user.click(screen.getByRole("button", { name: "Merge" }));
 
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent?.trim().endsWith(":")).toBe(false);
-    expect(alert).toHaveTextContent(/with no output/);
+    expect(await screen.findByText(/with no output/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(mergeOutput.useStore.getState().byFeature[1076]?.output.trim().endsWith(":")).toBe(
+      false,
+    );
   });
 
   it("shows explicit source-worktree errors from non-throwing merge results", async () => {
@@ -149,7 +184,7 @@ describe("MergeDialog errors", () => {
       error: "Bad request: source feature worktree has uncommitted changes",
     });
 
-    const { user } = render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    const { user } = render(<MergeHarness onOpenChange={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Merge" }));
 
     expect(
@@ -166,20 +201,20 @@ describe("MergeDialog errors", () => {
     mocks.mergeMutateAsync.mockResolvedValueOnce({ success: true, warning });
     const onOpenChange = vi.fn();
 
-    const { user } = render(
-      <MergeDialog featureId={1076} open={true} onOpenChange={onOpenChange} />,
-    );
+    const { user } = render(<MergeHarness onOpenChange={onOpenChange} />);
     await user.click(screen.getByRole("button", { name: "Merge" }));
 
-    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
-    expect(mocks.toastWarning).toHaveBeenCalledWith(warning);
+    expect(mocks.toastWarning).toHaveBeenCalledWith("Merged with --no-ff", {
+      description: warning,
+    });
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("merges on Cmd+Enter while focus is on a merge-option radio card", async () => {
     mocks.mergeMutateAsync.mockImplementationOnce(() => new Promise(() => {}));
 
-    const { user } = render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    const { user } = render(<MergeHarness onOpenChange={vi.fn()} />);
     // The new layout exposes merge options as radio cards inside the
     // "Merge option" radiogroup — focus one of them and confirm Cmd+Enter
     // still routes through the dialog's keydown handler.
@@ -195,7 +230,7 @@ describe("MergeDialog errors", () => {
   it("merges on Cmd+Enter immediately after open without clicking inside first", () => {
     mocks.mergeMutateAsync.mockImplementationOnce(() => new Promise(() => {}));
 
-    render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    render(<MergeHarness onOpenChange={vi.fn()} />);
 
     fireEvent.keyDown(document.body, { key: "Enter", code: "Enter", metaKey: true });
 
@@ -206,7 +241,7 @@ describe("MergeDialog errors", () => {
     // Regression: Radix Dialog's default `onOpenAutoFocus` used to land the
     // focus ring on the first radio card, contradicting the *selected* card
     // (the user's saved default may be `--no-ff`, not the first option).
-    render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    render(<MergeHarness onOpenChange={vi.fn()} />);
 
     const group = screen.getByRole("radiogroup", { name: /merge option/i });
     const radios = Array.from(group.querySelectorAll('[role="radio"]'));
@@ -216,7 +251,7 @@ describe("MergeDialog errors", () => {
   });
 
   it("renders visible keyboard-shortcut hints on the footer buttons", () => {
-    render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    render(<MergeHarness onOpenChange={vi.fn()} />);
 
     // The `<KbdShortcut>` badges render as `<kbd>` elements inside each
     // button. We assert their presence so the discoverable shortcut isn't
@@ -228,12 +263,82 @@ describe("MergeDialog errors", () => {
   });
 
   it("renders the colored flag chips alongside each merge-option label", () => {
-    render(<MergeDialog featureId={1076} open={true} onOpenChange={vi.fn()} />);
+    render(<MergeHarness onOpenChange={vi.fn()} />);
 
     // Same set of chips the settings page exposes.
     expect(screen.getByText("--no-ff")).toBeInTheDocument();
     expect(screen.getByText("--ff-only")).toBeInTheDocument();
     expect(screen.getByText("--squash")).toBeInTheDocument();
     expect(screen.getByText("Git default")).toBeInTheDocument();
+  });
+});
+
+describe("MergeDialog background runs", () => {
+  function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+    let resolve: (value: T) => void = () => {};
+    const promise = new Promise<T>((settle) => {
+      resolve = settle;
+    });
+    return { promise, resolve };
+  }
+
+  it("keeps the merge running when the dialog is sent to the background", async () => {
+    const pending = deferred<unknown>();
+    mocks.mergeMutateAsync.mockReturnValueOnce(pending.promise);
+    const onOpenChange = vi.fn();
+
+    const { user } = render(<MergeHarness onOpenChange={onOpenChange} />);
+    await user.click(screen.getByRole("button", { name: "Merge" }));
+    expect(screen.getByText("Merging branch")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /run in background/i }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mergeOutput.useStore.getState().byFeature[1076]?.status).toBe("running");
+
+    pending.resolve({ success: true });
+    await vi.waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith("Background merge completed", {
+        description: undefined,
+      }),
+    );
+    expect(mergeOutput.useStore.getState().byFeature[1076]).toBeUndefined();
+  });
+
+  it("reports a backgrounded failure and shows its conflicts on reopen", async () => {
+    const pending = deferred<unknown>();
+    mocks.mergeMutateAsync.mockReturnValueOnce(pending.promise);
+
+    const { user } = render(<MergeHarness />);
+    await user.click(screen.getByRole("button", { name: "Merge" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    pending.resolve({
+      success: false,
+      error: "Merge conflict in 1 file. Resolve the conflict in 'main'.",
+      conflict_files: ["src/foo.ts"],
+    });
+    await vi.waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
+    expect(mocks.toastError.mock.calls[0]?.[0]).toBe("Merge failed");
+
+    await user.click(screen.getByRole("button", { name: "reopen" }));
+    expect(screen.getByText("Merge failed")).toBeInTheDocument();
+    expect(screen.getByText(/Merge conflict in 1 file/)).toBeInTheDocument();
+    expect(within(screen.getByRole("list")).getByRole("listitem")).toHaveTextContent("src/foo.ts");
+    expect(screen.getByRole("button", { name: "Retry merge" })).toBeInTheDocument();
+  });
+
+  it("sends a running merge to the background on Cmd+Enter", async () => {
+    mocks.mergeMutateAsync.mockImplementationOnce(() => new Promise(() => {}));
+    const onOpenChange = vi.fn();
+
+    render(<MergeHarness onOpenChange={onOpenChange} />);
+    fireEvent.keyDown(document.body, { key: "Enter", code: "Enter", metaKey: true });
+    await screen.findByText("Merging branch");
+    fireEvent.keyDown(document.body, { key: "Enter", code: "Enter", metaKey: true });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(mocks.mergeMutateAsync).toHaveBeenCalledTimes(1);
   });
 });

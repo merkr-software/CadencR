@@ -7,6 +7,8 @@ import { lazyChunk } from "@/components/lazy/lazy-chunk";
 import type { GitAction } from "./useGitAction";
 import type { CommitSubmissionController } from "./useCommitSubmission";
 import type { PushSubmissionController } from "./usePushSubmission";
+import type { MergeSubmissionController } from "./useMergeSubmission";
+import type { UpdateSubmissionController } from "./useUpdateSubmission";
 
 const CommitDialog = lazyChunk(() => import("./CommitDialog").then((module) => module.default));
 const StashChangesDialog = lazyChunk(() =>
@@ -27,6 +29,8 @@ export interface GitActionDialogsProps {
   updateDisabledReason: string | null;
   commitSubmission: CommitSubmissionController;
   pushSubmission: PushSubmissionController;
+  mergeSubmission: MergeSubmissionController;
+  updateSubmission: UpdateSubmissionController;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -38,6 +42,8 @@ export function GitActionDialogs({
   updateDisabledReason,
   commitSubmission,
   pushSubmission,
+  mergeSubmission,
+  updateSubmission,
   onOpenChange,
 }: GitActionDialogsProps): ReactElement | null {
   const { t } = useUiTranslation();
@@ -60,7 +66,7 @@ export function GitActionDialogs({
         <PushDialog featureId={featureId} open submission={pushSubmission} />
       )}
       {activeDialog === "merge" && (
-        <MergeDialog featureId={featureId} open onOpenChange={onOpenChange} />
+        <MergeDialog featureId={featureId} open submission={mergeSubmission} />
       )}
       {activeDialog === "update" && snapshot && (
         <UpdateBranchDialog
@@ -68,7 +74,7 @@ export function GitActionDialogs({
           open
           snapshot={snapshot}
           disabledReason={updateDisabledReason}
-          onOpenChange={onOpenChange}
+          submission={updateSubmission}
         />
       )}
     </LazyBoundary>
