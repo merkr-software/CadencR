@@ -14,11 +14,8 @@ pub(crate) const BASH_OUTPUT_MAX_LINES: usize = 200;
 /// decoded agent-state payload.
 const BASH_OUTPUT_MAX_CHARS: usize = 8 * 1024;
 
-pub(super) fn is_file_change_tool_name(tool_name: Option<&str>) -> bool {
-    matches!(
-        tool_name,
-        Some("Write" | "Edit" | "NotebookEdit" | "ApplyPatch" | "apply_patch")
-    )
+pub(crate) fn is_file_change_tool_name(tool_name: Option<&str>) -> bool {
+    tool_name.is_some_and(crate::domain::agents::adapter::is_file_change_tool_name)
 }
 
 /// Cadencr persists provider tool names in their canonical form. Codex

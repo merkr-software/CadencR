@@ -2077,6 +2077,11 @@
           "stateTooLarge": "Die Antwort ist zu groß zum Senden.",
           "fileRefused": "{{path}} kann nicht geöffnet werden: {{reason}}",
           "copied": "In die Zwischenablage kopiert"
+        },
+        "contentCompactedNotice": {
+          "compactedOn": "Unterhaltung am {{date}} komprimiert",
+          "whatWasRemoved": "Bilder und große Tool-Ausgaben wurden entfernt, um Speicherplatz zu sparen. Nachrichten und Tool-Aufrufe bleiben erhalten.",
+          "hide": "Bis zum nächsten Öffnen ausblenden"
         }
       },
       "subagent-presentation": {
@@ -4121,7 +4126,9 @@
         "sent": "Gesendet",
         "shortcut": "Abkürzung",
         "timestamp": "{{absolute}} · {{relative}}",
-        "unknownProject": "Unbekanntes Projekt"
+        "unknownProject": "Unbekanntes Projekt",
+        "compacted": "Komprimiert",
+        "compactedDetail": "{{when}} · Bilder und große Tool-Ausgaben entfernt"
       },
       "results": {
         "label": "Ergebnisse",
@@ -4135,7 +4142,8 @@
       "rows": {
         "projectActiveCount_one": "{{count, number}} aktiv",
         "projectActiveCount_other": "{{count, number}} aktiv",
-        "projectCounts": "{{activeCount, number}} aktiv · {{archivedCount, number}} archiviert"
+        "projectCounts": "{{activeCount, number}} aktiv · {{archivedCount, number}} archiviert",
+        "compacted": "Am {{date}} komprimiert: Bilder und große Tool-Ausgaben entfernt"
       },
       "scope": {
         "active": {
@@ -7520,7 +7528,7 @@
         "runCleanupNow": "Jetzt bereinigen",
         "savingRetentionWindow": "Speichern des Aufbewahrungsfensters",
         "savingStoragePolicy": "Speicherrichtlinien",
-        "shortenLongBashOutputOnceAnArchived": "Kürzt lange Bash-Ausgaben, wenn ein archivierter Verlauf für den unten angegebenen Zeitraum inaktiv war. Die Unterhaltung und ihre Sitzungen bleiben erhalten. Es werden keine Datensätze gelöscht und keine Beiträge von dir oder dem Agenten geändert.",
+        "removeImagesAndShortenLargeToolOutput": "Sobald ein archivierter Verlauf für den unten angegebenen Zeitraum inaktiv war, werden Bilder aus Tool-Ausgaben entfernt und lange Tool-Ausgaben auf Anfang und Ende gekürzt. Die Unterhaltung und ihre Sitzungen bleiben erhalten. Es werden keine Datensätze gelöscht und keine Beiträge von dir oder dem Agenten geändert, auch keine Tool-Befehle oder Patches.",
         "waitBeforeCompacting": "Warten Sie vor dem Kompaktieren"
       },
       "telemetry": {

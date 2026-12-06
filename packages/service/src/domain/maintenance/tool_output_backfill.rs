@@ -243,7 +243,7 @@ async fn run_with_strip(
     if stripped > 0 {
         tracing::info!(
             rows = stripped,
-            "dropped duplicated tool_call output; run VACUUM to reclaim the file space"
+            "dropped duplicated tool_call output; freed pages are reclaimed after the sweep"
         );
     }
     stripped

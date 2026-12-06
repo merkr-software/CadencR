@@ -2132,6 +2132,11 @@
           "stateTooLarge": "La respuesta es demasiado grande para enviarla.",
           "fileRefused": "No se puede abrir {{path}}: {{reason}}",
           "copied": "Copiado al portapapeles"
+        },
+        "contentCompactedNotice": {
+          "compactedOn": "Conversación compactada el {{date}}",
+          "whatWasRemoved": "Se eliminaron las imágenes y las salidas largas de herramientas para ahorrar espacio. Los mensajes y las llamadas a herramientas se conservan.",
+          "hide": "Ocultar hasta volver a abrirla"
         }
       },
       "subagent-presentation": {
@@ -4205,7 +4210,9 @@
         "sent": "Enviado",
         "shortcut": "Ataque",
         "timestamp": "{{absolute}} · {{relative}}",
-        "unknownProject": "Proyecto desconocido"
+        "unknownProject": "Proyecto desconocido",
+        "compacted": "Compactada",
+        "compactedDetail": "{{when}} · imágenes y salidas largas de herramientas eliminadas"
       },
       "results": {
         "label": "Resultados",
@@ -4220,7 +4227,8 @@
         "projectActiveCount_many": "{{count, number}} activos",
         "projectActiveCount_one": "{{count, number}} activos",
         "projectActiveCount_other": "{{count, number}} activos",
-        "projectCounts": "{{activeCount, number}} activa · {{archivedCount, number}} archivado"
+        "projectCounts": "{{activeCount, number}} activa · {{archivedCount, number}} archivado",
+        "compacted": "Compactada el {{date}}: imágenes y salidas largas de herramientas eliminadas"
       },
       "scope": {
         "active": {
@@ -7672,7 +7680,7 @@
         "runCleanupNow": "Ejecutar la limpieza ahora",
         "savingRetentionWindow": "Guardando el periodo de conservación",
         "savingStoragePolicy": "Guardando la política de almacenamiento",
-        "shortenLongBashOutputOnceAnArchived": "Acorta las salidas largas de Bash cuando el hilo archivado lleva inactivo el tiempo indicado abajo. Se conservan la conversación y sus sesiones. No se elimina ningún registro ni se modifica lo que tú o el agente habéis escrito.",
+        "removeImagesAndShortenLargeToolOutput": "Cuando el hilo archivado lleva inactivo el tiempo indicado abajo, elimina las imágenes de las salidas de las herramientas y acorta las salidas largas a su principio y su final. Se conservan la conversación y sus sesiones. No se elimina ningún registro ni se modifica lo que tú o el agente habéis escrito, incluidos los comandos y parches de las herramientas.",
         "waitBeforeCompacting": "Espera antes de compactar"
       },
       "telemetry": {

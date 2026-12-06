@@ -81,10 +81,37 @@ pub async fn create_write_pool(db_path: &str) -> Result<SqlitePool, sqlx::Error>
         // If the path disappears afterward, fail instead of recreating it here.
         .create_if_missing(false);
 
-    SqlitePoolOptions::new()
+    let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await
+        .await?;
+    start_new_database_in_incremental_mode(&pool).await?;
+    Ok(pool)
+}
+
+/// New databases return free pages through `incremental_vacuum` and never
+/// need a full `VACUUM`. The mode can only be chosen before the first table
+/// exists, and switching to WAL has already written the header, so an empty
+/// database is converted with a `VACUUM` that has nothing to copy. An existing
+/// `auto_vacuum=NONE` database keeps its mode until the startup `VACUUM` in
+/// `maintenance::database_compaction` converts it.
+///
+/// Not a connect option: on an incremental database, every new connection
+/// would rewrite the header and wait behind any open write transaction.
+async fn start_new_database_in_incremental_mode(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    let mut conn = pool.acquire().await?;
+    let tables: i64 = sqlx::query_scalar("SELECT count(*) FROM sqlite_schema")
+        .fetch_one(&mut *conn)
+        .await?;
+    let auto_vacuum: i64 = sqlx::query_scalar("PRAGMA auto_vacuum")
+        .fetch_one(&mut *conn)
+        .await?;
+    if tables == 0 && auto_vacuum == 0 {
+        sqlx::raw_sql("PRAGMA auto_vacuum = INCREMENTAL; VACUUM;")
+            .execute(&mut *conn)
+            .await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -97,6 +124,45 @@ mod tests {
         let path = dir.path().join("missing.db");
         assert!(create_read_pool(path.to_str().unwrap()).await.is_err());
         assert!(!path.exists());
+    }
+
+    async fn auto_vacuum(pool: &SqlitePool) -> i64 {
+        sqlx::query_scalar("PRAGMA auto_vacuum")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn new_databases_start_in_incremental_mode_and_existing_ones_keep_theirs() {
+        let dir = tempfile::tempdir().unwrap();
+        let new_path = dir.path().join("new.db");
+        let pool = create_write_pool(new_path.to_str().unwrap()).await.unwrap();
+        sqlx::query("CREATE TABLE entries (value TEXT)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(auto_vacuum(&pool).await, 2, "INCREMENTAL");
+        pool.close().await;
+
+        let legacy_path = dir.path().join("legacy.db");
+        let legacy = SqlitePool::connect_with(
+            SqliteConnectOptions::new()
+                .filename(&legacy_path)
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+        sqlx::query("CREATE TABLE entries (value TEXT)")
+            .execute(&legacy)
+            .await
+            .unwrap();
+        legacy.close().await;
+        let pool = create_write_pool(legacy_path.to_str().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(auto_vacuum(&pool).await, 0, "NONE until its startup VACUUM");
+        pool.close().await;
     }
 
     #[tokio::test]

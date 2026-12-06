@@ -133,6 +133,7 @@ pub(crate) async fn ensure_subagent_runs_prerequisites(pool: &SqlitePool) {
     ] {
         ensure_column(pool, "features", column, ddl_type).await;
     }
+    ensure_feature_compaction_column(pool).await;
     ensure_column(
         pool,
         "agent_sessions",
@@ -484,5 +485,17 @@ pub(crate) async fn ensure_session_queue_prerequisites(pool: &SqlitePool, baseli
         .execute(pool)
         .await
         .unwrap();
+    }
+    // Every late-baselined fixture ends its setup here, so later prerequisites
+    // on tables it declares minimally hang off this call too.
+    ensure_feature_compaction_column(pool).await;
+}
+
+/// The content-compaction marker migration (20261206173000) copies
+/// `features.compacted_at`, which the archived_at migration (20260803120000)
+/// added; a fixture baselined before that migration gets the column from it.
+async fn ensure_feature_compaction_column(pool: &SqlitePool) {
+    if migration_applied(pool, 20260803120000).await {
+        ensure_column(pool, "features", "compacted_at", "TEXT").await;
     }
 }

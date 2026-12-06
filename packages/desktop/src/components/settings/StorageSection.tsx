@@ -73,8 +73,8 @@ export function StorageSection(): React.JSX.Element {
             </span>
           }
           description={t(
-            "system.storageSection.shortenLongBashOutputOnceAnArchived",
-            "Shorten long Bash output once an archived thread has been quiet for the period below. The feature, its sessions and the conversation are kept: no rows are deleted, and what you and the agent wrote is never touched.",
+            "system.storageSection.removeImagesAndShortenLargeToolOutput",
+            "Once an archived thread has been quiet for the period below, remove images from tool output and shorten large tool output to its beginning and end. The feature, its sessions and the conversation are kept: no rows are deleted, and what you and the agent wrote, including tool commands and patches, is never touched.",
           )}
           checked={enabled}
           onCheckedChange={(checked) => enabledSetting.setValue(checked ? "true" : "false")}

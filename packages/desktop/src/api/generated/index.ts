@@ -1458,6 +1458,12 @@ export interface ConversationIndexEntry {
    * @nullable
    */
   archived_at?: string | null;
+  /**
+   * When storage cleanup last removed images or shortened tool output in
+   * it; `None` when its content is whole (see `Feature`).
+   * @nullable
+   */
+  content_compacted_at?: string | null;
   created_at: string;
   id: number;
   is_pinned: boolean;
@@ -2228,6 +2234,14 @@ export interface Feature {
    * @nullable
    */
   access_mode?: string | null;
+  /**
+   * When archived-conversation cleanup last removed images or shortened
+   * tool output in this conversation (UTC, `YYYY-MM-DD HH:MM:SS`); `None`
+   * when its content is whole. Kept after un-archiving and new activity, and
+   * inherited by forks.
+   * @nullable
+   */
+  content_compacted_at?: string | null;
   created_at: string;
   id: number;
   /** Whether the conversation is pinned to the top of the sidebar. */
@@ -4263,6 +4277,12 @@ export interface MessagePreviewResponse {
  */
 export interface MessageSearchHit {
   created_at: string;
+  /**
+   * When storage cleanup last removed images or shortened tool output in
+   * the conversation; `None` when its content is whole (see `Feature`).
+   * @nullable
+   */
+  feature_content_compacted_at?: string | null;
   feature_id: number;
   feature_status: FeatureStatus;
   feature_title: string;

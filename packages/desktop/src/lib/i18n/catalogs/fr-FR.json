@@ -2132,6 +2132,11 @@
           "stateTooLarge": "La réponse est trop volumineuse pour être envoyée.",
           "fileRefused": "Impossible d’ouvrir {{path}} : {{reason}}",
           "copied": "Copié dans le presse-papiers"
+        },
+        "contentCompactedNotice": {
+          "compactedOn": "Conversation compactée le {{date}}",
+          "whatWasRemoved": "Les images et les longues sorties d'outils ont été retirées pour libérer de l'espace. Les messages et les appels d'outils sont conservés.",
+          "hide": "Masquer jusqu'à la prochaine ouverture"
         }
       },
       "subagent-presentation": {
@@ -4205,7 +4210,9 @@
         "sent": "Envoyé",
         "shortcut": "Raccourci",
         "timestamp": "{{absolute}} · {{relative}}",
-        "unknownProject": "Projet inconnu"
+        "unknownProject": "Projet inconnu",
+        "compacted": "Compactée",
+        "compactedDetail": "{{when}} · images et longues sorties d'outils retirées"
       },
       "results": {
         "label": "Résultats",
@@ -4220,7 +4227,8 @@
         "projectActiveCount_many": "{{count, number}} actif",
         "projectActiveCount_one": "{{count, number}} actif",
         "projectActiveCount_other": "{{count, number}} actif",
-        "projectCounts": "{{activeCount, number}} actif · {{archivedCount, number}} archivé"
+        "projectCounts": "{{activeCount, number}} actif · {{archivedCount, number}} archivé",
+        "compacted": "Compactée le {{date}} : images et longues sorties d'outils retirées"
       },
       "scope": {
         "active": {
@@ -7672,7 +7680,7 @@
         "runCleanupNow": "Lancer le nettoyage maintenant",
         "savingRetentionWindow": "Enregistrer la fenêtre de rétention",
         "savingStoragePolicy": "Politique de sauvegarde du stockage",
-        "shortenLongBashOutputOnceAnArchived": "Raccourcit les longues sorties Bash des conversations archivées après la période d’inactivité indiquée ci-dessous. La tâche, ses sessions et la conversation sont conservées. Aucune ligne n’est supprimée et les textes écrits par vous ou par l’agent ne sont jamais modifiés.",
+        "removeImagesAndShortenLargeToolOutput": "Une fois qu’une conversation archivée est restée inactive pendant la période indiquée ci-dessous, supprime les images des sorties d’outils et réduit les longues sorties d’outils à leur début et à leur fin. La tâche, ses sessions et la conversation sont conservées. Aucune ligne n’est supprimée et les textes écrits par vous ou par l’agent, y compris les commandes et les patchs des outils, ne sont jamais modifiés.",
         "waitBeforeCompacting": "Attendez avant de compacter"
       },
       "telemetry": {

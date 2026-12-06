@@ -14,24 +14,33 @@ pub const TOOL_OUTPUT_BACKFILL_CURSOR: &str = "tool_output_backfill_cursor";
 pub const IMAGE_BACKFILL_CURSOR: &str = "image_backfill_cursor";
 
 /// Whether a completed sweep freed enough logical content that startup should
-/// consider returning SQLite freelist pages to the filesystem.
+/// consider returning SQLite freelist pages to the filesystem: `"1"` requested,
+/// `"0"` not, or [`DATABASE_COMPACTION_VERIFY_PENDING`].
 pub const DATABASE_COMPACTION_REQUESTED: &str = "database_compaction_requested";
+
+/// [`DATABASE_COMPACTION_REQUESTED`] value written before the startup `VACUUM`
+/// and replaced only once the integrity check after it passed.
+pub const DATABASE_COMPACTION_VERIFY_PENDING: &str = "verify_pending";
 
 /// Whether the historical lossless backfills have reached their initial high-water mark.
 pub const INITIAL_OPTIMIZATION_COMPLETED: &str = "initial_optimization_completed";
 
 pub async fn get(pool: &SqlitePool, key: &str) -> Option<String> {
-    match sqlx::query_scalar::<_, String>("SELECT value FROM maintenance_state WHERE key = ?")
-        .bind(key)
-        .fetch_optional(pool)
-        .await
-    {
+    match try_get(pool, key).await {
         Ok(value) => value,
         Err(error) => {
             tracing::warn!(key, "failed to read maintenance state: {error}");
             None
         }
     }
+}
+
+/// [`get`] for a caller that must act on a read failure.
+pub async fn try_get(pool: &SqlitePool, key: &str) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar::<_, String>("SELECT value FROM maintenance_state WHERE key = ?")
+        .bind(key)
+        .fetch_optional(pool)
+        .await
 }
 
 /// Read a key as an `i64`, falling back to `default` when unset or unparseable.
@@ -49,7 +58,14 @@ pub async fn get_i64(pool: &SqlitePool, key: &str, default: i64) -> i64 {
 }
 
 pub async fn set(pool: &SqlitePool, key: &str, value: &str) {
-    let result = sqlx::query(
+    if let Err(e) = try_set(pool, key, value).await {
+        tracing::warn!(key, "failed to persist maintenance state: {e}");
+    }
+}
+
+/// [`set`] for a caller that must not go on unless the value is stored.
+pub async fn try_set(pool: &SqlitePool, key: &str, value: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
         "INSERT INTO maintenance_state (key, value, updated_at) \
          VALUES (?, ?, datetime('now')) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
@@ -57,10 +73,8 @@ pub async fn set(pool: &SqlitePool, key: &str, value: &str) {
     .bind(key)
     .bind(value)
     .execute(pool)
-    .await;
-    if let Err(e) = result {
-        tracing::warn!(key, "failed to persist maintenance state: {e}");
-    }
+    .await
+    .map(|_| ())
 }
 
 pub async fn set_i64(pool: &SqlitePool, key: &str, value: i64) {

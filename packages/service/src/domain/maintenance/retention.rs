@@ -9,10 +9,17 @@
 //!
 //! Two properties matter more than the bytes saved:
 //!
-//! - **A feature is never deleted.** Neither is a session, a message row, or the
-//!   conversation itself. An archived feature stays browsable, rewindable, and
-//!   forkable — the tool payloads inside it get shorter. See [`compaction`] for
-//!   exactly what that means.
+//! - **A feature is never deleted.** Neither is a session, a message row, the
+//!   conversation itself, or a tool call's arguments. An archived feature stays
+//!   browsable, rewindable, and forkable — tool outputs inside it lose their
+//!   inline images and get shorter. See [`compaction`] for exactly what that
+//!   means. Rewind, fork and resume rebuild provider context from the
+//!   provider's own history (Claude JSONL, Codex threads, OpenCode sessions),
+//!   never from these rows, so the agent's context is unaffected.
+//! - **What was removed stays visible.** Each rewrite sets
+//!   `features.content_compacted_at` in the same transaction. Nothing clears
+//!   it — not un-archiving, not new activity — and forks inherit it, so the
+//!   desktop can say the conversation was compacted whenever it is opened.
 //! - **Un-archiving cancels it.** `update_status` clears both `archived_at` and
 //!   `compacted_at` when a feature leaves the archive, so restoring one before
 //!   the window elapses leaves it untouched, and re-archiving restarts the
@@ -23,15 +30,19 @@
 //!
 //! Progress is per-feature: `features.compacted_at` is stamped only after a
 //! feature is fully walked, so an interrupted sweep re-does at most one feature
-//! and the transform is idempotent anyway.
+//! and the transform is idempotent anyway. Features walked under the earlier
+//! Bash-only rules had that stamp cleared by migration `20261206173000`, so
+//! the current rules reach them too.
 
 mod policy;
 mod queries;
 mod runner;
+mod store;
 #[cfg(test)]
 mod test_support;
+mod walk;
 
-pub use runner::run;
+pub use runner::{run, CleanupRun};
 
 /// Number of archived features due under the currently persisted policy.
 /// `None` means cleanup is disabled or the settings document is unreadable.
@@ -53,15 +64,20 @@ use policy::{window_days, DEFAULT_DAYS};
 #[cfg(test)]
 use runner::{
     compact_feature, compact_feature_with_policy, run_for_test, run_for_test_with_policy,
-    stamp_compacted, store_compacted_if_eligible, MESSAGE_BATCH,
 };
 #[cfg(test)]
 use sqlx::SqlitePool;
+#[cfg(test)]
+use store::{stamp_compacted, store_compacted_if_eligible};
+#[cfg(test)]
+use walk::MESSAGE_BATCH;
 
 #[cfg(test)]
 mod tests {
     use super::test_support::*;
     use super::*;
+
+    const BASH_OUTPUT: compaction::ToolRow = compaction::ToolRow::Output { keep_diff: false };
 
     static POLICY_CHECKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -244,38 +260,6 @@ mod tests {
         assert_eq!(content_of(&pool, 1).await, original);
     }
 
-    /// Read-path truncation is Bash-only, so a `Read` result is rendered in full
-    /// however old the feature is and compaction must leave it that way. The
-    /// tool name is resolved from the matching `tool_call`, since a `tool_result`
-    /// row carries none of its own.
-    #[tokio::test]
-    async fn never_compacts_the_output_of_a_tool_the_ui_renders_in_full() {
-        let pool = test_pool().await;
-        archived_feature(&pool, 1, 400).await;
-        let original = huge_output();
-
-        sqlx::query(
-            "INSERT INTO agent_messages \
-             (id, session_id, content, message_type, tool_name, tool_use_id, created_at) \
-             VALUES (1, 1, '{}', 'tool_call', 'Read', 'call-1', datetime('now', '-400 days'))",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "INSERT INTO agent_messages \
-             (id, session_id, content, message_type, tool_use_id, created_at) \
-             VALUES (2, 1, ?, 'tool_result', 'call-1', datetime('now', '-400 days'))",
-        )
-        .bind(&original)
-        .execute(&pool)
-        .await
-        .unwrap();
-
-        assert_eq!(run_without_events(&pool).await, 0);
-        assert_eq!(content_of(&pool, 2).await, original);
-    }
-
     /// Un-archiving mid-sweep must stop the walk and leave no `compacted_at`
     /// behind — a stale stamp would exclude the feature from every later sweep.
     #[tokio::test]
@@ -303,7 +287,7 @@ mod tests {
         let original = huge_output();
         insert_message(&pool, 1, 1, "tool_result", &original).await;
         let snapshot = compaction::CompactedSnapshot {
-            replacement: compaction::compact_content(&original, Some("Bash")).unwrap(),
+            replacement: compaction::compact_content(&original, Some("Bash"), BASH_OUTPUT).unwrap(),
             original: original.clone(),
         };
 
@@ -315,11 +299,12 @@ mod tests {
             .unwrap();
 
         assert!(
-            !store_compacted_if_eligible(&pool, 1, 1, &snapshot, DEFAULT_DAYS)
+            !store_compacted_if_eligible(&pool, 1, 1, &snapshot, DEFAULT_DAYS, SWEEP_START)
                 .await
                 .unwrap()
         );
         assert_eq!(content_of(&pool, 1).await, original);
+        assert!(content_compacted_at(&pool, 1).await.is_none());
     }
 
     #[tokio::test]
@@ -329,7 +314,7 @@ mod tests {
         let original = huge_output();
         insert_message(&pool, 1, 1, "tool_result", &original).await;
         let snapshot = compaction::CompactedSnapshot {
-            replacement: compaction::compact_content(&original, Some("Bash")).unwrap(),
+            replacement: compaction::compact_content(&original, Some("Bash"), BASH_OUTPUT).unwrap(),
             original: original.clone(),
         };
 
@@ -343,7 +328,7 @@ mod tests {
         .unwrap();
 
         assert!(
-            !store_compacted_if_eligible(&pool, 1, 1, &snapshot, DEFAULT_DAYS)
+            !store_compacted_if_eligible(&pool, 1, 1, &snapshot, DEFAULT_DAYS, SWEEP_START)
                 .await
                 .unwrap()
         );
@@ -359,7 +344,7 @@ mod tests {
         let original = huge_output();
         insert_message(&pool, 1, 1, "tool_result", &original).await;
         let snapshot = compaction::CompactedSnapshot {
-            replacement: compaction::compact_content(&original, Some("Bash")).unwrap(),
+            replacement: compaction::compact_content(&original, Some("Bash"), BASH_OUTPUT).unwrap(),
             original: original.clone(),
         };
         let newer = format!("{original}\nnew output written by the running shell");
@@ -373,12 +358,13 @@ mod tests {
             .unwrap();
 
         assert!(
-            !store_compacted_if_eligible(&pool, 1, 1, &snapshot, DEFAULT_DAYS)
+            !store_compacted_if_eligible(&pool, 1, 1, &snapshot, DEFAULT_DAYS, SWEEP_START)
                 .await
                 .unwrap()
         );
         assert_eq!(content_of(&pool, 1).await, newer);
         assert!(compacted_at(&pool, 1).await.is_none());
+        assert!(content_compacted_at(&pool, 1).await.is_none());
     }
 
     #[tokio::test]
@@ -448,6 +434,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_sweep_writes_the_compaction_marker_once_per_feature() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 60).await;
+        for id in 1..=3 {
+            insert_message(&pool, id, 1, "tool_result", &huge_output()).await;
+        }
+        sqlx::raw_sql(
+            "CREATE TABLE marker_writes (n INTEGER NOT NULL); \
+             INSERT INTO marker_writes VALUES (0); \
+             CREATE TRIGGER count_marker_writes AFTER UPDATE OF content_compacted_at \
+             ON features BEGIN UPDATE marker_writes SET n = n + 1; END;",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        assert_eq!(run_without_events(&pool).await, 3);
+
+        let writes = sqlx::query_scalar::<_, i64>("SELECT n FROM marker_writes")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(writes, 1);
+        assert!(content_compacted_at(&pool, 1).await.is_some());
+    }
+
+    #[tokio::test]
     async fn walks_past_the_message_batch_size() {
         let pool = test_pool().await;
         archived_feature(&pool, 1, 60).await;
@@ -456,6 +469,232 @@ mod tests {
         }
 
         assert_eq!(run_without_events(&pool).await, (MESSAGE_BATCH + 7) as u64);
+    }
+
+    /// Each session pages from its own start: a cursor carried over from the
+    /// previous session would skip the next one's lower ids.
+    #[tokio::test]
+    async fn walks_every_row_of_sessions_with_interleaved_ids() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 60).await;
+        sqlx::query("INSERT INTO agent_sessions (id, feature_id) VALUES (2, 1)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let rows = 2 * (MESSAGE_BATCH + 3);
+        for id in 1..=rows {
+            insert_message(&pool, id, 1 + id % 2, "tool_result", &huge_output()).await;
+        }
+
+        assert_eq!(run_without_events(&pool).await, rows as u64);
+        for id in 1..=rows {
+            assert!(
+                content_of(&pool, id).await.len() < huge_output().len(),
+                "{id}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_old_archived_screenshot_keeps_its_call_and_a_placeholder() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 60).await;
+        let arguments = r#"{"filePath":"/tmp/shot.png","fullPage":true}"#;
+        insert_tool_exchange(
+            &pool,
+            1,
+            "mcp__chrome-devtools__take_screenshot",
+            arguments,
+            &screenshot_output(),
+        )
+        .await;
+
+        assert_eq!(run_without_events(&pool).await, 1);
+
+        assert_eq!(content_of(&pool, 1).await, arguments);
+        let result: serde_json::Value = serde_json::from_str(&content_of(&pool, 2).await).unwrap();
+        assert_eq!(
+            result,
+            serde_json::json!([
+                { "type": "text", "text": "Took a screenshot of the current page's viewport." },
+                { "type": "text", "text": compaction::IMAGE_PLACEHOLDER },
+            ])
+        );
+        assert!(content_compacted_at(&pool, 1).await.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_large_output_of_any_tool_is_shortened_with_a_marker() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 60).await;
+        let read = (1..=3_000)
+            .map(|line| format!("{line:>6}\tline of a large source file"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        insert_tool_exchange(&pool, 1, "Read", r#"{"file_path":"/repo/big.rs"}"#, &read).await;
+
+        assert_eq!(run_without_events(&pool).await, 1);
+
+        let stored = content_of(&pool, 2).await;
+        assert!(stored.len() <= compaction::TEXT_LIMIT, "{}", stored.len());
+        assert!(stored.starts_with("     1\tline of a large source file"));
+        assert!(stored.ends_with("  3000\tline of a large source file"));
+        assert!(stored.contains("bytes removed by storage cleanup"));
+        assert_eq!(
+            content_of(&pool, 1).await,
+            r#"{"file_path":"/repo/big.rs"}"#
+        );
+    }
+
+    #[tokio::test]
+    async fn a_conversation_inside_the_window_keeps_its_images_and_outputs() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 3).await;
+        insert_tool_exchange(&pool, 1, "view_image", "{}", &screenshot_output()).await;
+
+        assert_eq!(run_without_events(&pool).await, 0);
+
+        assert_eq!(content_of(&pool, 2).await, screenshot_output());
+        assert!(content_compacted_at(&pool, 1).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_walk_that_rewrites_nothing_leaves_no_compaction_marker() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 60).await;
+        insert_tool_exchange(&pool, 1, "Read", "{}", "a short file").await;
+
+        assert_eq!(run_without_events(&pool).await, 0);
+
+        assert!(compacted_at(&pool, 1).await.is_some(), "the walk finished");
+        assert!(content_compacted_at(&pool, 1).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn re_walking_a_compacted_conversation_changes_nothing() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 60).await;
+        insert_tool_exchange(&pool, 1, "view_image", "{}", &screenshot_output()).await;
+        insert_tool_exchange(&pool, 3, "Read", "{}", &"x\n".repeat(20_000)).await;
+        insert_message(&pool, 5, 1, "tool_result", &huge_output()).await;
+        assert_eq!(run_without_events(&pool).await, 3);
+        let compacted = [
+            content_of(&pool, 2).await,
+            content_of(&pool, 4).await,
+            content_of(&pool, 5).await,
+        ];
+
+        sqlx::query("UPDATE features SET compacted_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        assert_eq!(run_without_events(&pool).await, 0);
+        for (id, expected) in [2, 4, 5].into_iter().zip(compacted) {
+            assert_eq!(content_of(&pool, id).await, expected);
+        }
+    }
+
+    /// When the call has no `patch_text`, the transcript draws the diff from
+    /// the result, so that result's diff must not be shortened.
+    #[tokio::test]
+    async fn a_file_change_result_that_carries_the_only_diff_keeps_it() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 60).await;
+        let patch = "+added line\n".repeat(4_000);
+        let result = serde_json::json!({ "patch_text": patch, "status": "completed" }).to_string();
+        insert_tool_exchange(
+            &pool,
+            1,
+            "apply_patch",
+            r#"{"input":"see result"}"#,
+            &result,
+        )
+        .await;
+        let with_own_patch = serde_json::json!({ "patch_text": patch }).to_string();
+        insert_tool_exchange(&pool, 3, "ApplyPatch", &with_own_patch, &result).await;
+
+        assert_eq!(run_without_events(&pool).await, 1);
+
+        assert_eq!(content_of(&pool, 2).await, result);
+        assert!(content_of(&pool, 4).await.len() < compaction::TEXT_LIMIT);
+        assert_eq!(content_of(&pool, 3).await, with_own_patch);
+    }
+
+    /// On the real schema: the API keeps reporting a compacted conversation
+    /// after it is restored and continued, which clears the sweep's own stamp.
+    #[tokio::test]
+    async fn the_compaction_marker_survives_unarchive_and_new_messages() {
+        use crate::domain::features::models::FeatureStatus;
+        use crate::domain::features::repository::{get_by_id, update_status};
+
+        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO projects (id, name, path) VALUES (1, 'p', '/p');
+             INSERT INTO features (id, project_id, title, status, archived_at)
+                 VALUES (1, 1, 'old', 'archived', datetime('now', '-60 days'));
+             INSERT INTO agent_sessions (id, feature_id, agent_type) VALUES (1, 1, 'session');
+             INSERT INTO agent_messages
+                 (id, session_id, role, content, message_type, tool_name, tool_use_id, created_at)
+                 VALUES (1, 1, 'assistant', '{{}}', 'tool_call', 'view_image', 'c1',
+                         datetime('now', '-60 days')),
+                        (2, 1, 'tool', '{}', 'tool_result', NULL, 'c1',
+                         datetime('now', '-60 days'));",
+            screenshot_output().replace('\'', "''")
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        assert_eq!(run_without_events(&pool).await, 1);
+        let marked = get_by_id(&pool, 1)
+            .await
+            .unwrap()
+            .unwrap()
+            .content_compacted_at;
+        assert!(marked.is_some());
+
+        update_status(&pool, 1, FeatureStatus::Active)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO agent_messages (session_id, role, content, message_type) \
+             VALUES (1, 'user', 'picking this back up', 'user_message')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        update_status(&pool, 1, FeatureStatus::Archived)
+            .await
+            .unwrap();
+
+        let feature = get_by_id(&pool, 1).await.unwrap().unwrap();
+        assert_eq!(feature.content_compacted_at, marked);
+        assert!(compacted_at(&pool, 1).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn candidate_and_patch_lookups_use_indexes_on_the_real_schema() {
+        use crate::shared::test_query_plan::{assert_no_full_scan, migrated_pool, plan_details};
+
+        let pool = migrated_pool().await;
+        for (sql, binds) in [
+            (queries::FEATURE_SESSIONS_SQL, 1),
+            (queries::SESSION_CANDIDATES_SQL, 5),
+            (queries::CALL_HAS_PATCH_SQL, 2),
+        ] {
+            let mut query = sqlx::query_as::<_, (i64, i64, i64, String)>(sqlx::AssertSqlSafe(
+                format!("EXPLAIN QUERY PLAN {sql}"),
+            ));
+            for _ in 0..binds {
+                query = query.bind(1_i64);
+            }
+            let plan = plan_details(&query.fetch_all(&pool).await.unwrap());
+            assert_no_full_scan(&plan, &[]);
+            // A temporary B-tree sorts every remaining row of the walk again
+            // for each batch.
+            assert!(!plan.contains("USE TEMP B-TREE"), "{plan}");
+        }
     }
 
     #[tokio::test]

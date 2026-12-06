@@ -13,6 +13,8 @@ mod checksum_repair_data;
 #[cfg(test)]
 mod codex_permission_mode_migration_tests;
 #[cfg(test)]
+mod content_compacted_at_migration_tests;
+#[cfg(test)]
 mod context_window_null_default_migration_tests;
 #[cfg(test)]
 mod custom_action_schedules_migration_tests;

@@ -333,6 +333,19 @@
   font-size: 11.5px;
 }
 
+/* Storage cleanup removed images and large tool outputs: a quiet glyph, the
+   date and what was removed in its label and the preview. */
+.cp-row-compacted {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.cp-row-compacted svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* A note can be a whole sentence: it wraps and grows (the phone layout's text
    width fits about 40 characters), while a one-line note keeps the row's
    height. */

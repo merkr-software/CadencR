@@ -2132,6 +2132,11 @@
           "stateTooLarge": "A resposta é grande demais para ser enviada.",
           "fileRefused": "Não é possível abrir {{path}}: {{reason}}",
           "copied": "Copiado para a área de transferência"
+        },
+        "contentCompactedNotice": {
+          "compactedOn": "Conversa compactada em {{date}}",
+          "whatWasRemoved": "Imagens e saídas longas de ferramentas foram removidas para economizar espaço. As mensagens e as chamadas de ferramentas foram mantidas.",
+          "hide": "Ocultar até abrir de novo"
         }
       },
       "subagent-presentation": {
@@ -4205,7 +4210,9 @@
         "sent": "Enviado",
         "shortcut": "Atalho",
         "timestamp": "{{absolute}} · {{relative}}",
-        "unknownProject": "Projeto desconhecido"
+        "unknownProject": "Projeto desconhecido",
+        "compacted": "Compactada",
+        "compactedDetail": "{{when}} · imagens e saídas longas de ferramentas removidas"
       },
       "results": {
         "label": "Resultados",
@@ -4220,7 +4227,8 @@
         "projectActiveCount_many": "{{count, number}} ativas",
         "projectActiveCount_one": "{{count, number}} ativa",
         "projectActiveCount_other": "{{count, number}} ativas",
-        "projectCounts": "{{activeCount, number}} ativas · {{archivedCount, number}} arquivadas"
+        "projectCounts": "{{activeCount, number}} ativas · {{archivedCount, number}} arquivadas",
+        "compacted": "Compactada em {{date}}: imagens e saídas longas de ferramentas removidas"
       },
       "scope": {
         "active": {
@@ -7672,7 +7680,7 @@
         "runCleanupNow": "Executar limpeza agora",
         "savingRetentionWindow": "Salvando prazo de retenção",
         "savingStoragePolicy": "Salvando política de armazenamento",
-        "shortenLongBashOutputOnceAnArchived": "Encurta saídas longas do Bash quando uma conversa arquivada fica inativa pelo período abaixo. A conversa e suas sessões são preservadas: nenhum registro é excluído e nada do que você ou o agente escreveram é alterado.",
+        "removeImagesAndShortenLargeToolOutput": "Quando uma conversa arquivada fica inativa pelo período abaixo, remove as imagens das saídas das ferramentas e encurta as saídas longas ao início e ao fim. A conversa e suas sessões são preservadas: nenhum registro é excluído e nada do que você ou o agente escreveram é alterado, incluindo comandos e patches das ferramentas.",
         "waitBeforeCompacting": "Aguardar antes de compactar"
       },
       "telemetry": {

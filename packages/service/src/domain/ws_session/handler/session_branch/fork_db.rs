@@ -39,11 +39,15 @@ pub(super) async fn create_forked_feature(
         _ => "Fork".to_string(),
     };
 
+    // The copied prefix carries any content storage cleanup removed, so the
+    // fork inherits the marker the desktop warns from.
     let new_feature_id = sqlx::query(
-        "INSERT INTO features (project_id, title, status, type) VALUES (?, ?, 'active', 'ws-session')",
+        "INSERT INTO features (project_id, title, status, type, content_compacted_at) \
+         SELECT ?, ?, 'active', 'ws-session', content_compacted_at FROM features WHERE id = ?",
     )
     .bind(project_id)
     .bind(&fork_title)
+    .bind(source_feature_id)
     .execute(&mut *tx)
     .await?
     .last_insert_rowid();
@@ -136,7 +140,7 @@ mod tests {
         sqlx::raw_sql(
             "CREATE TABLE features (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL,
-                title TEXT, status TEXT, type TEXT);
+                title TEXT, status TEXT, type TEXT, content_compacted_at TEXT);
              CREATE TABLE feature_settings (
                 feature_id INTEGER, key TEXT, value TEXT, PRIMARY KEY (feature_id, key));
              CREATE TABLE agent_sessions (
@@ -239,6 +243,35 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(copied, ("gpt-5.6-luna".to_string(), "max".to_string()));
+    }
+
+    /// The copied prefix holds whatever storage cleanup removed, so the fork
+    /// carries the marker the desktop warns from.
+    #[tokio::test]
+    async fn a_fork_of_a_compacted_conversation_is_marked_compacted() {
+        let pool = pool_with_source_feature().await;
+        let unmarked = create_forked_feature(&pool, 1, 9, 3, "q2", None)
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE features SET content_compacted_at = '2026-11-20 03:00:00' WHERE id = 9",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let marked = create_forked_feature(&pool, 1, 9, 3, "q2", None)
+            .await
+            .unwrap();
+
+        for (fork, expected) in [(unmarked, None), (marked, Some("2026-11-20 03:00:00"))] {
+            let stamp: Option<String> =
+                sqlx::query_scalar("SELECT content_compacted_at FROM features WHERE id = ?")
+                    .bind(fork.new_feature_id)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(stamp.as_deref(), expected);
+        }
     }
 
     #[tokio::test]

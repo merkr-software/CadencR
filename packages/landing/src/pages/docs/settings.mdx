@@ -101,7 +101,9 @@ The naming model is separate from the provider/model used for task prompts. New 
 
 Background optimization deduplicates verified command output and moves pasted images into durable blob storage. Progress is visible and work can resume after interruption.
 
-Storage also offers an opt-in **1–365 day** policy and a manual run to shorten long command output in inactive archived conversations. This policy does not delete conversations, messages, user text, or agent replies. Read the selected retention scope before running it.
+Storage also offers an opt-in **1–365 day** policy and a manual run that, in inactive archived conversations, removes images from tool output and shortens large tool output to its beginning and end. This policy does not delete conversations, messages, user text, agent replies, sub-agent reports, or tool commands and patches. A compacted conversation stays marked as compacted, even after you restore it. Read the selected retention scope before running it.
+
+Space freed by these passes returns to disk in the background, in small steps that do not hold up running agents. A database created by an earlier Cadencr version cannot do that yet: its freed space stays inside the database file, where new data reuses it, until at least 64 MiB and 5 % of the file are free. The next launch then rewrites the database once, which the startup screen shows, and from then on space returns to disk in the background.
 
 ## Provider and project preferences
 

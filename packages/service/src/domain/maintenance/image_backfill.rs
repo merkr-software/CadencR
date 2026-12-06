@@ -3,8 +3,9 @@
 //!
 //! The historical counterpart to the `offload_content` call in `insert_message`,
 //! which keeps new rows clean. This is deliberately limited to `user_message`:
-//! those image blocks have a desktop consumer for blob references, while tool
-//! data must remain byte-for-byte even when it contains image-looking strings.
+//! those image blocks have a desktop consumer for blob references, while no
+//! renderer draws an image out of tool data. Tool images are not moved but
+//! dropped, and only by the opt-in [`super::retention`] pass.
 //!
 //! Unlike the tool-output backfill this can't be done in SQL: base64 has to be
 //! decoded and hashed to find the blob's identity. Candidate ids are paged in
@@ -147,7 +148,7 @@ pub(super) async fn run_with_progress(
     if rewritten > 0 {
         tracing::info!(
             rows = rewritten,
-            "moved inline images to the blob store; run VACUUM to reclaim the file space"
+            "moved inline images to the blob store; freed pages are reclaimed after the sweep"
         );
     }
     rewritten
