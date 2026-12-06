@@ -135,7 +135,8 @@ async fn create_schema(pool: &SqlitePool) {
         model_session TEXT,
         agent_runtime_session TEXT,
         is_pinned INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT DEFAULT (datetime('now'))
+        created_at TEXT DEFAULT (datetime('now')),
+        content_compacted_at TEXT
     )"#,
     )
     .execute(pool)

@@ -7672,7 +7672,7 @@
         "runCleanupNow": "Executar limpeza agora",
         "savingRetentionWindow": "Salvando prazo de retenção",
         "savingStoragePolicy": "Salvando política de armazenamento",
-        "shortenLongBashOutputOnceAnArchived": "Encurta saídas longas do Bash quando uma conversa arquivada fica inativa pelo período abaixo. A conversa e suas sessões são preservadas: nenhum registro é excluído e nada do que você ou o agente escreveram é alterado.",
+        "removeImagesAndShortenLargeToolOutput": "Quando uma conversa arquivada fica inativa pelo período abaixo, remove as imagens das saídas das ferramentas e encurta as saídas longas ao início e ao fim. A conversa e suas sessões são preservadas: nenhum registro é excluído e nada do que você ou o agente escreveram é alterado, incluindo comandos e patches das ferramentas.",
         "waitBeforeCompacting": "Aguardar antes de compactar"
       },
       "telemetry": {

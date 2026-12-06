@@ -23,7 +23,8 @@ fn conversation_index_sql() -> String {
                  WHERE fs.feature_id = f.id AND fs.key = 'worktree_branch' AND fs.value <> '') \
                   AS worktree_branch, \
                 COALESCE(f.created_at, datetime('now')) AS created_at, \
-                activity.last_activity_at AS last_activity_at, f.archived_at \
+                activity.last_activity_at AS last_activity_at, f.archived_at, \
+                f.content_compacted_at \
          FROM activity \
          JOIN features f ON f.id = activity.feature_id \
          {LATEST_SESSION_JOIN} \
@@ -61,7 +62,7 @@ pub fn fts_prefix_query(text: &str) -> Option<String> {
 // rowid (not `m.id`) keeps SQLite walking the index newest first.
 const MESSAGE_SEARCH_SQL: &str = r#"
 SELECT m.id AS message_id, f.id AS feature_id, f.project_id, f.title AS feature_title,
-       f.status AS feature_status, m.role,
+       f.status AS feature_status, f.content_compacted_at AS feature_content_compacted_at, m.role,
        snippet(agent_messages_fts, 0, char(2), char(3), '…', ?) AS snippet, m.created_at
 FROM agent_messages_fts
 JOIN agent_messages m ON m.id = agent_messages_fts.rowid

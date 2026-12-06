@@ -7520,7 +7520,7 @@
         "runCleanupNow": "Jetzt bereinigen",
         "savingRetentionWindow": "Speichern des Aufbewahrungsfensters",
         "savingStoragePolicy": "Speicherrichtlinien",
-        "shortenLongBashOutputOnceAnArchived": "Kürzt lange Bash-Ausgaben, wenn ein archivierter Verlauf für den unten angegebenen Zeitraum inaktiv war. Die Unterhaltung und ihre Sitzungen bleiben erhalten. Es werden keine Datensätze gelöscht und keine Beiträge von dir oder dem Agenten geändert.",
+        "removeImagesAndShortenLargeToolOutput": "Sobald ein archivierter Verlauf für den unten angegebenen Zeitraum inaktiv war, werden Bilder aus Tool-Ausgaben entfernt und lange Tool-Ausgaben auf Anfang und Ende gekürzt. Die Unterhaltung und ihre Sitzungen bleiben erhalten. Es werden keine Datensätze gelöscht und keine Beiträge von dir oder dem Agenten geändert, auch keine Tool-Befehle oder Patches.",
         "waitBeforeCompacting": "Warten Sie vor dem Kompaktieren"
       },
       "telemetry": {

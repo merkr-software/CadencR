@@ -16,6 +16,7 @@ const FEATURE_COLUMNS: &str = r#"f.id, f.project_id, f.title, f.status,
            ls.profile AS profile,
            COALESCE(f.created_at, datetime('now')) as created_at,
            f.is_pinned,
+           f.content_compacted_at,
            (SELECT source_session.feature_id FROM agent_session_links link
             JOIN agent_sessions target_session ON target_session.id = link.target_session_id
             JOIN agent_sessions source_session ON source_session.id = link.source_session_id
@@ -305,6 +306,8 @@ pub async fn update_generated_title(
 /// so un-archiving a feature restarts its retention clock instead of leaving it
 /// eligible for compaction the moment it is archived again. `compacted_at` is
 /// cleared alongside: a revived feature has no stale sweep record.
+/// `content_compacted_at` is kept: content already removed stays removed, and
+/// the desktop keeps warning about it.
 ///
 /// Archiving pauses the feature's schedules in the same transaction; their ids
 /// are returned for the caller to announce. Unarchiving leaves them paused.
@@ -402,7 +405,8 @@ mod tests {
                 model_session TEXT,
                 agent_runtime_session TEXT,
                 created_at TEXT,
-                is_pinned INTEGER NOT NULL DEFAULT 0
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                content_compacted_at TEXT
             )"#,
         )
         .execute(&pool)

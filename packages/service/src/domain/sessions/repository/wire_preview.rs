@@ -2,6 +2,9 @@
 
 use serde_json::Value;
 
+use crate::domain::blobs::extract::BLOB_REF_SCHEME;
+use crate::domain::blobs::inline_image::is_inline_image_block;
+
 pub(super) const CONTENT_PREVIEW_MAX_BYTES: usize = 64 * 1024;
 const METADATA_STRING_MAX_BYTES: usize = 4 * 1024;
 const TRUNCATION_MARKER: &str = "[…]";
@@ -76,20 +79,21 @@ pub(super) fn tool_content_preview(content: &str) -> (String, bool) {
     value_preview(value)
 }
 
-/// Covers both wire shapes: Anthropic `{type:image, source:{data}}` and MCP
-/// `{type:image, data, mimeType}`, at any depth of the result envelope.
+/// Drop the payload of every inline image block ([`is_inline_image_block`]),
+/// at any depth of the result envelope.
 fn remove_image_payloads(value: &mut Value) -> bool {
     match value {
         Value::Array(values) => values.iter_mut().fold(false, |removed, value| {
             remove_image_payloads(value) | removed
         }),
         Value::Object(object) => {
-            let mut removed = false;
-            if object.get("type").and_then(Value::as_str) == Some("image") {
-                removed |= remove_inline_data(object);
+            let removed = is_inline_image_block(object);
+            if removed {
+                remove_inline_data(object);
                 if let Some(source) = object.get_mut("source").and_then(Value::as_object_mut) {
-                    removed |= remove_inline_data(source);
+                    remove_inline_data(source);
                 }
+                object.remove("image_url");
             }
             object.values_mut().fold(removed, |removed, value| {
                 remove_image_payloads(value) | removed
@@ -103,7 +107,7 @@ fn remove_inline_data(object: &mut serde_json::Map<String, Value>) -> bool {
     let inline = object
         .get("data")
         .and_then(Value::as_str)
-        .is_some_and(|data| !data.starts_with("cadencr-blob://"));
+        .is_some_and(|data| !data.starts_with(BLOB_REF_SCHEME));
     if inline {
         object.remove("data");
     }
@@ -275,6 +279,23 @@ mod tests {
         assert_eq!(parsed[1]["source"]["media_type"], "image/png");
         assert!(parsed[1]["source"].get("data").is_none());
         assert!(parsed[2]["content"][0].get("data").is_none());
+    }
+
+    #[test]
+    fn tool_preview_drops_codex_input_image_payloads() {
+        let content = serde_json::json!([{
+            "type": "input_image", "detail": "high",
+            "image_url": format!("data:image/png;base64,{}", "A".repeat(CONTENT_PREVIEW_MAX_BYTES * 2))
+        }, {
+            "type": "text", "text": "Viewed the screenshot."
+        }])
+        .to_string();
+        let (preview, truncated) = tool_content_preview(&content);
+        let parsed: Value = serde_json::from_str(&preview).unwrap();
+        assert!(!truncated);
+        assert!(parsed[0].get("image_url").is_none());
+        assert_eq!(parsed[0]["detail"], "high");
+        assert_eq!(parsed[1]["text"], "Viewed the screenshot.");
     }
 
     #[test]

@@ -14,9 +14,17 @@
 //! 2. [`image_backfill`] — lossless. Moves inline base64 images onto disk,
 //!    leaving a reference. The bytes are still there, just not in SQLite.
 //! 3. [`retention`] — the only lossy pass, and so the only one behind a user
-//!    setting and a retention window. Trims oversized tool payloads on features
-//!    archived long enough ago. It runs last so the lossless passes have
-//!    already shrunk whatever they can, leaving it less to trim.
+//!    setting and a retention window. On features archived long enough ago it
+//!    removes inline images from every tool's output and shortens large
+//!    outputs, marking the feature `content_compacted_at`. It runs last so the
+//!    lossless passes have already shrunk whatever they can, leaving it less
+//!    to trim.
+//!
+//! These passes free pages inside SQLite without shrinking the file. After
+//! each sweep, [`free_pages`] returns free pages to the filesystem in small
+//! background chunks, or, on a database created before incremental vacuum,
+//! asks the next startup for the one-time conversion in
+//! [`database_compaction`].
 //!
 //! Background passes run candidate scans on the read pool and touch the write
 //! pool only for mutating updates, pausing and yielding between items so they
@@ -25,6 +33,7 @@
 
 pub mod compaction;
 pub mod database_compaction;
+mod free_pages;
 pub mod image_backfill;
 pub mod retention;
 pub mod routes;
@@ -185,22 +194,22 @@ fn advanced(start: i64, cursor: i64, high_water: i64) -> u64 {
     remaining(start, cursor.min(high_water))
 }
 
-/// Run every maintenance pass once.
-pub async fn run_once(
+/// Run every maintenance pass once. Returns the cleanup's terminal event for
+/// the caller to emit once it has released the runner.
+pub(super) async fn run_once(
     read_pool: &SqlitePool,
     write_pool: &SqlitePool,
     events: &StorageMaintenanceBroadcaster,
-) {
-    let optimized = run_lossless_optimization(read_pool, write_pool, Some(events)).await;
-    let compacted = run_cleanup(read_pool, write_pool, events).await;
-    request_database_compaction(write_pool, optimized.saturating_add(compacted)).await;
+) -> Option<StorageMaintenanceEvent> {
+    run_lossless_optimization(read_pool, write_pool, Some(events)).await;
+    run_cleanup(read_pool, write_pool, events).await
 }
 
 pub(super) async fn run_lossless_optimization(
     read_pool: &SqlitePool,
     write_pool: &SqlitePool,
     events: Option<&StorageMaintenanceBroadcaster>,
-) -> u64 {
+) {
     let show_optimization = state::get(read_pool, state::INITIAL_OPTIMIZATION_COMPLETED)
         .await
         .as_deref()
@@ -255,39 +264,34 @@ pub(super) async fn run_lossless_optimization(
         );
     }
     finish_initial_optimization(read_pool, write_pool, events, optimization).await;
-    stripped.saturating_add(offloaded)
 }
 
-pub(super) async fn run_cleanup_once(
+/// Archived-conversation cleanup, then free-page reclaim. The cleanup's
+/// terminal event is returned rather than emitted: it reports the whole run,
+/// so it goes out only after the reclaim, once the caller released the runner.
+pub(super) async fn run_cleanup(
     read_pool: &SqlitePool,
     write_pool: &SqlitePool,
     events: &StorageMaintenanceBroadcaster,
-) -> u64 {
-    let compacted = run_cleanup(read_pool, write_pool, events).await;
-    request_database_compaction(write_pool, compacted).await;
-    compacted
-}
-
-async fn run_cleanup(
-    read_pool: &SqlitePool,
-    write_pool: &SqlitePool,
-    events: &StorageMaintenanceBroadcaster,
-) -> u64 {
-    let compacted = retention::run(read_pool, write_pool, events).await;
-    if compacted > 0 {
+) -> Option<StorageMaintenanceEvent> {
+    let run = retention::run(read_pool, write_pool, events).await;
+    if run.rewritten > 0 {
         tracing::info!(
-            compacted,
+            compacted = run.rewritten,
             "storage maintenance: archived features compacted"
         );
     }
-    compacted
+    reclaim_free_pages(write_pool).await;
+    run.terminal
 }
 
-pub(super) async fn request_database_compaction(write_pool: &SqlitePool, changed: u64) {
-    if changed > 0 {
-        // `VACUUM` cannot run while the service is serving reads and writes.
-        // Request one for the next startup, where only the write pool exists.
-        state::set(write_pool, state::DATABASE_COMPACTION_REQUESTED, "1").await;
+/// Return the pages a sweep freed (or ask the next startup to), whatever
+/// freed them: maintenance passes, deleted conversations or features.
+async fn reclaim_free_pages(write_pool: &SqlitePool) {
+    if let Err(error) = free_pages::reclaim_after_sweep(write_pool).await {
+        // The pages stay on the freelist, where SQLite reuses them for new
+        // rows; the next sweep retries.
+        tracing::warn!("storage maintenance: failed to reclaim free pages: {error:#}");
     }
 }
 

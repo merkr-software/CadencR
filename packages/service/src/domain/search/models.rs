@@ -22,6 +22,9 @@ pub struct ConversationIndexEntry {
     pub last_activity_at: String,
     /// When it was archived; `None` for an active conversation.
     pub archived_at: Option<String>,
+    /// When storage cleanup last removed images or shortened tool output in
+    /// it; `None` when its content is whole (see `Feature`).
+    pub content_compacted_at: Option<String>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -45,6 +48,9 @@ pub struct MessageSearchHit {
     pub project_id: i64,
     pub feature_title: String,
     pub feature_status: FeatureStatus,
+    /// When storage cleanup last removed images or shortened tool output in
+    /// the conversation; `None` when its content is whole (see `Feature`).
+    pub feature_content_compacted_at: Option<String>,
     /// `user` or `assistant`.
     pub role: String,
     /// Text around the match; each matched word is wrapped in U+0002 … U+0003.

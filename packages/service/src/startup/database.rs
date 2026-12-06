@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::config::Config;
 use crate::domain::maintenance::database_compaction::{self, DatabaseCompactionError};
+use crate::shared::db::QuickCheckError;
 use crate::{dev_clone, dev_env, domain, shared};
 
 pub(super) struct Pools {
@@ -17,6 +18,9 @@ pub(super) async fn prepare(config: &Config, db_path: &str) -> anyhow::Result<Po
     shared::login_env::hydrate_from_login_shell().await;
 
     let write_pool = shared::db::create_write_pool(db_path).await?;
+    // A conversion never verified is checked before the pre-migration backup
+    // can replace an earlier good snapshot, and before anything writes.
+    refuse_unverified(database_compaction::verify_if_pending(&write_pool).await)?;
     shared::migrate::run_migrations(&shared::migrate::MigrationContext {
         pool: &write_pool,
         db_path: dev_env::migration_backup_path(Path::new(db_path)),
@@ -53,15 +57,28 @@ fn prepare_blob_dir(db_path: &str) {
 /// incomplete initial optimization keeps the request set for a later startup
 /// instead of delaying this one.
 async fn compact_if_requested(write_pool: &sqlx::SqlitePool, db_path: &str) -> anyhow::Result<()> {
-    match database_compaction::run_if_requested(write_pool, Path::new(db_path)).await {
-        Ok(_) => Ok(()),
-        Err(DatabaseCompactionError::Integrity(error)) => Err(anyhow::Error::new(error).context(
+    refuse_unverified(
+        database_compaction::run_if_requested(write_pool, Path::new(db_path))
+            .await
+            .map(|_| ()),
+    )
+}
+
+/// Stop startup on an integrity failure; continue past an operational one.
+fn refuse_unverified(result: Result<(), DatabaseCompactionError>) -> anyhow::Result<()> {
+    match result {
+        Ok(()) => Ok(()),
+        Err(DatabaseCompactionError::Integrity(error @ QuickCheckError::Corrupt(_))) => Err(anyhow::Error::new(error).context(
             "Database integrity verification failed. Cadencr stopped before accepting new writes. Restore a recent safety backup or contact support.",
+        )),
+        Err(DatabaseCompactionError::Integrity(error @ QuickCheckError::Query(_))) => Err(anyhow::Error::new(error).context(
+            "Cadencr could not verify the database after compacting it, so it stopped before accepting new writes. Quit anything else using the database and relaunch; if this persists, restore a recent safety backup or contact support.",
         )),
         Err(DatabaseCompactionError::Operational(error)) => {
             // Compaction is an optimization, never a startup dependency. A
-            // failed VACUUM leaves SQLite's original file intact and the
-            // persisted request set so a later launch can retry safely.
+            // VACUUM that failed and passed its check leaves the database
+            // usable, and verification pending so a later launch checks it
+            // again before it retries.
             tracing::warn!("database compaction skipped: {error}");
             Ok(())
         }

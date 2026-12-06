@@ -255,10 +255,10 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     "agent_restart_resume_enabled",
     "workspace_mcp_max_result_chars",
     // Storage retention. `retention_compact_archived_enabled` toggles the sweep
-    // that strips heavy tool payloads (terminal output, screenshots) out of
-    // features archived longer than `retention_compact_archived_days`. The
-    // conversation itself is never deleted — only the oversized bodies the UI
-    // already truncates on read.
+    // that removes inline images from tool outputs and shortens large tool
+    // outputs in features archived longer than `retention_compact_archived_days`.
+    // The conversation, its prompts, replies and tool arguments are never
+    // deleted; the feature is marked `content_compacted_at`.
     "retention_compact_archived_enabled",
     "retention_compact_archived_days",
     // Remote access (host UI). `remote_access_enabled` persists whether the

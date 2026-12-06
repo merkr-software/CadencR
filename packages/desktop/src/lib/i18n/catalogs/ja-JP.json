@@ -7368,7 +7368,7 @@
         "runCleanupNow": "今すぐクリーンアップを実行",
         "savingRetentionWindow": "保存保持ウィンドウ",
         "savingStoragePolicy": "保存保管ポリシー",
-        "shortenLongBashOutputOnceAnArchived": "アーカイブしたスレッドで以下の期間に動きがなければ、長い Bash 出力を短縮します。フィーチャー、セッション、会話は保持されます。データ行は削除せず、ユーザーとエージェントが書いた内容も変更しません。",
+        "removeImagesAndShortenLargeToolOutput": "アーカイブしたスレッドで以下の期間に動きがなければ、ツール出力から画像を削除し、長いツール出力を先頭と末尾だけに短縮します。フィーチャー、セッション、会話は保持されます。データ行は削除せず、ユーザーとエージェントが書いた内容（ツールのコマンドやパッチを含む）も変更しません。",
         "waitBeforeCompacting": "コンパクト化前の待ち合わせ"
       },
       "telemetry": {

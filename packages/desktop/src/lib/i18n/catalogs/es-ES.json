@@ -7672,7 +7672,7 @@
         "runCleanupNow": "Ejecutar la limpieza ahora",
         "savingRetentionWindow": "Guardando el periodo de conservación",
         "savingStoragePolicy": "Guardando la política de almacenamiento",
-        "shortenLongBashOutputOnceAnArchived": "Acorta las salidas largas de Bash cuando el hilo archivado lleva inactivo el tiempo indicado abajo. Se conservan la conversación y sus sesiones. No se elimina ningún registro ni se modifica lo que tú o el agente habéis escrito.",
+        "removeImagesAndShortenLargeToolOutput": "Cuando el hilo archivado lleva inactivo el tiempo indicado abajo, elimina las imágenes de las salidas de las herramientas y acorta las salidas largas a su principio y su final. Se conservan la conversación y sus sesiones. No se elimina ningún registro ni se modifica lo que tú o el agente habéis escrito, incluidos los comandos y parches de las herramientas.",
         "waitBeforeCompacting": "Espera antes de compactar"
       },
       "telemetry": {

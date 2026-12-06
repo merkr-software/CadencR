@@ -13,6 +13,7 @@
 
 pub mod dir;
 pub mod extract;
+pub mod inline_image;
 pub mod routes;
 pub mod store;
 

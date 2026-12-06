@@ -55,6 +55,11 @@ pub struct Feature {
     pub is_pinned: bool,
     pub spawned_by_feature_id: Option<i64>,
     pub spawn_link_type: Option<String>,
+    /// When archived-conversation cleanup last removed images or shortened
+    /// tool output in this conversation (UTC, `YYYY-MM-DD HH:MM:SS`); `None`
+    /// when its content is whole. Kept after un-archiving and new activity, and
+    /// inherited by forks.
+    pub content_compacted_at: Option<String>,
     /// Latest user message across the conversation's sessions, else its
     /// creation time: the sidebar's sort key. Set by the list endpoints only.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -238,6 +243,7 @@ mod tests {
             is_pinned: false,
             spawned_by_feature_id: None,
             spawn_link_type: None,
+            content_compacted_at: Some("2026-11-20 03:00:00".to_string()),
             last_activity_at: None,
         };
 
@@ -247,6 +253,7 @@ mod tests {
         assert_eq!(deserialized["type"], "ws-session");
         assert_eq!(deserialized["title"], "Test Feature");
         assert_eq!(deserialized["label"], "Review");
+        assert_eq!(deserialized["content_compacted_at"], "2026-11-20 03:00:00");
     }
 
     #[test]

@@ -7672,7 +7672,7 @@
         "runCleanupNow": "Lancer le nettoyage maintenant",
         "savingRetentionWindow": "Enregistrer la fenêtre de rétention",
         "savingStoragePolicy": "Politique de sauvegarde du stockage",
-        "shortenLongBashOutputOnceAnArchived": "Raccourcit les longues sorties Bash des conversations archivées après la période d’inactivité indiquée ci-dessous. La tâche, ses sessions et la conversation sont conservées. Aucune ligne n’est supprimée et les textes écrits par vous ou par l’agent ne sont jamais modifiés.",
+        "removeImagesAndShortenLargeToolOutput": "Une fois qu’une conversation archivée est restée inactive pendant la période indiquée ci-dessous, supprime les images des sorties d’outils et réduit les longues sorties d’outils à leur début et à leur fin. La tâche, ses sessions et la conversation sont conservées. Aucune ligne n’est supprimée et les textes écrits par vous ou par l’agent, y compris les commandes et les patchs des outils, ne sont jamais modifiés.",
         "waitBeforeCompacting": "Attendez avant de compacter"
       },
       "telemetry": {
