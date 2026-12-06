@@ -20,6 +20,7 @@ import {
   useCommitOutputStore,
 } from "./useCommitOutputStore";
 import { selectPushOutput, selectPushRunning, usePushOutputStore } from "./usePushOutputStore";
+import { mergeOutput, updateOutput } from "./gitRunOutputStores";
 import { queryClient } from "@/lib/queryClient";
 import { getGetFileBlobShasQueryKey, getListStashesQueryKey } from "@/api/generated";
 import { getInvalidatePredicate } from "@/test-utils";
@@ -409,6 +410,34 @@ describe("handleGitEnvelope", () => {
     const state = usePushOutputStore.getState();
     expect(selectPushOutput(7)(state)).toBe("Counting objects\nremote: ok\n");
     expect(selectPushRunning(7)(state)).toBe(false);
+  });
+
+  it("routes merge and update lifecycles into their own stores", () => {
+    mergeOutput.useStore.setState({ byFeature: {} });
+    updateOutput.useStore.setState({ byFeature: {} });
+    handleGitEnvelope("merge.start", { feature_id: 7 });
+    handleGitEnvelope("update.start", { feature_id: 7 });
+    handleGitEnvelope("merge.output", { feature_id: 7, text: "$ git merge --no-ff x\n" });
+    handleGitEnvelope("update.output", { feature_id: 7, text: "$ git rebase main\n" });
+    handleGitEnvelope("merge.complete", { feature_id: 7, success: false });
+
+    expect(mergeOutput.selectOutput(7)(mergeOutput.useStore.getState())).toBe(
+      "$ git merge --no-ff x\n",
+    );
+    expect(mergeOutput.selectStatus(7)(mergeOutput.useStore.getState())).toBe("error");
+    // The update is still running: a merge's completion never ends it.
+    expect(updateOutput.selectOutput(7)(updateOutput.useStore.getState())).toBe(
+      "$ git rebase main\n",
+    );
+    expect(updateOutput.selectStatus(7)(updateOutput.useStore.getState())).toBe("running");
+    expect(useCommitOutputStore.getState().byFeature[7]).toBeUndefined();
+  });
+
+  it("ignores run actions it does not know", () => {
+    mergeOutput.useStore.setState({ byFeature: {} });
+    handleGitEnvelope("merge.started", { feature_id: 7 });
+    handleGitEnvelope("merge", { feature_id: 7 });
+    expect(mergeOutput.useStore.getState().byFeature[7]).toBeUndefined();
   });
 
   it("refetches the commit graph once a push succeeds, and only then", () => {

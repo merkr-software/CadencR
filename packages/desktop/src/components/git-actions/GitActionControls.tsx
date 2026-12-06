@@ -27,11 +27,10 @@ import {
   gitActivityHint,
   gitActivityLabel,
   type ActivityAction,
-  type GitAction,
-  type GitActionState,
   type GitActivities,
   type GitActivity,
-} from "./useGitAction";
+} from "./gitActivity";
+import type { GitAction, GitActionState } from "./useGitAction";
 
 const GIT_ACTION_BUTTON_CLASS =
   "border-border/80 bg-muted/20 text-xs text-foreground hover:bg-muted/35 disabled:opacity-100 disabled:bg-muted/20 disabled:text-muted-foreground";

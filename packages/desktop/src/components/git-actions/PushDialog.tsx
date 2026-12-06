@@ -34,7 +34,7 @@ import {
   type ReactElement,
   type RefObject,
 } from "react";
-import { Loader2, Minimize2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -46,6 +46,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { KbdShortcut } from "@/components/KbdShortcut";
+import { RunInBackgroundFooter } from "./RunInBackgroundFooter";
 import { PushForceMode, usePushInput } from "@/api/generated";
 import { selectPushOutput, usePushOutputStore } from "@/stores/usePushOutputStore";
 import { detectSshPrompt } from "./detectSshPrompt";
@@ -284,15 +285,7 @@ function PushFooter({
 }: PushFooterProps): ReactElement {
   const { t } = useUiTranslation();
   if (submitting) {
-    return (
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
-          <Minimize2 className="mr-2 size-4" />
-          {t("workspace.git.pushDialog.runInBackground", "Run in background")}
-          <KbdShortcut keys={SUBMIT_KEYS} variant="hint" />
-        </Button>
-      </DialogFooter>
-    );
+    return <RunInBackgroundFooter onClose={onClose} />;
   }
 
   return (

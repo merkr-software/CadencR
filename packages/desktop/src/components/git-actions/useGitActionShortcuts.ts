@@ -1,6 +1,7 @@
 import { useGlobalShortcutById, useShortcut } from "@/hooks/useShortcut";
 import { isInCodeMirrorEditor } from "@/lib/shortcuts/dom-targets";
-import type { GitActionState, GitActivities } from "./useGitAction";
+import type { GitActivities } from "./gitActivity";
+import type { GitActionState } from "./useGitAction";
 
 interface GitActionShortcutOptions {
   state: GitActionState;

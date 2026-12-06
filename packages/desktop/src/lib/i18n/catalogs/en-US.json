@@ -8662,8 +8662,7 @@
           "loadingChanges": "Loading changes…",
           "preCommitHooksAreRunningYouCanKeep": "Pre-commit hooks are running. You can keep this open or continue in the background.",
           "retryCommit": "Retry commit",
-          "reviewTheOutputFixTheProblemThen": "Review the output, fix the problem, then update the message or selection and retry.",
-          "runInBackground": "Run in background"
+          "reviewTheOutputFixTheProblemThen": "Review the output, fix the problem, then update the message or selection and retry."
         },
         "commitOutputPane": {
           "preCommitHooksAreRunningYouCan": "Pre-commit hooks are running — you can safely continue in the background."
@@ -9116,7 +9115,12 @@
           "overflow_one": "+ {{count, number}} more file",
           "overflow_other": "+ {{count, number}} more files",
           "remoteTargetsSuchAsOriginMainAreMerged": "Remote targets such as origin/main are merged into their local branch, e.g. main.",
-          "saveAsDefault": "Save as default"
+          "saveAsDefault": "Save as default",
+          "retryMerge": "Retry merge",
+          "mergingBranch": "Merging branch",
+          "mergeFailedTitle": "Merge failed",
+          "youCanKeepThisOpen": "You can keep this open or continue in the background.",
+          "mergeRunningHint": "The merge is running — you can safely continue in the background."
         },
         "openPullRequestError": "Could not open the pull request view.",
         "prApprovalsFact": {
@@ -9292,7 +9296,6 @@
           "retryForcepushwithlease": "Retry — force push (with lease)",
           "retryPush": "Retry — push",
           "reviewTheOutputThenRetryPossibly": "Review the output, then retry — possibly with a different push mode.",
-          "runInBackground": "Run in background",
           "send": "Send",
           "youCanKeepThisOpenOrContinue": "You can keep this open or continue in the background."
         },
@@ -9421,7 +9424,6 @@
           "behindTarget": "Behind target",
           "behindUpstream": "Behind upstream",
           "cancel": "Cancel",
-          "couldNotUpdateTheCurrentBranch": "Could not update the current branch.",
           "exactTarget": "Exact target ref: <ref>{{branch}}</ref>",
           "exactUpstream": "Exact upstream ref: <ref>{{branch}}</ref>",
           "merge": "Merge",
@@ -9434,7 +9436,11 @@
           "updatePausedForConflicts": "Update paused for conflicts",
           "updates": "updates",
           "updateStrategy": "Update strategy",
-          "updating": "Updating…"
+          "updatingCurrentBranch": "Updating current branch",
+          "updateFailedTitle": "Update failed",
+          "youCanKeepThisOpen": "You can keep this open or continue in the background.",
+          "updateRunningHint": "The update is running — you can safely continue in the background.",
+          "retryUpdate": "Retry update"
         },
         "useCommitSubmission": {
           "backgroundCommitCompleted": "Background commit completed",
@@ -9646,6 +9652,29 @@
           "conflicted_other": "{{count}} conflicted",
           "currentView": "Git view: {{view}}",
           "title": "Git view"
+        },
+        "gitActivity": {
+          "merging": "Merging",
+          "mergeFailed": "Merge failed",
+          "updating": "Updating",
+          "updateFailed": "Update failed",
+          "mergeProgress": "View merge progress",
+          "mergeError": "View merge error",
+          "updateProgress": "View update progress",
+          "updateError": "View update error"
+        },
+        "useMergeSubmission": {
+          "mergeFailed": "Merge failed",
+          "openTheMergeOutput": "Open the merge output to inspect the error.",
+          "backgroundMergeCompleted": "Background merge completed"
+        },
+        "useUpdateSubmission": {
+          "updateFailed": "Update failed",
+          "openTheUpdateOutput": "Open the update output to inspect the error.",
+          "backgroundUpdateCompleted": "Background update completed"
+        },
+        "runInBackgroundFooter": {
+          "runInBackground": "Run in background"
         }
       },
       "links": {

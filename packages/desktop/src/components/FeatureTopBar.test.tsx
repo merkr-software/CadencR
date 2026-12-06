@@ -88,6 +88,8 @@ vi.mock("@/api/generated", () => ({
   PushForceMode: { none: "none", force: "force", "force-with-lease": "force-with-lease" },
   usePush: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useCommit: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useMergeFeatureBranch: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useUpdateBranch: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useGetUncommittedFiles: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
   getGetGitStatusQueryKey: (params: { feature_id: number }) => ["/api/git/status", params],
   useListBranches: vi.fn(() => ({ data: [], isLoading: false, isError: false })),

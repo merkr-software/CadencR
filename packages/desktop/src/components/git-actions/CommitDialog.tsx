@@ -1,6 +1,6 @@
 import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { Loader2, Minimize2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { KbdShortcut } from "@/components/KbdShortcut";
 import { type UncommittedFile, useGetUncommittedFiles } from "@/api/generated";
-import { CommitOutputPane } from "./CommitOutputPane";
+import { commitOutput } from "@/stores/useCommitOutputStore";
+import { GitRunOutputPane } from "./GitRunOutputPane";
+import { RunInBackgroundFooter } from "./RunInBackgroundFooter";
 import { UncommittedFileList } from "./UncommittedFileList";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useDialogSubmitShortcut } from "./useDialogSubmitShortcut";
@@ -196,7 +198,19 @@ export default function CommitDialog({
         </DialogHeader>
 
         <div className="min-w-0 space-y-3">
-          {(submitting || failed) && <CommitOutputPane featureId={featureId} />}
+          {(submitting || failed) && (
+            // Not the full `git commit -m "<message>"`: a long message would
+            // widen the dialog, and the hook output is what matters here.
+            <GitRunOutputPane
+              featureId={featureId}
+              output={commitOutput}
+              command="git commit"
+              runningHint={t(
+                "workspace.git.commitOutputPane.preCommitHooksAreRunningYouCan",
+                "Pre-commit hooks are running — you can safely continue in the background.",
+              )}
+            />
+          )}
           {!submitting && (
             <CommitFields
               message={message}
@@ -239,15 +253,7 @@ function CommitFooter({
 }: CommitFooterProps): ReactElement {
   const { t } = useUiTranslation();
   if (submitting) {
-    return (
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
-          <Minimize2 className="mr-2 size-4" />
-          {t("workspace.git.commitDialog.runInBackground", "Run in background")}
-          <KbdShortcut keys={SUBMIT_KEYS} variant="hint" />
-        </Button>
-      </DialogFooter>
-    );
+    return <RunInBackgroundFooter onClose={onClose} />;
   }
   return (
     <DialogFooter>

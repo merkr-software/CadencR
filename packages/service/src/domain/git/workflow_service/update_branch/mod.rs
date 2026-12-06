@@ -12,6 +12,7 @@ use self::preconditions::{
     attached_head_ref, mutation_error, require_clean_worktree, require_no_active_operation,
     resolve_feature_update_path, validate_target,
 };
+use super::streaming::{broadcast_complete, stream_git_run, GitStreamOp};
 use super::{broadcast_after_write_at, resolve_target_branch};
 
 pub use operation::detect_active_git_operation;
@@ -31,7 +32,9 @@ pub async fn update_branch(
         .git_mutations
         .try_acquire(worktree)
         .map_err(|error| mutation_error(error))?;
-    let result = dir
+    // Refusals answer the request alone, like merge's: only an update that
+    // starts streams, so other clients never see a run that did not happen.
+    let checked = dir
         .run(async {
             require_no_active_operation(worktree).await?;
             let current_ref = attached_head_ref(worktree).await?;
@@ -39,12 +42,46 @@ pub async fn update_branch(
             let configured_target = resolve_target_branch(state, feature_id, worktree).await?;
             let target = resolve_update_target(worktree, &current_ref, &configured_target).await?;
             validate_target(worktree, &current_ref, &target).await?;
-            runner::start(worktree, body.strategy, &target).await
+            Ok(target)
         })
         .await;
-    dir.validate().await?;
+    let target = match checked {
+        Ok(target) => target,
+        Err(error) => {
+            dir.validate().await?;
+            drop(permit);
+            broadcast_after_write_at(state, worktree).await;
+            return Err(error);
+        }
+    };
+    // Streams like a commit, so a dialog closed mid-update leaves it running.
+    let run = stream_git_run(
+        state,
+        feature_id,
+        GitStreamOp::Update,
+        String::new(),
+        |output| {
+            dir.run(
+                async move { runner::start(worktree, body.strategy, &target, Some(&output)).await },
+            )
+        },
+    )
+    .await;
+    let result = match dir.validate().await {
+        Ok(()) => run.result,
+        Err(error) => Err(error),
+    };
     drop(permit);
     broadcast_after_write_at(state, worktree).await;
+    // Pausing for conflicts finishes the run: the recovery banner takes over.
+    let error = result.as_ref().err().map(ToString::to_string);
+    broadcast_complete(
+        &run.senders,
+        feature_id,
+        GitStreamOp::Update,
+        error.is_none(),
+        &error,
+    );
     result
 }
 

@@ -8840,8 +8840,7 @@
           "loadingChanges": "Carregando alterações…",
           "preCommitHooksAreRunningYouCanKeep": "Os hooks de pré-commit estão em execução. Você pode manter esta janela aberta ou continuar em segundo plano.",
           "retryCommit": "Tentar criar o commit novamente",
-          "reviewTheOutputFixTheProblemThen": "Confira a saída e corrija o problema. Depois, atualize a mensagem ou a seleção e tente novamente.",
-          "runInBackground": "Executar em segundo plano"
+          "reviewTheOutputFixTheProblemThen": "Confira a saída e corrija o problema. Depois, atualize a mensagem ou a seleção e tente novamente."
         },
         "commitOutputPane": {
           "preCommitHooksAreRunningYouCan": "Os hooks de pré-commit estão em execução. Você pode continuar em segundo plano com segurança."
@@ -9315,7 +9314,12 @@
           "overflow_one": "+ {{count, number}} arquivo",
           "overflow_other": "+ {{count, number}} arquivos",
           "remoteTargetsSuchAsOriginMainAreMerged": "Branches de destino remotas, como origin/main, são mescladas às correspondentes locais, como main.",
-          "saveAsDefault": "Salvar como padrão"
+          "saveAsDefault": "Salvar como padrão",
+          "retryMerge": "Tentar mesclar novamente",
+          "mergingBranch": "Mesclando branch",
+          "mergeFailedTitle": "Falha ao mesclar",
+          "youCanKeepThisOpen": "Você pode manter esta janela aberta ou continuar em segundo plano.",
+          "mergeRunningHint": "A mesclagem está em execução. Você pode continuar em segundo plano com segurança."
         },
         "openPullRequestError": "Não foi possível abrir a visualização do pull request.",
         "prApprovalsFact": {
@@ -9500,7 +9504,6 @@
           "retryForcepushwithlease": "Tentar novamente com push forçado e verificação da branch remota",
           "retryPush": "Tentar enviar novamente",
           "reviewTheOutputThenRetryPossibly": "Confira a saída e tente novamente. Se necessário, use outro modo de envio.",
-          "runInBackground": "Executar em segundo plano",
           "send": "Enviar",
           "youCanKeepThisOpenOrContinue": "Mantenha esta janela aberta ou continue em segundo plano."
         },
@@ -9629,7 +9632,6 @@
           "behindTarget": "Atrás da branch de destino",
           "behindUpstream": "Atrás da branch de acompanhamento",
           "cancel": "Cancelar",
-          "couldNotUpdateTheCurrentBranch": "Não foi possível atualizar a branch atual.",
           "exactTarget": "Referência exata do destino: <ref>{{branch}}</ref>",
           "exactUpstream": "Referência exata da branch de acompanhamento: <ref>{{branch}}</ref>",
           "merge": "Mesclar",
@@ -9642,7 +9644,11 @@
           "updateStrategy": "Estratégia de atualização",
           "updatedBranchFromSource": "Branch {{branch}} atualizada a partir de {{source}}",
           "updates": "atualizações",
-          "updating": "Atualizando…"
+          "updatingCurrentBranch": "Atualizando branch atual",
+          "updateFailedTitle": "Falha ao atualizar",
+          "youCanKeepThisOpen": "Você pode manter esta janela aberta ou continuar em segundo plano.",
+          "updateRunningHint": "A atualização está em execução. Você pode continuar em segundo plano com segurança.",
+          "retryUpdate": "Tentar atualizar novamente"
         },
         "useCommitSubmission": {
           "backgroundCommitCompleted": "Commit concluído em segundo plano",
@@ -9860,6 +9866,29 @@
           "conflicted_other": "{{count}} em conflito",
           "currentView": "Exibição do Git: {{view}}",
           "title": "Exibição do Git"
+        },
+        "gitActivity": {
+          "merging": "Mesclando",
+          "mergeFailed": "Falha ao mesclar",
+          "updating": "Atualizando",
+          "updateFailed": "Falha ao atualizar",
+          "mergeProgress": "Ver progresso da mesclagem",
+          "mergeError": "Ver erro da mesclagem",
+          "updateProgress": "Ver progresso da atualização",
+          "updateError": "Ver erro da atualização"
+        },
+        "useMergeSubmission": {
+          "mergeFailed": "Falha ao mesclar",
+          "openTheMergeOutput": "Abra a saída da mesclagem para analisar o erro.",
+          "backgroundMergeCompleted": "Mesclagem concluída em segundo plano"
+        },
+        "useUpdateSubmission": {
+          "updateFailed": "Falha ao atualizar",
+          "openTheUpdateOutput": "Abra a saída da atualização para analisar o erro.",
+          "backgroundUpdateCompleted": "Atualização concluída em segundo plano"
+        },
+        "runInBackgroundFooter": {
+          "runInBackground": "Executar em segundo plano"
         }
       },
       "links": {

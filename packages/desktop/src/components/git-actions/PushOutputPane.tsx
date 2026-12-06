@@ -1,12 +1,11 @@
 /**
  * Streaming bash terminal for the push dialog.
  *
- * Mirror of `CommitOutputPane`: the same `BashBlock`-backed adapter, just
- * pulling its buffer + lifecycle from `usePushOutputStore` via narrow
- * selectors. Kept separate from the commit pane so each surface owns its
- * own running/error semantics — push doesn't have the same "pre-commit
- * hooks may take minutes" footer copy, and the empty-state command label
- * differs ("Pushing…" vs "Committing…").
+ * Sibling of `GitRunOutputPane` (commit, merge, update): the same
+ * `BashBlock`-backed adapter, pulling its buffer + lifecycle from
+ * `usePushOutputStore` via narrow selectors. Kept apart because push owns
+ * its own running/error semantics: no "you can leave" footer, and the
+ * empty-state command label differs.
  */
 import { memo, type ReactElement } from "react";
 import { BashBlock } from "@/components/BashBlock";

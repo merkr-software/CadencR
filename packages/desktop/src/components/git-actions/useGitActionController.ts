@@ -14,16 +14,9 @@ import { getCompareUrl, getGetGitStatusQueryKey, type GitStatusSnapshot } from "
 import { toastError, WORKTREE_UNAVAILABLE, worktreeUnavailableMessage } from "@/lib/api-errors";
 import { openExternalUrl } from "@/lib/open-external";
 import { useIsQueryFetching } from "@/hooks/useIsQueryFetching";
-import {
-  isActivityAction,
-  useGitAction,
-  type GitAction,
-  type GitActionState,
-  type GitActivities,
-  type GitActivity,
-} from "./useGitAction";
-import { useCommitSubmission } from "./useCommitSubmission";
-import { usePushSubmission } from "./usePushSubmission";
+import { isActivityAction, type GitActivities } from "./gitActivity";
+import { useGitAction, type GitAction, type GitActionState } from "./useGitAction";
+import { useGitSubmissions } from "./useGitSubmissions";
 import { useGitUpdatePending } from "./useGitUpdatePending";
 import type { GitActionDialog, GitActionDialogsProps } from "./GitActionDialogs";
 import type { GitStatusRetry } from "./GitActionPopoverContent";
@@ -139,12 +132,6 @@ function useGitStatusRetry(featureId: number): GitStatusRetry {
   }, [health, pending, run, t]);
 }
 
-/** Submitting ⇒ running; a failed run stays discoverable until dismissed. */
-function toActivity(submitting: boolean, outcome: "success" | "error" | null): GitActivity {
-  if (submitting) return "running";
-  return outcome === "error" ? "failed" : null;
-}
-
 export interface GitActionController {
   snapshot: GitStatusSnapshot | undefined;
   state: GitActionState;
@@ -164,43 +151,6 @@ export interface GitActionController {
 }
 
 /**
- * Both submissions live above the dialogs, so closing a dialog backgrounds its
- * run instead of cancelling it. A worktree that is gone shows no run.
- */
-function useGitSubmissions(
-  featureId: number,
-  activeDialog: GitActionDialog,
-  onOpenChange: (open: boolean) => void,
-  worktreeError: unknown,
-) {
-  const commitSubmission = useCommitSubmission({
-    featureId,
-    open: activeDialog === "commit",
-    onOpenChange,
-  });
-  const pushSubmission = usePushSubmission({
-    featureId,
-    open: activeDialog === "push",
-    onOpenChange,
-  });
-  const hidden = Boolean(worktreeError);
-  const activities: GitActivities = useMemo(
-    () => ({
-      commit: hidden ? null : toActivity(commitSubmission.submitting, commitSubmission.outcome),
-      push: hidden ? null : toActivity(pushSubmission.submitting, pushSubmission.outcome),
-    }),
-    [
-      commitSubmission.outcome,
-      commitSubmission.submitting,
-      hidden,
-      pushSubmission.outcome,
-      pushSubmission.submitting,
-    ],
-  );
-  return { commitSubmission, pushSubmission, activities };
-}
-
-/**
  * Everything a Git actions control needs, apart from its trigger: the derived
  * state, the background runs, the picker's open state, the dialogs' props and
  * the shortcuts. The dialogs must render outside the picker, so closing the
@@ -216,12 +166,7 @@ export function useGitActionController(featureId: number): GitActionController {
     if (!open) setActiveDialog(null);
   }, []);
 
-  const { commitSubmission, pushSubmission, activities } = useGitSubmissions(
-    featureId,
-    activeDialog,
-    handleDialogOpenChange,
-    worktreeError,
-  );
+  const submissions = useGitSubmissions(featureId, activeDialog, setActiveDialog, worktreeError);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const openCommit = useCallback(() => setActiveDialog("commit"), []);
@@ -229,6 +174,7 @@ export function useGitActionController(featureId: number): GitActionController {
   const openPicker = useCallback(() => setPickerOpen(true), []);
   const runOpenCompare = useOpenCompare(featureId, prUrl ?? snapshot?.compare_url);
 
+  const { activities } = submissions;
   const runAction = useCallback(
     (action: GitAction): boolean => {
       setPickerOpen(false);
@@ -274,18 +220,19 @@ export function useGitActionController(featureId: number): GitActionController {
       featureId,
       snapshot,
       updateDisabledReason: state.disabled.update,
-      commitSubmission,
-      pushSubmission,
+      commitSubmission: submissions.commit,
+      pushSubmission: submissions.push,
+      mergeSubmission: submissions.merge,
+      updateSubmission: submissions.update,
       onOpenChange: handleDialogOpenChange,
     }),
     [
       activeDialog,
-      commitSubmission,
       featureId,
       handleDialogOpenChange,
-      pushSubmission,
       snapshot,
       state.disabled.update,
+      submissions,
       worktreeError,
     ],
   );

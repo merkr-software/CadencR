@@ -28,10 +28,10 @@ import { gitUpdateActionLabel } from "./gitUpdateMessages";
 import {
   gitActivityHint,
   isActivityAction,
-  type GitAction,
-  type GitActionState,
+  NO_GIT_ACTIVITIES,
   type GitActivities,
-} from "./useGitAction";
+} from "./gitActivity";
+import type { GitAction, GitActionState } from "./useGitAction";
 
 export interface GitActionRegistration {
   label: (t: UiTranslator) => string;
@@ -106,8 +106,6 @@ export interface GitUpdateRecoveryControls {
   onContinue: () => void;
   onAbort: () => void;
 }
-
-export const NO_GIT_ACTIVITIES: GitActivities = { commit: null, push: null };
 
 interface GitActionPopoverProps {
   state: GitActionState;

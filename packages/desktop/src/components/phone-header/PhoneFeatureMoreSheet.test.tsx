@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { GitActionController } from "@/components/git-actions/useGitActionController";
-import type { GitActionState, GitActivities } from "@/components/git-actions/useGitAction";
+import { NO_GIT_ACTIVITIES, type GitActivities } from "@/components/git-actions/gitActivity";
+import type { GitActionState } from "@/components/git-actions/useGitAction";
 import type { WorktreeSetupHeaderProps } from "@/components/WorktreeSetupHeader";
 import { useCustomActionsUiStore } from "@/stores/custom-actions-ui-store";
 import { createMockCustomAction } from "@/test-fixtures";
@@ -56,7 +57,7 @@ const STATE: GitActionState = {
   updatePending: false,
   recovery: null,
 };
-const IDLE: GitActivities = { commit: null, push: null };
+const IDLE: GitActivities = NO_GIT_ACTIVITIES;
 
 function worktree(onToggle: () => void): WorktreeSetupHeaderProps {
   return { branch: "feature/x", branchExists: true, status: "ready", isOpen: false, onToggle };
@@ -197,7 +198,9 @@ describe("PhoneFeatureMoreSheet", () => {
   });
 
   it("flags a running Git action on the trigger", () => {
-    render(<Harness runAction={vi.fn()} activities={{ commit: "running", push: null }} />);
+    render(
+      <Harness runAction={vi.fn()} activities={{ ...NO_GIT_ACTIVITIES, commit: "running" }} />,
+    );
     expect(
       screen.getByRole("button", { name: "Conversation actions, something is running" }),
     ).toBeInTheDocument();

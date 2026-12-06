@@ -1,4 +1,4 @@
-/** Shared per-feature streaming output lifecycle used by commit and push. */
+/** Shared per-feature output lifecycle of the backgroundable Git runs (commit, push, merge, update). */
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 
 const MAX_BYTES = 100 * 1024;

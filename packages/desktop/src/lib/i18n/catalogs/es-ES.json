@@ -8840,8 +8840,7 @@
           "loadingChanges": "Cargando cambios…",
           "preCommitHooksAreRunningYouCanKeep": "Se están ejecutando los hooks previos al commit. Puedes dejar este diálogo abierto o continuar en segundo plano.",
           "retryCommit": "Volver a intentar el commit",
-          "reviewTheOutputFixTheProblemThen": "Revisa la salida, corrige el problema, actualiza el mensaje o la selección y vuelve a intentarlo.",
-          "runInBackground": "Continuar en segundo plano"
+          "reviewTheOutputFixTheProblemThen": "Revisa la salida, corrige el problema, actualiza el mensaje o la selección y vuelve a intentarlo."
         },
         "commitOutputPane": {
           "preCommitHooksAreRunningYouCan": "Se están ejecutando los hooks previos al commit. Puedes continuar en segundo plano."
@@ -9315,7 +9314,12 @@
           "overflow_one": "+ {{count, number}} más archivo",
           "overflow_other": "+ {{count, number}} más archivos",
           "remoteTargetsSuchAsOriginMainAreMerged": "Las referencias remotas como origin/main se integran en su rama local correspondiente, por ejemplo main.",
-          "saveAsDefault": "Guardar como predeterminado"
+          "saveAsDefault": "Guardar como predeterminado",
+          "retryMerge": "Volver a intentar la integración",
+          "mergingBranch": "Integrando la rama",
+          "mergeFailedTitle": "No se ha podido integrar",
+          "youCanKeepThisOpen": "Puedes dejar este diálogo abierto o continuar en segundo plano.",
+          "mergeRunningHint": "La integración está en curso. Puedes continuar en segundo plano."
         },
         "openPullRequestError": "No se ha podido abrir la vista de la solicitud de integración.",
         "prApprovalsFact": {
@@ -9500,7 +9504,6 @@
           "retryForcepushwithlease": "Reintentar el envío forzado con comprobación",
           "retryPush": "Reintentar el envío",
           "reviewTheOutputThenRetryPossibly": "Revisa la salida y vuelve a intentarlo. Si es necesario, elige otro modo de envío.",
-          "runInBackground": "Ejecutar en el fondo",
           "send": "Enviar",
           "youCanKeepThisOpenOrContinue": "Usted puede mantener esto abierto o continuar en el fondo."
         },
@@ -9629,7 +9632,6 @@
           "behindTarget": "Detrás del objetivo",
           "behindUpstream": "Detrás de la corriente",
           "cancel": "Cancelar",
-          "couldNotUpdateTheCurrentBranch": "No se ha podido actualizar la rama actual.",
           "exactTarget": "Referencia exacta de destino: <ref>{{branch}}</ref>",
           "exactUpstream": "Referencia exacta de seguimiento: <ref>{{branch}}</ref>",
           "merge": "Integrar",
@@ -9642,7 +9644,11 @@
           "updateStrategy": "Estrategia de actualización",
           "updatedBranchFromSource": "Se ha actualizado {{branch}} a partir de {{source}}",
           "updates": "actualizaciones",
-          "updating": "Actualizando…"
+          "updatingCurrentBranch": "Actualizando la rama actual",
+          "updateFailedTitle": "No se ha podido actualizar",
+          "youCanKeepThisOpen": "Puedes dejar este diálogo abierto o continuar en segundo plano.",
+          "updateRunningHint": "La actualización está en curso. Puedes continuar en segundo plano.",
+          "retryUpdate": "Volver a intentar la actualización"
         },
         "useCommitSubmission": {
           "backgroundCommitCompleted": "Comprobación de antecedentes",
@@ -9860,6 +9866,29 @@
           "conflicted_other": "{{count}} con conflictos",
           "currentView": "Vista de Git: {{view}}",
           "title": "Vista de Git"
+        },
+        "gitActivity": {
+          "merging": "Integrando",
+          "mergeFailed": "Integración fallida",
+          "updating": "Actualizando",
+          "updateFailed": "Actualización fallida",
+          "mergeProgress": "Ver el progreso de la integración",
+          "mergeError": "Ver el error de la integración",
+          "updateProgress": "Ver el progreso de la actualización",
+          "updateError": "Ver el error de la actualización"
+        },
+        "useMergeSubmission": {
+          "mergeFailed": "No se ha podido integrar",
+          "openTheMergeOutput": "Abre la salida de la integración para revisar el error.",
+          "backgroundMergeCompleted": "Integración completada en segundo plano"
+        },
+        "useUpdateSubmission": {
+          "updateFailed": "No se ha podido actualizar",
+          "openTheUpdateOutput": "Abre la salida de la actualización para revisar el error.",
+          "backgroundUpdateCompleted": "Actualización completada en segundo plano"
+        },
+        "runInBackgroundFooter": {
+          "runInBackground": "Continuar en segundo plano"
         }
       },
       "links": {
