@@ -1,5 +1,6 @@
 import { formatExactNumber } from "@/lib/format-number";
 import { dateLocale } from "@/lib/i18n/date-locale";
+import { formattingLocale } from "@/lib/i18n/formatting-locale";
 import type { UiTranslator } from "@/lib/i18n/ui";
 import { translateUi, uiI18n } from "@/shared/ui-i18n";
 import { format, formatDistanceToNowStrict, isToday } from "date-fns";
@@ -65,6 +66,25 @@ export function formatAgo(iso?: string | null, language = uiI18n.language): stri
   return Date.now() - date.getTime() < 60_000
     ? translateUi("common.time.justNow", "just now")
     : formatRelativeDistance(date, language);
+}
+
+const calendarDates = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * A day in the interface's locale ("December 6, 2026", "6 décembre 2026") from
+ * a SQLite UTC datetime; the raw value when it does not parse, never a made-up
+ * date.
+ */
+export function formatCalendarDate(value: string, language = uiI18n.language): string {
+  const date = parseUTCDateTime(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const locale = formattingLocale(language);
+  let formatter = calendarDates.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { dateStyle: "long" });
+    calendarDates.set(locale, formatter);
+  }
+  return formatter.format(date);
 }
 
 /** A stream message's time: "14:05" today, "2026/10/20 14:05" before. */

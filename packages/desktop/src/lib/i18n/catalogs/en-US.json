@@ -2151,6 +2151,11 @@
           "stateTooLarge": "The answer is too large to send.",
           "fileRefused": "Cannot open {{path}}: {{reason}}",
           "copied": "Copied to clipboard"
+        },
+        "contentCompactedNotice": {
+          "compactedOn": "Conversation compacted on {{date}}",
+          "whatWasRemoved": "Images and large tool outputs were removed to save space. Messages and tool calls are kept.",
+          "hide": "Hide until reopened"
         }
       },
       "subagent-presentation": {
@@ -4195,7 +4200,9 @@
         "sent": "Sent",
         "shortcut": "Shortcut",
         "timestamp": "{{absolute}} · {{relative}}",
-        "unknownProject": "Unknown project"
+        "unknownProject": "Unknown project",
+        "compacted": "Compacted",
+        "compactedDetail": "{{when}} · images and large tool outputs removed"
       },
       "results": {
         "label": "Results",
@@ -4209,7 +4216,8 @@
       "rows": {
         "projectActiveCount_one": "{{count, number}} active",
         "projectActiveCount_other": "{{count, number}} active",
-        "projectCounts": "{{activeCount, number}} active · {{archivedCount, number}} archived"
+        "projectCounts": "{{activeCount, number}} active · {{archivedCount, number}} archived",
+        "compacted": "Compacted on {{date}}: images and large tool outputs removed"
       },
       "scope": {
         "active": {

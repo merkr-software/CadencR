@@ -1,13 +1,13 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement } from "react";
-import { PinIcon, UserIcon } from "lucide-react";
+import { ImageOff, PinIcon, UserIcon } from "lucide-react";
 import { Command as CommandPrimitive } from "cmdk";
 import { AgentIcon } from "@/components/AgentIcon";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { nextActionVerb } from "@/components/SidebarNextActionLine";
 import { ConversationStatus, usePendingKind } from "@/components/ConversationStatus";
 import { FileSymbolIcon } from "@/components/editor/file-icons";
-import { parseUTCDateTime } from "@/lib/date-utils";
+import { formatCalendarDate, parseUTCDateTime } from "@/lib/date-utils";
 import type { NextActionKind } from "@/lib/next-actions";
 import type {
   CommandEntry,
@@ -24,6 +24,23 @@ import { HighlightedText, PaletteKeys, positionsToRanges, SnippetText } from "./
 function relativeTime(value: string, now: number): string {
   const date = parseUTCDateTime(value);
   return Number.isNaN(date.getTime()) ? "" : formatSidebarRelativeTime(date, now);
+}
+
+/** Storage cleanup removed images and large tool outputs from the conversation. */
+function CompactedMark({ compactedAt }: { compactedAt: string }): ReactElement {
+  const { t, i18n } = useUiTranslation();
+  const label = t(
+    "palette.rows.compacted",
+    "Compacted on {{date}}: images and large tool outputs removed",
+    {
+      date: formatCalendarDate(compactedAt, i18n.language),
+    },
+  );
+  return (
+    <span role="img" aria-label={label} title={label} className="cp-row-compacted">
+      <ImageOff aria-hidden />
+    </span>
+  );
 }
 
 function NextActionVerb({
@@ -67,6 +84,9 @@ function ConversationRow({
           aria-label={t("palette.status.pinned", "Pinned")}
           className="!size-3 text-muted-foreground"
         />
+      )}
+      {conversation.content_compacted_at && (
+        <CompactedMark compactedAt={conversation.content_compacted_at} />
       )}
       {conversation.label && <span className="cp-label">{conversation.label}</span>}
       <span className="cp-row-meta">
@@ -131,6 +151,9 @@ function MessageRow({ entry, now }: { entry: MessageEntry; now: number }): React
       <span className="cp-row-title">
         <SnippetText snippet={hit.snippet} />
       </span>
+      {hit.feature_content_compacted_at && (
+        <CompactedMark compactedAt={hit.feature_content_compacted_at} />
+      )}
       <span className="cp-row-meta">
         <ProjectBadge projectId={hit.project_id} size="xs" />
         <span className="cp-row-meta-text">{hit.feature_title}</span>

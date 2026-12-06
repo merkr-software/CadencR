@@ -36,6 +36,8 @@ interface AgentSessionFrameProps extends Pick<
   status: LiveAgentStatus;
   blocks: AgentBlockData[];
   streamContent: ReactNode;
+  /** Above the full-page transcript, outside its scroller (notices about the whole conversation). */
+  topContent?: ReactNode;
   bottomContent: ReactNode;
   onToggle: () => void;
   IconComponent: ComponentType<LucideProps>;
@@ -57,6 +59,7 @@ export const AgentSessionFrame = memo(function AgentSessionFrame({
   status,
   blocks,
   streamContent,
+  topContent,
   bottomContent,
   onToggle,
   IconComponent,
@@ -78,6 +81,7 @@ export const AgentSessionFrame = memo(function AgentSessionFrame({
   if (!collapsible) {
     return (
       <div ref={containerRef} className={cn("flex h-full flex-col", className)}>
+        {topContent}
         <TranscriptArea
           isIdle={isIdle}
           historyFailed={historyFailed}

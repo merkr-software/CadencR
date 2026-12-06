@@ -46,6 +46,28 @@ function Fact({ label, children }: { label: string; children: ReactNode }): Reac
   );
 }
 
+/** When storage cleanup removed the conversation's images and large tool outputs. */
+function CompactedFact({
+  compactedAt,
+  now,
+}: {
+  compactedAt: string | null | undefined;
+  now: number;
+}): ReactElement | null {
+  const { t } = useUiTranslation();
+  if (!compactedAt) return null;
+  return (
+    <Fact label={t("palette.preview.compacted", "Compacted")}>
+      {/* A paragraph, not a span: this one wraps instead of clipping. */}
+      <p className="m-0">
+        {t("palette.preview.compactedDetail", "{{when}} · images and large tool outputs removed", {
+          when: when(compactedAt, now, t),
+        })}
+      </p>
+    </Fact>
+  );
+}
+
 function Block({ label, children }: { label: string; children: ReactNode }): ReactElement {
   return (
     <section className="cp-preview-block">
@@ -168,6 +190,7 @@ function ConversationPreview({
             <span>{when(conversation.archived_at, now, t)}</span>
           </Fact>
         )}
+        <CompactedFact compactedAt={conversation.content_compacted_at} now={now} />
       </dl>
       <Block label={t("palette.preview.lastReply", "Last reply")}>
         <LastReply featureId={conversation.id} />
@@ -290,6 +313,7 @@ function MessagePreview({
         <Fact label={t("palette.preview.sent", "Sent")}>
           <span>{when(hit.created_at, now, t)}</span>
         </Fact>
+        <CompactedFact compactedAt={hit.feature_content_compacted_at} now={now} />
       </dl>
       <p className="cp-preview-sub">
         {t(

@@ -2132,6 +2132,11 @@
           "stateTooLarge": "La réponse est trop volumineuse pour être envoyée.",
           "fileRefused": "Impossible d’ouvrir {{path}} : {{reason}}",
           "copied": "Copié dans le presse-papiers"
+        },
+        "contentCompactedNotice": {
+          "compactedOn": "Conversation compactée le {{date}}",
+          "whatWasRemoved": "Les images et les longues sorties d'outils ont été retirées pour libérer de l'espace. Les messages et les appels d'outils sont conservés.",
+          "hide": "Masquer jusqu'à la prochaine ouverture"
         }
       },
       "subagent-presentation": {
@@ -4205,7 +4210,9 @@
         "sent": "Envoyé",
         "shortcut": "Raccourci",
         "timestamp": "{{absolute}} · {{relative}}",
-        "unknownProject": "Projet inconnu"
+        "unknownProject": "Projet inconnu",
+        "compacted": "Compactée",
+        "compactedDetail": "{{when}} · images et longues sorties d'outils retirées"
       },
       "results": {
         "label": "Résultats",
@@ -4220,7 +4227,8 @@
         "projectActiveCount_many": "{{count, number}} actif",
         "projectActiveCount_one": "{{count, number}} actif",
         "projectActiveCount_other": "{{count, number}} actif",
-        "projectCounts": "{{activeCount, number}} actif · {{archivedCount, number}} archivé"
+        "projectCounts": "{{activeCount, number}} actif · {{archivedCount, number}} archivé",
+        "compacted": "Compactée le {{date}} : images et longues sorties d'outils retirées"
       },
       "scope": {
         "active": {

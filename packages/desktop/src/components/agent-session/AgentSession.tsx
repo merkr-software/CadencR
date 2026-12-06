@@ -36,6 +36,7 @@ import {
 } from "@/lib/agent-verbosity";
 import { AgentSessionComposer } from "./AgentSessionComposer";
 import { AgentSessionPersistenceNotice } from "./AgentSessionPersistenceNotice";
+import { ContentCompactedNotice } from "./ContentCompactedNotice";
 import { AgentSessionHistoryFailure } from "./AgentSessionHistoryFailure";
 import { AgentSessionStreamNotice } from "./AgentSessionStreamNotice";
 import { AgentSessionFrame } from "./AgentSessionFrame";
@@ -391,6 +392,7 @@ export const AgentSession = memo(
           streamContent={
             <AgentImageScope featureId={props.featureId}>{streamContent}</AgentImageScope>
           }
+          topContent={<ContentCompactedNotice composerRef={s.promptBarRef} />}
           bottomContent={bottomSection}
           onToggle={s.handleToggle}
           IconComponent={s.IconComponent}

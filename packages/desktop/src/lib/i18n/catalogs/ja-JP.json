@@ -2022,6 +2022,11 @@
           "stateTooLarge": "回答が大きすぎて送信できません。",
           "fileRefused": "{{path}} を開けません：{{reason}}",
           "copied": "クリップボードにコピーしました"
+        },
+        "contentCompactedNotice": {
+          "compactedOn": "{{date}} に会話を圧縮しました",
+          "whatWasRemoved": "容量を節約するため、画像と大きなツール出力を削除しました。メッセージとツール呼び出しは残っています。",
+          "hide": "次に開くまで非表示"
         }
       },
       "subagent-presentation": {
@@ -4037,7 +4042,9 @@
         "sent": "サインイン",
         "shortcut": "ショートカット",
         "timestamp": "{{absolute}} · {{relative}}",
-        "unknownProject": "未知のプロジェクト"
+        "unknownProject": "未知のプロジェクト",
+        "compacted": "圧縮済み",
+        "compactedDetail": "{{when}} · 画像と大きなツール出力を削除済み"
       },
       "results": {
         "label": "結果発表",
@@ -4050,7 +4057,8 @@
       },
       "rows": {
         "projectActiveCount_other": "{{count, number}} 活動的な",
-        "projectCounts": "{{activeCount, number}} アクティブ・{{archivedCount, number}} アーカイブ"
+        "projectCounts": "{{activeCount, number}} アクティブ・{{archivedCount, number}} アーカイブ",
+        "compacted": "{{date}} に圧縮: 画像と大きなツール出力を削除済み"
       },
       "scope": {
         "active": {
