@@ -269,7 +269,13 @@
         "label": "Mode saison (neige des fêtes)",
         "stopped": "La neige de saison s’est arrêtée : {{message}}",
         "turnOff": "Désactiver le mode saison",
-        "turnOn": "Activer le mode saison (neige des fêtes)"
+        "turnOn": "Activer le mode saison (neige des fêtes)",
+        "invite": {
+          "title": "Un peu de neige dans Cadencr ?",
+          "description": "Le mode saison ajoute une légère chute de neige et une petite guirlande en haut de la fenêtre, par-dessus n’importe quel thème. Vous pouvez le désactiver à tout moment avec le bouton flocon ou dans Paramètres → Apparence.",
+          "notNow": "Pas maintenant",
+          "turnOn": "Activer le mode saison"
+        }
       },
       "theme": {
         "change": "Thème du changement",
@@ -7465,8 +7471,7 @@
         "previousVersion": "Vous étiez sur v{{version}}. Voici ce qui est nouveau dans cette version.",
         "unknownImageType": "Type d'image non pris en charge : inconnu.",
         "unsupportedImageType": "Type d'image non pris en charge: {{type}}.",
-        "updatedVersion": "Cadencr mis à jour à v{{version}}",
-        "whatsNew": "Voici ce qui est nouveau dans cette version."
+        "updatedVersion": "Cadencr mis à jour à v{{version}}"
       },
       "changelogBody": {
         "loadingReleaseNotes": "Chargement des notes de sortie…",

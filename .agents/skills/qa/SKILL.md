@@ -115,6 +115,8 @@ pnpm -s qa cdp "<run>" targets
 - Each command fails (instead of hanging) when the page reloads or the app exits, and after 180 s.
 - Quote run paths: a scratchpad or `$TMPDIR` may contain spaces. The commands `qa` prints are already quoted.
 - Wait for state before asserting: `eval` a promise that polls the DOM (with a deadline) instead of sleeping.
+- From December 1st to January 6th, a fresh run opens on a "Let it snow in Cadencr?" dialog (the season-mode
+  invite of a first launch). Close it with `click 'text=Not now'` before driving the UI, unless it is what you test.
 - Hash routing: `eval "location.hash = '#/projects/$QA_PROJECT_ID/features/<id>'"`.
 - API calls: `curl -H "X-Cadencr-Token: $QA_TOKEN" "$QA_SERVICE_URL/api/…"`. A feature for an agent turn:
   `POST /api/features {"project_id": $QA_PROJECT_ID, "title": "…", "worktree_mode": "new"}`; its worktree

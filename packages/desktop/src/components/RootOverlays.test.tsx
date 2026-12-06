@@ -72,8 +72,8 @@ vi.mock("@/components/UnifiedAgentsShortcut", () => ({
   UnifiedAgentsShortcut: () => null,
 }));
 
-vi.mock("@/components/PostUpdateChangelogDialog", () => ({
-  PostUpdateChangelogDialog: () => null,
+vi.mock("@/components/LaunchDialogs", () => ({
+  LaunchDialogs: () => null,
 }));
 
 vi.mock("@/components/theme/ThemeDrawer", () => ({

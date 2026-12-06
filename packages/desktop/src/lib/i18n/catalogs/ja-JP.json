@@ -251,7 +251,13 @@
         "label": "シーズンモード（ホリデーの雪）",
         "stopped": "シーズンの雪が止まりました: {{message}}",
         "turnOff": "シーズンモードをオフにする",
-        "turnOn": "シーズンモードをオンにする（ホリデーの雪）"
+        "turnOn": "シーズンモードをオンにする（ホリデーの雪）",
+        "invite": {
+          "title": "Cadencr に雪を降らせますか？",
+          "description": "シーズンモードでは、どのテーマの上にも、軽い雪とウィンドウ上部の小さなガーランドが加わります。雪の結晶ボタンまたは「設定」→「外観」でいつでもオフにできます。",
+          "notNow": "今はしない",
+          "turnOn": "シーズンモードをオンにする"
+        }
       },
       "theme": {
         "change": "テーマの変更",
@@ -7173,8 +7179,7 @@
         "previousVersion": "あなたはv{{version}}にありました. ここでは、このリリースで新しいものです.",
         "unknownImageType": "未対応の画像タイプ:不明",
         "unsupportedImageType": "サポートされていないイメージのタイプ: {{type}}。",
-        "updatedVersion": "Cadencr が v{{version}} に更新",
-        "whatsNew": "このリリースの新機能をご紹介します。"
+        "updatedVersion": "Cadencr が v{{version}} に更新"
       },
       "changelogBody": {
         "loadingReleaseNotes": "リリースノートを読み込む...",

@@ -260,7 +260,13 @@
         "label": "Saisonmodus (Schnee zur Weihnachtszeit)",
         "stopped": "Der Saisonschnee wurde angehalten: {{message}}",
         "turnOff": "Saisonmodus ausschalten",
-        "turnOn": "Saisonmodus einschalten (Schnee zur Weihnachtszeit)"
+        "turnOn": "Saisonmodus einschalten (Schnee zur Weihnachtszeit)",
+        "invite": {
+          "title": "Ein bisschen Schnee in Cadencr?",
+          "description": "Der Saisonmodus fügt leichten Schneefall und eine kleine Girlande am oberen Fensterrand hinzu, über jedem Thema. Du kannst ihn jederzeit über die Schneeflocken-Schaltfläche oder unter Einstellungen → Darstellung ausschalten.",
+          "notNow": "Nicht jetzt",
+          "turnOn": "Saisonmodus einschalten"
+        }
       },
       "theme": {
         "change": "Änderungsthema",
@@ -7319,8 +7325,7 @@
         "previousVersion": "Du warst auf v{{version}}. Hier ist, was neu ist in dieser Veröffentlichung.",
         "unknownImageType": "Nicht unterstützter Bildtyp: unbekannt.",
         "unsupportedImageType": "Nicht unterstütztes Bild: {{type}}.",
-        "updatedVersion": "Cadencr aktualisiert auf v{{version}}",
-        "whatsNew": "Hier ist, was in diesem Release neu ist."
+        "updatedVersion": "Cadencr aktualisiert auf v{{version}}"
       },
       "changelogBody": {
         "loadingReleaseNotes": "Versionshinweise werden geladen …",

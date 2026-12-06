@@ -13,7 +13,7 @@ import { RichContentViewerHost } from "@/components/markdown/RichContentViewer";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
 import { SchedulesShortcut } from "@/components/SchedulesShortcut";
 import { UnifiedAgentsShortcut } from "@/components/UnifiedAgentsShortcut";
-import { PostUpdateChangelogDialog } from "@/components/PostUpdateChangelogDialog";
+import { LaunchDialogs } from "@/components/LaunchDialogs";
 import { SeasonEffects } from "@/components/season/SeasonEffects";
 import { ThemeDrawer } from "@/components/theme/ThemeDrawer";
 import { PluginTabPresenceKeeper } from "@/components/plugin-tabs/PluginTabPresenceKeeper";
@@ -87,7 +87,7 @@ export const RootOverlays = memo(function RootOverlays({
       <PluginTabShortcutRelay />
       <ShortcutsHelpHost />
       <ServiceStatusNotifier />
-      <PostUpdateChangelogDialog />
+      <LaunchDialogs />
       <ThemeDrawer />
       <SeasonEffects />
       <ImageLightboxHost />

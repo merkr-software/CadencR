@@ -269,7 +269,13 @@
         "label": "Modo de temporada (nieve navideña)",
         "stopped": "La nieve de temporada se ha detenido: {{message}}",
         "turnOff": "Desactivar el modo de temporada",
-        "turnOn": "Activar el modo de temporada (nieve navideña)"
+        "turnOn": "Activar el modo de temporada (nieve navideña)",
+        "invite": {
+          "title": "¿Un poco de nieve en Cadencr?",
+          "description": "El modo de temporada añade una nevada ligera y una pequeña guirnalda en la parte superior de la ventana, sobre cualquier tema. Puedes desactivarlo en cualquier momento con el botón del copo de nieve o en Ajustes → Apariencia.",
+          "notNow": "Ahora no",
+          "turnOn": "Activar el modo de temporada"
+        }
       },
       "theme": {
         "change": "Tema del cambio",
@@ -7465,8 +7471,7 @@
         "previousVersion": "Estabas en v{{version}}, esto es lo nuevo en este lanzamiento.",
         "unknownImageType": "Tipo de imagen desconocido e incompatible.",
         "unsupportedImageType": "Tipo de imagen sin soporte: {{type}}.",
-        "updatedVersion": "Cadencr actualizado a v{{version}}",
-        "whatsNew": "Esto es lo nuevo en este lanzamiento."
+        "updatedVersion": "Cadencr actualizado a v{{version}}"
       },
       "changelogBody": {
         "loadingReleaseNotes": "Cargando notas de liberación…",

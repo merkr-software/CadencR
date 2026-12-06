@@ -1,0 +1,82 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@/test-utils";
+import { APP_VERSION } from "@/lib/app-version";
+import { LaunchDialogs } from "./LaunchDialogs";
+
+const LAST_SEEN_VERSION_KEY = "cadencr.lastSeenAppVersion";
+
+const invite = vi.hoisted(() => ({ season: "2026" as string | null }));
+
+vi.mock("@/lib/season/season-invite", () => ({
+  seasonToOffer: () => invite.season,
+}));
+
+vi.mock("@/components/PostUpdateChangelogDialog", () => ({
+  PostUpdateChangelogDialog: ({
+    previousVersion,
+    onClose,
+  }: {
+    previousVersion: string;
+    onClose: () => void;
+  }) => (
+    <button type="button" onClick={onClose}>
+      changelog from {previousVersion}
+    </button>
+  ),
+}));
+
+vi.mock("@/components/season/SeasonInviteDialog", () => ({
+  SeasonInviteDialog: ({ season, onDone }: { season: string; onDone: () => void }) => (
+    <button type="button" onClick={onDone}>
+      season invite {season}
+    </button>
+  ),
+}));
+
+beforeEach(() => {
+  invite.season = "2026";
+});
+
+afterEach(() => localStorage.clear());
+
+describe("LaunchDialogs", () => {
+  it("shows the changelog first after an update, then the season invite", () => {
+    localStorage.setItem(LAST_SEEN_VERSION_KEY, "0.0.1-old");
+    render(<LaunchDialogs />);
+
+    const changelog = screen.getByRole("button", { name: "changelog from 0.0.1-old" });
+    expect(screen.queryByRole("button", { name: /season invite/ })).toBeNull();
+    expect(localStorage.getItem(LAST_SEEN_VERSION_KEY)).toBe(APP_VERSION);
+
+    act(() => changelog.click());
+    expect(screen.queryByRole("button", { name: /changelog/ })).toBeNull();
+    act(() => screen.getByRole("button", { name: "season invite 2026" }).click());
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("closes the changelog onto nothing when there is no season to offer", () => {
+    invite.season = null;
+    localStorage.setItem(LAST_SEEN_VERSION_KEY, "0.0.1-old");
+    const { container } = render(<LaunchDialogs />);
+
+    act(() => screen.getByRole("button", { name: "changelog from 0.0.1-old" }).click());
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("offers the season mode alone on the very first launch", () => {
+    render(<LaunchDialogs />);
+    expect(screen.queryByRole("button", { name: /changelog/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "season invite 2026" })).toBeInTheDocument();
+    expect(localStorage.getItem(LAST_SEEN_VERSION_KEY)).toBe(APP_VERSION);
+  });
+
+  it("opens nothing on a plain restart, and leaves the stored version alone", () => {
+    localStorage.setItem(LAST_SEEN_VERSION_KEY, APP_VERSION);
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const { container } = render(<LaunchDialogs />);
+    expect(container).toBeEmptyDOMElement();
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+  });
+});

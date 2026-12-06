@@ -41,6 +41,8 @@ export interface UseSeasonModeResult {
   setEnabled: (next: boolean) => void;
   toggle: () => void;
   isLoading: boolean;
+  /** A read of the setting has settled, so `enabled` reflects the backend. */
+  isFetched: boolean;
   /** The choice is on its way to the backend. */
   isSaving: boolean;
 }
@@ -51,7 +53,7 @@ export interface UseSeasonModeResult {
  * value (no optimistic update) and write failures are reported for it.
  */
 export function useSeasonMode(): UseSeasonModeResult {
-  const { value, setValue, isLoading, isSaving } = useSetting(SEASON_MODE_SETTING_KEY);
+  const { value, setValue, isLoading, isFetched, isSaving } = useSetting(SEASON_MODE_SETTING_KEY);
   const enabled = parseSeasonMode(value);
   const setEnabled = useCallback(
     (next: boolean): void => {
@@ -61,7 +63,7 @@ export function useSeasonMode(): UseSeasonModeResult {
   );
   const toggle = useFlip(setValue);
   return useMemo(
-    () => ({ enabled, setEnabled, toggle, isLoading, isSaving }),
-    [enabled, setEnabled, toggle, isLoading, isSaving],
+    () => ({ enabled, setEnabled, toggle, isLoading, isFetched, isSaving }),
+    [enabled, setEnabled, toggle, isLoading, isFetched, isSaving],
   );
 }

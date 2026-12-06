@@ -327,7 +327,13 @@
         "label": "Season mode (holiday snow)",
         "stopped": "Season snow stopped: {{message}}",
         "turnOff": "Turn off season mode",
-        "turnOn": "Turn on season mode (holiday snow)"
+        "turnOn": "Turn on season mode (holiday snow)",
+        "invite": {
+          "title": "Let it snow in Cadencr?",
+          "description": "Season mode adds a light snowfall and a small garland along the top of the window, over any theme. Turn it off anytime from the snowflake button or Settings → Appearance.",
+          "notNow": "Not now",
+          "turnOn": "Turn on season mode"
+        }
       },
       "theme": {
         "change": "Change theme",
@@ -7319,8 +7325,7 @@
         "previousVersion": "You were on v{{version}}. Here's what's new in this release.",
         "unknownImageType": "Unsupported image type: unknown.",
         "unsupportedImageType": "Unsupported image type: {{type}}.",
-        "updatedVersion": "Cadencr updated to v{{version}}",
-        "whatsNew": "Here's what's new in this release."
+        "updatedVersion": "Cadencr updated to v{{version}}"
       },
       "changelogBody": {
         "loadingReleaseNotes": "Loading release notes…",

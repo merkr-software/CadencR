@@ -4,9 +4,6 @@ import { translateUi } from "@/lib/i18n/ui";
 // Shared constants for the in-app changelog / news surface.
 const CHANGELOG_URL = "https://cadencr.com/news";
 
-/** localStorage key tracking the last `APP_VERSION` the user has seen. */
-export const LAST_SEEN_VERSION_KEY = "cadencr.lastSeenAppVersion";
-
 /**
  * Shared pill classes for the sidebar footer (Settings link, update
  * button). 90%-width, rounded-full, border invisible until hover/focus.
