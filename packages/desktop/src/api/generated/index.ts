@@ -8862,35 +8862,23 @@ export type WsSessionEvent =
   | WsSessionEventOneOfEightthree;
 
 export type GetAgentCatalogParams = {
-  /**
-   * Workspace path used to discover project-local provider modes
-   */
+  /** Workspace path used to discover project-local provider modes */
   cwd?: string;
-  /**
-   * Provider owning the scoped profile selection
-   */
+  /** Provider owning the scoped profile selection */
   provider?: string;
-  /**
-   * Provider profile to scope the model probe to; defaults to the provider's active profile
-   */
+  /** Provider profile to scope the model probe to; defaults to the provider's active profile */
   profile?: string;
 };
 
 export type ListInstalledMcpServersParams = {
-  /**
-   * List every CLI again instead of the cached inventory.
-   */
+  /** List every CLI again instead of the cached inventory. */
   refresh?: boolean;
 };
 
 export type SearchMcpRegistryParams = {
-  /**
-   * Substring of the registry name.
-   */
+  /** Substring of the registry name. */
   q?: string;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   cursor?: string | null;
 };
 
@@ -8901,67 +8889,45 @@ export type GetMcpRegistryServerParams = {
 export type ListSkillsParams = {
   q?: string;
   filter?: SkillCatalogFilter;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   offset?: number;
   /**
    * @minimum 0
    * @nullable
    */
   limit?: number | null;
-  /**
-   * Re-read every CLI's marketplaces from their sources first.
-   */
+  /** Re-read every CLI's marketplaces from their sources first. */
   refresh?: boolean;
 };
 
 export type GetAgentProfilesParams = {
-  /**
-   * Registered provider id
-   */
+  /** Registered provider id */
   provider: string;
-  /**
-   * Workspace path for project-local profiles
-   */
+  /** Workspace path for project-local profiles */
   cwd?: string;
 };
 
 export type GetAgentSelectionParams = {
-  /**
-   * Resolve at feature scope instead of the workspace
-   */
+  /** Resolve at feature scope instead of the workspace */
   feature_id?: number;
-  /**
-   * Workspace path used to scope the model catalog lookup
-   */
+  /** Workspace path used to scope the model catalog lookup */
   cwd?: string;
-  /**
-   * Claude Code profile to scope the model lookup to
-   */
+  /** Claude Code profile to scope the model lookup to */
   profile?: string;
 };
 
 export type GetAgentActivityDigestParams = {
-  /**
-   * Comma-separated feature ids (at most 32).
-   */
+  /** Comma-separated feature ids (at most 32). */
   feature_ids: string;
 };
 
 export type GetUnifiedAgentsParams = {
   mode?: null | UnifiedAgentsMode;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   fresh_minutes?: number | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   project_id?: number | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   message_limit?: number | null;
 };
 
@@ -8988,9 +8954,7 @@ export type RunCustomActionParams = {
 
 export type GetCustomActionRunsParams = {
   feature_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   limit?: number | null;
 };
 
@@ -9004,26 +8968,18 @@ export type SetCustomActionVariableParams = {
 
 export type ContentSearchParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
   query: string;
   case_sensitive?: boolean;
   whole_word?: boolean;
   is_regex?: boolean;
   respect_gitignore?: boolean;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   include_pattern?: string | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   exclude_pattern?: string | null;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   limit?: number;
 };
 
@@ -9040,21 +8996,15 @@ export type ReadFileParams = {
 
 export type GetEditorRootParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
 };
 
 export type FileSearchParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   query?: string | null;
   /**
    * Include directories in the results (used by the `@` file-mention
@@ -9065,18 +9015,14 @@ export type FileSearchParams = {
 
 export type FileTreeParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
   dir_path?: string;
 };
 
 export type TreeAllParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
   /**
    * When true, gitignored files are omitted from the result — fast,
@@ -9091,9 +9037,7 @@ export type TreeAllParams = {
 
 export type TreeCountParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
   /**
    * When true, gitignored sub-trees (`node_modules`, `target`, …) are not
@@ -9308,25 +9252,19 @@ export type GetPrCommentsParams = {
 
 export type LookupFeatureRepoPrParams = {
   feature_id: number;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   pr_number: number;
 };
 
 export type DeletePrMergeParams = {
   feature_id: number;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   pr_number: number;
 };
 
 export type GetPrMergeStatusParams = {
   feature_id: number;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   pr_number: number;
 };
 
@@ -9370,33 +9308,23 @@ export type ListProjectWorktreesParams = {
   project_id: number;
 };
 
-export type Catalog2Params = {
+export type LspCatalogParams = {
   refresh?: boolean;
 };
 
 export type ResolveParams = {
-  /**
-   * @nullable
-   */
+  /** @nullable */
   project_id?: number | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   language_id?: string | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   file_path?: string | null;
 };
 
 export type LspRootParams = {
-  /**
-   * Absolute feature working dir; the resolved root never escapes this.
-   */
+  /** Absolute feature working dir; the resolved root never escapes this. */
   workspace_root: string;
-  /**
-   * Absolute path (or path under `workspace_root`) of the opened file.
-   */
+  /** Absolute path (or path under `workspace_root`) of the opened file. */
   file_path: string;
   /**
    * LSP `TextDocumentItem` language id (e.g. `"typescript"`). Selects which
@@ -9423,22 +9351,16 @@ export type GetMarketplaceListingMediaParams = {
 
 export type PluginTabListParams = {
   project_id?: number;
-  /**
-   * Fill each summary's `project_overrides`.
-   */
+  /** Fill each summary's `project_overrides`. */
   project_overrides?: boolean;
 };
 
 export type PluginTabSelfConfiguration200 = { [key: string]: unknown };
 
 export type PluginTabSelfNetFetchParams = {
-  /**
-   * Absolute URL whose origin is in the manifest's `network.allowed_origins`.
-   */
+  /** Absolute URL whose origin is in the manifest's `network.allowed_origins`. */
   url: string;
-  /**
-   * HTTP method, `GET` when omitted.
-   */
+  /** HTTP method, `GET` when omitted. */
   method?: string;
 };
 
@@ -9463,21 +9385,15 @@ export type PluginTabConsentParams = {
 };
 
 export type ListPublicationOperationsParams = {
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   limit?: number;
   cursor?: string;
 };
 
 export type GetPromptCommandsParams = {
-  /**
-   * Directory to resolve project-local commands and skills in
-   */
+  /** Directory to resolve project-local commands and skills in */
   cwd: string;
-  /**
-   * Runtime provider id
-   */
+  /** Runtime provider id */
   provider: string;
 };
 
@@ -9495,9 +9411,7 @@ export type ListSchedulesParams = {
 };
 
 export type SearchMessagesParams = {
-  /**
-   * Words to find; each one matches as a prefix, all of them must appear.
-   */
+  /** Words to find; each one matches as a prefix, all of them must appear. */
   q: string;
   /**
    * How many conversations to return (1–30, default 8).
@@ -9509,42 +9423,30 @@ export type SearchMessagesParams = {
    * @nullable
    */
   project_id?: number | null;
-  /**
-   * Leave archived conversations out (default: included).
-   */
+  /** Leave archived conversations out (default: included). */
   active_only?: boolean;
 };
 
 export type ListConversationReferencesParams = {
   current_feature_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   query?: string | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   limit?: number | null;
 };
 
 export type KillTerminalSessionsParams = {
-  /**
-   * Feature whose live terminals to kill
-   */
+  /** Feature whose live terminals to kill */
   feature_id: number;
 };
 
 export type ListTerminalSessionsParams = {
-  /**
-   * Feature whose terminal sessions to list
-   */
+  /** Feature whose terminal sessions to list */
   feature_id: number;
 };
 
 export type GetUsageStatsParams = {
-  /**
-   * Trailing window in days (1-730, default 30)
-   */
+  /** Trailing window in days (1-730, default 30) */
   days?: number;
 };
 
@@ -9648,7 +9550,6 @@ export function useGetAgentCatalog<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
   TError = ErrorType<unknown>,
@@ -9748,7 +9649,6 @@ export function useListExtensionClis<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListExtensionClis<
   TData = Awaited<ReturnType<typeof listExtensionClis>>,
   TError = ErrorType<unknown>,
@@ -9939,7 +9839,6 @@ export function useListInstalledMcpServers<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListInstalledMcpServers<
   TData = Awaited<ReturnType<typeof listInstalledMcpServers>>,
   TError = ErrorType<unknown>,
@@ -10048,7 +9947,6 @@ export function useSearchMcpRegistry<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useSearchMcpRegistry<
   TData = Awaited<ReturnType<typeof searchMcpRegistry>>,
   TError = ErrorType<void>,
@@ -10163,7 +10061,6 @@ export function useGetMcpRegistryServer<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetMcpRegistryServer<
   TData = Awaited<ReturnType<typeof getMcpRegistryServer>>,
   TError = ErrorType<void>,
@@ -10416,7 +10313,6 @@ export function useListSkills<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListSkills<
   TData = Awaited<ReturnType<typeof listSkills>>,
   TError = ErrorType<unknown>,
@@ -10734,7 +10630,6 @@ export function useGetAgentProfiles<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetAgentProfiles<
   TData = Awaited<ReturnType<typeof getAgentProfiles>>,
   TError = ErrorType<void>,
@@ -10841,7 +10736,6 @@ export function useGetAgentSelection<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetAgentSelection<
   TData = Awaited<ReturnType<typeof getAgentSelection>>,
   TError = ErrorType<void>,
@@ -10959,7 +10853,6 @@ export function useGetAgentActivityDigest<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetAgentActivityDigest<
   TData = Awaited<ReturnType<typeof getAgentActivityDigest>>,
   TError = ErrorType<void>,
@@ -11059,7 +10952,6 @@ export function useBinaryDiscovery<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useBinaryDiscovery<
   TData = Awaited<ReturnType<typeof binaryDiscovery>>,
   TError = ErrorType<unknown>,
@@ -11160,7 +11052,6 @@ export function useInstalledProviders<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useInstalledProviders<
   TData = Awaited<ReturnType<typeof installedProviders>>,
   TError = ErrorType<unknown>,
@@ -11479,7 +11370,6 @@ export function useInventory<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useInventory<
   TData = Awaited<ReturnType<typeof inventory>>,
   TError = ErrorType<unknown>,
@@ -11705,7 +11595,6 @@ export function useCatalog<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useCatalog<
   TData = Awaited<ReturnType<typeof catalog>>,
   TError = ErrorType<unknown>,
@@ -12154,7 +12043,6 @@ export function useGetProviderUpdates<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetProviderUpdates<
   TData = Awaited<ReturnType<typeof getProviderUpdates>>,
   TError = ErrorType<unknown>,
@@ -12472,7 +12360,6 @@ export function useGetUnifiedAgents<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetUnifiedAgents<
   TData = Awaited<ReturnType<typeof getUnifiedAgents>>,
   TError = ErrorType<unknown>,
@@ -12533,6 +12420,10 @@ export type ListArchiveCleanupsQueryResult = NonNullable<
 >;
 export type ListArchiveCleanupsQueryError = ErrorType<unknown>;
 
+/**
+ * @summary Archived conversations whose cleanup is not settled: in progress, waiting,
+interrupted, blocked or failed.
+ */
 export function useListArchiveCleanups<
   TData = Awaited<ReturnType<typeof listArchiveCleanups>>,
   TError = ErrorType<unknown>,
@@ -12552,6 +12443,10 @@ export function useListArchiveCleanups<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Archived conversations whose cleanup is not settled: in progress, waiting,
+interrupted, blocked or failed.
+ */
 export function useListArchiveCleanups<
   TData = Awaited<ReturnType<typeof listArchiveCleanups>>,
   TError = ErrorType<unknown>,
@@ -12571,6 +12466,10 @@ export function useListArchiveCleanups<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Archived conversations whose cleanup is not settled: in progress, waiting,
+interrupted, blocked or failed.
+ */
 export function useListArchiveCleanups<
   TData = Awaited<ReturnType<typeof listArchiveCleanups>>,
   TError = ErrorType<unknown>,
@@ -12586,7 +12485,6 @@ export function useListArchiveCleanups<
  * @summary Archived conversations whose cleanup is not settled: in progress, waiting,
 interrupted, blocked or failed.
  */
-
 export function useListArchiveCleanups<
   TData = Awaited<ReturnType<typeof listArchiveCleanups>>,
   TError = ErrorType<unknown>,
@@ -12685,7 +12583,6 @@ export function useListCustomModels<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListCustomModels<
   TData = Awaited<ReturnType<typeof listCustomModels>>,
   TError = ErrorType<unknown>,
@@ -12933,7 +12830,6 @@ export function useListProfiles<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListProfiles<
   TData = Awaited<ReturnType<typeof listProfiles>>,
   TError = ErrorType<unknown>,
@@ -13252,7 +13148,6 @@ export function useCodexListProfiles<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useCodexListProfiles<
   TData = Awaited<ReturnType<typeof codexListProfiles>>,
   TError = ErrorType<unknown>,
@@ -13731,7 +13626,6 @@ export function useListCustomActions<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListCustomActions<
   TData = Awaited<ReturnType<typeof listCustomActions>>,
   TError = ErrorType<unknown>,
@@ -14143,7 +14037,6 @@ export function useResolveCommand<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useResolveCommand<
   TData = Awaited<ReturnType<typeof resolveCommand>>,
   TError = ErrorType<unknown>,
@@ -14346,7 +14239,6 @@ export function useGetCustomActionRuns<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetCustomActionRuns<
   TData = Awaited<ReturnType<typeof getCustomActionRuns>>,
   TError = ErrorType<unknown>,
@@ -14550,7 +14442,6 @@ export function useGetCustomActionVariables<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetCustomActionVariables<
   TData = Awaited<ReturnType<typeof getCustomActionVariables>>,
   TError = ErrorType<unknown>,
@@ -14889,7 +14780,6 @@ export function useContentSearch<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useContentSearch<
   TData = Awaited<ReturnType<typeof contentSearch>>,
   TError = ErrorType<unknown>,
@@ -15282,7 +15172,6 @@ export function useReadFile<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useReadFile<
   TData = Awaited<ReturnType<typeof readFile>>,
   TError = ErrorType<unknown>,
@@ -15460,7 +15349,6 @@ export function useGetEditorRoot<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetEditorRoot<
   TData = Awaited<ReturnType<typeof getEditorRoot>>,
   TError = ErrorType<unknown>,
@@ -15565,7 +15453,6 @@ export function useFileSearch<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useFileSearch<
   TData = Awaited<ReturnType<typeof fileSearch>>,
   TError = ErrorType<void>,
@@ -15743,7 +15630,6 @@ export function useFileTree<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useFileTree<
   TData = Awaited<ReturnType<typeof fileTree>>,
   TError = ErrorType<unknown>,
@@ -15848,7 +15734,6 @@ export function useTreeAll<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useTreeAll<
   TData = Awaited<ReturnType<typeof treeAll>>,
   TError = ErrorType<unknown>,
@@ -15953,7 +15838,6 @@ export function useTreeCount<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useTreeCount<
   TData = Awaited<ReturnType<typeof treeCount>>,
   TError = ErrorType<unknown>,
@@ -16118,7 +16002,6 @@ export function useListLayouts<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListLayouts<
   TData = Awaited<ReturnType<typeof listLayouts>>,
   TError = ErrorType<unknown>,
@@ -16506,7 +16389,6 @@ export function useListFeatures<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListFeatures<
   TData = Awaited<ReturnType<typeof listFeatures>>,
   TError = ErrorType<unknown>,
@@ -16633,6 +16515,7 @@ export type ListActiveFeaturesQueryResult = NonNullable<
 >;
 export type ListActiveFeaturesQueryError = ErrorType<unknown>;
 
+/** @summary Every active conversation across all projects, most recently touched first. */
 export function useListActiveFeatures<
   TData = Awaited<ReturnType<typeof listActiveFeatures>>,
   TError = ErrorType<unknown>,
@@ -16650,6 +16533,7 @@ export function useListActiveFeatures<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every active conversation across all projects, most recently touched first. */
 export function useListActiveFeatures<
   TData = Awaited<ReturnType<typeof listActiveFeatures>>,
   TError = ErrorType<unknown>,
@@ -16669,6 +16553,7 @@ export function useListActiveFeatures<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every active conversation across all projects, most recently touched first. */
 export function useListActiveFeatures<
   TData = Awaited<ReturnType<typeof listActiveFeatures>>,
   TError = ErrorType<unknown>,
@@ -16678,10 +16563,7 @@ export function useListActiveFeatures<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary Every active conversation across all projects, most recently touched first.
- */
-
+/** @summary Every active conversation across all projects, most recently touched first. */
 export function useListActiveFeatures<
   TData = Awaited<ReturnType<typeof listActiveFeatures>>,
   TError = ErrorType<unknown>,
@@ -16795,7 +16677,6 @@ export function useListFeatureActivity<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListFeatureActivity<
   TData = Awaited<ReturnType<typeof listFeatureActivity>>,
   TError = ErrorType<unknown>,
@@ -16916,7 +16797,6 @@ export function useGetArchivedFeatureCount<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetArchivedFeatureCount<
   TData = Awaited<ReturnType<typeof getArchivedFeatureCount>>,
   TError = ErrorType<unknown>,
@@ -17020,7 +16900,6 @@ export function useListFeatureLabels<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListFeatureLabels<
   TData = Awaited<ReturnType<typeof listFeatureLabels>>,
   TError = ErrorType<unknown>,
@@ -17118,7 +16997,6 @@ export function useListPinnedFeatures<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListPinnedFeatures<
   TData = Awaited<ReturnType<typeof listPinnedFeatures>>,
   TError = ErrorType<unknown>,
@@ -17172,6 +17050,10 @@ export const getListFeaturePortsQueryOptions = <
 export type ListFeaturePortsQueryResult = NonNullable<Awaited<ReturnType<typeof listFeaturePorts>>>;
 export type ListFeaturePortsQueryError = ErrorType<unknown>;
 
+/**
+ * @summary Global rather than project-scoped: the scan is machine-wide either way, and
+one shared query key keeps a multi-project sidebar to a single poll.
+ */
 export function useListFeaturePorts<
   TData = Awaited<ReturnType<typeof listFeaturePorts>>,
   TError = ErrorType<unknown>,
@@ -17189,6 +17071,10 @@ export function useListFeaturePorts<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Global rather than project-scoped: the scan is machine-wide either way, and
+one shared query key keeps a multi-project sidebar to a single poll.
+ */
 export function useListFeaturePorts<
   TData = Awaited<ReturnType<typeof listFeaturePorts>>,
   TError = ErrorType<unknown>,
@@ -17206,6 +17092,10 @@ export function useListFeaturePorts<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Global rather than project-scoped: the scan is machine-wide either way, and
+one shared query key keeps a multi-project sidebar to a single poll.
+ */
 export function useListFeaturePorts<
   TData = Awaited<ReturnType<typeof listFeaturePorts>>,
   TError = ErrorType<unknown>,
@@ -17219,7 +17109,6 @@ export function useListFeaturePorts<
  * @summary Global rather than project-scoped: the scan is machine-wide either way, and
 one shared query key keeps a multi-project sidebar to a single poll.
  */
-
 export function useListFeaturePorts<
   TData = Awaited<ReturnType<typeof listFeaturePorts>>,
   TError = ErrorType<unknown>,
@@ -17277,6 +17166,7 @@ export type ListRecentFeaturesQueryResult = NonNullable<
 >;
 export type ListRecentFeaturesQueryError = ErrorType<unknown>;
 
+/** @summary The active conversations touched most recently, across every project. */
 export function useListRecentFeatures<
   TData = Awaited<ReturnType<typeof listRecentFeatures>>,
   TError = ErrorType<unknown>,
@@ -17295,6 +17185,7 @@ export function useListRecentFeatures<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The active conversations touched most recently, across every project. */
 export function useListRecentFeatures<
   TData = Awaited<ReturnType<typeof listRecentFeatures>>,
   TError = ErrorType<unknown>,
@@ -17315,6 +17206,7 @@ export function useListRecentFeatures<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The active conversations touched most recently, across every project. */
 export function useListRecentFeatures<
   TData = Awaited<ReturnType<typeof listRecentFeatures>>,
   TError = ErrorType<unknown>,
@@ -17325,10 +17217,7 @@ export function useListRecentFeatures<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary The active conversations touched most recently, across every project.
- */
-
+/** @summary The active conversations touched most recently, across every project. */
 export function useListRecentFeatures<
   TData = Awaited<ReturnType<typeof listRecentFeatures>>,
   TError = ErrorType<unknown>,
@@ -17457,7 +17346,6 @@ export function useGetFeatureAgentState<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFeatureAgentState<
   TData = Awaited<ReturnType<typeof getFeatureAgentState>>,
   TError = ErrorType<unknown>,
@@ -17567,7 +17455,6 @@ export function useListDiffComments<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListDiffComments<
   TData = Awaited<ReturnType<typeof listDiffComments>>,
   TError = ErrorType<unknown>,
@@ -17896,7 +17783,6 @@ export function useListDiffViewed<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListDiffViewed<
   TData = Awaited<ReturnType<typeof listDiffViewed>>,
   TError = ErrorType<unknown>,
@@ -18230,7 +18116,6 @@ export function useGetMessagePreview<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetMessagePreview<
   TData = Awaited<ReturnType<typeof getMessagePreview>>,
   TError = ErrorType<unknown>,
@@ -18312,6 +18197,8 @@ export type OpenFileRouteMutationError = ErrorType<unknown>;
 export type OpenFileRouteMutationVariables = { featureId: string; data: OpenFileRequest };
 
 /**
+ * Opens a file in the feature's Neovim session and moves the cursor to the
+ * requested position. `line` and `col` are 1-indexed.
  * @summary POST /api/features/{feature_id}/neovim/open
  */
 export const useOpenFileRoute = <TError = ErrorType<unknown>, TContext = unknown>(
@@ -18450,6 +18337,7 @@ export type GetFeatureRowSummaryQueryResult = NonNullable<
 >;
 export type GetFeatureRowSummaryQueryError = ErrorType<unknown>;
 
+/** @summary What the sidebar row previews: the last agent reply and the todo progress. */
 export function useGetFeatureRowSummary<
   TData = Awaited<ReturnType<typeof getFeatureRowSummary>>,
   TError = ErrorType<unknown>,
@@ -18470,6 +18358,7 @@ export function useGetFeatureRowSummary<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What the sidebar row previews: the last agent reply and the todo progress. */
 export function useGetFeatureRowSummary<
   TData = Awaited<ReturnType<typeof getFeatureRowSummary>>,
   TError = ErrorType<unknown>,
@@ -18490,6 +18379,7 @@ export function useGetFeatureRowSummary<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What the sidebar row previews: the last agent reply and the todo progress. */
 export function useGetFeatureRowSummary<
   TData = Awaited<ReturnType<typeof getFeatureRowSummary>>,
   TError = ErrorType<unknown>,
@@ -18502,10 +18392,7 @@ export function useGetFeatureRowSummary<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary What the sidebar row previews: the last agent reply and the todo progress.
- */
-
+/** @summary What the sidebar row previews: the last agent reply and the todo progress. */
 export function useGetFeatureRowSummary<
   TData = Awaited<ReturnType<typeof getFeatureRowSummary>>,
   TError = ErrorType<unknown>,
@@ -18614,7 +18501,6 @@ export function useGetSessions<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetSessions<
   TData = Awaited<ReturnType<typeof getSessions>>,
   TError = ErrorType<unknown>,
@@ -18682,6 +18568,7 @@ export type ListFeatureSubagentsQueryResult = NonNullable<
 >;
 export type ListFeatureSubagentsQueryError = ErrorType<unknown>;
 
+/** @summary The sub-agents the feature's conversations launched, newest first. */
 export function useListFeatureSubagents<
   TData = Awaited<ReturnType<typeof listFeatureSubagents>>,
   TError = ErrorType<unknown>,
@@ -18702,6 +18589,7 @@ export function useListFeatureSubagents<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The sub-agents the feature's conversations launched, newest first. */
 export function useListFeatureSubagents<
   TData = Awaited<ReturnType<typeof listFeatureSubagents>>,
   TError = ErrorType<unknown>,
@@ -18722,6 +18610,7 @@ export function useListFeatureSubagents<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The sub-agents the feature's conversations launched, newest first. */
 export function useListFeatureSubagents<
   TData = Awaited<ReturnType<typeof listFeatureSubagents>>,
   TError = ErrorType<unknown>,
@@ -18734,10 +18623,7 @@ export function useListFeatureSubagents<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary The sub-agents the feature's conversations launched, newest first.
- */
-
+/** @summary The sub-agents the feature's conversations launched, newest first. */
 export function useListFeatureSubagents<
   TData = Awaited<ReturnType<typeof listFeatureSubagents>>,
   TError = ErrorType<unknown>,
@@ -18806,6 +18692,10 @@ export type ListFeatureUiAsksQueryResult = NonNullable<
 >;
 export type ListFeatureUiAsksQueryError = ErrorType<unknown>;
 
+/**
+ * @summary The interactive UI asks waiting on the user in this conversation, oldest
+first.
+ */
 export function useListFeatureUiAsks<
   TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
   TError = ErrorType<unknown>,
@@ -18824,6 +18714,10 @@ export function useListFeatureUiAsks<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The interactive UI asks waiting on the user in this conversation, oldest
+first.
+ */
 export function useListFeatureUiAsks<
   TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
   TError = ErrorType<unknown>,
@@ -18842,6 +18736,10 @@ export function useListFeatureUiAsks<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The interactive UI asks waiting on the user in this conversation, oldest
+first.
+ */
 export function useListFeatureUiAsks<
   TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
   TError = ErrorType<unknown>,
@@ -18856,7 +18754,6 @@ export function useListFeatureUiAsks<
  * @summary The interactive UI asks waiting on the user in this conversation, oldest
 first.
  */
-
 export function useListFeatureUiAsks<
   TData = Awaited<ReturnType<typeof listFeatureUiAsks>>,
   TError = ErrorType<unknown>,
@@ -19049,7 +18946,6 @@ export function useGetFeature<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFeature<
   TData = Awaited<ReturnType<typeof getFeature>>,
   TError = ErrorType<void>,
@@ -19312,7 +19208,6 @@ export function useGetArchiveCleanup<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetArchiveCleanup<
   TData = Awaited<ReturnType<typeof getArchiveCleanup>>,
   TError = ErrorType<unknown>,
@@ -19507,7 +19402,6 @@ export function useGetFeatureArchivePreview<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFeatureArchivePreview<
   TData = Awaited<ReturnType<typeof getFeatureArchivePreview>>,
   TError = ErrorType<unknown>,
@@ -19590,6 +19484,9 @@ export type AutoNameFeatureMutationError = ErrorType<unknown>;
 export type AutoNameFeatureMutationVariables = { id: number };
 
 /**
+ * We deliberately allow this on default titles ("Session N", "Untitled
+ * Feature") — that's the exact case where the initial implicit auto-naming
+ * silently failed and the user wants to retry from the title context menu.
  * @summary Trigger auto-naming for a feature on demand. Requires at least one user
 message, then waits for the rename to finish so callers get visible HTTP
 loading/error state even when no WebSocket client is connected.
@@ -19854,7 +19751,6 @@ export function useIsFeatureEmpty<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useIsFeatureEmpty<
   TData = Awaited<ReturnType<typeof isFeatureEmpty>>,
   TError = ErrorType<unknown>,
@@ -20049,7 +19945,6 @@ export function useGetFeatureModelSettings<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFeatureModelSettings<
   TData = Awaited<ReturnType<typeof getFeatureModelSettings>>,
   TError = ErrorType<unknown>,
@@ -20238,7 +20133,6 @@ export function useGetPendingGate<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetPendingGate<
   TData = Awaited<ReturnType<typeof getPendingGate>>,
   TError = ErrorType<void>,
@@ -20433,7 +20327,6 @@ export function useGetFeatureProviderSettings<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFeatureProviderSettings<
   TData = Awaited<ReturnType<typeof getFeatureProviderSettings>>,
   TError = ErrorType<unknown>,
@@ -20701,7 +20594,6 @@ export function useGetFeatureSettings<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFeatureSettings<
   TData = Awaited<ReturnType<typeof getFeatureSettings>>,
   TError = ErrorType<unknown>,
@@ -21138,7 +21030,6 @@ export function useGetFeatureWorkingDir<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFeatureWorkingDir<
   TData = Awaited<ReturnType<typeof getFeatureWorkingDir>>,
   TError = ErrorType<unknown>,
@@ -21241,7 +21132,6 @@ export function useGetBlame<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetBlame<
   TData = Awaited<ReturnType<typeof getBlame>>,
   TError = ErrorType<unknown>,
@@ -21341,7 +21231,6 @@ export function useGetBranch<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetBranch<
   TData = Awaited<ReturnType<typeof getBranch>>,
   TError = ErrorType<unknown>,
@@ -21520,7 +21409,6 @@ export function useCheckBranchDelete<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useCheckBranchDelete<
   TData = Awaited<ReturnType<typeof checkBranchDelete>>,
   TError = ErrorType<unknown>,
@@ -21620,7 +21508,6 @@ export function useListBranches<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListBranches<
   TData = Awaited<ReturnType<typeof listBranches>>,
   TError = ErrorType<unknown>,
@@ -21725,7 +21612,6 @@ export function useGetChangedFiles<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetChangedFiles<
   TData = Awaited<ReturnType<typeof getChangedFiles>>,
   TError = ErrorType<unknown>,
@@ -22048,7 +21934,6 @@ export function useGetCommitGraph<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetCommitGraph<
   TData = Awaited<ReturnType<typeof getCommitGraph>>,
   TError = ErrorType<unknown>,
@@ -22153,7 +22038,6 @@ export function useGetCommitLog<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetCommitLog<
   TData = Awaited<ReturnType<typeof getCommitLog>>,
   TError = ErrorType<unknown>,
@@ -22258,7 +22142,6 @@ export function useGetCommitUrl<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetCommitUrl<
   TData = Awaited<ReturnType<typeof getCommitUrl>>,
   TError = ErrorType<unknown>,
@@ -22363,7 +22246,6 @@ export function useGetCompareUrl<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetCompareUrl<
   TData = Awaited<ReturnType<typeof getCompareUrl>>,
   TError = ErrorType<unknown>,
@@ -22454,7 +22336,6 @@ export function useGetDiff<TData = Awaited<ReturnType<typeof getDiff>>, TError =
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetDiff<TData = Awaited<ReturnType<typeof getDiff>>, TError = ErrorType<void>>(
   params: GetDiffParams,
   options?: {
@@ -22566,7 +22447,6 @@ export function useListFeatureWorktrees<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListFeatureWorktrees<
   TData = Awaited<ReturnType<typeof listFeatureWorktrees>>,
   TError = ErrorType<unknown>,
@@ -22673,7 +22553,6 @@ export function useGetFileBlobShas<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFileBlobShas<
   TData = Awaited<ReturnType<typeof getFileBlobShas>>,
   TError = ErrorType<unknown>,
@@ -22778,7 +22657,6 @@ export function useGetFileContent<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFileContent<
   TData = Awaited<ReturnType<typeof getFileContent>>,
   TError = ErrorType<void>,
@@ -22954,7 +22832,6 @@ export function useGetFileDiff<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetFileDiff<
   TData = Awaited<ReturnType<typeof getFileDiff>>,
   TError = ErrorType<void>,
@@ -23054,7 +22931,6 @@ export function useListFiles<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListFiles<
   TData = Awaited<ReturnType<typeof listFiles>>,
   TError = ErrorType<unknown>,
@@ -23156,7 +23032,6 @@ export function useGetForgeAuthStatus<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetForgeAuthStatus<
   TData = Awaited<ReturnType<typeof getForgeAuthStatus>>,
   TError = ErrorType<unknown>,
@@ -23416,7 +23291,6 @@ export function useHasUncommittedChanges<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useHasUncommittedChanges<
   TData = Awaited<ReturnType<typeof hasUncommittedChanges>>,
   TError = ErrorType<unknown>,
@@ -23751,7 +23625,6 @@ export function useCheckMergeConflicts<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useCheckMergeConflicts<
   TData = Awaited<ReturnType<typeof checkMergeConflicts>>,
   TError = ErrorType<unknown>,
@@ -23860,7 +23733,6 @@ export function useGetOriginalBranch<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetOriginalBranch<
   TData = Awaited<ReturnType<typeof getOriginalBranch>>,
   TError = ErrorType<unknown>,
@@ -23965,7 +23837,6 @@ export function useGetGitPathPrefix<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetGitPathPrefix<
   TData = Awaited<ReturnType<typeof getGitPathPrefix>>,
   TError = ErrorType<unknown>,
@@ -24052,7 +23923,6 @@ export function useGetPr<TData = Awaited<ReturnType<typeof getPr>>, TError = Err
   options?: { query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPr>>, TError, TData>> },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetPr<TData = Awaited<ReturnType<typeof getPr>>, TError = ErrorType<unknown>>(
   params: GetPrParams,
   options?: { query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPr>>, TError, TData>> },
@@ -24141,7 +24011,6 @@ export function useGetPrStatuses<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetPrStatuses<
   TData = Awaited<ReturnType<typeof getPrStatuses>>,
   TError = ErrorType<unknown>,
@@ -24245,7 +24114,6 @@ export function useGetPrComments<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetPrComments<
   TData = Awaited<ReturnType<typeof getPrComments>>,
   TError = ErrorType<unknown>,
@@ -24355,7 +24223,6 @@ export function useLookupFeatureRepoPr<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useLookupFeatureRepoPr<
   TData = Awaited<ReturnType<typeof lookupFeatureRepoPr>>,
   TError = ErrorType<unknown>,
@@ -24603,7 +24470,6 @@ export function useGetPrMergeStatus<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetPrMergeStatus<
   TData = Awaited<ReturnType<typeof getPrMergeStatus>>,
   TError = ErrorType<unknown>,
@@ -24836,7 +24702,6 @@ export function useListStashes<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListStashes<
   TData = Awaited<ReturnType<typeof listStashes>>,
   TError = ErrorType<unknown>,
@@ -25220,7 +25085,6 @@ export function useGetStats<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetStats<
   TData = Awaited<ReturnType<typeof getStats>>,
   TError = ErrorType<unknown>,
@@ -25325,7 +25189,6 @@ export function useGetGitStatus<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetGitStatus<
   TData = Awaited<ReturnType<typeof getGitStatus>>,
   TError = ErrorType<unknown>,
@@ -25440,7 +25303,6 @@ export function useGetUncommittedFiles<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetUncommittedFiles<
   TData = Awaited<ReturnType<typeof getUncommittedFiles>>,
   TError = ErrorType<unknown>,
@@ -25720,6 +25582,10 @@ export const getGetGitVersionQueryOptions = <
 export type GetGitVersionQueryResult = NonNullable<Awaited<ReturnType<typeof getGitVersion>>>;
 export type GetGitVersionQueryError = ErrorType<unknown>;
 
+/**
+ * @summary The installed Git and the features it is too old for. Detected once at
+startup, so this never spawns Git again.
+ */
 export function useGetGitVersion<
   TData = Awaited<ReturnType<typeof getGitVersion>>,
   TError = ErrorType<unknown>,
@@ -25737,6 +25603,10 @@ export function useGetGitVersion<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The installed Git and the features it is too old for. Detected once at
+startup, so this never spawns Git again.
+ */
 export function useGetGitVersion<
   TData = Awaited<ReturnType<typeof getGitVersion>>,
   TError = ErrorType<unknown>,
@@ -25754,6 +25624,10 @@ export function useGetGitVersion<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The installed Git and the features it is too old for. Detected once at
+startup, so this never spawns Git again.
+ */
 export function useGetGitVersion<
   TData = Awaited<ReturnType<typeof getGitVersion>>,
   TError = ErrorType<unknown>,
@@ -25767,7 +25641,6 @@ export function useGetGitVersion<
  * @summary The installed Git and the features it is too old for. Detected once at
 startup, so this never spawns Git again.
  */
-
 export function useGetGitVersion<
   TData = Awaited<ReturnType<typeof getGitVersion>>,
   TError = ErrorType<unknown>,
@@ -26012,7 +25885,6 @@ export function useGetWorktreeInfo<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetWorktreeInfo<
   TData = Awaited<ReturnType<typeof getWorktreeInfo>>,
   TError = ErrorType<unknown>,
@@ -26346,7 +26218,6 @@ export function useListProjectWorktrees<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListProjectWorktrees<
   TData = Awaited<ReturnType<typeof listProjectWorktrees>>,
   TError = ErrorType<unknown>,
@@ -26430,7 +26301,6 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = E
   options?: { query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = ErrorType<unknown>>(
   options?: { query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> },
   queryClient?: QueryClient,
@@ -26531,7 +26401,6 @@ export function useGetImportJob<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetImportJob<
   TData = Awaited<ReturnType<typeof getImportJob>>,
   TError = ErrorType<void>,
@@ -26551,7 +26420,7 @@ export function useGetImportJob<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const catalog2 = (params?: Catalog2Params, signal?: AbortSignal) => {
+export const lspCatalog = (params?: LspCatalogParams, signal?: AbortSignal) => {
   return customInstance<LspCatalogResponse>({
     url: `/api/lsp/catalog`,
     method: "GET",
@@ -26560,94 +26429,93 @@ export const catalog2 = (params?: Catalog2Params, signal?: AbortSignal) => {
   });
 };
 
-export const getCatalog2QueryKey = (params?: Catalog2Params) => {
+export const getLspCatalogQueryKey = (params?: LspCatalogParams) => {
   return [`/api/lsp/catalog`, ...(params ? [params] : [])] as const;
 };
 
-export const getCatalog2QueryOptions = <
-  TData = Awaited<ReturnType<typeof catalog2>>,
+export const getLspCatalogQueryOptions = <
+  TData = Awaited<ReturnType<typeof lspCatalog>>,
   TError = ErrorType<unknown>,
 >(
-  params?: Catalog2Params,
+  params?: LspCatalogParams,
   options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog2>>, TError, TData>>;
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof lspCatalog>>, TError, TData>>;
   },
 ) => {
   const { query: queryOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getCatalog2QueryKey(params);
+  const queryKey = queryOptions?.queryKey ?? getLspCatalogQueryKey(params);
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof catalog2>>> = ({ signal }) =>
-    catalog2(params, signal);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof lspCatalog>>> = ({ signal }) =>
+    lspCatalog(params, signal);
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof catalog2>>,
+    Awaited<ReturnType<typeof lspCatalog>>,
     TError,
     TData
   > & { queryKey: DataTag<QueryKey, TData, TError> };
 };
 
-export type Catalog2QueryResult = NonNullable<Awaited<ReturnType<typeof catalog2>>>;
-export type Catalog2QueryError = ErrorType<unknown>;
+export type LspCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof lspCatalog>>>;
+export type LspCatalogQueryError = ErrorType<unknown>;
 
-export function useCatalog2<
-  TData = Awaited<ReturnType<typeof catalog2>>,
+export function useLspCatalog<
+  TData = Awaited<ReturnType<typeof lspCatalog>>,
   TError = ErrorType<unknown>,
 >(
-  params: undefined | Catalog2Params,
+  params: undefined | LspCatalogParams,
   options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog2>>, TError, TData>> &
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof lspCatalog>>, TError, TData>> &
       Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof catalog2>>,
+          Awaited<ReturnType<typeof lspCatalog>>,
           TError,
-          Awaited<ReturnType<typeof catalog2>>
+          Awaited<ReturnType<typeof lspCatalog>>
         >,
         "initialData"
       >;
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useCatalog2<
-  TData = Awaited<ReturnType<typeof catalog2>>,
+export function useLspCatalog<
+  TData = Awaited<ReturnType<typeof lspCatalog>>,
   TError = ErrorType<unknown>,
 >(
-  params?: Catalog2Params,
+  params?: LspCatalogParams,
   options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog2>>, TError, TData>> &
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof lspCatalog>>, TError, TData>> &
       Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof catalog2>>,
+          Awaited<ReturnType<typeof lspCatalog>>,
           TError,
-          Awaited<ReturnType<typeof catalog2>>
+          Awaited<ReturnType<typeof lspCatalog>>
         >,
         "initialData"
       >;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useCatalog2<
-  TData = Awaited<ReturnType<typeof catalog2>>,
+export function useLspCatalog<
+  TData = Awaited<ReturnType<typeof lspCatalog>>,
   TError = ErrorType<unknown>,
 >(
-  params?: Catalog2Params,
+  params?: LspCatalogParams,
   options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog2>>, TError, TData>>;
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof lspCatalog>>, TError, TData>>;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-export function useCatalog2<
-  TData = Awaited<ReturnType<typeof catalog2>>,
+export function useLspCatalog<
+  TData = Awaited<ReturnType<typeof lspCatalog>>,
   TError = ErrorType<unknown>,
 >(
-  params?: Catalog2Params,
+  params?: LspCatalogParams,
   options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof catalog2>>, TError, TData>>;
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof lspCatalog>>, TError, TData>>;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getCatalog2QueryOptions(params, options);
+  const queryOptions = getLspCatalogQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;
@@ -26656,7 +26524,7 @@ export function useCatalog2<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const install2 = (installLspRequest: InstallLspRequest, signal?: AbortSignal) => {
+export const installLsp = (installLspRequest: InstallLspRequest, signal?: AbortSignal) => {
   return customInstance<ListServersResponse>({
     url: `/api/lsp/install`,
     method: "POST",
@@ -26666,25 +26534,25 @@ export const install2 = (installLspRequest: InstallLspRequest, signal?: AbortSig
   });
 };
 
-export const getInstall2MutationKey = () => ["install2"] as const;
+export const getInstallLspMutationKey = () => ["installLsp"] as const;
 
-export const getInstall2MutationOptions = <
+export const getInstallLspMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof install2>>,
+    Awaited<ReturnType<typeof installLsp>>,
     TError,
-    Install2MutationVariables,
+    InstallLspMutationVariables,
     TContext
   >;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof install2>>,
+  Awaited<ReturnType<typeof installLsp>>,
   TError,
-  Install2MutationVariables,
+  InstallLspMutationVariables,
   TContext
 > => {
-  const mutationKey = getInstall2MutationKey();
+  const mutationKey = getInstallLspMutationKey();
   const { mutation: mutationOptions } = options
     ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
       ? options
@@ -26692,42 +26560,42 @@ export const getInstall2MutationOptions = <
     : { mutation: { mutationKey } };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof install2>>,
-    Install2MutationVariables
+    Awaited<ReturnType<typeof installLsp>>,
+    InstallLspMutationVariables
   > = (props) => {
     const { data } = props ?? {};
 
-    return install2(data);
+    return installLsp(data);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type Install2MutationResult = NonNullable<Awaited<ReturnType<typeof install2>>>;
-export type Install2MutationBody = InstallLspRequest;
-export type Install2MutationError = ErrorType<unknown>;
-export type Install2MutationVariables = { data: InstallLspRequest };
+export type InstallLspMutationResult = NonNullable<Awaited<ReturnType<typeof installLsp>>>;
+export type InstallLspMutationBody = InstallLspRequest;
+export type InstallLspMutationError = ErrorType<unknown>;
+export type InstallLspMutationVariables = { data: InstallLspRequest };
 
-export const useInstall2 = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useInstallLsp = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof install2>>,
+      Awaited<ReturnType<typeof installLsp>>,
       TError,
-      Install2MutationVariables,
+      InstallLspMutationVariables,
       TContext
     >;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
-  Awaited<ReturnType<typeof install2>>,
+  Awaited<ReturnType<typeof installLsp>>,
   TError,
-  Install2MutationVariables,
+  InstallLspMutationVariables,
   TContext
 > => {
-  return useMutation(getInstall2MutationOptions(options), queryClient);
+  return useMutation(getInstallLspMutationOptions(options), queryClient);
 };
 
-export const remove2 = (removeLspRequest: RemoveLspRequest, signal?: AbortSignal) => {
+export const removeLsp = (removeLspRequest: RemoveLspRequest, signal?: AbortSignal) => {
   return customInstance<ListServersResponse>({
     url: `/api/lsp/remove`,
     method: "POST",
@@ -26737,25 +26605,25 @@ export const remove2 = (removeLspRequest: RemoveLspRequest, signal?: AbortSignal
   });
 };
 
-export const getRemove2MutationKey = () => ["remove2"] as const;
+export const getRemoveLspMutationKey = () => ["removeLsp"] as const;
 
-export const getRemove2MutationOptions = <
+export const getRemoveLspMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof remove2>>,
+    Awaited<ReturnType<typeof removeLsp>>,
     TError,
-    Remove2MutationVariables,
+    RemoveLspMutationVariables,
     TContext
   >;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof remove2>>,
+  Awaited<ReturnType<typeof removeLsp>>,
   TError,
-  Remove2MutationVariables,
+  RemoveLspMutationVariables,
   TContext
 > => {
-  const mutationKey = getRemove2MutationKey();
+  const mutationKey = getRemoveLspMutationKey();
   const { mutation: mutationOptions } = options
     ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
       ? options
@@ -26763,39 +26631,39 @@ export const getRemove2MutationOptions = <
     : { mutation: { mutationKey } };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof remove2>>,
-    Remove2MutationVariables
+    Awaited<ReturnType<typeof removeLsp>>,
+    RemoveLspMutationVariables
   > = (props) => {
     const { data } = props ?? {};
 
-    return remove2(data);
+    return removeLsp(data);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type Remove2MutationResult = NonNullable<Awaited<ReturnType<typeof remove2>>>;
-export type Remove2MutationBody = RemoveLspRequest;
-export type Remove2MutationError = ErrorType<unknown>;
-export type Remove2MutationVariables = { data: RemoveLspRequest };
+export type RemoveLspMutationResult = NonNullable<Awaited<ReturnType<typeof removeLsp>>>;
+export type RemoveLspMutationBody = RemoveLspRequest;
+export type RemoveLspMutationError = ErrorType<unknown>;
+export type RemoveLspMutationVariables = { data: RemoveLspRequest };
 
-export const useRemove2 = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useRemoveLsp = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof remove2>>,
+      Awaited<ReturnType<typeof removeLsp>>,
       TError,
-      Remove2MutationVariables,
+      RemoveLspMutationVariables,
       TContext
     >;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
-  Awaited<ReturnType<typeof remove2>>,
+  Awaited<ReturnType<typeof removeLsp>>,
   TError,
-  Remove2MutationVariables,
+  RemoveLspMutationVariables,
   TContext
 > => {
-  return useMutation(getRemove2MutationOptions(options), queryClient);
+  return useMutation(getRemoveLspMutationOptions(options), queryClient);
 };
 
 export const resolve = (params?: ResolveParams, signal?: AbortSignal) => {
@@ -26883,7 +26751,6 @@ export function useResolve<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useResolve<
   TData = Awaited<ReturnType<typeof resolve>>,
   TError = ErrorType<unknown>,
@@ -26942,6 +26809,11 @@ export const getLspRootQueryOptions = <
 export type LspRootQueryResult = NonNullable<Awaited<ReturnType<typeof lspRoot>>>;
 export type LspRootQueryError = ErrorType<void>;
 
+/**
+ * @summary Resolve the nearest ancestor root for `file_path`, bounded by
+`workspace_root`. Pure + filesystem-reading, but takes no app state so it's
+unit-testable with a tempdir.
+ */
 export function useLspRoot<TData = Awaited<ReturnType<typeof lspRoot>>, TError = ErrorType<void>>(
   params: LspRootParams,
   options: {
@@ -26957,6 +26829,11 @@ export function useLspRoot<TData = Awaited<ReturnType<typeof lspRoot>>, TError =
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Resolve the nearest ancestor root for `file_path`, bounded by
+`workspace_root`. Pure + filesystem-reading, but takes no app state so it's
+unit-testable with a tempdir.
+ */
 export function useLspRoot<TData = Awaited<ReturnType<typeof lspRoot>>, TError = ErrorType<void>>(
   params: LspRootParams,
   options?: {
@@ -26972,6 +26849,11 @@ export function useLspRoot<TData = Awaited<ReturnType<typeof lspRoot>>, TError =
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Resolve the nearest ancestor root for `file_path`, bounded by
+`workspace_root`. Pure + filesystem-reading, but takes no app state so it's
+unit-testable with a tempdir.
+ */
 export function useLspRoot<TData = Awaited<ReturnType<typeof lspRoot>>, TError = ErrorType<void>>(
   params: LspRootParams,
   options?: {
@@ -26984,7 +26866,6 @@ export function useLspRoot<TData = Awaited<ReturnType<typeof lspRoot>>, TError =
 `workspace_root`. Pure + filesystem-reading, but takes no app state so it's
 unit-testable with a tempdir.
  */
-
 export function useLspRoot<TData = Awaited<ReturnType<typeof lspRoot>>, TError = ErrorType<void>>(
   params: LspRootParams,
   options?: {
@@ -27036,6 +26917,10 @@ export const getListLspServersQueryOptions = <
 export type ListLspServersQueryResult = NonNullable<Awaited<ReturnType<typeof listLspServers>>>;
 export type ListLspServersQueryError = ErrorType<unknown>;
 
+/**
+ * @summary Inspect the LSP catalog and report each entry's installation state.
+Used by Settings → Editor; never triggers a download.
+ */
 export function useListLspServers<
   TData = Awaited<ReturnType<typeof listLspServers>>,
   TError = ErrorType<unknown>,
@@ -27053,6 +26938,10 @@ export function useListLspServers<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Inspect the LSP catalog and report each entry's installation state.
+Used by Settings → Editor; never triggers a download.
+ */
 export function useListLspServers<
   TData = Awaited<ReturnType<typeof listLspServers>>,
   TError = ErrorType<unknown>,
@@ -27070,6 +26959,10 @@ export function useListLspServers<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Inspect the LSP catalog and report each entry's installation state.
+Used by Settings → Editor; never triggers a download.
+ */
 export function useListLspServers<
   TData = Awaited<ReturnType<typeof listLspServers>>,
   TError = ErrorType<unknown>,
@@ -27083,7 +26976,6 @@ export function useListLspServers<
  * @summary Inspect the LSP catalog and report each entry's installation state.
 Used by Settings → Editor; never triggers a download.
  */
-
 export function useListLspServers<
   TData = Awaited<ReturnType<typeof listLspServers>>,
   TError = ErrorType<unknown>,
@@ -27173,7 +27065,7 @@ export const useOpenSession = <TError = ErrorType<void>, TContext = unknown>(
   return useMutation(getOpenSessionMutationOptions(options), queryClient);
 };
 
-export const update2 = (installLspRequest: InstallLspRequest, signal?: AbortSignal) => {
+export const updateLsp = (installLspRequest: InstallLspRequest, signal?: AbortSignal) => {
   return customInstance<ListServersResponse>({
     url: `/api/lsp/update`,
     method: "POST",
@@ -27183,25 +27075,25 @@ export const update2 = (installLspRequest: InstallLspRequest, signal?: AbortSign
   });
 };
 
-export const getUpdate2MutationKey = () => ["update2"] as const;
+export const getUpdateLspMutationKey = () => ["updateLsp"] as const;
 
-export const getUpdate2MutationOptions = <
+export const getUpdateLspMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof update2>>,
+    Awaited<ReturnType<typeof updateLsp>>,
     TError,
-    Update2MutationVariables,
+    UpdateLspMutationVariables,
     TContext
   >;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof update2>>,
+  Awaited<ReturnType<typeof updateLsp>>,
   TError,
-  Update2MutationVariables,
+  UpdateLspMutationVariables,
   TContext
 > => {
-  const mutationKey = getUpdate2MutationKey();
+  const mutationKey = getUpdateLspMutationKey();
   const { mutation: mutationOptions } = options
     ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
       ? options
@@ -27209,39 +27101,39 @@ export const getUpdate2MutationOptions = <
     : { mutation: { mutationKey } };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof update2>>,
-    Update2MutationVariables
+    Awaited<ReturnType<typeof updateLsp>>,
+    UpdateLspMutationVariables
   > = (props) => {
     const { data } = props ?? {};
 
-    return update2(data);
+    return updateLsp(data);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type Update2MutationResult = NonNullable<Awaited<ReturnType<typeof update2>>>;
-export type Update2MutationBody = InstallLspRequest;
-export type Update2MutationError = ErrorType<unknown>;
-export type Update2MutationVariables = { data: InstallLspRequest };
+export type UpdateLspMutationResult = NonNullable<Awaited<ReturnType<typeof updateLsp>>>;
+export type UpdateLspMutationBody = InstallLspRequest;
+export type UpdateLspMutationError = ErrorType<unknown>;
+export type UpdateLspMutationVariables = { data: InstallLspRequest };
 
-export const useUpdate2 = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useUpdateLsp = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof update2>>,
+      Awaited<ReturnType<typeof updateLsp>>,
       TError,
-      Update2MutationVariables,
+      UpdateLspMutationVariables,
       TContext
     >;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
-  Awaited<ReturnType<typeof update2>>,
+  Awaited<ReturnType<typeof updateLsp>>,
   TError,
-  Update2MutationVariables,
+  UpdateLspMutationVariables,
   TContext
 > => {
-  return useMutation(getUpdate2MutationOptions(options), queryClient);
+  return useMutation(getUpdateLspMutationOptions(options), queryClient);
 };
 
 /**
@@ -27332,6 +27224,16 @@ export type GetMarketplaceListingMediaQueryResult = NonNullable<
 >;
 export type GetMarketplaceListingMediaQueryError = ErrorType<void>;
 
+/**
+ * @summary The verified bytes of a marketplace entry's icon or gallery image, from
+the signed catalog this service holds, when it signs the `sha256` the
+request names. Errors keep the `{error, code}` shape: 400 `BAD_REQUEST`
+without a lowercase SHA-256 and 400 `MARKETPLACE_STORAGE_INVALID` when
+the image cache is unsafe or unreadable; 404 `MARKETPLACE_MEDIA_NOT_FOUND`
+when no verified catalog signs that image or it signs other bytes there;
+502 `MARKETPLACE_MEDIA_UNAVAILABLE` when it could not be downloaded or did
+not match its signed digest, size, type or dimensions.
+ */
 export function useGetMarketplaceListingMedia<
   TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
   TError = ErrorType<void>,
@@ -27356,6 +27258,16 @@ export function useGetMarketplaceListingMedia<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The verified bytes of a marketplace entry's icon or gallery image, from
+the signed catalog this service holds, when it signs the `sha256` the
+request names. Errors keep the `{error, code}` shape: 400 `BAD_REQUEST`
+without a lowercase SHA-256 and 400 `MARKETPLACE_STORAGE_INVALID` when
+the image cache is unsafe or unreadable; 404 `MARKETPLACE_MEDIA_NOT_FOUND`
+when no verified catalog signs that image or it signs other bytes there;
+502 `MARKETPLACE_MEDIA_UNAVAILABLE` when it could not be downloaded or did
+not match its signed digest, size, type or dimensions.
+ */
 export function useGetMarketplaceListingMedia<
   TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
   TError = ErrorType<void>,
@@ -27380,6 +27292,16 @@ export function useGetMarketplaceListingMedia<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The verified bytes of a marketplace entry's icon or gallery image, from
+the signed catalog this service holds, when it signs the `sha256` the
+request names. Errors keep the `{error, code}` shape: 400 `BAD_REQUEST`
+without a lowercase SHA-256 and 400 `MARKETPLACE_STORAGE_INVALID` when
+the image cache is unsafe or unreadable; 404 `MARKETPLACE_MEDIA_NOT_FOUND`
+when no verified catalog signs that image or it signs other bytes there;
+502 `MARKETPLACE_MEDIA_UNAVAILABLE` when it could not be downloaded or did
+not match its signed digest, size, type or dimensions.
+ */
 export function useGetMarketplaceListingMedia<
   TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
   TError = ErrorType<void>,
@@ -27406,7 +27328,6 @@ when no verified catalog signs that image or it signs other bytes there;
 502 `MARKETPLACE_MEDIA_UNAVAILABLE` when it could not be downloaded or did
 not match its signed digest, size, type or dimensions.
  */
-
 export function useGetMarketplaceListingMedia<
   TData = Awaited<ReturnType<typeof getMarketplaceListingMedia>>,
   TError = ErrorType<void>,
@@ -27517,7 +27438,6 @@ export function useGetManagedTabs<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetManagedTabs<
   TData = Awaited<ReturnType<typeof getManagedTabs>>,
   TError = ErrorType<unknown>,
@@ -27698,7 +27618,6 @@ export function useGetManagedTabCatalog<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetManagedTabCatalog<
   TData = Awaited<ReturnType<typeof getManagedTabCatalog>>,
   TError = ErrorType<unknown>,
@@ -27829,6 +27748,11 @@ export type GetManagedTabPolicyQueryResult = NonNullable<
 >;
 export type GetManagedTabPolicyQueryError = ErrorType<unknown>;
 
+/**
+ * @summary The custom-tab revocation policy in force: whether this build has a feed,
+how fresh the cached policy is, and why not. Installing, updating and
+starting a backend need `cache_status` `fresh` (or `not_configured`).
+ */
 export function useGetManagedTabPolicy<
   TData = Awaited<ReturnType<typeof getManagedTabPolicy>>,
   TError = ErrorType<unknown>,
@@ -27848,6 +27772,11 @@ export function useGetManagedTabPolicy<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The custom-tab revocation policy in force: whether this build has a feed,
+how fresh the cached policy is, and why not. Installing, updating and
+starting a backend need `cache_status` `fresh` (or `not_configured`).
+ */
 export function useGetManagedTabPolicy<
   TData = Awaited<ReturnType<typeof getManagedTabPolicy>>,
   TError = ErrorType<unknown>,
@@ -27867,6 +27796,11 @@ export function useGetManagedTabPolicy<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The custom-tab revocation policy in force: whether this build has a feed,
+how fresh the cached policy is, and why not. Installing, updating and
+starting a backend need `cache_status` `fresh` (or `not_configured`).
+ */
 export function useGetManagedTabPolicy<
   TData = Awaited<ReturnType<typeof getManagedTabPolicy>>,
   TError = ErrorType<unknown>,
@@ -27883,7 +27817,6 @@ export function useGetManagedTabPolicy<
 how fresh the cached policy is, and why not. Installing, updating and
 starting a backend need `cache_status` `fresh` (or `not_configured`).
  */
-
 export function useGetManagedTabPolicy<
   TData = Awaited<ReturnType<typeof getManagedTabPolicy>>,
   TError = ErrorType<unknown>,
@@ -28213,7 +28146,6 @@ export function useGetMarketplaceTrust<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetMarketplaceTrust<
   TData = Awaited<ReturnType<typeof getMarketplaceTrust>>,
   TError = ErrorType<unknown>,
@@ -28376,7 +28308,6 @@ export function useDetectRoute<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useDetectRoute<
   TData = Awaited<ReturnType<typeof detectRoute>>,
   TError = ErrorType<unknown>,
@@ -28481,7 +28412,6 @@ export function useMigrationStatusRoute<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useMigrationStatusRoute<
   TData = Awaited<ReturnType<typeof migrationStatusRoute>>,
   TError = ErrorType<unknown>,
@@ -28781,7 +28711,6 @@ export function useOpenapiSpec<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useOpenapiSpec<
   TData = Awaited<ReturnType<typeof openapiSpec>>,
   TError = ErrorType<unknown>,
@@ -28885,7 +28814,6 @@ export function usePluginTabList<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function usePluginTabList<
   TData = Awaited<ReturnType<typeof pluginTabList>>,
   TError = ErrorType<unknown>,
@@ -28965,9 +28893,7 @@ export type PluginTabAuthoringMutationBody = CreatePluginTabRequest;
 export type PluginTabAuthoringMutationError = ErrorType<unknown>;
 export type PluginTabAuthoringMutationVariables = { data: CreatePluginTabRequest };
 
-/**
- * @summary Create a new custom tab and its authoring project (§8).
- */
+/** @summary Create a new custom tab and its authoring project (§8). */
 export const usePluginTabAuthoring = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -29036,9 +28962,7 @@ export type PluginTabRevokeCurrentGrantMutationResult = NonNullable<
 
 export type PluginTabRevokeCurrentGrantMutationError = ErrorType<unknown>;
 
-/**
- * @summary Revoke the presenting grant (plugin token). The instance is going away.
- */
+/** @summary Revoke the presenting grant (plugin token). The instance is going away. */
 export const usePluginTabRevokeCurrentGrant = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -29202,6 +29126,10 @@ export type PluginTabSelfConfigurationQueryResult = NonNullable<
 >;
 export type PluginTabSelfConfigurationQueryError = ErrorType<unknown>;
 
+/**
+ * @summary The tab's non-secret settings for its project: project values over global
+over declared defaults (plugin token).
+ */
 export function usePluginTabSelfConfiguration<
   TData = Awaited<ReturnType<typeof pluginTabSelfConfiguration>>,
   TError = ErrorType<unknown>,
@@ -29221,6 +29149,10 @@ export function usePluginTabSelfConfiguration<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The tab's non-secret settings for its project: project values over global
+over declared defaults (plugin token).
+ */
 export function usePluginTabSelfConfiguration<
   TData = Awaited<ReturnType<typeof pluginTabSelfConfiguration>>,
   TError = ErrorType<unknown>,
@@ -29240,6 +29172,10 @@ export function usePluginTabSelfConfiguration<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The tab's non-secret settings for its project: project values over global
+over declared defaults (plugin token).
+ */
 export function usePluginTabSelfConfiguration<
   TData = Awaited<ReturnType<typeof pluginTabSelfConfiguration>>,
   TError = ErrorType<unknown>,
@@ -29255,7 +29191,6 @@ export function usePluginTabSelfConfiguration<
  * @summary The tab's non-secret settings for its project: project values over global
 over declared defaults (plugin token).
  */
-
 export function usePluginTabSelfConfiguration<
   TData = Awaited<ReturnType<typeof pluginTabSelfConfiguration>>,
   TError = ErrorType<unknown>,
@@ -29504,6 +29439,7 @@ export type PluginTabSelfStorageListQueryResult = NonNullable<
 >;
 export type PluginTabSelfStorageListQueryError = ErrorType<unknown>;
 
+/** @summary Every key in the tab's store for its project, sorted (plugin token). */
 export function usePluginTabSelfStorageList<
   TData = Awaited<ReturnType<typeof pluginTabSelfStorageList>>,
   TError = ErrorType<unknown>,
@@ -29523,6 +29459,7 @@ export function usePluginTabSelfStorageList<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every key in the tab's store for its project, sorted (plugin token). */
 export function usePluginTabSelfStorageList<
   TData = Awaited<ReturnType<typeof pluginTabSelfStorageList>>,
   TError = ErrorType<unknown>,
@@ -29542,6 +29479,7 @@ export function usePluginTabSelfStorageList<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every key in the tab's store for its project, sorted (plugin token). */
 export function usePluginTabSelfStorageList<
   TData = Awaited<ReturnType<typeof pluginTabSelfStorageList>>,
   TError = ErrorType<unknown>,
@@ -29553,10 +29491,7 @@ export function usePluginTabSelfStorageList<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary Every key in the tab's store for its project, sorted (plugin token).
- */
-
+/** @summary Every key in the tab's store for its project, sorted (plugin token). */
 export function usePluginTabSelfStorageList<
   TData = Awaited<ReturnType<typeof pluginTabSelfStorageList>>,
   TError = ErrorType<unknown>,
@@ -29626,6 +29561,7 @@ export type PluginTabSelfStorageGetQueryResult = NonNullable<
 >;
 export type PluginTabSelfStorageGetQueryError = ErrorType<unknown>;
 
+/** @summary One stored JSON value; 404 `PLUGIN_TAB_STORAGE_NOT_FOUND` (plugin token). */
 export function usePluginTabSelfStorageGet<
   TData = Awaited<ReturnType<typeof pluginTabSelfStorageGet>>,
   TError = ErrorType<unknown>,
@@ -29646,6 +29582,7 @@ export function usePluginTabSelfStorageGet<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary One stored JSON value; 404 `PLUGIN_TAB_STORAGE_NOT_FOUND` (plugin token). */
 export function usePluginTabSelfStorageGet<
   TData = Awaited<ReturnType<typeof pluginTabSelfStorageGet>>,
   TError = ErrorType<unknown>,
@@ -29666,6 +29603,7 @@ export function usePluginTabSelfStorageGet<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary One stored JSON value; 404 `PLUGIN_TAB_STORAGE_NOT_FOUND` (plugin token). */
 export function usePluginTabSelfStorageGet<
   TData = Awaited<ReturnType<typeof pluginTabSelfStorageGet>>,
   TError = ErrorType<unknown>,
@@ -29678,10 +29616,7 @@ export function usePluginTabSelfStorageGet<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary One stored JSON value; 404 `PLUGIN_TAB_STORAGE_NOT_FOUND` (plugin token).
- */
-
+/** @summary One stored JSON value; 404 `PLUGIN_TAB_STORAGE_NOT_FOUND` (plugin token). */
 export function usePluginTabSelfStorageGet<
   TData = Awaited<ReturnType<typeof pluginTabSelfStorageGet>>,
   TError = ErrorType<unknown>,
@@ -29764,9 +29699,7 @@ export type PluginTabSelfStoragePutMutationBody = unknown;
 export type PluginTabSelfStoragePutMutationError = ErrorType<unknown>;
 export type PluginTabSelfStoragePutMutationVariables = { key: string; data: unknown };
 
-/**
- * @summary Store any JSON value (≤ 256 KiB, ≤ 500 keys) under `key` (plugin token).
- */
+/** @summary Store any JSON value (≤ 256 KiB, ≤ 500 keys) under `key` (plugin token). */
 export const usePluginTabSelfStoragePut = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -29842,9 +29775,7 @@ export type PluginTabSelfStorageDeleteMutationResult = NonNullable<
 export type PluginTabSelfStorageDeleteMutationError = ErrorType<unknown>;
 export type PluginTabSelfStorageDeleteMutationVariables = { key: string };
 
-/**
- * @summary Remove `key`; absent keys succeed too (plugin token).
- */
+/** @summary Remove `key`; absent keys succeed too (plugin token). */
 export const usePluginTabSelfStorageDelete = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -29956,7 +29887,6 @@ export function usePluginTabGet<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function usePluginTabGet<
   TData = Awaited<ReturnType<typeof pluginTabGet>>,
   TError = ErrorType<unknown>,
@@ -30075,7 +30005,6 @@ export function usePluginTabActivity<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function usePluginTabActivity<
   TData = Awaited<ReturnType<typeof pluginTabActivity>>,
   TError = ErrorType<unknown>,
@@ -30285,7 +30214,6 @@ export function usePluginTabGetConfiguration<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function usePluginTabGetConfiguration<
   TData = Awaited<ReturnType<typeof pluginTabGetConfiguration>>,
   TError = ErrorType<unknown>,
@@ -31020,7 +30948,6 @@ export function useListProjects<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListProjects<
   TData = Awaited<ReturnType<typeof listProjects>>,
   TError = ErrorType<unknown>,
@@ -31420,7 +31347,6 @@ export function useScanProjectIcons<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useScanProjectIcons<
   TData = Awaited<ReturnType<typeof scanProjectIcons>>,
   TError = ErrorType<unknown>,
@@ -31615,7 +31541,6 @@ export function useListClaudeCodeConversations<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListClaudeCodeConversations<
   TData = Awaited<ReturnType<typeof listClaudeCodeConversations>>,
   TError = ErrorType<unknown>,
@@ -31821,7 +31746,6 @@ export function useListProviderConversations<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListProviderConversations<
   TData = Awaited<ReturnType<typeof listProviderConversations>>,
   TError = ErrorType<unknown>,
@@ -32035,7 +31959,6 @@ export function useListPublicationOperations<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListPublicationOperations<
   TData = Awaited<ReturnType<typeof listPublicationOperations>>,
   TError = ErrorType<void>,
@@ -32160,7 +32083,6 @@ export function useGetPublicationOperation<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetPublicationOperation<
   TData = Awaited<ReturnType<typeof getPublicationOperation>>,
   TError = ErrorType<void>,
@@ -32363,7 +32285,6 @@ export function useGetProjectPublicationReadiness<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetProjectPublicationReadiness<
   TData = Awaited<ReturnType<typeof getProjectPublicationReadiness>>,
   TError = ErrorType<void>,
@@ -32797,7 +32718,6 @@ export function useGetProjectSettings<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetProjectSettings<
   TData = Awaited<ReturnType<typeof getProjectSettings>>,
   TError = ErrorType<unknown>,
@@ -32991,7 +32911,6 @@ export function useGetProjectSettingsFile<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetProjectSettingsFile<
   TData = Awaited<ReturnType<typeof getProjectSettingsFile>>,
   TError = ErrorType<unknown>,
@@ -33180,7 +33099,6 @@ export function useGetPromptCommands<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetPromptCommands<
   TData = Awaited<ReturnType<typeof getPromptCommands>>,
   TError = ErrorType<unknown>,
@@ -33419,7 +33337,6 @@ export function useVapidKey<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useVapidKey<
   TData = Awaited<ReturnType<typeof vapidKey>>,
   TError = ErrorType<unknown>,
@@ -33476,6 +33393,7 @@ export const getBrowserOriginsQueryOptions = <
 export type BrowserOriginsQueryResult = NonNullable<Awaited<ReturnType<typeof browserOrigins>>>;
 export type BrowserOriginsQueryError = ErrorType<unknown>;
 
+/** @summary Keep per-action browser authorization independent of device/audit database reads. */
 export function useBrowserOrigins<
   TData = Awaited<ReturnType<typeof browserOrigins>>,
   TError = ErrorType<unknown>,
@@ -33493,6 +33411,7 @@ export function useBrowserOrigins<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Keep per-action browser authorization independent of device/audit database reads. */
 export function useBrowserOrigins<
   TData = Awaited<ReturnType<typeof browserOrigins>>,
   TError = ErrorType<unknown>,
@@ -33510,6 +33429,7 @@ export function useBrowserOrigins<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Keep per-action browser authorization independent of device/audit database reads. */
 export function useBrowserOrigins<
   TData = Awaited<ReturnType<typeof browserOrigins>>,
   TError = ErrorType<unknown>,
@@ -33519,10 +33439,7 @@ export function useBrowserOrigins<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary Keep per-action browser authorization independent of device/audit database reads.
- */
-
+/** @summary Keep per-action browser authorization independent of device/audit database reads. */
 export function useBrowserOrigins<
   TData = Awaited<ReturnType<typeof browserOrigins>>,
   TError = ErrorType<unknown>,
@@ -33895,7 +33812,6 @@ export function useRemoteStatus<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useRemoteStatus<
   TData = Awaited<ReturnType<typeof remoteStatus>>,
   TError = ErrorType<unknown>,
@@ -34027,6 +33943,7 @@ export type GetActiveCloseWorkQueryResult = NonNullable<
 >;
 export type GetActiveCloseWorkQueryError = ErrorType<unknown>;
 
+/** @summary List conversations with active turns or background work for the close dialog. */
 export function useGetActiveCloseWork<
   TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
   TError = ErrorType<unknown>,
@@ -34044,6 +33961,7 @@ export function useGetActiveCloseWork<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary List conversations with active turns or background work for the close dialog. */
 export function useGetActiveCloseWork<
   TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
   TError = ErrorType<unknown>,
@@ -34063,6 +33981,7 @@ export function useGetActiveCloseWork<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary List conversations with active turns or background work for the close dialog. */
 export function useGetActiveCloseWork<
   TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
   TError = ErrorType<unknown>,
@@ -34072,10 +33991,7 @@ export function useGetActiveCloseWork<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary List conversations with active turns or background work for the close dialog.
- */
-
+/** @summary List conversations with active turns or background work for the close dialog. */
 export function useGetActiveCloseWork<
   TData = Awaited<ReturnType<typeof getActiveCloseWork>>,
   TError = ErrorType<unknown>,
@@ -34215,6 +34131,7 @@ export const getListSchedulesQueryOptions = <
 export type ListSchedulesQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedules>>>;
 export type ListSchedulesQueryError = ErrorType<unknown>;
 
+/** @summary Every configured schedule, soonest first. */
 export function useListSchedules<
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = ErrorType<unknown>,
@@ -34233,6 +34150,7 @@ export function useListSchedules<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every configured schedule, soonest first. */
 export function useListSchedules<
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = ErrorType<unknown>,
@@ -34251,6 +34169,7 @@ export function useListSchedules<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every configured schedule, soonest first. */
 export function useListSchedules<
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = ErrorType<unknown>,
@@ -34261,10 +34180,7 @@ export function useListSchedules<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary Every configured schedule, soonest first.
- */
-
+/** @summary Every configured schedule, soonest first. */
 export function useListSchedules<
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = ErrorType<unknown>,
@@ -34438,7 +34354,6 @@ export function useGetSchedule<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetSchedule<
   TData = Awaited<ReturnType<typeof getSchedule>>,
   TError = ErrorType<void>,
@@ -34517,9 +34432,7 @@ export type UpdateScheduleMutationBody = SaveScheduleRequest;
 export type UpdateScheduleMutationError = ErrorType<unknown>;
 export type UpdateScheduleMutationVariables = { id: number; data: SaveScheduleRequest };
 
-/**
- * @summary Replace a schedule's rule. Run history is preserved.
- */
+/** @summary Replace a schedule's rule. Run history is preserved. */
 export const useUpdateSchedule = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -34665,9 +34578,7 @@ export type SetScheduleEnabledMutationBody = SetScheduleEnabledRequest;
 export type SetScheduleEnabledMutationError = ErrorType<unknown>;
 export type SetScheduleEnabledMutationVariables = { id: number; data: SetScheduleEnabledRequest };
 
-/**
- * @summary Pause or resume a schedule without losing it.
- */
+/** @summary Pause or resume a schedule without losing it. */
 export const useSetScheduleEnabled = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -34740,9 +34651,7 @@ export type RunScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof ru
 export type RunScheduleMutationError = ErrorType<unknown>;
 export type RunScheduleMutationVariables = { id: number };
 
-/**
- * @summary Fire a schedule immediately, without disturbing when it next fires.
- */
+/** @summary Fire a schedule immediately, without disturbing when it next fires. */
 export const useRunSchedule = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -34805,6 +34714,10 @@ export type ListConversationIndexQueryResult = NonNullable<
 >;
 export type ListConversationIndexQueryError = ErrorType<unknown>;
 
+/**
+ * @summary Every conversation, active and archived, most recently touched first: the
+command palette ranks them client-side as the user types.
+ */
 export function useListConversationIndex<
   TData = Awaited<ReturnType<typeof listConversationIndex>>,
   TError = ErrorType<unknown>,
@@ -34824,6 +34737,10 @@ export function useListConversationIndex<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every conversation, active and archived, most recently touched first: the
+command palette ranks them client-side as the user types.
+ */
 export function useListConversationIndex<
   TData = Awaited<ReturnType<typeof listConversationIndex>>,
   TError = ErrorType<unknown>,
@@ -34843,6 +34760,10 @@ export function useListConversationIndex<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every conversation, active and archived, most recently touched first: the
+command palette ranks them client-side as the user types.
+ */
 export function useListConversationIndex<
   TData = Awaited<ReturnType<typeof listConversationIndex>>,
   TError = ErrorType<unknown>,
@@ -34858,7 +34779,6 @@ export function useListConversationIndex<
  * @summary Every conversation, active and archived, most recently touched first: the
 command palette ranks them client-side as the user types.
  */
-
 export function useListConversationIndex<
   TData = Awaited<ReturnType<typeof listConversationIndex>>,
   TError = ErrorType<unknown>,
@@ -34922,6 +34842,10 @@ export const getSearchMessagesQueryOptions = <
 export type SearchMessagesQueryResult = NonNullable<Awaited<ReturnType<typeof searchMessages>>>;
 export type SearchMessagesQueryError = ErrorType<unknown>;
 
+/**
+ * @summary Conversations whose prompts or replies contain every word of `q`, one hit
+(the newest matching message) per conversation, newest first.
+ */
 export function useSearchMessages<
   TData = Awaited<ReturnType<typeof searchMessages>>,
   TError = ErrorType<unknown>,
@@ -34940,6 +34864,10 @@ export function useSearchMessages<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Conversations whose prompts or replies contain every word of `q`, one hit
+(the newest matching message) per conversation, newest first.
+ */
 export function useSearchMessages<
   TData = Awaited<ReturnType<typeof searchMessages>>,
   TError = ErrorType<unknown>,
@@ -34958,6 +34886,10 @@ export function useSearchMessages<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Conversations whose prompts or replies contain every word of `q`, one hit
+(the newest matching message) per conversation, newest first.
+ */
 export function useSearchMessages<
   TData = Awaited<ReturnType<typeof searchMessages>>,
   TError = ErrorType<unknown>,
@@ -34972,7 +34904,6 @@ export function useSearchMessages<
  * @summary Conversations whose prompts or replies contain every word of `q`, one hit
 (the newest matching message) per conversation, newest first.
  */
-
 export function useSearchMessages<
   TData = Awaited<ReturnType<typeof searchMessages>>,
   TError = ErrorType<unknown>,
@@ -35093,7 +35024,6 @@ export function useListConversationReferences<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListConversationReferences<
   TData = Awaited<ReturnType<typeof listConversationReferences>>,
   TError = ErrorType<unknown>,
@@ -35212,7 +35142,6 @@ export function useGetMessageFullContent<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetMessageFullContent<
   TData = Awaited<ReturnType<typeof getMessageFullContent>>,
   TError = ErrorType<void>,
@@ -35321,7 +35250,6 @@ export function useGetSessionDraft<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetSessionDraft<
   TData = Awaited<ReturnType<typeof getSessionDraft>>,
   TError = ErrorType<unknown>,
@@ -35473,9 +35401,7 @@ export type InterruptAgentSessionMutationResult = NonNullable<
 export type InterruptAgentSessionMutationError = ErrorType<void>;
 export type InterruptAgentSessionMutationVariables = { sessionId: number };
 
-/**
- * @summary Stop the session's running turn.
- */
+/** @summary Stop the session's running turn. */
 export const useInterruptAgentSession = <TError = ErrorType<void>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -35592,7 +35518,6 @@ export function useListSessionPromptQueue<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListSessionPromptQueue<
   TData = Awaited<ReturnType<typeof listSessionPromptQueue>>,
   TError = ErrorType<unknown>,
@@ -36007,7 +35932,6 @@ export function useListSessionPrompts<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListSessionPrompts<
   TData = Awaited<ReturnType<typeof listSessionPrompts>>,
   TError = ErrorType<void>,
@@ -36162,9 +36086,7 @@ export type SuspendAgentSessionMutationResult = NonNullable<
 export type SuspendAgentSessionMutationError = ErrorType<void>;
 export type SuspendAgentSessionMutationVariables = { sessionId: number };
 
-/**
- * @summary Pause the session for an OS sleep, keeping its resume point.
- */
+/** @summary Pause the session for an OS sleep, keeping its resume point. */
 export const useSuspendAgentSession = <TError = ErrorType<void>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -36313,7 +36235,6 @@ export function useGetPreferences<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetPreferences<
   TData = Awaited<ReturnType<typeof getPreferences>>,
   TError = ErrorType<unknown>,
@@ -36605,6 +36526,11 @@ export type AlacrittyConfigRouteQueryResult = NonNullable<
 >;
 export type AlacrittyConfigRouteQueryError = ErrorType<unknown>;
 
+/**
+ * @summary `GET /api/terminal/alacritty-config` — the user's parsed Alacritty
+config (font, colors, cursor style, scrollback depth), or Alacritty's
+own documented defaults when there's nothing to read.
+ */
 export function useAlacrittyConfigRoute<
   TData = Awaited<ReturnType<typeof alacrittyConfigRoute>>,
   TError = ErrorType<unknown>,
@@ -36624,6 +36550,11 @@ export function useAlacrittyConfigRoute<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary `GET /api/terminal/alacritty-config` — the user's parsed Alacritty
+config (font, colors, cursor style, scrollback depth), or Alacritty's
+own documented defaults when there's nothing to read.
+ */
 export function useAlacrittyConfigRoute<
   TData = Awaited<ReturnType<typeof alacrittyConfigRoute>>,
   TError = ErrorType<unknown>,
@@ -36643,6 +36574,11 @@ export function useAlacrittyConfigRoute<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary `GET /api/terminal/alacritty-config` — the user's parsed Alacritty
+config (font, colors, cursor style, scrollback depth), or Alacritty's
+own documented defaults when there's nothing to read.
+ */
 export function useAlacrittyConfigRoute<
   TData = Awaited<ReturnType<typeof alacrittyConfigRoute>>,
   TError = ErrorType<unknown>,
@@ -36659,7 +36595,6 @@ export function useAlacrittyConfigRoute<
 config (font, colors, cursor style, scrollback depth), or Alacritty's
 own documented defaults when there's nothing to read.
  */
-
 export function useAlacrittyConfigRoute<
   TData = Awaited<ReturnType<typeof alacrittyConfigRoute>>,
   TError = ErrorType<unknown>,
@@ -36743,6 +36678,10 @@ export type KillTerminalSessionsMutationError = ErrorType<unknown>;
 export type KillTerminalSessionsMutationVariables = { params: KillTerminalSessionsParams };
 
 /**
+ * Shells only: the feature's Neovim PTY is `PtyKind::Neovim` and is left
+ * running, because this route is also the sidebar's "close activity" action on
+ * a feature the user still has open. Neovim teardown belongs to the paths that
+ * actually destroy the worktree (`delete_worktree`, `delete_feature`).
  * @summary Kill every live shell belonging to a feature. Used when archiving or deleting
 a feature so its terminals don't keep running in a worktree that may be about
 to be removed.
@@ -36815,6 +36754,12 @@ export type ListTerminalSessionsQueryResult = NonNullable<
 >;
 export type ListTerminalSessionsQueryError = ErrorType<unknown>;
 
+/**
+ * @summary List the live PTYs for a feature so another device can attach to the same
+shells (and type into them) instead of spawning a fresh terminal. Only live
+shells are returned, since attaching to an exited one would just replay
+scrollback and close.
+ */
 export function useListTerminalSessions<
   TData = Awaited<ReturnType<typeof listTerminalSessions>>,
   TError = ErrorType<unknown>,
@@ -36835,6 +36780,12 @@ export function useListTerminalSessions<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary List the live PTYs for a feature so another device can attach to the same
+shells (and type into them) instead of spawning a fresh terminal. Only live
+shells are returned, since attaching to an exited one would just replay
+scrollback and close.
+ */
 export function useListTerminalSessions<
   TData = Awaited<ReturnType<typeof listTerminalSessions>>,
   TError = ErrorType<unknown>,
@@ -36855,6 +36806,12 @@ export function useListTerminalSessions<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary List the live PTYs for a feature so another device can attach to the same
+shells (and type into them) instead of spawning a fresh terminal. Only live
+shells are returned, since attaching to an exited one would just replay
+scrollback and close.
+ */
 export function useListTerminalSessions<
   TData = Awaited<ReturnType<typeof listTerminalSessions>>,
   TError = ErrorType<unknown>,
@@ -36873,7 +36830,6 @@ shells (and type into them) instead of spawning a fresh terminal. Only live
 shells are returned, since attaching to an exited one would just replay
 scrollback and close.
  */
-
 export function useListTerminalSessions<
   TData = Awaited<ReturnType<typeof listTerminalSessions>>,
   TError = ErrorType<unknown>,
@@ -36969,7 +36925,6 @@ export function useListThemes<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListThemes<
   TData = Awaited<ReturnType<typeof listThemes>>,
   TError = ErrorType<unknown>,
@@ -37137,7 +37092,6 @@ export function useGetManagedThemes<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetManagedThemes<
   TData = Awaited<ReturnType<typeof getManagedThemes>>,
   TError = ErrorType<unknown>,
@@ -37320,7 +37274,6 @@ export function useGetManagedThemeCatalog<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetManagedThemeCatalog<
   TData = Awaited<ReturnType<typeof getManagedThemeCatalog>>,
   TError = ErrorType<unknown>,
@@ -37812,7 +37765,6 @@ export function usePreviewManagedTheme<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function usePreviewManagedTheme<
   TData = Awaited<ReturnType<typeof previewManagedTheme>>,
   TError = ErrorType<unknown>,
@@ -38219,7 +38171,6 @@ export function useGetUsageStats<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetUsageStats<
   TData = Awaited<ReturnType<typeof getUsageStats>>,
   TError = ErrorType<unknown>,
@@ -38295,6 +38246,8 @@ export type DismissUsageRecordingIssueMutationResult = NonNullable<
 export type DismissUsageRecordingIssueMutationError = ErrorType<unknown>;
 
 /**
+ * Acknowledge the current service run's recording failures. A later failure
+ * raises the warning again.
  * @summary Retire the recording warning the stats read reports.
  */
 export const useDismissUsageRecordingIssue = <TError = ErrorType<unknown>, TContext = unknown>(
@@ -38396,7 +38349,6 @@ export function useListVirtualSkills<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListVirtualSkills<
   TData = Awaited<ReturnType<typeof listVirtualSkills>>,
   TError = ErrorType<unknown>,
@@ -38495,7 +38447,6 @@ export function useGetAutoNamePrompt<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetAutoNamePrompt<
   TData = Awaited<ReturnType<typeof getAutoNamePrompt>>,
   TError = ErrorType<unknown>,
@@ -38603,7 +38554,6 @@ export function useGetWorkspaceModelSettings<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetWorkspaceModelSettings<
   TData = Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
   TError = ErrorType<unknown>,
@@ -38789,7 +38739,6 @@ export function useGetWorkspaceProviderSettings<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetWorkspaceProviderSettings<
   TData = Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
   TError = ErrorType<unknown>,
@@ -38971,7 +38920,6 @@ export function useListWorkspaceSettings<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useListWorkspaceSettings<
   TData = Awaited<ReturnType<typeof listWorkspaceSettings>>,
   TError = ErrorType<unknown>,
@@ -39146,7 +39094,6 @@ export function useGetSettingsFile<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetSettingsFile<
   TData = Awaited<ReturnType<typeof getSettingsFile>>,
   TError = ErrorType<unknown>,
@@ -39338,7 +39285,6 @@ export function useGetWorkspaceSetting<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
 export function useGetWorkspaceSetting<
   TData = Awaited<ReturnType<typeof getWorkspaceSetting>>,
   TError = ErrorType<unknown>,
