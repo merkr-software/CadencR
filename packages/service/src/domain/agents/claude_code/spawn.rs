@@ -273,7 +273,7 @@ mod tests {
             ..RuntimeSpawnConfig::default()
         };
 
-        let args = spawn_options(config, &cli_models).0.to_cli_args();
+        let args = spawn_options(config, &cli_models).options.to_cli_args();
 
         assert_eq!(
             arg_after(&args, "--model").as_deref(),
