@@ -263,4 +263,35 @@ describe("parseUiSpec", () => {
     expect(Object.keys(parsed.spec.elements).length).toBeLessThanOrEqual(300);
     expect(parsed.issues.some((issue) => issue.includes("first 300"))).toBe(true);
   });
+
+  it("rejects cyclic copy and move patches without hanging", () => {
+    const source = [
+      '{"op":"add","path":"/root","value":"main"}',
+      '{"op":"add","path":"/elements/main","value":{"type":"Text","props":{"text":"hi"}}}',
+      '{"op":"add","path":"/state/a","value":{}}',
+      '{"op":"copy","from":"/state/a","path":"/state/a/x"}',
+      '{"op":"copy","from":"/state/a","path":"/state/a/y"}',
+      '{"op":"move","from":"/state/a","path":"/state/a/z"}',
+    ].join("\n");
+    const parsed = ok(parseUiSpec(source, false));
+    expect(parsed.spec.state).toEqual({ a: {} });
+    expect(parsed.issues.filter((issue) => issue.includes("descendant"))).toHaveLength(3);
+  });
+
+  it("bounds exponential copy-chain amplification in patch streams", () => {
+    const lines = [
+      '{"op":"add","path":"/root","value":"main"}',
+      '{"op":"add","path":"/elements/main","value":{"type":"Text","props":{"text":"hi"}}}',
+      '{"op":"add","path":"/state/a0","value":["x","y"]}',
+    ];
+    for (let i = 0; i < 25; i++) {
+      lines.push(`{"op":"add","path":"/state/a${i + 1}","value":[]}`);
+      lines.push(`{"op":"copy","from":"/state/a${i}","path":"/state/a${i + 1}/0"}`);
+      lines.push(`{"op":"copy","from":"/state/a${i}","path":"/state/a${i + 1}/1"}`);
+    }
+    const start = performance.now();
+    const parsed = ok(parseUiSpec(lines.join("\n"), false));
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(parsed.spec.root).toBe("main");
+  });
 });
