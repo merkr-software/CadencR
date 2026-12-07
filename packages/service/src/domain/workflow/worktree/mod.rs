@@ -149,6 +149,22 @@ pub async fn create_project_branch(
     Ok(branch)
 }
 
+/// The branch and worktree path a `New` worktree will be provisioned with,
+/// chosen now: the branch name is persisted exactly as provisioning would
+/// persist it, so the first prompt creates this worktree on this branch.
+pub async fn reserve_new_worktree(
+    read_pool: &SqlitePool,
+    write_pool: &SqlitePool,
+    feature_id: i64,
+    project_id: i64,
+) -> Result<(String, String), String> {
+    let (_, project_name) = lookup_project(read_pool, project_id).await?;
+    let branch =
+        new_branch::ensure_new_branch_name(read_pool, write_pool, feature_id, project_id).await?;
+    let path = compute_worktree_path(&project_name, &branch).await?;
+    Ok((branch, path))
+}
+
 /// `worktree_mode == "skip"` path: return the project dir as the worktree.
 async fn ensure_skip(
     read_pool: &SqlitePool,

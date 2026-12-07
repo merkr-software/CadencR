@@ -5,10 +5,12 @@ use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::generated_message::dispatch_generated_prompt;
 use super::scope::resolve_session_scope;
 use super::spawn_follow::{SpawnFollowOptions, SpawnFollowResponse};
+use super::spawn_permissions::resolve_spawn_permissions;
 use super::spawn_persist::{insert_initial_message, insert_spawn_link, insert_spawned_session};
+use super::spawn_placement::{reserve_placement, SpawnPlacement};
 use super::spawn_resolve::{
-    branch_worktree_settings, codex_permission_mode_for_spawn, preflight_spawn_worktree,
-    resolve_spawn_runtime, resolve_target_project, SpawnBranch, TargetProject,
+    branch_worktree_settings, preflight_spawn_worktree, resolve_spawn_runtime,
+    resolve_target_project, SpawnBranch, TargetProject,
 };
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
@@ -54,6 +56,9 @@ pub(super) struct SpawnSessionResponse {
     project: TargetProject,
     #[serde(rename = "crossProject")]
     cross_project: bool,
+    /// The branch and worktree the session works in, when it has its own.
+    #[serde(flatten)]
+    placement: SpawnPlacement,
     #[serde(rename = "dispatchError", skip_serializing_if = "Option::is_none")]
     pub(super) dispatch_error: Option<String>,
     follow: SpawnFollowResponse,
@@ -138,7 +143,7 @@ async fn spawn_into_target(
         preflight_spawn_worktree(target_project, &worktree_mode)?;
     }
     let runtime = resolve_spawn_runtime(state, source, target_project, body).await?;
-    let codex_permission_mode = codex_permission_mode_for_spawn(state, &runtime, body).await?;
+    let permissions = resolve_spawn_permissions(state, source, &runtime, body).await?;
     if launches {
         if let Some(adapter) = crate::domain::agents::runtime_adapter(&runtime.effective_provider) {
             adapter
@@ -151,9 +156,18 @@ async fn spawn_into_target(
         target_project.id,
         super::trimmed_optional(body.title.as_deref()),
         Some("ws-session".to_string()),
-        Some(worktree_mode),
-        reuse_branch,
+        Some(worktree_mode.clone()),
+        reuse_branch.clone(),
         base_branch,
+    )
+    .await?;
+    let placement = reserve_placement(
+        state,
+        target_project,
+        created.id,
+        &worktree_mode,
+        reuse_branch,
+        launches,
     )
     .await?;
     // Archived before anything announces the feature, so no sidebar ever
@@ -162,14 +176,7 @@ async fn spawn_into_target(
         update_status(&state.write_pool, created.id, FeatureStatus::Archived).await?;
     }
 
-    let session_id = insert_spawned_session(
-        state,
-        created.id,
-        body,
-        &runtime,
-        codex_permission_mode.as_deref(),
-    )
-    .await?;
+    let session_id = insert_spawned_session(state, created.id, &runtime, &permissions).await?;
     let initial_message = persist_and_announce_spawn(
         state,
         source,
@@ -209,6 +216,7 @@ async fn spawn_into_target(
         message_id: initial_message.as_ref().map(|message| message.id),
         project: target_project.clone(),
         cross_project: target_project.id != source.project_id,
+        placement,
         dispatch_error: dispatch_error.clone(),
         follow: SpawnFollowResponse::from_request(body),
     };
