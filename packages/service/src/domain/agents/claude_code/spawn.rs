@@ -21,8 +21,9 @@ use crate::domain::agents::response_style::response_style_instruction;
 
 /// Built-in Claude Code tools a session does not offer the model
 /// (`--disallowedTools`); each one's definition rides in every request.
-/// Empty: sessions keep every built-in tool.
-const EXCLUDED_BUILT_IN_TOOLS: &[&str] = &[];
+/// Cadencr has its own review, agent listing and orchestration surfaces, so
+/// these three only cost tokens (about 3.6K per request together).
+const EXCLUDED_BUILT_IN_TOOLS: &[&str] = &["ReportFindings", "ListAgents", "Workflow"];
 
 impl ClaudeCodeAdapter {
     /// Start the CLI with `first_prompt`, or idle until its first input when
@@ -323,6 +324,7 @@ mod tests {
         for flag in ["--strict-mcp-config", "--no-session-persistence"] {
             assert!(args.iter().any(|arg| arg == flag), "{flag}");
         }
+        assert!(!args.iter().any(|arg| arg == "--disallowedTools"));
         let env = options.env.expect("naming env");
         for (key, value) in [
             ("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1"),
@@ -342,14 +344,15 @@ mod tests {
             arg_after(&args, "--permission-mode").as_deref(),
             Some("plan")
         );
-        for flag in [
-            "--tools",
-            "--disallowedTools",
-            "--strict-mcp-config",
-            "--no-session-persistence",
-        ] {
+        for flag in ["--tools", "--strict-mcp-config", "--no-session-persistence"] {
             assert!(!args.iter().any(|arg| arg == flag), "{flag}");
         }
+        let excluded = args
+            .windows(2)
+            .filter(|pair| pair[0] == "--disallowedTools")
+            .map(|pair| pair[1].as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(excluded, super::EXCLUDED_BUILT_IN_TOOLS);
         let env = options.env.unwrap_or_default();
         for key in ["CLAUDE_CODE_DISABLE_CLAUDE_MDS", "MAX_THINKING_TOKENS"] {
             assert!(!env.contains_key(key), "{key}");

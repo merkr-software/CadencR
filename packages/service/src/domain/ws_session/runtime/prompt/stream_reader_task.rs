@@ -277,7 +277,7 @@ impl StreamReaderTask {
             .get_senders(self.feature_id)
             .await
             .is_empty();
-        if self.retire_if_unneeded(state, clock, unobserved).await {
+        if self.retire_if_unobserved(state, unobserved).await {
             return ReaderAction::Break;
         }
         if !should_reconcile_provider(state) {
