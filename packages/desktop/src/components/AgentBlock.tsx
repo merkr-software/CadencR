@@ -20,7 +20,7 @@ import { AgentMessageSender } from "@/components/AgentMessageSender";
 import {
   interruptedToolResultText,
   isAgentSentMessage,
-  isRestartContinuationMessage,
+  continuationCause,
 } from "@/lib/agent-message-origin";
 import { toolResultOf } from "@/lib/tool-results";
 import { renderGeneratedSessionMessage } from "@/components/session-generated-message";
@@ -364,8 +364,8 @@ function UserMessageContent({
   /** Off for a truncated preview: Retry would resend it without its images. */
   actions: boolean;
 }): ReactNode {
-  if (isRestartContinuationMessage(block))
-    return <RestartResumedDivider sentAt={block.createdAt} />;
+  const continuation = continuationCause(block);
+  if (continuation) return <RestartResumedDivider cause={continuation} sentAt={block.createdAt} />;
   const generated = renderGeneratedSessionMessage(block.content, block.origin, sessionReply);
   if (generated) return generated;
   return (

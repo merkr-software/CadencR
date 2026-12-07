@@ -1954,7 +1954,9 @@
           "resume": "Resumen",
           "resumedAfterRestart": "Reanudado tras el reinicio",
           "user": "Lo has detenido",
-          "quitBackground": "Tareas en segundo plano interrumpidas al salir de Cadencr"
+          "quitBackground": "Tareas en segundo plano interrumpidas al salir de Cadencr",
+          "resumedAfterAgentExit": "Agente reiniciado tras detenerse inesperadamente",
+          "resumedAfterProviderError": "Reanudado tras no poder contactar con el proveedor"
         },
         "unreadable": "Una actualización fluida del agente no era legible y no se podía mostrar. La transcripción anterior puede ser incompleta.",
         "useAgentSessionModelAndProfile": {
@@ -2088,7 +2090,8 @@
         "toolInterruption": {
           "restart": "Interrumpido: Cadencr se reinició antes de que terminara la operación.",
           "quit": "Detenido: Cadencr se cerró antes de que terminara la operación.",
-          "user": "El usuario detuvo la operación."
+          "user": "El usuario detuvo la operación.",
+          "agentExit": "Interrumpido: el proceso del agente terminó antes de que esto acabara."
         },
         "messageActionsMenu": {
           "messageActions": "Acciones del mensaje"

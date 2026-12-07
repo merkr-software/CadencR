@@ -1902,7 +1902,9 @@
           "resume": "Fortsetzen",
           "resumedAfterRestart": "Nach dem Neustart wieder aufgenommen",
           "user": "Angehalten von dir",
-          "quitBackground": "Hintergrundaufgaben beim Beenden von Cadencr gestoppt"
+          "quitBackground": "Hintergrundaufgaben beim Beenden von Cadencr gestoppt",
+          "resumedAfterAgentExit": "Agent nach unerwartetem Stopp neu gestartet",
+          "resumedAfterProviderError": "Fortgesetzt, nachdem der Anbieter nicht erreichbar war"
         },
         "unreadable": "Ein gestreamtes Update des Agenten war unlesbar und konnte nicht angezeigt werden. Das obige Transkript kann unvollständig sein.",
         "useAgentSessionModelAndProfile": {
@@ -2034,7 +2036,8 @@
         "toolInterruption": {
           "restart": "Unterbrochen: Cadencr wurde neu gestartet, bevor der Vorgang abgeschlossen war.",
           "quit": "Gestoppt: Cadencr wurde beendet, bevor der Vorgang abgeschlossen war.",
-          "user": "Vom Benutzer gestoppt."
+          "user": "Vom Benutzer gestoppt.",
+          "agentExit": "Unterbrochen: Der Agent-Prozess wurde vorher beendet."
         },
         "messageActionsMenu": {
           "messageActions": "Nachrichtenaktionen"

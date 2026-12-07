@@ -1850,7 +1850,9 @@
           "resume": "再開",
           "resumedAfterRestart": "再起動後に再開",
           "user": "あなたによって停止される",
-          "quitBackground": "Cadencr の終了時にバックグラウンドタスクが停止しました"
+          "quitBackground": "Cadencr の終了時にバックグラウンドタスクが停止しました",
+          "resumedAfterAgentExit": "予期せず停止したエージェントを再起動しました",
+          "resumedAfterProviderError": "プロバイダーに接続できなかったため再開しました"
         },
         "unreadable": "エージェントから受信した更新を読み取れず、表示できませんでした。上に表示された会話記録の一部が欠けている可能性があります。",
         "useAgentSessionModelAndProfile": {
@@ -1980,7 +1982,8 @@
         "toolInterruption": {
           "restart": "中断：処理が完了する前に Cadencr が再起動しました。",
           "quit": "停止：処理が完了する前に Cadencr が終了しました。",
-          "user": "ユーザーが停止しました。"
+          "user": "ユーザーが停止しました。",
+          "agentExit": "中断: 完了前にエージェントのプロセスが終了しました。"
         },
         "messageActionsMenu": {
           "messageActions": "メッセージのアクション"
