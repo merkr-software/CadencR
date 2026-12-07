@@ -33,6 +33,9 @@ pub(super) async fn serve(
     // ECONNREFUSED instead of a connection that stalls behind startup work.
     let listener = bind_listener(addr).await?;
     info!("Cadencr service listening on {addr}");
+    // The desktop probes `/api/health` as soon as it reads this line instead of
+    // at its next poll: the kernel queues the connection until `serve` accepts.
+    crate::shared::startup_progress::emit_phase("listening", "");
     // Disable Nagle's algorithm on every accepted connection. Nagle is
     // the default on `tokio::net::TcpStream` and silently coalesces
     // small frames for ~200 ms, which destroys real-time WS streaming.
