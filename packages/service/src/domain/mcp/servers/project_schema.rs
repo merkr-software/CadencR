@@ -110,7 +110,13 @@ fn tool_schema(name: &str) -> Value {
             },
             "required": ["target_session_id"]
         }),
-        "project_list_agent_providers" => json!({ "type": "object", "properties": {} }),
+        "project_list_agent_providers" => json!({
+            "type": "object",
+            "properties": {
+                "provider": { "type": "string" },
+                "query": { "type": "string" }
+            }
+        }),
         "project_spawn_session" => spawn_session_schema(),
         "project_send_session_message" => super::send_message_schema::schema(
             "Current-project session id receiving the follow-up message.",
@@ -154,7 +160,6 @@ fn paginated_session_schema(include_query: bool) -> Value {
 fn spawn_session_schema() -> Value {
     json!({
         "type": "object",
-        "description": tool_description("project_spawn_session"),
         "properties": {
             "title": { "type": "string" }, "initial_message": { "type": "string" },
             "project_id": { "type": "number" }, "project_path": { "type": "string" },
@@ -252,8 +257,11 @@ mod tests {
         // back to the caller's own project when no selector is present.
         assert!(schema.get("anyOf").is_none());
         assert_eq!(schema["required"][0], "title");
-        assert!(schema["description"]
-            .as_str()
+        // The tool description says it once; the schema does not repeat it.
+        assert!(schema.get("description").is_none());
+        assert!(tool
+            .description
+            .as_deref()
             .unwrap()
             .contains("project_id or project_path"));
         assert!(schema["properties"]["project_id"]["description"]

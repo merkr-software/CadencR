@@ -15,6 +15,7 @@ pub(super) fn claude_metadata() -> ProviderRegistrationMetadata {
         model_guidance: Some(Cow::Borrowed(
             "Use catalog aliases such as opus, opus[1m], sonnet, haiku, or default.",
         )),
+        light_model: Some(Cow::Borrowed("haiku")),
         ..with_native_updates(
             discovery(
                 "claude",

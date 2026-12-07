@@ -9,8 +9,11 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
-use super::providers::{canonical_provider_or_error, provider_model_catalog_entry};
-use super::runtime::{model_setting_key, runtime_setting_key};
+use super::providers::{
+    canonical_provider_or_error, provider_catalog_entry_live_for_settings,
+    provider_model_catalog_entry, provider_registry, runtime_adapter,
+};
+use super::runtime::{model_setting_key, runtime_setting_key, ProviderCatalogEntry};
 use crate::domain::settings::{self, SettingOrigin};
 
 mod error;
@@ -199,6 +202,9 @@ async fn resolve_model(
         );
     }
 
+    if let Some(model_id) = light_default(read_pool, cwd, agent_type, provider_id, profile).await? {
+        return Ok((model_id, SelectionOrigin::ProviderDefault));
+    }
     provider_model_catalog_entry(read_pool, cwd, provider_id, None, profile)
         .await?
         .map(|model| (model.id, SelectionOrigin::ProviderDefault))
@@ -207,13 +213,52 @@ async fn resolve_model(
         })
 }
 
+/// Naming a session takes a few words, not the provider's strongest model:
+/// unless the user picked one, it runs on the provider's light model when the
+/// live catalog of that profile lists it (a gateway profile may not serve it).
+async fn light_default(
+    read_pool: &SqlitePool,
+    cwd: Option<&Path>,
+    agent_type: &str,
+    provider_id: &str,
+    profile: Option<&str>,
+) -> Result<Option<String>, SelectionError> {
+    if agent_type != "auto_name" {
+        return Ok(None);
+    }
+    let light_model = provider_registry()
+        .iter()
+        .find(|provider| provider.id() == provider_id)
+        .and_then(|provider| provider.metadata().light_model().map(str::to_string));
+    let (Some(light_model), Some(adapter)) = (light_model, runtime_adapter(provider_id)) else {
+        return Ok(None);
+    };
+    let catalog =
+        provider_catalog_entry_live_for_settings(read_pool, cwd, profile, adapter.as_adapter())
+            .await
+            .map_err(|error| error.into_profile_error())?;
+    Ok(listed(light_model, &catalog))
+}
+
+/// `model` when `catalog` lists it.
+fn listed(model: String, catalog: &ProviderCatalogEntry) -> Option<String> {
+    catalog
+        .models
+        .iter()
+        .any(|entry| entry.id == model)
+        .then_some(model)
+}
+
 #[cfg(test)]
 mod tests {
     use sqlx::SqlitePool;
 
     use crate::domain::agents::runtime::DEFAULT_PROVIDER;
 
-    use super::{resolve_provider, resolve_selection, SelectionOrigin};
+    use super::{
+        listed, provider_model_catalog_entry, resolve_model, resolve_provider, resolve_selection,
+        SelectionOrigin,
+    };
 
     /// Pool with a feature-level SQLite surface (features + feature_settings)
     /// and a projects table for project-file name resolution.
@@ -365,6 +410,59 @@ mod tests {
         assert_eq!(selection.provider_id, "claude_code");
         assert_ne!(selection.model_id, "lmstudio/qwen-3.6:35b-a3b");
         assert_eq!(selection.model_origin, SelectionOrigin::ProviderDefault);
+    }
+
+    /// Naming takes the light model only from a catalog that lists it.
+    #[test]
+    fn the_light_model_counts_only_when_the_catalog_lists_it() {
+        let mut catalog = crate::domain::agents::runtime::ProviderCatalogEntry::unavailable(
+            "claude_code",
+            "Claude",
+            "probe failed",
+        );
+        assert_eq!(listed("haiku".to_string(), &catalog), None);
+
+        catalog.models = vec![
+            crate::domain::agents::runtime::ModelCatalogEntry::alias("opus", "Opus"),
+            crate::domain::agents::runtime::ModelCatalogEntry::alias("haiku", "Haiku"),
+        ];
+        assert_eq!(
+            listed("haiku".to_string(), &catalog).as_deref(),
+            Some("haiku")
+        );
+    }
+
+    /// A naming model the user picked wins over the light model, and a
+    /// session keeps the provider default.
+    #[tokio::test]
+    async fn a_picked_naming_model_wins_over_the_light_model() {
+        let pool = pool_with_feature(None, None).await;
+        sqlx::query(
+            "INSERT INTO feature_settings (feature_id, key, value) VALUES (7, ?, 'sonnet')",
+        )
+        .bind(crate::domain::agents::runtime::model_setting_key(
+            "auto_name",
+        ))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let naming = resolve_model(&pool, None, "auto_name", "claude_code", Some(7), None)
+            .await
+            .unwrap();
+        let session = resolve_model(&pool, None, "session", "claude_code", None, None)
+            .await
+            .unwrap();
+
+        assert_eq!(naming, ("sonnet".to_string(), SelectionOrigin::Feature));
+        let provider_default = provider_model_catalog_entry(&pool, None, "claude_code", None, None)
+            .await
+            .unwrap()
+            .expect("Claude default model");
+        assert_eq!(
+            session,
+            (provider_default.id, SelectionOrigin::ProviderDefault)
+        );
     }
 
     #[tokio::test]

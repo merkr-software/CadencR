@@ -72,7 +72,7 @@ pub async fn run_project_tool(
         "project_link_sessions" => project_control::link_sessions(&args, &ctx).await,
         "project_get_worktree_status" => project_worktree::get_worktree_status(&ctx, &args).await,
         "project_compare_sessions" => project_compare::compare_sessions(&ctx, &args).await,
-        "project_list_agent_providers" => project_control::list_agent_providers(&ctx).await,
+        "project_list_agent_providers" => project_control::list_agent_providers(&args, &ctx).await,
         "project_send_session_message" => project_control::send_session_message(&args, &ctx).await,
         "project_spawn_session" => project_control::spawn_session(&args, &ctx).await,
         "project_create_schedule" => project_control::create_schedule(&args, &ctx).await,

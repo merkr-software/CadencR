@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -31,6 +31,12 @@ pub struct Options {
     pub resume: Option<String>,
     /// Tool names that are auto-approved without prompting.
     pub allowed_tools: Option<Vec<String>>,
+    /// Tool names removed from what the CLI offers the model
+    /// (`--disallowedTools`).
+    pub disallowed_tools: Option<Vec<String>>,
+    /// Built-in tools the CLI offers the model (`--tools`); an empty list
+    /// offers none. `None` keeps the CLI's default set.
+    pub tools: Option<Vec<String>>,
     /// Allow entering `bypassPermissions` later without starting in that
     /// mode. This maps to Claude Code's
     /// `--allow-dangerously-skip-permissions` capability flag.
@@ -38,6 +44,14 @@ pub struct Options {
     pub allow_dangerously_skip_permissions: bool,
     /// MCP server configurations, keyed by server name.
     pub mcp_servers: Option<HashMap<String, McpServerConfig>>,
+    /// Use only `mcp_servers`, ignoring the user, project and plugin MCP
+    /// configurations (`--strict-mcp-config`).
+    #[builder(default)]
+    pub strict_mcp_config: bool,
+    /// Keep the conversation off disk, so it can't be resumed
+    /// (`--no-session-persistence`).
+    #[builder(default)]
+    pub no_session_persistence: bool,
     /// Claude Code's user file (`.claude.json`), whose user and per-project
     /// MCP servers are listed as configured before the CLI reports them. The
     /// caller resolves it for the environment the CLI runs with; `None` lists
@@ -185,6 +199,22 @@ impl Options {
             }
         }
 
+        if let Some(tools) = &self.disallowed_tools {
+            for tool in tools {
+                args.push("--disallowedTools".to_string());
+                args.push(tool.clone());
+            }
+        }
+
+        if let Some(tools) = &self.tools {
+            args.push("--tools".to_string());
+            args.push(tools.join(","));
+        }
+
+        if self.no_session_persistence {
+            args.push("--no-session-persistence".to_string());
+        }
+
         if self.allow_dangerously_skip_permissions {
             args.push("--allow-dangerously-skip-permissions".to_string());
         }
@@ -194,9 +224,12 @@ impl Options {
             args.push(lang.clone());
         }
 
-        // MCP servers are serialised as JSON and passed via --mcp-config.
+        // MCP servers are serialised as JSON and passed via --mcp-config, by
+        // name: the same servers always give the same flag, whatever the
+        // map's iteration order.
         if let Some(servers) = &self.mcp_servers {
             if !servers.is_empty() {
+                let servers: BTreeMap<_, _> = servers.iter().collect();
                 let wrapper = serde_json::json!({ "mcpServers": servers });
                 match serde_json::to_string(&wrapper) {
                     Ok(json) => {
@@ -209,6 +242,9 @@ impl Options {
                 }
             }
         }
+        if self.strict_mcp_config {
+            args.push("--strict-mcp-config".to_string());
+        }
 
         args
     }
@@ -216,7 +252,7 @@ impl Options {
 
 #[cfg(test)]
 mod tests {
-    use super::Options;
+    use super::{HashMap, McpServerConfig, Options};
 
     #[test]
     fn to_cli_args_includes_append_system_prompt_without_system_prompt() {
@@ -235,5 +271,91 @@ mod tests {
     fn to_cli_args_omits_append_system_prompt_when_unset() {
         let args = Options::default().to_cli_args();
         assert!(!args.iter().any(|arg| arg == "--append-system-prompt"));
+    }
+
+    #[test]
+    fn default_args_keep_the_cli_tool_mcp_and_session_defaults() {
+        let args = Options::default().to_cli_args();
+        for flag in [
+            "--tools",
+            "--disallowedTools",
+            "--strict-mcp-config",
+            "--no-session-persistence",
+        ] {
+            assert!(!args.iter().any(|arg| arg == flag), "{flag}");
+        }
+    }
+
+    #[test]
+    fn each_disallowed_tool_gets_its_own_flag() {
+        let args = Options::builder()
+            .disallowed_tools(vec!["Workflow".to_string(), "ListAgents".to_string()])
+            .build()
+            .to_cli_args();
+
+        let flags = args
+            .windows(2)
+            .filter(|pair| pair[0] == "--disallowedTools")
+            .map(|pair| pair[1].as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(flags, ["Workflow", "ListAgents"]);
+    }
+
+    #[test]
+    fn an_empty_tool_list_offers_no_built_in_tool() {
+        let args = Options::builder()
+            .tools(Vec::new())
+            .strict_mcp_config(true)
+            .no_session_persistence(true)
+            .build()
+            .to_cli_args();
+
+        assert!(args.windows(2).any(|pair| pair == ["--tools", ""]));
+        assert!(args.iter().any(|arg| arg == "--strict-mcp-config"));
+        assert!(args.iter().any(|arg| arg == "--no-session-persistence"));
+        let named = Options::builder()
+            .tools(vec!["Read".to_string(), "Grep".to_string()])
+            .build()
+            .to_cli_args();
+        assert!(named
+            .windows(2)
+            .any(|pair| pair == ["--tools", "Read,Grep"]));
+    }
+
+    #[test]
+    fn mcp_config_lists_servers_by_name_whatever_the_map_order() {
+        let server = |name: &str| {
+            (
+                name.to_string(),
+                McpServerConfig::Stdio {
+                    command: format!("/bin/{name}"),
+                    args: None,
+                    env: None,
+                },
+            )
+        };
+        let names = ["cadencr-workspace", "cadencr-browser", "cadencr-project"];
+        let flags: std::collections::BTreeSet<String> = (0..names.len())
+            .map(|start| {
+                let mut servers = HashMap::new();
+                for offset in 0..names.len() {
+                    let (name, config) = server(names[(start + offset) % names.len()]);
+                    servers.insert(name, config);
+                }
+                let args = Options::builder()
+                    .mcp_servers(servers)
+                    .build()
+                    .to_cli_args();
+                let at = args.iter().position(|arg| arg == "--mcp-config").unwrap();
+                args[at + 1].clone()
+            })
+            .collect();
+
+        assert_eq!(flags.len(), 1);
+        let flag = flags.into_iter().next().unwrap();
+        let browser = flag.find("cadencr-browser").unwrap();
+        let project = flag.find("cadencr-project").unwrap();
+        let workspace = flag.find("cadencr-workspace").unwrap();
+        assert!(browser < project && project < workspace, "{flag}");
     }
 }

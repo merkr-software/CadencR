@@ -7,13 +7,20 @@ use tracing::warn;
 use crate::mcp::McpServerConfig;
 use crate::types::McpServerStatus;
 
+/// The servers a CLI started with these settings loads: the `explicit` ones
+/// (`--mcp-config`), then, unless `strict` (`--strict-mcp-config`), the
+/// project's `.mcp.json` and the user file's.
 pub fn configured_mcp_servers(
     cwd: &Path,
     explicit: Option<&HashMap<String, McpServerConfig>>,
     user_config_file: Option<&Path>,
+    strict: bool,
 ) -> Vec<McpServerStatus> {
     let mut servers = Vec::new();
     push_explicit_servers(&mut servers, explicit);
+    if strict {
+        return servers;
+    }
     push_project_servers(&mut servers, cwd);
     if let Some(user_config_file) = user_config_file {
         push_claude_json_servers(&mut servers, cwd, user_config_file);
@@ -118,7 +125,7 @@ mod tests {
             },
         );
 
-        let servers = configured_mcp_servers(dir.path(), Some(&explicit), None);
+        let servers = configured_mcp_servers(dir.path(), Some(&explicit), None, false);
 
         let server = servers
             .iter()
@@ -136,7 +143,7 @@ mod tests {
         )
         .unwrap();
 
-        let servers = configured_mcp_servers(dir.path(), None, None);
+        let servers = configured_mcp_servers(dir.path(), None, None, false);
 
         let server = servers
             .iter()
@@ -161,9 +168,26 @@ mod tests {
         )
         .unwrap();
 
-        let servers = configured_mcp_servers(dir.path(), None, Some(&user_file));
+        let servers = configured_mcp_servers(dir.path(), None, Some(&user_file), false);
 
         let names: Vec<_> = servers.iter().map(|server| server.name.as_str()).collect();
         assert_eq!(names, ["user-server", "project-server"]);
+
+        std::fs::write(
+            dir.path().join(".mcp.json"),
+            r#"{"mcpServers":{"chrome-devtools":{"command":"npx"}}}"#,
+        )
+        .unwrap();
+        let explicit = HashMap::from([(
+            "cadencr-project".to_string(),
+            McpServerConfig::Stdio {
+                command: "cadencr".to_string(),
+                args: None,
+                env: None,
+            },
+        )]);
+        let strict = configured_mcp_servers(dir.path(), Some(&explicit), Some(&user_file), true);
+        let names: Vec<_> = strict.iter().map(|server| server.name.as_str()).collect();
+        assert_eq!(names, ["cadencr-project"], "strict lists only --mcp-config");
     }
 }
