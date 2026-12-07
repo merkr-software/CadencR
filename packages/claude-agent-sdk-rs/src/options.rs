@@ -31,6 +31,9 @@ pub struct Options {
     pub resume: Option<String>,
     /// Tool names that are auto-approved without prompting.
     pub allowed_tools: Option<Vec<String>>,
+    /// Tool names removed from what the CLI offers the model
+    /// (`--disallowedTools`).
+    pub disallowed_tools: Option<Vec<String>>,
     /// Built-in tools the CLI offers the model (`--tools`); an empty list
     /// offers none. `None` keeps the CLI's default set.
     pub tools: Option<Vec<String>>,
@@ -196,6 +199,13 @@ impl Options {
             }
         }
 
+        if let Some(tools) = &self.disallowed_tools {
+            for tool in tools {
+                args.push("--disallowedTools".to_string());
+                args.push(tool.clone());
+            }
+        }
+
         if let Some(tools) = &self.tools {
             args.push("--tools".to_string());
             args.push(tools.join(","));
@@ -263,9 +273,29 @@ mod tests {
     #[test]
     fn default_args_keep_the_cli_tool_mcp_and_session_defaults() {
         let args = Options::default().to_cli_args();
-        for flag in ["--tools", "--strict-mcp-config", "--no-session-persistence"] {
+        for flag in [
+            "--tools",
+            "--disallowedTools",
+            "--strict-mcp-config",
+            "--no-session-persistence",
+        ] {
             assert!(!args.iter().any(|arg| arg == flag), "{flag}");
         }
+    }
+
+    #[test]
+    fn each_disallowed_tool_gets_its_own_flag() {
+        let args = Options::builder()
+            .disallowed_tools(vec!["Workflow".to_string(), "ListAgents".to_string()])
+            .build()
+            .to_cli_args();
+
+        let flags = args
+            .windows(2)
+            .filter(|pair| pair[0] == "--disallowedTools")
+            .map(|pair| pair[1].as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(flags, ["Workflow", "ListAgents"]);
     }
 
     #[test]

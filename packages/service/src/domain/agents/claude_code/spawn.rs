@@ -18,6 +18,11 @@ use crate::domain::agents::adapter::{
 };
 use crate::domain::agents::response_style::response_style_instruction;
 
+/// Built-in Claude Code tools a session does not offer the model
+/// (`--disallowedTools`); each one's definition rides in every request.
+/// Empty: sessions keep every built-in tool.
+const EXCLUDED_BUILT_IN_TOOLS: &[&str] = &[];
+
 impl ClaudeCodeAdapter {
     pub(super) async fn spawn_session(
         &self,
@@ -129,12 +134,23 @@ fn spawn_options(
         .maybe_user_config_file(super::config_dir::user_file_for_env(env.as_ref()))
         .maybe_env(env)
         .maybe_tools(naming.then(Vec::new))
+        .maybe_disallowed_tools(excluded_tools(EXCLUDED_BUILT_IN_TOOLS, naming))
         .strict_mcp_config(naming)
         .no_session_persistence(naming)
         .own_process_group(true)
         .maybe_child_session(child_session)
         .build();
     (options, config_dir, automatic_mcp)
+}
+
+/// The `--disallowedTools` list of a spawn: none for a naming run, which
+/// already offers no built-in tool, nor when nothing is excluded.
+fn excluded_tools(excluded: &[&str], naming: bool) -> Option<Vec<String>> {
+    let tools = excluded
+        .iter()
+        .map(|tool| (*tool).to_string())
+        .collect::<Vec<_>>();
+    (!naming && !tools.is_empty()).then_some(tools)
 }
 
 /// A naming run reads one message and answers with a few words, so it skips
@@ -157,7 +173,7 @@ fn naming_env(env: Option<HashMap<String, String>>) -> HashMap<String, String> {
 mod tests {
     use serde_json::json;
 
-    use super::spawn_options;
+    use super::{excluded_tools, spawn_options};
     use crate::domain::agents::adapter::{
         RuntimePermissionMode, RuntimePurpose, RuntimeSpawnConfig,
     };
@@ -268,10 +284,29 @@ mod tests {
             arg_after(&args, "--permission-mode").as_deref(),
             Some("plan")
         );
-        for flag in ["--tools", "--strict-mcp-config", "--no-session-persistence"] {
+        for flag in [
+            "--tools",
+            "--disallowedTools",
+            "--strict-mcp-config",
+            "--no-session-persistence",
+        ] {
             assert!(!args.iter().any(|arg| arg == flag), "{flag}");
         }
         assert_eq!(options.env, None);
+    }
+
+    /// Filling `EXCLUDED_BUILT_IN_TOOLS` removes those tools from sessions;
+    /// a naming run, offered no built-in tool, needs no exclusion.
+    #[test]
+    fn excluded_built_in_tools_reach_sessions_only() {
+        let excluded = ["ReportFindings", "Workflow"];
+
+        assert_eq!(
+            excluded_tools(&excluded, false),
+            Some(vec!["ReportFindings".to_string(), "Workflow".to_string()])
+        );
+        assert_eq!(excluded_tools(&excluded, true), None);
+        assert_eq!(excluded_tools(&[], false), None);
     }
 
     #[test]
