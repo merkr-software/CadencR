@@ -58,6 +58,8 @@ import type { AgentBlockData } from "@/types/agent-block";
 interface AgentBlockProps {
   block: AgentBlockData;
   isStreaming?: boolean;
+  /** A streaming text block that opens the reply: its first chunk skips the fade. */
+  revealFirstChunk?: boolean;
   basePath?: string;
   /** Map of toolUseId → tool_result block for inlining results into tool_call blocks */
   toolResultMap?: Map<string, AgentBlockData>;
@@ -101,6 +103,7 @@ function WidgetActionScope({
 function AgentBlockBody({
   block,
   isStreaming,
+  revealFirstChunk,
   basePath,
   toolResultMap,
   verbosityMode = "maximal",
@@ -147,6 +150,7 @@ function AgentBlockBody({
           content={block.content}
           cacheKey={markdownCacheKey}
           isStreaming={isStreaming}
+          revealFirstChunk={revealFirstChunk}
           disableCache={loadedFullContent}
           actions={actions}
         />

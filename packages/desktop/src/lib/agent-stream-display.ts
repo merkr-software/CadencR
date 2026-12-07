@@ -60,6 +60,23 @@ export function flowStreamingBlockId(
 }
 
 /**
+ * The streaming block that opens a reply: text right after the prompt, with
+ * nothing of the reply on screen yet. Its first chunk shows without the
+ * per-word fade; its later chunks and every later block of the reply fade.
+ */
+export function replyOpenerBlockId(
+  blocks: readonly AgentBlockData[],
+  streamingBlockId: string | null,
+): string | null {
+  const last = blocks.at(-1);
+  if (streamingBlockId === null || last?.id !== streamingBlockId || last.type !== "text") {
+    return null;
+  }
+  const previous = blocks.at(-2);
+  return previous === undefined || previous.type === "user_message" ? last.id : null;
+}
+
+/**
  * Key of the row a running turn may still add steps to: the last one. A
  * compact run there keeps its head to one line (see `CompactFlowHead`).
  */
