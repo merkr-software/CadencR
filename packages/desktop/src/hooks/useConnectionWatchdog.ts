@@ -16,8 +16,8 @@
  *   typically restoring the UI in well under a second.
  *
  * - The clock-jump heuristic catches Linux/Windows resumes where the
- *   `visibilitychange` event doesn't fire reliably. We tick a 1 s
- *   interval and treat any wall-clock gap > 30 s as evidence of sleep.
+ *   `visibilitychange` event doesn't fire reliably. Outside Electron we tick
+ *   a 1 s interval and treat any wall-clock gap > 30 s as evidence of sleep.
  */
 
 import { useEffect } from "react";
@@ -54,7 +54,9 @@ export function useConnectionWatchdog(): void {
     let lastTick = Date.now();
     let clockTimer: ReturnType<typeof setInterval> | null = null;
     function startClockTicker(): void {
-      if (clockTimer) return;
+      // Electron learns of sleep/wake from powerMonitor (`usePowerEvents`), so
+      // the heuristic would only wake the renderer every second for nothing.
+      if (clockTimer || desktopBridge.isElectron) return;
       lastTick = Date.now();
       clockTimer = setInterval(() => {
         const now = Date.now();
@@ -64,7 +66,7 @@ export function useConnectionWatchdog(): void {
         // means the event loop was paused (laptop sleep / heavy debugger
         // pause). 30 s is a comfortable buffer above any plausible GC/JIT
         // stall and well below the TCP keep-alive timeout.
-        if (elapsed > CLOCK_JUMP_WAKE_MS && !desktopBridge.isElectron) force();
+        if (elapsed > CLOCK_JUMP_WAKE_MS) force();
       }, CLOCK_TICK_MS);
     }
     function stopClockTicker(): void {
