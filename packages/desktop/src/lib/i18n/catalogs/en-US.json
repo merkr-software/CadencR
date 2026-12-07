@@ -1976,7 +1976,9 @@
           "resume": "Resume",
           "resumedAfterRestart": "Resumed after restart",
           "user": "Stopped by you",
-          "quitBackground": "Background tasks stopped when you quit Cadencr"
+          "quitBackground": "Background tasks stopped when you quit Cadencr",
+          "resumedAfterAgentExit": "Agent restarted after it stopped unexpectedly",
+          "resumedAfterProviderError": "Resumed after the provider could not be reached"
         },
         "unreadable": "A streamed update from the agent was unreadable and could not be displayed. The transcript above may be incomplete.",
         "useAgentSessionModelAndProfile": {
@@ -2108,7 +2110,8 @@
         "toolInterruption": {
           "restart": "Interrupted: Cadencr restarted before this finished.",
           "quit": "Stopped: Cadencr quit before this finished.",
-          "user": "Stopped by the user."
+          "user": "Stopped by the user.",
+          "agentExit": "Interrupted: the agent process ended before this finished."
         },
         "messageActionsMenu": {
           "messageActions": "Message actions"

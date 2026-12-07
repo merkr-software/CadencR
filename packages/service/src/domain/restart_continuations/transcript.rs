@@ -7,6 +7,8 @@ pub(super) enum ToolInterruption {
     Restart,
     Quit,
     UserStop,
+    /// The agent's process ended mid-turn while Cadencr kept running.
+    AgentExit,
 }
 
 impl ToolInterruption {
@@ -21,6 +23,10 @@ impl ToolInterruption {
                 "tool_interrupted_by_quit",
             ),
             Self::UserStop => ("Stopped by the user.", "tool_interrupted_by_user"),
+            Self::AgentExit => (
+                "Interrupted: the agent process ended before this finished.",
+                "tool_interrupted_by_agent_exit",
+            ),
         }
     }
 }

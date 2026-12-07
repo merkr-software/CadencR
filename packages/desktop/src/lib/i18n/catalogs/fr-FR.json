@@ -1954,7 +1954,9 @@
           "resume": "Reprendre",
           "resumedAfterRestart": "Reprise après redémarrage",
           "user": "Arrêté à votre demande",
-          "quitBackground": "Tâches de fond arrêtées à la fermeture de Cadencr"
+          "quitBackground": "Tâches de fond arrêtées à la fermeture de Cadencr",
+          "resumedAfterAgentExit": "Agent redémarré après un arrêt inattendu",
+          "resumedAfterProviderError": "Reprise après l'échec de connexion au fournisseur"
         },
         "unreadable": "Une mise à jour en streaming de l'agent était illisible et ne pouvait pas être affichée. La transcription ci-dessus peut être incomplète.",
         "useAgentSessionModelAndProfile": {
@@ -2088,7 +2090,8 @@
         "toolInterruption": {
           "restart": "Interrompu : Cadencr a redémarré avant la fin de l’opération.",
           "quit": "Arrêté : Cadencr a été fermé avant la fin de l’opération.",
-          "user": "Arrêté par l’utilisateur."
+          "user": "Arrêté par l’utilisateur.",
+          "agentExit": "Interrompu : le processus de l'agent s'est arrêté avant la fin."
         },
         "messageActionsMenu": {
           "messageActions": "Actions du message"

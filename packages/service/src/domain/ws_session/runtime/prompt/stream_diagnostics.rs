@@ -100,6 +100,23 @@ fn diagnostics_dir() -> PathBuf {
     crate::domain::settings_store::dir::cache_sibling_dir("diagnostics")
 }
 
+/// Append a pointer to the saved diagnostics dump — or a note that saving it
+/// failed — to a session error `message`. A failed dump must never hide the
+/// underlying agent error, but it is still surfaced (never swallowed).
+pub(super) fn append_diagnostics_note(
+    message: &mut String,
+    db_session_id: i64,
+    dump: Result<PathBuf>,
+) {
+    match dump {
+        Ok(path) => message.push_str(&format!("\n\nDiagnostics saved to: {}", path.display())),
+        Err(err) => {
+            tracing::error!(db_session_id, error = %err, "failed to save diagnostics dump");
+            message.push_str("\n\n(Failed to save stream diagnostics to disk.)");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

@@ -234,6 +234,9 @@ fn build_malformed_result_error(
 /// loudly so a CLI drift is diagnosable from the service log. Background-task
 /// frames never land here: the SDK types them as `TaskLifecycle`.
 fn classify_unknown_message(raw: Value) -> RuntimeEventKind {
+    if let Some(status) = super::api_retry::api_retry_status(&raw) {
+        return RuntimeEventKind::StreamStatus(status);
+    }
     if raw_type(&raw) == "system" {
         let subtype = raw.get("subtype").and_then(Value::as_str);
         warn!(

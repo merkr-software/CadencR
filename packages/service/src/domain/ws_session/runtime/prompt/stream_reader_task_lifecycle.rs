@@ -22,7 +22,10 @@ impl StreamReaderTask {
         } else if self.end_turn_cut_off_by_shutdown(state).await {
             // The next start resumes it; departing clients need no error.
         } else if self.stream_close_was_unexpected(state).await {
-            self.handle_unexpected_stop(state).await;
+            let ended = "the agent process exited before finishing its turn";
+            if !self.end_turn_for_live_resume(state, ended).await {
+                self.handle_unexpected_stop(state).await;
+            }
         } else {
             self.send_stream_closed(state).await;
         }
@@ -57,6 +60,13 @@ impl StreamReaderTask {
             // No turn ran: the shutdown (or the terminal's Ctrl-C reaching the
             // whole process group) ended an idle runtime, which needs no error.
             info!(self.db_session_id, error = %error, "idle runtime ended while the service shut down");
+        } else if error.is_process_end()
+            && self.stream_close_was_unexpected(state).await
+            && self
+                .end_turn_for_live_resume(state, &error.to_string())
+                .await
+        {
+            // Resumed once the reader ends (`live_resume`), without an error.
         } else {
             self.handle_stream_error(state, error).await;
         }

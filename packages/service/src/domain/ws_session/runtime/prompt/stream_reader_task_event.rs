@@ -271,9 +271,10 @@ impl StreamReaderTask {
 
     async fn continue_after_result(
         &self,
-        state: &StreamReaderState,
+        state: &mut StreamReaderState,
         interrupted_generation: Option<u64>,
     ) {
+        self.launch_live_resume(state);
         if let Some(generation) = interrupted_generation {
             self.after_stopped_turn(generation).await;
         } else if state.live_background_agents.is_empty() {

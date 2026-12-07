@@ -8,7 +8,8 @@
  *
  *   - Rejected onSend → typed text restored, user can retry.
  *   - Resolved onSend → input cleared.
- *   - In-flight onSend → send button shows busy state and is disabled.
+ *   - In-flight onSend → send button shows busy state and is disabled, while
+ *     the editor stays typeable (a send can wait for a socket to reopen).
  *
  * Mock setup mirrors the sibling test file.
  */
@@ -224,7 +225,7 @@ describe("AgentPromptBar async onSend", () => {
     const btn = screen.getByLabelText("Send message");
     expect(btn).toHaveAttribute("aria-busy", "true");
     expect(btn).toBeDisabled();
-    expect(screen.getByRole("textbox")).toBeDisabled();
+    expect(screen.getByRole("textbox")).toBeEnabled();
 
     resolveSend();
     await waitFor(() =>
@@ -255,6 +256,62 @@ describe("AgentPromptBar async onSend", () => {
     resolveSend();
     await waitFor(() => expect(draftMocks.saveDraft).toHaveBeenCalledWith(null));
     expect(draftMocks.saveDraft).not.toHaveBeenCalledWith("");
+  });
+
+  it("keeps text typed during an in-flight send as the next draft", async () => {
+    const user = userEvent.setup();
+    let resolveSend: () => void = () => {};
+    const slowOnSend = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSend = resolve;
+        }),
+    );
+
+    render(<AgentPromptBar onSend={slowOnSend} onStop={onStop} status="idle" />);
+    await user.type(screen.getByRole("textbox"), "first");
+    await user.click(screen.getByLabelText("Send message"));
+    await user.type(screen.getByRole("textbox"), "next idea");
+    // Enter must not send a second prompt while the first one waits.
+    await user.keyboard("{Enter}");
+    expect(slowOnSend).toHaveBeenCalledTimes(1);
+
+    resolveSend();
+    await waitFor(() => expect(draftMocks.saveDraft).toHaveBeenCalledWith("next idea"));
+    expect(draftMocks.saveDraft).not.toHaveBeenCalledWith(null);
+    expect(screen.getByRole("textbox")).toHaveValue("next idea");
+  });
+
+  it("restores a failed send ahead of the text typed while it waited", async () => {
+    const user = userEvent.setup();
+    let rejectSend: (error: Error) => void = () => {};
+    const slowOnSend = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSend = reject;
+        }),
+    );
+
+    render(<AgentPromptBar onSend={slowOnSend} onStop={onStop} status="idle" />);
+    await user.type(screen.getByRole("textbox"), "first");
+    await user.click(screen.getByLabelText("Send message"));
+    await user.type(screen.getByRole("textbox"), "second");
+
+    await act(async () => rejectSend(new Error("socket closed")));
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("first\n\nsecond"));
+  });
+
+  it("stays typeable but cannot send while the access mode is pending", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+
+    render(<AgentPromptBar onSend={onSend} onStop={onStop} status="idle" disabled />);
+    await user.type(screen.getByRole("textbox"), "typed early");
+
+    expect(screen.getByRole("textbox")).toHaveValue("typed early");
+    expect(screen.getByLabelText("Send message")).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it("restores image attachments when async onSend rejects", async () => {

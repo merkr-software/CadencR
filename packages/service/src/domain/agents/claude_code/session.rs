@@ -196,6 +196,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
             std::mem::take(&mut self.known_subagents),
         );
         let processes = self.processes.clone();
+        let mut recovery = super::stream_recovery::StreamRecovery::default();
 
         tokio::spawn(async move {
             'messages: while let Some(msg) = source_rx.recv().await {
@@ -218,6 +219,11 @@ impl AgentRuntimeSession for ClaudeCodeSession {
                         let mapped = subagents.normalize(sdk_msg).await;
                         if starts_shell || mapped.background_task_count().is_some() {
                             processes.note_commands();
+                        }
+                        if let Some(recovered) = recovery.before(&mapped) {
+                            if tx.send(Ok(recovered)).await.is_err() {
+                                break 'messages;
+                            }
                         }
                         for event in
                             acknowledge_response_start_prompt_receipts(&mapped, &prompt_receipts)

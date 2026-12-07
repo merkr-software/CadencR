@@ -1954,7 +1954,9 @@
           "resume": "Retomar",
           "resumedAfterRestart": "Retomado após reiniciar",
           "user": "Interrompido por você",
-          "quitBackground": "Tarefas em segundo plano interrompidas ao sair do Cadencr"
+          "quitBackground": "Tarefas em segundo plano interrompidas ao sair do Cadencr",
+          "resumedAfterAgentExit": "Agente reiniciado após parar inesperadamente",
+          "resumedAfterProviderError": "Retomado depois que o provedor ficou inacessível"
         },
         "unreadable": "Não foi possível exibir uma atualização ilegível enviada pelo agente. A transcrição acima pode estar incompleta.",
         "useAgentSessionModelAndProfile": {
@@ -2088,7 +2090,8 @@
         "toolInterruption": {
           "restart": "Interrompido: o Cadencr reiniciou antes que a operação terminasse.",
           "quit": "Interrompido: o Cadencr foi fechado antes que a operação terminasse.",
-          "user": "Interrompido pelo usuário."
+          "user": "Interrompido pelo usuário.",
+          "agentExit": "Interrompido: o processo do agente terminou antes de isto acabar."
         },
         "messageActionsMenu": {
           "messageActions": "Ações da mensagem"

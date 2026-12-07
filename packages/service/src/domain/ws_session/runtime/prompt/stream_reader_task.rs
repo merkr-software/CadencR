@@ -23,6 +23,7 @@ use super::runtime_hold_registry;
 use super::stream_reader_idle::{
     reconcile_provider_completion, should_reconcile_provider, ReaderClock,
 };
+use super::stream_reader_live_resume::{prune_then_resume, LiveResumeLaunch};
 use super::stream_reader_stop;
 use super::stream_reader_turn_state::StreamTurnState;
 
@@ -123,6 +124,8 @@ pub(super) struct StreamReaderState {
     pub(super) token_usage_save_failed: bool,
     /// Same for the context-window write, which fails and recovers apart.
     pub(super) context_window_save_failed: bool,
+    /// A failed turn Cadencr resumes, started once its end reached the clients.
+    pub(super) live_resume: Option<LiveResumeLaunch>,
 }
 
 #[expect(
@@ -215,10 +218,7 @@ impl StreamReaderTask {
         let app_state = self.app_state.clone();
         let session_id = self.db_session_id;
         drop(self);
-        app_state
-            .session_runtimes
-            .prune_session(session_id, &app_state.ws_feature_senders)
-            .await;
+        prune_then_resume(app_state, session_id, state.live_resume.take()).await;
     }
 
     /// Wait for the next runtime event. Buffered deltas are written when

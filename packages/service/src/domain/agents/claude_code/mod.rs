@@ -26,6 +26,8 @@ mod session;
 mod slash_catalog;
 mod spawn;
 mod stop_escalation;
+mod stream_recovery;
+mod stream_stall;
 mod subagents;
 pub mod updates;
 mod worktree_config;

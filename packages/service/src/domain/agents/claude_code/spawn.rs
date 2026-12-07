@@ -119,6 +119,7 @@ fn spawn_options(config: RuntimeSpawnConfig, cli_models: &CliModelResolver) -> S
         None => config.env,
     };
     let env = if naming { Some(naming_env(env)) } else { env };
+    let env = super::stream_stall::with_stall_timeout(env, super::stream_stall::inherited);
     // A naming run has no tool to approve, so plan mode would only add its
     // instructions (and turn the bare `haiku` alias into a Sonnet plan).
     let permission_mode = if naming {

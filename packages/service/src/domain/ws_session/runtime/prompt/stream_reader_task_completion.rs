@@ -3,9 +3,7 @@ use crate::domain::telemetry::{
     turn_completed,
 };
 use crate::domain::ws_session::protocol::WsSessionEvent;
-use std::path::PathBuf;
 
-use anyhow::Result;
 use axum::extract::ws::Message;
 use tracing::{error, info};
 
@@ -16,10 +14,15 @@ use crate::domain::ws_session::persistence::{
 };
 use crate::domain::ws_session::protocol::{SessionEndedPayload, SessionErrorPayload, WsEnvelope};
 
+use super::stream_diagnostics::append_diagnostics_note;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 
 impl StreamReaderTask {
-    async fn record_turn_outcome(&self, state: &StreamReaderState, outcome: TurnOutcome) {
+    pub(super) async fn record_turn_outcome(
+        &self,
+        state: &StreamReaderState,
+        outcome: TurnOutcome,
+    ) {
         let stopped = matches!(outcome, TurnOutcome::Interrupted);
         self.settle_followups(stopped, false).await;
         turn_completed(TurnSummary::new(
@@ -130,6 +133,7 @@ impl StreamReaderTask {
             let status_tx = &self.session_status_tx;
             if failed {
                 status_tx.broadcast_turn_failed(self.db_session_id, self.feature_id);
+                self.plan_provider_resume(state).await;
             } else {
                 status_tx.broadcast(self.db_session_id, self.feature_id, AgentStatus::Idle, None);
             }
@@ -387,18 +391,5 @@ impl StreamReaderTask {
         .expect("session event payload should serialize");
         self.publish(Message::Text(String::from(end_env).into()))
             .await;
-    }
-}
-
-/// Append a pointer to the saved diagnostics dump — or a note that saving it
-/// failed — to a session error `message`. A failed dump must never hide the
-/// underlying agent error, but it is still surfaced (never swallowed).
-fn append_diagnostics_note(message: &mut String, db_session_id: i64, dump: Result<PathBuf>) {
-    match dump {
-        Ok(path) => message.push_str(&format!("\n\nDiagnostics saved to: {}", path.display())),
-        Err(err) => {
-            error!(db_session_id, error = %err, "failed to save diagnostics dump");
-            message.push_str("\n\n(Failed to save stream diagnostics to disk.)");
-        }
     }
 }
