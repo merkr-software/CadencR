@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use anyhow::Context as _;
+
 use crate::config::Config;
 use crate::domain::maintenance::database_compaction::{self, DatabaseCompactionError};
 use crate::shared::db::QuickCheckError;
@@ -13,10 +15,34 @@ pub(super) struct Pools {
 }
 
 pub(super) async fn prepare(config: &Config, db_path: &str) -> anyhow::Result<Pools> {
-    // `run_server` pinned the data roots; hydrate the login-shell env before
-    // any git, agent or PTY subprocess spawns.
-    shared::login_env::hydrate_from_login_shell().await;
+    // `run_server` pinned the data roots. The user's login shell (hundreds of
+    // milliseconds with a heavy rc file) runs beside the SQLite work below,
+    // which spawns nothing and reads no variable the shell sets. Its env is
+    // merged before the usage import, which reads `CLAUDE_CONFIG_DIR` and
+    // `CODEX_HOME`, and before any git, agent or PTY subprocess spawns.
+    let login_env = tokio::spawn(shared::login_env::capture_login_shell());
+    let write_pool = match open_and_migrate(config, db_path).await {
+        Ok(pool) => pool,
+        Err(error) => {
+            login_env.abort();
+            return Err(error);
+        }
+    };
+    let capture = login_env
+        .await
+        .context("the login-shell env capture panicked")?;
+    shared::login_env::apply_login_shell(capture).await;
+    domain::usage_stats::history_import::run_once(&write_pool).await;
+    let read_pool = shared::db::create_read_pool(db_path).await?;
+    Ok(Pools {
+        read: read_pool,
+        write: write_pool,
+    })
+}
 
+/// Open the write pool and bring the database to the current schema: SQLite
+/// work only, so it may overlap the login-shell capture.
+async fn open_and_migrate(config: &Config, db_path: &str) -> anyhow::Result<sqlx::SqlitePool> {
     let write_pool = shared::db::create_write_pool(db_path).await?;
     // A conversion never verified is checked before the pre-migration backup
     // can replace an earlier good snapshot, and before anything writes.
@@ -32,12 +58,7 @@ pub(super) async fn prepare(config: &Config, db_path: &str) -> anyhow::Result<Po
     dev_clone::adopt_database(&write_pool, Path::new(db_path)).await?;
     prepare_blob_dir(db_path);
     compact_if_requested(&write_pool, db_path).await?;
-    domain::usage_stats::history_import::run_once(&write_pool).await;
-    let read_pool = shared::db::create_read_pool(db_path).await?;
-    Ok(Pools {
-        read: read_pool,
-        write: write_pool,
-    })
+    Ok(write_pool)
 }
 
 /// The one-time image backfill needs its destination before it can run.
