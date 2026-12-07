@@ -5,6 +5,7 @@ import { marketplaceError } from "./marketplace";
 import {
   managedThemeEntrySchema,
   managedThemeInventoryError,
+  managedThemeDataSchema,
   duplicateThemeResponseSchema,
   parseManagedThemeResponse,
 } from "./theme-marketplace";
@@ -107,40 +108,81 @@ describe("theme label Rust parity", () => {
 
 describe("managed theme texture", () => {
   const halo = { color: "#fff", size: 64, x: 18, y: 32, blur: 64, opacity: 0.5 };
-  const withTexture = (texture: unknown) => ({
-    ...entry,
-    theme: { ...theme, theme: { ...theme.theme, chrome: { texture } } },
+  const themeWithTexture = (texture: unknown) => ({
+    ...theme,
+    theme: { ...theme.theme, chrome: { texture } },
   });
+  const withTexture = (texture: unknown) => ({ ...entry, theme: themeWithTexture(texture) });
+  const inventoryTexture = (texture: unknown) =>
+    managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture;
+  /** The same texture read back through each response that carries a document. */
+  const boundaries: [string, (texture: unknown) => unknown][] = [
+    ["an inventory entry", inventoryTexture],
+    [
+      "a verified preview",
+      (texture) => managedThemeDataSchema.parse(themeWithTexture(texture)).theme.chrome?.texture,
+    ],
+    [
+      "a duplicate response",
+      (texture) =>
+        duplicateThemeResponseSchema.parse({
+          theme: { ...themeWithTexture(texture), id: "midnight-copy" },
+          workspace: { project_id: 1, feature_id: 2, cwd: "/copy", created: true },
+        }).theme.theme.chrome?.texture,
+    ],
+  ];
 
   it.each(["still", "circular", "lava", "glow"])(
     "preserves %s motion for the texture",
     (motion) => {
       const texture = { halos: [halo, halo], motion, drift: 8, intensity: 2 };
-      expect(
-        managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture,
-      ).toEqual(texture);
+      expect(inventoryTexture(texture)).toEqual(texture);
     },
   );
 
+  it("accepts a null motion as no shared animation mode", () => {
+    const texture = { halos: [halo], motion: null };
+    expect(inventoryTexture(texture)).toEqual(texture);
+  });
+
+  /**
+   * `intensity` is serialized even for a theme written before it existed, and
+   * the generated motion type is nullable. A path that rejected either would
+   * report a failure for a theme the service already stored.
+   */
+  it.each(boundaries)(
+    "accepts a legacy texture carrying the backend's defaults on %s",
+    (_, read) => {
+      const texture = {
+        base: null,
+        halos: [halo],
+        image: null,
+        grain: null,
+        veil: false,
+        intensity: 1,
+      };
+      expect(read(texture)).toEqual(texture);
+    },
+  );
+
+  it.each(boundaries)("keeps an explicit motion and intensity on %s", (_, read) => {
+    const texture = { halos: [halo], motion: "circular", drift: 12, intensity: 2 };
+    expect(read(texture)).toEqual(texture);
+  });
+
   it.each([0, 600])("preserves a shared drift of %s seconds", (drift) => {
     const texture = { halos: [halo], drift };
-    expect(
-      managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture,
-    ).toEqual(texture);
+    expect(inventoryTexture(texture)).toEqual(texture);
   });
 
   it("accepts null drift as an unspecified duration", () => {
     const texture = { halos: [{ ...halo, drift: null }], drift: null };
-    expect(
-      managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture,
-    ).toEqual(texture);
+    expect(inventoryTexture(texture)).toEqual(texture);
   });
 
   it("preserves legacy per-halo drift when the texture omits it", () => {
     const texture = { halos: [{ ...halo, drift: 8 }, halo] };
-    expect(
-      managedThemeEntrySchema.parse(withTexture(texture)).theme?.theme.chrome?.texture,
-    ).toEqual(texture);
+    expect(inventoryTexture(texture)).toEqual(texture);
   });
 
   it.each([
