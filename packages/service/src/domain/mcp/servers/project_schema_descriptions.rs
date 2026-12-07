@@ -11,7 +11,7 @@ pub(super) fn tool_description(name: &str) -> &'static str {
         "project_find_related_sessions" => "Search same-project session history for related work before spawning or editing.",
         "project_compare_sessions" => "Compare two current-project sessions and their worktree status.",
         "project_link_sessions" => "Record an explicit relationship between current-project sessions.",
-        "project_list_agent_providers" => "List canonical CadencR provider ids, models, and each model's available thinking levels for project_spawn_session.",
+        "project_list_agent_providers" => "List canonical CadencR provider ids, models, and each model's available thinking levels for project_spawn_session. A long catalog lists only its default model unless provider or query asks for more.",
         "project_spawn_session" => "Create another CadencR session in a target project. Use follow to receive gates and completion reactively: these events steer the current parent turn, so do not poll status, tails, or pending gates. Spawns into the caller's own project unless project_id or project_path selects another one (call workspace_list_projects first). Use canonical provider ids and advertised thinking levels; call project_list_agent_providers when unsure.",
         "project_send_session_message" => "Send a provenance-tracked message to another current-project session. Delivery steers the active target turn by default; request next_turn explicitly only when delayed handling is intentional.",
         "project_list_pending_gates" => "Recovery only: reconcile a linked child's pending gate after a missed/stale notification. A live <cadencr-gate> already contains the complete request id, kind, options, and payload; never poll this tool.",
@@ -36,6 +36,8 @@ pub(super) fn tool_description(name: &str) -> &'static str {
 
 pub(super) fn property_description(tool_name: &str, property: &str) -> String {
     match (tool_name, property) {
+        ("project_list_agent_providers", "provider") => "Provider id or alias: list only this provider, with its whole model catalog.".into(),
+        ("project_list_agent_providers", "query") => "Case-insensitive text: list only the models whose id or label contains it (a long list of matches is cut; add provider to get them all).".into(),
         ("project_spawn_session", "provider") => format!(
             "Canonical provider id: {}. Common aliases are normalized, but canonical ids are preferred.",
             valid_provider_ids().join(", ")

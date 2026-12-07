@@ -110,7 +110,13 @@ fn tool_schema(name: &str) -> Value {
             },
             "required": ["target_session_id"]
         }),
-        "project_list_agent_providers" => json!({ "type": "object", "properties": {} }),
+        "project_list_agent_providers" => json!({
+            "type": "object",
+            "properties": {
+                "provider": { "type": "string" },
+                "query": { "type": "string" }
+            }
+        }),
         "project_spawn_session" => spawn_session_schema(),
         "project_send_session_message" => super::send_message_schema::schema(
             "Current-project session id receiving the follow-up message.",

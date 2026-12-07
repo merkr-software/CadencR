@@ -1,4 +1,4 @@
-use super::{source_request, McpContext, McpControlClient};
+use super::{relay_fields, source_request, McpContext, McpControlClient};
 
 /// Where the service answers `project_list_agent_providers`.
 pub(crate) const AGENT_PROVIDERS_ENDPOINT: &str = "/internal/mcp/project/agent-providers";
@@ -7,15 +7,20 @@ pub(crate) const AGENT_PROVIDERS_ENDPOINT: &str = "/internal/mcp/project/agent-p
 /// neither the service's catalog caches nor the CLI paths chosen in settings,
 /// so a catalog probed here could disagree with the picker (another CLI, no
 /// `refresh_error` for a catalog the service serves as the last known one).
-pub(crate) async fn list_agent_providers(ctx: &McpContext) -> Result<serde_json::Value, String> {
-    list_agent_providers_with_client(ctx, ctx.control()?.clone()).await
+pub(crate) async fn list_agent_providers(
+    args: &serde_json::Value,
+    ctx: &McpContext,
+) -> Result<serde_json::Value, String> {
+    list_agent_providers_with_client(args, ctx, ctx.control()?.clone()).await
 }
 
 async fn list_agent_providers_with_client(
+    args: &serde_json::Value,
     ctx: &McpContext,
     client: McpControlClient,
 ) -> Result<serde_json::Value, String> {
-    let request = source_request(ctx, "project_list_agent_providers")?;
+    let mut request = source_request(ctx, "project_list_agent_providers")?;
+    relay_fields(args, &mut request, &["provider", "query"]);
     client
         .post_json_idempotent(AGENT_PROVIDERS_ENDPOINT, request)
         .await
@@ -66,15 +71,16 @@ mod tests {
                 .build(),
         );
 
-        let result = list_agent_providers_with_client(&ctx, client)
-            .await
-            .unwrap();
+        let result =
+            list_agent_providers_with_client(&json!({ "provider": "codex" }), &ctx, client)
+                .await
+                .unwrap();
 
         assert_eq!(result["providers"][0]["refresh_error"], "boom");
         let request = captured.lock().await.take().unwrap();
         assert_eq!(
             request,
-            json!({ "source_feature_id": 42, "source_session_id": 777 })
+            json!({ "source_feature_id": 42, "source_session_id": 777, "provider": "codex" })
         );
     }
 }
