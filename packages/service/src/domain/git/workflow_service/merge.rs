@@ -73,6 +73,29 @@ pub async fn merge_feature_branch(
     state: &AppState,
     body: MergeFeatureBranchBody,
 ) -> Result<MergeResult, AppError> {
+    merge_feature_branch_report(state, body)
+        .await
+        .map(|report| report.result)
+}
+
+/// A merge's result with the branches it joined and where it ran, for a
+/// caller (an agent) that must act on the target checkout next.
+#[derive(Debug)]
+pub struct MergeReport {
+    pub result: MergeResult,
+    pub source_branch: String,
+    pub target_branch: String,
+    /// The checkout the target branch is in: where the merge ran.
+    pub target_checkout: PathBuf,
+    /// The source feature's own checkout root.
+    pub source_checkout: PathBuf,
+}
+
+/// [`merge_feature_branch`], also naming the branches and checkouts involved.
+pub async fn merge_feature_branch_report(
+    state: &AppState,
+    body: MergeFeatureBranchBody,
+) -> Result<MergeReport, AppError> {
     let feature_id = body.feature_id;
     let mode = body.mode.unwrap_or(MergeMode::NoFf);
     let source_checkout = resolve_feature_git_dir(state, feature_id)
@@ -165,7 +188,13 @@ pub async fn merge_feature_branch(
         success,
         &error,
     );
-    outcome
+    Ok(MergeReport {
+        result: outcome?,
+        source_branch,
+        target_branch,
+        target_checkout: merge_repo,
+        source_checkout: source_checkout.root,
+    })
 }
 
 /// After the merge itself: keep the mode as the default when asked, and tell
