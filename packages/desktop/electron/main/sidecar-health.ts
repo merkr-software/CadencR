@@ -91,11 +91,53 @@ export function startupWatchdogFailure(watchdog: StartupWatchdog, now = Date.now
   return null;
 }
 
+/**
+ * Cuts the wait between two health probes short. The packaged service prints
+ * `CADENCR_PHASE listening` once its listener is bound; without this, Electron
+ * noticed it only at its next poll, up to a whole interval later.
+ */
+export interface HealthWake {
+  /** Probe again now, or right after the probe in flight. */
+  wake: () => void;
+  /** Resolves after `ms`, or as soon as `wake` is (or was already) called. */
+  wait: (ms: number) => Promise<void>;
+}
+
+export function createHealthWake(): HealthWake {
+  let woken = false;
+  let release: (() => void) | null = null;
+  return {
+    wake: () => {
+      woken = true;
+      release?.();
+    },
+    wait: (ms) => {
+      if (woken) {
+        woken = false;
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          release = null;
+          resolve();
+        }, ms);
+        release = () => {
+          clearTimeout(timer);
+          release = null;
+          woken = false;
+          resolve();
+        };
+      });
+    },
+  };
+}
+
 export async function waitForHealthy(
   baseUrl: string,
   authToken: string,
   hasExited: () => boolean,
   watchdog: StartupWatchdog,
+  wake: HealthWake = createHealthWake(),
 ): Promise<void> {
   const url = `${baseUrl}/api/health`;
   let retry = 0;
@@ -116,7 +158,7 @@ export async function waitForHealthy(
     }
     if (await probeHealth(url, authToken, retry)) return;
     retry += 1;
-    await new Promise((resolve) => setTimeout(resolve, startupHealthIntervalMs(watchdog.phase)));
+    await wake.wait(startupHealthIntervalMs(watchdog.phase));
   }
 }
 

@@ -6,7 +6,12 @@ import path from "node:path";
 import { resolveConfigDir, resolveDatabasePath } from "./app-paths";
 import { childProcessEnv } from "./child-env";
 import { ensureLinuxSidecarExecutable } from "./sidecar-executable";
-import { createStartupWatchdog, recordStartupProgress, waitForHealthy } from "./sidecar-health";
+import {
+  createHealthWake,
+  createStartupWatchdog,
+  recordStartupProgress,
+  waitForHealthy,
+} from "./sidecar-health";
 import { SIDECAR_BASE_URL, SIDECAR_PORT } from "./sidecar-port";
 import {
   assertPortAvailable,
@@ -225,12 +230,14 @@ export async function spawnProductionSidecar(
     // before Electron saw the startup phase or the health response.
     return quitAfterExit(true);
   });
+  const healthWake = createHealthWake();
   pumpLogs(child, reportStatus, watch.stderrTail, (line) => {
     if (line === "CADENCR_PHASE desktop_quit_armed") options.onRecoveryArmed?.(handle);
+    if (line === "CADENCR_PHASE listening") healthWake.wake();
   });
 
   try {
-    await waitForHealthy(baseUrl, authToken, () => watch.exited, watchdog);
+    await waitForHealthy(baseUrl, authToken, () => watch.exited, watchdog, healthWake);
   } catch (error) {
     const baseMessage = error instanceof Error ? error.message : String(error);
     const failure = new Error(

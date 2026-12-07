@@ -38,3 +38,16 @@ export function stageLayout(contentKey: string, phone: boolean): StageLayout {
     conversationShown,
   };
 }
+
+/** How what the stage shows next fades in (`RoutedStage`, `ConversationLayer`). */
+export const STAGE_FADE_IN = "animate-in fade-in-0 duration-200 ease-out";
+
+const LEGACY_FEATURE_PAGE = /^\/projects\/[^/]+\/features\/[^/]+$/;
+
+/**
+ * A page the app only passes through while it restores the last conversation
+ * at launch: the desktop home and the legacy feature page both redirect.
+ */
+export function isRestoreStep(contentKey: string, phone: boolean): boolean {
+  return (!phone && contentKey === HOME_CONTENT_KEY) || LEGACY_FEATURE_PAGE.test(contentKey);
+}

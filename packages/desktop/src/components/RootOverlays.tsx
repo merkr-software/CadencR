@@ -6,6 +6,7 @@ import { ArchiveCleanupNotices } from "@/components/ArchiveCleanupNotices";
 import { FeatureDeleteDialog } from "@/components/FeatureDeleteDialog";
 import { AppCloseDialog } from "@/components/AppCloseDialog";
 import { ServiceStatusNotifier } from "@/components/ServiceStatusNotifier";
+import { WindowStateNotifier } from "@/components/WindowStateNotifier";
 import { ImageLightboxHost } from "@/components/ImageLightbox";
 import { MermaidFullscreenHost } from "@/components/MermaidFullscreen";
 import { VisualFullscreenHost } from "@/components/visuals/VisualFullscreen";
@@ -87,6 +88,7 @@ export const RootOverlays = memo(function RootOverlays({
       <PluginTabShortcutRelay />
       <ShortcutsHelpHost />
       <ServiceStatusNotifier />
+      <WindowStateNotifier />
       <LaunchDialogs />
       <ThemeDrawer />
       <SeasonEffects />

@@ -20,6 +20,7 @@ import { applyRendererLanguage } from "./lib/i18n/language-document";
 import { getPhoneShellSnapshot, installShellAttribute } from "./lib/form-factor";
 import { installSideStrip } from "./lib/side-strip";
 import { prefetchAgentSession } from "./components/lazy/agent-session-chunk";
+import { reportFirstFrame } from "./lib/first-frame";
 import "./index.css";
 
 // Phone or desktop layout on `<html data-shell>`, before the first paint, so the
@@ -88,6 +89,7 @@ bootstrap().catch((err) => {
     );
   };
   showFailure();
+  reportFirstFrame();
   void applyRendererLanguage(readSystemLocale()).then(showFailure, (languageError: unknown) => {
     console.error("Could not localize the startup error", languageError);
   });

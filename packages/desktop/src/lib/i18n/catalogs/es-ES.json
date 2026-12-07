@@ -7823,6 +7823,13 @@
         "output": "Producto",
         "topModel": "Modelo superior",
         "topProvider": "Proveedor más utilizado"
+      },
+      "window": {
+        "restoreFailed": "No se pudo restaurar el tamaño y la posición de la ventana",
+        "restoreFailedDetail": "La ventana se abrió con su tamaño predeterminado: {{message}}",
+        "saveFailed": "No se pudo guardar el tamaño y la posición de la ventana",
+        "saveFailedDetail": "El próximo inicio la abrirá en la última posición guardada: {{message}}",
+        "noticesFailed": "No se pudo comprobar el tamaño y la posición de la ventana"
       }
     },
     "telemetry": {

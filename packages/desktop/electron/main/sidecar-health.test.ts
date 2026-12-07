@@ -1,12 +1,73 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  createHealthWake,
   createStartupWatchdog,
   recordStartupProgress,
   startupAbsoluteTimeoutMs,
   startupHealthIntervalMs,
   startupStallTimeoutMs,
   startupWatchdogFailure,
+  waitForHealthy,
 } from "./sidecar-health";
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("health wake", () => {
+  it("ends a wait as soon as the service reports it is listening", async () => {
+    vi.useFakeTimers();
+    const wake = createHealthWake();
+    let done = false;
+    const waiting = wake.wait(500).then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(done).toBe(false);
+    wake.wake();
+    await waiting;
+    expect(done).toBe(true);
+  });
+
+  it("keeps a wake that arrives during a probe for the next wait", async () => {
+    vi.useFakeTimers();
+    const wake = createHealthWake();
+    wake.wake();
+    await wake.wait(500);
+    // Consumed: the following wait is a full interval again.
+    let done = false;
+    const waiting = wake.wait(500).then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(499);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await waiting;
+    expect(done).toBe(true);
+  });
+
+  it("probes again right away instead of at the next poll", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("ECONNREFUSED"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ service: "cadencr" })));
+    vi.stubGlobal("fetch", fetchMock);
+    const wake = createHealthWake();
+    let healthy = false;
+    const waiting = waitForHealthy(
+      "http://127.0.0.1:5004",
+      "token",
+      () => false,
+      createStartupWatchdog(),
+      wake,
+    ).then(() => (healthy = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    wake.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    await waiting;
+    expect(healthy).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("sidecar startup watchdog", () => {
   it("refreshes its deadline whenever the service reports progress", () => {

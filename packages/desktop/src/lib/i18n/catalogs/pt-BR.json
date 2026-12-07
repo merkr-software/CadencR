@@ -7823,6 +7823,13 @@
         "output": "Saída",
         "topModel": "Modelo mais usado",
         "topProvider": "Provedor mais usado"
+      },
+      "window": {
+        "restoreFailed": "Não foi possível restaurar o tamanho e a posição da janela",
+        "restoreFailedDetail": "A janela abriu no tamanho padrão: {{message}}",
+        "saveFailed": "Não foi possível salvar o tamanho e a posição da janela",
+        "saveFailedDetail": "A próxima abertura usará a última posição salva: {{message}}",
+        "noticesFailed": "Não foi possível verificar o tamanho e a posição da janela"
       }
     },
     "telemetry": {

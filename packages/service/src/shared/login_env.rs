@@ -85,31 +85,55 @@ fn is_valid_env_name(key: &str) -> bool {
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// Run the user's login shell, parse its env, and merge into our process.
-/// Logs at info on success, warns on failure — never panics. Returns the
-/// number of vars actually written (for tests / diagnostics).
-pub async fn hydrate_from_login_shell() -> usize {
+/// What the user's login shell reported, read but not yet merged into the
+/// process env (see [`capture_login_shell`] and [`apply_login_shell`]).
+#[derive(Debug)]
+pub enum LoginShellCapture {
+    /// Hydration is off (`CADENCR_SKIP_LOGIN_ENV=1`) or unsupported here.
+    Skipped,
+    Failed(String),
+    Captured {
+        shell: String,
+        raw: String,
+    },
+}
+
+/// Run the user's login shell and read its env, without touching ours. A heavy
+/// rc file takes hundreds of milliseconds here, so startup runs this beside
+/// work that spawns no subprocess and reads no variable the shell can set.
+pub async fn capture_login_shell() -> LoginShellCapture {
     if std::env::var("CADENCR_SKIP_LOGIN_ENV").is_ok_and(|v| v == "1") {
         tracing::info!("login-shell env hydration skipped (CADENCR_SKIP_LOGIN_ENV=1)");
-        return 0;
+        return LoginShellCapture::Skipped;
     }
 
     // macOS launchd and Linux desktop launchers often omit the user's
     // interactive shell PATH, which hides agent CLIs installed in user dirs.
     if !cfg!(any(target_os = "macos", target_os = "linux")) {
-        return 0;
+        return LoginShellCapture::Skipped;
     }
 
     let shell = crate::shared::login_shell::resolve_login_shell().await;
+    match capture_login_shell_env(&shell).await {
+        Ok(raw) => LoginShellCapture::Captured { shell, raw },
+        Err(error) => LoginShellCapture::Failed(error),
+    }
+}
 
-    let raw = match capture_login_shell_env(&shell).await {
-        Ok(s) => s,
-        Err(e) => {
+/// Merge a capture into the process env. Call it before anything spawns a
+/// subprocess or reads a variable the user's shell may set: every child
+/// inherits the env as it is at spawn time. Logs at info on success, warns on
+/// failure — never panics. Returns the number of vars actually written.
+pub async fn apply_login_shell(capture: LoginShellCapture) -> usize {
+    let (shell, raw) = match capture {
+        LoginShellCapture::Skipped => return 0,
+        LoginShellCapture::Failed(e) => {
             tracing::warn!(
                 "login-shell env hydration failed: {e}; continuing with the inherited env"
             );
             return crate::shared::ssh_env::hydrate_ssh_auth_sock().await;
         }
+        LoginShellCapture::Captured { shell, raw } => (shell, raw),
     };
 
     let mut parsed = parse_env_null_separated(&raw);
@@ -140,6 +164,10 @@ async fn capture_login_shell_env(shell: &str) -> Result<String, String> {
     #[cfg(unix)]
     crate::shared::terminal_shell::detach_from_terminal(&mut command);
     let mut child = command.spawn().map_err(|e| format!("spawn {shell}: {e}"))?;
+    // Startup drops this capture when the database fails to open: the shell
+    // (a session leader, see `detach_from_terminal`) and whatever its rc files
+    // started go with it. Once the read is over, the shell is handled below.
+    let mut group = crate::shared::process_group::KillGroupOnDrop::new(child.id());
 
     let mut stdout = child
         .stdout
@@ -158,7 +186,9 @@ async fn capture_login_shell_env(shell: &str) -> Result<String, String> {
         Ok::<_, String>(String::from_utf8_lossy(&buf).into_owned())
     };
 
-    let raw_with_noise = match timeout(LOGIN_ENV_TIMEOUT, read).await {
+    let outcome = timeout(LOGIN_ENV_TIMEOUT, read).await;
+    group.disarm();
+    let raw_with_noise = match outcome {
         Ok(Ok(raw)) => raw,
         Ok(Err(e)) => return Err(e),
         Err(_) => {
@@ -223,8 +253,9 @@ fn apply_env(pairs: Vec<(String, String)>) -> usize {
             continue;
         }
         // SAFETY: `set_var` is unsafe in edition 2024 because it races with
-        // concurrent reads. We only call this from `main` before any
-        // worker tasks read env vars, so the race window doesn't open.
+        // concurrent reads. Startup applies the capture before any task that
+        // reads env vars or spawns a process is started, so the race window
+        // doesn't open.
         std::env::set_var(&key, &value);
         written += 1;
     }
@@ -340,6 +371,17 @@ mod tests {
         let script = login_env_capture_script();
         assert!(script.contains(LOGIN_ENV_SENTINEL));
         assert!(script.ends_with("; env -0"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn capture_keeps_the_shell_env_after_its_startup_noise() {
+        // `/bin/sh -ilc` stands in for the user's shell: the capture holds the
+        // env it printed after the sentinel, ready to be applied.
+        let raw = capture_login_shell_env("/bin/sh").await.expect("capture");
+        let parsed = parse_env_null_separated(&raw);
+        assert!(parsed.iter().any(|(key, _)| key == "PATH"));
+        assert!(!raw.contains(LOGIN_ENV_SENTINEL));
     }
 
     /// Run real environment mutations in a child so parallel Git/process tests

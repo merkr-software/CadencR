@@ -27,6 +27,11 @@ import type { RendererErrorReportPayload } from "../../src/shared/renderer-error
 import type { AppCloseRequest } from "../../src/shared/app-close";
 import type { ServiceStatus } from "../../src/shared/service-status";
 import { UPDATE_STATE_CHANNEL, type UpdateSnapshot } from "../../src/shared/update-state";
+import { FIRST_FRAME_CHANNEL } from "../../src/shared/first-frame";
+import {
+  WINDOW_STATE_NOTICE_CHANNEL,
+  WINDOW_STATE_NOTICES_CHANNEL,
+} from "../../src/shared/window-state-notice";
 import type { RuntimeConfig } from "../../src/lib/desktop-bridge-types";
 import { applyDocumentAppZoom, setAppZoom } from "./app-zoom";
 import { cliHostBridge } from "./cli-host-bridge";
@@ -151,7 +156,16 @@ function onFileDrop(cb: (payload: FileDropPayload) => void): () => void {
 contextBridge.exposeInMainWorld("cadencr", {
   isElectron: true,
   usesCustomWindowControls: process.platform === "linux",
-  runtimeConfig: (): Promise<RuntimeConfig> => ipcRenderer.invoke("runtime-config"),
+  runtimeConfig: async (): Promise<RuntimeConfig> => {
+    const config: RuntimeConfig = await ipcRenderer.invoke("runtime-config");
+    // The window loads beside the service, before main has read the app zoom:
+    // it is known now, before the app renders anything.
+    applyDocumentAppZoom();
+    return config;
+  },
+  reportFirstFrame: (background: string | null): void => {
+    ipcRenderer.send(FIRST_FRAME_CHANNEL, background);
+  },
   setInterfaceLanguage: (language: string): Promise<void> =>
     ipcRenderer.invoke("app:set-interface-language", language),
   readFileBase64: (handle: string): Promise<string> =>
@@ -192,6 +206,8 @@ contextBridge.exposeInMainWorld("cadencr", {
   restartService: (): Promise<void> => ipcRenderer.invoke("service:restart"),
   onServiceStatus: (cb: (status: ServiceStatus) => void): (() => void) =>
     onIpc("service:status", cb),
+  windowStateNotices: (): Promise<unknown> => ipcRenderer.invoke(WINDOW_STATE_NOTICES_CHANNEL),
+  onWindowStateNotice: (cb: () => void): (() => void) => onIpc(WINDOW_STATE_NOTICE_CHANNEL, cb),
   windowMinimize: (): Promise<void> => ipcRenderer.invoke("app:window-minimize"),
   windowToggleMaximize: (): Promise<void> => ipcRenderer.invoke("app:window-toggle-maximize"),
   windowClose: (): Promise<void> => ipcRenderer.invoke("app:window-close"),

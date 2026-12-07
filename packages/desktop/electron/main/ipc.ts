@@ -17,7 +17,7 @@ import { changeUiLanguage, translateUi } from "../../src/shared/ui-i18n";
 import { APP_ZOOM_CHANNELS, ZOOM_FACTOR_MAX, ZOOM_FACTOR_MIN } from "../../src/shared/zoom-level";
 import { appZoom } from "./app-zoom";
 import { requiredNumber } from "./browser-arg-validation";
-import { getRendererRuntimeConfig } from "./runtime-config";
+import { getRendererRuntimeConfig, whenRuntimeReady } from "./runtime-config";
 import { isMainRendererFrame, type RendererTarget } from "./renderer-trust";
 import { rendererLoadTarget } from "./renderer-window-security";
 import {
@@ -51,8 +51,9 @@ export function registerIpc({ getMainWindow }: IpcOptions): void {
     if (!locale) throw new Error("Unsupported interface language");
     await changeUiLanguage(locale);
   });
-  ipcMain.handle("runtime-config", (event) => {
+  ipcMain.handle("runtime-config", async (event) => {
     assertTrustedSender(event, getMainWindow);
+    await whenRuntimeReady();
     const config = getRendererRuntimeConfig();
     return { ...config, preferredLanguages: app.getPreferredSystemLanguages() };
   });
@@ -178,7 +179,7 @@ export function clearRegisteredFilePaths(): void {
 }
 
 /** Why the sender is not the main renderer, or null when it is. */
-function senderRejection(
+export function senderRejection(
   event: IpcMainEvent | IpcMainInvokeEvent,
   getMainWindow: () => BrowserWindow | null,
   target: RendererTarget = rendererLoadTarget(),
