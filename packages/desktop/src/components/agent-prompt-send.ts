@@ -14,6 +14,9 @@
  *   - `clearAttachments` empties the image picker.
  *   - `saveDraft(null)` is called on success to drop the persisted draft;
  *     until then `sendInFlightRef` keeps the send-time clear from wiping it.
+ *     The editor stays typeable while the send waits (a socket that is down
+ *     can hold it for long): text typed meanwhile becomes the next draft on
+ *     success, and follows the restored prompt on failure.
  *   - `history.addEntry(trimmed)` records the submitted prompt (no-op when
  *     `projectId` is missing).
  *   - The async call site must surface its own toast — this hook only
@@ -39,6 +42,8 @@ export interface RunSendDeps {
   saveDraft: (text: string | null) => void;
   addHistoryEntry: (text: string) => void;
   getAttachments: () => ImageAttachment[];
+  /** The editor's current text, read after the send settles. */
+  textRef: RefObject<string>;
   /** Flipped true on send so a late draft refetch can't re-inject sent text. */
   interactedRef: MutableRefObject<boolean>;
   /** True while `send` is pending; editor changes then skip draft persistence. */
@@ -46,7 +51,7 @@ export interface RunSendDeps {
 }
 
 export interface AgentPromptSendApi {
-  /** True while a submit is awaiting `send`. Drives the spinner + disabled. */
+  /** True while a submit is awaiting `send`. Drives the spinner and blocks another send. */
   sending: boolean;
   /**
    * Run the supplied send function with the trimmed text + current images.
@@ -65,6 +70,7 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
     saveDraft,
     addHistoryEntry,
     getAttachments,
+    textRef,
     interactedRef,
     sendInFlightRef,
   } = deps;
@@ -99,14 +105,15 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
         // Success: drop the persisted draft, record history, refocus.
         attachments.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl));
         addHistoryEntry(trimmed);
-        saveDraft(null);
+        saveDraft(textRef.current.length > 0 ? textRef.current : null);
         if (!isMobile) requestAnimationFrame(() => editorRef.current?.focus());
       } catch {
-        // Restore the prompt so the user can retry without retyping.
-        // The async call site is responsible for the toast (per the
-        // PushDialog pattern).
-        setText(trimmed);
-        editorRef.current?.setText(trimmed, !isMobile);
+        // Restore the prompt so the user can retry without retyping, ahead of
+        // anything typed while it waited. The async call site is responsible
+        // for the toast (per the PushDialog pattern).
+        const restored = restoredPrompt(trimmed, textRef.current);
+        setText(restored);
+        editorRef.current?.setText(restored, !isMobile);
         restoreAttachments(attachments);
         if (!isMobile) requestAnimationFrame(() => editorRef.current?.focus());
       } finally {
@@ -122,6 +129,7 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
       saveDraft,
       addHistoryEntry,
       getAttachments,
+      textRef,
       interactedRef,
       sendInFlightRef,
       isMobile,
@@ -129,4 +137,9 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
   );
 
   return useMemo(() => ({ sending, runSend }), [sending, runSend]);
+}
+
+/** The failed prompt first, then whatever the user typed while it waited. */
+function restoredPrompt(failed: string, typedMeanwhile: string): string {
+  return typedMeanwhile.trim().length > 0 ? `${failed}\n\n${typedMeanwhile}` : failed;
 }
