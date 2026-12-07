@@ -24,7 +24,7 @@ import type {
 } from "../main/browser-types";
 import type { ChangelogImageBytes } from "../../src/shared/changelog-image";
 import type { RendererErrorReportPayload } from "../../src/shared/renderer-error";
-import type { AppCloseRequest } from "../../src/shared/app-close";
+import type { AppCloseAnswer, AppCloseRequest } from "../../src/shared/app-close";
 import type { ServiceStatus } from "../../src/shared/service-status";
 import { UPDATE_STATE_CHANNEL, type UpdateSnapshot } from "../../src/shared/update-state";
 import { FIRST_FRAME_CHANNEL } from "../../src/shared/first-frame";
@@ -197,7 +197,8 @@ contextBridge.exposeInMainWorld("cadencr", {
     onIpc("notification-fallback", cb),
   onCloseRequested: (cb: (request: AppCloseRequest) => void): (() => void) =>
     onIpc("app:close-requested", cb),
-  confirmClose: (id: number): Promise<void> => ipcRenderer.invoke("app:confirm-close", id),
+  confirmClose: (id: number, answer: AppCloseAnswer): Promise<void> =>
+    ipcRenderer.invoke("app:confirm-close", { id, resumeAgents: answer.resumeAgents }),
   acknowledgeCloseRequest: (id: number): Promise<void> =>
     ipcRenderer.invoke("app:acknowledge-close", id),
   cancelClose: (id: number): Promise<void> => ipcRenderer.invoke("app:cancel-close", id),

@@ -12,8 +12,27 @@ import {
 } from "@/components/ui/dialog";
 import type { ActiveCloseWork } from "@/api/generated";
 import type { AppCloseState } from "@/hooks/useAppClose";
+import { useRestartResumeEnabled } from "@/lib/restart-resume-setting";
 
-function description(t: UiTranslator, count: number | undefined, quitting: boolean): string {
+function quitEffect(t: UiTranslator, resumeEnabled: boolean): string {
+  if (!resumeEnabled) {
+    return t(
+      "shell.close.stopsWork",
+      "Quitting stops active turns and the background work Cadencr manages. You can resume them from their conversations.",
+    );
+  }
+  return t(
+    "shell.close.resumesTurns",
+    "Turns in progress pick up where they left off the next time Cadencr starts. Background work stops and stays stopped until you resume it from its conversation.",
+  );
+}
+
+function description(
+  t: UiTranslator,
+  count: number | undefined,
+  quitting: boolean,
+  resumeEnabled: boolean,
+): string {
   const work =
     count === undefined
       ? t("shell.close.workUnavailable", "Cadencr could not list the active agents.")
@@ -22,10 +41,7 @@ function description(t: UiTranslator, count: number | undefined, quitting: boole
           defaultValue_one: "1 agent is still working.",
         });
   const effect = quitting
-    ? t(
-        "shell.close.stopsWork",
-        "Quitting stops active turns and the background work Cadencr manages. You can resume them from their conversations.",
-      )
+    ? quitEffect(t, resumeEnabled)
     : t(
         "shell.close.continuesWork",
         "Active turns and background work continue while Cadencr stays in the Dock.",
@@ -62,7 +78,9 @@ function AgentList({ agents }: { agents: readonly ActiveCloseWork[] }): ReactEle
 }
 
 /**
- * Confirms closing while conversations are still working.
+ * Confirms closing while conversations are still working. Quitting resumes
+ * the turns in progress on the next launch by default; the user can stop
+ * them instead. Background work alone never resumes after a quit.
  */
 export function AppCloseDialog({ state }: { state: AppCloseState }): ReactElement | null {
   if (!state.request) return null;
@@ -77,7 +95,11 @@ function OpenAppCloseDialog({
   quitting: boolean;
 }): ReactElement {
   const { t } = useUiTranslation();
+  // Mounted only while open: the root must not subscribe to the setting.
+  const { enabled: resumeEnabled } = useRestartResumeEnabled();
   const { agents, cancel, close } = state;
+  const stop = () => close({ resumeAgents: false });
+  const resume = () => close({ resumeAgents: true });
 
   return (
     <Dialog open onOpenChange={(open) => !open && cancel()}>
@@ -88,18 +110,33 @@ function OpenAppCloseDialog({
               ? t("shell.close.quitTitle", "Quit Cadencr?")
               : t("shell.close.windowTitle", "Close the window?")}
           </DialogTitle>
-          <DialogDescription>{description(t, agents?.length, quitting)}</DialogDescription>
+          <DialogDescription>
+            {description(t, agents?.length, quitting, resumeEnabled)}
+          </DialogDescription>
         </DialogHeader>
         {agents && <AgentList agents={agents} />}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="ghost" onClick={cancel}>
             {t("common.cancel", "Cancel")}
           </Button>
-          <Button onClick={close}>
-            {quitting
-              ? t("shell.close.stopAndQuit", "Stop agents and quit")
-              : t("shell.window.close", "Close window")}
-          </Button>
+          {!quitting ? (
+            <Button autoFocus onClick={resume}>
+              {t("shell.window.close", "Close window")}
+            </Button>
+          ) : resumeEnabled ? (
+            <>
+              <Button variant="outline" onClick={stop}>
+                {t("shell.close.stopAndQuit", "Stop agents and quit")}
+              </Button>
+              <Button autoFocus onClick={resume}>
+                {t("shell.close.resumeAndQuit", "Quit and resume on next launch")}
+              </Button>
+            </>
+          ) : (
+            <Button autoFocus onClick={stop}>
+              {t("shell.close.stopAndQuit", "Stop agents and quit")}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

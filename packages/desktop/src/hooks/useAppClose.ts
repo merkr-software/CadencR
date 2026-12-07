@@ -9,7 +9,11 @@ import { isReplacementShown } from "@/lib/plugin-tabs/builtin-fallback";
 import { useGlobalShortcutById } from "@/hooks/useShortcut";
 import { getActiveCloseWork, type ActiveCloseWork } from "@/api/generated";
 import { desktopBridge } from "@/lib/desktop-bridge";
-import type { AppCloseRequest } from "@/shared/app-close";
+import {
+  RESUME_ON_NEXT_LAUNCH,
+  type AppCloseAnswer,
+  type AppCloseRequest,
+} from "@/shared/app-close";
 
 const CLOSE_ERROR_TOAST_ID = "app-close:error";
 const CLOSE_LOADING_TOAST_ID = "app-close:loading";
@@ -22,15 +26,17 @@ function reportCloseFailure(error: unknown): void {
   });
 }
 
-function confirmClose(request: AppCloseRequest): Promise<void> {
-  toast.loading(
-    request.quitting
-      ? translateUi("shell.close.stoppingAgents", "Stopping agents…")
-      : translateUi("shell.close.closingWindow", "Closing the window…"),
-    { id: CLOSE_CONFIRM_TOAST_ID },
-  );
+function closingMessage(request: AppCloseRequest, answer: AppCloseAnswer): string {
+  if (!request.quitting) return translateUi("shell.close.closingWindow", "Closing the window…");
+  return answer.resumeAgents
+    ? translateUi("shell.close.pausingAgents", "Pausing agents until the next launch…")
+    : translateUi("shell.close.stoppingAgents", "Stopping agents…");
+}
+
+function confirmClose(request: AppCloseRequest, answer: AppCloseAnswer): Promise<void> {
+  toast.loading(closingMessage(request, answer), { id: CLOSE_CONFIRM_TOAST_ID });
   return desktopBridge
-    .confirmClose(request.id)
+    .confirmClose(request.id, answer)
     .catch(reportCloseFailure)
     .finally(() => toast.dismiss(CLOSE_CONFIRM_TOAST_ID));
 }
@@ -65,7 +71,8 @@ export interface AppCloseState {
   /** Null when the service could not list the active work. */
   agents: ActiveCloseWork[] | null;
   cancel: () => void;
-  close: () => void;
+  /** Confirm the close; a quit resumes the agent turns on the next launch or stops them. */
+  close: (answer: AppCloseAnswer) => void;
 }
 
 export function useAppClose(activeFeatureId: number | null) {
@@ -92,7 +99,7 @@ export function useAppClose(activeFeatureId: number | null) {
         (working) => {
           if (controller.signal.aborted) return;
           if (working.length > 0) showDialog(working);
-          else return confirmClose(next);
+          else return confirmClose(next, RESUME_ON_NEXT_LAUNCH);
         },
         () => showDialog(null),
       )
@@ -110,11 +117,14 @@ export function useAppClose(activeFeatureId: number | null) {
     desktopBridge.cancelClose(request.id).catch(reportCloseFailure);
   }, [request]);
 
-  const close = useCallback(() => {
-    if (!request) return;
-    setRequest(null);
-    void confirmClose(request);
-  }, [request]);
+  const close = useCallback(
+    (answer: AppCloseAnswer) => {
+      if (!request) return;
+      setRequest(null);
+      void confirmClose(request, answer);
+    },
+    [request],
+  );
 
   useEffect(() => {
     const unsubscribe = desktopBridge.onCloseRequested(requestClose);

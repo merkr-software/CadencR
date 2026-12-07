@@ -503,6 +503,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::agents::updates::ProviderUpdateRequest,
         crate::domain::restart_continuations::RestartContinuationReport,
         restart_routes::ActiveCloseWork,
+        restart_routes::DesktopQuitRequest,
         crate::domain::restart_continuations::RestartContinuationEntry,
         crate::domain::restart_continuations::RestartContinuationOutcome,
         crate::domain::agents::providers::development::CreateProviderWorkspaceRequest,

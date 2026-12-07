@@ -71,7 +71,7 @@ describe("quit after an attached sidecar has exited", () => {
       });
 
       coordinator.request(true);
-      if (renderer === "responsive") void coordinator.confirm(1);
+      if (renderer === "responsive") void coordinator.confirm(1, { resumeAgents: false });
       if (renderer === "frozen") vi.advanceTimersByTime(CLOSE_RESPONSE_TIMEOUT_MS);
       if (renderer === "frozen after acknowledging") {
         coordinator.acknowledge(1);
@@ -119,6 +119,7 @@ describe("quit after an attached sidecar has exited", () => {
               await quitAfterExit();
             },
           },
+          answer: { resumeAgents: true },
           prepareBrowser: async () => {},
           resumeBrowser,
         });

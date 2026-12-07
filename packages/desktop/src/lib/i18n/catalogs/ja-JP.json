@@ -5828,7 +5828,10 @@
         "stoppingAgents": "エージェントを停止しています…",
         "stopsWork": "Cadencr を終了すると、進行中のターンと Cadencr が管理するバックグラウンド作業が停止します。それぞれの会話から再開できます。",
         "workUnavailable": "Cadencr は稼働中のエージェントの一覧を取得できませんでした。",
-        "working_other": "{{count}} 件のエージェントがまだ作業中です。"
+        "working_other": "{{count}} 件のエージェントがまだ作業中です。",
+        "resumesTurns": "進行中のターンは、次に Cadencr を起動したときに中断したところから再開します。バックグラウンド作業は停止し、会話から再開するまで停止したままです。",
+        "resumeAndQuit": "終了して次回起動時に再開",
+        "pausingAgents": "次回起動までエージェントを一時停止しています…"
       },
       "errors": {
         "bootstrapFailed": "Cadencr を起動できませんでした：{{detail}}",

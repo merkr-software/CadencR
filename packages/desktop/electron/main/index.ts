@@ -46,7 +46,7 @@ import { PLUGIN_TAB_PRIVILEGED_SCHEME } from "./plugin-tabs/plugin-tab-ids";
 import { registerPluginTabIpc } from "./plugin-tabs/plugin-tab-ipc";
 import type { PluginTabManager } from "./plugin-tabs/plugin-tab-manager";
 import { readStoredAppZoom } from "./app-zoom";
-import type { AppCloseRequest } from "../../src/shared/app-close";
+import type { AppCloseAnswer, AppCloseRequest } from "../../src/shared/app-close";
 import { createMainBrowserWindow, type MainWindow } from "./main-window";
 import { createWindowStateNotices } from "./window-state";
 import { WINDOW_STATE_NOTICE_CHANNEL } from "../../src/shared/window-state-notice";
@@ -199,10 +199,10 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-function finishClose(request: AppCloseRequest): Promise<void> | void {
+function finishClose(request: AppCloseRequest, answer: AppCloseAnswer): Promise<void> | void {
   if (voluntaryQuit.inProgress || preparingUpdate || shutdownReady) return;
   if (request.quitting) {
-    return voluntaryQuit.run(quitVoluntarily).catch(handleShutdownFailure);
+    return voluntaryQuit.run(() => quitVoluntarily(answer)).catch(handleShutdownFailure);
   }
   const closingWindow = mainWindow;
   return Promise.resolve(browserManager?.prepareForWindowClose())
@@ -375,7 +375,7 @@ async function prepareForUpdateInstall(): Promise<void> {
   }
 }
 
-async function quitVoluntarily(): Promise<void> {
+async function quitVoluntarily(answer: AppCloseAnswer): Promise<void> {
   await waitForStartupBeforeQuit(runtimeStarting);
   if (serviceSupervisor.status().state === "restarting") {
     throw new Error(
@@ -387,6 +387,7 @@ async function quitVoluntarily(): Promise<void> {
   }
   await voluntaryQuit.prepare({
     service: app.isPackaged ? packagedService : sidecar,
+    answer,
     prepareBrowser: async () => browserManager?.saveWorkspaceForQuit(),
     resumeBrowser: () => browserManager?.resumeAfterShutdownAbort(),
   });

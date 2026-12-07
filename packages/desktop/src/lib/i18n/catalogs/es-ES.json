@@ -6048,7 +6048,10 @@
         "workUnavailable": "Cadencr no pudo listar los agentes activos.",
         "working_many": "{{count}} agentes siguen trabajando.",
         "working_one": "Un agente sigue trabajando.",
-        "working_other": "{{count}} agentes siguen trabajando."
+        "working_other": "{{count}} agentes siguen trabajando.",
+        "resumesTurns": "Los turnos en curso continuarán donde se quedaron la próxima vez que se inicie Cadencr. El trabajo en segundo plano se detiene y sigue detenido hasta que lo reanudes desde su conversación.",
+        "resumeAndQuit": "Salir y reanudar en el próximo inicio",
+        "pausingAgents": "Pausando los agentes hasta el próximo inicio…"
       },
       "errors": {
         "bootstrapFailed": "No se ha podido iniciar Cadencr: {{detail}}",

@@ -6,11 +6,12 @@ import {
   type WindowStateNotice,
 } from "../../src/shared/window-state-notice";
 import type { ServiceStatus } from "../../src/shared/service-status";
+import type { AppCloseAnswer } from "../../src/shared/app-close";
 import { assertTrustedSender, senderRejection } from "./ipc";
 
 /** The close confirmation, owned by main (see `close-coordinator`). */
 export interface AppCloseIpc {
-  confirm: (id: number) => Promise<void> | void;
+  confirm: (id: number, answer: AppCloseAnswer) => Promise<void> | void;
   acknowledge: (id: number) => void;
   cancel: (id: number) => void;
   requestQuit: () => void;
@@ -46,7 +47,11 @@ export function registerAppLifecycleIpc({
     });
   };
   const requestId = z.number().int().positive();
-  handle("app:confirm-close", (id) => appClose.confirm(requestId.parse(id)));
+  const confirmation = z.object({ id: requestId, resumeAgents: z.boolean() }).strict();
+  handle("app:confirm-close", (raw) => {
+    const { id, resumeAgents } = confirmation.parse(raw);
+    return appClose.confirm(id, { resumeAgents });
+  });
   handle("app:acknowledge-close", (id) => appClose.acknowledge(requestId.parse(id)));
   handle("app:cancel-close", (id) => appClose.cancel(requestId.parse(id)));
   handle("app:request-quit", () => appClose.requestQuit());

@@ -156,7 +156,19 @@ export function parsePhaseLine(line: string): SidecarStatusUpdate | null {
   }
 }
 
-export async function stopChild(child: ServiceProcess): Promise<void> {
+/**
+ * How long a SIGTERM'd service gets before SIGKILL. Its orderly stop records
+ * the turns it cuts off, drains HTTP for up to 3 s alongside the runtime
+ * teardown, then joins the stream readers and flushes usage writes: measured
+ * at up to ~7 s with agents running. A SIGKILL inside that window turns a
+ * clean quit into the crash-recovery path, so the bound leaves a margin.
+ */
+export const SERVICE_STOP_GRACE_MS = 15_000;
+
+export async function stopChild(
+  child: ServiceProcess,
+  graceMs: number = SERVICE_STOP_GRACE_MS,
+): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const termSent = child.kill("SIGTERM");
   if (!termSent && !(await waitForExit(child, 100))) {
@@ -164,7 +176,8 @@ export async function stopChild(child: ServiceProcess): Promise<void> {
       t("system.service.termRejected", "cadencr-service rejected SIGTERM and is still running"),
     );
   }
-  if (await waitForExit(child, 2_000)) return;
+  if (await waitForExit(child, graceMs)) return;
+  console.warn(`cadencr-service did not stop within ${graceMs} ms of SIGTERM: sending SIGKILL`);
   if (child.exitCode === null && child.signalCode === null) {
     const killSent = child.kill("SIGKILL");
     if (!killSent && !(await waitForExit(child, 100))) {

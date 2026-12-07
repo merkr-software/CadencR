@@ -1,4 +1,8 @@
-import type { AppCloseRequest } from "../../src/shared/app-close";
+import {
+  RESUME_ON_NEXT_LAUNCH,
+  type AppCloseAnswer,
+  type AppCloseRequest,
+} from "../../src/shared/app-close";
 
 /** How long the window gets to show its confirmation before main closes anyway. */
 export const CLOSE_RESPONSE_TIMEOUT_MS = 5_000;
@@ -26,8 +30,11 @@ interface CloseTimers {
 
 export interface CloseCoordinatorOptions {
   renderer: CloseRenderer;
-  /** Carry out a close that is settled: confirmed, or decided by main. */
-  finish: (request: AppCloseRequest) => Promise<void> | void;
+  /**
+   * Carry out a close that is settled: confirmed, or decided by main. A
+   * close nobody answered resumes the agent turns on the next launch.
+   */
+  finish: (request: AppCloseRequest, answer: AppCloseAnswer) => Promise<void> | void;
   /** Main closed without the window's answer, and why. */
   reportUnanswered: (request: AppCloseRequest, reason: string) => void;
   responseTimeoutMs?: number;
@@ -42,7 +49,7 @@ export interface CloseCoordinator {
   /** The user kept the app open. */
   cancel: (id?: number) => void;
   /** The user confirmed the close waiting on them. */
-  confirm: (id: number) => Promise<void> | void;
+  confirm: (id: number, answer: AppCloseAnswer) => Promise<void> | void;
   /** The renderer crashed or hung: nobody can answer a waiting close. */
   rendererLost: () => void;
   /** The renderer reloaded: its confirmation, if any, is gone with the page. */
@@ -83,7 +90,7 @@ export function createCloseCoordinator(options: CloseCoordinatorOptions): CloseC
     const request = settle();
     if (!request) return;
     options.reportUnanswered(request, reason);
-    void options.finish(request);
+    void options.finish(request, RESUME_ON_NEXT_LAUNCH);
   };
 
   return {
@@ -107,10 +114,10 @@ export function createCloseCoordinator(options: CloseCoordinatorOptions): CloseC
     cancel: (id) => {
       if (id === undefined || pending?.id === id) settle();
     },
-    confirm: (id) => {
+    confirm: (id, answer) => {
       if (pending?.id !== id) return;
       const request = settle();
-      if (request) return options.finish(request);
+      if (request) return options.finish(request, answer);
     },
     rendererLost: () => closeUnanswered("the window stopped responding"),
     rendererReset: () => {

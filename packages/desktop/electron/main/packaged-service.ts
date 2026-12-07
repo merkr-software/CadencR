@@ -1,4 +1,5 @@
 import { translateUi as t } from "../../src/shared/ui-i18n";
+import type { AppCloseAnswer } from "../../src/shared/app-close";
 import type { ServiceStatus } from "../../src/shared/service-status";
 import {
   spawnProductionSidecar,
@@ -21,7 +22,7 @@ export interface PackagedServiceHost {
 export interface PackagedService {
   spawn: (onStatus?: (update: SidecarStatusUpdate) => void) => Promise<SidecarHandle>;
   supervisor: ServiceSupervisor;
-  prepareQuit: () => Promise<void>;
+  prepareQuit: (answer: AppCloseAnswer) => Promise<void>;
 }
 
 /** The packaged sidecar and its supervision; the dev service runs on its own. */
@@ -67,8 +68,10 @@ export function createPackagedService(host: PackagedServiceHost): PackagedServic
   return {
     spawn,
     supervisor,
-    prepareQuit: async () => {
-      if (!(await quitBeforeAttachment?.())) await armed?.prepareQuit();
+    // A service that died before it was attached left nothing live to
+    // resume: its cleanup only confirms that its agents stopped.
+    prepareQuit: async (answer) => {
+      if (!(await quitBeforeAttachment?.())) await armed?.prepareQuit(answer);
     },
   };
 }
