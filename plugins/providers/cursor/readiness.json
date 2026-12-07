@@ -3,7 +3,7 @@
   "plugin": {
     "kind": "provider",
     "id": "cursor",
-    "version": "0.1.1"
+    "version": "0.1.2"
   },
   "source_license": {
     "declared_spdx": "Apache-2.0",

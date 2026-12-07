@@ -3,7 +3,7 @@
   "plugin": {
     "kind": "provider",
     "id": "antigravity",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "source_license": {
     "declared_spdx": "Apache-2.0",

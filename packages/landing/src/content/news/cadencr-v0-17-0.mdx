@@ -1,0 +1,114 @@
+---
+title: "CadencR v0.17.0: in your pocket, in your language"
+date: 2026-12-07
+summary: "Answer agents with interactive cadencr-ui widgets, follow your workspace on a redesigned phone and foldable layout, switch between six interface languages live, and enjoy faster startups."
+author: "Raphaël - RLE - Le Minor"
+tags: ["release", "mobile", "i18n", "widgets", "performance", "agents"]
+---
+
+import DocScreenshot from "@/components/docs/DocScreenshot.astro";
+import announcement from "../../../../../docs/changelog/v0.17.0/in-your-pocket.png";
+import widgetScreenshot from "@/assets/news/v0.17.0/cadencr-ui-widget.webp";
+import mobileInboxScreenshot from "@/assets/news/v0.17.0/mobile-inbox.webp";
+import foldableRailScreenshot from "@/assets/news/v0.17.0/foldable-rail.webp";
+import languagesScreenshot from "@/assets/news/v0.17.0/languages-switcher.webp";
+import seasonModeScreenshot from "@/assets/news/v0.17.0/season-mode.webp";
+
+<DocScreenshot
+  src={announcement}
+  preserveSource
+  alt="CadencR v0.17.0 announcement with a minimal handheld silhouette and a floating emerald interactive card on graphite"
+  caption="In your pocket, in your language."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+**CadencR v0.17.0 is available now, with interactive `cadencr-ui` widgets, a redesigned phone and foldable experience, six interface languages, and much faster cold startups.**
+
+Working with coding agents is no longer limited to plain text replies at your desk. Agents can now ask for structured decisions with native controls inside the conversation, your workspace adapts cleanly to phones, tablets, and foldables over Remote Access, and the entire interface switches live between six languages.
+
+## Answer agents with interactive `cadencr-ui` widgets
+
+Long bullet lists of questions slow down reviews and design decisions. In v0.17.0, agents can render native, themed **`cadencr-ui` widgets** directly inside their replies—forms, decision cards with pros and cons, triage checklists linked to workspace files, and sortable, filterable tables—as well as blocking interactive cards above the composer when they need an answer before continuing.
+
+<DocScreenshot
+  src={widgetScreenshot}
+  preserveSource
+  alt="Demonstration conversation showing an interactive cadencr-ui widget with two selectable strategy cards, a high-severity checklist item linked to a file and line number, an optional note box, and an Apply selection button"
+  caption="Demonstration conversation: compare options, triage review items with Fix / Skip / Explain, and submit your choices in one click."
+/>
+
+Widgets render progressively while the agent streams and stay read-only until the turn finishes. Pressing the submit button sends your choices straight back to the agent without cluttering the transcript with a duplicate user bubble, and locks the widget on the submitted values across reloads, forks, and paired devices. Actions stay strictly scoped to the workspace, and any terminal command always asks for your confirmation first.
+
+Read the [MCP guide](/docs/mcp/) to see how `project_get_ui_catalog` and `project_ask_ui` work alongside `/cadencr:ui`.
+
+## A workspace redesigned for phones, tablets, and foldables
+
+Remote Access now adapts to the screen in your hand rather than squeezing the desktop layout into a narrow viewport. On phones, CadencR opens directly on an **Agents inbox** grouping `For me`, `In progress`, and `Recent` conversations into touch-sized cards. Swipe left on a card to pin, mark done, or archive—with a 10-second Undo when no worktree or branch is removed.
+
+<DocScreenshot
+  src={mobileInboxScreenshot}
+  preserveSource
+  alt="CadencR phone layout displaying the Agents inbox home screen with For me, In progress, and Recent sections and project-tagged conversation cards"
+  caption="On phones, the Agents inbox puts waiting and recent conversations first, with touch-sized cards and quick swipe actions."
+  maxWidthClass="mx-auto max-w-sm"
+/>
+
+Inside a conversation, a single-line header and bottom tab bar keep **Agent**, **Terminal**, **Git**, **Files**, and **More** within thumb reach (and hide automatically when the keyboard opens). Composer pickers, message actions, and sidebar display options open in bottom sheets, wide code and diagrams open in a full-screen pan-and-zoom viewer, and approval gates separate Allow once from Deny so a stray tap never derails an agent.
+
+On wide touch screens and foldables, the layout expands without losing your open conversation or dialogs across folds and rotations: tabs move to a right-hand rail, and larger screens dock the sidebar beside your workspace.
+
+<DocScreenshot
+  src={foldableRailScreenshot}
+  preserveSource
+  alt="CadencR running on a wide touch screen with the conversation header, interactive widget, composer, and a dedicated vertical tab rail along the right edge"
+  caption="Wide touch screens and foldables move conversation tabs to a side rail while keeping your active thread intact across folds and rotations."
+/>
+
+**Remote Access pairing is clearer too.** Turning it on shows the auto-renewing QR code immediately beside numbered setup steps, orders connection addresses from tunnel to local network and Tailscale, lists newly paired devices with one-click revocation, and upgrades the mobile QR scanner. Production renderer bundles are also minified and served as pre-compressed Brotli assets with on-demand loading for heavy views, diffs, and highlighters, making remote loads markedly faster on cellular connections. See the [Remote access guide](/docs/remote-access/) to pair a device.
+
+## Six interface languages, switched live
+
+CadencR now ships with complete interface localization in six languages, plus a **System** option that follows your device locale:
+
+- **English (United States)**
+- **Español (España)**
+- **Deutsch (Deutschland)**
+- **日本語 (日本)**
+- **Français (France)**
+- **Português (Brasil)**
+
+<DocScreenshot
+  src={languagesScreenshot}
+  preserveSource
+  alt="CadencR Settings switched live to French, with the Language dropdown open showing System and all six supported interface languages"
+  caption="Switch interface languages live in Settings → General without restarting CadencR."
+/>
+
+Changes apply immediately across menus, settings, schedules, the macOS notch island, phone layouts, and Git or shutdown messages—no restart required. Existing workspaces stay in English after updating and receive a one-time prompt if your system language matches one of the supported locales.
+
+## Faster startups, background Git, and a seasonal touch
+
+- **Sub-second cold startups on large databases.** CadencR now inspects SQLite page statistics before deciding to compact, switches databases to incremental background vacuuming, and automatically trims oversized tool outputs and inline tool images in old archived conversations past your retention window—keeping tool inputs, file diffs, and subagent summaries intact. Opening a compacted conversation displays a dismissible notice explaining what was trimmed, and search results tag it as `Compacted`.
+- **Background Git Merge and Update branch.** Merge and Update branch now stream live output and keep running in the background when you close their dialog, matching Commit and Push, with progress in the conversation header and **View output** on failure toasts.
+- **Smoother daily use.** Transcript scroll jumps while code highlights or images load are fixed, your chosen app zoom persists reliably across routes and restarts, swiping up folds the macOS notch island away, running subagents above the composer cap cleanly to 3 rows on desktop (1 on phones), and quitting voluntarily stops active agent work cleanly with a single confirmation.
+- **Verified marketplace galleries and plugin editor foundations.** Marketplace listings can now display cryptographically verified icons and captioned screenshot galleries as plugins publish signed media. Under the hood, plugin backend protocol v2 adds topic-based event streaming with reconnect recovery, and isolated plugin editor surfaces (`contributes.editor`) prepare the ground for standalone editor plugins alongside built-in Full Neovim.
+- **Private local service log.** The service writes `INFO`-and-above diagnostics to an owner-only rotating local `service.log` (10 MiB × 4 archives) that excludes prompts and raw agent output; find its path in **Settings → About**.
+
+### Optional Holiday season mode
+
+For December, v0.17.0 adds an opt-in **Holiday season mode** (off by default) that layers gentle falling snow and a discreet pine garland over whichever theme you use, reacting subtly to scrolling and window motion when **Fluid animations** are enabled. Toggle it anytime from **Settings → Appearance**, the snowflake button in the sidebar footer, or the command palette (`Toggle season mode`).
+
+<DocScreenshot
+  src={seasonModeScreenshot}
+  preserveSource
+  alt="Top of a CadencR workspace window with Holiday season mode enabled, showing a discreet illuminated pine garland along the top edge and light snowflakes"
+  caption="Holiday season mode stays opt-in and works over any theme, with a one-click toggle in the sidebar footer or Settings → Appearance."
+/>
+
+Thanks to [@edjubert](https://github.com/edjubert) for Holiday season mode, plugin backend event streaming and editor surface foundations, provider subagent tool declarations, notch island clamping, and local provider process-tree cleanup.
+
+This release also strengthens Git status and worktree error handling, keeps file search working on partially unreadable trees, restores archived conversation label suggestions, fixes `Shift+Tab` focus navigation and mobile terminal key buttons, and clears RustSec and npm dependency advisories.
+
+**CadencR v0.17.0 is available now.** [Download the release or read the complete changelog](https://github.com/merkr-software/CadencR/releases/tag/v0.17.0).

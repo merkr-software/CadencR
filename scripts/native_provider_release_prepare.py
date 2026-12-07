@@ -58,6 +58,15 @@ RELEASE_NOTES = {
         "CadencR v0.16.4 can approve eligible calls once in Auto Review. "
         "Cursor launcher ports stay out of the project's port list."
     ),
+    ("cursor", "0.1.2"): (
+        "Ship the official Cursor connector mark and artwork documentation, "
+        "and refresh Rust dependencies to clear transitive advisories."
+    ),
+    ("antigravity", "0.1.1"): (
+        "Allow empty Antigravity plugins directories, disabled plugin entries, and local file:// folder project resources "
+        "during MCP inventory verification so Auto-mode one-time approval for attached CadencR MCP tools succeeds cleanly. "
+        "Replace serde_yaml_ng with serde-saphyr and pick up cli-discovery probe and process-session fixes."
+    ),
 }
 
 # Reviewed listing media per provider, in the `release-policy.json` `media` shape.

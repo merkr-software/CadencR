@@ -19,11 +19,11 @@ placeholder instead.
 Every custom tab is one of three levels. Cadencr shows the level wherever the
 tab appears, so you always know what you are allowing.
 
-| Level             | What the tab can do                                                                                                                                       | Where you see it                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Read-only**     | Show a page that reads Cadencr data through its permissions, and reach the websites it declares. Nothing else.                                            | A "Read-only" badge in Settings.                                                      |
+| Level             | What the tab can do                                                                                                                                                                                                    | Where you see it                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **Read-only**     | Show a page that reads Cadencr data through its permissions, and reach the websites it declares. Nothing else.                                                                                                         | A "Read-only" badge in Settings.                                                      |
 | **Runs commands** | Also ask Cadencr to run the programs it lists (for example `git`) in the conversation's folder, without a shell. The tab picks the arguments, and most programs can run any code from them: treat it like native code. | A "Runs commands" badge, a terminal glyph on the tab, every command in **Activity…**. |
-| **Native code**   | Also run its own program on your computer, **with your user rights**. Cadencr does not sandbox it: it can read and change your files and use the network. | A "Native code" badge, a chip glyph on the tab, its state and log in **Activity…**.   |
+| **Native code**   | Also run its own program on your computer, **with your user rights**. Cadencr does not sandbox it: it can read and change your files and use the network.                                                              | A "Native code" badge, a chip glyph on the tab, its state and log in **Activity…**.   |
 
 Whatever the level, the tab's access to Cadencr itself stays limited to its
 permissions: even a native backend gets its own scoped token, never yours.
@@ -297,11 +297,11 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-cadencr-tab-backend = "0.1"
+cadencr-tab-backend = "0.2"
 serde_json = "1"
 
 [dev-dependencies]
-cadencr-tab-backend = { version = "0.1", features = ["conformance"] }
+cadencr-tab-backend = { version = "0.2", features = ["conformance"] }
 ```
 
 Until the crate is on crates.io, depend on it by path from a Cadencr checkout
@@ -528,6 +528,7 @@ platform. **Prepare a custom tab bundle** refuses them, so use the CLI:
    128 MiB and outside your web root, then writes a deterministic archive
    (at most 64 MiB) holding just that file, mode `0755`. It prints the values
    step 4 needs.
+
 3. Upload `tab.tar.gz` and every `tab-backend-<platform>.tar.gz` to the **same**
    GitHub release.
 4. In your schema-2 metadata, add `"backend": {"protocol": 1, "reasoning": "…"}`
