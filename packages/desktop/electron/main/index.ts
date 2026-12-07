@@ -7,7 +7,7 @@ import { loadDevEnv } from "./env";
 import { clearRegisteredFilePaths, registerIpc, registerThemeEvents } from "./ipc";
 import { startApplicationMenu } from "./menu";
 import { registerPower, shutdownPower } from "./power";
-import { refreshBrowserOriginPolicy, setRuntimeConfig } from "./runtime-config";
+import { refreshBrowserOriginPolicy, setRuntimeConfig, setRuntimeReady } from "./runtime-config";
 import { installServiceTransport } from "./service-transport";
 import { initAutoUpdater, registerAutoUpdaterIpc, shutdownAutoUpdater } from "./updater";
 import {
@@ -17,7 +17,7 @@ import {
   type SidecarHandle,
   type SidecarStatusUpdate,
 } from "./sidecar";
-import { createSplashWindow, initializeStartupLanguage, type SplashHandle } from "./splash";
+import { createSplashWindow, initializeStartupLanguage } from "./splash";
 import { installContextMenu } from "./context-menu";
 import { resolveDevProfile, type DevProfile } from "./dev-user-data";
 import { sendToWindow } from "./safe-send";
@@ -36,7 +36,7 @@ import { registerBrowserIpc } from "./browser-ipc";
 import type { BrowserBridgeHandle } from "./browser-bridge-server";
 import type { BrowserManager } from "./browser-manager";
 import { handleStartupRecoveryAction } from "./startup-recovery-actions";
-import { buildStartupRecovery, type StartupRecoveryState } from "./startup-recovery";
+import { buildStartupRecovery } from "./startup-recovery";
 import { installDefaultRendererCrashRecovery } from "./renderer-crash-recovery";
 import { configureLinuxOzonePlatform } from "./linux-ozone-platform";
 import { installCsp, rendererLoadTarget, secureWebContents } from "./renderer-window-security";
@@ -45,11 +45,14 @@ import type { NotchController } from "./notch-window";
 import { PLUGIN_TAB_PRIVILEGED_SCHEME } from "./plugin-tabs/plugin-tab-ids";
 import { registerPluginTabIpc } from "./plugin-tabs/plugin-tab-ipc";
 import type { PluginTabManager } from "./plugin-tabs/plugin-tab-manager";
-import { windowIconOption } from "./app-icon";
 import { readStoredAppZoom } from "./app-zoom";
 import type { AppCloseRequest } from "../../src/shared/app-close";
+import { createMainBrowserWindow, type MainWindow } from "./main-window";
+import { createWindowStateNotices } from "./window-state";
+import { WINDOW_STATE_NOTICE_CHANNEL } from "../../src/shared/window-state-notice";
+import { createStartupReveal, splashDelayMs } from "./startup-reveal";
+import { createStartupSplash } from "./startup-splash";
 let mainWindow: BrowserWindow | null = null;
-let splash: SplashHandle | null = null;
 let sidecar: SidecarHandle | null = null;
 let allowClose = false;
 const voluntaryQuit = new VoluntaryQuit();
@@ -68,7 +71,6 @@ let pluginTabs: PluginTabManager | null = null;
 let shutdownReady = false;
 /** Dev-env load result from module scope; the failure is re-raised by `bootstrap()`. */
 let devProfile: DevProfile | null = null;
-let startupRecovery: StartupRecoveryState | null = null;
 let cliController: CliController | null = null;
 /** The `cadencr` command's requests; registered on first use (it may beat `ready`). */
 const cli = (): CliController =>
@@ -79,9 +81,13 @@ function startupRecoveryDbPath(): string {
   return process.env.CADENCR_DB_PATH || productionDbPath();
 }
 
+/** The interface language main starts in; startup errors wait for it. */
+let startupLanguage: Promise<void> = Promise.resolve();
+
 async function prepareRuntime(): Promise<void> {
-  const onStatus = (update: SidecarStatusUpdate): void =>
-    splash?.setPhase(update.phase, update.detail);
+  const onStatus = (update: SidecarStatusUpdate): void => {
+    startupSplash.setPhase(update.phase, update.detail);
+  };
   if (app.isPackaged) {
     await adoptSidecar(await packagedService.spawn(onStatus));
     return;
@@ -96,7 +102,25 @@ async function adoptSidecar(handle: SidecarHandle): Promise<void> {
   sidecar = handle;
   setRuntimeConfig({ baseUrl: handle.baseUrl, authToken: handle.authToken });
   await Promise.all([refreshBrowserOriginPolicy(), readStoredAppZoom()]);
+  setRuntimeReady();
 }
+
+// The main window opens hidden and shows once its app has painted; the splash,
+// built only for a slow or failed start, hands over to it then.
+const startupSplash = createStartupSplash({
+  open: () => createSplashWindow(app.getVersion()),
+  quit: () => app.quit(),
+  // A quit in progress may still be cancelled: the splash shows meanwhile, as
+  // it would have been on screen already.
+  mayOpen: () => !shutdownReady,
+  runRecoveryAction: handleStartupRecoveryAction,
+});
+const startupReveal = createStartupReveal<MainWindow>({ onRevealed: startupSplash.close });
+// The renderer drains them when it mounts, and again when told.
+const windowStateNotices = createWindowStateNotices(() =>
+  sendToWindow(mainWindow, WINDOW_STATE_NOTICE_CHANNEL),
+);
+const shownMainWindow = (): BrowserWindow | null => startupReveal.shown()?.win ?? null;
 
 const packagedService = createPackagedService({
   appVersion: app.getVersion(),
@@ -110,7 +134,8 @@ const serviceSupervisor = packagedService.supervisor;
 
 const closeCoordinator = createCloseCoordinator({
   renderer: {
-    canAnswer: () => rendererHealth.canAnswer(mainWindow),
+    // A window still starting hidden has no app yet to ask.
+    canAnswer: () => rendererHealth.canAnswer(shownMainWindow()),
     ask: (request) => sendToWindow(mainWindow, "app:close-requested", request),
   },
   finish: finishClose,
@@ -130,24 +155,8 @@ function requestQuit(): void {
 
 function createWindow(): BrowserWindow {
   allowClose = false;
-  const win = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    ...(process.platform === "linux"
-      ? { frame: false }
-      : { titleBarStyle: "hiddenInset" as const }),
-    ...windowIconOption({
-      appPath: app.getAppPath(),
-      isPackaged: app.isPackaged,
-      resourcesPath: process.resourcesPath,
-    }),
-    webPreferences: {
-      preload: path.join(__dirname, "../preload/index.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
+  const main = createMainBrowserWindow(windowStateNotices);
+  const { win } = main;
   installServiceTransport(win.webContents.session, () => mainWindow);
   secureWebContents(win.webContents);
   installContextMenu(win, win.webContents);
@@ -166,6 +175,7 @@ function createWindow(): BrowserWindow {
   win.on("blur", () => sendToWindow(win, "window:focus-changed", false));
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = null;
+    startupReveal.forget(main);
     // Guests belong to this window's placeholders; the window (and so the
     // views' parent) is already gone, so they are only closed here.
     pluginTabs?.destroyAll();
@@ -182,6 +192,7 @@ function createWindow(): BrowserWindow {
     }
   });
 
+  startupReveal.track(main);
   const loadTarget = rendererLoadTarget();
   if (loadTarget.kind === "url") void win.loadURL(loadTarget.value);
   else void win.loadFile(loadTarget.value);
@@ -215,6 +226,8 @@ function wireMainProcess(): void {
         requestQuit,
       },
       service: { status: serviceSupervisor.status, restart: serviceSupervisor.restart },
+      firstFrame: startupReveal.firstFrame,
+      windowStateNotices: windowStateNotices.drain,
     });
     ipcRegistered = true;
   }
@@ -243,14 +256,12 @@ function wireMainProcess(): void {
       getMainWindow: () => mainWindow,
       prepareInstallUpdate: prepareForUpdateInstall,
     });
-    initAutoUpdater({ getMainWindow: () => mainWindow });
     updaterRegistered = true;
   }
 }
 
 async function bootstrap(): Promise<void> {
-  await initializeStartupLanguage();
-  if (voluntaryQuit.inProgress || shutdownReady) return;
+  startupLanguage = initializeStartupLanguage();
   if (!app.isPackaged) {
     // Already loaded at module scope (see the `userData` block below); this is
     // where a failure becomes reportable. Throwing at module scope would land
@@ -260,29 +271,16 @@ async function bootstrap(): Promise<void> {
     console.info(`Loaded env from ${devProfile?.envPath}`);
   }
   installCsp();
+  // The window loads first, then the service starts beside it: its renderer
+  // waits for the runtime config (`ipc.ts`), and the window shows once the app
+  // has painted (`startup-reveal.ts`). The menu and the splash's timer come after.
+  wireMainProcess();
+  mainWindow = createWindow();
   browserBridge = await startAgentBrowserBridge(
     () => browserManager,
     () => mainWindow,
   );
   if (voluntaryQuit.inProgress || shutdownReady) return;
-  startApplicationMenu(requestQuit);
-  splash = createSplashWindow(app.getVersion());
-  splash.setPhase("starting");
-  // Cmd+W (or any user-driven close on the splash) means "I want out" — the
-  // main window may not exist yet, so the regular close-confirm flow can't
-  // run. Quit immediately and let `before-quit` clean up the sidecar.
-  splash.onUserClose(() => {
-    splash = null;
-    app.quit();
-  });
-  splash.onAction((action) => {
-    void handleStartupRecoveryAction({
-      action,
-      recovery: startupRecovery,
-      splash,
-      quit: () => app.quit(),
-    });
-  });
   const runtime = prepareRuntime();
   // The bootstrap reports a failed startup. Quit still waits for it to
   // finish so a sidecar cannot come up behind the quit.
@@ -290,19 +288,17 @@ async function bootstrap(): Promise<void> {
     () => undefined,
     () => undefined,
   );
+  await startupLanguage;
+  startApplicationMenu(requestQuit);
+  startupSplash.schedule(splashDelayMs(process.uptime()));
   await runtime;
   if (shutdownReady) return;
-  mainWindow = createWindow();
-  mainWindow.webContents.once("did-finish-load", closeSplash);
-  wireMainProcess();
+  startupReveal.runtimeReady();
+  // Once the service is up, as before the window opened beside it: a failed
+  // startup checks for no update, and none competes with the migrations.
+  initAutoUpdater({ getMainWindow: () => mainWindow });
   void cli().handleArgv(process.argv).then(focusForCliRequest);
   void cli().refreshInstalledCommand();
-}
-
-function closeSplash(): void {
-  if (!splash) return;
-  splash.close();
-  splash = null;
 }
 
 installMainTelemetry();
@@ -330,8 +326,8 @@ configureLinuxOzonePlatform(app.commandLine, process.platform);
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.exit(0);
 registerSecondInstance({
-  getMainWindow: () => mainWindow,
-  getSplashWindow: () => splash?.window ?? null,
+  getMainWindow: shownMainWindow,
+  getSplashWindow: startupSplash.visibleWindow,
   reopenWindow: () => ipcRegistered && sidecarStopPromise === null && reopenMainWindow(),
   handleCliArgv: (argv) => cli().handleArgv(argv),
 });
@@ -339,19 +335,22 @@ registerSecondInstance({
 app
   .whenReady()
   .then(() => (primaryInstance ? bootstrap() : undefined))
-  .catch((error: unknown) => {
+  .catch(async (error: unknown) => {
+    await startupLanguage;
     const message = error instanceof Error ? error.message : String(error);
-    startupRecovery = buildStartupRecovery({
+    const recovery = buildStartupRecovery({
       appVersion: app.getVersion(),
       getDbPath: startupRecoveryDbPath,
       message,
       now: new Date(),
       platform: process.platform,
     });
-    if (splash) {
-      splash.setError(startupRecovery.title, startupRecovery.detail, startupRecovery.actions);
-    } else {
-      dialog.showErrorBox(startupRecovery.title, startupRecovery.detail);
+    // The splash first: on Linux, closing the last window quits the app.
+    const shown = startupSplash.showError(recovery);
+    // A window still loading behind the splash would never get its service.
+    mainWindow?.destroy();
+    if (!shown) {
+      dialog.showErrorBox(recovery.title, recovery.detail);
       app.quit();
     }
   });

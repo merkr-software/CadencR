@@ -10,6 +10,22 @@ let runtimeConfig: RuntimeConfig = {
   authToken: null,
 };
 
+const runtimeReady = Promise.withResolvers<void>();
+
+/**
+ * The main window loads beside the service: its renderer asks for the runtime
+ * config at once and waits here until the first service is adopted (see
+ * `index.ts`, `adoptSidecar`).
+ */
+export function whenRuntimeReady(): Promise<void> {
+  return runtimeReady.promise;
+}
+
+/** The first service is up and the settings the window opens with are read. */
+export function setRuntimeReady(): void {
+  runtimeReady.resolve();
+}
+
 export function setRuntimeConfig(nextConfig: RuntimeConfig): void {
   runtimeConfig = nextConfig;
   browserOriginPolicyReady = false;

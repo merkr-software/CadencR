@@ -92,6 +92,11 @@ export interface CadencrDesktopBridge {
   isElectron: boolean;
   usesCustomWindowControls?: boolean;
   runtimeConfig: () => Promise<RuntimeConfig>;
+  /**
+   * The app painted its first useful frame on `background` (`#rrggbb`): the
+   * desktop shell shows its window, which opened hidden. Desktop only.
+   */
+  reportFirstFrame?: (background: string | null) => void;
   setInterfaceLanguage: (locale: string) => Promise<void>;
   readFileBase64: (handle: string) => Promise<string>;
   suppressNextNativeContextMenu?: () => void;
@@ -122,6 +127,13 @@ export interface CadencrDesktopBridge {
   serviceStatus: () => Promise<ServiceStatus>;
   restartService: () => Promise<void>;
   onServiceStatus: (cb: (status: ServiceStatus) => void) => () => void;
+  /**
+   * The main window's size and position could not be restored or saved
+   * (`WindowStateNotice[]`), drained once. Desktop only.
+   */
+  windowStateNotices?: () => Promise<unknown>;
+  /** Main has new window-state notices to drain. Desktop only. */
+  onWindowStateNotice?: (cb: () => void) => () => void;
   windowMinimize?: () => Promise<void>;
   windowToggleMaximize?: () => Promise<void>;
   windowClose?: () => Promise<void>;

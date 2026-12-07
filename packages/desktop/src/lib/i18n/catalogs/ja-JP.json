@@ -7503,6 +7503,13 @@
         "output": "出力:",
         "topModel": "トップモデル",
         "topProvider": "トッププロバイダー"
+      },
+      "window": {
+        "restoreFailed": "ウィンドウのサイズと位置を復元できませんでした",
+        "restoreFailedDetail": "ウィンドウは既定のサイズで開きました: {{message}}",
+        "saveFailed": "ウィンドウのサイズと位置を保存できませんでした",
+        "saveFailedDetail": "次回の起動では最後に保存された位置で開きます: {{message}}",
+        "noticesFailed": "ウィンドウのサイズと位置を確認できませんでした"
       }
     },
     "telemetry": {

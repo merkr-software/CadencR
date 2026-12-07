@@ -7663,6 +7663,13 @@
         "output": "Ausgabe",
         "topModel": "Oberes Modell",
         "topProvider": "Top-Anbieter"
+      },
+      "window": {
+        "restoreFailed": "Fenstergröße und -position konnten nicht wiederhergestellt werden",
+        "restoreFailedDetail": "Das Fenster wurde in der Standardgröße geöffnet: {{message}}",
+        "saveFailed": "Fenstergröße und -position konnten nicht gespeichert werden",
+        "saveFailedDetail": "Beim nächsten Start öffnet es sich an der zuletzt gespeicherten Position: {{message}}",
+        "noticesFailed": "Fenstergröße und -position konnten nicht geprüft werden"
       }
     },
     "telemetry": {

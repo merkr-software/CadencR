@@ -7663,6 +7663,13 @@
         "output": "Output",
         "topModel": "Top model",
         "topProvider": "Top provider"
+      },
+      "window": {
+        "restoreFailed": "Couldn't restore the window's size and position",
+        "restoreFailedDetail": "The window opened at its default size: {{message}}",
+        "saveFailed": "Couldn't save the window's size and position",
+        "saveFailedDetail": "The next launch opens at the last place saved: {{message}}",
+        "noticesFailed": "Couldn't check the window's size and position"
       }
     },
     "telemetry": {

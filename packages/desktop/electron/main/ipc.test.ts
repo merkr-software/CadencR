@@ -12,6 +12,14 @@ import {
   type IpcMainInvokeEvent,
 } from "electron";
 
+/** What `whenRuntimeReady` answers: a test holds it to see who waits. */
+const runtimeGate = vi.hoisted(() => ({ ready: Promise.resolve() }));
+
+vi.mock("./runtime-config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./runtime-config")>()),
+  whenRuntimeReady: () => runtimeGate.ready,
+}));
+
 const electronState = vi.hoisted(() => ({
   isPackaged: false,
   logsPath: "",
@@ -125,15 +133,31 @@ describe("ipc validators", () => {
     vi.mocked(ipcMain.handle).mockClear();
     vi.mocked(ipcMain.on).mockClear();
     clearRegisteredFilePaths();
+    runtimeGate.ready = Promise.resolve();
+  });
+
+  it("answers the runtime config only once the first service is up", async () => {
+    const runtime = Promise.withResolvers<void>();
+    runtimeGate.ready = runtime.promise;
+    registerIpc({ getMainWindow: mainWindow });
+    let answered = false;
+    const answer = Promise.resolve(ipcHandler("runtime-config")(trustedEvent())).then(() => {
+      answered = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answered).toBe(false);
+    runtime.resolve();
+    await answer;
+    expect(answered).toBe(true);
   });
 
   it.each([false, true])(
     "exposes system locale preferences to the trusted renderer (packaged=%s)",
-    (packaged) => {
+    async (packaged) => {
       electronState.isPackaged = packaged;
       electronState.preferredLanguages.mockClear();
       registerIpc({ getMainWindow: mainWindow });
-      const config = ipcHandler("runtime-config")(trustedEvent());
+      const config: unknown = await ipcHandler("runtime-config")(trustedEvent());
       expect(config).not.toHaveProperty("authToken");
       expect(config).toHaveProperty("preferredLanguages", ["fr-CA", "en-US"]);
       expect(electronState.preferredLanguages).toHaveBeenCalledOnce();
