@@ -294,7 +294,8 @@ async fn prepare_branch_if_requested(
     let QueryState::Pending(options) = &mut handle.state else {
         return Err("Branch setup is only valid before the provider runtime starts.".to_string());
     };
-    crate::domain::ws_session::runtime::prompt::prompt_worktree::prepare_branch_provisioning(
+    use crate::domain::ws_session::runtime::prompt::prompt_worktree as provisioning;
+    let naming = provisioning::prepare_branch_provisioning(
         app_state,
         &app_state.write_pool,
         sender,
@@ -303,8 +304,18 @@ async fn prepare_branch_if_requested(
         &mut handle.config,
         options,
     )
-    .await
-    .map(|_| ())
+    .await?;
+    // A shell command first in a new worktree still names the conversation;
+    // no agent runtime waits on it.
+    provisioning::spawn_auto_name_if_needed(
+        naming,
+        app_state,
+        sender,
+        handle.feature_id,
+        payload.text.clone(),
+        handle.config.cwd.to_string_lossy().into_owned(),
+    );
+    Ok(())
 }
 
 #[cfg(test)]

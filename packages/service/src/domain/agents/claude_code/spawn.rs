@@ -15,6 +15,7 @@ use super::session::{
 use super::ClaudeCodeAdapter;
 use crate::domain::agents::adapter::{
     AgentRuntimeSession, RuntimeError, RuntimePermissionMode, RuntimePurpose, RuntimeSpawnConfig,
+    RuntimeToolBarrier,
 };
 use crate::domain::agents::response_style::response_style_instruction;
 
@@ -24,20 +25,29 @@ use crate::domain::agents::response_style::response_style_instruction;
 const EXCLUDED_BUILT_IN_TOOLS: &[&str] = &[];
 
 impl ClaudeCodeAdapter {
-    pub(super) async fn spawn_session(
+    /// Start the CLI with `first_prompt`, or idle until its first input when
+    /// there is none (a prewarm: nothing reaches the model before then).
+    pub(super) async fn start_session(
         &self,
-        content: Value,
+        first_prompt: Option<Value>,
         config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
         // Resolved under the profile env (not the effort-augmented one below),
         // the same cache key the settings catalog populated.
         let cli_models = self.cli_model_resolver(config.env.clone()).await;
         let cwd = config.cwd.clone();
-        let (options, config_dir, automatic_mcp) = spawn_options(config, &cli_models);
+        let SpawnOptions {
+            options,
+            config_dir,
+            automatic_mcp,
+            tool_barrier,
+        } = spawn_options(config, &cli_models);
         let owns_session = options.child_session.is_some();
-        let query = claude_agent_sdk_rs::query(content, options)
-            .await
-            .map_err(RuntimeError::from)?;
+        let query = match first_prompt {
+            Some(content) => claude_agent_sdk_rs::query(content, options).await,
+            None => claude_agent_sdk_rs::query_idle(options).await,
+        }
+        .map_err(RuntimeError::from)?;
         let processes = if owns_session {
             CliProcesses::untracked()
         } else {
@@ -54,19 +64,33 @@ impl ClaudeCodeAdapter {
             cli_models,
             known_subagents: Vec::new(),
             stop_escalation: None,
+            tool_barrier,
         }))
     }
 }
 
-/// The CLI options of a spawn, and the profile's Claude config dir.
-fn spawn_options(
-    config: RuntimeSpawnConfig,
-    cli_models: &CliModelResolver,
-) -> (
-    claude_agent_sdk_rs::Options,
-    Option<PathBuf>,
-    Arc<AtomicBool>,
-) {
+/// Holds the CLI's tools on the session's barrier through Claude Code's
+/// `PreToolUse` hook.
+#[async_trait::async_trait]
+impl claude_agent_sdk_rs::PreToolUse for RuntimeToolBarrier {
+    async fn before_tool(&self) {
+        self.wait_open().await;
+    }
+}
+
+/// What a spawn hands the SDK, and the parts the session keeps.
+struct SpawnOptions {
+    options: claude_agent_sdk_rs::Options,
+    /// The profile's Claude config dir.
+    config_dir: Option<PathBuf>,
+    automatic_mcp: Arc<AtomicBool>,
+    /// Set for interactive sessions, which take prompts from a host that can
+    /// hold their tools.
+    tool_barrier: Option<Arc<RuntimeToolBarrier>>,
+}
+
+/// The CLI options of a spawn.
+fn spawn_options(config: RuntimeSpawnConfig, cli_models: &CliModelResolver) -> SpawnOptions {
     let automatic_mcp = Arc::new(AtomicBool::new(
         config.permission_mode == Some(RuntimePermissionMode::Auto),
     ));
@@ -104,11 +128,12 @@ fn spawn_options(
     }
     .map(map_permission_mode);
     let config_dir = super::config_dir::for_env(env.as_ref());
-    let child_session = config
-        .purpose
-        .is_none()
+    let interactive = config.purpose.is_none();
+    let child_session = interactive
         .then(crate::domain::agents::process_sessions::new)
         .flatten();
+    let tool_barrier = (interactive && config.permission_handler.is_some())
+        .then(|| Arc::new(RuntimeToolBarrier::default()));
     let options = claude_agent_sdk_rs::Options::builder()
         .cwd(config.cwd)
         .maybe_permission_mode(permission_mode)
@@ -139,8 +164,18 @@ fn spawn_options(
         .no_session_persistence(naming)
         .own_process_group(true)
         .maybe_child_session(child_session)
+        .maybe_pre_tool_use(
+            tool_barrier
+                .as_ref()
+                .map(|barrier| Arc::clone(barrier) as Arc<dyn claude_agent_sdk_rs::PreToolUse>),
+        )
         .build();
-    (options, config_dir, automatic_mcp)
+    SpawnOptions {
+        options,
+        config_dir,
+        automatic_mcp,
+        tool_barrier,
+    }
 }
 
 /// The `--disallowedTools` list of a spawn: none for a naming run, which
@@ -211,7 +246,7 @@ mod tests {
             ..RuntimeSpawnConfig::default()
         };
 
-        let args = spawn_options(config, &cli_models).0.to_cli_args();
+        let args = spawn_options(config, &cli_models).options.to_cli_args();
 
         assert_eq!(
             arg_after(&args, "--permission-mode").as_deref(),
@@ -231,7 +266,7 @@ mod tests {
                 system_prompt,
                 ..RuntimeSpawnConfig::default()
             };
-            let (options, _, _) = spawn_options(config, &cli_models);
+            let options = spawn_options(config, &cli_models).options;
             let args = options.to_cli_args();
 
             assert_eq!(options.system_prompt, None);
@@ -254,7 +289,7 @@ mod tests {
             system_prompt: Some("Name this session.".to_string()),
             ..RuntimeSpawnConfig::default()
         };
-        let (options, _, _) = spawn_options(naming, &cli_models);
+        let options = spawn_options(naming, &cli_models).options;
         let args = options.to_cli_args();
 
         assert_eq!(arg_after(&args, "--tools").as_deref(), Some(""));
@@ -278,7 +313,7 @@ mod tests {
             permission_mode: Some(RuntimePermissionMode::Plan),
             ..RuntimeSpawnConfig::default()
         };
-        let (options, _, _) = spawn_options(session, &cli_models);
+        let options = spawn_options(session, &cli_models).options;
         let args = options.to_cli_args();
         assert_eq!(
             arg_after(&args, "--permission-mode").as_deref(),
@@ -318,7 +353,7 @@ mod tests {
             ..RuntimeSpawnConfig::default()
         };
         let bare_args = spawn_options(auto_name_without_prompt, &cli_models)
-            .0
+            .options
             .to_cli_args();
         assert_eq!(arg_after(&bare_args, "--append-system-prompt"), None);
         assert_eq!(arg_after(&bare_args, "--system-prompt"), None);
@@ -328,7 +363,7 @@ mod tests {
             system_prompt: Some("Name this session.".to_string()),
             ..RuntimeSpawnConfig::default()
         };
-        let auto_name_args = spawn_options(auto_name, &cli_models).0.to_cli_args();
+        let auto_name_args = spawn_options(auto_name, &cli_models).options.to_cli_args();
         assert_eq!(arg_after(&auto_name_args, "--append-system-prompt"), None);
         assert_eq!(
             arg_after(&auto_name_args, "--system-prompt").as_deref(),
@@ -339,7 +374,7 @@ mod tests {
             system_prompt: Some("  Custom prompt  ".to_string()),
             ..RuntimeSpawnConfig::default()
         };
-        let custom_args = spawn_options(custom, &cli_models).0.to_cli_args();
+        let custom_args = spawn_options(custom, &cli_models).options.to_cli_args();
         assert_eq!(arg_after(&custom_args, "--append-system-prompt"), None);
         assert_eq!(
             arg_after(&custom_args, "--system-prompt").as_deref(),

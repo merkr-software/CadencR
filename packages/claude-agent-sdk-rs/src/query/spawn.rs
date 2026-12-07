@@ -13,9 +13,10 @@ use crate::error::SdkError;
 use crate::options::Options;
 use crate::transport::{find_cli, CliProcess};
 
+use super::hooks::initialize_hooks;
 use super::permission_requests::PermissionRequests;
 use super::query_struct::Query;
-use super::reader::reader_loop;
+use super::reader::{reader_loop, HostCallbacks};
 use super::turn_state::TurnState;
 use super::wire::{build_control_request, write_to_stdin, PendingControl};
 
@@ -50,7 +51,29 @@ use super::wire::{build_control_request, write_to_stdin, PendingControl};
 /// # Ok(())
 /// # }
 /// ```
-pub async fn query(content: serde_json::Value, mut options: Options) -> Result<Query, SdkError> {
+pub async fn query(content: serde_json::Value, options: Options) -> Result<Query, SdkError> {
+    let query = start_query(options, TurnState::AgentWorking).await?;
+    send_first_prompt(&query, content).await?;
+    Ok(query)
+}
+
+/// [`query`] without its first prompt: the CLI starts, answers nothing yet,
+/// and has its `initialize` handshake and MCP status request queued, so it
+/// pays its whole startup (plugins, hooks, MCP servers) before anyone sends.
+/// The first [`Query::stream_input`] starts the first turn. Until then the
+/// query reads as a completed turn: nothing is in flight to wait for.
+pub async fn query_idle(options: Options) -> Result<Query, SdkError> {
+    start_query(
+        options,
+        TurnState::TurnComplete {
+            result_subtype: "idle".to_string(),
+            is_error: false,
+        },
+    )
+    .await
+}
+
+async fn start_query(mut options: Options, initial_state: TurnState) -> Result<Query, SdkError> {
     let cli_path = find_cli(options.path_to_cli.as_deref()).await?;
     let configured_mcp_servers = crate::mcp_discovery::configured_mcp_servers(
         &options.cwd,
@@ -83,7 +106,11 @@ pub async fn query(content: serde_json::Value, mut options: Options) -> Result<Q
     let process_stdin = Arc::new(Mutex::new(stdin));
 
     // Extract runtime-only fields from options
-    let can_use_tool = options.can_use_tool.take();
+    let callbacks = HostCallbacks {
+        can_use_tool: options.can_use_tool.take(),
+        pre_tool_use: options.pre_tool_use.take(),
+    };
+    let declares_pre_tool_use = callbacks.pre_tool_use.is_some();
     let cancel_token = options.abort_signal.take();
 
     // Set up channel and shared state
@@ -91,7 +118,7 @@ pub async fn query(content: serde_json::Value, mut options: Options) -> Result<Q
     let (kill_tx, kill_rx) = mpsc::channel(1);
     let session_id = Arc::new(Mutex::new(None));
     let mcp_servers = Arc::new(Mutex::new(Vec::new()));
-    let turn_state = Arc::new(Mutex::new(TurnState::AgentWorking));
+    let turn_state = Arc::new(Mutex::new(initial_state));
     let pending_control: PendingControl = Arc::new(Mutex::new(HashMap::new()));
     let permission_requests = PermissionRequests::default();
     let control_request_counter = Arc::new(AtomicU64::new(0));
@@ -101,7 +128,7 @@ pub async fn query(content: serde_json::Value, mut options: Options) -> Result<Q
         process,
         Arc::clone(&process_stdin),
         tx,
-        can_use_tool,
+        callbacks,
         Arc::clone(&session_id),
         Arc::clone(&mcp_servers),
         Arc::clone(&turn_state),
@@ -127,27 +154,27 @@ pub async fn query(content: serde_json::Value, mut options: Options) -> Result<Q
         process_ended,
     };
 
-    send_initialize_and_first_prompt(&query, &options, content).await?;
-
-    Ok(query)
-}
-
-async fn send_initialize_and_first_prompt(
-    query: &Query,
-    options: &Options,
-    content: serde_json::Value,
-) -> Result<(), SdkError> {
-    send_initialize(query, options.system_prompt.as_deref()).await?;
+    send_initialize(
+        &query,
+        options.system_prompt.as_deref(),
+        declares_pre_tool_use,
+    )
+    .await?;
     if query.configured_mcp_servers.is_empty() {
         debug!("claude mcp: skipping pre-prompt mcp_status because no servers are configured");
     } else {
         debug!("claude mcp: querying mcp_status before first user prompt");
         query.preload_mcp_server_status().await;
     }
-    send_first_prompt(query, content).await
+
+    Ok(query)
 }
 
-async fn send_initialize(query: &Query, system_prompt: Option<&str>) -> Result<(), SdkError> {
+async fn send_initialize(
+    query: &Query,
+    system_prompt: Option<&str>,
+    pre_tool_use: bool,
+) -> Result<(), SdkError> {
     // Only include `systemPrompt` when the caller actually set one. Sending
     // `"systemPrompt": null` makes the CLI drop its default Claude Code system
     // prompt entirely — the `# Environment` block (model identity, cwd, git)
@@ -157,6 +184,9 @@ async fn send_initialize(query: &Query, system_prompt: Option<&str>) -> Result<(
     let mut init_request = serde_json::json!({ "subtype": "initialize" });
     if let Some(system_prompt) = system_prompt {
         init_request["systemPrompt"] = system_prompt.into();
+    }
+    if let Some(hooks) = initialize_hooks(pre_tool_use) {
+        init_request["hooks"] = hooks;
     }
     let (_init_request_id, init_msg) = build_control_request("init", init_request);
     debug!("sending initialize control_request to CLI stdin");
@@ -386,6 +416,64 @@ echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","durati
             req["request"].get("systemPrompt").is_none(),
             "append_system_prompt must not populate initialize.systemPrompt, got: {req}"
         );
+    }
+
+    /// An idle query starts the CLI and sends only `initialize`: no prompt
+    /// leaves before the first `stream_input`, and until then the query reads
+    /// as a completed turn.
+    #[tokio::test]
+    async fn query_idle_sends_nothing_but_initialize_until_the_first_input() {
+        let dir = TempDir::new().unwrap();
+        let lines = dir.path().join("stdin.log");
+        let script = format!(
+            r#"#!/bin/sh
+read -r INIT_REQ
+printf '%s\n' "$INIT_REQ" >> '{log}'
+read -r USER_PROMPT
+printf '%s\n' "$USER_PROMPT" >> '{log}'
+echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","duration_ms":1,"duration_api_ms":1,"is_error":false,"num_turns":1,"result":"ok","errors":null,"stop_reason":"end_turn","total_cost_usd":0.0,"usage":{{"input_tokens":1,"output_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}},"permission_denials":[],"structured_output":null}}'
+"#,
+            log = lines.display()
+        );
+        let options = Options {
+            path_to_cli: Some(write_mock_cli(dir.path(), &script)),
+            ..Options::default()
+        };
+        let mut q = super::query_idle(options).await.unwrap();
+        assert!(matches!(
+            q.turn_state().await,
+            crate::query::TurnState::TurnComplete { .. }
+        ));
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        // Blank lines come from runs without stdin (the CLI version probe).
+        let sent = |log: &str| {
+            log.lines()
+                .filter(|l| !l.is_empty())
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        let before = std::fs::read_to_string(&lines).unwrap_or_default();
+        assert_eq!(
+            sent(&before).len(),
+            1,
+            "only initialize before input: {before}"
+        );
+        assert!(before.contains("\"subtype\":\"initialize\""));
+
+        q.stream_input(serde_json::Value::String("hi".into()))
+            .await
+            .unwrap();
+        let mut results = 0;
+        while let Some(message) = q.next().await {
+            if matches!(message.unwrap(), SdkMessage::Result { .. }) {
+                results += 1;
+            }
+        }
+        assert_eq!(results, 1);
+        let after = std::fs::read_to_string(&lines).unwrap();
+        assert!(sent(&after)
+            .get(1)
+            .is_some_and(|line| line.contains("\"hi\"")));
     }
 
     #[tokio::test]

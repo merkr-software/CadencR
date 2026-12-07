@@ -16,8 +16,8 @@ use super::subagents::ClaudeSubagentState;
 use crate::domain::agents::adapter::{
     AgentRuntimeSession, KnownSubagent, RuntimeError, RuntimeMcpServerConfig,
     RuntimeMcpServerStatus, RuntimeMessageRx, RuntimePermissionMode, RuntimePermissionUpdate,
-    RuntimeToolPermissionHandler, RuntimeToolPermissionRequest, RuntimeToolPermissionResult,
-    WithdrawnInputs,
+    RuntimeToolBarrier, RuntimeToolPermissionHandler, RuntimeToolPermissionRequest,
+    RuntimeToolPermissionResult, WithdrawnInputs,
 };
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 
@@ -42,6 +42,8 @@ pub struct ClaudeCodeSession {
     pub(super) stop_escalation: Option<super::stop_escalation::RuntimeEventSender>,
     /// What the CLI starts, stopped once it is gone.
     pub(super) processes: CliProcesses,
+    /// What the CLI's tools wait on (its `PreToolUse` hook), when it has one.
+    pub(super) tool_barrier: Option<Arc<RuntimeToolBarrier>>,
 }
 
 impl ClaudeCodeSession {
@@ -58,6 +60,7 @@ impl ClaudeCodeSession {
             known_subagents: Vec::new(),
             stop_escalation: None,
             processes: CliProcesses::untracked(),
+            tool_barrier: None,
         }
     }
 }
@@ -362,6 +365,10 @@ impl AgentRuntimeSession for ClaudeCodeSession {
     async fn close(&mut self) -> Result<(), RuntimeError> {
         self.query.close().await;
         Ok(())
+    }
+
+    fn tool_barrier(&self) -> Option<Arc<RuntimeToolBarrier>> {
+        self.tool_barrier.clone()
     }
 
     async fn set_model(&self, model: &str) -> Result<(), RuntimeError> {

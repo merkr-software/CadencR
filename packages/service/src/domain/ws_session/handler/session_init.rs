@@ -6,6 +6,7 @@ use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSpawnConfig;
 use crate::domain::agents::runtime_adapter;
 use crate::domain::workflow::worktree;
+use crate::domain::ws_session::runtime::prompt::prompt_pending_prewarm;
 use tracing::info;
 mod binding;
 mod effort;
@@ -354,5 +355,6 @@ pub(super) async fn handle_init(
     };
     binding.initialize(row.as_ref(), Some(pending)).await;
     mode::report_warning(sender, &envelope.id, permission_mode_warning);
+    prompt_pending_prewarm::prewarm_new_conversation(app_state, &sdk_sessions, db_session_id);
     Some(db_session_id)
 }

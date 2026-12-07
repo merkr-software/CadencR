@@ -13,6 +13,7 @@ use crate::permissions::CanUseTool;
 use crate::transport::CliProcess;
 use crate::types::McpServerStatus;
 
+use super::hooks::{answer_hook_callback, PreToolUse};
 use super::permission_dispatch::{handle_can_use_tool_request, release_permission_wait};
 use super::permission_requests::PermissionRequests;
 use super::stale_task_turns::StaleTaskTurns;
@@ -27,6 +28,7 @@ pub(super) struct ReaderTask {
     pub process_stdin: Arc<Mutex<Option<BufWriter<ChildStdin>>>>,
     pub tx: mpsc::Sender<Result<SdkMessage, SdkError>>,
     pub can_use_tool: Option<Arc<dyn CanUseTool>>,
+    pub pre_tool_use: Option<Arc<dyn PreToolUse>>,
     pub session_id: Arc<Mutex<Option<String>>>,
     pub mcp_servers: Arc<Mutex<Vec<McpServerStatus>>>,
     pub turn_state: Arc<Mutex<TurnState>>,
@@ -123,6 +125,14 @@ impl ReaderTask {
             return outcome;
         }
         if self.handle_permission_request(&raw).await {
+            return RawOutcome::Continue;
+        }
+        if control_request_subtype(&raw) == Some("hook_callback") {
+            answer_hook_callback(
+                &raw,
+                Arc::clone(&self.process_stdin),
+                self.pre_tool_use.clone(),
+            );
             return RawOutcome::Continue;
         }
         self.forward_sdk_message(raw).await

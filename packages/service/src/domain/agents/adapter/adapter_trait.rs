@@ -420,6 +420,15 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         content: Value,
         config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError>;
+
+    /// Start `config` idle until its first `stream_input`, sending nothing to
+    /// the model before it. `None` when the provider cannot start promptless.
+    async fn prewarm(
+        &self,
+        _config: RuntimeSpawnConfig,
+    ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
+        None
+    }
 }
 
 #[cfg(test)]

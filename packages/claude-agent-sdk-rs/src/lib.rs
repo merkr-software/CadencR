@@ -30,8 +30,8 @@ pub use permissions::{
     PermissionUpdate,
 };
 pub use query::{
-    query, supported_commands, supported_models, supported_models_with_env, InterruptTimeouts,
-    Query, TurnState,
+    query, query_idle, supported_commands, supported_models, supported_models_with_env,
+    InterruptTimeouts, PreToolUse, Query, TurnState,
 };
 pub use transport::{claude_discovery_spec, set_binary_override};
 pub use types::{

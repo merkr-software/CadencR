@@ -20,6 +20,7 @@ mod branch;
 mod db;
 mod envelope;
 mod new_branch;
+mod provisional;
 mod replay;
 mod reuse;
 mod setup;
@@ -30,9 +31,15 @@ mod setup_state;
 mod unfinished;
 
 pub use crate::domain::features::run_registry::FeatureRunRegistry as WorktreeSetupRegistry;
+pub use branch::named_from_provisional;
 pub use db::{
     get_project_directory, get_project_id_for_feature, get_setting, read_worktree_mode,
     resolve_feature_cwd, resolve_live_worktree, set_setting,
+};
+pub use new_branch::branch_prefix;
+pub use provisional::{
+    adopt_provisional, create_provisional, discard_provisional, head_state,
+    provisional_markers_dir, sweep_provisional_markers, ProvisionalWorktree,
 };
 pub use replay::replay_persisted_state;
 pub use reuse::attach_to_existing_branch;
@@ -44,9 +51,8 @@ use std::path::PathBuf;
 use sqlx::SqlitePool;
 
 use crate::domain::features::repository::upsert_feature_setting;
-use crate::domain::git::{
-    commands,
-    worktree_context::{build_worktree_context, resolve_source_git_root, WorktreeContext},
+use crate::domain::git::worktree_context::{
+    build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
 use crate::domain::workflow::ws_sender::WsSender;
 use crate::shared::worktree_paths::compute_worktree_path;
@@ -196,24 +202,10 @@ async fn ensure_new(
         }),
     );
 
-    let source_root = resolve_source_git_root(std::path::Path::new(&project_dir)).await?;
-    let target_branch = match base_branch.as_ref() {
-        Some(base) => Some(base.clone()),
-        None => commands::get_current_branch(&source_root)
-            .await
-            .map_err(|error| error.to_string())?
-            .filter(|branch| branch != "HEAD"),
-    };
-    let path_str =
-        new_branch::add_or_adopt_worktree(&source_root, &branch, path_str, base_branch.as_deref())
+    let (context, target_branch) =
+        new_branch::create_branch_worktree(&project_dir, &branch, path_str, base_branch.as_deref())
             .await?;
-    let context = build_worktree_context(
-        &source_root,
-        std::path::Path::new(&project_dir),
-        std::path::Path::new(&path_str),
-    )?;
     let session_cwd_str = context.session_cwd.to_string_lossy().to_string();
-    notify_provider_worktree_created(&context).await?;
     persist_and_announce(
         write_pool,
         feature_id,

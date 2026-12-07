@@ -2,11 +2,13 @@
 //! its hand-over.
 //!
 //! Prompts of one session go in FIFO order (`lock_followup_delivery`). The
-//! pre-turn checkpoint runs under that order lock only, never under the
-//! runtime's turn barrier, so a Stop is never held behind it. Since nothing
-//! holds the runtime meanwhile, a rewind, a fork or a close may replace it: the
-//! prompt then reads the session cell again and is withdrawn instead of being
-//! streamed to a closed runtime.
+//! pre-turn checkpoint never runs under the runtime's turn barrier, so a Stop
+//! is never held behind it. A runtime that holds its tools takes the prompt at
+//! once and runs no tool (the running turn's included) until the checkpoint
+//! is taken, in the background; any other gets the prompt after it, under the
+//! order lock. Since nothing holds the runtime meanwhile, a rewind, a fork or a
+//! close may replace it: the prompt then reads the session cell again and is
+//! withdrawn instead of being streamed to a closed runtime.
 
 use tokio::sync::{OwnedMutexGuard, OwnedRwLockReadGuard};
 
@@ -51,10 +53,15 @@ pub(super) async fn acquire_followup_turn_guard(
         return Ok(None);
     }
 
-    // Snapshot the worktree *before* this turn's prompt is delivered to the live
-    // agent (`stream_input`), so a later rewind to this message can restore the
-    // pre-turn code state. A deliberate pre-turn barrier.
-    super::prompt_checkpoint::capture_pre_turn_followup(context, message_id).await;
+    // Snapshot the worktree before this turn's prompt can change it, so a later
+    // rewind to this message can restore the pre-turn code state: alongside the
+    // hand-over when the runtime holds its tools until then, else before it.
+    let tool_barrier = context.query.read().await.tool_barrier();
+    super::prompt_checkpoint::capture_before_tools(
+        tool_barrier,
+        super::prompt_checkpoint::capture_pre_turn_followup(context, message_id),
+    )
+    .await;
 
     // Retain this read guard through dispatch. Reacquiring it while holding
     // the barrier could deadlock against a queued writer and another control.

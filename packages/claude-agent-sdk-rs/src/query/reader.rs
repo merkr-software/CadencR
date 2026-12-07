@@ -20,19 +20,26 @@ use crate::permissions::CanUseTool;
 use crate::transport::CliProcess;
 use crate::types::McpServerStatus;
 
+use super::hooks::PreToolUse;
 use super::permission_requests::PermissionRequests;
 use super::reader_task::ReaderTask;
 use super::turn_state::TurnState;
 use super::wire::PendingControl;
 
+/// The host callbacks the CLI calls over the control protocol.
+pub(super) struct HostCallbacks {
+    pub can_use_tool: Option<Arc<dyn CanUseTool>>,
+    pub pre_tool_use: Option<Arc<dyn PreToolUse>>,
+}
+
 /// Core background loop that reads from CLI stdout, handles permission
-/// requests, and forwards messages to the channel.
+/// requests and hook callbacks, and forwards messages to the channel.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn reader_loop(
     process: CliProcess,
     process_stdin: Arc<Mutex<Option<BufWriter<ChildStdin>>>>,
     tx: mpsc::Sender<Result<SdkMessage, SdkError>>,
-    can_use_tool: Option<Arc<dyn CanUseTool>>,
+    callbacks: HostCallbacks,
     session_id: Arc<Mutex<Option<String>>>,
     mcp_servers: Arc<Mutex<Vec<McpServerStatus>>>,
     turn_state: Arc<Mutex<TurnState>>,
@@ -45,7 +52,8 @@ pub(super) async fn reader_loop(
         process,
         process_stdin,
         tx,
-        can_use_tool,
+        can_use_tool: callbacks.can_use_tool,
+        pre_tool_use: callbacks.pre_tool_use,
         session_id,
         mcp_servers,
         turn_state,
