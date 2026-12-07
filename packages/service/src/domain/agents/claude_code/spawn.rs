@@ -1,5 +1,6 @@
 //! Starting the Claude Code CLI for a runtime spawn.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{atomic::AtomicBool, Arc};
 
@@ -13,7 +14,7 @@ use super::session::{
 };
 use super::ClaudeCodeAdapter;
 use crate::domain::agents::adapter::{
-    AgentRuntimeSession, RuntimeError, RuntimePermissionMode, RuntimeSpawnConfig,
+    AgentRuntimeSession, RuntimeError, RuntimePermissionMode, RuntimePurpose, RuntimeSpawnConfig,
 };
 use crate::domain::agents::response_style::response_style_instruction;
 
@@ -74,6 +75,7 @@ fn spawn_options(
     } else {
         None
     };
+    let naming = matches!(config.purpose, Some(RuntimePurpose::AutoName));
     // Claude Code CLI v2.1.x parses `--effort` but drops it before building
     // the API request (anthropics/claude-code#41028). The CLI does honor
     // `CLAUDE_CODE_EFFORT_LEVEL`, so set both: the env var is what actually
@@ -87,6 +89,15 @@ fn spawn_options(
         }
         None => config.env,
     };
+    let env = if naming { Some(naming_env(env)) } else { env };
+    // A naming run has no tool to approve, so plan mode would only add its
+    // instructions (and turn the bare `haiku` alias into a Sonnet plan).
+    let permission_mode = if naming {
+        Some(RuntimePermissionMode::DontAsk)
+    } else {
+        config.permission_mode
+    }
+    .map(map_permission_mode);
     let config_dir = super::config_dir::for_env(env.as_ref());
     let child_session = config
         .purpose
@@ -95,7 +106,7 @@ fn spawn_options(
         .flatten();
     let options = claude_agent_sdk_rs::Options::builder()
         .cwd(config.cwd)
-        .maybe_permission_mode(config.permission_mode.map(map_permission_mode))
+        .maybe_permission_mode(permission_mode)
         .maybe_model(model)
         .maybe_effort(config.thinking_effort)
         .maybe_system_prompt(system_prompt)
@@ -117,10 +128,29 @@ fn spawn_options(
         }))
         .maybe_user_config_file(super::config_dir::user_file_for_env(env.as_ref()))
         .maybe_env(env)
+        .maybe_tools(naming.then(Vec::new))
+        .strict_mcp_config(naming)
+        .no_session_persistence(naming)
         .own_process_group(true)
         .maybe_child_session(child_session)
         .build();
     (options, config_dir, automatic_mcp)
+}
+
+/// A naming run reads one message and answers with a few words, so it skips
+/// what only an agent turn needs: the CLAUDE.md files (`--tools ""` and
+/// `--strict-mcp-config` already drop the tools and MCP servers) and, where the
+/// model allows it, thinking. Settings still load: they can hold the
+/// credentials and provider environment the run needs.
+fn naming_env(env: Option<HashMap<String, String>>) -> HashMap<String, String> {
+    let mut env = env.unwrap_or_default();
+    env.insert(
+        "CLAUDE_CODE_DISABLE_CLAUDE_MDS".to_string(),
+        "1".to_string(),
+    );
+    env.insert("MAX_THINKING_TOKENS".to_string(), "0".to_string());
+    env.insert("CLAUDE_CODE_EFFORT_LEVEL".to_string(), "low".to_string());
+    env
 }
 
 #[cfg(test)]
@@ -195,6 +225,53 @@ mod tests {
             );
             assert_eq!(arg_after(&args, "--system-prompt"), None);
         }
+    }
+
+    /// A naming run offers no tool or MCP server, keeps nothing on disk and
+    /// skips plan mode, the CLAUDE.md files and thinking; a session keeps them.
+    #[test]
+    fn naming_runs_without_tools_memory_or_thinking() {
+        let cli_models = CliModelResolver::default();
+        let naming = RuntimeSpawnConfig {
+            purpose: Some(RuntimePurpose::AutoName),
+            permission_mode: Some(RuntimePermissionMode::Plan),
+            system_prompt: Some("Name this session.".to_string()),
+            ..RuntimeSpawnConfig::default()
+        };
+        let (options, _, _) = spawn_options(naming, &cli_models);
+        let args = options.to_cli_args();
+
+        assert_eq!(arg_after(&args, "--tools").as_deref(), Some(""));
+        assert_eq!(
+            arg_after(&args, "--permission-mode").as_deref(),
+            Some("dontAsk")
+        );
+        for flag in ["--strict-mcp-config", "--no-session-persistence"] {
+            assert!(args.iter().any(|arg| arg == flag), "{flag}");
+        }
+        let env = options.env.expect("naming env");
+        for (key, value) in [
+            ("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1"),
+            ("MAX_THINKING_TOKENS", "0"),
+            ("CLAUDE_CODE_EFFORT_LEVEL", "low"),
+        ] {
+            assert_eq!(env.get(key).map(String::as_str), Some(value), "{key}");
+        }
+
+        let session = RuntimeSpawnConfig {
+            permission_mode: Some(RuntimePermissionMode::Plan),
+            ..RuntimeSpawnConfig::default()
+        };
+        let (options, _, _) = spawn_options(session, &cli_models);
+        let args = options.to_cli_args();
+        assert_eq!(
+            arg_after(&args, "--permission-mode").as_deref(),
+            Some("plan")
+        );
+        for flag in ["--tools", "--strict-mcp-config", "--no-session-persistence"] {
+            assert!(!args.iter().any(|arg| arg == flag), "{flag}");
+        }
+        assert_eq!(options.env, None);
     }
 
     #[test]

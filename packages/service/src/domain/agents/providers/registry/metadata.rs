@@ -42,6 +42,9 @@ impl ProviderDiscoveryMetadata {
 pub struct ProviderRegistrationMetadata {
     pub(super) aliases: Vec<Cow<'static, str>>,
     pub(super) model_guidance: Option<Cow<'static, str>>,
+    /// A cheap catalog model for short side tasks such as naming a session,
+    /// used when the user picked no model for them.
+    pub(super) light_model: Option<Cow<'static, str>>,
     pub(super) discovery: Option<ProviderDiscoveryMetadata>,
     /// Version detection and self-update, when the provider manages it.
     pub(super) updater: Option<Arc<dyn ProviderUpdater>>,
@@ -58,6 +61,10 @@ impl ProviderRegistrationMetadata {
 
     pub fn model_guidance(&self) -> Option<&str> {
         self.model_guidance.as_deref()
+    }
+
+    pub fn light_model(&self) -> Option<&str> {
+        self.light_model.as_deref()
     }
 
     pub fn discovery(&self) -> Option<&ProviderDiscoveryMetadata> {

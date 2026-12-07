@@ -31,6 +31,9 @@ pub struct Options {
     pub resume: Option<String>,
     /// Tool names that are auto-approved without prompting.
     pub allowed_tools: Option<Vec<String>>,
+    /// Built-in tools the CLI offers the model (`--tools`); an empty list
+    /// offers none. `None` keeps the CLI's default set.
+    pub tools: Option<Vec<String>>,
     /// Allow entering `bypassPermissions` later without starting in that
     /// mode. This maps to Claude Code's
     /// `--allow-dangerously-skip-permissions` capability flag.
@@ -38,6 +41,14 @@ pub struct Options {
     pub allow_dangerously_skip_permissions: bool,
     /// MCP server configurations, keyed by server name.
     pub mcp_servers: Option<HashMap<String, McpServerConfig>>,
+    /// Use only `mcp_servers`, ignoring the user, project and plugin MCP
+    /// configurations (`--strict-mcp-config`).
+    #[builder(default)]
+    pub strict_mcp_config: bool,
+    /// Keep the conversation off disk, so it can't be resumed
+    /// (`--no-session-persistence`).
+    #[builder(default)]
+    pub no_session_persistence: bool,
     /// Claude Code's user file (`.claude.json`), whose user and per-project
     /// MCP servers are listed as configured before the CLI reports them. The
     /// caller resolves it for the environment the CLI runs with; `None` lists
@@ -185,6 +196,15 @@ impl Options {
             }
         }
 
+        if let Some(tools) = &self.tools {
+            args.push("--tools".to_string());
+            args.push(tools.join(","));
+        }
+
+        if self.no_session_persistence {
+            args.push("--no-session-persistence".to_string());
+        }
+
         if self.allow_dangerously_skip_permissions {
             args.push("--allow-dangerously-skip-permissions".to_string());
         }
@@ -208,6 +228,9 @@ impl Options {
                     }
                 }
             }
+        }
+        if self.strict_mcp_config {
+            args.push("--strict-mcp-config".to_string());
         }
 
         args
@@ -235,5 +258,34 @@ mod tests {
     fn to_cli_args_omits_append_system_prompt_when_unset() {
         let args = Options::default().to_cli_args();
         assert!(!args.iter().any(|arg| arg == "--append-system-prompt"));
+    }
+
+    #[test]
+    fn default_args_keep_the_cli_tool_mcp_and_session_defaults() {
+        let args = Options::default().to_cli_args();
+        for flag in ["--tools", "--strict-mcp-config", "--no-session-persistence"] {
+            assert!(!args.iter().any(|arg| arg == flag), "{flag}");
+        }
+    }
+
+    #[test]
+    fn an_empty_tool_list_offers_no_built_in_tool() {
+        let args = Options::builder()
+            .tools(Vec::new())
+            .strict_mcp_config(true)
+            .no_session_persistence(true)
+            .build()
+            .to_cli_args();
+
+        assert!(args.windows(2).any(|pair| pair == ["--tools", ""]));
+        assert!(args.iter().any(|arg| arg == "--strict-mcp-config"));
+        assert!(args.iter().any(|arg| arg == "--no-session-persistence"));
+        let named = Options::builder()
+            .tools(vec!["Read".to_string(), "Grep".to_string()])
+            .build()
+            .to_cli_args();
+        assert!(named
+            .windows(2)
+            .any(|pair| pair == ["--tools", "Read,Grep"]));
     }
 }

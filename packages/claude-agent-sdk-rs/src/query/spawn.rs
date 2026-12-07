@@ -56,6 +56,7 @@ pub async fn query(content: serde_json::Value, mut options: Options) -> Result<Q
         &options.cwd,
         options.mcp_servers.as_ref(),
         options.user_config_file.as_deref(),
+        options.strict_mcp_config,
     );
     let configured_mcp_names = configured_mcp_servers
         .iter()
