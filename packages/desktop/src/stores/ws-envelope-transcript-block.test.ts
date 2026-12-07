@@ -42,6 +42,25 @@ describe("handleEnvelope session.transcript_block", () => {
     expect(block).toMatchObject({ id: "msg-42", type: "turn_summary", messageDbId: 42 });
   });
 
+  it("accepts the turn_interrupted marker the service sends at quit", () => {
+    const session = { ...createSessionEntry(), sessionDbId: 7 };
+    const ctx = createTestContext(session);
+
+    // `dev_quit::settle_session_work` sends the marker it just wrote, without a timestamp.
+    sendTranscriptBlock(ctx, {
+      session_id: "7",
+      block: { id: "msg-43", type: "turn_interrupted", content: "quit", createdAt: null },
+    });
+
+    const block = ctx.getSession("s1").blocks.at(-1);
+    expect(block).toMatchObject({
+      id: "msg-43",
+      type: "turn_interrupted",
+      content: "quit",
+      messageDbId: 43,
+    });
+  });
+
   it("ignores a row already in the transcript or meant for another session", () => {
     const session = { ...createSessionEntry(), sessionDbId: 7 };
     const ctx = createTestContext(session);
