@@ -82,6 +82,10 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
             .map(ToOwned::to_owned)
     }
 
+    fn provider_error_is_transient(&self, code: &str) -> bool {
+        super::events::api_error_is_transient(code)
+    }
+
     fn catalog_entry(&self) -> ProviderCatalogEntry {
         // Fast, sync path used for registry bootstrap and routing. The
         // authoritative catalog comes from `catalog_entry_live()`.

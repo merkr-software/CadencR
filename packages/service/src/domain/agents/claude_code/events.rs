@@ -1,3 +1,4 @@
+mod api_retry;
 mod classification;
 mod mapping;
 mod token_usage;
@@ -6,6 +7,7 @@ use serde_json::Value;
 use tracing::warn;
 
 use crate::domain::agents::adapter::{RuntimeEvent, RuntimeEventMetadata, RuntimeUsage};
+pub(super) use api_retry::api_error_is_transient;
 use classification::classify_message;
 pub(super) use mapping::{context_window_for_model_from_raw, model_usage_windows};
 use token_usage::claude_token_usage;
@@ -166,11 +168,24 @@ mod tests {
     #[test]
     fn normalize_event_keeps_untyped_system_subtypes_silent() {
         let event = normalize_event(claude_agent_sdk_rs::SdkMessage::from_raw(json!({
-            "type": "system", "subtype": "api_retry", "session_id": "s", "attempt": 1
+            "type": "system", "subtype": "hook_progress", "session_id": "s", "attempt": 1
         })));
         assert!(event.unknown_message().is_none());
         assert!(event.is_operational_only());
-        assert_eq!(event.raw_json()["subtype"], "api_retry");
+        assert_eq!(event.raw_json()["subtype"], "hook_progress");
+    }
+
+    #[test]
+    fn normalize_event_reports_an_api_retry_as_a_degraded_stream() {
+        let event = normalize_event(claude_agent_sdk_rs::SdkMessage::from_raw(json!({
+            "type": "system", "subtype": "api_retry", "session_id": "s", "attempt": 1,
+            "max_retries": 10, "retry_delay_ms": 500, "error_status": null, "error": "unknown"
+        })));
+        assert!(event.unknown_message().is_none());
+        assert!(matches!(
+            event.stream_status(),
+            Some(crate::domain::agents::adapter::RuntimeStreamStatus::Degraded { .. })
+        ));
     }
 
     #[test]

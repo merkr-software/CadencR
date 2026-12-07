@@ -49,6 +49,10 @@ pub enum RuntimeError {
     /// A stop found no turn running in the runtime: nothing was interrupted,
     /// so no stopped turn will be reported.
     NothingToInterrupt,
+    /// The runtime's process ended on its own (a crash, a signal from outside,
+    /// an exit) while its stream was open. Never reported for a stop or close
+    /// Cadencr asked for. Carries the provider's description of the end.
+    ProcessEnded(String),
 }
 
 impl Display for RuntimeError {
@@ -69,7 +73,8 @@ impl Display for RuntimeError {
             Self::CompactFailed(message)
             | Self::StopEscalated(message)
             | Self::InputWithdrawn(message)
-            | Self::RequestRejected(message) => f.write_str(message),
+            | Self::RequestRejected(message)
+            | Self::ProcessEnded(message) => f.write_str(message),
             Self::PromptDeliveryFailed { message, .. } => f.write_str(message),
             Self::NothingToInterrupt => f.write_str("No turn was running to stop"),
         }
@@ -114,6 +119,14 @@ impl RuntimeError {
 
     pub fn request_rejected(message: impl Into<String>) -> Self {
         Self::RequestRejected(message.into())
+    }
+
+    pub fn process_ended(message: impl Into<String>) -> Self {
+        Self::ProcessEnded(message.into())
+    }
+
+    pub fn is_process_end(&self) -> bool {
+        matches!(self, Self::ProcessEnded(_))
     }
 
     /// The `session.error` code a turn that failed with this error carries;

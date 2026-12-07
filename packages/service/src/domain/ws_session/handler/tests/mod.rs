@@ -36,5 +36,6 @@ mod stream_reader_background_agents;
 mod stream_reader_background_tasks;
 mod stream_reader_delta_flush;
 mod stream_reader_interruption;
+mod stream_reader_live_resume;
 mod stream_reader_mcp;
 mod stream_reader_subagents;

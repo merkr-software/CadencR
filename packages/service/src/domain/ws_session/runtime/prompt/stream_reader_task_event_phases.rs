@@ -159,6 +159,7 @@ impl StreamReaderTask {
             state
                 .turn_state
                 .mark_error_surfaced(runtime_event.parent_tool_use_id());
+            state.turn_state.note_provider_error(runtime_event);
             return true;
         }
         // A turn-ending error result is surfaced but must NOT short-circuit —

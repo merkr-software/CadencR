@@ -87,6 +87,7 @@ fn spawn_options(
         }
         None => config.env,
     };
+    let env = super::stream_stall::with_stall_timeout(env, super::stream_stall::inherited);
     let config_dir = super::config_dir::for_env(env.as_ref());
     let child_session = config
         .purpose
