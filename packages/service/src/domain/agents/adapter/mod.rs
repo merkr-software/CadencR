@@ -12,6 +12,7 @@ mod prompt_attachments;
 mod session;
 mod session_config;
 mod subagent;
+mod tool_barrier;
 mod tool_input;
 mod user_shell;
 
@@ -54,6 +55,7 @@ pub use subagent::{
     summarize_subagent_result, KnownSubagent, RuntimeSubagentPatch, RuntimeSubagentStatus,
     RuntimeSubagentUpdate, SUBAGENT_TOOL_NAMES,
 };
+pub use tool_barrier::{RuntimeToolBarrier, RuntimeToolHold};
 pub(crate) use tool_input::{is_file_change_tool_name, RuntimeToolInputBuffer};
 pub use user_shell::RuntimeUserShellStrategy;
 

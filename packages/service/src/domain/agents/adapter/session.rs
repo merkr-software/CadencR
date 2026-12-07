@@ -174,6 +174,12 @@ pub trait AgentRuntimeSession: Send + Sync {
     /// close a runtime twice (the shutdown, then its idle reader): a second
     /// close should not ask the stopped provider again.
     async fn close(&mut self) -> Result<(), RuntimeError>;
+    /// The barrier this runtime's tools wait on, when the runtime can hold
+    /// its tools. The host then delivers a prompt before its pre-turn work is
+    /// done, holding the barrier until it is. `None`: finish that work first.
+    fn tool_barrier(&self) -> Option<std::sync::Arc<super::RuntimeToolBarrier>> {
+        None
+    }
     async fn set_model(&self, model: &str) -> Result<(), RuntimeError>;
     async fn set_permission_mode(&self, mode: RuntimePermissionMode) -> Result<(), RuntimeError>;
     /// Optional provider runtime hook for access/autonomy controls that can be

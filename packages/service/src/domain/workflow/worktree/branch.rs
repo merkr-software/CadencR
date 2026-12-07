@@ -14,9 +14,54 @@ pub fn build_branch_name(prefix: &str, title: &str) -> String {
     format!("{}{}-{}", prefix, slug, hex)
 }
 
+/// What a conversation without a real title names its branch after:
+/// `{prefix}feature-{id}-{hex}`, a provisional name until it has one.
+pub fn provisional_branch_title(feature_id: i64) -> String {
+    format!("feature-{feature_id}")
+}
+
+/// `{prefix}feature-{id}-{hex}` → `{prefix}{title slug}-{hex}`. `None` unless
+/// `branch` is exactly `feature_id`'s provisional branch under `prefix`.
+pub fn named_from_provisional(
+    branch: &str,
+    prefix: &str,
+    feature_id: i64,
+    title: &str,
+) -> Option<String> {
+    let (head, hex) = branch.rsplit_once('-')?;
+    let provisional = head == format!("{prefix}{}", provisional_branch_title(feature_id));
+    let hex_suffix = hex.len() == 4 && hex.chars().all(|c| c.is_ascii_hexdigit());
+    let slug = slugify(title);
+    (provisional && hex_suffix && !slug.is_empty()).then(|| format!("{prefix}{slug}-{hex}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_exact_provisional_branch_takes_the_title() {
+        let named =
+            |branch, prefix| named_from_provisional(branch, prefix, 12, "Fix the login form");
+        assert_eq!(
+            named("feature/feature-12-ab3f", "feature/").as_deref(),
+            Some("feature/fix-the-login-form-ab3f")
+        );
+        assert_eq!(
+            named("rle/feature-12-0042", "rle/").as_deref(),
+            Some("rle/fix-the-login-form-0042")
+        );
+        // A branch named after a title that ends like a provisional one.
+        assert_eq!(named("feature/add-feature-12-1a2b", "feature/"), None);
+        // Another conversation's, another prefix's, or no hex suffix.
+        assert_eq!(named("feature/feature-13-ab3f", "feature/"), None);
+        assert_eq!(named("feature/feature-12-ab3f", "rle/"), None);
+        assert_eq!(named("feature/feature-12-main", "feature/"), None);
+        assert_eq!(
+            named_from_provisional("feature/feature-12-ab3f", "feature/", 12, "!!!"),
+            None
+        );
+    }
 
     #[test]
     fn test_build_branch_name_format() {

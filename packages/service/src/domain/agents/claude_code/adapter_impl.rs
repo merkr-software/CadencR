@@ -333,7 +333,14 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         content: Value,
         config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
-        self.spawn_session(content, config).await
+        self.start_session(Some(content), config).await
+    }
+
+    async fn prewarm(
+        &self,
+        config: RuntimeSpawnConfig,
+    ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
+        Some(self.start_session(None, config).await)
     }
 }
 

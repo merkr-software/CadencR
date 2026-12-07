@@ -122,6 +122,7 @@ async fn stop_background_work(
     remote.stop().await;
 
     pty_manager.kill_all();
+    crate::domain::ws_session::runtime::prompt::close_prewarm_on_shutdown().await;
     crate::domain::agents::shutdown_runtime_servers().await;
     // Their process trees, not just their main processes (bounded).
     plugin_tab_backends.shutdown().await;

@@ -276,8 +276,9 @@ function useAgentSendHandler(args: {
         selectedBranch: controls.selectedBranch,
         defaultBranch: data.defaultBranch,
       });
-      // First-prompt branch provisioning the backend acts on *after* auto-naming
-      // (so the new branch carries the feature's name). `undefined` = no setup.
+      // First-prompt branch provisioning, done by the backend: a new worktree's
+      // branch starts provisional and takes the feature's name once auto-named;
+      // a "From branch" fork waits for that name. `undefined` = no setup.
       let branchSetup: FirstPromptBranchSetup | undefined;
       if (isFirstPrompt) {
         if (choice.backendMode === "skip") {

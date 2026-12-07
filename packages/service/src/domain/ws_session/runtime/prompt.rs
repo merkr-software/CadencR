@@ -14,12 +14,14 @@ pub(in crate::domain::ws_session) mod prompt_followup;
 mod prompt_origin;
 pub(in crate::domain::ws_session) mod prompt_pending;
 mod prompt_pending_mcp;
+pub(in crate::domain::ws_session) mod prompt_pending_prewarm;
 mod prompt_receipt;
 mod prompt_resume_resolution;
 pub(in crate::domain::ws_session) mod prompt_runtime_config;
 pub(in crate::domain::ws_session) mod prompt_selection_sync;
 mod prompt_status;
 pub(in crate::domain::ws_session) mod prompt_worktree;
+mod prompt_worktree_rename;
 pub(in crate::domain::ws_session) mod respawn_deferral;
 mod runtime_hold;
 pub(crate) mod runtime_hold_registry;
@@ -64,6 +66,9 @@ pub(crate) use permission_responses::{
     PermissionWaiter,
 };
 pub(in crate::domain::ws_session) use prompt_origin::prompt_origin;
+pub(crate) use prompt_pending_prewarm::{
+    close_on_shutdown as close_prewarm_on_shutdown, on_service_start as prewarm_on_service_start,
+};
 pub(in crate::domain::ws_session) use prompt_status::mark_agent_running;
 #[allow(unused_imports)]
 pub(crate) use stream_reader::spawn_stream_reader;

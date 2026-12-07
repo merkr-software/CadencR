@@ -121,17 +121,19 @@ impl Fixture {
             .collect()
     }
 
-    async fn wait_for_initial_warning(&mut self) {
+    /// The title and branch a first prompt's background naming settles on.
+    async fn wait_for_named_branch(&self, feature_id: i64, prefix: &str) -> (String, String) {
         tokio::time::timeout(Duration::from_secs(10), async {
             loop {
-                let event = envelope(self.events.recv().await.expect("feature output closed"));
-                if event.action == "warning" && event.payload["code"] == "SETTINGS_INVALID" {
-                    return;
+                let branch = self.setting(feature_id, "worktree_branch").await;
+                if branch.starts_with(prefix) {
+                    return (self.title(feature_id).await, branch);
                 }
+                tokio::time::sleep(Duration::from_millis(20)).await;
             }
         })
         .await
-        .expect("initial naming warning before the explicit request");
+        .expect("the provisional branch takes the conversation's name")
     }
 
     fn turns(&self) -> Vec<Value> {
@@ -179,7 +181,6 @@ fn request(method: &str, path: &str) -> Request<Body> {
 async fn retry_provisions_the_reserved_branch_and_delivers_before_naming_finishes() {
     let mut fixture = Fixture::new().await;
     let message_uuid = "6514c14d-b322-4b06-9bc7-6ebcbc2d74ab";
-    fixture.set_naming_provider(json!([]));
     let first = fixture
         .app
         .clone()
@@ -196,8 +197,8 @@ async fn retry_provisions_the_reserved_branch_and_delivers_before_naming_finishe
             .unwrap();
     assert_eq!(status, "error");
     assert!(error.contains("missing-test-ref"), "{error}");
+    // A prompt that never reached its runtime is not named either.
     assert!(!fixture.root.path().join("turns.jsonl").exists());
-    fixture.wait_for_initial_warning().await;
 
     let repair = json_request(
         "PUT",
@@ -346,16 +347,23 @@ async fn assert_uncontended_first_prompt_names_its_branch(fixture: &Fixture) {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(fixture.title(3).await, "Check Login Flow");
-    let branch = fixture.setting(3, "worktree_branch").await;
-    assert!(branch.starts_with("feature/check-login-flow-"), "{branch}");
+    // The prompt runs in a worktree on a provisional branch at once; naming
+    // follows it, then the branch (not the folder) takes the name.
     let cwd = fixture.setting(3, "worktree_path").await;
+    let (title, branch) = fixture
+        .wait_for_named_branch(3, "feature/check-login-flow-")
+        .await;
+    assert_eq!(title, "Check Login Flow");
+    assert!(cwd.contains("feature-3-"), "{cwd}");
+    assert_eq!(fixture.setting(3, "worktree_path").await, cwd);
+    let head = git_capture(Path::new(&cwd), &["symbolic-ref", "--short", "HEAD"]);
+    assert_eq!(head.trim(), branch);
     let turns = fixture.turns();
     assert_eq!(
         &turns[3..],
         &[
-            json!({"kind": "naming", "cwd": fixture.project}),
             json!({"kind": "prompt", "cwd": cwd}),
+            json!({"kind": "naming", "cwd": cwd}),
         ]
     );
     assert_eq!(

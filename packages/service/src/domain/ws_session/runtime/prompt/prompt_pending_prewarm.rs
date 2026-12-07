@@ -1,0 +1,359 @@
+//! Prewarm: start the runtime of a conversation the user just created, before
+//! its first prompt, so that prompt skips the runtime's startup (a Claude CLI
+//! takes seconds to load its plugins, hooks and MCP servers).
+//!
+//! Limits: only a conversation created moments ago, since this service
+//! started, with no message and no resume id; never at app launch nor for a
+//! restored conversation. When its first prompt runs in a new worktree, that
+//! worktree is made now on a provisional branch and recorded by the prompt
+//! (see [`take_provisional_worktree`]); unused, it is removed only when clean.
+//! One warm runtime at a time, for ten minutes at most. It sends nothing to the
+//! model, shows no running state and notifies nobody until the first prompt
+//! adopts it. The prompt adopts it only when it would spawn with exactly the
+//! same inputs (see [`fingerprint`]) from the same commit and branch;
+//! otherwise it is closed and the prompt spawns as usual.
+
+mod eligibility;
+mod fingerprint;
+mod late_permission;
+mod slot;
+
+use std::sync::Arc;
+
+use futures::FutureExt;
+use serde_json::Value;
+use tracing::{debug, warn};
+
+use super::super::{QueryState, SdkSessions};
+use super::prompt_checkpoint::capture_before_tools;
+use super::prompt_pending_mcp::attach_cadencr_mcp_to;
+use crate::app_state::AppState;
+use crate::domain::agents::adapter::{AgentRuntimeSession, RuntimeSpawnConfig};
+use crate::domain::agents::runtime_adapter;
+use crate::domain::workflow::worktree::{self, ProvisionalWorktree};
+use eligibility::Placement;
+
+/// Prewarm `db_session_id`'s runtime in the background when its conversation
+/// qualifies; called once its `session.init` installed the pending handle.
+pub(in crate::domain::ws_session) fn prewarm_new_conversation(
+    app_state: &AppState,
+    sdk_sessions: &SdkSessions,
+    db_session_id: i64,
+) {
+    // Unit tests drive `session.init` with no runtime to start, and the slot
+    // is process-wide.
+    if cfg!(test) || slot::holds(db_session_id) {
+        return;
+    }
+    let app_state = app_state.clone();
+    // Weak: a prewarm never keeps a session nobody views from retiring.
+    let sdk_sessions = Arc::downgrade(sdk_sessions);
+    tokio::spawn(async move {
+        let Some(sessions) = sdk_sessions.upgrade() else {
+            return;
+        };
+        let Some(spawn) = pending_spawn(&sessions, db_session_id).await else {
+            return;
+        };
+        drop(sessions);
+        if let Err(error) = prewarm(&app_state, db_session_id, spawn).await {
+            // Nothing waits on a prewarm: the first prompt spawns normally.
+            warn!(db_session_id, %error, "could not prewarm the conversation's runtime");
+        }
+    });
+}
+
+async fn prewarm(
+    app_state: &AppState,
+    db_session_id: i64,
+    (feature_id, provider_id, mut options): (i64, String, RuntimeSpawnConfig),
+) -> Result<(), String> {
+    let pool = &app_state.read_pool;
+    let Some(placement) = eligibility::placement(pool, feature_id, db_session_id).await? else {
+        debug!(db_session_id, "conversation does not qualify for a prewarm");
+        return Ok(());
+    };
+    let Some(adapter) = runtime_adapter(&provider_id) else {
+        return Ok(());
+    };
+    let permission = Arc::new(late_permission::LatePermissionHandler::default());
+    options.permission_handler = Some(permission.clone());
+    attach_cadencr_mcp_to(app_state, feature_id, db_session_id, &mut options)
+        .map_err(|error| error.to_string())?;
+    // A new worktree pins its own fork point; a project folder is checked again.
+    let source = match placement {
+        Placement::NewWorktree => None,
+        Placement::ProjectFolder => project_state(&options.cwd).await?,
+    };
+    let markers = worktree::provisional_markers_dir()?;
+    let Some(mut claim) = slot::claim(db_session_id, feature_id) else {
+        return Ok(());
+    };
+    // From here on the slot owns, and removes, what is made.
+    if placement == Placement::NewWorktree {
+        match make_worktree(pool, feature_id, &markers).await {
+            Ok(made) => {
+                options.cwd = made.session_cwd().to_path_buf();
+                warm_agent_catalog(app_state.read_pool.clone(), options.cwd.clone());
+                claim.worktree_ready(Some(made));
+            }
+            Err(error) => {
+                claim.abandon();
+                return Err(error);
+            }
+        }
+    }
+    if let Some(fallback) = adapter.spawn_mode_fallback(&options).await {
+        options.permission_mode = Some(fallback);
+    }
+    let readiness = slot::Readiness {
+        fingerprint: fingerprint::spawn_fingerprint(&provider_id, &options),
+        permission,
+        source,
+    };
+    claim.start(adapter, options, readiness);
+    Ok(())
+}
+
+async fn make_worktree(
+    pool: &sqlx::SqlitePool,
+    feature_id: i64,
+    markers: &std::path::Path,
+) -> Result<ProvisionalWorktree, String> {
+    let project_id = worktree::get_project_id_for_feature(pool, feature_id).await?;
+    worktree::create_provisional(pool, feature_id, project_id, markers).await
+}
+
+/// The commit and branch a project folder's warm runtime starts on; `None`
+/// outside Git, where there is none to change.
+async fn project_state(
+    folder: &std::path::Path,
+) -> Result<Option<(std::path::PathBuf, String)>, String> {
+    let in_git = crate::shared::git_context::has_git_metadata(folder)
+        .await
+        .map_err(|error| error.to_string())?;
+    if !in_git {
+        return Ok(None);
+    }
+    let state = worktree::head_state(folder).await?;
+    Ok(Some((folder.to_path_buf(), state)))
+}
+
+/// `db_session_id`'s first prompt began: it is never prewarmed after.
+pub(in crate::domain::ws_session) fn note_first_prompt(db_session_id: i64) {
+    slot::first_prompt_started(db_session_id);
+}
+
+/// The new worktree prewarmed for `feature_id`'s first prompt, waiting for it
+/// while it is being made, for that prompt to record instead of making one:
+/// only when the prompt still asks for a new worktree from the project's
+/// current branch. A prompt placed elsewhere never waits for it; the warm
+/// runtime, which runs in it, is then not adopted (see [`adopt_prewarmed`]).
+pub(in crate::domain::ws_session) async fn take_provisional_worktree(
+    pool: &sqlx::SqlitePool,
+    feature_id: i64,
+) -> Result<Option<ProvisionalWorktree>, String> {
+    let placement = eligibility::first_prompt_placement(pool, feature_id).await?;
+    if placement != Some(Placement::NewWorktree) {
+        return Ok(None);
+    }
+    Ok(slot::take_worktree(feature_id).await)
+}
+
+/// A worktree from [`take_provisional_worktree`] that could not be recorded:
+/// removed in the background once the warm runtime running in it is closed.
+pub(in crate::domain::ws_session) fn give_back_worktree(made: ProvisionalWorktree) {
+    slot::give_back(made);
+}
+
+/// Close `db_session_id`'s warm runtime: its first prompt spawns its own.
+pub(in crate::domain::ws_session) fn release_prewarmed(db_session_id: i64) {
+    slot::release(db_session_id);
+}
+
+/// The service is starting: only conversations created from now on qualify,
+/// and the provisional worktrees the last run left are removed.
+pub(crate) fn on_service_start(read_pool: sqlx::SqlitePool) {
+    eligibility::mark_service_start();
+    match worktree::provisional_markers_dir() {
+        Ok(markers) => worktree::sweep_provisional_markers(read_pool, markers),
+        Err(error) => {
+            warn!(%error, "could not look for provisional worktrees left by the last run")
+        }
+    }
+}
+
+/// Close the warm runtime: the service is stopping. Its worktree, if unused,
+/// is removed at the next start.
+pub(crate) async fn close_on_shutdown() {
+    slot::close_any().await;
+}
+
+/// The composer reloads the agent catalog for the worktree's folder once the
+/// first prompt records it: probe it now, so that reload hits the cache instead
+/// of holding the first answer for a cold probe (~300 ms).
+fn warm_agent_catalog(pool: sqlx::SqlitePool, cwd: std::path::PathBuf) {
+    tokio::spawn(async move {
+        crate::domain::agents::providers::provider_catalog_live_for_profile(
+            &pool,
+            Some(&cwd),
+            None,
+            None,
+        )
+        .await;
+    });
+}
+
+/// The spawn inputs the session's first prompt would start from.
+async fn pending_spawn(
+    sdk_sessions: &SdkSessions,
+    db_session_id: i64,
+) -> Option<(i64, String, RuntimeSpawnConfig)> {
+    let sessions = sdk_sessions.lock().await;
+    let handle = sessions.get(&db_session_id)?;
+    let QueryState::Pending(options) = &handle.state else {
+        return None;
+    };
+    if handle.resume_session_id.is_some() || options.resume_session_id.is_some() {
+        return None;
+    }
+    Some((
+        handle.feature_id,
+        handle.runtime_provider.clone(),
+        options.clone(),
+    ))
+}
+
+/// What became of a first prompt offered to the prewarmed runtime.
+pub(in crate::domain::ws_session) enum Adoption {
+    /// The prewarmed runtime took the prompt.
+    Adopted(Box<dyn AgentRuntimeSession>),
+    /// No runtime started with these inputs: checkpoint, then spawn one.
+    Unavailable,
+    /// The prewarmed runtime (dead since) refused the prompt after its
+    /// checkpoint was taken: spawn one without taking it again.
+    Refused,
+}
+
+/// Hand the first prompt to the conversation's prewarmed runtime when it was
+/// started with exactly `options`, taking `checkpoint` before the agent's
+/// first tool (see [`capture_before_tools`]).
+pub(in crate::domain::ws_session) async fn adopt_prewarmed(
+    db_session_id: i64,
+    provider_id: &str,
+    options: &RuntimeSpawnConfig,
+    content: &Value,
+    checkpoint: impl std::future::Future<Output = ()> + Send + 'static,
+) -> Adoption {
+    if !slot::holds(db_session_id) {
+        return Adoption::Unavailable;
+    }
+    let fingerprint = fingerprint::spawn_fingerprint(provider_id, options);
+    let Some(warm) = slot::take(db_session_id, &fingerprint).await else {
+        return Adoption::Unavailable;
+    };
+    warm.permission.adopt(options.permission_handler.clone());
+    let mut runtime = warm.session;
+    // Shared: a refused prompt waits for this capture rather than racing a
+    // second one that could land last with the respawned agent's edits.
+    let checkpoint = checkpoint.shared();
+    capture_before_tools(runtime.tool_barrier(), checkpoint.clone()).await;
+    match runtime.stream_input(content.clone()).await {
+        Ok(()) => Adoption::Adopted(runtime),
+        Err(error) => {
+            warn!(db_session_id, %error, "prewarmed runtime refused the first prompt; spawning anew");
+            if let Err(error) = runtime.close().await {
+                warn!(db_session_id, %error, "closing the refused prewarmed runtime failed");
+            }
+            checkpoint.await;
+            Adoption::Refused
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use super::{adopt_prewarmed, fingerprint, slot, Adoption};
+    use crate::domain::agents::adapter::{
+        AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
+        RuntimeSpawnConfig, RuntimeToolBarrier,
+    };
+
+    /// A prewarmed runtime that died before the prompt: it holds its tools
+    /// but refuses any input.
+    struct DeadRuntime(Arc<RuntimeToolBarrier>);
+    #[async_trait::async_trait]
+    impl AgentRuntimeSession for DeadRuntime {
+        fn take_message_rx(&mut self) -> RuntimeMessageRx {
+            tokio::sync::mpsc::channel(1).1
+        }
+        async fn session_id(&self) -> Option<String> {
+            None
+        }
+        async fn stream_input(&self, _: serde_json::Value) -> Result<(), RuntimeError> {
+            Err(RuntimeError::Generic("broken pipe".to_string()))
+        }
+        async fn interrupt(&self) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        async fn close(&mut self) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        fn tool_barrier(&self) -> Option<Arc<RuntimeToolBarrier>> {
+            Some(Arc::clone(&self.0))
+        }
+        async fn set_model(&self, _: &str) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        async fn set_permission_mode(&self, _: RuntimePermissionMode) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        fn pid(&self) -> Option<u32> {
+            None
+        }
+    }
+
+    /// The prompt then spawns a runtime of its own (and takes no checkpoint
+    /// again): the one already taken is done before that runtime can touch
+    /// the tree.
+    #[tokio::test]
+    async fn a_refused_prompt_takes_its_checkpoint_once_before_respawning() {
+        let _turn = slot::TEST_TURN.lock().await;
+        let options = RuntimeSpawnConfig::default();
+        let barrier = Arc::new(RuntimeToolBarrier::default());
+        let warm = slot::Warm {
+            session: Box::new(DeadRuntime(Arc::clone(&barrier))),
+            fingerprint: fingerprint::spawn_fingerprint("claude_code", &options),
+            permission: Arc::default(),
+            source: None,
+        };
+        slot::claim(900_101, 900_101).unwrap().ready(warm);
+        let captures = Arc::new(AtomicUsize::new(0));
+        let checkpoint = {
+            let captures = Arc::clone(&captures);
+            async move {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                captures.fetch_add(1, Ordering::SeqCst);
+            }
+        };
+
+        let adoption = adopt_prewarmed(
+            900_101,
+            "claude_code",
+            &options,
+            &serde_json::json!("hi"),
+            checkpoint,
+        )
+        .await;
+
+        assert!(matches!(adoption, Adoption::Refused));
+        assert_eq!(captures.load(Ordering::SeqCst), 1, "taken, and finished");
+        tokio::time::timeout(Duration::from_secs(1), barrier.wait_open())
+            .await
+            .expect("the tool hold is released");
+    }
+}
