@@ -38,19 +38,32 @@ async fn set_shutdown_intent(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Stop active work before the desktop quits, including its owned processes.
+/// The quit dialog's answer for the agents still working.
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub(crate) struct DesktopQuitRequest {
+    /// Resume them on the next launch (the default), or leave them stopped.
+    resume_agents: bool,
+}
+
+/// Stop active work before the desktop quits, including its owned processes,
+/// and record whether the next launch resumes it.
 #[utoipa::path(
     post,
     path = "/api/restart-continuations/prepare-desktop-quit",
     operation_id = "stopLiveWorkForQuit",
+    request_body = DesktopQuitRequest,
     responses(
         (status = 204, description = "Active work and owned agent processes stopped"),
         (status = 409, description = "Could not confirm that active work stopped"),
     )
 )]
-pub(crate) async fn stop_live_work(State(state): State<AppState>) -> Result<StatusCode, AppError> {
+pub(crate) async fn stop_live_work(
+    State(state): State<AppState>,
+    Json(body): Json<DesktopQuitRequest>,
+) -> Result<StatusCode, AppError> {
+    let resume = body.resume_agents;
     // A disconnect must not cancel recorded stops while runtimes close.
-    tokio::spawn(async move { super::dev_quit::stop_active_work(&state).await })
+    tokio::spawn(async move { super::dev_quit::stop_active_work(&state, resume).await })
         .await
         .map_err(|error| {
             AppError::internal(format!("Stopping work during quit failed: {error}"))

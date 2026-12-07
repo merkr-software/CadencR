@@ -1,9 +1,19 @@
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
 import type { AppCloseState } from "@/hooks/useAppClose";
 import { changeUiLanguage } from "@/shared/ui-i18n";
 import { AppCloseDialog } from "./AppCloseDialog";
+
+const resume = vi.hoisted(() => ({ enabled: true }));
+vi.mock("@/lib/restart-resume-setting", () => ({
+  useRestartResumeEnabled: () => ({
+    enabled: resume.enabled,
+    setEnabled: vi.fn(),
+    isLoading: false,
+    isSaving: false,
+  }),
+}));
 
 function state(quitting: boolean): AppCloseState {
   return {
@@ -32,20 +42,39 @@ function state(quitting: boolean): AppCloseState {
 }
 
 describe("AppCloseDialog", () => {
-  it("includes background work and offers one way to quit", async () => {
+  beforeEach(() => {
+    resume.enabled = true;
+  });
+
+  it("offers to resume the turns on the next launch, or to stop them", async () => {
     const quit = state(true);
     render(<AppCloseDialog state={quit} />);
 
     expect(screen.getByText("Quit Cadencr?")).toBeInTheDocument();
     expect(
-      screen.getByText(/Quitting stops active turns and the background work Cadencr manages/),
+      screen.getByText(/Turns in progress pick up where they left off.*Background work stops/),
     ).toBeInTheDocument();
     expect(screen.getByText("Fix login").closest("li")).toHaveTextContent("background work");
     expect(screen.getByText("Docs").closest("li")).toHaveTextContent("waiting on you");
-    expect(screen.queryByRole("button", { name: "Quit and resume on next launch" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Quit and resume on next launch" })).toHaveFocus();
 
+    await userEvent.click(screen.getByRole("button", { name: "Quit and resume on next launch" }));
+    expect(quit.close).toHaveBeenLastCalledWith({ resumeAgents: true });
     await userEvent.click(screen.getByRole("button", { name: "Stop agents and quit" }));
-    expect(quit.close).toHaveBeenCalledTimes(1);
+    expect(quit.close).toHaveBeenLastCalledWith({ resumeAgents: false });
+  });
+
+  it("only stops the agents when resuming after a restart is turned off", async () => {
+    resume.enabled = false;
+    const quit = state(true);
+    render(<AppCloseDialog state={quit} />);
+
+    expect(
+      screen.getByText(/Quitting stops active turns and the background work Cadencr manages/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quit and resume on next launch" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Stop agents and quit" }));
+    expect(quit.close).toHaveBeenCalledExactlyOnceWith({ resumeAgents: false });
   });
 
   it("closes only the window when the app keeps running", async () => {
@@ -56,6 +85,7 @@ describe("AppCloseDialog", () => {
     expect(screen.getByText(/background work continue/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close window" }));
     expect(close.close).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Stop agents and quit" })).toBeNull();
   });
 
   it("shows a failed work lookup while keeping the quit confirmable", () => {

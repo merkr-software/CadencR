@@ -1,4 +1,5 @@
 import { translateUi as t } from "../../src/shared/ui-i18n";
+import type { AppCloseAnswer } from "../../src/shared/app-close";
 const INTENT_TIMEOUT_MS = 2_000;
 const LIVE_QUIT_TIMEOUT_MS = 45_000;
 
@@ -49,10 +50,15 @@ export class VoluntaryQuit {
     return this.pending;
   }
 
-  async prepare({ service, prepareBrowser, resumeBrowser }: QuitPreparation): Promise<void> {
+  async prepare({
+    service,
+    answer,
+    prepareBrowser,
+    resumeBrowser,
+  }: QuitPreparation): Promise<void> {
     await prepareBrowser();
     try {
-      await service?.prepareQuit();
+      await service?.prepareQuit(answer);
     } catch (error: unknown) {
       resumeBrowser();
       throw error;
@@ -61,19 +67,24 @@ export class VoluntaryQuit {
 }
 
 interface QuitService {
-  prepareQuit(): Promise<void>;
+  prepareQuit(answer: AppCloseAnswer): Promise<void>;
 }
 
 interface QuitPreparation {
   service: QuitService | null;
+  answer: AppCloseAnswer;
   prepareBrowser: () => Promise<void>;
   resumeBrowser: () => void;
 }
 
-/** Wait for the running service to durably record and verify the agent stops. */
+/**
+ * Wait for the running service to stop every agent, confirm their processes
+ * are gone, and durably record whether the next launch resumes their turns.
+ */
 export async function stopLiveWorkForQuit(
   baseUrl: string,
   authToken: string | null,
+  { resumeAgents }: AppCloseAnswer,
 ): Promise<void> {
   const failure = (detail: string): Error =>
     new Error(
@@ -88,6 +99,7 @@ export async function stopLiveWorkForQuit(
     response = await fetch(`${baseUrl}/api/restart-continuations/prepare-desktop-quit`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-cadencr-token": authToken ?? "" },
+      body: JSON.stringify({ resume_agents: resumeAgents }),
       signal: AbortSignal.timeout(LIVE_QUIT_TIMEOUT_MS),
     });
   } catch (error: unknown) {

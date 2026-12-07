@@ -5938,7 +5938,10 @@
         "stopsWork": "Beim Beenden werden laufende Agentendurchläufe und die von Cadencr verwalteten Hintergrundaufgaben gestoppt. Du kannst sie in den jeweiligen Unterhaltungen fortsetzen.",
         "workUnavailable": "Cadencr konnte die aktiven Agenten nicht auflisten.",
         "working_one": "Ein Agent arbeitet noch.",
-        "working_other": "{{count}} Agenten arbeiten noch."
+        "working_other": "{{count}} Agenten arbeiten noch.",
+        "resumesTurns": "Laufende Durchläufe werden beim nächsten Start von Cadencr dort fortgesetzt, wo sie aufgehört haben. Hintergrundaufgaben werden gestoppt und bleiben es, bis du sie in ihrer Unterhaltung fortsetzt.",
+        "resumeAndQuit": "Beenden und beim nächsten Start fortsetzen",
+        "pausingAgents": "Agenten werden bis zum nächsten Start pausiert…"
       },
       "errors": {
         "bootstrapFailed": "Cadencr konnte nicht gestartet werden: {{detail}}",

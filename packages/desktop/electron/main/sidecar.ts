@@ -23,6 +23,7 @@ import {
   type ServiceProcess,
   type SidecarStatusUpdate,
 } from "./sidecar-process";
+import type { AppCloseAnswer } from "../../src/shared/app-close";
 import { stopLiveWorkForQuit } from "./shutdown-intent";
 import { createExitedSidecarQuit } from "./sidecar-quit-cleanup";
 
@@ -46,8 +47,11 @@ export interface SidecarHandle {
   baseUrl: string;
   authToken: string | null;
   stop: () => Promise<void>;
-  /** Confirm that the sidecar's owned work has stopped. */
-  prepareQuit: () => Promise<void>;
+  /**
+   * Confirm that the sidecar's owned work has stopped, recording whether the
+   * next launch resumes the interrupted turns.
+   */
+  prepareQuit: (answer: AppCloseAnswer) => Promise<void>;
 }
 
 export interface BrowserBridgeSidecarEnv {
@@ -93,7 +97,7 @@ export function createDevSidecarHandle(): SidecarHandle {
     baseUrl,
     authToken,
     stop: () => Promise.resolve(),
-    prepareQuit: () => stopLiveWorkForQuit(baseUrl, authToken),
+    prepareQuit: (answer) => stopLiveWorkForQuit(baseUrl, authToken, answer),
   };
 }
 
@@ -208,10 +212,10 @@ export async function spawnProductionSidecar(
       stopRequested = true;
       return stopChild(child);
     },
-    prepareQuit: () =>
+    prepareQuit: (answer) =>
       preparePackagedQuit(
         watch,
-        () => stopLiveWorkForQuit(baseUrl, authToken),
+        () => stopLiveWorkForQuit(baseUrl, authToken, answer),
         async () => {
           await quitAfterExit();
         },

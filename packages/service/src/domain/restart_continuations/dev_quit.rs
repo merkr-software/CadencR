@@ -1,4 +1,12 @@
 //! Stop active work and verify its processes before Electron confirms quit.
+//!
+//! Whatever the user chose, every runtime closes and its process tree is
+//! confirmed dead before the desktop stops the service: no agent outlives the
+//! quit to run beside the turn a resume starts. The quit dialog's answer only
+//! decides what the interrupted turns become ([`quit_intents`]). Resumed (the
+//! default), they stay pending with a restart marker, and the next start's
+//! pass clears their dead gates and sends the "continue" prompt. Stopped, they
+//! are resolved now with a quit marker, like background work.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -16,10 +24,27 @@ use crate::domain::ws_session::runtime::desktop_quit::close_runtime;
 use crate::error::AppError;
 
 use super::eligibility::SkipReason;
-use super::store::{self, CaptureScope, Cause, Intent, Resolution};
+use super::store::{self, CaptureScope, Cause, Intent, Intents, Resolution};
 use super::{active_work, capture::app_version, gates};
 
-pub(super) async fn stop_active_work(state: &AppState) -> Result<(), AppError> {
+/// What a voluntary quit does with the work it interrupts. A turn in progress
+/// resumes on the next launch unless the user chose to stop it. Background
+/// work alone (a dev server, a monitor, a scheduled wake-up between turns)
+/// never does: nobody was waiting on it, and resuming it on every launch
+/// spent tokens (the user's call, not a technical limit).
+fn quit_intents(resume_turns: bool) -> Intents {
+    Intents {
+        turn: if resume_turns {
+            Intent::Resume
+        } else {
+            Intent::Stop
+        },
+        background: Intent::Stop,
+    }
+}
+
+pub(super) async fn stop_active_work(state: &AppState, resume_turns: bool) -> Result<(), AppError> {
+    let intents = quit_intents(resume_turns);
     // Fail before recording a quit if a startup resume cannot hand over or
     // an admitted launch cannot settle. A timed-out request cannot later
     // start stopping agents after already telling Electron the quit failed.
@@ -41,12 +66,12 @@ pub(super) async fn stop_active_work(state: &AppState) -> Result<(), AppError> {
     }
 
     // Make the quit's policy durable before touching any runtime. A crash
-    // during the close sees these stopped continuations at the next start.
+    // during the close sees these continuations at the next start.
     let mut tx = state.write_pool.begin().await?;
     store::capture_with_intent(
         &mut tx,
         Cause::Shutdown,
-        Intent::Stop.into(),
+        intents,
         Some(app_version()),
         CaptureScope::All,
     )
@@ -55,7 +80,7 @@ pub(super) async fn stop_active_work(state: &AppState) -> Result<(), AppError> {
     let drained = drain_work(state, targets).await;
     let stopped = drained.is_ok();
     let result = match drained {
-        Ok(runtimes) => settle_work(state, runtimes).await,
+        Ok(runtimes) => settle_work(state, runtimes, intents).await,
         Err(error) => Err(error),
     };
     state
@@ -88,12 +113,14 @@ async fn drain_work(
     Ok(runtimes.into_iter().flatten().collect())
 }
 
-async fn settle_work(state: &AppState, runtimes: Vec<(i64, i64)>) -> Result<(), AppError> {
-    futures::future::join_all(
-        runtimes
-            .into_iter()
-            .map(|(session_id, feature_id)| settle_session_work(state, session_id, feature_id)),
-    )
+async fn settle_work(
+    state: &AppState,
+    runtimes: Vec<(i64, i64)>,
+    intents: Intents,
+) -> Result<(), AppError> {
+    futures::future::join_all(runtimes.into_iter().map(|(session_id, feature_id)| {
+        settle_session_work(state, session_id, feature_id, intents)
+    }))
     .await
     .into_iter()
     .collect()
@@ -103,13 +130,14 @@ async fn settle_session_work(
     state: &AppState,
     session_id: i64,
     feature_id: i64,
+    intents: Intents,
 ) -> Result<(), AppError> {
     // A handoff to a live runtime may have been in progress at the first capture.
     let mut tx = state.write_pool.begin().await?;
     store::capture_with_intent(
         &mut tx,
         Cause::Shutdown,
-        Intent::Stop.into(),
+        intents,
         Some(app_version()),
         CaptureScope::Session(session_id),
     )
@@ -119,6 +147,10 @@ async fn settle_session_work(
     state.user_shell_runs.cancel(session_id).await;
     resolve_pending_delivery_states(&state.write_pool, session_id, "delivery_failed").await?;
     let continuation = store::pending_for_session(&state.write_pool, session_id).await?;
+    let resumes = continuation
+        .as_ref()
+        .is_some_and(|continuation| !continuation.stop_requested());
+    // The marker also closes the tool calls the dead process left running.
     let marker = match &continuation {
         Some(continuation) => store::write_marker(&state.write_pool, continuation).await?,
         None => None,
@@ -135,7 +167,8 @@ async fn settle_session_work(
         .bind(chrono::Utc::now().to_rfc3339())
         .bind(session_id)
         .execute(&mut *tx).await?;
-    if let Some(continuation) = &continuation {
+    // A resumed continuation stays pending for the next start's pass.
+    if let Some(continuation) = continuation.as_ref().filter(|_| !resumes) {
         store::resolve(
             &mut *tx,
             continuation.id,
@@ -146,7 +179,9 @@ async fn settle_session_work(
     }
     tx.commit().await?;
     let was_busy = state.session_status_tx.is_busy(session_id);
-    if gates::clear_dead_gate(state, session_id, feature_id).await? {
+    // A resumed agent's gate is cleared by the startup pass, which tells the
+    // agent to ask again.
+    if !resumes && gates::clear_dead_gate(state, session_id, feature_id).await? {
         notify_gate_closed_on_quit(state, session_id, feature_id).await;
     }
     if let Some((id, marker)) = marker {
@@ -192,13 +227,81 @@ mod tests {
             if packaged {
                 state.session_runtimes.set_desktop_owned();
             }
-            stop_active_work(&state).await.unwrap();
-            stop_active_work(&state).await.unwrap();
+            stop_active_work(&state, false).await.unwrap();
+            stop_active_work(&state, false).await.unwrap();
             assert_eq!(
                 state.session_runtimes.claim_spawn(91).await.is_none(),
                 packaged
             );
         }
+    }
+
+    /// The quit dialog's default: the turn is closed now, its gate kept for
+    /// the next start, which resumes it (and tells the agent to ask again).
+    /// Background work alone stays stopped either way.
+    #[tokio::test]
+    async fn a_resuming_quit_resumes_turns_but_not_background_work() {
+        use crate::domain::restart_continuations::gates::tests::seed_pending_question;
+        use crate::domain::restart_continuations::{report, startup, RESTART_MARKER_CONTENT};
+
+        let (pool, _, feature_id) = fixture().await;
+        let state = AppState::with_pool(pool.clone());
+        let running = session(&pool, feature_id, "running").await;
+        seed_pending_question(&pool, running).await;
+        let background = session(&pool, feature_id, "completed").await;
+        record_background_work(&pool, background, Some(chrono::Utc::now()))
+            .await
+            .unwrap();
+
+        for _ in 0..2 {
+            stop_active_work(&state, true).await.unwrap();
+        }
+
+        assert_eq!(
+            store::session_status(&pool, running).await.unwrap(),
+            "paused"
+        );
+        let pending = store::list_pending(&pool).await.unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].session_id, running);
+        assert!(!pending[0].stop_requested());
+        let mut markers: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT session_id, content FROM agent_messages
+             WHERE message_type = 'turn_interrupted'",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        markers.sort_unstable();
+        assert_eq!(
+            markers,
+            [
+                (running, RESTART_MARKER_CONTENT.into()),
+                (background, QUIT_BACKGROUND_MARKER_CONTENT.into()),
+            ]
+        );
+        let gate: Option<String> =
+            sqlx::query_scalar("SELECT pending_questions FROM agent_sessions WHERE id = ?")
+                .bind(running)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(gate.is_some(), "the startup pass clears it");
+
+        let next_start = startup::run(&AppState::with_pool(pool.clone())).await;
+        assert_eq!(next_start.entries.len(), 1);
+        // No provider in tests, so sending the continue prompt itself fails:
+        // what matters is that it was attempted, not skipped as a stop.
+        let entry = &next_start.entries[0];
+        assert_eq!(entry.outcome, report::RestartContinuationOutcome::Failed);
+        assert_ne!(entry.reason.as_deref(), Some("stopped_on_quit"));
+        let markers: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM agent_messages WHERE message_type = 'turn_interrupted'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(markers, 2, "the startup pass reuses the quit's markers");
     }
 
     #[tokio::test]
@@ -215,7 +318,7 @@ mod tests {
             .broadcast_running(running, feature_id);
 
         for _ in 0..2 {
-            stop_active_work(&state).await.unwrap();
+            stop_active_work(&state, false).await.unwrap();
         }
 
         assert_eq!(

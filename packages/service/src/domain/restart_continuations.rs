@@ -13,11 +13,13 @@
 //!    is captured the same way, since the restart kills that work too.
 //!    Agent processes a hard kill left running are stopped first
 //!    (`orphans`), so a resume never runs next to the turn it replaces.
-//!    When the user quits, the desktop records it first (`routes`): the
-//!    turns are still captured to close their transcripts, and stay stopped.
-//!    That intent is kept until the
-//!    next start (`quit_intent`), which applies it to whatever the quit failed
-//!    to capture. A user's Stop ends any resume the conversation was owed.
+//!    When the user quits, the desktop first has the service stop every
+//!    runtime and confirm its processes are dead (`dev_quit`): the quit
+//!    dialog's answer decides whether those turns resume (the default) or
+//!    stay stopped. An intent recorded for a plain shutdown (`routes`) is
+//!    kept until the next start (`quit_intent`), which applies it to whatever
+//!    the quit failed to capture. A user's Stop ends any resume the
+//!    conversation was owed.
 //! 2. **Resume.** Once the listener is up, a startup pass marks each captured
 //!    transcript as interrupted by a restart, clears the question or
 //!    permission request the dead process can no longer receive an answer for

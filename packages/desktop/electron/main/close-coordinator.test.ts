@@ -5,6 +5,9 @@ import {
   windowCloseQuits,
 } from "./close-coordinator";
 
+const RESUME = { resumeAgents: true };
+const STOP = { resumeAgents: false };
+
 function harness({ available = true, delivered = true } = {}) {
   const ask = vi.fn(() => delivered);
   const finish = vi.fn();
@@ -26,10 +29,15 @@ describe("close coordinator", () => {
     expect(windowCloseQuits("linux")).toBe(true);
   });
 
-  it("uses the same quit after a response, a timeout, or when nobody can answer", () => {
+  it("carries the user's answer, and resumes the agents when nobody answered", () => {
+    const stopped = harness();
+    stopped.coordinator.request(true);
+    stopped.coordinator.confirm(1, STOP);
+    expect(stopped.finish).toHaveBeenCalledExactlyOnceWith({ id: 1, quitting: true }, STOP);
+
     const confirmed = harness();
     confirmed.coordinator.request(true);
-    confirmed.coordinator.confirm(1);
+    confirmed.coordinator.confirm(1, RESUME);
 
     const silent = harness();
     silent.coordinator.request(true);
@@ -44,7 +52,7 @@ describe("close coordinator", () => {
     expect(deadRenderer.ask).toHaveBeenCalledTimes(1);
 
     for (const { finish } of [confirmed, silent, noWindow, deadRenderer]) {
-      expect(finish).toHaveBeenCalledExactlyOnceWith({ id: 1, quitting: true });
+      expect(finish).toHaveBeenCalledExactlyOnceWith({ id: 1, quitting: true }, RESUME);
     }
   });
 
@@ -69,16 +77,16 @@ describe("close coordinator", () => {
       coordinator.request(true);
       coordinator.acknowledge(1);
       coordinator[loss]();
-      coordinator.confirm(1);
+      coordinator.confirm(1, STOP);
 
-      expect(finish).toHaveBeenCalledExactlyOnceWith({ id: 1, quitting: true });
+      expect(finish).toHaveBeenCalledExactlyOnceWith({ id: 1, quitting: true }, RESUME);
     },
   );
 
   it("keeps window-only close separate even when the renderer cannot answer", () => {
     const { coordinator, finish } = harness({ available: false });
     coordinator.request(false);
-    expect(finish).toHaveBeenCalledExactlyOnceWith({ id: 1, quitting: false });
+    expect(finish).toHaveBeenCalledExactlyOnceWith({ id: 1, quitting: false }, RESUME);
   });
 
   it("requires a new confirmation when an explicit quit supersedes a window-only close", () => {
@@ -87,11 +95,11 @@ describe("close coordinator", () => {
     coordinator.request(true);
     coordinator.acknowledge(1);
     coordinator.cancel(1);
-    coordinator.confirm(1);
+    coordinator.confirm(1, RESUME);
     expect(finish).not.toHaveBeenCalled();
     expect(ask).toHaveBeenLastCalledWith({ id: 2, quitting: true });
 
-    coordinator.confirm(2);
-    expect(finish).toHaveBeenCalledExactlyOnceWith({ id: 2, quitting: true });
+    coordinator.confirm(2, STOP);
+    expect(finish).toHaveBeenCalledExactlyOnceWith({ id: 2, quitting: true }, STOP);
   });
 });

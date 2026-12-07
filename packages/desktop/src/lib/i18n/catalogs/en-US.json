@@ -29,7 +29,10 @@
         "stopsWork": "Quitting stops active turns and the background work Cadencr manages. You can resume them from their conversations.",
         "workUnavailable": "Cadencr could not list the active agents.",
         "working_one": "1 agent is still working.",
-        "working_other": "{{count}} agents are still working."
+        "working_other": "{{count}} agents are still working.",
+        "resumesTurns": "Turns in progress pick up where they left off the next time Cadencr starts. Background work stops and stays stopped until you resume it from its conversation.",
+        "resumeAndQuit": "Quit and resume on next launch",
+        "pausingAgents": "Pausing agents until the next launch…"
       },
       "errors": {
         "bootstrapFailed": "Failed to start Cadencr: {{detail}}",

@@ -85,7 +85,7 @@ export interface FileDropPayload {
 }
 
 export type { RendererErrorReportPayload } from "@/shared/renderer-error";
-import type { AppCloseRequest } from "@/shared/app-close";
+import type { AppCloseAnswer, AppCloseRequest } from "@/shared/app-close";
 import type { ServiceStatus } from "@/shared/service-status";
 
 export interface CadencrDesktopBridge {
@@ -117,7 +117,8 @@ export interface CadencrDesktopBridge {
   onNotificationFailed: (cb: (payload: { reason: string }) => void) => () => void;
   onNotificationFallback: (cb: (payload: NotificationFallbackPayload) => void) => () => void;
   onCloseRequested: (cb: (request: AppCloseRequest) => void) => () => void;
-  confirmClose: (id: number) => Promise<void>;
+  /** Carry out the close waiting on the user, with their answer for a quit. */
+  confirmClose: (id: number, answer: AppCloseAnswer) => Promise<void>;
   /** The close request arrived and the confirmation is on screen. */
   acknowledgeCloseRequest: (id: number) => Promise<void>;
   /** The user kept the app open: main forgets the close it was waiting on. */

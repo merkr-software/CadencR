@@ -2058,6 +2058,14 @@ export const DeliveryStatus = {
   delivery_failed: "delivery_failed",
 } as const;
 
+/**
+ * The quit dialog's answer for the agents still working.
+ */
+export interface DesktopQuitRequest {
+  /** Resume them on the next launch (the default), or leave them stopped. */
+  resume_agents: boolean;
+}
+
 export type DiagnosticCategory = (typeof DiagnosticCategory)[keyof typeof DiagnosticCategory];
 
 export const DiagnosticCategory = {
@@ -34087,12 +34095,18 @@ export function useGetActiveCloseWork<
 }
 
 /**
- * @summary Stop active work before the desktop quits, including its owned processes.
+ * @summary Stop active work before the desktop quits, including its owned processes,
+and record whether the next launch resumes it.
  */
-export const stopLiveWorkForQuit = (signal?: AbortSignal) => {
+export const stopLiveWorkForQuit = (
+  desktopQuitRequest: DesktopQuitRequest,
+  signal?: AbortSignal,
+) => {
   return customInstance<void>({
     url: `/api/restart-continuations/prepare-desktop-quit`,
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: desktopQuitRequest,
     signal,
   });
 };
@@ -34106,10 +34120,15 @@ export const getStopLiveWorkForQuitMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof stopLiveWorkForQuit>>,
     TError,
-    void,
+    StopLiveWorkForQuitMutationVariables,
     TContext
   >;
-}): UseMutationOptions<Awaited<ReturnType<typeof stopLiveWorkForQuit>>, TError, void, TContext> => {
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof stopLiveWorkForQuit>>,
+  TError,
+  StopLiveWorkForQuitMutationVariables,
+  TContext
+> => {
   const mutationKey = getStopLiveWorkForQuitMutationKey();
   const { mutation: mutationOptions } = options
     ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
@@ -34119,9 +34138,11 @@ export const getStopLiveWorkForQuitMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof stopLiveWorkForQuit>>,
-    void
-  > = () => {
-    return stopLiveWorkForQuit();
+    StopLiveWorkForQuitMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return stopLiveWorkForQuit(data);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -34130,23 +34151,30 @@ export const getStopLiveWorkForQuitMutationOptions = <
 export type StopLiveWorkForQuitMutationResult = NonNullable<
   Awaited<ReturnType<typeof stopLiveWorkForQuit>>
 >;
-
+export type StopLiveWorkForQuitMutationBody = DesktopQuitRequest;
 export type StopLiveWorkForQuitMutationError = ErrorType<void>;
+export type StopLiveWorkForQuitMutationVariables = { data: DesktopQuitRequest };
 
 /**
- * @summary Stop active work before the desktop quits, including its owned processes.
+ * @summary Stop active work before the desktop quits, including its owned processes,
+and record whether the next launch resumes it.
  */
 export const useStopLiveWorkForQuit = <TError = ErrorType<void>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof stopLiveWorkForQuit>>,
       TError,
-      void,
+      StopLiveWorkForQuitMutationVariables,
       TContext
     >;
   },
   queryClient?: QueryClient,
-): UseMutationResult<Awaited<ReturnType<typeof stopLiveWorkForQuit>>, TError, void, TContext> => {
+): UseMutationResult<
+  Awaited<ReturnType<typeof stopLiveWorkForQuit>>,
+  TError,
+  StopLiveWorkForQuitMutationVariables,
+  TContext
+> => {
   return useMutation(getStopLiveWorkForQuitMutationOptions(options), queryClient);
 };
 

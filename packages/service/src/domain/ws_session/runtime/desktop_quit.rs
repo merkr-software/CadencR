@@ -160,9 +160,11 @@ mod tests {
             .unwrap();
 
         let router = loopback_router().with_state(state);
+        // The quit dialog's default: background work alone still stays stopped.
         let request = || {
             Request::post("/api/restart-continuations/prepare-desktop-quit")
-                .body(Body::empty())
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"resume_agents":true}"#))
                 .unwrap()
         };
         sqlx::raw_sql(
