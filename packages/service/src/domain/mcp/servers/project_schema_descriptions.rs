@@ -21,6 +21,7 @@ pub(super) fn tool_description(name: &str) -> &'static str {
         | "project_update_schedule"
         | "project_delete_schedule" => super::super::project_schedule_schema::description(name),
         "project_archive_session" => super::super::project_archive_schema::DESCRIPTION,
+        "project_merge_session" => super::super::project_merge_schema::DESCRIPTION,
         "project_get_ui_catalog" | "project_ask_ui" => {
             super::super::project_ui_schema::description(name)
         }
@@ -47,6 +48,7 @@ pub(super) fn property_description(tool_name: &str, property: &str) -> String {
         ("project_spawn_session", "model") => model_description(),
         ("project_spawn_session", "thinking_level") => "Provider/model-specific thinking or reasoning level. Use one of the target provider/model pair's thinking_levels from project_list_agent_providers. When omitted, CadencR uses the last selection for that target provider/model, then the CLI-advertised default_thinking_level (providers driven by a configuration profile keep the profile's own level instead).".into(),
         ("project_spawn_session", "follow") => "Reactive parent subscription. When present, omitted gates/completion fields default to true. Gates, questions, permissions, and requested completion replies automatically steer the parent; do not poll. An intentional child stop is not a failure and leaves completion follow armed for a later resumed result. Use false fields only to opt out explicitly.".into(),
+        ("project_spawn_session", "permission_mode") => "Omit for the provider default; \"inherit\" copies your own mode (same provider only).".into(),
         ("project_spawn_session", "await_result") => "Legacy completion-follow flag. Prefer follow.completion. A requested <cadencr-reply> steers the parent automatically when the child turn ends.".into(),
         (_, "session_id") => "Target session id in the current project.".into(),
         (_, "target_session_id") => "Current-project session id receiving the operation.".into(),

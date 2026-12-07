@@ -142,6 +142,7 @@ fn assert_tool_catalog(agent: AgentType, result: &Value) {
             "project_update_schedule",
             "project_delete_schedule",
             "project_archive_session",
+            "project_merge_session",
             "project_get_settings",
             "project_update_settings",
             "project_get_ui_catalog",

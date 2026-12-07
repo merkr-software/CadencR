@@ -1,3 +1,4 @@
+use super::spawn_permissions::SpawnPermissions;
 use super::spawn_resolve::SpawnRuntimeSelection;
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
@@ -11,9 +12,8 @@ use crate::error::AppError;
 pub(super) async fn insert_spawned_session(
     state: &AppState,
     feature_id: i64,
-    body: &SpawnSessionRequest,
     runtime: &SpawnRuntimeSelection,
-    codex_permission_mode: Option<&str>,
+    permissions: &SpawnPermissions,
 ) -> Result<i64, AppError> {
     let now = chrono::Utc::now().to_rfc3339();
     // Persist the resolved model and level, not the raw request: providers
@@ -40,8 +40,8 @@ pub(super) async fn insert_spawned_session(
     .bind(runtime.model.as_deref())
     .bind(runtime.profile.as_deref())
     .bind(runtime.thinking_level.as_deref())
-    .bind(trimmed_optional(body.permission_mode.as_deref()))
-    .bind(codex_permission_mode)
+    .bind(permissions.permission_mode.as_deref())
+    .bind(permissions.codex_permission_mode.as_deref())
     .bind(overrides)
     .bind(now)
     .fetch_one(&state.write_pool)
@@ -220,7 +220,7 @@ mod tests {
             profile: Some("bedrock".into()),
         };
 
-        let session_id = insert_spawned_session(&state, 43, &body, &runtime, None)
+        let session_id = insert_spawned_session(&state, 43, &runtime, &Default::default())
             .await
             .unwrap();
         let stored: (String, Option<String>, String) = sqlx::query_as(
