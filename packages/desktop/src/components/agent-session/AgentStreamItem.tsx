@@ -14,6 +14,8 @@ import { useFoldPolicy } from "./useFoldPolicy";
 interface AgentStreamItemProps {
   block: AgentBlockData;
   isStreaming?: boolean;
+  /** This streaming block opens the reply: its first chunk skips the fade. */
+  revealFirstChunk?: boolean;
   basePath?: string;
   toolResultMap: Map<string, AgentBlockData>;
   verbosityMode?: AgentVerbosityMode;
@@ -52,6 +54,7 @@ function nestedRowClass(block: AgentBlockData): string {
 export const AgentStreamItem = memo(function AgentStreamItem({
   block,
   isStreaming,
+  revealFirstChunk,
   basePath,
   toolResultMap,
   verbosityMode = "maximal",
@@ -89,6 +92,7 @@ export const AgentStreamItem = memo(function AgentStreamItem({
         <AgentBlock
           block={block}
           isStreaming={isStreaming}
+          revealFirstChunk={revealFirstChunk}
           basePath={basePath}
           toolResultMap={toolResultMap}
           verbosityMode={verbosityMode}

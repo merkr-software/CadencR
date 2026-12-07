@@ -8,6 +8,7 @@ import {
   filterRenderableBlocks,
   flowStreamingBlockId,
   liveDisplayItemKey,
+  replyOpenerBlockId,
 } from "@/lib/agent-stream-display";
 
 function block(id: string, content: string, extra: Partial<AgentBlockData> = {}): AgentBlockData {
@@ -448,6 +449,31 @@ describe("flowStreamingBlockId", () => {
     expect(flowStreamingBlockId(run, "read")).toBeUndefined();
     expect(flowStreamingBlockId(run, "elsewhere")).toBeUndefined();
     expect(flowStreamingBlockId(run, null)).toBeUndefined();
+  });
+});
+
+describe("replyOpenerBlockId", () => {
+  const prompt = block("prompt", "hi", { type: "user_message" });
+
+  it("names the streaming text that opens a reply", () => {
+    expect(replyOpenerBlockId([prompt, block("answer", "LEDGER")], "answer")).toBe("answer");
+    // A transcript whose first row is the reply (history before it not loaded).
+    expect(replyOpenerBlockId([block("answer", "LEDGER")], "answer")).toBe("answer");
+  });
+
+  it("names nothing once the reply already shows something", () => {
+    const tool = block("read", "", { type: "tool_call", toolName: "Read" });
+    const thinking = block("think", "…", { type: "thinking" });
+    expect(replyOpenerBlockId([prompt, tool, block("after", "x")], "after")).toBeNull();
+    expect(replyOpenerBlockId([prompt, thinking, block("after", "x")], "after")).toBeNull();
+    expect(replyOpenerBlockId([prompt, block("a", "x"), block("b", "y")], "b")).toBeNull();
+  });
+
+  it("names nothing for a non-text block or when nothing streams", () => {
+    const thinking = block("think", "…", { type: "thinking" });
+    expect(replyOpenerBlockId([prompt, thinking], "think")).toBeNull();
+    expect(replyOpenerBlockId([prompt, block("answer", "x")], null)).toBeNull();
+    expect(replyOpenerBlockId([prompt, block("answer", "x")], "prompt")).toBeNull();
   });
 });
 

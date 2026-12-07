@@ -29,12 +29,15 @@ export const TextBlock = memo(function TextBlock({
   content,
   cacheKey,
   isStreaming,
+  revealFirstChunk,
   disableCache,
   actions = true,
 }: {
   content: string;
   cacheKey?: string;
   isStreaming?: boolean;
+  /** This block opens the reply: its first streamed chunk skips the fade. */
+  revealFirstChunk?: boolean;
   disableCache?: boolean;
   /** Off for a truncated preview: copying it would copy cut content. */
   actions?: boolean;
@@ -60,6 +63,7 @@ export const TextBlock = memo(function TextBlock({
         content={displayContent}
         cacheKey={cacheKey}
         isStreaming={isStreaming}
+        instantFirstChunk={revealFirstChunk}
         disableCache={disableCache}
       />
       {actions && phone && (
