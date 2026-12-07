@@ -14,6 +14,8 @@
     "qa:up": "node scripts/qa.mjs up",
     "qa:down": "node scripts/qa.mjs down",
     "build:agents-md": "node scripts/build-agents-md.mjs",
+    "bench": "node scripts/bench/bench.mjs",
+    "test:bench": "node --test scripts/bench/*.test.mjs",
     "brand:install": "pnpm --filter @cadencr/brand install:assets",
     "brand:check": "pnpm --filter @cadencr/brand check",
     "test": "node scripts/disk-space.mjs \"pnpm test\" && node scripts/cargo-env.mjs turbo run test && pnpm run test:scripts",
