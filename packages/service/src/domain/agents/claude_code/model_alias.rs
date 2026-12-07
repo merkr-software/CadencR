@@ -66,9 +66,12 @@ pub(super) fn resolve_model_alias(model: &str, catalog: &[ModelCatalogEntry]) ->
         .unwrap_or_else(|| model.to_string())
 }
 
-/// Model ids that stand for more than one concrete model: `default` follows
-/// the account's default, `opusplan` plans on Opus and runs on Sonnet.
-const MULTI_MODEL_ALIASES: [&str; 2] = ["default", "opusplan"];
+/// `opusplan` stands for more than one concrete model: it plans on Opus and
+/// runs on Sonnet.
+const MULTI_MODEL_ALIAS: &str = "opusplan";
+
+/// The account default, which the picker lists as "Default (recommended)".
+const DEFAULT_ALIAS: &str = "default";
 
 /// The concrete id the CLI resolves `model` to, when `model` is an alias
 /// that stands for exactly one model.
@@ -79,16 +82,27 @@ const MULTI_MODEL_ALIASES: [&str; 2] = ["default", "opusplan"];
 /// own `value → resolvedModel` table for the session's profile, so the id is
 /// the one the alias would have reached under that backend (Anthropic,
 /// Bedrock, Vertex, a proxy) — never one Cadencr builds. Aliases with no
-/// single equivalent keep their meaning: [`MULTI_MODEL_ALIASES`], and `[1m]`
+/// single equivalent keep their meaning: [`MULTI_MODEL_ALIAS`], and `[1m]`
 /// context variants, on either side.
+///
+/// `default` is always pinned, `[1m]` included: the CLI resolves the
+/// `--model default` flag to a different model (Haiku 5.5 on CLI 2.1.337)
+/// than the `resolvedModel` it reports for it, which is the model the picker
+/// describes. Leaving `--model` out instead runs the user's `settings.json`
+/// model, which the reported default ignores.
 pub(super) fn pin_model_alias<'a>(
     model: &str,
     resolved: &'a HashMap<String, String>,
 ) -> Option<&'a str> {
-    let multi_model = MULTI_MODEL_ALIASES
-        .iter()
-        .any(|alias| model.eq_ignore_ascii_case(alias));
-    if multi_model || model.contains('[') {
+    if model.eq_ignore_ascii_case(DEFAULT_ALIAS) {
+        return resolved
+            .get(DEFAULT_ALIAS)
+            .map(String::as_str)
+            .filter(|concrete| {
+                !concrete.is_empty() && !concrete.eq_ignore_ascii_case(DEFAULT_ALIAS)
+            });
+    }
+    if model.eq_ignore_ascii_case(MULTI_MODEL_ALIAS) || model.contains('[') {
         return None;
     }
     let concrete = resolved.get(model)?;
@@ -254,7 +268,7 @@ mod tests {
         [
             ("haiku", "claude-haiku-5-5"),
             ("opus", "claude-opus-5-5"),
-            ("default", "claude-haiku-5-5"),
+            ("default", "claude-opus-5-5"),
             ("opusplan", "claude-opus-5-5"),
             ("opus[1m]", "claude-opus-5-5[1m]"),
             ("sonnet", "claude-sonnet-5-5[1m]"),
@@ -282,11 +296,35 @@ mod tests {
     #[test]
     fn leaves_aliases_that_stand_for_more_than_one_model() {
         let resolved = cli_resolutions();
-        // `default` follows the account, `opusplan` switches with the mode and
-        // `[1m]` picks a context window, on either side of the resolution.
-        for alias in ["default", "Default", "opusplan", "opus[1m]", "sonnet"] {
+        // `opusplan` switches with the mode and `[1m]` picks a context window,
+        // on either side of the resolution.
+        for alias in ["opusplan", "opus[1m]", "sonnet"] {
             assert_eq!(pin_model_alias(alias, &resolved), None, "{alias}");
         }
+    }
+
+    /// CLI 2.1.337 reports `default → claude-opus-5-5`, yet `--model default`
+    /// runs Haiku 5.5: the reported model is the one the picker shows.
+    #[test]
+    fn pins_default_to_the_model_the_cli_reports_for_it() {
+        let mut resolved = cli_resolutions();
+        for alias in ["default", "Default"] {
+            assert_eq!(
+                pin_model_alias(alias, &resolved),
+                Some("claude-opus-5-5"),
+                "{alias}"
+            );
+        }
+        // A 1M default stays 1M.
+        resolved.insert("default".to_string(), "claude-opus-4-7[1m]".to_string());
+        assert_eq!(
+            pin_model_alias("default", &resolved),
+            Some("claude-opus-4-7[1m]")
+        );
+        // No reported resolution: nothing to pin to.
+        assert_eq!(pin_model_alias("default", &HashMap::new()), None);
+        resolved.insert("default".to_string(), String::new());
+        assert_eq!(pin_model_alias("default", &resolved), None);
     }
 
     #[test]

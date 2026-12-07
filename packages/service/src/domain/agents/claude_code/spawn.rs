@@ -138,7 +138,7 @@ mod tests {
     /// Rows as the CLI's `initialize` reports them (CLI 2.1.322).
     fn cli_models() -> Vec<claude_agent_sdk_rs::ModelInfo> {
         serde_json::from_value(json!([
-            {"value": "default", "resolvedModel": "claude-haiku-5-5", "displayName": "Default (recommended)"},
+            {"value": "default", "resolvedModel": "claude-opus-5-5", "displayName": "Default (recommended)"},
             {"value": "opus", "resolvedModel": "claude-opus-5-5", "displayName": "Opus 5.5"},
             {"value": "haiku", "resolvedModel": "claude-haiku-5-5", "displayName": "Haiku 5.5"},
         ]))
@@ -174,6 +174,28 @@ mod tests {
         assert_eq!(
             arg_after(&args, "--model").as_deref(),
             Some("claude-haiku-5-5")
+        );
+    }
+
+    /// `--model default` runs Haiku 5.5 on CLI 2.1.337, while the CLI reports
+    /// (and the picker shows) Opus 5.5 for it: spawn with the reported id.
+    #[tokio::test]
+    async fn default_model_spawns_with_the_model_the_cli_reports_for_it() {
+        let adapter = new_test_adapter();
+        adapter
+            .load_sdk_models_with(None, |_| async { Ok(cli_models()) })
+            .await;
+        let cli_models = adapter.cli_model_resolver(None).await;
+        let config = RuntimeSpawnConfig {
+            model: Some("default".to_string()),
+            ..RuntimeSpawnConfig::default()
+        };
+
+        let args = spawn_options(config, &cli_models).0.to_cli_args();
+
+        assert_eq!(
+            arg_after(&args, "--model").as_deref(),
+            Some("claude-opus-5-5")
         );
     }
 
