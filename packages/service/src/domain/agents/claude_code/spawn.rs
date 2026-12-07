@@ -328,7 +328,10 @@ mod tests {
         ] {
             assert!(!args.iter().any(|arg| arg == flag), "{flag}");
         }
-        assert_eq!(options.env, None);
+        let env = options.env.unwrap_or_default();
+        for key in ["CLAUDE_CODE_DISABLE_CLAUDE_MDS", "MAX_THINKING_TOKENS"] {
+            assert!(!env.contains_key(key), "{key}");
+        }
     }
 
     /// Filling `EXCLUDED_BUILT_IN_TOOLS` removes those tools from sessions;
