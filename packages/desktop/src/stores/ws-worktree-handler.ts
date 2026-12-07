@@ -1,5 +1,7 @@
 import { updateSession } from "./ws-session-types";
 import type { SessionEntry, WsSessionStore } from "./ws-session-types";
+import { getGetFeatureSettingsQueryKey } from "@/api/generated";
+import { queryClient } from "@/lib/queryClient";
 import { invalidateWorktreeQueries } from "@/lib/worktreeQueries";
 
 interface WorktreeStoreAccessors {
@@ -29,8 +31,14 @@ export function handleWorktreeEvent(
         }),
       );
       break;
-    case "worktree.created":
+    case "worktree.created": {
       invalidateWorktreeQueries();
+      // The worktree was just recorded in the feature's settings, which the
+      // header reads its branch from.
+      const featureId = value.feature_id;
+      if (typeof featureId === "number") {
+        void queryClient.invalidateQueries({ queryKey: getGetFeatureSettingsQueryKey(featureId) });
+      }
       ctx.set(
         updateSession(ctx.get(), sessionId, {
           worktreeStatus: "created",
@@ -39,6 +47,7 @@ export function handleWorktreeEvent(
         }),
       );
       break;
+    }
     case "worktree.setup_running":
       ctx.set(
         updateSession(ctx.get(), sessionId, {

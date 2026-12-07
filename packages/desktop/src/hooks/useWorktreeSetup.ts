@@ -176,16 +176,17 @@ export function useWorktreeSetup({
   const { t } = useUiTranslation();
   const useWsMode = wsWorktreeStatus != null && wsWorktreeStatus !== "idle";
   const hasWsSetupOutput = (wsWorktreeSetupOutput?.length ?? 0) > 0;
-  const shouldLoadSettings = !useWsMode || !hasWsSetupOutput;
-  const { data: settingsArray } = useGetFeatureSettings(featureId, {
-    query: { enabled: shouldLoadSettings },
-  });
+  // Always read: the recorded branch is the one a rename updates.
+  const { data: settingsArray } = useGetFeatureSettings(featureId);
   const settings = useMemo(() => settingsArrayToMap(settingsArray), [settingsArray]);
 
   const step = useWsMode
     ? wsStatusToStep(wsWorktreeStatus!)
     : dbStepToSetupStep(settings?.worktree_setup_step);
-  const branch = useWsMode ? (wsWorktreeBranch ?? "") : (settings?.worktree_branch ?? "");
+  // The recorded branch wins: the provisional branch is renamed once the
+  // conversation is named, which updates the record (`feature.updated`
+  // settings), never the WS push. That push only covers the record's load.
+  const branch = settings?.worktree_branch ?? (useWsMode ? wsWorktreeBranch : null) ?? "";
   const setupError = useWsMode ? (wsWorktreeError ?? "") : (settings?.worktree_setup_error ?? "");
 
   const isDone = step === "done";
