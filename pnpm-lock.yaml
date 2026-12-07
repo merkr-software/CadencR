@@ -304,8 +304,8 @@ importers:
         specifier: 1.1.3
         version: 1.1.3
       celeritty:
-        specifier: 1.3.2
-        version: 1.3.2
+        specifier: 1.3.3
+        version: 1.3.3
       chart.js:
         specifier: 4.6.1
         version: 4.6.1
@@ -5300,8 +5300,8 @@ packages:
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
-  celeritty@1.3.2:
-    resolution: {integrity: sha512-GZdcJsuqHFQdYyuROA2Ut4PkPPU47nf1qBXR3IfFs2bhd3/UJxylKU18TnM41sbmBKK4CSUPxjzS8KMx+QvgNA==}
+  celeritty@1.3.3:
+    resolution: {integrity: sha512-vGSJyiaEZzuVKiDtI+Qhe6qu36+9WaE+WQxRUhJaw652XK4g46xU+4UVcJrfbpKQdjxahanCSIOR6bo1v32DVg==}
     engines: {node: '>=22.18.0 <25.0.0'}
 
   chai@6.3.0:
@@ -13643,7 +13643,7 @@ snapshots:
 
   ccount@2.0.1: {}
 
-  celeritty@1.3.2: {}
+  celeritty@1.3.3: {}
 
   chai@6.3.0: {}
 

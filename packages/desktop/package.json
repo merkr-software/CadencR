@@ -111,7 +111,7 @@
     "autoprefixer": "^10.7.0",
     "axios": "1.21.1",
     "beautiful-mermaid": "1.1.3",
-    "celeritty": "1.3.2",
+    "celeritty": "1.3.3",
     "chart.js": "4.6.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
