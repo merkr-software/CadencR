@@ -6,6 +6,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::mcp::McpServerConfig;
 use crate::permissions::{CanUseTool, PermissionMode};
+use crate::query::PreToolUse;
 
 /// Configuration for a Claude query.
 #[derive(bon::Builder)]
@@ -67,6 +68,9 @@ pub struct Options {
     /// the callback itself, e.g. after `ExitPlanMode` approval). `Arc` so
     /// the reader can clone the handle into the spawned task.
     pub can_use_tool: Option<Arc<dyn CanUseTool>>,
+    /// Hook awaited before each tool runs (declared to the CLI in
+    /// `initialize`); the tool waits for it, then permissions apply as usual.
+    pub pre_tool_use: Option<Arc<dyn PreToolUse>>,
     /// Cancellation token for aborting a running query.
     pub abort_signal: Option<CancellationToken>,
     /// Start the CLI as the leader of a new process group (Unix), so signals

@@ -1,6 +1,7 @@
 //! Streaming Claude CLI query module.
 //!
-//! Public surface: [`Query`], [`TurnState`], [`query`],
+//! Public surface: [`Query`], [`TurnState`], [`query`], [`query_idle`],
+//! [`PreToolUse`],
 //! [`supported_commands`], [`supported_models`],
 //! [`supported_models_with_env`].
 //!
@@ -13,10 +14,12 @@
 //! - [`reader`] — background CLI-stdout reader loop
 //! - [`permission_dispatch`] — spawned task that runs `can_use_tool`
 //! - [`stale_task_turns`] — the empty turn a resumed CLI runs for a lost task
-//! - [`spawn`] — top-level [`query`] constructor
+//! - [`hooks`] — host hooks declared in `initialize` (`PreToolUse`)
+//! - [`spawn`] — top-level [`query`] / [`query_idle`] constructors
 //! - [`metadata`] — one-shot `supported_commands` / `supported_models`
 
 mod control_commands;
+mod hooks;
 mod interrupt;
 mod mcp_status;
 mod metadata;
@@ -33,8 +36,9 @@ mod wire;
 #[cfg(test)]
 mod test_support;
 
+pub use hooks::PreToolUse;
 pub use interrupt::InterruptTimeouts;
 pub use metadata::{supported_commands, supported_models, supported_models_with_env};
 pub use query_struct::Query;
-pub use spawn::query;
+pub use spawn::{query, query_idle};
 pub use turn_state::TurnState;
