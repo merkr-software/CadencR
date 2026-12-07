@@ -2,6 +2,7 @@ import { memo, type ReactElement } from "react";
 import { WorkspacePool } from "@/components/workspace-pool/WorkspacePool";
 import { cn } from "@/lib/utils";
 import { useConversationTarget } from "./conversation-match";
+import { STAGE_FADE_IN } from "./stage-route";
 
 /**
  * The conversation workspaces (`WorkspacePool`), mounted by the root rather
@@ -14,8 +15,11 @@ import { useConversationTarget } from "./conversation-match";
  */
 export const ConversationLayer = memo(function ConversationLayer({
   shown,
+  fadeIn,
 }: {
   shown: boolean;
+  /** Fade in each time a conversation shows; not the one the app opens on (`RoutedStage`). */
+  fadeIn: boolean;
 }): ReactElement {
   const conversation = useConversationTarget();
   // Shown only with a resolved conversation: an unresolved deep link leaves
@@ -27,7 +31,7 @@ export const ConversationLayer = memo(function ConversationLayer({
       className={cn(
         "absolute inset-0",
         // The fade the routed page gets when it mounts, each time it shows.
-        target ? "animate-in fade-in-0 duration-200 ease-out" : "pointer-events-none",
+        target ? fadeIn && STAGE_FADE_IN : "pointer-events-none",
       )}
     >
       <WorkspacePool target={target} />

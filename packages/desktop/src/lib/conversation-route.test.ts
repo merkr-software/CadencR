@@ -107,7 +107,9 @@ describe("conversationRoute", () => {
     const navigate = vi.fn(() => Promise.resolve());
 
     navigateToConversation(navigate, 3, 12);
+    navigateToConversation(navigate, 3, 12, { replace: true });
 
-    expect(navigate).toHaveBeenCalledWith(DIRECT);
+    expect(navigate).toHaveBeenNthCalledWith(1, DIRECT);
+    expect(navigate).toHaveBeenNthCalledWith(2, { ...DIRECT, replace: true });
   });
 });

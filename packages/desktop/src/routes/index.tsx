@@ -1,5 +1,5 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { useEffect, useMemo, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, type ReactElement } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   FeatureStatus,
@@ -9,9 +9,11 @@ import {
   type Project,
 } from "../api/generated";
 import { CenteredMessage, PhoneHomeFrame } from "@/components/PhoneHomeChrome";
+import { useStageLanding } from "@/components/app-stage/stage-landing";
 import { NewConversation } from "@/components/phone-inbox/PhoneInboxNewConversation";
 import { PhoneInbox } from "@/components/phone-inbox/PhoneInbox";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { navigateToConversation } from "@/lib/conversation-route";
 import { readSavedFeature } from "@/lib/saved-feature";
 
 export const Route = createFileRoute("/")({
@@ -39,17 +41,30 @@ interface HomePageStatusProps {
   phone: boolean;
 }
 
-function HomePageStatus({
+type HomePageStatusKind = "emptyProject" | "noProjects" | "error" | "loading";
+
+function homePageStatusKind({
   activeFeatureCount,
   featuresLoaded,
   projectsLoaded,
   startupError,
   targetProjectId,
-  targetProject,
-  phone,
-}: HomePageStatusProps): ReactElement {
-  const { t } = useUiTranslation();
+}: HomePageStatusProps): HomePageStatusKind {
   if (projectsLoaded && targetProjectId != null && featuresLoaded && activeFeatureCount === 0) {
+    return "emptyProject";
+  }
+  if (projectsLoaded && targetProjectId == null) return "noProjects";
+  return startupError ? "error" : "loading";
+}
+
+function HomePageStatus(props: HomePageStatusProps): ReactElement {
+  const { startupError, targetProject, phone } = props;
+  const { t } = useUiTranslation();
+  const kind = homePageStatusKind(props);
+  // Anything but the loading message is a page of its own: no conversation
+  // opens, so the app opened here (the next page fades in).
+  useStageLanding(kind !== "loading");
+  if (kind === "emptyProject") {
     if (phone) {
       return (
         <CenteredMessage
@@ -70,7 +85,7 @@ function HomePageStatus({
       />
     );
   }
-  if (projectsLoaded && targetProjectId == null) {
+  if (kind === "noProjects") {
     return (
       <CenteredMessage
         title={t("home.noProjects.title", "No projects yet")}
@@ -82,7 +97,7 @@ function HomePageStatus({
       />
     );
   }
-  if (startupError) {
+  if (kind === "error") {
     return (
       <CenteredMessage
         title={t("home.load.title", "Failed to load workspace")}
@@ -141,6 +156,22 @@ function RestoreConversation({
   const startupError =
     projectsQuery.error ?? (targetProjectId != null ? featuresQuery.error : null);
 
+  // Straight to the conversation's workspace: the feature is in the list just
+  // read and the project's path is known (the legacy feature page would only
+  // read them again and redirect).
+  const projects = projectsQuery.data;
+  const openConversation = useCallback(
+    (projectId: number, featureId: number) => {
+      const cwd = projects?.find((project) => project.id === projectId)?.path;
+      navigateToConversation(navigate, projectId, featureId, {
+        cwd,
+        featureKnown: true,
+        replace: true,
+      });
+    },
+    [navigate, projects],
+  );
+
   useEffect(() => {
     const features = featuresQuery.data;
     if (!features) return;
@@ -149,14 +180,7 @@ function RestoreConversation({
     if (lastFeature && !searchProjectId) {
       const exists = activeFeatures.some((f) => f.id === lastFeature.featureId);
       if (exists && targetProjectId === lastFeature.projectId) {
-        void navigate({
-          to: "/projects/$projectId/features/$featureId",
-          params: {
-            projectId: String(lastFeature.projectId),
-            featureId: String(lastFeature.featureId),
-          },
-          replace: true,
-        });
+        openConversation(lastFeature.projectId, lastFeature.featureId);
         return;
       }
     }
@@ -164,16 +188,16 @@ function RestoreConversation({
     // Fallback: first feature of target project
     const firstFeatureId = activeFeatures[0]?.id ?? null;
     if (targetProjectId != null && firstFeatureId != null) {
-      void navigate({
-        to: "/projects/$projectId/features/$featureId",
-        params: {
-          projectId: String(targetProjectId),
-          featureId: String(firstFeatureId),
-        },
-        replace: true,
-      });
+      openConversation(targetProjectId, firstFeatureId);
     }
-  }, [activeFeatures, lastFeature, searchProjectId, targetProjectId, featuresQuery.data, navigate]);
+  }, [
+    activeFeatures,
+    lastFeature,
+    searchProjectId,
+    targetProjectId,
+    featuresQuery.data,
+    openConversation,
+  ]);
 
   const status = (
     <HomePageStatus
