@@ -1,0 +1,180 @@
+// Lifecycle of the measured app: launch (isolated HOME, own CDP port), first
+// run seeding, window size, quit, and cleanup of exactly its own processes.
+import { spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { BENCH_APP_ID, BENCH_PRODUCT } from "./build.mjs";
+import { api, clockOffset, connectPage, installProbe, waitForMainTarget } from "./cdp.mjs";
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const WINDOW = { width: 1600, height: 1000 };
+
+/** The bench app's Electron profile: its own folder, never the shipped app's. */
+export function benchUserData() {
+  const dir = path.join(os.homedir(), "Library", "Application Support", BENCH_PRODUCT);
+  if (!dir.endsWith(`${path.sep}${BENCH_PRODUCT}`)) throw new Error(`refusing to touch ${dir}`);
+  return dir;
+}
+
+/** Forgets every Electron-side state of earlier bench runs (localStorage, zoom, window). */
+export function resetUserData() {
+  rmSync(benchUserData(), { recursive: true, force: true });
+  rmSync(
+    path.join(os.homedir(), "Library", "Saved Application State", `${BENCH_APP_ID}.savedState`),
+    {
+      recursive: true,
+      force: true,
+    },
+  );
+}
+
+/** Processes started from the bench app bundle or below its main pid (pid + start time). */
+export function treeOf(procs, rootPid, appPath) {
+  const children = new Map();
+  for (const proc of procs) {
+    if (!children.has(proc.ppid)) children.set(proc.ppid, []);
+    children.get(proc.ppid).push(proc);
+  }
+  const found = new Map();
+  const visit = (proc) => {
+    if (found.has(proc.pid)) return;
+    found.set(proc.pid, proc);
+    for (const child of children.get(proc.pid) ?? []) visit(child);
+  };
+  for (const proc of procs) {
+    if (proc.pid === rootPid || proc.path.startsWith(`${appPath}/`)) visit(proc);
+  }
+  return [...found.values()];
+}
+
+/**
+ * Starts the app the way LaunchServices does (NSWorkspace), with the bench
+ * environment and a DevTools port. `t0` is read just before the open call.
+ */
+export async function launchApp({ native, build, env, cdpPort }) {
+  const launched = await native.call("launch", {
+    app: build.appPath,
+    args: [`--remote-debugging-port=${cdpPort}`],
+    env,
+  });
+  return { pid: launched.pid, t0: launched.t0 };
+}
+
+/** Connects to the main window, installs the DOM probe, measures the page clock offset. */
+export async function attachMainWindow(cdpPort, timeoutMs) {
+  const target = await waitForMainTarget(cdpPort, timeoutMs);
+  const page = await connectPage(target);
+  await installProbe(page);
+  const clock = await clockOffset(page);
+  return { page, clock, target };
+}
+
+/** Waits until the renderer can reach the service and has mounted the app shell. */
+export async function waitAppReady(page, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const ready = await page.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#root > *')",
+      );
+      if (ready) {
+        await api(page, "GET", "/api/projects");
+        return;
+      }
+    } catch {
+      // Not loaded or the service is still starting: poll again until the deadline.
+    }
+    await sleep(200);
+  }
+  throw new Error(`the app did not become ready within ${timeoutMs} ms`);
+}
+
+/** First-run state ADEMark seeds: onboarding done, telemetry off, the arena as the one project. */
+export async function seedFirstRun(page, arena) {
+  await api(page, "PUT", "/api/workspace/settings/onboarding_step", { value: "completed" });
+  await api(page, "PUT", "/api/telemetry", {
+    diagnostics_enabled: false,
+    usage_enabled: false,
+    audience_enabled: false,
+  });
+  const projects = await api(page, "GET", "/api/projects");
+  const existing = (Array.isArray(projects) ? projects : (projects?.projects ?? [])).find(
+    (project) => project.path === arena,
+  );
+  const project =
+    existing ?? (await api(page, "POST", "/api/projects", { name: "arena", path: arena }));
+  // Holiday season invite: answered once per device, like a user who saw it.
+  await page.evaluate("localStorage.setItem('cadencr.seasonModeOffered', '2026'), true");
+  return project;
+}
+
+/**
+ * Sets the main window to 1600 x 1000 points through Accessibility. With the
+ * screen locked macOS exposes no window to Accessibility: the size stays what
+ * the app chose, and the result says so (the report flags it).
+ */
+export async function sizeWindow(native, pid, page) {
+  const actual = () => page.evaluate("({ width: outerWidth, height: outerHeight })");
+  try {
+    await native.call("resize", { pid, x: 40, y: 40, ...WINDOW });
+  } catch (error) {
+    return { ...(await actual()), target: WINDOW, error: error.message };
+  }
+  const frame = await actual();
+  const ok =
+    Math.abs(frame.width - WINDOW.width) <= 1 && Math.abs(frame.height - WINDOW.height) <= 1;
+  return { ...frame, target: WINDOW, error: ok ? null : "the window did not take the bench size" };
+}
+
+function alive(pid, started) {
+  const result = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8" });
+  if (result.status !== 0) return false;
+  return started === undefined || Math.abs(Date.parse(result.stdout.trim()) - started) < 2_000;
+}
+
+/**
+ * Quits that one instance like a user (its Quit event, by pid: another bench
+ * app with the same bundle id is never touched), then waits for its tree to
+ * end. `onSlow` runs once if it is still up after 3 s (a quit dialog).
+ */
+export async function quitApp({ native, pid, seen, onSlow = null, timeoutMs = 45_000 }) {
+  const sent = await native.call("terminate", { pid });
+  const deadline = Date.now() + timeoutMs;
+  const slowAt = Date.now() + 3_000;
+  let slow = null;
+  let left = [...seen.values()];
+  while (Date.now() < deadline) {
+    left = left.filter((proc) => alive(proc.pid, proc.started));
+    if (left.length === 0) return { clean: true, left: [], sent: sent.ok, slow };
+    if (onSlow && slow === null && Date.now() > slowAt) slow = await onSlow();
+    await sleep(250);
+  }
+  return {
+    clean: false,
+    left: left.map((proc) => `${proc.pid} ${path.basename(proc.path)}`),
+    sent: sent.ok,
+    slow,
+  };
+}
+
+/** Running copies of any bench build: they would share this app's userData and instance lock. */
+export function runningBenchApps(procs) {
+  const suffix = `/${BENCH_PRODUCT}.app/Contents/MacOS/${BENCH_PRODUCT}`;
+  return procs.filter((proc) => proc.path.endsWith(suffix));
+}
+
+/** Ends what a quit left of the bench app's own processes (checked by pid and start time). */
+export function killLeft(seen) {
+  const killed = [];
+  for (const proc of seen.values()) {
+    if (!alive(proc.pid, proc.started)) continue;
+    try {
+      process.kill(proc.pid, "SIGKILL");
+      killed.push(`${proc.pid} ${path.basename(proc.path)}`);
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  }
+  return killed;
+}
