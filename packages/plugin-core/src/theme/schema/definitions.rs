@@ -59,11 +59,12 @@ fn texture() -> Value {
                 ),
             },
             "motion": {
-                "enum": names(ThemeMotion::ALL),
-                "description": "Optional animation mode shared by all halos. Without a mode, \
-                                moving halos drift near their authored anchors. `circular` \
-                                makes them orbit the viewport center. `still` holds them in \
-                                place. `lava` morphs them organically. `glow` pulses their opacity.",
+                "oneOf": [{ "enum": names(ThemeMotion::ALL) }, { "type": "null" }],
+                "description": "Optional animation mode shared by all halos. `null` is the \
+                                same as omitting it. Without a mode, moving halos drift near \
+                                their authored anchors. `circular` makes them orbit the \
+                                viewport center. `still` holds them in place. `lava` morphs \
+                                them organically. `glow` pulses their opacity.",
             },
             "drift": {
                 "type": ["number", "null"],

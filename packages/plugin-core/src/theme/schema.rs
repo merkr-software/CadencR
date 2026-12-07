@@ -303,7 +303,10 @@ mod tests {
         for (pointer, values) in [
             ("/$defs/chrome/properties/chassis", names(ThemeChassis::ALL)),
             ("/$defs/chrome/properties/tabs", names(ThemeTabs::ALL)),
-            ("/$defs/texture/properties/motion", names(ThemeMotion::ALL)),
+            (
+                "/$defs/texture/properties/motion/oneOf/0",
+                names(ThemeMotion::ALL),
+            ),
             ("/$defs/grain/properties/blend", names(ThemeBlend::ALL)),
             ("/$defs/image/properties/fit", names(ThemeImageFit::ALL)),
         ] {
@@ -321,6 +324,20 @@ mod tests {
         assert!(schema["$defs"]["texture"]["properties"]["motion"]
             .get("default")
             .is_none());
+    }
+
+    /// `motion` is `Option<ThemeMotion>` on the backend, which reads an explicit
+    /// `null` as no mode at all. It means the same as omitting the key. A schema
+    /// that listed only the four names would have an editor reject a theme the
+    /// app loads without complaint.
+    #[test]
+    fn motion_accepts_an_explicit_null_beside_its_enum() {
+        let schema = document();
+        assert_eq!(
+            schema["$defs"]["texture"]["properties"]["motion"]["oneOf"],
+            json!([{ "enum": names(ThemeMotion::ALL) }, { "type": "null" }]),
+            "`\"motion\": null` needs a null alternative next to the enum"
+        );
     }
 
     /// A completion the schema offers has to be a value the app accepts —

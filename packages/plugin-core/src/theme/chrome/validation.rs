@@ -196,6 +196,10 @@ mod tests {
         let serialized = serde_json::to_value(&chrome.texture).expect("serializes");
         assert!(serialized.get("motion").is_none());
 
+        json["texture"]["motion"] = serde_json::Value::Null;
+        let chrome: ThemeChrome = serde_json::from_value(json.clone()).expect("explicit null");
+        assert_eq!(chrome.texture.motion, None);
+
         for &motion in ThemeMotion::ALL {
             json["texture"]["motion"] = serde_json::json!(motion);
             let chrome: ThemeChrome = serde_json::from_value(json.clone()).expect("texture motion");
