@@ -20,7 +20,7 @@ Add these dependencies to your native backend project's `Cargo.toml`:
 
 ```toml
 [dependencies]
-cadencr-tab-backend = "0.1"
+cadencr-tab-backend = "0.2"
 serde_json = "1"
 ```
 
@@ -172,7 +172,7 @@ Both features are off by default; `testing` is always available.
 Enable a feature in `Cargo.toml`:
 
 ```toml
-cadencr-tab-backend = { version = "0.1", features = ["api"] }
+cadencr-tab-backend = { version = "0.2", features = ["api"] }
 ```
 
 ```rust,no_run

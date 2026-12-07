@@ -1,5 +1,56 @@
 # Changelog
 
+## v0.17.0 - 2026-12-07
+
+Previous release: v0.16.4 - 2026-11-25
+
+![CadencR v0.17.0 announcement, with a minimal handheld silhouette and a floating emerald interactive card on graphite](https://raw.githubusercontent.com/merkr-software/cadencr/v0.17.0/docs/changelog/v0.17.0/in-your-pocket.png)
+
+### ✨ Added
+
+- [**Desktop**] Agents can now render interactive `cadencr-ui` widgets inside conversation replies—such as forms, decision cards, triage checklists, and sortable tables—as well as blocking questions above the composer. Submitting a widget sends your choices directly back to the agent, keeps the transcript clean, and locks in the submitted values across reloads, forks, and paired devices — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Added full interface localization in six languages: English, Spanish, German, Japanese, French, and Brazilian Portuguese, plus a System option that follows your device locale. Switch languages live without restarting from Settings or onboarding; existing workspaces stay in English and receive a one-time prompt when a matching system language is available — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Overhauled the mobile, tablet, and foldable experience with a device-aware phone layout, bottom tab bar, touch-sized controls, and an Agents inbox home screen with swipe actions to pin, complete, or archive conversations. Wide touch screens and foldables keep your session open across folds and rotations with a side tab rail and dockable sidebar, while Remote Access pairing shows the auto-renewing QR code immediately alongside numbered steps, device management, and an upgraded scanner — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Added an opt-in Holiday season mode (off by default) that layers gentle falling snow and a pine garland over your active theme, reacting to scrolling and window motion when Fluid animations are enabled. Toggle it from Settings → Appearance, the sidebar, or the command palette, or enable it from the seasonal prompt — [@edjubert](https://github.com/edjubert), [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Marketplace tiles, spotlights, and detail pages can now display cryptographically verified listing icons and captioned screenshot galleries with full-screen lightbox viewing as plugins publish signed media — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Git **Merge** and **Update branch** now stream live output and continue running in the background when you close their dialog, matching Commit and Push. The conversation header shows progress and reopens the live output, and failure toasts reopen the corresponding dialog via **View output** — [@rle-mino](https://github.com/rle-mino).
+- [**Backend**] Added plugin backend event streaming (protocol v2) with automatic reconnect resync and support for isolated plugin editor surfaces (`contributes.editor`) with unified editor selection. Built-in Full Neovim remains active alongside a guided Settings → Editor migration panel for switching to a standalone Neovim editor plugin once installed — [@edjubert](https://github.com/edjubert).
+- [**Backend**] The service now writes INFO-and-above diagnostics to a private, owner-only rotating local `service.log` (10 MiB × 4 archives) that never leaves your machine and excludes agent prompts and raw output; its location is shown in Settings → About — [@rle-mino](https://github.com/rle-mino).
+- [**Backend**] ACP provider descriptors can declare provider-specific subagent carrier tool names (`subagent_tool_names`) so CadencR tracks subagent activity consistently across providers — [@edjubert](https://github.com/edjubert), [@rle-mino](https://github.com/rle-mino).
+
+### 🔧 Changed
+
+- [**Backend**] Significantly sped up cold startup on large databases by checking SQLite page statistics before deciding to compact, moving to incremental background vacuuming, and automatically trimming oversized tool outputs and inline tool images in old archived conversations past the retention window. Opening a compacted conversation shows a dismissible notice explaining what was trimmed, and search results mark it with a `Compacted` badge — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Improved remote/mobile load times and desktop responsiveness by serving minified, Brotli-compressed renderer bundles, lazy-loading heavy views, diff viewers, syntax highlighters, and archives on demand, stopping redundant workspace redraws and Git status refetches on conversation switches, and pausing timers in hidden pooled workspaces — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Swiping up on an open macOS notch island folds it away once content reaches the end of scroll, and permission or question peeks dismiss immediately when answered inside the app — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Capped running subagent rows above the composer to 3 rows on desktop (and 1 on phones), folding additional agents into a summary row that opens a full list in a popover or bottom sheet — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Turned sidebar **Type to filter** off by default so typing with sidebar focus no longer opens the filter unintentionally (preserving existing explicit choices), and made sidebar **Reset** restore every display and behavior option — [@rle-mino](https://github.com/rle-mino).
+- [**Backend**] Quitting CadencR voluntarily now stops active agent turns and owned background work with a single confirmation and a clear transcript marker for manual resume, keeping automatic restart recovery for updates, service restarts, and crashes — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Extended the primary-tinted top pane lamplight glow to all rail-chassis themes, including marketplace and duplicated custom themes — [@rle-mino](https://github.com/rle-mino).
+
+### 🐛 Fixed
+
+- [**Desktop**] Stopped conversation transcripts from jumping while code blocks highlight, images decode, or conversations open by reserving remembered image dimensions and limiting glide animations to live streaming replies — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Kept your chosen app zoom level consistent across route changes, window resizes, reloads, crash recoveries, and restarts — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Clamped long conversation titles and project names sent to the notch island without splitting emoji, preventing repeated notch validation errors — [@edjubert](https://github.com/edjubert).
+- [**Backend**] Surfaced automatic conversation naming errors so you can retry, kept the first prompt from waiting on title generation, and preserved manual title edits made while auto-naming is running — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Distinguished missing settings from unreadable settings before launching agents, kept settings and privacy recovery reachable inside the same window, and surfaced Claude/Codex profile validity and unavailable attachment errors clearly — [@rle-mino](https://github.com/rle-mino).
+- [**Backend**] Separated Git status errors from watcher failures per conversation, preserved partial diff counts when individual files cannot be measured, paused review-comment checks until the target branch is available, and enforced each conversation's assigned worktree checkout — [@rle-mino](https://github.com/rle-mino).
+- [**Backend**] Isolated locally installed ACP providers in their own process group so child processes are cleaned up on stop or exit, and kept process groups tracked across `EPERM` checks on macOS — [@edjubert](https://github.com/edjubert), [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Kept file search, `@` mentions, and the command palette working when subdirectories or ignore rules cannot be read, and prevented pressing `Enter` or `Tab` on an empty or errored composer popover from sending the text as a prompt — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Prevented background history resyncs from raising unhandled rejections while disconnected and showed a single notice when post-turn transcript repair fails — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Probed session configuration only for live runtimes and omitted noisy locationless `ResizeObserver` notifications from diagnostic exports — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Restored label autocomplete suggestions from archived conversations and selected the current label text automatically when opening the label editor — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Restored `Shift+Tab` focus navigation back to the prompt without clipping its focus ring, and fixed mobile terminal key bar buttons (`Tab`, `Esc`, arrow keys) so they reach the shell through the renderer — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Updated CeleriTTY to 1.3.3 so moving the window between displays with different pixel densities refreshes terminal glyph metrics before resizing the canvas and grid — [@edjubert](https://github.com/edjubert).
+- [**Desktop**] Preserved unknown marketplace catalog entry kinds across repeated parses for forward compatibility — [@rle-mino](https://github.com/rle-mino).
+- [**Backend**] Rejected explicit CLI path overrides whose version probe times out or never completes — [@edjubert](https://github.com/edjubert).
+
+### 🔒 Security
+
+- [**Backend**] Kept raw Claude CLI output and user prompt text out of `INFO`-level logs and logged error messages while preserving diagnostic sizes, parse reasons, and schema field names — [@rle-mino](https://github.com/rle-mino).
+- [**dependencies**] Resolved RustSec and npm security advisories across backend and desktop dependencies, including `zip`, `rsa`, `rmcp`, `url`, `sqlx`, `fast-xml-parser`, `cross-spawn`, `minimatch`, `ws`, `dompurify`, `glob`, and `tar`, and replaced unmaintained `tokio-io` and `serde_yaml_ng` — [@rle-mino](https://github.com/rle-mino), [@edjubert](https://github.com/edjubert).
+
 ## v0.16.4 - 2026-11-25
 
 Previous release: v0.16.3 - 2026-11-19

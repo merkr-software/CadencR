@@ -9,6 +9,11 @@ const MAX_DEPTH = 32;
 const MAX_ARRAY_ITEMS = 1_000;
 const MAX_OBJECT_KEYS = 500;
 const MAX_STRING = 100_000;
+const MAX_TOTAL_NODES = 5_000;
+
+interface CloneBudget {
+  remaining: number;
+}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -37,26 +42,56 @@ export function isSafePointer(path: string): boolean {
   return pointerSegments(path).every((segment) => !isForbiddenKey(segment));
 }
 
-/** A bounded, prototype-free copy of a JSON value; `undefined` for anything else. */
+/** Whether `descendant` is the same pointer as `ancestor`, or nested beneath it. */
+export function isPointerAncestor(ancestor: string, descendant: string): boolean {
+  const parent = pointerSegments(ancestor);
+  const child = pointerSegments(descendant);
+  return (
+    parent.length <= child.length && parent.every((segment, index) => child[index] === segment)
+  );
+}
+
+/** A bounded, cycle-safe, prototype-free copy of a JSON value; `undefined` for anything else. */
 export function cloneJson(value: unknown, depth = 0): unknown {
+  return cloneJsonBounded(value, depth, { remaining: MAX_TOTAL_NODES }, new Set());
+}
+
+function cloneJsonBounded(
+  value: unknown,
+  depth: number,
+  budget: CloneBudget,
+  ancestors: Set<object>,
+): unknown {
+  if (budget.remaining <= 0) return undefined;
+  budget.remaining -= 1;
   if (value === null || typeof value === "boolean") return value;
   if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
   if (typeof value === "string")
     return value.length > MAX_STRING ? value.slice(0, MAX_STRING) : value;
   if (depth >= MAX_DEPTH) return undefined;
   if (Array.isArray(value)) {
-    return value
-      .slice(0, MAX_ARRAY_ITEMS)
-      .map((item) => cloneJson(item, depth + 1))
-      .filter((item) => item !== undefined);
+    if (ancestors.has(value)) return undefined;
+    ancestors.add(value);
+    const items: unknown[] = [];
+    for (const item of value.slice(0, MAX_ARRAY_ITEMS)) {
+      if (budget.remaining <= 0) break;
+      const cloned = cloneJsonBounded(item, depth + 1, budget, ancestors);
+      if (cloned !== undefined) items.push(cloned);
+    }
+    ancestors.delete(value);
+    return items;
   }
   if (!isRecord(value)) return undefined;
+  if (ancestors.has(value)) return undefined;
+  ancestors.add(value);
   const copy: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value).slice(0, MAX_OBJECT_KEYS)) {
+    if (budget.remaining <= 0) break;
     if (isForbiddenKey(key)) continue;
-    const cloned = cloneJson(item, depth + 1);
+    const cloned = cloneJsonBounded(item, depth + 1, budget, ancestors);
     if (cloned !== undefined) copy[key] = cloned;
   }
+  ancestors.delete(value);
   return copy;
 }
 

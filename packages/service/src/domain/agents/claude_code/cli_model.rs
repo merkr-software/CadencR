@@ -96,7 +96,7 @@ mod tests {
 
     fn cli_rows() -> Vec<claude_agent_sdk_rs::ModelInfo> {
         serde_json::from_value(json!([
-            {"value": "default", "resolvedModel": "claude-haiku-5-5", "displayName": "Default (recommended)"},
+            {"value": "default", "resolvedModel": "claude-opus-5-5", "displayName": "Default (recommended)"},
             {"value": "haiku", "resolvedModel": "claude-haiku-5-5", "displayName": "Haiku 5.5"},
             {"value": "opus[1m]", "resolvedModel": "claude-opus-5-5[1m]", "displayName": "Opus (1M context)"},
             {"value": "sonnet", "displayName": "Sonnet"},
@@ -117,7 +117,7 @@ mod tests {
 
         let models = adapter.cli_model_resolver(None).await;
         assert_eq!(models.resolve("haiku"), "claude-haiku-5-5");
-        assert_eq!(models.resolve("default"), "default");
+        assert_eq!(models.resolve("default"), "claude-opus-5-5");
         assert_eq!(models.resolve("opus[1m]"), "opus[1m]");
         // An older CLI that reports no resolution leaves the alias alone.
         assert_eq!(models.resolve("sonnet"), "sonnet");

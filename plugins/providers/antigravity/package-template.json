@@ -4,7 +4,7 @@
     "agent": {
       "id": "antigravity",
       "name": "Google Antigravity",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Use the Google Antigravity CLI as a CadencR agent through ACP. Requires a local installation of agy.",
       "repository": "https://github.com/merkr-software/CadencR",
       "license": "Apache-2.0",

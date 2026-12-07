@@ -1,6 +1,11 @@
 import { applySpecStreamPatch, parseSpecStreamLine, type Spec } from "@json-render/core";
 import { z } from "zod";
-import { isSafePointer } from "@/lib/generative-ui/json-safety";
+import {
+  cloneJson,
+  getAtPointer,
+  isPointerAncestor,
+  isSafePointer,
+} from "@/lib/generative-ui/json-safety";
 import { parsePartialJson } from "@/lib/generative-ui/partial-json";
 import { sanitizeSpec } from "@/lib/generative-ui/spec-sanitize";
 
@@ -55,8 +60,19 @@ function readPatchStream(code: string, streaming: boolean, issues: string[]): un
       issues.push(`Line ${index + 1} targets a forbidden path.`);
       return;
     }
+    if ("from" in patch && isPointerAncestor(patch.from, patch.path)) {
+      issues.push(`Line ${index + 1} cannot target a descendant of its own source path.`);
+      return;
+    }
     try {
-      applySpecStreamPatch(spec, patch);
+      if (patch.op === "copy") {
+        // Clone through `cloneJson` so `copy` never aliases live objects or amplifies exponentially.
+        const copied = cloneJson(getAtPointer(spec, patch.from));
+        if (copied === undefined) return;
+        applySpecStreamPatch(spec, { op: "add", path: patch.path, value: copied });
+      } else {
+        applySpecStreamPatch(spec, patch);
+      }
     } catch (error) {
       issues.push(`Line ${index + 1}: ${error instanceof Error ? error.message : String(error)}`);
     }

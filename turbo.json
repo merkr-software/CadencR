@@ -63,6 +63,11 @@
       "cache": false,
       "persistent": true
     },
+    "@cadencr/landing#dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
     "@cadencr/desktop#build": {
       "dependsOn": ["^build"],
       "outputs": ["out/**", "dist-electron/**"],
