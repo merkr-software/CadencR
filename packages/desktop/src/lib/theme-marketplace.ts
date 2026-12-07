@@ -66,7 +66,9 @@ const chrome = z
           .nullable()
           .optional(),
         veil: z.boolean().optional(),
-        motion: z.enum(["still", "circular", "lava", "glow"]).optional(),
+        // The generated wire type is `null | ThemeMotion`, so a null has to
+        // survive here exactly like `drift: null` does.
+        motion: z.enum(["still", "circular", "lava", "glow"]).nullish(),
         drift,
         intensity: z.number().min(0).max(2).optional(),
       })
