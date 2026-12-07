@@ -1,6 +1,7 @@
 //! Raw OS process/socket enumeration.
 //!
-//! Listening sockets come from `lsof`, through a thin wrapper plus a pure
+//! Listening sockets come from `lsof`, restricted to the processes the scan
+//! picked (see `super::candidates`), through a thin wrapper plus a pure
 //! parser so attribution logic can be tested without a live process tree.
 //! The process tree comes from `shared::process_table`, and process working
 //! directories are read directly from the kernel (`proc_pidinfo` on macOS,
@@ -59,9 +60,32 @@ impl std::fmt::Display for ScanTimeout {
 
 impl std::error::Error for ScanTimeout {}
 
-pub async fn listening_sockets() -> anyhow::Result<Vec<ListenSocket>> {
-    let out = capture("lsof", &["-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"]).await?;
+/// Listening TCP sockets of `pids` (`-a` ANDs the pid and socket filters).
+/// `lsof` reports nothing for a pid that has exited since it was picked.
+pub async fn listening_sockets(pids: &[i32]) -> anyhow::Result<Vec<ListenSocket>> {
+    if pids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let pid_list = pid_list(pids);
+    let args = [
+        "-nP",
+        "-a",
+        "-p",
+        &pid_list,
+        "-iTCP",
+        "-sTCP:LISTEN",
+        "-F",
+        "pcn",
+    ];
+    let out = capture("lsof", &args).await?;
     Ok(parse_listen_sockets(&out))
+}
+
+fn pid_list(pids: &[i32]) -> String {
+    pids.iter()
+        .map(i32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// Map of pid -> parent pid for every process on the machine.
@@ -242,6 +266,27 @@ mod tests {
             std::io::Error::from(std::io::ErrorKind::PermissionDenied),
         );
         assert!(other.downcast_ref::<MissingTool>().is_none());
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[tokio::test]
+    async fn listening_sockets_lists_only_the_given_live_pids() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let self_pid = i32::try_from(std::process::id()).unwrap();
+        // Far above any pid limit: an exited process.
+        let gone = 99_999_999;
+
+        let own = listening_sockets(&[self_pid, gone]).await.unwrap();
+        let none = listening_sockets(&[gone]).await.unwrap();
+
+        assert!(
+            own.iter().any(|s| s.pid == self_pid && s.port == port),
+            "{own:?}"
+        );
+        assert!(own.iter().all(|s| s.pid == self_pid), "{own:?}");
+        assert!(none.is_empty(), "{none:?}");
+        assert!(listening_sockets(&[]).await.unwrap().is_empty());
     }
 
     #[cfg(any(target_os = "macos", target_os = "linux"))]

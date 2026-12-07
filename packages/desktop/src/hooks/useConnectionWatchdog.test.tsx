@@ -159,6 +159,18 @@ describe("useConnectionWatchdog", () => {
     unmount();
   });
 
+  it("keeps no clock ticker in Electron, visible or restored", () => {
+    vi.useFakeTimers();
+    setDesktopBridgeOverrideForTests(bridge(true));
+    const { unmount } = renderHook(() => useConnectionWatchdog());
+
+    dispatchVisibilityChange("hidden");
+    dispatchVisibilityChange("visible");
+
+    expect(vi.getTimerCount()).toBe(0);
+    unmount();
+  });
+
   it("still force-reconnects browser sockets after a clock-jump wake", () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
