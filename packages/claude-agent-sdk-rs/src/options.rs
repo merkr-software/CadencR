@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -224,9 +224,12 @@ impl Options {
             args.push(lang.clone());
         }
 
-        // MCP servers are serialised as JSON and passed via --mcp-config.
+        // MCP servers are serialised as JSON and passed via --mcp-config, by
+        // name: the same servers always give the same flag, whatever the
+        // map's iteration order.
         if let Some(servers) = &self.mcp_servers {
             if !servers.is_empty() {
+                let servers: BTreeMap<_, _> = servers.iter().collect();
                 let wrapper = serde_json::json!({ "mcpServers": servers });
                 match serde_json::to_string(&wrapper) {
                     Ok(json) => {
@@ -249,7 +252,7 @@ impl Options {
 
 #[cfg(test)]
 mod tests {
-    use super::Options;
+    use super::{HashMap, McpServerConfig, Options};
 
     #[test]
     fn to_cli_args_includes_append_system_prompt_without_system_prompt() {
@@ -317,5 +320,42 @@ mod tests {
         assert!(named
             .windows(2)
             .any(|pair| pair == ["--tools", "Read,Grep"]));
+    }
+
+    #[test]
+    fn mcp_config_lists_servers_by_name_whatever_the_map_order() {
+        let server = |name: &str| {
+            (
+                name.to_string(),
+                McpServerConfig::Stdio {
+                    command: format!("/bin/{name}"),
+                    args: None,
+                    env: None,
+                },
+            )
+        };
+        let names = ["cadencr-workspace", "cadencr-browser", "cadencr-project"];
+        let flags: std::collections::BTreeSet<String> = (0..names.len())
+            .map(|start| {
+                let mut servers = HashMap::new();
+                for offset in 0..names.len() {
+                    let (name, config) = server(names[(start + offset) % names.len()]);
+                    servers.insert(name, config);
+                }
+                let args = Options::builder()
+                    .mcp_servers(servers)
+                    .build()
+                    .to_cli_args();
+                let at = args.iter().position(|arg| arg == "--mcp-config").unwrap();
+                args[at + 1].clone()
+            })
+            .collect();
+
+        assert_eq!(flags.len(), 1);
+        let flag = flags.into_iter().next().unwrap();
+        let browser = flag.find("cadencr-browser").unwrap();
+        let project = flag.find("cadencr-project").unwrap();
+        let workspace = flag.find("cadencr-workspace").unwrap();
+        assert!(browser < project && project < workspace, "{flag}");
     }
 }
