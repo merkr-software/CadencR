@@ -7,6 +7,7 @@ import {
   CARGO_LAST_USED_FILE,
   createCargoEnv,
   defaultRustTestThreads,
+  MACOS_DEPLOYMENT_TARGET,
   markCargoUse,
   rustTestThreads,
   usesSccache,
@@ -51,6 +52,23 @@ test("preserves other rustc wrappers with incremental compilation disabled", () 
   assert.equal(env.RUSTC_WRAPPER, "/usr/local/bin/custom-wrapper");
   assert.equal(env.RUSTC_WORKSPACE_WRAPPER, "/usr/local/bin/custom-workspace-wrapper");
   assert.equal(env.CARGO_INCREMENTAL, "0");
+});
+
+test("targets the app's minimum macOS on macOS only, unless the caller set one", () => {
+  const root = { repoRoot: "/r" };
+  assert.equal(
+    createCargoEnv({}, { ...root, platform: "darwin" }).MACOSX_DEPLOYMENT_TARGET,
+    MACOS_DEPLOYMENT_TARGET,
+  );
+  assert.equal(
+    createCargoEnv({ MACOSX_DEPLOYMENT_TARGET: "14.0" }, { ...root, platform: "darwin" })
+      .MACOSX_DEPLOYMENT_TARGET,
+    "14.0",
+  );
+  assert.equal(
+    "MACOSX_DEPLOYMENT_TARGET" in createCargoEnv({}, { ...root, platform: "linux" }),
+    false,
+  );
 });
 
 test("recognizes sccache by executable basename", () => {

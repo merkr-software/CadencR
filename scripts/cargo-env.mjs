@@ -32,10 +32,21 @@ export function rustTestThreads(env, machine) {
     : { value: String(defaultRustTestThreads(machine)), source: "machine default" };
 }
 
+/**
+ * The oldest macOS the Rust binaries target: the app's own minimum (Electron's
+ * `LSMinimumSystemVersion`). Without it rustc targets macOS 11, and each
+ * `cadencr-service` process keeps a few MB more resident memory. A target the
+ * caller sets wins; Linux builds get none.
+ */
+export const MACOS_DEPLOYMENT_TARGET = "12.0";
+
 export function createCargoEnv(baseEnv, options = {}) {
   const env = { ...baseEnv };
   const root = options.repoRoot ?? repoRoot;
   env.RUST_TEST_THREADS = rustTestThreads(env, options.machine).value;
+  if ((options.platform ?? process.platform) === "darwin") {
+    env.MACOSX_DEPLOYMENT_TARGET ??= MACOS_DEPLOYMENT_TARGET;
+  }
 
   // Keep artifacts isolated per worktree without accumulating incremental caches.
   env.CARGO_TARGET_DIR = join(root, "target");
