@@ -16,11 +16,8 @@ use crate::discovery::resolved_codex_command;
 use crate::error::SdkError;
 use crate::event_queue::EventHub;
 use crate::parse::{parse_model, parse_turn_handle};
-use crate::protocol::{app_server_args, mcp_server_status_list_params};
-use crate::types::{
-    parse_mcp_server_status_list, AppServerClientInfo, AppServerEvent, CodexMcpServerStatus,
-    CodexModel, TurnHandle,
-};
+use crate::protocol::app_server_args;
+use crate::types::{AppServerClientInfo, AppServerEvent, CodexModel, TurnHandle};
 
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 // `view_image` results contain base64-encoded image data in one JSONL frame.
@@ -254,41 +251,6 @@ impl CodexAppServerClient {
         )
         .await
         .map(|_| ())
-    }
-
-    pub async fn mcp_server_status_list(&self, thread_id: Option<&str>) -> Result<Value, SdkError> {
-        let mut cursor = Value::Null;
-        let mut data = Vec::new();
-        loop {
-            let result = self
-                .request(
-                    "mcpServerStatus/list",
-                    mcp_server_status_list_params(cursor, thread_id),
-                )
-                .await?;
-            data.extend(
-                result
-                    .get("data")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .cloned(),
-            );
-            cursor = result.get("nextCursor").cloned().unwrap_or(Value::Null);
-            if cursor.is_null() {
-                break;
-            }
-        }
-        Ok(json!({ "data": data }))
-    }
-
-    /// `thread_id`'s servers; without it, only those of the config files.
-    pub async fn available_mcp_servers(
-        &self,
-        thread_id: Option<&str>,
-    ) -> Result<Vec<CodexMcpServerStatus>, SdkError> {
-        let response = self.mcp_server_status_list(thread_id).await?;
-        Ok(parse_mcp_server_status_list(&response))
     }
 
     pub async fn respond_server_request(&self, id: Value, result: Value) -> Result<(), SdkError> {
