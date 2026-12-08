@@ -108,7 +108,7 @@ Or [download the latest DMG / ZIP from GitHub Releases](https://github.com/merkr
 
 From a terminal, the [`cadencr` command](https://cadencr.com/docs/cli/) opens projects and files, adds projects, starts updates, and runs CadencR headless on a server for paired devices (`cadencr serve`). Install it from **Settings → General → Command line**.
 
-Linux x86-64 packages (AppImage, DEB, RPM) are an alpha, attached by hand to selected releases ([porting status](./docs/LINUX_PORTING_PLAN.md)); native Windows packages are planned. For source builds, follow the [Linux setup](./docs/LINUX_SETUP.md) or [Windows / WSL setup](./docs/WINDOWS_WSL_SETUP.md).
+Linux x86-64 packages (AppImage, DEB, RPM) are an alpha, published by hand as `vX.Y.Z-linux-alpha` prereleases ([porting status](./docs/LINUX_PORTING_PLAN.md)); native Windows packages are planned. For source builds, follow the [Linux setup](./docs/LINUX_SETUP.md) or [Windows / WSL setup](./docs/WINDOWS_WSL_SETUP.md).
 
 > CadencR is early `0.x` software, with fast iteration and frequent updates. [Report a bug](https://github.com/merkr-software/CadencR/issues/new/choose) or [join the discussion](https://github.com/merkr-software/CadencR/discussions).
 

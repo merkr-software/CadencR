@@ -24,10 +24,9 @@ interface DownloadDetection {
 const appVersion: string = landingPackage.version;
 const releaseTag: string = `v${appVersion}`;
 const RELEASES_DOWNLOAD_URL = "https://github.com/merkr-software/CadencR/releases/download";
-const releaseBaseUrl: string = `${RELEASES_DOWNLOAD_URL}/${releaseTag}`;
 
-function releaseAssetUrl(assetName: string): string {
-  return `${releaseBaseUrl}/${assetName}`;
+function releaseAssetUrl(assetName: string, tag: string = releaseTag): string {
+  return `${RELEASES_DOWNLOAD_URL}/${tag}/${assetName}`;
 }
 
 type MacArch = Exclude<DetectedArch, "unknown">;
@@ -51,15 +50,18 @@ function macAsset(
 }
 
 /**
- * The desktop release carrying the Linux alpha packages, or `null` while none
- * does. desktop-linux-release.yml attaches them to a published release by hand,
- * so this can lag the macOS version: set it once that workflow has succeeded.
+ * The desktop release version whose Linux alpha prerelease (`vX.Y.Z-linux-alpha`)
+ * has shipped, or `null` while none has. `desktop-linux-release.yml` publishes
+ * Linux packages as a separate immutable prerelease by hand, so this can lag
+ * the macOS version: set it once that workflow has succeeded and the checklist
+ * passes.
  */
 export const LINUX_ALPHA_RELEASE: string | null = null;
 
 /** `version` is a parameter only so tests can cover both states of the flag. */
 export function linuxReleaseAssets(version: string | null): DownloadAsset[] {
   if (version === null) return [];
+  const tag = `v${version}-linux-alpha`;
   const linuxAsset = (
     assetName: string,
     kind: DownloadKind,
@@ -70,7 +72,7 @@ export function linuxReleaseAssets(version: string | null): DownloadAsset[] {
     arch: "x64",
     kind,
     os: "linux",
-    url: `${RELEASES_DOWNLOAD_URL}/v${version}/${assetName}`,
+    url: releaseAssetUrl(assetName, tag),
   });
   return [
     linuxAsset(`Cadencr-${version}-x86_64.AppImage`, "portable", {
