@@ -38,6 +38,10 @@ fn message_start() -> RuntimeEvent {
 impl Reader {
     /// A running session whose reader saw `started` turns begin.
     async fn spawn(db_id: i64, started: bool) -> Self {
+        Self::spawn_for(db_id, started, "claude_code").await
+    }
+
+    async fn spawn_for(db_id: i64, started: bool, provider: &str) -> Self {
         let app_state = make_test_app_state().await;
         sqlx::query("ALTER TABLE features ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
             .execute(&app_state.write_pool)
@@ -50,15 +54,7 @@ impl Reader {
         )])));
         let (events, rx) = mpsc::channel(16);
         let (ws_tx, ws_rx) = mpsc::unbounded_channel();
-        spawn_test_stream_reader(
-            &app_state,
-            db_id,
-            FEATURE_ID,
-            rx,
-            ws_tx,
-            sessions,
-            "claude_code",
-        );
+        spawn_test_stream_reader(&app_state, db_id, FEATURE_ID, rx, ws_tx, sessions, provider);
         if started {
             events.send(Ok(message_start())).await.unwrap();
         }
@@ -97,11 +93,14 @@ impl Reader {
     }
 
     /// Kill the runtime and collect every action the reader sends until it ends.
-    async fn kill(mut self) -> (Self, Vec<(String, Value)>) {
-        self.events
-            .send(Err(RuntimeError::process_ended(KILLED)))
-            .await
-            .unwrap();
+    async fn kill(self) -> (Self, Vec<(String, Value)>) {
+        self.die(RuntimeError::process_ended(KILLED)).await
+    }
+
+    /// End the runtime's stream with `error` and collect every action the
+    /// reader sends until it ends.
+    async fn die(mut self, error: RuntimeError) -> (Self, Vec<(String, Value)>) {
+        self.events.send(Err(error)).await.unwrap();
         let mut actions = Vec::new();
         let ended = tokio::time::timeout(Duration::from_secs(30), async {
             while let Some(message) = self.ws_rx.recv().await {
@@ -161,6 +160,23 @@ async fn a_cli_killed_mid_turn_is_resumed_without_an_error() {
     assert_eq!(errors, 0, "the reader persisted no error row");
     // The resume starts once the reader is gone: its prompt is persisted
     // before it is dispatched.
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while reader.continuations().await == 0 {
+        assert!(std::time::Instant::now() < deadline, "no resume was sent");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// Codex reports its app-server's death as an event, not an SDK error: the
+/// error its event loop ends the stream with must resume the turn too.
+#[tokio::test]
+async fn a_codex_app_server_killed_mid_turn_is_resumed_without_an_error() {
+    let reader = Reader::spawn_for(904, true, crate::domain::agents::codex::PROVIDER_ID).await;
+    let died = crate::domain::agents::codex::runtime_error::app_server_exited(None, Some(9));
+
+    let (reader, actions) = reader.die(died).await;
+
+    assert!(!surfaced_error(&actions), "{actions:?}");
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     while reader.continuations().await == 0 {
         assert!(std::time::Instant::now() < deadline, "no resume was sent");

@@ -128,7 +128,7 @@ impl EventLoop {
                     }
                     tracing::warn!(?status, ?signal, "Codex app-server exited");
                     self.tx
-                        .send(Err(RuntimeError::new("Codex app-server exited")))
+                        .send(Err(super::runtime_error::app_server_exited(status, signal)))
                         .await
                         .ignore_closed();
                     return;
