@@ -59,14 +59,29 @@ const RENAMES = {
   set_tunnel_host: "remote_set_tunnel_host",
 };
 
+/**
+ * The operationId namespace is global across routers, so two handlers with
+ * the same bare name (or a RENAMES entry that lands on an existing name)
+ * would rewire an existing hook. Fail generation instead: give the Rust fn a
+ * domain-qualified name, or add a RENAMES entry keyed on a unique name.
+ */
 module.exports = (spec) => {
-  for (const pathItem of Object.values(spec.paths ?? {})) {
-    for (const op of Object.values(pathItem)) {
+  const owners = new Map();
+  for (const [path, pathItem] of Object.entries(spec.paths ?? {})) {
+    for (const [method, op] of Object.entries(pathItem)) {
       if (!op || typeof op !== "object" || typeof op.operationId !== "string") {
         continue;
       }
       const stripped = op.operationId.replace(/_handler$/, "");
       op.operationId = RENAMES[stripped] ?? stripped;
+      const location = `${method.toUpperCase()} ${path}`;
+      const previous = owners.get(op.operationId);
+      if (previous) {
+        throw new Error(
+          `Duplicate operationId "${op.operationId}" (${previous} and ${location}): rename one Rust handler or add a RENAMES entry in orval.transformer.cjs`,
+        );
+      }
+      owners.set(op.operationId, location);
     }
   }
   return spec;
