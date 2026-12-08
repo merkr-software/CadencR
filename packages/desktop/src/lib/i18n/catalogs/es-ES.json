@@ -266,6 +266,7 @@
       },
       "season": {
         "intensity": {
+          "description": "La intensidad de la nieve, desde una nevada ligera hasta una ventisca canadiense.",
           "blizzard": "Ventisca canadiense",
           "flurry": "Nevada ligera",
           "label": "Nevada",

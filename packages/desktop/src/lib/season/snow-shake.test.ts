@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createMound } from "./snow-mounds";
 import {
   clampShakeStrength,
+  clipZone,
   liftDrift,
   shakeSwirlSeconds,
   throwLooseFlakes,
@@ -78,6 +79,29 @@ describe("zoneHoldsPoint", () => {
   it("rejects the points outside", () => {
     expect(zoneHoldsPoint(ZONE, 99, 300)).toBe(false);
     expect(zoneHoldsPoint(ZONE, 250, 401)).toBe(false);
+  });
+});
+
+describe("clipZone", () => {
+  it("keeps the part both boxes show", () => {
+    expect(
+      clipZone({ x: 0, y: 0, width: 100, height: 100 }, { x: 50, y: 50, width: 100, height: 100 }),
+    ).toEqual({ x: 50, y: 50, width: 50, height: 50 });
+  });
+
+  it("leaves a zone that fits inside its clip untouched", () => {
+    const zone = { x: 10, y: 10, width: 20, height: 20 };
+    expect(clipZone(zone, { x: 0, y: 0, width: 100, height: 100 })).toEqual(zone);
+  });
+
+  it("reports nothing visible once the boxes stop overlapping", () => {
+    expect(
+      clipZone({ x: 0, y: 0, width: 10, height: 10 }, { x: 20, y: 20, width: 5, height: 5 }),
+    ).toBeNull();
+    // A shared edge is no area at all.
+    expect(
+      clipZone({ x: 0, y: 0, width: 10, height: 10 }, { x: 10, y: 0, width: 10, height: 10 }),
+    ).toBeNull();
   });
 });
 

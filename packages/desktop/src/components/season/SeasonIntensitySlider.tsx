@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { LoaderCircle } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import {
@@ -12,9 +13,14 @@ import { useSeasonIntensity } from "@/lib/season/season-setting";
 import { cn } from "@/lib/utils";
 
 /**
- * The reglette that slides out above the season button: five steps of snowfall,
- * each named for what the sky does, from a handful of flakes to a Canadian
- * blizzard.
+ * The reglette that picks how hard the season snow falls: five steps of
+ * snowfall, each named for what the sky does, from a handful of flakes to a
+ * Canadian blizzard.
+ *
+ * It renders in two places from one component: the panel that slides out above
+ * the sidebar season button, and the Appearance settings row that keeps the
+ * choice reachable without a pointer (`heading=false` drops the label the row
+ * already carries).
  *
  * Two sources of truth meet here. The thumb follows the drag locally, because a
  * controlled slider fed only by the confirmed setting would sit still under the
@@ -22,19 +28,61 @@ import { cn } from "@/lib/utils";
  * than per pixel, since each step is a workspace setting and a drag across all
  * five would otherwise queue five of them.
  */
-export function SeasonIntensitySlider(): ReactElement {
+/** The label above the track, the step's name, and the spinner of a write in flight. */
+function SeasonIntensityHeader({
+  label,
+  name,
+  heading,
+  saving,
+}: {
+  label: string;
+  name: string;
+  heading: boolean;
+  saving: boolean;
+}): ReactElement {
+  return (
+    <div className={cn("flex items-baseline gap-2", heading && "justify-between")}>
+      {heading ? (
+        <span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+          {label}
+        </span>
+      ) : null}
+      <span className="flex min-w-0 items-center gap-1 text-[11px] font-medium text-foreground">
+        {/* The season button's spinner watches the mode, not this write. */}
+        {saving ? (
+          <LoaderCircle
+            className="size-3 shrink-0 animate-spin text-muted-foreground"
+            aria-hidden
+          />
+        ) : null}
+        <span className="truncate">{name}</span>
+      </span>
+    </div>
+  );
+}
+
+export function SeasonIntensitySlider({
+  heading = true,
+  className,
+}: {
+  /** Shows the "Snowfall" label above the track. The settings row sets it itself. */
+  heading?: boolean;
+  className?: string;
+}): ReactElement {
   const { t } = useUiTranslation();
   const { intensity, setIntensity, isLoading, isSaving } = useSeasonIntensity();
   const [draft, setDraft] = useState<SeasonIntensity>(intensity);
   const requested = useRef<SeasonIntensity | null>(null);
+  const sliding = useRef(false);
 
   /**
-   * Take the confirmed step unless it is the echo of a write still travelling.
-   * An answer about an earlier step must not drag the thumb back mid-drag. Once
-   * the write settles, landed or refused, the backend has the last word, which
-   * is also what undoes a drag whose write never made it.
+   * Take the confirmed step unless a gesture is in flight. A confirmation that
+   * lands mid-drag must not move the thumb under the pointer: Radix would then
+   * compare equal values on release and drop the change. Outside a drag, the
+   * backend has the last word, which is also what undoes a write it refused.
    */
   useEffect(() => {
+    if (sliding.current) return;
     if (requested.current !== null && requested.current !== intensity && isSaving) return;
     requested.current = null;
     setDraft(intensity);
@@ -64,13 +112,16 @@ export function SeasonIntensitySlider(): ReactElement {
   const label = t("appearance.season.intensity.label", "Snowfall");
 
   return (
-    <div className="flex w-48 flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-          {label}
-        </span>
-        <span className="truncate text-[11px] font-medium text-foreground">{names[draft]}</span>
-      </div>
+    <div
+      className={cn("flex flex-col gap-1.5", className ?? "w-48")}
+      aria-busy={isSaving || undefined}
+    >
+      <SeasonIntensityHeader
+        label={label}
+        name={names[draft]}
+        heading={heading}
+        saving={isSaving}
+      />
       <Slider
         min={MIN_SEASON_INTENSITY}
         max={MAX_SEASON_INTENSITY}
@@ -78,10 +129,29 @@ export function SeasonIntensitySlider(): ReactElement {
         value={[draft]}
         disabled={isLoading}
         thumbProps={{ "aria-label": label, "aria-valuetext": names[draft] }}
+        // The gesture is tracked from the pointer and the keyboard rather than
+        // from `onValueChange`: Radix reports a change *after* the commit, so a
+        // change-driven flag would still be set when the confirmation lands.
+        onPointerDown={() => {
+          sliding.current = true;
+        }}
+        onPointerUp={() => {
+          sliding.current = false;
+        }}
+        onPointerCancel={() => {
+          sliding.current = false;
+        }}
+        onKeyDown={() => {
+          sliding.current = true;
+        }}
+        onKeyUp={() => {
+          sliding.current = false;
+        }}
         onValueChange={([next]) => {
           if (next !== undefined) setDraft(clampSeasonIntensity(next));
         }}
         onValueCommit={([next]) => {
+          sliding.current = false;
           if (next !== undefined) commit(next);
         }}
       />

@@ -327,6 +327,7 @@
       },
       "season": {
         "intensity": {
+          "description": "How hard the snow falls, from a light flurry to a Canadian blizzard.",
           "blizzard": "Canadian blizzard",
           "flurry": "Light flurry",
           "label": "Snowfall",

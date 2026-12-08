@@ -9,6 +9,7 @@ import {
   scrollShakeStrength,
   windowShakeStrength,
 } from "./shake-triggers";
+import { clipZone } from "./snow-shake";
 import type { SeasonIntensityProfile, SeasonZoneRect } from "./snow-types";
 import {
   measureSurfaces,
@@ -76,16 +77,37 @@ function clampNudge(delta: number): number {
   return Math.max(-MAX_NUDGE_PX, Math.min(MAX_NUDGE_PX, delta));
 }
 
+/** The overflow values that cut a descendant's box. */
+const CLIPPING_OVERFLOW = new Set(["auto", "scroll", "hidden", "clip"]);
+
+function clipsItsChildren(element: Element): boolean {
+  const style = getComputedStyle(element);
+  return CLIPPING_OVERFLOW.has(style.overflowX) || CLIPPING_OVERFLOW.has(style.overflowY);
+}
+
+function boxOf(rect: DOMRect | SeasonZoneRect): SeasonZoneRect {
+  return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+}
+
 /**
  * The viewport a scroll reaction is confined to. A scrolled element is its own
- * zone, so its neighbours keep their snow. The document is the whole window, and
- * so is anything we cannot measure: a scroller with no box has no neighbours to
- * spare either way.
+ * zone, so its neighbours keep their snow.
+ *
+ * The box is clipped by every ancestor that scrolls or hides its overflow, and
+ * by the window: a nested scroller reports the part its parents cut away, and
+ * snow thrown there would land over a header or the next pane. The document is
+ * the whole window, and so is anything we cannot measure.
  */
 function scrollZone(target: EventTarget | null): SeasonZoneRect | null {
   if (!(target instanceof Element)) return null;
-  const rect = target.getBoundingClientRect();
-  return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  let zone: SeasonZoneRect | null = boxOf(target.getBoundingClientRect());
+  for (let ancestor = target.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    if (zone == null) return null;
+    if (!clipsItsChildren(ancestor)) continue;
+    zone = clipZone(zone, boxOf(ancestor.getBoundingClientRect()));
+  }
+  if (zone == null) return null;
+  return clipZone(zone, { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight });
 }
 
 interface ScrollShakes {

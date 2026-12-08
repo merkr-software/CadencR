@@ -266,6 +266,7 @@
       },
       "season": {
         "intensity": {
+          "description": "A intensidade da neve, de uma neve leve a uma nevasca canadense.",
           "blizzard": "Nevasca canadense",
           "flurry": "Neve leve",
           "label": "Nevada",

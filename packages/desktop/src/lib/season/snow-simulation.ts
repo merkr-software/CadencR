@@ -238,7 +238,9 @@ export class SnowSimulation {
   shakeZone(zone: SeasonZoneRect | null, strength: number): void {
     const s = clampShakeStrength(strength);
     const swirl = shakeSwirlSeconds(s);
-    this.shakeTime = Math.max(this.shakeTime, swirl);
+    // Only a window-wide shake refills the sky faster. A scroller thrown hard
+    // must not spawn extra flakes over the panes it does not own.
+    if (zone == null) this.shakeTime = Math.max(this.shakeTime, swirl);
     throwLooseFlakes(this.flakes, zone, swirl, s, this.random);
     for (const mound of this.mounds.values()) {
       if (zone != null && !zoneHoldsMound(zone, mound.rect)) continue;
@@ -334,10 +336,10 @@ export class SnowSimulation {
       vx: seed.vx,
       vy: seed.vy,
       radius: seed.radius,
-      fallSpeed: seed.fallSpeed ?? (45 + this.random() * 85) * this.intensity.fallSpeed,
+      fallSpeed: seed.fallSpeed ?? 45 + this.random() * 85,
       swayPhase: this.random() * Math.PI * 2,
       swaySpeed: 1.2 + this.random() * 2.4,
-      swayAmp: seed.swayAmp ?? (8 + this.random() * 22) * this.intensity.sway,
+      swayAmp: seed.swayAmp ?? 8 + this.random() * 22,
       alpha: seed.alpha ?? 0.55 + this.random() * 0.45,
       stick: seed.stick ?? SKY_STICK_CHANCE,
       passedY: seed.passedY ?? Number.NEGATIVE_INFINITY,
@@ -354,7 +356,13 @@ export class SnowSimulation {
       if (flake.swirl > 0) flake.swirl = Math.max(0, flake.swirl - dt);
       const shaking = flake.swirl > 0;
       flake.swayPhase += flake.swaySpeed * dt;
-      const targetVy = flake.fallSpeed * (shaking ? 0.3 : 1);
+      // The sky flakes carry their base speed and swing, scaled by the live
+      // profile here, so moving the reglette retunes the ones already falling.
+      // Clumps and powder keep the speed they were thrown with.
+      const scaled = flake.kind === "flake";
+      const fallSpeed = scaled ? flake.fallSpeed * this.intensity.fallSpeed : flake.fallSpeed;
+      const swayAmp = scaled ? flake.swayAmp * this.intensity.sway : flake.swayAmp;
+      const targetVy = fallSpeed * (shaking ? 0.3 : 1);
       flake.vy += (targetVy - flake.vy) * Math.min(1, 4 * dt);
       if (shaking) {
         flake.vx += (this.random() - 0.5) * 900 * dt;
@@ -366,7 +374,7 @@ export class SnowSimulation {
       // Wind only pushes the flakes of the sky: a clump breaking off a drift
       // falls straight down, and powder keeps the puff it was born with.
       const wind = flake.kind === "flake" ? this.intensity.wind : 0;
-      flake.x += (flake.vx + wind + Math.sin(flake.swayPhase) * flake.swayAmp) * dt;
+      flake.x += (flake.vx + wind + Math.sin(flake.swayPhase) * swayAmp) * dt;
       const fromY = flake.y;
       flake.y += flake.vy * dt;
       if (flake.x < -12) flake.x = this.width + 10;

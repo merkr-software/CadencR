@@ -488,10 +488,41 @@ describe("SnowSimulation intensity", () => {
   it("retunes the running storm without dropping the snow already in the air", () => {
     const sim = makeSim(11);
     stepSeconds(sim, 2);
-    const inTheAir = sim.getFlakes();
+    // A copy: `getFlakes()` hands back the live array, so comparing against it
+    // would pass even if the retune cleared the sky in place.
+    const inTheAir = [...sim.getFlakes()];
     expect(inTheAir.length).toBeGreaterThan(0);
     sim.setIntensity(seasonIntensityProfile(5));
     expect(sim.getFlakes()).toEqual(inTheAir);
+  });
+
+  it("speeds up the flakes already falling when the step climbs", () => {
+    // A constant RNG gives every sky flake the same base speed, so the only
+    // thing that can change its terminal velocity is the live profile.
+    const sim = new SnowSimulation({ width: 400, height: 900, random: () => 0.5 });
+    sim.setIntensity(seasonIntensityProfile(3));
+    stepSeconds(sim, 3);
+    const flake = sim.getFlakes().find((candidate) => candidate.kind === "flake");
+    expect(flake).toBeDefined();
+    const calm = Math.abs(flake!.vy);
+    expect(calm).toBeGreaterThan(0);
+
+    sim.setIntensity(seasonIntensityProfile(5));
+    stepSeconds(sim, 2);
+
+    expect(Math.abs(flake!.vy)).toBeGreaterThan(calm * 1.4);
+  });
+
+  it("does not refill the sky for a shake confined to one zone", () => {
+    const sim = makeSim(11);
+    sim.setSurfaces([{ id: "row", x: 0, y: 300, width: 400, group: "g" }]);
+    stepSeconds(sim, 1);
+
+    sim.shakeZone({ x: 0, y: 0, width: 400, height: 400 }, 1);
+    expect(sim.isShaking).toBe(false);
+
+    sim.shake(1);
+    expect(sim.isShaking).toBe(true);
   });
 });
 

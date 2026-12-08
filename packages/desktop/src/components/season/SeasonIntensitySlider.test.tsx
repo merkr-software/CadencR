@@ -62,4 +62,34 @@ describe("SeasonIntensitySlider", () => {
     await user.keyboard("{ArrowRight}");
     expect(season.setIntensity).not.toHaveBeenCalled();
   });
+
+  it("shows the write in flight", () => {
+    season.isSaving = true;
+    const { container } = render(<SeasonIntensitySlider />);
+    expect(container.querySelector(".animate-spin")).not.toBeNull();
+    expect(container.firstElementChild).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("keeps the chosen step while its own write travels", async () => {
+    const { user, rerender } = render(<SeasonIntensitySlider />);
+    screen.getByRole("slider", { name: "Snowfall" }).focus();
+    await user.keyboard("{ArrowRight}");
+    // The confirmation the backend sends is still the previous step: it must
+    // not pull the thumb back from what the user just picked.
+    season.isSaving = true;
+    rerender(<SeasonIntensitySlider />);
+    expect(screen.getByText("Snowstorm")).toBeInTheDocument();
+  });
+
+  it("falls back to the confirmed step when the write is refused", async () => {
+    const { user, rerender } = render(<SeasonIntensitySlider />);
+    screen.getByRole("slider", { name: "Snowfall" }).focus();
+    await user.keyboard("{ArrowRight}");
+    season.isSaving = true;
+    rerender(<SeasonIntensitySlider />);
+    // The write settled without landing: the backend still says step 3.
+    season.isSaving = false;
+    rerender(<SeasonIntensitySlider />);
+    expect(screen.getByText("Steady snow")).toBeInTheDocument();
+  });
 });
