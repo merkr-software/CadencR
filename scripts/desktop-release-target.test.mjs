@@ -37,6 +37,10 @@ test("the release builds the tag rather than the workflow dispatch branch", () =
   assert.equal(workflow.env.RELEASE_TAG, "${{ inputs.release_tag || github.ref_name }}");
   // The CLI ships through cli-release.yml; the app release is one job.
   assert.deepEqual(Object.keys(workflow.jobs), ["release"]);
+  assert.equal(
+    workflow.jobs.release.if,
+    "${{ github.event_name == 'workflow_dispatch' || !contains(github.ref_name, '-') }}",
+  );
   const checkout = workflow.jobs.release.steps.find((step) =>
     step.uses?.startsWith("actions/checkout@"),
   );

@@ -51,12 +51,14 @@ AppImage in `<config>/cli.json` (`src/app/install.rs`).
   SIGHUP stops the service gracefully.
 - **Updates.** `update --check` compares the installed version (the server
   manifest, or the app version the CLI was built with) with the latest GitHub
-  release and only reports. For an app install, `update` asks the app to check
+  release (or, for a server install, the newest release carrying its server
+  archive) and only reports. For an app install, `update` asks the app to check
   (its electron-updater does the rest). A server install downloads
   `cadencr-server-<version>-<platform>.tar.gz` and its `.sha256` from the latest
-  GitHub release, verifies it, unpacks it beside the installation, checks its
-  layout, version and `platform`, and swaps it in, keeping `.<name>.previous`;
-  it refuses while `serve` runs.
+  GitHub release (or, while Linux ships as an alpha, the newest
+  `vX.Y.Z-linux-alpha` prerelease carrying that asset), verifies it, unpacks it
+  beside the installation, checks its layout, version and `platform`, and swaps
+  it in, keeping `.<name>.previous`; it refuses while `serve` runs.
 
 ## Author and maintainer commands
 

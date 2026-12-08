@@ -17,6 +17,7 @@ const { autoUpdater } = pkg;
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 const FIRST_CHECK_DELAY_MS = 10_000; // 10 s after ready — let the sidecar boot
+const LINUX_ALPHA_CHANNEL = "linux-alpha";
 
 const CHANGELOG_FETCH_TIMEOUT_MS = 8_000;
 
@@ -158,6 +159,7 @@ export function initAutoUpdater({ getMainWindow }: InitOptions): void {
     return;
   }
 
+  configurePlatformUpdateFeed();
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.logger = console;
@@ -222,22 +224,42 @@ function seedDevUpdateState(updates: UpdateStateAuthority): void {
 }
 
 /**
- * Linux packages are attached to a release by hand, after macOS ships, so the
- * latest release can lack `latest-linux.yml`. That means no Linux update yet,
- * not a failed check: report it as "not available" instead of an error.
+ * Linux alpha packages publish as separate `vX.Y.Z-linux-alpha` prereleases so
+ * GitHub Immutable Releases can keep `vX.Y.Z` sealed once macOS ships. Pointing
+ * electron-updater at the `linux-alpha` channel makes GitHubProvider skip
+ * macOS-only stable tags and resolve `linux-alpha-linux.yml` (or `latest-linux.yml`)
+ * from the newest `*-linux-alpha` prerelease while leaving macOS on `/releases/latest`.
+ *
+ * `electron-updater`'s `channel` setter implicitly sets `allowDowngrade = true`,
+ * so we explicitly reset it to `false` right after to prevent newer local/RC
+ * builds or out-of-order publishes from downgrading automatically.
+ */
+function configurePlatformUpdateFeed(): void {
+  if (process.platform !== "linux") return;
+  autoUpdater.allowPrerelease = true;
+  autoUpdater.channel = LINUX_ALPHA_CHANNEL;
+  autoUpdater.allowDowngrade = false;
+}
+
+/**
+ * Linux alpha packages publish separately by hand, so either the newest
+ * matching release can lack its feed file or GitHub's Atom feed window can
+ * hold no `*-linux-alpha` prerelease yet. That means no Linux update yet, not
+ * a failed check: report it as "not available" instead of an error.
  */
 function isMissingLinuxFeed(error: unknown): boolean {
   return (
     process.platform === "linux" &&
     error instanceof Error &&
     "code" in error &&
-    error.code === "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND"
+    (error.code === "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND" ||
+      error.code === "ERR_UPDATER_NO_PUBLISHED_VERSIONS")
   );
 }
 
 function reportUpdateFailure(updates: UpdateStateAuthority, error: unknown): void {
   if (isMissingLinuxFeed(error)) {
-    console.info("[updater] the latest release has no Linux packages yet");
+    console.info("[updater] no Linux alpha update feed is available yet");
     updates.apply({ kind: "not-available", version: app.getVersion() });
     return;
   }

@@ -180,10 +180,10 @@ done
     - Report each plugin's source release and verified marketplace status. Continue independent releases if one plugin is deferred or blocked.
 
 15. **Offer the Linux alpha**
-    - Linux is not part of the tag release: it ships as an alpha, attached by hand to the published release. Ask the developer whether this release gets it; never run it without their explicit go.
-    - On a go: `gh workflow run desktop-linux-release.yml -f release_tag="$TAG"`, then watch the run (`gh run list --workflow desktop-linux-release.yml --limit 1`, `gh run watch <id>`). It refuses a draft release or one that already carries Linux packages.
-    - Report the attached Linux assets and the "Linux (alpha)" section added to the release notes.
-    - The landing site keeps Linux hidden until `LINUX_ALPHA_RELEASE` in `packages/landing/src/lib/downloads.ts` names this version. Remind the developer to run `docs/qa/LINUX_RELEASE_CHECKLIST.md` on the attached packages before setting it.
+    - Linux is not part of the tag release: because GitHub Immutable Releases lock `$TAG` once macOS publishes, Linux ships by hand as a dedicated immutable prerelease (`$TAG-linux-alpha`, never `Latest`) pointing at `$TAG`'s commit. Ask the developer whether this release gets it; never run it without their explicit go.
+    - On a go: `gh workflow run desktop-linux-release.yml -f release_tag="$TAG"` (or pass `-f build_only=true` to build and smoke-test without publishing), then watch the run (`gh run list --workflow desktop-linux-release.yml --limit 1`, `gh run watch <id>`). It refuses a draft `$TAG`, and when publishing refuses an existing `$TAG-linux-alpha` tag or release.
+    - Report the published `$TAG-linux-alpha` prerelease URL, its 8 uploaded assets, confirmation that `$TAG` remains `Latest`, and the "Linux (alpha)" link added to `$TAG`'s release notes.
+    - The landing site keeps Linux hidden until `LINUX_ALPHA_RELEASE` in `packages/landing/src/lib/downloads.ts` names this version (whose download URLs target `v<version>-linux-alpha`). Remind the developer to run `docs/qa/LINUX_RELEASE_CHECKLIST.md` on the prerelease packages before setting it.
 
 ## Tools release flow
 

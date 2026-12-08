@@ -137,7 +137,7 @@ describe("linuxReleaseAssets", () => {
     expect(linuxReleaseAssets(null)).toEqual([]);
   });
 
-  it("links the arch-named targets of the release carrying the alpha", () => {
+  it("links the arch-named targets of the dedicated Linux alpha prerelease", () => {
     for (const version of ["0.15.0", "0.15.2", "1.0.0"]) {
       expect(linuxReleaseAssets(version).map((asset) => asset.assetName)).toEqual([
         `Cadencr-${version}-x86_64.AppImage`,
@@ -145,7 +145,9 @@ describe("linuxReleaseAssets", () => {
         `Cadencr-${version}-x86_64.rpm`,
       ]);
       expect(
-        linuxReleaseAssets(version).every((asset) => asset.url.includes(`/v${version}/`)),
+        linuxReleaseAssets(version).every((asset) =>
+          asset.url.includes(`/v${version}-linux-alpha/`),
+        ),
       ).toBe(true);
     }
   });

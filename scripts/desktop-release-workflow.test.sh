@@ -65,8 +65,9 @@ case "$workflow_text" in
   *) fail "desktop sidecar must validate and forward optional mixed theme feed configuration" ;;
 esac
 
-# Linux ships as a manual alpha (desktop-linux-release.yml) attached to the
-# published release, so a Linux failure can never hold up macOS.
+# Linux ships as a manual alpha (desktop-linux-release.yml) on a dedicated
+# `vX.Y.Z-linux-alpha` immutable prerelease, so a Linux failure can never hold
+# up macOS and immutable `vX.Y.Z` releases stay intact.
 case "$workflow_text" in
   *"--linux"*|*"latest-linux.yml"*|*"smoke-linux-packages.sh"*)
     fail "the tag-triggered release must not build or publish Linux packages"
@@ -89,8 +90,8 @@ case "$linux_text" in
 esac
 
 case "$linux_text" in
-  *"Upload Linux alpha assets"*'Cadencr-${version}-x86_64.AppImage'*'Cadencr-${version}-amd64.deb'*'Cadencr-${version}-x86_64.rpm'*'latest-linux.yml'*"Verify uploaded Linux alpha assets"*"## Linux (alpha)"*) ;;
-  *) fail "the Linux alpha must upload and verify every updater target, then flag the release notes" ;;
+  *"Create draft Linux alpha prerelease"*"--draft"*"--prerelease"*"--latest=false"*"Upload Linux alpha assets"*'Cadencr-${version}-x86_64.AppImage'*'Cadencr-${version}-amd64.deb'*'Cadencr-${version}-x86_64.rpm'*'latest-linux.yml'*'linux-alpha-linux.yml'*"Verify uploaded Linux alpha assets"*"Publish immutable Linux alpha prerelease"*"--draft=false"*"## Linux (alpha)"*) ;;
+  *) fail "the Linux alpha must create a draft prerelease, upload and verify every updater target, publish as immutable non-latest prerelease, then link from the release notes" ;;
 esac
 
 case "$workflow_text$linux_text" in

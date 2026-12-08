@@ -15,7 +15,7 @@ locally (Docker on Apple Silicon) for testing. Windows is out of scope.
 | Paths | XDG data/config/cache through `shared::app_paths` (Rust) and `electron/main/app-paths.ts`; LSP installs, forge tokens and remote-access credentials no longer bypass it. |
 | Agent discovery | Login-shell env hydration on Linux (shell from the passwd database), Linux install dirs (`/usr/bin`, `/snap/bin`, `~/.cargo/bin`, `~/.local/share/pnpm`). |
 | Packaging | Per-arch sidecar staging (`@cadencr/service build:sidecars`), ELF-arch guard in `after-pack`, AppImage/DEB/RPM with arch-suffixed names, `git` + `lsof` package dependencies, soname-based RPM dependencies (install on Fedora, RHEL/Rocky and openSUSE alike), Linux window icon. |
-| Release | Linux ships as a manual alpha: after `desktop-release.yml` publishes macOS, `desktop-linux-release.yml` (run by hand) builds the tag on `ubuntu-22.04` (glibc 2.35), smoke tests it, attaches the packages and flags the notes "Linux (alpha)". `latest-linux.yml` drives AppImage/DEB/RPM auto-updates; a release without it reads as "no update" on Linux. |
+| Release | Linux ships as a manual alpha: after `desktop-release.yml` publishes macOS as an immutable `vX.Y.Z` release (`Latest`), `desktop-linux-release.yml` (run by hand) builds the tag on `ubuntu-22.04` (glibc 2.35), smoke tests it, publishes a dedicated immutable `vX.Y.Z-linux-alpha` prerelease (`--latest=false`), and links it from `vX.Y.Z`'s notes. Linux desktop builds track the `linux-alpha` prerelease channel and resolve `latest-linux.yml` from `vX.Y.Z-linux-alpha` without breaking macOS's `/releases/latest`. |
 | Window chrome | Frameless window with app-owned controls; X11 forced by default (Wayland `WebContentsView` scroll drift). |
 | Keyboard | Bare Ctrl chords belong to the shell while the terminal has focus; terminal actions use Ctrl+Shift/Ctrl+Alt off macOS; platform-aware hint labels. |
 | Runtime | AppImage/Electron variables stripped from the sidecar env; sleep prevention while hosting; compatibility-terminal notice once per session; non-mac Edit menu without accelerators that steal Ctrl keys. |
@@ -80,8 +80,10 @@ Four layers; each catches what the previous cannot.
      `~/.cadencr`), app-owned window controls are on, and no AppImage variable reaches
      the sidecar.
 3. **Linux alpha workflow — every Linux release, by hand.** `desktop-linux-release.yml`
-   refuses a draft or already-Linux release, builds x64 on `ubuntu-22.04`, smoke tests the
-   sidecar, runs `smoke-linux-packages.sh`, then uploads and verifies every Linux asset.
+   refuses a draft desktop release or an existing `vX.Y.Z-linux-alpha` tag/release, builds
+   x64 on `ubuntu-22.04`, smoke tests the sidecar and packages, uploads and verifies every
+   Linux asset on a draft `vX.Y.Z-linux-alpha` prerelease, publishes it without changing
+   `Latest`, and links it from `vX.Y.Z`'s release notes.
 4. **Manual pass on real machines — every release candidate.** What containers cannot
    show: GPU rendering, Wayland/X11 sessions, desktop integration (menu entry, icon,
    notifications, file drops), AppArmor, the update chain across two real versions.

@@ -275,7 +275,7 @@ Release tags (`vX.Y.Z`) are always cut from `main`. Pushing a tag triggers
 GitHub release, and updates the Homebrew cask — so a tag reaches users immediately and its version number
 is spent for good. Linux ships as an alpha, by hand: once the release is published,
 [`desktop-linux-release.yml`](./.github/workflows/desktop-linux-release.yml) builds the same tag for Linux
-and attaches the packages to it (`gh workflow run desktop-linux-release.yml -f release_tag=vX.Y.Z`).
+and publishes a dedicated `vX.Y.Z-linux-alpha` prerelease (`gh workflow run desktop-linux-release.yml -f release_tag=vX.Y.Z`).
 
 **Why a version branch.** A feature is usually merged before it is polished. When the integration branch
 is also the release source, that half-finished feature blocks every unrelated fix from shipping until the

@@ -17,13 +17,16 @@ env:
 permissions:
   contents: write
 
-# Desktop app on macOS only. The Linux alpha packages are attached to the
-# published release by hand (desktop-linux-release.yml), so Linux can never
-# hold up a macOS release. The `cadencr` CLI and the SDKs have their own
-# versions and workflows (cli-release.yml, npm-release.yml,
-# crates-release.yml); app releases up to v0.14.0 also carried a Linux CLI asset.
+# Desktop app on macOS only. The Linux alpha packages are published as a
+# separate `vX.Y.Z-linux-alpha` prerelease by hand (desktop-linux-release.yml),
+# so Linux can never hold up a macOS release and stays compatible with GitHub
+# Immutable Releases. The `cadencr` CLI and the SDKs have their own versions
+# and workflows (cli-release.yml, npm-release.yml, crates-release.yml); app
+# releases up to v0.14.0 also carried a Linux CLI asset.
 jobs:
   release:
+    # Skip prerelease tags such as vX.Y.Z-linux-alpha if pushed manually.
+    if: ${{ github.event_name == 'workflow_dispatch' || !contains(github.ref_name, '-') }}
     # arm64 runner (build:macos-sidecars cross-compiles x64). macos-14 is
     # retired on 2026-11-02.
     runs-on: macos-15
