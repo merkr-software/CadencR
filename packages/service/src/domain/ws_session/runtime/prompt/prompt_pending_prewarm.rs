@@ -86,7 +86,8 @@ async fn prewarm(
         Placement::ProjectFolder => project_state(&options.cwd).await?,
     };
     let markers = worktree::provisional_markers_dir()?;
-    let Some(mut claim) = slot::claim(db_session_id, feature_id) else {
+    let admitted = || app_state.session_runtimes.accepting_prompts();
+    let Some(mut claim) = slot::claim(db_session_id, feature_id, admitted) else {
         return Ok(());
     };
     // From here on the slot owns, and removes, what is made.
@@ -186,7 +187,24 @@ pub(crate) fn on_service_start(read_pool: sqlx::SqlitePool) {
 /// Close the warm runtime: the service is stopping. Its worktree, if unused,
 /// is removed at the next start.
 pub(crate) async fn close_on_shutdown() {
-    slot::close_any().await;
+    slot::close_all().await;
+}
+
+/// The process-wide slot's turn, for a test that fills or closes it.
+#[cfg(test)]
+pub(crate) use slot::TEST_TURN;
+
+/// How long a quit waits for the warm runtime to start and close.
+const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// The desktop is quitting, its launch admission held (so nothing more is
+/// prewarmed): close the warm runtime (one still starting included), so its
+/// process is gone before the quit checks that every agent process stopped.
+/// Its worktree, if unused, is removed at the next start.
+pub(crate) async fn close_for_quit() -> Result<(), String> {
+    tokio::time::timeout(QUIT_WAIT, slot::close_all())
+        .await
+        .map_err(|_| "The prewarmed agent is still starting".to_string())
 }
 
 /// The composer reloads the agent catalog for the worktree's folder once the
@@ -331,7 +349,7 @@ mod tests {
             permission: Arc::default(),
             source: None,
         };
-        slot::claim(900_101, 900_101).unwrap().ready(warm);
+        slot::claim(900_101, 900_101, || true).unwrap().ready(warm);
         let captures = Arc::new(AtomicUsize::new(0));
         let checkpoint = {
             let captures = Arc::clone(&captures);
