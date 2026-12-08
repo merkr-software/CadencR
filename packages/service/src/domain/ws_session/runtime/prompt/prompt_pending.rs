@@ -4,6 +4,7 @@ mod delivery_lifecycle;
 mod mode_fallback;
 mod runtime_registration;
 mod spawn;
+mod spawn_overlap;
 use super::super::{SdkSessions, SessionConfig};
 use super::bridge::WsBridgeCanUseTool;
 use super::content::{build_persist_content, payload_attachments};

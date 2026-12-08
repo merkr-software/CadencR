@@ -427,8 +427,11 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError>;
 
-    /// Start `config` idle until its first `stream_input`, sending nothing to
-    /// the model before it. `None` when the provider cannot start promptless.
+    /// Start `config` idle until its first prompt (`start_first_prompt`),
+    /// sending nothing to the model before it. The host may close it unused:
+    /// `None` when the provider cannot start promptless, or when a session
+    /// closed unused would stay in the agent's history. A first prompt also
+    /// uses it to start the runtime while its checkpoint is taken.
     async fn prewarm(
         &self,
         _config: RuntimeSpawnConfig,
