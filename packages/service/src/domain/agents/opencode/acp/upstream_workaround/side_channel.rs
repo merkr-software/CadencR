@@ -4,14 +4,16 @@
 //!   `Task`/`Agent` child sessions, tail their messages, and surface
 //!   their permission prompts.
 //! - Root usage poller (`root_usage_listener::poll_once`) — context-token
-//!   updates that ACP only emits at turn end.
+//!   updates that ACP only emits at turn end. It runs only while the
+//!   [`UsagePollWindow`] is open: during a turn and a short drain after it.
 //!
-//! One loop drives both pollers so they share a backoff schedule and a
-//! single sleep interval. Both push onto the same per-session runtime
-//! channel.
+//! One loop drives both pollers so they share a single sleep interval. Both
+//! push onto the same per-session runtime channel. With no turn running and
+//! no sub-agent to tail, the loop sleeps until the adapter signals activity.
 
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use opencode_sdk_rs::OpenCodeClient;
 use tokio::sync::mpsc;
@@ -20,12 +22,19 @@ use tokio::task::JoinHandle;
 use super::pending_subagents::PendingSubagentTasks;
 use super::root_usage_listener::{self, RootUsageState};
 use super::subagent_listener::{self, ListenerState, PermissionRegistry};
+use super::usage_window::UsagePollWindow;
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
-const IDLE_INTERVAL: Duration = Duration::from_secs(2);
-const ACTIVE_USAGE_POLLS: u8 = 4;
+/// After this many usage polls without new tokens, a turn that only streams
+/// is polled every [`QUIET_INTERVAL`]; a prompt settling or a tool call
+/// moving polls again at once.
+const QUIET_USAGE_POLLS: u8 = 4;
+const QUIET_INTERVAL: Duration = Duration::from_secs(2);
+/// A quiet pause ends this long before the window closes, so a drain's last
+/// poll still lands inside it; a shorter remainder is waited out unpolled.
+const WINDOW_END_MARGIN: Duration = Duration::from_millis(250);
 /// Initial children-snapshot retry budget — covers the few-ms window
 /// between subprocess spawn and the embedded HTTP backend accepting
 /// connections. Must complete before the agent fires its first Task
@@ -42,6 +51,7 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
     pending_tasks: PendingSubagentTasks,
     permissions: PermissionRegistry,
     browser_trust: CadencrMcpTrust,
+    usage_window: Arc<UsagePollWindow>,
     runtime_tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
 ) -> JoinHandle<()> {
     tracing::info!(
@@ -50,19 +60,25 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
         root_session_id = %root_session_id,
         "OpenCode side channel: spawning HTTP polling task"
     );
+    // A resumed session reports the usage it already holds. Opened before
+    // the task runs and without shortening, so a first prompt racing this
+    // spawn keeps its turn window.
+    usage_window.drain(Instant::now());
     tokio::spawn(async move {
         let directory = cwd.to_string_lossy().to_string();
         let mut usage_state = RootUsageState::default();
         let mut subagent_state = ListenerState::new(root_session_id.clone(), browser_trust);
-        let mut active_usage_polls = ACTIVE_USAGE_POLLS;
         // Snapshot pre-existing children NOW — before the agent can fire
         // its first Task tool. Doing this lazily inside the poll loop
         // would race the agent and mis-classify the current turn's new
         // sub-agents as historical, leaving their messages and
         // permission prompts permanently silent.
         prime_subagent_snapshot(&client, &root_session_id, &directory, &mut subagent_state).await;
+        let mut quiet_polls: u8 = 0;
+        let mut tailing = false;
         loop {
-            let poll_usage = active_usage_polls > 0;
+            let mark = usage_window.mark();
+            let poll_usage = usage_window.is_open(Instant::now());
             if poll_usage {
                 match root_usage_listener::poll_once(
                     &client,
@@ -74,21 +90,21 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
                 )
                 .await
                 {
-                    Ok(true) => active_usage_polls = ACTIVE_USAGE_POLLS,
-                    Ok(false) => active_usage_polls = active_usage_polls.saturating_sub(1),
+                    Ok(true) => {
+                        quiet_polls = 0;
+                        usage_window.drain(Instant::now());
+                    }
+                    Ok(false) => quiet_polls = quiet_polls.saturating_add(1),
                     Err(()) => return,
                 }
             }
-            // Sub-agent state is "active" whenever a Task is pending OR a
-            // child session is already known: pending → we're waiting for
-            // its child to appear; known → we still need to tail its
-            // messages and watch for new permission prompts.
-            let subagent_active = pending_tasks
-                .lock()
-                .ok()
-                .map(|pending| !pending.is_empty())
-                .unwrap_or(false)
-                || !subagent_state.is_empty();
+            let subagent_active = subagents_active(&pending_tasks, &subagent_state);
+            // The root may run on once its sub-agents finish, with no prompt
+            // or tool call of ours to open the window.
+            if tailing && !subagent_active {
+                usage_window.drain(Instant::now());
+            }
+            tailing = subagent_active;
             if subagent_active
                 && subagent_listener::poll_once(
                     &client,
@@ -104,15 +120,75 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
             {
                 return;
             }
-            let interval = if poll_usage || subagent_active {
-                POLL_INTERVAL
+            let pace = if subagent_active || (poll_usage && quiet_polls < QUIET_USAGE_POLLS) {
+                Pace::Busy
+            } else if poll_usage {
+                Pace::Quiet(quiet_pause(usage_window.remaining(Instant::now())))
             } else {
-                active_usage_polls = ACTIVE_USAGE_POLLS;
-                IDLE_INTERVAL
+                Pace::Idle
             };
-            tokio::time::sleep(interval).await;
+            match pause(pace, &usage_window, mark, &runtime_tx).await {
+                Some(true) => quiet_polls = 0,
+                Some(false) => {}
+                None => return,
+            }
         }
     })
+}
+
+/// Sub-agent state is "active" whenever a Task is pending OR a child session
+/// is already known: pending → we're waiting for its child to appear; known →
+/// we still need to tail its messages and watch for new permission prompts.
+fn subagents_active(pending_tasks: &PendingSubagentTasks, state: &ListenerState) -> bool {
+    pending_tasks
+        .lock()
+        .ok()
+        .map(|pending| !pending.is_empty())
+        .unwrap_or(false)
+        || !state.is_empty()
+}
+
+/// Never sleeps past the window's end: a drain's last tokens land late.
+fn quiet_pause(remaining: Duration) -> Duration {
+    match remaining.checked_sub(WINDOW_END_MARGIN) {
+        Some(before_end) if !before_end.is_zero() => QUIET_INTERVAL.min(before_end),
+        _ => remaining + Duration::from_millis(1),
+    }
+}
+
+enum Pace {
+    /// A sub-agent to tail, or a turn whose usage is moving.
+    Busy,
+    /// A turn whose usage has not moved for a few polls: wait this long.
+    Quiet(Duration),
+    /// No turn: no request until the next prompt or tool call. A new Task
+    /// registers through the same hooks, so it wakes the loop too.
+    Idle,
+}
+
+/// Waits before the next pass: `Some(true)` when a signal newer than `mark`
+/// cut a quiet pause short or ended an idle wait (the next turn starts at the
+/// fast pace), `None` once the runtime is gone.
+async fn pause(
+    pace: Pace,
+    usage_window: &UsagePollWindow,
+    mark: u64,
+    runtime_tx: &mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
+) -> Option<bool> {
+    match pace {
+        Pace::Busy => {
+            tokio::time::sleep(POLL_INTERVAL).await;
+            Some(false)
+        }
+        Pace::Quiet(pause) => tokio::select! {
+            signalled = usage_window.signalled_within(mark, pause) => Some(signalled),
+            () = runtime_tx.closed() => None,
+        },
+        Pace::Idle => tokio::select! {
+            () = usage_window.wait_for_activity() => Some(true),
+            () = runtime_tx.closed() => None,
+        },
+    }
 }
 
 /// Retry-loop wrapper around `list_children_in_directory` for the
@@ -150,4 +226,85 @@ async fn prime_subagent_snapshot(
          resumed session may be mispaired with this turn's Task queue)"
     );
     state.prime_snapshot(&[]);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+
+    use axum::extract::State;
+    use axum::routing::get;
+    use axum::{Json, Router};
+    use serde_json::{json, Value};
+    use tokio::net::TcpListener;
+    use tokio::sync::RwLock;
+
+    use super::super::pending_subagents::PendingSubagentState;
+    use super::*;
+
+    async fn count_usage_poll(State(polls): State<Arc<AtomicUsize>>) -> Json<Value> {
+        polls.fetch_add(1, Ordering::SeqCst);
+        Json(json!([]))
+    }
+
+    async fn fake_opencode() -> (u16, Arc<AtomicUsize>) {
+        let polls = Arc::new(AtomicUsize::new(0));
+        let app = Router::new()
+            .route("/session/{id}/message", get(count_usage_poll))
+            .route("/session/{id}/children", get(|| async { Json(json!([])) }))
+            .with_state(Arc::clone(&polls));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (port, polls)
+    }
+
+    #[test]
+    fn a_quiet_pause_ends_inside_the_window() {
+        assert_eq!(quiet_pause(Duration::from_secs(60)), QUIET_INTERVAL);
+        assert_eq!(
+            quiet_pause(Duration::from_millis(1500)),
+            Duration::from_millis(1250)
+        );
+        // Too little left for another poll: sleep past the close.
+        assert_eq!(
+            quiet_pause(Duration::from_millis(200)),
+            Duration::from_millis(201)
+        );
+        assert_eq!(quiet_pause(Duration::ZERO), Duration::from_millis(1));
+    }
+
+    /// Real clock: the loop talks HTTP, which a paused clock would time out.
+    #[tokio::test]
+    async fn usage_is_polled_around_a_turn_and_never_while_idle() {
+        let (port, polls) = fake_opencode().await;
+        let window = Arc::new(UsagePollWindow::default());
+        let (tx, _rx) = mpsc::channel(16);
+        let task = spawn_side_channel_listeners()
+            .client(OpenCodeClient::new(port))
+            .cwd(PathBuf::from("/repo"))
+            .root_session_id("ses_root".into())
+            .pending_tasks(Arc::new(Mutex::new(PendingSubagentState::default())))
+            .permissions(Arc::new(RwLock::new(HashMap::new())))
+            .browser_trust(CadencrMcpTrust::default())
+            .usage_window(Arc::clone(&window))
+            .runtime_tx(tx)
+            .call();
+
+        // The start-up drain polls a few times, backs off, polls once more
+        // just before it closes, then stops.
+        tokio::time::sleep(Duration::from_millis(4500)).await;
+        let drained = polls.load(Ordering::SeqCst);
+        assert_eq!(drained, usize::from(QUIET_USAGE_POLLS) + 1);
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert_eq!(polls.load(Ordering::SeqCst), drained, "idle session polled");
+
+        // A prompt going out wakes the loop at once.
+        window.extend_activity();
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        assert!(polls.load(Ordering::SeqCst) > drained);
+        task.abort();
+    }
 }

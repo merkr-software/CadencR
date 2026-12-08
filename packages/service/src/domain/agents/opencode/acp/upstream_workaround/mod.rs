@@ -13,7 +13,8 @@
 //! - **`root_usage_listener`** — OpenCode ACP only forwards context usage
 //!   after `session/prompt` resolves. We poll the root session's HTTP
 //!   message snapshot and emit token updates as soon as OpenCode persists
-//!   them.
+//!   them, only around a turn (`usage_window`): each poll returns the whole
+//!   history, so an idle session polls nothing.
 //! - **`subagent_listener`** + **`subagent_permission`** — OpenCode's
 //!   `ACPSessionManager` (`opencode/src/acp/agent.ts`) silently drops every
 //!   `session/update` and `session/request_permission` for sessions it has
@@ -47,6 +48,7 @@ mod root_usage_listener;
 mod side_channel;
 mod subagent_listener;
 mod subagent_permission;
+mod usage_window;
 
 // Re-export the symbols the OpenCode ACP adapter consumes. Keeping the
 // re-exports here (rather than `pub(in …)` on the items themselves) means
@@ -55,3 +57,4 @@ mod subagent_permission;
 pub(super) use pending_subagents::{PendingSubagentState, PendingSubagentTasks};
 pub(super) use side_channel::spawn_side_channel_listeners;
 pub(super) use subagent_listener::{background_work_change, PermissionRegistry};
+pub(super) use usage_window::UsagePollWindow;

@@ -11,7 +11,7 @@ use super::task_completion::TaskCompletion;
 use super::tool_result_flatten::flatten_tool_result_content;
 use super::upstream_workaround::{
     background_work_change, spawn_side_channel_listeners, PendingSubagentState,
-    PendingSubagentTasks, PermissionRegistry,
+    PendingSubagentTasks, PermissionRegistry, UsagePollWindow,
 };
 use crate::domain::agents::acp::runtime::events_stream_blocks::EventIndexer;
 use crate::domain::agents::acp::runtime::provider_hooks::{
@@ -42,6 +42,8 @@ pub struct OpenCodeAcpAdapter {
     cwd: String,
     pending_subagent_calls: PendingSubagentTasks,
     permissions: PermissionRegistry,
+    /// When the side channel polls root usage: around turns only.
+    usage_window: Arc<UsagePollWindow>,
     mcp_tool_names: McpToolNameResolver,
     resolved_mcp: ResolvedMcpConfig,
 }
@@ -53,6 +55,7 @@ impl OpenCodeAcpAdapter {
             cwd: cwd.to_string_lossy().into_owned(),
             pending_subagent_calls: Arc::new(StdMutex::new(PendingSubagentState::default())),
             permissions: Arc::new(RwLock::new(HashMap::new())),
+            usage_window: Arc::default(),
             mcp_tool_names: McpToolNameResolver::default(),
             resolved_mcp: ResolvedMcpConfig::default(),
         }
@@ -102,7 +105,15 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
     fn compact_prompt(&self) -> Option<String> {
         Some("/compact".to_string())
     }
+    /// Every prompt passes here right before it is sent: the turn's usage
+    /// starts moving.
+    fn validate_prompt_blocks(&self, _blocks: &[Value]) -> Result<(), RuntimeError> {
+        self.usage_window.extend_activity();
+        Ok(())
+    }
+    /// Called once per settled prompt (and compaction): drain the usage poll.
     fn prompt_response_usage(&self, response: &Value) -> Option<RuntimeUsage> {
+        self.usage_window.settle();
         prompt_response_usage(response)
     }
     async fn available_mcp_servers(
@@ -206,12 +217,14 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
         events
     }
     fn record_tool_call_start(&self, tool_call_id: &str, tool_name: &str) {
+        self.usage_window.extend_activity();
         if is_subagent_tool_name(tool_name) {
             self.with_pending(|pending| pending.push_tool_call(tool_call_id.to_string()));
         }
     }
 
     fn observe_tool_call_update(&self, tool_call_id: &str, tool_name: &str, body: &Value) {
+        self.usage_window.extend_activity();
         if !(tool_name.eq_ignore_ascii_case("task") || tool_name.eq_ignore_ascii_case("agent")) {
             return;
         }
@@ -246,6 +259,7 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
                 .pending_tasks(Arc::clone(&self.pending_subagent_calls))
                 .permissions(Arc::clone(&self.permissions))
                 .browser_trust(browser_trust)
+                .usage_window(Arc::clone(&self.usage_window))
                 .runtime_tx(tx)
                 .call(),
         )

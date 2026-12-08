@@ -114,7 +114,15 @@ configuration is separate from that injected session configuration.
 
 Context occupancy uses `usage_update.used/size` and session window snapshots.
 A `session/prompt` response's turn usage is not substituted for total context
-occupancy. Unknown windows show a pending state with known counts.
+occupancy. Unknown windows show a pending state with known counts. On 1.x, the
+side channel polls the root session's messages for usage only around a turn
+(`upstream_workaround/usage_window.rs`): a prompt or a moving tool call keeps it
+polling for a minute, a settled prompt, the listener's start or a finished
+sub-agent for a 3-second drain. Each poll returns the whole history, so polls
+slow to one every 2 seconds after four without new usage, and an idle session
+makes no request; sub-agent tailing keeps its own cadence while a child is
+pending or known. A cooperative Stop does not settle the prompt, so its window
+runs out on its own (at most a minute of slowed polls).
 
 The live compaction path sends `/compact` and records a manual compact boundary.
 ACP `available_commands_update` pushes refresh per-directory command snapshots.
