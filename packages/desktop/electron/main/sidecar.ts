@@ -6,7 +6,12 @@ import path from "node:path";
 import { resolveConfigDir, resolveDatabasePath } from "./app-paths";
 import { childProcessEnv } from "./child-env";
 import { ensureLinuxSidecarExecutable } from "./sidecar-executable";
-import { createStartupWatchdog, recordStartupProgress, waitForHealthy } from "./sidecar-health";
+import {
+  createHealthWake,
+  createStartupWatchdog,
+  recordStartupProgress,
+  waitForHealthy,
+} from "./sidecar-health";
 import { SIDECAR_BASE_URL, SIDECAR_PORT } from "./sidecar-port";
 import {
   assertPortAvailable,
@@ -18,6 +23,7 @@ import {
   type ServiceProcess,
   type SidecarStatusUpdate,
 } from "./sidecar-process";
+import type { AppCloseAnswer } from "../../src/shared/app-close";
 import { stopLiveWorkForQuit } from "./shutdown-intent";
 import { createExitedSidecarQuit } from "./sidecar-quit-cleanup";
 
@@ -41,8 +47,11 @@ export interface SidecarHandle {
   baseUrl: string;
   authToken: string | null;
   stop: () => Promise<void>;
-  /** Confirm that the sidecar's owned work has stopped. */
-  prepareQuit: () => Promise<void>;
+  /**
+   * Confirm that the sidecar's owned work has stopped, recording whether the
+   * next launch resumes the interrupted turns.
+   */
+  prepareQuit: (answer: AppCloseAnswer) => Promise<void>;
 }
 
 export interface BrowserBridgeSidecarEnv {
@@ -88,7 +97,7 @@ export function createDevSidecarHandle(): SidecarHandle {
     baseUrl,
     authToken,
     stop: () => Promise.resolve(),
-    prepareQuit: () => stopLiveWorkForQuit(baseUrl, authToken),
+    prepareQuit: (answer) => stopLiveWorkForQuit(baseUrl, authToken, answer),
   };
 }
 
@@ -203,10 +212,10 @@ export async function spawnProductionSidecar(
       stopRequested = true;
       return stopChild(child);
     },
-    prepareQuit: () =>
+    prepareQuit: (answer) =>
       preparePackagedQuit(
         watch,
-        () => stopLiveWorkForQuit(baseUrl, authToken),
+        () => stopLiveWorkForQuit(baseUrl, authToken, answer),
         async () => {
           await quitAfterExit();
         },
@@ -225,12 +234,14 @@ export async function spawnProductionSidecar(
     // before Electron saw the startup phase or the health response.
     return quitAfterExit(true);
   });
+  const healthWake = createHealthWake();
   pumpLogs(child, reportStatus, watch.stderrTail, (line) => {
     if (line === "CADENCR_PHASE desktop_quit_armed") options.onRecoveryArmed?.(handle);
+    if (line === "CADENCR_PHASE listening") healthWake.wake();
   });
 
   try {
-    await waitForHealthy(baseUrl, authToken, () => watch.exited, watchdog);
+    await waitForHealthy(baseUrl, authToken, () => watch.exited, watchdog, healthWake);
   } catch (error) {
     const baseMessage = error instanceof Error ? error.message : String(error);
     const failure = new Error(

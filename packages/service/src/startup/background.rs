@@ -63,6 +63,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     domain::agents::providers::installed::managed::service::spawn_startup_blocklist_refresh();
 
     reconcile_orphaned_runs(state).await;
+    domain::ws_session::runtime::prompt::prewarm_on_service_start(state.read_pool.clone());
 
     // Background dispatcher for user schedules (one poll loop for the
     // process lifetime; survives client disconnects).

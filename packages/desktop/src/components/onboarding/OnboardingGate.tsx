@@ -17,6 +17,7 @@ import { COMPLETED_ONBOARDING_STEP, FIRST_ONBOARDING_STEP } from "@/lib/onboardi
 import { TelemetryDecisionDialog } from "@/components/telemetry/TelemetryDecisionDialog";
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { lazyChunk } from "@/components/lazy/lazy-chunk";
+import { reportFirstFrame } from "@/lib/first-frame";
 import { SettingsUnreadableDialog } from "./SettingsUnreadableDialog";
 
 interface OnboardingGateProps {
@@ -91,6 +92,12 @@ function LocalOnboardingGate({
     needsRepair,
     workspaceWasReady,
   });
+  useReportFirstFrameOnce(
+    workspaceReady ||
+      needsRepair ||
+      Boolean(preferencesError) ||
+      !onboardingLoading(telemetry, onboarding),
+  );
 
   let content: ReactNode = null;
   if (needsRepair && !repairOpened) {
@@ -140,6 +147,23 @@ function LocalOnboardingGate({
       {activityError && !preferencesError ? <AudienceErrorNotice error={activityError} /> : null}
     </>
   );
+}
+
+function onboardingLoading(
+  telemetry: UseQueryResult<TelemetryState>,
+  onboarding: ReturnType<typeof useOnboardingStatus>,
+): boolean {
+  return telemetry.isPending || onboarding.isLoading;
+}
+
+/**
+ * The desktop window opens hidden: show it on the workspace or on one of this
+ * gate's own screens, never on the loading state before them.
+ */
+function useReportFirstFrameOnce(settled: boolean): void {
+  useEffect(() => {
+    if (settled) reportFirstFrame();
+  }, [settled]);
 }
 
 function AudienceErrorNotice({ error }: { error: string }): React.JSX.Element {

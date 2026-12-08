@@ -1,0 +1,44 @@
+/*
+ * Per-word reveal of streamed text (`STREAM_ANIMATION` in Markdown.tsx).
+ *
+ * A word fades in through its text color rather than its opacity. An opacity
+ * animation gives every word in flight its own compositor layer, and with a
+ * few live streams the browser re-layerized ~120 of them on every frame, which
+ * starved typing in the composer. The keyframe has no `to`: a word always ends
+ * on its own computed color (link, inline code, heading, muted text, any
+ * theme), whatever that color is.
+ *
+ * `backwards` instead of Streamdown's `both`: a finished reveal stops applying,
+ * so the words already shown are not kept in effect by every style recalc.
+ */
+@keyframes sd-cadencr-reveal {
+  from {
+    color: transparent;
+  }
+}
+
+.stream-reveal [data-sd-animate],
+.stream-reveal [data-sd-animate-marker]::marker {
+  animation-fill-mode: backwards;
+}
+
+/* The chunk that opens a reply shows at once; later chunks fade. */
+.stream-reveal[data-reveal-instant] [data-sd-animate],
+.stream-reveal[data-reveal-instant] [data-sd-animate-marker]::marker {
+  animation-duration: 0s;
+}
+
+/*
+ * A hidden conversation (`WorkspacePool`) runs no reveal: a zero duration
+ * finishes each word as it is created, and showing the conversation again
+ * changes the duration without restarting a finished animation.
+ */
+[data-workspace-slot="hidden"] .stream-reveal [data-sd-animate],
+[data-workspace-slot="hidden"] .stream-reveal [data-sd-animate-marker]::marker {
+  animation-duration: 0s !important;
+}
+
+/* The global motion kill-switch (`theme.css`) matches elements, not ::marker. */
+html[data-animations="off"] .stream-reveal [data-sd-animate-marker]::marker {
+  animation-duration: 0s !important;
+}

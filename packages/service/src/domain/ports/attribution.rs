@@ -1,10 +1,11 @@
 //! Pure mapping from "these processes are listening" to "this feature holds
 //! these ports". Kept free of IO so the ownership rules are directly testable.
 //!
-//! Attribution runs in two passes because the cheap signal decides whether the
-//! expensive one is needed: [`resolve`] walks process ancestry, and only the
-//! sockets it cannot claim ([`unresolved_pids`]) cost a working-directory
-//! lookup before [`attribute`] finishes the job.
+//! Attribution runs in two passes: [`resolve`] walks process ancestry to a
+//! live terminal or agent, and [`attribute`] places the sockets it cannot
+//! claim by the worktree a process of their chain runs in. The same two rules
+//! pick, before any socket is listed, the processes worth listing
+//! ([`super::candidates`]).
 
 use std::collections::HashMap;
 
@@ -72,24 +73,6 @@ pub(super) fn resolve<'a>(
         .collect()
 }
 
-/// Pids whose working directory is still needed to attribute a port, deduped so
-/// the caller hands `lsof` each one once. Sockets already claimed by a terminal
-/// or agent contribute nothing.
-pub fn unresolved_pids(resolved: &[ResolvedSocket<'_>]) -> Vec<i32> {
-    let mut seen = Vec::new();
-    for entry in resolved {
-        if entry.owner.is_some() {
-            continue;
-        }
-        for pid in &entry.chain {
-            if !seen.contains(pid) {
-                seen.push(*pid);
-            }
-        }
-    }
-    seen
-}
-
 /// Group every attributable socket by feature, ordered by feature id and then
 /// by port. Sockets no rule claims are dropped.
 pub fn attribute(
@@ -142,7 +125,7 @@ pub fn attribute(
 /// agent outlives the agent that started it and reparents to init, so refusing
 /// to look at anything but our own descendants would drop it the moment the
 /// session ends.
-fn ancestry(pid: i32, parents: &HashMap<i32, i32>, service_pid: i32) -> Vec<i32> {
+pub(super) fn ancestry(pid: i32, parents: &HashMap<i32, i32>, service_pid: i32) -> Vec<i32> {
     let mut chain = Vec::new();
     let mut current = pid;
     for _ in 0..MAX_ANCESTRY_DEPTH {
@@ -480,27 +463,6 @@ mod tests {
         let result = machine.attribute(&[socket(400, 3000), socket(400, 3000)]);
 
         assert_eq!(result[0].ports.len(), 1);
-    }
-
-    #[test]
-    fn only_unclaimed_chains_need_a_directory_lookup() {
-        // service(100) -> shell(200) -> node(300), plus an orphan(900).
-        let machine = Machine {
-            parents: HashMap::from([(200, 100), (300, 200), (900, 1)]),
-            roots: ProcessRoots::from([(200, (42, PortSource::Terminal))]),
-            ..Machine::with_feature_a()
-        };
-        let sockets = [socket(300, 3000), socket(900, 5000)];
-
-        let resolved = resolve(
-            &sockets,
-            &machine.parents,
-            &machine.roots,
-            &machine.provider_processes,
-            100,
-        );
-
-        assert_eq!(unresolved_pids(&resolved), vec![900]);
     }
 
     #[test]

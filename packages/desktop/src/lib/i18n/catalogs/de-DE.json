@@ -1902,7 +1902,9 @@
           "resume": "Fortsetzen",
           "resumedAfterRestart": "Nach dem Neustart wieder aufgenommen",
           "user": "Angehalten von dir",
-          "quitBackground": "Hintergrundaufgaben beim Beenden von Cadencr gestoppt"
+          "quitBackground": "Hintergrundaufgaben beim Beenden von Cadencr gestoppt",
+          "resumedAfterAgentExit": "Agent nach unerwartetem Stopp neu gestartet",
+          "resumedAfterProviderError": "Fortgesetzt, nachdem der Anbieter nicht erreichbar war"
         },
         "unreadable": "Ein gestreamtes Update des Agenten war unlesbar und konnte nicht angezeigt werden. Das obige Transkript kann unvollständig sein.",
         "useAgentSessionModelAndProfile": {
@@ -2034,7 +2036,8 @@
         "toolInterruption": {
           "restart": "Unterbrochen: Cadencr wurde neu gestartet, bevor der Vorgang abgeschlossen war.",
           "quit": "Gestoppt: Cadencr wurde beendet, bevor der Vorgang abgeschlossen war.",
-          "user": "Vom Benutzer gestoppt."
+          "user": "Vom Benutzer gestoppt.",
+          "agentExit": "Unterbrochen: Der Agent-Prozess wurde vorher beendet."
         },
         "messageActionsMenu": {
           "messageActions": "Nachrichtenaktionen"
@@ -5935,7 +5938,10 @@
         "stopsWork": "Beim Beenden werden laufende Agentendurchläufe und die von Cadencr verwalteten Hintergrundaufgaben gestoppt. Du kannst sie in den jeweiligen Unterhaltungen fortsetzen.",
         "workUnavailable": "Cadencr konnte die aktiven Agenten nicht auflisten.",
         "working_one": "Ein Agent arbeitet noch.",
-        "working_other": "{{count}} Agenten arbeiten noch."
+        "working_other": "{{count}} Agenten arbeiten noch.",
+        "resumesTurns": "Laufende Durchläufe werden beim nächsten Start von Cadencr dort fortgesetzt, wo sie aufgehört haben. Hintergrundaufgaben werden gestoppt und bleiben es, bis du sie in ihrer Unterhaltung fortsetzt.",
+        "resumeAndQuit": "Beenden und beim nächsten Start fortsetzen",
+        "pausingAgents": "Agenten werden bis zum nächsten Start pausiert…"
       },
       "errors": {
         "bootstrapFailed": "Cadencr konnte nicht gestartet werden: {{detail}}",
@@ -7663,6 +7669,13 @@
         "output": "Ausgabe",
         "topModel": "Oberes Modell",
         "topProvider": "Top-Anbieter"
+      },
+      "window": {
+        "restoreFailed": "Fenstergröße und -position konnten nicht wiederhergestellt werden",
+        "restoreFailedDetail": "Das Fenster wurde in der Standardgröße geöffnet: {{message}}",
+        "saveFailed": "Fenstergröße und -position konnten nicht gespeichert werden",
+        "saveFailedDetail": "Beim nächsten Start öffnet es sich an der zuletzt gespeicherten Position: {{message}}",
+        "noticesFailed": "Fenstergröße und -position konnten nicht geprüft werden"
       }
     },
     "telemetry": {

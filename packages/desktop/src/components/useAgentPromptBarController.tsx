@@ -157,6 +157,7 @@ function usePromptSending(
     saveDraft: state.draft.saveDraft,
     addHistoryEntry,
     getAttachments,
+    textRef: state.textRef,
     interactedRef: state.interactedRef,
     sendInFlightRef: state.sendInFlightRef,
   });

@@ -105,6 +105,7 @@ vi.mock("@/components/workspace-pool/WorkspacePool", () => ({
 }));
 
 import { RoutedStage } from "./RoutedStage";
+import { useStageLanding } from "./stage-landing";
 
 /** Each mount of the routed page: the committed page it rendered, the location at the time. */
 const outletMounts: { page: string; location: string }[] = [];
@@ -252,5 +253,46 @@ describe("RoutedStage across a layout flip", () => {
     mocks.state.phone = false;
     render(<RoutedStage outlet={OUTLET} />);
     expect(layer()).toBeNull();
+  });
+});
+
+describe("RoutedStage fades", () => {
+  const page = (): string => screen.getByTestId("outlet").parentElement?.className ?? "";
+
+  it("opens on the restored conversation at once, then fades what follows", () => {
+    mocks.state.phone = false;
+    render(<RoutedStage outlet={OUTLET} />);
+    // The desktop home and the legacy feature page only redirect at launch.
+    act(() =>
+      mocks.set({ pathname: "/projects/1/features/7", locationPathname: "/projects/1/features/7" }),
+    );
+    act(() => mocks.set(conversation(7)));
+    expect(layer()?.dataset.conversationLayer).toBe("shown");
+    expect(layer()?.className).not.toContain("animate-in");
+    expect(page()).not.toContain("animate-in");
+
+    act(() => mocks.set({ pathname: "/settings", locationPathname: "/settings", match: null }));
+    expect(page()).toContain("animate-in");
+    act(() => mocks.set(conversation(7)));
+    expect(layer()?.className).toContain("animate-in");
+  });
+
+  it("fades the first conversation opened from a desktop home that shows a page of its own", () => {
+    mocks.state.phone = false;
+    function EmptyHome(): ReactNode {
+      useStageLanding(true);
+      return <div data-testid="outlet" />;
+    }
+    render(<RoutedStage outlet={<EmptyHome />} />);
+    expect(page()).not.toContain("animate-in");
+    act(() => mocks.set(conversation(4)));
+    expect(layer()?.className).toContain("animate-in");
+  });
+
+  it("opens on the phone inbox at once and fades the conversation opened from it", () => {
+    render(<RoutedStage outlet={OUTLET} />);
+    expect(page()).not.toContain("animate-in");
+    act(() => mocks.set(conversation(3)));
+    expect(layer()?.className).toContain("animate-in");
   });
 });

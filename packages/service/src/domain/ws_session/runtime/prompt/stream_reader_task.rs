@@ -3,7 +3,7 @@ use std::collections::HashSet;
 
 use axum::extract::ws::Message;
 use tokio::time::Instant;
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
@@ -20,7 +20,10 @@ use crate::domain::ws_session::stream_readers::ReaderSignals;
 use super::super::output::{OutputTarget, SessionOutput};
 use super::super::SdkSessions;
 use super::runtime_hold_registry;
-use super::stream_reader_idle::{reconcile_provider_completion, should_reconcile_provider};
+use super::stream_reader_idle::{
+    reconcile_provider_completion, should_reconcile_provider, ReaderClock,
+};
+use super::stream_reader_live_resume::{prune_then_resume, LiveResumeLaunch};
 use super::stream_reader_stop;
 use super::stream_reader_turn_state::StreamTurnState;
 
@@ -121,6 +124,8 @@ pub(super) struct StreamReaderState {
     pub(super) token_usage_save_failed: bool,
     /// Same for the context-window write, which fails and recovers apart.
     pub(super) context_window_save_failed: bool,
+    /// A failed turn Cadencr resumes, started once its end reached the clients.
+    pub(super) live_resume: Option<LiveResumeLaunch>,
 }
 
 #[expect(
@@ -147,24 +152,6 @@ enum ReaderWake {
     Deadline,
 }
 
-/// The owner connection has gone. The orphaned runtime is closed only once the
-/// turn is genuinely between turns (`between_turns`), at least one turn has
-/// completed (`saw_result`, so a just-started turn isn't killed), no
-/// permission/question gate is pending (a reconnecting device could still
-/// answer it), and the DB does not show a turn `running`. The last guard closes
-/// the race where another device (e.g. the host) has just dispatched a
-/// cross-device follow-up — `mark_agent_running` has set status `running`, but
-/// the provider hasn't emitted the first event yet so `between_turns` is still
-/// its post-result `true`. Pure so it is unit-testable without a live runtime.
-fn should_close_orphaned(
-    between_turns: bool,
-    saw_result: bool,
-    has_pending_user_input: bool,
-    turn_running: bool,
-) -> bool {
-    between_turns && saw_result && !has_pending_user_input && !turn_running
-}
-
 impl StreamReaderTask {
     pub async fn run(mut self) {
         info!(self.db_session_id, "stream reader started");
@@ -176,13 +163,17 @@ impl StreamReaderTask {
             Some(self.db_session_id),
         );
         let mut state = StreamReaderState::new(initial_usage);
+        let mut clock = ReaderClock::new();
         self.stop_orphaned_subagents(&mut state).await;
         let hold_registration = self.runtime_session_handle.as_ref().map(|runtime| {
             runtime_hold_registry::register(self.db_session_id, runtime, &state.runtime_hold)
         });
 
         loop {
-            match self.next_action(&mut state, &mut persistence).await {
+            match self
+                .next_action(&mut state, &mut persistence, &mut clock)
+                .await
+            {
                 ReaderAction::Continue => continue,
                 ReaderAction::Break => break,
                 // Settled before the end is announced, so a refetch the
@@ -227,10 +218,7 @@ impl StreamReaderTask {
         let app_state = self.app_state.clone();
         let session_id = self.db_session_id;
         drop(self);
-        app_state
-            .session_runtimes
-            .prune_session(session_id, &app_state.ws_feature_senders)
-            .await;
+        prune_then_resume(app_state, session_id, state.live_resume.take()).await;
     }
 
     /// Wait for the next runtime event. Buffered deltas are written when
@@ -240,8 +228,9 @@ impl StreamReaderTask {
         &mut self,
         state: &mut StreamReaderState,
         persistence: &mut WsSessionPersistence,
+        clock: &mut ReaderClock,
     ) -> ReaderAction {
-        let tick_deadline = Instant::now() + std::time::Duration::from_millis(500);
+        let tick_deadline = clock.next_tick(state);
         let flush_deadline = persistence.next_delta_flush_deadline();
         let wait_until = flush_deadline.map_or(tick_deadline, |d| d.min(tick_deadline));
         let wake = tokio::select! {
@@ -264,7 +253,7 @@ impl StreamReaderTask {
                 if flush_deadline.is_some_and(|d| d < tick_deadline) {
                     return ReaderAction::Continue;
                 }
-                self.handle_timeout_tick(state, persistence).await
+                self.handle_timeout_tick(state, persistence, clock).await
             }
         }
     }
@@ -273,23 +262,22 @@ impl StreamReaderTask {
         &self,
         state: &mut StreamReaderState,
         persistence: &mut WsSessionPersistence,
+        clock: &mut ReaderClock,
     ) -> ReaderAction {
         self.sync_background_work(state).await;
         // Viewer liveness is independent of whichever transport started the
-        // runtime. Keep idle processes while any client still observes them.
-        self.sender
-            .send(Message::Ping(vec![].into()))
-            .ignore_closed();
+        // runtime; this only probes the owner's socket.
+        if clock.liveness_ping_due() {
+            self.sender
+                .send(Message::Ping(vec![].into()))
+                .ignore_closed();
+        }
         let unobserved = self
             .feature_senders
             .get_senders(self.feature_id)
             .await
             .is_empty();
-        if unobserved && self.maybe_teardown_orphaned(state).await {
-            debug!(
-                self.db_session_id,
-                "no viewers and turn idle; closed unobserved runtime"
-            );
+        if self.retire_if_unobserved(state, unobserved).await {
             return ReaderAction::Break;
         }
         if !should_reconcile_provider(state) {
@@ -315,7 +303,8 @@ impl StreamReaderTask {
     /// Intentional teardowns (destroy/clear/suspend) move DB status off
     /// `running` first, so stopping a conversation on purpose never raises a
     /// spurious error.
-    /// Mirrors the `turn_running` guard in [`should_close_orphaned`].
+    /// Mirrors the `turn_running` guard in
+    /// [`super::stream_reader_idle::should_close_orphaned`].
     pub(super) async fn stream_close_was_unexpected(&self, state: &StreamReaderState) -> bool {
         if !stream_reader_stop::stream_close_needs_running_status(
             state.turn_state.is_between_turns(),
@@ -345,81 +334,5 @@ impl StreamReaderTask {
             state.turn_state.has_error_surfaced_this_turn(),
             session_running,
         )
-    }
-
-    /// Tear down a runtime whose owner connection has gone, but only when the
-    /// turn is safely between turns (see [`should_close_orphaned`]). Returns
-    /// `true` when the runtime was closed and the reader should stop.
-    async fn maybe_teardown_orphaned(&self, state: &StreamReaderState) -> bool {
-        // Cheap pre-check before the DB read: never tear down mid-turn, before
-        // the first turn has completed, or while the runtime owes a resume
-        // (closing it would kill that work).
-        if !(state.turn_state.is_between_turns() && state.turn_state.has_completed_turn())
-            || state.runtime_hold.holds_runtime()
-        {
-            return false;
-        }
-        let row = match WsSessionPersistence::get_session_row(&self.write_pool, self.db_session_id)
-            .await
-        {
-            Ok(row) => row,
-            // Closing needs proof the turn is over; keep the runtime and retry
-            // on a later tick.
-            Err(error) => {
-                warn!(self.db_session_id, %error, "could not read session status; keeping the unobserved runtime");
-                return false;
-            }
-        };
-        let has_pending_user_input = row.as_ref().is_some_and(|row| row.has_pending_user_input());
-        // A `running` status means another device just dispatched a follow-up
-        // into this same turn; don't close it out from under that new turn.
-        let turn_running = row.is_some_and(|row| row.status == "running");
-        if !should_close_orphaned(
-            state.turn_state.is_between_turns(),
-            state.turn_state.has_completed_turn(),
-            has_pending_user_input,
-            turn_running,
-        ) {
-            return false;
-        }
-        self.close_orphaned_runtime().await
-    }
-
-    /// Persist the runtime session id (so the conversation resumes intact),
-    /// close the subprocess, and announce the session idle. Mirrors what the
-    /// connection-disconnect path used to do eagerly — now deferred until the
-    /// in-flight turn has actually finished.
-    async fn close_orphaned_runtime(&self) -> bool {
-        super::stream_reader_idle::retire_unobserved_runtime(self).await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::should_close_orphaned;
-
-    #[test]
-    fn closes_only_when_between_turns_after_a_result_with_no_pending_gate() {
-        assert!(should_close_orphaned(true, true, false, false));
-    }
-
-    #[test]
-    fn never_closes_mid_turn() {
-        assert!(!should_close_orphaned(false, true, false, false));
-    }
-
-    #[test]
-    fn never_closes_before_first_turn_completes() {
-        assert!(!should_close_orphaned(true, false, false, false));
-    }
-
-    #[test]
-    fn keeps_runtime_alive_while_a_gate_is_pending() {
-        assert!(!should_close_orphaned(true, true, true, false));
-    }
-
-    #[test]
-    fn never_closes_while_a_cross_device_followup_is_starting() {
-        assert!(!should_close_orphaned(true, true, false, true));
     }
 }

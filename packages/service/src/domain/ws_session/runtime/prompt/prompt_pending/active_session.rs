@@ -193,7 +193,7 @@ mod tests {
             let result = super::super::runtime_registration::register_runtime(
                 context,
                 Box::new(ClosingRuntime(closed.clone())),
-                true,
+                crate::domain::ws_session::runtime::prompt::prompt_worktree::FirstPromptNaming::Done,
             )
             .await;
             assert!(result.is_err());
@@ -267,7 +267,7 @@ mod tests {
         super::super::runtime_registration::register_runtime(
             context,
             Box::new(InitOnlyRuntime),
-            true,
+            crate::domain::ws_session::runtime::prompt::prompt_worktree::FirstPromptNaming::Done,
         )
         .await
         .unwrap();

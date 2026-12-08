@@ -57,7 +57,7 @@ describe("useAppClose", () => {
     const { result } = renderHook(() => useAppClose(null));
     ask();
 
-    await waitFor(() => expect(mock.confirm).toHaveBeenCalledWith(QUIT.id));
+    await waitFor(() => expect(mock.confirm).toHaveBeenCalledWith(QUIT.id, { resumeAgents: true }));
     expect(result.current.request).toBeNull();
     expect(mock.acknowledge).not.toHaveBeenCalled();
   });
@@ -84,8 +84,8 @@ describe("useAppClose", () => {
 
     await waitFor(() => expect(result.current.request).toEqual(QUIT));
     expect(result.current.agents).toBeNull();
-    act(result.current.close);
-    expect(mock.confirm).toHaveBeenCalledExactlyOnceWith(QUIT.id);
+    act(() => result.current.close({ resumeAgents: false }));
+    expect(mock.confirm).toHaveBeenCalledExactlyOnceWith(QUIT.id, { resumeAgents: false });
   });
 
   it("discards a late work lookup when quitting replaces a window close", async () => {

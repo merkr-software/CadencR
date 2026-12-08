@@ -53,19 +53,36 @@ fn validate_quick_check(rows: Vec<String>) -> Result<(), QuickCheckError> {
 
 /// Create a read-only SQLite pool (max 12 connections, query_only pragma).
 pub async fn create_read_pool(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
-    prepare_database(db_path, false)
-        .map_err(|error| sqlx::Error::Io(std::io::Error::other(format!("{error:#}"))))?;
-    let options = SqliteConnectOptions::from_str(&format!("sqlite:{db_path}"))?
-        .journal_mode(SqliteJournalMode::Wal)
-        .busy_timeout(std::time::Duration::from_millis(5000))
-        .pragma("journal_size_limit", "67108864")
-        .pragma("query_only", "true")
-        .read_only(true);
-
     SqlitePoolOptions::new()
         .max_connections(12)
-        .connect_with(options)
+        .connect_with(read_only_options(db_path)?)
         .await
+}
+
+/// The read-only pool of an `mcp-serve` subprocess. Three of them run beside
+/// every agent and each answers one CLI's tool calls, which read a few rows: a
+/// single connection serves them in turn, and it closes when idle so the
+/// process keeps neither its page cache nor its worker thread between calls.
+pub async fn create_mcp_read_pool(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
+    SqlitePoolOptions::new()
+        .max_connections(1)
+        .min_connections(0)
+        .idle_timeout(std::time::Duration::from_secs(30))
+        .connect_with(read_only_options(db_path)?)
+        .await
+}
+
+fn read_only_options(db_path: &str) -> Result<SqliteConnectOptions, sqlx::Error> {
+    prepare_database(db_path, false)
+        .map_err(|error| sqlx::Error::Io(std::io::Error::other(format!("{error:#}"))))?;
+    Ok(
+        SqliteConnectOptions::from_str(&format!("sqlite:{db_path}"))?
+            .journal_mode(SqliteJournalMode::Wal)
+            .busy_timeout(std::time::Duration::from_millis(5000))
+            .pragma("journal_size_limit", "67108864")
+            .pragma("query_only", "true")
+            .read_only(true),
+    )
 }
 
 /// Create a read-write SQLite pool (max 1 connection to serialize writes).

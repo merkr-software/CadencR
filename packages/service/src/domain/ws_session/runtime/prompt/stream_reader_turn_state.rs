@@ -2,6 +2,8 @@
 pub(in crate::domain::ws_session) struct StreamTurnState {
     phase: TurnPhase,
     surfaced_error_this_turn: bool,
+    /// Code of the last provider error the main agent reported this turn.
+    provider_error_code: Option<String>,
     started_at: std::time::Instant,
     last_prompt_result_generation: Option<u64>,
 }
@@ -18,6 +20,7 @@ impl StreamTurnState {
         Self {
             phase: TurnPhase::AwaitingFirstEvent,
             surfaced_error_this_turn: false,
+            provider_error_code: None,
             started_at: std::time::Instant::now(),
             last_prompt_result_generation: None,
         }
@@ -52,6 +55,23 @@ impl StreamTurnState {
         }
         self.phase = TurnPhase::Active;
         self.surfaced_error_this_turn = false;
+        self.provider_error_code = None;
+    }
+
+    /// Remember a provider error the main agent (not a sub-agent) reported.
+    pub(in crate::domain::ws_session) fn note_provider_error(
+        &mut self,
+        event: &crate::domain::agents::adapter::RuntimeEvent,
+    ) {
+        if let Some(error) = event.provider_error() {
+            if error.parent_tool_use_id.is_none() {
+                self.provider_error_code = error.code.map(ToOwned::to_owned);
+            }
+        }
+    }
+
+    pub(in crate::domain::ws_session) fn provider_error_code(&self) -> Option<&str> {
+        self.provider_error_code.as_deref()
     }
 
     pub(in crate::domain::ws_session) fn elapsed_seconds(&self) -> u64 {

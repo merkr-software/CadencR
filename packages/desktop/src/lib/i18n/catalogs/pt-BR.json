@@ -1954,7 +1954,9 @@
           "resume": "Retomar",
           "resumedAfterRestart": "Retomado após reiniciar",
           "user": "Interrompido por você",
-          "quitBackground": "Tarefas em segundo plano interrompidas ao sair do Cadencr"
+          "quitBackground": "Tarefas em segundo plano interrompidas ao sair do Cadencr",
+          "resumedAfterAgentExit": "Agente reiniciado após parar inesperadamente",
+          "resumedAfterProviderError": "Retomado depois que o provedor ficou inacessível"
         },
         "unreadable": "Não foi possível exibir uma atualização ilegível enviada pelo agente. A transcrição acima pode estar incompleta.",
         "useAgentSessionModelAndProfile": {
@@ -2088,7 +2090,8 @@
         "toolInterruption": {
           "restart": "Interrompido: o Cadencr reiniciou antes que a operação terminasse.",
           "quit": "Interrompido: o Cadencr foi fechado antes que a operação terminasse.",
-          "user": "Interrompido pelo usuário."
+          "user": "Interrompido pelo usuário.",
+          "agentExit": "Interrompido: o processo do agente terminou antes de isto acabar."
         },
         "messageActionsMenu": {
           "messageActions": "Ações da mensagem"
@@ -6045,7 +6048,10 @@
         "workUnavailable": "O Cadencr não conseguiu listar os agentes ativos.",
         "working_many": "{{count}} agentes ainda estão trabalhando.",
         "working_one": "Um agente ainda está trabalhando.",
-        "working_other": "{{count}} agentes ainda estão trabalhando."
+        "working_other": "{{count}} agentes ainda estão trabalhando.",
+        "resumesTurns": "Os turnos em andamento continuarão de onde pararam na próxima vez que o Cadencr iniciar. O trabalho em segundo plano é interrompido e continua assim até você retomá-lo pela conversa.",
+        "resumeAndQuit": "Sair e retomar na próxima inicialização",
+        "pausingAgents": "Pausando os agentes até a próxima inicialização…"
       },
       "errors": {
         "bootstrapFailed": "Não foi possível iniciar o Cadencr: {{detail}}",
@@ -7823,6 +7829,13 @@
         "output": "Saída",
         "topModel": "Modelo mais usado",
         "topProvider": "Provedor mais usado"
+      },
+      "window": {
+        "restoreFailed": "Não foi possível restaurar o tamanho e a posição da janela",
+        "restoreFailedDetail": "A janela abriu no tamanho padrão: {{message}}",
+        "saveFailed": "Não foi possível salvar o tamanho e a posição da janela",
+        "saveFailedDetail": "A próxima abertura usará a última posição salva: {{message}}",
+        "noticesFailed": "Não foi possível verificar o tamanho e a posição da janela"
       }
     },
     "telemetry": {

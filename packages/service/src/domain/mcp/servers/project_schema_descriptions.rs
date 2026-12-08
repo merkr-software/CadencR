@@ -11,7 +11,7 @@ pub(super) fn tool_description(name: &str) -> &'static str {
         "project_find_related_sessions" => "Search same-project session history for related work before spawning or editing.",
         "project_compare_sessions" => "Compare two current-project sessions and their worktree status.",
         "project_link_sessions" => "Record an explicit relationship between current-project sessions.",
-        "project_list_agent_providers" => "List canonical CadencR provider ids, models, and each model's available thinking levels for project_spawn_session.",
+        "project_list_agent_providers" => "List canonical CadencR provider ids, models, and each model's available thinking levels for project_spawn_session. A long catalog lists only its default model unless provider or query asks for more.",
         "project_spawn_session" => "Create another CadencR session in a target project. Use follow to receive gates and completion reactively: these events steer the current parent turn, so do not poll status, tails, or pending gates. Spawns into the caller's own project unless project_id or project_path selects another one (call workspace_list_projects first). Use canonical provider ids and advertised thinking levels; call project_list_agent_providers when unsure.",
         "project_send_session_message" => "Send a provenance-tracked message to another current-project session. Delivery steers the active target turn by default; request next_turn explicitly only when delayed handling is intentional.",
         "project_list_pending_gates" => "Recovery only: reconcile a linked child's pending gate after a missed/stale notification. A live <cadencr-gate> already contains the complete request id, kind, options, and payload; never poll this tool.",
@@ -21,6 +21,7 @@ pub(super) fn tool_description(name: &str) -> &'static str {
         | "project_update_schedule"
         | "project_delete_schedule" => super::super::project_schedule_schema::description(name),
         "project_archive_session" => super::super::project_archive_schema::DESCRIPTION,
+        "project_merge_session" => super::super::project_merge_schema::DESCRIPTION,
         "project_get_ui_catalog" | "project_ask_ui" => {
             super::super::project_ui_schema::description(name)
         }
@@ -36,6 +37,8 @@ pub(super) fn tool_description(name: &str) -> &'static str {
 
 pub(super) fn property_description(tool_name: &str, property: &str) -> String {
     match (tool_name, property) {
+        ("project_list_agent_providers", "provider") => "Provider id or alias: list only this provider, with its whole model catalog.".into(),
+        ("project_list_agent_providers", "query") => "Case-insensitive text: list only the models whose id or label contains it (a long list of matches is cut; add provider to get them all).".into(),
         ("project_spawn_session", "provider") => format!(
             "Canonical provider id: {}. Common aliases are normalized, but canonical ids are preferred.",
             valid_provider_ids().join(", ")
@@ -45,6 +48,7 @@ pub(super) fn property_description(tool_name: &str, property: &str) -> String {
         ("project_spawn_session", "model") => model_description(),
         ("project_spawn_session", "thinking_level") => "Provider/model-specific thinking or reasoning level. Use one of the target provider/model pair's thinking_levels from project_list_agent_providers. When omitted, CadencR uses the last selection for that target provider/model, then the CLI-advertised default_thinking_level (providers driven by a configuration profile keep the profile's own level instead).".into(),
         ("project_spawn_session", "follow") => "Reactive parent subscription. When present, omitted gates/completion fields default to true. Gates, questions, permissions, and requested completion replies automatically steer the parent; do not poll. An intentional child stop is not a failure and leaves completion follow armed for a later resumed result. Use false fields only to opt out explicitly.".into(),
+        ("project_spawn_session", "permission_mode") => "Omit for the provider default; \"inherit\" copies your own mode (same provider only).".into(),
         ("project_spawn_session", "await_result") => "Legacy completion-follow flag. Prefer follow.completion. A requested <cadencr-reply> steers the parent automatically when the child turn ends.".into(),
         (_, "session_id") => "Target session id in the current project.".into(),
         (_, "target_session_id") => "Current-project session id receiving the operation.".into(),

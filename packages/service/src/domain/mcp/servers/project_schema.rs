@@ -8,7 +8,7 @@ use crate::domain::mcp::settings_tool::SettingsTool;
 mod descriptions;
 
 use descriptions::{property_description, tool_description};
-pub(super) const PROJECT_TOOL_NAMES: [&str; 22] = [
+pub(super) const PROJECT_TOOL_NAMES: [&str; 23] = [
     "project_list_sessions",
     "project_read_session",
     "project_read_session_tail",
@@ -27,6 +27,7 @@ pub(super) const PROJECT_TOOL_NAMES: [&str; 22] = [
     "project_update_schedule",
     "project_delete_schedule",
     "project_archive_session",
+    "project_merge_session",
     "project_get_settings",
     "project_update_settings",
     "project_get_ui_catalog",
@@ -110,7 +111,13 @@ fn tool_schema(name: &str) -> Value {
             },
             "required": ["target_session_id"]
         }),
-        "project_list_agent_providers" => json!({ "type": "object", "properties": {} }),
+        "project_list_agent_providers" => json!({
+            "type": "object",
+            "properties": {
+                "provider": { "type": "string" },
+                "query": { "type": "string" }
+            }
+        }),
         "project_spawn_session" => spawn_session_schema(),
         "project_send_session_message" => super::send_message_schema::schema(
             "Current-project session id receiving the follow-up message.",
@@ -122,6 +129,7 @@ fn tool_schema(name: &str) -> Value {
             super::project_schedule_schema::schema(name)
         }
         "project_archive_session" => super::project_archive_schema::schema(),
+        "project_merge_session" => super::project_merge_schema::schema(),
         "project_get_ui_catalog" | "project_ask_ui" => super::project_ui_schema::schema(name),
         "project_get_settings" => super::settings_schema::get_schema(SettingsTool::Project),
         "project_update_settings" => super::settings_schema::update_schema(SettingsTool::Project),
@@ -154,7 +162,6 @@ fn paginated_session_schema(include_query: bool) -> Value {
 fn spawn_session_schema() -> Value {
     json!({
         "type": "object",
-        "description": tool_description("project_spawn_session"),
         "properties": {
             "title": { "type": "string" }, "initial_message": { "type": "string" },
             "project_id": { "type": "number" }, "project_path": { "type": "string" },
@@ -252,8 +259,11 @@ mod tests {
         // back to the caller's own project when no selector is present.
         assert!(schema.get("anyOf").is_none());
         assert_eq!(schema["required"][0], "title");
-        assert!(schema["description"]
-            .as_str()
+        // The tool description says it once; the schema does not repeat it.
+        assert!(schema.get("description").is_none());
+        assert!(tool
+            .description
+            .as_deref()
             .unwrap()
             .contains("project_id or project_path"));
         assert!(schema["properties"]["project_id"]["description"]

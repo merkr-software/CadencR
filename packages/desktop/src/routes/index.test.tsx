@@ -169,7 +169,7 @@ describe("HomePage route", () => {
     render(<HomePage />);
     expect(screen.queryByTestId("phone-inbox")).toBeNull();
     expect(mocks.mockNavigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { projectId: "1", featureId: "5" } }),
+      expect.objectContaining({ params: { sessionId: "ws-feature-5" } }),
     );
   });
 
@@ -235,8 +235,10 @@ describe("HomePage route", () => {
     render(<HomePage />);
     expect(mocks.mockNavigate).toHaveBeenCalledWith(
       expect.objectContaining({
-        to: "/projects/$projectId/features/$featureId",
-        params: { projectId: "1", featureId: "5" },
+        to: "/ws-session/$sessionId",
+        params: { sessionId: "ws-feature-5" },
+        search: { cwd: "/test", featureId: 5, projectId: 1 },
+        replace: true,
       }),
     );
   });
@@ -262,8 +264,9 @@ describe("HomePage route", () => {
     render(<HomePage />);
     expect(mocks.mockNavigate).toHaveBeenCalledWith(
       expect.objectContaining({
-        to: "/projects/$projectId/features/$featureId",
-        params: { projectId: "2", featureId: "10" },
+        to: "/ws-session/$sessionId",
+        params: { sessionId: "ws-feature-10" },
+        search: { cwd: "/p2", featureId: 10, projectId: 2 },
       }),
     );
   });
@@ -283,8 +286,9 @@ describe("HomePage route", () => {
     render(<HomePage />);
     expect(mocks.mockNavigate).toHaveBeenCalledWith(
       expect.objectContaining({
-        to: "/projects/$projectId/features/$featureId",
-        params: { projectId: "1", featureId: "5" },
+        to: "/ws-session/$sessionId",
+        params: { sessionId: "ws-feature-5" },
+        search: { cwd: "/p1", featureId: 5, projectId: 1 },
       }),
     );
   });
@@ -303,8 +307,9 @@ describe("HomePage route", () => {
     render(<HomePage />);
     expect(mocks.mockNavigate).toHaveBeenCalledWith(
       expect.objectContaining({
-        to: "/projects/$projectId/features/$featureId",
-        params: { projectId: "1", featureId: "5" },
+        to: "/ws-session/$sessionId",
+        params: { sessionId: "ws-feature-5" },
+        search: { cwd: "/p1", featureId: 5, projectId: 1 },
       }),
     );
   });

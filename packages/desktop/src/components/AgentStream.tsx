@@ -23,7 +23,11 @@ import { STREAM_AT_BOTTOM_THRESHOLD_PX, STREAM_BOTTOM_GAP_PX } from "./agent-ses
 import { CompactFlowRow } from "./agent-session/CompactFlowRow";
 import { HistoryGapRow } from "./agent-session/HistoryGapRow";
 import type { HistoryGapStatus } from "./agent-session/useHistoryGapFiller";
-import { flowStreamingBlockId, liveDisplayItemKey } from "@/lib/agent-stream-display";
+import {
+  flowStreamingBlockId,
+  liveDisplayItemKey,
+  replyOpenerBlockId,
+} from "@/lib/agent-stream-display";
 import { cursorSpaceAbove, STREAM_TOP_GAP_PX } from "@/lib/stream-rhythm";
 import { AgentStreamTools } from "./agent-session/AgentStreamTools";
 import type { MessageNavigatorControls } from "./agent-session/useMessageNavigator";
@@ -57,6 +61,8 @@ interface AgentStreamVirtuosoContext {
    * instead of re-rendering the entire list every time the cursor advances.
    */
   streamingBlockId: string | null;
+  /** The streaming block that opens the reply: its first chunk skips the fade. */
+  openerBlockId: string | null;
   lifecycle?: TurnLifecycle;
   workingLabel: string;
   /** Live turn clock: the cursor ticks its elapsed time itself. */
@@ -245,6 +251,7 @@ function useComputeItemKey(displayItems: DisplayItem[], firstItemIndex: number) 
 function useVirtuosoContext({
   showStreamingIndicator,
   streamingBlockId,
+  openerBlockId,
   lifecycle,
   workingLabel,
   workingClock,
@@ -257,6 +264,7 @@ function useVirtuosoContext({
     () => ({
       showStreamingIndicator,
       streamingBlockId,
+      openerBlockId,
       lifecycle,
       workingLabel,
       workingClock,
@@ -268,6 +276,7 @@ function useVirtuosoContext({
     [
       showStreamingIndicator,
       streamingBlockId,
+      openerBlockId,
       lifecycle,
       workingLabel,
       workingClock,
@@ -310,6 +319,7 @@ function useAgentStreamItemRenderer(
         <AgentStreamItem
           block={item.block}
           isStreaming={context.streamingBlockId === item.block.id}
+          revealFirstChunk={context.openerBlockId === item.block.id}
           basePath={basePath}
           toolResultMap={toolResultMap}
           verbosityMode={verbosityMode}
@@ -418,11 +428,13 @@ export const AgentStream = memo(function AgentStream({
   const firstItemIndex = FIRST_ITEM_INDEX_BASE - historyPrependDisplayOffset;
 
   const [searchBlockId, setSearchBlockId] = useState<string | null>(null);
+  // Only the last displayed block can receive stream chunks; pass its id
+  // through Virtuoso context so older memoized rows remain stable.
+  const streamingBlockId = isStreaming ? (displayBlocks.at(-1)?.id ?? null) : null;
   const virtuosoContext = useVirtuosoContext({
     showStreamingIndicator,
-    // Only the last displayed block can receive stream chunks; pass its id
-    // through Virtuoso context so older memoized rows remain stable.
-    streamingBlockId: isStreaming ? (displayBlocks.at(-1)?.id ?? null) : null,
+    streamingBlockId,
+    openerBlockId: replyOpenerBlockId(displayBlocks, streamingBlockId),
     lifecycle,
     workingLabel: workingLabel ?? t("conversation.stream.status.working", "Working"),
     workingClock,

@@ -322,6 +322,56 @@ describe("Markdown", () => {
       expect(grown.filter((span) => span.style.getPropertyValue("--sd-delay") !== "")).toEqual([]);
     });
 
+    // The reveal animates the text color, not opacity: an opacity animation
+    // gives each word in flight its own compositor layer.
+    it("fades words in through the reveal keyframes, not Streamdown's opacity fade", () => {
+      const { container } = render(<Markdown content="alpha beta" isStreaming />);
+      const spans = animatedSpans(container);
+      expect(spans.length).toBeGreaterThan(0);
+      for (const span of spans) {
+        expect(span.style.getPropertyValue("--sd-animation")).toBe("sd-cadencr-reveal");
+      }
+      expect(container.firstElementChild).toHaveClass("stream-reveal");
+    });
+
+    it("shows the first chunk of a reply at once and fades the next ones", () => {
+      const { container, rerender } = render(
+        <Markdown content="LEDGERMARK opens" isStreaming instantFirstChunk />,
+      );
+      const root = container.firstElementChild;
+      expect(root).toHaveAttribute("data-reveal-instant");
+      const firstWord = animatedSpans(container)[0];
+
+      rerender(<Markdown content="LEDGERMARK opens the reply" isStreaming instantFirstChunk />);
+      expect(root).not.toHaveAttribute("data-reveal-instant");
+      // The first words keep their span, so dropping the attribute never
+      // replays their reveal.
+      expect(animatedSpans(container)[0]).toBe(firstWord);
+    });
+
+    it("waits for the first non-empty content before showing it at once", () => {
+      const { container, rerender } = render(<Markdown content="" isStreaming instantFirstChunk />);
+      const root = container.firstElementChild;
+      expect(root).not.toHaveAttribute("data-reveal-instant");
+      rerender(<Markdown content="first" isStreaming instantFirstChunk />);
+      expect(root).toHaveAttribute("data-reveal-instant");
+    });
+
+    it("fades every chunk of a block that does not open the reply", () => {
+      const { container } = render(<Markdown content="later block" isStreaming />);
+      expect(container.firstElementChild).not.toHaveAttribute("data-reveal-instant");
+    });
+
+    it("drops the reveal hooks once the block settles", () => {
+      const { container, rerender } = render(
+        <Markdown content="done" isStreaming instantFirstChunk />,
+      );
+      rerender(<Markdown content="done" instantFirstChunk />);
+      const root = container.firstElementChild;
+      expect(root).not.toHaveAttribute("data-reveal-instant");
+      expect(root).not.toHaveClass("stream-reveal");
+    });
+
     // StrictMode must retain the same immediate reveal behavior.
     it("stays delay-free under StrictMode's double render", () => {
       const { container } = render(

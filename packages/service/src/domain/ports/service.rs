@@ -4,7 +4,8 @@ use crate::app_state::AppState;
 use crate::domain::terminal::activity::live_shell_pids_by_feature;
 use crate::error::AppError;
 
-use super::attribution::{attribute, resolve, unresolved_pids, ProcessRoots};
+use super::attribution::{attribute, resolve, ProcessRoots};
+use super::candidates::candidate_pids;
 use super::models::{FeaturePorts, PortSource};
 use super::provider_processes::ProviderProcessScan;
 use super::repository;
@@ -15,40 +16,34 @@ pub async fn feature_ports(state: &AppState) -> Result<Vec<FeaturePorts>, AppErr
     state.port_scan.get_or_refresh(|| scan_now(state)).await
 }
 
+/// Read the cheap signals for every process first (parents, live roots,
+/// working directories), and list sockets only for the processes they can
+/// attribute: none at all, the common case at rest, means no `lsof`.
 async fn scan_now(state: &AppState) -> Result<Vec<FeaturePorts>, AppError> {
     let service_pid = std::process::id() as i32;
     let provider_processes = ProviderProcessScan::begin();
-    let sockets = scan::listening_sockets()
+    let parents = scan::parent_map()
+        .await
+        .map_err(|error| scan_error("Failed to inspect listening processes", error))?;
+    let roots = process_roots(state).await;
+    let feature_dirs = repository::unambiguous_worktree_dirs(&state.read_pool).await?;
+    let cwds = if feature_dirs.is_empty() {
+        HashMap::new()
+    } else {
+        let pids: Vec<i32> = parents.keys().copied().collect();
+        scan::cwd_map(&pids)
+            .await
+            .map_err(|error| scan_error("Failed to resolve process directories", error))?
+    };
+    let candidates = candidate_pids(&parents, &roots, &cwds, &feature_dirs, service_pid);
+    let sockets = scan::listening_sockets(&candidates)
         .await
         .map_err(|error| scan_error("Failed to inspect listening processes", error))?;
     if sockets.is_empty() {
         return Ok(Vec::new());
     }
-
-    // Read parents after lsof so processes that started during its scan are
-    // visible to attribution too.
-    let parents = scan::parent_map()
-        .await
-        .map_err(|error| scan_error("Failed to inspect listening processes", error))?;
     let provider_processes = provider_processes.finish();
-    let roots = process_roots(state).await;
     let resolved = resolve(&sockets, &parents, &roots, &provider_processes, service_pid);
-
-    // Only sockets no live terminal or agent explains need a directory, and the
-    // worktree list is worth loading only if there is something to match it
-    // against — the common case is that ancestry has already answered.
-    let pending = unresolved_pids(&resolved);
-    if pending.is_empty() {
-        return Ok(attribute(resolved, &HashMap::new(), &[]));
-    }
-    let feature_dirs = repository::unambiguous_worktree_dirs(&state.read_pool).await?;
-    if feature_dirs.is_empty() {
-        return Ok(attribute(resolved, &HashMap::new(), &[]));
-    }
-    let cwds = scan::cwd_map(&pending)
-        .await
-        .map_err(|error| scan_error("Failed to resolve process directories", error))?;
-
     Ok(attribute(resolved, &cwds, &feature_dirs))
 }
 

@@ -20,7 +20,7 @@ import { AgentMessageSender } from "@/components/AgentMessageSender";
 import {
   interruptedToolResultText,
   isAgentSentMessage,
-  isRestartContinuationMessage,
+  continuationCause,
 } from "@/lib/agent-message-origin";
 import { toolResultOf } from "@/lib/tool-results";
 import { renderGeneratedSessionMessage } from "@/components/session-generated-message";
@@ -58,6 +58,8 @@ import type { AgentBlockData } from "@/types/agent-block";
 interface AgentBlockProps {
   block: AgentBlockData;
   isStreaming?: boolean;
+  /** A streaming text block that opens the reply: its first chunk skips the fade. */
+  revealFirstChunk?: boolean;
   basePath?: string;
   /** Map of toolUseId → tool_result block for inlining results into tool_call blocks */
   toolResultMap?: Map<string, AgentBlockData>;
@@ -101,6 +103,7 @@ function WidgetActionScope({
 function AgentBlockBody({
   block,
   isStreaming,
+  revealFirstChunk,
   basePath,
   toolResultMap,
   verbosityMode = "maximal",
@@ -147,6 +150,7 @@ function AgentBlockBody({
           content={block.content}
           cacheKey={markdownCacheKey}
           isStreaming={isStreaming}
+          revealFirstChunk={revealFirstChunk}
           disableCache={loadedFullContent}
           actions={actions}
         />
@@ -364,8 +368,8 @@ function UserMessageContent({
   /** Off for a truncated preview: Retry would resend it without its images. */
   actions: boolean;
 }): ReactNode {
-  if (isRestartContinuationMessage(block))
-    return <RestartResumedDivider sentAt={block.createdAt} />;
+  const continuation = continuationCause(block);
+  if (continuation) return <RestartResumedDivider cause={continuation} sentAt={block.createdAt} />;
   const generated = renderGeneratedSessionMessage(block.content, block.origin, sessionReply);
   if (generated) return generated;
   return (

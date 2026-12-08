@@ -7,9 +7,13 @@ use std::path::Path;
 use sqlx::SqlitePool;
 
 use crate::domain::features::title::is_default_title;
+use crate::domain::git::commands;
+use crate::domain::git::worktree_context::{
+    build_worktree_context, resolve_source_git_root, WorktreeContext,
+};
 use crate::shared::git_cli::run_git_safe_refs;
 
-use super::branch::build_branch_name;
+use super::branch::{build_branch_name, provisional_branch_title};
 use super::db::{get_setting, set_setting};
 
 /// Get-or-derive the new branch name for the `New` mode. Persists the
@@ -42,36 +46,61 @@ pub(super) async fn derive_branch_name(
     feature_id: i64,
     project_id: i64,
 ) -> Result<String, String> {
-    // `branch_prefix` is a project setting and now lives in the JSON settings
-    // store (the legacy `project_settings` row is kept only as a backup).
-    let prefix = crate::domain::settings_store::project_get(read_pool, project_id, "branch_prefix")
-        .await
-        .map_err(|e| format!("error looking up branch_prefix: {e}"))?
-        .filter(|v| !v.trim().is_empty())
-        .unwrap_or_else(|| "feature/".to_string());
-
+    let prefix = branch_prefix(read_pool, project_id).await?;
     let title = sqlx::query_as::<_, (String,)>("SELECT title FROM features WHERE id = ?")
         .bind(feature_id)
         .fetch_optional(read_pool)
         .await
         .map_err(|e| format!("DB error looking up feature title: {e}"))?
         .map(|r| r.0)
-        .unwrap_or_else(|| format!("feature-{feature_id}"));
+        .unwrap_or_else(|| provisional_branch_title(feature_id));
 
-    // Auto-naming runs synchronously before this on the prompt-send path, but
-    // the LLM step can silently return `None` (timeout, empty extraction,
-    // provider error). When that happens the title is still the
-    // per-project counter "Session N" — slugifying that produces
-    // `feature/session-N-xxxx`, which is meaningless and collides across
-    // projects. Fall back to a stable feature-scoped slug instead so the
-    // branch name doesn't lock in a bad value that the user has to manually
-    // fix later.
+    // A conversation still titled "Session N" (not named yet: a new worktree
+    // is made before naming, or naming failed) gets a stable feature-scoped
+    // slug: `feature/session-N-xxxx` would be meaningless and collide across
+    // projects. Naming renames that provisional branch once it has a title
+    // (see `prompt_worktree_rename`).
     let slug_source = if is_default_title(&title) {
-        format!("feature-{feature_id}")
+        provisional_branch_title(feature_id)
     } else {
         title
     };
     Ok(build_branch_name(&prefix, &slug_source))
+}
+
+/// The project's `branch_prefix` (JSON settings store; the legacy
+/// `project_settings` row is kept only as a backup), `feature/` when unset.
+pub async fn branch_prefix(read_pool: &SqlitePool, project_id: i64) -> Result<String, String> {
+    Ok(
+        crate::domain::settings_store::project_get(read_pool, project_id, "branch_prefix")
+            .await
+            .map_err(|e| format!("error looking up branch_prefix: {e}"))?
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "feature/".to_string()),
+    )
+}
+
+/// A worktree at `path` on `branch` (new, forked from `base` or the project's
+/// current branch), with the provider configs it needs. Returns where things
+/// run in it and the branch it targets.
+pub(super) async fn create_branch_worktree(
+    project_dir: &str,
+    branch: &str,
+    path: String,
+    base: Option<&str>,
+) -> Result<(WorktreeContext, Option<String>), String> {
+    let source_root = resolve_source_git_root(Path::new(project_dir)).await?;
+    let target_branch = match base {
+        Some(base) => Some(base.to_string()),
+        None => commands::get_current_branch(&source_root)
+            .await
+            .map_err(|error| error.to_string())?
+            .filter(|branch| branch != "HEAD"),
+    };
+    let path = add_or_adopt_worktree(&source_root, branch, path, base).await?;
+    let context = build_worktree_context(&source_root, Path::new(project_dir), Path::new(&path))?;
+    super::notify_provider_worktree_created(&context).await?;
+    Ok((context, target_branch))
 }
 
 /// Run `git worktree add -b <branch> <path> [<base>]`. When `base` is set,

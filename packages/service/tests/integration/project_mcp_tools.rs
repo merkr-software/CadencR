@@ -3,7 +3,7 @@ use std::sync::Arc;
 use cadencr_service::domain::mcp::context::McpContext;
 use cadencr_service::domain::mcp::control_grant::McpControlServer;
 use cadencr_service::domain::mcp::tools::project::run_project_tool;
-use cadencr_service::domain::mcp::tools::project_providers::agent_providers_doc;
+use cadencr_service::domain::mcp::tools::project_providers::{agent_providers_doc, ProvidersView};
 use serde_json::json;
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -85,7 +85,13 @@ async fn project_list_sessions_returns_only_current_project_sessions_as_json() {
 async fn project_list_agent_providers_returns_spawn_guidance() {
     let ctx = test_ctx().await;
 
-    let body = agent_providers_doc(&ctx.read_pool, std::path::Path::new("/tmp/current")).await;
+    let body = agent_providers_doc(
+        &ctx.read_pool,
+        std::path::Path::new("/tmp/current"),
+        &ProvidersView::default(),
+    )
+    .await
+    .unwrap();
 
     assert!(body.get("project").is_none());
     assert!(body["valid_provider_ids"]

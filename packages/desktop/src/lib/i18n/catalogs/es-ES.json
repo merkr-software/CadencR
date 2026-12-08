@@ -1954,7 +1954,9 @@
           "resume": "Resumen",
           "resumedAfterRestart": "Reanudado tras el reinicio",
           "user": "Lo has detenido",
-          "quitBackground": "Tareas en segundo plano interrumpidas al salir de Cadencr"
+          "quitBackground": "Tareas en segundo plano interrumpidas al salir de Cadencr",
+          "resumedAfterAgentExit": "Agente reiniciado tras detenerse inesperadamente",
+          "resumedAfterProviderError": "Reanudado tras no poder contactar con el proveedor"
         },
         "unreadable": "Una actualización fluida del agente no era legible y no se podía mostrar. La transcripción anterior puede ser incompleta.",
         "useAgentSessionModelAndProfile": {
@@ -2088,7 +2090,8 @@
         "toolInterruption": {
           "restart": "Interrumpido: Cadencr se reinició antes de que terminara la operación.",
           "quit": "Detenido: Cadencr se cerró antes de que terminara la operación.",
-          "user": "El usuario detuvo la operación."
+          "user": "El usuario detuvo la operación.",
+          "agentExit": "Interrumpido: el proceso del agente terminó antes de que esto acabara."
         },
         "messageActionsMenu": {
           "messageActions": "Acciones del mensaje"
@@ -6045,7 +6048,10 @@
         "workUnavailable": "Cadencr no pudo listar los agentes activos.",
         "working_many": "{{count}} agentes siguen trabajando.",
         "working_one": "Un agente sigue trabajando.",
-        "working_other": "{{count}} agentes siguen trabajando."
+        "working_other": "{{count}} agentes siguen trabajando.",
+        "resumesTurns": "Los turnos en curso continuarán donde se quedaron la próxima vez que se inicie Cadencr. El trabajo en segundo plano se detiene y sigue detenido hasta que lo reanudes desde su conversación.",
+        "resumeAndQuit": "Salir y reanudar en el próximo inicio",
+        "pausingAgents": "Pausando los agentes hasta el próximo inicio…"
       },
       "errors": {
         "bootstrapFailed": "No se ha podido iniciar Cadencr: {{detail}}",
@@ -7823,6 +7829,13 @@
         "output": "Producto",
         "topModel": "Modelo superior",
         "topProvider": "Proveedor más utilizado"
+      },
+      "window": {
+        "restoreFailed": "No se pudo restaurar el tamaño y la posición de la ventana",
+        "restoreFailedDetail": "La ventana se abrió con su tamaño predeterminado: {{message}}",
+        "saveFailed": "No se pudo guardar el tamaño y la posición de la ventana",
+        "saveFailedDetail": "El próximo inicio la abrirá en la última posición guardada: {{message}}",
+        "noticesFailed": "No se pudo comprobar el tamaño y la posición de la ventana"
       }
     },
     "telemetry": {

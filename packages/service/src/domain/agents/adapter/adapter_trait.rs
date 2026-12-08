@@ -130,6 +130,12 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         self.resolve_resume_session_id(runtime_session_id)
     }
 
+    /// A turn that failed on provider error `code` may succeed later (lost
+    /// connection, server failure), unlike a refused request.
+    fn provider_error_is_transient(&self, _code: &str) -> bool {
+        false
+    }
+
     /// Startup catalog; shared resolution uses exact model membership.
     fn catalog_entry(&self) -> super::super::runtime::ProviderCatalogEntry;
 
@@ -420,6 +426,15 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         content: Value,
         config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError>;
+
+    /// Start `config` idle until its first `stream_input`, sending nothing to
+    /// the model before it. `None` when the provider cannot start promptless.
+    async fn prewarm(
+        &self,
+        _config: RuntimeSpawnConfig,
+    ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
+        None
+    }
 }
 
 #[cfg(test)]

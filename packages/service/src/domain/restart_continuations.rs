@@ -13,11 +13,13 @@
 //!    is captured the same way, since the restart kills that work too.
 //!    Agent processes a hard kill left running are stopped first
 //!    (`orphans`), so a resume never runs next to the turn it replaces.
-//!    When the user quits, the desktop records it first (`routes`): the
-//!    turns are still captured to close their transcripts, and stay stopped.
-//!    That intent is kept until the
-//!    next start (`quit_intent`), which applies it to whatever the quit failed
-//!    to capture. A user's Stop ends any resume the conversation was owed.
+//!    When the user quits, the desktop first has the service stop every
+//!    runtime and confirm its processes are dead (`dev_quit`): the quit
+//!    dialog's answer decides whether those turns resume (the default) or
+//!    stay stopped. An intent recorded for a plain shutdown (`routes`) is
+//!    kept until the next start (`quit_intent`), which applies it to whatever
+//!    the quit failed to capture. A user's Stop ends any resume the
+//!    conversation was owed.
 //! 2. **Resume.** Once the listener is up, a startup pass marks each captured
 //!    transcript as interrupted by a restart, clears the question or
 //!    permission request the dead process can no longer receive an answer for
@@ -25,6 +27,10 @@
 //!    system-generated "continue" prompt.
 //! 3. **Report.** The outcome of the pass is published once per process, so
 //!    every client can tell the user which agents were restarted.
+//!
+//! A turn that fails while the service keeps running (its agent process died,
+//! or the provider stayed unreachable) is resumed the same way, under the same
+//! guards, by `live`.
 //!
 //! Nothing here is provider-specific: it consumes the ordinary prompt path.
 
@@ -35,6 +41,7 @@ mod desktop_quit_journal;
 mod dev_quit;
 mod eligibility;
 mod gates;
+mod live;
 mod message;
 mod orphans;
 mod quit_intent;
@@ -57,6 +64,10 @@ pub use capture::{begin_shutdown, capture_cut_off_turn, is_shutting_down, recove
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 pub(crate) use desktop_quit_journal::database_key;
 pub(crate) use desktop_quit_journal::{finish_cold_quit, DesktopQuitJournal};
+pub(crate) use live::{
+    close_cut_off_tool_calls, plan as plan_live_resume, resume as resume_live,
+    withdraw_undelivered_prompts, LiveFailure, LivePlan, LiveTurn, UndeliveredPrompt,
+};
 #[cfg(unix)]
 pub(crate) use orphans::is_alive as process_is_alive;
 pub use orphans::{forget as forget_agent_process, record as record_agent_process};

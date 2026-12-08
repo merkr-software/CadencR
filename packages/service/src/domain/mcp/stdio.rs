@@ -34,7 +34,7 @@ pub async fn run_mcp_stdio(
     // Read-only: every write a tool causes goes through the service over the
     // control client, so this process never competes for the write lock nor
     // changes state without the service broadcasting it.
-    let read_pool = db::create_read_pool(db_path).await?;
+    let read_pool = db::create_mcp_read_pool(db_path).await?;
     let context = McpContext::builder();
     #[cfg(unix)]
     let context = context.maybe_connection_reporter(super::connection::Reporter::from_env());

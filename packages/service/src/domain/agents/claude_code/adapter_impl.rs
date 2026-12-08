@@ -82,6 +82,10 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
             .map(ToOwned::to_owned)
     }
 
+    fn provider_error_is_transient(&self, code: &str) -> bool {
+        super::events::api_error_is_transient(code)
+    }
+
     fn catalog_entry(&self) -> ProviderCatalogEntry {
         // Fast, sync path used for registry bootstrap and routing. The
         // authoritative catalog comes from `catalog_entry_live()`.
@@ -333,7 +337,14 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         content: Value,
         config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
-        self.spawn_session(content, config).await
+        self.start_session(Some(content), config).await
+    }
+
+    async fn prewarm(
+        &self,
+        config: RuntimeSpawnConfig,
+    ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
+        Some(self.start_session(None, config).await)
     }
 }
 

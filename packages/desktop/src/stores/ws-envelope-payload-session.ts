@@ -276,7 +276,7 @@ const transcriptBlockPayloadSchema = z.object({
   session_id: z.string(),
   block: z.object({
     id: z.string(),
-    type: z.enum(["turn_summary", "model_switch"]),
+    type: z.enum(["turn_summary", "model_switch", "turn_interrupted"]),
     content: z.string(),
     createdAt: z.string().nullish(),
   }),
@@ -284,7 +284,7 @@ const transcriptBlockPayloadSchema = z.object({
 
 export type TranscriptBlockPayload = z.infer<typeof transcriptBlockPayloadSchema>;
 
-/** `session.transcript_block`: a row Cadencr wrote itself (turn end, model switch). */
+/** `session.transcript_block`: a row Cadencr wrote itself (turn end, model switch, quit marker). */
 export function parseTranscriptBlockPayload(payload: unknown): TranscriptBlockPayload | null {
   const parsed = transcriptBlockPayloadSchema.safeParse(payload);
   return parsed.success ? parsed.data : null;

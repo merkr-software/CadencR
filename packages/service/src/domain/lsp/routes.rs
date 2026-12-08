@@ -41,19 +41,19 @@ pub fn lsp_router() -> Router<AppState> {
         .route("/api/lsp/root", get(lsp_root_handler))
         .route(
             "/api/lsp/catalog",
-            get(super::marketplace_routes::catalog_handler),
+            get(super::marketplace_routes::lsp_catalog_handler),
         )
         .route(
             "/api/lsp/install",
-            post(super::marketplace_routes::install_handler),
+            post(super::marketplace_routes::install_lsp_handler),
         )
         .route(
             "/api/lsp/update",
-            post(super::marketplace_routes::update_handler),
+            post(super::marketplace_routes::update_lsp_handler),
         )
         .route(
             "/api/lsp/remove",
-            post(super::marketplace_routes::remove_handler),
+            post(super::marketplace_routes::remove_lsp_handler),
         )
         .route("/api/lsp/resolve", get(super::selection::resolve_handler))
 }

@@ -134,24 +134,6 @@ pub fn valid_provider_ids() -> Vec<String> {
     provider_registry().provider_ids()
 }
 
-pub fn provider_aliases() -> Vec<(String, Vec<String>)> {
-    provider_registry()
-        .iter()
-        .filter(|provider| !provider.metadata().aliases().is_empty())
-        .map(|provider| {
-            (
-                provider.id().to_string(),
-                provider
-                    .metadata()
-                    .aliases()
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect(),
-            )
-        })
-        .collect()
-}
-
 pub fn provider_alias_metadata(provider_id: &str) -> Option<ProviderAliasMetadata> {
     provider_registry()
         .iter()

@@ -37,6 +37,30 @@ pub async fn list_linked(
     .await?)
 }
 
+/// Follow a rename of `from` to `to` among `feature_id`'s branches, in the
+/// caller's transaction: a row already holding `to` wins.
+pub async fn rename(
+    conn: &mut sqlx::SqliteConnection,
+    feature_id: i64,
+    from: &str,
+    to: &str,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE OR IGNORE feature_branches SET branch = ? WHERE feature_id = ? AND branch = ?",
+    )
+    .bind(to)
+    .bind(feature_id)
+    .bind(from)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query("DELETE FROM feature_branches WHERE feature_id = ? AND branch = ?")
+        .bind(feature_id)
+        .bind(from)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
 pub async fn is_linked(pool: &SqlitePool, key: BranchRef<'_>) -> Result<bool, AppError> {
     let found = sqlx::query_scalar::<_, i64>(
         "SELECT 1 FROM feature_branches \

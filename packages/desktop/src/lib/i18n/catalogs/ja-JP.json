@@ -1850,7 +1850,9 @@
           "resume": "再開",
           "resumedAfterRestart": "再起動後に再開",
           "user": "あなたによって停止される",
-          "quitBackground": "Cadencr の終了時にバックグラウンドタスクが停止しました"
+          "quitBackground": "Cadencr の終了時にバックグラウンドタスクが停止しました",
+          "resumedAfterAgentExit": "予期せず停止したエージェントを再起動しました",
+          "resumedAfterProviderError": "プロバイダーに接続できなかったため再開しました"
         },
         "unreadable": "エージェントから受信した更新を読み取れず、表示できませんでした。上に表示された会話記録の一部が欠けている可能性があります。",
         "useAgentSessionModelAndProfile": {
@@ -1980,7 +1982,8 @@
         "toolInterruption": {
           "restart": "中断：処理が完了する前に Cadencr が再起動しました。",
           "quit": "停止：処理が完了する前に Cadencr が終了しました。",
-          "user": "ユーザーが停止しました。"
+          "user": "ユーザーが停止しました。",
+          "agentExit": "中断: 完了前にエージェントのプロセスが終了しました。"
         },
         "messageActionsMenu": {
           "messageActions": "メッセージのアクション"
@@ -5825,7 +5828,10 @@
         "stoppingAgents": "エージェントを停止しています…",
         "stopsWork": "Cadencr を終了すると、進行中のターンと Cadencr が管理するバックグラウンド作業が停止します。それぞれの会話から再開できます。",
         "workUnavailable": "Cadencr は稼働中のエージェントの一覧を取得できませんでした。",
-        "working_other": "{{count}} 件のエージェントがまだ作業中です。"
+        "working_other": "{{count}} 件のエージェントがまだ作業中です。",
+        "resumesTurns": "進行中のターンは、次に Cadencr を起動したときに中断したところから再開します。バックグラウンド作業は停止し、会話から再開するまで停止したままです。",
+        "resumeAndQuit": "終了して次回起動時に再開",
+        "pausingAgents": "次回起動までエージェントを一時停止しています…"
       },
       "errors": {
         "bootstrapFailed": "Cadencr を起動できませんでした：{{detail}}",
@@ -7503,6 +7509,13 @@
         "output": "出力:",
         "topModel": "トップモデル",
         "topProvider": "トッププロバイダー"
+      },
+      "window": {
+        "restoreFailed": "ウィンドウのサイズと位置を復元できませんでした",
+        "restoreFailedDetail": "ウィンドウは既定のサイズで開きました: {{message}}",
+        "saveFailed": "ウィンドウのサイズと位置を保存できませんでした",
+        "saveFailedDetail": "次回の起動では最後に保存された位置で開きます: {{message}}",
+        "noticesFailed": "ウィンドウのサイズと位置を確認できませんでした"
       }
     },
     "telemetry": {

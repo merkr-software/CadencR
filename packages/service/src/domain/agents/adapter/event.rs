@@ -90,10 +90,17 @@ impl RuntimeEvent {
     }
 
     /// Attach a snapshot of how many background tasks the runtime still runs.
-    /// Used by adapters whose provider reports them (today only Claude Code).
+    /// Used by adapters whose provider reports them.
     pub fn with_background_task_count(mut self, live: Option<usize>) -> Self {
         self.background_tasks = live;
         self
+    }
+
+    /// A standalone snapshot of the runtime's background tasks, with no
+    /// transcript block of its own.
+    pub fn background_work_signal(live: usize) -> Self {
+        Self::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)
+            .with_background_task_count(Some(live))
     }
 
     pub fn background_task_count(&self) -> Option<usize> {

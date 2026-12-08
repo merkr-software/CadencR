@@ -155,9 +155,10 @@ impl CompletePrompt<'_> {
                 .background_work
                 .observe_progress(pending);
             if signal.is_some() {
-                let event =
-                    RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)
-                        .with_background_agent(signal);
+                let event = background_work::with_background_work(
+                    RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other),
+                    signal,
+                );
                 self.tx.send(Ok(event)).await.ignore_closed();
             }
         }

@@ -29,7 +29,10 @@
         "stopsWork": "Quitting stops active turns and the background work Cadencr manages. You can resume them from their conversations.",
         "workUnavailable": "Cadencr could not list the active agents.",
         "working_one": "1 agent is still working.",
-        "working_other": "{{count}} agents are still working."
+        "working_other": "{{count}} agents are still working.",
+        "resumesTurns": "Turns in progress pick up where they left off the next time Cadencr starts. Background work stops and stays stopped until you resume it from its conversation.",
+        "resumeAndQuit": "Quit and resume on next launch",
+        "pausingAgents": "Pausing agents until the next launch…"
       },
       "errors": {
         "bootstrapFailed": "Failed to start Cadencr: {{detail}}",
@@ -1976,7 +1979,9 @@
           "resume": "Resume",
           "resumedAfterRestart": "Resumed after restart",
           "user": "Stopped by you",
-          "quitBackground": "Background tasks stopped when you quit Cadencr"
+          "quitBackground": "Background tasks stopped when you quit Cadencr",
+          "resumedAfterAgentExit": "Agent restarted after it stopped unexpectedly",
+          "resumedAfterProviderError": "Resumed after the provider could not be reached"
         },
         "unreadable": "A streamed update from the agent was unreadable and could not be displayed. The transcript above may be incomplete.",
         "useAgentSessionModelAndProfile": {
@@ -2108,7 +2113,8 @@
         "toolInterruption": {
           "restart": "Interrupted: Cadencr restarted before this finished.",
           "quit": "Stopped: Cadencr quit before this finished.",
-          "user": "Stopped by the user."
+          "user": "Stopped by the user.",
+          "agentExit": "Interrupted: the agent process ended before this finished."
         },
         "messageActionsMenu": {
           "messageActions": "Message actions"
@@ -7663,6 +7669,13 @@
         "output": "Output",
         "topModel": "Top model",
         "topProvider": "Top provider"
+      },
+      "window": {
+        "restoreFailed": "Couldn't restore the window's size and position",
+        "restoreFailedDetail": "The window opened at its default size: {{message}}",
+        "saveFailed": "Couldn't save the window's size and position",
+        "saveFailedDetail": "The next launch opens at the last place saved: {{message}}",
+        "noticesFailed": "Couldn't check the window's size and position"
       }
     },
     "telemetry": {

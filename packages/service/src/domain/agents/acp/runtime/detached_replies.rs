@@ -109,10 +109,12 @@ impl DetachedUpdate {
 
 fn emit_release(indexer: &mut EventIndexer, mapped: &mut MappedUpdate) {
     let signal = indexer.background_work.observe_progress(false);
-    mapped.events.push(
-        RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)
-            .with_background_agent(signal),
-    );
+    mapped
+        .events
+        .push(super::background_work::with_background_work(
+            RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other),
+            signal,
+        ));
 }
 
 fn finish_reply(
@@ -140,7 +142,9 @@ fn emit_result(
 ) {
     let signal = indexer.background_work.observe(pending);
     let result = detached_result(session_id);
-    mapped.events.push(result.with_background_agent(signal));
+    mapped
+        .events
+        .push(super::background_work::with_background_work(result, signal));
 }
 
 #[cfg(test)]
@@ -338,6 +342,11 @@ mod tests {
             started.background_agent_signal(),
             Some(BackgroundAgentSignal::Started { .. })
         ));
+        assert_eq!(
+            started.background_task_count(),
+            Some(1),
+            "holds the runtime"
+        );
         harness
             .send_burst(&[release_work("s-1"), usage("s-1", 7, false)])
             .await;
@@ -346,7 +355,7 @@ mod tests {
         assert!(release.iter().any(|e| matches!(
             e.background_agent_signal(),
             Some(BackgroundAgentSignal::Finished { .. })
-        )));
+        ) && e.background_task_count() == Some(0)));
 
         harness
             .send_burst(&[

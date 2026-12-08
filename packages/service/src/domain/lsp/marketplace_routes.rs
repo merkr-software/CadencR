@@ -17,11 +17,11 @@ pub struct CatalogParams {
     pub refresh: bool,
 }
 #[utoipa::path(get,path="/api/lsp/catalog",params(CatalogParams),responses((status=200,body=LspCatalogResponse)))]
-pub async fn catalog_handler(Query(params): Query<CatalogParams>) -> Json<LspCatalogResponse> {
+pub async fn lsp_catalog_handler(Query(params): Query<CatalogParams>) -> Json<LspCatalogResponse> {
     Json(managed::catalog(params.refresh).await)
 }
 #[utoipa::path(post,path="/api/lsp/install",request_body=InstallLspRequest,responses((status=200,body=ListServersResponse)))]
-pub async fn install_handler(
+pub async fn install_lsp_handler(
     State(state): State<AppState>,
     Json(body): Json<InstallLspRequest>,
 ) -> Result<Json<ListServersResponse>, AppError> {
@@ -36,7 +36,7 @@ pub async fn install_handler(
     super::routes::list_servers_handler().await
 }
 #[utoipa::path(post,path="/api/lsp/update",request_body=InstallLspRequest,responses((status=200,body=ListServersResponse)))]
-pub async fn update_handler(
+pub async fn update_lsp_handler(
     State(state): State<AppState>,
     Json(body): Json<InstallLspRequest>,
 ) -> Result<Json<ListServersResponse>, AppError> {
@@ -51,7 +51,7 @@ pub async fn update_handler(
     super::routes::list_servers_handler().await
 }
 #[utoipa::path(post,path="/api/lsp/remove",request_body=RemoveLspRequest,responses((status=200,body=ListServersResponse)))]
-pub async fn remove_handler(
+pub async fn remove_lsp_handler(
     State(state): State<AppState>,
     Json(body): Json<RemoveLspRequest>,
 ) -> Result<Json<ListServersResponse>, AppError> {

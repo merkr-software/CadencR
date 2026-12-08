@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, type ReactElement } from "react";
+import { memo, useMemo, useRef, useState, type ReactElement } from "react";
 import {
   Streamdown,
   defaultUrlTransform,
@@ -7,6 +7,7 @@ import {
   type UrlTransform,
 } from "streamdown";
 import "streamdown/styles.css";
+import "./markdown/stream-reveal.css";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { cn } from "@/lib/utils";
@@ -43,14 +44,20 @@ interface MarkdownProps {
    * block in the conversation.
    */
   isStreaming?: boolean;
+  /**
+   * The streaming block opens a reply: the first content it shows appears at
+   * once, without the per-word fade. Later chunks fade in as usual.
+   */
+  instantFirstChunk?: boolean;
   /** Render settled content without retaining its potentially large trees globally. */
   disableCache?: boolean;
 }
 
 /**
- * Reveal animation for streamed text. `fadeIn` over `blurIn` and `sep: "word"`
- * over `"char"` are both budget calls: opacity is compositor-only, while a
- * per-word `filter` is GPU work a low-end machine cannot absorb mid-stream.
+ * Reveal animation for streamed text: each new word fades in through its text
+ * color (`sd-cadencr-reveal` in `markdown/stream-reveal.css`, which says why
+ * not opacity). `sep: "word"` over `"char"` is a budget call: one animated span
+ * per character multiplies the style work of a fast stream.
  *
  * Streamdown 2.6 fixes the old StrictMode bookkeeping issue. Keep stagger at
  * zero so long bursts never queue words behind an animation delay. Existing
@@ -58,7 +65,7 @@ interface MarkdownProps {
  * Streamdown version and regression tests keep this hot-path behavior stable.
  */
 const STREAM_ANIMATION: AnimateOptions = {
-  animation: "fadeIn",
+  animation: "cadencr-reveal",
   duration: 120,
   easing: "ease-out",
   sep: "word",
@@ -134,14 +141,33 @@ const NO_RAW_HTML_PLUGINS: RehypePlugins = [];
  */
 const REMARK_PLUGINS = [...Object.values(defaultRemarkPlugins), fileReferenceRemarkPlugin];
 
+/**
+ * True while a streaming block still shows the first non-empty content it
+ * rendered. Streamed content only grows, so it never matches again once the
+ * next chunk lands.
+ */
+function useShowsFirstChunk(content: string, enabled: boolean): boolean {
+  const [first, setFirst] = useState<string | null>(() =>
+    enabled && content !== "" ? content : null,
+  );
+  if (enabled && first === null && content !== "") {
+    // Render-phase update: re-renders before commit, leaves nothing pending.
+    setFirst(content);
+    return true;
+  }
+  return enabled && first === content;
+}
+
 export const Markdown = memo(function Markdown({
   content,
   className,
   cacheKey,
   isStreaming = false,
+  instantFirstChunk = false,
   disableCache = false,
 }: MarkdownProps) {
   const { sendToTerminal } = useCodeBlockActions();
+  const instant = useShowsFirstChunk(content, isStreaming && instantFirstChunk);
   // Both signals are required: callers opt stable blocks into caching with
   // `cacheKey`, while `isStreaming` fail-closes an accidentally keyed live block.
   const isSettled = cacheKey !== undefined && !isStreaming;
@@ -201,5 +227,16 @@ export const Markdown = memo(function Markdown({
     return markdownTreeCache.getOrCreate({ cacheKey, content, sendToTerminal }, build);
   }, [cacheKey, content, components, isStreaming, sendToTerminal, shouldCache]);
 
-  return <div className={cn("text-sm leading-relaxed text-foreground", className)}>{tree}</div>;
+  return (
+    <div
+      className={cn(
+        "text-sm leading-relaxed text-foreground",
+        isStreaming && "stream-reveal",
+        className,
+      )}
+      data-reveal-instant={instant ? "" : undefined}
+    >
+      {tree}
+    </div>
+  );
 });

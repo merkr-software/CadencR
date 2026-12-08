@@ -36,8 +36,7 @@ async fn run_quit_cleanup(database: &Path, epoch: uuid::Uuid) -> anyhow::Result<
     startup::run_desktop_quit_cleanup(database, epoch).await
 }
 
-#[tokio::main]
-async fn run_service() -> anyhow::Result<()> {
+fn run_service() -> anyhow::Result<()> {
     // Only debug builds touch the dev `.env`. Release binaries shipped inside
     // the desktop app must not pick up whatever happens to live next to the
     // source tree on the developer machine — that is exactly how the prod
@@ -49,7 +48,22 @@ async fn run_service() -> anyhow::Result<()> {
     };
 
     let config = Config::parse();
+    runtime_for(&config)?.block_on(serve(config, dotenv_path))
+}
 
+/// The HTTP service spreads its work over every core. A subcommand serves a
+/// single caller (`mcp-serve`, three of which run beside every agent, answers
+/// one CLI over stdio), so it runs on the calling thread with no worker pool.
+fn runtime_for(config: &Config) -> std::io::Result<tokio::runtime::Runtime> {
+    let mut builder = if config.command.is_some() {
+        tokio::runtime::Builder::new_current_thread()
+    } else {
+        tokio::runtime::Builder::new_multi_thread()
+    };
+    builder.enable_all().build()
+}
+
+async fn serve(config: Config, dotenv_path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     let is_mcp = config.command.is_some();
     init_tracing(is_mcp);
     // Before anything can spawn a child: the watch also hands fd 0 back to

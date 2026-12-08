@@ -10,6 +10,7 @@ import {
   QUIT_INTERRUPTION,
   RESTART_BACKGROUND_INTERRUPTION,
   RESTART_INTERRUPTION,
+  type ContinuationCause,
 } from "@/lib/agent-message-origin";
 import { useAgentSessionContext } from "./agent-session/agent-session-context";
 
@@ -143,27 +144,47 @@ export const TurnInterruptedMarker = memo(function TurnInterruptedMarker({
   );
 });
 
+const RESUMED_LABELS: Record<ContinuationCause, (t: UiTranslator) => string> = {
+  restart: (t) =>
+    t("conversation.stream.turnInterruptedMarker.resumedAfterRestart", "Resumed after restart"),
+  agentExit: (t) =>
+    t(
+      "conversation.stream.turnInterruptedMarker.resumedAfterAgentExit",
+      "Agent restarted after it stopped unexpectedly",
+    ),
+  providerRetry: (t) =>
+    t(
+      "conversation.stream.turnInterruptedMarker.resumedAfterProviderError",
+      "Resumed after the provider could not be reached",
+    ),
+};
+
 /**
- * Where Cadencr picked a conversation back up after a restart (an app update,
- * a rebuild, a crash) cut its turn off. Stands in for both the interruption
- * marker and the "continue" prompt Cadencr sent, which the agent reads but
- * the person does not need to.
+ * Where Cadencr picked a conversation back up on its own: after a restart (an
+ * app update, a rebuild, a crash) cut its turn off, after its agent process
+ * died mid-turn, or after the provider stayed unreachable. Stands in for the
+ * "continue" prompt Cadencr sent (and a restart's interruption marker), which
+ * the agent reads but the person does not need to.
  */
 export const RestartResumedDivider = memo(function RestartResumedDivider({
+  cause,
   sentAt,
 }: {
+  cause: ContinuationCause;
   sentAt?: string;
 }) {
   const { t } = useUiTranslation();
   return (
-    <div className="flex items-center gap-3 py-3" data-restart-resumed role="note">
+    <div
+      className="flex items-center gap-3 py-3"
+      data-restart-resumed
+      data-resumed-cause={cause}
+      role="note"
+    >
       <div className="h-px flex-1 bg-primary/30" />
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
         <RotateCw className="size-3" aria-hidden />
-        {t(
-          "conversation.stream.turnInterruptedMarker.resumedAfterRestart",
-          "Resumed after restart",
-        )}
+        {RESUMED_LABELS[cause](t)}
         {sentAt && (
           <span className="font-normal text-muted-foreground tabular-nums">
             · {formatStreamTimestamp(sentAt)}

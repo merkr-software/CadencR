@@ -2,23 +2,42 @@ use super::super::content::{
     build_content_value_for_provider, expand_prompt_for_provider, payload_attachments,
 };
 use super::super::errors::persist_pause_and_send_session_error;
+use super::super::prompt_checkpoint::capture_pre_turn_pending;
+use super::super::prompt_pending_prewarm::{adopt_prewarmed, release_prewarmed, Adoption};
 use super::super::prompt_receipt::confirm_prompt_delivery;
 use super::super::user_shell_context::PendingUserShellContext;
 use super::{delivery_lifecycle, reported_failure, runtime_registration, PendingPromptContext};
-use crate::domain::agents::adapter::AgentRuntimeAdapter;
+use crate::domain::agents::adapter::{
+    AgentRuntimeAdapter, AgentRuntimeSession, RuntimeError, RuntimeSpawnConfig,
+};
 use tracing::{debug, error, info};
+
+/// What the first prompt hands its runtime start, besides its context.
+pub(in crate::domain::ws_session) struct SpawnInputs {
+    pub naming: super::super::prompt_worktree::FirstPromptNaming,
+    pub receipt_message_uuid: Option<String>,
+    pub dispatch_claim: Option<(i64, String)>,
+    pub conversation_references:
+        Vec<super::super::conversation_references::ResolvedConversationReference>,
+    pub user_shell_context: PendingUserShellContext,
+    /// The prompt's message, checkpointed before the agent's first tool.
+    pub checkpoint_message_id: Option<i64>,
+}
 
 pub(in crate::domain::ws_session) async fn spawn_runtime(
     mut context: PendingPromptContext,
     adapter: &dyn AgentRuntimeAdapter,
-    auto_name_handled: bool,
-    receipt_message_uuid: Option<String>,
-    dispatch_claim: Option<(i64, String)>,
-    conversation_references: Vec<
-        super::super::conversation_references::ResolvedConversationReference,
-    >,
-    user_shell_context: PendingUserShellContext,
+    inputs: SpawnInputs,
 ) -> Result<(), String> {
+    let SpawnInputs {
+        naming,
+        receipt_message_uuid,
+        dispatch_claim,
+        conversation_references,
+        user_shell_context,
+        checkpoint_message_id,
+    } = inputs;
+    let claims = (receipt_message_uuid.as_deref(), dispatch_claim.as_ref());
     log_spawn(&context);
     let attachments = payload_attachments(&context.payload);
     // Expand Cadencr prompt directives only for the provider while keeping the
@@ -27,32 +46,7 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
     let prompt_text = match user_shell_context.append_to_prompt(prompt_text) {
         Ok(prompt) => prompt,
         Err(error) => {
-            user_shell_context
-                .release_or_warn(
-                    &context.app_state.write_pool,
-                    &context.sender,
-                    &context.envelope_id,
-                )
-                .await;
-            delivery_lifecycle::fail_pending_receipt(
-                &context,
-                receipt_message_uuid.as_deref(),
-                dispatch_claim.as_ref(),
-                &error,
-            )
-            .await;
-            persist_pause_and_send_session_error()
-                .pool(&context.app_state.write_pool)
-                .session_status_tx(&context.app_state.session_status_tx)
-                .sender(&context.sender)
-                .ref_id(&context.envelope_id)
-                .feature_id(context.feature_id)
-                .session_id(context.db_session_id)
-                .code("USER_SHELL_CONTEXT_ERROR")
-                .message(&error)
-                .call()
-                .await;
-            return reported_failure(context.wait_for_delivery, &error);
+            return fail_user_shell_context(&context, &user_shell_context, claims, &error).await;
         }
     };
     let content_value =
@@ -61,7 +55,15 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
     let selection = context.remember_selection.then(|| {
         super::super::user_selection::PromptedSelection::pending(&context.provider_id, &options)
     });
-    match adapter.spawn(content_value, options).await {
+    match start_runtime(
+        &context,
+        adapter,
+        content_value,
+        options,
+        checkpoint_message_id,
+    )
+    .await
+    {
         Ok(runtime_session) => {
             if let Some(selection) = selection {
                 selection
@@ -77,9 +79,8 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
                     &context.envelope_id,
                 )
                 .await;
-            delivery_lifecycle::mark_pending_dispatch_succeeded(&context, dispatch_claim.as_ref())
-                .await;
-            if let Some(message_uuid) = receipt_message_uuid.as_deref() {
+            delivery_lifecycle::mark_pending_dispatch_succeeded(&context, claims.1).await;
+            if let Some(message_uuid) = claims.0 {
                 confirm_prompt_delivery(
                     &context.app_state.write_pool,
                     &context.app_state.ws_feature_senders,
@@ -90,8 +91,7 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
                 )
                 .await;
             }
-            runtime_registration::register_runtime(context, runtime_session, auto_name_handled)
-                .await?;
+            runtime_registration::register_runtime(context, runtime_session, naming).await?;
             Ok(())
         }
         Err(error) => {
@@ -104,18 +104,81 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
                 )
                 .await;
             let wait_for_delivery = context.wait_for_delivery;
-            delivery_lifecycle::fail_pending_receipt(
-                &context,
-                receipt_message_uuid.as_deref(),
-                dispatch_claim.as_ref(),
-                &message,
-            )
-            .await;
+            delivery_lifecycle::fail_pending_receipt(&context, claims.0, claims.1, &message).await;
             let failure = message.clone();
             report_spawn_error(context, message).await;
             reported_failure(wait_for_delivery, &failure)
         }
     }
+}
+
+/// The user shell context could not be added to the prompt: fail it.
+async fn fail_user_shell_context(
+    context: &PendingPromptContext,
+    user_shell_context: &PendingUserShellContext,
+    (receipt_message_uuid, dispatch_claim): (Option<&str>, Option<&(i64, String)>),
+    error: &str,
+) -> Result<(), String> {
+    user_shell_context
+        .release_or_warn(
+            &context.app_state.write_pool,
+            &context.sender,
+            &context.envelope_id,
+        )
+        .await;
+    delivery_lifecycle::fail_pending_receipt(context, receipt_message_uuid, dispatch_claim, error)
+        .await;
+    persist_pause_and_send_session_error()
+        .pool(&context.app_state.write_pool)
+        .session_status_tx(&context.app_state.session_status_tx)
+        .sender(&context.sender)
+        .ref_id(&context.envelope_id)
+        .feature_id(context.feature_id)
+        .session_id(context.db_session_id)
+        .code("USER_SHELL_CONTEXT_ERROR")
+        .message(error)
+        .call()
+        .await;
+    reported_failure(context.wait_for_delivery, error)
+}
+
+/// Hand the prompt to the conversation's prewarmed runtime when it matches,
+/// else spawn one. The pre-turn checkpoint is taken before the prompt goes in,
+/// or, when the runtime can hold its tools, alongside it before its first tool.
+async fn start_runtime(
+    context: &PendingPromptContext,
+    adapter: &dyn AgentRuntimeAdapter,
+    content: serde_json::Value,
+    options: RuntimeSpawnConfig,
+    checkpoint_message_id: Option<i64>,
+) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
+    let checkpoint = || capture_pre_turn_pending(context, checkpoint_message_id);
+    // A branch the prompt just switched would leave the warm CLI's git context stale.
+    if context.payload.new_project_branch.is_some() {
+        release_prewarmed(context.db_session_id);
+    } else {
+        let adoption = adopt_prewarmed(
+            context.db_session_id,
+            &context.provider_id,
+            &options,
+            &content,
+            checkpoint(),
+        )
+        .await;
+        match adoption {
+            Adoption::Adopted(runtime) => {
+                info!(
+                    context.db_session_id,
+                    "first prompt handed to the prewarmed runtime"
+                );
+                return Ok(runtime);
+            }
+            Adoption::Refused => return adapter.spawn(content, options).await,
+            Adoption::Unavailable => {}
+        }
+    }
+    checkpoint().await;
+    adapter.spawn(content, options).await
 }
 
 async fn report_spawn_error(context: PendingPromptContext, message: String) {

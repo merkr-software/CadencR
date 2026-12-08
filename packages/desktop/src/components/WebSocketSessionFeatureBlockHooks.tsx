@@ -86,8 +86,10 @@ export function useSessionFeatureData(
   );
   const requestSlashCommands = useWsSessionStore((state) => state.requestSlashCommands);
   const retryWorktreeSetup = useWsSessionStore((state) => state.retryWorktreeSetup);
-  const gitBranch =
-    liveWorktreeBranch ?? featureSettings.worktree_branch ?? branchData?.branch ?? undefined;
+  // The recorded branch wins over the WS push: a provisional branch's rename
+  // updates only the record (see `useWorktreeSetup`).
+  const recordedOrLiveBranch = featureSettings.worktree_branch ?? liveWorktreeBranch;
+  const gitBranch = recordedOrLiveBranch ?? branchData?.branch ?? undefined;
   const defaultBranch = branchData?.branch ?? undefined;
   const effectiveCwd =
     worktreePath === undefined
@@ -97,7 +99,7 @@ export function useSessionFeatureData(
     session?.worktreeStatus && session.worktreeStatus !== "idle"
       ? session.worktreeStatus
       : statusFromFeatureSettings(featureSettings);
-  const worktreeBranch = liveWorktreeBranch ?? featureSettings.worktree_branch ?? null;
+  const worktreeBranch = recordedOrLiveBranch ?? null;
   const handleRetryWorktreeSetup = useCallback(
     (): void => retryWorktreeSetup(sessionId),
     [retryWorktreeSetup, sessionId],

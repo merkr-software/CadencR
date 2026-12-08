@@ -99,14 +99,21 @@ export function conversationRoute(
     : { to: "/projects/$projectId/features/$featureId", params };
 }
 
+export interface NavigateToConversationOptions extends ConversationRouteOptions {
+  /** In place of the current history entry (a page that only redirects). */
+  replace?: boolean;
+}
+
 /** Navigate to `conversationRoute(projectId, featureId, options)`. */
 export function navigateToConversation(
   navigate: NavigateFn,
   projectId: number,
   featureId: number,
-  options?: ConversationRouteOptions,
+  { replace, ...options }: NavigateToConversationOptions = {},
 ): void {
   const route = conversationRoute(projectId, featureId, options);
-  if (route.to === "/ws-session/$sessionId") void navigate(route);
-  else void navigate(route);
+  const history = replace ? { replace } : {};
+  // Each branch narrows the route union for the router's types.
+  if (route.to === "/ws-session/$sessionId") void navigate({ ...route, ...history });
+  else void navigate({ ...route, ...history });
 }

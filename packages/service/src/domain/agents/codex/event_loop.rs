@@ -18,6 +18,7 @@ use super::prompt_receipts::PendingPromptReceipts;
 use crate::domain::agents::adapter::{KnownSubagent, RuntimeError, RuntimeEvent};
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 
+mod background_terminals;
 mod server_requests;
 
 #[bon::builder]
@@ -70,6 +71,7 @@ struct EventLoop {
 struct NotificationState {
     index_state: IndexState,
     lifecycle: SessionLifecycle,
+    terminals: background_terminals::BackgroundTerminals,
 }
 
 impl EventLoop {
@@ -79,9 +81,23 @@ impl EventLoop {
         let mut state = NotificationState {
             index_state,
             lifecycle: SessionLifecycle::default(),
+            terminals: Default::default(),
         };
         loop {
-            match source.recv().await {
+            let refresh = state.terminals.next_refresh();
+            let received = tokio::select! {
+                received = source.recv() => received,
+                () = tokio::time::sleep_until(refresh.unwrap_or_else(tokio::time::Instant::now)),
+                    if refresh.is_some() =>
+                {
+                    let signal = self.refresh_background_terminals(&mut state).await;
+                    if !self.send_signal(signal).await {
+                        return;
+                    }
+                    continue;
+                }
+            };
+            match received {
                 Some(AppServerEvent::Notification { method, params }) => {
                     if !self.notification(method, params, &mut state).await {
                         return;
@@ -220,6 +236,10 @@ impl EventLoop {
             &mut state.lifecycle,
         );
         let mut events = recovery.await;
+        state.terminals.observe_completion(&method, &params);
+        let completed_turn_thread = (method == "turn/completed")
+            .then(|| params["threadId"].as_str().map(ToOwned::to_owned))
+            .flatten();
         events.extend(notification_events(
             &method,
             params,
@@ -250,7 +270,17 @@ impl EventLoop {
                 return false;
             }
         }
-        true
+        let signal = self
+            .observe_background_terminals(completed_turn_thread.as_deref(), state)
+            .await;
+        self.send_signal(signal).await
+    }
+
+    async fn send_signal(&self, signal: Option<RuntimeEvent>) -> bool {
+        match signal {
+            Some(event) => self.tx.send(Ok(event)).await.is_ok(),
+            None => true,
+        }
     }
 }
 

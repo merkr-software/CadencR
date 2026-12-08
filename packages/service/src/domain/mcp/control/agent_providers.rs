@@ -7,13 +7,16 @@ use axum::{extract::State, Json};
 use serde::Deserialize;
 
 use super::scope::resolve_session_scope;
+use super::trimmed_optional;
 use crate::app_state::AppState;
-use crate::domain::mcp::tools::project_providers::agent_providers_doc;
+use crate::domain::mcp::tools::project_providers::{agent_providers_doc, ProvidersView};
 use crate::error::AppError;
 
 #[derive(Debug, Deserialize)]
 pub(super) struct AgentProvidersRequest {
     source_session_id: i64,
+    #[serde(flatten)]
+    view: ProvidersView,
 }
 
 /// The providers of the caller's project, read at the project path.
@@ -27,9 +30,22 @@ pub(super) async fn agent_providers_handler(
         .fetch_optional(&state.read_pool)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("project {}", source.project_id)))?;
-    Ok(Json(
-        agent_providers_doc(&state.read_pool, std::path::Path::new(&project_path)).await,
-    ))
+    let doc = agent_providers_doc(
+        &state.read_pool,
+        std::path::Path::new(&project_path),
+        &trimmed_view(&body.view),
+    )
+    .await?;
+    Ok(Json(doc))
+}
+
+/// Blank `provider` / `query` values mean "not set": models fill optional
+/// string arguments with "".
+fn trimmed_view(view: &ProvidersView) -> ProvidersView {
+    ProvidersView {
+        provider: trimmed_optional(view.provider.as_deref()),
+        query: trimmed_optional(view.query.as_deref()),
+    }
 }
 
 #[cfg(test)]
@@ -37,8 +53,21 @@ mod tests {
     use axum::{body::Body, http::Request, http::StatusCode};
     use tower::ServiceExt;
 
+    use super::trimmed_view;
     use crate::app_state::AppState;
     use crate::domain::mcp::control::control_router;
+    use crate::domain::mcp::tools::project_providers::ProvidersView;
+
+    #[test]
+    fn blank_filters_are_not_set() {
+        let view = trimmed_view(&ProvidersView {
+            provider: Some("  ".to_string()),
+            query: Some(" GPT ".to_string()),
+        });
+
+        assert_eq!(view.provider, None);
+        assert_eq!(view.query.as_deref(), Some("GPT"));
+    }
 
     #[tokio::test]
     async fn an_unknown_source_session_is_not_found_before_any_probe() {

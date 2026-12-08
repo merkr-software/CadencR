@@ -1,4 +1,20 @@
-//! Atomically retire an idle runtime against pending prompt deliveries.
+//! What the stream reader does while no runtime event arrives: pace its
+//! periodic work, probe the owner socket, and retire a runtime nobody views.
+//!
+//! A runtime is retired only when no viewer is left, between turns, after a
+//! completed turn, with no gate pending, no turn `running` in the database,
+//! no background work owed and no prompt being delivered. A viewed runtime is
+//! never retired, however long it rests: providers keep background tasks
+//! alive, and only quitting the app ends them.
+//!
+//! Retiring persists the resume point, closes the provider process (and the
+//! MCP servers it started), and leaves the handle `Pending`: the next prompt
+//! resumes the same conversation in a fresh process. The retirement itself is
+//! atomic against pending prompt deliveries.
+
+use std::time::Duration;
+
+use tokio::time::Instant;
 
 use super::super::helpers::persist_and_close_runtime;
 use super::super::QueryState;
@@ -11,7 +27,145 @@ use crate::domain::ws_session::runtime::helpers::RuntimeCloseContext;
 use axum::extract::ws::Message;
 
 /// Debounce provider completion checks long enough for normal events to arrive.
-const PROVIDER_RECONCILE_IDLE: std::time::Duration = std::time::Duration::from_millis(750);
+const PROVIDER_RECONCILE_IDLE: Duration = Duration::from_millis(750);
+/// Wake-up period while a turn or background work may still need the reader.
+const ACTIVE_TICK: Duration = Duration::from_millis(500);
+/// Wake-up period of a runtime at rest, where only the viewer check remains.
+const IDLE_TICK: Duration = Duration::from_secs(5);
+/// How often the owner socket is probed. A write to a half-open remote socket
+/// eventually fails and closes it, which unregisters that viewer.
+const LIVENESS_PING_INTERVAL: Duration = Duration::from_secs(30);
+
+/// Pacing of the reader's periodic work, owned by its loop.
+pub(super) struct ReaderClock {
+    last_ping: Instant,
+    /// Whether the runtime is at rest. Operational frames the CLI sends
+    /// between turns (command lists, rate-limit notices) do not count as
+    /// activity: only a new turn or background work ends the rest.
+    resting: bool,
+    /// Next tick while at rest. Kept across events so that frames arriving
+    /// more often than [`IDLE_TICK`] cannot postpone the retirement checks.
+    rest_tick: Option<Instant>,
+}
+
+impl ReaderClock {
+    pub(super) fn new() -> Self {
+        Self {
+            last_ping: Instant::now(),
+            resting: false,
+            rest_tick: None,
+        }
+    }
+
+    /// Whether to probe the owner socket on this tick.
+    pub(super) fn liveness_ping_due(&mut self) -> bool {
+        if self.last_ping.elapsed() < LIVENESS_PING_INTERVAL {
+            return false;
+        }
+        self.last_ping = Instant::now();
+        true
+    }
+
+    /// When the reader wakes up if no event arrives first. Called before every
+    /// wait, so it also tracks when the runtime came to rest.
+    pub(super) fn next_tick(&mut self, state: &StreamReaderState) -> Instant {
+        let now = Instant::now();
+        if !(at_rest(state) && state.live_background_agents.is_empty()) {
+            self.resting = false;
+            self.rest_tick = None;
+            return now + ACTIVE_TICK;
+        }
+        if !self.resting {
+            // The first check after a turn stays prompt: a turn that ended
+            // with nobody watching is retired at once.
+            self.resting = true;
+            return *self.rest_tick.insert(now + ACTIVE_TICK);
+        }
+        match self.rest_tick {
+            Some(tick) if tick > now => tick,
+            _ => *self.rest_tick.insert(now + IDLE_TICK),
+        }
+    }
+}
+
+/// Between turns after a completed one, with no work the runtime owes a resume.
+fn at_rest(state: &StreamReaderState) -> bool {
+    state.turn_state.is_between_turns()
+        && state.turn_state.has_completed_turn()
+        && !state.runtime_hold.holds_runtime()
+}
+
+/// The owner connection has gone. The orphaned runtime is closed only once the
+/// turn is genuinely between turns (`between_turns`), at least one turn has
+/// completed (`saw_result`, so a just-started turn isn't killed), no
+/// permission/question gate is pending (a reconnecting device could still
+/// answer it), and the DB does not show a turn `running`. The last guard closes
+/// the race where another device (e.g. the host) has just dispatched a
+/// cross-device follow-up — `mark_agent_running` has set status `running`, but
+/// the provider hasn't emitted the first event yet so `between_turns` is still
+/// its post-result `true`. Pure so it is unit-testable without a live runtime.
+pub(super) fn should_close_orphaned(
+    between_turns: bool,
+    saw_result: bool,
+    has_pending_user_input: bool,
+    turn_running: bool,
+) -> bool {
+    between_turns && saw_result && !has_pending_user_input && !turn_running
+}
+
+impl StreamReaderTask {
+    /// Retire the runtime when nobody views it any more. Returns `true` when
+    /// the runtime was closed and the reader should stop.
+    pub(super) async fn retire_if_unobserved(
+        &self,
+        state: &StreamReaderState,
+        unobserved: bool,
+    ) -> bool {
+        // Cheap pre-check before any DB read: never tear down a viewed
+        // runtime, mid-turn, before the first turn has completed, or while the
+        // runtime owes a resume (closing it would kill that work).
+        if !unobserved || !at_rest(state) {
+            return false;
+        }
+        let retired = self.maybe_teardown_orphaned(state).await;
+        if retired {
+            tracing::debug!(
+                self.db_session_id,
+                "no viewers and turn idle; closed unobserved runtime"
+            );
+        }
+        retired
+    }
+
+    /// Tear down a runtime whose owner connection has gone, but only when the
+    /// turn is safely between turns (see [`should_close_orphaned`]).
+    async fn maybe_teardown_orphaned(&self, state: &StreamReaderState) -> bool {
+        let row = match WsSessionPersistence::get_session_row(&self.write_pool, self.db_session_id)
+            .await
+        {
+            Ok(row) => row,
+            // Closing needs proof the turn is over; keep the runtime and retry
+            // on a later tick.
+            Err(error) => {
+                tracing::warn!(self.db_session_id, %error, "could not read session status; keeping the unobserved runtime");
+                return false;
+            }
+        };
+        let has_pending_user_input = row.as_ref().is_some_and(|row| row.has_pending_user_input());
+        // A `running` status means another device just dispatched a follow-up
+        // into this same turn; don't close it out from under that new turn.
+        let turn_running = row.is_some_and(|row| row.status == "running");
+        if !should_close_orphaned(
+            state.turn_state.is_between_turns(),
+            state.turn_state.has_completed_turn(),
+            has_pending_user_input,
+            turn_running,
+        ) {
+            return false;
+        }
+        retire_unobserved_runtime(self).await
+    }
+}
 
 pub(super) fn should_reconcile_provider(state: &StreamReaderState) -> bool {
     state.last_runtime_activity.elapsed() >= PROVIDER_RECONCILE_IDLE
@@ -40,6 +194,8 @@ pub(super) async fn reconcile_provider_completion(
         .await;
 }
 
+/// Persist the runtime session id (so the conversation resumes intact), close
+/// the subprocess, and announce the session idle.
 pub(super) async fn retire_unobserved_runtime(task: &StreamReaderTask) -> bool {
     // Delivery selection acquires its lease under this same per-session lock.
     // It protects preflight work before a runtime read lock or running status.
@@ -57,6 +213,7 @@ pub(super) async fn retire_unobserved_runtime(task: &StreamReaderTask) -> bool {
             .is_some_and(|expected| {
                 !std::sync::Weak::ptr_eq(&std::sync::Arc::downgrade(query), expected)
             })
+        // A viewer that came back keeps the runtime.
         || !task
             .feature_senders
             .get_senders(task.feature_id)
@@ -118,6 +275,7 @@ pub(super) mod tests {
         AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
         RuntimeSessionHandle,
     };
+    use crate::domain::runtime_stream::RuntimeUsageSnapshot;
     use crate::domain::ws_session::handler::tests::support::{
         insert_running_session, make_active_handle, make_test_app_state,
     };
@@ -128,7 +286,9 @@ pub(super) mod tests {
     };
     use tokio::sync::{mpsc, RwLock};
 
-    struct IdleRuntime(Arc<AtomicBool>);
+    struct IdleRuntime {
+        closed: Arc<AtomicBool>,
+    }
 
     #[async_trait::async_trait]
     impl AgentRuntimeSession for IdleRuntime {
@@ -145,7 +305,7 @@ pub(super) mod tests {
             Ok(())
         }
         async fn close(&mut self) -> Result<(), RuntimeError> {
-            self.0.store(true, Ordering::SeqCst);
+            self.closed.store(true, Ordering::SeqCst);
             Ok(())
         }
         async fn set_model(&self, _: &str) -> Result<(), RuntimeError> {
@@ -169,8 +329,9 @@ pub(super) mod tests {
             .unwrap();
         let cell = super::super::super::state::new_sdk_sessions();
         let closed = Arc::new(AtomicBool::new(false));
-        let query: RuntimeSessionHandle =
-            Arc::new(RwLock::new(Box::new(IdleRuntime(closed.clone()))));
+        let query: RuntimeSessionHandle = Arc::new(RwLock::new(Box::new(IdleRuntime {
+            closed: closed.clone(),
+        })));
         let mut handle = make_active_handle(1, None);
         let QueryState::Active { query: current, .. } = &mut handle.state else {
             unreachable!()
@@ -198,6 +359,21 @@ pub(super) mod tests {
         (task, query, closed)
     }
 
+    async fn is_pending(task: &StreamReaderTask) -> bool {
+        let handles = task.sdk_sessions.lock().await;
+        matches!(
+            handles.get(&task.db_session_id).unwrap().state,
+            QueryState::Pending(_)
+        )
+    }
+
+    /// A viewer that stays registered for the test's duration.
+    async fn add_viewer(task: &StreamReaderTask) -> mpsc::UnboundedReceiver<Message> {
+        let (viewer, inbox) = mpsc::unbounded_channel();
+        task.feature_senders.register(task.feature_id, viewer).await;
+        inbox
+    }
+
     #[tokio::test]
     async fn selected_delivery_keeps_idle_runtime_alive_during_preflight() {
         let (task, _runtime, closed) = idle_task().await;
@@ -216,11 +392,7 @@ pub(super) mod tests {
         drop(delivery);
         assert!(retire_unobserved_runtime(&task).await);
         assert!(closed.load(Ordering::SeqCst));
-        let handles = task.sdk_sessions.lock().await;
-        assert!(matches!(
-            handles.get(&task.db_session_id).unwrap().state,
-            QueryState::Pending(_)
-        ));
+        assert!(is_pending(&task).await);
     }
 
     #[tokio::test]
@@ -233,11 +405,7 @@ pub(super) mod tests {
 
         assert!(!retire_unobserved_runtime(&task).await);
         assert!(!closed.load(Ordering::SeqCst));
-        let handles = task.sdk_sessions.lock().await;
-        assert!(matches!(
-            handles.get(&task.db_session_id).unwrap().state,
-            QueryState::Active { .. }
-        ));
+        assert!(!is_pending(&task).await);
     }
 
     #[tokio::test]
@@ -271,5 +439,108 @@ pub(super) mod tests {
             .await
             .unwrap();
         assert_eq!(status, "running");
+    }
+
+    #[tokio::test]
+    async fn a_viewer_keeps_an_unobserved_retirement_from_closing_the_runtime() {
+        let (task, _runtime, closed) = idle_task().await;
+        let _inbox = add_viewer(&task).await;
+        assert!(!retire_unobserved_runtime(&task).await);
+        assert!(!closed.load(Ordering::SeqCst));
+    }
+
+    fn reader_state() -> StreamReaderState {
+        StreamReaderState::new(RuntimeUsageSnapshot {
+            input_tokens: 0,
+            output_tokens: 0,
+            context_window: None,
+        })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_reader_at_rest_wakes_up_less_often() {
+        let mut clock = ReaderClock::new();
+        let mut state = reader_state();
+        assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
+        state.turn_state.mark_result();
+        // One prompt check right after the turn, then the slow pace.
+        assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
+        tokio::time::advance(ACTIVE_TICK).await;
+        assert_eq!(clock.next_tick(&state) - Instant::now(), IDLE_TICK);
+        state.live_background_agents.insert("agent".into());
+        assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn frequent_frames_at_rest_neither_postpone_the_tick_nor_reset_the_rest() {
+        let mut clock = ReaderClock::new();
+        let mut state = reader_state();
+        state.turn_state.mark_result();
+        clock.next_tick(&state);
+        tokio::time::advance(ACTIVE_TICK).await;
+        let slow_tick = clock.next_tick(&state);
+        // An operational frame wakes the reader before the tick.
+        tokio::time::advance(IDLE_TICK / 2).await;
+        state.last_runtime_activity = Instant::now();
+        assert_eq!(clock.next_tick(&state), slow_tick);
+        // Once the tick has passed, the next one is a full period later.
+        tokio::time::advance(IDLE_TICK).await;
+        assert_eq!(clock.next_tick(&state), Instant::now() + IDLE_TICK);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_new_turn_or_background_work_ends_the_rest() {
+        let mut clock = ReaderClock::new();
+        let mut state = reader_state();
+        state.turn_state.mark_result();
+        clock.next_tick(&state);
+        tokio::time::advance(ACTIVE_TICK).await;
+        assert_eq!(clock.next_tick(&state) - Instant::now(), IDLE_TICK);
+
+        state.live_background_agents.insert("agent".into());
+        assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
+        state.live_background_agents.clear();
+        // Back at rest: one prompt check again, then the slow pace.
+        assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
+
+        state.turn_state.mark_fresh_turn_started();
+        assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
+        assert!(!clock.resting);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_owner_socket_is_probed_once_per_interval() {
+        let mut clock = ReaderClock::new();
+        assert!(!clock.liveness_ping_due());
+        tokio::time::advance(LIVENESS_PING_INTERVAL - Duration::from_millis(1)).await;
+        assert!(!clock.liveness_ping_due());
+        tokio::time::advance(Duration::from_millis(1)).await;
+        assert!(clock.liveness_ping_due());
+        assert!(!clock.liveness_ping_due());
+    }
+
+    #[test]
+    fn closes_only_when_between_turns_after_a_result_with_no_pending_gate() {
+        assert!(should_close_orphaned(true, true, false, false));
+    }
+
+    #[test]
+    fn never_closes_mid_turn() {
+        assert!(!should_close_orphaned(false, true, false, false));
+    }
+
+    #[test]
+    fn never_closes_before_first_turn_completes() {
+        assert!(!should_close_orphaned(true, false, false, false));
+    }
+
+    #[test]
+    fn keeps_runtime_alive_while_a_gate_is_pending() {
+        assert!(!should_close_orphaned(true, true, true, false));
+    }
+
+    #[test]
+    fn never_closes_while_a_cross_device_followup_is_starting() {
+        assert!(!should_close_orphaned(true, true, false, true));
     }
 }

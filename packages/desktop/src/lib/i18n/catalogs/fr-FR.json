@@ -1954,7 +1954,9 @@
           "resume": "Reprendre",
           "resumedAfterRestart": "Reprise après redémarrage",
           "user": "Arrêté à votre demande",
-          "quitBackground": "Tâches de fond arrêtées à la fermeture de Cadencr"
+          "quitBackground": "Tâches de fond arrêtées à la fermeture de Cadencr",
+          "resumedAfterAgentExit": "Agent redémarré après un arrêt inattendu",
+          "resumedAfterProviderError": "Reprise après l'échec de connexion au fournisseur"
         },
         "unreadable": "Une mise à jour en streaming de l'agent était illisible et ne pouvait pas être affichée. La transcription ci-dessus peut être incomplète.",
         "useAgentSessionModelAndProfile": {
@@ -2088,7 +2090,8 @@
         "toolInterruption": {
           "restart": "Interrompu : Cadencr a redémarré avant la fin de l’opération.",
           "quit": "Arrêté : Cadencr a été fermé avant la fin de l’opération.",
-          "user": "Arrêté par l’utilisateur."
+          "user": "Arrêté par l’utilisateur.",
+          "agentExit": "Interrompu : le processus de l'agent s'est arrêté avant la fin."
         },
         "messageActionsMenu": {
           "messageActions": "Actions du message"
@@ -6045,7 +6048,10 @@
         "workUnavailable": "Cadencr n’a pas pu afficher la liste des agents actifs.",
         "working_many": "{{count}} agents travaillent encore.",
         "working_one": "Un agent travaille encore.",
-        "working_other": "{{count}} agents travaillent encore."
+        "working_other": "{{count}} agents travaillent encore.",
+        "resumesTurns": "Les tours en cours reprendront là où ils se sont arrêtés au prochain démarrage de Cadencr. Le travail en arrière-plan s’arrête et le reste jusqu’à ce que vous le repreniez depuis sa conversation.",
+        "resumeAndQuit": "Quitter et reprendre au prochain lancement",
+        "pausingAgents": "Mise en pause des agents jusqu’au prochain lancement…"
       },
       "errors": {
         "bootstrapFailed": "Impossible de démarrer Cadencr : {{detail}}",
@@ -7823,6 +7829,13 @@
         "output": "Produit",
         "topModel": "Modèle supérieur",
         "topProvider": "Fournisseur principal"
+      },
+      "window": {
+        "restoreFailed": "Impossible de restaurer la taille et la position de la fenêtre",
+        "restoreFailedDetail": "La fenêtre s’est ouverte à sa taille par défaut : {{message}}",
+        "saveFailed": "Impossible d’enregistrer la taille et la position de la fenêtre",
+        "saveFailedDetail": "Le prochain lancement l’ouvrira à la dernière position enregistrée : {{message}}",
+        "noticesFailed": "Impossible de vérifier la taille et la position de la fenêtre"
       }
     },
     "telemetry": {

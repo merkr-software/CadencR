@@ -103,3 +103,27 @@ test("tolerates partial OpenAPI documents and operations without an operationId"
   assert.doesNotThrow(() => transformOperationIds(partial));
   assert.deepEqual(partial.paths["/api/partial"].post, { responses: {} });
 });
+
+test("fails when two handlers map to the same operationId", () => {
+  const bareNames = {
+    paths: {
+      "/api/agents/managed-providers/install": { post: operation("install_handler") },
+      "/api/lsp/install": { post: operation("install_handler") },
+    },
+  };
+  const renamedOntoExisting = {
+    paths: {
+      "/api/remote/status": { get: operation("status_handler") },
+      "/api/other/status": { get: operation("remote_status_handler") },
+    },
+  };
+
+  assert.throws(
+    () => transformOperationIds(bareNames),
+    /Duplicate operationId "install" \(POST \/api\/agents\/managed-providers\/install and POST \/api\/lsp\/install\)/,
+  );
+  assert.throws(
+    () => transformOperationIds(renamedOntoExisting),
+    /Duplicate operationId "remote_status"/,
+  );
+});

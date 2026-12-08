@@ -13,7 +13,7 @@ use super::prompt_resume_resolution::refresh_resume_session_id_from_db;
 use super::prompt_status::{
     mark_agent_running, persist_and_publish_prompt, PromptPersistenceOutcome,
 };
-use super::prompt_worktree::prepare_branch_provisioning;
+use super::prompt_worktree::{prepare_branch_provisioning, FirstPromptNaming};
 use super::user_shell_context::claim_pending_user_shell_context;
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeSpawnConfig};
@@ -50,6 +50,7 @@ pub(in crate::domain::ws_session) struct PendingPromptContext {
 pub(in crate::domain::ws_session) async fn handle_pending_prompt(
     mut context: PendingPromptContext,
 ) -> Result<(), String> {
+    super::prompt_pending_prewarm::note_first_prompt(context.db_session_id);
     let persistence = persist_initial_user_message(&context).await?;
     if !persistence.should_dispatch() {
         return Ok(());
@@ -103,8 +104,8 @@ pub(in crate::domain::ws_session) async fn handle_pending_prompt(
     if context.spawn_claim.is_some() {
         crate::domain::ws_session::handler::let_controls_through();
     }
-    let auto_name_handled = match prepare_worktree(&mut context).await {
-        Ok(handled) => handled,
+    let naming = match prepare_worktree(&mut context).await {
+        Ok(naming) => naming,
         Err(error) => {
             delivery_lifecycle::fail_pending_receipt(
                 &context,
@@ -121,7 +122,7 @@ pub(in crate::domain::ws_session) async fn handle_pending_prompt(
             return reported_failure(wait_for_delivery, &failure);
         }
     };
-    if let Err(error) = reresolve_worktree_and_resume(&mut context).await {
+    if let Err(error) = reresolve_worktree_and_resume(&mut context, &naming).await {
         delivery_lifecycle::fail_pending_receipt(
             &context,
             receipt_message_uuid.as_deref(),
@@ -133,7 +134,6 @@ pub(in crate::domain::ws_session) async fn handle_pending_prompt(
         report_branch_setup_error(context, error).await;
         return reported_failure(wait_for_delivery, "worktree verification failed");
     }
-    super::prompt_checkpoint::capture_pre_turn_pending(&context, persistence.message_id()).await;
     attach_permission_bridge(&mut context);
     if let Err(error) = super::prompt_pending_mcp::attach_cadencr_mcp(&mut context) {
         let code = error.code();
@@ -186,16 +186,15 @@ pub(in crate::domain::ws_session) async fn handle_pending_prompt(
             return reported_failure(context.wait_for_delivery, &error);
         }
     };
-    spawn_runtime(
-        context,
-        &*adapter,
-        auto_name_handled,
+    let inputs = spawn::SpawnInputs {
+        naming,
         receipt_message_uuid,
         dispatch_claim,
         conversation_references,
         user_shell_context,
-    )
-    .await
+        checkpoint_message_id: persistence.message_id(),
+    };
+    spawn_runtime(context, &*adapter, inputs).await
 }
 
 fn reported_failure(wait_for_delivery: bool, message: &str) -> Result<(), String> {
@@ -212,15 +211,25 @@ fn reported_failure(wait_for_delivery: bool, message: &str) -> Result<(), String
 /// both from the DB — the source of truth — so a follow-up from any device
 /// always resumes the SAME provider session in the SAME worktree instead of
 /// starting a fresh agent in the project root.
-async fn reresolve_worktree_and_resume(context: &mut PendingPromptContext) -> Result<(), String> {
-    let path =
-        worktree::resolve_feature_cwd(&context.app_state.read_pool, context.feature_id).await?;
-    let cwd = std::path::PathBuf::from(&path);
-    if context.options.cwd != cwd {
-        info!(context.db_session_id, runtime_cwd = %path, "re-resolved runtime cwd from DB before spawn");
-        context.config.canonical_cwd = permissions::canonicalize_worktree(&cwd);
-        context.config.cwd = cwd.clone();
-        context.options.cwd = cwd;
+///
+/// A new worktree this prompt just recorded (`naming` renames its branch) is
+/// already the runtime cwd, checked as this prompt recorded it (made now, or a
+/// prewarmed one found still in place): checking it again would list every
+/// worktree of the project on the first prompt's path.
+async fn reresolve_worktree_and_resume(
+    context: &mut PendingPromptContext,
+    naming: &FirstPromptNaming,
+) -> Result<(), String> {
+    if !matches!(naming, FirstPromptNaming::NameThenRenameBranch(_)) {
+        let path =
+            worktree::resolve_feature_cwd(&context.app_state.read_pool, context.feature_id).await?;
+        let cwd = std::path::PathBuf::from(&path);
+        if context.options.cwd != cwd {
+            info!(context.db_session_id, runtime_cwd = %path, "re-resolved runtime cwd from DB before spawn");
+            context.config.canonical_cwd = permissions::canonicalize_worktree(&cwd);
+            context.config.cwd = cwd.clone();
+            context.options.cwd = cwd;
+        }
     }
     if let Some(sid) = refresh_resume_session_id_from_db(
         &mut context.options,
@@ -291,7 +300,7 @@ async fn resolve_adapter_or_report(
         }
     }
 }
-async fn prepare_worktree(context: &mut PendingPromptContext) -> Result<bool, String> {
+async fn prepare_worktree(context: &mut PendingPromptContext) -> Result<FirstPromptNaming, String> {
     prepare_branch_provisioning(
         &context.app_state,
         &context.app_state.write_pool,

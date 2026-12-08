@@ -21,6 +21,7 @@ pub(crate) mod gate_respond;
 mod generated_message;
 mod link_sessions;
 mod manage_schedule;
+mod merge_session;
 pub mod message_queue;
 mod read_audit;
 mod reply_audit;
@@ -36,7 +37,9 @@ mod settings;
 mod settings_policy;
 pub mod side_question;
 mod spawn_follow;
+mod spawn_permissions;
 mod spawn_persist;
+mod spawn_placement;
 mod spawn_resolve;
 mod spawn_session;
 mod spawn_thinking;
@@ -137,6 +140,10 @@ pub fn control_router() -> Router<AppState> {
         .route(
             "/internal/mcp/project/archive-session",
             post(archive_session::archive_session_handler),
+        )
+        .route(
+            "/internal/mcp/project/merge-session",
+            post(merge_session::merge_session_handler),
         )
         .route(
             "/internal/mcp/project/link-sessions",
