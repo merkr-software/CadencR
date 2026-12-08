@@ -48,8 +48,16 @@ pub struct OpenCodeAcpAdapter {
     live_commands: LiveCommandCatalog,
     mcp_tool_names: McpToolNameResolver,
     resolved_mcp: ResolvedMcpConfig,
+    /// An auto-naming session: one short answer, so no side channel and no
+    /// `opencode debug config` read for MCP statuses it never shows.
+    naming: bool,
 }
 impl OpenCodeAcpAdapter {
+    pub fn for_naming(mut self, naming: bool) -> Self {
+        self.naming = naming;
+        self
+    }
+
     pub fn new(question_sidecar: QuestionSidecar, opencode_http_port: u16, cwd: &Path) -> Self {
         Self {
             question_sidecar,
@@ -61,6 +69,7 @@ impl OpenCodeAcpAdapter {
             live_commands: LiveCommandCatalog::default(),
             mcp_tool_names: McpToolNameResolver::default(),
             resolved_mcp: ResolvedMcpConfig::default(),
+            naming: false,
         }
     }
 }
@@ -124,6 +133,9 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
         cwd: &Path,
         configured: Vec<RuntimeMcpServerStatus>,
     ) -> Vec<RuntimeMcpServerStatus> {
+        if self.naming {
+            return configured;
+        }
         // The browser trust shares this read; a failed one falls back to
         // the config files or `opencode mcp list` for statuses.
         let listed = match self.resolved_mcp.servers(cwd).await {
@@ -253,6 +265,9 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
         browser_trust: CadencrMcpTrust,
         tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
     ) -> Option<JoinHandle<()>> {
+        if self.naming {
+            return None;
+        }
         Some(
             spawn_side_channel_listeners()
                 .client(self.http.clone())
@@ -388,6 +403,35 @@ mod tests {
             std::path::Path::new("/tmp"),
         )
     }
+    #[tokio::test]
+    async fn a_naming_session_skips_the_side_channel_and_the_config_read() {
+        let adapter = adapter().for_naming(true);
+        let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        assert!(adapter
+            .start_side_channel(
+                "ses",
+                std::path::Path::new("/tmp"),
+                None,
+                crate::domain::mcp::trusted::CadencrMcpTrust::default(),
+                tx,
+            )
+            .is_none());
+        // The servers Cadencr configured, as given: no `opencode debug config`
+        // read (which `/nonexistent` would fail) to merge in.
+        let configured = vec![RuntimeMcpServerStatus {
+            name: "cadencr-project".to_string(),
+            status: "pending".to_string(),
+        }];
+        let statuses = adapter
+            .available_mcp_servers(std::path::Path::new("/nonexistent"), configured)
+            .await;
+        let statuses: Vec<_> = statuses
+            .iter()
+            .map(|server| (server.name.as_str(), server.status.as_str()))
+            .collect();
+        assert_eq!(statuses, [("cadencr-project", "pending")]);
+    }
+
     #[test]
     fn adapter_normalizes_lowercase_acp_tool_names() {
         let adapter = adapter();

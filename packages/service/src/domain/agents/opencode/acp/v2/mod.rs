@@ -21,9 +21,7 @@ use self::wire::OpenCodeV2Wire;
 use super::instructions::apply_instruction_config;
 use crate::domain::agents::acp::runtime::{spawn_acp_runtime_session, AcpRuntimeSpawnArgs};
 use crate::domain::agents::acp::{AcpClientInfo, AcpProcessTreePolicy, AcpStderrPolicy};
-use crate::domain::agents::adapter::{
-    AgentRuntimeSession, RuntimeError, RuntimePurpose, RuntimeSpawnConfig,
-};
+use crate::domain::agents::adapter::{AgentRuntimeSession, RuntimeError, RuntimeSpawnConfig};
 
 /// The `opencode acp` command for 2.x; the session directory rides
 /// `session/new` and the process starts in it.
@@ -46,7 +44,8 @@ pub(in crate::domain::agents::opencode) async fn spawn_session(
     content: Value,
     mut config: RuntimeSpawnConfig,
 ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
-    let enable_todos = !matches!(config.purpose, Some(RuntimePurpose::AutoName));
+    let naming = config.is_auto_name();
+    let enable_todos = !naming;
     let instructions_dir = apply_instruction_config(&mut config, enable_todos)?;
     let child_session = crate::domain::agents::process_sessions::for_runtime(&config);
     let mut command = acp_command(&binary, &config.cwd, child_session.as_ref());
@@ -74,7 +73,9 @@ pub(in crate::domain::agents::opencode) async fn spawn_session(
         config,
         initial_content: content,
         context_window,
-        hooks: Arc::new(OpenCodeV2Hooks::new(binary, database, instructions_dir)),
+        hooks: Arc::new(
+            OpenCodeV2Hooks::new(binary, database, instructions_dir).for_naming(naming),
+        ),
         wire_transform: Some(Arc::new(wire)),
     })
     .await
