@@ -256,6 +256,14 @@
         "unknownValidationError": "unbekannter Fehler"
       },
       "season": {
+        "intensity": {
+          "blizzard": "Kanadischer Blizzard",
+          "flurry": "Ein paar Flocken",
+          "label": "Schneefall",
+          "light": "Leichter Schnee",
+          "steady": "Ruhiger Schneefall",
+          "storm": "Schneesturm"
+        },
         "description": "Fallender Schnee bleibt auf Unterhaltungsfeldern, Codeblöcken, Tabs und dem Eingabefeld liegen, unter einer Tannengirlande und einer Lichterkette. Funktioniert mit jedem Thema; schnelles Scrollen oder Verschieben des Fensters schüttelt den Schnee ab. Folgt der Einstellung „Flüssige Animationen“.",
         "label": "Saisonmodus (Schnee zur Weihnachtszeit)",
         "stopped": "Der Saisonschnee wurde angehalten: {{message}}",

@@ -2,7 +2,16 @@ import * as React from "react";
 import { Slider as SliderPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 
-function Slider({ className, ...props }: React.ComponentProps<typeof SliderPrimitive.Root>) {
+interface SliderProps extends React.ComponentProps<typeof SliderPrimitive.Root> {
+  /**
+   * Props for every thumb. The thumb is the element with `role="slider"`, so
+   * an accessible name (`aria-label`) or a spoken value (`aria-valuetext`) has
+   * to reach it rather than the root.
+   */
+  thumbProps?: React.ComponentProps<typeof SliderPrimitive.Thumb>;
+}
+
+function Slider({ className, thumbProps, ...props }: SliderProps) {
   const thumbs = (props.value ?? props.defaultValue ?? [props.min ?? 0]).length;
   return (
     <SliderPrimitive.Root
@@ -23,7 +32,11 @@ function Slider({ className, ...props }: React.ComponentProps<typeof SliderPrimi
         <SliderPrimitive.Thumb
           key={index}
           data-slot="slider-thumb"
-          className="block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm transition-[color,box-shadow] outline-none hover:ring-4 hover:ring-ring/50 focus-visible:ring-4 focus-visible:ring-control-focus-ring disabled:pointer-events-none"
+          {...thumbProps}
+          className={cn(
+            "block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm transition-[color,box-shadow] outline-none hover:ring-4 hover:ring-ring/50 focus-visible:ring-4 focus-visible:ring-control-focus-ring disabled:pointer-events-none",
+            thumbProps?.className,
+          )}
         />
       ))}
     </SliderPrimitive.Root>

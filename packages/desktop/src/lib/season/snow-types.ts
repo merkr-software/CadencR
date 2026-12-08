@@ -56,6 +56,25 @@ export interface SnowMound {
   seed: number;
 }
 
+/**
+ * How hard it snows, as multipliers the simulation reads. The five steps the
+ * sidebar reglette offers are built from this (see `season-intensity.ts`), and
+ * the simulation keeps the shape rather than the step so a drag can retune a
+ * running storm without restarting it.
+ */
+export interface SeasonIntensityProfile {
+  /** Multiplier on the number of flakes the sky holds. */
+  density: number;
+  /** Multiplier on a falling flake's terminal speed. */
+  fallSpeed: number;
+  /** Multiplier on how wide a flake swings as it falls. */
+  sway: number;
+  /** Steady sideways drift (px/s) that turns a snowfall into a blizzard. */
+  wind: number;
+  /** Multiplier on how deep a drift may pile on a box. */
+  moundHeight: number;
+}
+
 export interface SnowSimulationOptions {
   width: number;
   height: number;

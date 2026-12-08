@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vitest";
+import {
+  CALM_INTENSITY,
+  MIN_SEASON_INTENSITY,
+  seasonIntensityProfile,
+  type SeasonIntensity,
+} from "./season-intensity";
 import { FLOOR_ID } from "./snow-mounds";
 import { SnowSimulation } from "./snow-simulation";
 import type { SeasonSurfaceRect, SnowFlake, SnowFlakeKind, SnowMound } from "./snow-types";
@@ -433,5 +439,48 @@ describe("SnowSimulation scroll disturbance", () => {
     moundById(sim, "row")!.heights.fill(2);
     sim.disturbGroup("g", 0.5, 1, 0.3);
     expect(moundTotal(sim, "row")).toBe(0);
+  });
+});
+
+describe("SnowSimulation intensity", () => {
+  it("holds a handful of flakes at the lightest step and a whiteout at the heaviest", () => {
+    const inTheAir = (step: SeasonIntensity) => {
+      const sim = makeSim(5);
+      sim.setIntensity(seasonIntensityProfile(step));
+      stepSeconds(sim, 6);
+      return sim.getFlakes().length;
+    };
+    const calm = inTheAir(3);
+    expect(inTheAir(MIN_SEASON_INTENSITY)).toBeLessThan(calm);
+    expect(inTheAir(5)).toBeGreaterThan(calm * 2);
+  });
+
+  it("drifts the falling snow sideways once the wind picks up", () => {
+    // A constant RNG and no sway leave a flake's own horizontal velocity at
+    // zero, so the wind is the only thing that can move it along x.
+    const sim = new SnowSimulation({ width: 400, height: 5000, random: () => 0.5 });
+    sim.setIntensity({ ...CALM_INTENSITY, fallSpeed: 0, sway: 0, wind: 120 });
+    stepSeconds(sim, 0.5);
+    const flake = sim.getFlakes()[0]!;
+    const from = flake.x;
+    stepSeconds(sim, 0.5);
+    expect(flake.x - from).toBeCloseTo(60, 0);
+  });
+
+  it("lets a drift pile deeper on the same box when the storm grows", () => {
+    const sim = makeSim();
+    sim.setSurfaces([{ id: "box", x: 0, y: 300, width: 400 }]);
+    const calm = moundById(sim, "box")!.maxHeight;
+    sim.setIntensity({ ...CALM_INTENSITY, moundHeight: 3 });
+    expect(moundById(sim, "box")!.maxHeight).toBeGreaterThan(calm);
+  });
+
+  it("retunes the running storm without dropping the snow already in the air", () => {
+    const sim = makeSim(11);
+    stepSeconds(sim, 2);
+    const inTheAir = sim.getFlakes();
+    expect(inTheAir.length).toBeGreaterThan(0);
+    sim.setIntensity(seasonIntensityProfile(5));
+    expect(sim.getFlakes()).toEqual(inTheAir);
   });
 });
