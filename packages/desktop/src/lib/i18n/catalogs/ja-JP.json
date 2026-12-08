@@ -248,6 +248,7 @@
       },
       "season": {
         "intensity": {
+          "description": "雪の降り方の強さ。小雪からカナダの猛吹雪まで。",
           "blizzard": "カナダの猛吹雪",
           "flurry": "小雪",
           "label": "降雪量",

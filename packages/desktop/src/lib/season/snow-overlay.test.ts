@@ -110,13 +110,24 @@ describe("startSnowOverlay surface rescans", () => {
     host.append(scroller);
     const shakeEverywhere = vi.spyOn(SnowSimulation.prototype, "shake");
     const shakeZone = vi.spyOn(SnowSimulation.prototype, "shakeZone");
-    // happy-dom does not lay out, so the offset a real scroller reports is faked
-    // here; the overlay only ever reads it back.
+    // happy-dom does not lay out, so the box and the offset a real scroller
+    // reports are faked here; the overlay only ever reads them back.
     let offset = 0;
     Object.defineProperty(scroller, "scrollTop", {
       configurable: true,
       get: () => offset,
     });
+    scroller.getBoundingClientRect = () =>
+      ({
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 300,
+        top: 0,
+        left: 0,
+        right: 400,
+        bottom: 300,
+      }) as DOMRect;
 
     // The overlay ignores shakes for its first cooldown after starting.
     await vi.advanceTimersByTimeAsync(SHAKE_COOLDOWN_MS + FRAME_MS);
@@ -132,7 +143,7 @@ describe("startSnowOverlay surface rescans", () => {
     expect(shakeEverywhere).not.toHaveBeenCalled();
     expect(shakeZone).toHaveBeenCalledTimes(1);
     expect(shakeZone.mock.calls[0]?.[0]).not.toBeNull();
-    expect(shakeZone.mock.calls[0]?.[0]).toMatchObject({ width: expect.any(Number) });
+    expect(shakeZone.mock.calls[0]?.[0]).toMatchObject({ x: 0, y: 0, width: 400, height: 300 });
     shakeEverywhere.mockRestore();
     shakeZone.mockRestore();
   });

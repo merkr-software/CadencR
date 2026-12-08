@@ -65,9 +65,15 @@ export interface SnowFlake {
   vx: number;
   vy: number;
   radius: number;
+  /**
+   * Terminal fall speed (px/s) as the flake was born. A sky `flake` has the
+   * live intensity multipliers applied on top of it each step, so moving the
+   * reglette retunes it in flight; clumps and powder fall at exactly this.
+   */
   fallSpeed: number;
   swayPhase: number;
   swaySpeed: number;
+  /** Sway amplitude (px) before the intensity multiplier, same rule as `fallSpeed`. */
   swayAmp: number;
   alpha: number;
   /** Chance (0–1) that the flake sticks when it first touches a surface. */

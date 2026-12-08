@@ -7,7 +7,10 @@ const season = vi.hoisted(() => ({
   isLoading: false,
   isSaving: false,
   toggle: vi.fn(),
+  phone: false,
 }));
+
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => season.phone }));
 
 vi.mock("@/lib/season/season-setting", () => ({
   useSeasonMode: () => ({
@@ -30,6 +33,7 @@ beforeEach(() => {
   season.isLoading = false;
   season.isSaving = false;
   season.toggle.mockClear();
+  season.phone = false;
 });
 
 describe("SeasonModeButton", () => {
@@ -51,18 +55,12 @@ describe("SeasonModeButton", () => {
     expect(button.querySelector(".animate-spin")).toBeNull();
   });
 
-  it("renders both appearances with the shared button", () => {
+  it("renders both appearances with a real button", () => {
     const { unmount } = render(<SeasonModeButton />);
-    expect(screen.getByRole("button", { name: /season mode/ })).toHaveAttribute(
-      "data-slot",
-      "button",
-    );
+    expect(screen.getByRole("button", { name: /season mode/ }).tagName).toBe("BUTTON");
     unmount();
     render(<SeasonModeButton appearance="icon" />);
-    expect(screen.getByRole("button", { name: /season mode/ })).toHaveAttribute(
-      "data-slot",
-      "button",
-    );
+    expect(screen.getByRole("button", { name: /season mode/ }).tagName).toBe("BUTTON");
   });
 
   it("slides the snowfall reglette out above the button once the mode is on", async () => {
@@ -71,6 +69,23 @@ describe("SeasonModeButton", () => {
     expect(screen.queryByRole("slider", { name: "Snowfall" })).not.toBeInTheDocument();
     await user.hover(screen.getByRole("button", { name: "Turn off season mode" }));
     expect(await screen.findByRole("slider", { name: "Snowfall" })).toBeInTheDocument();
+  });
+
+  it("opens the reglette for the keyboard, where the slider is reachable", async () => {
+    season.enabled = true;
+    const { user } = render(<SeasonModeButton appearance="icon" />);
+    await user.tab();
+    const slider = await screen.findByRole("slider", { name: "Snowfall" });
+    slider.focus();
+    expect(document.activeElement).toBe(slider);
+  });
+
+  it("keeps the season button alone on the phone layout", async () => {
+    season.enabled = true;
+    season.phone = true;
+    const { user } = render(<SeasonModeButton />);
+    await user.hover(screen.getByRole("button", { name: "Turn off season mode" }));
+    expect(screen.queryByRole("slider", { name: "Snowfall" })).not.toBeInTheDocument();
   });
 
   it("offers no reglette while the mode is off", async () => {

@@ -266,6 +266,7 @@
       },
       "season": {
         "intensity": {
+          "description": "L'intensité de la neige, d'une légère neige au blizzard canadien.",
           "blizzard": "Blizzard canadien",
           "flurry": "Légère neige",
           "label": "Chute de neige",

@@ -257,6 +257,7 @@
       },
       "season": {
         "intensity": {
+          "description": "Wie stark der Schnee fällt, von ein paar Flocken bis zum kanadischen Blizzard.",
           "blizzard": "Kanadischer Blizzard",
           "flurry": "Ein paar Flocken",
           "label": "Schneefall",

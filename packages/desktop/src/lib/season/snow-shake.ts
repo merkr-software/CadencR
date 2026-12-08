@@ -43,6 +43,20 @@ export function zoneHoldsPoint(zone: SeasonZoneRect, x: number, y: number): bool
 }
 
 /**
+ * The part of a zone that a clipping box actually shows. A nested scroller's
+ * own box includes whatever its ancestors cut away, and throwing snow there
+ * would paint flakes over a neighbouring header or pane.
+ */
+export function clipZone(zone: SeasonZoneRect, clip: SeasonZoneRect): SeasonZoneRect | null {
+  const left = Math.max(zone.x, clip.x);
+  const top = Math.max(zone.y, clip.y);
+  const right = Math.min(zone.x + zone.width, clip.x + clip.width);
+  const bottom = Math.min(zone.y + zone.height, clip.y + clip.height);
+  if (right <= left || bottom <= top) return null;
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/**
  * Throw the flakes already in the air, the ones the zone holds: a shake lifts
  * the drifts around them, and flakes passing through must swirl with them or the
  * zone reads as half shaken.
