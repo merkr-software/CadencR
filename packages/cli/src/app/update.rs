@@ -3,14 +3,14 @@
 //! The desktop app updates itself (electron-updater), so for an app
 //! installation the CLI only asks it to check now; its update banner then
 //! downloads the update and offers to restart. A server installation has no
-//! app: the CLI downloads the latest server archive from the release and
-//! replaces the installation itself (`server_archive`). `--check` only
-//! compares the installed version with the latest release, for both.
+//! app: the CLI downloads the latest server archive from GitHub Releases and
+//! replaces the installation itself (`server_archive`). `--check` compares the
+//! installed version against the latest release carrying packages for this
+//! installation (stable `/releases/latest` on macOS, or the newest `vX.Y.Z` /
+//! `vX.Y.Z-linux-alpha` release with matching Linux assets).
 
 use std::path::Path;
 use std::time::Duration;
-
-use serde::Deserialize;
 
 use super::connection::Connection;
 use super::install::Installation;
@@ -18,28 +18,20 @@ use super::resources::bundled_app_version;
 use super::{block_on, launch, usage};
 use crate::{operation_error, Diagnostic};
 
+mod releases;
 mod server_archive;
 
+use releases::{
+    select_linux_desktop_release, select_server_release, server_archive_urls, Release,
+    LATEST_RELEASE_URL, RELEASES_LIST_URL,
+};
 use server_archive::ServerUpdate;
-
-const LATEST_RELEASE_URL: &str =
-    "https://api.github.com/repos/merkr-software/cadencr/releases/latest";
-
-#[derive(Deserialize)]
-struct Release {
-    tag_name: String,
-    assets: Vec<Asset>,
-}
-
-#[derive(Deserialize)]
-struct Asset {
-    name: String,
-    browser_download_url: String,
-}
 
 pub(super) fn run(check: bool, archive: Option<&Path>) -> Result<Option<String>, Diagnostic> {
     if check {
-        return block_on(check_latest(&installed_version(&Installation::detect()?)?))?;
+        let installation = Installation::detect()?;
+        let current = installed_version(&installation)?;
+        return block_on(check_latest(&installation, &current))?;
     }
     if let Some(update) = ServerUpdate::detect()? {
         return run_server(update, archive);
@@ -87,8 +79,23 @@ fn installed_version(installation: &Installation) -> Result<String, Diagnostic> 
     }
 }
 
-async fn check_latest(current: &str) -> Result<Option<String>, Diagnostic> {
-    let (_, latest) = latest_release(&client()?).await?;
+async fn check_latest(
+    installation: &Installation,
+    current: &str,
+) -> Result<Option<String>, Diagnostic> {
+    let client = client()?;
+    let latest = match installation {
+        Installation::Server { .. } => latest_server_release(&client).await?.1,
+        Installation::App { .. } | Installation::AppImage { .. } if cfg!(target_os = "linux") => {
+            match latest_linux_desktop_version(&client).await? {
+                Some(version) => version,
+                None => return Ok(Some(format!("CadencR {current} is up to date."))),
+            }
+        }
+        Installation::App { .. } | Installation::AppImage { .. } => {
+            latest_release(&client).await?.1
+        }
+    };
     Ok(Some(if is_newer(&latest, current)? {
         format!(
             "CadencR {latest} is available (installed: {current}). Run `cadencr update` to install it."
@@ -100,13 +107,13 @@ async fn check_latest(current: &str) -> Result<Option<String>, Diagnostic> {
 
 async fn update_server(update: &ServerUpdate, current: &str) -> Result<Option<String>, Diagnostic> {
     let client = client()?;
-    let (release, latest) = latest_release(&client).await?;
+    let (release, latest) = latest_server_release(&client).await?;
     if !is_newer(&latest, current)? {
         return Ok(Some(format!("CadencR {current} is up to date.")));
     }
-    let name = server_archive::asset_name(&latest)?;
-    let archive = asset_url(&release, &name)?;
-    let checksum = asset_url(&release, &format!("{name}.sha256"))?;
+    let platform = server_archive::host_platform()?;
+    let name = server_archive::asset_name_for(&latest, platform);
+    let (archive, checksum) = server_archive_urls(&release, &latest, platform)?;
     let expected = parse_checksum(&fetch_text(&client, &checksum).await?, &name)?;
     update
         .install_remote(&client, &archive, &expected, &latest)
@@ -131,6 +138,33 @@ async fn latest_release(client: &reqwest::Client) -> Result<(Release, String), D
     Ok((release, latest))
 }
 
+/// The latest non-draft release carrying a server archive for this machine.
+/// Scans recent releases in one call (covering both `vX.Y.Z` and
+/// `vX.Y.Z-linux-alpha` prereleases under GitHub Immutable Releases), falling
+/// back to `/releases/latest` only if page 1 contains no matching archive.
+async fn latest_server_release(client: &reqwest::Client) -> Result<(Release, String), Diagnostic> {
+    let platform = server_archive::host_platform()?;
+    let releases: Vec<Release> = fetch_json(client, RELEASES_LIST_URL).await?;
+    if let Some(found) = select_server_release(releases, platform) {
+        return Ok(found);
+    }
+    let (latest, version) = latest_release(client).await?;
+    if server_archive_urls(&latest, &version, platform).is_ok() {
+        return Ok((latest, version));
+    }
+    Err(operation_error(
+        "CLI_UPDATE_UNAVAILABLE",
+        format!("no published release carries a server archive for {platform}"),
+    ))
+}
+
+async fn latest_linux_desktop_version(
+    client: &reqwest::Client,
+) -> Result<Option<String>, Diagnostic> {
+    let releases: Vec<Release> = fetch_json(client, RELEASES_LIST_URL).await?;
+    Ok(select_linux_desktop_release(releases).map(|(_, version)| version))
+}
+
 fn is_newer(candidate: &str, current: &str) -> Result<bool, Diagnostic> {
     Ok(
         parse_version(candidate)?.cmp_precedence(&parse_version(current)?)
@@ -141,20 +175,6 @@ fn is_newer(candidate: &str, current: &str) -> Result<bool, Diagnostic> {
 fn parse_version(text: &str) -> Result<semver::Version, Diagnostic> {
     semver::Version::parse(text)
         .map_err(|error| operation_error("CLI_UPDATE_FAILED", format!("version {text:?}: {error}")))
-}
-
-fn asset_url(release: &Release, name: &str) -> Result<String, Diagnostic> {
-    release
-        .assets
-        .iter()
-        .find(|asset| asset.name == name)
-        .map(|asset| asset.browser_download_url.clone())
-        .ok_or_else(|| {
-            operation_error(
-                "CLI_UPDATE_UNAVAILABLE",
-                format!("release {} has no {name}", release.tag_name),
-            )
-        })
 }
 
 /// A `sha256sum` line for exactly this asset.
@@ -222,24 +242,5 @@ mod tests {
         );
         assert!(parse_checksum(&text, "other.tar.gz").is_err());
         assert!(parse_checksum("xyz  cadencr.tar.gz\n", "cadencr.tar.gz").is_err());
-    }
-
-    #[test]
-    fn a_missing_asset_is_reported() {
-        let release = Release {
-            tag_name: "v1.0.0".into(),
-            assets: vec![Asset {
-                name: "a".into(),
-                browser_download_url: "https://example.invalid/a".into(),
-            }],
-        };
-        assert_eq!(
-            asset_url(&release, "a").unwrap(),
-            "https://example.invalid/a"
-        );
-        assert_eq!(
-            asset_url(&release, "b").unwrap_err().code,
-            "CLI_UPDATE_UNAVAILABLE"
-        );
     }
 }

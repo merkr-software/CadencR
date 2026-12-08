@@ -65,16 +65,13 @@ impl ServerUpdate {
     }
 }
 
-/// The release asset for this machine.
-pub(super) fn asset_name(version: &str) -> Result<String, Diagnostic> {
-    Ok(format!(
-        "cadencr-server-{version}-{}.tar.gz",
-        host_platform()?
-    ))
+/// The release asset for a specific platform.
+pub(super) fn asset_name_for(version: &str, platform: &str) -> String {
+    format!("cadencr-server-{version}-{platform}.tar.gz")
 }
 
 /// This machine's platform, as server archives and their manifest name it.
-fn host_platform() -> Result<&'static str, Diagnostic> {
+pub(super) fn host_platform() -> Result<&'static str, Diagnostic> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
         ("linux", "x86_64") => Ok("linux-x64"),
         ("linux", "aarch64") => Ok("linux-arm64"),
@@ -332,7 +329,7 @@ mod tests {
 
     #[test]
     fn asset_names_carry_the_version_and_platform() {
-        let name = asset_name("1.2.3").unwrap();
+        let name = asset_name_for("1.2.3", host_platform().unwrap());
         assert!(name.starts_with("cadencr-server-1.2.3-"));
         assert!(name.ends_with(".tar.gz"));
     }
