@@ -1,9 +1,12 @@
-import { Children, useState, type ReactElement } from "react";
+import { Children, useContext, useState, type ReactElement } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { UiComponentArgs } from "@/components/generative-ui/ui-interaction";
+import {
+  UiNestedCardContext,
+  type UiComponentArgs,
+} from "@/components/generative-ui/ui-interaction";
 import { cn } from "@/lib/utils";
 import { suppressAutoScrollPin } from "@/lib/agent-scroll-suppression";
 
@@ -57,8 +60,11 @@ export function UiGrid({ props, children }: UiComponentArgs<"Grid">): ReactEleme
 }
 
 export function UiCard({ props, children }: UiComponentArgs<"Card">): ReactElement {
+  const nested = useContext(UiNestedCardContext);
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-3">
+    <section
+      className={cn("flex min-w-0 flex-col gap-3", nested && "rounded-md border border-border p-3")}
+    >
       {(props.title || props.description) && (
         <header className="flex flex-col gap-0.5">
           {props.title && <h3 className="text-sm font-semibold text-foreground">{props.title}</h3>}
@@ -67,7 +73,11 @@ export function UiCard({ props, children }: UiComponentArgs<"Card">): ReactEleme
           )}
         </header>
       )}
-      {children}
+      {nested ? (
+        children
+      ) : (
+        <UiNestedCardContext.Provider value={true}>{children}</UiNestedCardContext.Provider>
+      )}
     </section>
   );
 }
