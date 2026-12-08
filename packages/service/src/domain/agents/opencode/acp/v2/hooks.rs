@@ -29,6 +29,8 @@ use crate::domain::mcp::trusted::CadencrMcpTrust;
 
 pub(super) struct OpenCodeV2Hooks {
     binary: PathBuf,
+    /// OpenCode's database, read to skip the session move check's API call.
+    database: Option<PathBuf>,
     /// Optional Cadencr instructions file, kept alive for the process lifetime.
     _instructions_dir: Option<TempDir>,
     mcp_tool_names: McpToolNameResolver,
@@ -37,9 +39,14 @@ pub(super) struct OpenCodeV2Hooks {
 }
 
 impl OpenCodeV2Hooks {
-    pub(super) fn new(binary: PathBuf, instructions_dir: Option<TempDir>) -> Self {
+    pub(super) fn new(
+        binary: PathBuf,
+        database: Option<PathBuf>,
+        instructions_dir: Option<TempDir>,
+    ) -> Self {
         Self {
             binary,
+            database,
             _instructions_dir: instructions_dir,
             mcp_tool_names: McpToolNameResolver::default(),
             resolved_mcp: ResolvedMcpConfig::default(),
@@ -109,7 +116,8 @@ impl AcpProviderHooks for OpenCodeV2Hooks {
         cwd: &Path,
     ) -> Result<(), RuntimeError> {
         let api = StandaloneApi::new(self.binary.clone(), Some(cwd.to_path_buf()));
-        super::session_location::follow_session_to(&api, session_id, cwd).await
+        super::session_location::follow_session_to(&api, self.database.as_deref(), session_id, cwd)
+            .await
     }
 
     /// The launch acknowledgement of a background sub-agent is noise; its

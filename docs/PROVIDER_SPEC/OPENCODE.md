@@ -226,10 +226,13 @@ history counts `assistant` and `compaction` rows. A 1.x CLI refuses a database
 the idle poll reads that file as the service's environment resolves it.
 
 **Resume.** 2.x refuses `session/resume` from any folder but the session's
-recorded one. `v2/session_location.rs` moves a session first; OpenCode applies a
-move at once when the recorded folder is gone (a renamed project) and otherwise
-queues it for the session's next turn there, so that case fails with an
-explanation.
+recorded one. `v2/session_location.rs` first reads `session_v2.directory`
+(read-only, from the same database file): a session already in the
+conversation's folder resumes without an `opencode api` call, which would boot
+OpenCode on the database. Otherwise it moves the session through the API;
+OpenCode applies a move at once when the recorded folder is gone (a renamed
+project) and otherwise queues it for the session's next turn there, so that
+case fails with an explanation.
 
 ## Rewind and Fork
 
