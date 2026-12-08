@@ -21,6 +21,7 @@ use crate::domain::ws_session::protocol::{
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
 
 use super::resume_admission::{is_superseded, ResumeAdmission};
+use super::stream_reader_resume::runtime_resume_support;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 
 /// A resume the reader planned, started once the failed turn's end went out.
@@ -130,11 +131,16 @@ impl StreamReaderTask {
         state: &StreamReaderState,
         failure: LiveFailure,
     ) -> Option<LiveResumeLaunch> {
+        // A session id the runtime cannot resume would restart the
+        // conversation blank: the user gets the error instead.
+        let has_resume_id = state.runtime_session_id.is_some()
+            // A runtime already gone says nothing against resuming.
+            && runtime_resume_support(self.runtime_session_handle.as_ref()).await != Some(false);
         let turn = LiveTurn {
             feature_id: self.feature_id,
             session_id: self.db_session_id,
             failure,
-            has_resume_id: state.runtime_session_id.is_some(),
+            has_resume_id,
         };
         let planned = continuations::plan_live_resume(&self.write_pool, &turn).await;
         let last_user_message_id = last_user_message_id(&self.write_pool, self.db_session_id).await;

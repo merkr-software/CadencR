@@ -18,8 +18,9 @@ use crate::domain::agents::acp::client::{AcpClient, AcpSpawnOptions, AcpStderrPo
 use crate::domain::agents::acp::client_dispatch::{EventDispatchHandler, ServerResponders};
 use crate::domain::agents::acp::error::AcpError;
 use crate::domain::agents::acp::event_hub::AcpEventHub;
+use crate::domain::agents::acp::process_exit::{AcpExit, ExitReport, StderrTail};
 use crate::domain::agents::acp::process_tree::ProcessTreeControl;
-use crate::domain::agents::acp::types::{AcpClientInfo, AcpEvent};
+use crate::domain::agents::acp::types::AcpClientInfo;
 use crate::domain::agents::acp::wire_transform::interpose;
 use crate::domain::ports::provider_processes::{ProviderProcess, ProviderProcessScope};
 
@@ -45,6 +46,9 @@ pub(super) struct Inner {
     pub(super) closed: Arc<watch::Sender<bool>>,
     pub(super) client_info: AcpClientInfo,
     pub(super) pid: Option<u32>,
+    /// The process's own exit, recorded before `ProcessExited` is sent.
+    pub(super) exited: Arc<watch::Sender<Option<AcpExit>>>,
+    pub(super) stderr_tail: Arc<watch::Sender<StderrTail>>,
     /// Set once the caller stops the agent on purpose: the transport breaking
     /// from then on is the expected end of the connection, not a failure.
     pub(super) stopping: Arc<AtomicBool>,
@@ -203,7 +207,8 @@ where
     let events = AcpEventHub::new();
     let closed = Arc::new(watch::Sender::new(false));
     let server_responders = Arc::new(StdMutex::new(HashMap::new()));
-    let exit_sent = Arc::new(AtomicBool::new(false));
+    let exited = Arc::new(watch::Sender::new(None));
+    let stderr_tail = Arc::new(watch::Sender::new(StderrTail::default()));
     let stopping = Arc::new(AtomicBool::new(false));
     let max_line_bytes = options.max_line_bytes.unwrap_or(DEFAULT_MAX_LINE_BYTES);
     let (shutdown_tx, shutdown_rx) = oneshot::channel();
@@ -217,8 +222,10 @@ where
             process,
             kill_rx,
             events.clone(),
-            Arc::clone(&exit_sent),
-            Arc::clone(&server_responders),
+            ExitReport {
+                exited: Arc::clone(&exited),
+                server_responders: Arc::clone(&server_responders),
+            },
             Arc::clone(&closed),
         ))
     } else {
@@ -237,7 +244,8 @@ where
     let stderr_task = spawn_stderr_reader(
         stderr,
         max_line_bytes,
-        options.stderr_policy.exposes_contents(),
+        options.stderr_policy,
+        Arc::clone(&stderr_tail),
     );
 
     let inner = Arc::new(Inner {
@@ -247,6 +255,8 @@ where
         closed,
         client_info: options.client_info,
         pid,
+        exited,
+        stderr_tail,
         stopping,
         prompt_sent: AtomicBool::new(false),
         shutdown_tx: StdMutex::new(Some(shutdown_tx)),
@@ -311,8 +321,7 @@ fn spawn_reaper(
     process: SpawnedProcess,
     mut kill_rx: oneshot::Receiver<()>,
     events: AcpEventHub,
-    exit_sent: Arc<AtomicBool>,
-    server_responders: ServerResponders,
+    report: ExitReport,
     closed: Arc<watch::Sender<bool>>,
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
@@ -332,19 +341,17 @@ fn spawn_reaper(
                 .await,
         };
         drop(port_exclusion);
-        match status {
-            Ok(status) => send_process_exited(
-                &events,
-                &exit_sent,
-                &server_responders,
-                status.code(),
-                exit_signal(&status),
-            ),
+        let exit = match status {
+            Ok(status) => AcpExit::from_status(&status),
             Err(error) => {
                 tracing::warn!(%error, "failed to finish ACP process cleanup");
-                send_process_exited(&events, &exit_sent, &server_responders, None, None);
+                AcpExit {
+                    code: None,
+                    signal: None,
+                }
             }
-        }
+        };
+        report.send(&events, exit);
         close_after_pipe_drain(closed);
     })
 }
@@ -368,43 +375,10 @@ fn close_after_pipe_drain(closed: Arc<watch::Sender<bool>>) {
     });
 }
 
-fn send_process_exited(
-    events: &AcpEventHub,
-    exit_sent: &AtomicBool,
-    server_responders: &ServerResponders,
-    status: Option<i32>,
-    signal: Option<i32>,
-) {
-    if exit_sent.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    if let Ok(mut responders) = server_responders.lock() {
-        responders.clear();
-    }
-    if !events.send(AcpEvent::ProcessExited { status, signal }) {
-        tracing::debug!(
-            ?status,
-            ?signal,
-            "ACP process exited with no event subscriber"
-        );
-    }
-}
-
 fn send_once(slot: &StdMutex<Option<oneshot::Sender<()>>>) {
     if let Ok(mut slot) = slot.lock() {
         if let Some(tx) = slot.take() {
             tx.send_ignore_closed(());
         }
     }
-}
-
-#[cfg(unix)]
-fn exit_signal(status: &std::process::ExitStatus) -> Option<i32> {
-    use std::os::unix::process::ExitStatusExt;
-    status.signal()
-}
-
-#[cfg(not(unix))]
-fn exit_signal(_status: &std::process::ExitStatus) -> Option<i32> {
-    None
 }

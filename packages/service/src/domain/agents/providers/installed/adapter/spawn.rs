@@ -86,6 +86,17 @@ impl GenericAcpAdapter {
             OsString::from("acp-v1"),
         ];
         let child_session = crate::domain::agents::process_sessions::for_runtime(&config);
+        // A third-party agent's stderr is logged bounded, its profile's values
+        // masked: the crash cause it gives is otherwise lost.
+        let stderr_policy = AcpStderrPolicy::Redacted {
+            provider: self.installation.provider_id().to_string(),
+            secrets: crate::shared::cli_stderr::secret_values(
+                config
+                    .env
+                    .iter()
+                    .flat_map(|env| env.values().map(String::as_str)),
+            ),
+        };
         let PreparedProviderCommand {
             command,
             process_tree_policy,
@@ -107,7 +118,7 @@ impl GenericAcpAdapter {
             child_session,
             spawn_guard: None,
             client_info: AcpClientInfo::default(),
-            stderr_policy: AcpStderrPolicy::Discard,
+            stderr_policy,
             process_tree_policy,
             config,
             initial_content: content,

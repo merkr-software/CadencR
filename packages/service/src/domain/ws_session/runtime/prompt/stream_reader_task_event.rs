@@ -1,6 +1,6 @@
 use super::super::helpers::runtime_session_id_message;
 use super::mcp_servers::mcp_servers_message_if_init;
-use super::stream_reader_resume::runtime_allows_resume_persistence;
+use super::stream_reader_resume::runtime_resume_support;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_task_event_phases::EventObservation;
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeEvent};
@@ -90,8 +90,10 @@ impl StreamReaderTask {
         else {
             return;
         };
-        let durable = if runtime_allows_resume_persistence(self.runtime_session_handle.as_ref())
-            .await
+        // Negotiated capability belongs to the exact live runtime: when it
+        // is gone, persisting its id would be a fail-open guess.
+        let durable = if runtime_resume_support(self.runtime_session_handle.as_ref()).await
+            == Some(true)
         {
             adapter.and_then(|adapter| adapter.persistable_resume_session_id(Some(&runtime_sid)))
         } else {

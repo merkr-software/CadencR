@@ -8,18 +8,15 @@ use super::super::{QueryState, SdkHandle, SdkSessions};
 use super::mcp_servers::mcp_servers_message_from_servers;
 use super::stream_reader_task::StreamReaderTask;
 
-pub(super) async fn runtime_allows_resume_persistence(
+/// Whether the live `runtime` lets its session id resume the conversation in
+/// a new process (an ACP agent without durable resume does not); `None` when
+/// the runtime is already gone and can no longer say.
+pub(super) async fn runtime_resume_support(
     runtime: Option<&RuntimeSessionWeakHandle>,
-) -> bool {
-    let Some(runtime) = runtime.and_then(std::sync::Weak::upgrade) else {
-        // Negotiated capability belongs to the exact live runtime. If that
-        // runtime is already gone, persisting its ID would be a fail-open guess
-        // and could make the next process attempt an unusable resume.
-        return false;
-    };
+) -> Option<bool> {
+    let runtime = runtime.and_then(std::sync::Weak::upgrade)?;
     let session = runtime.read().await;
-
-    session.allows_resume_persistence()
+    Some(session.allows_resume_persistence())
 }
 
 impl StreamReaderTask {
@@ -142,6 +139,6 @@ pub(super) fn pending_options(
 mod tests {
     #[tokio::test]
     async fn missing_live_runtime_fails_closed() {
-        assert!(!super::runtime_allows_resume_persistence(None).await);
+        assert_eq!(super::runtime_resume_support(None).await, None);
     }
 }

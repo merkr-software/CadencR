@@ -332,6 +332,9 @@ fn exited_without_reaping(pid: libc::id_t) -> io::Result<Option<ExitStatus>> {
             libc::CLD_EXITED => status << 8,
             libc::CLD_KILLED => status,
             libc::CLD_DUMPED => status | 0x80,
+            // macOS reports a stopped or resumed child even without
+            // WSTOPPED/WCONTINUED. A suspended child is alive: keep waiting.
+            libc::CLD_STOPPED | libc::CLD_CONTINUED | libc::CLD_TRAPPED => return Ok(None),
             _ => {
                 return Err(io::Error::other(
                     "waitid returned an unexpected child exit state",
@@ -339,5 +342,50 @@ fn exited_without_reaping(pid: libc::id_t) -> io::Result<Option<ExitStatus>> {
             }
         };
         return Ok(Some(ExitStatus::from_raw(raw)));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::process::ExitStatusExt;
+    use std::time::Duration;
+
+    use super::exited_without_reaping;
+
+    fn signal(pid: libc::id_t, signal: libc::c_int) {
+        let pid = libc::pid_t::try_from(pid).expect("pid fits");
+        // SAFETY: the pid is this test's own live child.
+        assert_eq!(unsafe { libc::kill(pid, signal) }, 0);
+    }
+
+    async fn exit_of(pid: libc::id_t) -> std::process::ExitStatus {
+        for _ in 0..200 {
+            if let Some(status) = exited_without_reaping(pid).expect("waitid") {
+                return status;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("child {pid} never exited");
+    }
+
+    #[tokio::test]
+    async fn a_suspended_child_is_still_running() {
+        let mut child = tokio::process::Command::new("sleep")
+            .arg("30")
+            .kill_on_drop(true)
+            .spawn()
+            .expect("spawn sleep");
+        let pid = child.id().expect("pid");
+        signal(pid, libc::SIGSTOP);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(exited_without_reaping(pid).expect("waitid").is_none());
+
+        signal(pid, libc::SIGCONT);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(exited_without_reaping(pid).expect("waitid").is_none());
+
+        signal(pid, libc::SIGKILL);
+        assert_eq!(exit_of(pid).await.signal(), Some(libc::SIGKILL));
+        child.wait().await.expect("reap");
     }
 }

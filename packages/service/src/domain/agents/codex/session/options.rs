@@ -17,4 +17,6 @@ pub(in crate::domain::agents::codex) struct CodexSessionOptions {
     pub(in crate::domain::agents::codex) context_window: Option<u64>,
     /// Which attached Cadencr servers have unambiguous identities.
     pub(in crate::domain::agents::codex) mcp_trust: CadencrMcpTrust,
+    /// Values masked in the app-server's stderr when its death is reported.
+    pub(in crate::domain::agents::codex) stderr_secrets: Vec<String>,
 }
