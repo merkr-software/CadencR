@@ -103,9 +103,15 @@ export async function connectPage(target) {
 
 /** Installs the DOM probe now and in every later document of this page. */
 export async function installProbe(page) {
+  // Without the Runtime domain enabled, a binding added while the page is
+  // still loading can miss its document: the probe then reports nothing and
+  // every wait times out, while the app is on screen and typable.
+  await page.send("Runtime.enable");
   await page.send("Runtime.addBinding", { name: "__cbench" });
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PROBE_SOURCE });
   await page.evaluate(PROBE_SOURCE);
+  const binding = await page.evaluate("typeof window.__cbench");
+  if (binding !== "function") throw new Error(`the __cbench binding is missing (${binding})`);
 }
 
 /** Offset to add to page times to get harness times, from the round trip with the least delay. */
