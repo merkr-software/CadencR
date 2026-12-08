@@ -6,7 +6,7 @@ import {
   type SeasonIntensity,
 } from "./season-intensity";
 import { FLOOR_ID } from "./snow-mounds";
-import { SnowSimulation } from "./snow-simulation";
+import { MAX_SNOW_FLAKES, SnowSimulation } from "./snow-simulation";
 import type { SeasonSurfaceRect, SnowFlake, SnowFlakeKind, SnowMound } from "./snow-types";
 
 function seededRandom(seed: number): () => number {
@@ -452,7 +452,17 @@ describe("SnowSimulation intensity", () => {
     };
     const calm = inTheAir(3);
     expect(inTheAir(MIN_SEASON_INTENSITY)).toBeLessThan(calm);
-    expect(inTheAir(5)).toBeGreaterThan(calm * 2);
+    expect(inTheAir(5)).toBeGreaterThan(calm * 5);
+  });
+
+  it("fills a full window with a whiteout at the top step", () => {
+    const sim = new SnowSimulation({ width: 1200, height: 1400, random: seededRandom(7) });
+    sim.setIntensity(seasonIntensityProfile(5));
+    stepSeconds(sim, 15);
+    // Ten times the calm sky, which is what makes the last step read as weather
+    // rather than a slider nudge.
+    expect(sim.getFlakes().length).toBeGreaterThan(600);
+    expect(sim.getFlakes().length).toBeLessThanOrEqual(MAX_SNOW_FLAKES);
   });
 
   it("drifts the falling snow sideways once the wind picks up", () => {
