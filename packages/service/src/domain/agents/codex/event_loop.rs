@@ -90,8 +90,8 @@ impl EventLoop {
                 () = tokio::time::sleep_until(refresh.unwrap_or_else(tokio::time::Instant::now)),
                     if refresh.is_some() =>
                 {
-                    let signal = self.refresh_background_terminals(&mut state).await;
-                    if !self.send_signal(signal).await {
+                    let events = self.refresh_background_terminals(&mut state).await;
+                    if !self.send_all(events).await {
                         return;
                     }
                     continue;
@@ -236,7 +236,7 @@ impl EventLoop {
             &mut state.lifecycle,
         );
         let mut events = recovery.await;
-        state.terminals.observe_completion(&method, &params);
+        state.terminals.observe(&method, &params);
         let completed_turn_thread = (method == "turn/completed")
             .then(|| params["threadId"].as_str().map(ToOwned::to_owned))
             .flatten();
@@ -260,6 +260,16 @@ impl EventLoop {
                 .await
                 .clone_from(&state.lifecycle.children);
         }
+        // Before the turn's `Result`: the reader may retire an unviewed
+        // runtime as soon as it sees it, before any listing is answered.
+        if let Some(thread) = completed_turn_thread.as_deref() {
+            let hold = state
+                .terminals
+                .hold_provisionally(thread, tokio::time::Instant::now());
+            if !self.send_all(hold).await {
+                return false;
+            }
+        }
         for event in events {
             if async_question_id(&event).is_some()
                 && !self.async_questions.lock().await.enqueue(&event)
@@ -270,17 +280,19 @@ impl EventLoop {
                 return false;
             }
         }
-        let signal = self
+        let terminals = self
             .observe_background_terminals(completed_turn_thread.as_deref(), state)
             .await;
-        self.send_signal(signal).await
+        self.send_all(terminals).await
     }
 
-    async fn send_signal(&self, signal: Option<RuntimeEvent>) -> bool {
-        match signal {
-            Some(event) => self.tx.send(Ok(event)).await.is_ok(),
-            None => true,
+    async fn send_all(&self, events: impl IntoIterator<Item = RuntimeEvent>) -> bool {
+        for event in events {
+            if self.tx.send(Ok(event)).await.is_err() {
+                return false;
+            }
         }
+        true
     }
 }
 

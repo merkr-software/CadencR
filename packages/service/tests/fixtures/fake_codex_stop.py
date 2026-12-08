@@ -74,7 +74,7 @@ def handle(method, params):
         return {"data": [{"id": "qa-model", "model": "qa-model", "displayName": "QA model",
                           "isDefault": True, "supportedReasoningEfforts": [],
                           "defaultReasoningEffort": "low"}], "nextCursor": None}
-    if method in ("skills/list", "mcpServerStatus/list"):
+    if method in ("skills/list", "mcpServerStatus/list", "thread/backgroundTerminals/list"):
         return {"data": [], "nextCursor": None}
     if method == "thread/start":
         return {"thread": {"id": root, "turns": []}}
