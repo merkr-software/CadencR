@@ -258,7 +258,8 @@ def main():
     if args == ["mcp", "list"]:
         while os.path.exists("hold-inventory"):
             time.sleep(0.02)
-        if os.path.exists("native-workspace"):
+        config = os.path.join(".cursor", "mcp.json")
+        if os.path.exists(config) and "cadencr-workspace" in open(config).read():
             print("cadencr-workspace: not loaded (needs approval)")
         else:
             print("No MCP servers configured (expected in .cursor/mcp.json or ~/.cursor/mcp.json)")

@@ -190,7 +190,7 @@ impl Proxy {
             }
         }
         let id = params["sessionId"].as_str()?;
-        let mut inventory = {
+        let (mut inventory, revision) = {
             let state = self.state();
             if state.generation != generation
                 || state.access != crate::access::AccessMode::AutoReview
@@ -207,7 +207,10 @@ impl Proxy {
             if matching.next() != Some(server) || matching.next().is_some() {
                 return None;
             }
-            session.native_mcp_servers.clone()?
+            (
+                session.native_mcp_servers.clone()?,
+                session.restore_revision,
+            )
         };
         let collision = inventory
             .wait_for(Option::is_some)
@@ -217,10 +220,14 @@ impl Proxy {
             .iter()
             .any(|other| aliases_server(other, server));
         let state = self.state();
-        let current = state.sessions.get(id)?.native_mcp_servers.as_ref()?;
+        let session = state.sessions.get(id)?;
+        let current = session.native_mcp_servers.as_ref()?;
+        // A restore may reuse the cached listing's channel while changing
+        // the attached servers `matching` checked: compare the revision too.
         (!collision
             && state.generation == generation
             && state.access == crate::access::AccessMode::AutoReview
+            && session.restore_revision == revision
             && inventory.same_channel(current))
         .then_some(name)
     }

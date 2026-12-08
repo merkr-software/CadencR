@@ -417,18 +417,31 @@ async fn workspace_approval_identifies_only_the_attached_server_in_auto_review()
     host.request("initialize", json!({ "protocolVersion": 1 }))
         .await;
     let tool = "mcp__cadencr-workspace__workspace_list_projects";
-    for (mode, native_collision, expected) in [
+    std::fs::create_dir(dir.path().join(".cursor")).unwrap();
+    for (round, (mode, native_collision, expected)) in [
         ("default", false, None),
         ("auto_review", false, Some(tool)),
         ("auto_review", true, None),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let hold = dir.path().join("hold-inventory");
         if expected.is_some() {
             std::fs::write(&hold, "").unwrap();
         }
-        if native_collision {
-            std::fs::write(dir.path().join("native-workspace"), "").unwrap();
-        }
+        // A config of a new size each round: every session lists again
+        // instead of reusing the previous round's inventory.
+        let native = if native_collision {
+            r#""cadencr-workspace":{}"#
+        } else {
+            ""
+        };
+        let config = format!(
+            r#"{{"mcpServers":{{{native}}},"round":"{}"}}"#,
+            "x".repeat(round)
+        );
+        std::fs::write(dir.path().join(".cursor/mcp.json"), config).unwrap();
         let created = host
             .request(
                 "session/new",
@@ -475,6 +488,45 @@ async fn workspace_approval_identifies_only_the_attached_server_in_auto_review()
             assert_eq!(result["result"]["stopReason"], "end_turn");
         }
     }
+}
+
+#[tokio::test]
+async fn sessions_in_one_folder_share_a_native_mcp_listing_until_its_config_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("agent.jsonl");
+    let mut host = Host::spawn(&log);
+    host.request("initialize", json!({ "protocolVersion": 1 }))
+        .await;
+    // Waits for `expected` listings (a slow Python start is not a miss),
+    // then a moment more so an extra one would show.
+    let listings = |log: PathBuf, expected: usize| async move {
+        let count = || {
+            agent_log(&log)
+                .iter()
+                .filter(|entry| {
+                    entry["event"] == "spawn" && entry["argv"] == json!(["mcp", "list"])
+                })
+                .count()
+        };
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while count() < expected && std::time::Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        count()
+    };
+    let new_session = json!({"cwd":dir.path(), "mcpServers":[{"name":"cadencr-workspace"}]});
+    for _ in 0..2 {
+        let created = host.request("session/new", new_session.clone()).await;
+        assert!(created.get("error").is_none(), "{created}");
+    }
+    assert_eq!(listings(log.clone(), 1).await, 1);
+
+    std::fs::create_dir(dir.path().join(".cursor")).unwrap();
+    std::fs::write(dir.path().join(".cursor/mcp.json"), r#"{"mcpServers":{}}"#).unwrap();
+    let created = host.request("session/new", new_session).await;
+    assert!(created.get("error").is_none(), "{created}");
+    assert_eq!(listings(log, 2).await, 2);
 }
 
 #[tokio::test]

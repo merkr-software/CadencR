@@ -153,7 +153,11 @@ Auto Review keeps the built-in's preflight: Cursor's ACP bootstrap ignores
 `--auto-review`, so a permission request whose only reasons are plain
 `Not in allowlist: <command>` shell misses is answered `allow_once` by the
 connector. On session creation and restore, the connector checks Cursor’s
-native MCP server inventory. After Cursor confirms setup, Cadencr can approve
+native MCP server inventory (`agent mcp list`). The connector process reuses a
+folder's listing for a minute unless the project or user `.cursor/mcp.json`
+changes, so the reload after a Full Access restart, or another session on the
+same connector, does not list again. After Cursor confirms setup, Cadencr can
+approve
 an ordinary request for an unambiguously identified tool once in Auto Review. Cursor's native policy applies to
 `browser_evaluate`, `browser_open_external_url`, `project_respond_gate`,
 third-party tools and explicit safety-policy requests.

@@ -76,7 +76,12 @@ behavior lives in the connector:
   blocklist, delete protection, hook, or team policy) stays interactive. The connector checks Cursor’s native MCP inventory when
   opening or restoring a session. After Cursor confirms setup, Cadencr can
   approve an eligible tool once. An unavailable inventory or a conflicting
-  server name leaves the request with Cursor’s normal permission flow.
+  server name leaves the request with Cursor’s normal permission flow. Within
+  one connector process, one `agent mcp list` per folder is reused for a
+  minute while neither the project's nor the user's `.cursor/mcp.json`
+  changes (a Full Access restart reloads the session without listing again);
+  a failed listing is not reused. Cadencr starts one connector per session, so
+  each new session still lists once.
 - **`cursor/*` extensions mapped to standard ACP:**
 
   | Cursor method           | What Cadencr receives                                                                                                                                      |
