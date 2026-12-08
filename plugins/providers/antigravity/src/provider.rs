@@ -44,11 +44,16 @@ impl CadencrProvider for AntigravityProvider {
         env!("CARGO_PKG_VERSION")
     }
 
+    /// `prewarm`: `agy` saves a conversation as soon as `session/new`
+    /// answers, but the relay removes one closed before any prompt
+    /// (`relay::unprompted`), so an unused prewarmed session leaves nothing
+    /// in the saved conversations.
     fn host_integration(&self) -> Result<Option<HostIntegration>, ProviderError> {
         Ok(Some(
             HostIntegration::builder()
                 .compact_command("compact")
                 .exclude_launcher_ports(true)
+                .prewarm(true)
                 .worktree_config_paths(
                     [
                         "AGENTS.md",

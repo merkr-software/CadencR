@@ -27,13 +27,31 @@ pub(crate) fn native_brain(args: &[OsString]) -> Option<PathBuf> {
     if !home.is_absolute() {
         return None;
     }
+    let (gemini, app) = native_data_directories(args)?;
+    Some(home.join(gemini).join(app).join("brain"))
+}
+
+/// The `agy` flags naming the data directory `agy acp <args>` uses, for a
+/// subcommand to act on the same conversations. Only the underscore spelling
+/// is accepted before a subcommand (checked with agy 1.5.26).
+pub(crate) fn native_data_flags(args: &[OsString]) -> Option<[OsString; 2]> {
+    let (gemini, app) = native_data_directories(args)?;
+    let flag = |name: &str, value: &Path| {
+        let mut flag = OsString::from(name);
+        flag.push(value);
+        flag
+    };
+    Some([flag("--gemini_dir=", gemini), flag("--app_data_dir=", app)])
+}
+
+fn native_data_directories(args: &[OsString]) -> Option<(&Path, &Path)> {
     let gemini = relative_directory(args, &["--gemini-dir", "--gemini_dir"], ".gemini")?;
     let app = relative_directory(
         args,
         &["--app-data-dir", "--app_data_dir"],
         "antigravity-cli",
     )?;
-    Some(home.join(gemini).join(app).join("brain"))
+    Some((gemini, app))
 }
 
 fn relative_directory<'a>(
@@ -63,7 +81,7 @@ fn relative_directory<'a>(
     .then_some(path)
 }
 
-pub(in crate::events) fn uuid_segment(value: &str) -> bool {
+pub(crate) fn uuid_segment(value: &str) -> bool {
     value.len() == 36
         && value.bytes().enumerate().all(|(index, byte)| {
             if matches!(index, 8 | 13 | 18 | 23) {
@@ -303,6 +321,31 @@ mod tests {
         assert_eq!(relative_directory(&args, &flags, "default"), None);
         assert!(uuid_segment("74ccee4e-faa9-4276-b857-b31ad2e5de70"));
         assert!(!uuid_segment("../cee4e-faa9-4276-b857-b31ad2e5de70"));
+    }
+
+    #[test]
+    fn native_data_flags_name_the_acp_data_directory_for_a_subcommand() {
+        assert_eq!(
+            native_data_flags(&[]),
+            Some([
+                OsString::from("--gemini_dir=.gemini"),
+                OsString::from("--app_data_dir=antigravity-cli")
+            ])
+        );
+        let args = [
+            OsString::from("--app-data-dir"),
+            OsString::from("qa-data"),
+            OsString::from("--gemini_dir=.gemini-qa"),
+        ];
+        assert_eq!(
+            native_data_flags(&args),
+            Some([
+                OsString::from("--gemini_dir=.gemini-qa"),
+                OsString::from("--app_data_dir=qa-data")
+            ])
+        );
+        let args = [OsString::from("--app_data_dir=/elsewhere")];
+        assert_eq!(native_data_flags(&args), None);
     }
 
     #[cfg(unix)]

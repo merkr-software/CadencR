@@ -2,6 +2,7 @@
 
 mod journal;
 mod pending_requests;
+mod unprompted;
 
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -25,6 +26,7 @@ use crate::config::ConfigMapper;
 use crate::events::{native_brain, EventMapper};
 use journal::{JournalPoller, JournalTracker, JOURNAL_POLL_INTERVAL};
 use pending_requests::PendingRequests;
+use unprompted::{ConversationCleaner, UnpromptedSessions};
 
 const STOP_GRACE: Duration = Duration::from_secs(1);
 
@@ -32,6 +34,7 @@ struct FrameMapper {
     config: ConfigMapper,
     events: EventMapper,
     pending: PendingRequests,
+    unprompted: UnpromptedSessions,
 }
 
 impl FrameMapper {
@@ -40,6 +43,7 @@ impl FrameMapper {
             config: ConfigMapper::default(),
             events: EventMapper::new(brain),
             pending: PendingRequests::default(),
+            unprompted: UnpromptedSessions::default(),
         }
     }
 }
@@ -73,16 +77,18 @@ pub async fn run(binary: &Path, args: &[OsString]) -> Result<ExitCode, ProviderE
     }
     let state = RefCell::new(mapper);
     let host_changed = Notify::new();
+    let cleaner = ConversationCleaner::new(binary, args);
     let mut host_output = tokio::io::stdout();
     let (agent_ended, result) = tokio::select! {
         result = relay_lines(tokio::io::stdin(), child_input, "Cadencr", |message| {
             let mut state = state.borrow_mut();
             state.pending.observe_host(message);
+            state.unprompted.observe_host(message);
             state.config.map_host(message);
             state.events.map_host(message);
             host_changed.notify_one();
         }) => (false, result),
-        result = relay_agent(child_output, &mut host_output, &state, &host_changed, JournalTracker::new(brain)) => (true, result),
+        result = relay_agent(child_output, &mut host_output, &state, &host_changed, JournalTracker::new(brain), &cleaner) => (true, result),
         result = stop_signal() => (false, result),
     };
     let status = stop_child(&mut child).await;
@@ -137,6 +143,7 @@ async fn relay_agent(
     state: &RefCell<FrameMapper>,
     host_changed: &Notify,
     tracker: JournalTracker,
+    cleaner: &ConversationCleaner,
 ) -> io::Result<()> {
     let mut lines = BufReader::new(reader).lines();
     let mut poll = tokio::time::interval(JOURNAL_POLL_INTERVAL);
@@ -162,17 +169,7 @@ async fn relay_agent(
             event = next_agent_input(&mut lines, timer, release) => match event? {
                 AgentInput::Line(None) => return Ok(()),
                 AgentInput::Line(Some(line)) => {
-                    if line.trim().is_empty() {
-                        continue;
-                    }
-                    let mut message = parse_message(&line, "Antigravity")?;
-                    {
-                        let mut state = state.borrow_mut();
-                        state.pending.observe_agent(&message);
-                        state.config.map_agent(&mut message);
-                        state.events.map_agent(&mut message);
-                    }
-                    write_message(&mut writer, &message).await?;
+                    forward_agent_line(&line, &mut writer, state, cleaner).await?;
                 }
                 AgentInput::DetachedDeadline => {
                     let frame = {
@@ -217,6 +214,30 @@ async fn relay_agent(
             }
         }
     }
+}
+
+async fn forward_agent_line(
+    line: &str,
+    writer: &mut (impl AsyncWrite + Unpin),
+    state: &RefCell<FrameMapper>,
+    cleaner: &ConversationCleaner,
+) -> io::Result<()> {
+    if line.trim().is_empty() {
+        return Ok(());
+    }
+    let mut message = parse_message(line, "Antigravity")?;
+    let discard = {
+        let mut state = state.borrow_mut();
+        state.pending.observe_agent(&message);
+        state.config.map_agent(&mut message);
+        state.events.map_agent(&mut message);
+        state.unprompted.observe_agent(&message)
+    };
+    // Before the reply: once the host has it, it stops this connector.
+    if let Some(discard) = discard {
+        cleaner.discard(&discard).await;
+    }
+    write_message(writer, &message).await
 }
 
 enum AgentInput {
