@@ -30,7 +30,9 @@ asking the user. If the task is empty, ask the user what to build.
    a `<cadencr-gate>` with `project_respond_gate`. Never poll.
 4. As soon as a worker replies, merge it with `project_merge_session` and its
    `sessionId`. Until every merge is done, leave the base branch's checkout
-   (the result's `checkout`) untouched: a merge needs it clean.
+   (the result's `checkout`) untouched: a merge needs it clean. A null
+   `checkout` means the base is checked out nowhere: add a worktree on it
+   (`git worktree add <dir> <target_branch>`) and use that as `checkout`.
    - `merged: false` with `conflict_files`: resolve it yourself in `checkout`
      (`git merge --no-ff <source_branch>`, keep both sides' intent, run the
      tests, `git commit --no-edit`).

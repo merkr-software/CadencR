@@ -1,7 +1,10 @@
 //! `project_merge_session`: merge a current-project session's branch into its
 //! target branch (the base its worktree was created from), the way the Merge
 //! dialog does. An orchestrating agent calls it on each worker's session once
-//! the worker has committed, then runs its checks in the returned checkout.
+//! the worker has committed, then runs its checks in the returned checkout:
+//! the one where the target branch is checked out, so at the merged commit. A
+//! target checked out nowhere is merged in the project checkout, which then
+//! goes back to its own branch: there is no such checkout, and it says so.
 //!
 //! The merge itself is `git::workflow_service::merge_feature_branch`: it only
 //! takes committed work, refuses a dirty target checkout, and rolls a
@@ -21,6 +24,7 @@ use crate::domain::git::commands::has_uncommitted_changes;
 use crate::domain::git::service::resolve_feature_git_dir;
 use crate::domain::git::workflow_service::{merge_feature_branch_report, MergeFeatureBranchBody};
 use crate::error::AppError;
+use crate::shared::git_cli::run_git;
 
 const TOOL_NAME: &str = "project_merge_session";
 
@@ -43,8 +47,12 @@ pub(super) struct MergeSessionResponse {
     merged: bool,
     source_branch: String,
     target_branch: String,
-    /// Where the target branch is checked out: run checks there.
-    checkout: String,
+    /// The target branch's commit after the merge.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    merged_commit: Option<String>,
+    /// Where the target branch is checked out (at `merged_commit`): run checks
+    /// there. Null when it is checked out nowhere.
+    checkout: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     conflict_files: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -110,13 +118,32 @@ async fn merge(state: &AppState, target: &SessionScope) -> Result<MergeSessionRe
         None => false,
     };
     let report = report.map_err(|error| with_uncommitted_hint(error, uncommitted, source_dir))?;
-    let result = report.result;
-    let checkout = report.target_checkout.to_string_lossy().into_owned();
+    let mut result = report.result;
+    let landing = landing(
+        &report.target_checkout,
+        &report.target_branch,
+        result.success,
+    )
+    .await;
+    let (merged_commit, checkout) = match landing {
+        Ok(landing) => landing,
+        Err(error) => {
+            let problem = format!(
+                "Could not read where '{}' is now: {error}",
+                report.target_branch
+            );
+            result.warning = Some(match result.warning.take() {
+                Some(warning) => format!("{warning} {problem}"),
+                None => problem,
+            });
+            (None, None)
+        }
+    };
     let error = result.error.map(|error| match &result.conflict_files {
         Some(_) => conflict_hint(
             &error,
             target.session_id,
-            &checkout,
+            checkout.as_deref(),
             &report.source_branch,
             &report.target_branch,
         ),
@@ -128,6 +155,7 @@ async fn merge(state: &AppState, target: &SessionScope) -> Result<MergeSessionRe
         merged: result.success,
         source_branch: report.source_branch,
         target_branch: report.target_branch,
+        merged_commit,
         checkout,
         conflict_files: result.conflict_files,
         error,
@@ -152,17 +180,40 @@ fn with_uncommitted_hint(
     }
 }
 
+/// The target branch's commit after a merge, and the checkout where the merge
+/// ran only while it is on the target branch: a target checked out nowhere is
+/// merged in the project checkout, which then switches back to its own branch.
+async fn landing(
+    dir: &Path,
+    target_branch: &str,
+    merged: bool,
+) -> Result<(Option<String>, Option<String>), AppError> {
+    let head = run_git(&["rev-parse", "--abbrev-ref", "HEAD"], dir).await?;
+    let checkout = (head.trim() == target_branch).then(|| dir.to_string_lossy().into_owned());
+    if !merged {
+        return Ok((None, checkout));
+    }
+    let target_ref = format!("refs/heads/{target_branch}^{{commit}}");
+    let commit = run_git(&["rev-parse", "--verify", &target_ref], dir).await?;
+    Ok((Some(commit.trim().to_string()), checkout))
+}
+
 fn conflict_hint(
     error: &str,
     session_id: i64,
-    checkout: &str,
+    checkout: Option<&str>,
     source_branch: &str,
     target_branch: &str,
 ) -> String {
-    let checkout = Path::new(checkout).display();
+    let place = match checkout {
+        Some(checkout) => format!("in {}", Path::new(checkout).display()),
+        None => format!(
+            "in a clean checkout of '{target_branch}' (`git worktree add <dir> {target_branch}`)"
+        ),
+    };
     format!(
         "{error} Nothing was merged: the attempt was rolled back. Either resolve it yourself \
-         (in {checkout}: `git merge --no-ff {source_branch}`, fix the conflicted files, run the \
+         ({place}: `git merge --no-ff {source_branch}`, fix the conflicted files, run the \
          checks, commit), or ask session {session_id} to merge '{target_branch}' into its branch, \
          resolve and commit, then call {TOOL_NAME} again."
     )
@@ -340,6 +391,10 @@ mod tests {
             checkout
         );
         assert!(fixture.repo.path().join("rate-limiter.ts").exists());
+        assert_eq!(
+            body["merged_commit"],
+            head(fixture.repo.path(), "main").await
+        );
         assert!(body.get("uncommitted_changes_left").is_none());
         let audited: (String, i64) = sqlx::query_as(
             "SELECT status, target_session_id FROM mcp_tool_audit_log WHERE tool_name = ?",
@@ -349,6 +404,38 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(audited, ("ok".to_string(), fixture.worker_session));
+    }
+
+    async fn head(repo: &Path, rev: &str) -> String {
+        run_git(&["rev-parse", rev], repo)
+            .await
+            .unwrap()
+            .trim()
+            .to_string()
+    }
+
+    /// `main` checked out nowhere, the project checkout on `develop`: the
+    /// merge runs there on `main`, then the checkout goes back to `develop`,
+    /// so it is no place to test the merge.
+    #[tokio::test]
+    async fn a_target_checked_out_nowhere_returns_the_commit_and_no_checkout() {
+        let fixture = fixture().await;
+        git(fixture.repo.path(), &["checkout", "-q", "-b", "develop"]).await;
+        commit(fixture.repo.path(), "develop.ts", "develop\n").await;
+        let develop = head(fixture.repo.path(), "HEAD").await;
+        commit(&fixture.worker_tree, "rate-limiter.ts", "limiter\n").await;
+
+        let (code, body) = merge(&fixture).await;
+
+        assert_eq!(code, StatusCode::OK, "{body}");
+        assert_eq!(body["merged"], true, "{body}");
+        let merged = head(fixture.repo.path(), "main").await;
+        assert_eq!(body["merged_commit"], merged.as_str());
+        assert_ne!(merged, develop);
+        assert_eq!(body["checkout"], Value::Null, "{body}");
+        assert_eq!(head(fixture.repo.path(), "HEAD").await, develop);
+        let tree = run_git(&["ls-tree", "--name-only", &merged], fixture.repo.path()).await;
+        assert!(tree.unwrap().contains("rate-limiter.ts"));
     }
 
     #[tokio::test]
