@@ -86,6 +86,13 @@ pub trait AgentRuntimeSession: Send + Sync {
         None
     }
     async fn stream_input(&self, content: Value) -> Result<(), RuntimeError>;
+    /// Hand the first prompt to a runtime started idle (see
+    /// `AgentRuntimeAdapter::prewarm`), returning once it is on its way, as
+    /// `spawn` with that prompt would: the turn runs on. An `Err` means the
+    /// runtime cannot take it (its process is gone), so the caller spawns anew.
+    async fn start_first_prompt(&self, content: Value) -> Result<(), RuntimeError> {
+        self.stream_input(content).await
+    }
     /// The live runtime is temporarily unable to accept steering input.
     /// The host keeps user prompts in its durable queue until the turn ends.
     fn requires_prompt_queue(&self) -> bool {

@@ -1,7 +1,8 @@
 //! Optional host-integration contract: `host-integration` tells Cadencr how to
 //! compact a live session, which project-local configuration to copy into new
-//! worktrees, how to resume a session in a terminal, and how to attribute
-//! listening ports.
+//! worktrees, how to resume a session in a terminal, how to attribute
+//! listening ports, and whether a session may be opened ahead of the first
+//! prompt.
 //!
 //! Every field is optional; `{}` means "no host integration". The host
 //! validates the same rules [`HostIntegration::validate`] applies here and
@@ -46,6 +47,12 @@ pub struct HostIntegration {
     #[builder(default)]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub exclude_launcher_ports: bool,
+    /// A session opened with `session/new` and closed without a prompt leaves
+    /// nothing in the native agent's history, so the host may open one before
+    /// the user's first prompt to hide the startup latency.
+    #[builder(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prewarm: bool,
 }
 
 /// A bare executable name plus arguments; [`SESSION_ID_PLACEHOLDER`] marks the
@@ -194,6 +201,17 @@ mod tests {
             serde_json::from_value(json!({ "compactCommand": "compact", "future": 1 })).unwrap();
         assert_eq!(parsed.compact_command.as_deref(), Some("compact"));
         assert!(cursor_like().validate().is_ok());
+    }
+
+    #[test]
+    fn prewarm_is_an_opt_in_flag() {
+        let integration = HostIntegration::builder().prewarm(true).build();
+        assert_eq!(
+            serde_json::to_value(&integration).unwrap(),
+            json!({ "prewarm": true })
+        );
+        let parsed: HostIntegration = serde_json::from_value(json!({})).unwrap();
+        assert!(!parsed.prewarm);
     }
 
     #[test]

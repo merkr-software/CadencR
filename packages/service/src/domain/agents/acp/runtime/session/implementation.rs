@@ -94,6 +94,9 @@ pub struct AcpRuntimeSession {
     /// outside the native prompt requests.
     pub(in crate::domain::agents::acp::runtime) prompt_turn_lock: PromptTurnLock,
     pub(in crate::domain::agents::acp::runtime) prompt_cancel: PromptCancel,
+    /// Opened with `session/new` (not resumed): never prompted, it is
+    /// removed from the agent's history on close.
+    pub(in crate::domain::agents::acp::runtime) opened_fresh: bool,
 }
 
 impl AcpRuntimeSession {
@@ -183,6 +186,10 @@ impl AgentRuntimeSession for AcpRuntimeSession {
     async fn stream_input(&self, content: Value) -> Result<(), RuntimeError> {
         self.stream_input_with_client_message_id(content, None)
             .await
+    }
+
+    async fn start_first_prompt(&self, content: Value) -> Result<(), RuntimeError> {
+        super::super::session_spawn::start_first_prompt(self, content)
     }
 
     fn requires_prompt_queue(&self) -> bool {

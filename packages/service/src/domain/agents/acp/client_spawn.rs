@@ -48,6 +48,8 @@ pub(super) struct Inner {
     /// Set once the caller stops the agent on purpose: the transport breaking
     /// from then on is the expected end of the connection, not a failure.
     pub(super) stopping: Arc<AtomicBool>,
+    /// Set once a `session/prompt` went out: the agent then has work to keep.
+    pub(super) prompt_sent: AtomicBool,
     shutdown_tx: StdMutex<Option<oneshot::Sender<()>>>,
     kill_tx: StdMutex<Option<oneshot::Sender<()>>>,
     connection_task: StdMutex<Option<JoinHandle<()>>>,
@@ -246,6 +248,7 @@ where
         client_info: options.client_info,
         pid,
         stopping,
+        prompt_sent: AtomicBool::new(false),
         shutdown_tx: StdMutex::new(Some(shutdown_tx)),
         kill_tx: StdMutex::new(Some(kill_tx)),
         connection_task: StdMutex::new(Some(connection_task)),

@@ -143,8 +143,9 @@ async fn fail_user_shell_context(
 }
 
 /// Hand the prompt to the conversation's prewarmed runtime when it matches,
-/// else spawn one. The pre-turn checkpoint is taken before the prompt goes in,
-/// or, when the runtime can hold its tools, alongside it before its first tool.
+/// else spawn one, while the pre-turn checkpoint runs when it can (see
+/// [`super::spawn_overlap`]). The checkpoint is taken before the prompt goes in, or,
+/// when the runtime can hold its tools, alongside it before its first tool.
 async fn start_runtime(
     context: &PendingPromptContext,
     adapter: &dyn AgentRuntimeAdapter,
@@ -177,8 +178,10 @@ async fn start_runtime(
             Adoption::Unavailable => {}
         }
     }
-    checkpoint().await;
-    adapter.spawn(content, options).await
+    if checkpoint_message_id.is_none() {
+        return adapter.spawn(content, options).await;
+    }
+    super::spawn_overlap::spawn_beside_checkpoint(adapter, content, options, checkpoint()).await
 }
 
 async fn report_spawn_error(context: PendingPromptContext, message: String) {

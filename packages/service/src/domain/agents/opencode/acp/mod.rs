@@ -138,6 +138,25 @@ pub(super) async fn spawn_acp_session(
     }
 }
 
+/// Start a session idle for its first prompt (see `AgentRuntimeAdapter::prewarm`).
+/// 1.x only: its embedded server removes the session if it is never prompted
+/// (`discard_unprompted_session`). 2.x keeps its server private and no removal
+/// path was verified, so it would leave an empty session in the history.
+pub(super) async fn prewarm_acp_session(
+    config: RuntimeSpawnConfig,
+) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
+    let installation = match opencode_sdk_rs::resolve_installation().await {
+        Ok(installation) => installation,
+        Err(error) => return Some(Err(error.into())),
+    };
+    match installation.generation {
+        OpenCodeGeneration::V1 => {
+            Some(spawn_v1_session(installation.path, Value::Null, config).await)
+        }
+        OpenCodeGeneration::V2 => None,
+    }
+}
+
 async fn spawn_v1_session(
     binary: std::path::PathBuf,
     content: Value,

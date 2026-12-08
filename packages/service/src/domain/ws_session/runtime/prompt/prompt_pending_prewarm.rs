@@ -7,7 +7,7 @@
 //! restored conversation. When its first prompt runs in a new worktree, that
 //! worktree is made now on a provisional branch and recorded by the prompt
 //! (see [`take_provisional_worktree`]); unused, it is removed only when clean.
-//! One warm runtime at a time, for ten minutes at most. It sends nothing to the
+//! One warm runtime at a time, for three minutes at most. It sends nothing to the
 //! model, shows no running state and notifies nobody until the first prompt
 //! adopts it. The prompt adopts it only when it would spawn with exactly the
 //! same inputs (see [`fingerprint`]) from the same commit and branch;
@@ -276,7 +276,7 @@ pub(in crate::domain::ws_session) async fn adopt_prewarmed(
     // second one that could land last with the respawned agent's edits.
     let checkpoint = checkpoint.shared();
     capture_before_tools(runtime.tool_barrier(), checkpoint.clone()).await;
-    match runtime.stream_input(content.clone()).await {
+    match runtime.start_first_prompt(content.clone()).await {
         Ok(()) => Adoption::Adopted(runtime),
         Err(error) => {
             warn!(db_session_id, %error, "prewarmed runtime refused the first prompt; spawning anew");

@@ -135,12 +135,13 @@ is separate from updating the connector package.
 Override `host_integration()` to return `Ok(Some(HostIntegration))`; the
 default prints `{}` (no integration). Every field is optional:
 
-| Field                   | JSON                  | Meaning                                                                                          |
-| ----------------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
-| `compact_command`       | `compactCommand`      | Slash command (without `/`) the host sends as a prompt to compact the live conversation.         |
-| `worktree_config_paths` | `worktreeConfigPaths` | Relative, normalized project paths copied into each new worktree (≤ 32).                         |
-| `resume_command`        | `resumeCommand`       | `ResumeCommand { program, args }`: bare executable name; `{session_id}` is the only placeholder. |
-| `exclude_launcher_ports` | `excludeLauncherPorts` | Defaults to `false`. Set it if the connector and its immediate children only host infrastructure. The host still attributes listeners on deeper descendants. |
+| Field                    | JSON                   | Meaning                                                                                                                                                                                                                                     |
+| ------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compact_command`        | `compactCommand`       | Slash command (without `/`) the host sends as a prompt to compact the live conversation.                                                                                                                                                    |
+| `worktree_config_paths`  | `worktreeConfigPaths`  | Relative, normalized project paths copied into each new worktree (≤ 32).                                                                                                                                                                    |
+| `resume_command`         | `resumeCommand`        | `ResumeCommand { program, args }`: bare executable name; `{session_id}` is the only placeholder.                                                                                                                                            |
+| `exclude_launcher_ports` | `excludeLauncherPorts` | Defaults to `false`. Set it if the connector and its immediate children only host infrastructure. The host still attributes listeners on deeper descendants.                                                                                |
+| `prewarm`                | `prewarm`              | Defaults to `false`. Set it only if a session opened with `session/new` and closed without a prompt leaves nothing in the native agent's history: the host then opens one before the first prompt and closes it unused after three minutes. |
 
 The harness runs `HostIntegration::validate()` — the same rules the host
 applies — before printing, so an invalid declaration fails the command

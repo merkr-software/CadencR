@@ -130,6 +130,18 @@ impl SessionConfig {
         entries
     }
 
+    /// Cursor's live base model and companions are already those of catalog
+    /// id `model`: applying it would change nothing.
+    pub fn is_live(&self, model: &str) -> bool {
+        self.child_select_value("model").as_deref()
+            == Some(self.model_state.model_config_value(model).as_str())
+            && self
+                .model_state
+                .companions(model)
+                .iter()
+                .all(|(config_id, value)| self.child_value(config_id).as_ref() == Some(value))
+    }
+
     /// The catalog id describing Cursor's live state: the last applied id, else
     /// the first entry whose decomposition matches the live model and its
     /// companions, else the catalog default.
@@ -141,19 +153,10 @@ impl SessionConfig {
         if let Some(applied) = &self.applied_model {
             return Some(applied.clone());
         }
-        let live_model = self.child_select_value("model");
-        let matches_live = |id: &str| {
-            live_model.as_deref() == Some(self.model_state.model_config_value(id).as_str())
-                && self
-                    .model_state
-                    .companions(id)
-                    .iter()
-                    .all(|(config_id, value)| self.child_value(config_id).as_ref() == Some(value))
-        };
         entries
             .iter()
             .map(|(id, _)| id)
-            .find(|id| matches_live(id))
+            .find(|id| self.is_live(id))
             .cloned()
             .or_else(|| default_model_id(catalog).map(ToOwned::to_owned))
             .or_else(|| entries.first().map(|(id, _)| id.clone()))
@@ -258,6 +261,10 @@ mod tests {
         let options = config.host_options(&catalog, AccessMode::FullAccess);
         assert_eq!(options[1]["currentValue"], "composer-2.5");
         assert_eq!(options[2]["currentValue"], "full_access");
+
+        assert!(config.is_live("composer-2.5"));
+        assert!(!config.is_live("composer-2.5-fast"), "fast is off");
+        assert!(!config.is_live("auto"));
 
         config.applied_model = Some("auto".to_string());
         assert_eq!(

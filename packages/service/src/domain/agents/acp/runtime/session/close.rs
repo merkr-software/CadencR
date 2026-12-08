@@ -14,6 +14,10 @@ use crate::domain::agents::adapter::RuntimeError;
 // peer that advertises `session/close` but never replies must still leave time
 // to close the local runtime channel before the reader is joined.
 const SESSION_CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
+/// How long a close waits for the agent to remove a session never prompted.
+/// Above a provider's own request timeout (OpenCode's is 3 s), so its error,
+/// not this bound, is what gets reported.
+const DISCARD_TIMEOUT: Duration = Duration::from_secs(4);
 const _: () = assert!(
     SESSION_CLOSE_TIMEOUT.as_millis()
         < crate::domain::ws_session::stream_readers::READER_SHUTDOWN_TIMEOUT.as_millis(),
@@ -32,6 +36,9 @@ pub(super) async fn close_session(session: &mut AcpRuntimeSession) -> Result<(),
     } else {
         None
     };
+    let unprompted = session_id
+        .clone()
+        .filter(|_| session.opened_fresh && !session.client.sent_prompt());
     if let Some(session_id) = session_id {
         tell_agent(session, session_id).await;
     }
@@ -59,8 +66,25 @@ pub(super) async fn close_session(session: &mut AcpRuntimeSession) -> Result<(),
     #[cfg(unix)]
     session.mcp_connections.stop().await;
     session.local_tx.take();
+    // The agent still runs: it removes its own record of the session.
+    if let Some(session_id) = unprompted {
+        discard_unprompted(session, &session_id).await;
+    }
     session.client.shutdown().await;
     Ok(())
+}
+
+/// A session nobody prompted would stay in the agent's history as an empty
+/// conversation the user never started. Bounded: a close never hangs on it.
+async fn discard_unprompted(session: &AcpRuntimeSession, session_id: &str) {
+    let discard = session.hooks.discard_unprompted_session(session_id);
+    match tokio::time::timeout(DISCARD_TIMEOUT, discard).await {
+        Ok(Ok(())) => tracing::debug!(session_id, "removed the unprompted ACP session"),
+        Ok(Err(error)) => {
+            tracing::warn!(session_id, %error, "could not remove the unprompted ACP session")
+        }
+        Err(_) => tracing::warn!(session_id, "removing the unprompted ACP session timed out"),
+    }
 }
 
 /// Prefer the stable lifecycle request when advertised. A connector that

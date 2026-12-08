@@ -15,6 +15,10 @@
 //!   (`~/.cursor/chats/<workspace hash>/<id>`): `agent --resume <ACP id>`
 //!   opens an empty chat under that id instead of the conversation (verified
 //!   live), so advertising it would mislead.
+//! - `prewarm`: a session opened with `session/new` and never prompted only
+//!   writes `~/.cursor/acp-sessions/<id>/meta.json`; it never shows in
+//!   `~/.cursor/chats` nor in ACP `session/list` (verified live with Cursor
+//!   Agent 2026.11.19), so the host may open one ahead of the first prompt.
 
 use cadencr_provider_sdk::HostIntegration;
 
@@ -30,6 +34,7 @@ pub const WORKTREE_CONFIG_PATHS: &[&str] = &[
 pub fn cursor_host_integration() -> HostIntegration {
     HostIntegration::builder()
         .exclude_launcher_ports(true)
+        .prewarm(true)
         .worktree_config_paths(
             WORKTREE_CONFIG_PATHS
                 .iter()
@@ -55,7 +60,8 @@ mod tests {
                     ".cursor/rules", ".cursor/commands", ".cursor/skills",
                     ".cursor/mcp.json", ".cursor/cli.json"
                 ],
-                "excludeLauncherPorts": true
+                "excludeLauncherPorts": true,
+                "prewarm": true
             })
         );
     }
