@@ -15,12 +15,20 @@ Follow these steps:
 4. For any session that looks blocked or awaiting input, call
    `project_list_pending_gates` to surface the specific permission / plan / question
    gate it is waiting on.
-5. Render a compact tree to the user:
-   - One node per session: title, provider/model if known, and live status.
-   - Indent spawned children under their parent following the graph edges.
-   - Flag blocked sessions clearly (e.g. `⛔ waiting: <gate summary>`), and note who
-     can answer the gate.
-   - End with a one-line summary: how many sessions are active, idle, and blocked.
+5. Render the session status readout to the user:
+   - For a multi-session graph with spawn, handoff, or message edges, prefer a
+     ```mermaid diagram for the relationship tree (each node showing title,
+     provider/model if known, and live status, flagging blocked sessions with
+     their gate summary) instead of plain-text indentation.
+   - When there are several sessions to scan or filter, include a read-only
+     ```cadencr-ui summary (`Metric` counters for active, idle, and blocked
+     sessions plus a sortable/filterable `Table` of sessions and pending gates,
+     with no `submit` action).
+   - For a single session with no linked children, keep the readout compact in
+     plain text.
+   - Always flag blocked sessions clearly (e.g. `⛔ waiting: <gate summary>`),
+     note who can answer each gate, and include the counts of active, idle,
+     and blocked sessions.
 
 If `$ARGUMENTS` names a specific session id or title, focus the readout on that
 session and its subtree.

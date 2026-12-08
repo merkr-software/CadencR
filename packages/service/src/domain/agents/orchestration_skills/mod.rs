@@ -311,6 +311,40 @@ mod tests {
         assert!(review.contains("with the review"));
     }
 
+    #[test]
+    fn workflow_skills_recommend_cadencr_ui_and_visuals() {
+        for name in [
+            "review",
+            "rescue",
+            "parallelize",
+            "handoff",
+            "status",
+            "orchestrate",
+        ] {
+            let invocation = format!("/cadencr:{name}");
+            let expanded = expand_prompt(&invocation);
+            assert!(
+                expanded.contains("```cadencr-ui"),
+                "{name} must recommend cadencr-ui"
+            );
+            assert!(
+                expanded.contains("project_get_ui_catalog"),
+                "{name} must reference project_get_ui_catalog"
+            );
+            assert!(
+                expanded.contains("```mermaid") && expanded.contains("```vega-lite"),
+                "{name} must allow charts/diagrams when helpful"
+            );
+        }
+
+        assert!(expand_prompt("/cadencr:review").contains("ChecklistItem"));
+        assert!(expand_prompt("/cadencr:rescue").contains("OptionCard"));
+        assert!(expand_prompt("/cadencr:parallelize").contains("Checkbox"));
+        assert!(expand_prompt("/cadencr:handoff").contains("OptionCard"));
+        assert!(expand_prompt("/cadencr:status").contains("no `submit` action"));
+        assert!(expand_prompt("/cadencr:orchestrate").contains("no `submit` action"));
+    }
+
     /// The trigger line goes alone on the first line and the task follows it
     /// verbatim, multi-line: the lead merges, tests and reports by itself.
     #[test]

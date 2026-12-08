@@ -40,12 +40,14 @@ Follow these steps exactly:
 4. When the pushed `<cadencr-reply>` arrives, ask the user what they want to do
    with the review, such as discuss a finding, apply selected fixes, or request a
    follow-up review. Do not interpret or act on the findings unless the user
-   asks. When the review lists findings for the user to triage, ask through a
-   triage checklist in a ```cadencr-ui block instead of a plain question: one
-   `ChecklistItem` per finding (a one-line `title`, `file`, `line`, `severity`,
-   with `decision` and `note` bound under `/findings/<id>/…`) and a `Button`
-   running `submit` (call `project_get_ui_catalog` for the format). The
-   checklist is the triage step, not a restatement of the review: keep each
-   item to its one-line title. Then wait for the user's answer.
+   asks. Use a ```cadencr-ui block:
+   - When the review lists findings to triage, render a triage checklist: one
+     `ChecklistItem` per finding (a one-line `title`, `file`, `line`, `severity`,
+     with `decision` and `note` bound under `/findings/<id>/…`) and a `Button`
+     running `submit`. Keep each item to its one-line title.
+   - When there are no findings to triage (or for a general follow-up decision),
+     use compact `OptionCard`s or action `Button`s running `submit` with an
+     optional note `Textarea`.
+   Then wait for the user's answer.
 
 If any tool call fails, report the failure and stop — do not silently continue.

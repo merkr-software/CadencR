@@ -33,6 +33,8 @@ Follow these steps exactly:
    handoff.
 5. When the pushed `<cadencr-reply>` arrives, ask whether the user wants you to
    act on its proposed next step, explore its alternative, or provide other
-   guidance.
+   guidance, using a ```cadencr-ui block (`OptionCard`s with short labels for
+   each direction, an optional `Textarea`, and a `Button` running `submit`).
+   Then wait for the user's answer.
 
 If any tool call fails, report the failure and stop — do not silently continue.

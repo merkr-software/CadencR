@@ -9,7 +9,9 @@ Follow these steps exactly:
 1. Establish the independent sub-tasks:
    - Treat `$ARGUMENTS` as the user's task breakdown.
    - If it is empty, ask the user to list the independent sub-tasks, or infer a
-     breakdown from the current conversation and ask the user to confirm it.
+     breakdown from the current conversation and confirm it through a
+     ```cadencr-ui block (`Checkbox`es for the proposed sub-tasks, an optional
+     `Textarea`, and a `Button` running `submit`) before spawning.
    - Do not fan out work with ordering dependencies or overlapping edits. Keep
      the batch to a sensible size; do not spawn an unreasonable number of
      sessions at once.
@@ -39,7 +41,10 @@ Follow these steps exactly:
    children have replied, give a brief completion-status update, then ask what
    the user wants to do with the results, such as compare approaches or
    integrate selected work. Do not synthesize the results unless the user
-   explicitly asks.
+   explicitly asks. Use a ```cadencr-ui block with short per-subtask choices
+   (`Checkbox`, `Select`, or `OptionCard` to integrate, compare, or drop), an
+   optional `Textarea`, and a `Button` running `submit`. Then wait for the
+   user's answer.
 
 If any spawn fails, report which sub-task failed and do not initiate any
 additional work — do not silently continue.
