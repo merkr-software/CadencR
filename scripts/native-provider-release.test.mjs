@@ -78,5 +78,7 @@ test("compiled author publication preserves exact confirmation and credential is
   );
   assert.equal(credentials.length, 1);
   assert.match(credentials[0].run, /plugin publish-release/);
+  assert.match(credentials[0].run, /NATIVE_PROVIDER_AUTHOR_PUBLICATION_ERROR_CODE=/);
+  assert.match(credentials[0].run, /NATIVE_PROVIDER_AUTHOR_PUBLICATION_RETRY_AFTER_SECONDS=/);
   assert.equal(JSON.stringify(author.jobs.inspect).includes("secrets."), false);
 });

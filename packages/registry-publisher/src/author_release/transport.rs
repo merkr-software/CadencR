@@ -122,7 +122,7 @@ impl Transport {
 async fn decode_json<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, AppError> {
     let status = response.status();
     if !status.is_success() {
-        return Err(status_error(status));
+        return Err(status_error(status, response.headers()));
     }
     if response
         .content_length()
@@ -150,17 +150,58 @@ fn transport_error(error: reqwest::Error) -> AppError {
     })
 }
 
-fn status_error(status: StatusCode) -> AppError {
+fn parse_retry_after_seconds(headers: &reqwest::header::HeaderMap) -> Option<u64> {
+    let value = headers
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim();
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    value.parse::<u64>().ok().filter(|seconds| *seconds > 0)
+}
+
+fn is_rate_limited(status: StatusCode, headers: &reqwest::header::HeaderMap) -> bool {
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        return true;
+    }
+    if status != StatusCode::FORBIDDEN {
+        return false;
+    }
+    headers.contains_key(reqwest::header::RETRY_AFTER)
+        || headers
+            .get("x-ratelimit-remaining")
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            == Some("0")
+}
+
+fn rate_limited_error(headers: &reqwest::header::HeaderMap) -> AppError {
+    let message = match parse_retry_after_seconds(headers) {
+        Some(seconds) => format!(
+            "GitHub rate limited release publication; wait {seconds}s (Retry-After) and review the remote draft before retrying"
+        ),
+        None => {
+            "GitHub rate limited release publication; review the remote draft before retrying".into()
+        }
+    };
+    AppError::coded(
+        StatusCode::TOO_MANY_REQUESTS,
+        "PUBLICATION_RELEASE_RATE_LIMITED",
+        &message,
+    )
+}
+
+fn status_error(status: StatusCode, headers: &reqwest::header::HeaderMap) -> AppError {
+    if is_rate_limited(status, headers) {
+        return rate_limited_error(headers);
+    }
     match status {
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             AppError::BadRequest("GitHub rejected the connected account or permission".into())
         }
         StatusCode::NOT_FOUND => AppError::BadRequest("GitHub resource was not found".into()),
-        StatusCode::TOO_MANY_REQUESTS => AppError::coded(
-            StatusCode::TOO_MANY_REQUESTS,
-            "PUBLICATION_RELEASE_RATE_LIMITED",
-            "GitHub rate limited release publication; review the remote draft before retrying",
-        ),
         _ => remote_error(&format!(
             "GitHub request failed with status {status}; review the remote draft before retrying"
         )),
@@ -272,5 +313,82 @@ mod tests {
             assert!(!rendered.contains("top-secret"));
             assert!(!rendered.contains("not-json"));
         }
+    }
+
+    fn status_response(
+        status: StatusCode,
+        header: Option<(&'static str, &'static str)>,
+    ) -> Response<Body> {
+        let mut builder = Response::builder().status(status);
+        if let Some((name, value)) = header {
+            builder = builder.header(name, value);
+        }
+        builder.body(Body::empty()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn rate_limited_429_and_403_responses_surface_sanitized_retry_after() {
+        let mut router = Router::new();
+        for (path, status, header) in [
+            (
+                "/too-many",
+                StatusCode::TOO_MANY_REQUESTS,
+                Some(("retry-after", "60")),
+            ),
+            (
+                "/secondary-403",
+                StatusCode::FORBIDDEN,
+                Some(("retry-after", "120")),
+            ),
+            (
+                "/primary-403",
+                StatusCode::FORBIDDEN,
+                Some(("x-ratelimit-remaining", "0")),
+            ),
+            (
+                "/dirty-retry-after",
+                StatusCode::TOO_MANY_REQUESTS,
+                Some(("retry-after", "evil-token-value")),
+            ),
+            ("/plain-403", StatusCode::FORBIDDEN, None),
+        ] {
+            router = router.route(
+                path,
+                get(move || async move { status_response(status, header) }),
+            );
+        }
+        let transport = Transport::fixture(client(), serve(router).await);
+        for (path, expected_wait) in [
+            ("/too-many", Some("wait 60s (Retry-After)")),
+            ("/secondary-403", Some("wait 120s (Retry-After)")),
+            ("/primary-403", None),
+            ("/dirty-retry-after", None),
+        ] {
+            let error = transport
+                .get_json::<serde_json::Value>("top-secret", path)
+                .await
+                .unwrap_err();
+            let AppError::Coded {
+                status,
+                code,
+                message,
+            } = error
+            else {
+                panic!("expected rate-limited coded error for {path}, got {error:?}");
+            };
+            assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{path}");
+            assert_eq!(code, "PUBLICATION_RELEASE_RATE_LIMITED", "{path}");
+            assert!(!message.contains("evil-token-value"));
+            assert!(
+                expected_wait.map_or(!message.contains("Retry-After"), |wait| message
+                    .contains(wait)),
+                "{path}: {message}"
+            );
+        }
+        let plain = transport
+            .get_json::<serde_json::Value>("top-secret", "/plain-403")
+            .await
+            .unwrap_err();
+        assert!(matches!(plain, AppError::BadRequest(_)));
     }
 }

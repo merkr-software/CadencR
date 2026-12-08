@@ -70,20 +70,23 @@ through the signed marketplace catalog. Follow the existing
   [native](../../../plugins/RELEASING.md#compiled-providers) or
   [tracked](../../../plugins/RELEASING.md#protected-manual-author-workflow)
   author procedure. Distinct plugins can be dispatched in parallel without
-  cancelling one another; find all dispatched runs with one
-  `gh run list --branch main --event workflow_dispatch --limit <N> --json databaseId,workflowName,displayTitle,url,createdAt`
-  (sized at least to the batch, not the default 20) and match each plugin by
-  `displayTitle` and `createdAt` after dispatch. Review each request digest, tag
-  and source binding, exact assets and metadata. Retain `package.json` and
-  `submission.json` from each verified inspection for P5.
+  cancelling one another. Record the exact run URL/ID printed by each
+  `gh workflow run` dispatch (`gh` 2.93+ returns it directly) and use that exact
+  run to inspect and watch (only fall back to a batch-sized `gh run list`
+  filtered by `displayTitle` and `createdAt` if an older `gh` CLI omits the
+  URL). Review each request digest, tag and source binding, exact assets and
+  metadata. Retain `package.json` and `submission.json` from each verified
+  inspection for P5.
 - Present all inspection URLs and digests. Obtain explicit confirmation for
   each plugin and version before dispatching the inspected requests. Once
-  confirmed, distinct plugins can be dispatched in parallel so every pending
-  `official-plugin-publication` deployment can be approved in one block; never
-  dispatch two runs for the same `tag` or `provider` concurrently. Share all
-  publish run URLs for approval (following the runbook's wave-size guidance for
-  larger batches), and continue other independent release checks while approval
-  is pending. Verify each published release and its expected assets.
+  confirmed, distinct plugins can be dispatched in parallel (recording each
+  returned run URL/ID); never dispatch two runs for the same `tag` or `provider`
+  concurrently. Share all publish run URLs together so the reviewer can approve
+  each run's pending `official-plugin-publication` deployment separately in
+  GitHub, following the runbook's write-budget wave sizing, wave spacing, and
+  `Retry-After` guidance for larger batches, and continue other independent
+  release checks while approval is pending. Verify each published release and
+  its expected assets.
 
 ## P5. Submit and verify marketplace availability
 

@@ -297,16 +297,30 @@ every byte independently and never consumes those uploaded artifacts.
 `official-plugin-author.yml` scopes concurrency per `tag`
 (`official-plugin-author-${{ inputs.tag }}`, `cancel-in-progress: false`), separate
 from `cursor-provider-author.yml` (`cursor-provider-author-${{ inputs.provider }}`).
-Distinct plugins can therefore run inspection and await `official-plugin-publication`
-approval in parallel, while a second dispatch for the same tag or provider queues
-behind the active run (do not queue more than one pending run per target, as GitHub
-Actions cancels intermediate pending runs in the same concurrency group). Because
-all publication jobs share `CADENCR_AUTHOR_GITHUB_TOKEN`, approve larger batches
-in waves of roughly 5–10 plugins (smaller for multi-asset LSPs or native providers)
-to stay within GitHub's secondary rate limits; if a run fails mid-upload or hits a
-rate limit, inspect the remote draft before retrying with the same confirmed digest
-(clean drafts reconcile idempotently, whereas an incomplete uploaded asset must be
-removed first).
+Distinct plugins can therefore run inspection and queue their
+`official-plugin-publication` deployments in parallel (each workflow run still
+requires its own GitHub deployment approval), while a second dispatch for the
+same tag or provider queues behind the active run (do not queue more than one
+pending run per target, as GitHub Actions cancels intermediate pending runs in
+the same concurrency group).
+
+Because all publication jobs share `CADENCR_AUTHOR_GITHUB_TOKEN`, size and space
+approval waves by **total GitHub write requests**, not plugin count alone: each
+publication performs `2 + asset_count` writes (draft creation, one upload per
+archive/metadata/media asset, and draft promotion — e.g. 4 writes for a theme,
+6 for an LSP, 7 for a native provider, up to 17 with listing media). Keep each
+concurrent wave well under GitHub's 80 content-generating requests/minute limit
+(for example, at most ~30–40 total writes per wave) and wait for a wave to finish
+(spacing consecutive waves by at least 60 seconds when near the per-minute
+budget) before approving the next. On failure, the publish step surfaces only a
+sanitized error code (`*_ERROR_CODE`) and any numeric `Retry-After` duration
+(`*_RETRY_AFTER_SECONDS`). If rate limited (`PUBLICATION_RELEASE_RATE_LIMITED`),
+honor the reported `Retry-After` duration (or wait at least 60 seconds if none
+is reported) and inspect the remote draft before retrying with the exact same
+confirmed digest (clean drafts reconcile idempotently; remove any incomplete
+uploaded asset first). Multi-page `find_release` ID deduplication and HTTP `403`
+rate-limit / `Retry-After` classification take effect in the author workflows
+once a CLI release containing them is qualified and pinned.
 
 Changing the publication authority requires explicit review of:
 

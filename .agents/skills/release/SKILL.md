@@ -243,7 +243,7 @@ gh workflow run cli-release.yml --ref main -f source_commit="$(git rev-parse ori
 ```
 
 - Run `git fetch origin main` right before dispatching the CLI: its `source_commit` must still be the `main` tip.
-- Find all dispatched runs with one `gh run list --branch main --event workflow_dispatch --limit 10 --json databaseId,workflowName,displayTitle,url,createdAt` and match each tool by `displayTitle` (`(dry run)`) and `createdAt` after dispatch so retries never pick up an older run. Watch every dispatched run to completion (collecting all failures rather than stopping at the first).
+- Record the exact run URL/ID printed by each `gh workflow run` dispatch (`gh` 2.93+ returns it directly) and watch every dispatched run to completion with `gh run watch <id>` (collecting all failures rather than stopping at the first). Only fall back to `gh run list --workflow <file> --branch main --event workflow_dispatch --limit <N> --json databaseId,displayTitle,url,createdAt` (matched by `displayTitle` and `createdAt` after dispatch) if an older `gh` CLI omits the URL.
 - On failure, read `gh run view <id> --log-failed` for each failed run. Fix the cause through a new PR, then restart from T4.
 - Report each dry run's URL and result.
 
@@ -251,8 +251,8 @@ gh workflow run cli-release.yml --ref main -f source_commit="$(git rev-parse ori
 
 - Show the critical safety rules again.
 - Ask for the developer's explicit go for each tool and version whose dry run passed. Publish only those.
-- The five tools have no build or publication dependency on one another (each builds from the workspace and publishes its own package or release and tag), so once confirmed you may dispatch all approved tools in parallel with `-f dry_run=false` so their protected environment deployments (`crates-io`, `npm`, `cli-release`) can be approved in one block. Never dispatch two runs for the same tool simultaneously; for the CLI, fetch `main` again first. (Outside this repository, the custom-tab examples build against `cadencr-tab-backend` from crates.io, so publish it before telling users to try updated examples.)
-- Find the publish runs with the same `gh run list` query (matching `displayTitle` without `(dry run)` and `createdAt` after dispatch), give the developer all publish run URLs to approve in GitHub, then wait for every run to finish.
+- The five tools have no build or publication dependency on one another (each builds from the workspace and publishes its own package or release and tag), so once confirmed you may dispatch all approved tools in parallel with `-f dry_run=false`. Never dispatch two runs for the same tool simultaneously; for the CLI, fetch `main` again first. (Outside this repository, the custom-tab examples build against `cadencr-tab-backend` from crates.io, so publish it before telling users to try updated examples.)
+- Record each dispatch's returned run URL/ID and share all publish run URLs together so the developer can approve each run's pending environment deployment (`crates-io`, `npm`, `cli-release`) separately in GitHub, then wait for every run to finish.
 - Never approve a deployment yourself.
 
 ### T7. Verify
