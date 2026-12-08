@@ -221,6 +221,13 @@ impl AgentRuntimeAdapter for OpenCodeAdapter {
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
         acp::spawn_acp_session(content, config).await
     }
+
+    async fn prewarm(
+        &self,
+        config: RuntimeSpawnConfig,
+    ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
+        acp::prewarm_acp_session(config).await
+    }
 }
 
 #[cfg(test)]
