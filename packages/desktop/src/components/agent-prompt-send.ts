@@ -14,6 +14,7 @@
  *   - `clearAttachments` empties the image picker.
  *   - `saveDraft(null)` is called on success to drop the persisted draft;
  *     until then `sendInFlightRef` keeps the send-time clear from wiping it.
+ *     On failure the restored prompt is saved as the draft.
  *     The editor stays typeable while the send waits (a socket that is down
  *     can hold it for long): text typed meanwhile becomes the next draft on
  *     success, and follows the restored prompt on failure.
@@ -114,6 +115,9 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
         const restored = restoredPrompt(trimmed, textRef.current);
         setText(restored);
         editorRef.current?.setText(restored, !isMobile);
+        // Edits skipped draft persistence while the send was pending: save the
+        // rebuilt prompt, or what was typed meanwhile is gone after a remount.
+        saveDraft(restored);
         restoreAttachments(attachments);
         if (!isMobile) requestAnimationFrame(() => editorRef.current?.focus());
       } finally {

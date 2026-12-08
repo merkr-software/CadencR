@@ -316,6 +316,39 @@ describe("AgentPromptBar conversation isolation", () => {
     expect(setTextSpy).toHaveBeenCalledWith("restored draft", true);
   });
 
+  it("keeps a failed send and the text typed meanwhile as the draft after a remount", async () => {
+    // `stored` stands in for feature_settings.draft_prompt, the store the composer restores from.
+    let stored: string | null = null;
+    usePromptDraftMock.mockImplementation(() => ({
+      saveDraft: vi.fn((text: string | null) => {
+        stored = text;
+      }),
+      initialDraft: stored,
+      draftFeatureId: 10,
+    }));
+    let rejectSend: (error: Error) => void = () => {};
+    const failingSend = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSend = reject;
+        }),
+    );
+    const first = render(
+      <AgentPromptBar onSend={failingSend} onStop={onStop} status="idle" featureId={10} />,
+    );
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "first" } });
+    fireEvent.click(screen.getByLabelText("Send message"));
+    // Typed while the send waits for a socket that is down.
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "second" } });
+    await act(async () => rejectSend(new Error("socket closed")));
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("first\n\nsecond"));
+
+    first.unmount();
+    render(<AgentPromptBar onSend={failingSend} onStop={onStop} status="idle" featureId={10} />);
+
+    expect(screen.getByRole("textbox")).toHaveValue("first\n\nsecond");
+  });
+
   it("threads featureId into usePromptDraft", () => {
     usePromptDraftMock.mockReturnValue({
       saveDraft: vi.fn(),
