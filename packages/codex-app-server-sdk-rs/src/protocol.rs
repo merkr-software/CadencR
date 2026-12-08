@@ -21,12 +21,19 @@ pub(crate) fn app_server_args(enable_features: &[String]) -> Vec<String> {
     args
 }
 
-pub(crate) fn mcp_server_status_list_params(cursor: Value) -> Value {
-    json!({
+/// `thread_id` lists that thread's servers (those its `thread/start` config
+/// added included) over its own MCP connections; without it, only the servers
+/// of the configuration files are listed.
+pub(crate) fn mcp_server_status_list_params(cursor: Value, thread_id: Option<&str>) -> Value {
+    let mut params = json!({
         "cursor": cursor,
         "limit": 100,
         "detail": "toolsAndAuthOnly",
-    })
+    });
+    if let Some(thread_id) = thread_id {
+        params["threadId"] = json!(thread_id);
+    }
+    params
 }
 
 pub(crate) fn decode_inbound_message(mut message: Value) -> InboundMessage {
@@ -86,11 +93,20 @@ mod tests {
     #[test]
     fn mcp_status_params_request_tools_auth_detail_and_cursor() {
         assert_eq!(
-            mcp_server_status_list_params(json!("next")),
+            mcp_server_status_list_params(json!("next"), None),
             json!({
                 "cursor": "next",
                 "limit": 100,
                 "detail": "toolsAndAuthOnly",
+            })
+        );
+        assert_eq!(
+            mcp_server_status_list_params(serde_json::Value::Null, Some("thread-1")),
+            json!({
+                "cursor": null,
+                "limit": 100,
+                "detail": "toolsAndAuthOnly",
+                "threadId": "thread-1",
             })
         );
     }

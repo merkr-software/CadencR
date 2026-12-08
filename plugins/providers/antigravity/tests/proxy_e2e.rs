@@ -72,6 +72,11 @@ impl Fixture {
         run_models(self.command(), self).await
     }
 
+    /// Conversations the fixture's `agy conversations clean` removed.
+    fn cleaned(&self) -> PathBuf {
+        self.directory.path().join("fixture-cleaned.jsonl")
+    }
+
     fn cwd(&self) -> &str {
         self.directory.path().to_str().unwrap()
     }
@@ -543,6 +548,46 @@ async fn permissions_and_cancellation_work_while_a_prompt_is_in_flight() {
         .await;
     assert_eq!(closed["result"], json!({}));
     host.close().await;
+    // A prompted conversation stays in agy's saved conversations.
+    assert!(!fixture.cleaned().exists());
+}
+
+#[tokio::test]
+async fn an_unprompted_session_leaves_the_saved_conversations_on_close() {
+    let fixture = Fixture::new("normal");
+    let mut host = Host::open(&fixture);
+    host.initialize().await;
+    let session = host
+        .request("session/new", json!({"cwd":fixture.cwd(), "mcpServers":[]}))
+        .await;
+    let session = session["result"]["sessionId"].as_str().unwrap().to_owned();
+    let closed = host
+        .request("session/close", json!({"sessionId":session}))
+        .await;
+    assert_eq!(closed["result"], json!({}));
+    // Removed before the close reply reached the host.
+    let cleaned = std::fs::read_to_string(fixture.cleaned()).unwrap();
+    assert_eq!(cleaned, format!("\"{session}\"\n"));
+    host.close().await;
+}
+
+#[tokio::test]
+async fn host_integration_declares_prewarm() {
+    let fixture = Fixture::new("normal");
+    let output = fixture
+        .command()
+        .args([
+            "host-integration",
+            "--format",
+            "cadencr-host-integration-v1",
+        ])
+        .output()
+        .await
+        .unwrap();
+    assert!(output.status.success(), "{:?}", output.stderr);
+    let integration: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(integration["prewarm"], true, "{integration}");
+    assert_eq!(integration["compactCommand"], "compact", "{integration}");
 }
 
 #[tokio::test]

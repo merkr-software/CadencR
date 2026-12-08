@@ -319,6 +319,12 @@ elif sys.argv[1:] == ["models"]:
     print("mock-alt-medium\tMock Alt (Medium)")
 elif sys.argv[1:] == ["acp"]:
     run()
+elif sys.argv[1:5] == ["--gemini_dir=.gemini", "--app_data_dir=antigravity-cli", "conversations", "clean"]:
+    # agy refuses `clean` without a filter; the connector names one conversation.
+    assert sys.argv[5:6] == ["--yes"] and len(sys.argv) == 7, sys.argv
+    with Path("fixture-cleaned.jsonl").open("a") as log:
+        log.write(json.dumps(sys.argv[6]) + "\n")
+    print(f"Deleted 1 conversation(s), reclaimed 416.0 KB.")
 elif len(sys.argv) == 3 and sys.argv[1] == "fixture-child-journal":
     child_journal(sys.argv[2])
 else:

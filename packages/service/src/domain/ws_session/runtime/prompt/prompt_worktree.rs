@@ -251,7 +251,7 @@ async fn apply_worktree_for_project(
         }
     };
     maybe_spawn_setup_commands(app_state, write_pool, sender, feature_id, &worktree_path).await?;
-    options.cwd = worktree_path.clone();
+    super::prompt_pending_prewarm::move_into_worktree(options, &worktree_path);
     config.canonical_cwd = permissions::canonicalize_worktree(&worktree_path);
     config.cwd = worktree_path;
     Ok(recorded_branch)

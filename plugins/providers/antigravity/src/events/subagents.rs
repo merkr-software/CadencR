@@ -14,9 +14,9 @@ use serde_json::Value;
 
 pub(in crate::events) use self::journal::{read_exact_at, JournalCursor, SeekOutcome};
 use self::journal::{ChildJournal, JournalPoll, ParentReports};
-pub(crate) use self::store::native_brain;
+pub(in crate::events) use self::store::parent_transcript;
 use self::store::Discovery;
-pub(in crate::events) use self::store::{parent_transcript, uuid_segment};
+pub(crate) use self::store::{native_brain, native_data_flags, uuid_segment};
 use super::tools::{call_name, is_subagent_launch};
 use super::validated_session_id;
 

@@ -20,7 +20,9 @@ use tokio::time::Instant;
 
 use self::questions::Question;
 pub(crate) use self::receipts::{ObservedUserInput, ReceiptOperation, ReceiptTracker};
-pub(crate) use self::subagents::{native_brain, SubagentOperation, SubagentTracker};
+pub(crate) use self::subagents::{
+    native_brain, native_data_flags, uuid_segment, SubagentOperation, SubagentTracker,
+};
 
 #[derive(Default)]
 pub(crate) struct EventMapper {

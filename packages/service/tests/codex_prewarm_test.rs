@@ -37,7 +37,7 @@ fn methods(log: &Path) -> Vec<String> {
 fn position(methods: &[String], method: &str) -> usize {
     methods
         .iter()
-        .position(|logged| logged == method)
+        .position(|logged| logged.split(' ').next() == Some(method))
         .unwrap_or_else(|| panic!("no {method} in {methods:?}"))
 }
 
@@ -45,7 +45,8 @@ fn position(methods: &[String], method: &str) -> usize {
 /// so a prewarmed runtime opens none before its first input; closed unused,
 /// it has no thread to unsubscribe. Its first input opens the thread, starts
 /// the turn, and only then reads the MCP statuses, which wait for every
-/// server and must not hold the turn behind them.
+/// server and must not hold the turn behind them. It reads the thread's own:
+/// Cadencr's servers exist only there.
 #[tokio::test]
 async fn a_prewarmed_codex_runtime_opens_its_thread_at_the_first_input() {
     let settings = tempfile::tempdir().unwrap();
@@ -86,7 +87,7 @@ async fn a_prewarmed_codex_runtime_opens_its_thread_at_the_first_input() {
     })
     .await
     .expect("the turn completes");
-    assert!(session.session_id().await.is_some());
+    let thread_id = session.session_id().await.expect("the thread is open");
     session.close().await.expect("closes");
 
     let used = methods(&used_log);
@@ -94,5 +95,6 @@ async fn a_prewarmed_codex_runtime_opens_its_thread_at_the_first_input() {
     let turn = position(&used, "turn/start");
     let statuses = position(&used, "mcpServerStatus/list");
     assert!(thread < turn && turn < statuses, "{used:?}");
+    assert_eq!(used[statuses], format!("mcpServerStatus/list {thread_id}"));
     codex_app_server_sdk_rs::set_binary_override(None);
 }
