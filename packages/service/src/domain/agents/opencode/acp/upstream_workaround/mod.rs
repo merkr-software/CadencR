@@ -54,4 +54,4 @@ mod subagent_permission;
 // and a grep for `upstream_workaround::` lands directly on every consumer.
 pub(super) use pending_subagents::{PendingSubagentState, PendingSubagentTasks};
 pub(super) use side_channel::spawn_side_channel_listeners;
-pub(super) use subagent_listener::PermissionRegistry;
+pub(super) use subagent_listener::{background_work_change, PermissionRegistry};

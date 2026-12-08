@@ -2,7 +2,22 @@
 
 use serde_json::Value;
 
-use crate::domain::agents::adapter::BackgroundAgentSignal;
+use crate::domain::agents::adapter::{BackgroundAgentSignal, RuntimeEvent};
+
+/// Attach a lifecycle edge of the work to `event`: as a background agent, the
+/// session keeps working; as a task count, the runtime hold keeps the runtime
+/// (closing it would end the work) until the work is released.
+pub(super) fn with_background_work(
+    event: RuntimeEvent,
+    signal: Option<BackgroundAgentSignal>,
+) -> RuntimeEvent {
+    let live = signal
+        .as_ref()
+        .map(|signal| usize::from(matches!(signal, BackgroundAgentSignal::Started { .. })));
+    event
+        .with_background_agent(signal)
+        .with_background_task_count(live)
+}
 
 #[derive(Default)]
 pub(super) struct BackgroundWork {
@@ -53,5 +68,25 @@ impl BackgroundWork {
         } else {
             BackgroundAgentSignal::Finished { agent_id }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::agents::adapter::{RuntimeEventKind, RuntimeEventMetadata};
+
+    fn carried(signal: Option<BackgroundAgentSignal>) -> Option<usize> {
+        let event = RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other);
+        with_background_work(event, signal).background_task_count()
+    }
+
+    #[test]
+    fn pending_work_holds_the_runtime_until_released() {
+        let mut work = BackgroundWork::default();
+        assert_eq!(carried(work.observe(Some(true))), Some(1));
+        assert_eq!(carried(work.observe(None)), Some(1), "restated at a result");
+        assert_eq!(carried(work.observe_progress(false)), Some(0));
+        assert_eq!(carried(work.observe(Some(false))), None, "no news");
     }
 }

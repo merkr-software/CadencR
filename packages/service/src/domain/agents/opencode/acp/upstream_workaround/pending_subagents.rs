@@ -17,6 +17,8 @@ pub struct PendingSubagentState {
     unbound: VecDeque<String>,
     by_child_session: HashMap<String, String>,
     background: HashSet<String>,
+    /// The background count last reported to the runtime hold.
+    reported_background: usize,
     tailed: HashSet<String>,
 }
 
@@ -78,6 +80,17 @@ impl PendingSubagentState {
         self.background.insert(tool_call_id.to_string());
     }
 
+    /// How many background sub-agents still run, when that changed since the
+    /// last call: the runtime must outlive them, or closing it ends them.
+    pub fn take_background_change(&mut self) -> Option<usize> {
+        let live = self.background.len();
+        if live == self.reported_background {
+            return None;
+        }
+        self.reported_background = live;
+        Some(live)
+    }
+
     pub fn is_background(&self, tool_call_id: &str) -> bool {
         self.background.contains(tool_call_id)
     }
@@ -109,6 +122,18 @@ pub type PendingSubagentTasks = Arc<StdMutex<PendingSubagentState>>;
 #[cfg(test)]
 mod tests {
     use super::PendingSubagentState;
+
+    #[test]
+    fn background_count_is_reported_on_each_change() {
+        let mut pending = PendingSubagentState::default();
+        assert_eq!(pending.take_background_change(), None);
+        pending.mark_background("call_bg");
+        assert_eq!(pending.take_background_change(), Some(1));
+        pending.mark_background("call_bg");
+        assert_eq!(pending.take_background_change(), None);
+        pending.forget_background("call_bg");
+        assert_eq!(pending.take_background_change(), Some(0));
+    }
 
     #[test]
     fn bound_take_never_falls_back_to_fifo() {

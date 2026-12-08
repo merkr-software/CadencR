@@ -375,9 +375,11 @@ pub(super) async fn publish_prompt_boundary(
             return;
         }
     }
-    tx.send(Ok(event.with_background_agent(background)))
-        .await
-        .ignore_closed();
+    tx.send(Ok(super::background_work::with_background_work(
+        event, background,
+    )))
+    .await
+    .ignore_closed();
 }
 
 #[cfg(test)]
