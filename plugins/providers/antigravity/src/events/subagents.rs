@@ -93,6 +93,10 @@ impl Subagents {
         }
     }
 
+    pub(super) fn has_operations(&self) -> bool {
+        !self.operations.is_empty()
+    }
+
     pub(super) fn take_operations(&mut self) -> Vec<SubagentOperation> {
         std::mem::take(&mut self.operations)
     }

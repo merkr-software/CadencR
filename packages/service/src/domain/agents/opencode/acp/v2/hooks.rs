@@ -24,23 +24,33 @@ use crate::domain::agents::adapter::{
     RuntimeError, RuntimeMcpServerStatus, RuntimePermissionMode, RuntimeSlashCommand, RuntimeUsage,
 };
 use crate::domain::agents::mcp_tool_names::McpToolNameResolver;
+use crate::domain::agents::opencode::commands::LiveCommandCatalog;
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 
 pub(super) struct OpenCodeV2Hooks {
     binary: PathBuf,
+    /// OpenCode's database, read to skip the session move check's API call.
+    database: Option<PathBuf>,
     /// Optional Cadencr instructions file, kept alive for the process lifetime.
     _instructions_dir: Option<TempDir>,
     mcp_tool_names: McpToolNameResolver,
     resolved_mcp: ResolvedMcpConfig,
+    live_commands: LiveCommandCatalog,
 }
 
 impl OpenCodeV2Hooks {
-    pub(super) fn new(binary: PathBuf, instructions_dir: Option<TempDir>) -> Self {
+    pub(super) fn new(
+        binary: PathBuf,
+        database: Option<PathBuf>,
+        instructions_dir: Option<TempDir>,
+    ) -> Self {
         Self {
             binary,
+            database,
             _instructions_dir: instructions_dir,
             mcp_tool_names: McpToolNameResolver::default(),
             resolved_mcp: ResolvedMcpConfig::default(),
+            live_commands: LiveCommandCatalog::default(),
         }
     }
 }
@@ -106,7 +116,8 @@ impl AcpProviderHooks for OpenCodeV2Hooks {
         cwd: &Path,
     ) -> Result<(), RuntimeError> {
         let api = StandaloneApi::new(self.binary.clone(), Some(cwd.to_path_buf()));
-        super::session_location::follow_session_to(&api, session_id, cwd).await
+        super::session_location::follow_session_to(&api, self.database.as_deref(), session_id, cwd)
+            .await
     }
 
     /// The launch acknowledgement of a background sub-agent is noise; its
@@ -127,7 +138,6 @@ impl AcpProviderHooks for OpenCodeV2Hooks {
     }
 
     async fn record_available_commands(&self, cwd: &Path, commands: Vec<RuntimeSlashCommand>) {
-        let cwd = cwd.to_string_lossy().into_owned();
-        crate::domain::agents::opencode::commands::record_snapshot(&cwd, commands).await;
+        self.live_commands.record(cwd, commands).await;
     }
 }

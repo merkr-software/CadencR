@@ -112,6 +112,11 @@ impl EventMapper {
         }
     }
 
+    /// Journal work queued for the relay's next read.
+    pub(crate) fn has_journal_operations(&self) -> bool {
+        self.subagents.has_operations() || self.receipts.has_operations()
+    }
+
     pub(crate) fn take_subagent_operations(&mut self) -> Vec<SubagentOperation> {
         self.subagents.take_operations()
     }

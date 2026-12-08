@@ -978,11 +978,20 @@ async fn connector_accepts_managed_override_without_the_legacy_host_variable() {
 
 #[tokio::test]
 async fn native_exit_and_malformed_output_tear_down_a_live_connection() {
-    for scenario in ["native-exit", "malformed"] {
+    for (scenario, reason) in [
+        ("native-exit", "Antigravity CLI exited"),
+        ("malformed", "Antigravity CLI connection failed"),
+    ] {
         let fixture = Fixture::new(scenario);
         let mut host = Host::open(&fixture);
-        host.start_request("initialize", json!({"protocolVersion":1}))
+        let id = host
+            .start_request("initialize", json!({"protocolVersion":1}))
             .await;
+        // The request agy never answered fails instead of hanging.
+        let reply = host.response(id).await;
+        assert_eq!(reply["error"]["code"], -32603, "{reply}");
+        let message = reply["error"]["message"].as_str().unwrap();
+        assert!(message.starts_with(reason), "{reply}");
         let status = tokio::time::timeout(TIMEOUT, host.child.wait())
             .await
             .unwrap()

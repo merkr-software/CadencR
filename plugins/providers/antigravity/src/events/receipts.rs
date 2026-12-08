@@ -188,6 +188,10 @@ impl PromptReceipts {
         ))
     }
 
+    pub(super) fn has_operations(&self) -> bool {
+        !self.operations.is_empty()
+    }
+
     pub(super) fn take_operations(&mut self) -> Vec<ReceiptOperation> {
         std::mem::take(&mut self.operations)
     }

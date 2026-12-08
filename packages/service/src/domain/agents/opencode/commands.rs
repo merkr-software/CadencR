@@ -10,19 +10,25 @@
 //!    is `available_commands_update`. `OpenCodeAcpAdapter::
 //!    record_available_commands` mirrors each push into the snapshot.
 //!
-//! 2. **On-demand ephemeral probe** — when the FE opens the `/` menu,
+//! 2. **On-demand ephemeral probe** — when the FE opens a conversation,
 //!    `OpenCodeAdapter::refresh_runtime_slash_commands` spawns a
 //!    one-shot `opencode acp` subprocess, runs the
 //!    `initialize` / `session/new` handshake, waits for the agent's
 //!    first `available_commands_update`, snapshots, and shuts down.
 //!    Multiple concurrent refreshes for the same cwd are coalesced
-//!    via single-flight so rapid `/` toggles share one probe.
+//!    via single-flight so rapid `/` toggles share one probe. The probe
+//!    is skipped while the snapshot is current ([`freshness`]): a live
+//!    session feeds it, or it is younger than its TTL. Each probe leaves
+//!    an empty session in OpenCode's history, so skipping it matters.
 //!
 //! The FE consumes both: it calls `commands.get` for an instant
 //! cached read (with `refreshing: true`), and the WS bridge later
 //! pushes a `commands.updated` envelope when the probe (or a live
 //! session's ACP push) produces fresh data.
 
+mod freshness;
+
+pub(in crate::domain::agents::opencode) use self::freshness::LiveCommandCatalog;
 use crate::shared::discard::IgnoreClosed;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -54,16 +60,10 @@ fn snapshots() -> &'static SlashCommandSnapshots {
 }
 
 /// Replace the snapshot for `cwd` with the latest ACP-advertised list.
-///
-/// Visibility scoped to the opencode module so the ACP runtime hook
-/// (`opencode::acp::adapter::OpenCodeAcpAdapter::record_available_commands`)
-/// can mirror updates while keeping the snapshot store as
-/// implementation detail.
-pub(in crate::domain::agents::opencode) async fn record_snapshot(
-    cwd: &str,
-    commands: Vec<RuntimeSlashCommand>,
-) {
+/// Live sessions record through [`LiveCommandCatalog`].
+async fn record_snapshot(cwd: &str, commands: Vec<RuntimeSlashCommand>) {
     snapshots().record(cwd, commands).await;
+    freshness::mark_recorded(cwd);
 }
 
 /// Read the latest snapshot for `cwd`. Returns an empty list when no
@@ -77,6 +77,7 @@ pub(in crate::domain::agents::opencode) async fn runtime_slash_commands(
 #[cfg(test)]
 pub(in crate::domain::agents::opencode) async fn reset_for_test() {
     snapshots().clear().await;
+    freshness::reset();
     if let Some(map) = INFLIGHT.get() {
         if let Ok(mut guard) = map.lock() {
             guard.clear();
@@ -100,10 +101,10 @@ fn inflight() -> &'static StdMutex<HashMap<String, broadcast::Sender<ProbeResult
     INFLIGHT.get_or_init(|| StdMutex::new(HashMap::new()))
 }
 
-/// Force a fresh re-resolve of the slash-command catalog by spawning a
-/// short-lived `opencode acp` subprocess, running the handshake, and
-/// capturing the first `available_commands_update` push. Updates the
-/// per-cwd snapshot on success.
+/// The per-cwd slash-command catalog: the snapshot while it is current
+/// (`freshness`), otherwise a re-resolve by spawning a short-lived
+/// `opencode acp` subprocess, running the handshake, and capturing the
+/// first `available_commands_update` push. Updates the snapshot on success.
 ///
 /// Single-flighted per cwd: rapid `/` toggles from the FE share one
 /// probe. Errors are logged + returned to the caller; the snapshot is
@@ -111,6 +112,14 @@ fn inflight() -> &'static StdMutex<HashMap<String, broadcast::Sender<ProbeResult
 pub(in crate::domain::agents::opencode) async fn refresh_via_acp(
     cwd: &str,
 ) -> Result<Vec<RuntimeSlashCommand>, RuntimeError> {
+    if freshness::is_current(cwd) {
+        // The shared store evicts its oldest folders: an emptied snapshot
+        // is no answer.
+        let current = snapshots().get(cwd).await;
+        if !current.is_empty() {
+            return Ok(current);
+        }
+    }
     if let Some(mut rx) = join_existing_probe(cwd) {
         return match rx.recv().await {
             Ok(result) => result.map_err(RuntimeError::new),
@@ -287,6 +296,50 @@ mod tests {
         let result = runtime_slash_commands("/repo").await.expect("ok");
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].name, "second");
+        reset_for_test().await;
+    }
+
+    #[tokio::test]
+    async fn a_current_snapshot_answers_a_refresh_without_a_probe() {
+        let _guard = TEST_LOCK.lock().await;
+        reset_for_test().await;
+        // `/nonexistent-probe-cwd` would fail a real probe: the answer
+        // must come from the snapshot.
+        let cwd = "/nonexistent-probe-cwd";
+        let live = LiveCommandCatalog::default();
+        live.record(std::path::Path::new(cwd), vec![cmd("live")])
+            .await;
+        let refreshed = refresh_via_acp(cwd).await.expect("snapshot answers");
+        assert_eq!(refreshed[0].name, "live");
+        drop(live);
+        reset_for_test().await;
+    }
+
+    #[tokio::test]
+    async fn an_emptied_snapshot_is_probed_again() {
+        let _guard = TEST_LOCK.lock().await;
+        reset_for_test().await;
+        let cwd = "/emptied-snapshot";
+        // As the shared store leaves a folder it evicted: recorded, empty.
+        record_snapshot(cwd, Vec::new()).await;
+        // A probe already in flight stands in for the real one (which would
+        // start `opencode acp`): the refresh must join it.
+        let (tx, _rx) = broadcast::channel::<ProbeResult>(1);
+        register_inflight(cwd, tx.clone());
+        let refresh = tokio::spawn(refresh_via_acp(cwd));
+        let joined = async {
+            while tx.receiver_count() < 2 {
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(5), joined)
+            .await
+            .expect("the refresh joins the probe instead of answering empty");
+        tx.send(Ok(vec![cmd("probed")]))
+            .expect("the refresh listens");
+        unregister_inflight(cwd);
+        let refreshed = refresh.await.expect("joined").expect("probe ok");
+        assert_eq!(refreshed[0].name, "probed");
         reset_for_test().await;
     }
 

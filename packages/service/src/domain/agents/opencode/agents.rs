@@ -10,9 +10,12 @@ use opencode_sdk_rs::OpenCodeGeneration;
 use crate::domain::agents::adapter::RuntimeError;
 use crate::domain::agents::runtime::ProviderModeCatalogEntry;
 use crate::shared::cli_stderr;
+use crate::shared::singleflight::Singleflight;
 
 const AGENT_LIST_TIMEOUT: Duration = Duration::from_secs(10);
-const AGENT_LIST_CACHE_TTL: Duration = Duration::from_secs(30);
+/// A listing younger than this is served as is; an older one is still served
+/// at once while a background listing replaces it.
+const AGENT_LIST_CACHE_TTL: Duration = Duration::from_secs(180);
 const MODE_PREFIX: &str = "opencodeAgent:";
 const BUILTIN_PRIMARY_AGENTS: &[&str] = &["build", "plan", "summary", "title", "compaction"];
 
@@ -22,7 +25,32 @@ struct CachedAgentModes {
     fetched_at: Instant,
 }
 
-static AGENT_MODE_CACHE: OnceLock<Mutex<HashMap<PathBuf, CachedAgentModes>>> = OnceLock::new();
+#[derive(Default)]
+struct AgentModeCache {
+    entries: HashMap<PathBuf, CachedAgentModes>,
+}
+
+type Listings = Singleflight<PathBuf, Option<Vec<ProviderModeCatalogEntry>>>;
+
+static AGENT_MODE_CACHE: OnceLock<Mutex<AgentModeCache>> = OnceLock::new();
+
+fn agent_mode_cache() -> &'static Mutex<AgentModeCache> {
+    AGENT_MODE_CACHE.get_or_init(Mutex::default)
+}
+
+/// One `agent list` per cwd at a time, shared by its concurrent callers; a
+/// leader dropped mid-listing hands over instead of leaving the cwd stuck.
+async fn shared_listing(cwd: &Path) -> Option<Vec<ProviderModeCatalogEntry>> {
+    static LISTINGS: OnceLock<Listings> = OnceLock::new();
+    let key = cwd.to_path_buf();
+    LISTINGS
+        .get_or_init(Listings::default)
+        .run(key.clone(), || {
+            let cwd = key.clone();
+            async move { refresh_modes(&cwd).await }
+        })
+        .await
+}
 
 pub(crate) fn mode_id_for_agent(name: &str) -> String {
     format!("{MODE_PREFIX}{name}")
@@ -33,14 +61,29 @@ pub(crate) fn agent_name_from_mode_id(mode: &str) -> Option<&str> {
         .filter(|name| !name.is_empty())
 }
 
+/// The cwd's primary agents as modes. Only the first call for a cwd waits on
+/// `opencode agent list`; later ones are served from the cache, refreshed in
+/// the background once it is older than [`AGENT_LIST_CACHE_TTL`].
 pub(in crate::domain::agents::opencode) async fn primary_agent_modes(
     cwd: &Path,
 ) -> Vec<ProviderModeCatalogEntry> {
-    let cache_key = cwd.to_path_buf();
-    if let Some(modes) = cached_modes(&cache_key).await {
-        return modes;
+    let cached = agent_mode_cache().lock().await.entries.get(cwd).cloned();
+    match cached {
+        Some(cached) if cached.fetched_at.elapsed() < AGENT_LIST_CACHE_TTL => cached.modes,
+        Some(cached) => {
+            let cwd = cwd.to_path_buf();
+            tokio::spawn(async move { shared_listing(&cwd).await });
+            cached.modes
+        }
+        None => shared_listing(cwd).await.unwrap_or_default(),
     }
+}
 
+/// List the cwd's agents and cache them. A failed listing is reported in the
+/// log and keeps the last known modes, served as current for another TTL so
+/// a failing CLI is not listed again on every call (the picker offers the
+/// built-in modes only on a cold cache).
+async fn refresh_modes(cwd: &Path) -> Option<Vec<ProviderModeCatalogEntry>> {
     let listed = list_agents_output(cwd)
         .await
         .and_then(|(generation, output)| match generation {
@@ -49,32 +92,25 @@ pub(in crate::domain::agents::opencode) async fn primary_agent_modes(
         });
     match listed {
         Ok(modes) => {
-            cache_modes(cache_key, modes.clone()).await;
-            modes
+            let cached = CachedAgentModes {
+                modes: modes.clone(),
+                fetched_at: Instant::now(),
+            };
+            agent_mode_cache()
+                .lock()
+                .await
+                .entries
+                .insert(cwd.to_path_buf(), cached);
+            Some(modes)
         }
         Err(error) => {
             tracing::warn!(%error, cwd = %cwd.display(), "failed to list OpenCode agents");
-            Vec::new()
+            if let Some(stale) = agent_mode_cache().lock().await.entries.get_mut(cwd) {
+                stale.fetched_at = Instant::now();
+            }
+            None
         }
     }
-}
-
-async fn cached_modes(cwd: &Path) -> Option<Vec<ProviderModeCatalogEntry>> {
-    let cache = AGENT_MODE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let cache = cache.lock().await;
-    let cached = cache.get(cwd)?;
-    (cached.fetched_at.elapsed() < AGENT_LIST_CACHE_TTL).then(|| cached.modes.clone())
-}
-
-async fn cache_modes(cwd: PathBuf, modes: Vec<ProviderModeCatalogEntry>) {
-    let cache = AGENT_MODE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    cache.lock().await.insert(
-        cwd,
-        CachedAgentModes {
-            modes,
-            fetched_at: Instant::now(),
-        },
-    );
 }
 
 /// The agent listing of the resolved CLI: `opencode agent list` (text) on
@@ -186,6 +222,24 @@ mod tests {
         agent_list_failure, agent_name_from_mode_id, parse_primary_agent_modes,
         parse_v2_primary_agent_modes,
     };
+
+    #[tokio::test]
+    async fn a_fresh_listing_is_served_without_listing_again() {
+        use super::{agent_mode_cache, primary_agent_modes, CachedAgentModes};
+        // No such folder: a real listing would fail and yield no modes.
+        let cwd = std::path::Path::new("/nonexistent/opencode-agent-cache");
+        let modes = parse_primary_agent_modes("reviewer (primary)\n");
+        agent_mode_cache().lock().await.entries.insert(
+            cwd.to_path_buf(),
+            CachedAgentModes {
+                modes: modes.clone(),
+                fetched_at: std::time::Instant::now(),
+            },
+        );
+        let served = primary_agent_modes(cwd).await;
+        assert_eq!(served.len(), modes.len());
+        assert!(!served.is_empty());
+    }
 
     #[test]
     fn v2_debug_agents_lists_visible_custom_primary_agents() {

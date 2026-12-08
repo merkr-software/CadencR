@@ -106,6 +106,16 @@ impl AgentRuntimeAdapter for OpenCodeAdapter {
         entry
     }
 
+    /// Status and models need no project agent list (`opencode agent list`).
+    async fn catalog_entry_live_for_models(
+        &self,
+        _read_pool: &sqlx::SqlitePool,
+        _cwd: Option<&std::path::Path>,
+        _profile: Option<&str>,
+    ) -> Result<crate::domain::agents::runtime::ProviderCatalogEntry, RuntimeError> {
+        Ok(self.catalog_entry_live().await)
+    }
+
     async fn context_window_for_model(&self, model_id: &str) -> Option<u64> {
         super::providers::opencode::context_window_for_model(model_id).await
     }

@@ -114,12 +114,29 @@ configuration is separate from that injected session configuration.
 
 Context occupancy uses `usage_update.used/size` and session window snapshots.
 A `session/prompt` response's turn usage is not substituted for total context
-occupancy. Unknown windows show a pending state with known counts.
+occupancy. Unknown windows show a pending state with known counts. On 1.x, the
+side channel polls the root session's messages for usage only around a turn
+(`upstream_workaround/usage_window.rs`): a prompt or a moving tool call keeps it
+polling for a minute, a settled prompt, the listener's start or a finished
+sub-agent for a 3-second drain. Each poll returns the whole history, so polls
+slow to one every 2 seconds after four without new usage, and an idle session
+makes no request; sub-agent tailing keeps its own cadence while a child is
+pending or known. A cooperative Stop does not settle the prompt, so its window
+runs out on its own (at most a minute of slowed polls).
 
 The live compaction path sends `/compact` and records a manual compact boundary.
 ACP `available_commands_update` pushes refresh per-directory command snapshots.
 Cold command discovery uses a short-lived ACP probe rather than an unrelated
-long-lived `opencode serve` process.
+long-lived `opencode serve` process. The probe's `session/new` leaves an empty
+session in OpenCode's history and starts the user's MCP servers, so it runs only
+when the directory's snapshot is stale: no live session in that directory feeds
+it, and 3 minutes have passed since it was recorded or since the last live
+session there ended (`commands/freshness.rs`).
+
+Availability and model validation read the cached model catalog only
+(`catalog_entry_live_for_models`). The project's agents (`agent list`) feed the
+per-directory mode list alone; they are cached 3 minutes, then served stale
+while one background listing refreshes them.
 
 ## Durable restore and graceful close
 
@@ -209,10 +226,13 @@ history counts `assistant` and `compaction` rows. A 1.x CLI refuses a database
 the idle poll reads that file as the service's environment resolves it.
 
 **Resume.** 2.x refuses `session/resume` from any folder but the session's
-recorded one. `v2/session_location.rs` moves a session first; OpenCode applies a
-move at once when the recorded folder is gone (a renamed project) and otherwise
-queues it for the session's next turn there, so that case fails with an
-explanation.
+recorded one. `v2/session_location.rs` first reads `session_v2.directory`
+(read-only, from the same database file): a session already in the
+conversation's folder resumes without an `opencode api` call, which would boot
+OpenCode on the database. Otherwise it moves the session through the API;
+OpenCode applies a move at once when the recorded folder is gone (a renamed
+project) and otherwise queues it for the session's next turn there, so that
+case fails with an explanation.
 
 ## Rewind and Fork
 

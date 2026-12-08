@@ -61,7 +61,8 @@ pub(in crate::domain::agents::opencode) async fn spawn_session(
         }
         None => None,
     };
-    let wire = OpenCodeV2Wire::new(config.cwd.clone(), session_database());
+    let database = session_database();
+    let wire = OpenCodeV2Wire::new(config.cwd.clone(), database.clone());
     spawn_acp_runtime_session(AcpRuntimeSpawnArgs {
         command,
         child_session,
@@ -73,7 +74,7 @@ pub(in crate::domain::agents::opencode) async fn spawn_session(
         config,
         initial_content: content,
         context_window,
-        hooks: Arc::new(OpenCodeV2Hooks::new(binary, instructions_dir)),
+        hooks: Arc::new(OpenCodeV2Hooks::new(binary, database, instructions_dir)),
         wire_transform: Some(Arc::new(wire)),
     })
     .await
