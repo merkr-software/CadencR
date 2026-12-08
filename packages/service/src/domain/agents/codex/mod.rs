@@ -42,6 +42,7 @@ mod live_catalog;
 mod mcp;
 mod mcp_status;
 mod model;
+mod naming;
 mod native_config;
 mod permission_details;
 mod permission_options;

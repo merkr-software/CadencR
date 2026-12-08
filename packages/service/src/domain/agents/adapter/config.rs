@@ -306,6 +306,11 @@ pub struct RuntimeSpawnConfig {
 }
 
 impl RuntimeSpawnConfig {
+    /// A session started only to name a conversation.
+    pub fn is_auto_name(&self) -> bool {
+        matches!(self.purpose, Some(RuntimePurpose::AutoName))
+    }
+
     /// Non-empty trimmed `system_prompt`, or `None` when unset or blank.
     pub fn trimmed_system_prompt(&self) -> Option<&str> {
         self.system_prompt

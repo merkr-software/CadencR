@@ -6,6 +6,11 @@ use crate::domain::agents::adapter::RuntimeSpawnConfig;
 
 pub(super) fn thread_start_params(config: &RuntimeSpawnConfig, mcp_config: &Value) -> Value {
     let mut params = base_thread_params(config);
+    if config.is_auto_name() {
+        // No rollout file and no thread row: a naming thread is never resumed
+        // and must not list in Codex's history.
+        params["ephemeral"] = json!(true);
+    }
     if !mcp_config.is_null() {
         params["config"] = mcp_config.clone();
     }
@@ -91,6 +96,20 @@ mod tests {
             params["collaborationMode"]["settings"]["reasoning_effort"],
             json!("high")
         );
+    }
+
+    #[test]
+    fn only_a_naming_thread_is_ephemeral() {
+        let naming = RuntimeSpawnConfig {
+            purpose: Some(crate::domain::agents::adapter::RuntimePurpose::AutoName),
+            ..RuntimeSpawnConfig::default()
+        };
+        assert_eq!(
+            thread_start_params(&naming, &Value::Null)["ephemeral"],
+            json!(true)
+        );
+        let session = thread_start_params(&RuntimeSpawnConfig::default(), &Value::Null);
+        assert!(session.get("ephemeral").is_none());
     }
 
     #[test]

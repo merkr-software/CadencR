@@ -7,6 +7,9 @@ use crate::domain::agents::adapter::RuntimeSpawnConfig;
 
 pub(super) fn effective_thread_config(config: &RuntimeSpawnConfig, effective: &Value) -> Value {
     let native = effective.get("config").unwrap_or(effective);
+    if config.is_auto_name() {
+        return super::naming::thread_config(native);
+    }
     let native_instructions = native.get("developer_instructions").and_then(Value::as_str);
     let instructions = codex_developer_instructions(config, native_instructions);
     let mut result = thread_config(config.mcp_servers.as_ref(), instructions);
@@ -25,7 +28,7 @@ pub(super) fn effective_thread_config(config: &RuntimeSpawnConfig, effective: &V
         for (name, value) in native_servers {
             target
                 .entry(name.clone())
-                .or_insert_with(|| mcp_config_override(value));
+                .or_insert_with(|| without_nulls(value));
         }
     }
     if config.resume_session_id.is_some() {
@@ -73,16 +76,16 @@ fn ensure_object_mut(value: &mut Value) -> &mut serde_json::Map<String, Value> {
 // `config/read` includes null optional MCP fields. Thread overrides are converted
 // to TOML by Codex, where null becomes an empty string (invalid for timeouts).
 // Omit absent fields while retaining explicit values, including empty strings.
-fn mcp_config_override(value: &Value) -> Value {
+pub(super) fn without_nulls(value: &Value) -> Value {
     match value {
         Value::Object(fields) => Value::Object(
             fields
                 .iter()
                 .filter(|(_, value)| !value.is_null())
-                .map(|(key, value)| (key.clone(), mcp_config_override(value)))
+                .map(|(key, value)| (key.clone(), without_nulls(value)))
                 .collect(),
         ),
-        Value::Array(values) => Value::Array(values.iter().map(mcp_config_override).collect()),
+        Value::Array(values) => Value::Array(values.iter().map(without_nulls).collect()),
         value => value.clone(),
     }
 }
@@ -181,7 +184,8 @@ mod tests {
             &resumed_non_openai,
             &json!({"config": {"model_provider": "amazon-bedrock"}}),
         );
-        assert!(bedrock.is_null());
+        assert!(bedrock.get("developer_instructions").is_none());
+        assert!(bedrock.get("model_reasoning_summary").is_none());
     }
 
     #[test]

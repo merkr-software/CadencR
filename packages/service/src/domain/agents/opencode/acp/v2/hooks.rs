@@ -33,6 +33,8 @@ pub(super) struct OpenCodeV2Hooks {
     database: Option<PathBuf>,
     /// Optional Cadencr instructions file, kept alive for the process lifetime.
     _instructions_dir: Option<TempDir>,
+    /// An auto-naming session: one short answer, no need for the config read.
+    naming: bool,
     mcp_tool_names: McpToolNameResolver,
     resolved_mcp: ResolvedMcpConfig,
     live_commands: LiveCommandCatalog,
@@ -48,10 +50,16 @@ impl OpenCodeV2Hooks {
             binary,
             database,
             _instructions_dir: instructions_dir,
+            naming: false,
             mcp_tool_names: McpToolNameResolver::default(),
             resolved_mcp: ResolvedMcpConfig::default(),
             live_commands: LiveCommandCatalog::default(),
         }
+    }
+
+    pub(super) fn for_naming(mut self, naming: bool) -> Self {
+        self.naming = naming;
+        self
     }
 }
 
@@ -98,6 +106,10 @@ impl AcpProviderHooks for OpenCodeV2Hooks {
         cwd: &Path,
         configured: Vec<RuntimeMcpServerStatus>,
     ) -> Vec<RuntimeMcpServerStatus> {
+        // `opencode debug config` costs a process; a title needs no tool.
+        if self.naming {
+            return configured;
+        }
         let listed = self.resolved_mcp.servers(cwd).await;
         opencode_mcp_statuses(
             listed.as_ref().map(|servers| servers.iter()),

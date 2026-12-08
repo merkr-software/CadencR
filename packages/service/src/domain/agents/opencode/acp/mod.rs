@@ -182,8 +182,13 @@ async fn spawn_v1_session(
         .as_ref()
         .map(|env| env.contains_key("OPENCODE_ENABLE_QUESTION_TOOL"))
         .unwrap_or(false);
+    // A naming turn only answers: it never asks the user anything.
+    let naming = config.is_auto_name();
     if !caller_overrides_question_tool {
-        command.env("OPENCODE_ENABLE_QUESTION_TOOL", "1");
+        command.env(
+            "OPENCODE_ENABLE_QUESTION_TOOL",
+            if naming { "0" } else { "1" },
+        );
     }
     if let Some(env) = config.env.as_ref() {
         for (key, value) in env {
@@ -202,11 +207,9 @@ async fn spawn_v1_session(
     // server hosts both the question sidecar endpoints and polling endpoints. See
     // `opencode/src/cli/cmd/acp.ts` upstream: `Server.listen({hostname,port})`
     // is bound to the same `--hostname --port` flags Cadencr passes.
-    let hooks = Arc::new(OpenCodeAcpAdapter::new(
-        question_sidecar,
-        question_port,
-        &config.cwd,
-    ));
+    let hooks = Arc::new(
+        OpenCodeAcpAdapter::new(question_sidecar, question_port, &config.cwd).for_naming(naming),
+    );
     spawn_acp_runtime_session(AcpRuntimeSpawnArgs {
         command,
         child_session,
