@@ -21,6 +21,7 @@ use crate::domain::sessions::user_messages::resolve_pending_delivery_states;
 use crate::domain::ws_session::handler::notify_gate_closed_on_quit;
 use crate::domain::ws_session::protocol::{SessionEndedPayload, WsEnvelope, WsSessionEvent};
 use crate::domain::ws_session::runtime::desktop_quit::close_runtime;
+use crate::domain::ws_session::runtime::prompt;
 use crate::error::AppError;
 
 use super::eligibility::SkipReason;
@@ -97,6 +98,11 @@ async fn drain_work(
         targets.insert(continuation.session_id, Some(continuation.feature_id));
     }
 
+    // The prewarmed runtime belongs to no conversation yet: close it too, or
+    // its process outlives the quit's check below.
+    prompt::close_prewarm_for_quit()
+        .await
+        .map_err(|error| AppError::Conflict(format!("{error}. Try quitting again.")))?;
     // A protocol close (including a provider's rejected unsubscribe) does
     // not prove the launcher and its descendants ceased executing.
     let runtimes = futures::future::join_all(targets.into_iter().map(|(id, feature)| async move {
@@ -221,6 +227,7 @@ mod tests {
 
     #[tokio::test]
     async fn only_a_packaged_acknowledgement_keeps_new_launches_fenced_until_shutdown() {
+        let _turn = prompt::PREWARM_TEST_TURN.lock().await;
         for packaged in [false, true] {
             let (pool, _, _) = fixture().await;
             let state = AppState::with_pool(pool);
@@ -241,6 +248,7 @@ mod tests {
     /// Background work alone stays stopped either way.
     #[tokio::test]
     async fn a_resuming_quit_resumes_turns_but_not_background_work() {
+        let _turn = prompt::PREWARM_TEST_TURN.lock().await;
         use crate::domain::restart_continuations::gates::tests::seed_pending_question;
         use crate::domain::restart_continuations::{report, startup, RESTART_MARKER_CONTENT};
 
@@ -306,6 +314,8 @@ mod tests {
 
     #[tokio::test]
     async fn live_quit_stops_both_kinds_without_leaving_a_global_quit_intent() {
+        // A quit closes the process-wide warm slot other tests fill.
+        let _turn = prompt::PREWARM_TEST_TURN.lock().await;
         let (pool, _, feature_id) = fixture().await;
         let state = AppState::with_pool(pool.clone());
         let running = session(&pool, feature_id, "running").await;

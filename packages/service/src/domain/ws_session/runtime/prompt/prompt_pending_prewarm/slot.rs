@@ -6,6 +6,11 @@
 //! A conversation claims the slot before its worktree is made, so a first
 //! prompt sent meanwhile waits for that worktree and runtime instead of
 //! making its own; a prompt that began before the claim keeps the slot away.
+//!
+//! Nothing is claimed while a quit holds the launch admission, and the quit
+//! waits for every warm runtime to close (see [`close_all`]).
+
+mod closing;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -16,6 +21,7 @@ use std::time::Duration;
 use tokio::sync::OwnedMutexGuard;
 use tracing::{info, warn};
 
+use self::closing::{close, report_discard, Leave};
 use super::late_permission::LatePermissionHandler;
 use crate::domain::agents::adapter::{AgentRuntimeSession, RuntimeSpawnConfig};
 use crate::domain::agents::providers::ProviderAdapterHandle;
@@ -108,8 +114,14 @@ pub(super) struct Claim {
 }
 
 /// Claim the slot for `db_session_id`, closing any other warm runtime; `None`
-/// when it is already warm or its first prompt began.
-pub(super) fn claim(db_session_id: i64, feature_id: i64) -> Option<Claim> {
+/// when it is already warm, its first prompt began or `admitted` says a quit
+/// is under way. Asked under the slot's lock, so a quit that begins after it
+/// finds this claim in the slot and closes it.
+pub(super) fn claim(
+    db_session_id: i64,
+    feature_id: i64,
+    admitted: impl FnOnce() -> bool,
+) -> Option<Claim> {
     let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let runtime = Arc::new(tokio::sync::Mutex::new(WarmRuntime::Starting));
     let worktree = Arc::new(tokio::sync::Mutex::new(None));
@@ -124,6 +136,7 @@ pub(super) fn claim(db_session_id: i64, feature_id: i64) -> Option<Claim> {
     let warm = slot.warm.as_ref();
     if slot.prompted.contains(&db_session_id)
         || warm.is_some_and(|warm| warm.db_session_id == db_session_id)
+        || !admitted()
     {
         return None;
     }
@@ -326,14 +339,17 @@ pub(super) async fn take_worktree(feature_id: i64) -> Option<ProvisionalWorktree
 /// closed, so the prompt reports its error without waiting on either.
 pub(super) fn give_back(made: ProvisionalWorktree) {
     let feature_id = made.feature_id();
-    let slot = take_where(|slot| slot.feature_id == feature_id);
-    tokio::spawn(async move {
-        let Some(slot) = slot else {
+    let Some(slot) = take_where(|slot| slot.feature_id == feature_id) else {
+        tokio::spawn(async move {
             report_discard(feature_id, discard_provisional(made).await);
-            return;
-        };
-        *slot.worktree.lock().await = Some(made);
-        close(slot, "its worktree could not be recorded", Leave::Nothing).await;
+        });
+        return;
+    };
+    let worktree = Arc::clone(&slot.worktree);
+    let closing = close(slot, "its worktree could not be recorded", Leave::Nothing);
+    tokio::spawn(async move {
+        *worktree.lock().await = Some(made);
+        closing.await;
     });
 }
 
@@ -348,12 +364,14 @@ pub(super) fn release(db_session_id: i64) {
     }
 }
 
-/// Close the warm runtime, if any: the service is stopping. Its worktree is
-/// left for the next start to remove, so the stop does not wait on Git.
-pub(super) async fn close_any() {
-    if let Some(slot) = take_where(|_| true) {
-        close(slot, "the service is stopping", Leave::Worktree).await;
+/// Close the warm runtime, waiting for one still starting and for those
+/// closing in the background: the service is quitting or stopping. Its
+/// worktree is left for the next start to remove, so this does not wait on Git.
+pub(super) async fn close_all() {
+    if let Some(warm) = take_where(|_| true) {
+        close(warm, "the service is stopping", Leave::Worktree).await;
     }
+    closing::closed_all().await;
 }
 
 fn take_where(matches: impl FnOnce(&WarmSlot) -> bool) -> Option<WarmSlot> {
@@ -365,54 +383,26 @@ fn take_where(matches: impl FnOnce(&WarmSlot) -> bool) -> Option<WarmSlot> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Leave {
-    Nothing,
-    Worktree,
-}
-
-async fn close(slot: WarmSlot, reason: &'static str, leave: Leave) {
-    let db_session_id = slot.db_session_id;
-    slot.closed.store(true, Ordering::Release);
-    let mut runtime = slot.runtime.lock().await;
-    if let WarmRuntime::Ready(mut warm) = std::mem::replace(&mut *runtime, WarmRuntime::Gone) {
-        info!(db_session_id, reason, "closing the prewarmed runtime");
-        if let Err(error) = warm.session.close().await {
-            warn!(db_session_id, %error, "closing the prewarmed runtime failed");
-        }
-    }
-    drop(runtime);
-    // Only once its runtime is gone: nothing writes in it any more.
-    let made = slot.worktree.lock().await.take();
-    if let (Some(made), Leave::Nothing) = (made, leave) {
-        report_discard(slot.feature_id, discard_provisional(made).await);
-    }
-}
-
-fn report_discard(feature_id: i64, discarded: Result<bool, String>) {
-    match discarded {
-        Ok(true) => info!(feature_id, "removed the unused provisional worktree"),
-        Ok(false) => info!(feature_id, "kept the provisional worktree: it changed"),
-        Err(error) => warn!(feature_id, %error, "could not remove the provisional worktree"),
-    }
-}
-
 #[cfg(test)]
 /// The slot is process-wide: tests that fill it take turns, with ids no other
 /// test uses.
-pub(super) static TEST_TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(crate) static TEST_TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
     use std::time::Duration;
 
-    use super::{claim, first_prompt_started, holds, take, take_worktree, Warm, TEST_TURN as TURN};
+    use super::{
+        claim, close_all, first_prompt_started, holds, take, take_worktree, Warm, TEST_TURN as TURN,
+    };
     use crate::domain::agents::adapter::{
         AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
     };
 
-    struct IdleRuntime;
+    /// Closing takes the given time, then marks it closed.
+    struct IdleRuntime(Arc<AtomicBool>, Duration);
     #[async_trait::async_trait]
     impl AgentRuntimeSession for IdleRuntime {
         fn take_message_rx(&mut self) -> RuntimeMessageRx {
@@ -428,6 +418,8 @@ mod tests {
             Ok(())
         }
         async fn close(&mut self) -> Result<(), RuntimeError> {
+            tokio::time::sleep(self.1).await;
+            self.0.store(true, Ordering::Release);
             Ok(())
         }
         async fn set_model(&self, _: &str) -> Result<(), RuntimeError> {
@@ -441,23 +433,33 @@ mod tests {
         }
     }
 
-    fn warm(fingerprint: &str) -> Warm {
-        Warm {
-            session: Box::new(IdleRuntime),
-            fingerprint: fingerprint.to_string(),
+    fn warm() -> Warm {
+        warm_tracked(Duration::ZERO).0
+    }
+
+    /// A warm runtime whose close takes `closing`, and whether it closed.
+    fn warm_tracked(closing: Duration) -> (Warm, Arc<AtomicBool>) {
+        let closed = Arc::new(AtomicBool::new(false));
+        let warm = Warm {
+            session: Box::new(IdleRuntime(Arc::clone(&closed), closing)),
+            fingerprint: "model=opus".to_string(),
             permission: Arc::default(),
             source: None,
-        }
+        };
+        (warm, closed)
     }
 
     #[tokio::test]
     async fn a_prompt_that_began_keeps_the_prewarm_away() {
         let _turn = TURN.lock().await;
         first_prompt_started(900_001);
-        assert!(claim(900_001, 900_001).is_none());
-        let claimed = claim(900_002, 900_002).expect("a conversation not prompted yet");
+        assert!(claim(900_001, 900_001, || true).is_none());
+        let claimed = claim(900_002, 900_002, || true).expect("a conversation not prompted yet");
         assert!(holds(900_002));
-        assert!(claim(900_002, 900_002).is_none(), "already warming");
+        assert!(
+            claim(900_002, 900_002, || true).is_none(),
+            "already warming"
+        );
         claimed.abandon();
         assert!(!holds(900_002));
     }
@@ -467,7 +469,7 @@ mod tests {
     #[tokio::test]
     async fn a_prompt_waits_for_the_worktree_being_made() {
         let _turn = TURN.lock().await;
-        let mut claimed = claim(900_003, 900_003).unwrap();
+        let mut claimed = claim(900_003, 900_003, || true).unwrap();
         let waiting = tokio::spawn(take_worktree(900_003));
         tokio::time::sleep(Duration::from_millis(20)).await;
         assert!(!waiting.is_finished(), "the prompt waits while it is made");
@@ -479,11 +481,11 @@ mod tests {
     #[tokio::test]
     async fn only_a_runtime_started_with_the_same_inputs_is_adopted() {
         let _turn = TURN.lock().await;
-        claim(900_004, 900_004).unwrap().ready(warm("model=opus"));
+        claim(900_004, 900_004, || true).unwrap().ready(warm());
         assert!(take(900_004, "model=haiku").await.is_none());
         assert!(!holds(900_004), "the mismatched runtime is closed");
 
-        claim(900_005, 900_005).unwrap().ready(warm("model=opus"));
+        claim(900_005, 900_005, || true).unwrap().ready(warm());
         let adopted = take(900_005, "model=opus").await.expect("same inputs");
         assert_eq!(adopted.fingerprint, "model=opus");
         assert!(!holds(900_005));
@@ -494,12 +496,45 @@ mod tests {
     #[tokio::test]
     async fn a_prompt_placed_elsewhere_never_waits_for_the_runtime() {
         let _turn = TURN.lock().await;
-        let claimed = claim(900_006, 900_006).unwrap();
+        let claimed = claim(900_006, 900_006, || true).unwrap();
         let taken = tokio::time::timeout(Duration::from_secs(1), take(900_006, "model=opus"))
             .await
             .expect("no wait for the runtime");
         assert!(taken.is_none());
         assert!(!holds(900_006));
         claimed.abandon();
+    }
+
+    /// A quit closes every warm runtime before it checks that their processes
+    /// stopped: the one still starting, and one a newer conversation replaced,
+    /// still closing in the background. No prewarm starts meanwhile.
+    #[tokio::test]
+    async fn a_quit_closes_every_warm_runtime_and_keeps_new_ones_away() {
+        let _turn = TURN.lock().await;
+        let (replaced, replaced_closed) = warm_tracked(Duration::from_millis(300));
+        claim(900_007, 900_007, || true).unwrap().ready(replaced);
+        // Claimed and not ready: its runtime is still starting.
+        let starting = claim(900_008, 900_008, || true).unwrap();
+
+        let quit = tokio::spawn(close_all());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(
+            !quit.is_finished(),
+            "it waits for the runtime still starting"
+        );
+        assert!(
+            claim(900_009, 900_009, || false).is_none(),
+            "no prewarm while quitting"
+        );
+
+        let (started, started_closed) = warm_tracked(Duration::ZERO);
+        starting.ready(started);
+        tokio::time::timeout(Duration::from_secs(1), quit)
+            .await
+            .expect("the quit goes on once it started")
+            .unwrap();
+        assert!(replaced_closed.load(Ordering::Acquire));
+        assert!(started_closed.load(Ordering::Acquire));
+        assert!(!holds(900_008));
     }
 }

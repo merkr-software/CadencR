@@ -7,11 +7,13 @@
 //! start removes the ones a stop or a crash left behind (see
 //! [`sweep_provisional_markers`]).
 
+mod inventory;
+
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 
 use crate::domain::git::worktree_context::resolve_source_git_root;
 use crate::domain::git::{commands, feature_dir};
@@ -35,10 +37,16 @@ pub struct ProvisionalWorktree {
     worktree_root: PathBuf,
     source_root: PathBuf,
     target_branch: Option<String>,
-    /// Branch tip and `git status` right after creation (provider config
-    /// copies included): it is removed only if both are unchanged.
+    /// Branch tip and [`inventory`] right after creation (provider config
+    /// copies included): it is removed only if both are unchanged. A marker
+    /// written before the inventory existed has none, so it is kept.
     tip: String,
-    status: String,
+    #[serde(default)]
+    inventory: Vec<String>,
+    /// Starts at which removing it failed: kept for the next, reported once
+    /// they pile up.
+    #[serde(default)]
+    failed_sweeps: u32,
     /// The project's [`head_state`] it was forked from.
     source_state: String,
     #[serde(skip)]
@@ -108,7 +116,8 @@ pub async fn create_provisional(
             feature_id,
             branch: branch.clone(),
             tip: head(&context.worktree_root).await?,
-            status: status(&context.worktree_root).await?,
+            inventory: inventory::inventory(&context.worktree_root).await?,
+            failed_sweeps: 0,
             session_cwd: context.session_cwd,
             worktree_root: context.worktree_root,
             source_root: context.source_root,
@@ -170,19 +179,19 @@ pub async fn adopt_provisional(
 
 /// Remove an unused provisional worktree and its branch. Returns `false`, and
 /// leaves both, when anything changed in them since their creation: this never
-/// deletes anyone's work.
+/// deletes anyone's work. On an error both stay, and its marker too.
 pub async fn discard_provisional(worktree: ProvisionalWorktree) -> Result<bool, String> {
     let root = &worktree.worktree_root;
     // Removed from outside: nothing is left in it to keep, only its branch
     // (deleted only while still at its fork point) and Git's registration.
-    let in_place = tokio::fs::try_exists(root).await.map_err(|error| {
-        format!(
-            "could not check the provisional worktree {}: {error}",
-            root.display()
-        )
-    })?;
-    let unchanged =
-        !in_place || (head(root).await? == worktree.tip && status(root).await? == worktree.status);
+    let in_place = exists(root).await?;
+    if !in_place && !exists(root.parent().unwrap_or(root)).await? {
+        // Its whole folder is gone: an unmounted volume, not a removal.
+        return Err(format!("the folder of {} is unavailable", root.display()));
+    }
+    let unchanged = !in_place
+        || (head(root).await? == worktree.tip
+            && inventory::unchanged(root, &worktree.inventory).await?);
     if unchanged {
         remove_with_branch(
             &worktree.source_root,
@@ -218,21 +227,47 @@ pub fn sweep_provisional_markers(read_pool: SqlitePool, markers: PathBuf) {
                 Ok(outcome) => {
                     info!(marker = %marker.display(), outcome, "provisional worktree left by the last run")
                 }
-                Err(error) => {
-                    warn!(marker = %marker.display(), %error, "could not discard a provisional worktree left by the last run");
-                    // Retrying it at every start would fail the same way.
-                    cleanup(remove_marker(&marker), "provisional worktree marker");
-                }
+                Err(error) => keep_for_next_start(&marker, &error),
             }
         }
     });
 }
 
-async fn discard_leftover(read_pool: &SqlitePool, marker: &Path) -> Result<&'static str, String> {
-    let text = std::fs::read_to_string(marker).map_err(|error| error.to_string())?;
-    let mut worktree: ProvisionalWorktree =
-        serde_json::from_str(&text).map_err(|error| error.to_string())?;
+/// Failures that stop repeating after a few starts are recoverable (a volume
+/// mounted late, a busy Git lock); past this many in a row, it is reported.
+const SWEEPS_BEFORE_REPORT: u32 = 3;
+
+/// A leftover could not be discarded: its marker stays, so the next start
+/// tries again instead of losing track of the worktree.
+fn keep_for_next_start(marker: &Path, failure: &str) {
+    let counted = read_marker(marker).and_then(|mut worktree| {
+        worktree.failed_sweeps += 1;
+        write_marker(&worktree).map(|()| worktree.failed_sweeps)
+    });
+    match counted {
+        Ok(failed) if failed < SWEEPS_BEFORE_REPORT => {
+            warn!(marker = %marker.display(), error = %failure, failed, "could not discard a provisional worktree left by the last run; retrying at the next start")
+        }
+        Ok(failed) => {
+            error!(marker = %marker.display(), error = %failure, failed, "a provisional worktree left by an earlier run keeps failing to be discarded; it stays on disk")
+        }
+        Err(count) => {
+            error!(marker = %marker.display(), error = %failure, %count, "could not discard a provisional worktree left by the last run, nor count the failure")
+        }
+    }
+}
+
+fn read_marker(marker: &Path) -> Result<ProvisionalWorktree, String> {
+    let text = std::fs::read_to_string(marker)
+        .map_err(|error| format!("reading {}: {error}", marker.display()))?;
+    let mut worktree: ProvisionalWorktree = serde_json::from_str(&text)
+        .map_err(|error| format!("reading {}: {error}", marker.display()))?;
     worktree.marker = marker.to_path_buf();
+    Ok(worktree)
+}
+
+async fn discard_leftover(read_pool: &SqlitePool, marker: &Path) -> Result<&'static str, String> {
+    let worktree = read_marker(marker)?;
     let recorded = super::get_setting(read_pool, worktree.feature_id, "worktree_path")
         .await
         .map_err(|error| error.to_string())?;
@@ -271,8 +306,9 @@ fn remove_marker(marker: &Path) -> Result<(), String> {
     }
 }
 
-/// Remove the worktree at `root` (forced only past the provider config copies
-/// its creation left), then `branch` if it is still at `tip`.
+/// Remove the worktree at `root`, then `branch` if it is still at `tip`. Forced
+/// past the files its creation left, so called only once nothing else can be
+/// there: right after a failed creation, or with its inventory found unchanged.
 async fn remove_with_branch(
     source_root: &Path,
     root: &Path,
@@ -308,10 +344,10 @@ async fn head(root: &Path) -> Result<String, String> {
         .map_err(|error| error.to_string())
 }
 
-async fn status(root: &Path) -> Result<String, String> {
-    run_git_background(&["status", "--porcelain", "--untracked-files=all"], root)
+async fn exists(path: &Path) -> Result<bool, String> {
+    tokio::fs::try_exists(path)
         .await
-        .map_err(|error| error.to_string())
+        .map_err(|error| format!("could not check {}: {error}", path.display()))
 }
 
 #[cfg(test)]
@@ -319,8 +355,8 @@ mod tests {
     use std::path::Path;
 
     use super::{
-        discard_leftover, discard_provisional, head_state, status, write_marker,
-        ProvisionalWorktree,
+        discard_leftover, discard_provisional, head_state, inventory, keep_for_next_start,
+        read_marker, write_marker, ProvisionalWorktree,
     };
     use crate::shared::git_cli::run_git;
     use crate::shared::migrate::{run_migrations, MigrationContext};
@@ -329,11 +365,14 @@ mod tests {
         run_git(args, dir).await.expect("git")
     }
 
-    /// A provisional worktree of conversation 1 in `dir`, with its marker.
+    /// A provisional worktree of conversation 1 in `dir/volume/wt`, with its
+    /// marker, in a project that ignores `.env` and `*.local.json`.
     async fn provisional(dir: &Path) -> ProvisionalWorktree {
-        let (repo, root) = (dir.join("repo"), dir.join("wt"));
+        let (repo, root) = (dir.join("repo"), dir.join("volume").join("wt"));
         std::fs::create_dir(&repo).unwrap();
         git(&repo, &["init", "-q", "-b", "main"]).await;
+        std::fs::write(repo.join(".gitignore"), ".env\n*.local.json\n").unwrap();
+        git(&repo, &["add", ".gitignore"]).await;
         git(
             &repo,
             &[
@@ -341,9 +380,10 @@ mod tests {
                 "user.name=t",
                 "-c",
                 "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
                 "commit",
                 "-q",
-                "--allow-empty",
                 "-m",
                 "init",
             ],
@@ -362,7 +402,8 @@ mod tests {
             ],
         )
         .await;
-        // A provider config copy, untracked, made at creation.
+        // Provider config copies made at creation, one untracked, one ignored.
+        std::fs::write(root.join("settings.json"), "{}").unwrap();
         std::fs::write(root.join("settings.local.json"), "{}").unwrap();
         let worktree = ProvisionalWorktree {
             feature_id: 1,
@@ -372,7 +413,8 @@ mod tests {
             source_root: repo.clone(),
             target_branch: Some("main".to_string()),
             tip: git(&root, &["rev-parse", "HEAD"]).await.trim().to_string(),
-            status: status(&root).await.unwrap(),
+            inventory: inventory::inventory(&root).await.unwrap(),
+            failed_sweeps: 0,
             source_state: head_state(&repo).await.unwrap(),
             marker: dir.join("markers").join("wt.json"),
         };
@@ -392,7 +434,7 @@ mod tests {
         assert!(worktree.still_current().await.unwrap());
 
         assert!(discard_provisional(worktree).await.unwrap());
-        assert!(!dir.path().join("wt").exists());
+        assert!(!dir.path().join("volume").join("wt").exists());
         assert!(!marker.exists());
         let branches = feature_branches(&dir.path().join("repo")).await;
         assert!(branches.trim().is_empty(), "{branches}");
@@ -402,13 +444,69 @@ mod tests {
     async fn a_provisional_worktree_with_any_change_is_kept() {
         let dir = tempfile::tempdir().unwrap();
         let worktree = provisional(dir.path()).await;
-        let root = dir.path().join("wt");
+        let root = dir.path().join("volume").join("wt");
         std::fs::write(root.join("notes.md"), "work").unwrap();
 
         assert!(!discard_provisional(worktree).await.unwrap());
         assert!(root.join("notes.md").exists());
         let branches = feature_branches(&dir.path().join("repo")).await;
         assert!(branches.contains("feature/feature-1-abcd"));
+    }
+
+    /// Files Git ignores are the user's too: an added `.env`, or a config copy
+    /// edited in place (its status line unchanged), keeps the worktree.
+    #[tokio::test]
+    async fn ignored_or_edited_files_keep_the_provisional_worktree() {
+        for change in [
+            (".env", "SECRET=1"),
+            ("settings.local.json", "{\"edited\":1}"),
+            ("settings.json", "{\"edited\":1}"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let worktree = provisional(dir.path()).await;
+            let marker = worktree.marker.clone();
+            let file = dir.path().join("volume").join("wt").join(change.0);
+            std::fs::write(&file, change.1).unwrap();
+
+            assert!(!discard_provisional(worktree).await.unwrap(), "{change:?}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), change.1);
+            assert!(!marker.exists());
+            let branches = feature_branches(&dir.path().join("repo")).await;
+            assert!(branches.contains("feature/feature-1-abcd"));
+        }
+    }
+
+    /// A marker written before inventories existed proves nothing: kept.
+    #[tokio::test]
+    async fn a_worktree_without_an_inventory_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut worktree = provisional(dir.path()).await;
+        worktree.inventory.clear();
+
+        assert!(!discard_provisional(worktree).await.unwrap());
+        assert!(dir.path().join("volume").join("wt").exists());
+    }
+
+    /// A worktree whose folder is unavailable at a start (its volume not
+    /// mounted yet) keeps its marker: a later start removes it.
+    #[tokio::test]
+    async fn an_unavailable_leftover_keeps_its_marker_for_the_next_start() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        run_migrations(&MigrationContext::pool_only(&pool))
+            .await
+            .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let marker = provisional(dir.path()).await.marker;
+        let (volume, away) = (dir.path().join("volume"), dir.path().join("away"));
+        std::fs::rename(&volume, &away).unwrap();
+
+        let error = discard_leftover(&pool, &marker).await.unwrap_err();
+        keep_for_next_start(&marker, &error);
+        assert_eq!(read_marker(&marker).unwrap().failed_sweeps, 1);
+
+        std::fs::rename(&away, &volume).unwrap();
+        assert_eq!(discard_leftover(&pool, &marker).await.unwrap(), "removed");
+        assert!(!volume.join("wt").exists() && !marker.exists());
     }
 
     #[tokio::test]
@@ -425,7 +523,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let worktree = provisional(dir.path()).await;
         let marker = worktree.marker.clone();
-        std::fs::remove_dir_all(dir.path().join("wt")).unwrap();
+        std::fs::remove_dir_all(dir.path().join("volume").join("wt")).unwrap();
 
         assert!(discard_provisional(worktree).await.unwrap());
         assert!(!marker.exists());
@@ -469,7 +567,7 @@ mod tests {
         let unused = tempfile::tempdir().unwrap();
         let marker = provisional(unused.path()).await.marker;
         assert_eq!(discard_leftover(&pool, &marker).await.unwrap(), "removed");
-        assert!(!unused.path().join("wt").exists() && !marker.exists());
+        assert!(!unused.path().join("volume").join("wt").exists() && !marker.exists());
 
         let recorded = tempfile::tempdir().unwrap();
         let worktree = provisional(recorded.path()).await;
@@ -481,6 +579,6 @@ mod tests {
             discard_leftover(&pool, &worktree.marker).await.unwrap(),
             "recorded"
         );
-        assert!(recorded.path().join("wt").exists() && !worktree.marker.exists());
+        assert!(recorded.path().join("volume").join("wt").exists() && !worktree.marker.exists());
     }
 }
