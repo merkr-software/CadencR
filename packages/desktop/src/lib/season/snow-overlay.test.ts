@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drawSnowScene } from "./snow-render";
+import { SHAKE_COOLDOWN_MS } from "./shake-triggers";
+import { SnowSimulation } from "./snow-simulation";
 import { startSnowOverlay } from "./snow-overlay";
 import { CALM_INTENSITY } from "./season-intensity";
 import { measureSurfaces, scanSeasonSurfaces, scrollerGroup } from "./surfaces";
@@ -100,6 +102,39 @@ describe("startSnowOverlay surface rescans", () => {
     expect(measureSurfaces).toHaveBeenCalledWith([entry]);
     // Re-measuring that one scroller never needs the document-wide scan.
     expect(scanSeasonSurfaces).not.toHaveBeenCalled();
+  });
+
+  it("shakes only the scroller that was thrown, never the whole window", async () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-season-clip", "");
+    host.append(scroller);
+    const shakeEverywhere = vi.spyOn(SnowSimulation.prototype, "shake");
+    const shakeZone = vi.spyOn(SnowSimulation.prototype, "shakeZone");
+    // happy-dom does not lay out, so the offset a real scroller reports is faked
+    // here; the overlay only ever reads it back.
+    let offset = 0;
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      get: () => offset,
+    });
+
+    // The overlay ignores shakes for its first cooldown after starting.
+    await vi.advanceTimersByTimeAsync(SHAKE_COOLDOWN_MS + FRAME_MS);
+
+    // ~6000 px/s: three 100 px steps one frame apart, well over the full-shake
+    // threshold, and inside the cooldown so only the first one counts.
+    for (let i = 0; i < 3; i++) {
+      offset += 100;
+      scroller.dispatchEvent(new Event("scroll"));
+      await vi.advanceTimersByTimeAsync(FRAME_MS);
+    }
+
+    expect(shakeEverywhere).not.toHaveBeenCalled();
+    expect(shakeZone).toHaveBeenCalledTimes(1);
+    expect(shakeZone.mock.calls[0]?.[0]).not.toBeNull();
+    expect(shakeZone.mock.calls[0]?.[0]).toMatchObject({ width: expect.any(Number) });
+    shakeEverywhere.mockRestore();
+    shakeZone.mockRestore();
   });
 
   it("still rescans on its own, so nothing stays stale for long", async () => {

@@ -484,3 +484,50 @@ describe("SnowSimulation intensity", () => {
     expect(sim.getFlakes()).toEqual(inTheAir);
   });
 });
+
+describe("SnowSimulation zone shakes", () => {
+  it("throws only the drifts standing inside the zone", () => {
+    const sim = makeSim(11);
+    sim.setSurfaces([
+      { id: "pane-top", x: 0, y: 200, width: 400 },
+      { id: "pane-bottom", x: 0, y: 500, width: 400 },
+    ]);
+    stepSeconds(sim, 12);
+    expect(moundTotal(sim, "pane-top")).toBeGreaterThan(0);
+    expect(moundTotal(sim, "pane-bottom")).toBeGreaterThan(0);
+
+    sim.shakeZone({ x: 0, y: 0, width: 400, height: 300 }, 1);
+
+    expect(moundTotal(sim, "pane-top")).toBe(0);
+    expect(moundTotal(sim, "pane-bottom")).toBeGreaterThan(0);
+    expect(moundTotal(sim, FLOOR_ID)).toBeGreaterThan(0);
+  });
+
+  it("leaves the flakes outside the zone falling untouched", () => {
+    // A constant RNG keeps every flake on the same column and the same speed, so
+    // after 8 s they are spread from the top of the window to well past its
+    // middle and the boundary decides which ones are marked.
+    const sim = new SnowSimulation({ width: 400, height: 900, random: () => 0.5 });
+    stepSeconds(sim, 8);
+    const flakes = sim.getFlakes();
+    expect(flakes.filter((flake) => flake.y <= 450).length).toBeGreaterThan(0);
+    expect(flakes.filter((flake) => flake.y > 450).length).toBeGreaterThan(0);
+
+    sim.shakeZone({ x: 0, y: 0, width: 400, height: 450 }, 1);
+
+    for (const flake of flakes) expect(flake.swirl > 0).toBe(flake.y <= 450);
+  });
+
+  it("shakes the whole window when no zone is given", () => {
+    const sim = makeSim(11);
+    sim.setSurfaces([
+      { id: "pane-top", x: 0, y: 200, width: 400 },
+      { id: "pane-bottom", x: 0, y: 500, width: 400 },
+    ]);
+    stepSeconds(sim, 12);
+
+    sim.shakeZone(null, 1);
+
+    expect(moundTotal(sim)).toBe(0);
+  });
+});
