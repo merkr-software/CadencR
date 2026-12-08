@@ -46,6 +46,9 @@ background reply status.
 | Slash commands and compaction | The composer lists ACP prompt commands and invocable skills before the first message. During a session it follows the CLI’s live catalog.                                                                 |
 | Workspace instructions        | The connector declares `AGENTS.md`, `GEMINI.md`, and Antigravity configuration under `.agents/` for CadencR worktrees.                                                                                    |
 
+Child journals and prompt receipts are read only while a child or a receipt is
+pending, so an idle connection does not wake.
+
 The session info menu reports an attached CadencR MCP server as configured
 until Antigravity requests its tools, connected while that MCP connection is
 open, and disconnected after its last connection closes.

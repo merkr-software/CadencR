@@ -1,7 +1,8 @@
 //! Relay newline-delimited ACP while the agent, client, and tools can all reply.
 
+mod journal;
+
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -20,13 +21,10 @@ use tokio::time::{Instant, Sleep};
 
 use crate::cli;
 use crate::config::ConfigMapper;
-use crate::events::{
-    native_brain, EventMapper, ObservedUserInput, ReceiptTracker, SubagentTracker,
-};
+use crate::events::{native_brain, EventMapper};
+use journal::{JournalPoller, JournalTracker, JOURNAL_POLL_INTERVAL};
 
 const STOP_GRACE: Duration = Duration::from_secs(1);
-const JOURNAL_POLL_INTERVAL: Duration = Duration::from_millis(250);
-const JOURNAL_IDLE_INTERVAL: Duration = Duration::from_secs(4);
 
 struct FrameMapper {
     config: ConfigMapper,
@@ -39,125 +37,6 @@ impl FrameMapper {
             config: ConfigMapper::default(),
             events: EventMapper::new(brain),
         }
-    }
-}
-
-struct JournalTracker {
-    subagents: SubagentTracker,
-    receipts: ReceiptTracker,
-}
-
-impl JournalTracker {
-    fn new(brain: Option<PathBuf>) -> Self {
-        Self {
-            subagents: SubagentTracker::with_brain(brain.clone()),
-            receipts: ReceiptTracker::with_brain(brain),
-        }
-    }
-}
-
-struct JournalPollOutput {
-    polled_subagents: bool,
-    frames: Vec<Value>,
-    user_inputs: Vec<ObservedUserInput>,
-}
-
-struct JournalPoller {
-    tracker: Option<JournalTracker>,
-    reading: Option<tokio::task::JoinHandle<(JournalTracker, JournalPollOutput)>>,
-    queued: VecDeque<Value>,
-    subagent_delay: Duration,
-    next_subagent_poll: Instant,
-}
-
-impl JournalPoller {
-    fn new(tracker: JournalTracker) -> Self {
-        Self {
-            tracker: Some(tracker),
-            reading: None,
-            queued: VecDeque::new(),
-            subagent_delay: JOURNAL_POLL_INTERVAL,
-            next_subagent_poll: Instant::now(),
-        }
-    }
-
-    fn start(&mut self, state: &RefCell<FrameMapper>) {
-        let Some(current) = self.tracker.as_mut() else {
-            return;
-        };
-        let (subagent_ops, receipt_ops) = {
-            let mut state = state.borrow_mut();
-            (
-                state.events.take_subagent_operations(),
-                state.events.take_receipt_operations(),
-            )
-        };
-        current.receipts.apply_operations(receipt_ops);
-        let poll_subagents = !subagent_ops.is_empty()
-            || (!current.subagents.is_idle()
-                && self.queued.is_empty()
-                && Instant::now() >= self.next_subagent_poll);
-        let poll_receipts = current.receipts.is_watching();
-        if !poll_subagents && !poll_receipts {
-            return;
-        }
-        let mut current = self.tracker.take().expect("tracker present");
-        self.reading = Some(tokio::task::spawn_blocking(move || {
-            let frames = if poll_subagents {
-                current.subagents.poll(subagent_ops)
-            } else {
-                Vec::new()
-            };
-            let user_inputs = if poll_receipts {
-                current.receipts.poll_watched()
-            } else {
-                Vec::new()
-            };
-            (
-                current,
-                JournalPollOutput {
-                    polled_subagents: poll_subagents,
-                    frames,
-                    user_inputs,
-                },
-            )
-        }));
-    }
-
-    fn finish(
-        &mut self,
-        state: &RefCell<FrameMapper>,
-        mut finished: JournalTracker,
-        output: JournalPollOutput,
-    ) -> Vec<Value> {
-        let mut receipt_frames = Vec::new();
-        {
-            let mut state = state.borrow_mut();
-            for (session, carrier) in finished.subagents.unobserved.drain(..) {
-                state.events.forget_child(&session, &carrier);
-            }
-            for input in output.user_inputs {
-                if let Some(frame) = state.events.observe_user_input(input) {
-                    receipt_frames.push(frame);
-                }
-            }
-            finished
-                .receipts
-                .apply_operations(state.events.take_receipt_operations());
-        }
-        if output.polled_subagents {
-            self.subagent_delay =
-                if output.frames.is_empty() && !finished.subagents.has_pending_work() {
-                    (self.subagent_delay * 2).min(JOURNAL_IDLE_INTERVAL)
-                } else {
-                    JOURNAL_POLL_INTERVAL
-                };
-            self.next_subagent_poll = Instant::now() + self.subagent_delay;
-            self.queued.extend(output.frames);
-        }
-        self.reading = None;
-        self.tracker = Some(finished);
-        receipt_frames
     }
 }
 
@@ -236,6 +115,9 @@ async fn relay_agent(
         }
         let timer = detached_deadline.map(|_| detached_timer.as_mut());
         let release = state.borrow().events.has_work_release();
+        // The journal tick runs only while a read has something to do, so
+        // an idle connection does not wake four times a second.
+        let journal_due = poller.wants_tick(state);
         tokio::select! {
             event = next_agent_input(&mut lines, timer, release) => match event? {
                 AgentInput::Line(None) => return Ok(()),
@@ -289,7 +171,7 @@ async fn relay_agent(
                     }
                 }
             }
-            _ = poll.tick() => {
+            _ = poll.tick(), if journal_due => {
                 poller.start(state);
             }
         }
