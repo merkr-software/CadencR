@@ -46,7 +46,9 @@ assert_clean_worktree() {
 }
 
 latest_release_tag() {
-  git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1
+  # Drain stdin so pipefail never aborts on SIGPIPE when many tags exist, and
+  # return empty output (exit 0) when no stable vX.Y.Z tag matches.
+  git tag --list 'v[0-9]*' --sort=-v:refname | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print; found = 1 }'
 }
 
 assert_tag_available() {

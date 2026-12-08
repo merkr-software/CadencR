@@ -1,34 +1,34 @@
 name: Release Linux desktop alpha
 
 # Linux ships as an alpha, by hand. desktop-release.yml publishes macOS on every
-# `v*` tag; this workflow then builds that tag for Linux and attaches the
-# packages to its published release, flagging them as alpha in the notes.
-# Select build_only to prepare the artifacts for a separate alpha prerelease
-# when the published desktop release is immutable. The workflow
-# also attaches the server archive (`cadencr-server-<version>-linux-x64.tar.gz`
-# and its `.sha256`) that `cadencr serve` runs from on machines without a
-# desktop session, and that `cadencr update` installs there. A
-# release left without Linux packages keeps Linux installs where they are: the
-# updater reads a missing latest-linux.yml as "no update".
+# `v*` tag as an immutable GitHub release; this workflow then builds that tag
+# for Linux and publishes a dedicated immutable prerelease (`vX.Y.Z-linux-alpha`,
+# never Latest) pointing at the same commit, and links it from the `vX.Y.Z`
+# release notes. Select build_only to build and smoke-test the artifacts without
+# publishing a GitHub prerelease. The prerelease also carries the server archive
+# (`cadencr-server-<version>-linux-x64.tar.gz` and its `.sha256`) that
+# `cadencr serve` runs from on machines without a desktop session, and that
+# `cadencr update` installs there.
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Published desktop release to add the Linux alpha to (for example, v0.15.0)
+        description: Published desktop release to build the Linux alpha from (for example, v0.17.0)
         required: true
         type: string
       build_only:
-        description: Build and test artifacts for a separate alpha prerelease
+        description: Build and smoke-test Linux artifacts without publishing the prerelease
         type: boolean
         default: false
 
-# One run per tag, so two dispatches can never upload over each other.
+# One run per tag, so two dispatches can never race on the same Linux alpha tag.
 concurrency:
   group: desktop-linux-release-${{ inputs.release_tag }}
   cancel-in-progress: false
 
 env:
   RELEASE_TAG: ${{ inputs.release_tag }}
+  LINUX_RELEASE_TAG: ${{ inputs.release_tag }}-linux-alpha
   # Public host-owned trust only; empty repository variables keep acquisition
   # disabled. The build wrapper removes empty values before Rust option_env!.
   CADENCR_REGISTRY_TRUST_MANIFEST_JSON: ${{ vars.CADENCR_REGISTRY_TRUST_MANIFEST_JSON }}
@@ -49,7 +49,7 @@ env:
   CADENCR_POSTHOG_HOST: ${{ vars.CADENCR_POSTHOG_HOST }}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   preflight:
@@ -57,6 +57,7 @@ jobs:
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      BUILD_ONLY: ${{ inputs.build_only }}
     steps:
       - name: Validate release tag
         run: |
@@ -66,9 +67,10 @@ jobs:
           fi
 
       # Fails before the long build: the macOS release must already be public,
-      # and Linux packages are never attached twice.
-      - name: Check the release can take the Linux alpha
+      # and the dedicated Linux alpha tag/prerelease must not exist yet.
+      - name: Check the release can publish a Linux alpha prerelease
         run: |
+          set -euo pipefail
           if ! release="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets \
             --jq '[.isDraft, ([.assets[].name | select(test("\\.(AppImage|deb|rpm)$") or startswith("cadencr-server-") or . == "latest-linux.yml")] | length)] | @tsv')"; then
             echo "No GitHub release for $RELEASE_TAG: publish it with desktop-release.yml first" >&2
@@ -80,9 +82,19 @@ jobs:
             echo "Release $RELEASE_TAG is still a draft: let desktop-release.yml publish it first" >&2
             exit 1
           fi
-          if [ "$linux_assets" != 0 ]; then
-            echo "Release $RELEASE_TAG already carries Linux packages. Refusing to overwrite them." >&2
-            exit 1
+          if [ "${BUILD_ONLY:-false}" != "true" ]; then
+            if [ "$linux_assets" != 0 ]; then
+              echo "Release $RELEASE_TAG already carries Linux packages. Refusing to publish a duplicate Linux alpha." >&2
+              exit 1
+            fi
+            # An API error other than a definitive 404 must fail closed.
+            for endpoint in "git/ref/tags/$LINUX_RELEASE_TAG" "releases/tags/$LINUX_RELEASE_TAG"; do
+              status="$(gh api --include "repos/$GITHUB_REPOSITORY/$endpoint" 2>&1)" && {
+                echo "Linux alpha tag or release $LINUX_RELEASE_TAG already exists. Refusing to overwrite it." >&2
+                exit 1
+              }
+              printf '%s\n' "$status" | grep -q 'HTTP 404' || { printf '%s\n' "$status" >&2; exit 1; }
+            done
           fi
 
   build:
@@ -247,8 +259,9 @@ jobs:
       - name: Smoke test Linux packages
         run: bash "$RUNNER_TEMP/cadencr-smoke-linux-packages.sh" packages/desktop/dist-electron "${RELEASE_TAG#v}" x64
 
-      - name: Stage renderer diagnostics and the server archive beside Linux packages
+      - name: Stage renderer diagnostics, channel metadata, and the server archive beside Linux packages
         run: |
+          cp packages/desktop/dist-electron/latest-linux.yml packages/desktop/dist-electron/linux-alpha-linux.yml
           cp packages/desktop/diagnostics/*-renderer-diagnostics.tar.gz packages/desktop/dist-electron/
           cp dist-server/cadencr-server-* packages/desktop/dist-electron/
 
@@ -264,70 +277,74 @@ jobs:
             packages/desktop/dist-electron/*.deb
             packages/desktop/dist-electron/*.rpm
             packages/desktop/dist-electron/latest-linux.yml
+            packages/desktop/dist-electron/linux-alpha-linux.yml
             packages/desktop/dist-electron/*-renderer-diagnostics.tar.gz
             packages/desktop/dist-electron/cadencr-server-*
 
-  attach:
+  publish:
     needs: build
     if: ${{ !inputs.build_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      - name: Create Linux alpha tag on the release commit
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected an existing version tag such as v0.14.0" >&2
+            exit 1
+          fi
+          # Fail closed if the Linux alpha tag or any draft/published release already exists.
+          status="$(gh api --include "repos/$GITHUB_REPOSITORY/git/ref/tags/$LINUX_RELEASE_TAG" 2>&1)" && {
+            echo "Linux alpha tag $LINUX_RELEASE_TAG already exists. Refusing to overwrite it." >&2
+            exit 1
+          }
+          printf '%s\n' "$status" | grep -q 'HTTP 404' || { printf '%s\n' "$status" >&2; exit 1; }
+          existing_release="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            | jq -r --arg tag "$LINUX_RELEASE_TAG" '.[] | select(.tag_name == $tag) | .id')"
+          if [ -n "$existing_release" ]; then
+            echo "A draft or published release for $LINUX_RELEASE_TAG already exists. Refusing to overwrite it." >&2
+            exit 1
+          fi
+
+          # GitHub resolves lightweight and annotated tags to the commit SHA server-side.
+          source_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
+          if [[ ! "$source_commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Tag $RELEASE_TAG did not resolve to a commit SHA (got: $source_commit)" >&2
+            exit 1
+          fi
+
+          created_sha="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/tags/$LINUX_RELEASE_TAG" \
+            -f "sha=$source_commit" \
+            --jq '.object | select(.type == "commit") | .sha')"
+          if [ "$created_sha" != "$source_commit" ]; then
+            echo "Created tag $LINUX_RELEASE_TAG does not match $RELEASE_TAG commit $source_commit" >&2
+            exit 1
+          fi
+          printf 'SOURCE_COMMIT=%s\n' "$source_commit" >> "$GITHUB_ENV"
+
       # actions/download-artifact@v4.3.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: desktop-linux
           path: dist
 
-      - name: Upload Linux alpha assets
-        # preflight saw no Linux asset on this release and runs are serialized per
-        # tag, so --clobber only replaces this run's own uploads when a failed
-        # attach job is re-run.
+      - name: Create draft Linux alpha prerelease
         run: |
+          set -euo pipefail
           version="${RELEASE_TAG#v}"
-          gh release upload "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --clobber \
-            "dist/Cadencr-${version}-x86_64.AppImage" \
-            "dist/Cadencr-${version}-amd64.deb" \
-            "dist/Cadencr-${version}-x86_64.rpm" \
-            "dist/latest-linux.yml" \
-            "dist/Cadencr-${version}-linux-renderer-diagnostics.tar.gz" \
-            "dist/cadencr-server-${version}-linux-x64.tar.gz" \
-            "dist/cadencr-server-${version}-linux-x64.tar.gz.sha256"
-
-      - name: Verify uploaded Linux alpha assets
-        run: |
-          version="${RELEASE_TAG#v}"
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
-            > "$RUNNER_TEMP/uploaded-release-assets.txt"
-          for asset in \
-            "Cadencr-${version}-x86_64.AppImage" \
-            "Cadencr-${version}-amd64.deb" \
-            "Cadencr-${version}-x86_64.rpm" \
-            "latest-linux.yml" \
-            "Cadencr-${version}-linux-renderer-diagnostics.tar.gz" \
-            "cadencr-server-${version}-linux-x64.tar.gz" \
-            "cadencr-server-${version}-linux-x64.tar.gz.sha256"; do
-            if ! grep -Fxq "$asset" "$RUNNER_TEMP/uploaded-release-assets.txt"; then
-              echo "Uploaded GitHub release is missing asset: $asset" >&2
-              exit 1
-            fi
-          done
-
-      - name: Flag the Linux packages as alpha in the release notes
-        run: |
-          version="${RELEASE_TAG#v}"
-          notes="$RUNNER_TEMP/release-notes.md"
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$notes"
-          if grep -Fxq "## Linux (alpha)" "$notes"; then exit 0; fi
-          cat >> "$notes" <<MD
+          notes="$RUNNER_TEMP/linux-alpha-notes.md"
+          cat > "$notes" <<MD
+          Linux x86-64 **alpha** packages and headless server archive built from [${RELEASE_TAG}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}). See [${RELEASE_TAG}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}) for the full release notes and macOS downloads.
 
           ## Linux (alpha)
 
-          This release also ships Linux x86-64 packages: an AppImage, a DEB and an RPM. Linux support is an **alpha**: expect rough edges, and please report what breaks in [GitHub issues](https://github.com/merkr-software/CadencR/issues).
+          This prerelease ships Linux x86-64 packages for ${RELEASE_TAG}: an AppImage, a DEB and an RPM. Linux support is an **alpha**: expect rough edges, and please report what breaks in [GitHub issues](https://github.com/merkr-software/CadencR/issues).
 
           Download one of the Linux assets below, then install it with the matching command:
 
@@ -346,8 +363,94 @@ jobs:
           sudo zypper install ./Cadencr-${version}-x86_64.rpm
           \`\`\`
 
-          Official AppImage, DEB, and RPM installs receive updates through CadencR. DEB and RPM updates may request administrator authentication when the new package is installed.
+          Official AppImage, DEB, and RPM installs receive updates through CadencR from the Linux alpha prerelease channel. DEB and RPM updates may request administrator authentication when the new package is installed.
 
           For a Linux server without a desktop session, \`cadencr-server-${version}-linux-x64.tar.gz\` runs CadencR headless for paired devices: unpack it, then run \`cadencr-server/bin/cadencr serve\`. \`cadencr update\` installs later server archives.
+          MD
+          gh release create "$LINUX_RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_COMMIT" \
+            --verify-tag \
+            --draft \
+            --prerelease \
+            --latest=false \
+            --title "${version} (Linux alpha)" \
+            --notes-file "$notes"
+
+      - name: Upload Linux alpha assets
+        # Uploads land on the draft prerelease while it is still mutable under
+        # GitHub Immutable Releases.
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          gh release upload "$LINUX_RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            "dist/Cadencr-${version}-x86_64.AppImage" \
+            "dist/Cadencr-${version}-amd64.deb" \
+            "dist/Cadencr-${version}-x86_64.rpm" \
+            "dist/latest-linux.yml" \
+            "dist/linux-alpha-linux.yml" \
+            "dist/Cadencr-${version}-linux-renderer-diagnostics.tar.gz" \
+            "dist/cadencr-server-${version}-linux-x64.tar.gz" \
+            "dist/cadencr-server-${version}-linux-x64.tar.gz.sha256"
+
+      - name: Verify uploaded Linux alpha assets
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          release_json="$(gh release view "$LINUX_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease,assets)"
+          state="$(jq -r '[.isDraft, .isPrerelease] | @tsv' <<< "$release_json")"
+          if [ "$state" != $'true\ttrue' ]; then
+            echo "Release $LINUX_RELEASE_TAG must still be a draft prerelease before publication (got: $state)" >&2
+            exit 1
+          fi
+          jq -r '.assets[].name' <<< "$release_json" > "$RUNNER_TEMP/uploaded-release-assets.txt"
+          for asset in \
+            "Cadencr-${version}-x86_64.AppImage" \
+            "Cadencr-${version}-amd64.deb" \
+            "Cadencr-${version}-x86_64.rpm" \
+            "latest-linux.yml" \
+            "linux-alpha-linux.yml" \
+            "Cadencr-${version}-linux-renderer-diagnostics.tar.gz" \
+            "cadencr-server-${version}-linux-x64.tar.gz" \
+            "cadencr-server-${version}-linux-x64.tar.gz.sha256"; do
+            if ! grep -Fxq "$asset" "$RUNNER_TEMP/uploaded-release-assets.txt"; then
+              echo "Uploaded GitHub release is missing asset: $asset" >&2
+              exit 1
+            fi
+          done
+
+      - name: Publish immutable Linux alpha prerelease
+        run: |
+          set -euo pipefail
+          gh release edit "$LINUX_RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft=false \
+            --prerelease \
+            --latest=false
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [ "$latest" = "$LINUX_RELEASE_TAG" ]; then
+            echo "::error::$LINUX_RELEASE_TAG became the latest release; restore $RELEASE_TAG as latest" >&2
+            exit 1
+          fi
+          echo "Published $LINUX_RELEASE_TAG at $SOURCE_COMMIT; the latest release is still $latest"
+
+      - name: Link the Linux alpha prerelease in the desktop release notes
+        # GitHub Immutable Releases lock tags and assets after publication, while
+        # still permitting release-note edits.
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          notes="$RUNNER_TEMP/release-notes.md"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$notes"
+          if grep -Fxq "## Linux (alpha)" "$notes"; then exit 0; fi
+          cat >> "$notes" <<MD
+
+          ## Linux (alpha)
+
+          Linux x86-64 **alpha** packages (AppImage, DEB, RPM) and the headless server archive (\`cadencr-server-${version}-linux-x64.tar.gz\`) for this release are published in [${LINUX_RELEASE_TAG}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${LINUX_RELEASE_TAG}).
+
+          Linux support is an **alpha**: expect rough edges, and please report what breaks in [GitHub issues](https://github.com/merkr-software/CadencR/issues).
           MD
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"

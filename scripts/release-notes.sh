@@ -63,8 +63,9 @@ extract_release_notes() {
 append_install_instructions() {
   local output="$1"
 
-  # Linux is an alpha attached later by desktop-linux-release.yml, which adds its
-  # own install section once the packages exist.
+  # Linux is an alpha published later as a separate `vX.Y.Z-linux-alpha`
+  # prerelease by desktop-linux-release.yml, which links it from the release
+  # notes once the packages exist.
   cat >> "$output" <<'EOF'
 
 ## Install
