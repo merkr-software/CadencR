@@ -220,7 +220,7 @@ fn meta_values<'a>(option: &'a Value, key: &str) -> Vec<(&'a str, &'a str)> {
 }
 
 #[tokio::test]
-async fn host_integration_declares_worktree_config_and_launcher_port_exclusion() {
+async fn host_integration_declares_worktree_config_launcher_ports_and_prewarm() {
     let dir = tempfile::tempdir().unwrap();
     let output = connector(&dir.path().join("log.jsonl"))
         .args([
@@ -240,7 +240,8 @@ async fn host_integration_declares_worktree_config_and_launcher_port_exclusion()
                 ".cursor/rules", ".cursor/commands", ".cursor/skills",
                 ".cursor/mcp.json", ".cursor/cli.json"
             ],
-            "excludeLauncherPorts": true
+            "excludeLauncherPorts": true,
+            "prewarm": true
         })
     );
     let wrong = connector(&dir.path().join("log.jsonl"))

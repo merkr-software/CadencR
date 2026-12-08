@@ -6,11 +6,11 @@
 
 mod capabilities;
 mod catalog;
+mod spawn;
 
 use catalog::{default_cwd, discover_cached, with_installation_icon};
 
 use std::borrow::Cow;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
@@ -18,8 +18,6 @@ use async_trait::async_trait;
 use serde_json::Value;
 
 use crate::domain::agents::acp::runtime::permission_events::parse_acp_permission_request;
-use crate::domain::agents::acp::runtime::{spawn_acp_runtime_session, AcpRuntimeSpawnArgs};
-use crate::domain::agents::acp::{AcpClientInfo, AcpStderrPolicy};
 use crate::domain::agents::adapter::{
     AgentRuntimeAdapter, AgentRuntimeSession, RuntimeAccessMode, RuntimeAccessModeChange,
     RuntimeCompactionStrategy, RuntimeError, RuntimePermissionMode, RuntimePermissionRequest,
@@ -30,12 +28,10 @@ use crate::domain::agents::runtime::{
     ProviderCatalogEntry, ProviderPromptCapabilities, ProviderResumeCommand,
 };
 
-use super::hooks::InstalledAcpHooks;
 use super::host_integration::HostIntegrationCache;
 use super::installation::HostInstallation;
 use super::model_discovery::{DiscoveredModels, ProviderModeMap};
 use super::prompt_capabilities::SharedPromptCapabilities;
-use super::provider_command::{prepare_provider_command, PreparedProviderCommand};
 use super::slash_commands::SlashCommandCatalog;
 
 type InstalledCatalogCache = LiveCatalogCache<PathBuf, Option<DiscoveredModels>>;
@@ -291,110 +287,28 @@ impl AgentRuntimeAdapter for GenericAcpAdapter {
         parse_acp_permission_request(raw)
     }
 
-    /// Exec the program directly with its argument vector.
-    ///
-    /// This is a deliberate divergence from the built-in ACP adapters, which
-    /// launch through `cli_discovery::login_shell_exec_command` (`$SHELL -l -c
-    /// "exec …"`). `BOUNDARIES.md` Phase 8 requires that marketplace data never
-    /// be interpolated into a shell command, and a descriptor is marketplace
-    /// data; the service already hydrates its own environment from the login
-    /// shell at startup (`shared::login_env`), so the child still inherits a
-    /// terminal-like `PATH` without a shell in between. Do not "fix" this to
-    /// match the built-ins.
     async fn spawn(
         &self,
         content: Value,
-        mut config: RuntimeSpawnConfig,
+        config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
-        let scope = self.session_scope.as_ref().map_err(RuntimeError::new)?;
-        if let (Some(scope), Some(persisted)) = (scope, config.resume_session_id.as_deref()) {
-            config.resume_session_id = Some(scope.native(persisted).map_err(RuntimeError::new)?);
-        }
-        let executable = self.installation.launchable().map_err(RuntimeError::new)?;
-        if config.cwd.as_os_str().is_empty() {
-            return Err(RuntimeError::new(
-                "an ACP session needs a workspace directory",
-            ));
-        }
-        let selected_model = config.model.as_deref().ok_or_else(|| {
-            RuntimeError::new("installed providers require an explicit model before session start")
-        })?;
-        let discovered = self.discover_for_cwd(&config.cwd).await?;
-        if config.validate_restored_permission_mode {
-            if discovered.modes.primary_mode().is_none() {
-                // Older hosts persisted seeds even for providers without a
-                // mapped mode. In that case the native session owns its mode.
-                config.permission_mode = None;
-            } else if config
-                .permission_mode
-                .as_ref()
-                .is_none_or(|mode| discovered.modes.mode_for(mode).is_none())
-            {
-                return Err(RuntimeError::new(
-                    "saved permission mode is unavailable in this workspace; choose an available mode and resend",
-                ));
-            }
-        }
-        if !discovered
-            .models
-            .iter()
-            .any(|model| model.id == selected_model)
-        {
-            return Err(RuntimeError::new(format!(
-                "selected model `{selected_model}` is not in the provider's current model catalog"
-            )));
-        }
+        self.start_runtime(content, config).await
+    }
+
+    /// Only for a connector whose `host-integration` declares `prewarm`: it
+    /// leaves nothing in the agent's history for a session never prompted.
+    async fn prewarm(
+        &self,
+        config: RuntimeSpawnConfig,
+    ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
         let integration = self
             .host_integration
             .ensure_loaded(&self.installation)
             .await;
-        let hooks = InstalledAcpHooks::builder()
-            .model_config_id(discovered.config_id)
-            .modes(Arc::new(discovered.modes))
-            .maybe_compact_command(integration.compact_command.clone())
-            .exclude_launcher_ports(integration.exclude_launcher_ports)
-            .prompt_capabilities(self.prompt_capabilities.clone())
-            .slash_commands(self.slash_commands())
-            .subagent_tool_names(self.installation.agent().subagent_tool_names.clone())
-            .build();
-        let args = [
-            OsString::from("run"),
-            OsString::from("--protocol"),
-            OsString::from("acp-v1"),
-        ];
-        let child_session = crate::domain::agents::process_sessions::for_runtime(&config);
-        let PreparedProviderCommand {
-            command,
-            process_tree_policy,
-        } = prepare_provider_command(
-            executable,
-            &args,
-            &config.cwd,
-            config.env.as_ref(),
-            child_session.as_ref(),
-        )
-        .await
-        .map_err(|error| {
-            RuntimeError::new(format!(
-                "could not prepare installed provider runtime: {error}"
-            ))
-        })?;
-        spawn_acp_runtime_session(AcpRuntimeSpawnArgs {
-            command,
-            child_session,
-            spawn_guard: None,
-            client_info: AcpClientInfo::default(),
-            stderr_policy: AcpStderrPolicy::Discard,
-            process_tree_policy,
-            config,
-            initial_content: content,
-            // Context window is reported by the agent through `usage_update`;
-            // there is nothing to pre-seed it from.
-            context_window: None,
-            hooks: Arc::new(hooks),
-            wire_transform: None,
-        })
-        .await
+        if !integration.prewarm {
+            return None;
+        }
+        Some(self.start_runtime(Value::Null, config).await)
     }
 }
 
@@ -454,6 +368,16 @@ mod tests {
         assert!(entry
             .icon_data
             .is_some_and(|data| data.starts_with("data:image/svg+xml;base64,")));
+    }
+
+    #[tokio::test]
+    async fn a_connector_that_does_not_declare_prewarm_never_starts_early() {
+        let dir = tempfile::tempdir().unwrap();
+        let adapter = adapter(&runnable_binary(dir.path()));
+        assert!(adapter
+            .prewarm(RuntimeSpawnConfig::default())
+            .await
+            .is_none());
     }
 
     #[tokio::test]
