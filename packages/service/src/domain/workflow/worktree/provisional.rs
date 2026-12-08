@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 
 use crate::domain::git::worktree_context::resolve_source_git_root;
 use crate::domain::git::{commands, feature_dir};
@@ -43,6 +43,10 @@ pub struct ProvisionalWorktree {
     tip: String,
     #[serde(default)]
     inventory: Vec<String>,
+    /// Starts at which removing it failed: kept for the next, reported once
+    /// they pile up.
+    #[serde(default)]
+    failed_sweeps: u32,
     /// The project's [`head_state`] it was forked from.
     source_state: String,
     #[serde(skip)]
@@ -113,6 +117,7 @@ pub async fn create_provisional(
             branch: branch.clone(),
             tip: head(&context.worktree_root).await?,
             inventory: inventory::inventory(&context.worktree_root).await?,
+            failed_sweeps: 0,
             session_cwd: context.session_cwd,
             worktree_root: context.worktree_root,
             source_root: context.source_root,
@@ -174,12 +179,16 @@ pub async fn adopt_provisional(
 
 /// Remove an unused provisional worktree and its branch. Returns `false`, and
 /// leaves both, when anything changed in them since their creation: this never
-/// deletes anyone's work.
+/// deletes anyone's work. On an error both stay, and its marker too.
 pub async fn discard_provisional(worktree: ProvisionalWorktree) -> Result<bool, String> {
     let root = &worktree.worktree_root;
     // Removed from outside: nothing is left in it to keep, only its branch
     // (deleted only while still at its fork point) and Git's registration.
     let in_place = exists(root).await?;
+    if !in_place && !exists(root.parent().unwrap_or(root)).await? {
+        // Its whole folder is gone: an unmounted volume, not a removal.
+        return Err(format!("the folder of {} is unavailable", root.display()));
+    }
     let unchanged = !in_place
         || (head(root).await? == worktree.tip
             && inventory::unchanged(root, &worktree.inventory).await?);
@@ -218,21 +227,47 @@ pub fn sweep_provisional_markers(read_pool: SqlitePool, markers: PathBuf) {
                 Ok(outcome) => {
                     info!(marker = %marker.display(), outcome, "provisional worktree left by the last run")
                 }
-                Err(error) => {
-                    warn!(marker = %marker.display(), %error, "could not discard a provisional worktree left by the last run");
-                    // Retrying it at every start would fail the same way.
-                    cleanup(remove_marker(&marker), "provisional worktree marker");
-                }
+                Err(error) => keep_for_next_start(&marker, &error),
             }
         }
     });
 }
 
-async fn discard_leftover(read_pool: &SqlitePool, marker: &Path) -> Result<&'static str, String> {
-    let text = std::fs::read_to_string(marker).map_err(|error| error.to_string())?;
-    let mut worktree: ProvisionalWorktree =
-        serde_json::from_str(&text).map_err(|error| error.to_string())?;
+/// Failures that stop repeating after a few starts are recoverable (a volume
+/// mounted late, a busy Git lock); past this many in a row, it is reported.
+const SWEEPS_BEFORE_REPORT: u32 = 3;
+
+/// A leftover could not be discarded: its marker stays, so the next start
+/// tries again instead of losing track of the worktree.
+fn keep_for_next_start(marker: &Path, failure: &str) {
+    let counted = read_marker(marker).and_then(|mut worktree| {
+        worktree.failed_sweeps += 1;
+        write_marker(&worktree).map(|()| worktree.failed_sweeps)
+    });
+    match counted {
+        Ok(failed) if failed < SWEEPS_BEFORE_REPORT => {
+            warn!(marker = %marker.display(), error = %failure, failed, "could not discard a provisional worktree left by the last run; retrying at the next start")
+        }
+        Ok(failed) => {
+            error!(marker = %marker.display(), error = %failure, failed, "a provisional worktree left by an earlier run keeps failing to be discarded; it stays on disk")
+        }
+        Err(count) => {
+            error!(marker = %marker.display(), error = %failure, %count, "could not discard a provisional worktree left by the last run, nor count the failure")
+        }
+    }
+}
+
+fn read_marker(marker: &Path) -> Result<ProvisionalWorktree, String> {
+    let text = std::fs::read_to_string(marker)
+        .map_err(|error| format!("reading {}: {error}", marker.display()))?;
+    let mut worktree: ProvisionalWorktree = serde_json::from_str(&text)
+        .map_err(|error| format!("reading {}: {error}", marker.display()))?;
     worktree.marker = marker.to_path_buf();
+    Ok(worktree)
+}
+
+async fn discard_leftover(read_pool: &SqlitePool, marker: &Path) -> Result<&'static str, String> {
+    let worktree = read_marker(marker)?;
     let recorded = super::get_setting(read_pool, worktree.feature_id, "worktree_path")
         .await
         .map_err(|error| error.to_string())?;
@@ -320,8 +355,8 @@ mod tests {
     use std::path::Path;
 
     use super::{
-        discard_leftover, discard_provisional, head_state, inventory, write_marker,
-        ProvisionalWorktree,
+        discard_leftover, discard_provisional, head_state, inventory, keep_for_next_start,
+        read_marker, write_marker, ProvisionalWorktree,
     };
     use crate::shared::git_cli::run_git;
     use crate::shared::migrate::{run_migrations, MigrationContext};
@@ -379,6 +414,7 @@ mod tests {
             target_branch: Some("main".to_string()),
             tip: git(&root, &["rev-parse", "HEAD"]).await.trim().to_string(),
             inventory: inventory::inventory(&root).await.unwrap(),
+            failed_sweeps: 0,
             source_state: head_state(&repo).await.unwrap(),
             marker: dir.join("markers").join("wt.json"),
         };
@@ -449,6 +485,28 @@ mod tests {
 
         assert!(!discard_provisional(worktree).await.unwrap());
         assert!(dir.path().join("volume").join("wt").exists());
+    }
+
+    /// A worktree whose folder is unavailable at a start (its volume not
+    /// mounted yet) keeps its marker: a later start removes it.
+    #[tokio::test]
+    async fn an_unavailable_leftover_keeps_its_marker_for_the_next_start() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        run_migrations(&MigrationContext::pool_only(&pool))
+            .await
+            .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let marker = provisional(dir.path()).await.marker;
+        let (volume, away) = (dir.path().join("volume"), dir.path().join("away"));
+        std::fs::rename(&volume, &away).unwrap();
+
+        let error = discard_leftover(&pool, &marker).await.unwrap_err();
+        keep_for_next_start(&marker, &error);
+        assert_eq!(read_marker(&marker).unwrap().failed_sweeps, 1);
+
+        std::fs::rename(&away, &volume).unwrap();
+        assert_eq!(discard_leftover(&pool, &marker).await.unwrap(), "removed");
+        assert!(!volume.join("wt").exists() && !marker.exists());
     }
 
     #[tokio::test]
