@@ -18,10 +18,11 @@ pub struct RuntimeEvent {
     /// idle the moment the launching turn's `Result` arrives (issue #58).
     pub(super) background_agent: Option<BackgroundAgentSignal>,
     /// Number of the runtime's out-of-band background tasks (shell commands,
-    /// agents, monitors) still alive, from a full provider snapshot. A task
-    /// outlives the turn that launched it and the provider auto-resumes the
-    /// agent when it settles, so the runtime must stay alive until then even
-    /// though the session is idle. `None` when the event carries no snapshot.
+    /// terminals, agents, monitors) still alive, from a full provider
+    /// snapshot. A task outlives the turn that launched it, and closing the
+    /// runtime would kill it (and the resume some providers start when it
+    /// settles), so the runtime must stay alive until then even though the
+    /// session is idle. `None` when the event carries no snapshot.
     pub(super) background_tasks: Option<usize>,
     /// The agent asked the runtime to wake it up later (Claude Code's
     /// `ScheduleWakeup`). The timer lives inside the runtime process, so the

@@ -85,6 +85,39 @@ impl CodexAppServerClient {
             .unwrap_or(false))
     }
 
+    /// The commands the thread still runs past their turn (its background
+    /// terminals), as their command items' ids.
+    pub async fn thread_background_terminal_items(
+        &self,
+        thread_id: &str,
+    ) -> Result<Vec<String>, SdkError> {
+        let mut items = Vec::new();
+        let mut cursor = Value::Null;
+        loop {
+            let result = self
+                .request(
+                    "thread/backgroundTerminals/list",
+                    json!({ "threadId": thread_id, "cursor": cursor }),
+                )
+                .await?;
+            let page = result
+                .get("data")
+                .and_then(Value::as_array)
+                .ok_or_else(|| {
+                    SdkError::Protocol("thread/backgroundTerminals/list without data".to_string())
+                })?;
+            items.extend(
+                page.iter()
+                    .filter_map(|terminal| terminal.get("itemId").and_then(Value::as_str))
+                    .map(ToOwned::to_owned),
+            );
+            cursor = result.get("nextCursor").cloned().unwrap_or(Value::Null);
+            if cursor.is_null() {
+                return Ok(items);
+            }
+        }
+    }
+
     pub async fn thread_read(
         &self,
         thread_id: &str,
