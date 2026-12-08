@@ -212,6 +212,7 @@ async fn generate_title(
     user_input: &str,
     cwd: &str,
 ) -> Result<String, AppError> {
+    let preparing = std::time::Instant::now();
     let (provider_id, session) = with_preparation_timeout(async {
         // Use the same provider and model resolution as the settings UI.
         let selection = resolve_selection(pool, Some(Path::new(cwd)), "auto_name", None, None)
@@ -227,6 +228,12 @@ async fn generate_title(
         let session = launch_naming_session(adapter.as_adapter(), &selection.model_id, cwd, user_input).await?;
         Ok((selection.provider_id, session))
     }).await?;
+    info!(
+        feature_id,
+        provider_id = %provider_id,
+        prepare_ms = preparing.elapsed().as_millis() as u64,
+        "auto-name: provider ready"
+    );
     drain_title(feature_id, &provider_id, session).await
 }
 

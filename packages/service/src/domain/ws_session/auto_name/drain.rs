@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
 use axum::http::StatusCode;
@@ -7,7 +8,7 @@ use tracing::{info, warn};
 
 use crate::domain::agents::adapter::{
     AgentRuntimeSession, RuntimeContentBlock, RuntimeContentDelta, RuntimeError, RuntimeEvent,
-    RuntimeStreamEvent,
+    RuntimeStreamEvent, RuntimeTokenUsage,
 };
 use crate::domain::agents::providers::runtime_session_finished_text;
 use crate::error::AppError;
@@ -124,7 +125,9 @@ async fn drain_text(
     let mut rx = session.take_message_rx();
     let mut text = String::new();
     let mut provider_failed = false;
-    let deadline = Instant::now() + AUTO_NAME_DEADLINE;
+    let mut tokens = NamingTokens::default();
+    let started = Instant::now();
+    let deadline = started + AUTO_NAME_DEADLINE;
 
     let exit = loop {
         if Instant::now() >= deadline {
@@ -135,6 +138,7 @@ async fn drain_text(
                 provider_failed |= event
                     .provider_error()
                     .is_some_and(|error| error.parent_tool_use_id.is_none());
+                tokens.record(event.token_usage());
                 if event.is_result() {
                     break DrainExit::ResultEvent {
                         failed: event.result_error().is_some(),
@@ -149,10 +153,14 @@ async fn drain_text(
     };
     drop(rx);
 
+    // The naming cost, comparable across providers and releases.
     info!(
         feature_id,
         exit_reason = exit.reason(),
         text_len = text.len(),
+        turn_ms = started.elapsed().as_millis() as u64,
+        input_tokens = tokens.input,
+        output_tokens = tokens.output,
         "auto-name: drain exiting"
     );
 
@@ -195,6 +203,45 @@ async fn drain_text(
     }
 }
 
+/// The provider's own token accounting for the naming turn, for the log.
+#[derive(Default)]
+struct NamingTokens {
+    input: u64,
+    output: u64,
+    /// Reports already counted: a provider may replay one under the same id.
+    seen: HashSet<String>,
+}
+
+impl NamingTokens {
+    fn record(&mut self, usage: Option<&RuntimeTokenUsage>) {
+        match usage {
+            Some(RuntimeTokenUsage::Delta {
+                event_id,
+                correlation_id,
+                entries,
+                ..
+            }) => {
+                // Either identity marks the same provider response.
+                let ids = [event_id, correlation_id].into_iter().flatten();
+                if ids.clone().any(|id| self.seen.contains(id)) {
+                    return;
+                }
+                self.seen.extend(ids.cloned());
+                for entry in entries {
+                    self.input += entry.input_tokens;
+                    self.output += entry.output_tokens;
+                }
+            }
+            // A thread total: the latest one covers the whole naming turn.
+            Some(RuntimeTokenUsage::Cumulative { entry, .. }) => {
+                self.input = self.input.max(entry.input_tokens);
+                self.output = self.output.max(entry.output_tokens);
+            }
+            None => {}
+        }
+    }
+}
+
 fn append_text(text: &mut String, event: &RuntimeEvent) {
     if let Some(message) = event.assistant_message() {
         for block in &message.content {
@@ -228,6 +275,50 @@ mod tests {
         Arc,
     };
     use tokio::sync::mpsc;
+
+    fn entry(input: u64, output: u64) -> crate::domain::agents::adapter::RuntimeTokenUsageEntry {
+        crate::domain::agents::adapter::RuntimeTokenUsageEntry {
+            model_id: None,
+            input_tokens: input,
+            output_tokens: output,
+        }
+    }
+
+    #[test]
+    fn naming_tokens_count_each_response_once() {
+        let mut tokens = NamingTokens::default();
+        let response = RuntimeTokenUsage::correlated_response_delta(
+            "resp-1".to_string(),
+            "turn-1".to_string(),
+            vec![entry(5_000, 20)],
+        );
+        tokens.record(Some(&response));
+        tokens.record(Some(&response));
+        // The same response reported again under its correlation id only.
+        let replay = RuntimeTokenUsage::Delta {
+            event_id: Some("resp-1b".to_string()),
+            correlation_id: Some("turn-1".to_string()),
+            correlate_provider_message: false,
+            entries: vec![entry(5_000, 20)],
+        };
+        tokens.record(Some(&replay));
+        let anonymous = RuntimeTokenUsage::delta(None, vec![entry(100, 1)]);
+        tokens.record(Some(&anonymous));
+        tokens.record(None);
+        assert_eq!((tokens.input, tokens.output), (5_100, 21));
+    }
+
+    #[test]
+    fn naming_tokens_keep_the_latest_thread_total() {
+        let mut tokens = NamingTokens::default();
+        for total in [entry(4_000, 5), entry(5_260, 19)] {
+            tokens.record(Some(&RuntimeTokenUsage::Cumulative {
+                scope_id: String::new(),
+                entry: total,
+            }));
+        }
+        assert_eq!((tokens.input, tokens.output), (5_260, 19));
+    }
 
     struct NamingSession {
         rx: Option<RuntimeMessageRx>,
