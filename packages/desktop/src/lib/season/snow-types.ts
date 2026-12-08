@@ -19,6 +19,39 @@ export interface SeasonSurfaceRect {
 }
 
 /**
+ * What the simulation needs to create one particle. Every field but the position
+ * and the velocity has a default, so a caller only spells out what it cares
+ * about (a clump falling fast, a flake lifted by a shake, a puff of powder).
+ */
+export interface SnowFlakeSeed {
+  kind?: SnowFlakeKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  swayAmp?: number;
+  stick?: number;
+  alpha?: number;
+  fallSpeed?: number;
+  passedY?: number;
+  life?: number;
+  swirl?: number;
+}
+
+/**
+ * A viewport rectangle a reaction is confined to: the visible box of the
+ * scroller that moved. Reactions used to hit every drift on screen, so
+ * scrolling one pane threw the snow of the whole window.
+ */
+export interface SeasonZoneRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
  * What a particle is: a plain `flake` falling from the sky, a `clump` — a
  * packet of snow that broke off a drift and falls to the box below — or a
  * short-lived puff of `powder` thrown up when a clump hits.
@@ -43,6 +76,11 @@ export interface SnowFlake {
   passedY: number;
   /** Seconds left to live; infinite for particles that end by landing. */
   life: number;
+  /**
+   * Seconds of snow-globe swirl left. Set on the flakes a shake throws up, so
+   * only the shaken zone gets the damped gravity and the extra turbulence.
+   */
+  swirl: number;
 }
 
 export interface SnowMound {

@@ -9,7 +9,7 @@ import {
   scrollShakeStrength,
   windowShakeStrength,
 } from "./shake-triggers";
-import type { SeasonIntensityProfile } from "./snow-types";
+import type { SeasonIntensityProfile, SeasonZoneRect } from "./snow-types";
 import {
   measureSurfaces,
   scanSeasonSurfaces,
@@ -76,6 +76,58 @@ function clampNudge(delta: number): number {
   return Math.max(-MAX_NUDGE_PX, Math.min(MAX_NUDGE_PX, delta));
 }
 
+/**
+ * The viewport a scroll reaction is confined to. A scrolled element is its own
+ * zone, so its neighbours keep their snow. The document is the whole window, and
+ * so is anything we cannot measure: a scroller with no box has no neighbours to
+ * spare either way.
+ */
+function scrollZone(target: EventTarget | null): SeasonZoneRect | null {
+  if (!(target instanceof Element)) return null;
+  const rect = target.getBoundingClientRect();
+  return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+}
+
+interface ScrollShakes {
+  /** The window itself moved: every zone goes with it. */
+  window(strength: number | null, now: number): void;
+  /** A scroller was thrown: only its own snow takes off, on the next frame. */
+  scroll(target: EventTarget | null, strength: number | null, now: number): void;
+  /** Runs the shake a scroll asked for, reading its zone at most once per frame. */
+  flush(): void;
+}
+
+/**
+ * Turns the two shake triggers into simulation calls, sharing one cooldown so a
+ * scroll and a window drag never burst together.
+ *
+ * A scroll shake is deferred to the next frame: scroll events fire far more
+ * often than frames, and the zone's box is a layout read worth doing once.
+ */
+function createScrollShakes(sim: SnowSimulation): ScrollShakes {
+  let lastShakeAt = 0;
+  let pending: { target: EventTarget | null; strength: number } | null = null;
+  const ready = (now: number): boolean => {
+    if (now - lastShakeAt <= SHAKE_COOLDOWN_MS) return false;
+    lastShakeAt = now;
+    return true;
+  };
+  return {
+    window(strength, now) {
+      if (strength != null && ready(now)) sim.shake(strength);
+    },
+    scroll(target, strength, now) {
+      if (strength != null && ready(now)) pending = { target, strength };
+    },
+    flush() {
+      if (pending == null) return;
+      const { target, strength } = pending;
+      pending = null;
+      sim.shakeZone(scrollZone(target), strength);
+    },
+  };
+}
+
 /** What the overlay needs from its host: the live intensity, and where a dead frame goes. */
 export interface SnowOverlayOptions {
   /**
@@ -105,9 +157,9 @@ export function startSnowOverlay(
   const sim = new SnowSimulation({ width: window.innerWidth, height: window.innerHeight });
   const measureScroll = createScrollVelocityTracker();
   const sampleWindow = createWindowMotionTracker();
+  const shakes = createScrollShakes(sim);
   let surfacesDirty = true;
   let lastRescanAt = 0;
-  let lastShakeAt = 0;
   let lastFrame = performance.now();
   let raf = 0;
   /** Last scan's surfaces by scroller, and the one that moved since the last frame. */
@@ -121,12 +173,6 @@ export function startSnowOverlay(
     surfacesDirty = true;
   };
 
-  const shake = (strength: number | null, now: number): void => {
-    if (strength == null || now - lastShakeAt <= SHAKE_COOLDOWN_MS) return;
-    lastShakeAt = now;
-    sim.shake(strength);
-  };
-
   // A scroller that holds surfaces is re-measured every frame while it moves, so
   // the snow rides along; a hard one is shaken off instead. A viewport holding no
   // surface — a terminal, a plain document — only marks the next throttled scan.
@@ -136,7 +182,7 @@ export function startSnowOverlay(
     if (group != null && entriesByGroup.has(group)) movedGroup = group;
     const velocity = measureScroll(event, now);
     if (velocity != null) {
-      shake(scrollShakeStrength(velocity), now);
+      shakes.scroll(event.target, scrollShakeStrength(velocity), now);
       const disturbance = scrollDisturbance(velocity);
       if (disturbance != null && group != null) {
         sim.disturbGroup(group, disturbance.strength, disturbance.share, SCROLL_QUIET_S);
@@ -149,7 +195,7 @@ export function startSnowOverlay(
     const motion = sampleWindow(now);
     if (motion == null) return;
     sim.nudge(clampNudge(motion.dx), clampNudge(motion.dy));
-    shake(windowShakeStrength(motion.speed), now);
+    shakes.window(windowShakeStrength(motion.speed), now);
   };
 
   const renderFrame = (now: number): void => {
@@ -166,6 +212,7 @@ export function startSnowOverlay(
       surfacesDirty = false;
     }
     followWindow(now);
+    shakes.flush();
     sim.setIntensity(options.readIntensity());
     sim.step(dt);
     drawSnowScene(ctx, sim, window.innerWidth, window.innerHeight);

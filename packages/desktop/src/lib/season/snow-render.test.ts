@@ -61,6 +61,7 @@ function makeFlake(overrides: Partial<SnowFlake>): SnowFlake {
     stick: 0.5,
     passedY: Number.NEGATIVE_INFINITY,
     life: Number.POSITIVE_INFINITY,
+    swirl: 0,
     ...overrides,
   };
 }

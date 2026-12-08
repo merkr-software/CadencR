@@ -16,14 +16,23 @@
  *   does). It lands on the box below, feeding that pile — which may in turn
  *   give way — and bursts into a short puff of powder. Drifts therefore tumble
  *   from floor to floor until they leave the viewport.
- * - `shake()` is the snow-globe easter egg (fast scroll, moving the window):
- *   every mound is lifted into airborne flakes with random velocities; gravity
- *   is damped and drag raised while the shake lasts so the flakes swirl, then
- *   slow down and settle back onto the surfaces.
+ * - `shake()` is the snow-globe easter egg (moving the window): every mound is
+ *   lifted into airborne flakes with random velocities, and the flakes already
+ *   in the air are thrown too. Gravity is damped and drag raised while a flake
+ *   swirls, then it slows down and settles back onto the surfaces.
+ * - `shakeZone()` is the same burst confined to one viewport rectangle, which is
+ *   what a hard scroll uses: only the snow of the scroller that moved takes off.
  * - `nudge()` shifts the loose flakes against a window displacement so they
  *   lag behind the moving window.
  */
 
+import {
+  clampShakeStrength,
+  liftDrift,
+  shakeSwirlSeconds,
+  throwLooseFlakes,
+  zoneHoldsMound,
+} from "./snow-shake";
 import {
   FLOOR_ID,
   SNOW_PER_RADIUS,
@@ -44,26 +53,12 @@ import { CALM_INTENSITY } from "./season-intensity";
 import type {
   SeasonIntensityProfile,
   SeasonSurfaceRect,
+  SeasonZoneRect,
   SnowFlake,
-  SnowFlakeKind,
+  SnowFlakeSeed,
   SnowMound,
   SnowSimulationOptions,
 } from "./snow-types";
-
-interface FlakeSeed {
-  kind?: SnowFlakeKind;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  swayAmp?: number;
-  stick?: number;
-  alpha?: number;
-  fallSpeed?: number;
-  passedY?: number;
-  life?: number;
-}
 
 const MAX_DT_SECONDS = 0.05;
 const HARD_FLAKE_CAP = 260;
@@ -78,8 +73,6 @@ const SKY_STICK_CHANCE = 0.25;
  * comes and goes: a box never ends up buried, however long the mode stays on.
  */
 const MELT_PER_SECOND = 0.05;
-/** Flakes thrown up by a shake settle back onto the nearest surface. */
-const LIFTED_STICK_CHANCE = 0.85;
 /** Radius range (px) of a clump when it breaks off a drift. */
 const CLUMP_MIN_RADIUS = 3.4;
 const CLUMP_MAX_RADIUS = 6;
@@ -223,13 +216,28 @@ export class SnowSimulation {
   }
 
   /**
-   * Snow-globe burst: lift every mound into the air and damp gravity so the
-   * flakes swirl, then settle. `strength` is clamped to [0.15, 1].
+   * Snow-globe burst over the whole window: every drift takes off, the loose
+   * flakes caught in it swirl, then everything settles. `strength` is clamped to
+   * [0.15, 1]. Dragging the window is what this is for.
    */
   shake(strength: number): void {
-    const s = Math.min(1, Math.max(0.15, strength));
-    this.shakeTime = 0.7 + s * 1.1;
-    for (const mound of this.mounds.values()) this.liftMound(mound, s);
+    this.shakeZone(null, strength);
+  }
+
+  /**
+   * The same burst, confined to `zone` when one is given: only the drifts whose
+   * box edge sits inside that viewport and the flakes already falling through it
+   * are thrown. One pane scrolling must not empty the snow of its neighbours.
+   */
+  shakeZone(zone: SeasonZoneRect | null, strength: number): void {
+    const s = clampShakeStrength(strength);
+    const swirl = shakeSwirlSeconds(s);
+    this.shakeTime = Math.max(this.shakeTime, swirl);
+    throwLooseFlakes(this.flakes, zone, swirl, s, this.random);
+    for (const mound of this.mounds.values()) {
+      if (zone != null && !zoneHoldsMound(zone, mound.rect)) continue;
+      this.liftMound(mound, s, 1, swirl);
+    }
   }
 
   /**
@@ -245,7 +253,7 @@ export class SnowSimulation {
     const alreadyShaken = this.quietUntil.has(group);
     this.quietUntil.set(group, this.time + quietSeconds);
     if (alreadyShaken) return;
-    const s = Math.min(1, Math.max(0.15, strength));
+    const s = clampShakeStrength(strength);
     for (const mound of this.mounds.values()) {
       if (mound.rect.group === group) this.liftMound(mound, s, Math.min(1, Math.max(0, share)));
     }
@@ -311,7 +319,7 @@ export class SnowSimulation {
     if (this.flakes.length >= target) this.spawnCredit = Math.min(this.spawnCredit, 1);
   }
 
-  private spawnFlake(seed: FlakeSeed): void {
+  private spawnFlake(seed: SnowFlakeSeed): void {
     if (this.flakes.length >= HARD_FLAKE_CAP) return;
     this.flakes.push({
       kind: seed.kind ?? "flake",
@@ -328,15 +336,17 @@ export class SnowSimulation {
       stick: seed.stick ?? SKY_STICK_CHANCE,
       passedY: seed.passedY ?? Number.NEGATIVE_INFINITY,
       life: seed.life ?? Number.POSITIVE_INFINITY,
+      swirl: seed.swirl ?? 0,
     });
   }
 
   private integrate(dt: number): void {
-    const shaking = this.shakeTime > 0;
     const survivors: SnowFlake[] = [];
     for (const flake of this.flakes) {
       flake.life -= dt;
       if (flake.life <= 0) continue;
+      if (flake.swirl > 0) flake.swirl = Math.max(0, flake.swirl - dt);
+      const shaking = flake.swirl > 0;
       flake.swayPhase += flake.swaySpeed * dt;
       const targetVy = flake.fallSpeed * (shaking ? 0.3 : 1);
       flake.vy += (targetVy - flake.vy) * Math.min(1, 4 * dt);
@@ -523,26 +533,7 @@ export class SnowSimulation {
     }
   }
 
-  private liftMound(mound: SnowMound, strength: number, share = 1): void {
-    for (let c = 0; c < mound.heights.length; c++) {
-      const h = mound.heights[c];
-      const lifted = h * share;
-      if (lifted <= 0) continue;
-      const count = Math.min(5, Math.ceil(lifted / 2.5));
-      for (let i = 0; i < count; i++) {
-        this.spawnFlake({
-          x:
-            mound.rect.x +
-            (c + 0.5) * mound.columnWidth +
-            (this.random() - 0.5) * mound.columnWidth,
-          y: mound.rect.y - this.random() * h,
-          vx: (this.random() - 0.5) * (140 + 420 * strength),
-          vy: -(30 + this.random() * (200 + 260 * strength)),
-          radius: 1.4 + this.random() * 1.8,
-          stick: LIFTED_STICK_CHANCE,
-        });
-      }
-      mound.heights[c] = h - lifted;
-    }
+  private liftMound(mound: SnowMound, strength: number, share = 1, swirl = 0): void {
+    liftDrift(mound, strength, share, swirl, (seed) => this.spawnFlake(seed), this.random);
   }
 }
