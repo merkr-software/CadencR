@@ -9,6 +9,7 @@ import {
   scrollShakeStrength,
   windowShakeStrength,
 } from "./shake-triggers";
+import type { SeasonIntensityProfile } from "./snow-types";
 import {
   measureSurfaces,
   scanSeasonSurfaces,
@@ -75,6 +76,17 @@ function clampNudge(delta: number): number {
   return Math.max(-MAX_NUDGE_PX, Math.min(MAX_NUDGE_PX, delta));
 }
 
+/** What the overlay needs from its host: the live intensity, and where a dead frame goes. */
+export interface SnowOverlayOptions {
+  /**
+   * Read once per frame. The sidebar reglette changes the storm while it is
+   * running, and reading here is what keeps that from restarting the loop
+   * (which would empty the sky on every step of a drag).
+   */
+  readIntensity: () => SeasonIntensityProfile;
+  onError: (error: unknown) => void;
+}
+
 /**
  * Run the snow overlay on `canvas` until the returned cleanup is called: the
  * simulation steps and draws every animation frame, surfaces are rescanned
@@ -88,7 +100,7 @@ function clampNudge(delta: number): number {
 export function startSnowOverlay(
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
-  onError: (error: unknown) => void,
+  options: SnowOverlayOptions,
 ): () => void {
   const sim = new SnowSimulation({ width: window.innerWidth, height: window.innerHeight });
   const measureScroll = createScrollVelocityTracker();
@@ -154,6 +166,7 @@ export function startSnowOverlay(
       surfacesDirty = false;
     }
     followWindow(now);
+    sim.setIntensity(options.readIntensity());
     sim.step(dt);
     drawSnowScene(ctx, sim, window.innerWidth, window.innerHeight);
   };
@@ -164,7 +177,7 @@ export function startSnowOverlay(
     } catch (error) {
       // Nothing will draw again: release the timer, the observer and the listeners.
       stop();
-      onError(error);
+      options.onError(error);
       return;
     }
     raf = requestAnimationFrame(loop);

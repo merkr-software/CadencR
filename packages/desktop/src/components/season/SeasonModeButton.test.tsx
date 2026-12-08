@@ -17,6 +17,12 @@ vi.mock("@/lib/season/season-setting", () => ({
     isLoading: season.isLoading,
     isSaving: season.isSaving,
   }),
+  useSeasonIntensity: () => ({
+    intensity: 3,
+    setIntensity: vi.fn(),
+    isLoading: false,
+    isSaving: false,
+  }),
 }));
 
 beforeEach(() => {
@@ -57,6 +63,20 @@ describe("SeasonModeButton", () => {
       "data-slot",
       "button",
     );
+  });
+
+  it("slides the snowfall reglette out above the button once the mode is on", async () => {
+    season.enabled = true;
+    const { user } = render(<SeasonModeButton />);
+    expect(screen.queryByRole("slider", { name: "Snowfall" })).not.toBeInTheDocument();
+    await user.hover(screen.getByRole("button", { name: "Turn off season mode" }));
+    expect(await screen.findByRole("slider", { name: "Snowfall" })).toBeInTheDocument();
+  });
+
+  it("offers no reglette while the mode is off", async () => {
+    const { user } = render(<SeasonModeButton />);
+    await user.hover(screen.getByRole("button", { name: /season mode/ }));
+    expect(screen.queryByRole("slider", { name: "Snowfall" })).not.toBeInTheDocument();
   });
 
   it("toggles the mode", async () => {

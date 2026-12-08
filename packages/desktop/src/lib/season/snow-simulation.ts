@@ -40,7 +40,9 @@ import {
   relaxMound,
   takeSnow,
 } from "./snow-mounds";
+import { CALM_INTENSITY } from "./season-intensity";
 import type {
+  SeasonIntensityProfile,
   SeasonSurfaceRect,
   SnowFlake,
   SnowFlakeKind,
@@ -112,6 +114,9 @@ export class SnowSimulation {
   private readonly maxSlope: number;
   private readonly meltPerSecond: number;
   private readonly random: () => number;
+  private intensity: SeasonIntensityProfile = CALM_INTENSITY;
+  /** Drift ceiling once the intensity multiplier is applied. */
+  private moundCeiling: number;
   private flakes: SnowFlake[] = [];
   private readonly mounds = new Map<string, SnowMound>();
   private shakeTime = 0;
@@ -129,10 +134,27 @@ export class SnowSimulation {
     this.height = options.height;
     this.columnWidth = options.columnWidth ?? 6;
     this.maxMoundHeight = options.maxMoundHeight ?? 3;
+    this.moundCeiling = this.maxMoundHeight;
     this.maxSlope = options.maxSlope ?? 4;
     this.meltPerSecond = options.meltPerSecond ?? MELT_PER_SECOND;
     this.random = options.random ?? Math.random;
-    this.mounds.set(FLOOR_ID, createMound(this.floorRect(), this.columnWidth, this.maxMoundHeight));
+    this.mounds.set(FLOOR_ID, createMound(this.floorRect(), this.columnWidth, this.moundCeiling));
+  }
+
+  /**
+   * Retune a running storm. The overlay reads the reglette every frame, so a
+   * drag lands here without stopping the loop: the flakes already in the air
+   * just start falling and drifting at the new rate, and every drift gets the
+   * new ceiling.
+   */
+  setIntensity(profile: SeasonIntensityProfile): void {
+    this.intensity = profile;
+    const ceiling = this.maxMoundHeight * profile.moundHeight;
+    if (ceiling === this.moundCeiling) return;
+    this.moundCeiling = ceiling;
+    for (const mound of this.mounds.values()) {
+      mound.maxHeight = maxHeightFor(mound.rect, ceiling);
+    }
   }
 
   resize(width: number, height: number): void {
@@ -179,7 +201,7 @@ export class SnowSimulation {
       const existing = this.mounds.get(rect.id);
       if (existing) this.moveMound(existing, rect);
       else if (!rect.inert) {
-        this.mounds.set(rect.id, createMound(rect, this.columnWidth, this.maxMoundHeight));
+        this.mounds.set(rect.id, createMound(rect, this.columnWidth, this.moundCeiling));
       }
     }
   }
@@ -261,13 +283,15 @@ export class SnowSimulation {
 
   private moveMound(mound: SnowMound, rect: SeasonSurfaceRect): void {
     mound.rect = rect;
-    mound.maxHeight = maxHeightFor(rect, this.maxMoundHeight);
+    mound.maxHeight = maxHeightFor(rect, this.moundCeiling);
     mound.heights = fitColumns(mound.heights, columnCount(rect.width, this.columnWidth));
   }
 
   private targetFlakeCount(): number {
     const byArea = Math.round((this.width * this.height) / 70000);
-    return Math.max(14, Math.min(45, byArea));
+    const calm = Math.max(14, Math.min(45, byArea));
+    // A flurry still needs a few flakes to read as snow, however small the window.
+    return Math.max(3, Math.round(calm * this.intensity.density));
   }
 
   private spawn(dt: number): void {
@@ -296,10 +320,10 @@ export class SnowSimulation {
       vx: seed.vx,
       vy: seed.vy,
       radius: seed.radius,
-      fallSpeed: seed.fallSpeed ?? 45 + this.random() * 85,
+      fallSpeed: seed.fallSpeed ?? (45 + this.random() * 85) * this.intensity.fallSpeed,
       swayPhase: this.random() * Math.PI * 2,
       swaySpeed: 1.2 + this.random() * 2.4,
-      swayAmp: seed.swayAmp ?? 8 + this.random() * 22,
+      swayAmp: seed.swayAmp ?? (8 + this.random() * 22) * this.intensity.sway,
       alpha: seed.alpha ?? 0.55 + this.random() * 0.45,
       stick: seed.stick ?? SKY_STICK_CHANCE,
       passedY: seed.passedY ?? Number.NEGATIVE_INFINITY,
@@ -323,7 +347,10 @@ export class SnowSimulation {
       // Drag is what makes a shaken flake visibly "slow down" before settling.
       const drag = Math.min(1, (shaking ? 1.1 : 2.4) * dt);
       flake.vx *= 1 - drag;
-      flake.x += (flake.vx + Math.sin(flake.swayPhase) * flake.swayAmp) * dt;
+      // Wind only pushes the flakes of the sky: a clump breaking off a drift
+      // falls straight down, and powder keeps the puff it was born with.
+      const wind = flake.kind === "flake" ? this.intensity.wind : 0;
+      flake.x += (flake.vx + wind + Math.sin(flake.swayPhase) * flake.swayAmp) * dt;
       const fromY = flake.y;
       flake.y += flake.vy * dt;
       if (flake.x < -12) flake.x = this.width + 10;

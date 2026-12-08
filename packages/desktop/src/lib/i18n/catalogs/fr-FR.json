@@ -265,6 +265,14 @@
         "unknownValidationError": "erreur inconnue"
       },
       "season": {
+        "intensity": {
+          "blizzard": "Blizzard canadien",
+          "flurry": "Légère neige",
+          "label": "Chute de neige",
+          "light": "Neige faible",
+          "steady": "Neige régulière",
+          "storm": "Tempête de neige"
+        },
         "description": "La neige tombe et se pose sur les boîtes de conversation, les blocs de code, les onglets et la zone de saisie, sous une guirlande de sapin et une guirlande lumineuse. Fonctionne avec n’importe quel thème ; un défilement rapide ou un déplacement de la fenêtre fait tomber la neige. Suit le réglage « Animations fluides ».",
         "label": "Mode saison (neige des fêtes)",
         "stopped": "La neige de saison s’est arrêtée : {{message}}",

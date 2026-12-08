@@ -265,6 +265,14 @@
         "unknownValidationError": "erro desconhecido"
       },
       "season": {
+        "intensity": {
+          "blizzard": "Nevasca canadense",
+          "flurry": "Neve leve",
+          "label": "Nevada",
+          "light": "Neve fraca",
+          "steady": "Neve constante",
+          "storm": "Tempestade de neve"
+        },
         "description": "A neve cai e se acumula sobre as caixas de conversa, os blocos de código, as abas e a caixa de prompt, sob uma guirlanda de pinheiro e um pisca-pisca. Funciona com qualquer tema; rolar rápido ou mover a janela sacode a neve. Segue a configuração “Animações fluidas”.",
         "label": "Modo de temporada (neve natalina)",
         "stopped": "A neve de temporada parou: {{message}}",

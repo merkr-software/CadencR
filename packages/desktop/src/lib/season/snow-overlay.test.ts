@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drawSnowScene } from "./snow-render";
 import { startSnowOverlay } from "./snow-overlay";
+import { CALM_INTENSITY } from "./season-intensity";
 import { measureSurfaces, scanSeasonSurfaces, scrollerGroup } from "./surfaces";
 
 vi.mock("./snow-render", () => ({ drawSnowScene: vi.fn() }));
@@ -30,7 +31,10 @@ describe("startSnowOverlay surface rescans", () => {
     document.body.append(host);
     const canvas = document.createElement("canvas");
     const ctx = { setTransform: vi.fn() } as unknown as CanvasRenderingContext2D;
-    stop = startSnowOverlay(canvas, ctx, vi.fn());
+    stop = startSnowOverlay(canvas, ctx, {
+      readIntensity: () => CALM_INTENSITY,
+      onError: vi.fn(),
+    });
     await settle();
     vi.mocked(scanSeasonSurfaces).mockClear();
   });
@@ -116,7 +120,10 @@ describe("startSnowOverlay frame failure", () => {
     const canvas = document.createElement("canvas");
     const ctx = { setTransform: vi.fn() } as unknown as CanvasRenderingContext2D;
     const onError = vi.fn();
-    const stop = startSnowOverlay(canvas, ctx, onError);
+    const stop = startSnowOverlay(canvas, ctx, {
+      readIntensity: () => CALM_INTENSITY,
+      onError,
+    });
     await Promise.resolve();
     await vi.advanceTimersByTimeAsync(10 * FRAME_MS);
     vi.mocked(scanSeasonSurfaces).mockClear();
