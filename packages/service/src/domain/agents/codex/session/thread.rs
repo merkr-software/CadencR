@@ -105,6 +105,7 @@ impl CodexSession {
         };
         mcp_status::list_in_background()
             .client(self.client.clone())
+            .thread_id(self.thread_id().to_owned())
             .startup_events(listing.startup_events)
             .expected_names(listing.names)
             .servers(self.mcp_servers.clone())

@@ -10,6 +10,7 @@ use sqlx::sqlite::SqlitePoolOptions;
 use crate::support::mcp_service::served_mcp_context;
 
 async fn test_ctx() -> Arc<McpContext> {
+    crate::support::no_opencode::without_installed_opencode();
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect("sqlite::memory:")

@@ -44,6 +44,7 @@ pub async fn temp_project_path(pool: &sqlx::SqlitePool) -> tempfile::TempDir {
 }
 
 pub async fn seeded_control_pool() -> sqlx::SqlitePool {
+    super::no_opencode::without_installed_opencode();
     let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
     run_migrations(&MigrationContext {
         pool: &pool,

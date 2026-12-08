@@ -256,14 +256,14 @@ impl CodexAppServerClient {
         .map(|_| ())
     }
 
-    pub async fn mcp_server_status_list(&self) -> Result<Value, SdkError> {
+    pub async fn mcp_server_status_list(&self, thread_id: Option<&str>) -> Result<Value, SdkError> {
         let mut cursor = Value::Null;
         let mut data = Vec::new();
         loop {
             let result = self
                 .request(
                     "mcpServerStatus/list",
-                    mcp_server_status_list_params(cursor),
+                    mcp_server_status_list_params(cursor, thread_id),
                 )
                 .await?;
             data.extend(
@@ -282,8 +282,12 @@ impl CodexAppServerClient {
         Ok(json!({ "data": data }))
     }
 
-    pub async fn available_mcp_servers(&self) -> Result<Vec<CodexMcpServerStatus>, SdkError> {
-        let response = self.mcp_server_status_list().await?;
+    /// `thread_id`'s servers; without it, only those of the config files.
+    pub async fn available_mcp_servers(
+        &self,
+        thread_id: Option<&str>,
+    ) -> Result<Vec<CodexMcpServerStatus>, SdkError> {
+        let response = self.mcp_server_status_list(thread_id).await?;
         Ok(parse_mcp_server_status_list(&response))
     }
 

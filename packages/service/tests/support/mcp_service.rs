@@ -15,6 +15,7 @@ use tokio::net::TcpListener;
 
 /// The real router (control middleware included) serving `pool` on loopback.
 pub async fn serve(pool: SqlitePool) -> String {
+    super::no_opencode::without_installed_opencode();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let mut state = AppState::with_pool(pool);

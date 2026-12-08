@@ -217,9 +217,11 @@ impl AgentRuntimeSession for CodexSession {
             .iter()
             .map(|server| server.name.clone())
             .collect::<Vec<_>>();
+        // The thread's own servers (Cadencr's among them) are missing from
+        // a listing without it.
         let response = with_probe_timeout(
             "Codex mcpServerStatus/list refresh",
-            self.client.available_mcp_servers(),
+            self.client.available_mcp_servers(self.thread.id()),
         )
         .await?;
         let servers = parse_mcp_server_statuses(&response, &expected_names);

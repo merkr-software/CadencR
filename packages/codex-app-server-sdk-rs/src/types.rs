@@ -123,6 +123,9 @@ pub struct CodexMcpServerStatus {
     pub name: String,
     pub auth_status: Option<String>,
     pub tool_names: Vec<String>,
+    /// The listing thread's connection to the server (`connected`, `failed`,
+    /// …); `None` without a thread or when Codex does not know it.
+    pub runtime_status: Option<String>,
 }
 
 impl CodexMcpServerStatus {
@@ -137,6 +140,10 @@ impl CodexMcpServerStatus {
             name,
             auth_status,
             tool_names: parse_tool_names(value.get("tools")),
+            runtime_status: value
+                .get("runtimeStatus")
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned),
         })
     }
 }
@@ -164,5 +171,27 @@ fn parse_tool_names(value: Option<&Value>) -> Vec<String> {
             .map(ToOwned::to_owned)
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::CodexMcpServerStatus;
+
+    #[test]
+    fn mcp_status_reads_the_thread_runtime_status() {
+        let status = CodexMcpServerStatus::from_value(&json!({
+            "name": "cadencr-project",
+            "authStatus": "unsupported",
+            "runtimeStatus": "connected",
+            "tools": {"project_spawn_session": {}},
+        }))
+        .unwrap();
+        assert_eq!(status.runtime_status.as_deref(), Some("connected"));
+        assert_eq!(status.tool_names, vec!["project_spawn_session".to_string()]);
+        let status = CodexMcpServerStatus::from_value(&json!({"name": "custom"})).unwrap();
+        assert_eq!(status.runtime_status, None);
     }
 }

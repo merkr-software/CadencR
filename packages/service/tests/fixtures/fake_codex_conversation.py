@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic Codex app-server fixture. No model, tool execution or user files.
-Appends each request's method to $CADENCR_FAKE_CODEX_METHODS when it is set."""
+Appends each request's method to $CADENCR_FAKE_CODEX_METHODS when it is set,
+followed by the thread an MCP status listing names (`-` for none)."""
 import json
 import os
 import sys
@@ -125,7 +126,11 @@ for line in sys.stdin:
     params = msg.get("params", {})
     if os.environ.get("CADENCR_FAKE_CODEX_METHODS"):
         with open(os.environ["CADENCR_FAKE_CODEX_METHODS"], "a") as methods:
-            methods.write(method + "\n")
+            if method == "mcpServerStatus/list":
+                method_line = f"{method} {params.get('threadId') or '-'}"
+            else:
+                method_line = method
+            methods.write(method_line + "\n")
     result = {}
     if method == "initialize":
         result = {"userAgent": "codex-cli/0.154.0"}
