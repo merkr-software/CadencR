@@ -218,6 +218,7 @@ pub(super) fn build_followup_context(
         delivery_wait: DeliveryWait::None,
         ui_asks: app_state.ui_asks.clone(),
         cancels_ui_asks: true,
+        resume_admission: None,
     }
 }
 

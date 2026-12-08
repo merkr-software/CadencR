@@ -23,6 +23,7 @@ mod prompt_status;
 pub(in crate::domain::ws_session) mod prompt_worktree;
 mod prompt_worktree_rename;
 pub(in crate::domain::ws_session) mod respawn_deferral;
+pub(crate) mod resume_admission;
 mod runtime_hold;
 pub(crate) mod runtime_hold_registry;
 mod runtime_mcp;

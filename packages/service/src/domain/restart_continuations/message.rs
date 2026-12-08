@@ -10,7 +10,10 @@ use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::sessions::user_messages::{
     persist_user_message, update_delivery_state, NewUserMessage, PersistedUserMessage,
 };
-use crate::domain::ws_session::runtime::application::dispatch_control_prompt_with_message_uuid;
+use crate::domain::ws_session::runtime::application::{
+    dispatch_control_prompt_with_message_uuid, dispatch_live_resume_prompt,
+};
+use crate::domain::ws_session::runtime::prompt::resume_admission::ResumeAdmission;
 use crate::error::AppError;
 
 use super::store::PendingContinuation;
@@ -75,6 +78,7 @@ pub(super) async fn deliver(
             prompt: prompt_for(continuation),
             message_uuid: message_uuid(continuation.id),
             origin_note: ORIGIN_NOTE,
+            admission: None,
         },
     )
     .await
@@ -88,6 +92,9 @@ pub(super) struct Continuation {
     pub message_uuid: Uuid,
     /// `agent_message_origins.note`: how the frontend words the resume.
     pub origin_note: &'static str,
+    /// For a resume decided while the service kept running: the conversation
+    /// it expects, re-checked where prompts are admitted.
+    pub admission: Option<ResumeAdmission>,
 }
 
 /// Persist `continuation`'s prompt, show it to connected clients, then start
@@ -102,6 +109,7 @@ pub(super) async fn deliver_prompt(
         prompt,
         message_uuid,
         origin_note,
+        admission,
     } = continuation;
     let message = persist(state, session_id, message_uuid, prompt, origin_note).await?;
     let origin =
@@ -122,14 +130,32 @@ pub(super) async fn deliver_prompt(
             .feature_events_tx
             .emit(feature_id, None, FeatureEventAction::Reordered);
     }
-    let dispatch = dispatch_control_prompt_with_message_uuid(
-        state,
-        feature_id,
-        session_id,
-        prompt,
-        true,
-        Some(message_uuid),
-    );
+    let dispatch = async {
+        match admission {
+            Some(admission) => {
+                dispatch_live_resume_prompt(
+                    state,
+                    feature_id,
+                    session_id,
+                    prompt,
+                    message_uuid,
+                    admission,
+                )
+                .await
+            }
+            None => {
+                dispatch_control_prompt_with_message_uuid(
+                    state,
+                    feature_id,
+                    session_id,
+                    prompt,
+                    true,
+                    Some(message_uuid),
+                )
+                .await
+            }
+        }
+    };
     let result = match tokio::time::timeout(DISPATCH_TIMEOUT, dispatch).await {
         Ok(result) => result.map(|outcome| outcome.delivery_confirmed()),
         Err(_) => Err(AppError::internal(format!(

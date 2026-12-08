@@ -18,6 +18,7 @@ use crate::app_state::AppState;
 use crate::domain::sessions::message_dispatch::mark_withdrawn;
 use crate::domain::workspace::repository::setting_enabled_by_default;
 use crate::domain::ws_session::runtime::application::dispatch_queued_user_prompt;
+use crate::domain::ws_session::runtime::prompt::resume_admission::ResumeAdmission;
 use crate::error::AppError;
 
 use super::eligibility::{decide, Candidate, Decision, LOOP_WINDOW_MINUTES};
@@ -212,10 +213,13 @@ pub(crate) async fn close_cut_off_tool_calls(
 
 /// Send the conversation its "continue" prompt, then the prompts the dead
 /// process never received, in the order the user sent them.
+/// Dropped with [`superseded`](crate::domain::ws_session::runtime::prompt::resume_admission::superseded)
+/// when a prompt started a turn, or the user stopped, since `admission`.
 pub(crate) async fn resume(
     state: &AppState,
     turn: &LiveTurn,
     undelivered: Vec<UndeliveredPrompt>,
+    admission: ResumeAdmission,
 ) -> Result<(), AppError> {
     deliver_prompt(
         state,
@@ -225,6 +229,7 @@ pub(crate) async fn resume(
             prompt: turn.failure.prompt(),
             message_uuid: Uuid::new_v4(),
             origin_note: turn.failure.origin_note(),
+            admission: Some(admission),
         },
     )
     .await?;

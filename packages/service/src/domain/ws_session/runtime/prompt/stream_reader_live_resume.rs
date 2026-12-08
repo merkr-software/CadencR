@@ -19,6 +19,7 @@ use crate::domain::ws_session::protocol::{
 };
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
 
+use super::resume_admission::{is_superseded, ResumeAdmission};
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 
 /// A resume the reader planned, started once the failed turn's end went out.
@@ -198,9 +199,17 @@ impl LiveResumeLaunch {
             ),
             Ok(false) => {
                 let turn = self.turn;
-                if let Err(error) = continuations::resume_live(state, &turn, self.undelivered).await
-                {
-                    report_failure(state, &turn, &error.to_string()).await;
+                let admission = ResumeAdmission {
+                    last_user_message_id: self.last_user_message_id,
+                };
+                match continuations::resume_live(state, &turn, self.undelivered, admission).await {
+                    Ok(()) => {}
+                    // A prompt or a Stop overtook the resume at its admission.
+                    Err(error) if is_superseded(&error) => info!(
+                        session_id,
+                        "conversation moved on; automatic resume withdrawn"
+                    ),
+                    Err(error) => report_failure(state, &turn, &error.to_string()).await,
                 }
             }
             Err(error) => {

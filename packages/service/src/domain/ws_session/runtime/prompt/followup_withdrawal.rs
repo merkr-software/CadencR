@@ -23,6 +23,9 @@ pub(super) enum WithdrawnBy {
     /// Its runtime was closed or replaced (a rewind, a fork, a close) while
     /// it waited for its pre-turn checkpoint.
     RuntimeReplaced,
+    /// An automatic resume the conversation outran: another prompt started
+    /// a turn, or the user stopped, since the failure it resumes.
+    Superseded,
 }
 
 impl WithdrawnBy {
@@ -30,6 +33,7 @@ impl WithdrawnBy {
         match self {
             Self::Stop => WITHDRAWN_BY_STOP,
             Self::RuntimeReplaced => WITHDRAWN_BY_REPLACEMENT,
+            Self::Superseded => super::resume_admission::superseded_reason(),
         }
     }
 
@@ -37,6 +41,7 @@ impl WithdrawnBy {
         match self {
             Self::Stop => "FOLLOWUP_CANCELLED",
             Self::RuntimeReplaced => "FOLLOWUP_RUNTIME_REPLACED",
+            Self::Superseded => "LIVE_RESUME_SUPERSEDED",
         }
     }
 }

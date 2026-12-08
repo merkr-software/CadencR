@@ -70,6 +70,9 @@ pub(in crate::domain::ws_session) struct FollowupPromptContext {
     /// person typed cancels the asks its session waits on. Any other prompt
     /// (a widget's answer, another agent's message) leaves them shown.
     pub cancels_ui_asks: bool,
+    /// An automatic "continue": only admitted as the start of its own turn,
+    /// while the conversation still waits for it (see [`super::resume_admission`]).
+    pub resume_admission: Option<super::resume_admission::ResumeAdmission>,
 }
 
 struct PreparedFollowup {
@@ -103,11 +106,21 @@ pub(in crate::domain::ws_session) async fn handle_followup_prompt(
     )
     .await?;
 
+    // Checked before the reservation: once reserved, a prompt sent meanwhile
+    // follows this one, and withdrawing it would cancel that prompt too.
+    if !resume_still_owed(&context, &payload).await? {
+        return withdraw_superseded(&context, &payload, dispatch_claim.as_ref()).await;
+    }
+
     // Before the order lock and the pre-turn checkpoint: a prompt sent while
     // idle reserves its turn (the session reads working, with its Stop), one
     // sent mid-turn is already a follow-up. A Stop then cancels either, so the
     // controls received after it are let through.
     delivery.reserve_turn(&context).await;
+    // A resume never joins a turn another prompt started.
+    if context.resume_admission.is_some() && delivery.follows_a_turn() {
+        return withdraw_superseded(&context, &payload, dispatch_claim.as_ref()).await;
+    }
 
     let Some(turn_guard) = acquire_followup_turn_guard(
         &context,
@@ -382,4 +395,38 @@ async fn settle_followup_stream(
         .mark_delivered_or_warn(&context.write_pool, &context.sender, &context.envelope_id)
         .await;
     Ok(())
+}
+
+/// Whether an automatic resume may still be admitted (any other prompt may).
+async fn resume_still_owed(
+    context: &FollowupPromptContext,
+    payload: &PromptSendPayload,
+) -> Result<bool, String> {
+    let Some(admission) = context.resume_admission else {
+        return Ok(true);
+    };
+    admission
+        .still_owed(
+            &context.write_pool,
+            context.db_session_id,
+            payload.message_uuid.as_deref(),
+        )
+        .await
+        .map_err(|error| format!("could not check the conversation before resuming it: {error}"))
+}
+
+async fn withdraw_superseded(
+    context: &FollowupPromptContext,
+    payload: &PromptSendPayload,
+    dispatch_claim: Option<&(i64, String)>,
+) -> Result<(), String> {
+    withdraw_followup(
+        context,
+        payload,
+        None,
+        dispatch_claim,
+        None,
+        WithdrawnBy::Superseded,
+    )
+    .await
 }
