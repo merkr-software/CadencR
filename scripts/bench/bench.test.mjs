@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { installProbe } from "./lib/cdp.mjs";
 import { usageOf } from "./lib/proxy.mjs";
 import { flatten, leaders } from "./lib/report.mjs";
 import { selectTests } from "./lib/run.mjs";
@@ -79,4 +80,30 @@ test("leaders skip the Bare CLI and sum B totals", () => {
   });
   assert.deepEqual(best["A1/cold"], { m: 1.5, app: "two" });
   assert.deepEqual(best["B1/total"], { m: 50, app: "one" });
+});
+
+/** A CDP page double: records the methods sent; the binding exists once `Runtime.enable` came first. */
+function fakePage({ bindingAppears }) {
+  const sent = [];
+  return {
+    sent,
+    send: async (method) => sent.push(method),
+    evaluate: async (expression) => {
+      if (expression !== "typeof window.__cbench") return undefined;
+      return bindingAppears(sent) ? "function" : "undefined";
+    },
+  };
+}
+
+test("installProbe enables Runtime before adding the binding", async () => {
+  const page = fakePage({
+    bindingAppears: (sent) => sent.indexOf("Runtime.enable") < sent.indexOf("Runtime.addBinding"),
+  });
+  await installProbe(page);
+  assert.deepEqual(page.sent.slice(0, 2), ["Runtime.enable", "Runtime.addBinding"]);
+});
+
+test("installProbe fails when the page has no binding", async () => {
+  const page = fakePage({ bindingAppears: () => false });
+  await assert.rejects(installProbe(page), /__cbench binding is missing/);
 });
