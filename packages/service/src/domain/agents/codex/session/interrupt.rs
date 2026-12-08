@@ -35,7 +35,7 @@ impl CodexSession {
         if self.closing.swap(true, Ordering::SeqCst) {
             return true;
         }
-        tracing::warn!(thread_id = %self.thread_id, "{reason}");
+        tracing::warn!(thread_id = %self.thread_id(), "{reason}");
         self.async_questions.lock().await.clear();
         self.local_tx
             .send(Err(RuntimeError::stop_escalated(reason)))
@@ -83,7 +83,7 @@ impl CodexSession {
             InterruptOutcome::Failed(error) => Err(error),
         };
         if let Some(failure) = stop_commands(&self.client, commands).await {
-            let event = provider_error_event(&self.thread_id, failure, CODEX_COMMAND_NOT_STOPPED);
+            let event = provider_error_event(self.thread_id(), failure, CODEX_COMMAND_NOT_STOPPED);
             // A closed stream means the session is gone, its commands with it.
             self.local_tx.send(Ok(event)).ignore_closed();
         }
@@ -101,7 +101,7 @@ impl CodexSession {
         let fallback = root_turn.is_none();
         if let Some(turn) = root_turn.or(root_fallback) {
             targets.push(InterruptTarget {
-                thread: self.thread_id.clone(),
+                thread: self.thread_id().to_string(),
                 turn: Some(turn),
                 fallback,
             });

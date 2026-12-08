@@ -36,7 +36,7 @@ impl CodexSession {
         let thread_id = pending
             .session_id()
             .ok_or_else(|| RuntimeError::new("Missing Codex question thread"))?;
-        if thread_id == self.thread_id {
+        if thread_id == self.thread_id() {
             self.stream_input(Value::String(prompt)).await?;
         } else {
             self.send_child_question_answer(thread_id, prompt).await?;

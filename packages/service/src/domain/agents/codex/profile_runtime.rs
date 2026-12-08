@@ -19,7 +19,7 @@ pub(super) use super::native_config::{
 
 use super::spawn_options::app_server_spawn_options;
 use super::{profiles, PROVIDER_ID};
-use crate::domain::agents::adapter::{ResolvedRuntimeProfile, RuntimeError};
+use crate::domain::agents::adapter::{ResolvedRuntimeProfile, RuntimeError, RuntimeSpawnConfig};
 use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimeEffectiveConfig};
 use crate::domain::agents::runtime::ProviderCatalogEntry;
 use crate::domain::agents::runtime::{ProviderProfileEntry, ProviderProfilesResponse};
@@ -162,13 +162,23 @@ async fn probe_fingerprint(
     models_timeout: Duration,
 ) -> Result<revision_cache::Fingerprint, RuntimeError> {
     let probe_started = SystemTime::now();
-    let (mut config, models) = probe_config_and_models(Some(profile), cwd, models_timeout).await?;
+    let (config, models) = probe_config_and_models(Some(profile), cwd, models_timeout).await?;
+    // Kept with the probe: the effective configuration surfaces it.
+    let models = models.map_err(|error| error.to_string());
+    remember_probe(profile, cwd, config, models, probe_started)
+}
+
+/// Fingerprint `config` and keep it, with `models`, as `profile`'s probe in
+/// `cwd`, read from `probe_started` on.
+fn remember_probe(
+    profile: &ResolvedRuntimeProfile,
+    cwd: &Path,
+    mut config: Value,
+    models: Result<Vec<CodexModel>, String>,
+    probe_started: SystemTime,
+) -> Result<revision_cache::Fingerprint, RuntimeError> {
     let revision = fingerprint_effective_config(&profile.revision, &mut config)?;
-    let probe = Arc::new(revision_cache::ProfileProbe {
-        config,
-        // Kept with the probe: the effective configuration surfaces it.
-        models: models.map_err(|error| error.to_string()),
-    });
+    let probe = Arc::new(revision_cache::ProfileProbe { config, models });
     let key = revision_key(profile, cwd);
     revision_cache::store(key, revision.clone(), Arc::clone(&probe), probe_started);
     Ok(revision_cache::Fingerprint {
@@ -176,6 +186,37 @@ async fn probe_fingerprint(
         probe,
         age: Duration::ZERO,
     })
+}
+
+/// Keep what a session's own app-server read in its folder as the profile
+/// probe there: the next resolution in that folder (the first prompt that
+/// adopts a runtime prewarmed there, or the next one of a conversation) then
+/// skips its throwaway app-server. Not when the first thread in a project made
+/// Codex record its trust in the user's config file: that write outdates the
+/// probe, and the next resolution reads the folder again. Only when the session
+/// runs with exactly the profile's environment, which the probe would use.
+pub(super) fn remember_session_probe(
+    config: &RuntimeSpawnConfig,
+    config_read: &Value,
+    models: &[CodexModel],
+    read_started: SystemTime,
+) {
+    // A profile that no longer resolves fails the next resolution itself,
+    // which reports it; nothing is kept for it meanwhile.
+    let Ok(profile) = resolve_profile_for_selection(config.profile.as_deref()) else {
+        return;
+    };
+    let session_env = config.env.clone().unwrap_or_default();
+    if profile.env != session_env || profile.env_unset != config.env_unset {
+        return;
+    }
+    let models = Ok(models.to_vec());
+    let config_read = config_read.clone();
+    if let Err(error) = remember_probe(&profile, &config.cwd, config_read, models, read_started) {
+        // Only serializing the configuration fails: the next resolution's own
+        // probe fails the same way, and reports it to the user.
+        tracing::warn!(%error, "Codex session configuration not kept as the profile probe");
+    }
 }
 
 fn revision_key(profile: &ResolvedRuntimeProfile, cwd: &Path) -> revision_cache::RevisionKey {

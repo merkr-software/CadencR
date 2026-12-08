@@ -1,11 +1,9 @@
-use codex_app_server_sdk_rs::CodexAppServerClient;
 use serde_json::Value;
 
 use super::instructions::codex_developer_instructions;
 use super::mcp::thread_config;
 use super::native_config::reasoning_summary;
-use super::thread_params::{thread_resume_params, thread_start_params};
-use crate::domain::agents::adapter::{RuntimeError, RuntimeSpawnConfig};
+use crate::domain::agents::adapter::RuntimeSpawnConfig;
 
 pub(super) fn effective_thread_config(config: &RuntimeSpawnConfig, effective: &Value) -> Value {
     let native = effective.get("config").unwrap_or(effective);
@@ -86,23 +84,6 @@ fn mcp_config_override(value: &Value) -> Value {
         ),
         Value::Array(values) => Value::Array(values.iter().map(mcp_config_override).collect()),
         value => value.clone(),
-    }
-}
-
-pub(super) async fn start_or_resume_thread(
-    client: &CodexAppServerClient,
-    config: &RuntimeSpawnConfig,
-    mcp_config: &Value,
-) -> Result<String, RuntimeError> {
-    match config.resume_session_id.as_deref() {
-        Some(thread_id) => Ok(client
-            .thread_resume(thread_resume_params(thread_id, config, mcp_config))
-            .await?
-            .id),
-        None => Ok(client
-            .thread_start(thread_start_params(config, mcp_config))
-            .await?
-            .id),
     }
 }
 

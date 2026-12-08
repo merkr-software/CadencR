@@ -175,89 +175,17 @@ impl AgentRuntimeAdapter for CodexAdapter {
         content: Value,
         config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
-        let mut options = spawn_options::app_server_spawn_options(
-            config.env.clone(),
-            config.env_unset.clone(),
-            Some(config.cwd.clone()),
-        );
-        if config.purpose.is_none() {
-            options.child_session = crate::domain::agents::process_sessions::new();
-        }
-        let client = CodexAppServerClient::spawn_with_options(options).await?;
-        let secrets = app_server_failure::secrets(config.env.as_ref());
-        let startup = async {
-            client.initialize().await?;
-            let effective_config = client
-                .config_read(&config.cwd)
-                .await
-                .map_err(|error| app_server_failure::config_unreadable(error, &secrets))?;
-            let models = client.model_list().await?;
-            Ok::<_, RuntimeError>((effective_config, models))
-        }
-        .await;
-        let (mut effective_config, models) = match startup {
-            Ok(started) => started,
-            Err(error) => {
-                client.shutdown().await;
-                return Err(app_server_failure::explain(&client, error, &secrets));
-            }
-        };
-        profile_runtime::enrich_resume_config(
-            &mut effective_config,
-            &models,
-            config.overrides.model.as_deref(),
-        );
-        let native_effective = profile_runtime::native_effective_config(&effective_config);
-        let effective_model = config.overrides.model.clone().or(native_effective.model);
-        let effective_effort = config
-            .overrides
-            .thinking_effort
-            .clone()
-            .or(native_effective.thinking_effort);
-        let summary = native_config::reasoning_summary(&effective_config).map(ToOwned::to_owned);
-        tracing::debug!(
-            ?summary,
-            model_provider = ?effective_config.pointer("/config/model_provider").and_then(serde_json::Value::as_str),
-            native_summary = ?effective_config.pointer("/config/model_reasoning_summary").and_then(serde_json::Value::as_str),
-            "Codex reasoning summary configuration resolved"
-        );
-        let event_rx = client.subscribe_reliable();
-        let mut mcp_status_rx = client.subscribe();
-        let mcp_config = launch::effective_thread_config(&config, &effective_config);
-        let mcp_server_names = mcp_server_names(&mcp_config);
-        let mcp_trust = trusted_mcp::mcp_trust(&config, &effective_config);
-        let thread_id = launch::start_or_resume_thread(&client, &config, &mcp_config).await?;
-        let session = CodexSession::new(
-            client.clone(),
-            thread_id,
-            event_rx,
-            session::CodexSessionOptions {
-                model: config.overrides.model,
-                effort: config.overrides.thinking_effort,
-                effective_model,
-                effective_effort,
-                summary,
-                native_fast_mode: native_effective.fast_mode.unwrap_or(false),
-                fast_mode: config.overrides.fast_mode,
-                permission_mode: config.permission_mode,
-                access_mode: config.access_mode,
-                cwd: config.cwd,
-                context_window: None,
-                mcp_trust,
-            },
-        );
-        // Start the turn before reading MCP statuses: `mcpServerStatus/list`
-        // blocks until every MCP server has started (seconds for npx-launched
-        // ones), and Codex already holds the turn's first model request on that
-        // same startup. Awaiting the list first stacked the two waits. Turn
-        // events queue until the stream is taken, and `take_message_rx` puts
-        // the queued init event ahead of them.
-        if !content.is_null() {
-            session.start_initial_turn(content).await?;
-        }
-        let mcp_servers = mcp_server_statuses(&client, &mut mcp_status_rx, &mcp_server_names).await;
-        session.set_mcp_servers(mcp_servers).await;
-        session.send_init_event().await;
+        let session = runtime_start::start_session(config, ThreadStart::Now(content)).await?;
         Ok(Box::new(session))
+    }
+
+    /// The app-server only, initialized and configured: its thread opens at
+    /// the first input, as opening it sends Codex's warmup request to the model.
+    async fn prewarm(
+        &self,
+        config: RuntimeSpawnConfig,
+    ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
+        let session = runtime_start::start_session(config, ThreadStart::AtFirstInput).await;
+        Some(session.map(|session| Box::new(session) as Box<dyn AgentRuntimeSession>))
     }
 }

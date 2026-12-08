@@ -5,6 +5,7 @@ mod interrupt;
 mod options;
 mod question;
 mod stream;
+mod thread;
 
 use crate::domain::agents::adapter::RuntimeEffectiveConfig;
 use crate::shared::discard::IgnoreClosed;
@@ -42,10 +43,12 @@ use crate::domain::agents::adapter::{
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 pub(super) use options::CodexSessionOptions;
 use stream::{error_receiver, spawn_local_forwarder, stream_channel};
+use thread::SessionThread;
+pub(super) use thread::{PendingThread, ThreadOpen};
 
 pub(super) struct CodexSession {
     client: CodexAppServerClient,
-    thread_id: String,
+    thread: SessionThread,
     active_turn_id: Arc<RwLock<Option<String>>>,
     /// Interrupt fallback when `active_turn_id` is None — see `event_turn_state`.
     last_root_turn_id: Arc<RwLock<Option<String>>>,
@@ -89,14 +92,14 @@ pub(super) struct CodexSession {
 impl CodexSession {
     pub(super) fn new(
         client: CodexAppServerClient,
-        thread_id: String,
+        thread: PendingThread,
         event_rx: AppServerEventReceiver,
         options: CodexSessionOptions,
     ) -> Self {
         let (local_tx, local_rx) = mpsc::unbounded_channel();
         Self {
             client,
-            thread_id,
+            thread: SessionThread::new(thread),
             active_turn_id: Arc::new(RwLock::new(None)),
             last_root_turn_id: Arc::new(RwLock::new(None)),
             child_turn_ids: Arc::new(RwLock::new(HashMap::new())),
@@ -132,13 +135,9 @@ impl CodexSession {
         }
     }
 
-    pub(super) async fn set_mcp_servers(&self, servers: Vec<RuntimeMcpServerStatus>) {
-        *self.mcp_servers.write().await = servers;
-    }
-
-    pub(super) async fn send_init_event(&self) {
+    async fn send_init_event(&self) {
         let event = init_event(
-            &self.thread_id,
+            self.thread_id(),
             self.effective_model.read().await.clone(),
             self.context_window,
             self.mcp_servers.read().await.clone(),
@@ -183,7 +182,7 @@ impl AgentRuntimeSession for CodexSession {
             .turns(RootTurnTracker {
                 active_turn_id: Arc::clone(&self.active_turn_id),
                 last_root_turn_id: Arc::clone(&self.last_root_turn_id),
-                root_thread_id: self.thread_id.clone(),
+                root_thread_id: self.thread_id().to_string(),
                 child_turn_ids: Arc::clone(&self.child_turn_ids),
                 commands: Arc::clone(&self.turn_commands),
             })
@@ -203,7 +202,7 @@ impl AgentRuntimeSession for CodexSession {
     }
 
     async fn session_id(&self) -> Option<String> {
-        Some(self.thread_id.clone())
+        self.thread.id().map(ToOwned::to_owned)
     }
 
     async fn available_mcp_servers(&self) -> Result<Vec<RuntimeMcpServerStatus>, RuntimeError> {
@@ -243,6 +242,8 @@ impl AgentRuntimeSession for CodexSession {
         client_message_id: Option<String>,
     ) -> Result<(), RuntimeError> {
         let interrupts_at_entry = self.interrupts.load(Ordering::SeqCst);
+        // A prewarmed session's first input opens its thread.
+        self.open_thread().await?;
         if let Some(client_message_id) = client_message_id.as_ref() {
             self.pending_prompt_receipts
                 .enqueue(client_message_id.clone());
@@ -264,14 +265,19 @@ impl AgentRuntimeSession for CodexSession {
                 self.pending_prompt_receipts.discard(client_message_id);
             }
         }
+        self.list_mcp_statuses().await;
         result
     }
 
     async fn run_user_shell_command(&self, command: &str) -> Result<(), RuntimeError> {
-        self.client
-            .thread_shell_command(&self.thread_id, command)
+        self.open_thread().await?;
+        let result = self
+            .client
+            .thread_shell_command(self.thread_id(), command)
             .await
-            .map_err(RuntimeError::from)
+            .map_err(RuntimeError::from);
+        self.list_mcp_statuses().await;
+        result
     }
 
     async fn interrupt(&self) -> Result<(), RuntimeError> {

@@ -15,17 +15,18 @@ impl CodexSession {
         // retiring the runtime the shutdown already closed) would send
         // `thread/unsubscribe` to the app-server the first close stopped and
         // report that failure. The rest is safe to repeat, and is repeated:
-        // a first close cancelled midway still left it to do.
-        let unsubscribe = if self.closing.swap(true, Ordering::SeqCst) {
-            None
-        } else {
-            Some(
+        // a first close cancelled midway still left it to do. A prewarmed
+        // session closed before its first input never opened a thread.
+        let first_close = !self.closing.swap(true, Ordering::SeqCst);
+        let unsubscribe = match self.thread.id() {
+            Some(thread_id) if first_close => Some(
                 with_control_timeout(
                     "Codex thread/unsubscribe",
-                    self.client.thread_unsubscribe(&self.thread_id),
+                    self.client.thread_unsubscribe(thread_id),
                 )
                 .await,
-            )
+            ),
+            Some(_) | None => None,
         };
         self.temp_files.lock().await.clear();
         self.pending_prompt_receipts.clear();
