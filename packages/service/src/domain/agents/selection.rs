@@ -226,11 +226,10 @@ async fn light_default(
     if agent_type != "auto_name" {
         return Ok(None);
     }
-    let light_model = provider_registry()
-        .iter()
-        .find(|provider| provider.id() == provider_id)
-        .and_then(|provider| provider.metadata().light_model().map(str::to_string));
-    let (Some(light_model), Some(adapter)) = (light_model, runtime_adapter(provider_id)) else {
+    let (Some(light_model), Some(adapter)) = (
+        declared_light_model(provider_id),
+        runtime_adapter(provider_id),
+    ) else {
         return Ok(None);
     };
     let catalog =
@@ -240,7 +239,17 @@ async fn light_default(
     Ok(listed(light_model, &catalog))
 }
 
-/// `model` when `catalog` lists it.
+/// The light naming model `provider_id` declares in its registration.
+fn declared_light_model(provider_id: &str) -> Option<String> {
+    provider_registry()
+        .iter()
+        .find(|provider| provider.id() == provider_id)
+        .and_then(|provider| provider.metadata().light_model().map(str::to_string))
+}
+
+/// `model` when `catalog` lists it. A light model the provider retired is
+/// absent from its live catalog: naming then keeps the default model instead
+/// of failing on an unknown id.
 fn listed(model: String, catalog: &ProviderCatalogEntry) -> Option<String> {
     catalog
         .models
@@ -256,8 +265,8 @@ mod tests {
     use crate::domain::agents::runtime::DEFAULT_PROVIDER;
 
     use super::{
-        listed, provider_model_catalog_entry, resolve_model, resolve_provider, resolve_selection,
-        SelectionOrigin,
+        declared_light_model, listed, provider_model_catalog_entry, resolve_model,
+        resolve_provider, resolve_selection, SelectionOrigin,
     };
 
     /// Pool with a feature-level SQLite surface (features + feature_settings)
@@ -430,6 +439,34 @@ mod tests {
             listed("haiku".to_string(), &catalog).as_deref(),
             Some("haiku")
         );
+    }
+
+    /// Codex names on its cheapest model; a catalog that no longer lists it
+    /// (model retired, gateway profile) leaves naming on the default model.
+    #[test]
+    fn a_retired_light_model_falls_back_to_the_default() {
+        let codex = crate::domain::agents::codex::PROVIDER_ID;
+        let light = declared_light_model(codex).expect("Codex declares a light model");
+        assert_eq!(light, "gpt-6-luna");
+        let mut catalog = crate::domain::agents::runtime::ProviderCatalogEntry::unavailable(
+            codex,
+            "Codex",
+            "probe failed",
+        );
+        catalog.models = vec![crate::domain::agents::runtime::ModelCatalogEntry::alias(
+            "gpt-6.2-sol",
+            "GPT-6.2 Sol",
+        )];
+        assert_eq!(listed(light.clone(), &catalog), None);
+
+        catalog
+            .models
+            .push(crate::domain::agents::runtime::ModelCatalogEntry::alias(
+                "gpt-6-luna",
+                "GPT-6 Luna",
+            ));
+        assert_eq!(listed(light, &catalog).as_deref(), Some("gpt-6-luna"));
+        assert_eq!(declared_light_model("not_a_provider"), None);
     }
 
     /// A naming model the user picked wins over the light model, and a

@@ -15,6 +15,7 @@ pub(super) fn claude_metadata() -> ProviderRegistrationMetadata {
         model_guidance: Some(Cow::Borrowed(
             "Use catalog aliases such as opus, opus[1m], sonnet, haiku, or default.",
         )),
+        // Checked at each release, like every light naming model.
         light_model: Some(Cow::Borrowed("haiku")),
         ..with_native_updates(
             discovery(
@@ -41,6 +42,10 @@ pub(super) fn codex_metadata() -> ProviderRegistrationMetadata {
         model_guidance: Some(Cow::Borrowed(
             "Use bare Codex/OpenAI-style model ids advertised by the Codex app-server, for example gpt-5.5.",
         )),
+        // The cheapest model of the Codex catalog, for auto-naming. Checked at
+        // each release (`release` skill); naming falls back to the default
+        // model whenever the live catalog stops listing it.
+        light_model: Some(Cow::Borrowed("gpt-6-luna")),
         ..with_native_updates(
             discovery(
                 "codex",

@@ -11,7 +11,7 @@ use super::mcp::mcp_server_names;
 use super::session::{self, CodexSession, PendingThread, ThreadOpen};
 use super::spawn_options::app_server_spawn_options;
 use super::thread_params::{thread_resume_params, thread_start_params};
-use super::{app_server_failure, launch, native_config, profile_runtime, trusted_mcp};
+use super::{app_server_failure, launch, naming, native_config, profile_runtime, trusted_mcp};
 use crate::domain::agents::adapter::{RuntimeError, RuntimeSpawnConfig};
 
 /// When the session's thread opens.
@@ -26,14 +26,19 @@ pub(super) async fn start_session(
     config: RuntimeSpawnConfig,
     thread_start: ThreadStart,
 ) -> Result<CodexSession, RuntimeError> {
+    let naming = config.is_auto_name();
     let booted = boot(&config).await?;
+    let config = naming::lean_spawn_config(config, &booted.models);
     let session = assemble(booted, config);
     if let ThreadStart::Now(content) = thread_start {
         session.open_thread().await?;
         if !content.is_null() {
             session.start_initial_turn(content).await?;
         }
-        session.list_mcp_statuses().await;
+        // A naming thread starts no MCP server: nothing to list.
+        if !naming {
+            session.list_mcp_statuses().await;
+        }
     }
     Ok(session)
 }
@@ -99,7 +104,11 @@ fn assemble(booted: Booted, config: RuntimeSpawnConfig) -> CodexSession {
         .thinking_effort
         .clone()
         .or(native_effective.thinking_effort);
-    let summary = native_config::reasoning_summary(&effective_config).map(ToOwned::to_owned);
+    let summary = if config.is_auto_name() {
+        Some(naming::NAMING_SUMMARY.to_string())
+    } else {
+        native_config::reasoning_summary(&effective_config).map(ToOwned::to_owned)
+    };
     tracing::debug!(
         ?summary,
         model_provider = ?effective_config.pointer("/config/model_provider").and_then(serde_json::Value::as_str),
@@ -115,7 +124,12 @@ fn assemble(booted: Booted, config: RuntimeSpawnConfig) -> CodexSession {
             }
             None => ThreadOpen::Start(thread_start_params(&config, &mcp_config)),
         },
-        mcp_server_names: mcp_server_names(&mcp_config),
+        // A naming thread lists its native servers only to disable them.
+        mcp_server_names: if config.is_auto_name() {
+            Vec::new()
+        } else {
+            mcp_server_names(&mcp_config)
+        },
     };
     let mcp_trust = trusted_mcp::mcp_trust(&config, &effective_config);
     CodexSession::new(
