@@ -10,7 +10,8 @@ use super::resolved_mcp::ResolvedMcpConfig;
 use super::task_completion::TaskCompletion;
 use super::tool_result_flatten::flatten_tool_result_content;
 use super::upstream_workaround::{
-    spawn_side_channel_listeners, PendingSubagentState, PendingSubagentTasks, PermissionRegistry,
+    background_work_change, spawn_side_channel_listeners, PendingSubagentState,
+    PendingSubagentTasks, PermissionRegistry,
 };
 use crate::domain::agents::acp::runtime::events_stream_blocks::EventIndexer;
 use crate::domain::agents::acp::runtime::provider_hooks::{
@@ -201,6 +202,7 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
         if !completion.update.patch.is_empty() {
             events.push(RuntimeEvent::subagent_signal(vec![completion.update]));
         }
+        events.extend(background_work_change(&self.pending_subagent_calls));
         events
     }
     fn record_tool_call_start(&self, tool_call_id: &str, tool_name: &str) {
@@ -539,6 +541,27 @@ mod tests {
             .lock()
             .unwrap()
             .is_background("call_OTHER"));
+    }
+    #[test]
+    fn background_launch_holds_the_runtime() {
+        let adapter = adapter();
+        let body = json!({ "rawOutput": {
+            "output": "<task id=\"ses_bg\" state=\"running\"></task>",
+            "metadata": { "sessionId": "ses_bg", "background": true },
+        }});
+        let events = adapter.synthesize_tool_call_completion(
+            "call_BG",
+            "Task",
+            &body,
+            "completed",
+            &metadata(),
+            &mut EventIndexer::default(),
+        );
+        let counts: Vec<_> = events
+            .iter()
+            .filter_map(super::RuntimeEvent::background_task_count)
+            .collect();
+        assert_eq!(counts, vec![1]);
     }
     #[test]
     fn synthesize_tool_call_completion_returns_empty_for_non_subagent_or_blank_body() {

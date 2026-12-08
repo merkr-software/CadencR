@@ -91,6 +91,7 @@ async fn poll_child_messages(
         .flat_map(|message| state.handle_message(message))
         .collect();
     events.extend(state.report_child(child_id, &messages, pending_tasks, Instant::now()));
+    events.extend(background_work_change(pending_tasks));
     for event in events {
         if runtime_tx.send(Ok(event)).await.is_err() {
             return Err(());
@@ -339,6 +340,15 @@ impl ListenerState {
         event.set_parent_tool_use_id(Some(parent_tool_use_id));
         Some(event)
     }
+}
+
+/// The runtime hold's view of the background sub-agents, when it changed.
+pub(in crate::domain::agents::opencode) fn background_work_change(
+    pending_tasks: &PendingSubagentTasks,
+) -> Option<RuntimeEvent> {
+    with_pending(pending_tasks, PendingSubagentState::take_background_change)
+        .flatten()
+        .map(RuntimeEvent::background_work_signal)
 }
 
 fn with_pending<R>(
