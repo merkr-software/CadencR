@@ -43,8 +43,19 @@ impl Proxy {
 
     /// Apply a catalog model id: set Cursor's base model, then re-resolve the
     /// companions from the model-change response (a model without `fast`
-    /// must not receive a stale `fast`) and set each of them.
+    /// must not receive a stale `fast`) and set each of them. Cursor already
+    /// on that model and those companions (often right after `session/new`)
+    /// gets none of these 1+N calls.
     pub(super) async fn apply_model(&self, session_id: &str, model: &str) -> Result<(), RpcError> {
+        if !self.with_session(session_id, |session| session.config.is_live(model))? {
+            self.set_child_model(session_id, model).await?;
+        }
+        self.with_session(session_id, |session| {
+            session.config.applied_model = Some(model.to_string());
+        })
+    }
+
+    async fn set_child_model(&self, session_id: &str, model: &str) -> Result<(), RpcError> {
         let value = self.with_session(session_id, |session| {
             session.config.model_state.model_config_value(model)
         })?;
@@ -57,9 +68,7 @@ impl Proxy {
             self.child_set_option(session_id, &config_id, value.to_json())
                 .await?;
         }
-        self.with_session(session_id, |session| {
-            session.config.applied_model = Some(model.to_string());
-        })
+        Ok(())
     }
 
     async fn child_set_option(&self, session_id: &str, config_id: &str, value: Value) -> RpcResult {

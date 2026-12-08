@@ -30,6 +30,11 @@ pub(super) async fn apply_initial_model(
     };
     if required {
         validate_live_model(session, model).await?;
+    } else if already_selected(session, session.hooks.model_config_id(), model).await {
+        // A code-backed provider's snapshot is its connector's own view, which
+        // may stand for its native state; only a built-in's is taken as is.
+        *session.current_model.write().await = Some(model.to_string());
+        return Ok(());
     }
     apply_model_config(
         &session.client,
@@ -80,6 +85,24 @@ async fn confirm_live_model(session: &AcpRuntimeSession, model: &str) -> Result<
     Ok(())
 }
 
+/// The `session/new` snapshot already selects `value` for `config_id`: the
+/// agent starts on it, so setting it again would only cost a round trip.
+async fn already_selected(
+    session: &AcpRuntimeSession,
+    config_id: Option<&str>,
+    value: &str,
+) -> bool {
+    let Some(config_id) = config_id else {
+        return false;
+    };
+    session
+        .session_config
+        .snapshot()
+        .await
+        .select_current_value(config_id)
+        == Some(value)
+}
+
 /// No-op when `config.thinking_effort` is `None`. Same fallback rules as
 /// `apply_initial_model`.
 pub(super) async fn apply_initial_thinking_effort(
@@ -90,6 +113,18 @@ pub(super) async fn apply_initial_thinking_effort(
     let Some(effort) = config.thinking_effort.as_deref() else {
         return Ok(());
     };
+    // The snapshot speaks for the effort only once it shows the requested
+    // model: a model change answered without `configOptions` leaves the old
+    // model's effort in it.
+    let model_settled = match config.model.as_deref() {
+        Some(model) => already_selected(session, session.hooks.model_config_id(), model).await,
+        None => true,
+    };
+    let config_id = session.hooks.thinking_effort_config_id();
+    if model_settled && already_selected(session, config_id.as_deref(), effort).await {
+        *session.current_effort.write().await = Some(effort.to_string());
+        return Ok(());
+    }
     let update_guard = session.session_config.lock_updates().await;
     let response = set_config_option_thinking_effort(
         &session.client,
@@ -279,6 +314,57 @@ mod tests {
         task.await
             .unwrap()
             .expect("apply_initial_model should succeed");
+    }
+
+    #[tokio::test]
+    async fn values_the_new_session_already_selects_are_not_sent_again() {
+        let (client, _stdout, mut stdin) = build_client().await;
+        let n = neg("s-same");
+        let cfg = RuntimeSpawnConfig {
+            model: Some("openai/gpt-5.3".to_string()),
+            thinking_effort: Some("low".to_string()),
+            ..RuntimeSpawnConfig::default()
+        };
+        let s = assemble_session(&client, &n);
+        apply_initial_model(&s, &n, &cfg).await.unwrap();
+        apply_initial_thinking_effort(&s, &n, &cfg).await.unwrap();
+        assert_no_frame(&mut stdin).await;
+        assert_eq!(
+            s.current_model.read().await.as_deref(),
+            Some("openai/gpt-5.3")
+        );
+        assert_eq!(s.current_effort.read().await.as_deref(), Some("low"));
+    }
+
+    /// The model changed and its response carried no `configOptions`: the
+    /// snapshot's effort is the old model's, so the effort is sent anyway.
+    #[tokio::test]
+    async fn an_effort_read_before_the_model_change_shows_is_sent_again() {
+        let (client, mut stdout, mut stdin) = build_client().await;
+        let n = neg("s-stale");
+        let cfg = RuntimeSpawnConfig {
+            model: Some("openai/gpt-5.4".to_string()),
+            thinking_effort: Some("low".to_string()),
+            ..RuntimeSpawnConfig::default()
+        };
+        let s = assemble_session(&client, &n);
+        let task = tokio::spawn(async move {
+            apply_initial_model(&s, &n, &cfg).await?;
+            apply_initial_thinking_effort(&s, &n, &cfg).await
+        });
+        for expected_id in ["model", "effort"] {
+            let mut line = String::new();
+            stdin.read_line(&mut line).await.unwrap();
+            let req: Value = serde_json::from_str(line.trim()).unwrap();
+            assert_eq!(req["params"]["configId"], expected_id);
+            let mut frame = serde_json::to_vec(
+                &json!({ "jsonrpc": "2.0", "id": req["id"].clone(), "result": {} }),
+            )
+            .unwrap();
+            frame.push(b'\n');
+            stdout.write_all(&frame).await.unwrap();
+        }
+        task.await.unwrap().unwrap();
     }
 
     #[tokio::test]

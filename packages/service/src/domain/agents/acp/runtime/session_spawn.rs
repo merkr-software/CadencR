@@ -315,8 +315,9 @@ impl AcpRuntimeSession {
             client: client.clone(),
             session_id: Arc::new(RwLock::new(Some(negotiated.session_id.clone()))),
             // Start as `None` so the first `set_config_option` call doesn't
-            // short-circuit on `current == intent` and skip telling the
-            // agent. See `spawn_initial_config::apply_initial_model`.
+            // short-circuit on `current == intent` and skip telling the agent;
+            // `spawn_initial_config` skips it only for what the `session/new`
+            // snapshot already selects.
             current_model: Arc::new(RwLock::new(None)),
             current_effort: Arc::new(RwLock::new(None)),
             current_mode: Arc::new(RwLock::new(
