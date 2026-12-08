@@ -35,8 +35,9 @@ size; without it, or with the screen locked, input goes through CDP and the wind
   (no hardened runtime, no notarization), arm64 only, no telemetry build variables. `build.json` lists this.
 - Every session gets a fake `HOME` under the root; the launch is refused unless the sidecar's `--db-path` is inside it.
   Its userData folder (`~/Library/Application Support/Cadencr Bench`) is reset per session.
-- Bench apps are quit by PID only, and a launch is refused while another "Cadencr Bench" runs. The shipped app, its
-  service and other `claude` processes are never signalled.
+- Bench apps are quit and cleaned up by identity (PID plus kernel start time, captured at launch): a process that
+  reuses one of their PIDs is never signalled. A launch is refused while another "Cadencr Bench" runs. The shipped
+  app, its service and other `claude` processes are never signalled.
 - Track A talks to ADEMark's replay server through a logging proxy (`ANTHROPIC_BASE_URL`); Track B goes to the real API
   through a capture proxy (`HTTPS_PROXY` and a bench CA trusted only by the agent through `NODE_EXTRA_CA_CERTS`).
 
