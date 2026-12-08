@@ -94,7 +94,7 @@ async fn prewarm(
     if placement == Placement::NewWorktree {
         match make_worktree(pool, feature_id, &markers).await {
             Ok(made) => {
-                options.cwd = made.session_cwd().to_path_buf();
+                move_into_worktree(&mut options, made.session_cwd());
                 warm_agent_catalog(app_state.read_pool.clone(), options.cwd.clone());
                 claim.worktree_ready(Some(made));
             }
@@ -114,6 +114,16 @@ async fn prewarm(
     };
     claim.start(adapter, options, readiness);
     Ok(())
+}
+
+/// Move a runtime's spawn settings into its new worktree, the warm runtime's
+/// and the first prompt's alike: only the folder changes. Both resolved the
+/// profile against the project folder (`session.init`, then the prompt before
+/// it records the worktree), so re-resolving it for the worktree on one side
+/// (a Codex revision covers the folder's config layers) would make the warm
+/// runtime's fingerprint differ from every prompt's.
+pub(super) fn move_into_worktree(options: &mut RuntimeSpawnConfig, worktree: &std::path::Path) {
+    options.cwd = worktree.to_path_buf();
 }
 
 async fn make_worktree(
@@ -295,7 +305,7 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use super::{adopt_prewarmed, fingerprint, slot, Adoption};
+    use super::{adopt_prewarmed, fingerprint, move_into_worktree, slot, Adoption};
     use crate::domain::agents::adapter::{
         AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
         RuntimeSpawnConfig, RuntimeToolBarrier,
@@ -333,6 +343,35 @@ mod tests {
         fn pid(&self) -> Option<u32> {
             None
         }
+    }
+
+    /// A profile revision that depends on the folder (Codex's) was resolved
+    /// for the project folder on both sides: the warm runtime moved into its
+    /// worktree still matches the prompt that records that worktree.
+    #[test]
+    fn a_prewarmed_worktree_keeps_the_revision_the_prompt_sends_with() {
+        let worktree = std::path::Path::new("/worktrees/feature-1");
+        let resolved_for = |folder: &str| RuntimeSpawnConfig {
+            cwd: "/project".into(),
+            profile: Some("work".to_string()),
+            profile_revision: Some(format!("config layers of {folder}")),
+            ..RuntimeSpawnConfig::default()
+        };
+        let mut warm = resolved_for("/project");
+        move_into_worktree(&mut warm, worktree);
+        let mut prompt = resolved_for("/project");
+        move_into_worktree(&mut prompt, worktree);
+        assert_eq!(
+            fingerprint::spawn_fingerprint("codex_cli", &warm),
+            fingerprint::spawn_fingerprint("codex_cli", &prompt)
+        );
+        // Resolving it again for the worktree on one side only never matches.
+        let mut re_resolved = resolved_for(&worktree.display().to_string());
+        move_into_worktree(&mut re_resolved, worktree);
+        assert_ne!(
+            fingerprint::spawn_fingerprint("codex_cli", &re_resolved),
+            fingerprint::spawn_fingerprint("codex_cli", &prompt)
+        );
     }
 
     /// The prompt then spawns a runtime of its own (and takes no checkpoint
