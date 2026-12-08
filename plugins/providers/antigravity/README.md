@@ -46,6 +46,11 @@ background reply status.
 | Slash commands and compaction | The composer lists ACP prompt commands and invocable skills before the first message. During a session it follows the CLI’s live catalog.                                                                 |
 | Workspace instructions        | The connector declares `AGENTS.md`, `GEMINI.md`, and Antigravity configuration under `.agents/` for CadencR worktrees.                                                                                    |
 
+If `agy` exits or sends an unreadable frame, the connector answers every request
+still waiting on it with a JSON-RPC error (`-32603`: `Antigravity CLI exited`,
+or `Antigravity CLI connection failed` for an unreadable frame) before it
+stops, so a prompt in flight fails instead of hanging.
+
 Child journals and prompt receipts are read only while a child or a receipt is
 pending, so an idle connection does not wake.
 

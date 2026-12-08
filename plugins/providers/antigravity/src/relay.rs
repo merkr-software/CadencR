@@ -1,6 +1,7 @@
 //! Relay newline-delimited ACP while the agent, client, and tools can all reply.
 
 mod journal;
+mod pending_requests;
 
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -23,12 +24,14 @@ use crate::cli;
 use crate::config::ConfigMapper;
 use crate::events::{native_brain, EventMapper};
 use journal::{JournalPoller, JournalTracker, JOURNAL_POLL_INTERVAL};
+use pending_requests::PendingRequests;
 
 const STOP_GRACE: Duration = Duration::from_secs(1);
 
 struct FrameMapper {
     config: ConfigMapper,
     events: EventMapper,
+    pending: PendingRequests,
 }
 
 impl FrameMapper {
@@ -36,6 +39,7 @@ impl FrameMapper {
         Self {
             config: ConfigMapper::default(),
             events: EventMapper::new(brain),
+            pending: PendingRequests::default(),
         }
     }
 }
@@ -70,25 +74,61 @@ pub async fn run(binary: &Path, args: &[OsString]) -> Result<ExitCode, ProviderE
     let state = RefCell::new(mapper);
     let host_changed = Notify::new();
     let mut host_output = tokio::io::stdout();
-    let result = tokio::select! {
+    let (agent_ended, result) = tokio::select! {
         result = relay_lines(tokio::io::stdin(), child_input, "Cadencr", |message| {
             let mut state = state.borrow_mut();
+            state.pending.observe_host(message);
             state.config.map_host(message);
             state.events.map_host(message);
             host_changed.notify_one();
-        }) => result.map(|()| false),
-        result = relay_agent(child_output, &mut host_output, &state, &host_changed, JournalTracker::new(brain)) => result.map(|()| true),
-        result = stop_signal() => result.map(|()| false),
+        }) => (false, result),
+        result = relay_agent(child_output, &mut host_output, &state, &host_changed, JournalTracker::new(brain)) => (true, result),
+        result = stop_signal() => (false, result),
     };
     let status = stop_child(&mut child).await;
-    if result? {
-        return Err(ProviderError::new(format!(
-            "Antigravity CLI closed the ACP connection ({}).",
-            status?
-        )));
+    if agent_ended {
+        return Err(agent_ended_error(&state, &mut host_output, result, status).await);
     }
+    result?;
     status?;
     Ok(ExitCode::SUCCESS)
+}
+
+/// `agy` closed its side or the relay with it failed: answer every request
+/// the host still waits on, then say why the connector stops.
+async fn agent_ended_error(
+    state: &RefCell<FrameMapper>,
+    host_output: &mut (impl AsyncWrite + Unpin),
+    relay: io::Result<()>,
+    status: io::Result<ExitStatus>,
+) -> ProviderError {
+    // An unreadable frame or a failed write ends the relay with agy still
+    // running (stopped since): its exit status would not say why.
+    let reason = match (&relay, &status) {
+        (Err(error), _) => format!("Antigravity CLI connection failed: {error}"),
+        (Ok(()), Ok(status)) => format!("Antigravity CLI exited ({status})"),
+        (Ok(()), Err(_)) => "Antigravity CLI exited".to_owned(),
+    };
+    let replies = state.borrow_mut().pending.fail_all(&reason);
+    let mut answered = Ok(());
+    for reply in &replies {
+        answered = write_message(host_output, reply).await;
+        if answered.is_err() {
+            break;
+        }
+    }
+    let error = match (relay, status) {
+        (Err(error), _) | (Ok(()), Err(error)) => ProviderError::from(error),
+        (Ok(()), Ok(status)) => ProviderError::new(format!(
+            "Antigravity CLI closed the ACP connection ({status})."
+        )),
+    };
+    match answered {
+        Ok(()) => error,
+        Err(write) => ProviderError::new(format!(
+            "{error} Its pending requests could not be answered: {write}"
+        )),
+    }
 }
 
 async fn relay_agent(
@@ -128,6 +168,7 @@ async fn relay_agent(
                     let mut message = parse_message(&line, "Antigravity")?;
                     {
                         let mut state = state.borrow_mut();
+                        state.pending.observe_agent(&message);
                         state.config.map_agent(&mut message);
                         state.events.map_agent(&mut message);
                     }
