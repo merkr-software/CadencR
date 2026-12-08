@@ -83,6 +83,22 @@ mod tests {
         session_id: &str,
         supports_session_close: bool,
     ) -> super::AcpRuntimeSession {
+        assembled_session_with(
+            client,
+            session_id,
+            supports_session_close,
+            Arc::new(PlainHooks),
+            false,
+        )
+    }
+
+    fn assembled_session_with(
+        client: &AcpClient,
+        session_id: &str,
+        supports_session_close: bool,
+        hooks: Arc<dyn AcpProviderHooks>,
+        opened_fresh: bool,
+    ) -> super::AcpRuntimeSession {
         let negotiated = super::super::lifecycle::NegotiatedSession {
             session_id: session_id.to_string(),
             model: None,
@@ -101,8 +117,9 @@ mod tests {
             .cwd(std::env::temp_dir())
             .rx(rx)
             .local_tx(tx)
-            .hooks(Arc::new(PlainHooks))
+            .hooks(hooks)
             .indexer(Arc::new(StdMutex::new(EventIndexer::default())))
+            .opened_fresh(opened_fresh)
             .call()
     }
 
@@ -861,6 +878,63 @@ mod tests {
                 .expect("the retried close ends the stream")
                 .is_none()
         );
+    }
+
+    /// Records the sessions it is asked to discard.
+    #[derive(Default)]
+    struct DiscardingHooks(StdMutex<Vec<String>>);
+
+    #[async_trait::async_trait]
+    impl AcpProviderHooks for DiscardingHooks {
+        fn normalize_tool_name(&self, raw: &str) -> String {
+            raw.to_string()
+        }
+        fn normalize_tool_input(&self, _: &str, input: Value) -> Value {
+            input
+        }
+        fn mode_for_permission_mode(&self, _: RuntimePermissionMode) -> Option<String> {
+            None
+        }
+        async fn discard_unprompted_session(
+            &self,
+            session_id: &str,
+        ) -> Result<(), crate::domain::agents::adapter::RuntimeError> {
+            self.0.lock().unwrap().push(session_id.to_string());
+            Ok(())
+        }
+    }
+
+    /// What a close discards: `opened_fresh`, with or without a first prompt
+    /// handed to it.
+    async fn discarded_on_close(opened_fresh: bool, prompted: bool) -> Vec<String> {
+        let (client, _agent_stdout, _agent_stdin) = build_in_memory_client().await;
+        let hooks = Arc::new(DiscardingHooks::default());
+        let mut session =
+            assembled_session_with(&client, "s-warm", false, hooks.clone(), opened_fresh);
+        if prompted {
+            session.start_first_prompt(json!("hi")).await.unwrap();
+        }
+        session.close().await.unwrap();
+        let discarded = hooks.0.lock().unwrap().clone();
+        discarded
+    }
+
+    #[tokio::test]
+    async fn closing_a_fresh_session_never_prompted_discards_it() {
+        assert_eq!(discarded_on_close(true, false).await, ["s-warm"]);
+        assert!(discarded_on_close(true, true).await.is_empty());
+        assert!(
+            discarded_on_close(false, false).await.is_empty(),
+            "a resumed session is the user's"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_closed_runtime_refuses_its_first_prompt() {
+        let (client, _agent_stdout, _agent_stdin) = build_in_memory_client().await;
+        let mut session = assembled_session(&client, "s-gone", false);
+        session.close().await.unwrap();
+        assert!(session.start_first_prompt(json!("hi")).await.is_err());
     }
 
     #[tokio::test]

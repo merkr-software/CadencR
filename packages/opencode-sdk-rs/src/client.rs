@@ -11,10 +11,12 @@
 //!   emits usage at turn end over the ACP wire).
 //! - `list_permissions` / `reply_permission` — surface and answer
 //!   sub-agent permission prompts that never reach the ACP wire.
+//! - `delete_session` — remove a session Cadencr opened and never prompted.
 //!
 //! This is intentionally not a general-purpose OpenCode HTTP client; the
 //! legacy long-lived-server transport that used to live here is retired.
 
+mod session_delete;
 mod session_move;
 mod shell;
 

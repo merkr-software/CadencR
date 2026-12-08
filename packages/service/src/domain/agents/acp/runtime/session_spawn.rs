@@ -134,6 +134,7 @@ pub async fn spawn_acp_runtime_session(
         .local_tx(tx.clone())
         .hooks(hooks.clone())
         .indexer(Arc::clone(&indexer))
+        .opened_fresh(config.resume_session_id.is_none())
         .call();
     if negotiated.may_replay_history {
         session
@@ -232,6 +233,24 @@ fn drain_resume_backlog(event_rx: &mut AcpReliableEventReceiver) -> usize {
     event_rx.finish_discarding_notifications()
 }
 
+/// The first prompt of a session started idle (null initial content),
+/// detached exactly as a spawn with that prompt would.
+pub(super) fn start_first_prompt(
+    session: &AcpRuntimeSession,
+    content: Value,
+) -> Result<(), RuntimeError> {
+    let closing = session.closing.load(std::sync::atomic::Ordering::SeqCst);
+    match session.local_tx.as_ref() {
+        Some(tx) if !closing && !session.client.is_closed() => {
+            spawn_initial_prompt(session, tx, content);
+            Ok(())
+        }
+        _ => Err(RuntimeError::new(
+            "the ACP agent stopped before its first prompt",
+        )),
+    }
+}
+
 /// Detach: awaiting `session/prompt` here would deadlock the spawn when the
 /// agent's first tool blocks on user input. The initial prompt routes
 /// through the full-turn prompt path; follow-up FE prompts can steer through
@@ -241,6 +260,7 @@ fn spawn_initial_prompt(
     tx: &mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
     initial_content: Value,
 ) {
+    session.client.note_prompt();
     let session_for_prompt = session.client.clone();
     let session_id_arc = Arc::clone(&session.session_id);
     let current_model_arc = Arc::clone(&session.current_model);
@@ -288,6 +308,7 @@ impl AcpRuntimeSession {
         local_tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
         hooks: Arc<dyn AcpProviderHooks>,
         indexer: Arc<StdMutex<EventIndexer>>,
+        #[builder(default)] opened_fresh: bool,
     ) -> AcpRuntimeSession {
         let prompt_cancel = PromptCancel::new().with_cancel_grace(hooks.cancel_grace());
         AcpRuntimeSession {
@@ -337,6 +358,7 @@ impl AcpRuntimeSession {
             pending_prompt_receipts: Arc::new(PendingPromptReceipts::default()),
             prompt_turn_lock: Arc::new(PromptTurns::new(negotiated.supports_prompt_steering)),
             prompt_cancel,
+            opened_fresh,
         }
     }
 }

@@ -276,7 +276,7 @@ pub(in crate::domain::ws_session) async fn adopt_prewarmed(
     // second one that could land last with the respawned agent's edits.
     let checkpoint = checkpoint.shared();
     capture_before_tools(runtime.tool_barrier(), checkpoint.clone()).await;
-    match runtime.stream_input(content.clone()).await {
+    match runtime.start_first_prompt(content.clone()).await {
         Ok(()) => Adoption::Adopted(runtime),
         Err(error) => {
             warn!(db_session_id, %error, "prewarmed runtime refused the first prompt; spawning anew");

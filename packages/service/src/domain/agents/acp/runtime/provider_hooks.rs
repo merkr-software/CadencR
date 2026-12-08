@@ -304,6 +304,15 @@ pub trait AcpProviderHooks: Send + Sync {
         None
     }
 
+    /// Remove `session_id`, which this runtime opened with `session/new` and
+    /// closes without ever having sent it a prompt (a prewarmed conversation
+    /// nobody used), from the agent's history. Called while the agent process
+    /// still runs, after `session/close`. Default: the agent keeps no such
+    /// session, so there is nothing to remove.
+    async fn discard_unprompted_session(&self, _session_id: &str) -> Result<(), RuntimeError> {
+        Ok(())
+    }
+
     /// Provider opt-in: keep `injected` (Cadencr attached its browser server)
     /// only once the provider has ruled out a server from the agent's own
     /// config answering under the browser server's name. A generic ACP agent

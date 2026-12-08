@@ -111,6 +111,7 @@ impl AcpClient {
         submitted: impl FnOnce(),
     ) -> Result<Result<Value, AcpError>, AcpError> {
         let request = UntypedMessage::new("session/prompt", params).map_err(AcpError::from_acp)?;
+        self.note_prompt();
         let mut closed = self.inner.closed.subscribe();
         let (respond, response) = oneshot::channel();
         let events = self.inner.events.clone();
@@ -130,6 +131,23 @@ impl AcpClient {
             result = response => result.map_err(|_| AcpError::ConnectionClosed("session/prompt")),
             _ = closed.wait_for(|closed| *closed) => Err(AcpError::ConnectionClosed("session/prompt")),
         }
+    }
+
+    /// Whether a `session/prompt` was ever sent, or handed over to be sent,
+    /// through this client.
+    pub fn sent_prompt(&self) -> bool {
+        self.inner.prompt_sent.load(Ordering::SeqCst)
+    }
+
+    /// A prompt is on its way: the session has work to keep from now on.
+    pub fn note_prompt(&self) {
+        self.inner.prompt_sent.store(true, Ordering::SeqCst);
+    }
+
+    /// Whether the transport can no longer answer: shut down, or the agent
+    /// process exited.
+    pub fn is_closed(&self) -> bool {
+        *self.inner.closed.borrow()
     }
 
     pub fn client_info(&self) -> &AcpClientInfo {
