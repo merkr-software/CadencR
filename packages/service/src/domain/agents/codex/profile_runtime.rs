@@ -5,9 +5,9 @@ use std::time::{Duration, SystemTime};
 
 use codex_app_server_sdk_rs::{CodexAppServerClient, CodexModel};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use super::app_server_failure;
+use super::config_fingerprint::fingerprint_effective_config;
 use super::revision_cache;
 use super::timeouts::{
     with_probe_timeout, with_timeout, FINGERPRINT_MODELS_TIMEOUT, PROBE_TIMEOUT,
@@ -182,26 +182,6 @@ fn revision_key(profile: &ResolvedRuntimeProfile, cwd: &Path) -> revision_cache:
     revision_cache::RevisionKey::new(&profile.env, &profile.env_unset, cwd, &profile.revision)
 }
 
-fn fingerprint_effective_config(
-    stored_revision: &str,
-    config: &mut Value,
-) -> Result<String, RuntimeError> {
-    let mut digest = Sha256::new();
-    digest.update(stored_revision.as_bytes());
-    // Codex serializes config maps from a HashMap, so key order differs on
-    // every app-server; hash key-sorted or every prompt looks like a config
-    // change and forces a respawn.
-    config.sort_all_objects();
-    digest.update(serde_json::to_vec(config).map_err(|_| {
-        RuntimeError::new("Codex effective configuration could not be fingerprinted")
-    })?);
-    Ok(digest
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
-}
-
 pub(super) fn profile_catalog() -> Result<ProviderProfilesResponse, RuntimeError> {
     let (profiles, active) = profiles::list_with_active().map_err(RuntimeError::Profile)?;
     let mut entries = vec![ProviderProfileEntry {
@@ -292,9 +272,7 @@ pub(super) async fn catalog_for_profile(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        effective_config_from, fingerprint_effective_config, resolve_profile_for_selection,
-    };
+    use super::{effective_config_from, resolve_profile_for_selection};
     use crate::domain::agents::adapter::RuntimeConfigOverrides;
     use codex_app_server_sdk_rs::CodexModel;
     use serde_json::json;
@@ -307,37 +285,6 @@ mod tests {
         assert!(profile.env.is_empty());
         assert!(profile.env_unset.is_empty());
         assert!(profile.state_identity.is_some());
-    }
-
-    #[test]
-    fn effective_revision_ignores_object_key_order() {
-        let mut ordered: serde_json::Value =
-            serde_json::from_str(r#"{"config":{"a":1,"b":{"x":1,"y":2}}}"#).unwrap();
-        let mut shuffled: serde_json::Value =
-            serde_json::from_str(r#"{"config":{"b":{"y":2,"x":1},"a":1}}"#).unwrap();
-        assert_eq!(
-            fingerprint_effective_config("stored", &mut ordered).unwrap(),
-            fingerprint_effective_config("stored", &mut shuffled).unwrap()
-        );
-    }
-
-    #[test]
-    fn effective_revision_tracks_config_layers_and_profile_changes() {
-        let mut config = json!({"config": {"model": "native", "model_reasoning_effort": "low"}});
-        let before = fingerprint_effective_config("stored", &mut config).unwrap();
-        assert_eq!(
-            before,
-            fingerprint_effective_config("stored", &mut config).unwrap()
-        );
-        assert_ne!(
-            before,
-            fingerprint_effective_config("changed-env", &mut config).unwrap()
-        );
-        let mut layered = json!({"config": {"model": "project", "model_reasoning_effort": "high"}});
-        assert_ne!(
-            before,
-            fingerprint_effective_config("stored", &mut layered).unwrap()
-        );
     }
 
     #[test]

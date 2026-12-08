@@ -3,6 +3,7 @@ mod async_questions;
 mod branching;
 mod command_decisions;
 mod commands;
+mod config_fingerprint;
 mod event_command_actions;
 mod event_command_execution;
 mod event_inputs;
