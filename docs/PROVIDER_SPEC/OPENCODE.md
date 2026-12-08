@@ -127,7 +127,11 @@ runs out on its own (at most a minute of slowed polls).
 The live compaction path sends `/compact` and records a manual compact boundary.
 ACP `available_commands_update` pushes refresh per-directory command snapshots.
 Cold command discovery uses a short-lived ACP probe rather than an unrelated
-long-lived `opencode serve` process.
+long-lived `opencode serve` process. The probe's `session/new` leaves an empty
+session in OpenCode's history and starts the user's MCP servers, so it runs only
+when the directory's snapshot is stale: no live session in that directory feeds
+it, and 3 minutes have passed since it was recorded or since the last live
+session there ended (`commands/freshness.rs`).
 
 ## Durable restore and graceful close
 

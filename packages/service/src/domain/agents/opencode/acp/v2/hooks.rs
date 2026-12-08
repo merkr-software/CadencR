@@ -24,6 +24,7 @@ use crate::domain::agents::adapter::{
     RuntimeError, RuntimeMcpServerStatus, RuntimePermissionMode, RuntimeSlashCommand, RuntimeUsage,
 };
 use crate::domain::agents::mcp_tool_names::McpToolNameResolver;
+use crate::domain::agents::opencode::commands::LiveCommandCatalog;
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 
 pub(super) struct OpenCodeV2Hooks {
@@ -32,6 +33,7 @@ pub(super) struct OpenCodeV2Hooks {
     _instructions_dir: Option<TempDir>,
     mcp_tool_names: McpToolNameResolver,
     resolved_mcp: ResolvedMcpConfig,
+    live_commands: LiveCommandCatalog,
 }
 
 impl OpenCodeV2Hooks {
@@ -41,6 +43,7 @@ impl OpenCodeV2Hooks {
             _instructions_dir: instructions_dir,
             mcp_tool_names: McpToolNameResolver::default(),
             resolved_mcp: ResolvedMcpConfig::default(),
+            live_commands: LiveCommandCatalog::default(),
         }
     }
 }
@@ -127,7 +130,6 @@ impl AcpProviderHooks for OpenCodeV2Hooks {
     }
 
     async fn record_available_commands(&self, cwd: &Path, commands: Vec<RuntimeSlashCommand>) {
-        let cwd = cwd.to_string_lossy().into_owned();
-        crate::domain::agents::opencode::commands::record_snapshot(&cwd, commands).await;
+        self.live_commands.record(cwd, commands).await;
     }
 }

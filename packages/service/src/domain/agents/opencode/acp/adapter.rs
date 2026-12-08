@@ -23,6 +23,7 @@ use crate::domain::agents::adapter::{
     RuntimePermissionResponse, RuntimeSlashCommand, RuntimeUsage,
 };
 use crate::domain::agents::mcp_tool_names::McpToolNameResolver;
+use crate::domain::agents::opencode::commands::LiveCommandCatalog;
 use crate::domain::agents::opencode::questions::extract_question_answers;
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 use async_trait::async_trait;
@@ -44,6 +45,7 @@ pub struct OpenCodeAcpAdapter {
     permissions: PermissionRegistry,
     /// When the side channel polls root usage: around turns only.
     usage_window: Arc<UsagePollWindow>,
+    live_commands: LiveCommandCatalog,
     mcp_tool_names: McpToolNameResolver,
     resolved_mcp: ResolvedMcpConfig,
 }
@@ -56,6 +58,7 @@ impl OpenCodeAcpAdapter {
             pending_subagent_calls: Arc::new(StdMutex::new(PendingSubagentState::default())),
             permissions: Arc::new(RwLock::new(HashMap::new())),
             usage_window: Arc::default(),
+            live_commands: LiveCommandCatalog::default(),
             mcp_tool_names: McpToolNameResolver::default(),
             resolved_mcp: ResolvedMcpConfig::default(),
         }
@@ -275,8 +278,7 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
         opencode_browser_trust(injected, self.resolved_mcp.servers(cwd).await)
     }
     async fn record_available_commands(&self, cwd: &Path, commands: Vec<RuntimeSlashCommand>) {
-        let cwd = cwd.to_string_lossy().into_owned();
-        crate::domain::agents::opencode::commands::record_snapshot(&cwd, commands).await;
+        self.live_commands.record(cwd, commands).await;
     }
     async fn respond_permission_fallback(
         &self,
