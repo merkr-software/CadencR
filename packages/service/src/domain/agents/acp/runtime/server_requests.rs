@@ -26,7 +26,7 @@ use tokio::task::{JoinHandle, JoinSet};
 
 use crate::domain::agents::acp::event_hub::AcpReliableEventReceiver;
 use crate::domain::agents::acp::incoming::{AcpNotification, AcpServerRequest};
-use crate::domain::agents::acp::{AcpClient, AcpEvent};
+use crate::domain::agents::acp::{AcpClient, AcpEvent, AcpExit};
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent, RuntimeStreamStatus};
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 
@@ -40,12 +40,12 @@ use super::permissions::{
     has_pending_permission_for_tool_call, refreshed_permission_event_for_tool_input,
     PendingPermissions,
 };
+use super::permissions_dispatch::read_pending;
 use super::prompt_receipts::PendingPromptReceipts;
+use super::prompt_stall::PromptStallLoop;
 use super::provider_hooks::AcpProviderHooks;
 use super::server_request_permission::handle_permission_request;
-use super::server_request_response::{
-    describe_exit, fs_outcome_from, respond_or_reject, terminal_id_param,
-};
+use super::server_request_response::{fs_outcome_from, respond_or_reject, terminal_id_param};
 use super::session_config::AcpSessionConfigState;
 use super::session_permissions::SessionPermissions;
 use super::terminal_enrich::enrich_session_update;
@@ -92,15 +92,28 @@ pub fn spawn_event_loop(
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
         let mut deferred = JoinSet::new();
+        let mut stall = PromptStallLoop::new(config.prompt_turn_lock.watch_outstanding());
         loop {
+            send_status(&tx, stall.sync()).await;
             let event = tokio::select! {
                 event = source_rx.recv() => event,
                 Some(joined) = deferred.join_next(), if !deferred.is_empty() => {
                     report_deferred_request_join(joined);
                     continue;
                 }
+                status = stall.wake(|| !read_pending(&config.pending_permissions).is_empty()) => {
+                    send_status(&tx, status).await;
+                    continue;
+                }
             };
             let Some(event) = event else { break };
+            let update = match &event {
+                AcpEvent::Notification(notification @ AcpNotification::SessionUpdate { .. }) => {
+                    Some(notification.params())
+                }
+                _ => None,
+            };
+            send_status(&tx, stall.stall.activity(update)).await;
             match event {
                 AcpEvent::Notification(notification) => {
                     handle_notification(&notification, &tx, &config).await;
@@ -111,9 +124,16 @@ pub fn spawn_event_loop(
                 AcpEvent::EventBarrier(barrier) => barrier.reach().await,
                 AcpEvent::ProcessExited { status, signal } => {
                     if !config.closing.load(Ordering::SeqCst) {
-                        let message =
-                            format!("ACP process exited: {}", describe_exit(status, signal));
-                        emit_terminal_error(&tx, message).await;
+                        // A process end: the stream reader resumes the turn.
+                        let exit = AcpExit {
+                            code: status,
+                            signal,
+                        };
+                        let error = RuntimeError::process_ended(client.describe_exit(exit).await);
+                        // A close may have begun while stderr drained.
+                        if !config.closing.load(Ordering::SeqCst) {
+                            tx.send(Err(error)).await.ignore_closed();
+                        }
                     }
                     break;
                 }
@@ -131,6 +151,15 @@ pub fn spawn_event_loop(
             }
         }
     })
+}
+
+async fn send_status(
+    tx: &mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
+    event: Option<RuntimeEvent>,
+) {
+    if let Some(event) = event {
+        tx.send(Ok(event)).await.ignore_closed();
+    }
 }
 
 async fn emit_terminal_error(

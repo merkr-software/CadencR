@@ -87,6 +87,7 @@ pub(super) struct CodexSession {
     known_subagents: Vec<KnownSubagent>,
     automatic_mcp: Arc<Mutex<super::trusted_mcp::McpApprovalTurn>>,
     mcp_trust: CadencrMcpTrust,
+    stderr_secrets: Vec<String>,
 }
 
 impl CodexSession {
@@ -132,6 +133,7 @@ impl CodexSession {
             known_subagents: Vec::new(),
             automatic_mcp: Default::default(),
             mcp_trust: options.mcp_trust,
+            stderr_secrets: options.stderr_secrets,
         }
     }
 
@@ -192,6 +194,7 @@ impl AgentRuntimeSession for CodexSession {
             .known_subagents(std::mem::take(&mut self.known_subagents))
             .automatic_mcp(self.automatic_mcp.clone())
             .mcp_trust(self.mcp_trust)
+            .stderr_secrets(self.stderr_secrets.clone())
             .call();
         spawn_local_forwarder(local_rx, tx);
         rx

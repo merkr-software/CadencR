@@ -3,6 +3,7 @@
 Appends each request's method to $CADENCR_FAKE_CODEX_METHODS when it is set."""
 import json
 import os
+import signal
 import sys
 import threading
 import time
@@ -69,6 +70,9 @@ def scenario(current_mode):
     boundary(root, "started")
     notify("item/completed", threadId=root, item={"type": "userMessage",
            "id": f"user-{generation}", "content": [{"type": "inputText", "text": current_mode}]})
+    if current_mode == "die":
+        print("FIXTURE_CRASH_CAUSE", file=sys.stderr, flush=True)
+        os.kill(os.getpid(), signal.SIGKILL)
     child = root + "-child"
     if current_mode in ("upward", "sibling"):
         threads[child] = child_metadata(child, root)

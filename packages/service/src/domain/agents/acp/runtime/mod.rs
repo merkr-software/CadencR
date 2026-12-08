@@ -36,6 +36,7 @@ mod permissions_refresh;
 pub mod permissions_typed;
 pub mod prompt_receipts;
 mod prompt_settlement;
+mod prompt_stall;
 pub mod prompt_turn;
 mod prompt_turn_lock;
 pub mod provider_hooks;

@@ -736,3 +736,77 @@ for line in sys.stdin:
         log_path = serde_json::to_string(&log.to_string_lossy()).unwrap()
     )
 }
+
+/// Found in the audit: an ACP agent killed mid-turn failed its
+/// `session/prompt` ("connection closed"), and that settlement ended the turn
+/// with a failed `Result` before the event loop reported the exit, so the
+/// stream reader saw a finished turn and never resumed it. The turn must end
+/// only through the process end, with the cause the agent's stderr gave.
+#[tokio::test]
+async fn an_agent_killed_mid_prompt_ends_the_turn_as_a_process_end_only() {
+    for _ in 0..3 {
+        let temp = TempDir::new().unwrap();
+        let script = temp.path().join("dying_acp.py");
+        fs::write(&script, dying_prompt_agent_script()).unwrap();
+        let mut command = Command::new("python3");
+        command.arg(&script).kill_on_drop(true);
+        let mut session = spawn_acp_runtime_session(AcpRuntimeSpawnArgs {
+            command,
+            child_session: None,
+            spawn_guard: None,
+            client_info: AcpClientInfo::default(),
+            stderr_policy: AcpStderrPolicy::Redacted {
+                provider: "acme".into(),
+                secrets: Vec::new(),
+            },
+            process_tree_policy: AcpProcessTreePolicy::Inherit,
+            config: RuntimeSpawnConfig {
+                cwd: temp.path().to_path_buf(),
+                ..RuntimeSpawnConfig::default()
+            },
+            initial_content: Value::String("hello".to_string()),
+            context_window: None,
+            hooks: Arc::new(SpawnHooks),
+            wire_transform: None,
+        })
+        .await
+        .unwrap();
+        let mut rx = session.take_message_rx();
+        let error = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while let Some(event) = rx.recv().await {
+                match event {
+                    Ok(event) => assert!(!event.is_result(), "the settlement ended the turn"),
+                    Err(error) => return error,
+                }
+            }
+            panic!("the stream ended without reporting the death");
+        })
+        .await
+        .unwrap();
+        assert!(error.is_process_end(), "{error:?}");
+        let message = error.to_string();
+        assert!(message.contains("signal 9"), "{message}");
+        assert!(message.contains("ACP_CRASH_CAUSE"), "{message}");
+        session.close().await.unwrap();
+    }
+}
+
+fn dying_prompt_agent_script() -> &'static str {
+    r#"import json, os, signal, sys
+def send(value):
+    print(json.dumps(value), flush=True)
+for line in sys.stdin:
+    req = json.loads(line)
+    method = req.get("method")
+    if method == "initialize":
+        send({"jsonrpc":"2.0","id":req["id"],"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":False}}})
+    elif method == "session/new":
+        send({"jsonrpc":"2.0","id":req["id"],"result":{"sessionId":"ses_dying","modes":{"currentModeId":"build"}}})
+    elif method in ("session/set_mode", "session/set_config_option"):
+        send({"jsonrpc":"2.0","id":req["id"],"result":{}})
+    elif method == "session/prompt":
+        send({"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_dying","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"working"}}}})
+        print("ACP_CRASH_CAUSE", file=sys.stderr, flush=True)
+        os.kill(os.getpid(), signal.SIGKILL)
+"#
+}

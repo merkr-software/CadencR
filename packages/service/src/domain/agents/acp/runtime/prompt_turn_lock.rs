@@ -3,7 +3,9 @@
 use std::sync::{Arc, Mutex as StdMutex};
 
 use serde_json::Value;
-use tokio::sync::{Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use tokio::sync::{
+    watch, Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError,
+};
 
 pub type PromptTurnLock = Arc<PromptTurns>;
 
@@ -13,6 +15,8 @@ pub struct PromptTurns {
     turn: RwLock<()>,
     admission: Mutex<()>,
     pending: StdMutex<PendingPrompts>,
+    /// The number of prompts awaiting their response, for the event loop.
+    outstanding: watch::Sender<usize>,
 }
 
 #[derive(Default)]
@@ -27,6 +31,15 @@ impl PromptTurns {
             steering,
             ..Self::default()
         }
+    }
+
+    /// Follows how many prompts await their response.
+    pub(super) fn watch_outstanding(&self) -> watch::Receiver<usize> {
+        self.outstanding.subscribe()
+    }
+
+    fn publish_outstanding(&self, count: usize) {
+        self.outstanding.send_replace(count);
     }
 
     pub(super) fn supports_steering(&self) -> bool {
@@ -60,6 +73,7 @@ impl PromptTurns {
         let admission = self.lock_admission().await;
         let mut pending = self.pending.lock().expect("prompt state poisoned");
         pending.count += 1;
+        self.publish_outstanding(pending.count);
         let first = pending.count == 1;
         (
             PromptRequest {
@@ -100,6 +114,7 @@ impl<'a> PromptRequest<'a> {
         let mut pending = self.turns.pending.lock().expect("prompt state poisoned");
         self.pending = false;
         pending.count -= 1;
+        self.turns.publish_outstanding(pending.count);
         let settlement = if pending.count == 0 {
             PromptSettlement::Final {
                 earlier_boundary: pending.last_boundary.take(),
@@ -119,6 +134,7 @@ impl Drop for PromptRequest<'_> {
         if self.pending {
             let mut pending = self.turns.pending.lock().expect("prompt state poisoned");
             pending.count -= 1;
+            self.turns.publish_outstanding(pending.count);
             if pending.count == 0 {
                 pending.last_boundary = None;
             }

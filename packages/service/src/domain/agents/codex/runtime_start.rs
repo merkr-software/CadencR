@@ -118,6 +118,7 @@ fn assemble(booted: Booted, config: RuntimeSpawnConfig) -> CodexSession {
         mcp_server_names: mcp_server_names(&mcp_config),
     };
     let mcp_trust = trusted_mcp::mcp_trust(&config, &effective_config);
+    let stderr_secrets = app_server_failure::secrets(config.env.as_ref());
     CodexSession::new(
         client,
         thread,
@@ -135,6 +136,7 @@ fn assemble(booted: Booted, config: RuntimeSpawnConfig) -> CodexSession {
             cwd: config.cwd,
             context_window: None,
             mcp_trust,
+            stderr_secrets,
         },
     )
 }

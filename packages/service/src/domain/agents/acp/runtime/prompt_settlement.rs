@@ -8,7 +8,7 @@ use tokio::sync::{mpsc, oneshot};
 use crate::domain::agents::acp::AcpClient;
 use crate::domain::agents::adapter::{
     RuntimeError, RuntimeEvent, RuntimeEventKind, RuntimeEventMetadata, RuntimeResultError,
-    RuntimeTokenUsage,
+    RuntimeTokenUsage, PROCESS_EXIT_GRACE,
 };
 use crate::shared::discard::IgnoreClosed;
 
@@ -63,12 +63,14 @@ impl CompletePrompt<'_> {
         reply: Result<PromptReply, RuntimeError>,
     ) -> Result<(), RuntimeError> {
         let (response, resumed) = self.ordered_response(reply).await;
+        let died = self.agent_died(&response).await;
         let body = response.as_ref().ok();
         let reason = body.and_then(stop_reason);
         let retain = body.filter(|_| reason.is_some_and(|reason| reason != "cancelled"));
         let (settling, settlement) = self.request.settle(retain).await;
         let cancelled_by_user = self.cancel.cancelled_since(self.epoch);
         let failure = match &response {
+            Err(_) if died.is_some() => died.clone(),
             Err(error) => Some(error.to_string()),
             Ok(_) if reason.is_none() => Some("ACP session/prompt returned no stop reason".into()),
             Ok(_)
@@ -91,8 +93,11 @@ impl CompletePrompt<'_> {
                 self.publish_intermediate(body, usage).await;
                 cancelled_by_user
             }
+            // A dead agent's turn ends through the event loop's process end,
+            // which the stream reader resumes: ending it here first would
+            // turn that resume into a failed turn.
             PromptSettlement::Final { .. }
-                if killed || (cancelled_by_user && resumed.is_none()) =>
+                if died.is_some() || killed || (cancelled_by_user && resumed.is_none()) =>
             {
                 true
             }
@@ -122,6 +127,23 @@ impl CompletePrompt<'_> {
                 None => Ok(()),
             },
         }
+    }
+
+    /// Why the agent died, when `response` failed because its process
+    /// ended on its own (not on a Stop or a close Cadencr asked for).
+    async fn agent_died(&self, response: &Result<Value, RuntimeError>) -> Option<String> {
+        let Err(error) = response else {
+            return None;
+        };
+        if error.is_stop_escalation()
+            || matches!(error, RuntimeError::RequestRejected(_))
+            || self.cancel.cancelled_since(self.epoch)
+            || self.client.is_stopping()
+        {
+            return None;
+        }
+        let exit = self.client.wait_for_exit(PROCESS_EXIT_GRACE).await?;
+        Some(self.client.describe_exit(exit).await)
     }
 
     fn cooperative_stop_confirms_delivery(&self, cancelled_by_user: bool) -> bool {

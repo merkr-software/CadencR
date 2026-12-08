@@ -21,7 +21,7 @@ use crate::shared::discard::{cleanup, SendIgnoreClosed};
 /// Generic ACP subprocess client backed by the official ACP Rust SDK.
 #[derive(Clone)]
 pub struct AcpClient {
-    inner: Arc<Inner>,
+    pub(super) inner: Arc<Inner>,
 }
 
 /// Options for `AcpClient::spawn`.
@@ -46,20 +46,22 @@ pub struct AcpSpawnOptions {
         Option<std::sync::Arc<dyn crate::domain::agents::acp::wire_transform::AcpWireTransform>>,
 }
 
-/// Provider-neutral handling of ACP subprocess diagnostics.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+/// Provider-neutral handling of ACP subprocess diagnostics. Every policy but
+/// `Discard` keeps the last lines (credentials masked) for the error that
+/// reports the agent's death.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub enum AcpStderrPolicy {
-    /// Preserve the established built-in behavior.
+    /// Preserve the established built-in behavior: log every line.
     #[default]
     Log,
     /// Drain and bound stderr without surfacing its contents.
     Discard,
-}
-
-impl AcpStderrPolicy {
-    pub(super) fn exposes_contents(self) -> bool {
-        matches!(self, Self::Log)
-    }
+    /// A third-party agent: log a bounded number of lines per process,
+    /// tagged with `provider`, with `secrets` (its profile's values) masked.
+    Redacted {
+        provider: String,
+        secrets: Vec<String>,
+    },
 }
 
 impl AcpClient {
@@ -121,7 +123,15 @@ impl AcpClient {
             .on_receiving_result(async move |result| {
                 // A missing queue drops the fence and wakes its waiter with an error.
                 events.send_reliable(AcpEvent::EventBarrier(barrier));
-                respond.send_ignore_closed(result.map_err(AcpError::from_acp));
+                // The agent's stdout closed first: the transport broke, the
+                // agent never answered (most often, it died).
+                respond.send_ignore_closed(result.map_err(|error| {
+                    if agent_client_protocol::is_incoming_transport_closed(&error) {
+                        AcpError::ConnectionClosed("session/prompt")
+                    } else {
+                        AcpError::from_acp(error)
+                    }
+                }));
                 Ok(())
             })
             .map_err(AcpError::from_acp)?;
@@ -323,13 +333,7 @@ mod tests {
             options.process_tree_policy,
             super::AcpProcessTreePolicy::Inherit
         );
-        assert!(options.stderr_policy.exposes_contents());
         assert!(options.spawn_guard.is_none());
-    }
-
-    #[test]
-    fn discard_stderr_policy_never_exposes_provider_contents() {
-        assert!(!AcpStderrPolicy::Discard.exposes_contents());
     }
 
     #[cfg(unix)]

@@ -9,7 +9,7 @@ use serde_json::Value;
 use tokio::sync::{mpsc, oneshot, Notify, RwLock};
 
 use crate::domain::agents::acp::types::AcpEventBarrier;
-use crate::domain::agents::acp::AcpClient;
+use crate::domain::agents::acp::{AcpClient, AcpError};
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent, RuntimeUsage};
 
 use super::detached_replies::DetachedReply;
@@ -270,7 +270,12 @@ pub(super) async fn request_registered_prompt(
         .map_err(|error| RuntimeError::new(format!("session/prompt failed: {error}")))?;
     Ok(PromptReply {
         body: body.map_err(|error| {
-            RuntimeError::request_rejected(format!("session/prompt failed: {error}"))
+            let message = format!("session/prompt failed: {error}");
+            if matches!(error, AcpError::ConnectionClosed(_)) {
+                RuntimeError::new(message)
+            } else {
+                RuntimeError::request_rejected(message)
+            }
         }),
         fence_reached,
         resume_updates,

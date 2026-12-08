@@ -11,6 +11,7 @@ mod permission;
 mod prompt_attachments;
 mod session;
 mod session_config;
+mod stall_watch;
 mod subagent;
 mod tool_barrier;
 mod tool_input;
@@ -49,6 +50,9 @@ pub use session_config::{
     RuntimeSessionConfigChoices, RuntimeSessionConfigKind, RuntimeSessionConfigOption,
     RuntimeSessionConfigSelectGroup, RuntimeSessionConfigSelectOption,
     RuntimeSessionConfigSnapshot, RuntimeSessionConfigValue,
+};
+pub(crate) use stall_watch::{
+    stall_check_interval, StallWatch, PROCESS_EXIT_GRACE, STALL_THRESHOLD,
 };
 pub use subagent::{
     is_subagent_tool_name, non_empty_str, stop_reason, subagent_result_text,
