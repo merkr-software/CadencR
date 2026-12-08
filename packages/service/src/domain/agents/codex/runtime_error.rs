@@ -16,9 +16,30 @@ impl From<SdkError> for RuntimeError {
     }
 }
 
+/// The app-server process ended on its own while its stream was open (the
+/// event loop reports none for a close Cadencr asked for): a process end, which
+/// the stream reader resumes like any agent that died mid-turn.
+pub(crate) fn app_server_exited(status: Option<i32>, signal: Option<i32>) -> RuntimeError {
+    let how = match (status, signal) {
+        (_, Some(signal)) => format!(" (signal {signal})"),
+        (Some(status), None) => format!(" (status {status})"),
+        (None, None) => String::new(),
+    };
+    RuntimeError::process_ended(format!("Codex app-server exited{how}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_server_that_exited_is_a_process_end() {
+        let killed = app_server_exited(None, Some(9));
+        assert!(killed.is_process_end(), "{killed:?}");
+        assert_eq!(killed.to_string(), "Codex app-server exited (signal 9)");
+        assert!(app_server_exited(Some(1), None).is_process_end());
+        assert!(app_server_exited(None, None).is_process_end());
+    }
 
     fn rpc(code: i64, message: &str) -> RuntimeError {
         RuntimeError::from(SdkError::Rpc {

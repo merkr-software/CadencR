@@ -137,6 +137,8 @@ for line in sys.stdin:
                             "defaultReasoningEffort": "low"}], "nextCursor": None}
     elif method == "skills/list":
         result = {"data": []}
+    elif method == "thread/backgroundTerminals/list":
+        result = {"data": [], "nextCursor": None}
     elif method in ("thread/start", "thread/resume"):
         root = params.get("threadId", root)
         result = {"thread": {"id": root, "turns": []}}

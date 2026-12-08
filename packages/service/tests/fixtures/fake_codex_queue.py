@@ -84,6 +84,8 @@ for line in sys.stdin:
         result = {'data': [{'name': n, 'authStatus': 'unsupported', 'tools': {}} for n in servers], 'nextCursor': None}
     elif method == 'skills/list':
         result = {'data': []}
+    elif method == 'thread/backgroundTerminals/list':
+        result = {'data': [], 'nextCursor': None}
     elif method in ('turn/start', 'turn/steer', 'thread/compact/start'):
         text = 'compact' if method == 'thread/compact/start' else ' '.join(i.get('text', '') for i in params.get('input', []))
         if compacting or text == 'reject':

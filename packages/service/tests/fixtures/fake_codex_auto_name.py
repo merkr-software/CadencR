@@ -51,7 +51,7 @@ for line in sys.stdin:
     elif method == 'mcpServerStatus/list':
         result = {'data': [{'name': server, 'authStatus': 'unsupported', 'tools': []}
                            for server in servers], 'nextCursor': None}
-    elif method in ('skills/list', 'thread/list'):
+    elif method in ('skills/list', 'thread/list', 'thread/backgroundTerminals/list'):
         result = {'data': [], 'nextCursor': None}
     elif method == 'turn/start':
         text = ' '.join(item.get('text', '') for item in params['input'])
