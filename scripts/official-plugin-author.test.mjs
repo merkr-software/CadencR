@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { parse } from "yaml";
 import { fixture as releaseFixture } from "./official-plugin-fixtures.mjs";
 import { fixture, useRealPreparer } from "./official-plugin-author-fixtures.mjs";
 const sha = "a".repeat(40);
@@ -103,6 +104,20 @@ test("workflow has no artifact authority or write token and scopes author secret
   assert.equal(workflow.match(/secrets\.CADENCR_AUTHOR_GITHUB_TOKEN/g)?.length, 1);
   assert.match(workflow, /environment: official-plugin-publication/);
   assert.match(workflow, /ref: \$\{\{ github.sha \}\}/);
+  const parsed = parse(workflow);
+  assert.ok("tag" in parsed.on.workflow_dispatch.inputs);
+  assert.ok("request_sha256" in parsed.on.workflow_dispatch.inputs);
+  assert.equal(parsed.concurrency.group, "official-plugin-author-${{ inputs.tag }}");
+  assert.equal(parsed.concurrency["cancel-in-progress"], false);
+  assert.equal(
+    parsed["run-name"],
+    `Official plugin author (\${{ inputs.tag }}\${{ inputs.request_sha256 == '${zero}' && ' - inspect' || ' - publish' }})`,
+  );
+  const publishStep = parsed.jobs.publish.steps.find((step) =>
+    step.run?.includes("plugin publish-release"),
+  );
+  assert.match(publishStep.run, /AUTHOR_PUBLICATION_ERROR_CODE=/);
+  assert.match(publishStep.run, /AUTHOR_PUBLICATION_RETRY_AFTER_SECONDS=/);
 });
 
 test("tag mismatch and source policy drift fail before reconstruction", (t) => {

@@ -1,4 +1,5 @@
 name: Protected official plugin author release
+run-name: Official plugin author (${{ inputs.tag }}${{ inputs.request_sha256 == '0000000000000000000000000000000000000000000000000000000000000000' && ' - inspect' || ' - publish' }})
 
 on:
   workflow_dispatch:
@@ -21,7 +22,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: official-plugin-author
+  group: official-plugin-author-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -116,9 +117,16 @@ jobs:
           DIGEST: ${{ inputs.request_sha256 }}
         run: |
           # Token must belong to the policy-pinned user/bot; github.token is not a user token.
-          if "$RUNNER_TEMP/author-cli/cadencr" plugin publish-release --request "$RUNNER_TEMP/author-stage/request.json" --directory "$RUNNER_TEMP/author-stage" --confirm-request-sha256 "$DIGEST" > /dev/null 2>&1; then
+          err_file="$RUNNER_TEMP/author-publish.stderr"
+          if "$RUNNER_TEMP/author-cli/cadencr" plugin publish-release --request "$RUNNER_TEMP/author-stage/request.json" --directory "$RUNNER_TEMP/author-stage" --confirm-request-sha256 "$DIGEST" > /dev/null 2>"$err_file"; then
+            rm -f "$err_file"
             echo AUTHOR_PUBLICATION_CONFIRMED
           else
+            code=$(sed -n 's/^error\[\([A-Z0-9_]*\)\]:.*/\1/p' "$err_file" | head -n 1)
+            retry=$(sed -n 's/.*wait \([0-9][0-9]*\)s (Retry-After).*/\1/p' "$err_file" | head -n 1)
+            rm -f "$err_file"
+            [ -n "$code" ] && echo "AUTHOR_PUBLICATION_ERROR_CODE=$code" >&2
+            [ -n "$retry" ] && echo "AUTHOR_PUBLICATION_RETRY_AFTER_SECONDS=$retry" >&2
             echo AUTHOR_PUBLICATION_FAILED >&2
             exit 1
           fi

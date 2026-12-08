@@ -48,7 +48,14 @@ test("native release jobs have four native targets and no publication credential
 test("compiled author publication preserves exact confirmation and credential isolation", () => {
   const author = workflow("cursor-provider-author.yml");
   assert.deepEqual(author.on.workflow_dispatch.inputs.provider.options, ["cursor", "antigravity"]);
+  assert.ok("request_sha256" in author.on.workflow_dispatch.inputs);
   assert.deepEqual(author.permissions, { contents: "read", actions: "read" });
+  assert.equal(author.concurrency.group, "cursor-provider-author-${{ inputs.provider }}");
+  assert.equal(author.concurrency["cancel-in-progress"], false);
+  assert.equal(
+    author["run-name"],
+    `Native provider author (\${{ inputs.provider }}\${{ inputs.request_sha256 == '${"0".repeat(64)}' && ' - inspect' || ' - publish' }})`,
+  );
   assert.match(author.jobs.inspect.if, /refs\/heads\/main/);
   assert.equal(author.jobs.publish.environment, "official-plugin-publication");
   assert.equal(author.jobs.publish.if, "needs.inspect.outputs.confirmed == 'true'");
@@ -71,5 +78,7 @@ test("compiled author publication preserves exact confirmation and credential is
   );
   assert.equal(credentials.length, 1);
   assert.match(credentials[0].run, /plugin publish-release/);
+  assert.match(credentials[0].run, /NATIVE_PROVIDER_AUTHOR_PUBLICATION_ERROR_CODE=/);
+  assert.match(credentials[0].run, /NATIVE_PROVIDER_AUTHOR_PUBLICATION_RETRY_AFTER_SECONDS=/);
   assert.equal(JSON.stringify(author.jobs.inspect).includes("secrets."), false);
 });

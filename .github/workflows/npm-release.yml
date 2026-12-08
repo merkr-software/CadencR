@@ -1,4 +1,5 @@
 name: Release a package to npm
+run-name: Release @cadencr/${{ inputs.package }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 # Manual release of the independently versioned custom-tab packages. They
 # have their own semver, unrelated to the Cadencr app version, and are never

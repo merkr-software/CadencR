@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parse } from "yaml";
 
 import {
   TOOLS,
@@ -138,4 +140,42 @@ test("version records that disagree are reported", () => {
     ),
   );
   assert.deepEqual(sdk.problems, ["SDK_VERSION is 0.1.0, package.json 0.2.0"]);
+});
+
+test("tool release workflows scope concurrency per target without cancelling in-progress runs", () => {
+  const expected = [
+    {
+      file: "crates-release.yml",
+      group: "crates-release-${{ inputs.crate }}",
+      runName: "Release crate ${{ inputs.crate }}${{ inputs.dry_run && ' (dry run)' || '' }}",
+      inputs: ["crate", "dry_run"],
+    },
+    {
+      file: "npm-release.yml",
+      group: "npm-release-${{ inputs.package }}",
+      runName: "Release @cadencr/${{ inputs.package }}${{ inputs.dry_run && ' (dry run)' || '' }}",
+      inputs: ["package", "dry_run"],
+    },
+    {
+      file: "cli-release.yml",
+      group: "cli-release",
+      runName: "Release CLI${{ inputs.dry_run && ' (dry run)' || '' }}",
+      inputs: ["dry_run"],
+    },
+  ];
+  assert.deepEqual(
+    expected.map((entry) => entry.file).sort(),
+    [...new Set(TOOLS.map((entry) => entry.workflow))].sort(),
+  );
+  for (const entry of expected) {
+    const workflow = parse(
+      readFileSync(new URL(`../.github/workflows/${entry.file}`, import.meta.url), "utf8"),
+    );
+    for (const input of entry.inputs) {
+      assert.ok(input in workflow.on.workflow_dispatch.inputs, `${entry.file}: missing ${input}`);
+    }
+    assert.equal(workflow.concurrency.group, entry.group, entry.file);
+    assert.equal(workflow.concurrency["cancel-in-progress"], false, entry.file);
+    assert.equal(workflow["run-name"], entry.runName, entry.file);
+  }
 });
