@@ -1,4 +1,5 @@
 name: Release CLI
+run-name: Release CLI${{ inputs.dry_run && ' (dry run)' || '' }}
 
 # Manual stable release of the `cadencr` CLI, on its own semver (independent of
 # the app version and of desktop-release.yml). Bump `version` in

@@ -60,6 +60,8 @@ and qualification evidence and repackage the payloads without executing them.
 The upload publishes source release assets; registry submission and signing
 follow the [registry contribution flow](../tooling/marketplace-registry/AUTHORING.md).
 A provider can also publish [listing media](#native-providers).
+See [Protected manual author workflow](#protected-manual-author-workflow) for
+concurrency scoping and parallel approval limits.
 
 ### Tracked payloads
 
@@ -291,6 +293,20 @@ Unknown/unapproved plugin identities are refused. Custom-tab shipping remains
 gated on the source metadata, runtime/conformance and authority decisions.
 Inspection exports public inputs for human review only; publication reconstructs
 every byte independently and never consumes those uploaded artifacts.
+
+`official-plugin-author.yml` scopes concurrency per `tag`
+(`official-plugin-author-${{ inputs.tag }}`, `cancel-in-progress: false`), separate
+from `cursor-provider-author.yml` (`cursor-provider-author-${{ inputs.provider }}`).
+Distinct plugins can therefore run inspection and await `official-plugin-publication`
+approval in parallel, while a second dispatch for the same tag or provider queues
+behind the active run (do not queue more than one pending run per target, as GitHub
+Actions cancels intermediate pending runs in the same concurrency group). Because
+all publication jobs share `CADENCR_AUTHOR_GITHUB_TOKEN`, approve larger batches
+in waves of roughly 5–10 plugins (smaller for multi-asset LSPs or native providers)
+to stay within GitHub's secondary rate limits; if a run fails mid-upload or hits a
+rate limit, inspect the remote draft before retrying with the same confirmed digest
+(clean drafts reconcile idempotently, whereas an incomplete uploaded asset must be
+removed first).
 
 Changing the publication authority requires explicit review of:
 

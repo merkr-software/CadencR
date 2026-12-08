@@ -51,7 +51,9 @@ through the signed marketplace catalog. Follow the existing
 ## P3. Bind the source and qualify
 
 - Fetch `origin/main` before preparing the selected plugins. Verify each
-  reviewed source commit is on it and push new plugin tags at those commits.
+  reviewed source commit is on it and push new plugin tags at those commits
+  (push at most 3 tags per `git push`, because GitHub Actions skips `push`
+  workflows when more than three tags are pushed at once).
   When resuming, verify the existing upstream tag resolves to the reviewed
   source commit before continuing.
 - For Cursor and Antigravity, follow the runbook's
@@ -67,15 +69,21 @@ through the signed marketplace catalog. Follow the existing
 - Run the inspection-only dispatch from `main` per the
   [native](../../../plugins/RELEASING.md#compiled-providers) or
   [tracked](../../../plugins/RELEASING.md#protected-manual-author-workflow)
-  author procedure. Review the request digest, tag and source binding, exact
-  assets and metadata. Retain `package.json` and `submission.json` from the
-  verified inspection for P5.
-- Present the inspection URL and digest. Obtain explicit confirmation for
-  each plugin and version before dispatching the inspected request. Share the
-  publish run URL for the existing protected environment approval. Both author
-  workflows share a concurrency group. Wait for the current author run to finish
-  before dispatching another and continue other independent release checks while
-  approval is pending. Verify the published release and expected assets.
+  author procedure. Distinct plugins can be dispatched in parallel without
+  cancelling one another; find all dispatched runs with one
+  `gh run list --branch main --event workflow_dispatch --limit <N> --json databaseId,workflowName,displayTitle,url,createdAt`
+  (sized at least to the batch, not the default 20) and match each plugin by
+  `displayTitle` and `createdAt` after dispatch. Review each request digest, tag
+  and source binding, exact assets and metadata. Retain `package.json` and
+  `submission.json` from each verified inspection for P5.
+- Present all inspection URLs and digests. Obtain explicit confirmation for
+  each plugin and version before dispatching the inspected requests. Once
+  confirmed, distinct plugins can be dispatched in parallel so every pending
+  `official-plugin-publication` deployment can be approved in one block; never
+  dispatch two runs for the same `tag` or `provider` concurrently. Share all
+  publish run URLs for approval (following the runbook's wave-size guidance for
+  larger batches), and continue other independent release checks while approval
+  is pending. Verify each published release and its expected assets.
 
 ## P5. Submit and verify marketplace availability
 

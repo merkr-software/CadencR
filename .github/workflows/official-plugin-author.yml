@@ -1,4 +1,5 @@
 name: Protected official plugin author release
+run-name: Official plugin author (${{ inputs.tag }}${{ inputs.request_sha256 == '0000000000000000000000000000000000000000000000000000000000000000' && ' - inspect' || ' - publish' }})
 
 on:
   workflow_dispatch:
@@ -21,7 +22,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: official-plugin-author
+  group: official-plugin-author-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:

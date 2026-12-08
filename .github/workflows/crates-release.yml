@@ -1,4 +1,5 @@
 name: Release a crate to crates.io
+run-name: Release crate ${{ inputs.crate }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 # Manual release of the independently versioned public crates. Bump the
 # crate's `version` in its Cargo.toml on main first; this workflow refuses a
