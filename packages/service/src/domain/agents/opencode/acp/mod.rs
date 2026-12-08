@@ -33,7 +33,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::sync::Arc;
 
-use opencode_sdk_rs::OpenCodeGeneration;
+use opencode_sdk_rs::{OpenCodeClient, OpenCodeGeneration};
 use serde_json::Value;
 
 use crate::domain::agents::acp::runtime::{spawn_acp_runtime_session, AcpRuntimeSpawnArgs};
@@ -83,23 +83,65 @@ pub(in crate::domain::agents::opencode) fn acp_command(
     )
 }
 
-/// A short-lived `opencode acp` for a probe that only needs ACP (no HTTP side
-/// channel), for either CLI line.
+/// A short-lived `opencode acp` for a probe that only needs ACP, for either
+/// CLI line.
+pub(in crate::domain::agents::opencode) struct AcpProbe {
+    pub(in crate::domain::agents::opencode) client: AcpClient,
+    /// 1.x only: the embedded HTTP backend, which can remove the probe's
+    /// session. 2.x keeps its server private.
+    http: Option<OpenCodeClient>,
+}
+
+impl AcpProbe {
+    /// Remove `session_id`, opened in `cwd` by this probe and never prompted,
+    /// while the probe still runs. A 2.x probe has no removal path: its
+    /// session stays, which is why the probe is skipped while the catalog is
+    /// current.
+    pub(in crate::domain::agents::opencode) async fn discard_session(
+        &self,
+        session_id: &str,
+        cwd: &str,
+    ) -> Result<(), RuntimeError> {
+        match &self.http {
+            Some(http) => discard_unprompted(http, session_id, cwd).await,
+            None => Ok(()),
+        }
+    }
+}
+
+/// Remove a session opened in `cwd` and never prompted from OpenCode 1.x's
+/// history: `session/new` writes it to the database at once, so it would
+/// otherwise list as an empty "New session".
+pub(in crate::domain::agents::opencode) async fn discard_unprompted(
+    http: &OpenCodeClient,
+    session_id: &str,
+    cwd: &str,
+) -> Result<(), RuntimeError> {
+    http.delete_session(session_id, Some(cwd))
+        .await
+        .map_err(|error| RuntimeError::new(format!("OpenCode kept session {session_id}: {error}")))
+}
+
 pub(in crate::domain::agents::opencode) async fn spawn_acp_probe(
     cwd: &OsStr,
-) -> Result<AcpClient, RuntimeError> {
+) -> Result<AcpProbe, RuntimeError> {
     let installation = opencode_sdk_rs::resolve_installation().await?;
     if installation.generation == OpenCodeGeneration::V1 {
-        return spawn_headless_acp(cwd).await.map(|(client, _)| client);
+        let (client, port) = spawn_headless_acp(cwd).await?;
+        return Ok(AcpProbe {
+            client,
+            http: Some(OpenCodeClient::new(port)),
+        });
     }
-    AcpClient::spawn(
+    let client = AcpClient::spawn(
         AcpSpawnOptions::builder()
             .command(v2::acp_command(&installation.path, Path::new(cwd), None))
             .client_info(AcpClientInfo::default())
             .build(),
     )
     .await
-    .map_err(|error| RuntimeError::new(error.to_string()))
+    .map_err(|error| RuntimeError::new(error.to_string()))?;
+    Ok(AcpProbe { client, http: None })
 }
 
 /// A short-lived 1.x `opencode acp` whose HTTP backend listens on the

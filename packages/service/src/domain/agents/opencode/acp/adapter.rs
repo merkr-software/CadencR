@@ -267,16 +267,8 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
                 .call(),
         )
     }
-    /// `session/new` writes the session to OpenCode's database at once, so an
-    /// unused prewarmed conversation would list as an empty "New session".
     async fn discard_unprompted_session(&self, session_id: &str) -> Result<(), RuntimeError> {
-        let directory = Some(self.cwd.as_str());
-        self.http
-            .delete_session(session_id, directory)
-            .await
-            .map_err(|error| {
-                RuntimeError::new(format!("OpenCode kept session {session_id}: {error}"))
-            })
+        super::discard_unprompted(&self.http, session_id, &self.cwd).await
     }
     async fn cadencr_browser_trust(
         &self,

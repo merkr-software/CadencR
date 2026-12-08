@@ -14,12 +14,13 @@
 //!    `OpenCodeAdapter::refresh_runtime_slash_commands` spawns a
 //!    one-shot `opencode acp` subprocess, runs the
 //!    `initialize` / `session/new` handshake, waits for the agent's
-//!    first `available_commands_update`, snapshots, and shuts down.
+//!    first `available_commands_update`, snapshots, removes the session it
+//!    opened ([`probe`]; OpenCode 2.x has no way to, so there each probe
+//!    leaves an empty session behind), and shuts down.
 //!    Multiple concurrent refreshes for the same cwd are coalesced
 //!    via single-flight so rapid `/` toggles share one probe. The probe
 //!    is skipped while the snapshot is current ([`freshness`]): a live
-//!    session feeds it, or it is younger than its TTL. Each probe leaves
-//!    an empty session in OpenCode's history, so skipping it matters.
+//!    session feeds it, or it is younger than its TTL.
 //!
 //! The FE consumes both: it calls `commands.get` for an instant
 //! cached read (with `refreshing: true`), and the WS bridge later
@@ -27,31 +28,18 @@
 //! session's ACP push) produces fresh data.
 
 mod freshness;
+mod probe;
 
 pub(in crate::domain::agents::opencode) use self::freshness::LiveCommandCatalog;
 use crate::shared::discard::IgnoreClosed;
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Mutex as StdMutex, OnceLock};
-use std::time::Duration;
 
-use serde_json::Value;
 use tokio::sync::broadcast;
 
-use super::acp::spawn_acp_probe;
-use crate::domain::agents::acp::incoming::AcpNotification;
-use crate::domain::agents::acp::runtime::events::parse_available_commands;
+use self::probe::{run_probe, PROBE_LOG_PREFIX};
 use crate::domain::agents::acp::runtime::slash_command_snapshots::SlashCommandSnapshots;
-use crate::domain::agents::acp::{AcpClient, AcpEvent};
 use crate::domain::agents::adapter::{RuntimeError, RuntimeSlashCommand};
-
-/// Upper bound on the time we'll wait for opencode to spawn,
-/// handshake, and push its first `available_commands_update`. Generous
-/// because the first probe on a cold-cached binary is the slow case;
-/// follow-up probes (single-flight + cached snapshot) won't pay this.
-const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
-const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(8);
-const PROBE_LOG_PREFIX: &str = "opencode ACP /command probe";
 
 static SNAPSHOTS: OnceLock<SlashCommandSnapshots> = OnceLock::new();
 
@@ -156,98 +144,6 @@ fn register_inflight(cwd: &str, tx: broadcast::Sender<ProbeResult>) {
 fn unregister_inflight(cwd: &str) {
     if let Ok(mut guard) = inflight().lock() {
         guard.remove(cwd);
-    }
-}
-
-async fn run_probe(cwd: &str) -> Result<Vec<RuntimeSlashCommand>, RuntimeError> {
-    tokio::time::timeout(PROBE_TIMEOUT, probe_inner(cwd))
-        .await
-        .map_err(|_| {
-            RuntimeError::new(format!(
-                "{PROBE_LOG_PREFIX}: timed out after {PROBE_TIMEOUT:?}"
-            ))
-        })?
-}
-
-/// Drive the actual probe: reserve a port, spawn `opencode acp`, do
-/// the ACP handshake, then loop on the subscription until the agent
-/// pushes `available_commands_update`. The client's `Drop` impl reaps
-/// the subprocess.
-async fn probe_inner(cwd: &str) -> Result<Vec<RuntimeSlashCommand>, RuntimeError> {
-    let client = spawn_acp_probe(std::ffi::OsStr::new(cwd))
-        .await
-        .map_err(|e| RuntimeError::new(format!("{PROBE_LOG_PREFIX}: spawn failed: {e}")))?;
-
-    // Subscribe BEFORE the handshake so the broadcast doesn't lose the
-    // first `available_commands_update` that arrives during/right after
-    // `session/new`.
-    let mut events = client.subscribe();
-    handshake(&client, cwd).await?;
-    let commands = wait_for_catalog(&mut events).await?;
-    client.shutdown().await;
-    Ok(commands)
-}
-
-async fn handshake(client: &AcpClient, cwd: &str) -> Result<(), RuntimeError> {
-    let info = client.client_info().clone();
-    client
-        .request_with_timeout(
-            "initialize",
-            serde_json::json!({
-                "protocolVersion": 1,
-                "clientCapabilities": { "fs": { "readTextFile": true, "writeTextFile": true } },
-                "clientInfo": { "name": info.name, "title": info.title, "version": info.version }
-            }),
-            HANDSHAKE_TIMEOUT,
-        )
-        .await
-        .map_err(|e| RuntimeError::new(format!("{PROBE_LOG_PREFIX}: initialize failed: {e}")))?;
-    let cwd_path = PathBuf::from(cwd);
-    client
-        .request_with_timeout(
-            "session/new",
-            serde_json::json!({
-                "cwd": cwd_path.to_string_lossy(),
-                "mcpServers": [],
-            }),
-            HANDSHAKE_TIMEOUT,
-        )
-        .await
-        .map_err(|e| RuntimeError::new(format!("{PROBE_LOG_PREFIX}: session/new failed: {e}")))?;
-    Ok(())
-}
-
-async fn wait_for_catalog(
-    events: &mut broadcast::Receiver<AcpEvent>,
-) -> Result<Vec<RuntimeSlashCommand>, RuntimeError> {
-    loop {
-        match events.recv().await {
-            Ok(AcpEvent::Notification(notification)) => {
-                let AcpNotification::SessionUpdate { raw: params } = notification else {
-                    continue;
-                };
-                let body = params.get("update").unwrap_or(&params);
-                let kind = body.get("sessionUpdate").and_then(Value::as_str);
-                if kind == Some("available_commands_update") {
-                    return Ok(parse_available_commands(body));
-                }
-            }
-            Ok(AcpEvent::ProcessExited { status, signal }) => {
-                return Err(RuntimeError::new(format!(
-                    "{PROBE_LOG_PREFIX}: subprocess exited before pushing catalog (status={status:?}, signal={signal:?})"
-                )));
-            }
-            Ok(_) => continue,
-            Err(broadcast::error::RecvError::Lagged(skipped)) => {
-                tracing::warn!(skipped, "ACP probe event channel lagged");
-                continue;
-            }
-            Err(broadcast::error::RecvError::Closed) => {
-                return Err(RuntimeError::new(format!(
-                    "{PROBE_LOG_PREFIX}: event channel closed before catalog arrived"
-                )));
-            }
-        }
     }
 }
 
