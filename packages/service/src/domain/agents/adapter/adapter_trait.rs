@@ -173,6 +173,19 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         Ok(self.catalog_entry_live_for_cwd(cwd).await)
     }
 
+    /// Entry for callers that read only its status and models (availability,
+    /// model validation); a provider whose cwd-scoped extras cost a probe
+    /// skips them here.
+    async fn catalog_entry_live_for_models(
+        &self,
+        read_pool: &sqlx::SqlitePool,
+        cwd: Option<&Path>,
+        profile: Option<&str>,
+    ) -> Result<super::super::runtime::ProviderCatalogEntry, RuntimeError> {
+        self.catalog_entry_live_for_settings(read_pool, cwd, profile)
+            .await
+    }
+
     /// Extra models contributed by user configuration (e.g. custom Claude Code
     /// model aliases stored in SQLite). Returned entries are merged into the
     /// adapter's catalog; on id collision the user entry wins.

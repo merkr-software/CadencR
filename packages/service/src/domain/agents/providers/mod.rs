@@ -215,21 +215,42 @@ async fn provider_catalog_entries_with_origin_live_for_cwd(
     .await
 }
 
-pub(super) async fn provider_catalog_entry_live_for_settings(
+async fn provider_catalog_entry_live_for_settings(
     read_pool: &SqlitePool,
     cwd: Option<&Path>,
     profile: Option<&str>,
     adapter: &dyn AgentRuntimeAdapter,
 ) -> Result<ProviderCatalogEntry, RuntimeError> {
-    let mut entry = adapter
+    let entry = adapter
         .catalog_entry_live_for_settings(read_pool, cwd, profile)
         .await?;
+    Ok(complete_live_entry(read_pool, adapter, entry).await)
+}
+
+/// The live entry for callers that read only its status and models.
+pub(super) async fn provider_catalog_entry_live_for_models(
+    read_pool: &SqlitePool,
+    cwd: Option<&Path>,
+    profile: Option<&str>,
+    adapter: &dyn AgentRuntimeAdapter,
+) -> Result<ProviderCatalogEntry, RuntimeError> {
+    let entry = adapter
+        .catalog_entry_live_for_models(read_pool, cwd, profile)
+        .await?;
+    Ok(complete_live_entry(read_pool, adapter, entry).await)
+}
+
+async fn complete_live_entry(
+    read_pool: &SqlitePool,
+    adapter: &dyn AgentRuntimeAdapter,
+    mut entry: ProviderCatalogEntry,
+) -> ProviderCatalogEntry {
     let extra = adapter.extra_models(read_pool).await;
     if !extra.is_empty() {
         entry.models = merge_extra_models(entry.models, extra);
     }
     enforce_available_catalog_invariant(&mut entry);
-    Ok(entry)
+    entry
 }
 
 fn enforce_available_catalog_invariant(entry: &mut super::runtime::ProviderCatalogEntry) {

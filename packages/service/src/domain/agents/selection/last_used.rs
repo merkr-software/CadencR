@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use super::super::adapter::RuntimeError;
 use super::super::permission_modes::parse_permission_mode_wire;
 use super::super::providers::{
-    model_supports_thinking_level, provider_catalog_entry_live_for_settings, runtime_adapter,
+    model_supports_thinking_level, provider_catalog_entry_live_for_models, runtime_adapter,
 };
 use super::super::runtime::{model_setting_key, runtime_setting_key, ProviderStatus};
 use super::{resolve_configured_selection, ResolvedSelection, SelectionError, SelectionOrigin};
@@ -112,7 +112,7 @@ impl PromptedSelection {
         if saved.profile.is_some() && adapter.default_profile_id().is_none() {
             return Ok(None);
         }
-        let entry = match provider_catalog_entry_live_for_settings(
+        let entry = match provider_catalog_entry_live_for_models(
             pool,
             cwd,
             saved.profile.as_deref(),

@@ -10,7 +10,7 @@ use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
 use super::providers::{
-    canonical_provider_or_error, provider_catalog_entry_live_for_settings,
+    canonical_provider_or_error, provider_catalog_entry_live_for_models,
     provider_model_catalog_entry, provider_registry, runtime_adapter,
 };
 use super::runtime::{model_setting_key, runtime_setting_key, ProviderCatalogEntry};
@@ -163,7 +163,7 @@ async fn provider_is_available(
     let Some(adapter) = super::providers::runtime_adapter(provider_id) else {
         return Ok(false);
     };
-    let entry = super::providers::provider_catalog_entry_live_for_settings(
+    let entry = super::providers::provider_catalog_entry_live_for_models(
         read_pool,
         cwd,
         profile,
@@ -234,7 +234,7 @@ async fn light_default(
         return Ok(None);
     };
     let catalog =
-        provider_catalog_entry_live_for_settings(read_pool, cwd, profile, adapter.as_adapter())
+        provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
             .await
             .map_err(|error| error.into_profile_error())?;
     Ok(listed(light_model, &catalog))

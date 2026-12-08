@@ -133,6 +133,11 @@ when the directory's snapshot is stale: no live session in that directory feeds
 it, and 3 minutes have passed since it was recorded or since the last live
 session there ended (`commands/freshness.rs`).
 
+Availability and model validation read the cached model catalog only
+(`catalog_entry_live_for_models`). The project's agents (`agent list`) feed the
+per-directory mode list alone; they are cached 3 minutes, then served stale
+while one background listing refreshes them.
+
 ## Durable restore and graceful close
 
 `OpenCodeAcpAdapter::supports_durable_resume()` returns true. The shared lifecycle

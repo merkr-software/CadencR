@@ -6,7 +6,7 @@ use std::path::Path;
 use sqlx::SqlitePool;
 
 use super::registry::provider_identifier_key;
-use super::{provider_catalog_entry_live_for_settings, provider_registry, runtime_adapter};
+use super::{provider_catalog_entry_live_for_models, provider_registry, runtime_adapter};
 use crate::domain::agents::runtime::{ModelCatalogEntry, ProviderCatalogEntry};
 use crate::error::AppError;
 
@@ -167,7 +167,7 @@ pub async fn resolve_model_or_error_for_profile(
     let adapter = runtime_adapter(&provider_id).expect("canonical provider has adapter");
     let static_catalog = adapter.catalog_entry();
     let catalog =
-        provider_catalog_entry_live_for_settings(read_pool, cwd, profile, adapter.as_adapter())
+        provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
             .await
             .map_err(|error| error.into_profile_error())?;
     let known_models =
@@ -244,7 +244,7 @@ pub async fn provider_model_catalog_entry(
         return Ok(None);
     };
     let live_catalog =
-        provider_catalog_entry_live_for_settings(read_pool, cwd, profile, adapter.as_adapter())
+        provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
             .await
             .map_err(|error| error.into_profile_error())?;
     let selected_model = model_id.or(live_catalog.default_model.as_deref());
