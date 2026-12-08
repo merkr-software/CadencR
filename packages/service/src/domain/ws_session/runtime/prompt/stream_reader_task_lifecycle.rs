@@ -155,6 +155,18 @@ impl StreamReaderTask {
         self.finish_record_running(written).await;
     }
 
+    /// A `Result` ended the turn while background work keeps the session
+    /// visibly working: persist the boundary so a quit does not mistake the
+    /// background work for a turn in progress.
+    pub(super) async fn record_turn_ended_with_background_work(&self) {
+        let written = WsSessionPersistence::mark_turn_ended_running_static(
+            &self.write_pool,
+            self.db_session_id,
+        )
+        .await;
+        self.finish_record_running(written).await;
+    }
+
     pub(super) async fn record_running_after_result(&self) {
         let written =
             mark_running_after_stop(&self.write_pool, self.db_session_id, TurnHandoff::Provider)

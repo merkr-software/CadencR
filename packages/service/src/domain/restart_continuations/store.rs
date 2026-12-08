@@ -192,7 +192,9 @@ async fn capture(
     // its session `running` too, but there is no agent turn to resume: its
     // transcript row, still `running`, tells it apart. Nor is a turn the user
     // stopped: their Stop is recorded before the runtime is told, and the next
-    // turn forgets it before it is marked `running`.
+    // turn forgets it before it is marked `running`. Nor is a turn that ended
+    // while background work keeps the session `running`: its `ended_at` is
+    // set until the next turn starts.
     let result = sqlx::query(
         "INSERT INTO restart_continuations
              (session_id, cause, intent, app_version, kind)
@@ -200,7 +202,7 @@ async fn capture(
                 CASE WHEN mid_turn THEN ? ELSE ? END
          FROM (
              SELECT id,
-                    status = 'running' AND NOT EXISTS (
+                    status = 'running' AND ended_at IS NULL AND NOT EXISTS (
                         SELECT 1 FROM agent_messages m
                         WHERE m.session_id = s.id
                           AND m.message_type = 'tool_call' AND m.tool_name = 'Bash'
