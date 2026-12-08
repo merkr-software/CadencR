@@ -444,7 +444,6 @@ echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","durati
             q.turn_state().await,
             crate::query::TurnState::TurnComplete { .. }
         ));
-        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         // Blank lines come from runs without stdin (the CLI version probe).
         let sent = |log: &str| {
             log.lines()
@@ -452,7 +451,17 @@ echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","durati
                 .map(str::to_owned)
                 .collect::<Vec<_>>()
         };
-        let before = std::fs::read_to_string(&lines).unwrap_or_default();
+        // Wait for the line instead of assuming a delay: a loaded runner can
+        // take longer than a fixed sleep to start the mock's shell, and the
+        // read would then see an empty log.
+        let mut before = String::new();
+        for _ in 0..100 {
+            before = std::fs::read_to_string(&lines).unwrap_or_default();
+            if !sent(&before).is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
         assert_eq!(
             sent(&before).len(),
             1,
