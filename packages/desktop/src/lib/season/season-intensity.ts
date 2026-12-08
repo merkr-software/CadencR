@@ -32,13 +32,18 @@ export const CALM_INTENSITY: SeasonIntensityProfile = {
  * falling faster, swinging wider, drifting further and piling deeper. Wind
  * stays at zero through the calm steps and only appears once the snow is meant
  * to read as a storm.
+ *
+ * The top of the scale is deliberately out of proportion: a Canadian blizzard
+ * has to be a whiteout, not a slightly thicker snowfall. At 32x the calm count
+ * a full-screen window holds close to a thousand flakes at once, which is what
+ * makes the last step read as a different weather rather than a slider nudge.
  */
 const PROFILES: Record<SeasonIntensity, SeasonIntensityProfile> = {
   1: { density: 0.3, fallSpeed: 0.8, sway: 0.8, wind: 0, moundHeight: 0.5 },
   2: { density: 0.55, fallSpeed: 0.9, sway: 0.9, wind: 0, moundHeight: 0.75 },
   3: CALM_INTENSITY,
-  4: { density: 1.9, fallSpeed: 1.3, sway: 1.4, wind: 45, moundHeight: 1.6 },
-  5: { density: 3.1, fallSpeed: 1.65, sway: 1.9, wind: 110, moundHeight: 2.4 },
+  4: { density: 4.5, fallSpeed: 1.25, sway: 1.4, wind: 55, moundHeight: 1.5 },
+  5: { density: 32, fallSpeed: 1.8, sway: 2.1, wind: 140, moundHeight: 2.6 },
 };
 
 /** Rounds to the nearest step and keeps the result inside the reglette. */

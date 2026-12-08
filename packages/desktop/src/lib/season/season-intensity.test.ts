@@ -71,10 +71,14 @@ describe("seasonIntensityProfile", () => {
 
   it("goes from a handful of flakes to a wind-driven whiteout", () => {
     const flurry = seasonIntensityProfile(MIN_SEASON_INTENSITY);
+    const storm = seasonIntensityProfile(4);
     const blizzard = seasonIntensityProfile(MAX_SEASON_INTENSITY);
     expect(flurry.density).toBeLessThan(0.5);
     expect(flurry.wind).toBe(0);
-    expect(blizzard.density).toBeGreaterThan(2);
+    expect(blizzard.density).toBeGreaterThan(20);
     expect(blizzard.wind).toBeGreaterThan(50);
+    // The last step leaves the scale behind on purpose: a blizzard is not one
+    // more storm, it is a whiteout.
+    expect(blizzard.density).toBeGreaterThan(storm.density * 5);
   });
 });

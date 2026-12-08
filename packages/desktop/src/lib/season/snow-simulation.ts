@@ -61,7 +61,13 @@ import type {
 } from "./snow-types";
 
 const MAX_DT_SECONDS = 0.05;
-const HARD_FLAKE_CAP = 260;
+/**
+ * Hard ceiling on how many particles exist at once, whatever the intensity
+ * asks for. The blizzard targets more flakes than any window needs, and every
+ * one of them costs an arc and a fill per frame, so the sky stops here.
+ */
+export const MAX_SNOW_FLAKES = 1200;
+const HARD_FLAKE_CAP = MAX_SNOW_FLAKES;
 /**
  * Chance a flake from the sky sticks when it first touches a surface. Below 1
  * on purpose: the rest sails on, so snow keeps falling past wide boxes instead
