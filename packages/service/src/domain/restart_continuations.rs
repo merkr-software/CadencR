@@ -50,6 +50,7 @@ pub(crate) mod routes;
 mod startup;
 mod store;
 mod transcript;
+mod undelivered;
 mod user_stop;
 
 /// A live dev quit settles the same work a startup pass could be dispatching.
@@ -65,8 +66,8 @@ pub use capture::{begin_shutdown, capture_cut_off_turn, is_shutting_down, recove
 pub(crate) use desktop_quit_journal::database_key;
 pub(crate) use desktop_quit_journal::{finish_cold_quit, DesktopQuitJournal};
 pub(crate) use live::{
-    close_cut_off_tool_calls, plan as plan_live_resume, resume as resume_live,
-    withdraw_undelivered_prompts, LiveFailure, LivePlan, LiveTurn, UndeliveredPrompt,
+    close_cut_off_tool_calls, plan as plan_live_resume, resume as resume_live, LiveFailure,
+    LivePlan, LiveTurn,
 };
 #[cfg(unix)]
 pub(crate) use orphans::is_alive as process_is_alive;
@@ -77,6 +78,7 @@ pub use report::{
 };
 pub use routes::loopback_router;
 pub use startup::spawn_startup_pass;
+pub(crate) use undelivered::{withdraw_undelivered_prompts, ProviderHistory, UndeliveredPrompt};
 pub(crate) use user_stop::{
     mark_running_after_stop, record_user_stop, settle_before_prompt, write_stop_marker,
     TurnHandoff, UserStop,

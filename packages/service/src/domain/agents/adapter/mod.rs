@@ -17,7 +17,7 @@ mod tool_input;
 mod user_shell;
 
 pub use adapter_trait::AgentRuntimeAdapter;
-pub use branching::{BranchContext, BranchError, BranchResult, SessionBranching};
+pub use branching::{BranchContext, BranchError, BranchResult, HistoryContext, SessionBranching};
 pub use config::{
     access_mode_wire, parse_access_mode_wire, static_config_paths, ResolvedRuntimeProfile,
     RuntimeAccessMode, RuntimeAccessModeChange, RuntimeConfigOverrides, RuntimeEffectiveConfig,

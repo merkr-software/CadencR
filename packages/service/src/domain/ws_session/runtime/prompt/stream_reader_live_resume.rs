@@ -8,9 +8,10 @@ use axum::extract::ws::Message;
 use tracing::{error, info, warn};
 
 use crate::app_state::AppState;
+use crate::domain::agents::adapter::HistoryContext;
 use crate::domain::agents::providers::runtime_adapter;
 use crate::domain::restart_continuations::{
-    self as continuations, LiveFailure, LivePlan, LiveTurn, UndeliveredPrompt,
+    self as continuations, LiveFailure, LivePlan, LiveTurn, ProviderHistory, UndeliveredPrompt,
 };
 use crate::domain::telemetry::models::TurnOutcome;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
@@ -47,9 +48,18 @@ impl StreamReaderTask {
         let Some(mut launch) = self.plan_live_resume(state, LiveFailure::AgentExited).await else {
             return false;
         };
+        let adapter = runtime_adapter(&self.runtime_provider);
+        let history = match (
+            adapter.as_ref().and_then(|a| a.session_branching()),
+            self.history_session(state).await,
+        ) {
+            (Some(reader), Some(session)) => Some(ProviderHistory { reader, session }),
+            _ => None,
+        };
         launch.undelivered = match continuations::withdraw_undelivered_prompts(
             &self.write_pool,
             self.db_session_id,
+            history,
         )
         .await
         {
@@ -85,6 +95,18 @@ impl StreamReaderTask {
         self.send_stream_closed(state).await;
         state.live_resume = Some(launch);
         true
+    }
+
+    /// Where the dead runtime's provider keeps the session's history.
+    async fn history_session(&self, state: &StreamReaderState) -> Option<HistoryContext> {
+        let runtime_session_id = state.runtime_session_id.clone()?;
+        let sessions = self.sdk_sessions.lock().await;
+        let config = &sessions.get(&self.db_session_id)?.config;
+        Some(HistoryContext {
+            cwd: config.cwd.clone(),
+            profile: config.claude_profile.clone(),
+            runtime_session_id,
+        })
     }
 
     /// The turn just failed: plan its resume when the provider error it

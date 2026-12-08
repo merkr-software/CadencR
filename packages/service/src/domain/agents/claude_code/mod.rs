@@ -16,6 +16,7 @@ mod model_alias;
 mod post_plan_approval;
 mod profile_adapter;
 pub mod profiles;
+mod prompt_history;
 mod prompt_receipts;
 pub(crate) mod question_answers;
 pub(crate) mod relocation;
