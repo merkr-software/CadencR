@@ -37,7 +37,7 @@ impl CodexSession {
         let permission_mode = self.permission_mode.read().await.clone();
         let access_mode = self.access_mode.read().await.clone();
         let mut params = turn_start_params(
-            &self.thread_id,
+            self.thread_id(),
             input,
             TurnStartOptions {
                 cwd: &self.cwd,
@@ -105,7 +105,7 @@ impl CodexSession {
 
             let result = self
                 .client
-                .turn_steer(&self.thread_id, &turn_id, &input, client_message_id)
+                .turn_steer(self.thread_id(), &turn_id, &input, client_message_id)
                 .await;
             let Err(error) = result else {
                 return Ok(());
@@ -128,7 +128,7 @@ impl CodexSession {
         let mut active_turn_id = self.active_turn_id.write().await;
         if active_turn_id.as_deref() != Some(attempted_turn_id) {
             warn!(
-                thread_id = %self.thread_id,
+                thread_id = %self.thread_id(),
                 attempted_turn_id = %attempted_turn_id,
                 "Codex turn/steer stale failure ignored because active turn changed"
             );
@@ -137,7 +137,7 @@ impl CodexSession {
         match recovery {
             SteerFailureRecovery::StartNewTurn => {
                 warn!(
-                    thread_id = %self.thread_id,
+                    thread_id = %self.thread_id(),
                     turn_id = %attempted_turn_id,
                     "Codex turn/steer found no active turn; starting a new turn"
                 );
@@ -146,7 +146,7 @@ impl CodexSession {
             }
             SteerFailureRecovery::RetryWithTurn(found_turn_id) => {
                 warn!(
-                    thread_id = %self.thread_id,
+                    thread_id = %self.thread_id(),
                     attempted_turn_id = %attempted_turn_id,
                     found_turn_id = %found_turn_id,
                     "Codex turn/steer active turn mismatch; retrying with server turn"

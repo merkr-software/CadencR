@@ -3,6 +3,7 @@ mod async_questions;
 mod branching;
 mod command_decisions;
 mod commands;
+mod config_fingerprint;
 mod event_command_actions;
 mod event_command_execution;
 mod event_inputs;
@@ -57,6 +58,7 @@ mod responses;
 mod revision_cache;
 pub mod routes;
 pub(crate) mod runtime_error;
+mod runtime_start;
 mod server_request_method;
 mod session;
 mod session_permissions;
@@ -74,15 +76,13 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use async_trait::async_trait;
-use codex_app_server_sdk_rs::{CodexAppServerClient, CodexModel};
+use codex_app_server_sdk_rs::CodexModel;
 use serde_json::Value;
 
 use self::live_catalog::live_catalog;
-use self::mcp::mcp_server_names;
-use self::mcp_status::mcp_server_statuses;
 pub(crate) use self::model::{canonical_access_mode_wire, configured_access_mode};
 pub(crate) use self::raw_tool_names::function_tool_name;
-use self::session::CodexSession;
+use self::runtime_start::ThreadStart;
 use super::adapter::{
     static_config_paths, AgentRuntimeAdapter, AgentRuntimeSession, ResolvedRuntimeProfile,
     RuntimeAccessMode, RuntimeCompactionStrategy, RuntimeConfigOverrides, RuntimeEffectiveConfig,

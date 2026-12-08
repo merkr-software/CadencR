@@ -1,17 +1,80 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Duration;
 
 use codex_app_server_sdk_rs::{AppServerEvent, CodexAppServerClient, CodexMcpServerStatus};
 use serde_json::Value;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc, RwLock};
 
 use super::timeouts::with_probe_timeout;
-use crate::domain::agents::adapter::RuntimeMcpServerStatus;
+use crate::domain::agents::adapter::{
+    RuntimeError, RuntimeEvent, RuntimeEventKind, RuntimeEventMetadata, RuntimeMcpServerStatus,
+};
 use crate::domain::mcp::servers::cadencr_mcp_required_tools;
+use crate::shared::discard::IgnoreClosed;
 
 const MCP_STARTUP_TIMEOUT: Duration = Duration::from_secs(3);
+/// A server whose status is still being read.
+const PENDING: &str = "pending";
 
-pub(super) async fn mcp_server_statuses(
+/// `expected_names`, each pending until [`list_in_background`] reads it.
+pub(super) fn pending_statuses(expected_names: &[String]) -> Vec<RuntimeMcpServerStatus> {
+    uniform_statuses(expected_names, PENDING)
+}
+
+fn uniform_statuses(names: &[String], status: &str) -> Vec<RuntimeMcpServerStatus> {
+    names
+        .iter()
+        .map(|name| RuntimeMcpServerStatus {
+            name: name.clone(),
+            status: status.to_string(),
+        })
+        .collect()
+}
+
+/// Read the servers' statuses without holding the session's start:
+/// `mcpServerStatus/list` answers once every server started (seconds for
+/// npx-launched ones), then the startup statuses are awaited. The statuses
+/// replace the pending ones in `servers`, unless a refresh replaced them
+/// first, and `updates` announces them to the session's viewers.
+#[bon::builder]
+pub(super) fn list_in_background(
+    client: CodexAppServerClient,
+    mut startup_events: broadcast::Receiver<AppServerEvent>,
+    expected_names: Vec<String>,
+    servers: Arc<RwLock<Vec<RuntimeMcpServerStatus>>>,
+    updates: mpsc::WeakUnboundedSender<Result<RuntimeEvent, RuntimeError>>,
+) {
+    tokio::spawn(async move {
+        let listed = mcp_server_statuses(&client, &mut startup_events, &expected_names).await;
+        if !replace_pending(&servers, listed).await {
+            return;
+        }
+        if let Some(updates) = updates.upgrade() {
+            let changed = RuntimeEvent::new(
+                RuntimeEventMetadata::default(),
+                RuntimeEventKind::McpServersChanged,
+            );
+            updates.send(Ok(changed)).ignore_closed();
+        }
+    });
+}
+
+/// Put `listed` in `servers` while they are all still pending: a refresh
+/// after a turn may have read newer ones meanwhile.
+async fn replace_pending(
+    servers: &RwLock<Vec<RuntimeMcpServerStatus>>,
+    listed: Vec<RuntimeMcpServerStatus>,
+) -> bool {
+    let mut current = servers.write().await;
+    if !current.iter().all(|server| server.status == PENDING) {
+        return false;
+    }
+    *current = listed;
+    true
+}
+
+async fn mcp_server_statuses(
     client: &CodexAppServerClient,
     startup_events: &mut broadcast::Receiver<AppServerEvent>,
     expected_names: &[String],
@@ -32,13 +95,7 @@ pub(super) async fn mcp_server_statuses(
         Err(error) => {
             tracing::warn!(%error, "failed to read Codex MCP server statuses");
             (
-                expected_names
-                    .iter()
-                    .map(|name| RuntimeMcpServerStatus {
-                        name: name.clone(),
-                        status: "unknown".to_string(),
-                    })
-                    .collect(),
+                uniform_statuses(expected_names, "unknown"),
                 expected_names.to_vec(),
             )
         }
@@ -199,7 +256,8 @@ impl McpServerHealth {
 #[cfg(test)]
 mod tests {
     use super::{
-        merge_startup_statuses, parse_mcp_server_statuses, startup_pending_expected_names,
+        merge_startup_statuses, parse_mcp_server_statuses, pending_statuses, replace_pending,
+        startup_pending_expected_names,
     };
     use codex_app_server_sdk_rs::CodexMcpServerStatus;
     use std::collections::HashMap;
@@ -328,5 +386,21 @@ mod tests {
 
         assert!(startup_pending_expected_names(&partial, &expected).is_empty());
         assert_eq!(startup_pending_expected_names(&empty, &expected), expected);
+    }
+
+    #[tokio::test]
+    async fn listed_statuses_replace_only_pending_ones() {
+        let names = vec!["cadencr-browser".to_string()];
+        let servers = tokio::sync::RwLock::new(pending_statuses(&names));
+        let listed = parse_mcp_server_statuses(&[], &names);
+        assert!(replace_pending(&servers, listed.clone()).await);
+        assert_eq!(servers.read().await[0].status, "unavailable");
+
+        // A refresh after a turn read newer statuses: the late list is dropped.
+        let mut refreshed = listed;
+        refreshed[0].status = "connected".to_string();
+        let servers = tokio::sync::RwLock::new(refreshed);
+        assert!(!replace_pending(&servers, pending_statuses(&names)).await);
+        assert_eq!(servers.read().await[0].status, "connected");
     }
 }

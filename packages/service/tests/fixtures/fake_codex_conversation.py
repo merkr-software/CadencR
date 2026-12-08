@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Deterministic Codex app-server fixture. No model, tool execution or user files."""
+"""Deterministic Codex app-server fixture. No model, tool execution or user files.
+Appends each request's method to $CADENCR_FAKE_CODEX_METHODS when it is set."""
 import json
+import os
 import sys
 import threading
 import time
@@ -121,6 +123,9 @@ for line in sys.stdin:
         continue
     method = msg["method"]
     params = msg.get("params", {})
+    if os.environ.get("CADENCR_FAKE_CODEX_METHODS"):
+        with open(os.environ["CADENCR_FAKE_CODEX_METHODS"], "a") as methods:
+            methods.write(method + "\n")
     result = {}
     if method == "initialize":
         result = {"userAgent": "codex-cli/0.154.0"}
