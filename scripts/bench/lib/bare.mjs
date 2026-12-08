@@ -125,8 +125,15 @@ export async function bareWeighIn({ root, ademark, dir, token, claudeBinary }) {
 async function sampleClis({ root, clis, claudeBinary }) {
   const native = startNative(root);
   const isAgent = agentMatcher(claudeBinary);
-  const samplers = clis.map((cli) =>
-    startSampler({ native, rootPid: cli.pid, appPath: "/nonexistent", isAgent }),
+  // Each CLI is still running (it answered): its pid names it now, so read its start time here.
+  const { procs } = await native.call("procs");
+  const cliRoots = clis.map((cli) => procs.find((proc) => proc.pid === cli.pid));
+  if (cliRoots.includes(undefined)) {
+    native.close();
+    throw new Error("a CLI exited before sampling");
+  }
+  const samplers = cliRoots.map((cliRoot) =>
+    startSampler({ native, root: cliRoot, appPath: "/nonexistent", isAgent }),
   );
   try {
     const settle = await waitSettledAll(samplers);

@@ -95,7 +95,7 @@ async function relaunchSampled({ native, build, session, claudeBinary }) {
   await startSession({ native, build, session });
   const sampler = startSampler({
     native,
-    rootPid: session.pid,
+    root: session.root,
     appPath: build.appPath,
     isAgent: agentMatcher(claudeBinary),
   });

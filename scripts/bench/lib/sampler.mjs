@@ -46,7 +46,7 @@ export function agentMatcher(claudeBinary) {
  * Samples at `intervalMs` until `stop()`. Each tick: `{ t, app, agents,
  * appPeak, agentCount, cpuNs: { app, agents } }` in bytes and cumulative ns.
  */
-export function startSampler({ native, rootPid, appPath, isAgent, intervalMs = 250 }) {
+export function startSampler({ native, root, appPath, isAgent, intervalMs = 250 }) {
   const ticks = [];
   const seen = new Map();
   let tree = [];
@@ -58,7 +58,7 @@ export function startSampler({ native, rootPid, appPath, isAgent, intervalMs = 2
     if (Date.now() - lastProcs >= 1_000) {
       lastProcs = Date.now();
       const { procs } = await native.call("procs");
-      tree = treeOf(procs, rootPid, appPath);
+      tree = treeOf(procs, root, appPath);
       for (const proc of tree) seen.set(proc.pid, proc);
       classes = classify(tree, isAgent);
     }

@@ -9,11 +9,11 @@ import {
   killLeft,
   launchApp,
   quitApp,
+  rememberTree,
   resetUserData,
   runningBenchApps,
   seedFirstRun,
   sizeWindow,
-  treeOf,
   waitAppReady,
 } from "./app.mjs";
 import { api, clockOffset, installProbe, nowMs } from "./cdp.mjs";
@@ -26,11 +26,11 @@ const COMPOSER = '[data-prompt-editor-anchor] [contenteditable="true"]';
 export const PINNED_MODEL = "claude-opus-5-5";
 
 /** Fails (after ending the tree) unless the sidecar's --db-path lies in the fake HOME. */
-async function assertIsolated({ native, pid, appPath, home, seen }) {
+async function assertIsolated({ native, root, appPath, home, seen }) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     const { procs } = await native.call("procs");
-    for (const proc of treeOf(procs, pid, appPath)) seen.set(proc.pid, proc);
+    rememberTree(seen, procs, root, appPath);
     const service = [...seen.values()].find(
       (proc) => path.basename(proc.path) === "cadencr-service",
     );
@@ -40,14 +40,14 @@ async function assertIsolated({ native, pid, appPath, home, seen }) {
       }).stdout;
       const dbPath = /--db-path[= ](\S+)/.exec(args)?.[1] ?? "";
       if (dbPath.startsWith(`${home}/`)) return dbPath;
-      killLeft(seen);
+      await killLeft(native, seen);
       throw new Error(
         `the bench service did not get the fake HOME (db: ${dbPath || "unknown"}); stopped it`,
       );
     }
     await sleep(100);
   }
-  killLeft(seen);
+  await killLeft(native, seen);
   throw new Error("no bench service process within 30 s");
 }
 
@@ -75,12 +75,14 @@ export async function launchSession({ native, build, session }) {
   session.cdpPort = await freePort();
   session.seen = new Map();
   const launched = await launchApp({ native, build, env: session.env, cdpPort: session.cdpPort });
-  session.pid = launched.pid;
+  // The launch identity (pid and start time): every signal later checks it.
+  session.root = launched.root;
+  session.pid = launched.root.pid;
   session.t0 = launched.t0;
   session.page = null;
   const isolation = assertIsolated({
     native,
-    pid: launched.pid,
+    root: launched.root,
     appPath: build.appPath,
     home: session.home,
     seen: session.seen,
@@ -155,10 +157,10 @@ export async function quitSession({ native, build, session }) {
     busy = await waitNoActiveWork(page, 30_000);
   }
   const { procs } = await native.call("procs");
-  for (const proc of treeOf(procs, session.pid, build.appPath)) session.seen.set(proc.pid, proc);
+  rememberTree(session.seen, procs, session.root, build.appPath);
   const quit = await quitApp({
     native,
-    pid: session.pid,
+    root: session.root,
     seen: session.seen,
     // The page may already be gone with the quitting app: then there is no dialog to answer.
     onSlow: page
@@ -179,7 +181,7 @@ export async function endSession({ native, build, session }) {
   try {
     quit = await quitSession({ native, build, session });
   } finally {
-    const killed = quit.clean ? [] : killLeft(session.seen);
+    const killed = quit.clean ? [] : await killLeft(native, session.seen);
     if (killed.length) log(`quit left ${killed.join(", ")}: killed`);
     session.quit = { ...quit, killed };
   }

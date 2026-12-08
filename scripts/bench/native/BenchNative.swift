@@ -123,18 +123,27 @@ func runProbe(id: Any, pid: Int32, text: String, intervalMs: Double, jitter: Dou
 
 // MARK: processes
 
+/// Kernel start time of `pid` in ms (with its pid, the process identity), or nil once it is gone.
+func bsdInfo(_ pid: Int32) -> proc_bsdinfo? {
+    var info = proc_bsdinfo()
+    let size = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size))
+    return size == Int32(MemoryLayout<proc_bsdinfo>.size) ? info : nil
+}
+
+func startedMs(_ info: proc_bsdinfo) -> Double {
+    Double(info.pbi_start_tvsec) * 1000 + Double(info.pbi_start_tvusec) / 1000
+}
+
 func allProcesses() -> [[String: Any]] {
     let count = proc_listallpids(nil, 0)
     var pids = [Int32](repeating: 0, count: Int(count) + 64)
     let filled = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.size))
     var result: [[String: Any]] = []
     for pid in pids.prefix(Int(filled)) where pid > 0 {
-        var info = proc_bsdinfo()
-        let size = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size))
-        guard size == Int32(MemoryLayout<proc_bsdinfo>.size) else { continue }
+        guard let info = bsdInfo(pid) else { continue }
         var path = [CChar](repeating: 0, count: 4096)
         let length = proc_pidpath(pid, &path, UInt32(path.count))
-        let started = Double(info.pbi_start_tvsec) * 1000 + Double(info.pbi_start_tvusec) / 1000
+        let started = startedMs(info)
         result.append([
             "pid": pid, "ppid": Int32(info.pbi_ppid), "started": started,
             "path": length > 0 ? String(cString: path) : "",
@@ -178,7 +187,9 @@ func launch(id: Any, app: String, args: [String], env: [String: String]) {
     NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: app), configuration: config) { running, error in
         DispatchQueue.main.async {
             if let running {
-                emit(["id": id, "pid": running.processIdentifier, "t0": t0, "t_open": nowMs()])
+                let pid = running.processIdentifier
+                emit(["id": id, "pid": pid, "started": bsdInfo(pid).map(startedMs) ?? NSNull(), "t0": t0,
+                      "t_open": nowMs()])
             } else {
                 emit(["id": id, "error": error?.localizedDescription ?? "launch failed", "t0": t0])
             }
@@ -268,7 +279,12 @@ func handle(_ command: [String: Any]) {
         }
         emit(["id": id, "frame": windowFrame(pid: pid) ?? NSNull()])
     case "terminate":
-        // The Quit event of that one instance (Cmd+Q), never every app with the same bundle id.
+        // The Quit event of that one instance (Cmd+Q), never every app with the same bundle id,
+        // and only while `pid` still names the process started at `started`: a reused pid is left alone.
+        guard let started = (command["started"] as? NSNumber)?.doubleValue,
+              let info = bsdInfo(pid), abs(startedMs(info) - started) < 0.5 else {
+            emit(["id": id, "ok": false, "reason": "not the launched process"]); return
+        }
         let ok = NSRunningApplication(processIdentifier: pid)?.terminate() ?? false
         emit(["id": id, "ok": ok])
     case "activate":

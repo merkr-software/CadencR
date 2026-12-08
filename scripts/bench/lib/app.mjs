@@ -1,6 +1,5 @@
 // Lifecycle of the measured app: launch (isolated HOME, own CDP port), first
 // run seeding, window size, quit, and cleanup of exactly its own processes.
-import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,8 +28,18 @@ export function resetUserData() {
   );
 }
 
-/** Processes started from the bench app bundle or below its main pid (pid + start time). */
-export function treeOf(procs, rootPid, appPath) {
+/**
+ * A process's identity: pid plus kernel start time (ms, as the native helper
+ * reads it). A pid alone can name another process once the first one exits.
+ */
+export const identityOf = (proc) => `${proc.pid}@${proc.started}`;
+
+/**
+ * Processes started from the bench app bundle or below its main process.
+ * `root` is the main process's identity from the launch: a process that
+ * merely reuses its pid is not the root.
+ */
+export function treeOf(procs, root, appPath) {
   const children = new Map();
   for (const proc of procs) {
     if (!children.has(proc.ppid)) children.set(proc.ppid, []);
@@ -43,9 +52,24 @@ export function treeOf(procs, rootPid, appPath) {
     for (const child of children.get(proc.pid) ?? []) visit(child);
   };
   for (const proc of procs) {
-    if (proc.pid === rootPid || proc.path.startsWith(`${appPath}/`)) visit(proc);
+    if (identityOf(proc) === identityOf(root) || proc.path.startsWith(`${appPath}/`)) visit(proc);
   }
   return [...found.values()];
+}
+
+/** Adds the current tree to `seen` (keyed by identity): an identity seen once stays as first seen. */
+export function rememberTree(seen, procs, root, appPath) {
+  for (const proc of treeOf(procs, root, appPath)) {
+    const key = identityOf(proc);
+    if (!seen.has(key)) seen.set(key, proc);
+  }
+}
+
+/** The processes of `seen` still running under the same identity. */
+async function stillRunning(native, seen) {
+  const { procs } = await native.call("procs");
+  const live = new Set(procs.map(identityOf));
+  return [...seen.values()].filter((proc) => live.has(identityOf(proc)));
 }
 
 /**
@@ -58,7 +82,9 @@ export async function launchApp({ native, build, env, cdpPort }) {
     args: [`--remote-debugging-port=${cdpPort}`],
     env,
   });
-  return { pid: launched.pid, t0: launched.t0 };
+  if (typeof launched.started !== "number")
+    throw new Error(`the launched app (pid ${launched.pid}) has no start time: it already exited`);
+  return { root: { pid: launched.pid, started: launched.started }, t0: launched.t0 };
 }
 
 /** Connects to the main window, installs the DOM probe, measures the page clock offset. */
@@ -127,25 +153,20 @@ export async function sizeWindow(native, pid, page) {
   return { ...frame, target: WINDOW, error: ok ? null : "the window did not take the bench size" };
 }
 
-function alive(pid, started) {
-  const result = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8" });
-  if (result.status !== 0) return false;
-  return started === undefined || Math.abs(Date.parse(result.stdout.trim()) - started) < 2_000;
-}
-
 /**
- * Quits that one instance like a user (its Quit event, by pid: another bench
- * app with the same bundle id is never touched), then waits for its tree to
- * end. `onSlow` runs once if it is still up after 3 s (a quit dialog).
+ * Quits that one instance like a user (its Quit event, sent only while `root`
+ * still names the launched process: another bench app with the same bundle id,
+ * or a process that reuses its pid, is never touched), then waits for the
+ * processes of `seen` to end. `onSlow` runs once if it is still up after 3 s (a quit dialog).
  */
-export async function quitApp({ native, pid, seen, onSlow = null, timeoutMs = 45_000 }) {
-  const sent = await native.call("terminate", { pid });
+export async function quitApp({ native, root, seen, onSlow = null, timeoutMs = 45_000 }) {
+  const sent = await native.call("terminate", { pid: root.pid, started: root.started });
   const deadline = Date.now() + timeoutMs;
   const slowAt = Date.now() + 3_000;
   let slow = null;
   let left = [...seen.values()];
   while (Date.now() < deadline) {
-    left = left.filter((proc) => alive(proc.pid, proc.started));
+    left = await stillRunning(native, new Map(left.map((proc) => [identityOf(proc), proc])));
     if (left.length === 0) return { clean: true, left: [], sent: sent.ok, slow };
     if (onSlow && slow === null && Date.now() > slowAt) slow = await onSlow();
     await sleep(250);
@@ -164,11 +185,13 @@ export function runningBenchApps(procs) {
   return procs.filter((proc) => proc.path.endsWith(suffix));
 }
 
-/** Ends what a quit left of the bench app's own processes (checked by pid and start time). */
-export function killLeft(seen) {
+/**
+ * Ends what a quit left of the bench app's own processes: only those still
+ * running under the identity `seen` recorded (pid and start time).
+ */
+export async function killLeft(native, seen) {
   const killed = [];
-  for (const proc of seen.values()) {
-    if (!alive(proc.pid, proc.started)) continue;
+  for (const proc of await stillRunning(native, seen)) {
     try {
       process.kill(proc.pid, "SIGKILL");
       killed.push(`${proc.pid} ${path.basename(proc.path)}`);
