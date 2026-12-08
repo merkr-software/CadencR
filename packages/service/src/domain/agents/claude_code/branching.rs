@@ -14,7 +14,9 @@ use async_trait::async_trait;
 use serde_json::Value;
 
 use super::{config_dir, jsonl_surgery};
-use crate::domain::agents::adapter::{BranchContext, BranchError, BranchResult, SessionBranching};
+use crate::domain::agents::adapter::{
+    BranchContext, BranchError, BranchResult, HistoryContext, SessionBranching,
+};
 
 /// Zero-sized capability handle returned from
 /// `ClaudeCodeAdapter::session_branching`.
@@ -69,6 +71,25 @@ impl SessionBranching for ClaudeSessionBranching {
 
     async fn check_profile(&self, profile: Option<&str>) -> Result<(), BranchError> {
         session_config_dir(profile).map(|_| ())
+    }
+
+    async fn recorded_user_prompts(
+        &self,
+        ctx: &HistoryContext,
+        since: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Vec<String>, BranchError> {
+        let config_dir = session_config_dir(ctx.profile.as_deref())?;
+        let path = config_dir::transcripts_dir(&config_dir, &ctx.cwd)
+            .join(format!("{}.jsonl", ctx.runtime_session_id));
+        // A missing file is no proof the CLI took nothing in: the transcript
+        // may live under another path. Only a transcript read is an answer.
+        let raw = tokio::fs::read_to_string(&path).await.map_err(|error| {
+            BranchError::Unsupported(format!(
+                "transcript not readable ({}): {error}",
+                path.display()
+            ))
+        })?;
+        Ok(super::prompt_history::user_prompts_since(&raw, since))
     }
 }
 

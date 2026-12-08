@@ -824,3 +824,4 @@ async fn queued_user_prompt_post_submission_failure_broadcasts_visible_error() {
 }
 
 mod checkpoint_window;
+mod live_resume;

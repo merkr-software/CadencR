@@ -2,22 +2,34 @@ mod control_dispatch;
 mod control_dispatch_config;
 mod control_dispatch_payload;
 
+use crate::domain::ws_session::runtime::prompt::resume_admission::ResumeAdmission;
 use crate::{app_state::AppState, error::AppError};
 use control_dispatch_payload::replay_payload;
 use prompt_outcome::PromptDispatchOutcome;
 
 #[derive(Clone, Copy)]
 enum PromptOrigin {
-    Control { replay: bool },
+    Control {
+        replay: bool,
+    },
     UserQueue,
+    /// An automatic "continue" (persisted by its caller), admitted only as
+    /// the start of its own turn while the conversation still waits for it.
+    LiveResume(ResumeAdmission),
 }
 
 impl PromptOrigin {
     fn is_replay(self) -> bool {
-        matches!(self, Self::Control { replay: true })
+        matches!(self, Self::Control { replay: true } | Self::LiveResume(_))
     }
     fn is_user(self) -> bool {
         matches!(self, Self::UserQueue)
+    }
+    fn resume_admission(self) -> Option<ResumeAdmission> {
+        match self {
+            Self::LiveResume(admission) => Some(admission),
+            Self::Control { .. } | Self::UserQueue => None,
+        }
     }
 }
 
@@ -55,6 +67,28 @@ pub(crate) async fn dispatch_control_prompt_with_message_uuid(
         session_id,
         payload,
         PromptOrigin::Control { replay },
+    )
+    .await
+}
+
+/// Send an automatic "continue" its caller persisted under `message_uuid`.
+/// Fails with [`superseded`](crate::domain::ws_session::runtime::prompt::resume_admission::superseded)
+/// when the conversation moved on since `admission` was taken.
+pub(crate) async fn dispatch_live_resume_prompt(
+    app_state: &AppState,
+    feature_id: i64,
+    session_id: i64,
+    text: &str,
+    message_uuid: uuid::Uuid,
+    admission: ResumeAdmission,
+) -> Result<PromptDispatchOutcome, AppError> {
+    let payload = replay_payload(session_id, text, None, true, Some(message_uuid));
+    control_dispatch::dispatch(
+        app_state,
+        feature_id,
+        session_id,
+        payload,
+        PromptOrigin::LiveResume(admission),
     )
     .await
 }

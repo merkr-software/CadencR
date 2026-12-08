@@ -19,6 +19,7 @@ use crate::domain::ws_session::runtime::prompt::prompt_pending::{
 };
 use crate::domain::ws_session::runtime::prompt::prompt_runtime_config::apply_respawn_if_needed;
 use crate::domain::ws_session::runtime::prompt::prompt_selection_sync;
+use crate::domain::ws_session::runtime::prompt::resume_admission;
 use crate::domain::ws_session::runtime::prompt::user_selection::PromptedSelection;
 use crate::domain::ws_session::runtime::prompt::McpSettings;
 use crate::domain::ws_session::runtime::state::{QueryState, SdkSessions};
@@ -111,8 +112,11 @@ async fn dispatch_to_active_owner(
                 user_selection: origin.is_user().then(|| PromptedSelection::active(handle)),
                 delivery_wait: match origin {
                     PromptOrigin::UserQueue => DeliveryWait::Submission,
-                    PromptOrigin::Control { .. } => DeliveryWait::Settlement,
+                    PromptOrigin::Control { .. } | PromptOrigin::LiveResume(_) => {
+                        DeliveryWait::Settlement
+                    }
                 },
+                resume_admission: origin.resume_admission(),
                 ui_asks: app_state.ui_asks.clone(),
                 // Sent after the turn that asked, or by another agent.
                 cancels_ui_asks: false,
@@ -133,7 +137,13 @@ async fn dispatch_to_active_owner(
     };
     handle_followup_prompt(context, payload)
         .await
-        .map_err(|error| AppError::internal(error))?;
+        .map_err(|error| {
+            if error == resume_admission::superseded_reason() {
+                resume_admission::superseded()
+            } else {
+                AppError::internal(error)
+            }
+        })?;
     Ok(true)
 }
 
@@ -200,6 +210,17 @@ async fn dispatch_control_pending(
                 "session runtime changed before follow-up delivery".into(),
             ))
         };
+    }
+    // Under the spawn claim no other prompt can start this session's turn:
+    // a resume the conversation outran stops here.
+    if let Some(admission) = origin.resume_admission() {
+        let own = payload.message_uuid.as_deref();
+        if !admission
+            .still_owed(&app_state.write_pool, session_id, own)
+            .await?
+        {
+            return Err(resume_admission::superseded());
+        }
     }
     let Some(context) = pending_context_from_handle(
         app_state,

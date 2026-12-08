@@ -110,7 +110,7 @@ impl StreamReaderTask {
                 self.settle_prompt_result(state, event.result_error().is_some())
                     .await;
             }
-            self.record_running().await;
+            self.record_turn_ended_with_background_work().await;
             return None;
         }
         if let Some(generation) = interrupted_generation {
