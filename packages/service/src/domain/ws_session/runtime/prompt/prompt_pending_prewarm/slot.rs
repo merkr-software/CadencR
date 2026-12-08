@@ -28,7 +28,7 @@ use crate::domain::agents::providers::ProviderAdapterHandle;
 use crate::domain::workflow::worktree::{self, discard_provisional, ProvisionalWorktree};
 
 /// How long a warm runtime waits for its first prompt.
-const WARM_TTL: Duration = Duration::from_secs(10 * 60);
+const WARM_TTL: Duration = Duration::from_secs(3 * 60);
 /// How long a prompt waits for a worktree or runtime still being made before
 /// making its own: a stuck start must not hold it longer.
 const START_WAIT: Duration = Duration::from_secs(10);
