@@ -298,4 +298,72 @@ describe("GenerativeUiFence", () => {
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
   });
+
+  it("renders inline without visual chrome controls, strips root Card frame, and keeps nested Card frames", () => {
+    const rootCardSpec = JSON.stringify({
+      root: "rootCard",
+      elements: {
+        rootCard: { type: "Card", props: { title: "Root" }, children: ["innerCard"] },
+        innerCard: { type: "Card", props: { title: "Nested" }, children: [] },
+      },
+    });
+    const { container, unmount } = renderFence(rootCardSpec, makeActions());
+    expect(screen.queryByRole("button", { name: "View source" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy source" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Full screen" })).not.toBeInTheDocument();
+    expect(container.querySelector("[data-visual]")).toBeNull();
+    expect(container.querySelector("[data-cadencr-ui]")?.className).toContain("my-4.5");
+
+    const rootSection = screen.getByRole("heading", { name: "Root" }).closest("section");
+    const nestedSection = screen.getByRole("heading", { name: "Nested" }).closest("section");
+    expect(rootSection).not.toHaveClass("border", "border-border", "p-3", "rounded-md");
+    expect(nestedSection).toHaveClass("border", "border-border", "p-3", "rounded-md");
+    unmount();
+
+    const stackSpec = JSON.stringify({
+      root: "stack",
+      elements: {
+        stack: { type: "Stack", props: {}, children: ["grid"] },
+        grid: { type: "Grid", props: { columns: 2 }, children: ["stackCard"] },
+        stackCard: { type: "Card", props: { title: "In Grid" }, children: [] },
+      },
+    });
+    const { container: bareContainer } = render(
+      <ConversationUiActionsContext.Provider value={makeActions()}>
+        <GenerativeUiFence code={stackSpec} variant="bare" />
+      </ConversationUiActionsContext.Provider>,
+    );
+    expect(bareContainer.querySelector("[data-cadencr-ui]")).not.toHaveClass("my-4.5");
+    const gridCard = screen.getByRole("heading", { name: "In Grid" }).closest("section");
+    expect(gridCard).toHaveClass("border", "border-border", "p-3", "rounded-md");
+  });
+
+  it("renders streaming empty state without visual chrome controls", () => {
+    const { container } = renderFence("{", makeActions(), true);
+    expect(screen.getByText("Writing interactive UI…")).toBeInTheDocument();
+    expect(container.querySelector("[data-visual]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "View source" })).not.toBeInTheDocument();
+  });
+
+  it("defaults UiButton to sm (h-8), keeps size='md' at sm (h-8), and maps size='sm' to xs (h-6)", () => {
+    const spec = JSON.stringify({
+      root: "s",
+      elements: {
+        s: { type: "Stack", props: {}, children: ["defaultBtn", "mdBtn", "compactBtn"] },
+        defaultBtn: { type: "Button", props: { label: "Confirm" }, children: [] },
+        mdBtn: { type: "Button", props: { label: "Medium", size: "md" }, children: [] },
+        compactBtn: { type: "Button", props: { label: "Tiny", size: "sm" }, children: [] },
+      },
+    });
+    renderFence(spec, makeActions());
+    const defaultBtn = screen.getByRole("button", { name: "Confirm" });
+    const mdBtn = screen.getByRole("button", { name: "Medium" });
+    const compactBtn = screen.getByRole("button", { name: "Tiny" });
+    expect(defaultBtn).toHaveAttribute("data-size", "sm");
+    expect(defaultBtn.className).toContain("h-8");
+    expect(mdBtn).toHaveAttribute("data-size", "sm");
+    expect(mdBtn.className).toContain("h-8");
+    expect(compactBtn).toHaveAttribute("data-size", "xs");
+    expect(compactBtn.className).toContain("h-6");
+  });
 });

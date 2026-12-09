@@ -71,7 +71,7 @@ export function UiButton({ props, emit }: UiComponentArgs<"Button">): ReactEleme
     <Button
       type="button"
       variant={BUTTON_VARIANT[props.variant ?? "primary"]}
-      size={props.size === "md" ? "sm" : "xs"}
+      size={props.size === "sm" ? "xs" : "sm"}
       disabled={!interactive || props.disabled === true}
       onClick={() => emit("press")}
       className="w-fit"

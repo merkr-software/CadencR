@@ -54,7 +54,8 @@ const EXAMPLE = `\`\`\`cadencr-ui
   "root": "main",
   "state": { "engine": "sqlite", "notes": "" },
   "elements": {
-    "main": { "type": "Card", "props": { "title": "Pick the storage engine" }, "children": ["options", "notes", "send"] },
+    "main": { "type": "Stack", "props": { "gap": "md" }, "children": ["title", "options", "notes", "send"] },
+    "title": { "type": "Heading", "props": { "text": "Pick the storage engine", "level": 2 }, "children": [] },
     "options": { "type": "Grid", "props": { "columns": 2 }, "children": ["sqlite", "postgres"] },
     "sqlite": { "type": "OptionCard", "props": { "value": "sqlite", "title": "SQLite", "pros": ["Zero ops"], "cons": ["Single writer"], "recommended": true, "selected": { "$bindState": "/engine" } }, "children": [] },
     "postgres": { "type": "OptionCard", "props": { "value": "postgres", "title": "Postgres", "pros": ["Concurrent writes"], "cons": ["Needs a server"], "selected": { "$bindState": "/engine" } }, "children": [] },
@@ -119,6 +120,7 @@ export function cadencrUiPromptTemplate(context: PromptContext): string {
     "",
     "## Rules",
     "",
+    "- Use `Stack` as the root layout (widgets sit borderless directly on the conversation); use `Card` only to group nested sections inside a layout.",
     "- End a form with a Button whose `press` runs `submit`. Bind every answer into `state` with `$bindState`, under self-describing keys: `state` is all you get back.",
     "- Keep static data (rows, labels, descriptions) in props, not in `state`, so the answer stays small.",
     "- After a submit the widget stays in the conversation, locked on the values sent; you cannot reopen it. To ask again, render a new widget that differs (a new title or state key): a widget identical to an answered one shows that answer.",

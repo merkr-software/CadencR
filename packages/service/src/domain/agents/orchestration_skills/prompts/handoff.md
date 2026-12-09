@@ -7,7 +7,8 @@ Follow these steps exactly:
 
 1. Interpret `$ARGUMENTS` as the requested handoff target or intent, such as a
    provider/model or a description of the successor. If it is empty, ask the
-   user what they want to hand the work off to.
+   user what they want to hand the work off to — prefer a compact ```cadencr-ui
+   form when choosing among targets, worktree modes, or handoff goals.
 2. Write a concise, self-contained **handoff brief** that lets a fresh session
    proceed without this conversation's back-scroll. Include:
    - The goal and important constraints.
@@ -45,7 +46,10 @@ Follow these steps exactly:
 6. Report the target session id and feature/title to the user, noting whether it
    was newly spawned or already existed. If you did not await a reply, stop
    there. If you awaited a pushed `<cadencr-reply>`, ask what the user wants to
-   do next with the successor's result.
+   do next with the successor's result through a ```cadencr-ui block
+   (`OptionCard`s or action `Button`s running `submit` such as continue here,
+   follow up with the successor, or wrap up, plus an optional `Textarea`). Then
+   wait for the user's answer.
 
 If any tool call fails, report which call failed and stop — do not silently
 continue.

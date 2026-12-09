@@ -15,8 +15,7 @@ interface UiErrorBoundaryState {
 
 /**
  * Keeps a widget that throws while rendering from taking the transcript down
- * with it: the failure shows in its place (the fence's source stays one
- * click away in its chrome) and clears when the spec changes.
+ * with it: the failure shows in its place and clears when the spec changes.
  */
 export class UiErrorBoundary extends Component<UiErrorBoundaryProps, UiErrorBoundaryState> {
   state: UiErrorBoundaryState = { error: null, resetKey: this.props.resetKey };

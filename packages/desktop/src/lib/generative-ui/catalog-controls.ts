@@ -38,7 +38,7 @@ export const controlComponents = {
       size: optional(z.enum(["sm", "md"])),
       disabled: optional(z.boolean()),
     }),
-    description: 'Clickable button. Event: "press".',
+    description: 'Clickable button (default size md). Event: "press".',
   },
   Input: {
     props: z.object({

@@ -9,7 +9,10 @@ import {
 } from "@/components/generative-ui/UiActionPanels";
 import { UiErrorBoundary } from "@/components/generative-ui/UiErrorBoundary";
 import { UnknownUiElement, uiRegistry } from "@/components/generative-ui/registry";
-import { UiInteractionContext } from "@/components/generative-ui/ui-interaction";
+import {
+  UiInteractionContext,
+  UiNestedCardContext,
+} from "@/components/generative-ui/ui-interaction";
 import { useUiActionHandlers } from "@/components/generative-ui/useUiActionHandlers";
 import { VisualError } from "@/components/visuals/VisualStatus";
 import { MAX_RENDERED_ELEMENTS, renderedElementCount } from "@/lib/generative-ui/spec-budget";
@@ -22,6 +25,7 @@ import {
 } from "@/lib/generative-ui/ui-state-store";
 import { isRecord } from "@/lib/generative-ui/json-safety";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { cn } from "@/lib/utils";
 
 const EMPTY_STATE: StateModel = {};
 
@@ -32,6 +36,7 @@ interface GenerativeUiWidgetProps {
   issues: readonly string[];
   streaming: boolean;
   actions: ConversationUiActions | null;
+  className?: string;
 }
 
 /**
@@ -97,10 +102,9 @@ function RenderBudget({ spec, children }: { spec: Spec; children: ReactNode }): 
 /**
  * A parsed `cadencr-ui` spec drawn with CadencR's own components. A settled
  * widget keeps its state in `useGenerativeUiStore` (so scrolling it away and
- * back, or opening it full screen, shows the same answers). Its submit
- * button sends that state to the agent; from then on the widget is locked
- * on the values it sent, which the transcript keeps. A streaming widget is
- * a read-only preview.
+ * back shows the same answers). Its submit button sends that state to the
+ * agent; from then on the widget is locked on the values it sent, which the
+ * transcript keeps. A streaming widget is a read-only preview.
  */
 export const GenerativeUiWidget = memo(function GenerativeUiWidget({
   spec,
@@ -108,6 +112,7 @@ export const GenerativeUiWidget = memo(function GenerativeUiWidget({
   issues,
   streaming,
   actions,
+  className,
 }: GenerativeUiWidgetProps): ReactElement {
   const hash = useMemo(() => (streaming ? null : widgetHash(code)), [code, streaming]);
   const scope = actions?.scope ?? null;
@@ -127,18 +132,23 @@ export const GenerativeUiWidget = memo(function GenerativeUiWidget({
     actions,
     store,
   });
+  const isRootCard = spec.elements[spec.root]?.type === "Card";
+  const rendered = (
+    <Renderer spec={spec} registry={uiRegistry} loading={streaming} fallback={UnknownUiElement} />
+  );
   return (
-    <div className="@container flex min-w-0 flex-col" data-cadencr-ui={ui.mode}>
+    <div className={cn("@container flex min-w-0 flex-col", className)} data-cadencr-ui={ui.mode}>
       <UiInteractionContext.Provider value={ui.mode}>
         <UiErrorBoundary resetKey={code}>
           <JSONUIProvider registry={uiRegistry} store={store} handlers={ui.handlers}>
             <RenderBudget spec={spec}>
-              <Renderer
-                spec={spec}
-                registry={uiRegistry}
-                loading={streaming}
-                fallback={UnknownUiElement}
-              />
+              {isRootCard ? (
+                <UiNestedCardContext.Provider value={false}>
+                  {rendered}
+                </UiNestedCardContext.Provider>
+              ) : (
+                rendered
+              )}
             </RenderBudget>
           </JSONUIProvider>
         </UiErrorBoundary>

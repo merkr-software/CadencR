@@ -20,6 +20,13 @@ export type UiInteractionMode = "live" | "streaming" | "locked";
 
 export const UiInteractionContext = createContext<UiInteractionMode>("live");
 
+/**
+ * Whether a `Card` sits inside another element (`true` by default). Only a
+ * root `Card` receives `false` from `GenerativeUiWidget`, dropping its outer
+ * frame while resetting its own children back to `true`.
+ */
+export const UiNestedCardContext = createContext(true);
+
 export function useUiInteractionMode(): UiInteractionMode {
   return useContext(UiInteractionContext);
 }

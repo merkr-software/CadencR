@@ -43,7 +43,10 @@ asking the user. If the task is empty, ask the user what to build.
 5. Once every branch is merged, in `checkout`: write the report the task asks
    for, run the full test suite once, fix any failure, and commit on the base
    branch, in as few commands as you can. Then answer in a few lines (merged
-   branches, test result) without repeating the workers' replies.
+   branches, test result) without repeating the workers' replies. When useful
+   for metrics, dependencies, or many merged items, include a ```vega-lite
+   chart, ```mermaid diagram, or read-only ```cadencr-ui summary (`Table` /
+   `Metric`, with no `submit` action).
 
 **Task:**
 
