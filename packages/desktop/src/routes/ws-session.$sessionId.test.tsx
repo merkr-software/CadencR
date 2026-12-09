@@ -470,7 +470,7 @@ describe("WsSessionPage route", () => {
 
     render(<WsSessionPage />);
     await act(async () => {
-      (lastAgentSessionProps().onWorktreeModeChange as (m: string) => void)("from_branch_worktree");
+      (lastAgentSessionProps().onWorktreeModeChange as (m: string) => void)("branch_worktree");
     });
     const onSend = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
     await act(async () => {
@@ -511,6 +511,18 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
       attachments: undefined,
       branchSetup: { kind: "worktree" },
+      claudeProfile: "default",
+    });
+  });
+
+  it("sends a new worktree's base with the prompt, saving no settings first", async () => {
+    await setModeBranchAndSend({ mode: "from_branch_worktree", branch: "develop" });
+    // The service records the choice before provisioning: no round trip
+    // delays the first prompt.
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
+      attachments: undefined,
+      branchSetup: { kind: "new_worktree", baseBranch: "develop" },
       claudeProfile: "default",
     });
   });
@@ -566,7 +578,7 @@ describe("WsSessionPage route", () => {
     // No saved project preference: a first prompt isolates in its own worktree.
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
       attachments: undefined,
-      branchSetup: { kind: "worktree" },
+      branchSetup: { kind: "new_worktree", baseBranch: null },
       claudeProfile: "bedrock",
     });
   });

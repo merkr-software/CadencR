@@ -146,6 +146,23 @@ describe("ws-envelope", () => {
       });
     });
 
+    it("createPromptSend carries a new worktree choice for the service to record", () => {
+      const env = createPromptSend("s1", "hello", {
+        branchSetup: { kind: "new_worktree", baseBranch: "develop" },
+      });
+      expect(env.payload).toEqual({
+        session_id: "s1",
+        text: "hello",
+        message_uuid: expect.any(String),
+        use_worktree: true,
+        new_worktree: { base_branch: "develop" },
+      });
+      const fromHead = createPromptSend("s1", "hello", {
+        branchSetup: { kind: "new_worktree", baseBranch: null },
+      });
+      expect(fromHead.payload).toMatchObject({ new_worktree: { base_branch: null } });
+    });
+
     it("createPromptSend maps a project_branch branchSetup to new_project_branch", () => {
       const withBase = createPromptSend("s1", "hello", {
         branchSetup: { kind: "project_branch", base: "develop" },

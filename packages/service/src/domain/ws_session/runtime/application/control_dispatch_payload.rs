@@ -22,6 +22,7 @@ pub(in crate::domain::ws_session) fn replay_payload(
         attachments: Vec::new(),
         use_worktree,
         new_project_branch: None,
+        new_worktree: None,
         message_uuid,
         track_prompt_receipt,
         source: None,

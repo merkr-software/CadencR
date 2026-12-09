@@ -463,6 +463,7 @@ fn prompt_payload(session_id: &str, text: &str) -> PromptSendPayload {
         attachments: Vec::new(),
         use_worktree: Some(false),
         new_project_branch: None,
+        new_worktree: None,
         message_uuid: None,
         track_prompt_receipt: false,
         source: None,

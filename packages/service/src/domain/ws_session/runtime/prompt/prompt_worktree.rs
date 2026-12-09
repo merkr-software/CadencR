@@ -102,6 +102,28 @@ pub(in crate::domain::ws_session) async fn prepare_branch_provisioning(
     Ok(FirstPromptNaming::Done)
 }
 
+/// Record the new worktree a first prompt chose (`new_worktree`), as the
+/// settings endpoint would: the base branch when one is picked (an earlier one
+/// stays otherwise), then the mode. Called before anything else can fail: a
+/// first prompt retried after a failure no longer carries its branch setup,
+/// and only a recorded choice gets its worktree provisioned then
+/// (`provisioning_unfinished`). It also replaces a mode stored when the
+/// conversation was created.
+pub(in crate::domain::ws_session) async fn record_new_worktree_choice(
+    write_pool: &sqlx::SqlitePool,
+    feature_id: i64,
+    payload: &PromptSendPayload,
+) -> Result<(), String> {
+    let Some(choice) = &payload.new_worktree else {
+        return Ok(());
+    };
+    let base = choice.base_branch.as_deref();
+    if let Some(base) = base.filter(|base| !base.trim().is_empty()) {
+        worktree::set_setting(write_pool, feature_id, "worktree_base_branch", base).await?;
+    }
+    worktree::set_setting(write_pool, feature_id, "worktree_mode", "new").await
+}
+
 /// "From branch" project-path flow: fork a new branch named after the
 /// (now auto-named) feature in the project folder. No worktree is involved, so
 /// the agent's cwd stays the project dir and nothing else changes — the git
@@ -376,5 +398,66 @@ mod tests {
 
         assert!(provisioned.is_err(), "{provisioned:?}");
         assert_ne!(options.cwd, project.path());
+    }
+
+    /// A conversation created with "on branch" and then sent with a new
+    /// worktree picked in the composer gets that worktree: the prompt records
+    /// the choice before provisioning reads it, never the stale `skip`.
+    #[tokio::test]
+    async fn a_new_worktree_sent_with_the_prompt_replaces_the_stored_mode() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        run_migrations(&MigrationContext::pool_only(&pool))
+            .await
+            .unwrap();
+        let state = AppState::with_pool(pool.clone());
+        // Not a git repository: creating the worktree fails, the project
+        // folder would have been used as is under `skip`.
+        let project = tempfile::tempdir().unwrap();
+        sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'QA', ?)")
+            .bind(project.path().to_str().unwrap())
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO features (id, project_id, title) VALUES (1, 1, 'Fresh')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        worktree::set_setting(&pool, 1, "worktree_mode", "skip")
+            .await
+            .unwrap();
+        let payload: PromptSendPayload = serde_json::from_value(serde_json::json!({
+            "session_id": "1",
+            "text": "pwd",
+            "use_worktree": true,
+            "new_worktree": { "base_branch": "develop" },
+        }))
+        .unwrap();
+        let mut config = make_active_handle(1, None).config;
+        let mut options = RuntimeSpawnConfig::default();
+        let (sender, _receiver) = tokio::sync::mpsc::unbounded_channel();
+
+        record_new_worktree_choice(&pool, 1, &payload)
+            .await
+            .unwrap();
+        let provisioned = prepare_branch_provisioning(
+            &state,
+            &pool,
+            &sender,
+            &payload,
+            1,
+            &mut config,
+            &mut options,
+        )
+        .await;
+
+        assert!(provisioned.is_err(), "{provisioned:?}");
+        assert_ne!(options.cwd, project.path());
+        for (key, value) in [
+            ("worktree_mode", "new"),
+            ("worktree_base_branch", "develop"),
+        ] {
+            let stored = worktree::get_setting(&pool, 1, key).await.unwrap();
+            assert_eq!(stored.as_deref(), Some(value), "{key}");
+        }
     }
 }

@@ -4415,6 +4415,19 @@ export interface NewProjectBranchPayload {
 }
 
 /**
+ * A new worktree chosen for a conversation's first prompt, sent with
+ * `use_worktree`. The service records the choice (`worktree_mode = new`, and
+ * `worktree_base_branch` when one is picked) before provisioning reads it, so
+ * the prompt does not wait on a separate settings write. `base_branch` of
+ * `None` keeps a base stored earlier, else forks from the project's current
+ * HEAD.
+ */
+export interface NewWorktreePayload {
+  /** @nullable */
+  base_branch?: string | null;
+}
+
+/**
  * Request to open a file in a feature's Neovim. `line` and `col` are
  * 1-indexed, matching how a `file.rs:240:2` reference reads.
  */
@@ -5548,6 +5561,8 @@ export interface PromptReceivedPayload {
 
 export type PromptSendPayloadNewProjectBranch = null | NewProjectBranchPayload;
 
+export type PromptSendPayloadNewWorktree = null | NewWorktreePayload;
+
 /**
  * What produced a prompt the person did not type. The service records such
  * a prompt as Cadencr-generated (`agent_message_origins`): the transcript
@@ -5574,6 +5589,7 @@ export interface PromptSendPayload {
    */
   message_uuid?: string | null;
   new_project_branch?: PromptSendPayloadNewProjectBranch;
+  new_worktree?: PromptSendPayloadNewWorktree;
   /** @nullable */
   profile?: string | null;
   session_id: string;

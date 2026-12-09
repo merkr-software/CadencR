@@ -65,12 +65,16 @@ export function createSessionInit(config: SessionConfig): WsEnvelope {
  * First-prompt branch provisioning, resolved from the worktree-mode picker.
  * The backend acts on this *after* auto-naming the feature, so the new branch
  * (worktree or project-path) carries the prompt-derived name:
- *   - `worktree` → backend `ensure_worktree` (reads persisted feature settings).
+ *   - `worktree` → backend `ensure_worktree` (reads the reuse settings saved
+ *     before the send).
+ *   - `new_worktree` → the backend records the choice (`baseBranch` when one
+ *     is picked), then provisions a new worktree.
  *   - `project_branch` → backend forks a project-path branch named after the
  *     feature ("From branch"); `base` of `null` forks from the current HEAD.
  */
 export type FirstPromptBranchSetup =
   | { kind: "worktree" }
+  | { kind: "new_worktree"; baseBranch: string | null }
   | { kind: "project_branch"; base: string | null };
 
 export interface PromptDispatchOptions {
@@ -103,6 +107,9 @@ export function createPromptSend(
       ? { attachments: options.attachments }
       : {}),
     ...(branchSetup?.kind === "worktree" ? { use_worktree: true } : {}),
+    ...(branchSetup?.kind === "new_worktree"
+      ? { use_worktree: true, new_worktree: { base_branch: branchSetup.baseBranch } }
+      : {}),
     ...(branchSetup?.kind === "project_branch"
       ? { new_project_branch: { base: branchSetup.base } }
       : {}),

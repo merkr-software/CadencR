@@ -14,7 +14,9 @@ use super::prompt_resume_resolution::refresh_resume_session_id_from_db;
 use super::prompt_status::{
     mark_agent_running, persist_and_publish_prompt, PromptPersistenceOutcome,
 };
-use super::prompt_worktree::{prepare_branch_provisioning, FirstPromptNaming};
+use super::prompt_worktree::{
+    prepare_branch_provisioning, record_new_worktree_choice, FirstPromptNaming,
+};
 use super::user_shell_context::claim_pending_user_shell_context;
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeSpawnConfig};
@@ -52,6 +54,14 @@ pub(in crate::domain::ws_session) async fn handle_pending_prompt(
     mut context: PendingPromptContext,
 ) -> Result<(), String> {
     super::prompt_pending_prewarm::note_first_prompt(context.db_session_id);
+    let pool = &context.app_state.write_pool;
+    if let Err(error) = record_new_worktree_choice(pool, context.feature_id, &context.payload).await
+    {
+        let failure = format!("branch setup failed: {error}");
+        let wait_for_delivery = context.wait_for_delivery;
+        report_branch_setup_error(context, error).await;
+        return reported_failure(wait_for_delivery, &failure);
+    }
     let persistence = persist_initial_user_message(&context).await?;
     if !persistence.should_dispatch() {
         return Ok(());
@@ -376,4 +386,76 @@ fn validate_resume_id(adapter: &dyn AgentRuntimeAdapter, context: &mut PendingPr
         "dropping invalid resume_session_id before spawn"
     );
     context.options.resume_session_id = None;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::ws_session::handler::tests::support::make_in_place_effort_handle;
+    use crate::domain::ws_session::runtime::state::new_sdk_sessions;
+    use crate::domain::ws_session::runtime::QueryState;
+    use crate::shared::migrate::{run_migrations, MigrationContext};
+
+    /// A first prompt that fails before its worktree is provisioned is retried
+    /// without its branch setup: the new worktree it chose is recorded first,
+    /// so the retry provisions it instead of running in the project folder.
+    #[tokio::test]
+    async fn a_failed_first_prompt_keeps_its_new_worktree_choice() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        run_migrations(&MigrationContext::pool_only(&pool))
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'QA', '/tmp/qa')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO features (id, project_id, title) VALUES (1, 1, 'Fresh')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        worktree::set_setting(&pool, 1, "worktree_mode", "skip")
+            .await
+            .unwrap();
+        let options = RuntimeSpawnConfig::default();
+        let mut handle = make_in_place_effort_handle(1);
+        handle.state = QueryState::Pending(options.clone());
+        let (handle_identity, config) = (handle.identity.clone(), handle.config.clone());
+        let sessions = new_sdk_sessions();
+        sessions.lock().await.insert(7, handle);
+        let context = PendingPromptContext {
+            envelope_id: "first".into(),
+            sender: SessionOutput::headless(),
+            sdk_sessions: sessions,
+            app_state: AppState::with_pool(pool.clone()),
+            db_session_id: 7,
+            feature_id: 1,
+            // No adapter: the prompt fails before any worktree is provisioned.
+            provider_id: "no-such-provider".into(),
+            spawned_model: None,
+            spawned_thinking_effort: None,
+            config,
+            options,
+            payload: serde_json::from_value(serde_json::json!({
+                "session_id": "7",
+                "text": "first",
+                "use_worktree": true,
+                "new_worktree": { "base_branch": null },
+            }))
+            .unwrap(),
+            permission_tx: Some(permission_response_channel().0),
+            internal_replay: true,
+            wait_for_delivery: true,
+            remember_selection: false,
+            spawn_claim: None,
+            handle_identity,
+        };
+
+        assert!(handle_pending_prompt(context).await.is_err());
+
+        let mode = worktree::get_setting(&pool, 1, "worktree_mode")
+            .await
+            .unwrap();
+        assert_eq!(mode.as_deref(), Some("new"));
+        assert!(worktree::provisioning_unfinished(&pool, 1).await.unwrap());
+    }
 }

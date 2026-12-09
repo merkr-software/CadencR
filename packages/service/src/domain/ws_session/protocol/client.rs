@@ -48,6 +48,18 @@ pub struct NewProjectBranchPayload {
     pub base: Option<String>,
 }
 
+/// A new worktree chosen for a conversation's first prompt, sent with
+/// `use_worktree`. The service records the choice (`worktree_mode = new`, and
+/// `worktree_base_branch` when one is picked) before provisioning reads it, so
+/// the prompt does not wait on a separate settings write. `base_branch` of
+/// `None` keeps a base stored earlier, else forks from the project's current
+/// HEAD.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct NewWorktreePayload {
+    #[serde(default)]
+    pub base_branch: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PromptSendPayload {
     pub session_id: String,
@@ -63,6 +75,8 @@ pub struct PromptSendPayload {
     pub use_worktree: Option<bool>,
     #[serde(default)]
     pub new_project_branch: Option<NewProjectBranchPayload>,
+    #[serde(default)]
+    pub new_worktree: Option<NewWorktreePayload>,
     /// Stable Cadencr-owned identity for this logical user message. The backend
     /// persists it under a per-session unique constraint and echoes it on the
     /// canonical `session.user_message` event.
