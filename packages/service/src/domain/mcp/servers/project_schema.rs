@@ -370,6 +370,19 @@ mod tests {
         assert_eq!(schema["properties"]["delivery"]["enum"][1], "next_turn");
         let send_description = send.description.as_deref().unwrap();
         assert!(send_description.contains("steers the active target turn"));
+        let property = |name: &str| schema["properties"][name]["description"].as_str().unwrap();
+        assert!(property("delivery").contains("next_turn is the only queueing mode"));
+        assert!(property("reply").contains("never poll"));
+        // The server sends no instructions: the tool that starts orchestration
+        // names the events to wait for.
+        let spawn = tools
+            .iter()
+            .find(|tool| tool.name == "project_spawn_session")
+            .unwrap();
+        let spawn_description = spawn.description.as_deref().unwrap();
+        for phrase in ["<cadencr-gate>", "<cadencr-reply>", "do not poll"] {
+            assert!(spawn_description.contains(phrase), "spawn lacks {phrase}");
+        }
 
         for name in [
             "project_read_session_tail",
