@@ -31,7 +31,7 @@ without asking the user. If the task is empty, ask the user what to build.
      fix any failure and commit on the base branch, in as few commands as you
      can. Answer in a few lines (merged branches, test result) without
      repeating the workers' replies. When useful for metrics or many merged
-     items, include a `vega-lite chart, `mermaid diagram, or read-only
+     items, include a ```vega-lite chart, ```mermaid diagram, or read-only
      ```cadencr-ui summary (`Table` / `Metric`, with no `submit` action).
 
 **Task:**

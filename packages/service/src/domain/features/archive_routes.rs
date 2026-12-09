@@ -10,6 +10,7 @@ use super::models::{
 use super::service;
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
+use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
 use crate::error::AppError;
 
 #[utoipa::path(get, path = "/api/features/{id}/archive-preview",
@@ -67,6 +68,8 @@ pub async fn archive_project_sessions_handler(
             .feature_events_tx
             .emit(*archived_id, None, FeatureEventAction::Updated);
     }
+    // A merge-followed worker archived mid-work would leave its lead waiting.
+    settle_gone_workers(&state, &response.archived_ids, Gone::Archived).await?;
     Ok(Json(response))
 }
 

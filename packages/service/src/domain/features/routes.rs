@@ -11,6 +11,7 @@ use crate::domain::features::service;
 use crate::domain::features::title::lock_title_updates;
 use crate::domain::features::worktree_settings::validate_reuse_branch_for_project;
 use crate::domain::features::worktree_validation::validate_worktree_mode;
+use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
 use crate::domain::terminal::activity::foreground_command_counts_by_feature;
 use crate::domain::workflow::ws_sender::{
     send_feature_renamed_envelope, send_feature_updated_envelope,
@@ -182,6 +183,8 @@ pub async fn delete_feature_handler(
     // Before the rows go: the setup records its cancellation, then its
     // settings are deleted with the feature.
     crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
+    // While the worker's rows exist: its lead's report names it.
+    settle_gone_workers(&state, &[id], Gone::Deleted).await?;
     service::delete_feature(&state.write_pool, &state.read_pool, id).await?;
     let runtime_cleanup = state.session_runtimes.retire_feature(id).await;
     state.persistence_health.forget_feature(id).await;

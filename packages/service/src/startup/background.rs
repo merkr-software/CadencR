@@ -90,4 +90,9 @@ async fn reconcile_orphaned_runs(state: &AppState) {
     }
     // Same for sub-agents: none outlives the service that ran it.
     domain::subagents::stop_runs_orphaned_by_restart(&state.write_pool).await;
+    // Merges the last service left landing, before any agent turn resumes
+    // and could start landing again.
+    if let Err(e) = domain::mcp::control::merge_follow::recover_at_startup(state).await {
+        tracing::error!("failed to settle merge follows interrupted by the last shutdown: {e}");
+    }
 }

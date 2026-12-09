@@ -17,10 +17,13 @@
 
 #[path = "merge_follow/brief.rs"]
 mod brief;
+#[path = "merge_follow/lifecycle.rs"]
+mod lifecycle;
 #[path = "merge_follow/report.rs"]
 mod report;
 
 pub(super) use brief::worker_brief;
+pub(crate) use lifecycle::{recover_at_startup, settle_gone_workers, Gone};
 
 use self::report::{flush, Settled};
 use super::merge_session::{merge, MergeSessionResponse};
@@ -150,11 +153,9 @@ async fn claim(pool: &sqlx::SqlitePool, responder_session_id: i64) -> Result<Cla
 }
 
 /// Partial test schemas without the table have no merge follows.
-fn tolerate_missing_table<T>(
-    result: Result<Option<T>, sqlx::Error>,
-) -> Result<Option<T>, AppError> {
+fn tolerate_missing_table<T: Default>(result: Result<T, sqlx::Error>) -> Result<T, AppError> {
     match result {
-        Err(error) if missing_table(&error, TABLE) => Ok(None),
+        Err(error) if missing_table(&error, TABLE) => Ok(T::default()),
         result => Ok(result?),
     }
 }
@@ -168,9 +169,15 @@ async fn land(state: &AppState, follow: MergeFollow, end: TurnEnd) {
             tracing::error!(session_id = id, error = %error, "failed to settle a merge follow");
         }
     }
-    if let Err(error) = flush(state, follow.requester_session_id).await {
+    report(state, follow.requester_session_id).await;
+}
+
+/// Sends `lead` its grouped report if nothing of it is still in flight. This
+/// runs off any request, so a failed delivery has no caller to return to.
+async fn report(state: &AppState, lead: i64) {
+    if let Err(error) = flush(state, lead).await {
         tracing::error!(
-            session_id = follow.requester_session_id,
+            session_id = lead,
             error = %error,
             "failed to deliver the merge follow report"
         );
@@ -325,6 +332,26 @@ async fn failure(
     })
 }
 
+/// Settles `follow` as not merged because of `problem`; without its worker's
+/// title and branch when they cannot be read, rather than leave it claimed.
+async fn settle_failed(
+    state: &AppState,
+    follow: &MergeFollow,
+    problem: &str,
+) -> Result<(), AppError> {
+    let described = async {
+        let worker = resolve_session_scope(&state.write_pool, follow.responder_session_id).await?;
+        let failed = failure(state, &worker, problem.to_string()).await?;
+        settle(state, follow, &worker, failed).await
+    };
+    if let Err(error) = described.await {
+        let id = follow.responder_session_id;
+        let line = format!("session {id}: NOT merged: {problem} (and {error})");
+        return record(state, follow, "failed", &line, None).await;
+    }
+    Ok(())
+}
+
 async fn settle(
     state: &AppState,
     follow: &MergeFollow,
@@ -371,7 +398,7 @@ mod tests {
     use super::*;
     use crate::shared::migrate::{run_migrations, MigrationContext};
 
-    async fn state() -> (sqlx::SqlitePool, AppState) {
+    pub(super) async fn state() -> (sqlx::SqlitePool, AppState) {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         run_migrations(&MigrationContext::pool_only(&pool))
             .await
@@ -415,7 +442,7 @@ mod tests {
         resolve_session_scope(pool, id).await.unwrap()
     }
 
-    async fn reports(pool: &sqlx::SqlitePool) -> Vec<String> {
+    pub(super) async fn reports(pool: &sqlx::SqlitePool) -> Vec<String> {
         sqlx::query_scalar(
             "SELECT content FROM agent_messages
              WHERE session_id = 1 AND content LIKE '<cadencr-reply%'",

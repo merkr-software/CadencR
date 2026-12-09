@@ -93,7 +93,9 @@ child's item. When the child ends its turn, CadencR merges its branch into the b
 `project_merge_session`. A branch the child can fix (a conflict, nothing committed, uncommitted work)
 goes back to it with what to fix, at most twice. The parent gets no reply per child: once every
 child it spawned this way has settled, one `<cadencr-reply>` lists each child, its branch, and
-whether it merged. Replies the child owes other sessions are delivered as usual.
+whether it merged. Replies the child owes other sessions are delivered as usual. A child archived or deleted
+before it settles, or whose merge a service restart cut short, is listed as not merged with its
+branch, so the parent never waits for it.
 
 <DocCallout title="Do not babysit by polling" variant="warning">
   After enabling follow or requesting a reply, do not loop on `project_read_session_tail`,

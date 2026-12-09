@@ -16,6 +16,7 @@ use crate::domain::feature_events::{ArchiveCleanupEvent, FeatureEventAction};
 use crate::domain::features::archive::{archive_in, Archiver};
 use crate::domain::features::models::ArchiveRequest;
 use crate::domain::features::run_registry::FeatureRunPermit;
+use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
 use crate::error::AppError;
 
 const WAITING_FOR_WORKTREE: &str = "waiting for the worktree removal";
@@ -65,7 +66,11 @@ pub async fn archive_with_cleanup(
         archived_ids.clone(),
         journal::report(&planned),
     );
+    // A merge-followed worker archived mid-work would leave its lead waiting.
+    // Settled before the cleanup runs, which its failure must not skip.
+    let settled = settle_gone_workers(state, &archived_ids, Gone::Archived).await;
     let cleanup = spawn_run(state, project_id, feature_id, permit, None).await?;
+    settled?;
     Ok(ArchiveOutcome {
         archived_ids,
         cleanup,
