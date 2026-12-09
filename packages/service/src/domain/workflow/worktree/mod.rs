@@ -38,7 +38,7 @@ pub use db::{
 };
 pub use new_branch::branch_prefix;
 pub use provisional::{
-    adopt_provisional, create_provisional, discard_provisional, head_state,
+    adopt_provisional, create_provisional, discard_provisional, head_state, head_state_is,
     provisional_markers_dir, sweep_provisional_markers, ProvisionalWorktree,
 };
 pub use replay::replay_persisted_state;
