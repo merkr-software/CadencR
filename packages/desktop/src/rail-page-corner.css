@@ -1,0 +1,53 @@
+/* Rail chassis page corner (see the page rules in theme-chrome.css, which set
+ * `--page-corner`). Imported right after it. */
+
+/* The feature page paints its rounded corner but does not clip its content to
+ * it. `overflow: hidden` on a box with a border radius is a rounded clip, and a
+ * rounded clip over composited content (the transcript scroller, sticky
+ * headers) makes Chromium render the whole page into offscreen surfaces of the
+ * page's size, kept by the GPU process between frames (measured: 45 MB median,
+ * 105 MB at the 95th percentile, at 1600×1000 with five agents streaming). The
+ * clip moves to the root pane's frame, square, and the root pane rounds its own
+ * background instead (its corner is the only paint in the wedge), which renders
+ * the same pixels. A split keeps the rounded clip: its floating cards are
+ * rounded clips of their own, and the root pane no longer starts in the corner
+ * there. The Agents page grid and the feature cards embedded in it keep it too:
+ * the grid's rows scroll through the corner, and a card is its own clip. */
+:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
+  [data-feature-chrome="standard"]
+  [data-feature-layout-shell]:not([data-has-floating-pane="true"]):has(
+    > [data-pane-frame="root"]
+  ):not([data-feature-chrome="embedded"] *) {
+  overflow: visible;
+}
+:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
+  [data-feature-chrome="standard"]
+  [data-feature-layout-shell]:not([data-has-floating-pane="true"]):has(
+    > [data-pane-frame="root"]
+  ):not([data-feature-chrome="embedded"] *)
+  > [data-pane-frame="root"] {
+  overflow: hidden;
+}
+:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
+  [data-feature-chrome="standard"]
+  [data-feature-layout-shell]:not([data-has-floating-pane="true"]):has(
+    > [data-pane-frame="root"]
+  ):not([data-feature-chrome="embedded"] *)
+  > [data-pane-frame="root"]
+  > [data-pane-root] {
+  border-top-left-radius: max(0px, var(--page-corner) - 1px);
+  transition: border-top-left-radius 220ms var(--ease-fluid);
+}
+/* The tab strip above it is transparent except under a dragged tab, whose drop
+ * wash would otherwise paint a square corner. It keeps its own color
+ * transition, so its corner snaps (unseen while it is transparent). */
+:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
+  [data-feature-chrome="standard"]
+  [data-feature-layout-shell]:not([data-has-floating-pane="true"]):has(
+    > [data-pane-frame="root"]
+  ):not([data-feature-chrome="embedded"] *)
+  > [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  border-top-left-radius: max(0px, var(--page-corner) - 1px);
+}
