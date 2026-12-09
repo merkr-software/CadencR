@@ -187,12 +187,9 @@ async fn discovery_first_lists_tools_and_dispatches_calls_for_every_server() {
         assert_eq!(discovery["resultType"], "complete");
         assert_eq!(discovery["cacheScope"], "private");
         assert_eq!(discovery["ttlMs"], 0);
-        if matches!(agent, AgentType::Project) {
-            assert!(discovery["instructions"]
-                .as_str()
-                .unwrap()
-                .contains("reactive"));
-        }
+        // Server instructions ride in every model request of some clients;
+        // the orchestration contract lives in the tool descriptions instead.
+        assert!(discovery.get("instructions").is_none());
 
         let tools = client
             .request(json!(1), "tools/list", json!({"_meta": modern_meta()}))

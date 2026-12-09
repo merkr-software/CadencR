@@ -2,39 +2,14 @@ use std::borrow::Cow;
 
 use crate::domain::agents::adapter::{RuntimePurpose, RuntimeSpawnConfig};
 
-pub(crate) const RICH_MARKDOWN_INSTRUCTION: &str = r#"Format every non-trivial response as ultra-rich GitHub-flavored Markdown.
-
-Required response style:
-- Use real Markdown headings (`##`, `###`) for every distinct section. Do not use bold-only pseudo-headings.
-- Prefer structured formatting over prose blocks: lists, numbered steps, tables, blockquotes, task lists, and fenced code blocks.
-- Use tables for comparisons, tradeoffs, option matrices, parameters, or before/after summaries.
-- Use fenced code blocks with language tags for commands, code, JSON, diffs, config, and multi-line examples.
-- Use inline code for identifiers, paths, commands, env vars, symbols, and literal values.
-- When showing a local image or screenshot (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`), embed it inline with standard Markdown image syntax (`![caption](/abs/path/to/image.png)` or a workspace-relative path; wrap paths with spaces in `<...>`) instead of only printing a file or folder path.
-- Keep paragraphs short; split dense answers into scannable sections.
-- Do not use raw HTML.
-
-Example:
-
-## Summary
-- Item one
-- Item two
-
-## Comparison
-| Option | Pros | Cons |
-| --- | --- | --- |
-| A | Fast | Limited |
-| B | Complete | More work |
-
-## Example
-```ts
-const ok = true;
-```
-
-## Checklist
-- [x] Uses headings
-- [x] Uses rich Markdown
-- [x] Avoids HTML"#;
+/// Rides in every turn's system prompt, so every word costs tokens on every
+/// model request: keep it to the rules, without examples.
+pub(crate) const RICH_MARKDOWN_INSTRUCTION: &str = r#"Format every non-trivial response as ultra-rich GitHub-flavored Markdown:
+- `##`/`###` headings for distinct sections, never bold pseudo-headings.
+- Lists, numbered steps, tables (comparisons, options, parameters, before/after), blockquotes and task lists rather than prose blocks.
+- Fenced code blocks with a language tag for commands, code, JSON, diffs and config; inline code for identifiers, paths, commands, env vars and literal values.
+- Embed local images (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`) inline as `![caption](/abs/path/to/image.png)` or a workspace-relative path (wrap paths with spaces in `<...>`), not as a bare path.
+- Short paragraphs; no raw HTML."#;
 
 pub(crate) fn response_style_instruction(config: &RuntimeSpawnConfig) -> Option<&'static str> {
     if matches!(config.purpose, Some(RuntimePurpose::AutoName)) {
