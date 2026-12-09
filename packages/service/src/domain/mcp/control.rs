@@ -21,6 +21,7 @@ pub(crate) mod gate_respond;
 mod generated_message;
 mod link_sessions;
 mod manage_schedule;
+mod merge_follow;
 mod merge_session;
 pub mod message_queue;
 mod read_audit;

@@ -42,27 +42,27 @@ pub(super) struct MergeSessionRequest {
 
 #[derive(Debug, Serialize)]
 pub(super) struct MergeSessionResponse {
-    session_id: i64,
-    feature_id: i64,
-    merged: bool,
-    source_branch: String,
-    target_branch: String,
+    pub(super) session_id: i64,
+    pub(super) feature_id: i64,
+    pub(super) merged: bool,
+    pub(super) source_branch: String,
+    pub(super) target_branch: String,
     /// The target branch's commit after the merge.
     #[serde(skip_serializing_if = "Option::is_none")]
-    merged_commit: Option<String>,
+    pub(super) merged_commit: Option<String>,
     /// Where the target branch is checked out (at `merged_commit`): run checks
     /// there. Null when it is checked out nowhere.
-    checkout: Option<String>,
+    pub(super) checkout: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    conflict_files: Option<Vec<String>>,
+    pub(super) conflict_files: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    error: Option<String>,
+    pub(super) error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    warning: Option<String>,
+    pub(super) warning: Option<String>,
     /// The session's worktree still has changes that were not committed, so
     /// they are not part of this merge.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    uncommitted_changes_left: bool,
+    pub(super) uncommitted_changes_left: bool,
 }
 
 pub(super) async fn merge_session_handler(
@@ -98,7 +98,10 @@ async fn resolve_target(
     Ok(target)
 }
 
-async fn merge(state: &AppState, target: &SessionScope) -> Result<MergeSessionResponse, AppError> {
+pub(super) async fn merge(
+    state: &AppState,
+    target: &SessionScope,
+) -> Result<MergeSessionResponse, AppError> {
     let _one_at_a_time = AGENT_MERGES.lock().await;
     let source_dir = resolve_feature_git_dir(state, target.feature_id)
         .await?

@@ -178,7 +178,8 @@ fn spawn_session_schema() -> Value {
                 "type": "object",
                 "properties": {
                     "gates": { "type": "boolean", "default": true, "description": "Automatically steer permission, plan, and question gates to the parent." },
-                    "completion": { "type": "boolean", "default": true, "description": "Automatically steer the child's first turn result to the parent as a <cadencr-reply>." }
+                    "completion": { "type": "boolean", "default": true, "description": "Automatically steer the child's first turn result to the parent as a <cadencr-reply>." },
+                    "merge": { "type": "boolean", "default": false, "description": "Needs branch {mode:new_worktree, base}. CadencR adds worker rules and your task to initial_message, merges the child's branch into base when it ends, and sends one <cadencr-reply> once all such children settled." }
                 }
             },
             "link_to_current_session": { "type": "boolean" },

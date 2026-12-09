@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::merge_follow::{take_over, TurnEnd};
 use super::reply_wait_delivery::claim_and_deliver;
 use crate::app_state::AppState;
 use crate::domain::mcp::message_queries::latest_assistant_text_after;
@@ -84,8 +85,9 @@ pub(crate) async fn deliver_completed(
     state: &AppState,
     responder_session_id: i64,
 ) -> Result<(), AppError> {
+    let reported_to = take_over(state, responder_session_id, TurnEnd::Completed).await?;
     let waits = load_armed_waits(&state.write_pool, responder_session_id).await?;
-    for wait in waits {
+    for wait in unreported(waits, reported_to) {
         let text = latest_assistant_text_after(
             &state.read_pool,
             responder_session_id,
@@ -109,8 +111,10 @@ pub(crate) async fn deliver_failed(
     responder_session_id: i64,
     reason: &str,
 ) -> Result<(), AppError> {
+    let end = TurnEnd::Failed(reason.to_string());
+    let reported_to = take_over(state, responder_session_id, end).await?;
     let waits = load_armed_waits(&state.write_pool, responder_session_id).await?;
-    for wait in waits {
+    for wait in unreported(waits, reported_to) {
         claim_and_deliver(state, &wait, ReplyOutcome::Failed, reason).await?;
     }
     Ok(())
@@ -131,13 +135,43 @@ async fn load_armed_waits(
     .await;
     match result {
         Ok(waits) => Ok(waits),
-        Err(error) if missing_reply_wait_table(&error) => Ok(Vec::new()),
+        Err(error) if missing_table(&error, "agent_session_reply_waits") => Ok(Vec::new()),
         Err(error) => Err(error.into()),
     }
 }
 
-fn missing_reply_wait_table(error: &sqlx::Error) -> bool {
-    matches!(error, sqlx::Error::Database(error) if error.message().contains("no such table: agent_session_reply_waits"))
+/// The waits delivered one by one: a merge follow's lead gets its reply in
+/// the grouped report instead.
+fn unreported(waits: Vec<ReplyWait>, reported_to: Option<i64>) -> impl Iterator<Item = ReplyWait> {
+    waits
+        .into_iter()
+        .filter(move |wait| Some(wait.requester_session_id) != reported_to)
+}
+
+/// Marks `requester`'s armed waits on `responder` delivered: a merge follow
+/// report carries that reply.
+pub(super) async fn consume_armed(
+    conn: &mut sqlx::SqliteConnection,
+    responder_session_id: i64,
+    requester_session_id: i64,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE agent_session_reply_waits
+         SET status = 'delivered', delivered_at = datetime('now')
+         WHERE responder_session_id = ? AND requester_session_id = ?
+           AND status = 'armed' AND delivery_claim_token IS NULL",
+    )
+    .bind(responder_session_id)
+    .bind(requester_session_id)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// Partial test schemas lack the tables of features they do not exercise.
+pub(super) fn missing_table(error: &sqlx::Error, table: &str) -> bool {
+    matches!(error, sqlx::Error::Database(error)
+        if error.message().contains(&format!("no such table: {table}")))
 }
 
 #[cfg(test)]

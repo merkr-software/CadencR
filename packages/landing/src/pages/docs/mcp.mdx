@@ -73,17 +73,27 @@ CadencR orchestration is push-based. An agent should spawn or message another
 session once, then wait for CadencR to steer relevant events into its current
 turn. It should not tail or poll the child.
 
-| Event                               | Default delivery                                             | Explicit alternative                                          |
-| ----------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------- |
-| Agent message                       | Steer the active target turn immediately                     | `delivery: "next_turn"` queues it until the current turn ends |
-| Child permission, plan, or question | Push `<cadencr-gate>` to a parent using `follow.gates: true` | Set `follow.gates: false` to opt out                          |
-| Child turn result                   | Push `<cadencr-reply>` using `follow.completion: true`       | Set `follow.completion: false` when no result is needed       |
-| Messaged session result             | Push `<cadencr-reply>` using `reply: "on_turn_end"`          | Keep `reply: "none"` when no result is needed                 |
+| Event                               | Default delivery                                             | Explicit alternative                                               |
+| ----------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Agent message                       | Steer the active target turn immediately                     | `delivery: "next_turn"` queues it until the current turn ends      |
+| Child permission, plan, or question | Push `<cadencr-gate>` to a parent using `follow.gates: true` | Set `follow.gates: false` to opt out                               |
+| Child turn result                   | Push `<cadencr-reply>` using `follow.completion: true`       | Set `follow.completion: false` when no result is needed            |
+| Child branch to land                | Opt in with `follow.merge: true` (new worktree children)     | Without it, merge each child yourself with `project_merge_session` |
+| Messaged session result             | Push `<cadencr-reply>` using `reply: "on_turn_end"`          | Keep `reply: "none"` when no result is needed                      |
 
 Stopping a child is normal interactive control, not a failed result. CadencR
 does not emit an error or a failed `<cadencr-reply>` for that interruption. A
 requested completion follow remains armed, so you can steer new instructions to
 the same child and receive its next completed result normally.
+
+With `follow.merge: true`, CadencR also lands the child's work. It needs
+`branch: { mode: "new_worktree", base: "<branch>" }`: the base is where the work lands. The child's
+first message gets the worker rules and the parent's own task appended, so the parent only names the
+child's item. When the child ends its turn, CadencR merges its branch into the base branch, like
+`project_merge_session`. A branch the child can fix (a conflict, nothing committed, uncommitted work)
+goes back to it with what to fix, at most twice. The parent gets no reply per child: once every
+child it spawned this way has settled, one `<cadencr-reply>` lists each child, its branch, and
+whether it merged. Replies the child owes other sessions are delivered as usual.
 
 <DocCallout title="Do not babysit by polling" variant="warning">
   After enabling follow or requesting a reply, do not loop on `project_read_session_tail`,
@@ -129,10 +139,11 @@ W1. Rate limiting. …
 W2. Timezone drift. …
 ```
 
-The conversation becomes the lead: it starts one worker per item, each in its own worktree from
-the base branch, and each worker commits its work. As every worker finishes, the lead merges its
-branch with `project_merge_session`, resolves any conflict in the base branch's checkout, then runs
-the tests there and writes the report the task asks for. Nothing waits for you; keep the base
+The conversation becomes the lead: it starts one worker per item with `follow.merge`, each in its
+own worktree from the base branch, and each worker commits its work. As every worker finishes,
+CadencR merges its branch into the base branch; a worker whose branch conflicts fixes it itself.
+The lead wakes once, when every worker is in, lands anything left, then runs the tests in the base
+branch's checkout and writes the report the task asks for. Nothing waits for you; keep the base
 branch's checkout free of edits until the merges are done.
 
 ### Check on delegated work
@@ -262,14 +273,14 @@ CadencR adds six provider-neutral commands to the prompt menu. They are virtual 
 
 Invoke them with `/` or `$`; for example, `/cadencr:review unstaged` and `$cadencr:review unstaged` are equivalent. The `/` form appears in CadencR's slash-command picker. Both Project MCP and Workspace MCP must be enabled.
 
-| Command               | What it does                                                                                                                                                                                                                                                          | Example                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `cadencr:review`      | Spawns a read-only reviewer on the current worktree and relays prioritized findings. The default scope is uncommitted changes; pass `branch` for the whole branch.                                                                                                    | `/cadencr:review unstaged`                                           |
-| `cadencr:rescue`      | Sends a self-contained summary of a stuck task to a different model or provider, then returns one concrete unblock step and an alternative.                                                                                                                           | `$cadencr:rescue focus on the failing OAuth callback test`           |
-| `cadencr:status`      | Builds a read-only tree of related sessions, live statuses, and pending gates.                                                                                                                                                                                        | `/cadencr:status session 1842`                                       |
-| `cadencr:parallelize` | Turns independent subtasks into concurrent sessions, each in an isolated worktree, tracks their replies, then asks you what to do with the results.                                                                                                                   | `/cadencr:parallelize frontend tests; Rust tests; docs audit`        |
-| `cadencr:orchestrate` | Builds a whole task without asking: splits it into work items, starts one worker per item in its own worktree, where it commits, merges each branch into the base branch as it finishes (resolving conflicts), then runs the tests and writes what the task asks for. | `/cadencr:orchestrate` on the first line, the task on the next lines |
-| `cadencr:handoff`     | Creates or messages a successor with a self-contained brief and records an explicit handoff relationship.                                                                                                                                                             | `$cadencr:handoff continue in a fresh Codex session`                 |
+| Command               | What it does                                                                                                                                                                                                                                                                                     | Example                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `cadencr:review`      | Spawns a read-only reviewer on the current worktree and relays prioritized findings. The default scope is uncommitted changes; pass `branch` for the whole branch.                                                                                                                               | `/cadencr:review unstaged`                                           |
+| `cadencr:rescue`      | Sends a self-contained summary of a stuck task to a different model or provider, then returns one concrete unblock step and an alternative.                                                                                                                                                      | `$cadencr:rescue focus on the failing OAuth callback test`           |
+| `cadencr:status`      | Builds a read-only tree of related sessions, live statuses, and pending gates.                                                                                                                                                                                                                   | `/cadencr:status session 1842`                                       |
+| `cadencr:parallelize` | Turns independent subtasks into concurrent sessions, each in an isolated worktree, tracks their replies, then asks you what to do with the results.                                                                                                                                              | `/cadencr:parallelize frontend tests; Rust tests; docs audit`        |
+| `cadencr:orchestrate` | Builds a whole task without asking: splits it into work items, starts one worker per item in its own worktree, where it commits, lets CadencR merge each branch into the base branch as it finishes (the worker fixes its own conflicts), then runs the tests and writes what the task asks for. | `/cadencr:orchestrate` on the first line, the task on the next lines |
+| `cadencr:handoff`     | Creates or messages a successor with a self-contained brief and records an explicit handoff relationship.                                                                                                                                                                                        | `$cadencr:handoff continue in a fresh Codex session`                 |
 
 `/cadencr:visualize` is also a CadencR skill, but it needs neither MCP server: it asks for an inline chart or visual (see [Prompt](../prompting/#ask-for-a-chart-or-a-visual)). `/cadencr:ui` works the same way: it asks the agent for an interactive widget (a form, a decision between options, a triage checklist) and to wait for your answer.
 

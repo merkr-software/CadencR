@@ -6,6 +6,9 @@ use super::spawn_session::SpawnSessionRequest;
 pub(super) struct SpawnFollowOptions {
     gates: Option<bool>,
     completion: Option<bool>,
+    /// CadencR merges the child's branch into its base when it finishes and
+    /// replies once for every such child (see `merge_follow`).
+    merge: Option<bool>,
 }
 
 impl SpawnFollowOptions {
@@ -14,6 +17,7 @@ impl SpawnFollowOptions {
         Self {
             gates: Some(false),
             completion: Some(false),
+            merge: Some(false),
         }
     }
 }
@@ -26,11 +30,22 @@ impl SpawnSessionRequest {
             .unwrap_or_else(|| self.link_to_current_session.unwrap_or(true))
     }
 
+    /// A merge follow needs the child's turn end, so it implies completion.
     pub(super) fn follows_completion(&self) -> bool {
+        if self.follows_merge() {
+            return true;
+        }
         self.follow
             .as_ref()
             .map(|follow| follow.completion.unwrap_or(true))
             .unwrap_or_else(|| self.await_result.unwrap_or(false))
+    }
+
+    pub(super) fn follows_merge(&self) -> bool {
+        self.follow
+            .as_ref()
+            .and_then(|follow| follow.merge)
+            .unwrap_or(false)
     }
 }
 
@@ -38,6 +53,8 @@ impl SpawnSessionRequest {
 pub(super) struct SpawnFollowResponse {
     gates: bool,
     completion: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    merge: bool,
     delivery: &'static str,
     #[serde(rename = "pollingRequired")]
     polling_required: bool,
@@ -48,6 +65,7 @@ impl SpawnFollowResponse {
         Self {
             gates: request.follows_gates(),
             completion: request.follows_completion(),
+            merge: request.follows_merge(),
             delivery: "steer_current_turn",
             polling_required: false,
         }
@@ -82,6 +100,16 @@ mod tests {
         let request = request(serde_json::json!({}));
         assert!(request.follows_gates());
         assert!(!request.follows_completion());
+    }
+
+    #[test]
+    fn merge_follow_implies_completion_and_is_opt_in() {
+        let merged = request(serde_json::json!({
+            "follow": { "completion": false, "merge": true }
+        }));
+        assert!(merged.follows_merge());
+        assert!(merged.follows_completion());
+        assert!(!request(serde_json::json!({ "follow": {} })).follows_merge());
     }
 
     #[test]
