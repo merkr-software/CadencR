@@ -9,18 +9,12 @@ import {
 import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";
+import { sidebarPollInterval } from "@/lib/sidebar-queries";
+import { useSidebarLiveSources } from "@/hooks/useSidebarLiveSources";
 
 /** Stable reference so a row with no ports keeps its memoized props. */
 export const NO_PORTS: readonly AllocatedPort[] = [];
 
-/**
- * Each poll costs a machine-wide `lsof` sweep on the backend, so this matches
- * the shell-count badges rather than beating them: a dev server that came up
- * seconds ago is still news. React Query skips the interval while the document
- * is hidden — note that a visible-but-unfocused window keeps polling — and the
- * backend caches each scan, so several clients share one process sweep.
- */
-const PORT_POLL_INTERVAL_MS = 10_000;
 /**
  * Just under the backend's 5 s scan cache TTL: a focus or mount refetch
  * within 4 s of a scan would only be served that same cached scan.
@@ -46,10 +40,14 @@ function retryTransientScanFailure(failureCount: number, error: unknown): boolea
  * Ports currently held open by each feature's own terminal and agent processes,
  * keyed by feature id. One shared query serves every project section.
  */
-export function useFeaturePorts(): Map<number, readonly AllocatedPort[]> {
+export function useFeaturePorts(
+  /** A shell or background run is shown: it may open a port any moment. */
+  shellsShown = false,
+): Map<number, readonly AllocatedPort[]> {
   const connected = useConnectionStatusStore((s) => s.status === "connected");
   const lastConnectedAt = useConnectionStatusStore((s) => s.lastConnectedAt);
   const { collapsed } = useSidebarCollapsed();
+  const live = useSidebarLiveSources();
   const [mountedAt] = useState(Date.now);
   const portsQuery = useListFeaturePorts({
     query: {
@@ -60,7 +58,17 @@ export function useFeaturePorts(): Map<number, readonly AllocatedPort[]> {
       gcTime: 0,
       staleTime: PORT_STALE_TIME_MS,
       retry: retryTransientScanFailure,
-      refetchInterval: PORT_POLL_INTERVAL_MS,
+      // Each poll scans the process table on the backend (and lists sockets
+      // with `lsof` when a process can hold a feature's port), so it keeps
+      // the shell badges' cadence: a dev server that came up seconds ago is
+      // still news. React Query skips the interval while the document is
+      // hidden; a visible-but-unfocused window keeps polling. The backend
+      // caches each scan, so several clients share one sweep.
+      refetchInterval: (query) =>
+        sidebarPollInterval(
+          live,
+          shellsShown || (query.state.data ?? []).some((entry) => entry.ports.length > 0),
+        ),
       refetchOnMount: true,
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,

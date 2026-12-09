@@ -15,10 +15,11 @@ import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
   FEATURE_ACTIVITY_ERROR_TOAST_ID,
-  FEATURE_ACTIVITY_POLL_MS,
   FEATURE_WORKTREES_STALE_MS,
   featureActivityParams,
+  sidebarPollInterval,
 } from "@/lib/sidebar-queries";
+import { useSidebarLiveSources } from "@/hooks/useSidebarLiveSources";
 
 interface QueryResult<T> {
   data?: T;
@@ -61,6 +62,7 @@ export interface PinnedActivity {
  */
 export function usePinnedActivity(pinned: readonly Feature[], withShells = true): PinnedActivity {
   const { collapsed } = useSidebarCollapsed();
+  const live = useSidebarLiveSources();
   const projectIds = useMemo(
     () => [...new Set(pinned.map((feature) => feature.project_id))].sort((a, b) => a - b),
     [pinned],
@@ -68,7 +70,10 @@ export function usePinnedActivity(pinned: readonly Feature[], withShells = true)
   const activity = useQueries({
     queries: (withShells && !collapsed ? projectIds : []).map((projectId) =>
       getListFeatureActivityQueryOptions(featureActivityParams(projectId), {
-        query: { refetchInterval: FEATURE_ACTIVITY_POLL_MS },
+        query: {
+          refetchInterval: (query) =>
+            sidebarPollInterval(live, (query.state.data?.length ?? 0) > 0),
+        },
       }),
     ),
     combine: combineActivity,
