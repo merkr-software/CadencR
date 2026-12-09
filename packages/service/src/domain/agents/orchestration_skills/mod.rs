@@ -92,6 +92,22 @@ impl OrchestrationSkill {
 /// Deliberately strict: it only matches the explicit `cadencr:` namespace on the
 /// FIRST token, so it can never hijack a normal message like "review this diff".
 pub fn expand_prompt(text: &str) -> Cow<'_, str> {
+    match invocation(text) {
+        Some((skill, rest)) => Cow::Owned(skill.expand(rest)),
+        None => Cow::Borrowed(text),
+    }
+}
+
+/// What a person asked a virtual skill for: the text after the invocation and
+/// its `--key=value` flags, or `text` itself when it invokes no skill.
+pub fn skill_arguments(text: &str) -> &str {
+    match invocation(text) {
+        Some((skill, rest)) => SkillConfig::parse(rest, &skill.parameters).1,
+        None => text,
+    }
+}
+
+fn invocation(text: &str) -> Option<(&'static OrchestrationSkill, &str)> {
     let trimmed = text.trim_start();
     let token_end = trimmed.find(char::is_whitespace).unwrap_or(trimmed.len());
     let (token, rest) = trimmed.split_at(token_end);
@@ -99,13 +115,11 @@ pub fn expand_prompt(text: &str) -> Cow<'_, str> {
         .strip_prefix('/')
         .or_else(|| token.strip_prefix('$'))
         .unwrap_or(token);
-    let Some(name) = bare.strip_prefix(ORCHESTRATION_SKILL_PREFIX) else {
-        return Cow::Borrowed(text);
-    };
-    match ORCHESTRATION_SKILLS.iter().find(|skill| skill.name == name) {
-        Some(skill) => Cow::Owned(skill.expand(rest)),
-        None => Cow::Borrowed(text),
-    }
+    let name = bare.strip_prefix(ORCHESTRATION_SKILL_PREFIX)?;
+    let skill = ORCHESTRATION_SKILLS
+        .iter()
+        .find(|skill| skill.name == name)?;
+    Some((skill, rest))
 }
 
 /// The complete, declarative catalog. Add a skill by adding an entry and its
@@ -166,9 +180,10 @@ pub const ORCHESTRATION_SKILLS: &[OrchestrationSkill] = &[
         description: "Build a task end to end with parallel workers, then merge and test it",
         details: "Splits the task into work items and spawns one worker session per item, each \
                   in its own new worktree, where it commits its work. As each worker finishes, \
-                  this conversation merges its branch into the base branch, resolving any \
-                  conflict, then runs the tests and writes what the task asks for. Nothing \
-                  waits for you. The configuration below applies to every worker.",
+                  CadencR merges its branch into the base branch (a worker fixes its own \
+                  conflicts); once all are in, this conversation runs the tests and writes what \
+                  the task asks for. Nothing waits for you. The configuration below applies to \
+                  every worker.",
         argument_hint: Some("The task to build, e.g. add rate limiting; fix the timezone bug"),
         parameters: SkillParameters {
             agent: true,
@@ -346,7 +361,7 @@ mod tests {
     }
 
     /// The trigger line goes alone on the first line and the task follows it
-    /// verbatim, multi-line: the lead merges, tests and reports by itself.
+    /// verbatim, multi-line: CadencR merges the workers, the lead tests and reports.
     #[test]
     fn orchestrate_expands_the_task_after_a_lead_workflow_that_merges() {
         let task = "You are working in the Ledger repository.\n\nW1. Rate limiting. Module: src/rate-limiter.ts\n- It is a token bucket per key.";
@@ -360,9 +375,9 @@ mod tests {
         for step in [
             "project_spawn_session",
             "\"mode\": \"new_worktree\"",
-            "git add -A && git commit",
-            "project_merge_session",
-            "conflict_files",
+            "\"merge\": true",
+            "wakes you **once**",
+            "git merge --no-ff",
             "run the full test suite",
         ] {
             assert!(expanded.contains(step), "missing {step}");

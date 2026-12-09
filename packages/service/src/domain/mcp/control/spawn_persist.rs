@@ -1,7 +1,6 @@
 use super::spawn_permissions::SpawnPermissions;
 use super::spawn_resolve::SpawnRuntimeSelection;
 use super::spawn_session::SpawnSessionRequest;
-use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::sessions::models::AgentMessageOrigin;
 use crate::domain::sessions::user_messages::{
@@ -53,8 +52,9 @@ pub(super) async fn insert_initial_message(
     source: &super::scope::SessionScope,
     session_id: i64,
     body: &SpawnSessionRequest,
+    message: Option<&str>,
 ) -> Result<Option<(PersistedUserMessage, AgentMessageOrigin)>, AppError> {
-    let Some(message) = trimmed_optional(body.initial_message.as_deref()) else {
+    let Some(message) = message else {
         return Ok(None);
     };
     let mut tx = state.write_pool.begin().await?;
@@ -62,7 +62,7 @@ pub(super) async fn insert_initial_message(
         &mut tx,
         NewUserMessage {
             session_id,
-            content: &message,
+            content: message,
             message_uuid: uuid::Uuid::new_v4(),
             delivery_state: None,
         },
@@ -161,7 +161,7 @@ mod tests {
             start_archived: false,
         };
 
-        let message_id = insert_initial_message(&state, &source, 888, &body)
+        let message_id = insert_initial_message(&state, &source, 888, &body, Some("Do the work"))
             .await
             .unwrap()
             .unwrap()

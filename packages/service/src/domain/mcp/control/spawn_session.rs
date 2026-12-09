@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::generated_message::dispatch_generated_prompt;
+use super::merge_follow;
 use super::scope::resolve_session_scope;
 use super::spawn_follow::{SpawnFollowOptions, SpawnFollowResponse};
 use super::spawn_permissions::resolve_spawn_permissions;
@@ -137,6 +138,7 @@ async fn spawn_into_target(
     validate_follow_result(body)?;
     let (worktree_mode, reuse_branch, base_branch) =
         branch_worktree_settings(body.branch.as_ref())?;
+    let merge_base = merge_follow::merge_follow_base(body.follows_merge(), base_branch.as_deref())?;
     let launches = super::trimmed_optional(body.initial_message.as_deref()).is_some();
     if launches {
         McpSettings::read()?;
@@ -177,6 +179,7 @@ async fn spawn_into_target(
     }
 
     let session_id = insert_spawned_session(state, created.id, &runtime, &permissions).await?;
+    let message = initial_message_text(state, source, body, merge_base.as_deref()).await?;
     let initial_message = persist_and_announce_spawn(
         state,
         source,
@@ -184,8 +187,12 @@ async fn spawn_into_target(
         created.id,
         session_id,
         body,
+        message.as_deref(),
     )
     .await?;
+    if let Some(base) = merge_base.as_deref() {
+        merge_follow::register(&state.write_pool, source.session_id, session_id, base).await?;
+    }
     // The conversation is already fully persisted at this point. If dispatching the
     // initial prompt fails we must NOT return an error: that would leave a complete
     // target session behind while signalling failure, tempting the caller to spawn a
@@ -255,8 +262,9 @@ async fn persist_and_announce_spawn(
     feature_id: i64,
     session_id: i64,
     body: &SpawnSessionRequest,
+    message: Option<&str>,
 ) -> Result<Option<PersistedUserMessage>, AppError> {
-    let initial_message = insert_initial_message(state, source, session_id, body).await?;
+    let initial_message = insert_initial_message(state, source, session_id, body, message).await?;
     if body.follows_gates() {
         insert_spawn_link(
             state,
@@ -285,6 +293,25 @@ async fn persist_and_announce_spawn(
     .await
     .map_err(|error| AppError::internal(error.to_string()))?;
     Ok(Some(message))
+}
+
+/// The child's first message: the caller's text, or for a merge-followed
+/// child that text plus the worker rules and the parent's task.
+async fn initial_message_text(
+    state: &AppState,
+    source: &super::scope::SessionScope,
+    body: &SpawnSessionRequest,
+    merge_base: Option<&str>,
+) -> Result<Option<String>, AppError> {
+    let Some(message) = super::trimmed_optional(body.initial_message.as_deref()) else {
+        return Ok(None);
+    };
+    match merge_base {
+        Some(base) => Ok(Some(
+            merge_follow::worker_brief(state, source.session_id, &message, base).await?,
+        )),
+        None => Ok(Some(message)),
+    }
 }
 
 fn validate_follow_result(body: &SpawnSessionRequest) -> Result<(), AppError> {
