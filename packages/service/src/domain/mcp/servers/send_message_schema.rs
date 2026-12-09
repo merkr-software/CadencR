@@ -10,31 +10,31 @@ pub(super) fn schema(target_session_description: &str) -> Value {
             },
             "message": {
                 "type": "string",
-                "description": "Follow-up message to deliver to the target session."
+                "description": "Message to deliver."
             },
             "message_uuid": {
                 "type": "string",
-                "description": "Stable UUID for explicitly retrying the same logical message."
+                "description": "Reuse one UUID to retry the same logical message."
             },
             "delivery": {
                 "type": "string",
                 "enum": ["steer_current_turn", "next_turn", "reject_if_active"],
                 "default": "steer_current_turn",
-                "description": "Delivery policy. steer_current_turn is the default and injects into an active turn; next_turn is the only queueing mode; reject_if_active fails when busy. Legacy aliases remain accepted but are deprecated."
+                "description": "steer_current_turn injects into an active turn; next_turn is the only queueing mode; reject_if_active fails when busy."
             },
             "reply": {
                 "type": "string",
                 "enum": ["none", "on_turn_end"],
                 "default": "none",
-                "description": "Set on_turn_end to receive the target turn result automatically as a reactive <cadencr-reply>; never poll for it."
+                "description": "on_turn_end: get the target turn result as a reactive <cadencr-reply>; never poll for it."
             },
             "source_note": {
                 "type": "string",
-                "description": "Optional provenance note recorded with the generated message."
+                "description": "Provenance note recorded with the message."
             },
             "link_to_current_session": {
                 "type": "boolean",
-                "description": "Whether to create a messaged session link from the current session; defaults to true."
+                "description": "Create a messaged session link from your session (default true)."
             }
         },
         "required": ["target_session_id", "message"]

@@ -6,13 +6,13 @@ use serde_json::{json, Value};
 
 use crate::domain::mcp::settings_tool::SettingsTool;
 
-const PROJECT_GET: &str = "Read CadencR settings: this project's (scope \"project\", the default: worktree setup commands, branch prefix, default worktree mode, color, editor tooling) or the global ones shared by every project (scope \"global\": theme, editor, git, notifications, sidebar, browser, agent defaults). Returns the stored values — an absent key uses its default — and the settings file path. Pass include_catalog=true to list the keys you can change with their type, allowed values, and default.";
+const PROJECT_GET: &str = "Read CadencR settings: this project's (scope \"project\", default: worktree setup, branch prefix, worktree mode, color, editor tooling) or the global ones (scope \"global\": theme, editor, git, notifications, sidebar, browser, agent defaults). Returns the stored values (an absent key uses its default) and the settings file path.";
 
-const PROJECT_UPDATE: &str = "Change CadencR settings for this project (scope \"project\") or globally for every project (scope \"global\"), exactly as the settings UI does; open windows update live. Pass values as {key: value}; null removes a key so its default applies again. Every entry is checked first: one unknown key or invalid value rejects the whole call and nothing changes. setup_worktree holds the shell commands (one per line) CadencR runs in each new worktree of the project. Permission bypass modes, agent CLI paths, credential routing (codex_profiles, forge_hosts), and remote access stay user-only. Read the current values first and tell the user what you changed.";
+const PROJECT_UPDATE: &str = "Change CadencR settings of this project (scope \"project\") or of every project (scope \"global\") as the settings UI does; open windows update live. One unknown key or invalid value rejects the whole call. setup_worktree holds the shell commands (one per line) run in each new worktree. Permission bypass modes, agent CLI paths, credential routing (codex_profiles, forge_hosts), and remote access stay user-only. Read the current values first; tell the user what you changed.";
 
-const WORKSPACE_GET: &str = "Read CadencR's global settings (scope \"global\", the default) or any registered project's settings (scope \"project\" with a project_id from workspace_list_projects): worktree setup commands, branch prefix, editor tooling, theme, notifications, sidebar, agent defaults. Returns the stored values — an absent key uses its default — and the settings file path. Pass include_catalog=true to list the keys you can change with their type, allowed values, and default.";
+const WORKSPACE_GET: &str = "Read CadencR's global settings (scope \"global\", default: theme, notifications, sidebar, agent defaults) or a registered project's (scope \"project\" with project_id: worktree setup, branch prefix, editor tooling). Returns the stored values (an absent key uses its default) and the settings file path.";
 
-const WORKSPACE_UPDATE: &str = "Change CadencR's global settings (scope \"global\") or any registered project's settings (scope \"project\" with a project_id from workspace_list_projects), exactly as the settings UI does; open windows update live. Pass values as {key: value}; null removes a key so its default applies again. Every entry is checked first: one unknown key or invalid value rejects the whole call and nothing changes. setup_worktree holds the shell commands (one per line) CadencR runs in each new worktree of that project. Permission bypass modes, agent CLI paths, credential routing (codex_profiles, forge_hosts), and remote access stay user-only. Read the current values first and tell the user what you changed.";
+const WORKSPACE_UPDATE: &str = "Change CadencR's global settings (scope \"global\") or a registered project's (scope \"project\" with project_id) as the settings UI does; open windows update live. One unknown key or invalid value rejects the whole call. setup_worktree holds the shell commands (one per line) run in each new worktree of that project. Permission bypass modes, agent CLI paths, credential routing (codex_profiles, forge_hosts), and remote access stay user-only. Read the current values first; tell the user what you changed.";
 
 pub(super) fn get_description(tool: SettingsTool) -> &'static str {
     match tool {
@@ -38,12 +38,12 @@ pub(super) fn get_schema(tool: SettingsTool) -> Value {
                 "keys": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "Only return these keys (null when unset) and, with include_catalog, only their catalog entries. Omit to return every stored value."
+                    "description": "Only these keys (null when unset), in values and catalog. Omit for every stored value."
                 },
                 "include_catalog": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Also return the catalog of keys you can change in this scope: type, allowed values or range, and default."
+                    "description": "Also list the keys you can change in this scope: type, allowed values or range, default."
                 }
             }
         }),
@@ -61,7 +61,7 @@ pub(super) fn update_schema(tool: SettingsTool) -> Value {
                     "type": "object",
                     "minProperties": 1,
                     "additionalProperties": true,
-                    "description": "Settings to change, as {key: value}. Values are stored as strings: booleans and numbers are converted, arrays/objects are JSON-encoded, and null removes the key so its default applies. Example: {\"setup_worktree\": \"pnpm install\", \"branch_prefix\": \"feature/\"}."
+                    "description": "{key: value} to change. Stored as strings (arrays/objects JSON-encoded); null restores the default."
                 }
             },
             "required": ["scope", "values"]
@@ -73,7 +73,7 @@ fn with_project_id(tool: SettingsTool, mut schema: Value) -> Value {
     if tool.allows_cross_project() {
         schema["properties"]["project_id"] = json!({
             "type": "number",
-            "description": "Project whose settings to use when scope is \"project\" (an id from workspace_list_projects). Omit for scope \"global\"."
+            "description": "Project id from workspace_list_projects."
         });
     }
     schema
@@ -83,7 +83,7 @@ fn scope_property(default: Option<&str>) -> Value {
     let mut scope = json!({
         "type": "string",
         "enum": ["project", "global"],
-        "description": "\"project\" targets one project's settings document; \"global\" targets the settings shared by every project."
+        "description": "Settings scope."
     });
     if let Some(default) = default {
         scope["default"] = json!(default);

@@ -51,33 +51,33 @@ fn browser_tool(name: &'static str) -> Tool {
 
 fn tool_description(name: &str) -> &'static str {
     match name {
-        "browser_list_tabs" => "List Browser workspace tabs in this feature with id, privacy mode, load state, and whether agent access requires user approval. Tabs awaiting approval show the site origin. Approved tabs include the title and full page URL.",
-        "browser_open_url" => "Reuse the active Browser tab by default for a localhost web URL, or navigate an existing tab when tab_id is given. Reusing an unshared user tab prompts the user for approval in the Browser panel; pass new_tab:true to open a separate agent tab without reusing the active tab. Waits for the load to settle and returns the final URL and title. Only loopback http/https URLs are permitted. Local files and Cadencr itself cannot be inspected or automated.",
-        "browser_open_external_url" => "Reuse the active Browser tab by default for an arbitrary external website (any http/https URL), or navigate an existing tab when tab_id is given. Reusing an unshared user tab prompts the user for approval in the Browser panel; pass new_tab:true to open a separate agent tab without reusing the active tab. Unlike browser_open_url this prompts for permission (per the agent's permission mode) because it reaches the open internet; once opened, the resulting tab can be fully automated (click/fill/type/evaluate). Use browser_open_url for localhost development sites. Cadencr itself and local files cannot be inspected or automated. Approval applies only to the requested origin, excluding redirects to other origins.",
-        "browser_get_console" => "Return recent console entries from the active Browser tab. Filter with `level` (e.g. 'error') and cap with `limit` (default 50, newest last).",
-        "browser_get_network" => "Return recent network requests from the active Browser tab. Filter with `failed_only` or `url_contains`, cap with `limit` (default 50). Headers are omitted unless `include_headers` is true.",
-        "browser_get_snapshot" => "Preferred way to understand the page. Defaults to a compact accessibility-style outline where every interactive element has a stable [ref] (e1, e2, …) you pass to browser_click/browser_fill/browser_hover/browser_screenshot. Pass format:'html' for raw outerHTML. `selector` scopes to a subtree; output truncates to `max_length` with a `truncated` flag. Refs reset on navigation and on every snapshot — re-snapshot after the page changes.",
-        "browser_screenshot" => "Capture a PNG screenshot of the active tab, returned as a viewable image. With `selector` or `ref` (from browser_get_snapshot) it captures just that element's region; or pass an explicit `clip`. The captured region is flashed live in the tab.",
-        "browser_click" => "Click an element by `ref` or `selector` (preferred — it scrolls into view, centers and flashes the target), or fall back to viewport `x`/`y`. Works on localhost tabs or user-approved/explicitly-opened external tabs.",
-        "browser_fill" => "Set the value of an input, textarea, select or contenteditable identified by `ref` or `selector`, firing input/change events so frameworks react. Works on localhost tabs or user-approved/explicitly-opened external tabs.",
-        "browser_hover" => "Move the mouse over the element identified by `ref` or `selector` to reveal hover menus, tooltips or dropdowns. Works on localhost tabs or user-approved/explicitly-opened external tabs.",
-        "browser_type" => "Insert text into the currently focused element. Prefer browser_fill for form fields. Works on localhost tabs or user-approved/explicitly-opened external tabs.",
-        "browser_keypress" => "Press a single key such as 'Enter' or 'Tab'. Works on localhost tabs or user-approved/explicitly-opened external tabs.",
-        "browser_wait_for" => "Wait until a `selector` appears or visible `text` is present (timeout_ms default 5000). Returns whether it appeared and how long it took — use it to confirm an action landed instead of polling screenshots.",
-        "browser_evaluate" => "Run JavaScript in the active tab and return the value of the last expression. Requires provider approval and a localhost or explicitly approved external tab. Cadencr origins and local files are blocked.",
-        "browser_select_element_context" => "Ask the user to click an element in the Browser tab, then return its selector candidates, attributes, computed styles, a region screenshot and diagnostics.",
+        "browser_list_tabs" => "List this feature's Browser tabs: id, privacy mode, load state, and whether agent access needs user approval (then only the origin shows; approved tabs show title and URL).",
+        "browser_open_url" => "Reuse the active Browser tab (or tab_id) to open a loopback http/https URL. Reusing an unshared user tab asks for approval in the Browser panel; new_tab:true opens a separate agent tab instead. Waits for the load and returns the final URL and title. Local files and Cadencr itself are blocked.",
+        "browser_open_external_url" => "Reuse the active Browser tab (or tab_id) to open any external http/https website; use browser_open_url for localhost. Reusing an unshared user tab asks for approval in the Browser panel; new_tab:true opens a separate agent tab instead. Asks permission per your permission mode, for the requested origin only (not redirects to other origins); the opened tab is then fully automatable. Local files and Cadencr itself are blocked.",
+        "browser_get_console" => "Recent console entries of the tab, newest last.",
+        "browser_get_network" => "Recent network requests of the tab, newest last.",
+        "browser_get_snapshot" => "Preferred way to read the page: a compact accessibility outline where each interactive element has a [ref] (e1, e2, …) for browser_click/browser_fill/browser_hover/browser_screenshot. Output past max_length is cut and flagged truncated. Refs reset on navigation and on every snapshot: re-snapshot after the page changes.",
+        "browser_screenshot" => "PNG screenshot of the tab, or of one element (ref or selector) or clip region; the region flashes in the tab.",
+        "browser_click" => "Click an element by ref or selector (preferred: scrolled into view and flashed), else at viewport x/y. Localhost or approved external tabs.",
+        "browser_fill" => "Set an input, textarea, select or contenteditable value by ref or selector, firing input/change events. Localhost or approved external tabs.",
+        "browser_hover" => "Hover an element by ref or selector to reveal menus, tooltips or dropdowns. Localhost or approved external tabs.",
+        "browser_type" => "Insert text into the focused element; prefer browser_fill for form fields. Localhost or approved external tabs.",
+        "browser_keypress" => "Press one key. Localhost or approved external tabs.",
+        "browser_wait_for" => "Wait until selector matches or text is visible; returns whether and when. Use it to confirm an action instead of polling screenshots.",
+        "browser_evaluate" => "Run JavaScript in the tab and return the last expression's value. Needs provider approval and a localhost or approved external tab; Cadencr origins and local files are blocked.",
+        "browser_select_element_context" => "Ask the user to click an element in the Browser tab; returns its selector candidates, attributes, computed styles, a screenshot and diagnostics.",
         _ => "Control or inspect the Cadencr Browser workspace tab.",
     }
 }
 
 fn tab_id_prop() -> serde_json::Value {
-    json!({ "type": "string", "description": "Target tab id; defaults to the active tab." })
+    json!({ "type": "string", "description": "Tab id (default: active tab)." })
 }
 
 fn new_tab_prop() -> serde_json::Value {
     json!({
         "type": "boolean",
-        "description": "Create another Browser tab instead of reusing the active tab. Prefer the default active tab reuse for linear workflows."
+        "description": "Open a separate tab instead of reusing the active tab (keep reuse for linear workflows)."
     })
 }
 
@@ -94,7 +94,7 @@ fn read_tool_schema(name: &str) -> Option<serde_json::Value> {
         "browser_open_url" => json!({
             "type": "object",
             "properties": {
-                "url": { "type": "string", "description": "Loopback development URL (e.g. http://localhost:3000) to open. Cadencr origins and local files are blocked." },
+                "url": { "type": "string", "description": "Loopback URL, e.g. http://localhost:3000." },
                 "tab_id": tab_id_prop(),
                 "new_tab": new_tab_prop(),
             },
@@ -103,7 +103,7 @@ fn read_tool_schema(name: &str) -> Option<serde_json::Value> {
         "browser_open_external_url" => json!({
             "type": "object",
             "properties": {
-                "url": { "type": "string", "description": "External website URL to open (e.g. https://example.com)." },
+                "url": { "type": "string", "description": "Website URL, e.g. https://example.com." },
                 "tab_id": tab_id_prop(),
                 "new_tab": new_tab_prop(),
             },
@@ -113,20 +113,20 @@ fn read_tool_schema(name: &str) -> Option<serde_json::Value> {
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "format": { "type": "string", "enum": ["outline", "html"], "description": "'outline' (default) returns a ref-annotated accessibility tree; 'html' returns raw outerHTML." },
-                "selector": { "type": "string", "description": "Optional CSS selector to scope the snapshot to one element and its descendants." },
-                "max_length": { "type": "number", "description": "Maximum characters to return (outline default 40000, html default 500000)." },
+                "format": { "type": "string", "enum": ["outline", "html"], "description": "outline (default, with refs) or html (raw outerHTML)." },
+                "selector": { "type": "string", "description": "CSS selector scoping the snapshot to one subtree." },
+                "max_length": { "type": "number", "description": "Maximum characters (default 40000 outline, 500000 html)." },
             },
         }),
         "browser_screenshot" => json!({
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "ref": { "type": "string", "description": "Element ref from a browser_get_snapshot outline; captures only that element's region." },
-                "selector": { "type": "string", "description": "CSS selector; captures only that element's region." },
+                "ref": { "type": "string", "description": "Element ref from browser_get_snapshot." },
+                "selector": { "type": "string", "description": "CSS selector of the element." },
                 "clip": {
                     "type": "object",
-                    "description": "Explicit region in CSS pixels.",
+                    "description": "Region in CSS pixels.",
                     "properties": {
                         "x": { "type": "number" },
                         "y": { "type": "number" },
@@ -141,18 +141,18 @@ fn read_tool_schema(name: &str) -> Option<serde_json::Value> {
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "level": { "type": "string", "description": "Only return entries at this level, e.g. 'error' or 'warning'." },
-                "limit": { "type": "number", "description": "Maximum entries to return, newest last (default 50)." },
+                "level": { "type": "string", "description": "Only this level, e.g. error, warning." },
+                "limit": { "type": "number", "description": "Maximum entries (default 50)." },
             },
         }),
         "browser_get_network" => json!({
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "failed_only": { "type": "boolean", "description": "Only return failed or 4xx/5xx requests." },
-                "url_contains": { "type": "string", "description": "Only return requests whose URL contains this substring." },
-                "include_headers": { "type": "boolean", "description": "Include request/response headers (omitted by default)." },
-                "limit": { "type": "number", "description": "Maximum entries to return, newest last (default 50)." },
+                "failed_only": { "type": "boolean", "description": "Only failed or 4xx/5xx requests." },
+                "url_contains": { "type": "string", "description": "Only URLs containing this substring." },
+                "include_headers": { "type": "boolean", "description": "Include headers." },
+                "limit": { "type": "number", "description": "Maximum entries (default 50)." },
             },
         }),
         _ => return None,
@@ -166,19 +166,19 @@ fn action_tool_schema(name: &str) -> serde_json::Value {
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "ref": { "type": "string", "description": "Element ref from a browser_get_snapshot outline (preferred)." },
-                "selector": { "type": "string", "description": "CSS selector for the element to click." },
-                "x": { "type": "number", "description": "Click x in viewport CSS pixels (fallback when no ref/selector)." },
-                "y": { "type": "number", "description": "Click y in viewport CSS pixels (fallback when no ref/selector)." },
+                "ref": { "type": "string", "description": "Element ref from browser_get_snapshot (preferred)." },
+                "selector": { "type": "string", "description": "CSS selector." },
+                "x": { "type": "number", "description": "Viewport x in CSS pixels, without ref/selector." },
+                "y": { "type": "number", "description": "Viewport y in CSS pixels, without ref/selector." },
             },
         }),
         "browser_fill" => json!({
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "ref": { "type": "string", "description": "Element ref from a browser_get_snapshot outline (preferred)." },
-                "selector": { "type": "string", "description": "CSS selector for the field to fill." },
-                "value": { "type": "string", "description": "Value to set on the field." },
+                "ref": { "type": "string", "description": "Element ref from browser_get_snapshot (preferred)." },
+                "selector": { "type": "string", "description": "CSS selector." },
+                "value": { "type": "string", "description": "Value to set." },
             },
             "required": ["value"],
         }),
@@ -186,15 +186,15 @@ fn action_tool_schema(name: &str) -> serde_json::Value {
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "ref": { "type": "string", "description": "Element ref from a browser_get_snapshot outline (preferred)." },
-                "selector": { "type": "string", "description": "CSS selector for the element to hover." },
+                "ref": { "type": "string", "description": "Element ref from browser_get_snapshot (preferred)." },
+                "selector": { "type": "string", "description": "CSS selector." },
             },
         }),
         "browser_type" => json!({
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "text": { "type": "string", "description": "Text to insert into the focused element." },
+                "text": { "type": "string", "description": "Text to insert." },
             },
             "required": ["text"],
         }),
@@ -202,7 +202,7 @@ fn action_tool_schema(name: &str) -> serde_json::Value {
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "key": { "type": "string", "description": "Key to press, e.g. 'Enter' or 'Tab'." },
+                "key": { "type": "string", "description": "Key, e.g. Enter or Tab." },
             },
             "required": ["key"],
         }),
@@ -210,16 +210,16 @@ fn action_tool_schema(name: &str) -> serde_json::Value {
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "selector": { "type": "string", "description": "Wait until this CSS selector matches an element." },
-                "text": { "type": "string", "description": "Wait until this text is visible on the page." },
-                "timeout_ms": { "type": "number", "description": "Maximum time to wait in milliseconds (default 5000)." },
+                "selector": { "type": "string", "description": "CSS selector to wait for." },
+                "text": { "type": "string", "description": "Visible text to wait for." },
+                "timeout_ms": { "type": "number", "description": "Timeout in ms (default 5000)." },
             },
         }),
         "browser_evaluate" => json!({
             "type": "object",
             "properties": {
                 "tab_id": tab_id_prop(),
-                "script": { "type": "string", "description": "JavaScript to evaluate; the value of the last expression is returned." },
+                "script": { "type": "string", "description": "JavaScript; the last expression's value is returned." },
             },
             "required": ["script"],
         }),
