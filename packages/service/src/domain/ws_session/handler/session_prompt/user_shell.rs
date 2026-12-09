@@ -295,6 +295,9 @@ async fn prepare_branch_if_requested(
         return Err("Branch setup is only valid before the provider runtime starts.".to_string());
     };
     use crate::domain::ws_session::runtime::prompt::prompt_worktree as provisioning;
+    // Nothing is persisted before this on the shell path.
+    provisioning::record_new_worktree_choice(&app_state.write_pool, handle.feature_id, payload)
+        .await?;
     let naming = provisioning::prepare_branch_provisioning(
         app_state,
         &app_state.write_pool,

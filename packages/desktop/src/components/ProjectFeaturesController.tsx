@@ -72,7 +72,9 @@ function useProjectFeaturesData({
   );
   const { shellCountsByFeatureId, browserCountsByFeatureId, downloadCountsByFeatureId } =
     useFeatureActivityCounts(projectId);
-  const portsByFeatureId = useFeaturePorts();
+  // Each observer polls on its own interval: this section's shells (a dev
+  // server run by a custom action) keep the shared ports scan live.
+  const portsByFeatureId = useFeaturePorts(shellCountsByFeatureId.size > 0);
   const liveMeta = useLiveFeatureMeta();
   const activeFeatures = useStableFeatureOrder(
     useMemo(

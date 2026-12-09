@@ -298,9 +298,14 @@ function useAgentSendHandler(args: {
           // "From branch": the backend forks a project-path branch named after
           // the feature once it has auto-named — no worktree, no pre-send git op.
           branchSetup = { kind: "project_branch", base: choice.base };
+        } else if (choice.backendMode === "new") {
+          // The prompt carries the choice: the service records it before
+          // provisioning, with no settings round trip ahead of the send.
+          branchSetup = { kind: "new_worktree", baseBranch: choice.baseBranch };
         } else {
-          // Worktree-provisioning modes persist their settings before send so
-          // the backend's `ensure_worktree` reads them. A failure throws + aborts.
+          // Reusing a branch persists its settings before send (the service
+          // validates the branch) so `ensure_worktree` reads them. A failure
+          // throws + aborts.
           await saveWorktreeChoice({ choice, featureId, setFeatureSetting });
           branchSetup = { kind: "worktree" };
         }

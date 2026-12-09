@@ -267,9 +267,9 @@ pub(super) async fn take(db_session_id: i64, fingerprint: &str) -> Option<Warm> 
         WarmRuntime::Ready(Warm {
             source: Some((dir, state)),
             ..
-        }) => match worktree::head_state(dir).await {
-            Ok(now) if &now == state => None,
-            Ok(_) => Some("the project moved to another commit or branch"),
+        }) => match worktree::head_state_is(dir, state).await {
+            Ok(true) => None,
+            Ok(false) => Some("the project moved to another commit or branch"),
             Err(error) => {
                 warn!(db_session_id, %error, "could not check the prewarmed runtime's folder");
                 Some("its folder could not be checked")

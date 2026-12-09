@@ -7,7 +7,10 @@
 //! start removes the ones a stop or a crash left behind (see
 //! [`sweep_provisional_markers`]).
 
+mod head_check;
 mod inventory;
+
+pub use head_check::head_state_is;
 
 use std::path::{Path, PathBuf};
 
@@ -71,12 +74,12 @@ impl ProvisionalWorktree {
     /// prompt otherwise gets a worktree of its own. The worktree check reads
     /// its Git links only, never the project's whole worktree list.
     pub async fn still_current(&self) -> Result<bool, String> {
-        let (in_place, source) = tokio::join!(
+        let (in_place, unmoved) = tokio::join!(
             feature_dir::require_linked_checkout(&self.session_cwd, &self.worktree_root),
-            head_state(&self.source_root),
+            head_state_is(&self.source_root, &self.source_state),
         );
         match in_place {
-            Ok(_) => Ok(source? == self.source_state),
+            Ok(_) => unmoved,
             Err(error) if feature_dir::is_worktree_unavailable(&error) => Ok(false),
             Err(error) => Err(error.to_string()),
         }
