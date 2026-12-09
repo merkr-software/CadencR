@@ -53,7 +53,7 @@ fn tools() -> Vec<Tool> {
 
 fn tool_description(name: &str) -> &'static str {
     match name {
-        "workspace_list_projects" => "List CadencR projects visible to workspace MCP search.",
+        "workspace_list_projects" => "List CadencR projects (ids and paths).",
         "workspace_read_session" => "Read a CadencR session by id with project metadata.",
         "workspace_read_sessions" => {
             "Search CadencR sessions and messages across projects with filters."
@@ -63,7 +63,7 @@ fn tool_description(name: &str) -> &'static str {
         }
         "workspace_recent_activity" => "Read recent CadencR activity across projects.",
         "workspace_send_session_message" => {
-            "Send a provenance-tracked message to a session in any CadencR project. Delivery steers the active target turn by default; request next_turn explicitly only when delayed handling is intentional."
+            "Send a provenance-tracked message to a session in any CadencR project. It steers the active target turn by default."
         }
         "workspace_get_settings" => {
             super::settings_schema::get_description(SettingsTool::Workspace)
@@ -155,30 +155,25 @@ fn document_schema(tool_name: &str, mut schema: serde_json::Value) -> serde_json
 
 fn property_description(tool_name: &str, property: &str) -> String {
     match property {
-        "session_id" => "Session id to read or use as the graph anchor.".into(),
-        "query" => "Full-text search query for matching session messages.".into(),
-        "roles" => "Optional message role filters such as user, assistant, or tool.".into(),
-        "message_types" => {
-            "Optional message_type filters such as text, tool_call, or tool_result.".into()
-        }
-        "after_message_id" => "Return messages after this message id.".into(),
-        "before_message_id" => "Return messages before this message id.".into(),
-        "include_metadata" => "Include project/session/message provenance metadata.".into(),
-        "limit" => {
-            "Maximum number of rows/messages to return; tools clamp oversized values.".into()
-        }
-        "project_ids" => "Restrict search to these project ids.".into(),
+        "session_id" => "Session id to read, or graph anchor.".into(),
+        "query" => "Full-text search query.".into(),
+        "roles" => "Message roles to keep, e.g. user, assistant, tool.".into(),
+        "message_types" => "message_type values to keep, e.g. text, tool_call, tool_result.".into(),
+        "after_message_id" => "Messages after this id.".into(),
+        "before_message_id" => "Messages before this id.".into(),
+        "include_metadata" => "Include provenance metadata.".into(),
+        "limit" => "Maximum rows/messages (clamped).".into(),
+        "project_ids" => "Only these project ids.".into(),
         "providers" => {
-            "Restrict sessions by canonical provider id, e.g. claude_code, codex_cli, cursor, opencode."
-                .into()
+            "Only these provider ids, e.g. claude_code, codex_cli, cursor, opencode.".into()
         }
-        "models" => "Restrict sessions by persisted model id.".into(),
-        "statuses" => "Restrict sessions by status, e.g. running, paused, completed.".into(),
-        "tool_names" => "Restrict results to messages using these tool names.".into(),
-        "created_after" => "Only include messages created at or after this timestamp.".into(),
-        "created_before" => "Only include messages created before this timestamp.".into(),
-        "cursor" => "Cursor object returned by the previous page.".into(),
-        "snippet_chars" => "Maximum characters to include in each result snippet.".into(),
+        "models" => "Only these model ids.".into(),
+        "statuses" => "Only these session statuses, e.g. running, paused, completed.".into(),
+        "tool_names" => "Only messages using these tools.".into(),
+        "created_after" => "Messages created at or after this timestamp.".into(),
+        "created_before" => "Messages created before this timestamp.".into(),
+        "cursor" => "The previous page's next_cursor, unchanged.".into(),
+        "snippet_chars" => "Maximum characters per result snippet.".into(),
         _ => format!("Input parameter `{property}` for {tool_name}."),
     }
 }

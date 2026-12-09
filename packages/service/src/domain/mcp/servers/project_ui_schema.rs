@@ -5,8 +5,8 @@ use serde_json::{json, Value};
 
 pub(super) fn description(name: &str) -> &'static str {
     match name {
-        "project_get_ui_catalog" => "Return the `cadencr-ui` component catalog and spec format: native interactive UI CadencR renders in your replies (forms, decision pickers, triage checklists, sortable tables, small dashboards) whose answer comes back to you. Fetch it on demand, before writing a ```cadencr-ui block or calling project_ask_ui. No side effects.",
-        "project_ask_ui" => "Show the user an interactive `cadencr-ui` widget and wait, inside this call, for their answer (up to 30 minutes). Returns {\"outcome\":\"submitted\",\"button\":…,\"values\":…} (`values` is the widget's whole state; `button` names the submit button pressed when there are several) or {\"outcome\":\"cancelled\",\"reason\":\"user\"|\"interrupted\"|\"timeout\"} (`user` also when the user sent a message instead, which you receive next). Use it when you need the answer before continuing this turn; otherwise write a ```cadencr-ui block in your reply and end the turn. Call project_get_ui_catalog first for the components and format. Only works inside a CadencR conversation, and only a person viewing this conversation in CadencR can answer: do not use it in a background or orchestrated child session nobody watches (the parent agent cannot answer it).",
+        "project_get_ui_catalog" => "Return the `cadencr-ui` component catalog and spec format: interactive UI CadencR renders in your replies (forms, pickers, checklists, sortable tables, small dashboards) whose answer comes back to you. Fetch it before writing a ```cadencr-ui block or calling project_ask_ui. No side effects.",
+        "project_ask_ui" => "Show the user an interactive `cadencr-ui` widget and wait in this call for their answer (up to 30 minutes). Returns {\"outcome\":\"submitted\",\"button\":…,\"values\":…} (`values`: the widget's whole state; `button`: the submit button pressed, when several) or {\"outcome\":\"cancelled\",\"reason\":\"user\"|\"interrupted\"|\"timeout\"} (`user` also when they sent a message instead, which you receive next). Use it when you need the answer this turn; otherwise put a ```cadencr-ui block in your reply and end the turn. Call project_get_ui_catalog first. Works only in a CadencR conversation, and only a person viewing this conversation in CadencR can answer: never use it in a background or orchestrated child session (the parent agent cannot answer it).",
         _ => "Show interactive UI to the user.",
     }
 }
@@ -18,11 +18,11 @@ pub(super) fn schema(name: &str) -> Value {
             "properties": {
                 "spec": {
                     "type": "object",
-                    "description": "The json-render spec, exactly what a ```cadencr-ui block holds: { \"root\": \"<key>\", \"state\": { … }, \"elements\": { \"<key>\": { \"type\", \"props\", \"children\": [] } } }. At most 64 KiB serialized. Bind every answer into `state` with `$bindState`: the submission sends that state back as `values`. End it with a Button whose press runs `submit` (with `{ \"button\": \"<id>\" }` when there are several buttons, e.g. approve and reject)."
+                    "description": "The json-render spec a ```cadencr-ui block holds: { \"root\": \"<key>\", \"state\": { … }, \"elements\": { \"<key>\": { \"type\", \"props\", \"children\": [] } } }, at most 64 KiB. Bind every answer into `state` with `$bindState`; it comes back as `values`. End with a Button whose press runs `submit` (with `{ \"button\": \"<id>\" }` when there are several, e.g. approve and reject)."
                 },
                 "title": {
                     "type": "string",
-                    "description": "Optional short title of the question, at most 200 characters."
+                    "description": "Short question title, at most 200 characters."
                 }
             },
             "required": ["spec"]

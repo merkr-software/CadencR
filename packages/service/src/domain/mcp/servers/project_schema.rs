@@ -55,8 +55,8 @@ fn tool_schema(name: &str) -> Value {
                 "cursor": {
                     "type": "object",
                     "properties": {
-                        "before_session_id": { "type": "number", "description": "Session id from the previous page's next_cursor." },
-                        "before_started_at": { "type": "string", "description": "started_at value from the previous page's next_cursor." }
+                        "before_session_id": { "type": "number" },
+                        "before_started_at": { "type": "string" }
                     }
                 }
             }
@@ -170,15 +170,15 @@ fn spawn_session_schema() -> Value {
             "permission_mode": { "type": "string" },
             "codex_permission_mode": { "type": "string" }, "source_note": { "type": "string" },
             "branch": { "type": "object", "properties": {
-                "mode": { "type": "string", "enum": ["none", "new_project_branch", "new_worktree", "reuse_worktree"], "description": "Worktree strategy. Prefer new_worktree for independent implementation tasks." },
-                "base": { "type": "string", "description": "Base branch for new_worktree/new_project_branch, commonly main." },
-                "reuse_branch": { "type": "string", "description": "Existing branch to reuse when mode is reuse_worktree." }
+                "mode": { "type": "string", "enum": ["none", "new_project_branch", "new_worktree", "reuse_worktree"], "description": "Prefer new_worktree for independent implementation tasks." },
+                "base": { "type": "string", "description": "Base branch for new_worktree/new_project_branch, usually main." },
+                "reuse_branch": { "type": "string", "description": "Existing branch for reuse_worktree." }
             }},
             "follow": {
                 "type": "object",
                 "properties": {
-                    "gates": { "type": "boolean", "default": true, "description": "Automatically steer permission, plan, and question gates to the parent." },
-                    "completion": { "type": "boolean", "default": true, "description": "Automatically steer the child's first turn result to the parent as a <cadencr-reply>." },
+                    "gates": { "type": "boolean", "default": true, "description": "Steer the child's permission, plan, and question gates to you as <cadencr-gate>." },
+                    "completion": { "type": "boolean", "default": true, "description": "Steer the child's first turn result to you as a <cadencr-reply>." },
                     "merge": { "type": "boolean", "default": false, "description": "Needs branch {mode:new_worktree, base}. CadencR adds worker rules and your task to initial_message, merges the child's branch into base when it ends, and sends one <cadencr-reply> once all such children settled." }
                 }
             },
@@ -286,10 +286,15 @@ mod tests {
         let schema = serde_json::to_value(&tool.input_schema).expect("schema json");
 
         assert_eq!(schema["properties"]["provider"]["enum"][0], "claude_code");
-        assert!(schema["properties"]["provider"]["description"]
+        // The enum lists the canonical ids; the description does not repeat them.
+        assert!(schema["properties"]["provider"]["enum"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("codex_cli")));
+        assert!(!schema["properties"]["provider"]["description"]
             .as_str()
             .unwrap()
-            .contains("codex_cli"));
+            .is_empty());
         assert!(schema["properties"]["model"]["description"]
             .as_str()
             .unwrap()
@@ -349,6 +354,16 @@ mod tests {
             .unwrap()
             .is_empty());
     }
+    /// Clients such as OpenCode send the whole catalog with every model
+    /// request: a new tool or a longer text must fit this budget.
+    #[test]
+    fn project_catalog_stays_compact() {
+        let size: usize = tools()
+            .iter()
+            .map(|tool| serde_json::to_string(tool).unwrap().len())
+            .sum();
+        assert!(size < 25_000, "project catalog grew to {size} bytes");
+    }
     #[test]
     fn project_provider_discovery_tool_is_advertised() {
         assert!(tools()
@@ -383,6 +398,16 @@ mod tests {
         for phrase in ["<cadencr-gate>", "<cadencr-reply>", "do not poll"] {
             assert!(spawn_description.contains(phrase), "spawn lacks {phrase}");
         }
+        let spawn_schema = serde_json::to_value(&spawn.input_schema).unwrap();
+        let follow = &spawn_schema["properties"]["follow"];
+        assert!(follow["description"]
+            .as_str()
+            .unwrap()
+            .contains("do not poll"));
+        assert!(follow["properties"]["merge"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("<cadencr-reply>"));
 
         for name in [
             "project_read_session_tail",

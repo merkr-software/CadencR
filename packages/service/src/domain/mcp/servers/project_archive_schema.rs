@@ -1,20 +1,20 @@
 use serde_json::{json, Value};
 
-pub(super) const DESCRIPTION: &str = "Archive another conversation of the current project, with the same options the user has in CadencR's Archive dialog. It disappears from the sidebar's active list; its history is kept and the user can restore it from the archive. Optionally archive its spawn parent and/or descendants too, and clean up the selected conversation (not those relatives): kill its terminals, close its browser tabs, remove its worktree, delete its feature branch. You can't archive your own conversation, nor one whose agent is working or waiting on a gate. Cleanup runs after the archive and reports each step as done, skipped, pending, blocked, or failed — a blocked worktree (uncommitted changes) or branch (not merged) is only removed when you retry with the matching force flag, which permanently discards that work; a pending step waits on something else (browser tabs close once the desktop app connects, the branch waits for its worktree). The cleanup is recorded with the conversation: the user can also finish it from CadencR. Tell the user what you archived and removed.";
+pub(super) const DESCRIPTION: &str = "Archive another conversation of this project, with the options of CadencR's Archive dialog: it leaves the sidebar's active list and stays restorable. Not your own, nor one whose agent is working or waiting on a gate. Cleanup options apply to that conversation only (not archived relatives), run after the archive, and report each step as done, skipped, pending (browser tabs wait for the desktop app, the branch for its worktree), blocked, or failed. A blocked worktree (uncommitted changes) or branch (unmerged) is removed only by retrying with its force flag. The user can finish a recorded cleanup from CadencR. Tell the user what you archived and removed.";
 
 pub(super) fn schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "session_id": { "type": "number", "description": "Current-project session id whose conversation is archived (from project_list_sessions or a spawn result). Not your own." },
-            "include_parent": { "type": "boolean", "default": false, "description": "Also archive the conversation that spawned or handed off to it. Refused when that is your own conversation." },
-            "include_descendants": { "type": "boolean", "default": false, "description": "Also archive every conversation it spawned or handed off to, recursively." },
-            "kill_terminals": { "type": "boolean", "default": false, "description": "Kill the shells running in its terminals." },
-            "close_browser_tabs": { "type": "boolean", "default": false, "description": "Close its tabs in CadencR's browser (skipped when the desktop browser isn't available)." },
-            "remove_worktree": { "type": "boolean", "default": false, "description": "Remove its worktree folder, keeping the branch. Skipped when it works in the main checkout." },
-            "remove_branch": { "type": "boolean", "default": false, "description": "Delete its feature branch; also removes its worktree, which git requires first. A branch not merged into its target is only deleted with force_remove_branch. The default and target branches are never deleted." },
-            "force_remove_worktree": { "type": "boolean", "default": false, "description": "Remove the worktree even with uncommitted or untracked changes, which are lost. Only after a blocked attempt and checking the changes aren't needed." },
-            "force_remove_branch": { "type": "boolean", "default": false, "description": "Delete the branch even when it isn't merged into its target, losing its unmerged commits. Only after a blocked attempt and checking they aren't needed (e.g. a squash-merged PR)." }
+            "session_id": { "type": "number", "description": "Session id in this project, not your own." },
+            "include_parent": { "type": "boolean", "default": false, "description": "Also archive the conversation that spawned or handed off to it (refused if that is yours)." },
+            "include_descendants": { "type": "boolean", "default": false, "description": "Also archive what it spawned or handed off to, recursively." },
+            "kill_terminals": { "type": "boolean", "default": false, "description": "Kill its terminal shells." },
+            "close_browser_tabs": { "type": "boolean", "default": false, "description": "Close its CadencR browser tabs." },
+            "remove_worktree": { "type": "boolean", "default": false, "description": "Remove its worktree, keeping the branch (skipped in the main checkout)." },
+            "remove_branch": { "type": "boolean", "default": false, "description": "Delete its feature branch (its worktree is removed first). Unmerged needs force_remove_branch; default and target branches are never deleted." },
+            "force_remove_worktree": { "type": "boolean", "default": false, "description": "Remove the worktree and lose its uncommitted/untracked changes. Only after a blocked attempt and checking they aren't needed." },
+            "force_remove_branch": { "type": "boolean", "default": false, "description": "Delete the branch and lose its unmerged commits. Only after a blocked attempt and checking they aren't needed (e.g. a squash-merged PR)." }
         },
         "required": ["session_id"]
     })
