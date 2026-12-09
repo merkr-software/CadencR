@@ -174,17 +174,16 @@ fn normalize_tool_args(
 }
 
 /// Build the `initialize` result for the named Cadencr server: tools-only
-/// capabilities, a legacy fallback version, and orchestration instructions
-/// for `cadencr-project`.
+/// capabilities and a legacy fallback version. No server instructions: a
+/// client such as Claude Code puts them in every model request, while the
+/// reactive orchestration contract (wait for `<cadencr-gate>` and
+/// `<cadencr-reply>`, never poll, `delivery=next_turn` to queue) already sits
+/// in the descriptions of the tools that start it, which a deferring client
+/// loads only when the agent uses them.
 fn server_info(name: &str) -> ServerConfig {
     let caps = ServerCapabilities::builder().enable_tools().build();
     let mut info = ServerConfig::new(caps).with_server_info(Implementation::new(name, "1.0.0"));
     info.protocol_version = DEFAULT_PROTOCOL_VERSION;
-    if name == "cadencr-project" {
-        return info.with_instructions(
-            "CadencR project orchestration is reactive. Inter-agent messages, gates, and awaited replies steer active turns by default. After spawning with follow or requesting a reply, wait for automatically delivered <cadencr-gate> and <cadencr-reply> events; do not poll session tails, status, or pending gates. Queueing is opt-in through delivery=next_turn only.",
-        );
-    }
     info
 }
 
@@ -245,11 +244,11 @@ mod tests {
     }
 
     #[test]
-    fn project_server_instructions_define_reactive_delivery() {
-        let instructions = server_info("cadencr-project").instructions.unwrap();
-        assert!(instructions.contains("steer active turns by default"));
-        assert!(instructions.contains("do not poll"));
-        assert!(instructions.contains("delivery=next_turn"));
+    fn no_server_sends_instructions() {
+        for agent in AgentType::ALL {
+            let name = mcp_server_name(*agent);
+            assert_eq!(server_info(&name).instructions, None, "{name}");
+        }
     }
 
     #[test]
