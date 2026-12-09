@@ -62,7 +62,8 @@
   background-color: var(--background);
   border-top: 1px solid var(--pane-border, var(--border));
   border-left: 1px solid var(--pane-border, var(--border));
-  border-top-left-radius: 14px;
+  --page-corner: 14px;
+  border-top-left-radius: var(--page-corner);
   box-shadow: var(--page-shadow, none);
   transition: border-top-left-radius 220ms var(--ease-fluid);
 }
@@ -73,7 +74,7 @@
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))[data-sidebar-collapsed="true"]
   [data-feature-chrome="standard"]
   [data-feature-layout-shell] {
-  border-top-left-radius: 0;
+  --page-corner: 0px;
 }
 /* …unless the collapsed rail is there: it is a slim sidebar, so the page
  * still tucks into it under the titlebar band. */
@@ -82,7 +83,7 @@
   ~ *
   [data-feature-chrome="standard"]
   [data-feature-layout-shell] {
-  border-top-left-radius: 14px;
+  --page-corner: 14px;
 }
 
 /* The feature page header matches the sidebar header band: same height (the
