@@ -1,4 +1,5 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { shallow } from "zustand/shallow";
 import {
   useWorkspaceActivity,
   type WorkspaceActivity,
@@ -142,4 +143,35 @@ export function useWorkspaceSession(sessionId: string): SessionEntry | undefined
   const activity = useWorkspaceActivity();
   const source = useMemo(() => workspaceSessionSource(activity, sessionId), [activity, sessionId]);
   return useSyncExternalStore(source.subscribe, source.getSnapshot);
+}
+
+/**
+ * A slice of the workspace's session entry (same live / sampled rule as
+ * `useWorkspaceSession`), kept while it stays shallow-equal: the consumer
+ * re-renders only when a selected field changes, not on every stream delta.
+ * A notification that left this session's entry unchanged (another session
+ * streaming) costs no `select` call; pass a module-level `select` so a
+ * re-render does not call it again either.
+ */
+export function useWorkspaceSessionSelector<T extends object>(
+  sessionId: string,
+  select: (entry: SessionEntry | undefined) => T,
+): T {
+  const activity = useWorkspaceActivity();
+  const source = useMemo(() => workspaceSessionSource(activity, sessionId), [activity, sessionId]);
+  const last = useRef<{
+    entry: SessionEntry | undefined;
+    select: (entry: SessionEntry | undefined) => T;
+    value: T;
+  } | null>(null);
+  const getSelection = useCallback((): T => {
+    const entry = source.getSnapshot();
+    const held = last.current;
+    if (held !== null && held.entry === entry && held.select === select) return held.value;
+    const next = select(entry);
+    const value = held !== null && shallow(held.value, next) ? held.value : next;
+    last.current = { entry, select, value };
+    return value;
+  }, [select, source]);
+  return useSyncExternalStore(source.subscribe, getSelection);
 }

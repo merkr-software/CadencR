@@ -8,6 +8,7 @@ import {
 } from "@/components/workspace-pool/workspace-activity";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
+import { selectWorkspaceSessionState } from "@/hooks/ws-session-snapshot";
 import { claudeProfileForPrompt, useWsSessionEffects } from "./WebSocketSessionFeatureBlockHooks";
 
 vi.mock("@/hooks/useAgentLetterFocus", () => ({ useAgentLetterFocus: vi.fn() }));
@@ -19,7 +20,11 @@ function render(session: SessionEntry, autoInitSession: boolean) {
     sessionId: "ws-feature-7",
     cwd: "/repo",
     featureId: 7,
-    data: { session, effectiveCwd: "/repo", requestSlashCommands: vi.fn() },
+    data: {
+      session: selectWorkspaceSessionState(session),
+      effectiveCwd: "/repo",
+      requestSlashCommands: vi.fn(),
+    },
     controls: {
       ws: { initSession, isConnected: true, permissionMode: "default" },
       initializedRef: { current: null },
@@ -52,7 +57,10 @@ describe("useWsSessionEffects session initialization", () => {
   it("initializes an embedded session once a prompt is queued (issue #251)", () => {
     const { initSession, args, hook } = render(loadedSession(), false);
     const queued = loadedSession({ queuedPrompts: [{ text: "hello", messageUuid: "m-1" }] });
-    hook.rerender({ ...args, data: { ...args.data, session: queued } });
+    hook.rerender({
+      ...args,
+      data: { ...args.data, session: selectWorkspaceSessionState(queued) },
+    });
     expect(initSession).toHaveBeenCalledTimes(1);
     expect(initSession).toHaveBeenCalledWith({
       cwd: "/repo",
@@ -100,7 +108,10 @@ describe("useWsSessionEffects session initialization", () => {
     const refusedThenQueued = loadedSession({
       queuedPrompts: [{ text: "again", messageUuid: "m-2" }],
     });
-    hook.rerender({ ...args, data: { ...args.data, session: refusedThenQueued } });
+    hook.rerender({
+      ...args,
+      data: { ...args.data, session: selectWorkspaceSessionState(refusedThenQueued) },
+    });
     expect(initSession).toHaveBeenCalledTimes(1);
   });
 

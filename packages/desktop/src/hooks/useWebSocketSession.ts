@@ -6,7 +6,6 @@
  */
 
 import { useEffect, useMemo } from "react";
-import type { AgentBlockData } from "@/types/agent-block";
 import type { RuntimeSessionConfigSnapshot, RuntimeSessionConfigValue } from "@/api/generated";
 import {
   useWsSessionStore,
@@ -20,31 +19,25 @@ import type { AgentQuestion, AgentQuestionAnswers } from "@/types/agent-question
 import type { GateCloseReason, PromptDispatchOptions, SessionConfig } from "@/lib/ws-envelope";
 import type { ContextUsageState } from "@/types/agent";
 import type { LiveAgentStatus } from "@/types/agent";
-import { type TurnLifecycle, createIdleTurnLifecycle } from "@/stores/ws-turn-lifecycle";
 import { turnClockFromStatus, type TurnClock } from "@/lib/turn-clock";
-import type { SessionStatusEntry } from "@/stores/session-status-store";
+import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useSessionStatus } from "@/stores/session-status-selectors";
-import type { DisplayRowMode, HistoryGap } from "@/types/agent-stream";
-import { NO_HISTORY_GAPS, type HistoryGapFillDirection } from "@/stores/ws-history-gaps";
+import type { DisplayRowMode } from "@/types/agent-stream";
+import type { HistoryGapFillDirection } from "@/stores/ws-history-gaps";
 import type { FillHistoryGapOptions } from "@/stores/ws-session-history-fill";
 import type { AccessMode } from "@/types/access-mode";
-import type { McpServerStatus, SessionConfigError, SessionEntry } from "@/stores/ws-session-types";
+import type { McpServerStatus, SessionConfigError } from "@/stores/ws-session-types";
 import { retainWsSession } from "@/hooks/ws-session-retention";
 import { usePersistedSessionLoader } from "@/hooks/usePersistedSessionLoader";
-import { useWorkspaceSession } from "@/hooks/useWorkspaceSession";
+import { useWorkspaceSessionSelector } from "@/hooks/useWorkspaceSession";
+import {
+  selectControlState,
+  selectTranscriptState,
+  type SessionControlState,
+  type SessionTranscriptState,
+} from "@/hooks/ws-session-snapshot";
 
-export interface UseWebSocketSessionReturn {
-  blocks: AgentBlockData[];
-  /** Pre-filtered subset of `blocks` excluding subagent children, maintained
-   *  incrementally by the store so AgentStream avoids re-deriving it on
-   *  every chunk. */
-  rootBlocks: AgentBlockData[];
-  /** Map from a tool_call's `toolUseId` to its `tool_result` block, also
-   *  maintained incrementally by the store. */
-  toolResultMap: Map<string, AgentBlockData>;
-  /** Rendered Virtuoso row count prepended by older-history pagination. */
-  historyPrependDisplayOffset: number;
-  lifecycle: TurnLifecycle;
+export interface UseWebSocketSessionReturn extends SessionTranscriptState {
   /** The running turn's clock, from the backend status book. */
   turnClock: TurnClock | null;
   status: LiveAgentStatus;
@@ -66,8 +59,6 @@ export interface UseWebSocketSessionReturn {
   isSubmittingPermission: boolean;
   pendingQuestions: AgentQuestion[];
   respondToQuestion: (response: AgentQuestionAnswers) => void;
-  /** Saved history not loaded yet: each gap is a row of the transcript. */
-  historyGaps: HistoryGap[];
   /** Loads a gap's messages from the reader's side. `displayMode` sizes the
    *  rows they add to what summary/compact actually render. */
   fillHistoryGap: (
@@ -170,21 +161,37 @@ type SessionActions = Pick<
 // Hook
 // ---------------------------------------------------------------------------
 
-export function useWebSocketSession(
+/** What only the transcript view reads: it changes on every stream delta. */
+export interface SessionTranscript extends SessionTranscriptState {
+  /** The running turn's clock, from the backend status book. */
+  turnClock: TurnClock | null;
+  status: LiveAgentStatus;
+}
+
+/** The session without its transcript: stable while an answer streams. */
+export type WebSocketSessionControls = Omit<UseWebSocketSessionReturn, keyof SessionTranscript> &
+  Pick<SessionControlState, "hasBlocks">;
+
+/**
+ * The session's state and actions except its transcript. A workspace reads
+ * it around the transcript (top bar, tabs, composer settings), so it must not
+ * change with every streamed token: its fields come from a shallow-compared
+ * slice of the entry that a stream delta leaves equal.
+ */
+export function useWebSocketSessionControls(
   sessionId: string,
   featureId?: number,
   options?: UseWebSocketSessionOptions,
-): UseWebSocketSessionReturn {
-  // Subscribe to this session's slice only — chunks on other sessions don't
-  // re-render the hook. A workspace kept mounted but hidden samples it slowly.
-  const session = useWorkspaceSession(sessionId);
-
-  // Backend-driven status (the single source of truth — see
-  // `domain::session_status` on the Rust side and `session-status-store`
-  // on the frontend). Keyed by the DB session id, which the WS handler
-  // populates on `session.connected` / persistedLoaded.
-  const sessionDbId = session?.sessionDbId ?? null;
-  const liveEntry = useSessionStatus(sessionDbId);
+): WebSocketSessionControls {
+  // This session's slice only, and in a workspace kept mounted but hidden a
+  // slow sample of it, re-rendering only when a control field changes.
+  const state = useWorkspaceSessionSelector(sessionId, selectControlState);
+  // Compaction is backend status: every device reads the same flag, and a
+  // turn going idle clears it even for one that missed its end.
+  const { sessionDbId } = state;
+  const backendCompacting = useSessionStatusStore((s) =>
+    sessionDbId == null ? false : (s.bySession[sessionDbId]?.compacting ?? false),
+  );
 
   useEffect(() => {
     const release = retainWsSession(sessionId);
@@ -192,9 +199,53 @@ export function useWebSocketSession(
     return release;
   }, [sessionId]);
 
-  usePersistedSessionLoader(session, sessionId, featureId, options);
+  usePersistedSessionLoader(state, sessionId, featureId, options);
   const actions = useSessionActions(sessionId);
-  return useSessionSnapshot(session, sessionId, actions, liveEntry);
+  return useMemo<WebSocketSessionControls>(
+    () => ({
+      ...state,
+      isCompacting: state.pendingManualCompact || backendCompacting,
+      sessionId,
+      ...actions,
+    }),
+    [actions, backendCompacting, sessionId, state],
+  );
+}
+
+/**
+ * The transcript of the session and its turn status. Only the transcript view
+ * should call it: everything that renders it re-renders per streamed token.
+ */
+export function useSessionTranscript(
+  sessionId: string,
+  sessionDbId: number | null,
+): SessionTranscript {
+  const transcript = useWorkspaceSessionSelector(sessionId, selectTranscriptState);
+  // Backend-driven status (the single source of truth — see
+  // `domain::session_status` on the Rust side and `session-status-store`
+  // on the frontend). Snapshots omit idle sessions, so an absent entry is
+  // idle; the local lifecycle is never a fallback (a persisted `paused`
+  // resting state would read as a question).
+  const liveEntry = useSessionStatus(sessionDbId);
+  return useMemo(
+    () => ({
+      ...transcript,
+      status: liveEntry?.status ?? "idle",
+      turnClock: turnClockFromStatus(liveEntry),
+    }),
+    [liveEntry, transcript],
+  );
+}
+
+/** Controls and transcript together, for a view that shows both (side conversation). */
+export function useWebSocketSession(
+  sessionId: string,
+  featureId?: number,
+  options?: UseWebSocketSessionOptions,
+): UseWebSocketSessionReturn {
+  const controls = useWebSocketSessionControls(sessionId, featureId, options);
+  const transcript = useSessionTranscript(sessionId, controls.sessionDbId);
+  return useMemo(() => ({ ...controls, ...transcript }), [controls, transcript]);
 }
 
 function useSessionActions(sessionId: string): SessionActions {
@@ -248,66 +299,4 @@ function useSessionActions(sessionId: string): SessionActions {
         s.setSessionConfigOption(sessionId, configId, value),
     };
   }, [sessionId]);
-}
-
-function useSessionSnapshot(
-  session: SessionEntry | undefined,
-  sessionId: string,
-  actions: SessionActions,
-  liveEntry: SessionStatusEntry | null,
-): UseWebSocketSessionReturn {
-  return useMemo<UseWebSocketSessionReturn>(() => {
-    const lifecycle = session?.lifecycle ?? createIdleTurnLifecycle();
-    // Status comes only from the backend status book. Snapshots omit idle
-    // sessions, so an absent entry is idle; the local lifecycle is never a
-    // fallback (a persisted `paused` resting state would read as a question).
-    const status: LiveAgentStatus = liveEntry?.status ?? "idle";
-    return {
-      blocks: session?.blocks ?? [],
-      rootBlocks: session?.rootBlocks ?? [],
-      toolResultMap: session?.toolResultMap ?? new Map(),
-      historyPrependDisplayOffset: session?.historyPrependDisplayOffset ?? 0,
-      lifecycle,
-      turnClock: turnClockFromStatus(liveEntry),
-      status,
-      // Compaction is backend status: every device reads the same flag, and
-      // a turn going idle clears it even for one that missed its end.
-      isCompacting: (session?.pendingManualCompact ?? false) || (liveEntry?.compacting ?? false),
-      supportsPromptReceipts: session?.serverSessionId ? session.supportsPromptReceipts : undefined,
-      isConnected: session?.isConnected ?? false,
-      sessionId,
-      sessionDbId: session?.sessionDbId ?? null,
-      historyGaps: session?.historyGaps ?? NO_HISTORY_GAPS,
-      pendingPermission: session?.pendingPermission ?? null,
-      pendingRequestId: session?.pendingRequestId ?? "",
-      // Scope the boolean to the currently visible request so a stale clear
-      // never lights up the spinner on the next queued permission.
-      isSubmittingPermission:
-        session?.submittingPermissionRequestId != null &&
-        session.submittingPermissionRequestId ===
-          (session.pendingPermission?.requestId ?? session.pendingRequestId),
-      pendingQuestions: session?.pendingQuestions ?? [],
-      permissionMode: session?.permissionMode ?? "acceptEdits",
-      accessMode: session?.accessMode ?? "default",
-      pendingPlanApproval: session?.pendingPlanApproval ?? null,
-      contextUsage: session?.contextUsage ?? null,
-      currentSelection: session?.currentSelection ?? null,
-      currentThinkingEffort: session?.currentThinkingEffort,
-      fastMode: session?.fastMode ?? false,
-      currentProfile: session?.currentProfile,
-      runtimeOverrides: session?.runtimeOverrides,
-      runtimeOverridesPending: session?.runtimeOverridesPending ?? false,
-      runtimeSessionId: session?.runtimeSessionId ?? "",
-      runtimeConfigReady: session?.runtimeConfigReady ?? false,
-      sessionConfig: session?.sessionConfig ?? null,
-      sessionConfigLoading: session?.sessionConfigLoading ?? false,
-      sessionConfigSupported: session?.sessionConfigSupported ?? null,
-      sessionConfigError: session?.sessionConfigError ?? null,
-      pendingSessionConfigId: session?.pendingSessionConfigId ?? null,
-      mcpServers: session?.mcpServers ?? null,
-      mcpServersError: session?.mcpServersError ?? null,
-      hasFileChanges: session?.hasFileChanges ?? false,
-      ...actions,
-    };
-  }, [session, sessionId, actions, liveEntry]);
 }

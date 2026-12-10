@@ -366,10 +366,10 @@ function SessionFeatureTopBar({
       projectId={projectId}
       mode="session"
       className={embedded ? "" : "shrink-0"}
-      wsWorktreeStatus={embedded ? data.worktreeStatus : data.session?.worktreeStatus}
-      wsWorktreeBranch={embedded ? data.worktreeBranch : data.session?.worktreeBranch}
-      wsWorktreeSetupOutput={data.session?.worktreeSetupOutput}
-      wsWorktreeError={data.session?.worktreeError}
+      wsWorktreeStatus={embedded ? data.worktreeStatus : data.session.worktreeStatus}
+      wsWorktreeBranch={embedded ? data.worktreeBranch : data.session.worktreeBranch}
+      wsWorktreeSetupOutput={data.session.worktreeSetupOutput}
+      wsWorktreeError={data.session.worktreeError}
       onRetryWorktreeSetup={data.handleRetryWorktreeSetup}
       showCustomActions={!embedded}
       showSidebarChrome={!embedded}

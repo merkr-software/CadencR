@@ -10,7 +10,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   useAgentCatalog: vi.fn(),
-  useWebSocketSession: vi.fn(),
+  useWebSocketSessionControls: vi.fn(),
   useAgentProfileSelection: vi.fn(),
   useAccessModeSetting: vi.fn(),
   projectSettingMutate: vi.fn(),
@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/api/agentRuntime", () => ({ useAgentCatalog: mocks.useAgentCatalog }));
 vi.mock("@/hooks/useWebSocketSession", () => ({
-  useWebSocketSession: mocks.useWebSocketSession,
+  useWebSocketSessionControls: mocks.useWebSocketSessionControls,
 }));
 vi.mock("@/components/agent-session/useAgentProfileSelection", () => ({
   useAgentProfileSelection: mocks.useAgentProfileSelection,
@@ -56,7 +56,7 @@ function ws(currentProviderId?: string) {
       : null,
     currentProfile: undefined,
     setProfile: vi.fn(),
-    blocks: [],
+    hasBlocks: false,
     runtimeSessionId: "",
     runtimeConfigReady: false,
     accessMode: "default",
@@ -91,7 +91,7 @@ describe("useSessionControls catalog scoping", () => {
       runtimeSessionId: "saved-runtime",
       sessionConfigSupported: null,
     };
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
 
     const first = renderHook(() => useSessionControls("session", 1, 1, "/work"));
     first.unmount();
@@ -106,11 +106,11 @@ describe("useSessionControls catalog scoping", () => {
       runtimeSessionId: "saved-runtime",
       sessionConfigSupported: null,
     };
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     const { rerender } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
     expect(session.requestSessionConfig).not.toHaveBeenCalled();
 
-    mocks.useWebSocketSession.mockReturnValue({ ...session, runtimeConfigReady: true });
+    mocks.useWebSocketSessionControls.mockReturnValue({ ...session, runtimeConfigReady: true });
     rerender();
     expect(session.requestSessionConfig).toHaveBeenCalledTimes(1);
   });
@@ -123,7 +123,7 @@ describe("useSessionControls catalog scoping", () => {
       runtimeConfigReady: true,
       sessionConfigSupported: null,
     };
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     renderHook(() => useSessionControls("session", 1, 1, "/work"), {
       wrapper: ({ children }) => (
         <WorkspaceActivityProvider value={activity}>{children}</WorkspaceActivityProvider>
@@ -136,7 +136,7 @@ describe("useSessionControls catalog scoping", () => {
   });
 
   it("switches to a mode that moves the project default only once the backend saves it", () => {
-    mocks.useWebSocketSession.mockReturnValue(ws());
+    mocks.useWebSocketSessionControls.mockReturnValue(ws());
     mocks.projectSettingMutate.mockReset();
     const { result } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
     expect(result.current.worktreeMode).toBe("from_branch_worktree");
@@ -159,7 +159,7 @@ describe("useSessionControls catalog scoping", () => {
   });
 
   it("applies a branch-specific mode at once: it is the conversation's pick, not a setting", () => {
-    mocks.useWebSocketSession.mockReturnValue(ws());
+    mocks.useWebSocketSessionControls.mockReturnValue(ws());
     mocks.projectSettingMutate.mockReset();
     const { result } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
     act(() => result.current.setWorktreeMode("from_branch"));
@@ -169,13 +169,13 @@ describe("useSessionControls catalog scoping", () => {
 
   it("queues input during compaction and restores steering when it finishes", () => {
     const session = { ...ws("codex_cli"), isCompacting: true };
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     mocks.useAgentCatalog.mockReturnValue({
       data: { providers: [{ id: "codex_cli", steering_acknowledged: true, models: [] }] },
     });
     const { result, rerender } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
     expect(result.current.steeringAcknowledged).toBe(false);
-    mocks.useWebSocketSession.mockReturnValue({ ...session, isCompacting: false });
+    mocks.useWebSocketSessionControls.mockReturnValue({ ...session, isCompacting: false });
     rerender();
     expect(result.current.steeringAcknowledged).toBe(true);
   });
@@ -183,7 +183,7 @@ describe("useSessionControls catalog scoping", () => {
   it.each([true, false])(
     "uses the session receipt capability when the cached catalog disagrees (%s)",
     (supported) => {
-      mocks.useWebSocketSession.mockReturnValue({
+      mocks.useWebSocketSessionControls.mockReturnValue({
         ...ws("installed-provider"),
         supportsPromptReceipts: supported,
       });
@@ -209,7 +209,7 @@ describe("useSessionControls catalog scoping", () => {
     mocks.useAgentCatalog.mockReturnValue({
       data: { providers: [{ id: providerId, models: [], modes }] },
     });
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     const { result, rerender } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
     expect(result.current.providerModes).toEqual(modes);
 
@@ -240,7 +240,7 @@ describe("useSessionControls catalog scoping", () => {
         },
       ],
     };
-    mocks.useWebSocketSession.mockReturnValue({ ...session, sessionConfig: config });
+    mocks.useWebSocketSessionControls.mockReturnValue({ ...session, sessionConfig: config });
     rerender();
     expect(result.current.providerModes?.map(({ id }) => id)).toEqual([
       "default",
@@ -250,7 +250,7 @@ describe("useSessionControls catalog scoping", () => {
   });
 
   it("deduplicates the runtime catalog with the unscoped base query when no profile is selected", () => {
-    mocks.useWebSocketSession.mockReturnValue(ws());
+    mocks.useWebSocketSessionControls.mockReturnValue(ws());
     renderHook(() => useSessionControls("session", 1, 1, "/work"));
 
     expect(mocks.useAgentCatalog).toHaveBeenNthCalledWith(1, {
@@ -266,7 +266,7 @@ describe("useSessionControls catalog scoping", () => {
   });
 
   it("pairs a selected profile with the confirmed session provider", () => {
-    mocks.useWebSocketSession.mockReturnValue(ws(PROVIDER_IDS.CODEX_CLI));
+    mocks.useWebSocketSessionControls.mockReturnValue(ws(PROVIDER_IDS.CODEX_CLI));
     mocks.useAgentCatalog.mockReturnValueOnce({
       data: {
         providers: [
@@ -299,7 +299,7 @@ describe("useSessionControls catalog scoping", () => {
 
   it("applies the displayed access default to an empty initialized session before sending", () => {
     const session = ws(PROVIDER_IDS.CODEX_CLI);
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     mocks.useAccessModeSetting.mockReturnValue(accessSetting({ globalAccessMode: "autoReview" }));
 
     const { result } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
@@ -317,7 +317,7 @@ describe("useSessionControls catalog scoping", () => {
 
   it("records the first-prompt choice even when it matches the pre-init seed", () => {
     const session = ws(PROVIDER_IDS.CODEX_CLI);
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
 
     const { result } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
     result.current.ws.sendPrompt("first message", { claudeProfile: "selected-profile" });
@@ -334,7 +334,7 @@ describe("useSessionControls catalog scoping", () => {
   it("repairs the session mode when the chosen chip already matches the workspace default", () => {
     const session = ws(PROVIDER_IDS.CODEX_CLI);
     const setting = accessSetting({ globalAccessMode: "autoReview" });
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     mocks.useAccessModeSetting.mockReturnValue(setting);
 
     const { result } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
@@ -348,7 +348,7 @@ describe("useSessionControls catalog scoping", () => {
     "does not synchronize an unsettled access default: %j",
     (state) => {
       const session = { ...ws(PROVIDER_IDS.CODEX_CLI), accessMode: "autoReview" };
-      mocks.useWebSocketSession.mockReturnValue(session);
+      mocks.useWebSocketSessionControls.mockReturnValue(session);
       mocks.useAccessModeSetting.mockReturnValue(accessSetting(state));
 
       const { result } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
@@ -363,7 +363,7 @@ describe("useSessionControls catalog scoping", () => {
 
   it("preserves the session access mode after its first message", () => {
     const session = { ...ws(PROVIDER_IDS.CODEX_CLI), runtimeSessionId: "thread-1" };
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     mocks.useAccessModeSetting.mockReturnValue(accessSetting({ globalAccessMode: "autoReview" }));
 
     const { result } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
@@ -378,9 +378,9 @@ describe("useSessionControls catalog scoping", () => {
   it("preserves a confirmed first message while the runtime id is still arriving", () => {
     const session = {
       ...ws(PROVIDER_IDS.CODEX_CLI),
-      blocks: [{ id: "message-1", type: "user", content: "first message" }],
+      hasBlocks: true,
     };
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     mocks.useAccessModeSetting.mockReturnValue(accessSetting({ globalAccessMode: "autoReview" }));
 
     const { result } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
@@ -392,7 +392,7 @@ describe("useSessionControls catalog scoping", () => {
 
   it("preserves providers without access modes", () => {
     const session = ws(PROVIDER_IDS.CLAUDE_CODE);
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     mocks.useAccessModeSetting.mockReturnValue(
       accessSetting({ providerLabel: null, globalAccessMode: "autoReview" }),
     );
@@ -408,11 +408,11 @@ describe("useSessionControls catalog scoping", () => {
 
   it("keeps the send action stable when the session snapshot changes", () => {
     const session = ws(PROVIDER_IDS.CODEX_CLI);
-    mocks.useWebSocketSession.mockReturnValue(session);
+    mocks.useWebSocketSessionControls.mockReturnValue(session);
     const { result, rerender } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
     const sendPrompt = result.current.ws.sendPrompt;
 
-    mocks.useWebSocketSession.mockReturnValue({ ...session, fastMode: true });
+    mocks.useWebSocketSessionControls.mockReturnValue({ ...session, fastMode: true });
     rerender();
 
     expect(result.current.ws.sendPrompt).toBe(sendPrompt);

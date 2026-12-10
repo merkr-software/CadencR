@@ -9,11 +9,14 @@ import {
 } from "@/components/workspace-pool/workspace-activity";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
+import type { AgentBlockData } from "@/types/agent-block";
 import {
   BACKGROUND_SESSION_SAMPLE_MS,
   createSessionSource,
   useWorkspaceSession,
+  useWorkspaceSessionSelector,
 } from "./useWorkspaceSession";
+import { selectControlState } from "./ws-session-snapshot";
 
 const SESSION_ID = "ws-feature-1";
 
@@ -150,5 +153,86 @@ describe("useWorkspaceSession", () => {
     view.unmount();
 
     expect(clearInterval).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useWorkspaceSessionSelector", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useWsSessionStore.setState({ sessions: { [SESSION_ID]: createSessionEntry() } });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  function patchSession(patch: Partial<SessionEntry>): void {
+    useWsSessionStore.setState((state) => ({
+      sessions: { ...state.sessions, [SESSION_ID]: { ...state.sessions[SESSION_ID], ...patch } },
+    }));
+  }
+
+  /** A streamed token: new block objects, as the store's delta mutations produce. */
+  function streamDelta(text: string): void {
+    const block = { id: "assistant-1", type: "text", content: text } as AgentBlockData;
+    patchSession({ blocks: [block], rootBlocks: [block] });
+  }
+
+  function renderControls(activity: WorkspaceActivityController) {
+    const seen: Array<ReturnType<typeof selectControlState>> = [];
+    function Controls() {
+      seen.push(useWorkspaceSessionSelector(SESSION_ID, selectControlState));
+      return null;
+    }
+    render(createElement(WorkspaceActivityProvider, { value: activity }, createElement(Controls)));
+    return seen;
+  }
+
+  it("renders nothing for a hidden transcript-only sample, nor when shown again", () => {
+    streamDelta("Hel");
+    const activity = createWorkspaceActivity(true);
+    const seen = renderControls(activity);
+    act(() => activity.set(false));
+    const rendersWhenHidden = seen.length;
+
+    streamDelta("Hello");
+    act(() => void vi.advanceTimersByTime(BACKGROUND_SESSION_SAMPLE_MS));
+    streamDelta("Hello, wor");
+    act(() => activity.set(true));
+
+    expect(seen).toHaveLength(rendersWhenHidden);
+  });
+
+  it("shows a control changed while hidden at the next sample", () => {
+    const activity = createWorkspaceActivity(true);
+    const seen = renderControls(activity);
+    act(() => activity.set(false));
+
+    patchSession({ isConnected: true });
+    expect(seen.at(-1)?.isConnected).toBe(false);
+    act(() => void vi.advanceTimersByTime(BACKGROUND_SESSION_SAMPLE_MS));
+
+    expect(seen.at(-1)?.isConnected).toBe(true);
+  });
+
+  it("answers with the selector it is given now", () => {
+    const connected = (entry: SessionEntry | undefined) => ({ value: entry?.isConnected });
+    const loaded = (entry: SessionEntry | undefined) => ({ value: entry?.persistedLoaded });
+    patchSession({ isConnected: true, persistedLoaded: false });
+    const seen: Array<{ value: boolean | undefined }> = [];
+    function Probe({ select }: { select: typeof connected }) {
+      seen.push(useWorkspaceSessionSelector(SESSION_ID, select));
+      return null;
+    }
+    const wrap = (select: typeof connected) =>
+      createElement(
+        WorkspaceActivityProvider,
+        { value: createWorkspaceActivity(true) },
+        createElement(Probe, { select }),
+      );
+    const view = render(wrap(connected));
+    expect(seen.at(-1)?.value).toBe(true);
+
+    view.rerender(wrap(loaded));
+
+    expect(seen.at(-1)?.value).toBe(false);
   });
 });
