@@ -1,0 +1,48 @@
+/*
+ * Transcript→composer dissolve (`STREAM_DISSOLVE_PROPS` in stream-fade.ts,
+ * whose style carries the gradients as custom properties).
+ *
+ * By default the stream wrapper is masked: what shows through the strip is the
+ * page itself, in any theme, translucent ones included.
+ */
+[data-stream-dissolve] {
+  mask-image: var(--stream-dissolve-mask);
+}
+
+/*
+ * In the CadencR pair, the root pane paints the page under the strip in one
+ * opaque color, `--background`. There a veil of that color over the strip
+ * renders the same pixels as the mask, and spares the GPU the mask's offscreen
+ * surface: over the composited transcript scroller, a mask renders the whole
+ * stream area offscreen, and the GPU process kept four 1920×1216 copies of it
+ * at 1200×800 (36 MB).
+ *
+ * Only the root pane: a split pane is a card painted `--pane-bg`, where a veil
+ * of `--background` would show as a band, so an agent dragged there keeps the
+ * mask. The root pane's lamplight (theme-chrome.css) fades out at 38.5% of the
+ * pane's height; only in a root pane short enough to bring the strip inside it
+ * does the veil differ from the mask, by a few levels of that 4–7% tint.
+ *
+ * The wrapper becomes the veil's stacking context and the veil sits on top of
+ * it, so it covers whatever the mask covered (everything in the wrapper, raised
+ * layers included) and nothing else; it never takes the pointer.
+ */
+:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
+  [data-pane-root]
+  [data-stream-dissolve] {
+  mask-image: none;
+  position: relative;
+  z-index: 0;
+}
+:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
+  [data-pane-root]
+  [data-stream-dissolve]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 2147483647;
+  height: var(--stream-dissolve-height);
+  background-image: var(--stream-dissolve-veil);
+  pointer-events: none;
+}

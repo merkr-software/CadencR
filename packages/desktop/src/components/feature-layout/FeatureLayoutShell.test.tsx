@@ -112,4 +112,43 @@ describe("FeatureLayoutShell", () => {
     for (const seen of rest) expect(seen).toBe(first);
     expect(useFeatureLayoutStore.getState().features[FEATURE_ID]).toBe(stored);
   });
+
+  it("marks the shell whose top-left pane is the root pane", () => {
+    const corner = (): string | null => {
+      const view = render(<FeatureLayoutShell featureId={FEATURE_ID} tabs={tabs} />);
+      const value = view.container
+        .querySelector("[data-feature-layout-shell]")
+        ?.getAttribute("data-root-pane-corner");
+      view.unmount();
+      return value ?? null;
+    };
+    const split = (rootFirst: boolean): FeatureLayoutState => {
+      const root = {
+        type: "leaf" as const,
+        id: ROOT_LEAF_ID,
+        tabIds: ["agent" as const],
+        activeTabId: "agent" as const,
+      };
+      const git = {
+        type: "leaf" as const,
+        id: "pane-git",
+        tabIds: ["git" as const],
+        activeTabId: "git" as const,
+      };
+      return {
+        ...flatLayoutState(),
+        splitRoot: {
+          type: "split",
+          orientation: "horizontal",
+          children: rootFirst ? [root, git] : [git, root],
+        },
+      };
+    };
+
+    expect(corner()).toBe("true");
+    useFeatureLayoutStore.setState({ features: { [FEATURE_ID]: split(true) } });
+    expect(corner()).toBe("true");
+    useFeatureLayoutStore.setState({ features: { [FEATURE_ID]: split(false) } });
+    expect(corner()).toBeNull();
+  });
 });

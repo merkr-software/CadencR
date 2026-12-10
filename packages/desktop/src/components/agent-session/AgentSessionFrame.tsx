@@ -14,7 +14,7 @@ import {
   useIsHistoryLoading,
 } from "./AgentSessionHistoryFailure";
 import { TranscriptLoading } from "./TranscriptLoading";
-import { STREAM_DISSOLVE_STYLE } from "./stream-fade";
+import { STREAM_DISSOLVE_PROPS } from "./stream-fade";
 
 interface AgentSessionFrameProps extends Pick<
   AgentSessionProps,
@@ -137,8 +137,8 @@ export const AgentSessionFrame = memo(function AgentSessionFrame({
             // Bottom padding omitted for the same reason as the full-page
             // branch above: the dissolve owns this edge.
             <div
+              {...STREAM_DISSOLVE_PROPS}
               className="flex-1 min-h-0 border-t border-border/30 px-3"
-              style={STREAM_DISSOLVE_STYLE}
             >
               {streamContent}
             </div>
@@ -194,7 +194,7 @@ function TranscriptArea({
   // breathing room lives inside the scroller — see `STREAM_BOTTOM_GAP_PX`.
   // The phone's one-line header leaves less room, so 8px above the stream.
   return (
-    <div className="flex-1 min-h-0 px-4 pt-4 phone:pt-2" style={STREAM_DISSOLVE_STYLE}>
+    <div {...STREAM_DISSOLVE_PROPS} className="flex-1 min-h-0 px-4 pt-4 phone:pt-2">
       {streamContent}
     </div>
   );

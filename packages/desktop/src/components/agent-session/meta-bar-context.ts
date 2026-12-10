@@ -105,7 +105,7 @@ export function useMetaBarForwardRef(
  * window — the agent pane is often a narrow side column.
  *
  * No fade and no overhang of its own: the transcript dissolves at its own
- * bottom edge (`STREAM_DISSOLVE_STYLE`), so this row always sits on plain page.
+ * bottom edge (`STREAM_DISSOLVE_PROPS`), so this row always sits on plain page.
  */
 export function useMetaBarContainerClassName(
   variant: "session" | "standalone",
