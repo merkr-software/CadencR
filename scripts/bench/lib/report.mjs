@@ -12,7 +12,7 @@ const ROWS = [
   ["A1/cold", "s", "no purge before launch; ready = probe in the DOM + 2 frames, not OCR"],
   ["A2/relaunch", "s", "ready = probe in the DOM + 2 frames, not OCR"],
   ["A3/default-mode", "ms", "ready = probe in the DOM + 2 frames, not OCR"],
-  ["A4/total", "ms", "end = LEDGERMARK in the DOM + 2 frames"],
+  ["A4/total", "ms", "end = a new LEDGERMARK visible in the DOM + 2 frames"],
   ["A4/before-request", "ms", ""],
   ["A4/on-screen", "ms", ""],
   ["A5/app", "MB", ""],
@@ -136,6 +136,20 @@ const fmt = (value, unit) => {
   return value >= 100 ? value.toFixed(0) : value.toFixed(2);
 };
 
+/** Tests that failed inside a block, and A3/A4 valid runs out of their attempts. */
+function testNotes(results) {
+  const a = resultOf(results.app.A) ?? {};
+  const lines = [];
+  for (const [test, value] of Object.entries(a)) {
+    if (value?.error) lines.push(`- ${test}: error: ${value.error}`);
+  }
+  for (const test of ["A3", "A4"]) {
+    if (Array.isArray(a[test]))
+      lines.push(`- ${test}: ${valid(a[test]).length}/${a[test].length} valid runs`);
+  }
+  return lines;
+}
+
 function loadNotes(results) {
   const lines = [];
   for (const group of ["bare", "app"]) {
@@ -183,9 +197,10 @@ export function writeReport(runDir, ademarkDir) {
   }
   lines.push(
     "",
-    "## Load per block",
+    "## Load and failures per block",
     "",
     ...loadNotes(results),
+    ...testNotes(results),
     "",
     "## Bench build vs shipped app",
     "",

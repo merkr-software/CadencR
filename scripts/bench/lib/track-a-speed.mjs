@@ -91,11 +91,16 @@ export async function newThreadToReady({ native, session, inputMode }) {
   if (!markerShown) return { invalid: "no seeded thread on screen before the action" };
   await page.evaluate("document.activeElement?.blur?.(), true");
   const input = makeInput({ mode: inputMode, native, pid: session.pid, page });
-  const ready = watchOnce(page, { kind: "ready", notRoute: from }, 30_000);
+  // Settled into a value: a press that throws first must not leave it unhandled.
+  const ready = watchOnce(page, { kind: "ready", notRoute: from }, 30_000).then(
+    (report) => ({ report }),
+    (error) => ({ error }),
+  );
   const t0 = await input.press("cmd+shift+n");
   const stop = input.probe({ intervalMs: 50, max: 600, onKey: () => {} });
   try {
-    const report = await ready;
+    const { report, error } = await ready;
+    if (error) return { invalid: `no new composer took the probe: ${error.message}` };
     const end = reportTime(report, session.clock);
     const oldStill = await page.evaluate("window.__cbenchVisible('unchanged')");
     return {
@@ -109,7 +114,33 @@ export async function newThreadToReady({ native, session, inputMode }) {
   }
 }
 
-/** Untimed: empties the composer, sends `prompt` and waits for `needle` on screen. */
+/**
+ * Runs `once` until `runs` results are valid (no `invalid`), at most
+ * `maxAttempts` times: ADEMark re-runs invalid repetitions. A throw is an
+ * invalid result; two throws in a row (a page gone, a broken setup) end the
+ * attempts. Returns every result in order, invalid ones included.
+ */
+export async function repeatValid({ runs, maxAttempts, once, onInvalid = () => {} }) {
+  const results = [];
+  let valid = 0;
+  let thrown = 0;
+  for (let attempt = 0; valid < runs && attempt < maxAttempts && thrown < 2; attempt += 1) {
+    let result;
+    try {
+      result = await once({ attempt, valid });
+      thrown = 0;
+    } catch (error) {
+      thrown += 1;
+      result = { invalid: error instanceof Error ? error.message : String(error) };
+    }
+    results.push(result);
+    if (result?.invalid) onInvalid(result, attempt);
+    else valid += 1;
+  }
+  return results;
+}
+
+/** Untimed: empties the composer, sends `prompt` and waits for a new `needle` on screen. */
 export async function seedTurn(page, prompt, needle, timeoutMs = 60_000) {
   await waitComposer(page, 30_000);
   await clearComposer(page);
@@ -130,9 +161,20 @@ export async function firstWord({ native, session, proxy, inputMode, dir }) {
   await cdpType(page, "replay:hi");
   await sleep(500);
   const input = makeInput({ mode: inputMode, native, pid: session.pid, page });
-  const shown = watchOnce(page, { kind: "text", needle: "LEDGERMARK" }, 30_000);
+  // Settled into a value: awaited after the key, a press that throws first must not leave it unhandled.
+  const shown = watchOnce(page, { kind: "text", needle: "LEDGERMARK" }, 30_000).then(
+    (report) => ({ report }),
+    (error) => ({ error }),
+  );
+  // The watch's baseline walks the page: the key goes once it is armed, not behind it.
+  await page.evaluate("true");
   const t0 = await input.press("enter");
-  const report = await shown;
+  const { report, error } = await shown;
+  if (error) {
+    // The next attempt starts once this turn is over, not under its stream.
+    await waitNoActiveWork(page, 60_000);
+    return { invalid: `LEDGERMARK not seen on screen: ${error.message}` };
+  }
   const end = reportTime(report, session.clock);
   // The main thread's request (task = the prompt, with tools), not the app's auto-name call that quotes it.
   // The proxy logs a request when its answer ends, after the first word is on screen.
@@ -146,6 +188,7 @@ export async function firstWord({ native, session, proxy, inputMode, dir }) {
     "before-request": request.t_request - t0,
     "on-screen": end.t - request.t_request,
     paint: end.paint,
+    waited_frames: report.waited_frames,
   };
 }
 
@@ -161,16 +204,26 @@ function isMainRequest(dir, row, prompt) {
   return (body?.tools?.length ?? 0) > 0 && String(texts.at(-1) ?? "").trim() === prompt;
 }
 
-/** Clicks the sidebar row of a conversation like a user (mouse down and up at its centre). */
-export async function clickThread(page, featureId) {
-  const box = await page.evaluate(`(() => {
+/**
+ * Clicks the sidebar row of a conversation like a user (mouse down and up at
+ * its centre). Waits up to `timeoutMs` for the row: right after a relaunch the
+ * sidebar may not list the conversations yet.
+ */
+export async function clickThread(page, featureId, timeoutMs = 10_000) {
+  const findRow = `(() => {
     const row = document.querySelector('[data-nav-type="feature"][data-nav-id="${featureId}"]');
     if (!row) return null;
     row.scrollIntoView({ block: "nearest" });
     const r = row.getBoundingClientRect();
     return { x: r.left + Math.min(r.width / 2, 120), y: r.top + r.height / 2 };
-  })()`);
-  if (!box) throw new Error(`no sidebar row for conversation ${featureId}`);
+  })()`;
+  const deadline = Date.now() + timeoutMs;
+  let box = await page.evaluate(findRow);
+  while (!box && Date.now() < deadline) {
+    await sleep(100);
+    box = await page.evaluate(findRow);
+  }
+  if (!box) throw new Error(`no sidebar row for conversation ${featureId} within ${timeoutMs} ms`);
   const t = nowMs();
   for (const type of ["mousePressed", "mouseReleased"]) {
     await page.send("Input.dispatchMouseEvent", {

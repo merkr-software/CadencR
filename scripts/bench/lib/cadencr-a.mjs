@@ -10,6 +10,7 @@ import {
   prepareSession,
   quitSession,
   startSession,
+  waitNoActiveWork,
 } from "./cadencr.mjs";
 import { chooseInput } from "./input.mjs";
 import { log } from "./log.mjs";
@@ -22,6 +23,7 @@ import {
   launchToReady,
   longThread,
   newThreadToReady,
+  repeatValid,
   seedTurn,
 } from "./track-a-speed.mjs";
 import {
@@ -103,26 +105,48 @@ async function relaunchSampled({ native, build, session, claudeBinary }) {
   return sampler;
 }
 
-/** A3 then A4, `runs` each, on the seeded app. */
+// A run that misses its end is re-run, as ADEMark does, up to this many extra attempts.
+const EXTRA_ATTEMPTS = 4;
+
+/** A3 then A4, `runs` valid each (invalid runs re-run), on the seeded app. */
 async function threadTimings({ native, session, stack, inputMode, tests, runs, seeded }) {
-  const out = { A3: [], A4: [] };
+  const out = {};
+  const maxAttempts = runs + EXTRA_ATTEMPTS;
+  const onInvalid = (test) => (result, attempt) =>
+    log(`${test} attempt ${attempt + 1} invalid: ${result.invalid}`);
   if (tests.includes("A3")) {
-    for (let run = 0; run < runs; run += 1) {
-      await clickThread(session.page, seeded[run % seeded.length]);
-      await sleep(1_500);
-      log(`A3 run ${run + 1}/${runs}`);
-      const result = await newThreadToReady({ native, session, inputMode });
-      out.A3.push(result);
-      if (result.ms !== undefined) await seedTurn(session.page, "replay:seed", SEED_MARKER);
-    }
+    out.A3 = await repeatValid({
+      runs,
+      maxAttempts,
+      onInvalid: onInvalid("A3"),
+      once: async ({ attempt }) => {
+        await clickThread(session.page, seeded[attempt % seeded.length]);
+        await sleep(1_500);
+        log(`A3 attempt ${attempt + 1}`);
+        const result = await newThreadToReady({ native, session, inputMode });
+        // Untimed: the new thread gets its answer too; a failed seed does not undo the time,
+        // but the next attempt waits for its turn to end.
+        if (result.ms !== undefined) {
+          await seedTurn(session.page, "replay:seed", SEED_MARKER).catch(async (error) => {
+            result.seed_error = error.message;
+            log(`A3 seed after attempt ${attempt + 1} failed: ${error.message}`);
+            await waitNoActiveWork(session.page, 60_000);
+          });
+        }
+        return result;
+      },
+    });
   }
   if (tests.includes("A4")) {
-    for (let run = 0; run < runs; run += 1) {
-      log(`A4 run ${run + 1}/${runs}`);
-      out.A4.push(
-        await firstWord({ native, session, proxy: stack.proxy, inputMode, dir: stack.dir }),
-      );
-    }
+    out.A4 = await repeatValid({
+      runs,
+      maxAttempts,
+      onInvalid: onInvalid("A4"),
+      once: ({ attempt }) => {
+        log(`A4 attempt ${attempt + 1}`);
+        return firstWord({ native, session, proxy: stack.proxy, inputMode, dir: stack.dir });
+      },
+    });
   }
   return out;
 }
@@ -137,6 +161,43 @@ async function longThreadTest({ session, seeded, runs }) {
   await sleep(5_000);
   const times = await longThread({ session, shortId: seeded[0], longId: long.id, runs });
   return { ...times, build_ms: built };
+}
+
+/**
+ * Runs one group of tests and merges its result into `out`. A failure is kept
+ * under each of its tests (`{ error }`) and the later groups still run: one
+ * missed end must not cost the whole block.
+ */
+export async function phase(out, names, fn) {
+  try {
+    Object.assign(out, await fn());
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    log(`${names.join(", ")} failed: ${message}`);
+    for (const name of names) out[name] ??= { error: message };
+  }
+}
+
+/**
+ * A7 then A8 on five streams, each kept in `out` as soon as it is measured.
+ * Whatever fails, the streams it started run to their end before the next test.
+ */
+async function streamTests({ out, session, sampler, native, inputMode, tests }) {
+  await sleep(5_000);
+  let started = Date.now();
+  try {
+    out.A7 = await fightWeight({ session, sampler });
+    await sleep(10_000);
+    if (tests.includes("A8")) {
+      started = Date.now();
+      const { streams, ...lag } = await typingUnderLoad({ session, native, inputMode });
+      out.A8 = lag;
+      started = streams.started;
+    }
+  } finally {
+    await waitStreamsEnd(started);
+  }
+  return {};
 }
 
 /** Track A on the bench app: `{ input, A1, A2, A3, A4, A5, A6, A7, A8, A11 }`. */
@@ -154,48 +215,41 @@ export async function appTrackA({
   const stack = await replayStack({ ademarkDir: ademark.dir, dir, token });
   const session = newSession({ root, ademark, name: "cadencr-A", envExtra: stack.envExtra });
   const out = {};
+  const chosen = (...names) => names.filter((name) => tests.includes(name));
   let sampler = null;
   try {
     await startSession({ native, build, session });
     await prepareSession(session, { seed: true, native });
     out.window = session.window;
     out.input = await chooseInput(native, session.pid);
-    log(`input: ${out.input.mode}${out.input.why ? ` (${out.input.why})` : ""}`);
+    const inputMode = out.input.mode;
+    log(`input: ${inputMode}${out.input.why ? ` (${out.input.why})` : ""}`);
     const seeded = await seedThreads(session, 5);
+    await quitSession({ native, build, session });
     if (wants(tests, "A1", "A2")) {
-      await quitSession({ native, build, session });
-      Object.assign(
-        out,
-        await launches({ native, build, session, inputMode: out.input.mode, tests, runs }),
+      await phase(out, chosen("A1", "A2"), () =>
+        launches({ native, build, session, inputMode, tests, runs }).catch(async (error) => {
+          await endSession({ native, build, session });
+          throw error;
+        }),
       );
-    } else await quitSession({ native, build, session });
+    }
     sampler = await relaunchSampled({ native, build, session, claudeBinary });
     if (wants(tests, "A5", "A6"))
-      Object.assign(out, await weighIn({ sampler, windowNote: out.input.why ?? "front" }));
-    Object.assign(
-      out,
-      await threadTimings({
-        native,
-        session,
-        stack,
-        inputMode: out.input.mode,
-        tests,
-        runs,
-        seeded,
-      }),
+      await phase(out, chosen("A5", "A6"), () =>
+        weighIn({ sampler, windowNote: out.input.why ?? "front" }),
+      );
+    await phase(out, chosen("A3", "A4"), () =>
+      threadTimings({ native, session, stack, inputMode, tests, runs, seeded }),
     );
-    if (wants(tests, "A7", "A8")) {
-      await sleep(5_000);
-      out.A7 = await fightWeight({ session, sampler });
-      await sleep(10_000);
-      if (tests.includes("A8")) {
-        out.A8 = await typingUnderLoad({ session, native, inputMode: out.input.mode });
-        await waitStreamsEnd(out.A8.streams.started);
-        delete out.A8.streams;
-      }
-    }
+    if (wants(tests, "A7", "A8"))
+      await phase(out, chosen("A7", "A8"), () =>
+        streamTests({ out, session, sampler, native, inputMode, tests }),
+      );
     if (tests.includes("A11"))
-      out.A11 = await longThreadTest({ session, seeded, runs: Math.min(runs, 5) });
+      await phase(out, ["A11"], async () => ({
+        A11: await longThreadTest({ session, seeded, runs: Math.min(runs, 5) }),
+      }));
   } finally {
     await sampler?.stop();
     await endSession({ native, build, session });

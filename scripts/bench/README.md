@@ -14,6 +14,9 @@ pnpm bench report <run-dir>                 # rewrites <run-dir>/report.md from 
 pnpm test:bench                             # unit tests of the pure parts
 ```
 
+An A3 or A4 run that misses its end is invalid and re-run, as in ADEMark, up to 4 extra attempts. A test group that
+fails is recorded under its tests (`{ error }`) and the next group still runs.
+
 Each run writes `<root>/runs/<time>-<sha>/results.json` (every block with its load average before and after, its
 result or error) and `report.md` (each test against ADEMark's leader, the published Bare CLI and the local Bare CLI,
 plus the machine factor local / published Bare CLI).
@@ -43,11 +46,12 @@ size; without it, or with the screen locked, input goes through CDP and the wind
 
 ## Differences from ADEMark v2
 
-| ADEMark                             | Here                                                                                                      |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Echo timer reads the screen (OCR)   | Ready/echo = the text in the DOM plus two animation frames, on the page clock corrected to the host clock |
-| Purge before A1                     | No purge (needs sudo): A1 waits 10 s after the quit                                                       |
-| Synthetic OS keys                   | OS keys when the app can be frontmost, else CDP input (`input.mode` in results)                           |
-| Plain launch                        | `--remote-debugging-port` added for setup and the DOM probe                                               |
-| Bare CLI in Ghostty                 | Bare CLI in a pseudo-terminal: A5 counts the CLIs only, A1 is CLI start to the probe drawn                |
-| A10 MB per thread from its own runs | (rest with 20 threads − A5 with 5) / 15                                                                   |
+| ADEMark                             | Here                                                                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Echo timer reads the screen (OCR)   | Ready/echo = the text in the DOM plus two animation frames, on the page clock corrected to the host clock                                             |
+| Text on screen (OCR)                | A word counts once visible (in view, not under `visibility: hidden` or opacity 0) and new: a word already in the thread waits for its next occurrence |
+| Purge before A1                     | No purge (needs sudo): A1 waits 10 s after the quit                                                                                                   |
+| Synthetic OS keys                   | OS keys when the app can be frontmost, else CDP input (`input.mode` in results)                                                                       |
+| Plain launch                        | `--remote-debugging-port` added for setup and the DOM probe                                                                                           |
+| Bare CLI in Ghostty                 | Bare CLI in a pseudo-terminal: A5 counts the CLIs only, A1 is CLI start to the probe drawn                                                            |
+| A10 MB per thread from its own runs | (rest with 20 threads − A5 with 5) / 15                                                                                                               |
