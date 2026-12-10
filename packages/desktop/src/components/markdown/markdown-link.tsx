@@ -1,5 +1,13 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { ArrowUpRightIcon, Loader2Icon } from "lucide-react";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { useOpenDiffInEditor } from "@/components/diff/OpenDiffInEditorContext";
@@ -10,7 +18,10 @@ import {
   parseFileReferenceHref,
 } from "@/components/prompt-editor/file-reference";
 import { useFeatureProjectId } from "@/hooks/useFeatureProjectId";
+import { useTouchLongPress } from "@/hooks/useTouchLongPress";
 import { isUserOpenableUrl } from "@/lib/safe-url";
+import { fileLinkDataAttributes, type FileLinkTarget } from "./file-link-target";
+import { FileLinkTouchMenu } from "./FileLinkTouchMenu";
 
 /**
  * True while rendering inside a Markdown `<a>`. Prevents child image renderers
@@ -208,20 +219,50 @@ function FileReferenceLink({
   openInEditor,
   children,
 }: {
-  reference: { path: string; line?: number; col?: number };
+  reference: FileLinkTarget;
   openInEditor: ReturnType<typeof useOpenDiffInEditor>;
   children: ReactNode;
 }): ReactElement {
+  const anchorRef = useRef<HTMLAnchorElement | null>(null);
+  // Mounted on the first long press, then kept for its exit animation.
+  const [touchMenu, setTouchMenu] = useState<"unmounted" | "open" | "closed">("unmounted");
+  const openTouchMenu = useCallback(() => setTouchMenu("open"), []);
+  const longPress = useTouchLongPress(openTouchMenu);
+  const openFile = openInEditor
+    ? (file: FileLinkTarget) => openInEditor(file.path, file.line, file.col)
+    : null;
   return (
-    <a
-      href="#"
-      className="rounded-sm font-semibold text-[var(--acc-cyan)] underline decoration-[var(--acc-cyan)]/50 underline-offset-2 hover:bg-[var(--acc-cyan)]/10"
-      onClick={(event) => {
-        event.preventDefault();
-        openInEditor?.(reference.path, reference.line, reference.col);
-      }}
-    >
-      {children}
-    </a>
+    <>
+      <a
+        ref={anchorRef}
+        href="#"
+        {...fileLinkDataAttributes(reference)}
+        // A long press opens the link's own menu: iOS's link preview (of "#")
+        // would cover it.
+        style={{ WebkitTouchCallout: "none" }}
+        className="rounded-sm font-semibold text-[var(--acc-cyan)] underline decoration-[var(--acc-cyan)]/50 underline-offset-2 hover:bg-[var(--acc-cyan)]/10"
+        onPointerDown={longPress.onPointerDown}
+        onPointerMove={longPress.onPointerMove}
+        onPointerUp={longPress.onPointerUp}
+        onPointerCancel={longPress.onPointerCancel}
+        onContextMenu={longPress.onContextMenu}
+        onClick={(event) => {
+          event.preventDefault();
+          if (longPress.consumeLongPressClick()) return;
+          openFile?.(reference);
+        }}
+      >
+        {children}
+      </a>
+      {touchMenu !== "unmounted" && (
+        <FileLinkTouchMenu
+          open={touchMenu === "open"}
+          onOpenChange={(open) => setTouchMenu(open ? "open" : "closed")}
+          target={reference}
+          anchorRef={anchorRef}
+          openFile={openFile}
+        />
+      )}
+    </>
   );
 }

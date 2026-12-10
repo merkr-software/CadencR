@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@/test-utils";
+import { act, fireEvent, render, screen } from "@/test-utils";
 import { LinkRoutingContext, type LinkRouting } from "@/components/links/LinkRoutingContext";
 import { MarkdownLink } from "./markdown-link";
 
+const openInEditor = vi.hoisted(() => ({ current: null as null | ReturnType<typeof vi.fn> }));
 vi.mock("@/components/diff/OpenDiffInEditorContext", () => ({
-  useOpenDiffInEditor: () => null,
+  useOpenDiffInEditor: () => openInEditor.current,
 }));
 
 function renderRouted(href: string): LinkRouting {
@@ -109,5 +110,102 @@ describe("MarkdownLink", () => {
     const link = screen.getByRole("link", { name: "the docs" });
     expect(link).not.toHaveAttribute("title");
     expect(link.querySelector("svg")).toBeNull();
+  });
+});
+
+describe("MarkdownLink file links", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    openInEditor.current = null;
+  });
+
+  function renderFileLink(): { link: HTMLElement; open: ReturnType<typeof vi.fn> } {
+    const open = vi.fn();
+    openInEditor.current = open;
+    render(<MarkdownLink href="cadencr-file:src%2Flib%2Fa.ts?line=12">a.ts</MarkdownLink>);
+    return { link: screen.getByRole("link", { name: "a.ts" }), open };
+  }
+
+  function longPress(link: HTMLElement): void {
+    fireEvent.pointerDown(link, { pointerType: "touch", isPrimary: true });
+    act(() => vi.advanceTimersByTime(500));
+  }
+
+  it("names its file for the transcript's right-click menu", () => {
+    const { link } = renderFileLink();
+    expect(link).toHaveAttribute("data-file-path", "src/lib/a.ts");
+    expect(link).toHaveAttribute("data-file-line", "12");
+  });
+
+  it("opens the file on a short tap", () => {
+    vi.useFakeTimers();
+    const { link, open } = renderFileLink();
+
+    fireEvent.pointerDown(link, { pointerType: "touch", isPrimary: true });
+    fireEvent.pointerUp(link, { pointerType: "touch" });
+    fireEvent.click(link);
+    act(() => vi.advanceTimersByTime(500));
+
+    expect(open).toHaveBeenCalledWith("src/lib/a.ts", 12, undefined);
+    expect(screen.queryByText("Copy path")).toBeNull();
+  });
+
+  it("opens its menu with the full path on a long press, without opening the file", () => {
+    vi.useFakeTimers();
+    const { link, open } = renderFileLink();
+
+    longPress(link);
+    fireEvent.pointerUp(link, { pointerType: "touch" });
+    fireEvent.click(link);
+
+    expect(screen.getByText(/src\/lib\/a\.ts:12/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy path" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy path with line" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open file" })).toBeInTheDocument();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("lets a later click open the file after a long press with no trailing click", () => {
+    vi.useFakeTimers();
+    const { link, open } = renderFileLink();
+
+    longPress(link);
+    fireEvent.pointerUp(link, { pointerType: "touch" });
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(link);
+
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes over Android's long-press context menu", () => {
+    vi.useFakeTimers();
+    const { link } = renderFileLink();
+
+    fireEvent.pointerDown(link, { pointerType: "touch", isPrimary: true });
+    // `false` = cancelled: no native link menu or text selection.
+    expect(fireEvent.contextMenu(link)).toBe(false);
+
+    expect(screen.getByRole("button", { name: "Copy path" })).toBeInTheDocument();
+  });
+
+  it("leaves a finger that moves away (a scroll) or a second finger without a menu", () => {
+    vi.useFakeTimers();
+    const { link } = renderFileLink();
+
+    fireEvent.pointerDown(link, { pointerType: "touch", isPrimary: true, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(link, { pointerType: "touch", clientX: 0, clientY: 40 });
+    act(() => vi.advanceTimersByTime(500));
+    fireEvent.pointerDown(link, { pointerType: "touch", isPrimary: true });
+    fireEvent.pointerDown(link, { pointerType: "touch", isPrimary: false });
+    act(() => vi.advanceTimersByTime(500));
+
+    expect(screen.queryByRole("button", { name: "Copy path" })).toBeNull();
+  });
+
+  it("keeps a mouse right-click for the surrounding menu", () => {
+    const { link } = renderFileLink();
+    fireEvent.pointerDown(link, { pointerType: "mouse", button: 2 });
+    // `true` = not cancelled: the transcript's menu still receives it.
+    expect(fireEvent.contextMenu(link)).toBe(true);
   });
 });

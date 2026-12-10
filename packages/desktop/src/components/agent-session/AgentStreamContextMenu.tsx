@@ -31,6 +31,8 @@ import type { AgentBlockData } from "@/types/agent-block";
 import { useMessageBranchActions } from "./use-message-branch-actions";
 import { useTouchSafeTriggerProps } from "@/hooks/useTouchSafeTriggerProps";
 import { COPY_AS_FORMATS } from "./CopyAsMenu";
+import { FileLinkContextMenuItems } from "./FileLinkContextMenuItems";
+import { fileLinkTargetAt, type FileLinkTarget } from "@/components/markdown/file-link-target";
 
 type CopyScope = "selection-or-block" | "block";
 
@@ -96,6 +98,8 @@ function AgentStreamContextMenu({
   const savedSelectionRef = useRef<SelectionSnapshot | null>(null);
   const isRestoringRef = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The file link the menu opened on, if any: the menu then leads with it.
+  const [fileLink, setFileLink] = useState<FileLinkTarget | null>(null);
   const triggerProps = useTouchSafeTriggerProps();
 
   function captureOnRightMouseDown(e: ReactMouseEvent<HTMLDivElement>) {
@@ -152,9 +156,17 @@ function AgentStreamContextMenu({
   return (
     <ContextMenu onOpenChange={setMenuOpen}>
       <ContextMenuTrigger asChild {...triggerProps}>
-        <div onMouseDownCapture={captureOnRightMouseDown}>{children}</div>
+        <div
+          onMouseDownCapture={captureOnRightMouseDown}
+          // Read off the event that opens the menu, so a Ctrl+click or the
+          // keyboard's menu key names the link it opened on, not the last one.
+          onContextMenu={(e) => setFileLink(fileLinkTargetAt(e.target))}
+        >
+          {children}
+        </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
+        {fileLink && <FileLinkContextMenuItems target={fileLink} />}
         <AgentStreamMenuItems branchingEnabled={branchingEnabled} block={block} copy={copy} />
       </ContextMenuContent>
     </ContextMenu>

@@ -2140,6 +2140,13 @@
           "compactedOn": "Conversation compactée le {{date}}",
           "whatWasRemoved": "Les images et les longues sorties d'outils ont été retirées pour libérer de l'espace. Les messages et les appels d'outils sont conservés.",
           "hide": "Masquer jusqu'à la prochaine ouverture"
+        },
+        "fileLinkMenu": {
+          "title": "Fichier",
+          "copyPath": "Copier le chemin",
+          "copyPathWithLine": "Copier le chemin avec la ligne",
+          "openFile": "Ouvrir le fichier",
+          "pathCopied": "Chemin copié"
         }
       },
       "subagent-presentation": {
