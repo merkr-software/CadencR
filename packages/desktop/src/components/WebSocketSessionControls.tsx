@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { restrictPermissionModesToSession } from "@/lib/host-rendered-config-options";
 import { useResolvedModelContext } from "@/contexts/ResolvedModelContext";
-import { useWebSocketSession } from "@/hooks/useWebSocketSession";
+import { useWebSocketSessionControls } from "@/hooks/useWebSocketSession";
 import { useSessionConfigLoader } from "@/hooks/useSessionConfigLoader";
 import { useEnabledOptInModes } from "@/hooks/useEnabledOptInModes";
 import {
@@ -48,7 +48,7 @@ import {
 import type { ClaudeProfileSelection } from "@/components/agent-session/useClaudeProfileSelection";
 import { useAgentProfileSelection } from "@/components/agent-session/useAgentProfileSelection";
 
-type WsSession = ReturnType<typeof useWebSocketSession>;
+type WsSession = ReturnType<typeof useWebSocketSessionControls>;
 const EMPTY_PROVIDER_ACCESS_MODES: readonly RuntimeProviderAccessModeOption[] = [];
 
 interface WorktreePreferenceControls {
@@ -238,7 +238,7 @@ function useAccessControls(ws: WsSession, providerId: string): AccessControls {
     providerLabel,
     handleAccessModeChange: handleGlobalAccessModeChange,
   } = useAccessModeSetting(providerId);
-  const hasStartedConversation = ws.blocks.length > 0 || ws.runtimeSessionId !== "";
+  const hasStartedConversation = ws.hasBlocks || ws.runtimeSessionId !== "";
   const followsDefault = !!providerLabel && !hasStartedConversation;
   const defaultReady = followsDefault && !isError && !isLoading && !isPending;
   const { accessMode: sessionAccessMode, setAccessMode } = ws;
@@ -288,7 +288,7 @@ export function useSessionControls(
   effectiveCwd: string,
   options?: { agentCatalogEnabled?: boolean; loadPersistedState?: boolean },
 ): SessionControls {
-  const ws = useWebSocketSession(sessionId, featureId, {
+  const ws = useWebSocketSessionControls(sessionId, featureId, {
     loadPersisted: options?.loadPersistedState ?? true,
   });
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);

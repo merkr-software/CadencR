@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useWsSessionStore } from "@/stores/ws-session-store";
@@ -12,8 +13,12 @@ interface BranchConfirmDialogProps {
  * `branch.needs_confirm` when restoring would discard uncommitted changes;
  * confirming re-runs the rewind with `confirmDiscard`. Mounted per-session and
  * gated on the pending confirm's session id, so exactly one dialog can show.
+ * Memoized: its session re-renders on every streamed token, the dialog only
+ * when its confirm changes.
  */
-export function BranchConfirmDialog({ wsSessionId }: BranchConfirmDialogProps) {
+export const BranchConfirmDialog = memo(function BranchConfirmDialog({
+  wsSessionId,
+}: BranchConfirmDialogProps) {
   const { t } = useUiTranslation();
   const branchConfirm = useWsSessionStore((s) =>
     s.branchConfirm?.sessionId === wsSessionId ? s.branchConfirm : null,
@@ -45,4 +50,4 @@ export function BranchConfirmDialog({ wsSessionId }: BranchConfirmDialogProps) {
       onConfirm={() => resolveBranchConfirm(true)}
     />
   );
-}
+});

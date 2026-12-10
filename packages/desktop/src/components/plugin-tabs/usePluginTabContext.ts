@@ -24,8 +24,8 @@ export interface PluginTabContextData {
 
 /**
  * The feature page's `TabContext`, identity-stable while its values are: it
- * is derived from primitives only, so a streaming agent (which rebuilds the
- * session entry on every chunk) doesn't produce a new context — and the
+ * is derived from primitives only, so a change elsewhere in the session (its
+ * settings, gates, worktree) doesn't produce a new context — and the
  * broker additionally drops pushes whose JSON is unchanged.
  */
 export function usePluginTabContext(

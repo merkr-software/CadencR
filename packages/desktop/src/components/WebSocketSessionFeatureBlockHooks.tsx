@@ -13,7 +13,11 @@ import type { SessionControls } from "@/components/WebSocketSessionControls";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { useFeatureWorktreePath } from "@/hooks/useFeatureWorktreePath";
-import { useWorkspaceSession } from "@/hooks/useWorkspaceSession";
+import { useWorkspaceSessionSelector } from "@/hooks/useWorkspaceSession";
+import {
+  selectWorkspaceSessionState,
+  type WorkspaceSessionState,
+} from "@/hooks/ws-session-snapshot";
 import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
 export { useSessionControls } from "@/components/WebSocketSessionControls";
 
@@ -37,7 +41,8 @@ interface SessionFeatureData {
   gitBranch: string | undefined;
   defaultBranch: string | undefined;
   featureSettings: Record<string, string>;
-  session: ReturnType<typeof useWsSessionStore.getState>["sessions"][string] | undefined;
+  /** The fields of the session entry the workspace reads; not its transcript. */
+  session: WorkspaceSessionState;
   effectiveCwd: string;
   worktreeStatus: WorktreeStatus;
   worktreeBranch: string | null;
@@ -80,7 +85,7 @@ export function useSessionFeatureData(
       ),
     [featureSettingsData],
   );
-  const session = useWorkspaceSession(sessionId);
+  const session = useWorkspaceSessionSelector(sessionId, selectWorkspaceSessionState);
   const liveWorktreeBranch = useWsSessionStore(
     (state) => state.sessions[sessionId]?.worktreeBranch,
   );
@@ -93,10 +98,10 @@ export function useSessionFeatureData(
   const defaultBranch = branchData?.branch ?? undefined;
   const effectiveCwd =
     worktreePath === undefined
-      ? (session?.worktreePath ?? featureSettings.worktree_path ?? cwd)
+      ? (session.worktreePath ?? featureSettings.worktree_path ?? cwd)
       : (worktreePath ?? featureSettings.worktree_path ?? projectPath ?? cwd);
   const worktreeStatus =
-    session?.worktreeStatus && session.worktreeStatus !== "idle"
+    session.worktreeStatus && session.worktreeStatus !== "idle"
       ? session.worktreeStatus
       : statusFromFeatureSettings(featureSettings);
   const worktreeBranch = recordedOrLiveBranch ?? null;
@@ -171,15 +176,14 @@ function useSessionInitialization({
   autoInitSession,
 }: WsSessionEffectsArgs): void {
   const { initSession, isConnected } = controls.ws;
-  const serverSessionId = data.session?.serverSessionId;
-  const pendingPermissionMode = data.session?.pendingInitPermissionMode;
-  const persistedLoaded = data.session?.persistedLoaded ?? false;
+  const serverSessionId = data.session.serverSessionId;
+  const pendingPermissionMode = data.session.pendingInitPermissionMode;
+  const persistedLoaded = data.session.persistedLoaded ?? false;
   // Embedded cards skip init on mount, but a prompt sent from one is only
   // queued until `session.initialized` — so init on demand (issue #251). The
   // in-flight guard also lets a refused or socket-dropped init be retried by
   // the next queued prompt instead of looping on mount.
-  const needsOnDemandInit =
-    (data.session?.queuedPrompts.length ?? 0) > 0 && data.session?.initRequestId === null;
+  const needsOnDemandInit = data.session.hasQueuedPrompts && data.session.initRequestId === null;
   useEffect(() => {
     if (!isConnected || serverSessionId !== "" || !persistedLoaded) return;
     const initOnMount = autoInitSession && controls.initializedRef.current !== sessionId;
@@ -256,7 +260,7 @@ function useFocusWhenShown({
 
 export function useWsSessionEffects(args: WsSessionEffectsArgs): void {
   const { sessionId, data, controls, refs, focusedTabId, hotkeysEnabled, autoFocusPrompt } = args;
-  const serverSessionId = data.session?.serverSessionId;
+  const serverSessionId = data.session.serverSessionId;
   useAgentLetterFocus({
     enabled: hotkeysEnabled && focusedTabId === "agent",
     onFocus: () => refs.agent.current?.focusActiveInput(),

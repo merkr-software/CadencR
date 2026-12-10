@@ -126,10 +126,9 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@/hooks/useWebSocketSession", () => ({
-  useWebSocketSession: vi.fn(() => ({
-    blocks: [],
-    status: "idle",
+vi.mock("@/hooks/useWebSocketSession", () => {
+  const controls = () => ({
+    hasBlocks: false,
     isConnected: false,
     initSession: vi.fn(),
     sendPrompt: vi.fn(),
@@ -152,8 +151,12 @@ vi.mock("@/hooks/useWebSocketSession", () => ({
     runtimeSessionId: null,
     hasMore: false,
     loadOlderMessages: vi.fn(),
-  })),
-}));
+  });
+  return {
+    useWebSocketSessionControls: vi.fn(controls),
+    useSessionTranscript: vi.fn(() => ({ blocks: [], rootBlocks: [], status: "idle" })),
+  };
+});
 
 vi.mock("@/stores/ws-session-store", () => ({
   useWsSessionStore: Object.assign(

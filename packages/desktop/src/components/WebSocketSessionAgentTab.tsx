@@ -22,15 +22,17 @@ import { isCompactActionPrompt } from "@/lib/provider-host-capabilities";
 import type { UseSessionTabsArgs } from "./WebSocketSessionFeatureBlockTabs";
 
 import type { AgentSessionProps, SessionConfigControls } from "./agent-session/types";
+import { useSessionTranscript } from "@/hooks/useWebSocketSession";
+import { useWsSessionStore } from "@/stores/ws-session-store";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
 
 type SessionControls = ReturnType<typeof useSessionControls>;
 const NO_SLASH_COMMANDS: NonNullable<AgentSessionProps["slashCommandsOverride"]> = [];
 
 /**
- * The latest value, read at call time. `controls.ws` is a snapshot rebuilt on
- * every stream delta; callbacks that close over it change identity per delta
- * and re-render the composer with each one.
+ * The latest value, read at call time. `controls.ws` changes with every
+ * session setting and gate; callbacks that close over it would change identity
+ * with it and re-render the composer each time.
  */
 function useLatestRef<T>(value: T): { readonly current: T } {
   const ref = useRef(value);
@@ -108,6 +110,9 @@ function AgentTabContent({
     args;
   const sessionConfigControls = useSessionConfigControls(controls);
   const callbacks = useStableSessionCallbacks(controls);
+  // The only subscriber to the transcript: each streamed token re-renders
+  // this tab's content, not the workspace that holds it.
+  const transcript = useSessionTranscript(sessionId, controls.ws.sessionDbId);
   const { t } = useUiTranslation();
   return (
     <SessionInfoMcpServersProvider
@@ -122,14 +127,14 @@ function AgentTabContent({
           projectId={projectId}
           wsSessionId={sessionId}
           sessionId={controls.ws.sessionDbId ?? undefined}
-          blocks={controls.ws.blocks}
-          rootBlocks={controls.ws.rootBlocks}
-          toolResultMap={controls.ws.toolResultMap}
-          historyPrependDisplayOffset={controls.ws.historyPrependDisplayOffset}
-          status={controls.ws.status}
+          blocks={transcript.blocks}
+          rootBlocks={transcript.rootBlocks}
+          toolResultMap={transcript.toolResultMap}
+          historyPrependDisplayOffset={transcript.historyPrependDisplayOffset}
+          status={transcript.status}
           isCompacting={controls.ws.isCompacting}
-          lifecycle={controls.ws.lifecycle}
-          turnClock={controls.ws.turnClock}
+          lifecycle={transcript.lifecycle}
+          turnClock={transcript.turnClock}
           onSend={onSend}
           onStop={controls.ws.interrupt}
           disabled={hasAccessModes && controls.isAccessModePending}
@@ -169,15 +174,15 @@ function AgentTabContent({
           runtimeProvider={controls.ws.currentSelection?.providerId}
           runtimeSessionId={controls.ws.runtimeSessionId || undefined}
           sessionConfigControls={sessionConfigControls}
-          slashCommandsOverride={data.session?.slashCommands ?? NO_SLASH_COMMANDS}
-          slashCommandsLoading={data.session?.slashCommandsLoading ?? false}
-          slashCommandsError={data.session?.slashCommandsError ?? null}
-          promptCommandPolicy={data.session?.promptCommandPolicy}
-          todos={agentVisible ? (data.session?.todos ?? null) : null}
+          slashCommandsOverride={data.session.slashCommands ?? NO_SLASH_COMMANDS}
+          slashCommandsLoading={data.session.slashCommandsLoading ?? false}
+          slashCommandsError={data.session.slashCommandsError ?? null}
+          promptCommandPolicy={data.session.promptCommandPolicy}
+          todos={agentVisible ? (data.session.todos ?? null) : null}
           disableShortcuts={!hotkeysEnabled}
           agentTabActive={agentVisible && hotkeysEnabled}
           claudeProfileSelection={controls.claudeProfile}
-          historyGaps={controls.ws.historyGaps}
+          historyGaps={transcript.historyGaps}
           onFillHistoryGap={controls.ws.fillHistoryGap}
           onLoadPromptTurn={controls.ws.loadPromptTurn}
           worktreeMode={controls.worktreeMode}
@@ -211,7 +216,7 @@ export function useAgentTab(args: UseSessionTabsArgs): FeatureTabDef {
   const { t } = useUiTranslation();
   const { sessionId, featureId, projectId, data, controls, refs, agentVisible, hotkeysEnabled } =
     args;
-  const onSend = useAgentSendHandler({ featureId, projectId, data, controls });
+  const onSend = useAgentSendHandler({ sessionId, featureId, projectId, data, controls });
   const hasAccessModes = controls.providerAccessModes.length > 0;
   return useMemo(
     () => ({
@@ -238,6 +243,7 @@ export function useAgentTab(args: UseSessionTabsArgs): FeatureTabDef {
 }
 
 function useAgentSendHandler(args: {
+  sessionId: string;
   featureId: number;
   projectId: number;
   data: ReturnType<typeof useSessionFeatureData>;
@@ -254,7 +260,7 @@ function useAgentSendHandler(args: {
   const setFeatureSetting = useSetFeatureSetting();
   const checkoutMutateAsync = useCheckoutBranch().mutateAsync;
   // Read at send time: depending on `controls.ws` would rebuild this handler,
-  // and so the composer's context, on every stream delta.
+  // and so the composer's context, whenever a session setting changes.
   const latest = useLatestRef(args);
   return useCallback(
     async (text, attachments, claudeProfile, options) => {
@@ -267,9 +273,11 @@ function useAgentSendHandler(args: {
         controls.ws.compactSession();
         return;
       }
+      // Read at send time: the workspace does not subscribe to the transcript.
+      const entry = useWsSessionStore.getState().sessions[latest.current.sessionId];
       const isFirstPrompt = isNewConversation(
-        data.session?.blocks?.length ?? 0,
-        data.session?.historyLoadFailure != null,
+        entry?.blocks.length ?? 0,
+        entry?.historyLoadFailure != null,
       );
       const choice = resolveWorktreeChoice({
         mode: controls.worktreeMode,

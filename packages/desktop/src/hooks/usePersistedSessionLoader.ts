@@ -19,7 +19,7 @@ import type { SessionEntry } from "@/stores/ws-session-types";
  * written between that snapshot and the session going live are caught up below.
  */
 export function usePersistedSessionLoader(
-  session: SessionEntry | undefined,
+  session: Pick<SessionEntry, "persistedLoaded" | "serverSessionId"> | undefined,
   sessionId: string,
   featureId: number | undefined,
   options: UseWebSocketSessionOptions | undefined,
