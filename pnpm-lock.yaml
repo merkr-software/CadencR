@@ -63,6 +63,7 @@ patchedDependencies:
   http-cache-semantics@4.3.0: 2f8203ed48fc8832bc2436e3dd7a442898b5b8b620ee2fa9c8c8c9b321ac4d19
   node-gyp@12.4.0: ae74e2ac405291721c9bc2279f1a21e1b70997dbbbe92774a1c73287d32bd33b
   rimraf@2.6.3: e437e0bb628bf79a268497cf3e3693d1a4584562d88a4b6be7bce44dd4709637
+  sonner@2.0.8: c741762ebbee7dc9868eaada3cca9232fe7bd57a7760f3e343044d6ccbffad60
 
 importers:
 
@@ -426,7 +427,7 @@ importers:
         version: 11.0.0(supports-color@7.2.0)
       sonner:
         specifier: ^2.0.8
-        version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 2.0.8(patch_hash=c741762ebbee7dc9868eaada3cca9232fe7bd57a7760f3e343044d6ccbffad60)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       streamdown:
         specifier: 2.8.0
         version: 2.8.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
@@ -16876,7 +16877,7 @@ snapshots:
 
   smol-toml@1.9.1: {}
 
-  sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  sonner@2.0.8(patch_hash=c741762ebbee7dc9868eaada3cca9232fe7bd57a7760f3e343044d6ccbffad60)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)

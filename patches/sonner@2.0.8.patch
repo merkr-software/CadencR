@@ -1,0 +1,28 @@
+diff --git a/dist/index.js b/dist/index.js
+index 394dbc2272f43b84642b0f9d5cc7eb1eacb0ffb3..78c5b5027f4ceea787143f73dfac55e15dbe0d32 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1037,6 +1037,9 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+             }
+             // Prevent batching, temp solution.
+             setTimeout(()=>{
++                // The dismissal goes through two animation frames, which can both run before this
++                // timer: adding the toast now would bring back a toast nothing will dismiss again.
++                if (ToastState.dismissedToasts.has(toast.id)) return;
+                 ReactDOM__default.default.flushSync(()=>{
+                     setToasts((toasts)=>{
+                         const indexOfExistingToast = toasts.findIndex((t)=>t.id === toast.id);
+diff --git a/dist/index.mjs b/dist/index.mjs
+index c124f821a68f7070647a5a04441d0caa53689662..bd14f03569f978925c9bc75b8b52796b7372dc18 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1030,6 +1030,9 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+             }
+             // Prevent batching, temp solution.
+             setTimeout(()=>{
++                // The dismissal goes through two animation frames, which can both run before this
++                // timer: adding the toast now would bring back a toast nothing will dismiss again.
++                if (ToastState.dismissedToasts.has(toast.id)) return;
+                 ReactDOM.flushSync(()=>{
+                     setToasts((toasts)=>{
+                         const indexOfExistingToast = toasts.findIndex((t)=>t.id === toast.id);
