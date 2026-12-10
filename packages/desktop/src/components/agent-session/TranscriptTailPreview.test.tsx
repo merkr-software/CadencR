@@ -52,6 +52,23 @@ describe("TranscriptTailPreview", () => {
     expect(screen.getByText("row-9")).toBeInTheDocument();
     expect(screen.getByText("footer")).toBeInTheDocument();
   });
+
+  it("keeps a first prompt on screen as the reply lands under it", () => {
+    const renderRow = (item: DisplayItem) => <p>{item.key}</p>;
+    const { rerender } = render(
+      <TranscriptTailPreview items={[textRow(0)]} renderRow={renderRow} footer={null} />,
+    );
+    rerender(
+      <TranscriptTailPreview
+        items={[textRow(0), textRow(1)]}
+        renderRow={renderRow}
+        footer={null}
+      />,
+    );
+
+    expect(screen.getByText("row-0")).toBeInTheDocument();
+    expect(screen.getByText("row-1")).toBeInTheDocument();
+  });
 });
 
 /** A scroller whose geometry the test controls, as the list's would be. */

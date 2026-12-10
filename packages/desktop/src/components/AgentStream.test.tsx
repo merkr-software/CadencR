@@ -8,6 +8,7 @@ const virtuosoState = vi.hoisted(() => ({
   firstItemIndex: undefined as number | undefined,
   customScrollParent: undefined as HTMLElement | undefined,
   hasScrollerRef: false,
+  initialTopMostItemIndex: [] as unknown[],
 }));
 
 // Mock Virtuoso so JSDOM tests render all items synchronously instead of
@@ -23,6 +24,7 @@ vi.mock("react-virtuoso", () => ({
     scrollerRef,
     components,
     context,
+    initialTopMostItemIndex,
   }: {
     data?: AgentBlockData[];
     itemContent?: (index: number, block: AgentBlockData, context: unknown) => ReactNode;
@@ -32,7 +34,9 @@ vi.mock("react-virtuoso", () => ({
     scrollerRef?: (ref: HTMLElement | null) => void;
     components?: { Footer?: (props: { context?: unknown }) => ReactNode };
     context?: unknown;
+    initialTopMostItemIndex?: unknown;
   }) => {
+    virtuosoState.initialTopMostItemIndex.push(initialTopMostItemIndex);
     virtuosoState.firstItemIndex = firstItemIndex;
     virtuosoState.customScrollParent = customScrollParent;
     virtuosoState.hasScrollerRef = typeof scrollerRef === "function";
@@ -90,6 +94,7 @@ describe("AgentStream", () => {
     virtuosoState.firstItemIndex = undefined;
     virtuosoState.customScrollParent = undefined;
     virtuosoState.hasScrollerRef = false;
+    virtuosoState.initialTopMostItemIndex = [];
   });
 
   it("renders blocks", () => {
@@ -318,6 +323,31 @@ describe("AgentStream", () => {
     );
 
     expect(virtuosoState.firstItemIndex).toBe(999_963);
+  });
+
+  // Virtuoso hides a list it opens on its last row until its scroll there has
+  // rested: a new thread's first prompt and reply must show as they land.
+  it("opens a transcript as short as a first prompt on its top row, and keeps that", () => {
+    const prompt = makeBlock("0", "Hi", "user_message");
+    const { rerender } = render(<AgentStream blocks={[prompt]} isStreaming openingPreview />);
+    const reply = Array.from({ length: 8 }, (_, i) => makeBlock(`r${i}`, `step ${i}`, "tool_call"));
+    rerender(<AgentStream blocks={[prompt, ...reply]} isStreaming openingPreview />);
+    expect(virtuosoState.initialTopMostItemIndex.at(0)).toBeUndefined();
+    expect(virtuosoState.initialTopMostItemIndex.at(-1)).toBeUndefined();
+  });
+
+  it("opens a transcript with rows to skip on its last row", () => {
+    const blocks = Array.from({ length: 5 }, (_, i) =>
+      makeBlock(String(i), `message ${i}`, i % 2 ? "text" : "user_message"),
+    );
+    render(<AgentStream blocks={blocks} openingPreview />);
+    expect(virtuosoState.initialTopMostItemIndex.at(-1)).toEqual({ index: "LAST", align: "end" });
+  });
+
+  // No preview covers an embedded card's opening: its bottom pin would show.
+  it("opens a short transcript without the opening preview on its last row", () => {
+    render(<AgentStream blocks={[makeBlock("0", "Hi", "user_message")]} isStreaming />);
+    expect(virtuosoState.initialTopMostItemIndex.at(-1)).toEqual({ index: "LAST", align: "end" });
   });
 
   it("lets Virtuoso own the scroller", () => {
