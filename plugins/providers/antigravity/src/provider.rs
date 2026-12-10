@@ -4,11 +4,11 @@ use std::process::ExitCode;
 
 use agent_client_protocol::schema::v1::SessionConfigOption;
 use cadencr_provider_sdk::{
-    CadencrProvider, HostIntegration, ProviderError, ResumeCommand, SlashCommand,
+    CadencrProvider, HostIntegration, ProviderError, ResumeCommand, SlashCommand, UpdateReport,
     SESSION_ID_PLACEHOLDER,
 };
 
-use crate::{catalog, cli, relay};
+use crate::{catalog, cli, relay, updates};
 
 pub struct AntigravityProvider;
 
@@ -42,6 +42,14 @@ impl CadencrProvider for AntigravityProvider {
 
     fn version(&self) -> &str {
         env!("CARGO_PKG_VERSION")
+    }
+
+    fn updates(&self) -> Result<Option<UpdateReport>, ProviderError> {
+        cli::runtime()?.block_on(updates::report()).map(Some)
+    }
+
+    fn update(&self, target: Option<&str>) -> Result<Option<String>, ProviderError> {
+        cli::runtime()?.block_on(updates::update(target))
     }
 
     /// `prewarm`: `agy` saves a conversation as soon as `session/new`
