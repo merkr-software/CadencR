@@ -8,9 +8,10 @@ import { useWsSessionStore } from "@/stores/ws-session-store";
 import type { SessionEntry } from "@/stores/ws-session-types";
 
 /**
- * How often a hidden workspace looks at its session. Slow enough that several
- * agents streaming in hidden workspaces cost next to nothing, fast enough that
- * a workspace is nearly current the moment it is shown.
+ * How long a hidden workspace lets its session change before it takes a new
+ * sample of it. Slow enough that several agents streaming in hidden
+ * workspaces cost next to nothing, fast enough that a workspace is nearly
+ * current the moment it is shown.
  */
 export const BACKGROUND_SESSION_SAMPLE_MS = 750;
 
@@ -28,11 +29,13 @@ interface SessionSourceLifecycle {
 
 /**
  * The store slice for the visible workspace; for a hidden one, the entry it
- * had when it was hidden, refreshed every `BACKGROUND_SESSION_SAMPLE_MS`.
+ * had when it was hidden, refreshed `BACKGROUND_SESSION_SAMPLE_MS` after the
+ * session changes. A hidden session that does not change arms no timer: an
+ * idle app keeps no clock running for the workspaces it keeps mounted.
  *
  * However many listeners it has, a source holds one store subscription and,
- * while hidden, one interval: they start with its first listener and stop with
- * its last, and every listener is notified of the same sample.
+ * while hidden, at most one pending sample: they start with its first listener
+ * and stop with its last, and every listener is notified of the same sample.
  */
 export function createSessionSource(
   activity: WorkspaceActivity,
@@ -47,32 +50,38 @@ export function createSessionSource(
   };
   const start = (): (() => void) => {
     let timer: number | null = null;
-    const stopSampling = (): void => {
-      if (timer !== null) window.clearInterval(timer);
+    const cancelSample = (): void => {
+      if (timer !== null) window.clearTimeout(timer);
       timer = null;
     };
     const sample = (): void => {
+      timer = null;
       const next = read();
       if (next === held) return;
       held = next;
       notify();
     };
-    const syncSampling = (): void => {
-      if (activity.isActive()) stopSampling();
-      else timer ??= window.setInterval(sample, BACKGROUND_SESSION_SAMPLE_MS);
+    // Hidden and changed since the last sample: one sample, once the session
+    // has had `BACKGROUND_SESSION_SAMPLE_MS` to move on. Changes landing
+    // before it ride along.
+    const sampleSoon = (): void => {
+      if (read() !== held) timer ??= window.setTimeout(sample, BACKGROUND_SESSION_SAMPLE_MS);
     };
     const unsubscribeStore = useWsSessionStore.subscribe(() => {
       if (activity.isActive()) notify();
+      else sampleSoon();
     });
     const unsubscribeActivity = activity.subscribe(() => {
-      syncSampling();
+      // Hidden with a change React has not read yet: sample it like any other.
+      if (activity.isActive()) cancelSample();
+      else sampleSoon();
       // Shown: the live entry may have moved on. Hidden: `held` is unchanged,
       // so React compares equal snapshots and renders nothing.
       notify();
     });
-    syncSampling();
+    if (!activity.isActive()) sampleSoon();
     return () => {
-      stopSampling();
+      cancelSample();
       unsubscribeStore();
       unsubscribeActivity();
     };
@@ -130,7 +139,8 @@ function workspaceSessionSource(activity: WorkspaceActivity, sessionId: string):
 
 /**
  * A workspace's session entry: the live store slice while the workspace is on
- * screen, a periodic sample of it while it is kept mounted but hidden.
+ * screen, a sample of it taken after it changes while it is kept mounted but
+ * hidden.
  *
  * A session entry changes with every stream delta. Rendering each one in a
  * workspace nobody is looking at would make every hidden agent cost as much as
