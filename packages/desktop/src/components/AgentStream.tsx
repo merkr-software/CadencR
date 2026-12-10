@@ -38,6 +38,7 @@ import type { TurnLifecycle } from "@/stores/ws-turn-lifecycle";
 import type { TurnClock } from "@/lib/turn-clock";
 import { TurnProgressCursor } from "./agent-session/TurnProgressCursor";
 import { useTailPreview } from "./agent-session/TranscriptTailPreview";
+import { MIN_OVERSCAN_ROWS, useInitialTopRow } from "./agent-session/stream-list-opening";
 import type { AgentVerbosityMode } from "@/lib/agent-verbosity";
 
 type ScrollRef = (el: HTMLElement | null) => void;
@@ -50,7 +51,6 @@ const FIRST_ITEM_INDEX_BASE = 1_000_000;
  * their median.
  */
 const DEFAULT_ROW_HEIGHT_PX = 120;
-
 interface AgentStreamVirtuosoContext {
   showStreamingIndicator: boolean;
   /**
@@ -345,6 +345,8 @@ interface AgentVirtuosoProps {
   renderItem: (index: number, item: DisplayItem, context: AgentStreamVirtuosoContext) => ReactNode;
   /** Unpainted while the tail preview is on screen (`useTailPreview`). */
   style: CSSProperties;
+  /** The tail preview covers the list's opening (`openingPreview`). */
+  behindPreview: boolean;
 }
 
 function AgentVirtuoso({
@@ -360,7 +362,9 @@ function AgentVirtuoso({
   computeItemKey,
   renderItem,
   style,
+  behindPreview,
 }: AgentVirtuosoProps) {
+  const initialTopMostItemIndex = useInitialTopRow(items.length, behindPreview);
   return (
     <Virtuoso
       data-testid="agent-stream-scroller"
@@ -371,10 +375,10 @@ function AgentVirtuoso({
       data={items}
       firstItemIndex={firstItemIndex}
       computeItemKey={computeItemKey}
-      initialTopMostItemIndex={{ index: "LAST", align: "end" }}
+      initialTopMostItemIndex={initialTopMostItemIndex}
       defaultItemHeight={DEFAULT_ROW_HEIGHT_PX}
       increaseViewportBy={{ top: 600, bottom: 400 }}
-      minOverscanItemCount={{ top: 4, bottom: 3 }}
+      minOverscanItemCount={MIN_OVERSCAN_ROWS}
       overscan={{ main: 300, reverse: 300 }}
       itemSize={itemSize}
       components={VIRTUOSO_COMPONENTS}
@@ -487,6 +491,7 @@ export const AgentStream = memo(function AgentStream({
         computeItemKey={computeItemKey}
         renderItem={renderItem}
         style={tail.listStyle}
+        behindPreview={openingPreview}
       />
       {tail.preview}
     </div>
