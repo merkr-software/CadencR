@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::domain::ws_session::runtime::output::OutputTarget;
 use tracing::info;
 
@@ -151,6 +153,14 @@ async fn create_project_branch_for_feature(
     Ok(())
 }
 
+/// How long a first prompt's naming provider waits once the agent's runtime
+/// has the prompt, prewarmed or freshly spawned. A prewarmed runtime spends its
+/// first ~100 ms building the model request; a naming CLI booting alongside
+/// delayed that request by ~25 ms (packaged bench, replay). The header still
+/// shows naming at once.
+pub(in crate::domain::ws_session) const NAMING_AFTER_RUNTIME_HANDOFF: Duration =
+    Duration::from_millis(250);
+
 pub(in crate::domain::ws_session) fn spawn_auto_name_if_needed(
     naming: FirstPromptNaming,
     app_state: &AppState,
@@ -158,6 +168,7 @@ pub(in crate::domain::ws_session) fn spawn_auto_name_if_needed(
     feature_id: i64,
     prompt_text: String,
     cwd: String,
+    launch_after: Duration,
 ) {
     // The "From branch" flow already named the conversation. An agent's first
     // prompt is named here once its runtime has the prompt: a naming CLI
@@ -177,7 +188,17 @@ pub(in crate::domain::ws_session) fn spawn_auto_name_if_needed(
         .feature_output_sender(feature_id, owner);
     let app_state = app_state.clone();
     tokio::spawn(async move {
-        if auto_name_feature(&write_pool, feature_id, &prompt_text, &cwd, &sender, permit).await {
+        if auto_name_feature(
+            &write_pool,
+            feature_id,
+            &prompt_text,
+            &cwd,
+            &sender,
+            launch_after,
+            permit,
+        )
+        .await
+        {
             // Refresh sidebars even on clients that aren't viewing this conversation.
             feature_events.emit(feature_id, None, FeatureEventAction::Updated);
         }
@@ -212,6 +233,7 @@ async fn auto_name_first_prompt(
         &payload.text,
         &config.cwd.to_string_lossy(),
         sender,
+        Duration::ZERO,
         permit,
     )
     .await
