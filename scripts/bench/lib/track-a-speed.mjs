@@ -195,6 +195,27 @@ async function settledWith(page, clock, needle, timeoutMs) {
   return quiet.last_activity + clock.offset;
 }
 
+/** Arms the watch for the long thread's last line drawn on screen (host time, or null). */
+function longThreadShown(page, clock) {
+  const shown = page
+    .evaluate('window.__cbenchShownAt("LONGTHREAD-END", 30000)')
+    .then((t) => (t === null ? null : t + clock.offset));
+  // Awaited after the click; a run that throws first must not leave it unhandled.
+  shown.catch(() => {});
+  return shown;
+}
+
+/**
+ * The end of an A11 time: the later of the last DOM change and the frame after
+ * the long thread's last line is drawn. A thread kept mounted is shown by a
+ * style change alone: without the second, the last change can be one made
+ * before the click.
+ */
+export function longThreadEnd(lastChange, shown) {
+  if (lastChange === null && shown === null) return null;
+  return Math.max(lastChange ?? -Infinity, shown ?? -Infinity);
+}
+
 /** A11 open and switch: `runs` round trips short → long (open) and long → short → long (switch). */
 export async function longThread({ session, shortId, longId, runs }) {
   const page = session.page;
@@ -203,14 +224,18 @@ export async function longThread({ session, shortId, longId, runs }) {
   for (let run = 0; run < runs; run += 1) {
     await clickThread(page, shortId);
     await settledWith(page, session.clock, "unchanged", 15_000);
+    let shown = longThreadShown(page, session.clock);
     const t0 = await clickThread(page, longId);
-    const end = await settledWith(page, session.clock, "LONGTHREAD-END", 30_000);
+    const settled = await settledWith(page, session.clock, "LONGTHREAD-END", 30_000);
+    const end = longThreadEnd(settled, await shown);
     open.push(end === null ? null : Math.max(0, end - t0));
     await clickThread(page, shortId);
     await settledWith(page, session.clock, "unchanged", 15_000);
+    shown = longThreadShown(page, session.clock);
     const back = await clickThread(page, longId);
     const switched = await page.evaluate("window.__cbenchSettled(300, 15000)");
-    switches.push(switched.last_activity + session.clock.offset - back);
+    const last = longThreadEnd(switched.last_activity + session.clock.offset, await shown);
+    switches.push(last - back);
   }
   return { open, switch: switches };
 }
