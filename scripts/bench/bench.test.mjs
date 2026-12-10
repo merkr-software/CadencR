@@ -5,7 +5,8 @@ import { usageOf } from "./lib/proxy.mjs";
 import { flatten, leaders } from "./lib/report.mjs";
 import { selectTests } from "./lib/run.mjs";
 import { median, percentile } from "./lib/sampler.mjs";
-import { longThreadEnd } from "./lib/track-a-speed.mjs";
+import { phase } from "./lib/cadencr-a.mjs";
+import { longThreadEnd, repeatValid } from "./lib/track-a-speed.mjs";
 
 test("selectTests: --tests wins over --tracks", () => {
   assert.deepEqual(selectTests({ tracks: "A,B", tests: "A4, B1" }), ["A4", "B1"]);
@@ -117,4 +118,54 @@ test("installProbe enables Runtime before adding the binding", async () => {
 test("installProbe fails when the page has no binding", async () => {
   const page = fakePage({ bindingAppears: () => false });
   await assert.rejects(installProbe(page), /__cbench binding is missing/);
+});
+
+test("repeatValid re-runs invalid and failed runs until enough are valid", async () => {
+  const plan = [{ invalid: "missed" }, { ms: 1 }, "throw", { ms: 2 }, { ms: 3 }];
+  const results = await repeatValid({
+    runs: 2,
+    maxAttempts: 5,
+    once: async ({ attempt }) => {
+      if (plan[attempt] === "throw") throw new Error("no text report");
+      return plan[attempt];
+    },
+  });
+  assert.deepEqual(results, [
+    { invalid: "missed" },
+    { ms: 1 },
+    { invalid: "no text report" },
+    { ms: 2 },
+  ]);
+});
+
+test("repeatValid stops at maxAttempts", async () => {
+  const results = await repeatValid({
+    runs: 3,
+    maxAttempts: 2,
+    once: async () => ({ invalid: "x" }),
+  });
+  assert.equal(results.length, 2);
+});
+
+test("phase keeps a failure under its tests and lets the next phase run", async () => {
+  const out = { A3: [{ ms: 1 }] };
+  await phase(out, ["A3", "A4"], async () => {
+    throw new Error("page gone");
+  });
+  await phase(out, ["A7"], async () => ({ A7: { "app-p95": 1 } }));
+  assert.deepEqual(out, { A3: [{ ms: 1 }], A4: { error: "page gone" }, A7: { "app-p95": 1 } });
+});
+
+test("repeatValid gives up after two throws in a row", async () => {
+  let calls = 0;
+  const results = await repeatValid({
+    runs: 3,
+    maxAttempts: 9,
+    once: async () => {
+      calls += 1;
+      throw new Error("page gone");
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(results.length, 2);
 });

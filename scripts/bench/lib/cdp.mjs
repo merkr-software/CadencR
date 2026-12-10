@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { log } from "./log.mjs";
 
 const PROBE_SOURCE = readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "page-probe.js"),
@@ -128,11 +129,23 @@ export async function clockOffset(page, samples = 8) {
   return best;
 }
 
-/** Arms a page watch and resolves with its first report, or rejects after `timeoutMs`. */
+let watchIds = 0;
+
+/**
+ * Arms a page watch and resolves with its first report, or rejects after
+ * `timeoutMs`. CDP evaluations run in order: one sent after this one runs once
+ * the watch is armed.
+ */
 export function watchOnce(page, spec, timeoutMs) {
+  watchIds += 1;
+  const id = watchIds;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       off();
+      // Disarm it in the page too (only if still armed): a watch left armed keeps working through the next tests.
+      page
+        .evaluate(`window.__cbenchDisarm(${id})`)
+        .catch((error) => log(`disarming the ${spec.kind} watch: ${error.message}`));
       reject(new Error(`no ${spec.kind} report within ${timeoutMs} ms`));
     }, timeoutMs);
     const off = page.on("Runtime.bindingCalled", ({ name, payload }) => {
@@ -143,7 +156,7 @@ export function watchOnce(page, spec, timeoutMs) {
       off();
       resolve(message);
     });
-    page.evaluate(`window.__cbenchWatch(${JSON.stringify(spec)})`).catch((error) => {
+    page.evaluate(`window.__cbenchWatch(${JSON.stringify({ ...spec, id })})`).catch((error) => {
       clearTimeout(timer);
       off();
       reject(error);
