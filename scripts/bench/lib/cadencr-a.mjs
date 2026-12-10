@@ -37,11 +37,11 @@ import {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // The last word of the seed answer ("... the repository is unchanged."): the turn has streamed to its end.
-const SEED_MARKER = "unchanged";
+export const SEED_MARKER = "unchanged";
 const wants = (tests, ...names) => names.some((name) => tests.includes(name));
 
 /** The replay server, the logging proxy in front of it, and the agent's environment for them. */
-async function replayStack({ ademarkDir, dir, token }) {
+export async function replayStack({ ademarkDir, dir, token }) {
   mkdirSync(dir, { recursive: true });
   const replay = await startReplay({ ademarkDir, dir });
   const proxy = await startProxy({ dir, mode: "replay", upstream: replay.url });
@@ -61,7 +61,7 @@ async function replayStack({ ademarkDir, dir, token }) {
 }
 
 /** Seeds `count` finished threads with `replay:seed`; returns their ids. */
-async function seedThreads(session, count) {
+export async function seedThreads(session, count) {
   const ids = [];
   for (let index = 0; index < count; index += 1) {
     const feature = await openNewThread(session.page, session.project.id);

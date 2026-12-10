@@ -45,12 +45,15 @@ export function agentMatcher(claudeBinary) {
 /**
  * Samples at `intervalMs` until `stop()`. Each tick: `{ t, app, agents,
  * appPeak, agentCount, cpuNs: { app, agents } }` in bytes and cumulative ns.
+ * With `roleOf(proc, byPid)`, each tick also has `roles`: the footprint of the
+ * app group split by the role of each process (agents stay in `agents`).
  */
-export function startSampler({ native, root, appPath, isAgent, intervalMs = 250 }) {
+export function startSampler({ native, root, appPath, isAgent, roleOf = null, intervalMs = 250 }) {
   const ticks = [];
   const seen = new Map();
   let tree = [];
   let classes = { group: new Map(), agentCount: 0 };
+  let roleByPid = new Map();
   let lastProcs = 0;
   const cpuByPid = new Map();
   let stopped = false;
@@ -61,18 +64,38 @@ export function startSampler({ native, root, appPath, isAgent, intervalMs = 250 
       tree = treeOf(procs, root, appPath);
       for (const proc of tree) seen.set(proc.pid, proc);
       classes = classify(tree, isAgent);
+      if (roleOf) {
+        const byPid = new Map(tree.map((proc) => [proc.pid, proc]));
+        roleByPid = new Map(
+          tree
+            .filter((proc) => classes.group.get(proc.pid) === "app")
+            .map((proc) => [proc.pid, roleOf(proc, byPid)]),
+        );
+      }
     }
     const { t, usage } = await native.call("rusage", { pids: tree.map((proc) => proc.pid) });
     const sums = { app: 0, agents: 0, appPeak: 0 };
+    const roles = {};
     for (const entry of usage) {
       const group = classes.group.get(entry.pid) ?? "app";
       sums[group] += entry.footprint;
+      if (roleOf && group === "app") {
+        const role = roleByPid.get(entry.pid) ?? "other";
+        roles[role] = (roles[role] ?? 0) + entry.footprint;
+      }
       if (group === "app") sums.appPeak += entry.lifetime_max;
       cpuByPid.set(entry.pid, { group, cpu: entry.cpu_ns });
     }
     const cpuNs = { app: 0, agents: 0 };
     for (const { group, cpu } of cpuByPid.values()) cpuNs[group] += cpu;
-    ticks.push({ t, ...sums, agentCount: classes.agentCount, pids: usage.length, cpuNs });
+    ticks.push({
+      t,
+      ...sums,
+      agentCount: classes.agentCount,
+      pids: usage.length,
+      cpuNs,
+      ...(roleOf ? { roles } : {}),
+    });
   };
   const loop = (async () => {
     while (!stopped) {

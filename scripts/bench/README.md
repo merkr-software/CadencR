@@ -10,9 +10,22 @@ pnpm bench build --ref main                 # once per commit: builds "Cadencr B
 pnpm bench run --ref main                   # everything: Bare CLI, then the app (about 1 h, B costs real tokens)
 pnpm bench run --tests A3,A4,B1 --reps 1    # a smoke run
 pnpm bench run --tracks A --skip-bare       # Track A only, no control
+pnpm bench run --tests A12 --skip-bare      # A12 leak: an hour of replayed work (--minutes n to shorten)
 pnpm bench report <run-dir>                 # rewrites <run-dir>/report.md from results.json
+pnpm bench heapdiff <start> <end>           # growth and retainers between two renderer heap snapshots
 pnpm test:bench                             # unit tests of the pure parts
 ```
+
+A12 (`--tracks C` or `--tests A12`, never part of a plain Track A run) relaunches a seeded app with the main
+process's inspector on, turns background throttling off so an occluded window stays `visible`, waits for the app to
+settle, then replays batches of five streams in new threads (a thread switch every 15 s, then a follow-up turn in one of
+the seeded threads) for `--minutes` (60). The sampler splits the app group by process (main, renderer,
+GPU, network, other helpers, service and its children; agent CLIs apart). Results: ADEMark's slope over the first
+30 min and the slope over the whole window (minute medians, least squares, 95 % interval), every role's slope, a row
+every 5 min, the renderer's JS heap and DOM counters every 5 min, the app at rest before and after the window (and
+after the end snapshot's GC), `a12-samples.csv`, and renderer heap snapshots before and after the window
+(`renderer-start.heapsnapshot`, `renderer-end.heapsnapshot`; `heapdiff` compares them by class, since HeapProfiler is
+disabled between them: left on, it holds hundreds of MB in the renderer).
 
 An A3 or A4 run that misses its end is invalid and re-run, as in ADEMark, up to 4 extra attempts. A test group that
 fails is recorded under its tests (`{ error }`) and the next group still runs.
@@ -55,3 +68,4 @@ size; without it, or with the screen locked, input goes through CDP and the wind
 | Plain launch                        | `--remote-debugging-port` added for setup and the DOM probe                                                                                           |
 | Bare CLI in Ghostty                 | Bare CLI in a pseudo-terminal: A5 counts the CLIs only, A1 is CLI start to the probe drawn                                                            |
 | A10 MB per thread from its own runs | (rest with 20 threads − A5 with 5) / 15                                                                                                               |
+| A12 read during Track C (real API)  | Its own block of replayed streams, 60 min by default; the 30-min slope is the ADEMark value                                                           |
