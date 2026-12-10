@@ -5,11 +5,22 @@ import { usageOf } from "./lib/proxy.mjs";
 import { flatten, leaders } from "./lib/report.mjs";
 import { selectTests } from "./lib/run.mjs";
 import { median, percentile } from "./lib/sampler.mjs";
+import { longThreadEnd } from "./lib/track-a-speed.mjs";
 
 test("selectTests: --tests wins over --tracks", () => {
   assert.deepEqual(selectTests({ tracks: "A,B", tests: "A4, B1" }), ["A4", "B1"]);
   assert.deepEqual(selectTests({ tracks: "B" }), ["B1", "B2", "B3"]);
   assert.ok(selectTests({ tracks: "a" }).includes("A11"));
+});
+
+test("longThreadEnd: a thread shown by a style change ends when it is drawn", () => {
+  // The DOM was last changed before the click, the thread is drawn at 120.
+  assert.equal(longThreadEnd(40, 120), 120);
+  // Content that keeps changing after it is drawn still ends the time.
+  assert.equal(longThreadEnd(300, 120), 300);
+  assert.equal(longThreadEnd(null, 120), 120);
+  assert.equal(longThreadEnd(80, null), 80);
+  assert.equal(longThreadEnd(null, null), null);
 });
 
 test("median and percentile", () => {

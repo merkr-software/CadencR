@@ -47,7 +47,18 @@ function __cbenchHelpers() {
   };
   const composers = () => [...document.querySelectorAll(COMPOSER)].filter(visible);
   const hasPair = (text) => PAIRS.some((pair) => text.includes(pair));
-  return { epoch, send, frames, visible, composers, hasPair };
+  /** Text nodes holding `needle`, in document order. */
+  const textNodes = (needle) => {
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.data.includes(needle)) found.push(node);
+    }
+    return found;
+  };
+  const nodeShown = (node) =>
+    node.isConnected && !!node.parentElement && visible(node.parentElement);
+  return { epoch, send, frames, visible, composers, hasPair, textNodes, nodeShown };
 }
 
 /** The checks run on each DOM change for the armed watch in `state.watch`. */
@@ -92,14 +103,7 @@ function __cbenchChecks(h, state) {
 
 /** The harness's entry points: arm a watch, wait for DOM quiet, test visibility. */
 function __cbenchApi(h, state, checks) {
-  window.__cbenchVisible = (needle) => {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node.data.includes(needle) && node.parentElement && h.visible(node.parentElement))
-        return true;
-    }
-    return false;
-  };
+  window.__cbenchVisible = (needle) => h.textNodes(needle).some(h.nodeShown);
   /** Arms one watch: `{ kind: "ready" | "echo" | "text", ... }`. */
   window.__cbenchWatch = (spec) => {
     state.watch = { ...spec };
@@ -113,6 +117,26 @@ function __cbenchApi(h, state, checks) {
     }
     return true;
   };
+  /**
+   * Resolves with the epoch time of the frame after the one in which `needle`
+   * is first visible, or null after `capMs`. Armed before the action: a
+   * conversation kept mounted but hidden is shown by a style change, which
+   * the DOM watch above does not see. The text nodes are looked up when armed,
+   * so the frames of a thread already mounted pay a visibility check only; while
+   * none is connected (a thread not mounted yet), each frame walks the document.
+   */
+  window.__cbenchShownAt = (needle, capMs) =>
+    new Promise((resolve) => {
+      const started = performance.now();
+      let nodes = h.textNodes(needle);
+      const frame = (t) => {
+        if (t - started > capMs) return resolve(null);
+        if (!nodes.some((node) => node.isConnected)) nodes = h.textNodes(needle);
+        if (nodes.some(h.nodeShown)) requestAnimationFrame((next) => resolve(h.epoch(next)));
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
   /** Resolves when the DOM has been quiet for `quietMs`; returns the last change time. */
   window.__cbenchSettled = (quietMs, capMs) =>
     new Promise((resolve) => {

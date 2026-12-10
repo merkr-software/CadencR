@@ -60,14 +60,16 @@ export function GitActionControls({
   const gitActionsKeys = useShortcutKeys("git-actions");
   const active = activeGitActivity(activities);
   const primaryAction = active?.action ?? state.primary;
+  // While a status is re-read, the action shown before keeps its icon (disabled).
+  const drawnAction = primaryAction ?? state.revalidating ?? null;
   const retrying = !!statusRetry.issue && statusRetry.pending;
   const spinning = retrying || state.updatePending;
   const PrimaryIcon = spinning
     ? Loader2
     : statusRetry.issue
       ? CircleAlert
-      : primaryAction
-        ? gitActionIcon(primaryAction)
+      : drawnAction
+        ? gitActionIcon(drawnAction)
         : GitCommit;
   const primaryDisabled = statusRetry.issue ? retrying : primaryAction === null;
   return (
@@ -83,7 +85,12 @@ export function GitActionControls({
         <Button
           variant="outline"
           size="xs"
-          className={`${GIT_ACTION_BUTTON_CLASS} rounded-r-none border-r-0`}
+          className={cn(
+            GIT_ACTION_BUTTON_CLASS,
+            "rounded-r-none border-r-0",
+            // Inert while its status is re-read, but not dimmed: it should not flash for that.
+            state.revalidating !== undefined && "disabled:text-foreground",
+          )}
           disabled={primaryDisabled}
           onClick={
             statusRetry.issue ? statusRetry.run : () => primaryAction && onAction(primaryAction)
@@ -96,6 +103,7 @@ export function GitActionControls({
                 : state.label
           }
           aria-live="polite"
+          aria-busy={state.revalidating !== undefined}
         >
           <PrimaryIcon
             className={cn(

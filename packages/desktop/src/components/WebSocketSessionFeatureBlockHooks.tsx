@@ -268,6 +268,10 @@ export function useWsSessionEffects(args: WsSessionEffectsArgs): void {
   useEffect(() => {
     if (!autoFocusPrompt || !hotkeysEnabled || focusedTabId !== "agent") return undefined;
     if (!activity.isActive()) return undefined;
+    // Now, in the task that mounted it: a key typed while that task ran is
+    // handled right after it, before any frame, and must reach the prompt.
+    // Once more a frame later, for a prompt whose editor was not attached yet.
+    refs.agent.current?.focusPromptBar();
     const frame = requestAnimationFrame(() => refs.agent.current?.focusPromptBar());
     return () => cancelAnimationFrame(frame);
   }, [activity, autoFocusPrompt, focusedTabId, hotkeysEnabled, refs.agent, sessionId]);
