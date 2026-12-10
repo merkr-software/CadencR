@@ -151,15 +151,18 @@ async function threadTimings({ native, session, stack, inputMode, tests, runs, s
   return out;
 }
 
-/** A11: builds the long thread through the app, then opens and switches to it. */
-async function longThreadTest({ session, seeded, runs }) {
+/** A11: builds a short and the long thread through the app, then opens and switches to the long one. */
+async function longThreadTest({ session, runs }) {
+  // A short thread of its own, seeded now: by A11 the first seeded threads have left the sidebar's recent rows.
+  const short = await openNewThread(session.page, session.project.id);
+  await seedTurn(session.page, "replay:seed", SEED_MARKER);
   const long = await openNewThread(session.page, session.project.id);
   log("A11: building the 2,000-message thread");
   const started = Date.now();
   await seedTurn(session.page, "replay:long-2000", "LONGTHREAD-END", 30 * 60_000);
   const built = Date.now() - started;
   await sleep(5_000);
-  const times = await longThread({ session, shortId: seeded[0], longId: long.id, runs });
+  const times = await longThread({ session, shortId: short.id, longId: long.id, runs });
   return { ...times, build_ms: built };
 }
 
@@ -248,7 +251,7 @@ export async function appTrackA({
       );
     if (tests.includes("A11"))
       await phase(out, ["A11"], async () => ({
-        A11: await longThreadTest({ session, seeded, runs: Math.min(runs, 5) }),
+        A11: await longThreadTest({ session, runs: Math.min(runs, 5) }),
       }));
   } finally {
     await sampler?.stop();
