@@ -235,6 +235,9 @@ export const Markdown = memo(function Markdown({
         className,
       )}
       data-reveal-instant={instant ? "" : undefined}
+      // Prose stays selectable on a touch screen, where the app's chrome is
+      // not (`touch-press.css`).
+      data-selectable-text=""
     >
       {tree}
     </div>

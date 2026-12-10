@@ -35,6 +35,7 @@
 @import "./feature-panes.css";
 @import "./command-palette-panels.css";
 @import "./touch-shell.css";
+@import "./touch-press.css";
 @import "./phone-tab-bar.css";
 @import "./phone-side-strip.css";
 @import "./season.css";

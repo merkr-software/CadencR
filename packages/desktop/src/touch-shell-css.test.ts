@@ -104,3 +104,62 @@ describe("phone tab rail CSS", () => {
     );
   });
 });
+
+describe("touch press CSS", () => {
+  const press = cssRules("./touch-press.css").trim();
+
+  /** The top-level blocks of a stylesheet: their preludes, braces balanced. */
+  function topLevelPreludes(css: string): string[] {
+    const preludes: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < css.length; i++) {
+      if (css[i] === "{") {
+        if (depth === 0) preludes.push(css.slice(start, i).trim());
+        depth++;
+      } else if (css[i] === "}") {
+        depth--;
+        if (depth === 0) start = i + 1;
+      }
+    }
+    return preludes;
+  }
+
+  it("applies only under a finger: a mouse keeps selecting the app's text", () => {
+    expect(topLevelPreludes(press)).toEqual(["@media (pointer: coarse)"]);
+  });
+
+  it("lets what a person reads or types opt back into selection", () => {
+    const optIn = /:is\(([\s\S]*?)\)\s*{\s*-webkit-user-select: text;/.exec(press)?.[1] ?? "";
+    for (const selector of [
+      "input",
+      "textarea",
+      '[contenteditable]:not([contenteditable="false"])',
+      "[data-block-id]",
+      "[data-selectable-text]",
+      "pre",
+    ]) {
+      expect(optIn).toContain(selector);
+    }
+  });
+
+  it("leaves a trigger disabled on touch (a transcript block) selectable and untinted", () => {
+    const triggerSelectors = selectors(press).filter(
+      (selector) =>
+        selector.includes('[data-slot="context-menu-trigger"]') &&
+        !selector.includes('[data-state="open"]'),
+    );
+    expect(triggerSelectors.length).toBeGreaterThan(0);
+    for (const selector of triggerSelectors) {
+      expect(selector).toContain('[data-slot="context-menu-trigger"]:not([data-disabled])');
+    }
+  });
+
+  it("is imported unlayered, after Tailwind, so its rules beat utilities", () => {
+    const imports = [...cssRules("./index.css").matchAll(/@import\s+"([^"]+)"([^;]*);/g)];
+    const entry = imports.find(([, path]) => path === "./touch-press.css");
+    expect(entry?.[2].trim()).toBe("");
+    const order = imports.map(([, path]) => path);
+    expect(order.indexOf("./touch-press.css")).toBeGreaterThan(order.indexOf("tailwindcss"));
+  });
+});

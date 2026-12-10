@@ -1,0 +1,104 @@
+/* -------------------------------------------------------------------------
+ * Long press on a touch screen (`(pointer: coarse)`: phones, tablets).
+ *
+ * On iOS and Android a long press starts a native text selection wherever the
+ * text under the finger is selectable, and on a surface with no word under the
+ * finger (a row's padding, a sheet's backdrop, a list's gap) it selects the
+ * whole enclosing block: the entire app, since nothing stopped it. On a row
+ * with a long-press menu (Radix `ContextMenuTrigger`, 700ms) both fired: the
+ * menu opened over an app-wide selection and its callout.
+ *
+ * So the app reads like a native one: its chrome (rows, buttons, tabs, bars,
+ * menus, sheets) is not text, and only what a person reads or types opts back
+ * into selection. Imported unlayered after `touch-shell.css` (see its header);
+ * a mouse keeps today's behavior.
+ * ------------------------------------------------------------------------- */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    /* No "Open in new tab / Copy link" sheet over a nav link or an icon. */
+    -webkit-touch-callout: none;
+  }
+
+  /* Readable and editable content opts back in. `auto` descendants follow, so
+   * a long press selects a word in a reply and its handles run across the
+   * transcript; link previews come back too. Safari needs `text` on an
+   * editable itself once an ancestor is `none`, or it stops taking input.
+   * A readable panel outside this list carries `data-selectable-text`. */
+  :is(
+    input,
+    textarea,
+    [contenteditable]:not([contenteditable="false"]),
+    [role="textbox"],
+    [data-block-id],
+    [data-selectable-text],
+    pre,
+    code,
+    table,
+    [role="log"],
+    .cm-editor,
+    diffs-container,
+    [role="alert"],
+    [data-sonner-toast] :is([data-title], [data-description])
+  ) {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  /* Controls stay chrome, even inside readable content: a long press on a
+   * tool card's header, a Copy chip or a menu item never selects its label.
+   * A trigger disabled on touch (a transcript block, `useTouchSafeTriggerProps`)
+   * is readable content, not a row: it keeps its selection. */
+  :is(
+    button,
+    [role="button"],
+    [role="tab"],
+    [role^="menuitem"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    label,
+    [data-slot="context-menu-trigger"]:not([data-disabled])
+  ) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* The press reads before the menu does: a row with a long-press menu tints
+   * under a resting finger, then stays tinted while its menu is open, so the
+   * menu says which row it acts on. The delay keeps a flick that starts a
+   * scroll from flashing every row it crosses (the browser drops `:active` as
+   * soon as the scroll takes the touch). `:active` also holds an ancestor of
+   * the touched element, so a row is not pressed while a control inside it
+   * is (its chevron, a tray button) nor while it swipes (`useRowSwipe`). */
+  [data-slot="context-menu-trigger"]:not([data-disabled]):active:not(
+      :has(:is(button, [role="button"], a):active, [data-row-swipe-tray][data-dragging])
+    ) {
+    background-color: var(--press-tint, var(--accent));
+    transition: background-color 120ms ease-out 90ms;
+  }
+  [data-slot="context-menu-trigger"][data-state="open"] {
+    background-color: var(--press-tint, var(--accent));
+  }
+
+  /* Sidebar rows hover and select with the sidebar's own accent, and settle
+   * slightly under the finger, as a native list row does before its menu
+   * (not where animations are off: `data-animations` already folds in
+   * `prefers-reduced-motion`). */
+  [data-app-sidebar] {
+    --press-tint: var(--sidebar-accent);
+  }
+  :root:not([data-animations="off"])
+    [data-app-sidebar]
+    [data-slot="context-menu-trigger"]:not([data-disabled]):active:not(
+      :has(:is(button, [role="button"], a):active, [data-row-swipe-tray][data-dragging])
+    ) {
+    transform: scale(0.98);
+    transition:
+      background-color 120ms ease-out 90ms,
+      transform 520ms var(--ease-fluid, ease-out) 90ms;
+  }
+}
