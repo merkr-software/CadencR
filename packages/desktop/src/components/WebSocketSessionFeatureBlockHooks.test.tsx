@@ -184,6 +184,13 @@ describe("useWsSessionEffects focus when a workspace is shown again", () => {
     expect(refs.agent.current.focusPromptBar).not.toHaveBeenCalled();
   });
 
+  it("focuses the prompt of a workspace mounted on screen before the next frame", () => {
+    vi.useFakeTimers();
+    const refs = renderInWorkspace(createWorkspaceActivity(true), "agent");
+    // A key typed while the mount ran is handled before any frame: the prompt is already focused.
+    expect(refs.agent.current.focusPromptBar).toHaveBeenCalledTimes(1);
+  });
+
   it("takes the prompt back on the agent tab, and leaves focus alone while hidden", () => {
     vi.useFakeTimers();
     const activity = createWorkspaceActivity(false);
