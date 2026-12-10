@@ -5,13 +5,13 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import {
+  assertNoBenchApp,
   attachMainWindow,
   killLeft,
   launchApp,
   quitApp,
   rememberTree,
   resetUserData,
-  runningBenchApps,
   seedFirstRun,
   sizeWindow,
   waitAppReady,
@@ -66,12 +66,7 @@ export function newSession({ root, ademark, name, envExtra = {} }) {
  * (after ending the tree) if the service did not get the fake HOME.
  */
 export async function launchSession({ native, build, session }) {
-  const others = runningBenchApps((await native.call("procs")).procs);
-  if (others.length) {
-    throw new Error(
-      `a bench app already runs (pid ${others.map((proc) => proc.pid).join(", ")}): same userData and lock`,
-    );
-  }
+  assertNoBenchApp((await native.call("procs")).procs, "same userData and lock");
   session.cdpPort = await freePort();
   session.seen = new Map();
   const launched = await launchApp({ native, build, env: session.env, cdpPort: session.cdpPort });

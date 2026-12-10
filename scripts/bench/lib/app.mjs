@@ -1,5 +1,6 @@
 // Lifecycle of the measured app: launch (isolated HOME, own CDP port), first
 // run seeding, window size, quit, and cleanup of exactly its own processes.
+import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,8 +17,25 @@ export function benchUserData() {
   return dir;
 }
 
-/** Forgets every Electron-side state of earlier bench runs (localStorage, zoom, window). */
-export function resetUserData() {
+/** Every running process as `{ pid, path }`, from `ps` (enough to spot a bench app). */
+function runningProcesses() {
+  const result = spawnSync("ps", ["-Ao", "pid=,comm="], { encoding: "utf8" });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`ps exited with ${result.status}: ${result.stderr}`);
+  return result.stdout
+    .split("\n")
+    .map((line) => /^\s*(\d+)\s+(.+)$/.exec(line))
+    .filter(Boolean)
+    .map(([, pid, executable]) => ({ pid: Number(pid), path: executable }));
+}
+
+/**
+ * Forgets every Electron-side state of earlier bench runs (localStorage, zoom,
+ * window). Refused while any bench app runs: it uses this same folder, and
+ * another session may be measuring with it.
+ */
+export function resetUserData(procs = runningProcesses()) {
+  assertNoBenchApp(procs, "its userData is left alone");
   rmSync(benchUserData(), { recursive: true, force: true });
   rmSync(
     path.join(os.homedir(), "Library", "Saved Application State", `${BENCH_APP_ID}.savedState`),
@@ -183,6 +201,16 @@ export async function quitApp({ native, root, seen, onSlow = null, timeoutMs = 4
 export function runningBenchApps(procs) {
   const suffix = `/${BENCH_PRODUCT}.app/Contents/MacOS/${BENCH_PRODUCT}`;
   return procs.filter((proc) => proc.path.endsWith(suffix));
+}
+
+/** Throws, saying `why` it matters, while any bench app runs. */
+export function assertNoBenchApp(procs, why) {
+  const others = runningBenchApps(procs);
+  if (others.length) {
+    throw new Error(
+      `a bench app already runs (pid ${others.map((proc) => proc.pid).join(", ")}): ${why}`,
+    );
+  }
 }
 
 /**
