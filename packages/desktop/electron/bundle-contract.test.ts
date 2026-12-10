@@ -4,7 +4,8 @@ import { assertElectronBundleContract, type ElectronBundleContract } from "./bun
 const mainContract: ElectronBundleContract = {
   processName: "main",
   entryFileName: "index.js",
-  externalizationSentinels: ["electron", "electron-updater", "dotenv"],
+  externalizationSentinels: ["electron", "dotenv"],
+  deferredExternals: ["electron-updater"],
 };
 
 function validBundle() {
@@ -12,7 +13,8 @@ function validBundle() {
     "index.js": {
       type: "chunk",
       isEntry: true,
-      imports: ["electron", "electron-updater", "dotenv"],
+      imports: ["electron", "dotenv"],
+      dynamicImports: ["electron-updater"],
     },
   };
 }
@@ -38,10 +40,28 @@ describe("assertElectronBundleContract", () => {
 
   it("rejects a bundled runtime dependency", () => {
     const bundle = validBundle();
-    bundle["index.js"].imports = ["electron", "dotenv"];
+    bundle["index.js"].imports = ["electron"];
+
+    expect(() => assertElectronBundleContract(mainContract, "cjs", bundle)).toThrow(
+      "Electron main bundle did not keep dotenv external",
+    );
+  });
+
+  it("rejects a bundled deferred dependency", () => {
+    const bundle = validBundle();
+    bundle["index.js"].dynamicImports = [];
 
     expect(() => assertElectronBundleContract(mainContract, "cjs", bundle)).toThrow(
       "Electron main bundle did not keep electron-updater external",
+    );
+  });
+
+  it("rejects a deferred dependency loaded at startup", () => {
+    const bundle = validBundle();
+    bundle["index.js"].imports = ["electron", "dotenv", "electron-updater"];
+
+    expect(() => assertElectronBundleContract(mainContract, "cjs", bundle)).toThrow(
+      "Electron main bundle loads electron-updater at startup",
     );
   });
 

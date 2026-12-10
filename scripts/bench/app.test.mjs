@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { identityOf, killLeft, quitApp, rememberTree, treeOf } from "./lib/app.mjs";
+import { identityOf, killLeft, quitApp, rememberTree, resetUserData, treeOf } from "./lib/app.mjs";
 import { startNative } from "./lib/native.mjs";
 
 const APP = "/Applications/Bench.app";
@@ -27,6 +27,14 @@ const fakeNative = (procs) => {
     ),
   };
 };
+
+test("resetUserData leaves the userData of a running bench app alone", () => {
+  const running = {
+    pid: 4242,
+    path: "/tmp/apps/abc/Cadencr Bench.app/Contents/MacOS/Cadencr Bench",
+  };
+  assert.throws(() => resetUserData([running]), /pid 4242/);
+});
 
 test("treeOf skips a process that reuses the root pid, and its children", () => {
   assert.deepEqual(treeOf([reused, reusedChild], root, APP), []);

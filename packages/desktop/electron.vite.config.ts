@@ -183,7 +183,9 @@ const electronBundleContracts = {
   main: {
     processName: "main",
     entryFileName: path.basename(pkg.main),
-    externalizationSentinels: ["electron", "electron-updater", "dotenv"],
+    externalizationSentinels: ["electron", "dotenv"],
+    // Loaded once the service is up (`updater.ts`): ~30 ms off every launch.
+    deferredExternals: ["electron-updater"],
   },
   preload: {
     processName: "preload",

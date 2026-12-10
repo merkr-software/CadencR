@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use tracing::info;
 
-use super::super::prompt_worktree::{spawn_auto_name_if_needed, FirstPromptNaming};
+use super::super::prompt_worktree::{
+    spawn_auto_name_if_needed, FirstPromptNaming, NAMING_AFTER_RUNTIME_HANDOFF,
+};
 use super::super::stream_reader::spawn_stream_reader;
 use super::{active_session, PendingPromptContext};
 use crate::domain::ws_session::persistence::WsSessionPersistence;
@@ -83,6 +85,7 @@ pub(in crate::domain::ws_session) async fn register_runtime(
         context.feature_id,
         context.payload.text.clone(),
         context.config.cwd.to_string_lossy().to_string(),
+        NAMING_AFTER_RUNTIME_HANDOFF,
     );
     drop(context.spawn_claim.take());
     spawn_stream_reader()

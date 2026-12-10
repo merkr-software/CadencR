@@ -5,6 +5,11 @@ export interface ElectronBundleContract {
   entryFileName: string;
   externalizationSentinels: readonly string[];
   /**
+   * External dependencies the entry loads only on demand: each must stay a
+   * dynamic import, never a static one that would load it at every launch.
+   */
+  deferredExternals?: readonly string[];
+  /**
    * Extra entries that run as *sandboxed* preloads (notch island, custom-tab
    * guest). A sandboxed preload can `require` only `electron`, never a sibling
    * chunk, so each must exist and import nothing but its sentinels.
@@ -16,6 +21,7 @@ interface BundleOutput {
   type: string;
   isEntry?: boolean;
   imports?: readonly string[];
+  dynamicImports?: readonly string[];
 }
 
 export function assertElectronBundleContract(
@@ -38,6 +44,21 @@ export function assertElectronBundleContract(
 
   for (const dependency of contract.externalizationSentinels) {
     if (!entry.imports?.includes(dependency)) {
+      throw new Error(
+        `Electron ${contract.processName} bundle did not keep ${dependency} external; ` +
+          "the electron-vite build preset may have been lost.",
+      );
+    }
+  }
+
+  for (const dependency of contract.deferredExternals ?? []) {
+    if (entry.imports?.includes(dependency)) {
+      throw new Error(
+        `Electron ${contract.processName} bundle loads ${dependency} at startup; ` +
+          "it must stay a dynamic import.",
+      );
+    }
+    if (!entry.dynamicImports?.includes(dependency)) {
       throw new Error(
         `Electron ${contract.processName} bundle did not keep ${dependency} external; ` +
           "the electron-vite build preset may have been lost.",

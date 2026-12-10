@@ -93,21 +93,22 @@ pub async fn get_last_user_message(
 
 /// Name an eligible feature and tell its viewers about any failure. Returns
 /// whether the title changed, so the caller can refresh the global sidebar.
+/// The header shows naming at once; the naming provider starts `launch_after`
+/// later.
 pub(in crate::domain::ws_session) async fn auto_name_feature(
     pool: &SqlitePool,
     feature_id: i64,
     user_input: &str,
     cwd: &str,
     ws_sender: &mpsc::UnboundedSender<Message>,
+    launch_after: Duration,
     _permit: FeatureRunPermit,
 ) -> bool {
-    auto_name_eligible_feature(
-        pool,
-        feature_id,
-        ws_sender,
-        generate_title(pool, feature_id, user_input, cwd),
-    )
-    .await
+    let title = async {
+        tokio::time::sleep(launch_after).await;
+        generate_title(pool, feature_id, user_input, cwd).await
+    };
+    auto_name_eligible_feature(pool, feature_id, ws_sender, title).await
 }
 
 async fn auto_name_eligible_feature(
@@ -481,7 +482,9 @@ mod tests {
         let runs = FeatureRunRegistry::new();
 
         let permit = runs.try_acquire(1).unwrap();
-        assert!(!auto_name_feature(&pool, 1, "Fix login", "/tmp", &tx, permit).await);
+        assert!(
+            !auto_name_feature(&pool, 1, "Fix login", "/tmp", &tx, Duration::ZERO, permit).await
+        );
         assert!(
             runs.try_acquire(1).is_some(),
             "a failure allows the explicit retry"
@@ -494,6 +497,46 @@ mod tests {
             true,
         );
         assert_eq!(read_stored_title(&pool).await, "Session 1");
+    }
+
+    // Real clock: a paused one would time out the SQLite pool. Only lower
+    // bounds are asserted, which a busy machine cannot break.
+    #[tokio::test]
+    async fn delayed_naming_shows_progress_at_once_and_starts_its_provider_later() {
+        let pool = title_pool("Session 1").await;
+        // An unusable selection makes the provider's first step fail and warn,
+        // so the warning marks when that step ran.
+        let path = settings_store::paths::global_file(&settings_store::global_dir());
+        settings_store::file::write_atomic(
+            &path,
+            r#"{"agent_runtime_auto_name":["synthetic-private-value"]}"#,
+        )
+        .unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let runs = FeatureRunRegistry::new();
+        let permit = runs.try_acquire(1).unwrap();
+        let delay = Duration::from_millis(250);
+        let naming = tokio::spawn(async move {
+            auto_name_feature(&pool, 1, "Fix login", "/tmp", &tx, delay, permit).await
+        });
+
+        let shown = rx.recv().await.unwrap();
+        let shown_at = std::time::Instant::now();
+        let failed = rx.recv().await.unwrap();
+        assert!(
+            shown_at.elapsed() >= delay,
+            "the provider starts after the delay"
+        );
+        let frames = [shown, failed]
+            .map(|message| WsEnvelope::try_from(message.into_text().unwrap().to_string()).unwrap());
+        assert_progress(&frames);
+        assert!(!naming.await.unwrap());
+        assert_single_warning(
+            &mut rx,
+            SETTINGS_INVALID,
+            "provider, model or active profile",
+            false,
+        );
     }
 
     #[test]

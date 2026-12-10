@@ -317,6 +317,7 @@ async fn prepare_branch_if_requested(
         handle.feature_id,
         payload.text.clone(),
         handle.config.cwd.to_string_lossy().into_owned(),
+        std::time::Duration::ZERO,
     );
     Ok(())
 }

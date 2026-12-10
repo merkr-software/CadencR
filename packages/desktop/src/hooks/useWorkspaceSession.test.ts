@@ -82,6 +82,46 @@ describe("createSessionSource", () => {
     unsubscribe();
   });
 
+  it("keeps no timer running for a hidden session that does not change", () => {
+    const activity = createWorkspaceActivity(true);
+    const source = createSessionSource(activity, SESSION_ID);
+    const unsubscribe = source.subscribe(() => {});
+    activity.set(false);
+
+    expect(vi.getTimerCount()).toBe(0);
+    useWsSessionStore.setState((state) => ({
+      sessions: { ...state.sessions, other: createSessionEntry() },
+    }));
+    expect(vi.getTimerCount()).toBe(0);
+
+    touchSession();
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(BACKGROUND_SESSION_SAMPLE_MS);
+    expect(vi.getTimerCount()).toBe(0);
+    unsubscribe();
+  });
+
+  it("samples a change that landed right before the workspace was hidden", () => {
+    const activity = createWorkspaceActivity(true);
+    const source = createSessionSource(activity, SESSION_ID);
+    const listener = vi.fn();
+    const unsubscribe = source.subscribe(listener);
+    const read = source.getSnapshot();
+    // The store moves on, and the workspace is hidden before React reads it.
+    useWsSessionStore.setState((state) => ({
+      sessions: { ...state.sessions, [SESSION_ID]: { ...createSessionEntry() } },
+    }));
+    activity.set(false);
+    listener.mockClear();
+    expect(source.getSnapshot()).toBe(read);
+
+    vi.advanceTimersByTime(BACKGROUND_SESSION_SAMPLE_MS);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(source.getSnapshot()).toBe(useWsSessionStore.getState().sessions[SESSION_ID]);
+    unsubscribe();
+  });
+
   it("reads the live entry again the moment the workspace is shown", () => {
     const activity = createWorkspaceActivity(false);
     const source = createSessionSource(activity, SESSION_ID);
@@ -131,15 +171,11 @@ describe("useWorkspaceSession", () => {
   }
 
   it("samples a hidden session once for all its consumers, and renders them together", () => {
-    const setInterval = vi.spyOn(window, "setInterval");
     const { seen } = renderTwoConsumers(createWorkspaceActivity(false));
-    const sampling = setInterval.mock.calls.filter(
-      ([, delay]) => delay === BACKGROUND_SESSION_SAMPLE_MS,
-    );
-    expect(sampling).toHaveLength(1);
     seen.length = 0;
 
     touchSession();
+    expect(vi.getTimerCount()).toBe(1);
     act(() => void vi.advanceTimersByTime(BACKGROUND_SESSION_SAMPLE_MS));
 
     const latest = useWsSessionStore.getState().sessions[SESSION_ID];
@@ -147,12 +183,13 @@ describe("useWorkspaceSession", () => {
   });
 
   it("stops sampling once its last consumer is gone", () => {
-    const clearInterval = vi.spyOn(window, "clearInterval");
     const { view } = renderTwoConsumers(createWorkspaceActivity(false));
+    touchSession();
+    expect(vi.getTimerCount()).toBe(1);
 
     view.unmount();
 
-    expect(clearInterval).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
