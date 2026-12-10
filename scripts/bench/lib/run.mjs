@@ -8,6 +8,7 @@ import path from "node:path";
 import { resolveAdemark } from "./ademark.mjs";
 import { appScale, appTrackA } from "./cadencr-a.mjs";
 import { appTokens } from "./cadencr-b.mjs";
+import { appLeak } from "./track-a-leak.mjs";
 import { bareStart, bareTokens, bareWeighIn } from "./bare.mjs";
 import { buildApp } from "./build.mjs";
 import { readClaudeToken, resolveClaudeBinary } from "./home.mjs";
@@ -20,6 +21,8 @@ import { loadPrices } from "./tokens.mjs";
 
 const TRACK_A = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A10", "A11"];
 const TRACK_B = ["B1", "B2", "B3"];
+// ADEMark measures A12 during Track C; here it is its own hour of replayed work.
+const TRACK_C = ["A12"];
 
 /** `vm.loadavg` as `[1 min, 5 min, 15 min]`, and whether the 1-minute load exceeds the core count. */
 export function loadSample() {
@@ -39,7 +42,11 @@ export function selectTests({ tracks = "A,B", tests }) {
       .map((name) => name.trim())
       .filter(Boolean);
   const wanted = tracks.split(",").map((name) => name.trim().toUpperCase());
-  return [...(wanted.includes("A") ? TRACK_A : []), ...(wanted.includes("B") ? TRACK_B : [])];
+  return [
+    ...(wanted.includes("A") ? TRACK_A : []),
+    ...(wanted.includes("B") ? TRACK_B : []),
+    ...(wanted.includes("C") ? TRACK_C : []),
+  ];
 }
 
 function makeRecorder(file, results) {
@@ -93,7 +100,7 @@ async function bareBlocks({ record, context, tests, reps }) {
     await record("bare", "A1", () => bareStart({ root, ademark, token, runs: reps ?? 5 }));
 }
 
-async function appBlocks({ record, context, tests, reps }) {
+async function appBlocks({ record, context, tests, reps, minutes }) {
   const { root, ademark, dir, certs, token, prices, claude, native, build } = context;
   const tokenTests = tests.filter((name) => TRACK_B.includes(name));
   if (tokenTests.length) {
@@ -141,6 +148,20 @@ async function appBlocks({ record, context, tests, reps }) {
       }),
     );
   }
+  if (tests.includes("A12")) {
+    await record("app", "A12", () =>
+      appLeak({
+        root,
+        native,
+        build,
+        ademark,
+        dir: path.join(dir, "app-A12"),
+        token,
+        claudeBinary: claude.binary,
+        minutes: minutes ?? 60,
+      }),
+    );
+  }
 }
 
 /** Runs the bench for `options` (see bench.mjs) and writes `<run>/results.json` and `<run>/report.md`. */
@@ -150,6 +171,9 @@ export async function runBench({ root, options }) {
   const dir = runDir(root, build.sha);
   const tests = selectTests(options);
   const reps = options.reps ? Number(options.reps) : undefined;
+  const minutes = options.minutes ? Number(options.minutes) : undefined;
+  if (minutes !== undefined && !(minutes > 0))
+    throw new Error(`--minutes must be a positive number, not ${options.minutes}`);
   const claude = resolveClaudeBinary();
   const results = {
     meta: {
@@ -158,6 +182,7 @@ export async function runBench({ root, options }) {
       started: new Date().toISOString(),
       tests,
       reps: reps ?? "default",
+      minutes: minutes ?? "default",
       ademark: { commit: ademark.commit, pinned: ademark.pinned },
       claude: claude.version,
       node: process.version,
@@ -192,7 +217,7 @@ export async function runBench({ root, options }) {
   };
   try {
     if (!options["skip-bare"]) await bareBlocks({ record, context, tests, reps });
-    await appBlocks({ record, context, tests, reps });
+    await appBlocks({ record, context, tests, reps, minutes });
   } finally {
     native.close();
   }

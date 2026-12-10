@@ -1,5 +1,6 @@
 // Lifecycle of the measured app: launch (isolated HOME, own CDP port), first
 // run seeding, window size, quit, and cleanup of exactly its own processes.
+import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -57,6 +58,13 @@ export function treeOf(procs, root, appPath) {
   return [...found.values()];
 }
 
+/** The command line of `pid`, or "" once it has exited. */
+export function psArgs(pid) {
+  const result = spawnSync("ps", ["-ww", "-o", "args=", "-p", String(pid)], { encoding: "utf8" });
+  if (result.error) throw new Error(`ps for pid ${pid}: ${result.error.message}`);
+  return result.stdout ?? "";
+}
+
 /** Adds the current tree to `seen` (keyed by identity): an identity seen once stays as first seen. */
 export function rememberTree(seen, procs, root, appPath) {
   for (const proc of treeOf(procs, root, appPath)) {
@@ -74,12 +82,12 @@ async function stillRunning(native, seen) {
 
 /**
  * Starts the app the way LaunchServices does (NSWorkspace), with the bench
- * environment and a DevTools port. `t0` is read just before the open call.
+ * environment and a DevTools port (plus `extraArgs`). `t0` is read just before the open call.
  */
-export async function launchApp({ native, build, env, cdpPort }) {
+export async function launchApp({ native, build, env, cdpPort, extraArgs = [] }) {
   const launched = await native.call("launch", {
     app: build.appPath,
-    args: [`--remote-debugging-port=${cdpPort}`],
+    args: [`--remote-debugging-port=${cdpPort}`, ...extraArgs],
     env,
   });
   if (typeof launched.started !== "number")

@@ -1,13 +1,13 @@
 // One measured CadencR session: a fresh HOME, the bench app launched through
 // LaunchServices with that HOME, its sidecar checked to use the fake data root,
 // the first run seeded, and helpers to drive the window over CDP.
-import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import {
   attachMainWindow,
   killLeft,
   launchApp,
+  psArgs,
   quitApp,
   rememberTree,
   resetUserData,
@@ -35,9 +35,7 @@ async function assertIsolated({ native, root, appPath, home, seen }) {
       (proc) => path.basename(proc.path) === "cadencr-service",
     );
     if (service) {
-      const args = spawnSync("ps", ["-ww", "-o", "args=", "-p", String(service.pid)], {
-        encoding: "utf8",
-      }).stdout;
+      const args = psArgs(service.pid);
       const dbPath = /--db-path[= ](\S+)/.exec(args)?.[1] ?? "";
       if (dbPath.startsWith(`${home}/`)) return dbPath;
       await killLeft(native, seen);
@@ -61,7 +59,8 @@ export function newSession({ root, ademark, name, envExtra = {} }) {
 }
 
 /**
- * Launches the bench app for `session` (LaunchServices, own DevTools port).
+ * Launches the bench app for `session` (LaunchServices, own DevTools port,
+ * plus `session.extraArgs` when set).
  * `isolation` settles once the sidecar's --db-path is checked; it rejects
  * (after ending the tree) if the service did not get the fake HOME.
  */
@@ -74,7 +73,13 @@ export async function launchSession({ native, build, session }) {
   }
   session.cdpPort = await freePort();
   session.seen = new Map();
-  const launched = await launchApp({ native, build, env: session.env, cdpPort: session.cdpPort });
+  const launched = await launchApp({
+    native,
+    build,
+    env: session.env,
+    cdpPort: session.cdpPort,
+    extraArgs: session.extraArgs ?? [],
+  });
   // The launch identity (pid and start time): every signal later checks it.
   session.root = launched.root;
   session.pid = launched.root.pid;
@@ -220,12 +225,20 @@ export async function openNewThread(page, projectId) {
     project_id: projectId,
     type: "ws-session",
   });
-  await page.evaluate(
-    `location.hash = ${JSON.stringify(`#/projects/${projectId}/features/${feature.id}`)}, true`,
-  );
+  await openThreadRoute(page, projectId, feature.id);
   await waitComposer(page, 30_000);
   return feature;
 }
+
+/** Opens a conversation through its route (the app redirects it to `#/ws-session/…`). */
+export const openThreadRoute = (page, projectId, featureId) =>
+  page.evaluate(
+    `location.hash = ${JSON.stringify(`#/projects/${projectId}/features/${featureId}`)}, true`,
+  );
+
+/** Whether `hash` shows conversation `featureId` (`#/ws-session/ws-feature-<id>?…`), not one sharing its digits. */
+export const isThreadRoute = (hash, featureId) =>
+  hash.split("?")[0] === `#/ws-session/ws-feature-${featureId}`;
 
 /** Waits for a visible, empty-able composer and focuses it. */
 export async function waitComposer(page, timeoutMs) {

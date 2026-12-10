@@ -24,6 +24,14 @@ const ROWS = [
   ["A10/lag-p95-20", "ms", ""],
   ["A11/open", "ms", "end = later of the last DOM change and LONGTHREAD-END drawn"],
   ["A11/switch", "ms", "end = later of the last DOM change and LONGTHREAD-END drawn"],
+  ["A12/slope", "MB/h", "first 30 min of replayed streams, not Track C; ADEMark ranks no leader"],
+  ["A12/slope-whole", "MB/h", "the whole replayed window"],
+  [
+    "A12/slope-steady",
+    "MB/h",
+    "from minute 15 to the end, once five streams reached their working set",
+  ],
+  ["A12/rest-delta", "MB", "app at rest after the window minus before it"],
   ["B1/total", "tokens", "fresh + cache write + cache read + output + side"],
   ["B1/usd", "$", ""],
   ["B2/tools", "tokens", "count_tokens per segment, else chars / 4"],
@@ -80,6 +88,15 @@ export function flatten(results) {
     if (typeof app["A5/app"] === "number")
       app["A10/mb-per-thread"] = (scale["rest-20"] - app["A5/app"]) / 15;
   }
+  const leak = resultOf(results.app.A12);
+  if (leak && !leak.invalid) {
+    app["A12/slope"] = leak.A12?.mbPerH;
+    app["A12/slope-whole"] = leak.whole?.mbPerH;
+    app["A12/slope-steady"] = leak.steady?.mbPerH;
+    const rest = leak.rest;
+    if (typeof rest?.after.app === "number" && typeof rest.before.app === "number")
+      app["A12/rest-delta"] = rest.after.app - rest.before.app;
+  }
   const b = resultOf(results.app.B);
   for (const test of ["B1", "B3"]) if (b?.[test]) tokenMetrics(app, test, b[test]);
   if (b?.B2 && !b.B2.invalid)
@@ -100,6 +117,8 @@ export function leaders(published) {
   for (const [id, entry] of Object.entries(published.apps)) {
     if (id === BARE) continue;
     for (const [key, value] of Object.entries(entry.tests ?? {})) {
+      // Reliability tests run once per app and are not ranked (a negative slope is no win).
+      if (key.startsWith("A12/")) continue;
       const m = typeof value === "object" ? value?.m : value;
       if (typeof m === "number" && (best[key] === undefined || m < best[key].m))
         best[key] = { m, app: id };
@@ -143,6 +162,8 @@ function testNotes(results) {
   for (const [test, value] of Object.entries(a)) {
     if (value?.error) lines.push(`- ${test}: error: ${value.error}`);
   }
+  const leak = resultOf(results.app.A12);
+  if (leak?.invalid) lines.push(`- A12: invalid: ${leak.invalid}`);
   for (const test of ["A3", "A4"]) {
     if (Array.isArray(a[test]))
       lines.push(`- ${test}: ${valid(a[test]).length}/${a[test].length} valid runs`);

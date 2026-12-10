@@ -23,20 +23,30 @@ async function listTargets(port) {
 const isMainWindow = (target) =>
   target.type === "page" && /\/renderer\/index\.html(#.*)?$/.test(target.url.split("?")[0]);
 
-/** Polls until the main window's page target exists. */
-export async function waitForMainTarget(port, timeoutMs, pollMs = 10) {
+/**
+ * Polls a DevTools (or Node inspector) endpoint until a target matches; the
+ * error names the last reason it did not.
+ */
+export async function waitForTarget(port, timeoutMs, match, { pollMs = 10, what = "target" } = {}) {
   const deadline = Date.now() + timeoutMs;
+  let last = "no matching target";
   while (Date.now() < deadline) {
     try {
-      const target = (await listTargets(port)).find(isMainWindow);
+      const target = (await listTargets(port)).find(match);
       if (target) return target;
-    } catch {
-      // The DevTools endpoint is not up yet: keep polling until the deadline.
+      last = "no matching target";
+    } catch (error) {
+      // The endpoint is not up yet: keep polling until the deadline.
+      last = error.message;
     }
     await sleep(pollMs);
   }
-  throw new Error(`no Cadencr main window on CDP port ${port} within ${timeoutMs} ms`);
+  throw new Error(`no ${what} on port ${port} within ${timeoutMs} ms (${last})`);
 }
+
+/** Polls until the main window's page target exists. */
+export const waitForMainTarget = (port, timeoutMs, pollMs = 10) =>
+  waitForTarget(port, timeoutMs, isMainWindow, { pollMs, what: "Cadencr main window" });
 
 function openSocket(url) {
   const socket = new WebSocket(url);
@@ -86,12 +96,13 @@ export async function connectPage(target) {
         (handlers.get(method) ?? []).filter((h) => h !== handler),
       );
   };
-  const evaluate = async (expression) => {
+  const evaluate = async (expression, options = {}) => {
     const result = await send("Runtime.evaluate", {
       expression,
       awaitPromise: true,
       returnByValue: true,
       userGesture: true,
+      ...options,
     });
     if (result.exceptionDetails) {
       const detail = result.exceptionDetails.exception?.description ?? result.exceptionDetails.text;
