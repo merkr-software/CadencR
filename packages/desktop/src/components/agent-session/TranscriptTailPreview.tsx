@@ -86,8 +86,12 @@ export const TranscriptTailPreview = memo(function TranscriptTailPreview({
   footer,
 }: TranscriptTailPreviewProps) {
   // Fixed at mount: growing the tail under a stream would re-render rows the
-  // list is about to take over anyway.
-  const [tailCount] = useState(() => selectTailItems(items, window.innerHeight));
+  // list is about to take over anyway. Never under the minimum, though: a new
+  // thread mounts it on its first prompt, and the reply landing next must not
+  // push that prompt out.
+  const [tailCount] = useState(() =>
+    Math.max(MIN_TAIL_ROWS, selectTailItems(items, window.innerHeight)),
+  );
   const tail = items.slice(Math.max(0, items.length - tailCount));
   return (
     <div data-testid="agent-stream-tail-preview" className={PREVIEW_SCROLLER_CLASS}>
