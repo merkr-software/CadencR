@@ -6,6 +6,10 @@ import { getGetGitStatusQueryKey, type GitStatusSnapshot } from "@/api/generated
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useGitStatusSubscription } from "@/hooks/useGitStatusSubscription";
+import {
+  WorkspaceActivityProvider,
+  createWorkspaceActivity,
+} from "@/components/workspace-pool/workspace-activity";
 import { useCommitOutputStore } from "@/stores/useCommitOutputStore";
 import { usePushOutputStore } from "@/stores/usePushOutputStore";
 import { mergeOutput, updateOutput } from "@/stores/gitRunOutputStores";
@@ -240,6 +244,71 @@ describe("GitActionButton status recovery", () => {
       expect(walk).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("GitActionButton in a conversation shown again", () => {
+  function renderPooled() {
+    const git = useGitStatusStore.getState();
+    const subscribeGitStatus = vi.fn((featureId: number) => {
+      git.setSubscription(featureId, "pending");
+      return () => git.setSubscription(featureId);
+    });
+    useSessionStatusStore.setState({ isConnected: true, subscribeGitStatus });
+    const activity = createWorkspaceActivity(true);
+    const view = render(
+      <WorkspaceActivityProvider value={activity}>
+        <SubscribedGitActionButton />
+      </WorkspaceActivityProvider>,
+    );
+    act(() => {
+      git.setSubscription(42, "answered");
+      git.setStatus(makeDirtyMergeableSnapshot(42), null);
+    });
+    expect(screen.getByRole("button", { name: "Commit" })).toBeEnabled();
+    return { git, activity, ...view };
+  }
+
+  it("keeps its label, disabled, until the status it re-reads arrives", async () => {
+    const { git, activity, user } = renderPooled();
+    act(() => activity.set(false));
+    act(() => activity.set(true));
+    expect(useGitStatusStore.getState().byFeature[42]).toBeUndefined();
+    const kept = screen.getByRole("button", { name: "Commit" });
+    expect(kept).toBeDisabled();
+    expect(kept).toHaveAttribute("aria-busy", "true");
+    expect(kept).toHaveAttribute("title", "Loading…");
+    // Inert, but drawn as before: showing a conversation again does not dim it.
+    expect(kept).toHaveClass("disabled:text-foreground");
+    await user.click(kept);
+    expect(screen.queryByRole("dialog", { name: "Commit progress" })).not.toBeInTheDocument();
+    act(() => {
+      git.setSubscription(42, "answered");
+      git.setStatus({ ...makeDirtyMergeableSnapshot(42), computed_at: 2 }, null);
+    });
+    const confirmed = screen.getByRole("button", { name: "Commit" });
+    expect(confirmed).toBeEnabled();
+    expect(confirmed).toHaveAttribute("aria-busy", "false");
+    expect(confirmed).not.toHaveClass("disabled:text-foreground");
+  });
+
+  it("says it is loading when the new subscription is for another checkout", () => {
+    const { git, activity } = renderPooled();
+    act(() => activity.set(false));
+    act(() => git.bumpWatcherEpoch(42));
+    act(() => activity.set(true));
+    expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled();
+  });
+
+  it("shows a status error rather than the label it kept", () => {
+    const { git, activity } = renderPooled();
+    act(() => activity.set(false));
+    act(() => activity.set(true));
+    act(() => {
+      git.setSubscription(42, "answered");
+      git.setStatusError({ feature_id: 42, error: "Cannot read Git status" });
+    });
+    expect(screen.getByRole("button", { name: "Git status unavailable" })).toBeEnabled();
+  });
 });
 
 describe("GitActionButton shortcuts", () => {

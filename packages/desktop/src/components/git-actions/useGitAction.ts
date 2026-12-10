@@ -43,6 +43,11 @@ export interface GitActionState {
   /** Continue/Abort state for a backend-confirmed or just-returned recoverable update. */
   recovery: GitUpdateRecoveryActionState | null;
   statusUnavailable?: boolean;
+  /**
+   * Set while a conversation shown again re-reads its Git status: the primary
+   * action it showed before, drawn (disabled) in place of "Loading…".
+   */
+  revalidating?: PrimaryGitAction | null;
 }
 
 interface GitActionOptions {
@@ -75,6 +80,24 @@ function loadingState(t: UiTranslator): GitActionState {
     compareLabel: t("workspace.git.useGitAction.openPullRequest", "Open pull request"),
     updatePending: false,
     recovery: null,
+  };
+}
+
+/**
+ * The controls while the status that `confirmed` was derived from is re-read:
+ * its label and action stay on screen, but every action is disabled ("Loading…")
+ * until a status of this view arrives, so nothing runs on what it said before.
+ */
+export function revalidatingGitAction(
+  confirmed: GitActionState,
+  t: UiTranslator = translateUi,
+): GitActionState {
+  const loading = loadingState(t);
+  return {
+    ...loading,
+    label: confirmed.label,
+    compareLabel: confirmed.compareLabel,
+    revalidating: confirmed.primary,
   };
 }
 

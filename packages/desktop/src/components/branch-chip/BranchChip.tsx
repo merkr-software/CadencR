@@ -21,7 +21,7 @@ import { prIndicatorTone, PrToneDot } from "@/components/PrStatusIndicators";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { otherOpenPrs, prForBranch, threadPrs, type ThreadPr } from "@/lib/thread-prs";
 import { cn } from "@/lib/utils";
-import { selectGitStatus, useGitStatusStore } from "@/stores/useGitStatusStore";
+import { selectGitDisplayStatus, useGitStatusStore } from "@/stores/useGitStatusStore";
 import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
 import { checkoutOf, threadBranchesOf, type ThreadCheckout } from "./thread-branches";
 import { ThreadBranchesPanel } from "./ThreadBranchesPanel";
@@ -39,7 +39,7 @@ export const BranchChip = memo(function BranchChip({
   variant = "chip",
 }: BranchChipProps): ReactElement | null {
   const { t } = useUiTranslation();
-  const snapshot = useGitStatusStore(selectGitStatus(featureId));
+  const snapshot = useGitStatusStore(selectGitDisplayStatus(featureId));
   const prStatus = usePrStatusStore(selectPrStatus(featureId));
   const [open, setOpen] = useState(false);
 

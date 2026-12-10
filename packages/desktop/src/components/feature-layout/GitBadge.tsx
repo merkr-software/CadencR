@@ -1,6 +1,6 @@
 import { type UiTranslator, translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { memo, useState, type ReactElement } from "react";
-import { selectGitStatus, useGitStatusStore } from "@/stores/useGitStatusStore";
+import { selectGitDisplayStatus, useGitStatusStore } from "@/stores/useGitStatusStore";
 import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
 
 interface GitBadgeProps {
@@ -83,7 +83,8 @@ export const GitBarBadge = memo(function GitBarBadge({
 });
 
 /**
- * The feature's checked-out branch and Git indicator, from the live snapshot.
+ * The feature's checked-out branch and Git indicator, from the live snapshot (or the
+ * one a conversation shown again keeps while it reads the status again).
  * Narrow selectors, so a badge re-renders only when its own feature's counts
  * change (per frontend-performance.md), not on other features' updates.
  */
@@ -92,7 +93,7 @@ function useGitIndicator(featureId: number): {
   indicator: IndicatorState | null;
 } {
   const { t } = useUiTranslation();
-  const snapshot = useGitStatusStore(selectGitStatus(featureId));
+  const snapshot = useGitStatusStore(selectGitDisplayStatus(featureId));
   const hasOpenPr = usePrStatusStore(selectPrStatus(featureId))?.pr != null;
   return {
     currentBranch: snapshot?.current_branch ?? null,

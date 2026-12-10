@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import {
+  selectGitDisplayStatus,
   selectGitStatus,
   selectGitStatusHealth,
   selectGitWorktreeError,
@@ -15,7 +16,12 @@ import { toastError, WORKTREE_UNAVAILABLE, worktreeUnavailableMessage } from "@/
 import { openExternalUrl } from "@/lib/open-external";
 import { useIsQueryFetching } from "@/hooks/useIsQueryFetching";
 import { isActivityAction, type GitActivities } from "./gitActivity";
-import { useGitAction, type GitAction, type GitActionState } from "./useGitAction";
+import {
+  revalidatingGitAction,
+  useGitAction,
+  type GitAction,
+  type GitActionState,
+} from "./useGitAction";
 import { useGitSubmissions } from "./useGitSubmissions";
 import { useGitUpdatePending } from "./useGitUpdatePending";
 import type { GitActionDialog, GitActionDialogsProps } from "./GitActionDialogs";
@@ -71,17 +77,25 @@ function useGitActionButtonState(featureId: number): {
   getStashMutationBlockedReason: () => string | null;
 } {
   const snapshot = useGitStatusStore(selectGitStatus(featureId));
+  // A conversation shown again draws the status it showed until the new one arrives.
+  const shown = useGitStatusStore(selectGitDisplayStatus(featureId));
   const statusError = useGitStatusStore((state) => state.healthByFeature[featureId]?.statusError);
   const pr = usePrStatusStore(selectPrStatus(featureId))?.pr ?? undefined;
   const updatePending = useGitUpdatePending(featureId);
   const { blockedReason: stashBlockedReason, getBlockedReason: getStashMutationBlockedReason } =
     useStashMutationCoordinator(featureId);
-  const state = useGitAction(snapshot, {
+  const derived = useGitAction(shown, {
     updatePending,
     stashMutationBlockedReason: stashBlockedReason,
     existingPr: pr,
     statusError,
   });
+  const { t } = useUiTranslation();
+  // Nothing runs on a kept status: every action waits for the live one.
+  const state = useMemo(
+    () => (snapshot || !shown ? derived : revalidatingGitAction(derived, t)),
+    [derived, shown, snapshot, t],
+  );
   return useMemo(
     () => ({ snapshot, state, prUrl: pr?.url, getStashMutationBlockedReason }),
     [getStashMutationBlockedReason, pr?.url, snapshot, state],

@@ -28,7 +28,8 @@ import { selectGitWatcherEpoch, useGitStatusStore } from "@/stores/useGitStatusS
  * hidden (`WorkspacePool`) drops its subscription, so the backend watches the
  * repositories of the conversations being looked at, not of every one kept in
  * memory. Showing it subscribes again, and the snapshot that answers brings
- * its Git state up to date.
+ * its Git state up to date; until then the last one is drawn
+ * (`selectGitDisplayStatus`), never acted on.
  */
 export function useGitStatusSubscription(featureId: number | null | undefined): void {
   const isConnected = useSessionStatusStore((s) => s.isConnected);
@@ -48,6 +49,13 @@ export function useGitStatusSubscription(featureId: number | null | undefined): 
       return () => useGitStatusStore.getState().discardSnapshot(featureId);
     });
   }, [activity, featureId]);
+
+  // A workspace leaving the pool keeps no status for display (after the
+  // layout cleanup above has moved its live one there).
+  useEffect(() => {
+    if (featureId == null) return undefined;
+    return () => useGitStatusStore.getState().dropRetained(featureId);
+  }, [featureId]);
 
   useEffect(() => {
     if (featureId == null || !isConnected) return undefined;
