@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 
+import "./stream-dissolve.css";
+
 /**
  * Height of the strip where the transcript dissolves into the composer.
  *
@@ -29,20 +31,39 @@ export const STREAM_BOTTOM_GAP_PX = 40;
 export const STREAM_AT_BOTTOM_THRESHOLD_PX = STREAM_BOTTOM_GAP_PX + 16;
 
 // Ease-out, weighted to the last third: the transcript stays fully legible for
-// most of the strip and only lets go right at the edge.
-const DISSOLVE_MASK =
-  "linear-gradient(to bottom," +
-  ` #000 calc(100% - ${STREAM_FADE_PX}px),` +
-  ` rgba(0, 0, 0, 0.55) calc(100% - ${Math.round(STREAM_FADE_PX * 0.55)}px),` +
-  ` rgba(0, 0, 0, 0.16) calc(100% - ${Math.round(STREAM_FADE_PX * 0.22)}px),` +
-  " transparent 100%)";
+// most of the strip and only lets go right at the edge. Each stop is the share
+// of the transcript still showing at that height of the strip.
+const DISSOLVE_STOPS: readonly (readonly [fromBottomPx: number, shown: number])[] = [
+  [STREAM_FADE_PX, 1],
+  [Math.round(STREAM_FADE_PX * 0.55), 0.55],
+  [Math.round(STREAM_FADE_PX * 0.22), 0.16],
+  [0, 0],
+];
+
+const DISSOLVE_MASK = `linear-gradient(to bottom, ${DISSOLVE_STOPS.map(
+  ([fromBottom, shown]) => `rgba(0, 0, 0, ${shown}) calc(100% - ${fromBottom}px)`,
+).join(", ")})`;
+
+// The same dissolve painted as a veil of the page color over the strip (and
+// only the strip: it is `STREAM_FADE_PX` tall). Over an opaque, uniform page
+// it renders the same pixels as the mask: where the mask keeps `shown` of the
+// transcript and lets the page through for the rest, the veil covers the
+// transcript with `1 - shown` of the page color.
+const DISSOLVE_VEIL = `linear-gradient(to bottom, ${DISSOLVE_STOPS.map(
+  ([fromBottom, shown]) =>
+    `color-mix(in srgb, var(--background) ${Math.round((1 - shown) * 100)}%, transparent) ${
+      STREAM_FADE_PX - fromBottom
+    }px`,
+).join(", ")})`;
 
 /**
- * Fades the transcript out at its own bottom edge, for the stream wrapper. This
- * is the whole transition — nothing is painted on top of it, by design.
+ * Fades the transcript out at its own bottom edge: spread on the stream
+ * wrapper. The attribute selects the rules in stream-dissolve.css and the style
+ * carries their gradients. This is the whole transition: nothing else is
+ * painted on top of it, by design.
  *
- * A mask, not a scrim and not a blur band. Both of those were tried and both put
- * a hard horizontal line under the chips:
+ * A mask by default, not a scrim and not a blur band. Both of those were tried
+ * and both put a hard horizontal line under the chips:
  *
  *  - a gradient to `var(--background)` can only be as opaque as the token, and
  *    frost's is `oklch(... / 0.55)` — so the strip stayed see-through AND read
@@ -57,8 +78,18 @@ const DISSOLVE_MASK =
  * A mask has no colour and no filter of its own, so what shows through is the
  * page, pixel-identical to the page one row lower. That is the only way this
  * transition can be seamless in a theme whose `--background` is translucent.
+ *
+ * The mask has a cost: over the composited transcript scroller it makes
+ * Chromium render the whole stream area into an offscreen surface, which the
+ * GPU process keeps in several copies. In the CadencR pair, the root pane takes
+ * the veil instead (stream-dissolve.css): its page is the opaque `--background`,
+ * so the two paint the same pixels, and the veil needs no surface.
  */
-export const STREAM_DISSOLVE_STYLE: CSSProperties = {
-  maskImage: DISSOLVE_MASK,
-  WebkitMaskImage: DISSOLVE_MASK,
+export const STREAM_DISSOLVE_PROPS = {
+  "data-stream-dissolve": "",
+  style: {
+    "--stream-dissolve-mask": DISSOLVE_MASK,
+    "--stream-dissolve-veil": DISSOLVE_VEIL,
+    "--stream-dissolve-height": `${STREAM_FADE_PX}px`,
+  } as CSSProperties,
 };
