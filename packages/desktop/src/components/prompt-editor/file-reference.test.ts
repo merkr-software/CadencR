@@ -79,6 +79,22 @@ describe("fileReferenceHref / parseFileReferenceHref", () => {
     expect(parsed?.line).toBe(3);
   });
 
+  it.each(["?line=", "?line=abc", "?line=0", "?line=-3", "?line=1.5"])(
+    "drops a line that names no position (%s)",
+    (query) => {
+      expect(parseFileReferenceHref(`cadencr-file:src%2Fa.ts${query}&col=4`)).toEqual({
+        path: "src/a.ts",
+      });
+    },
+  );
+
+  it("drops a column that names no position, keeping the line", () => {
+    expect(parseFileReferenceHref("cadencr-file:src%2Fa.ts?line=7&col=x")).toEqual({
+      path: "src/a.ts",
+      line: 7,
+    });
+  });
+
   it("returns null for an href using a different scheme", () => {
     expect(parseFileReferenceHref("cadencr-conversation:feature/1")).toBeNull();
     expect(parseFileReferenceHref("https://example.com")).toBeNull();
@@ -86,6 +102,11 @@ describe("fileReferenceHref / parseFileReferenceHref", () => {
 });
 
 describe("parseAgentFileHref", () => {
+  it("drops a zero line, which names no position", () => {
+    expect(parseAgentFileHref("src/a.ts:0")).toEqual({ path: "src/a.ts" });
+    expect(parseAgentFileHref("src/a.ts:3:0")).toEqual({ path: "src/a.ts", line: 3 });
+  });
+
   it("reads repo-relative paths with optional line and column", () => {
     expect(parseAgentFileHref("package.json")).toEqual({ path: "package.json" });
     expect(parseAgentFileHref("src/lib/foo.ts:42")).toEqual({ path: "src/lib/foo.ts", line: 42 });

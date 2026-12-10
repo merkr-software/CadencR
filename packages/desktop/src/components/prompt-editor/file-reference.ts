@@ -130,13 +130,27 @@ export function parseFileReferenceHref(href: string): ParsedFileReferenceHref | 
   }
 
   const params = new URLSearchParams(query ?? "");
-  const lineRaw = params.get("line");
-  const colRaw = params.get("col");
-  return {
-    path,
-    line: lineRaw !== null ? Number(lineRaw) : undefined,
-    col: colRaw !== null ? Number(colRaw) : undefined,
-  };
+  return { path, ...filePosition(params.get("line"), params.get("col")) };
+}
+
+/**
+ * `line`/`col` kept only as positive integers, a column only with its line:
+ * `?line=` or `:0` name no position, and would print as `path:NaN`.
+ */
+function filePosition(
+  lineRaw: string | null | undefined,
+  colRaw: string | null | undefined,
+): { line?: number; col?: number } {
+  const line = positiveInt(lineRaw);
+  if (line === undefined) return {};
+  const col = positiveInt(colRaw);
+  return col === undefined ? { line } : { line, col };
+}
+
+function positiveInt(raw: string | null | undefined): number | undefined {
+  if (raw === null || raw === undefined || raw === "") return undefined;
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 /** `scheme:` prefixes that are never file paths, even without `//`. */
@@ -173,11 +187,7 @@ export function parseAgentFileHref(href: string): ParsedFileReferenceHref | null
   const position = HASH_POSITION.exec(decoded) ?? COLON_POSITION.exec(decoded);
   const path = position ? position[1] : decoded;
   if (!looksLikeFilePath(path, raw.startsWith("file://"))) return null;
-  return {
-    path,
-    ...(position?.[2] ? { line: Number(position[2]) } : {}),
-    ...(position?.[3] ? { col: Number(position[3]) } : {}),
-  };
+  return { path, ...filePosition(position?.[2], position?.[3]) };
 }
 
 /**
