@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
-import pkg from "electron-updater";
+import type { AppUpdater } from "electron-updater";
 import { z } from "zod";
 import type { ChangelogImageBytes } from "../../src/shared/changelog-image";
 import { translateUi } from "../../src/shared/ui-i18n";
@@ -11,9 +11,18 @@ import { detectLinuxInstallType, type LinuxInstallType } from "./linux-install-t
 import { devUpdateEvents, UpdateStateAuthority } from "./update-state-authority";
 import type { UpdateEvent, UpdateSnapshot } from "../../src/shared/update-state";
 
-// `electron-updater` ships as CommonJS; the `autoUpdater` named export is on
-// the default module object when imported from ESM/TS.
-const { autoUpdater } = pkg;
+/**
+ * `electron-updater` and its dependencies take ~30 ms to load, and reading
+ * `autoUpdater` builds the platform updater: both wait for the first use (the
+ * updater starts once the service is up) instead of delaying every launch.
+ */
+let autoUpdaterLoad: Promise<AppUpdater> | null = null;
+function loadAutoUpdater(): Promise<AppUpdater> {
+  // `electron-updater` ships as CommonJS; the `autoUpdater` named export is on
+  // the default module object when imported from ESM/TS.
+  autoUpdaterLoad ??= import("electron-updater").then((module) => module.default.autoUpdater);
+  return autoUpdaterLoad;
+}
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 const FIRST_CHECK_DELAY_MS = 10_000; // 10 s after ready — let the sidecar boot
@@ -23,7 +32,9 @@ const CHANGELOG_FETCH_TIMEOUT_MS = 8_000;
 
 let initialized = false;
 let registered = false;
+let firstCheckHandle: NodeJS.Timeout | null = null;
 let intervalHandle: NodeJS.Timeout | null = null;
+let shutDown = false;
 let state: UpdateStateAuthority | null = null;
 
 /** The process-wide update state; the first caller's window getter publishes it. */
@@ -75,9 +86,11 @@ export function registerAutoUpdaterIpc({ getMainWindow, prepareInstallUpdate }: 
     }
     if (unsupportedInstall()) return updates.apply(UNSUPPORTED_EVENT);
     const checking = updates.apply({ kind: "checking" });
-    void autoUpdater.checkForUpdates().catch((error: unknown) => {
-      reportUpdateFailure(updates, error);
-    });
+    void loadAutoUpdater()
+      .then((autoUpdater) => autoUpdater.checkForUpdates())
+      .catch((error: unknown) => {
+        reportUpdateFailure(updates, error);
+      });
     return checking;
   });
   ipcMain.handle(
@@ -110,6 +123,7 @@ export function registerAutoUpdaterIpc({ getMainWindow, prepareInstallUpdate }: 
       return;
     }
     try {
+      const autoUpdater = await loadAutoUpdater();
       await prepareInstallUpdate?.();
       // Keep the installer interactive so DEB/RPM builds can request elevation,
       // then relaunch Cadencr after the package has been replaced.
@@ -159,7 +173,17 @@ export function initAutoUpdater({ getMainWindow }: InitOptions): void {
     return;
   }
 
-  configurePlatformUpdateFeed();
+  void loadAutoUpdater()
+    .then((autoUpdater) => {
+      if (!shutDown) startAutoUpdater(autoUpdater, updates);
+    })
+    .catch((error: unknown) => {
+      reportUpdateFailure(updates, error);
+    });
+}
+
+function startAutoUpdater(autoUpdater: AppUpdater, updates: UpdateStateAuthority): void {
+  configurePlatformUpdateFeed(autoUpdater);
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.logger = console;
@@ -194,7 +218,8 @@ export function initAutoUpdater({ getMainWindow }: InitOptions): void {
     updates.apply({ kind: "downloaded", version: info.version });
   });
 
-  setTimeout(() => {
+  firstCheckHandle = setTimeout(() => {
+    firstCheckHandle = null;
     void autoUpdater.checkForUpdates().catch((error: unknown) => {
       reportUpdateFailure(updates, error);
     });
@@ -208,6 +233,11 @@ export function initAutoUpdater({ getMainWindow }: InitOptions): void {
 }
 
 export function shutdownAutoUpdater(): void {
+  shutDown = true;
+  if (firstCheckHandle) {
+    clearTimeout(firstCheckHandle);
+    firstCheckHandle = null;
+  }
   if (intervalHandle) {
     clearInterval(intervalHandle);
     intervalHandle = null;
@@ -234,7 +264,7 @@ function seedDevUpdateState(updates: UpdateStateAuthority): void {
  * so we explicitly reset it to `false` right after to prevent newer local/RC
  * builds or out-of-order publishes from downgrading automatically.
  */
-function configurePlatformUpdateFeed(): void {
+function configurePlatformUpdateFeed(autoUpdater: AppUpdater): void {
   if (process.platform !== "linux") return;
   autoUpdater.allowPrerelease = true;
   autoUpdater.channel = LINUX_ALPHA_CHANNEL;
