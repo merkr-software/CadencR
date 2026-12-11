@@ -59,7 +59,7 @@ The app checks for an update now; its update banner shows the download and offer
 cadencr serve
 ```
 
-It prints this machine's name and identifier (rename it under **Settings › Machines**, from a paired device too), turns remote access on, prints a pairing link for each network address, and keeps running until you press Ctrl+C. Remote access stays on afterwards, in the desktop app too; turn it off from the **Remote access** dialog. Pair more devices from another terminal:
+It prints this machine's name and identifier (rename it under **Settings › Machines**, from a paired device too), turns remote access on, prints a pairing link for each network address, and keeps running until you press Ctrl+C. Remote access stays on afterwards, in the desktop app too; turn it off under **Settings › Machines › Devices**. Pair more devices from another terminal:
 
 ```bash
 cadencr pair
@@ -73,7 +73,7 @@ cadencr pair
 
 `cadencr serve` uses the same database and settings as the desktop app on that machine, and the same local port (`5004`), so the two cannot run at once: quit the app before `cadencr serve`, and stop `cadencr serve` before opening the app. While it runs, `cadencr add <folder>` adds projects through it. Closing the terminal or SSH session stops it too; use [systemd](#keep-it-running-with-systemd) to keep it running.
 
-To pair this machine with another CadencR machine, print a one-time code and paste it on the other machine, or join a code printed elsewhere:
+To pair this machine with another CadencR machine, print a one-time code and paste it on the other machine (in the desktop app: **Settings › Machines › Add a machine › Join a machine**), or join a code printed elsewhere:
 
 ```bash
 cadencr pair --machine        # prints a code valid 10 minutes
@@ -85,7 +85,7 @@ Paired machines see each other, and a device paired with one of them can use all
 <DocCallout title="A pairing link is a credential" variant="note">
   Anyone who opens a pairing link within its two minutes pairs a device with full access to the
   workspace. Share it only with the device you are pairing, and revoke devices you no longer use
-  from a paired device's Remote access dialog.
+  under **Settings › Machines › Devices** on the machine.
 </DocCallout>
 
 ### Install the server archive

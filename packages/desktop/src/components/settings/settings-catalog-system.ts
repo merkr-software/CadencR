@@ -21,7 +21,8 @@ function machinesPage(t: SettingsTranslator): SettingsPageMeta {
     id: "machines",
     label: "Machines",
     icon: settingsIcon(Server),
-    description: "This machine as your other machines see it: its name and what it can run.",
+    description:
+      "Your machines and devices: this machine, the machines paired with it, and the phones and browsers that drive them.",
     entries: [
       {
         ...settingsLabel(t, "settings.nav.machines.entries.machine-name.label", "Machine name"),
@@ -43,6 +44,45 @@ function machinesPage(t: SettingsTranslator): SettingsPageMeta {
           t,
           "settings.nav.machines.entries.capabilities.keywords",
           "installed, signed in, connected, version, capabilities",
+        ),
+      },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.machines.entries.paired-machines.label",
+          "Paired machines",
+        ),
+        anchor: A.pairedMachines,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.paired-machines.keywords",
+          "mesh, pair, add a machine, join, unpair, sync, server, cadencr serve, headless, online",
+        ),
+      },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.machines.entries.devices.label",
+          "Devices and remote access",
+        ),
+        anchor: A.machineDevices,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.devices.keywords",
+          "phone, tablet, browser, QR code, pair, revoke, remote access, keep awake",
+        ),
+      },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.machines.entries.remote-details.label",
+          "Remote access details",
+        ),
+        anchor: A.remoteAccessDetails,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.remote-details.keywords",
+          "addresses, certificate, fingerprint, tunnel, Tailscale, activity, audit",
         ),
       },
     ],

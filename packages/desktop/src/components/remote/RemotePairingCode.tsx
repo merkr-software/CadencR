@@ -7,7 +7,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { formatElapsed } from "@/lib/format-elapsed";
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { useRemoteStore } from "@/stores/remote-store";
-import { deviceLabel } from "./remote-ui";
+import { CodeLifetimeBar, deviceLabel } from "./remote-ui";
 import { pairingCodeFailureMessage, usePairingCode, type PairingCode } from "./usePairingCode";
 
 // The QR's side, and its quiet zone in modules: phone cameras need that light
@@ -199,19 +199,11 @@ function CodeFooter({
   }, [expiresAt]);
   return (
     <div className="flex w-full flex-col gap-1.5" style={{ maxWidth: QR_SIZE }}>
-      <div
-        className="h-0.5 overflow-hidden rounded-full bg-border"
-        role="progressbar"
-        aria-label={t("remote.pairing.code.lifetime", "Code lifetime")}
-        aria-valuemin={0}
-        aria-valuemax={lifetime}
-        aria-valuenow={remaining}
-      >
-        <div
-          className="h-full origin-left bg-[var(--acc-green)] transition-transform duration-1000 ease-linear"
-          style={{ transform: `scaleX(${remaining / lifetime})` }}
-        />
-      </div>
+      <CodeLifetimeBar
+        remainingSecs={remaining}
+        lifetimeSecs={lifetime}
+        label={t("remote.pairing.code.lifetime", "Code lifetime")}
+      />
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
         <span className="tabular-nums">
           {t("remote.pairing.code.newIn", "New code in {{time}}", {

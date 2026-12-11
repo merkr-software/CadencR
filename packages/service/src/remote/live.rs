@@ -125,14 +125,9 @@ impl LiveSessions {
         }
     }
 
-    /// Number of distinct devices with at least one live session right now.
-    /// Drives the "N connected" badge in the host sidebar; a single device with
-    /// several open tabs counts once.
-    pub fn connected_device_count(&self) -> usize {
-        self.connected_device_ids().len()
-    }
-
-    /// The distinct device ids with at least one live session right now. The push
+    /// The distinct device ids with at least one live session right now: the
+    /// host's "N connected" count (a device with several open tabs counts
+    /// once) and each device's "connected" state. The push
     /// dispatcher uses this to skip devices that already hold a WebSocket — a
     /// foregrounded tab gets the live/in-app path, so pushing to it too would
     /// double-notify.
@@ -209,7 +204,7 @@ mod tests {
         let _a1 = registry.register(1);
         let _a2 = registry.register(1); // same device, second tab
         let _b = registry.register(2);
-        assert_eq!(registry.connected_device_count(), 2);
+        assert_eq!(registry.connected_device_ids().len(), 2);
     }
 
     #[test]
@@ -262,8 +257,6 @@ mod tests {
         assert!(cancel_all_result.is_ok());
         let reopen_result = std::panic::catch_unwind(|| registry.reopen());
         assert!(reopen_result.is_ok());
-        let count_result = std::panic::catch_unwind(|| registry.connected_device_count());
-        assert!(count_result.is_ok());
         let ids_result = std::panic::catch_unwind(|| registry.connected_device_ids());
         assert!(ids_result.is_ok());
     }

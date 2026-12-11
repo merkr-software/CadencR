@@ -177,6 +177,11 @@ identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
   capabilities, urls, fingerprint, online, last_seen_at, linked, last_error}`.
 - WebSocket: `subscribe.mesh_events` on the `app` domain, then
   `app/mesh_nodes_changed {reason}`: refetch the list.
+- The desktop shows them in Settings › Machines (`components/settings/machines/`):
+  paired machines, the add flow (both directions), unpairing, devices with
+  `provisioned_by` and `connected`, and reads `last_error` by its prefix
+  (`unreachable:`, `refused (<status> [<CODE>]):`, `unreadable answer:`,
+  `introduction …`), so keep those prefixes when changing `PeerError`.
 - Cross-origin: the remote listener admits, for CORS, WebSocket `Origin` and
   the SPA's CSP `connect-src`, exactly the `https://host[:port]` origins of
   paired machines' URLs.

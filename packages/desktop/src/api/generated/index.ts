@@ -6629,6 +6629,8 @@ export interface RemoteBrowserOrigins {
  * A paired (non-revoked) remote device, as shown in the host UI.
  */
 export interface RemoteDevice {
+  /** It holds a live socket to this machine right now. */
+  connected: boolean;
   created_at: string;
   id: number;
   /** @nullable */

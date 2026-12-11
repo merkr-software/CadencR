@@ -270,7 +270,7 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
     node_token_is_confined(&b, &c).await;
 
     // Revoking the phone on C (its provisioned row) revokes it on B too.
-    let row_on_c = remote_repo::list_active_devices(&c.state.read_pool)
+    let row_on_c = remote_repo::list_active_devices(&c.state.read_pool, &Default::default())
         .await
         .unwrap()
         .into_iter()
@@ -420,7 +420,7 @@ async fn a_restarted_machine_applies_revocations_before_opening_the_gate() {
 
     // B goes down; the phone is revoked on C meanwhile.
     b.state.remote.stop().await;
-    let row_on_c = remote_repo::list_active_devices(&c.state.read_pool)
+    let row_on_c = remote_repo::list_active_devices(&c.state.read_pool, &Default::default())
         .await
         .unwrap()
         .into_iter()
@@ -460,7 +460,7 @@ async fn a_restart_enforces_stored_revocations_and_an_unpairing_peer_does_not_ho
     pair(&b, &c).await;
     b.sync().await;
     let phone = b.pair_device().await;
-    let phone_uuid = remote_repo::list_active_devices(&b.state.read_pool)
+    let phone_uuid = remote_repo::list_active_devices(&b.state.read_pool, &Default::default())
         .await
         .unwrap()
         .into_iter()

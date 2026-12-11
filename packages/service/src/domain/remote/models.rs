@@ -14,6 +14,8 @@ pub struct RemoteDevice {
     /// The peer machine that provisioned this device here (it paired with
     /// that machine); `None` when it paired with this one.
     pub provisioned_by: Option<String>,
+    /// It holds a live socket to this machine right now.
+    pub connected: bool,
 }
 
 /// One audit-trail entry (`pair` / `connect` / `revoke` / `pair_rejected`).

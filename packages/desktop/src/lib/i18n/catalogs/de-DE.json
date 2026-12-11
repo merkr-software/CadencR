@@ -4742,13 +4742,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "Ein Remote-Gerät, das mit diesem Computer verbunden ist.",
-        "viewDevices": "Sichtgeräte"
+        "viewDevices": "Sichtgeräte",
+        "openError": "Die Geräte konnten nicht geöffnet werden"
       },
       "devices": {
-        "empty": "Noch keine Geräte gepaart. Verwenden Sie den obigen Code, um einen hinzuzufügen.",
         "revoke": "Zugriff widerrufen",
         "revokeNamed": "Zugriff von {{name}} widerrufen",
-        "revokeTitle": "Zugriff dieses Geräts widerrufen",
         "timestamps": "Zuletzt gesehen {{lastSeen}} · gepaart {{pairedAt}}",
         "unnamed": "Verbundenes Gerät"
       },
@@ -4757,7 +4756,6 @@
         "connected_one": "Fernzugriff ON — {{count, number}} Gerät verbunden",
         "connected_other": "Fernzugriff ON — {{count, number}} Geräte verbunden",
         "connected_zero": "Fernzugriff ON — {{count, number}} Geräte verbunden",
-        "enabled": "Der Remote-Zugriff ist auf",
         "errors": {
           "bind": "konnte den Remote Listener nicht binden (Port kann verwendet werden)",
           "malformed": "Ungültige Antwort zum Status des Fernzugriffs.",
@@ -4766,21 +4764,12 @@
           "unpacked": "Service nicht verfügbar: Fernzugriff erfordert einen verpackten Build (kein Renderer dir)",
           "poll": "Der Status des Fernzugriffs konnte nicht aktualisiert werden."
         },
-        "opening": "Fernzugriff wird eingerichtet …",
         "sections": {
           "activity": "Jüngste Tätigkeit",
-          "pairedDevices": "Gekoppelte Geräte",
           "addresses": "Adressen und Zertifikat",
           "awayFromHome": "Unterwegs nutzen"
         },
         "title": "Fernzugriff",
-        "subtitle": "Nutze diesen Arbeitsbereich von deinem Telefon oder Tablet aus.",
-        "off": {
-          "title": "Verfolge deine Agenten vom Telefon aus",
-          "body": "Schalte ihn ein, scanne einen Code mit deinem Telefon und lies, beantworte und starte Unterhaltungen von überall in deinem Netzwerk.",
-          "enable": "Fernzugriff einschalten",
-          "warning": "Ein gekoppeltes Gerät erhält vollen Zugriff auf diesen Arbeitsbereich. Schalte ihn nur in Netzwerken ein, denen du vertraust."
-        },
         "status": {
           "noDevices": "Noch kein Gerät gekoppelt",
           "devices_one": "{{count, number}} Gerät gekoppelt · {{connected, number}} verbunden",
@@ -5662,10 +5651,22 @@
             "capabilities": {
               "label": "Anbieter und Git auf diesem Rechner",
               "keywords": "installiert, angemeldet, verbunden, Version, Fähigkeiten"
+            },
+            "paired-machines": {
+              "label": "Gekoppelte Rechner",
+              "keywords": "Mesh, koppeln, Rechner hinzufügen, beitreten, entkoppeln, synchronisieren, Server, cadencr serve, ohne Oberfläche, online"
+            },
+            "devices": {
+              "label": "Geräte und Fernzugriff",
+              "keywords": "Telefon, Tablet, Browser, QR-Code, koppeln, widerrufen, Fernzugriff, wach halten"
+            },
+            "remote-details": {
+              "label": "Details zum Fernzugriff",
+              "keywords": "Adressen, Zertifikat, Fingerabdruck, Tunnel, Tailscale, Aktivität, Protokoll"
             }
           },
           "label": "Rechner",
-          "description": "Dieser Rechner, wie Ihre anderen Rechner ihn sehen: sein Name und was er ausführen kann."
+          "description": "Ihre Rechner und Geräte: dieser Rechner, die mit ihm gekoppelten Rechner und die Telefone und Browser, die sie steuern."
         }
       },
       "notifications": {
@@ -6095,11 +6096,152 @@
         },
         "loading": "Beschreibung dieses Rechners wird gelesen…",
         "loadError": "Dieser Rechner konnte nicht gelesen werden: {{error}}",
-        "remote": {
-          "title": "Telefone und Browser",
-          "label": "Fernzugriff",
-          "description": "Koppeln Sie ein Telefon oder einen Browser, um die Agenten dieses Rechners zu verfolgen und zu steuern.",
-          "open": "Fernzugriff öffnen"
+        "devices": {
+          "title": "Geräte",
+          "remoteClient": "Geräte koppeln, ansehen und widerrufen Sie in der CadencR-App auf diesem Rechner. Ein dort widerrufenes Gerät wird von allen Rechnern abgemeldet.",
+          "empty": "Noch kein Gerät gekoppelt. Scannen Sie den Code oben mit einem Telefon, um eines hinzuzufügen.",
+          "connectedPaired": "Gerade verbunden · gekoppelt {{pairedAt}}",
+          "provisionedBy": "hinzugefügt über {{machine}}",
+          "revoke": {
+            "title": "{{name}} widerrufen?",
+            "description": "Es wird von allen Ihren Rechnern abgemeldet, nicht nur von diesem, und kann sich erst nach einer erneuten Kopplung wieder verbinden.",
+            "confirm": "Überall widerrufen"
+          },
+          "description": "Telefone, Tablets und Browser, die die Agenten dieses Rechners verfolgen und steuern. Ein hier gekoppeltes Gerät erreicht auch Ihre anderen Rechner.",
+          "off": "Schalten Sie ihn ein, um ein Telefon oder einen Browser zu koppeln und Ihre anderen Rechner mit diesem verbinden zu lassen. Ein gekoppeltes Gerät erhält vollen Zugriff auf diesen Arbeitsbereich: Schalten Sie ihn nur in vertrauenswürdigen Netzwerken ein."
+        },
+        "add": {
+          "title": "Rechner hinzufügen",
+          "subtitle": "Koppeln Sie diesen Rechner mit einem anderen Computer oder einem cadencr serve-Server. Ein Code, auf einer der beiden Seiten verwendet, koppelt beide.",
+          "share": {
+            "tab": "Diesen Rechner einem anderen hinzufügen",
+            "joined": "{{name}} ist jetzt mit diesem Rechner gekoppelt.",
+            "expired": "Dieser Code ist abgelaufen, bevor er verwendet wurde.",
+            "renew": "Neuen Code erstellen",
+            "instructions": "Öffnen Sie auf dem anderen Rechner Einstellungen › Rechner › Rechner hinzufügen › Einem Rechner beitreten und fügen Sie diesen Code ein. Er funktioniert einmal.",
+            "copied": "Code kopiert",
+            "lifetime": "Verbleibende Zeit für den Code",
+            "expiresIn": "Läuft ab in {{time}}",
+            "headless": "Der andere Rechner ist ein cadencr serve-Server? Führen Sie dies dort aus:",
+            "minting": "Code wird erstellt…",
+            "make": "Code erstellen",
+            "remoteOff": {
+              "title": "Schalten Sie zuerst den Fernzugriff ein",
+              "body": "Der andere Rechner verbindet sich mit diesem, also muss dieser Verbindungen annehmen. Ein gekoppelter Rechner oder ein gekoppeltes Gerät erhält vollen Zugriff auf diesen Arbeitsbereich: Schalten Sie ihn nur in vertrauenswürdigen Netzwerken ein.",
+              "enable": "Fernzugriff einschalten und Code erstellen"
+            }
+          },
+          "join": {
+            "tab": "Einem Rechner beitreten",
+            "success": "Mit {{name}} gekoppelt",
+            "done": "Fertig",
+            "instructions": "Öffnen Sie auf dem anderen Rechner Einstellungen › Rechner › Rechner hinzufügen › Diesen Rechner einem anderen hinzufügen, kopieren Sie den Code und fügen Sie ihn hier ein.",
+            "pairing": "Wird gekoppelt…",
+            "submit": "Koppeln",
+            "progress": "Der andere Rechner wird erreicht. Das kann bis zu 20 Sekunden dauern.",
+            "headless": "Der andere Rechner ist ein cadencr serve-Server? Führen Sie dies dort aus und fügen Sie den ausgegebenen Code ein:"
+          },
+          "commandCopied": "Befehl kopiert",
+          "retry": "Erneut versuchen"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "Was er ausführen kann, ist noch nicht bekannt.",
+            "canExecute": "Führt Agenten aus",
+            "cannotExecute": "Führt keine Agenten aus",
+            "connected_one": "{{count, number}} Anbieter angemeldet",
+            "connected_other": "{{count, number}} Anbieter angemeldet",
+            "notConnected_one": "{{count, number}} abgemeldet",
+            "notConnected_other": "{{count, number}} abgemeldet",
+            "unknownSignIn_one": "{{count, number}} Anmeldung unbekannt",
+            "unknownSignIn_other": "{{count, number}} Anmeldungen unbekannt",
+            "noProvider": "Kein Anbieter installiert"
+          },
+          "headless": "Ohne Oberfläche",
+          "versionMismatch": "Dieser Rechner verwendet CadencR {{version}}. Bringen Sie beide auf dieselbe Version, damit sie sich verstehen.",
+          "addresses": "Adressen",
+          "unpairNamed": "{{name}} entkoppeln",
+          "unpair": "Entkoppeln",
+          "online": "Online",
+          "neverSeen": "Offline, nie erreicht",
+          "offlineSeen": "Offline, zuletzt gesehen {{age}}",
+          "noAddresses": "Keine Adresse: Sein Fernzugriff ist aus. Er erreicht diesen Rechner trotzdem von sich aus.",
+          "addressCopied": "Adresse kopiert",
+          "loading": "Gekoppelte Rechner werden gelesen…",
+          "loadError": "Gekoppelte Rechner konnten nicht gelesen werden: {{error}}",
+          "title": "Gekoppelte Rechner",
+          "description": "Computer und cadencr serve-Server, die mit diesem gekoppelt sind. Ihre Geräte erreichen jeden davon direkt.",
+          "remoteDescription": "Rechner koppeln und entkoppeln Sie in der CadencR-App auf diesem Rechner: Ein Telefon oder Browser kann diese Liste nur lesen.",
+          "syncError": "Die Rechner konnten nicht synchronisiert werden",
+          "sync": "Jetzt synchronisieren",
+          "add": "Rechner hinzufügen",
+          "empty": {
+            "title": "Noch kein anderer Rechner",
+            "body": "Koppeln Sie einen anderen Computer oder einen cadencr serve-Server, um auch dort Agenten auszuführen. Jeder gekoppelte Rechner kennt die anderen, und ein mit einem von ihnen gekoppeltes Telefon erreicht sie alle."
+          },
+          "lastError": {
+            "unreachable": "Nicht erreichbar. Prüfen Sie, ob er eingeschaltet ist, ob sein Fernzugriff an ist und ob beide Rechner ein Netzwerk oder einen Tunnel teilen.",
+            "forgotten": "Er erkennt diesen Rechner nicht mehr. Koppeln Sie beide erneut.",
+            "unpaired": "Er hat diesen Rechner entkoppelt. Koppeln Sie beide erneut, um sie wieder zu verbinden.",
+            "starting": "Er startet gerade. Er antwortet gleich.",
+            "unreadable": "Seine Antwort war nicht lesbar. Bringen Sie CadencR auf beiden Rechnern auf dieselbe Version.",
+            "introduction": "Er konnte diesen Rechner keinem anderen vorstellen. CadencR versucht es bei der nächsten Synchronisierung erneut.",
+            "other": "Die letzte Synchronisierung mit ihm ist fehlgeschlagen. CadencR versucht es von selbst erneut."
+          }
+        },
+        "remoteDetails": {
+          "title": "Details zum Fernzugriff"
+        },
+        "unpair": {
+          "title": "{{name}} entkoppeln?",
+          "description": "Alle Ihre Rechner vergessen ihn, nicht nur dieser: Sie synchronisieren sich nicht mehr mit ihm, und die Telefone und Browser, die er hinzugefügt hat, werden von allen abgemeldet. Um ihn wieder zu verwenden, koppeln Sie ihn mit einem neuen Code.",
+          "confirm": "Überall entkoppeln",
+          "error": "Entkoppeln fehlgeschlagen: {{error}}"
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "Das ist kein Rechner-Code",
+            "action": "Kopieren Sie den ganzen Code erneut: Er beginnt mit cadencr-machine:. Ein Kopplungslink für Telefone funktioniert hier nicht."
+          },
+          "version": {
+            "title": "Der Code stammt von einer anderen CadencR-Version",
+            "action": "Bringen Sie CadencR auf beiden Rechnern auf dieselbe Version und erstellen Sie dann einen neuen Code."
+          },
+          "invalid": {
+            "title": "Der Code wurde schon verwendet oder ist abgelaufen",
+            "action": "Ein Code funktioniert einmal, 10 Minuten lang. Erstellen Sie auf dem anderen Rechner einen neuen und fügen Sie ihn hier ein."
+          },
+          "self": {
+            "title": "Dieser Code gehört zu diesem Rechner",
+            "action": "Erstellen Sie den Code auf dem anderen Rechner und fügen Sie ihn dann hier ein."
+          },
+          "invalidMachine": {
+            "title": "Der Code ist beschädigt",
+            "action": "Er nennt einen Rechner, den CadencR nicht verwenden kann. Erstellen Sie auf dem anderen Rechner einen neuen Code."
+          },
+          "unreachable": {
+            "title": "Der andere Rechner ist nicht erreichbar",
+            "action": "Prüfen Sie, ob sein Fernzugriff an ist und ob beide Rechner ein Netzwerk oder einen Tunnel teilen, und versuchen Sie es erneut."
+          },
+          "identity": {
+            "title": "Unter dieser Adresse hat ein anderer Rechner geantwortet",
+            "action": "Sein Zertifikat oder seine Kennung passt nicht zum Code. Erstellen Sie auf dem gewünschten Rechner selbst einen neuen Code."
+          },
+          "failed": {
+            "title": "Der andere Rechner hat abgelehnt",
+            "action": "Erstellen Sie auf dem anderen Rechner einen neuen Code und versuchen Sie es erneut. Lehnt er wieder ab, aktualisieren Sie CadencR auf beiden Rechnern."
+          },
+          "remoteOff": {
+            "title": "Der Fernzugriff ist aus",
+            "action": "Schalten Sie den Fernzugriff ein, damit der andere Rechner diesen erreichen kann."
+          },
+          "starting": {
+            "title": "Dieser Rechner startet gerade",
+            "action": "Er gleicht sich mit seinen Rechnern ab. Versuchen Sie es gleich noch einmal."
+          },
+          "unknown": {
+            "title": "Kopplung fehlgeschlagen"
+          }
         }
       }
     },

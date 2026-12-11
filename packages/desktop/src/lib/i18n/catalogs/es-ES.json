@@ -4831,13 +4831,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "Un dispositivo remoto conectado a esta ordenador.",
-        "viewDevices": "Ver dispositivos"
+        "viewDevices": "Ver dispositivos",
+        "openError": "No se pudieron abrir los dispositivos"
       },
       "devices": {
-        "empty": "No hay dispositivos emparejados todavía. Usa el código anterior para añadir uno.",
         "revoke": "Revocar acceso",
         "revokeNamed": "Revocar el acceso de {{name}}",
-        "revokeTitle": "Revocar el acceso de este dispositivo",
         "timestamps": "visto por última vez {{lastSeen}} · emparejado {{pairedAt}}",
         "unnamed": "Dispositivo remoto"
       },
@@ -4847,7 +4846,6 @@
         "connected_one": "Acceso remoto activado · {{count, number}} dispositivo conectado",
         "connected_other": "Acceso remoto activado · {{count, number}} dispositivos conectados",
         "connected_zero": "Acceso remoto activado · {{count, number}} dispositivos conectados",
-        "enabled": "Acceso remoto activado",
         "errors": {
           "bind": "no se ha podido abrir el puerto de acceso remoto (puede que ya esté en uso)",
           "malformed": "La respuesta sobre el estado del acceso remoto no es válida.",
@@ -4856,21 +4854,12 @@
           "unpacked": "Servicio no disponible: el acceso remoto requiere una versión empaquetada (falta la carpeta de la interfaz)",
           "poll": "No se ha podido actualizar el estado del acceso remoto."
         },
-        "opening": "Activando el acceso remoto…",
         "sections": {
           "activity": "Actividad reciente",
-          "pairedDevices": "Dispositivos emparejados",
           "addresses": "Direcciones y certificado",
           "awayFromHome": "Úsalo fuera de casa"
         },
         "title": "Acceso remoto",
-        "subtitle": "Usa este espacio de trabajo desde tu teléfono o tableta.",
-        "off": {
-          "title": "Sigue a tus agentes desde el teléfono",
-          "body": "Actívalo, escanea un código con el teléfono y lee, responde e inicia conversaciones desde cualquier lugar de tu red.",
-          "enable": "Activar el acceso remoto",
-          "warning": "Un dispositivo emparejado tiene acceso completo a este espacio de trabajo. Actívalo solo en redes de confianza."
-        },
         "status": {
           "noDevices": "Todavía no hay ningún dispositivo emparejado",
           "devices_many": "{{count, number}} dispositivos emparejados · conectados: {{connected, number}}",
@@ -5768,10 +5757,22 @@
             "capabilities": {
               "label": "Proveedores y Git en esta máquina",
               "keywords": "instalado, sesión iniciada, conectado, versión, capacidades"
+            },
+            "paired-machines": {
+              "label": "Máquinas emparejadas",
+              "keywords": "malla, emparejar, añadir una máquina, unirse, desemparejar, sincronizar, servidor, cadencr serve, sin interfaz, en línea"
+            },
+            "devices": {
+              "label": "Dispositivos y acceso remoto",
+              "keywords": "teléfono, tableta, navegador, código QR, emparejar, revocar, acceso remoto, mantener activo"
+            },
+            "remote-details": {
+              "label": "Detalles del acceso remoto",
+              "keywords": "direcciones, certificado, huella, túnel, Tailscale, actividad, registro"
             }
           },
           "label": "Máquinas",
-          "description": "Esta máquina tal como la ven tus otras máquinas: su nombre y lo que puede ejecutar."
+          "description": "Tus máquinas y dispositivos: esta máquina, las máquinas emparejadas con ella y los teléfonos y navegadores que las controlan."
         }
       },
       "notifications": {
@@ -6204,11 +6205,155 @@
         },
         "loading": "Leyendo la descripción de esta máquina…",
         "loadError": "No se pudo leer esta máquina: {{error}}",
-        "remote": {
-          "title": "Teléfonos y navegadores",
-          "label": "Acceso remoto",
-          "description": "Vincula un teléfono o un navegador para seguir y dirigir los agentes de esta máquina.",
-          "open": "Abrir acceso remoto"
+        "devices": {
+          "title": "Dispositivos",
+          "remoteClient": "Empareja, consulta y revoca dispositivos desde la aplicación CadencR de esta máquina. Un dispositivo revocado allí se desconecta de todas las máquinas.",
+          "empty": "Todavía no hay ningún dispositivo emparejado. Escanea el código de arriba con un teléfono para añadir uno.",
+          "connectedPaired": "Conectado ahora · emparejado {{pairedAt}}",
+          "provisionedBy": "añadido a través de {{machine}}",
+          "revoke": {
+            "title": "¿Revocar {{name}}?",
+            "description": "Se desconecta de todas tus máquinas, no solo de esta, y no puede volver a conectarse hasta que se empareje de nuevo.",
+            "confirm": "Revocar en todas partes"
+          },
+          "description": "Teléfonos, tabletas y navegadores que siguen y controlan los agentes de esta máquina. Un dispositivo emparejado aquí también llega a tus otras máquinas.",
+          "off": "Actívalo para emparejar un teléfono o un navegador, y para que tus otras máquinas puedan conectarse a esta. Un dispositivo emparejado obtiene acceso completo a este espacio de trabajo: actívalo solo en redes de confianza."
+        },
+        "add": {
+          "title": "Añadir una máquina",
+          "subtitle": "Empareja esta máquina con otro ordenador o un servidor cadencr serve. Un solo código, usado en cualquiera de los dos lados, empareja ambos.",
+          "share": {
+            "tab": "Añadir esta máquina a otra",
+            "joined": "{{name}} ya está emparejada con esta máquina.",
+            "expired": "Este código caducó antes de usarse.",
+            "renew": "Crear un código nuevo",
+            "instructions": "En la otra máquina, abre Ajustes › Máquinas › Añadir una máquina › Unirse a una máquina y pega este código. Solo sirve una vez.",
+            "copied": "Código copiado",
+            "lifetime": "Tiempo restante para usar el código",
+            "expiresIn": "Caduca en {{time}}",
+            "headless": "¿La otra máquina es un servidor cadencr serve? Ejecuta esto en ella:",
+            "minting": "Creando un código…",
+            "make": "Crear un código",
+            "remoteOff": {
+              "title": "Activa primero el acceso remoto",
+              "body": "La otra máquina se conecta a esta, así que esta debe aceptar conexiones. Una máquina o un dispositivo emparejado obtiene acceso completo a este espacio de trabajo: actívalo solo en redes de confianza.",
+              "enable": "Activar el acceso remoto y crear un código"
+            }
+          },
+          "join": {
+            "tab": "Unirse a una máquina",
+            "success": "Emparejada con {{name}}",
+            "done": "Listo",
+            "instructions": "En la otra máquina, abre Ajustes › Máquinas › Añadir una máquina › Añadir esta máquina a otra, copia su código y pégalo aquí.",
+            "pairing": "Emparejando…",
+            "submit": "Emparejar",
+            "progress": "Conectando con la otra máquina. Puede tardar hasta 20 segundos.",
+            "headless": "¿La otra máquina es un servidor cadencr serve? Ejecuta esto en ella y pega el código que muestre:"
+          },
+          "commandCopied": "Comando copiado",
+          "retry": "Reintentar"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "Todavía no se sabe qué puede ejecutar.",
+            "canExecute": "Ejecuta agentes",
+            "cannotExecute": "No ejecuta agentes",
+            "connected_one": "{{count, number}} proveedor con sesión iniciada",
+            "connected_many": "{{count, number}} proveedores con sesión iniciada",
+            "connected_other": "{{count, number}} proveedores con sesión iniciada",
+            "notConnected_one": "{{count, number}} sin sesión",
+            "notConnected_many": "{{count, number}} sin sesión",
+            "notConnected_other": "{{count, number}} sin sesión",
+            "unknownSignIn_one": "{{count, number}} sesión desconocida",
+            "unknownSignIn_many": "{{count, number}} sesiones desconocidas",
+            "unknownSignIn_other": "{{count, number}} sesiones desconocidas",
+            "noProvider": "Ningún proveedor instalado"
+          },
+          "headless": "Sin interfaz",
+          "versionMismatch": "Esta máquina usa CadencR {{version}}. Pon ambas en la misma versión para que se entiendan.",
+          "addresses": "Direcciones",
+          "unpairNamed": "Desemparejar {{name}}",
+          "unpair": "Desemparejar",
+          "online": "En línea",
+          "neverSeen": "Sin conexión, nunca alcanzada",
+          "offlineSeen": "Sin conexión, vista {{age}}",
+          "noAddresses": "Sin dirección: su acceso remoto está desactivado. Aun así, ella llega a esta máquina por su cuenta.",
+          "addressCopied": "Dirección copiada",
+          "loading": "Leyendo las máquinas emparejadas…",
+          "loadError": "No se pudieron leer las máquinas emparejadas: {{error}}",
+          "title": "Máquinas emparejadas",
+          "description": "Ordenadores y servidores cadencr serve emparejados con esta. Tus dispositivos llegan directamente a cada uno de ellos.",
+          "remoteDescription": "Empareja y desempareja máquinas desde la aplicación CadencR de esta máquina: un teléfono o un navegador solo puede leer esta lista.",
+          "syncError": "No se pudieron sincronizar las máquinas",
+          "sync": "Sincronizar ahora",
+          "add": "Añadir una máquina",
+          "empty": {
+            "title": "Todavía no hay otra máquina",
+            "body": "Empareja otro ordenador o un servidor cadencr serve para ejecutar agentes también allí. Cada máquina emparejada conoce a las demás, y un teléfono emparejado con una de ellas llega a todas."
+          },
+          "lastError": {
+            "unreachable": "No se puede alcanzar. Comprueba que esté encendida, que su acceso remoto esté activado y que ambas máquinas compartan una red o un túnel.",
+            "forgotten": "Ya no reconoce esta máquina. Vuelve a emparejarlas.",
+            "unpaired": "Desemparejó esta máquina. Vuelve a emparejarlas para reconectarlas.",
+            "starting": "Se está iniciando. Responderá en un momento.",
+            "unreadable": "No se pudo leer su respuesta. Pon CadencR en la misma versión en las dos máquinas.",
+            "introduction": "No pudo presentar esta máquina a otra. CadencR lo reintenta en la próxima sincronización.",
+            "other": "La última sincronización con ella falló. CadencR lo reintenta por su cuenta."
+          }
+        },
+        "remoteDetails": {
+          "title": "Detalles del acceso remoto"
+        },
+        "unpair": {
+          "title": "¿Desemparejar {{name}}?",
+          "description": "Todas tus máquinas la olvidan, no solo esta: dejan de sincronizarse con ella, y los teléfonos y navegadores que añadió se desconectan de todas. Para volver a usarla, emparéjala con un código nuevo.",
+          "confirm": "Desemparejar en todas partes",
+          "error": "No se pudo desemparejar: {{error}}"
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "Esto no es un código de máquina",
+            "action": "Vuelve a copiar el código completo: empieza por cadencr-machine:. Un enlace de emparejamiento de teléfono no sirve aquí."
+          },
+          "version": {
+            "title": "El código viene de otra versión de CadencR",
+            "action": "Pon CadencR en la misma versión en las dos máquinas y luego crea un código nuevo."
+          },
+          "invalid": {
+            "title": "El código ya se usó o caducó",
+            "action": "Un código sirve una sola vez, durante 10 minutos. Crea uno nuevo en la otra máquina y pégalo aquí."
+          },
+          "self": {
+            "title": "Este código es de esta misma máquina",
+            "action": "Crea el código en la otra máquina y luego pégalo aquí."
+          },
+          "invalidMachine": {
+            "title": "El código está dañado",
+            "action": "Indica una máquina que CadencR no puede usar. Crea un código nuevo en la otra máquina."
+          },
+          "unreachable": {
+            "title": "No se puede alcanzar la otra máquina",
+            "action": "Comprueba que su acceso remoto esté activado y que ambas máquinas compartan una red o un túnel, y vuelve a intentarlo."
+          },
+          "identity": {
+            "title": "Respondió otra máquina en esa dirección",
+            "action": "Su certificado o su identificador no coinciden con el código. Crea un código nuevo en la máquina que quieres, desde esa misma máquina."
+          },
+          "failed": {
+            "title": "La otra máquina lo rechazó",
+            "action": "Crea un código nuevo en la otra máquina y vuelve a intentarlo. Si lo rechaza otra vez, actualiza CadencR en las dos máquinas."
+          },
+          "remoteOff": {
+            "title": "El acceso remoto está desactivado",
+            "action": "Activa el acceso remoto para que la otra máquina pueda llegar a esta."
+          },
+          "starting": {
+            "title": "Esta máquina se está iniciando",
+            "action": "Se está poniendo al día con sus máquinas. Vuelve a intentarlo en un momento."
+          },
+          "unknown": {
+            "title": "No se pudo emparejar"
+          }
         }
       }
     },

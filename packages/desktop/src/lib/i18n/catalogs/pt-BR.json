@@ -4831,13 +4831,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "Um dispositivo remoto se conectou a este computador.",
-        "viewDevices": "Ver dispositivos"
+        "viewDevices": "Ver dispositivos",
+        "openError": "Não foi possível abrir os dispositivos"
       },
       "devices": {
-        "empty": "Nenhum dispositivo pareado. Use o código acima para adicionar um.",
         "revoke": "Revogar",
         "revokeNamed": "Revogar {{name}}",
-        "revokeTitle": "Revogar o acesso deste dispositivo",
         "timestamps": "Visto pela última vez {{lastSeen}} · pareado {{pairedAt}}",
         "unnamed": "Dispositivo remoto"
       },
@@ -4847,7 +4846,6 @@
         "connected_one": "Acesso remoto ativado — {{count, number}} dispositivo conectado",
         "connected_other": "Acesso remoto ativado — {{count, number}} dispositivos conectados",
         "connected_zero": "Acesso remoto ativado — {{count, number}} dispositivos conectados",
-        "enabled": "Acesso remoto ativado",
         "errors": {
           "bind": "não foi possível abrir a porta de acesso remoto (talvez já esteja em uso)",
           "malformed": "Resposta inválida ao consultar o estado do acesso remoto.",
@@ -4856,21 +4854,12 @@
           "unpacked": "Serviço indisponível: o acesso remoto exige uma versão empacotada (diretório da interface ausente)",
           "poll": "Não foi possível atualizar o estado do acesso remoto."
         },
-        "opening": "Ativando o acesso remoto…",
         "sections": {
           "activity": "Atividade recente",
-          "pairedDevices": "Dispositivos pareados",
           "addresses": "Endereços e certificado",
           "awayFromHome": "Usar fora de casa"
         },
         "title": "Acesso remoto",
-        "subtitle": "Use este espaço de trabalho no celular ou tablet.",
-        "off": {
-          "title": "Acompanhe seus agentes pelo celular",
-          "body": "Ative o acesso, escaneie um código com o celular e leia, responda e inicie conversas de qualquer lugar da sua rede.",
-          "enable": "Ativar acesso remoto",
-          "warning": "Um dispositivo pareado tem acesso total a este espaço de trabalho. Ative o acesso apenas em redes confiáveis."
-        },
         "status": {
           "noDevices": "Nenhum dispositivo pareado ainda",
           "devices_many": "{{count, number}} dispositivos pareados · {{connected, number}} on-line",
@@ -5768,10 +5757,22 @@
             "capabilities": {
               "label": "Provedores e Git nesta máquina",
               "keywords": "instalado, conectado, versão, capacidades"
+            },
+            "paired-machines": {
+              "label": "Máquinas pareadas",
+              "keywords": "malha, parear, adicionar uma máquina, entrar, desparear, sincronizar, servidor, cadencr serve, sem interface, on-line"
+            },
+            "devices": {
+              "label": "Dispositivos e acesso remoto",
+              "keywords": "celular, tablet, navegador, QR code, parear, revogar, acesso remoto, manter ativo"
+            },
+            "remote-details": {
+              "label": "Detalhes do acesso remoto",
+              "keywords": "endereços, certificado, impressão digital, túnel, Tailscale, atividade, registro"
             }
           },
           "label": "Máquinas",
-          "description": "Esta máquina como suas outras máquinas a veem: seu nome e o que ela pode executar."
+          "description": "Suas máquinas e dispositivos: esta máquina, as máquinas pareadas com ela e os celulares e navegadores que as controlam."
         }
       },
       "notifications": {
@@ -6204,11 +6205,155 @@
         },
         "loading": "Lendo a descrição desta máquina…",
         "loadError": "Não foi possível ler esta máquina: {{error}}",
-        "remote": {
-          "title": "Celulares e navegadores",
-          "label": "Acesso remoto",
-          "description": "Pareie um celular ou navegador para acompanhar e conduzir os agentes desta máquina.",
-          "open": "Abrir acesso remoto"
+        "devices": {
+          "title": "Dispositivos",
+          "remoteClient": "Pareie, consulte e revogue dispositivos no aplicativo CadencR desta máquina. Um dispositivo revogado lá é desconectado de todas as máquinas.",
+          "empty": "Nenhum dispositivo pareado ainda. Escaneie o código acima com um celular para adicionar um.",
+          "connectedPaired": "Conectado agora · pareado {{pairedAt}}",
+          "provisionedBy": "adicionado por meio de {{machine}}",
+          "revoke": {
+            "title": "Revogar {{name}}?",
+            "description": "Ele é desconectado de todas as suas máquinas, não só desta, e não pode se reconectar até ser pareado de novo.",
+            "confirm": "Revogar em todas"
+          },
+          "description": "Celulares, tablets e navegadores que acompanham e controlam os agentes desta máquina. Um dispositivo pareado aqui também alcança suas outras máquinas.",
+          "off": "Ative para parear um celular ou um navegador e para que suas outras máquinas possam se conectar a esta. Um dispositivo pareado ganha acesso total a este espaço de trabalho: ative apenas em redes confiáveis."
+        },
+        "add": {
+          "title": "Adicionar uma máquina",
+          "subtitle": "Pareie esta máquina com outro computador ou um servidor cadencr serve. Um único código, usado em qualquer um dos lados, pareia os dois.",
+          "share": {
+            "tab": "Adicionar esta máquina a outra",
+            "joined": "{{name}} agora está pareada com esta máquina.",
+            "expired": "Este código expirou antes de ser usado.",
+            "renew": "Criar um novo código",
+            "instructions": "Na outra máquina, abra Configurações › Máquinas › Adicionar uma máquina › Entrar em uma máquina e cole este código. Ele funciona uma vez.",
+            "copied": "Código copiado",
+            "lifetime": "Tempo restante para usar o código",
+            "expiresIn": "Expira em {{time}}",
+            "headless": "A outra máquina é um servidor cadencr serve? Execute isto nela:",
+            "minting": "Criando um código…",
+            "make": "Criar um código",
+            "remoteOff": {
+              "title": "Ative primeiro o acesso remoto",
+              "body": "A outra máquina se conecta a esta, então esta precisa aceitar conexões. Uma máquina ou um dispositivo pareado ganha acesso total a este espaço de trabalho: ative apenas em redes confiáveis.",
+              "enable": "Ativar o acesso remoto e criar um código"
+            }
+          },
+          "join": {
+            "tab": "Entrar em uma máquina",
+            "success": "Pareada com {{name}}",
+            "done": "Concluído",
+            "instructions": "Na outra máquina, abra Configurações › Máquinas › Adicionar uma máquina › Adicionar esta máquina a outra, copie o código e cole aqui.",
+            "pairing": "Pareando…",
+            "submit": "Parear",
+            "progress": "Conectando à outra máquina. Pode levar até 20 segundos.",
+            "headless": "A outra máquina é um servidor cadencr serve? Execute isto nela e cole o código exibido:"
+          },
+          "commandCopied": "Comando copiado",
+          "retry": "Tentar de novo"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "Ainda não se sabe o que ela pode executar.",
+            "canExecute": "Executa agentes",
+            "cannotExecute": "Não executa agentes",
+            "connected_one": "{{count, number}} provedor conectado",
+            "connected_many": "{{count, number}} provedores conectados",
+            "connected_other": "{{count, number}} provedores conectados",
+            "notConnected_one": "{{count, number}} desconectado",
+            "notConnected_many": "{{count, number}} desconectados",
+            "notConnected_other": "{{count, number}} desconectados",
+            "unknownSignIn_one": "{{count, number}} login desconhecido",
+            "unknownSignIn_many": "{{count, number}} logins desconhecidos",
+            "unknownSignIn_other": "{{count, number}} logins desconhecidos",
+            "noProvider": "Nenhum provedor instalado"
+          },
+          "headless": "Sem interface",
+          "versionMismatch": "Esta máquina usa o CadencR {{version}}. Coloque as duas na mesma versão para que se entendam.",
+          "addresses": "Endereços",
+          "unpairNamed": "Desparear {{name}}",
+          "unpair": "Desparear",
+          "online": "On-line",
+          "neverSeen": "Off-line, nunca alcançada",
+          "offlineSeen": "Off-line, vista {{age}}",
+          "noAddresses": "Sem endereço: o acesso remoto dela está desativado. Ainda assim ela alcança esta máquina por conta própria.",
+          "addressCopied": "Endereço copiado",
+          "loading": "Lendo as máquinas pareadas…",
+          "loadError": "Não foi possível ler as máquinas pareadas: {{error}}",
+          "title": "Máquinas pareadas",
+          "description": "Computadores e servidores cadencr serve pareados com esta. Seus dispositivos alcançam cada um deles diretamente.",
+          "remoteDescription": "Pareie e despareie máquinas no aplicativo CadencR desta máquina: um celular ou um navegador só pode ler esta lista.",
+          "syncError": "Não foi possível sincronizar as máquinas",
+          "sync": "Sincronizar agora",
+          "add": "Adicionar uma máquina",
+          "empty": {
+            "title": "Nenhuma outra máquina ainda",
+            "body": "Pareie outro computador ou um servidor cadencr serve para executar agentes lá também. Cada máquina pareada conhece as outras, e um celular pareado com uma delas alcança todas."
+          },
+          "lastError": {
+            "unreachable": "Inacessível. Verifique se ela está ligada, se o acesso remoto dela está ativado e se as duas máquinas compartilham uma rede ou um túnel.",
+            "forgotten": "Ela não reconhece mais esta máquina. Pareie as duas de novo.",
+            "unpaired": "Ela despareou esta máquina. Pareie as duas de novo para reconectar.",
+            "starting": "Ela está iniciando. Vai responder em instantes.",
+            "unreadable": "Não foi possível ler a resposta dela. Coloque o CadencR na mesma versão nas duas máquinas.",
+            "introduction": "Ela não conseguiu apresentar esta máquina a outra. O CadencR tenta de novo na próxima sincronização.",
+            "other": "A última sincronização com ela falhou. O CadencR tenta de novo por conta própria."
+          }
+        },
+        "remoteDetails": {
+          "title": "Detalhes do acesso remoto"
+        },
+        "unpair": {
+          "title": "Desparear {{name}}?",
+          "description": "Todas as suas máquinas a esquecem, não só esta: elas param de sincronizar com ela, e os celulares e navegadores que ela adicionou são desconectados de todas. Para usá-la de novo, pareie com um novo código.",
+          "confirm": "Desparear em todas",
+          "error": "Não foi possível desparear: {{error}}"
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "Isto não é um código de máquina",
+            "action": "Copie o código inteiro de novo: ele começa com cadencr-machine:. Um link de pareamento de celular não funciona aqui."
+          },
+          "version": {
+            "title": "O código vem de outra versão do CadencR",
+            "action": "Coloque o CadencR na mesma versão nas duas máquinas e depois crie um novo código."
+          },
+          "invalid": {
+            "title": "O código já foi usado ou expirou",
+            "action": "Um código funciona uma vez, por 10 minutos. Crie um novo na outra máquina e cole aqui."
+          },
+          "self": {
+            "title": "Este código é desta própria máquina",
+            "action": "Crie o código na outra máquina e depois cole aqui."
+          },
+          "invalidMachine": {
+            "title": "O código está danificado",
+            "action": "Ele indica uma máquina que o CadencR não pode usar. Crie um novo código na outra máquina."
+          },
+          "unreachable": {
+            "title": "A outra máquina está inacessível",
+            "action": "Verifique se o acesso remoto dela está ativado e se as duas máquinas compartilham uma rede ou um túnel, e tente de novo."
+          },
+          "identity": {
+            "title": "Outra máquina respondeu nesse endereço",
+            "action": "O certificado ou o identificador dela não corresponde ao código. Crie um novo código na máquina desejada, a partir dela mesma."
+          },
+          "failed": {
+            "title": "A outra máquina recusou",
+            "action": "Crie um novo código na outra máquina e tente de novo. Se ela recusar novamente, atualize o CadencR nas duas máquinas."
+          },
+          "remoteOff": {
+            "title": "O acesso remoto está desativado",
+            "action": "Ative o acesso remoto para que a outra máquina possa alcançar esta."
+          },
+          "starting": {
+            "title": "Esta máquina está iniciando",
+            "action": "Ela está se atualizando com suas máquinas. Tente de novo em instantes."
+          },
+          "unknown": {
+            "title": "Falha no pareamento"
+          }
         }
       }
     },

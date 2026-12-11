@@ -16,7 +16,7 @@ import {
   settingsPageMeta,
   settingsNavGroups,
 } from "@/components/settings/settings-catalog";
-import { showSettingsTarget } from "@/components/settings/reveal-settings-anchor";
+import { showSettingsTarget, stopSettling } from "@/components/settings/reveal-settings-anchor";
 import { useSettingsBack } from "@/components/settings/useSettingsBack";
 import {
   availableSettingsGroups,
@@ -82,7 +82,8 @@ function SettingsPage() {
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
-    if (main) showSettingsTarget(main, anchor);
+    showSettingsTarget(main, anchor);
+    return () => stopSettling(main);
   }, [pageId, anchor]);
 
   const openSection = useCallback(

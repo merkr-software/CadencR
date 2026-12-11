@@ -25,16 +25,21 @@ export function CapabilityState({
         (tone === "unknown" || tone === "off") && "text-muted-foreground",
       )}
     >
-      {tone === "ready" ? (
-        <span
-          aria-hidden
-          className="size-2 rounded-full bg-[var(--acc-green)] shadow-[0_0_0_2px_color-mix(in_oklab,var(--acc-green)_25%,transparent)]"
-        />
-      ) : null}
+      {tone === "ready" ? <ReadyDot /> : null}
       {tone === "action" ? <CircleAlert className="size-3.5" aria-hidden /> : null}
       {tone === "unknown" ? <CircleHelp className="size-3.5" aria-hidden /> : null}
       {tone === "off" ? <CircleMinus className="size-3.5" aria-hidden /> : null}
       {label}
     </span>
+  );
+}
+
+/** The green ready dot (`--acc-green`): something answers, runs or is connected now. */
+export function ReadyDot(): React.JSX.Element {
+  return (
+    <span
+      aria-hidden
+      className="size-2 shrink-0 rounded-full bg-[var(--acc-green)] shadow-[0_0_0_2px_color-mix(in_oklab,var(--acc-green)_25%,transparent)]"
+    />
   );
 }

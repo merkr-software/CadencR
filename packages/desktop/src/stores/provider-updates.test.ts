@@ -15,7 +15,13 @@ vi.mock("@/api/generated", async (importOriginal) => {
 });
 
 const navigate = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock("@/router", () => ({ router: { navigate } }));
+// Settings already shows the providers: navigating there changes nothing.
+vi.mock("@/router", () => ({
+  router: {
+    navigate,
+    state: { location: { pathname: "/settings", search: { section: "providers" } } },
+  },
+}));
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), {

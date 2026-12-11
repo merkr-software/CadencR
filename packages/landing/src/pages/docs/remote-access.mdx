@@ -6,19 +6,7 @@ lastReviewed: "2026-10-13"
 version: "0.13.0"
 ---
 
-import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/remote-access.png";
-
-Remote access lets a browser on another device control the workspace running on your host. Open **Remote access** from the sidebar to enable access and manage pairing.
-
-<DocScreenshot
-  src={pageImage}
-  alt="The current Remote access dialog. Pairing links and device secrets are not included in this capture."
-  caption="The current Remote access dialog. Pairing links and device secrets are not included in this capture."
-  bordered={false}
-  rounded
-  elevated
-/>
+Remote access lets a browser on another device control the workspace running on your host. It lives in **Settings › Machines**, under **Devices**; the remote access button in the sidebar opens it there.
 
 ## Pair a device
 
@@ -30,7 +18,11 @@ Remote access lets a browser on another device control the workspace running on 
 
 The service uses a separate HTTPS listener for remote clients. A reachable LAN or configured Tailscale connection can provide the network path. Remote access is opt-in; a pairing link is access information, so share it only with the device you intend to pair.
 
-Use the dialog's device controls to inspect activity and revoke a device you no longer use. Remote-browser notifications are configured on that device.
+The **Devices** list shows each device, whether it is connected now, and the machine it was added through. Revoking a device signs it out of every machine you paired, not only this one. Addresses, the certificate, a tunnel for use away from home and the recent activity are under **Remote access details**. Remote-browser notifications are configured on that device.
+
+## Pair another machine
+
+**Settings › Machines › Paired machines › Add a machine** pairs this machine with another computer or a `cadencr serve` server, in either direction: make a code here and paste it on the other machine, or paste the other machine's code here. The machine that makes the code needs remote access on. A device paired with one machine then reaches every paired machine. Pairing and unpairing are done on the machine itself, not from a paired device.
 
 ## Without the desktop app
 

@@ -1,21 +1,24 @@
 import { useGetSelfNode } from "@/api/generated";
-import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { isBrowserRemote } from "@/lib/remote/device-token";
-import { useRemoteDialogStore } from "@/stores/remote-dialog-store";
+import { DevicesGroup } from "./machines/DevicesGroup";
 import { MachineCapabilitiesGroup } from "./machines/MachineCapabilitiesGroup";
+import { PairedMachinesGroup } from "./machines/PairedMachinesGroup";
+import { RemoteAccessDetailsGroup } from "./machines/RemoteAccessDetailsGroup";
 import { SETTINGS_ANCHORS } from "./settings-anchor-ids";
 import { ThisMachineGroup } from "./machines/ThisMachineGroup";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsPageSection } from "./SettingsPageSection";
-import { SettingsRow } from "./SettingsRow";
 import { ErrorRow, LoadingRow } from "./SettingsStateRows";
 
 /**
- * Settings › Machines: this CadencR machine as its other machines and paired
- * devices see it, its name and what it can run. Peers join this page once
- * machines pair; remote access (pairing phones and browsers) opens from here.
+ * Settings › Machines: every machine and device in one place. This machine
+ * (its name and what it can run), the machines paired with it, the devices
+ * paired with it (remote access and the phone QR), then remote access details
+ * folded away. Pairing and remote access are loopback-only: a paired phone or
+ * browser reads this machine and its peers, and is told where to manage the
+ * rest.
  */
 export function MachinesPage(): React.JSX.Element {
   const query = useGetSelfNode();
@@ -29,7 +32,15 @@ export function MachinesPage(): React.JSX.Element {
       ) : (
         <PendingMachineGroups error={query.isError ? query.error : null} />
       )}
-      {isBrowserRemote() ? null : <RemoteAccessGroup />}
+      <PairedMachinesGroup />
+      {isBrowserRemote() ? (
+        <RemoteClientDevicesGroup />
+      ) : (
+        <>
+          <DevicesGroup />
+          <RemoteAccessDetailsGroup />
+        </>
+      )}
     </SettingsPageSection>
   );
 }
@@ -80,23 +91,20 @@ function PendingMachineGroups({ error }: { error: unknown }): React.JSX.Element 
   );
 }
 
-function RemoteAccessGroup(): React.JSX.Element {
+/** On a paired phone or browser: devices are managed on the machine's desktop. */
+function RemoteClientDevicesGroup(): React.JSX.Element {
   const { t } = useUiTranslation();
-  const openDialog = useRemoteDialogStore((s) => s.openDialog);
   return (
-    <SettingsGroup title={t("settings.machines.remote.title", "Phones and browsers")}>
-      <SettingsRow
-        label={t("settings.machines.remote.label", "Remote access")}
-        description={t(
-          "settings.machines.remote.description",
-          "Pair a phone or a browser to follow and drive this machine's agents.",
+    <SettingsGroup
+      id={SETTINGS_ANCHORS.machineDevices}
+      title={t("settings.machines.devices.title", "Devices")}
+    >
+      <p className="px-5 py-4 text-xs leading-snug text-muted-foreground">
+        {t(
+          "settings.machines.devices.remoteClient",
+          "Pair, list and revoke devices from the CadencR app on this machine. Revoking a device there signs it out of every machine.",
         )}
-        control={
-          <Button variant="outline" size="sm" onClick={() => openDialog()}>
-            {t("settings.machines.remote.open", "Open remote access")}
-          </Button>
-        }
-      />
+      </p>
     </SettingsGroup>
   );
 }

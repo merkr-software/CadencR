@@ -1,22 +1,23 @@
 import { useEffect, type ReactElement } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Radio } from "lucide-react";
+import { useRemoteStatusPoll } from "@/hooks/useRemoteStatusPoll";
 import { formatExactNumber } from "@/lib/format-number";
 import { formattingLocale } from "@/lib/i18n/formatting-locale";
 import { isBrowserRemote } from "@/lib/remote/device-token";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useRemoteStore } from "@/stores/remote-store";
-import { useRemoteDialogStore } from "@/stores/remote-dialog-store";
+import { MACHINE_DEVICES_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
+import { scrollToSettingsSection, showsSettingsSection } from "@/lib/settings-navigation";
 import { cn } from "@/lib/utils";
-
-// While remote access is on, re-poll the loopback status so the connected-device
-// count stays live (there's no push channel for remote connect/disconnect).
-const CONNECTED_POLL_MS = 10_000;
 
 /**
  * Compact remote-access control in the sidebar footer, sitting inline before the
  * version on the Settings row. The icon turns green when remote access is on and
- * shows the number of devices currently connected to this instance. Managing
- * remote access is host-only, so it's hidden inside a remote browser session.
+ * shows the number of devices currently connected to this instance. It opens
+ * Settings › Machines at its devices, where remote access is managed, on every
+ * layout. Managing remote access is host-only, so it's hidden inside a remote
+ * browser session.
  */
 export function RemoteAccessButton(): ReactElement | null {
   const { t, i18n } = useUiTranslation();
@@ -24,22 +25,20 @@ export function RemoteAccessButton(): ReactElement | null {
   const connected = useRemoteStore((s) => s.status?.connected_devices ?? 0);
   const loaded = useRemoteStore((s) => s.loaded);
   const refresh = useRemoteStore((s) => s.refresh);
-  // The dialog lives in `RemoteAccessDialogHost`, at the root: the "device
-  // connected" toast and Settings › Machines open it too.
-  const setOpen = useRemoteDialogStore((s) => s.setOpen);
+  // A boolean: the always-mounted badge re-renders only on entering or
+  // leaving the devices, not on every navigation.
+  const onDevices = useRouterState({
+    select: (state) => showsSettingsSection(state.location, MACHINE_DEVICES_SETTINGS_ANCHOR),
+  });
 
-  // Fetch status once so the icon state is accurate before the dialog is opened.
+  // Fetch status once so the icon state is accurate before Settings opens.
   // Guarded to the host shell — the control endpoints are loopback-only.
   useEffect(() => {
     if (!isBrowserRemote() && !loaded) void refresh();
   }, [loaded, refresh]);
 
   // Keep the connected count fresh while remote access is enabled.
-  useEffect(() => {
-    if (isBrowserRemote() || !enabled) return;
-    const id = setInterval(() => void refresh(), CONNECTED_POLL_MS);
-    return () => clearInterval(id);
-  }, [enabled, refresh]);
+  useRemoteStatusPoll(!isBrowserRemote() && enabled);
 
   if (isBrowserRemote()) return null;
 
@@ -55,10 +54,14 @@ export function RemoteAccessButton(): ReactElement | null {
     : t("remote.host.title", "Remote access");
 
   return (
-    <button
-      type="button"
+    <Link
+      to="/settings"
+      search={{ section: MACHINE_DEVICES_SETTINGS_ANCHOR }}
       data-nav-item
-      onClick={() => setOpen(true)}
+      // Already on the devices, the link changes nothing: scroll back to them.
+      onClick={() => {
+        if (onDevices) scrollToSettingsSection(MACHINE_DEVICES_SETTINGS_ANCHOR);
+      }}
       title={title}
       aria-label={title}
       className={cn(
@@ -73,6 +76,6 @@ export function RemoteAccessButton(): ReactElement | null {
         aria-hidden
       />
       {enabled ? <span>{formatExactNumber(connected, locale)}</span> : null}
-    </button>
+    </Link>
   );
 }

@@ -4819,13 +4819,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "A remote device connected to this computer.",
-        "viewDevices": "View devices"
+        "viewDevices": "View devices",
+        "openError": "Could not open the devices"
       },
       "devices": {
-        "empty": "No devices paired yet. Use the code above to add one.",
         "revoke": "Revoke",
         "revokeNamed": "Revoke {{name}}",
-        "revokeTitle": "Revoke this device",
         "timestamps": "Last seen {{lastSeen}} · paired {{pairedAt}}",
         "unnamed": "Remote device"
       },
@@ -4834,7 +4833,6 @@
         "connected_zero": "Remote access ON — {{count, number}} devices connected",
         "connected_one": "Remote access ON — {{count, number}} device connected",
         "connected_other": "Remote access ON — {{count, number}} devices connected",
-        "enabled": "Remote access is on",
         "errors": {
           "bind": "could not bind the remote listener (port may be in use)",
           "malformed": "Malformed remote status response.",
@@ -4843,21 +4841,12 @@
           "unpacked": "Service unavailable: remote access requires a packaged build (no renderer dir)",
           "poll": "Could not refresh remote access status."
         },
-        "opening": "Opening remote access…",
         "sections": {
           "activity": "Recent activity",
-          "pairedDevices": "Paired devices",
           "addresses": "Addresses and certificate",
           "awayFromHome": "Use it away from home"
         },
         "title": "Remote access",
-        "subtitle": "Use this workspace from your phone or tablet.",
-        "off": {
-          "title": "Follow your agents from your phone",
-          "body": "Turn it on, scan a code with your phone, and read, answer and start conversations from anywhere on your network.",
-          "enable": "Turn on remote access",
-          "warning": "A paired device gets full access to this workspace. Turn it on only on networks you trust."
-        },
         "status": {
           "noDevices": "No device paired yet",
           "devices_one": "{{count, number}} device paired · {{connected, number}} connected",
@@ -5739,10 +5728,22 @@
             "capabilities": {
               "label": "Providers and Git on this machine",
               "keywords": "installed, signed in, connected, version, capabilities"
+            },
+            "paired-machines": {
+              "label": "Paired machines",
+              "keywords": "mesh, pair, add a machine, join, unpair, sync, server, cadencr serve, headless, online"
+            },
+            "devices": {
+              "label": "Devices and remote access",
+              "keywords": "phone, tablet, browser, QR code, pair, revoke, remote access, keep awake"
+            },
+            "remote-details": {
+              "label": "Remote access details",
+              "keywords": "addresses, certificate, fingerprint, tunnel, Tailscale, activity, audit"
             }
           },
           "label": "Machines",
-          "description": "This machine as your other machines see it: its name and what it can run."
+          "description": "Your machines and devices: this machine, the machines paired with it, and the phones and browsers that drive them."
         }
       },
       "notifications": {
@@ -6172,11 +6173,152 @@
         },
         "loading": "Reading this machine's description…",
         "loadError": "Could not read this machine: {{error}}",
-        "remote": {
-          "title": "Phones and browsers",
-          "label": "Remote access",
-          "description": "Pair a phone or a browser to follow and drive this machine's agents.",
-          "open": "Open remote access"
+        "devices": {
+          "title": "Devices",
+          "remoteClient": "Pair, list and revoke devices from the CadencR app on this machine. Revoking a device there signs it out of every machine.",
+          "empty": "No device paired yet. Scan the code above with a phone to add one.",
+          "connectedPaired": "Connected now · paired {{pairedAt}}",
+          "provisionedBy": "added through {{machine}}",
+          "revoke": {
+            "title": "Revoke {{name}}?",
+            "description": "It is signed out of every one of your machines, not only this one, and cannot reconnect until it pairs again.",
+            "confirm": "Revoke everywhere"
+          },
+          "description": "Phones, tablets and browsers that follow and drive this machine's agents. A device paired here also reaches your other machines.",
+          "off": "Turn it on to pair a phone or a browser, and to let your other machines connect to this one. A paired device gets full access to this workspace: turn it on only on networks you trust."
+        },
+        "add": {
+          "title": "Add a machine",
+          "subtitle": "Pair this machine with another computer or a cadencr serve server. One code, used on either side, pairs both.",
+          "share": {
+            "tab": "Add this machine to another",
+            "joined": "{{name}} is now paired with this machine.",
+            "expired": "This code expired before it was used.",
+            "renew": "Make a new code",
+            "instructions": "On the other machine, open Settings › Machines › Add a machine › Join a machine, and paste this code. It works once.",
+            "copied": "Code copied",
+            "lifetime": "Time left to use the code",
+            "expiresIn": "Expires in {{time}}",
+            "headless": "The other machine is a cadencr serve server? Run this on it:",
+            "minting": "Making a code…",
+            "make": "Make a code",
+            "remoteOff": {
+              "title": "Turn on remote access first",
+              "body": "The other machine connects to this one, so this one must accept connections. A paired machine or device gets full access to this workspace: turn it on only on networks you trust.",
+              "enable": "Turn on remote access and make a code"
+            }
+          },
+          "join": {
+            "tab": "Join a machine",
+            "success": "Paired with {{name}}",
+            "done": "Done",
+            "instructions": "On the other machine, open Settings › Machines › Add a machine › Add this machine to another, copy its code and paste it here.",
+            "pairing": "Pairing…",
+            "submit": "Pair",
+            "progress": "Reaching the other machine. It can take up to 20 seconds.",
+            "headless": "The other machine is a cadencr serve server? Run this on it, then paste the code it prints:"
+          },
+          "commandCopied": "Command copied",
+          "retry": "Try again"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "What it can run is not known yet.",
+            "canExecute": "Runs agents",
+            "cannotExecute": "Does not run agents",
+            "connected_one": "{{count, number}} provider signed in",
+            "connected_other": "{{count, number}} providers signed in",
+            "notConnected_one": "{{count, number}} signed out",
+            "notConnected_other": "{{count, number}} signed out",
+            "unknownSignIn_one": "{{count, number}} sign-in unknown",
+            "unknownSignIn_other": "{{count, number}} sign-ins unknown",
+            "noProvider": "No provider installed"
+          },
+          "headless": "Headless",
+          "versionMismatch": "This machine runs CadencR {{version}}. Update both to the same version so they understand each other.",
+          "addresses": "Addresses",
+          "unpairNamed": "Unpair {{name}}",
+          "unpair": "Unpair",
+          "online": "Online",
+          "neverSeen": "Offline, never reached",
+          "offlineSeen": "Offline, seen {{age}}",
+          "noAddresses": "No address: its remote access is off. It still reaches this machine on its own.",
+          "addressCopied": "Address copied",
+          "loading": "Reading paired machines…",
+          "loadError": "Could not read paired machines: {{error}}",
+          "title": "Paired machines",
+          "description": "Computers and cadencr serve servers paired with this one. Your devices reach each of them directly.",
+          "remoteDescription": "Pair and unpair machines from the CadencR app on this machine: a phone or a browser can only read this list.",
+          "syncError": "Could not sync the machines",
+          "sync": "Sync now",
+          "add": "Add a machine",
+          "empty": {
+            "title": "No other machine yet",
+            "body": "Pair another computer or a cadencr serve server to run agents there too. Every paired machine knows the others, and a phone paired with one of them reaches them all."
+          },
+          "lastError": {
+            "unreachable": "Can't be reached. Check that it is on, that its remote access is on, and that both machines share a network or a tunnel.",
+            "forgotten": "It no longer recognizes this machine. Pair them again.",
+            "unpaired": "It unpaired this machine. Pair them again to reconnect.",
+            "starting": "It is starting up. It will answer in a moment.",
+            "unreadable": "Its answer could not be read. Update CadencR on both machines to the same version.",
+            "introduction": "It could not introduce this machine to another one. CadencR tries again on the next sync.",
+            "other": "The last sync with it failed. CadencR tries again on its own."
+          }
+        },
+        "remoteDetails": {
+          "title": "Remote access details"
+        },
+        "unpair": {
+          "title": "Unpair {{name}}?",
+          "description": "Every one of your machines forgets it, not only this one: they stop syncing with it, and the phones and browsers it added are signed out of all of them. To use it again, pair it with a new code.",
+          "confirm": "Unpair everywhere",
+          "error": "Could not unpair it: {{error}}"
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "This is not a machine code",
+            "action": "Copy the whole code again: it starts with cadencr-machine:. A phone pairing link does not work here."
+          },
+          "version": {
+            "title": "The code comes from another CadencR version",
+            "action": "Update CadencR on both machines to the same version, then make a new code."
+          },
+          "invalid": {
+            "title": "The code was used or has expired",
+            "action": "A code works once, for 10 minutes. Make a new one on the other machine and paste it here."
+          },
+          "self": {
+            "title": "This code is this machine's own",
+            "action": "Make the code on the other machine, then paste it here."
+          },
+          "invalidMachine": {
+            "title": "The code is damaged",
+            "action": "It names a machine CadencR cannot use. Make a new code on the other machine."
+          },
+          "unreachable": {
+            "title": "The other machine can't be reached",
+            "action": "Check that its remote access is on and that both machines share a network or a tunnel, then try again."
+          },
+          "identity": {
+            "title": "Another machine answered at that address",
+            "action": "Its certificate or identifier is not the one in the code. Make a new code on the machine you want, from that machine."
+          },
+          "failed": {
+            "title": "The other machine refused",
+            "action": "Make a new code on the other machine and try again. If it refuses again, update CadencR on both machines."
+          },
+          "remoteOff": {
+            "title": "Remote access is off",
+            "action": "Turn on remote access so the other machine can reach this one."
+          },
+          "starting": {
+            "title": "This machine is starting up",
+            "action": "It is catching up with its machines. Try again in a moment."
+          },
+          "unknown": {
+            "title": "Pairing failed"
+          }
         }
       }
     },

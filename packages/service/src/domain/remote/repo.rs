@@ -1,6 +1,8 @@
 //! SQLite access for `remote_devices` and `remote_audit`. Writes use the
 //! write pool, reads the read pool, mirroring the other domain repos.
 
+use std::collections::HashSet;
+
 use sqlx::SqlitePool;
 
 use super::models::{RemoteAuditEntry, RemoteDevice};
@@ -75,7 +77,11 @@ type DeviceRow = (
     Option<String>,
 );
 
-pub async fn list_active_devices(pool: &SqlitePool) -> Result<Vec<RemoteDevice>, AppError> {
+/// Active devices, newest first; `live` holds the ids with a socket open now.
+pub async fn list_active_devices(
+    pool: &SqlitePool,
+    live: &HashSet<i64>,
+) -> Result<Vec<RemoteDevice>, AppError> {
     let rows: Vec<DeviceRow> = sqlx::query_as(
         "SELECT id, label, created_at, last_seen_at, uuid, provisioned_by FROM remote_devices \
          WHERE revoked_at IS NULL ORDER BY created_at DESC",
@@ -92,6 +98,7 @@ pub async fn list_active_devices(pool: &SqlitePool) -> Result<Vec<RemoteDevice>,
                 last_seen_at,
                 uuid,
                 provisioned_by,
+                connected: live.contains(&id),
             },
         )
         .collect())

@@ -118,7 +118,11 @@ fn pairing_urls(info: &RemoteInfo, code: &str) -> Vec<String> {
 
 async fn current_status(state: &AppState) -> Result<RemoteStatus, AppError> {
     let info = state.remote.status().await;
-    let devices = repo::list_active_devices(&state.read_pool).await?;
+    let live = state.remote.live().connected_device_ids();
+    let devices = repo::list_active_devices(&state.read_pool, &live).await?;
+    // From the flags, so the count never includes a socket of a device no
+    // longer listed (revoked, its socket still closing).
+    let connected_devices = devices.iter().filter(|device| device.connected).count();
     let audit_tail = repo::recent_audit(&state.read_pool, AUDIT_TAIL_LIMIT).await?;
     let tunnel_host = match &info {
         Some(info) => info.tunnel_host.clone(),
@@ -139,7 +143,7 @@ async fn current_status(state: &AppState) -> Result<RemoteStatus, AppError> {
         lan_urls,
         tunnel_host,
         devices,
-        connected_devices: state.remote.live().connected_device_count(),
+        connected_devices,
         pairing_state: state.remote.pairing().state(),
         audit_tail,
     })
@@ -378,6 +382,32 @@ mod tests {
         assert!(result.is_err(), "the audit failure is still reported");
         assert!(open_socket.token.is_cancelled());
         assert!(!repo::mark_revoked(&state.write_pool, id).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn status_marks_each_device_with_a_live_socket_as_connected() {
+        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        let phone = repo::insert_device(&pool, "hash-a", "phone").await.unwrap();
+        let laptop = repo::insert_device(&pool, "hash-b", "laptop")
+            .await
+            .unwrap();
+        let state = AppState::with_pool(pool);
+        let (_tab, _) = state.remote.live().register(phone);
+        let (_second_tab, _) = state.remote.live().register(phone);
+
+        let status = current_status(&state).await.unwrap();
+
+        assert_eq!(status.connected_devices, 1);
+        let connected = |id: i64| {
+            status
+                .devices
+                .iter()
+                .find(|d| d.id == id)
+                .unwrap()
+                .connected
+        };
+        assert!(connected(phone));
+        assert!(!connected(laptop));
     }
 
     #[tokio::test]

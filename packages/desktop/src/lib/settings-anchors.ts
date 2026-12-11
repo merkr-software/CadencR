@@ -14,3 +14,9 @@ export const SIDEBAR_VIEWS_SETTINGS_ANCHOR = "sidebar-views";
 
 /** The "Versions & updates" card leads the Providers section. */
 export const PROVIDER_UPDATES_SETTINGS_ANCHOR = "providers";
+
+/**
+ * The "Devices" group on Settings › Machines: the sidebar's remote access
+ * button and the "device connected" toast open it.
+ */
+export const MACHINE_DEVICES_SETTINGS_ANCHOR = "machine-devices";

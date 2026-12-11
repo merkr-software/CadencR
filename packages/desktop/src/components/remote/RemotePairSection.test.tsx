@@ -61,12 +61,14 @@ const ipad: RemoteDevice = {
   label: "Old iPad",
   created_at: "2026-11-20 10:00:00",
   uuid: "device-1",
+  connected: false,
 };
 const iphone: RemoteDevice = {
   id: 2,
   label: "iPhone",
   created_at: "2026-11-26 08:00:00",
   uuid: "device-2",
+  connected: false,
 };
 
 function minted(code: string, urls = status.lan_urls) {
@@ -219,6 +221,7 @@ describe("RemotePairSection", () => {
       label: "Pixel",
       created_at: "2026-11-26 09:00:00",
       uuid: "device-3",
+      connected: false,
     };
     render(<RemotePairSection status={status} />);
     await screen.findByTestId("pairing-qr");

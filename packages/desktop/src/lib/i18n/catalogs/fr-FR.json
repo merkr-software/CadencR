@@ -4831,13 +4831,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "Un appareil distant s’est connecté à cet ordinateur.",
-        "viewDevices": "Voir les appareils"
+        "viewDevices": "Voir les appareils",
+        "openError": "Impossible d’ouvrir les appareils"
       },
       "devices": {
-        "empty": "Aucun appareil appairé. Utilisez le code ci-dessus pour en ajouter un.",
         "revoke": "Révoquer l’accès",
         "revokeNamed": "Révoquer l’accès de {{name}}",
-        "revokeTitle": "Révoquer l’accès de cet appareil",
         "timestamps": "Dernière activité : {{lastSeen}} · Appairage : {{pairedAt}}",
         "unnamed": "Appareil distant"
       },
@@ -4847,7 +4846,6 @@
         "connected_one": "Accès distant activé : {{count, number}} appareil connecté",
         "connected_other": "Accès distant activé : {{count, number}} appareils connectés",
         "connected_zero": "Accès distant activé : {{count, number}} appareils connectés",
-        "enabled": "L’accès distant est activé",
         "errors": {
           "bind": "Impossible de démarrer l’écoute des connexions distantes (le port est peut-être déjà utilisé)",
           "malformed": "La réponse sur l’état de l’accès distant est mal formée.",
@@ -4856,21 +4854,12 @@
           "unpacked": "Service indisponible : l’accès distant exige une version empaquetée (dossier de l’interface introuvable)",
           "poll": "Impossible d’actualiser l’état de l’accès distant."
         },
-        "opening": "Ouverture de l’accès distant…",
         "sections": {
           "activity": "Activité récente",
-          "pairedDevices": "Appareils appairés",
           "addresses": "Adresses et certificat",
           "awayFromHome": "Utiliser hors de chez vous"
         },
         "title": "Accès distant",
-        "subtitle": "Utilisez cet espace de travail depuis votre téléphone ou votre tablette.",
-        "off": {
-          "title": "Suivez vos agents depuis votre téléphone",
-          "body": "Activez l’accès, scannez un code avec votre téléphone, puis lisez, répondez et lancez des conversations depuis n’importe où sur votre réseau.",
-          "enable": "Activer l’accès distant",
-          "warning": "Un appareil appairé obtient un accès complet à cet espace de travail. Activez cette option uniquement sur un réseau de confiance."
-        },
         "status": {
           "noDevices": "Aucun appareil appairé pour le moment",
           "devices_many": "{{count, number}} appareils appairés · {{connected, number}} en ligne",
@@ -5768,10 +5757,22 @@
             "capabilities": {
               "label": "Fournisseurs et Git sur cette machine",
               "keywords": "installé, connecté, version, capacités"
+            },
+            "paired-machines": {
+              "label": "Machines appairées",
+              "keywords": "maillage, appairer, ajouter une machine, rejoindre, désappairer, synchroniser, serveur, cadencr serve, sans interface, en ligne"
+            },
+            "devices": {
+              "label": "Appareils et accès distant",
+              "keywords": "téléphone, tablette, navigateur, QR code, appairer, révoquer, accès distant, rester éveillé"
+            },
+            "remote-details": {
+              "label": "Détails de l’accès distant",
+              "keywords": "adresses, certificat, empreinte, tunnel, Tailscale, activité, journal"
             }
           },
           "label": "Machines",
-          "description": "Cette machine telle que vos autres machines la voient : son nom et ce qu’elle peut exécuter."
+          "description": "Vos machines et appareils : cette machine, les machines appairées avec elle, et les téléphones et navigateurs qui les pilotent."
         }
       },
       "notifications": {
@@ -6204,11 +6205,155 @@
         },
         "loading": "Lecture de la description de cette machine…",
         "loadError": "Impossible de lire cette machine : {{error}}",
-        "remote": {
-          "title": "Téléphones et navigateurs",
-          "label": "Accès distant",
-          "description": "Appairez un téléphone ou un navigateur pour suivre et piloter les agents de cette machine.",
-          "open": "Ouvrir l’accès distant"
+        "devices": {
+          "title": "Appareils",
+          "remoteClient": "Appairez, consultez et révoquez les appareils depuis l’application CadencR de cette machine. Un appareil révoqué là-bas est déconnecté de toutes les machines.",
+          "empty": "Aucun appareil appairé pour le moment. Scannez le code ci-dessus avec un téléphone pour en ajouter un.",
+          "connectedPaired": "Connecté en ce moment · Appairage : {{pairedAt}}",
+          "provisionedBy": "ajouté via {{machine}}",
+          "revoke": {
+            "title": "Révoquer {{name}} ?",
+            "description": "Il est déconnecté de toutes vos machines, pas seulement de celle-ci, et ne peut plus se reconnecter avant d’être appairé à nouveau.",
+            "confirm": "Révoquer partout"
+          },
+          "description": "Les téléphones, tablettes et navigateurs qui suivent et pilotent les agents de cette machine. Un appareil appairé ici atteint aussi vos autres machines.",
+          "off": "Activez-le pour appairer un téléphone ou un navigateur, et pour que vos autres machines puissent se connecter à celle-ci. Un appareil appairé obtient un accès complet à cet espace de travail : ne l’activez que sur des réseaux de confiance."
+        },
+        "add": {
+          "title": "Ajouter une machine",
+          "subtitle": "Appairez cette machine avec un autre ordinateur ou un serveur cadencr serve. Un seul code, utilisé d’un côté ou de l’autre, appaire les deux.",
+          "share": {
+            "tab": "Ajouter cette machine à une autre",
+            "joined": "{{name}} est maintenant appairée avec cette machine.",
+            "expired": "Ce code a expiré sans avoir été utilisé.",
+            "renew": "Créer un nouveau code",
+            "instructions": "Sur l’autre machine, ouvrez Réglages › Machines › Ajouter une machine › Rejoindre une machine, et collez ce code. Il ne sert qu’une fois.",
+            "copied": "Code copié",
+            "lifetime": "Temps restant pour utiliser le code",
+            "expiresIn": "Expire dans {{time}}",
+            "headless": "L’autre machine est un serveur cadencr serve ? Lancez ceci dessus :",
+            "minting": "Création d’un code…",
+            "make": "Créer un code",
+            "remoteOff": {
+              "title": "Activez d’abord l’accès distant",
+              "body": "L’autre machine se connecte à celle-ci, qui doit donc accepter les connexions. Une machine ou un appareil appairé obtient un accès complet à cet espace de travail : ne l’activez que sur des réseaux de confiance.",
+              "enable": "Activer l’accès distant et créer un code"
+            }
+          },
+          "join": {
+            "tab": "Rejoindre une machine",
+            "success": "Appairée avec {{name}}",
+            "done": "Terminé",
+            "instructions": "Sur l’autre machine, ouvrez Réglages › Machines › Ajouter une machine › Ajouter cette machine à une autre, copiez son code et collez-le ici.",
+            "pairing": "Appairage…",
+            "submit": "Appairer",
+            "progress": "Connexion à l’autre machine. Cela peut prendre jusqu’à 20 secondes.",
+            "headless": "L’autre machine est un serveur cadencr serve ? Lancez ceci dessus, puis collez le code affiché :"
+          },
+          "commandCopied": "Commande copiée",
+          "retry": "Réessayer"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "Ce qu’elle peut exécuter n’est pas encore connu.",
+            "canExecute": "Exécute des agents",
+            "cannotExecute": "N’exécute pas d’agents",
+            "connected_one": "{{count, number}} fournisseur connecté",
+            "connected_many": "{{count, number}} fournisseurs connectés",
+            "connected_other": "{{count, number}} fournisseurs connectés",
+            "notConnected_one": "{{count, number}} déconnecté",
+            "notConnected_many": "{{count, number}} déconnectés",
+            "notConnected_other": "{{count, number}} déconnectés",
+            "unknownSignIn_one": "{{count, number}} connexion inconnue",
+            "unknownSignIn_many": "{{count, number}} connexions inconnues",
+            "unknownSignIn_other": "{{count, number}} connexions inconnues",
+            "noProvider": "Aucun fournisseur installé"
+          },
+          "headless": "Sans interface",
+          "versionMismatch": "Cette machine utilise CadencR {{version}}. Mettez les deux à la même version pour qu’elles se comprennent.",
+          "addresses": "Adresses",
+          "unpairNamed": "Désappairer {{name}}",
+          "unpair": "Désappairer",
+          "online": "En ligne",
+          "neverSeen": "Hors ligne, jamais jointe",
+          "offlineSeen": "Hors ligne, vue {{age}}",
+          "noAddresses": "Aucune adresse : son accès distant est désactivé. Elle joint quand même cette machine d’elle-même.",
+          "addressCopied": "Adresse copiée",
+          "loading": "Lecture des machines appairées…",
+          "loadError": "Impossible de lire les machines appairées : {{error}}",
+          "title": "Machines appairées",
+          "description": "Les ordinateurs et serveurs cadencr serve appairés avec celle-ci. Vos appareils atteignent chacun d’eux directement.",
+          "remoteDescription": "Appairez et désappairez les machines depuis l’application CadencR de cette machine : un téléphone ou un navigateur ne peut que lire cette liste.",
+          "syncError": "Impossible de synchroniser les machines",
+          "sync": "Synchroniser maintenant",
+          "add": "Ajouter une machine",
+          "empty": {
+            "title": "Aucune autre machine pour le moment",
+            "body": "Appairez un autre ordinateur ou un serveur cadencr serve pour y exécuter aussi des agents. Chaque machine appairée connaît les autres, et un téléphone appairé avec l’une d’elles les atteint toutes."
+          },
+          "lastError": {
+            "unreachable": "Injoignable. Vérifiez qu’elle est allumée, que son accès distant est activé et que les deux machines partagent un réseau ou un tunnel.",
+            "forgotten": "Elle ne reconnaît plus cette machine. Appairez-les à nouveau.",
+            "unpaired": "Elle a désappairé cette machine. Appairez-les à nouveau pour les reconnecter.",
+            "starting": "Elle est en train de démarrer. Elle répondra dans un instant.",
+            "unreadable": "Sa réponse est illisible. Mettez CadencR à la même version sur les deux machines.",
+            "introduction": "Elle n’a pas pu présenter cette machine à une autre. CadencR réessaie à la prochaine synchronisation.",
+            "other": "La dernière synchronisation avec elle a échoué. CadencR réessaie de lui-même."
+          }
+        },
+        "remoteDetails": {
+          "title": "Détails de l’accès distant"
+        },
+        "unpair": {
+          "title": "Désappairer {{name}} ?",
+          "description": "Toutes vos machines l’oublient, pas seulement celle-ci : elles cessent de se synchroniser avec elle, et les téléphones et navigateurs qu’elle a ajoutés sont déconnectés de toutes. Pour l’utiliser à nouveau, appairez-la avec un nouveau code.",
+          "confirm": "Désappairer partout",
+          "error": "Impossible de la désappairer : {{error}}"
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "Ce n’est pas un code de machine",
+            "action": "Copiez à nouveau le code en entier : il commence par cadencr-machine:. Un lien d’appairage de téléphone ne fonctionne pas ici."
+          },
+          "version": {
+            "title": "Le code vient d’une autre version de CadencR",
+            "action": "Mettez CadencR à la même version sur les deux machines, puis créez un nouveau code."
+          },
+          "invalid": {
+            "title": "Le code a déjà servi ou a expiré",
+            "action": "Un code sert une seule fois, pendant 10 minutes. Créez-en un nouveau sur l’autre machine et collez-le ici."
+          },
+          "self": {
+            "title": "Ce code est celui de cette machine",
+            "action": "Créez le code sur l’autre machine, puis collez-le ici."
+          },
+          "invalidMachine": {
+            "title": "Le code est endommagé",
+            "action": "Il désigne une machine que CadencR ne peut pas utiliser. Créez un nouveau code sur l’autre machine."
+          },
+          "unreachable": {
+            "title": "L’autre machine est injoignable",
+            "action": "Vérifiez que son accès distant est activé et que les deux machines partagent un réseau ou un tunnel, puis réessayez."
+          },
+          "identity": {
+            "title": "Une autre machine a répondu à cette adresse",
+            "action": "Son certificat ou son identifiant ne correspond pas au code. Créez un nouveau code sur la machine voulue, depuis cette machine."
+          },
+          "failed": {
+            "title": "L’autre machine a refusé",
+            "action": "Créez un nouveau code sur l’autre machine et réessayez. Si elle refuse encore, mettez CadencR à jour sur les deux machines."
+          },
+          "remoteOff": {
+            "title": "L’accès distant est désactivé",
+            "action": "Activez l’accès distant pour que l’autre machine puisse joindre celle-ci."
+          },
+          "starting": {
+            "title": "Cette machine est en train de démarrer",
+            "action": "Elle se met à jour avec ses machines. Réessayez dans un instant."
+          },
+          "unknown": {
+            "title": "L’appairage a échoué"
+          }
         }
       }
     },
