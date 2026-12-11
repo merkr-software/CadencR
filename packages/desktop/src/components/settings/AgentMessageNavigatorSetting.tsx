@@ -1,6 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useSetting } from "@/hooks/useSetting";
 import {
+  AGENT_MESSAGE_NAVIGATOR_RANGE_SETTING_KEY,
   AGENT_MESSAGE_NAVIGATOR_SETTING_KEY,
   parseAgentMessageNavigator,
 } from "@/lib/agent-message-navigator";
@@ -40,6 +41,33 @@ export function AgentMessageNavigatorSetting(): React.JSX.Element {
       checked={parseAgentMessageNavigator(setting.value)}
       onCheckedChange={(next) => setting.setValue(next ? "true" : "false")}
       disabled={setting.isLoading}
+      saving={setting.isSaving}
+    />
+  );
+}
+
+/**
+ * The row under it toggling the navigator's visible range: a band behind the
+ * ticks of the messages whose replies are on screen. Defaults to on; idle
+ * while the navigator itself is off.
+ */
+export function AgentMessageNavigatorRangeSetting(): React.JSX.Element {
+  const { t } = useUiTranslation();
+  const navigator = useSetting(AGENT_MESSAGE_NAVIGATOR_SETTING_KEY);
+  const setting = useSetting(AGENT_MESSAGE_NAVIGATOR_RANGE_SETTING_KEY);
+  const navigatorOn = parseAgentMessageNavigator(navigator.value);
+
+  return (
+    <SettingsSwitchRow
+      divided
+      label={t("appearance.transcript.messageNavigatorRange", "Visible range")}
+      description={t(
+        "appearance.transcript.messageNavigatorRangeDescription",
+        "Shade the message navigator's ticks of the messages whose replies are on screen, so you see where you are in the conversation.",
+      )}
+      checked={parseAgentMessageNavigator(setting.value)}
+      onCheckedChange={(next) => setting.setValue(next ? "true" : "false")}
+      disabled={setting.isLoading || navigator.isLoading || !navigatorOn}
       saving={setting.isSaving}
     />
   );

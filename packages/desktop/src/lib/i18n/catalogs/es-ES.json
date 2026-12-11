@@ -321,7 +321,11 @@
         "messageNavigator": "Navegador del mensaje",
         "messageNavigatorDescription": "Marque cada uno de sus mensajes con una pequeña garrapata en el borde derecho de la pestaña del agente. Abra una garrapata para previsualizar el mensaje, haga clic en él para desplazarse allí, o pulse {{previousCombo}} / {{nextCombo}}.",
         "title": "Transcripción del agente",
-        "messageNavigatorDescriptionTouch": "Marca cada uno de tus mensajes con una pequeña marca en el borde derecho de la pestaña del agente. Toca una marca para desplazarte hasta su mensaje."
+        "messageNavigatorDescriptionTouch": "Marca cada uno de tus mensajes con una pequeña marca en el borde derecho de la pestaña del agente. Toca una marca para desplazarte hasta su mensaje.",
+        "messageNavigatorRange": "Rango visible",
+        "messageNavigatorRangeDescription": "Sombrea en el navegador de mensajes las marcas de los mensajes cuyas respuestas están en pantalla, para ver en qué punto de la conversación estás.",
+        "stickyPrompt": "Mensaje fijado",
+        "stickyPromptDescription": "Mientras lees una respuesta larga, muestra arriba de la transcripción el mensaje al que responde. Haz clic o toca en él para volver al mensaje."
       }
     },
     "cli": {
@@ -2147,6 +2151,10 @@
           "copyPathWithLine": "Copiar ruta con línea",
           "openFile": "Abrir archivo",
           "pathCopied": "Ruta copiada"
+        },
+        "stickyPrompt": {
+          "attachmentsOnly": "Mensaje con archivos adjuntos",
+          "scrollToPrompt": "Ir a tu mensaje: {{preview}}"
         }
       },
       "subagent-presentation": {
@@ -5396,6 +5404,14 @@
             "theme": {
               "keywords": "oscuro, luz, colores",
               "label": "Tema"
+            },
+            "message-navigator-range": {
+              "keywords": "navegador de mensajes, estás aquí, posición, marcas",
+              "label": "Rango visible"
+            },
+            "sticky-prompt": {
+              "keywords": "fijado, recordatorio, mensaje, encabezado",
+              "label": "Mensaje fijado"
             }
           },
           "label": "Apariencia"

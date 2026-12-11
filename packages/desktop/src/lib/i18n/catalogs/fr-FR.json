@@ -319,9 +319,13 @@
       "transcript": {
         "description": "Choisissez la part de chaque intervention qui reste dépliée dans le fil. Ce réglage change uniquement l’affichage, jamais les actions de l’agent.",
         "messageNavigator": "Navigateur de messages",
-        "messageNavigatorDescription": "Marquez chacun de vos messages avec une petite case sur le bord droit de l'onglet agent. Cochez une case pour prévisualiser le message, cliquez dessus pour faire défiler le message ou appuyez sur {{previousCombo}} / {{nextCombo}}.",
+        "messageNavigatorDescription": "Marquez chacun de vos messages d’un petit repère sur le bord droit de l’onglet de l’agent. Survolez un repère pour prévisualiser son message, cliquez dessus pour y aller, ou appuyez sur {{previousCombo}} / {{nextCombo}}.",
         "title": "Transcription de l'agent",
-        "messageNavigatorDescriptionTouch": "Marquez chacun de vos messages d’un petit repère sur le bord droit de l’onglet de l’agent. Touchez un repère pour aller à son message."
+        "messageNavigatorDescriptionTouch": "Marquez chacun de vos messages d’un petit repère sur le bord droit de l’onglet de l’agent. Touchez un repère pour aller à son message.",
+        "messageNavigatorRange": "Plage visible",
+        "messageNavigatorRangeDescription": "Ombrer, dans le navigateur de messages, les repères des messages dont les réponses sont à l’écran, pour voir où vous en êtes dans la conversation.",
+        "stickyPrompt": "Rappel du message",
+        "stickyPromptDescription": "Pendant la lecture d’une longue réponse, rappeler en haut du fil le message auquel elle répond. Cliquez ou touchez-le pour revenir au message."
       }
     },
     "cli": {
@@ -2147,6 +2151,10 @@
           "copyPathWithLine": "Copier le chemin avec la ligne",
           "openFile": "Ouvrir le fichier",
           "pathCopied": "Chemin copié"
+        },
+        "stickyPrompt": {
+          "attachmentsOnly": "Message avec pièces jointes",
+          "scrollToPrompt": "Revenir à votre message : {{preview}}"
         }
       },
       "subagent-presentation": {
@@ -5396,6 +5404,14 @@
             "theme": {
               "keywords": "sombre, clair, couleurs",
               "label": "Thème"
+            },
+            "message-navigator-range": {
+              "keywords": "navigateur de messages, vous êtes ici, position, repères",
+              "label": "Plage visible"
+            },
+            "sticky-prompt": {
+              "keywords": "épinglé, rappel, message, en-tête",
+              "label": "Rappel du message"
             }
           },
           "label": "Apparence"

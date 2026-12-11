@@ -1,3 +1,4 @@
+import { wheelPixels } from "@/lib/wheel-pixels";
 import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import {
   memo,
@@ -241,17 +242,6 @@ function PrTimeline(props: PrTimelineProps): ReactElement {
       />
     </div>
   );
-}
-
-/**
- * A wheel delta in the scroller's own units. Browsers report lines (Firefox) or
- * pages as readily as pixels, and treating a 3-line scroll as 3px would leave
- * the band feeling dead — the very thing forwarding the gesture is there to fix.
- */
-function wheelPixels(deltaY: number, deltaMode: number, viewportHeight: number): number {
-  if (deltaMode === 1) return deltaY * 16;
-  if (deltaMode === 2) return deltaY * viewportHeight;
-  return deltaY;
 }
 
 /**

@@ -1,12 +1,27 @@
 /*
  * Transcript→composer dissolve (`STREAM_DISSOLVE_PROPS` in stream-fade.ts,
- * whose style carries the gradients as custom properties).
+ * whose style carries the gradients as custom properties), and the lighter
+ * fade at the top edge where the full-page transcript sets `--stream-top-fade`.
  *
  * By default the stream wrapper is masked: what shows through the strip is the
  * page itself, in any theme, translucent ones included.
+ *
+ * Only the transcript dissolves, not its scrollbar: resting on the bottom, the
+ * thumb stays whole. `--stream-dissolve-keep` (set by the full-page
+ * transcript, `AgentSessionFrame`) is the strip at the right edge that holds
+ * the scrollbar and never a row: a second, opaque mask layer covers it, and
+ * the veil (below) stops short of it. The scrollbar is the platform's own (the
+ * app sets `scrollbar-color`), so no `::-webkit-scrollbar` style can move it.
  */
 [data-stream-dissolve] {
-  mask-image: var(--stream-dissolve-mask);
+  mask-image: var(--stream-dissolve-mask), linear-gradient(#000, #000);
+  mask-size:
+    100% 100%,
+    var(--stream-dissolve-keep, 0px) 100%;
+  mask-position:
+    0 0,
+    100% 0;
+  mask-repeat: no-repeat;
 }
 
 /*
@@ -39,10 +54,25 @@
   [data-stream-dissolve]::after {
   content: "";
   position: absolute;
-  inset-inline: 0;
+  left: 0;
+  right: var(--stream-dissolve-keep, 0px);
   bottom: 0;
   z-index: 2147483647;
   height: var(--stream-dissolve-height);
   background-image: var(--stream-dissolve-veil);
+  pointer-events: none;
+}
+/* The top fade's veil: the same, at the top, as tall as the fade. */
+:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
+  [data-pane-root]
+  [data-stream-dissolve]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: var(--stream-dissolve-keep, 0px);
+  top: 0;
+  z-index: 2147483647;
+  height: var(--stream-top-fade, 0px);
+  background-image: var(--stream-top-fade-veil);
   pointer-events: none;
 }

@@ -1,0 +1,73 @@
+/*
+ * The transcript's horizontal geometry: where its rows sit inside the scroller
+ * (`AgentStream`, its tail preview), as set by the full-page transcript
+ * (`AgentSessionFrame`, the /agents cards included) through custom
+ * properties. Unset, each is 0 or none, and the rows span the scroller.
+ *
+ *  - `--stream-inline-start`: the rows' distance from the box's left edge.
+ *  - `--stream-scrollbar-lane`, then `--stream-inline-end`: from the right
+ *    edge, a lane for the scrollbar, then the rows' distance from it;
+ *    `AgentStream` widens the second for the prompt rail, which stands in it.
+ *  - `--stream-column`: the reading column, centred in what is left. Every
+ *    row keeps to it, code, tables and cards included: one edge to read along.
+ *
+ * All of it is padding and margins inside the scroller, never outside it: a
+ * wheel turned anywhere beside the rows scrolls the transcript.
+ */
+
+/*
+ * The rows' box. Its end padding is the same in both scrollbar modes: an
+ * overlay scrollbar (macOS with a trackpad) paints over the lane, a classic
+ * one takes it as a gutter that Chromium already removes from the scroller's
+ * content box. The gutter's width is `100cqw` (AgentStream's wrapper, the
+ * container, as wide as the scroller) less `100%` (the scroller's content box,
+ * these boxes' containing block): it comes off the padding, so the rows never
+ * move when a classic scrollbar appears or the mode changes.
+ */
+[data-testid="agent-stream-scroller"] > [data-viewport-type="element"],
+[data-testid="agent-stream-tail-preview"] > [data-tail-rows] {
+  box-sizing: border-box;
+  padding-inline-start: var(--stream-inline-start, 0px);
+  padding-inline-end: max(
+    0px,
+    calc(var(--stream-inline-end, 0px) + var(--stream-scrollbar-lane, 0px) - (100cqw - 100%))
+  );
+}
+
+/* The column: Virtuoso's header, list and footer; the preview's rows. */
+[data-testid="agent-stream-scroller"] > [data-viewport-type="element"] > *,
+[data-testid="agent-stream-tail-preview"] > [data-tail-rows] > *,
+.stream-column-track {
+  max-width: var(--stream-column, none);
+  margin-inline: auto;
+}
+
+/*
+ * The sticky prompt's layer (`StickyPrompt`): across the transcript under its
+ * top fade, holding a track as wide as the column, so the chip lines up with
+ * the prompts' right edge. Only the chip takes the pointer.
+ */
+.stream-sticky-prompt {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--stream-top-fade, 0px) + 4px);
+  z-index: 15;
+  box-sizing: border-box;
+  padding-inline-start: var(--stream-inline-start, 0px);
+  padding-inline-end: calc(var(--stream-inline-end, 0px) + var(--stream-scrollbar-lane, 0px));
+  pointer-events: none;
+}
+
+/* The find bar (`ConversationSearchBar`) stands where the chip would: while it
+ * is open the chip steps aside. Both are children of AgentStream's wrapper,
+ * the bar first. */
+[data-conversation-search-ui] ~ .stream-sticky-prompt {
+  display: none;
+}
+
+/* The transcript's own scrollbar is the thin one: it reads as a position, not
+ * a control, beside the prompt rail. */
+[data-testid="agent-stream-scroller"],
+[data-testid="agent-stream-tail-preview"] {
+  scrollbar-width: thin;
+}

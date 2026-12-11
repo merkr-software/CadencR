@@ -18,6 +18,8 @@ import {
   type VirtuosoHandle,
 } from "react-virtuoso";
 import type { AgentBlockData } from "@/types/agent-block";
+import { cn } from "@/lib/utils";
+import "./agent-session/stream-column.css";
 import { AgentStreamItem } from "./agent-session/AgentStreamItem";
 import { STREAM_AT_BOTTOM_THRESHOLD_PX, STREAM_BOTTOM_GAP_PX } from "./agent-session/stream-fade";
 import { CompactFlowRow } from "./agent-session/CompactFlowRow";
@@ -196,10 +198,13 @@ const VIRTUOSO_COMPONENTS = {
   Footer: StreamFooter,
 } satisfies Components<DisplayItem, AgentStreamVirtuosoContext>;
 
-/** No rows yet: only the working cursor, while a turn runs. */
+/**
+ * No rows yet: only the working cursor, while a turn runs, where the first row
+ * will stand (the reading column, `STREAM_TOP_GAP_PX` under the top).
+ */
 function EmptyStream({ context }: { context: AgentStreamVirtuosoContext }) {
   return (
-    <div className="p-3">
+    <div className="stream-column-track pt-6 pl-[var(--stream-inline-start,0px)]">
       {context.showStreamingIndicator && (
         <TurnProgressCursor
           lifecycle={context.lifecycle}
@@ -462,11 +467,14 @@ export const AgentStream = memo(function AgentStream({
   if (displayItems.length === 0) return <EmptyStream context={virtuosoContext} />;
 
   return (
-    // With the navigator on, the stream gives up 8px so its rail gets a lane
-    // of its own: the wrapper's right padding alone is partly taken by the
-    // split-pane resize handle's hit area.
+    // A container as wide as the scroller: the rows measure its scrollbar
+    // gutter and their column against it (stream-column.css). With the rail
+    // on, they give it a lane beside the scrollbar's (`--stream-inline-end`).
     <div
-      className={messageNavigator ? "relative mr-2 h-full" : "relative h-full"}
+      className={cn(
+        "relative h-full [container-type:inline-size]",
+        messageNavigator?.display.rail && "[--stream-inline-end:20px]",
+      )}
       data-rich-copy="true"
     >
       <AgentStreamTools

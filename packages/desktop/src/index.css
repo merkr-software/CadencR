@@ -212,6 +212,13 @@ html {
   transform: translateX(0);
 }
 
+/*
+ * Chromium, the app's engine, ignores every `::-webkit-scrollbar` rule on an
+ * element whose `scrollbar-color` or `scrollbar-width` is set, and `html`
+ * sets `scrollbar-color` for the whole tree (above): the app's scrollbars are
+ * the platform's own, thumb-tinted. These rules style the renderer in Safari
+ * (remote access), which has no `scrollbar-color`.
+ */
 ::-webkit-scrollbar {
   width: 12px;
   height: 12px;

@@ -1,9 +1,14 @@
+import { wheelPixels } from "@/lib/wheel-pixels";
 import type { VirtuosoHandle } from "react-virtuoso";
 import { findStreamItemList, USER_SCROLL_EVENTS } from "./agent-session-scroll-utils";
 import { streamScrollWriterFor, type StreamScrollWriter } from "./stream-scroll-writer";
+import { STREAM_TOP_GAP_PX } from "@/lib/stream-rhythm";
 
-/** Breathing room left above a prompt the navigator scrolls to. */
-const JUMP_TOP_OFFSET_PX = 12;
+/**
+ * Breathing room left above a prompt the navigator scrolls to: the room the
+ * transcript's first row has, since the scroller now reaches the tab strip.
+ */
+export const JUMP_TOP_OFFSET_PX = STREAM_TOP_GAP_PX;
 /** Glide only to rows within this many viewports: their neighbours are measured. */
 const SMOOTH_RANGE_VIEWPORTS = 1.5;
 /** Frames the scroller and list must hold still before anything is measured. */
@@ -217,25 +222,84 @@ export function jumpToRow(args: JumpArgs): () => void {
 }
 
 /**
- * Local row index of the stream row crossing `offsetPx` below the scroller's
- * top edge, or null when nothing is mounted there. Reads only the mounted
- * Virtuoso rows (a few dozen at most), so it is cheap enough per scroll frame.
+ * Where the turn being read is probed, in px below the scroller's top edge.
+ *
+ * Just under a jumped-to prompt (`topProbePx`) while the transcript can still
+ * scroll a whole viewport further. Over that last viewport the line slides
+ * down to `bottomInsetPx` above the bottom edge: the end of a conversation
+ * never reaches the top, so without the slide its last turns could never be
+ * current, and a reader resting on the bottom saw the turn before theirs lit.
  */
+export function focusLineOffset(
+  scroller: HTMLElement,
+  topProbePx: number,
+  bottomInsetPx: number,
+): number {
+  const { scrollTop, scrollHeight, clientHeight } = scroller;
+  if (clientHeight <= 0) return topProbePx;
+  const remaining = Math.max(0, scrollHeight - clientHeight - scrollTop);
+  if (remaining >= clientHeight) return topProbePx;
+  const bottomLine = Math.max(topProbePx, clientHeight - bottomInsetPx);
+  return topProbePx + (bottomLine - topProbePx) * (1 - remaining / clientHeight);
+}
+
+/**
+ * Local row index of the stream row crossing each offset below the scroller's
+ * top edge (null when nothing is mounted there), in one pass over the mounted
+ * Virtuoso rows (a few dozen at most): cheap enough per scroll frame.
+ */
+export function rowsAtOffsets(
+  scroller: HTMLElement,
+  rowByBlockId: ReadonlyMap<string, number>,
+  offsetsPx: readonly number[],
+): (number | null)[] {
+  const found: (number | null)[] = offsetsPx.map(() => null);
+  const list = findStreamItemList(scroller);
+  if (!list) return found;
+  const top = scroller.getBoundingClientRect().top;
+  const settled = offsetsPx.map(() => false);
+  let pending = offsetsPx.length;
+  for (const child of Array.from(list.children)) {
+    const blockId = child.querySelector<HTMLElement>("[data-block-id]")?.dataset.blockId;
+    const row = blockId === undefined ? undefined : rowByBlockId.get(blockId);
+    if (row === undefined) continue;
+    const bottom = child.getBoundingClientRect().bottom;
+    offsetsPx.forEach((offset, i) => {
+      if (settled[i]) return;
+      found[i] = row;
+      if (bottom > top + offset) {
+        settled[i] = true;
+        pending -= 1;
+      }
+    });
+    if (pending === 0) break;
+  }
+  return found;
+}
+
+/** {@link rowsAtOffsets} for a single line. */
 export function rowAtOffset(
   scroller: HTMLElement,
   rowByBlockId: ReadonlyMap<string, number>,
   offsetPx: number,
 ): number | null {
-  const list = findStreamItemList(scroller);
-  if (!list) return null;
-  const lineY = scroller.getBoundingClientRect().top + offsetPx;
-  let lastRow: number | null = null;
-  for (const child of Array.from(list.children)) {
-    const blockId = child.querySelector<HTMLElement>("[data-block-id]")?.dataset.blockId;
-    const row = blockId === undefined ? undefined : rowByBlockId.get(blockId);
-    if (row === undefined) continue;
-    lastRow = row;
-    if (child.getBoundingClientRect().bottom > lineY) return row;
-  }
-  return lastRow;
+  return rowsAtOffsets(scroller, rowByBlockId, [offsetPx])[0] ?? null;
+}
+
+/**
+ * Hands a wheel turned over the rail to the transcript: the rail stands beside
+ * the scroller, not in it, so the wheel would otherwise scroll nothing. The
+ * scroller first hears the wheel (an untrusted copy scrolls nothing), so
+ * reading upward leaves the bottom as it does over the rows, then moves by the
+ * same delta (one write per event: a trackpad sends many small ones). A pinch
+ * (`ctrlKey`) is left to the page's zoom, and a transcript the writer may not
+ * move (iOS momentum) keeps the wheel too. Returns whether it was handed over,
+ * so the caller can keep it from scrolling an ancestor as well.
+ */
+export function forwardWheel(scroller: HTMLElement, event: WheelEvent): boolean {
+  const writer = streamScrollWriterFor(scroller);
+  if (event.ctrlKey || event.deltaY === 0 || !writer.canWrite("wheel")) return false;
+  scroller.dispatchEvent(new WheelEvent("wheel", event));
+  writer.scrollBy("wheel", wheelPixels(event.deltaY, event.deltaMode, scroller.clientHeight));
+  return true;
 }

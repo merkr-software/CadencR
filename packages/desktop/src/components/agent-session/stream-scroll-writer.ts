@@ -16,13 +16,16 @@ import { StreamFollowGlide } from "./stream-follow-glide";
  * - `reveal`: bring a search match into view.
  * - `resize-anchor`: put the reader's row back where it was once a viewport
  *   resize (rotation, fold) settled (`observeResizeSettle`).
+ * - `wheel`: the reader's own wheel, turned over the prompt rail beside the
+ *   scroller and handed on to it (`forwardWheel`).
  */
 export type StreamScrollIntent =
   | "follow-bottom"
   | "keep-anchor"
   | "jump"
   | "reveal"
-  | "resize-anchor";
+  | "resize-anchor"
+  | "wheel";
 
 /**
  * Raw `scrollTop` writes allowed on iOS. Virtuoso corrects position there
@@ -31,7 +34,8 @@ export type StreamScrollIntent =
  * `followOutput` keeps iOS pinned, and index scrolls go through Virtuoso,
  * which knows its own deviation. A search reveal is one write on a reader's
  * explicit request, never inside momentum, as before this module existed; a
- * resize anchor is one write after a rotation settled, dropped by a touch.
+ * resize anchor is one write after a rotation settled, dropped by a touch. A
+ * wheel over the rail (an iPad's trackpad) comes in a momentum stream of its own.
  */
 const RAW_WRITE_ON_IOS: Readonly<Record<StreamScrollIntent, boolean>> = {
   "follow-bottom": false,
@@ -39,6 +43,7 @@ const RAW_WRITE_ON_IOS: Readonly<Record<StreamScrollIntent, boolean>> = {
   jump: false,
   reveal: true,
   "resize-anchor": true,
+  wheel: false,
 };
 
 /**

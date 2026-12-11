@@ -40,9 +40,27 @@ const DISSOLVE_STOPS: readonly (readonly [fromBottomPx: number, shown: number])[
   [0, 0],
 ];
 
-const DISSOLVE_MASK = `linear-gradient(to bottom, ${DISSOLVE_STOPS.map(
-  ([fromBottom, shown]) => `rgba(0, 0, 0, ${shown}) calc(100% - ${fromBottom}px)`,
-).join(", ")})`;
+/**
+ * The top edge's lighter fade, over `--stream-top-fade` (set by the full-page
+ * transcript, where the rows scroll up under the tab strip; unset, 0 and no
+ * fade). Each stop is a share of that height, then the transcript showing.
+ */
+const TOP_FADE_STOPS: readonly (readonly [fromTop: number, shown: number])[] = [
+  [0, 0],
+  [0.45, 0.55],
+  [1, 1],
+];
+
+const TOP_FADE_MASK_STOPS = TOP_FADE_STOPS.map(
+  ([fromTop, shown]) => `rgba(0, 0, 0, ${shown}) calc(var(--stream-top-fade, 0px) * ${fromTop})`,
+);
+
+const DISSOLVE_MASK = `linear-gradient(to bottom, ${[
+  ...TOP_FADE_MASK_STOPS,
+  ...DISSOLVE_STOPS.map(
+    ([fromBottom, shown]) => `rgba(0, 0, 0, ${shown}) calc(100% - ${fromBottom}px)`,
+  ),
+].join(", ")})`;
 
 // The same dissolve painted as a veil of the page color over the strip (and
 // only the strip: it is `STREAM_FADE_PX` tall). Over an opaque, uniform page
@@ -54,6 +72,14 @@ const DISSOLVE_VEIL = `linear-gradient(to bottom, ${DISSOLVE_STOPS.map(
     `color-mix(in srgb, var(--background) ${Math.round((1 - shown) * 100)}%, transparent) ${
       STREAM_FADE_PX - fromBottom
     }px`,
+).join(", ")})`;
+
+// The top fade as a veil, on a box as tall as the fade.
+const TOP_FADE_VEIL = `linear-gradient(to bottom, ${TOP_FADE_STOPS.map(
+  ([fromTop, shown]) =>
+    `color-mix(in srgb, var(--background) ${Math.round((1 - shown) * 100)}%, transparent) ${
+      fromTop * 100
+    }%`,
 ).join(", ")})`;
 
 /**
@@ -90,6 +116,7 @@ export const STREAM_DISSOLVE_PROPS = {
   style: {
     "--stream-dissolve-mask": DISSOLVE_MASK,
     "--stream-dissolve-veil": DISSOLVE_VEIL,
+    "--stream-top-fade-veil": TOP_FADE_VEIL,
     "--stream-dissolve-height": `${STREAM_FADE_PX}px`,
   } as CSSProperties,
 };

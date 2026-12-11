@@ -39,7 +39,8 @@ const SETTLED_FRAMES = 2;
  * changes height (rows settle after their first layout: deferred paint,
  * highlighted code, a streamed line), with no scroll position to write. The
  * content's bottom auto margin takes the free space of a short transcript, so
- * it sits at the top as it does in the list.
+ * it sits at the top as it does in the list. The rows' right padding is the
+ * list's (`data-tail-rows`, stream-column.css), so they wrap alike.
  */
 const PREVIEW_SCROLLER_CLASS =
   "absolute inset-0 flex flex-col-reverse overflow-x-hidden overflow-y-auto";
@@ -95,7 +96,7 @@ export const TranscriptTailPreview = memo(function TranscriptTailPreview({
   const tail = items.slice(Math.max(0, items.length - tailCount));
   return (
     <div data-testid="agent-stream-tail-preview" className={PREVIEW_SCROLLER_CLASS}>
-      <div className="mb-auto">
+      <div className="mb-auto" data-tail-rows>
         {/* The list's room above its first row (`StreamHeader`), when that row is here. */}
         {tail.length === items.length && <div aria-hidden style={TOP_GAP_STYLE} />}
         {/* `data-tail-row` keeps a row's margins inside its box, by the rule

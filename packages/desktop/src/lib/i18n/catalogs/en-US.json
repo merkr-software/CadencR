@@ -382,7 +382,11 @@
         "messageNavigator": "Message navigator",
         "messageNavigatorDescription": "Mark each of your messages with a small tick on the agent tab's right edge. Hover a tick to preview the message, click it to scroll there, or press {{previousCombo}} / {{nextCombo}}.",
         "title": "Agent transcript",
-        "messageNavigatorDescriptionTouch": "Mark each of your messages with a small tick on the agent tab's right edge. Tap a tick to scroll to its message."
+        "messageNavigatorDescriptionTouch": "Mark each of your messages with a small tick on the agent tab's right edge. Tap a tick to scroll to its message.",
+        "messageNavigatorRange": "Visible range",
+        "messageNavigatorRangeDescription": "Shade the message navigator's ticks of the messages whose replies are on screen, so you see where you are in the conversation.",
+        "stickyPrompt": "Sticky prompt",
+        "stickyPromptDescription": "While you read a long reply, recall the message it answers at the top of the transcript. Click or tap it to scroll back to the message."
       }
     },
     "appSocket": {
@@ -2169,6 +2173,10 @@
           "copyPathWithLine": "Copy path with line",
           "openFile": "Open file",
           "pathCopied": "Path copied"
+        },
+        "stickyPrompt": {
+          "attachmentsOnly": "Message with attachments",
+          "scrollToPrompt": "Scroll to your message: {{preview}}"
         }
       },
       "subagent-presentation": {
@@ -5367,6 +5375,14 @@
             "theme": {
               "keywords": "dark, light, colors",
               "label": "Theme"
+            },
+            "message-navigator-range": {
+              "keywords": "message navigator, you are here, position, ticks",
+              "label": "Visible range"
+            },
+            "sticky-prompt": {
+              "keywords": "pinned, reminder, message, header",
+              "label": "Sticky prompt"
             }
           },
           "label": "Appearance"

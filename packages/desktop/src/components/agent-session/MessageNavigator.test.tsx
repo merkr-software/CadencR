@@ -2,8 +2,9 @@ import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VirtuosoHandle } from "react-virtuoso";
 import { toast } from "sonner";
-import { act, fireEvent, render, screen } from "@/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
 import type { SessionPrompt } from "@/api/generated";
+import type { MessageNavigatorDisplay } from "@/lib/agent-message-navigator";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import { useWsSessionStore } from "@/stores/ws-session-store";
@@ -75,16 +76,20 @@ function makeScroller(mountedIds: string[], clientHeight = 0): HTMLElement {
   return scroller;
 }
 
+const ALL_AIDS: MessageNavigatorDisplay = { rail: true, visibleRange: true, stickyPrompt: true };
+
 interface SetupOptions {
   items?: DisplayItem[];
   mounted?: string[];
   clientHeight?: number;
+  display?: MessageNavigatorDisplay;
 }
 
 function setup({
   items = ITEMS,
   mounted = ["msg-1", "a1", "msg-2", "a2", "msg-3"],
   clientHeight = 0,
+  display = ALL_AIDS,
 }: SetupOptions = {}) {
   const scrollerRef = { current: makeScroller(mounted, clientHeight) };
   const scrollToIndex = vi.fn();
@@ -102,6 +107,7 @@ function setup({
       (messageDbId: number) =>
         new Promise<boolean>((resolve) => settleTurn.set(messageDbId, resolve)),
     ),
+    display,
   };
   const view = (nextItems: DisplayItem[]) => (
     <MessageNavigator
@@ -233,6 +239,88 @@ describe("MessageNavigator", () => {
     expect(scrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
   });
 
+  it("bands the ticks of the turns on screen", async () => {
+    // jsdom rects are all zero: the view's top and bottom both read the last mounted row (a2).
+    setup({ mounted: ["a1", "msg-2", "a2"] });
+    const band = await screen.findByTestId("message-navigator-range");
+    expect(band.style.top).toBe(`${(1 / 3) * 100}%`);
+    expect(band.style.height).toBe(`${(1 / 3) * 100}%`);
+  });
+
+  it("at the bottom, lights the last prompt even when its turn is short, and bands every turn on screen", async () => {
+    // A 600px view resting on the bottom: a1 crosses the top probe, msg-3 (a
+    // one-line last turn) ends just above the footer's gap.
+    const { scroller } = setup({ mounted: ["a1", "msg-2", "a2", "msg-3"], clientHeight: 600 });
+    const bottoms: Record<string, number> = { a1: 100, "msg-2": 200, a2: 520, "msg-3": 560 };
+    for (const [id, bottom] of Object.entries(bottoms)) {
+      const row = scroller.querySelector<HTMLElement>(`[data-block-id="${id}"]`)?.parentElement;
+      if (!row) throw new Error(`${id} is not mounted`);
+      row.getBoundingClientRect = () => ({ top: bottom - 40, bottom }) as DOMRect;
+    }
+    fireEvent.scroll(scroller);
+    await waitFor(() =>
+      expect(screen.getAllByTestId("message-navigator-tick")[2]).toHaveAttribute("aria-current"),
+    );
+    const band = screen.getByTestId("message-navigator-range");
+    expect(band.style.top).toBe("0%");
+    expect(band.style.height).toBe("100%");
+    // The top turn's prompt (msg-1) has scrolled away: the sticky prompt recalls it.
+    expect(screen.getByTestId("sticky-prompt")).toHaveTextContent("First question");
+  });
+
+  it("draws no band with the visible range off", async () => {
+    setup({ mounted: ["a1", "msg-2", "a2"], display: { ...ALL_AIDS, visibleRange: false } });
+    await waitFor(() =>
+      expect(screen.getAllByTestId("message-navigator-tick")[1]).toHaveAttribute("aria-current"),
+    );
+    expect(screen.queryByTestId("message-navigator-range")).not.toBeInTheDocument();
+  });
+
+  it("recalls the prompt of the turn being read once it scrolled away, and goes back to it", async () => {
+    // The top row is msg-2's reply; msg-2 itself is no longer mounted.
+    const { scrollToIndex } = setup({ mounted: ["a2"] });
+    const sticky = await screen.findByTestId("sticky-prompt");
+    expect(sticky).toHaveTextContent("Second question about the login flow");
+    fireEvent.click(screen.getByRole("button", { name: /Scroll to your message/ }));
+    expect(scrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
+  });
+
+  it("recalls nothing while the prompt is still on screen", async () => {
+    const { scroller } = setup({ mounted: ["msg-2", "a2"] });
+    const promptRow = scroller.querySelector<HTMLElement>('[data-block-id="msg-2"]')?.parentElement;
+    if (!promptRow) throw new Error("msg-2 is not mounted");
+    // Its row still reaches below the line a jump parks a prompt under.
+    promptRow.getBoundingClientRect = () => ({ top: 24, bottom: 80 }) as DOMRect;
+    await waitFor(() =>
+      expect(screen.getAllByTestId("message-navigator-tick")[1]).toHaveAttribute("aria-current"),
+    );
+    expect(screen.queryByTestId("sticky-prompt")).not.toBeInTheDocument();
+  });
+
+  it("keeps the sticky prompt without the rail, and leaves ⌥↑ / ⌥↓ alone", async () => {
+    const { scrollToIndex } = setup({
+      mounted: ["a2"],
+      display: { rail: false, visibleRange: true, stickyPrompt: true },
+    });
+    expect(await screen.findByTestId("sticky-prompt")).toBeInTheDocument();
+    expect(screen.queryByTestId("message-navigator")).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "ArrowUp", code: "ArrowUp", altKey: true });
+    expect(scrollToIndex).not.toHaveBeenCalled();
+  });
+
+  it("scrolls the transcript with a wheel turned over the rail, and nothing behind it", () => {
+    const { scroller } = setup();
+    const heard = vi.fn();
+    scroller.addEventListener("wheel", heard);
+    const wheel = new WheelEvent("wheel", { deltaY: 90, bubbles: true, cancelable: true });
+    screen.getByTestId("message-navigator").dispatchEvent(wheel);
+    expect(scroller.scrollTop).toBe(90);
+    // The transcript hears it (so reading upward leaves the bottom), and the
+    // page or a grid around the card does not scroll too.
+    expect(heard).toHaveBeenCalledWith(expect.objectContaining({ deltaY: 90 }));
+    expect(wheel.defaultPrevented).toBe(true);
+  });
+
   it("defers the /prompts query until the user interacts with the rail", () => {
     useWsSessionStore.setState({
       sessions: {
@@ -249,6 +337,7 @@ describe("MessageNavigator", () => {
     const controls = {
       startJump: vi.fn(() => () => {}),
       loadPromptTurn: vi.fn(() => Promise.resolve(true)),
+      display: ALL_AIDS,
     };
     render(
       <AgentSessionProvider
