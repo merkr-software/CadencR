@@ -13,9 +13,14 @@ Follow these steps exactly:
 1. Determine context locally first:
    - `git branch --show-current` → the current branch name.
    - `git status --short` and, per scope, the diff command the reviewer should run
-     (`git diff` for `unstaged`, or `git diff <base>...HEAD` for `branch`). Do NOT
+     (`git diff` for `unstaged`; for `branch`, pin both ends to commit SHAs —
+     `git merge-base <base> HEAD` and `git rev-parse HEAD` — and give
+     `git diff <base-sha> <head-sha>`, so a merge or commit landing in the
+     worktree during the review does not change what is reviewed). Do NOT
      paste the whole diff into the prompt — the reviewer reads it itself from the
      shared worktree.
+   - Any limit the user set on writes in this conversation (paths not to
+     touch, no network, no builds…): it binds the reviewer too.
 2. Identify the current project id: call `workspace_list_projects` and pick the
    project whose `path` is the closest ancestor of your current working directory.
 3. Spawn the reviewer with `project_spawn_session`:
@@ -37,9 +42,15 @@ Follow these steps exactly:
        bug);
      - the branch, the exact diff command for the scope, and the checks that
        verify the change (tests, lint), with their last result if already run;
-     - act strictly **read-only**: never edit files or commit — another agent
-       owns this worktree; it may run checks that change no tracked file (no
-       formatter, no `--fix`);
+     - act strictly **read-only**: another agent owns this worktree, so the
+       reviewer writes nothing in it — no edit, commit, formatter or `--fix`,
+       and no build, test run, cache, generated file or database that writes
+       there, even into ignored files; it reads the code and runs only
+       commands that write nothing (`git diff`, `git log`, `git show`, `grep`);
+     - the user's own write limits from step 1, verbatim;
+     - for `branch`, the two pinned SHAs: review exactly that range, even if
+       `HEAD` moves meanwhile, and read a file as of the head SHA
+       (`git show <head-sha>:<path>`), not from the worktree;
      - when the intent behind a change is unclear, read this conversation with
        `project_read_session` (`session_id: $SESSION_ID`) instead of guessing;
      - its final message is the report, delivered back here automatically: for

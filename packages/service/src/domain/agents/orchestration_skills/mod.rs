@@ -376,6 +376,18 @@ mod tests {
     }
 
     #[test]
+    fn a_reviewer_writes_nothing_and_reviews_a_pinned_range() {
+        let review = expand_prompt("/cadencr:review branch", SESSION);
+        // Not even ignored files: builds, caches and test databases are writes.
+        assert!(review.contains("even into ignored files"));
+        assert!(review.contains("no build, test run, cache, generated file or database"));
+        assert!(review.contains("the user's own write limits"));
+        assert!(review.contains("git diff <base-sha> <head-sha>"));
+        assert!(review.contains("git show <head-sha>:<path>"));
+        assert!(!review.contains("change no tracked file"));
+    }
+
+    #[test]
     fn session_id_never_rewrites_the_user_arguments() {
         let expanded = expand_prompt("/cadencr:handoff keep $SESSION_ID literal", SESSION);
         assert!(expanded.contains("`keep $SESSION_ID literal`"));
