@@ -326,6 +326,15 @@
         "unknownValidationError": "unknown error"
       },
       "season": {
+        "intensity": {
+          "description": "How hard the snow falls, from a light flurry to a Canadian blizzard.",
+          "blizzard": "Canadian blizzard",
+          "flurry": "Light flurry",
+          "label": "Snowfall",
+          "light": "Light snow",
+          "steady": "Steady snow",
+          "storm": "Snowstorm"
+        },
         "description": "Falling snow settles on conversation boxes, code blocks, tabs and the prompt box, under a pine garland and a string of lights. Works on top of any theme; scrolling hard or moving the window shakes the snow off. Follows the Fluid animations setting.",
         "label": "Season mode (holiday snow)",
         "stopped": "Season snow stopped: {{message}}",

@@ -426,6 +426,14 @@ mod tests {
     }
 
     #[test]
+    fn workspace_accepts_season_intensity() {
+        // Snowfall step chosen on the reglette above the sidebar season button.
+        assert!(is_workspace_key_allowed("season_intensity"));
+        assert!(!is_feature_key_allowed("season_intensity"));
+        assert!(!is_project_key_allowed("season_intensity"));
+    }
+
+    #[test]
     fn workspace_accepts_mono_font_family() {
         // Settings → Appearance mono font selector persists the chosen family
         // via useSetting → PUT /api/workspace/settings/{key}.

@@ -204,6 +204,11 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // theme-independent. Stored as "true" / "false"; unset means off. Mirrors
     // SEASON_MODE_SETTING_KEY in packages/desktop/src/lib/season/season-setting.ts.
     "season_mode",
+    // How hard that snow falls, as one of the five steps the sidebar reglette
+    // offers, stored "1" through "5". Unset means the step 3 snowfall. Mirrors
+    // SEASON_INTENSITY_SETTING_KEY in season-setting.ts, and the steps
+    // themselves live in packages/desktop/src/lib/season/season-intensity.ts.
+    "season_intensity",
     // Monospace font family for the terminal, editor, and code snippets.
     // A missing value means "Default" (see DEFAULT_MONO_STACK in
     // packages/desktop/src/lib/fonts/constants.ts). Stored as the raw family
