@@ -29,7 +29,9 @@ test("PR runs cancel superseded runs; branch pushes never do", () => {
 test("Node setup follows the repo pin and preserves the LSP runtime qualification baseline", () => {
   for (const name of readdirSync(workflowsDir).filter((file) => file.endsWith(".yml"))) {
     for (const [jobId, job] of Object.entries(read(name).jobs)) {
-      const steps = (job.steps ?? []).filter((step) => step.uses?.startsWith("actions/setup-node@"));
+      const steps = (job.steps ?? []).filter((step) =>
+        step.uses?.startsWith("actions/setup-node@"),
+      );
       const qualifiesLspRuntime = name === "lsp-catalog-qualification.yml" && jobId === "runtime";
       if (qualifiesLspRuntime) assert.equal(steps.length, 1, "setup Node for LSP qualification");
       const expected = qualifiesLspRuntime
@@ -140,4 +142,26 @@ test("official plugins have a separate read-only job included in the required ga
     JSON.stringify(job),
     /secrets\.|contents:write|upload-artifact|CADENCR_MANAGED_/,
   );
+});
+
+test("Electron exercises both PR platforms and checks the macOS-only process test ran", () => {
+  const job = ci.jobs.electron;
+  assert.deepEqual(job.strategy.matrix.os, ["ubuntu-latest", "macos-latest"]);
+  assert.equal(job["runs-on"], "${{ matrix.os }}");
+  assert.equal(job.strategy["fail-fast"], false);
+  assert.equal(job.if, undefined);
+  const mac = job.steps.find((step) => step.if === "runner.os == 'macOS'");
+  assert.match(mac.run, /--lib shared::process_table::tests/);
+  assert.match(
+    mac.run,
+    /grep -F 'a_failed_group_listing_is_an_error_not_an_empty_group \.\.\. ok'/,
+  );
+  const run = job.steps.find((step) => step.run?.includes("pnpm qa:electron"));
+  assert.match(run.run, /xvfb-run .*dbus-run-session -- pnpm qa:electron/);
+  assert.match(run.run, /else\s+pnpm qa:electron/);
+  assert.ok(run["timeout-minutes"] > 0);
+  assert.ok(!job["continue-on-error"] && !run["continue-on-error"]);
+  const upload = job.steps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+  assert.equal(upload.if, "failure()");
+  assert.doesNotMatch(upload.with.path, /state\.json|\.db|\.env|\.log|\*\*/);
 });
