@@ -151,4 +151,40 @@ describe("FeatureLayoutShell", () => {
     useFeatureLayoutStore.setState({ features: { [FEATURE_ID]: split(false) } });
     expect(corner()).toBeNull();
   });
+
+  it("marks the shell whose root pane shares the top edge with a card", () => {
+    const leaf = (id: string, tab: "agent" | "git" | "terminal" | "plugin:graph") => ({
+      type: "leaf" as const,
+      id,
+      tabIds: [tab],
+      activeTabId: tab,
+    });
+    const root = leaf(ROOT_LEAF_ID, "agent");
+    const besideTopCard = (
+      orientation: "horizontal" | "vertical",
+      children: [ReturnType<typeof leaf>, ReturnType<typeof leaf>],
+    ): string | null => {
+      useFeatureLayoutStore.setState({
+        features: {
+          [FEATURE_ID]: {
+            ...flatLayoutState(),
+            splitRoot: { type: "split", orientation, children },
+          },
+        },
+      });
+      const view = render(<FeatureLayoutShell featureId={FEATURE_ID} tabs={tabs} />);
+      const value = view.container
+        .querySelector("[data-feature-layout-shell]")
+        ?.getAttribute("data-root-beside-top-card");
+      view.unmount();
+      return value ?? null;
+    };
+
+    expect(besideTopCard("horizontal", [root, leaf("git", "git")])).toBe("true");
+    expect(besideTopCard("horizontal", [leaf("git", "git"), root])).toBe("true");
+    expect(besideTopCard("vertical", [root, leaf("term", "terminal")])).toBeNull();
+    expect(besideTopCard("vertical", [leaf("term", "terminal"), root])).toBeNull();
+    // A pane whose only tab is unavailable is hidden: no card beside the root.
+    expect(besideTopCard("horizontal", [root, leaf("graph", "plugin:graph")])).toBeNull();
+  });
 });

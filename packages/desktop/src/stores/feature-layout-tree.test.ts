@@ -4,8 +4,16 @@ import {
   BUILTIN_TAB_KINDS,
   flatLayoutState,
   type FeatureLayoutState,
+  type LayoutLeaf,
+  type LayoutNode,
+  type SplitOrientation,
 } from "./feature-layout-schema";
-import { getPluginTabs, restrictLayoutToTabs, storedSplitPath } from "./feature-layout-tree";
+import {
+  getPluginTabs,
+  getTopEdgeLeafIds,
+  restrictLayoutToTabs,
+  storedSplitPath,
+} from "./feature-layout-tree";
 
 const ALL_BUILTINS = new Set<string>(BUILTIN_TAB_KINDS);
 
@@ -91,5 +99,38 @@ describe("restrictLayoutToTabs", () => {
     if (view.splitRoot.type !== "split") throw new Error("expected the inner split");
     expect(view.splitRoot.orientation).toBe("vertical");
     expect(storedSplitPath(view.splitRoot, [])).toEqual([1]);
+  });
+});
+
+describe("getTopEdgeLeafIds", () => {
+  const leaf = (id: string): LayoutLeaf => ({
+    type: "leaf",
+    id,
+    tabIds: ["agent"],
+    activeTabId: "agent",
+  });
+  const split = (orientation: SplitOrientation, a: LayoutNode, b: LayoutNode): LayoutNode => ({
+    type: "split",
+    orientation,
+    children: [a, b],
+  });
+
+  it("is the lone pane of an unsplit grid", () => {
+    expect(getTopEdgeLeafIds(leaf("root"))).toEqual(["root"]);
+  });
+
+  it("takes both sides of a side-by-side split and only the upper pane of a stack", () => {
+    expect(getTopEdgeLeafIds(split("horizontal", leaf("root"), leaf("a")))).toEqual(["root", "a"]);
+    expect(getTopEdgeLeafIds(split("vertical", leaf("root"), leaf("a")))).toEqual(["root"]);
+    expect(getTopEdgeLeafIds(split("vertical", leaf("a"), leaf("root")))).toEqual(["a"]);
+  });
+
+  it("follows nested splits left to right", () => {
+    const tree = split(
+      "horizontal",
+      split("vertical", leaf("root"), leaf("a")),
+      split("horizontal", leaf("b"), split("vertical", leaf("c"), leaf("d"))),
+    );
+    expect(getTopEdgeLeafIds(tree)).toEqual(["root", "b", "c"]);
   });
 });

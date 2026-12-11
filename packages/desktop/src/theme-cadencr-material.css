@@ -20,56 +20,12 @@
  * `var(--x, legacy-fallback)` so the other themes keep their exact look.
  * ------------------------------------------------------------------------- */
 
-/* Floating panes default to `px-1.5 pb-1.5` (top: 0, sides/bottom: 6px), which
- * makes the card flush the page's top hairline while sitting inset on every
- * other edge — the "double border / uneven gutter" look when a tab is docked
- * beside the root. Equalize the inset; other themes keep the original classes. */
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-pane-frame="floating"] {
-  padding: 0.375rem;
-}
-
-/* The root pane draws no card border, so any top gutter on its frame falls
- * *inside* the visible tab band (page hairline → strip hairline) and pushes the
- * track down while the strip's own hairline stays put — the tab reads
- * top-heavy, unlike floating panes whose gutter sits outside their card. Keep
- * the frame's top at 0 and fold that gutter into the strip's own padding
- * instead: the band keeps its height (hairlines still line up across a split)
- * and the track sits centred. */
+/* A lone root pane: its strip meets the page hairline directly, without the
+ * default 1px frame inset (`pt-px`). In a split the gutters are layout,
+ * shared by every theme: feature-panes.css. */
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
   [data-pane-frame="root"] {
   padding-top: 0;
-}
-
-/* When any floating card is present, inset the root pane's bottom to the same
- * gutter so the panes bottom out together. Leave left/right at 0 so the ground
- * pane still fills its column. */
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-feature-layout-shell][data-has-floating-pane="true"]
-  [data-pane-frame="root"] {
-  padding: 0 0 0.375rem;
-}
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-feature-layout-shell][data-has-floating-pane="true"]
-  [data-pane-frame="root"]
-  [data-pane-tab-strip] {
-  padding-top: calc(4px + 0.375rem / 2);
-  padding-bottom: calc(4px + 0.375rem / 2);
-}
-/* Floating frames pad their top here, so stacked panes stand a full gutter +
- * handle + gutter apart: the grid's bottom edge gets the same (its sides
- * already do, feature-panes.css). */
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-feature-layout-shell][data-has-floating-pane="true"] {
-  padding-bottom: calc(0.375rem + 1px);
-}
-/* That bottom inset is the gutter the composer otherwise takes to bottom out
- * with the floating cards (feature-panes.css): don't double it. */
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-feature-layout-shell][data-has-floating-pane="true"]
-  [data-pane-root]
-  [data-agent-prompt-bar] {
-  padding-bottom: 0;
 }
 
 /* ── Pane elevation ──────────────────────────────────────────────────────

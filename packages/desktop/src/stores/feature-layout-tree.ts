@@ -206,6 +206,22 @@ export function getFirstLeafId(node: LayoutNode): string {
   return node.type === "leaf" ? node.id : getFirstLeafId(node.children[0]);
 }
 
+/**
+ * Whether a split's child keeps the split's top edge: both sides of a
+ * side-by-side split do, only the upper side of a stacked one.
+ */
+export function keepsTopEdge(orientation: SplitOrientation, index: 0 | 1): boolean {
+  return orientation === "horizontal" || index === 0;
+}
+
+/** The leaves along the grid's top edge, left to right (see `keepsTopEdge`). */
+export function getTopEdgeLeafIds(node: LayoutNode): string[] {
+  if (node.type === "leaf") return [node.id];
+  return ([0, 1] as const)
+    .filter((index) => keepsTopEdge(node.orientation, index))
+    .flatMap((index) => getTopEdgeLeafIds(node.children[index]));
+}
+
 /** Plugin tabs placed anywhere in the tree, in tree order. */
 export function getPluginTabs(node: LayoutNode): PluginTabKind[] {
   return getLeaves(node).flatMap((leaf) => leaf.tabIds.filter(isPluginTabKind));

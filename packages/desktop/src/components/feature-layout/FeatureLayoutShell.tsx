@@ -13,7 +13,11 @@ import {
   useFeatureLayoutStore,
 } from "@/stores/feature-layout-store";
 import { ROOT_LEAF_ID, flatLayoutState } from "@/stores/feature-layout-schema";
-import { getFirstLeafId, getPluginTabs, restrictLayoutToTabs } from "@/stores/feature-layout-tree";
+import {
+  getPluginTabs,
+  getTopEdgeLeafIds,
+  restrictLayoutToTabs,
+} from "@/stores/feature-layout-tree";
 
 import { DragChip } from "./DragChip";
 import type { TabPlacement } from "./PaneChrome";
@@ -102,10 +106,15 @@ export function FeatureLayoutShell({
   // The agent alone on screen, its pop panes folded: it gets margins (see
   // `[data-agent-solo]` in feature-panes.css). Any open split keeps every pixel.
   const agentSolo = isAgentAlone(visibleLayout);
+  const topEdge = getTopEdgeLeafIds(splitRoot);
   // The root pane sits in the page's top-left corner and paints it itself, so
   // the rail chassis need not clip the page to its rounded corner (see
   // rail-page-corner.css).
-  const rootPaneInCorner = getFirstLeafId(splitRoot) === ROOT_LEAF_ID;
+  const rootPaneInCorner = topEdge[0] === ROOT_LEAF_ID;
+  // A floating card shares the top edge with the root pane: the root's tab
+  // strip lines up with the card's, under the card's top gutter
+  // (feature-panes.css).
+  const rootBesideTopCard = topEdge.length > 1 && topEdge.includes(ROOT_LEAF_ID);
 
   const [activeSource, setActiveSource] = useState<DragSource | null>(null);
   const dnd = useFeatureDnd({
@@ -134,6 +143,7 @@ export function FeatureLayoutShell({
         data-has-floating-pane={splitRoot.type === "split" ? "true" : undefined}
         data-agent-solo={agentSolo || undefined}
         data-root-pane-corner={rootPaneInCorner || undefined}
+        data-root-beside-top-card={rootBesideTopCard || undefined}
         className="relative h-full min-h-0 flex-1 overflow-hidden"
       >
         <SplitTreeRenderer

@@ -79,4 +79,6 @@ export interface PaneSlot {
   onFoldedSize: (px: number) => void;
   /** While a pop pane slides in or out, its open size in pixels. */
   slidingPx: number | null;
+  /** The pane runs along the grid's top edge, under the page header. */
+  gridTop: boolean;
 }
