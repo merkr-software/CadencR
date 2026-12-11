@@ -9,8 +9,10 @@ import {
   getAlacrittyConfigRouteQueryKey,
   getGetFeatureQueryKey,
   getListFeaturesQueryKey,
+  getListMeshNodesQueryKey,
   type Feature,
 } from "@/api/generated";
+import { onMeshNodesChanged } from "@/lib/mesh/machine-registry";
 import { invalidateScheduleLists } from "@/lib/schedules/invalidate";
 import { invalidatePromptQueue } from "@/lib/prompt-queue";
 import { invalidateUiAsks } from "@/lib/generative-ui/ui-ask-invalidation";
@@ -244,6 +246,11 @@ export function handleAppEnvelope(
     // settings_event — so this just invalidates the one query that reads it;
     // `useTerminalOptions` re-resolves from the refetched response.
     void queryClient.invalidateQueries({ queryKey: getAlacrittyConfigRouteQueryKey() });
+    return true;
+  }
+  if (domain === "app" && action === "mesh_nodes_changed") {
+    void queryClient.invalidateQueries({ queryKey: getListMeshNodesQueryKey() });
+    onMeshNodesChanged();
     return true;
   }
   if (domain === "app" && action === "feature_event") {

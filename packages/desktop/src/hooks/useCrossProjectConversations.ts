@@ -10,6 +10,7 @@ import { useSidebarFilteredFeatures } from "@/hooks/useSidebarFilteredFeatures";
 import { useStableFeatureOrder } from "@/hooks/useStableFeatureOrder";
 import { apiErrorMessage } from "@/lib/api-errors";
 import type { LensContext } from "@/lib/sidebar-lens";
+import { useRemoteLensFeatures } from "@/hooks/useRemoteLensFeatures";
 
 const NO_FEATURES: Feature[] = [];
 
@@ -49,19 +50,26 @@ export function useCrossProjectConversations(
   const ordered = useStableFeatureOrder(enabled ? (query.data ?? NO_FEATURES) : NO_FEATURES);
   const activity = usePinnedActivity(ordered, purpose === "sidebar");
   const filtered = useSidebarFilteredFeatures(ordered, activity.worktreeByFeatureId);
-  const features = purpose === "sidebar" ? filtered : ordered;
+  const local = purpose === "sidebar" ? filtered : ordered;
+  // Other machines' conversations join every lens, after this machine's activity is read.
+  const remote = useRemoteLensFeatures(purpose === "sidebar", enabled);
+  const features = useMemo(
+    () => (remote.features.length === 0 ? local : [...local, ...remote.features]),
+    [local, remote.features],
+  );
   const { entries } = useSidebarAttention();
   const now = useMinuteClock();
   const machineOf = useRowMachineResolver();
+  const remoteStateOf = remote.stateOf;
   const context = useMemo<LensContext>(() => {
     const stateById = new Map(entries.map((entry) => [entry.featureId, entry.state]));
     return {
-      stateOf: (featureId) => stateById.get(featureId) ?? "idle",
+      stateOf: (featureId) => stateById.get(featureId) ?? remoteStateOf(featureId),
       worktreeOf: (featureId) => activity.worktreeByFeatureId.get(featureId),
       machineOf,
       now,
     };
-  }, [activity.worktreeByFeatureId, entries, machineOf, now]);
+  }, [activity.worktreeByFeatureId, entries, machineOf, now, remoteStateOf]);
   return useMemo(
     () => ({ features, activity, context, isPending: enabled && query.isPending }),
     [activity, context, enabled, features, query.isPending],

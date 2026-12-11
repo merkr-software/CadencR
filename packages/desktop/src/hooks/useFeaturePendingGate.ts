@@ -10,6 +10,7 @@ import {
 } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { queryClient } from "@/lib/queryClient";
+import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useSidebarSample, type SidebarSampleData } from "@/lib/sidebar-sample-context";
 import { useFeaturePendingRequestId } from "@/stores/pending-gate-popover-selectors";
 import { toast } from "sonner";
@@ -46,7 +47,8 @@ export function useFeaturePendingGate({
   const query = useQuery({
     queryKey: ["/api/features", featureId, "pending-gate", liveRequestId ?? ""],
     queryFn: ({ signal }) => fetchOpenGate(featureId, signal),
-    enabled: enabled && sample === null,
+    // Another machine's conversation (p2b answers its gates there): nothing here to ask.
+    enabled: enabled && sample === null && !isRemoteRowId(featureId),
     retry: false,
     // A request id names one immutable request: rows remounting (scroll,
     // expand) reuse its payload. Without an id, or while no gate is open yet

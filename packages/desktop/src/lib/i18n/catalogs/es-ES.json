@@ -7684,7 +7684,11 @@
         "runsOnOffline": "Se ejecuta en {{name}} (sin conexión)",
         "thisMachine": "Esta máquina",
         "offline": "{{name}} está sin conexión",
-        "runsHere": "Se ejecuta en esta máquina"
+        "runsHere": "Se ejecuta en esta máquina",
+        "offlineShort": "Sin conexión"
+      },
+      "remoteProject": {
+        "onMachines": "En {{machines}}"
       }
     },
     "system": {
@@ -10782,6 +10786,44 @@
       "code": {
         "highlighting": "Resaltando sintaxis…",
         "highlightFailed": "No se ha podido cargar el resaltado de sintaxis."
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "gate": {
+          "permission": "Permiso para usar {{tool}}",
+          "plan": "Un plan por aprobar"
+        },
+        "offlineTranscript": "Esta es la transcripción tal como se recibió por última vez. Se actualizará cuando la máquina vuelva.",
+        "waiting": "Esperando una respuesta en {{machine}}",
+        "waitingHint": "El agente espera una decisión.",
+        "onMachine": "Conversación en {{machine}}",
+        "untitled": "Conversación",
+        "retry": "Reintentar",
+        "finding": "Buscando esta máquina…",
+        "bundleFailed": "No se pudieron listar tus máquinas",
+        "unknownMachine": "Esta máquina no es una de las tuyas",
+        "unknownMachineHint": "Se quitó de tus máquinas o este enlace viene de otro dispositivo.",
+        "connecting": "Conectando con {{machine}}…",
+        "offline": "{{machine}} está sin conexión",
+        "offlineHint": "La conversación se abrirá aquí cuando la máquina vuelva.",
+        "revoked": "{{machine}} ya no acepta este dispositivo",
+        "revokedHint": "Vuelve a vincular este dispositivo desde Ajustes › Máquinas.",
+        "error": "No se pudo contactar con {{machine}}",
+        "notFound": "Esta conversación ya no está activa en {{machine}}",
+        "certificate": "Acepta el certificado de {{machine}}",
+        "openMachine": "Abrir {{machine}}",
+        "certificateHint": "Este navegador aún no confía en la máquina. Ábrela, acepta su certificado y vuelve para intentarlo de nuevo."
+      },
+      "registry": {
+        "bundleFailed": "No se pudieron cargar tus otras máquinas"
+      },
+      "cache": {
+        "reset": "Las conversaciones guardadas de una máquina eran ilegibles y se restablecieron",
+        "writeFailed": "No se pudieron guardar las conversaciones de una máquina"
+      },
+      "session": {
+        "machineUnavailable": "No se puede contactar con la máquina de esta conversación."
       }
     }
   }

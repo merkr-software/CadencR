@@ -53,7 +53,7 @@ function header(value: string | null, features: readonly Feature[]): LensGroup {
 
 describe("machine lens group header", () => {
   it("names this machine's group by its role, and another's by its name", () => {
-    useRowMachineStore.setState({ machines: new Map([["2", remote]]) });
+    useRowMachineStore.setState({ machines: new Map([["feature-uuid-2", remote]]) });
     render(
       <>
         <SidebarLensGroupHeader
@@ -73,7 +73,7 @@ describe("machine lens group header", () => {
   });
 
   it("dims an offline machine and says so to assistive tech", () => {
-    useRowMachineStore.setState({ machines: new Map([["3", offline]]) });
+    useRowMachineStore.setState({ machines: new Map([["feature-uuid-3", offline]]) });
     render(
       <SidebarLensGroupHeader
         group={header("o", [feature(3)])}

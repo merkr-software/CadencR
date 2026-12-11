@@ -22,7 +22,6 @@ import {
   recoverDisconnectedHistory,
   withoutReconnectNotices,
 } from "./ws-session-history-recovery";
-import { getFeatureAgentState } from "@/api/generated";
 import { drainResyncPages, type DrainedResyncPages } from "./ws-history-pages";
 import {
   serverBlocksToAgentBlocks,
@@ -36,6 +35,7 @@ import {
   type ResyncTarget,
   type SessionEntry,
 } from "./ws-session-types";
+import { fetchSessionAgentState } from "./ws-session-targets";
 import type { StoreAccessors } from "./ws-envelope-types";
 import { pendingPromptFetchCursor } from "./ws-pending-prompts";
 import { mergeCanonicalBlocks } from "./ws-user-message-reconciliation";
@@ -115,6 +115,7 @@ export function resyncMessagesOnReconnect(
 
 /** Overlap pending prompts and unsaved content without moving the confirmed cursor back. */
 function planResync(
+  sessionId: string,
   session: SessionEntry,
   target: ResyncTarget | undefined,
   persistenceRepair: PersistenceRepairPlan | null,
@@ -131,6 +132,7 @@ function planResync(
     target,
     persistenceRepair,
     request: {
+      sessionId,
       featureId,
       sessionDbId,
       fetchCursor: persistenceRepair
@@ -150,7 +152,7 @@ async function performMessageResync(
 ): Promise<void> {
   const session = ctx.get().sessions[sessionId];
   if (!session) return;
-  const plan = planResync(session, target, persistenceRepair);
+  const plan = planResync(sessionId, session, target, persistenceRepair);
   if (!plan) return;
   const { initialDbId, request } = plan;
   const connection = !target && !persistenceRepair ? ctx.transport.get(sessionId)?.conn : null;
@@ -268,7 +270,9 @@ export async function repairPersistedBlocksAfterTurn(
   if (!session?.featureId || !session.sessionDbId) return;
 
   const { sessionDbId } = session;
-  const data = await getFeatureAgentState(session.featureId, { session: sessionDbId });
+  const data = await fetchSessionAgentState(sessionId, session.featureId, {
+    session: sessionDbId,
+  });
   const serverSession = data.sessions.find((s) => s.sessionDbId === sessionDbId);
   if (!serverSession) return;
 

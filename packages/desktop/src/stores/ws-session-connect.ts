@@ -1,7 +1,6 @@
 import { createSessionInit } from "@/lib/ws-envelope";
 import { translateUi } from "@/lib/i18n/ui";
 import type { WsConnection } from "@/lib/ws-connection";
-import { getWsProtocols, getWsUrl } from "@/lib/ws-url";
 import {
   openLifecycleSocket,
   registerSocketRetry,
@@ -20,6 +19,7 @@ import {
 import { isTurnActive, transitionTurn } from "./ws-turn-lifecycle";
 import { abandonInFlight, expireQueuedCommands, queuedCommandHooks } from "./ws-session-commands";
 import { resyncMessagesOnReconnect } from "./ws-session-resync";
+import { sessionSocketTarget, type SessionSocketTarget } from "./ws-session-targets";
 import { handleSocketMessage } from "./ws-session-socket-handler";
 
 function forceReconnectSession(ctx: StoreAccessors, sessionId: string): void {
@@ -131,12 +131,14 @@ function createSessionConnection(
   ctx: StoreAccessors,
   sessionId: string,
   reconnectKey: string,
+  target: SessionSocketTarget,
 ): WsConnection {
   return openLifecycleSocket({
     key: reconnectKey,
-    url: getWsUrl(),
-    protocols: getWsProtocols(),
-    statusChannel: "session",
+    url: target.url,
+    protocols: target.protocols,
+    statusChannel: target.statusChannel,
+    peer: target.statusChannel === undefined,
     // A replaced mobile socket can remain registered while its close is in
     // flight, so every callback verifies it still owns the shared store entry.
     isCurrent: (connection) => ctx.transport.get(sessionId)?.conn === connection,
@@ -164,6 +166,10 @@ export function connectSession(ctx: StoreAccessors, sessionId: string, reconnect
   if (transport.conn && (transport.conn.isOpen() || transport.conn.isConnecting())) {
     return;
   }
+  // A conversation of another machine waits for that machine's client: the
+  // view connects again once the registry reaches it.
+  const target = sessionSocketTarget(sessionId);
+  if (!target) return;
 
   const entry = existing ?? createSessionEntry();
   transport.reconnectKey = reconnectKey;
@@ -171,8 +177,9 @@ export function connectSession(ctx: StoreAccessors, sessionId: string, reconnect
     reconnectKey,
     () => forceReconnectSession(ctx, sessionId),
     () => expireQueuedCommands(ctx, sessionId),
+    { reportsStatus: target.statusChannel !== undefined },
   );
-  transport.conn = createSessionConnection(ctx, sessionId, reconnectKey);
+  transport.conn = createSessionConnection(ctx, sessionId, reconnectKey, target);
 
   set({
     sessions: {

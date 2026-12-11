@@ -1,9 +1,9 @@
 import { mergeCanonicalBlocks } from "./ws-user-message-reconciliation";
 import { HistoryReadError } from "@/lib/history-read-error";
-import { getFeatureAgentState } from "@/api/generated";
 import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState-merge";
 import { AGENT_STATE_OLDER_MESSAGE_LIMIT } from "@/lib/agent-state-limits";
 import type { AgentBlockData } from "@/types/agent-block";
+import { fetchSessionAgentState } from "./ws-session-targets";
 
 /**
  * A page of a session's saved history. Pages are kept inside the gap they
@@ -23,12 +23,13 @@ export interface HistoryPage {
  * after `sinceId` (exclusive) when the gap has loaded rows above it.
  */
 export async function fetchOlderPage(
+  sessionId: string,
   featureId: number,
   sessionDbId: number,
   beforeId: number,
   sinceId: number | null,
 ): Promise<HistoryPage> {
-  const data = await getFeatureAgentState(featureId, {
+  const data = await fetchSessionAgentState(sessionId, featureId, {
     session: sessionDbId,
     before: JSON.stringify({ [sessionDbId]: beforeId }),
     limit: AGENT_STATE_OLDER_MESSAGE_LIMIT,
@@ -51,12 +52,13 @@ export async function fetchOlderPage(
  * before `untilId` (exclusive) when the gap has loaded rows below it.
  */
 export async function fetchNewerPage(
+  sessionId: string,
   featureId: number,
   sessionDbId: number,
   afterId: number,
   untilId: number | null,
 ): Promise<HistoryPage> {
-  const data = await getFeatureAgentState(featureId, {
+  const data = await fetchSessionAgentState(sessionId, featureId, {
     session: sessionDbId,
     after: JSON.stringify({ [sessionDbId]: afterId }),
     // A revision cursor past any real one: only the forward page, not the
@@ -75,6 +77,8 @@ export async function fetchNewerPage(
 }
 
 interface ResyncPageRequest {
+  /** The ws session: its machine holds the history (`fetchSessionAgentState`). */
+  sessionId: string;
   featureId: number;
   sessionDbId: number;
   fetchCursor: number;
@@ -109,8 +113,10 @@ export async function drainResyncPages(
   while (true) {
     const data =
       firstPage && request.fullSnapshot
-        ? await getFeatureAgentState(request.featureId, { session: request.sessionDbId })
-        : await getFeatureAgentState(request.featureId, {
+        ? await fetchSessionAgentState(request.sessionId, request.featureId, {
+            session: request.sessionDbId,
+          })
+        : await fetchSessionAgentState(request.sessionId, request.featureId, {
             session: request.sessionDbId,
             after: JSON.stringify({ [request.sessionDbId]: messageCursor }),
             after_revisions: JSON.stringify({ [request.sessionDbId]: revisionCursor }),

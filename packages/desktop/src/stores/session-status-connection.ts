@@ -67,6 +67,8 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   sendAppEnvelope(ws, "subscribe.storage_maintenance_events");
   // Which agents the last restart interrupted, and which were resumed.
   sendAppEnvelope(ws, "subscribe.restart_continuation_events");
+  // Machines paired, unpaired, reachable or not: the machine registry rereads its bundle.
+  sendAppEnvelope(ws, "subscribe.mesh_events");
   connection.unsubscribeForgeVisibility = subscribeForgeStatus(ws);
   if (!isBrowserRemote()) {
     sendAppEnvelope(ws, "subscribe.remote_events");

@@ -7684,7 +7684,11 @@
         "runsOnOffline": "Executa em {{name}} (offline)",
         "thisMachine": "Esta máquina",
         "offline": "{{name}} está offline",
-        "runsHere": "Executa nesta máquina"
+        "runsHere": "Executa nesta máquina",
+        "offlineShort": "Offline"
+      },
+      "remoteProject": {
+        "onMachines": "Em {{machines}}"
       }
     },
     "system": {
@@ -10782,6 +10786,44 @@
       "code": {
         "highlighting": "Realçando sintaxe…",
         "highlightFailed": "Não foi possível carregar o realce de sintaxe."
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "gate": {
+          "permission": "Permissão para usar {{tool}}",
+          "plan": "Um plano para aprovar"
+        },
+        "offlineTranscript": "Esta é a transcrição como recebida pela última vez. Ela será atualizada quando a máquina voltar.",
+        "waiting": "Aguardando uma resposta em {{machine}}",
+        "waitingHint": "O agente está aguardando uma decisão.",
+        "onMachine": "Conversa em {{machine}}",
+        "untitled": "Conversa",
+        "retry": "Tentar novamente",
+        "finding": "Procurando esta máquina…",
+        "bundleFailed": "Não foi possível listar suas máquinas",
+        "unknownMachine": "Esta máquina não é uma das suas",
+        "unknownMachineHint": "Ela foi removida das suas máquinas ou este link vem de outro dispositivo.",
+        "connecting": "Conectando a {{machine}}…",
+        "offline": "{{machine}} está offline",
+        "offlineHint": "A conversa abrirá aqui quando a máquina voltar.",
+        "revoked": "{{machine}} não aceita mais este dispositivo",
+        "revokedHint": "Pareie este dispositivo novamente em Configurações › Máquinas.",
+        "error": "Não foi possível acessar {{machine}}",
+        "notFound": "Esta conversa não está mais ativa em {{machine}}",
+        "certificate": "Aceite o certificado de {{machine}}",
+        "openMachine": "Abrir {{machine}}",
+        "certificateHint": "Este navegador ainda não confia na máquina. Abra-a, aceite o certificado e volte para tentar novamente."
+      },
+      "registry": {
+        "bundleFailed": "Não foi possível carregar suas outras máquinas"
+      },
+      "cache": {
+        "reset": "As conversas salvas de uma máquina estavam ilegíveis e foram redefinidas",
+        "writeFailed": "Não foi possível salvar as conversas de uma máquina"
+      },
+      "session": {
+        "machineUnavailable": "A máquina desta conversa não está acessível."
       }
     }
   }

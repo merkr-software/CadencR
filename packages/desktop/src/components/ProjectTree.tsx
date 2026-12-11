@@ -31,6 +31,7 @@ import { useSidebarListMode } from "@/hooks/useSidebarViews";
 import { useSidebarSectionFold, useSidebarSectionReorder } from "@/hooks/useSidebarSections";
 import { SidebarSampleTree } from "./SidebarSampleTree";
 import { SidebarSampleRail } from "./SidebarSampleRail";
+import { SidebarRemoteProjects } from "./SidebarRemoteProjects";
 
 interface ProjectTreeProps {
   activeProjectId: number | null;
@@ -246,6 +247,7 @@ function ProjectTreeRows({
           />
         ))
       )}
+      <SidebarRemoteProjects />
       {controller.ordered.projects.length === 0 && (
         <p className="px-2 py-4 text-center text-xs text-muted-foreground">
           {t("project.tree.noProjectsYet", "No projects yet")}

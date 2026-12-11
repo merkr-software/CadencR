@@ -7,7 +7,8 @@ import { SidebarNextActionLine } from "@/components/SidebarNextActionLine";
 import { SidebarPendingRequestLine } from "@/components/SidebarPendingRequestLine";
 import { useFeatureRowSummary } from "@/hooks/useFeatureRowSummary";
 import { useRowMachine, useSelfMachineName, useUnderMachineHeader } from "@/hooks/useRowMachine";
-import type { RowMachine } from "@/lib/row-machine";
+import { rowMachineBadge, type RowMachine } from "@/lib/row-machine";
+import { FeatureMachineBadge } from "@/components/FeatureMachineBadge";
 import type { NextActionKind } from "@/lib/next-actions";
 import type { Attention } from "@/lib/sidebar-attention";
 import type { SidebarConfig } from "@/lib/sidebar-config";
@@ -86,8 +87,13 @@ export function FeatureRowBody(props: FeatureRowBodyProps): ReactElement {
   const meta = buildRowMeta(props, summary, { machine, selfMachineName, underMachineHeader });
   const details =
     layout.compact || (layout.fixed && !layout.foldMeta) ? null : (
-      <FeatureRowMetaLine {...meta} inline={layout.foldMeta} />
+      <FeatureRowMetaLine {...meta} inline={layout.foldMeta} omitMachine={layout.foldMeta} />
     );
+  // Beside the title, the details wrap out of sight when they do not fit: the
+  // machine stays out of that fold, on the title's line.
+  const machineBadge = layout.foldMeta
+    ? rowMachineBadge(options.machine, machine, selfMachineName, underMachineHeader)
+    : null;
   return (
     <div
       data-feature-row-body
@@ -106,6 +112,7 @@ export function FeatureRowBody(props: FeatureRowBodyProps): ReactElement {
         badgeRef={badgeRef}
         onOpenConversation={onOpenConversation}
         details={layout.foldMeta ? details : undefined}
+        beside={machineBadge ? <FeatureMachineBadge badge={machineBadge} beside /> : undefined}
       >
         {actions}
       </FeatureRowTitleLine>

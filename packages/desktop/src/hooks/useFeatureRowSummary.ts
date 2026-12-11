@@ -6,6 +6,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import type { AttentionState } from "@/lib/sidebar-attention";
 import type { RowSummary } from "@/lib/sidebar-row-summary";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
+import { remoteRowSummaryQuery } from "@/hooks/remote-row-summary";
 
 /** Todos move while the agent works: ask again this often until its turn ends. */
 const WORKING_REFRESH_MS = 15_000;
@@ -31,13 +32,18 @@ export function useFeatureRowSummary(
 ): RowSummary | undefined {
   const sample = useSidebarSample();
   const queryClient = useQueryClient();
-  const active = enabled && sample === null;
+  // Another machine's row reads from that machine, never every 15 s: each
+  // request there counts against this device's rate limit on it.
+  // Read at render: the row renders again when its machine goes offline or back.
+  const remote = remoteRowSummaryQuery(featureId);
+  const active = enabled && sample === null && (remote === null || remote.reachable);
   const { data, error } = useGetFeatureRowSummary(featureId, {
     query: {
+      ...(remote && { queryKey: remote.queryKey, queryFn: remote.queryFn }),
       enabled: active,
       retry: false,
       staleTime: 5 * 60_000,
-      refetchInterval: state === "working" ? WORKING_REFRESH_MS : false,
+      refetchInterval: state === "working" && remote === null ? WORKING_REFRESH_MS : false,
       refetchOnWindowFocus: false,
     },
   });
@@ -47,7 +53,9 @@ export function useFeatureRowSummary(
     const previous = seenStates.get(featureId);
     seenStates.set(featureId, state);
     if (previous === "working" && state !== "working") {
-      void queryClient.invalidateQueries({ queryKey: getGetFeatureRowSummaryQueryKey(featureId) });
+      const queryKey =
+        remoteRowSummaryQuery(featureId)?.queryKey ?? getGetFeatureRowSummaryQueryKey(featureId);
+      void queryClient.invalidateQueries({ queryKey });
     }
   }, [active, featureId, queryClient, state]);
 

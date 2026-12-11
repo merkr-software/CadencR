@@ -12,6 +12,7 @@ import {
   type SidebarListMode,
 } from "@/lib/sidebar-views";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
+import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 
 const NO_PROJECTS: Project[] = [];
 
@@ -37,7 +38,10 @@ export function SidebarCrossProjectList({
   const reorderGroups = useMemo(
     () =>
       isSidebarListReorderable(mode, projects)
-        ? groups.map((group) => group.features.map((feature) => feature.id))
+        ? // Other machines' rows keep their place: their order is not this machine's to save.
+          groups.map((group) =>
+            group.features.map((feature) => feature.id).filter((id) => !isRemoteRowId(id)),
+          )
         : null,
     [groups, mode, projects],
   );

@@ -18,6 +18,9 @@ import { useFeaturePorts } from "@/hooks/useFeaturePorts";
 import { crossProjectRowData, type PinnedActivity } from "@/hooks/usePinnedActivity";
 import { useReorderAnimation } from "@/hooks/useReorderAnimation";
 import { MachineHeaderContext } from "@/hooks/useRowMachine";
+import { lookupRemoteConversation } from "@/hooks/useRemoteSidebar";
+import { RemoteConversationRow } from "@/components/RemoteConversationRow";
+import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useSidebarVirtualList } from "@/hooks/useVirtualFeatureFocus";
 import type { LensGroup } from "@/lib/sidebar-lens";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
@@ -99,12 +102,16 @@ export function SidebarLensList(props: SidebarLensListProps): ReactElement {
           />
         ) : (
           <div role="listitem">
-            <PinnedConversationRow
-              feature={entry.feature}
-              isActive={entry.feature.id === activeFeatureId}
-              {...crossProjectRowData(activity, portsByFeatureId, entry.feature.id)}
-              onNavigate={navigate}
-            />
+            {isRemoteRowId(entry.feature.id) ? (
+              <RemoteLensRow rowId={entry.feature.id} />
+            ) : (
+              <PinnedConversationRow
+                feature={entry.feature}
+                isActive={entry.feature.id === activeFeatureId}
+                {...crossProjectRowData(activity, portsByFeatureId, entry.feature.id)}
+                onNavigate={navigate}
+              />
+            )}
           </div>
         )}
       </div>
@@ -157,7 +164,17 @@ export function SidebarLensList(props: SidebarLensListProps): ReactElement {
 }
 
 function entryKey(_index: number, entry: Entry): string {
-  return entry.kind === "row" ? `row-${entry.feature.id}` : `header-${entry.group.key}`;
+  // Another machine's conversation is keyed by uuid, never by an id of its database.
+  if (entry.kind === "row") return `row-${entry.feature.uuid}`;
+  return `header-${entry.group.key}`;
+}
+
+/** Another machine's conversation in a lens: the row it has in the tree, with its project's badge. */
+function RemoteLensRow({ rowId }: { rowId: number }): ReactElement | null {
+  const conversation = lookupRemoteConversation(rowId);
+  return conversation ? (
+    <RemoteConversationRow conversation={conversation} variant="block" />
+  ) : null;
 }
 
 /**

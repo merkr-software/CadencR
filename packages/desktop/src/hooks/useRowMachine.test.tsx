@@ -24,8 +24,8 @@ describe("useRowMachine", () => {
     renders.clear();
     useRowMachineStore.setState({
       machines: new Map([
-        ["1", machine("box")],
-        ["2", machine("mini")],
+        ["feature-uuid-1", machine("box")],
+        ["feature-uuid-2", machine("mini")],
       ]),
     });
     render(
@@ -42,8 +42,8 @@ describe("useRowMachine", () => {
     act(() =>
       useRowMachineStore.setState({
         machines: new Map([
-          ["1", machine("box")],
-          ["2", machine("mini", false)],
+          ["feature-uuid-1", machine("box")],
+          ["feature-uuid-2", machine("mini", false)],
         ]),
       }),
     );
@@ -51,7 +51,9 @@ describe("useRowMachine", () => {
     expect(renders.get(2)).toBe((before.get(2) ?? 0) + 1);
     expect(renders.get(3)).toBe(before.get(3));
 
-    act(() => useRowMachineStore.setState({ machines: new Map([["2", machine("mini")]]) }));
+    act(() =>
+      useRowMachineStore.setState({ machines: new Map([["feature-uuid-2", machine("mini")]]) }),
+    );
     expect(screen.getByTestId("row-1")).toHaveTextContent("here");
     expect(renders.get(3)).toBe(before.get(3));
   });

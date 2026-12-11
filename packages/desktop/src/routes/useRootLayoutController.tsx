@@ -49,6 +49,7 @@ import { busySessionTargets, MID_TURN } from "@/stores/busy-session-targets";
 import { stopUnloadedAgents } from "@/stores/unloaded-agent-control";
 import { isMeaningfulScreenPath, useLastScreenStore } from "@/stores/last-screen-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
+import { useMachineRegistryLifecycle } from "@/hooks/useMachineRegistryLifecycle";
 import { useShortcutsHelpStore } from "@/stores/shortcuts-help-store";
 import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
@@ -63,6 +64,7 @@ function useRootEnvironment(isMobile: boolean) {
   useRemoteSleepGuard();
   useAutoUpdateBridge();
   useAppZoom();
+  useMachineRegistryLifecycle();
   useVisualViewportHeight(isMobile);
   const navigate = useNavigate();
   const queryClient = useQueryClient();

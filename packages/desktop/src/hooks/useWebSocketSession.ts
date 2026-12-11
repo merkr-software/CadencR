@@ -27,6 +27,7 @@ import type { HistoryGapFillDirection } from "@/stores/ws-history-gaps";
 import type { FillHistoryGapOptions } from "@/stores/ws-session-history-fill";
 import type { AccessMode } from "@/types/access-mode";
 import type { McpServerStatus, SessionConfigError } from "@/stores/ws-session-types";
+import { isRemoteSessionId } from "@/stores/ws-session-targets";
 import { retainWsSession } from "@/hooks/ws-session-retention";
 import { usePersistedSessionLoader } from "@/hooks/usePersistedSessionLoader";
 import { useWorkspaceSessionSelector } from "@/hooks/useWorkspaceSession";
@@ -190,8 +191,10 @@ export function useWebSocketSessionControls(
   // Compaction is backend status: every device reads the same flag, and a
   // turn going idle clears it even for one that missed its end.
   const { sessionDbId } = state;
+  // This machine's book only: another machine's session ids are not its keys.
+  const localDbId = isRemoteSessionId(sessionId) ? null : sessionDbId;
   const backendCompacting = useSessionStatusStore((s) =>
-    sessionDbId == null ? false : (s.bySession[sessionDbId]?.compacting ?? false),
+    localDbId == null ? false : (s.bySession[localDbId]?.compacting ?? false),
   );
 
   useEffect(() => {

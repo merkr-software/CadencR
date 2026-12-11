@@ -7392,7 +7392,11 @@
         "runsOnOffline": "{{name}} で実行中（オフライン）",
         "thisMachine": "このマシン",
         "offline": "{{name}} はオフラインです",
-        "runsHere": "このマシンで実行中"
+        "runsHere": "このマシンで実行中",
+        "offlineShort": "オフライン"
+      },
+      "remoteProject": {
+        "onMachines": "{{machines}} 上"
       }
     },
     "system": {
@@ -10324,6 +10328,44 @@
       "code": {
         "highlighting": "構文を強調表示中…",
         "highlightFailed": "構文の強調表示を読み込めませんでした。"
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "gate": {
+          "permission": "{{tool}} の使用許可",
+          "plan": "承認待ちのプラン"
+        },
+        "offlineTranscript": "最後に受信したトランスクリプトです。マシンが復帰すると更新されます。",
+        "waiting": "{{machine}} で回答待ち",
+        "waitingHint": "エージェントが判断を待っています。",
+        "onMachine": "{{machine}} 上の会話",
+        "untitled": "会話",
+        "retry": "再試行",
+        "finding": "このマシンを検索中…",
+        "bundleFailed": "マシンの一覧を取得できませんでした",
+        "unknownMachine": "このマシンはあなたのマシンではありません",
+        "unknownMachineHint": "マシンの一覧から削除されたか、このリンクは別のデバイスのものです。",
+        "connecting": "{{machine}} に接続中…",
+        "offline": "{{machine}} はオフラインです",
+        "offlineHint": "マシンが復帰すると、ここで会話が開きます。",
+        "revoked": "{{machine}} はこのデバイスを受け付けなくなりました",
+        "revokedHint": "設定 › マシン からこのデバイスを再度ペアリングしてください。",
+        "error": "{{machine}} に接続できませんでした",
+        "notFound": "この会話は {{machine}} でアクティブではなくなりました",
+        "certificate": "{{machine}} の証明書を承認してください",
+        "openMachine": "{{machine}} を開く",
+        "certificateHint": "このブラウザーはまだこのマシンを信頼していません。マシンを開いて証明書を承認し、戻って再試行してください。"
+      },
+      "registry": {
+        "bundleFailed": "他のマシンを読み込めませんでした"
+      },
+      "cache": {
+        "reset": "マシンの保存済み会話を読み取れなかったため、リセットしました",
+        "writeFailed": "マシンの会話を保存できませんでした"
+      },
+      "session": {
+        "machineUnavailable": "この会話のマシンに接続できません。"
       }
     }
   }

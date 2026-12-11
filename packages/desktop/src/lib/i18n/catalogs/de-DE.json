@@ -7538,7 +7538,11 @@
         "runsOnOffline": "Läuft auf {{name}} (offline)",
         "thisMachine": "Dieser Rechner",
         "offline": "{{name}} ist offline",
-        "runsHere": "Läuft auf diesem Rechner"
+        "runsHere": "Läuft auf diesem Rechner",
+        "offlineShort": "Offline"
+      },
+      "remoteProject": {
+        "onMachines": "Auf {{machines}}"
       }
     },
     "system": {
@@ -10553,6 +10557,44 @@
       "code": {
         "highlighting": "Syntax wird hervorgehoben…",
         "highlightFailed": "Syntaxhervorhebung konnte nicht geladen werden."
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "gate": {
+          "permission": "Erlaubnis für {{tool}}",
+          "plan": "Ein Plan zur Freigabe"
+        },
+        "offlineTranscript": "Dies ist das zuletzt empfangene Transkript. Es wird aktualisiert, sobald der Rechner wieder erreichbar ist.",
+        "waiting": "Wartet auf eine Antwort auf {{machine}}",
+        "waitingHint": "Der Agent wartet auf eine Entscheidung.",
+        "onMachine": "Unterhaltung auf {{machine}}",
+        "untitled": "Unterhaltung",
+        "retry": "Erneut versuchen",
+        "finding": "Rechner wird gesucht…",
+        "bundleFailed": "Ihre Rechner konnten nicht aufgelistet werden",
+        "unknownMachine": "Dieser Rechner gehört nicht zu Ihren Rechnern",
+        "unknownMachineHint": "Er wurde aus Ihren Rechnern entfernt, oder dieser Link stammt von einem anderen Gerät.",
+        "connecting": "Verbindung mit {{machine}}…",
+        "offline": "{{machine}} ist offline",
+        "offlineHint": "Die Unterhaltung öffnet sich hier, sobald der Rechner wieder erreichbar ist.",
+        "revoked": "{{machine}} akzeptiert dieses Gerät nicht mehr",
+        "revokedHint": "Koppeln Sie dieses Gerät erneut unter Einstellungen › Rechner.",
+        "error": "{{machine}} ist nicht erreichbar",
+        "notFound": "Diese Unterhaltung ist auf {{machine}} nicht mehr aktiv",
+        "certificate": "Zertifikat von {{machine}} akzeptieren",
+        "openMachine": "{{machine}} öffnen",
+        "certificateHint": "Dieser Browser vertraut dem Rechner noch nicht. Öffnen Sie ihn, akzeptieren Sie sein Zertifikat und versuchen Sie es dann hier erneut."
+      },
+      "registry": {
+        "bundleFailed": "Ihre anderen Rechner konnten nicht geladen werden"
+      },
+      "cache": {
+        "reset": "Die gespeicherten Unterhaltungen eines Rechners waren unlesbar und wurden zurückgesetzt",
+        "writeFailed": "Die Unterhaltungen eines Rechners konnten nicht gespeichert werden"
+      },
+      "session": {
+        "machineUnavailable": "Der Rechner dieser Unterhaltung ist nicht erreichbar."
       }
     }
   }

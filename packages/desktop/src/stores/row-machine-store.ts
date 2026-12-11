@@ -14,22 +14,19 @@ interface RowMachineState {
 
 /**
  * The key of a conversation in `machines`, the only place that spells it:
- * feeder and rows both go through it. A local feature id; once conversations
- * from other machines show up, their ids come from another database and can
- * equal a local one, so the feeder must switch this to an id unique across
- * the mesh (the conversation's uuid) before feeding them.
+ * feeder and rows both go through it. The conversation's uuid, unique across
+ * the mesh: feature ids come from each machine's database and collide.
  */
-export function rowMachineKey(feature: Pick<Feature, "id">): string {
-  return String(feature.id);
+export function rowMachineKey(feature: Pick<Feature, "uuid">): string {
+  return feature.uuid;
 }
 
 const NO_MACHINES: ReadonlyMap<string, RowMachine> = new Map();
 
 /**
  * The one seam through which the sidebar learns where each conversation runs.
- * Every conversation runs on this machine until the mesh feeds conversations
- * from other machines: it sets `self` and `machines`
- * (`useRowMachineStore.setState`). Rows read it through `useRowMachine`, the
+ * The mesh feeds it (`lib/mesh/row-machine-feeder.ts`): `self` and the
+ * conversations of the other machines in `machines`. Rows read it through `useRowMachine`, the
  * machine lens through `useRowMachineResolver`.
  *
  * Contract for the feeder: set a new `machines` map whenever any machine

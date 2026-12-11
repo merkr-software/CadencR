@@ -7538,7 +7538,11 @@
         "runsOnOffline": "Runs on {{name}} (offline)",
         "thisMachine": "This machine",
         "offline": "{{name}} is offline",
-        "runsHere": "Runs on this machine"
+        "runsHere": "Runs on this machine",
+        "offlineShort": "Offline"
+      },
+      "remoteProject": {
+        "onMachines": "On {{machines}}"
       }
     },
     "system": {
@@ -10553,6 +10557,44 @@
       "code": {
         "highlighting": "Highlighting…",
         "highlightFailed": "Couldn’t load syntax highlighting."
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "gate": {
+          "permission": "Permission to use {{tool}}",
+          "plan": "A plan to approve"
+        },
+        "offlineTranscript": "This is the transcript as last received. It updates when the machine is back.",
+        "waiting": "Waiting for an answer on {{machine}}",
+        "waitingHint": "The agent is waiting for a decision.",
+        "onMachine": "Conversation on {{machine}}",
+        "untitled": "Conversation",
+        "retry": "Try again",
+        "finding": "Finding this machine…",
+        "bundleFailed": "Your machines could not be listed",
+        "unknownMachine": "This machine is not one of yours",
+        "unknownMachineHint": "It was removed from your machines, or this link comes from another device.",
+        "connecting": "Connecting to {{machine}}…",
+        "offline": "{{machine}} is offline",
+        "offlineHint": "The conversation opens here once the machine is back.",
+        "revoked": "{{machine}} no longer accepts this device",
+        "revokedHint": "Pair this device again from Settings › Machines.",
+        "error": "{{machine}} could not be reached",
+        "notFound": "This conversation is no longer active on {{machine}}",
+        "certificate": "Accept {{machine}}'s certificate",
+        "openMachine": "Open {{machine}}",
+        "certificateHint": "This browser does not trust the machine yet. Open it, accept its certificate, then come back and try again."
+      },
+      "registry": {
+        "bundleFailed": "Couldn't load your other machines"
+      },
+      "cache": {
+        "reset": "A machine's saved conversations were unreadable and were reset",
+        "writeFailed": "Couldn't save a machine's conversations"
+      },
+      "session": {
+        "machineUnavailable": "This conversation's machine is not reachable."
       }
     }
   }

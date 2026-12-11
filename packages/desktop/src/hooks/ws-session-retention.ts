@@ -1,6 +1,7 @@
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { isSessionIdle } from "@/stores/session-status-selectors";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import { isRemoteSessionId } from "@/stores/ws-session-targets";
 
 export const WS_SESSION_EVICTION_MS = 5 * 60_000;
 
@@ -14,6 +15,9 @@ const entries = new Map<string, RetentionEntry>();
 function canEvictSession(sessionId: string): boolean {
   const session = useWsSessionStore.getState().sessions[sessionId];
   if (!session) return true;
+  // A viewer of another machine's conversation holds no runtime here: its
+  // status lives in that machine's book, and releasing only detaches the viewer.
+  if (isRemoteSessionId(sessionId)) return true;
   if (session.sessionDbId == null) {
     // An uninitialized, empty session is safe to release. Once the backend has
     // assigned a runtime id, wait for canonical status before tearing it down.

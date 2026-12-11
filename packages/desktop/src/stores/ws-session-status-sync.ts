@@ -2,6 +2,7 @@ import { statusSyncPatch, type StatusSyncEntry } from "./session-status-patch";
 import { flushStreamDeltas } from "./ws-delta-coalescer";
 import type { StoreAccessors } from "./ws-envelope-types";
 import type { WsSessionStore } from "./ws-session-types";
+import { isRemoteSessionId } from "./ws-session-targets";
 import { patchSessionEntry } from "./ws-session-update";
 
 const IDLE_ENTRY: StatusSyncEntry = { status: "idle", kind: null };
@@ -20,6 +21,8 @@ export function createStatusSync(ctx: StoreAccessors): WsSessionStore["syncSessi
   return (previous, next, onlySessionId) => {
     const targets = [];
     for (const [id, session] of Object.entries(ctx.get().sessions)) {
+      // Another machine's conversation: its ids are that machine's, never this book's.
+      if (isRemoteSessionId(id)) continue;
       const dbId = session.sessionDbId;
       if (dbId == null || (onlySessionId != null && dbId !== onlySessionId)) continue;
       const entry = confirmedStatus(previous[dbId], next[dbId]);

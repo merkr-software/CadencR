@@ -7684,7 +7684,11 @@
         "runsOnOffline": "Tourne sur {{name}} (hors ligne)",
         "thisMachine": "Cette machine",
         "offline": "{{name}} est hors ligne",
-        "runsHere": "Tourne sur cette machine"
+        "runsHere": "Tourne sur cette machine",
+        "offlineShort": "Hors ligne"
+      },
+      "remoteProject": {
+        "onMachines": "Sur {{machines}}"
       }
     },
     "system": {
@@ -10782,6 +10786,44 @@
       "code": {
         "highlighting": "Mise en évidence syntaxique…",
         "highlightFailed": "Impossible de charger la mise en évidence syntaxique."
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "gate": {
+          "permission": "Autorisation d’utiliser {{tool}}",
+          "plan": "Un plan à approuver"
+        },
+        "offlineTranscript": "Voici la transcription telle que reçue en dernier. Elle se met à jour au retour de la machine.",
+        "waiting": "En attente d’une réponse sur {{machine}}",
+        "waitingHint": "L’agent attend une décision.",
+        "onMachine": "Conversation sur {{machine}}",
+        "untitled": "Conversation",
+        "retry": "Réessayer",
+        "finding": "Recherche de cette machine…",
+        "bundleFailed": "Impossible de lister vos machines",
+        "unknownMachine": "Cette machine ne fait pas partie des vôtres",
+        "unknownMachineHint": "Elle a été retirée de vos machines, ou ce lien vient d’un autre appareil.",
+        "connecting": "Connexion à {{machine}}…",
+        "offline": "{{machine}} est hors ligne",
+        "offlineHint": "La conversation s’ouvrira ici dès le retour de la machine.",
+        "revoked": "{{machine}} n’accepte plus cet appareil",
+        "revokedHint": "Appairez de nouveau cet appareil depuis Réglages › Machines.",
+        "error": "Impossible de joindre {{machine}}",
+        "notFound": "Cette conversation n’est plus active sur {{machine}}",
+        "certificate": "Acceptez le certificat de {{machine}}",
+        "openMachine": "Ouvrir {{machine}}",
+        "certificateHint": "Ce navigateur ne fait pas encore confiance à cette machine. Ouvrez-la, acceptez son certificat, puis revenez et réessayez."
+      },
+      "registry": {
+        "bundleFailed": "Impossible de charger vos autres machines"
+      },
+      "cache": {
+        "reset": "Les conversations enregistrées d’une machine étaient illisibles et ont été réinitialisées",
+        "writeFailed": "Impossible d’enregistrer les conversations d’une machine"
+      },
+      "session": {
+        "machineUnavailable": "La machine de cette conversation est injoignable."
       }
     }
   }

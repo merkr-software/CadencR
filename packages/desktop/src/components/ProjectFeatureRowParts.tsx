@@ -47,6 +47,8 @@ interface FeatureRowMetaLineProps extends RowMetaInput {
   inline?: boolean;
   /** One part of the details on a line of its own (a fixed row's code or activity line). */
   part?: RowMetaPart;
+  /** The machine shows elsewhere (beside the title's fold, where it never wraps out of sight). */
+  omitMachine?: boolean;
 }
 
 export interface FeatureLabelEditing {
@@ -66,8 +68,13 @@ export interface FeatureLabelEditing {
  */
 export function FeatureRowMetaLine(props: FeatureRowMetaLineProps): ReactElement | null {
   const show = useSidebarConfigStore(useShallow((state) => rowMetaOptions(state.config)));
+  const items = rowMetaItems(show, props);
   return (
-    <FeatureRowMetaItems {...props} items={rowMetaItems(show, props)} labelStyle={show.label} />
+    <FeatureRowMetaItems
+      {...props}
+      items={props.omitMachine ? { ...items, machine: null } : items}
+      labelStyle={show.label}
+    />
   );
 }
 

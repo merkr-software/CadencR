@@ -1,0 +1,100 @@
+import type { ReactElement } from "react";
+import { MonitorIcon } from "lucide-react";
+import { SidebarCollapsedChrome } from "@/components/SidebarCollapsedChrome";
+import { useSidebarCollapsed } from "@/components/SidebarContext";
+import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
+import { useUiTranslation } from "@/lib/i18n/ui";
+import { isMachineReachable } from "@/lib/mesh/machine-state";
+import { cn } from "@/lib/utils";
+import { useMachineRegistryStore, type RegistryMachine } from "@/stores/machine-registry-store";
+import { useWsSessionStore } from "@/stores/ws-session-store";
+import { remoteSessionId } from "@/stores/ws-session-targets";
+import { remoteConversationState } from "./remote-conversation-state";
+import { RemoteConversationSession } from "./RemoteConversationSession";
+import { RemoteMachineState } from "./RemoteMachineState";
+import { useRemoteConversationTarget } from "./useRemoteConversationTarget";
+
+function RemoteConversationHeader({
+  title,
+  machine,
+}: {
+  title: string | null;
+  machine: RegistryMachine | undefined;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  const { collapsed: sidebarCollapsed, setCollapsed: setSidebarCollapsed } = useSidebarCollapsed();
+  const reachable = machine ? isMachineReachable(machine.connection) : false;
+  return (
+    <header
+      data-feature-header
+      data-mac-controls={HAS_MAC_WINDOW_CONTROLS ? "true" : undefined}
+      data-window-control-safe
+      className="titlebar-drag flex min-h-12 shrink-0 items-center gap-3 border-b border-border px-4"
+    >
+      {/* Phone: the drawer's menu button; desktop: room for the window controls. */}
+      <SidebarCollapsedChrome
+        visible={sidebarCollapsed}
+        onExpand={() => setSidebarCollapsed(false)}
+      />
+      <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+        {title ?? t("mesh.conversation.untitled", "Conversation")}
+      </h1>
+      {machine ? (
+        <span
+          data-machine-id={machine.nodeId}
+          data-machine-offline={reachable ? undefined : ""}
+          className={cn(
+            "flex max-w-[40%] shrink-0 items-center gap-1.5 text-xs text-muted-foreground",
+            !reachable && "opacity-55",
+          )}
+        >
+          <MonitorIcon className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{machine.name}</span>
+          {reachable ? null : (
+            <span className="shrink-0">· {t("sidebar.machine.offlineShort", "Offline")}</span>
+          )}
+        </span>
+      ) : null}
+    </header>
+  );
+}
+
+/**
+ * A conversation running on another machine of the mesh, opened from the
+ * merged sidebar (`/machines/$machineId/conversations/$conversationUuid`):
+ * read through that machine's client and socket, never this machine's.
+ */
+export function RemoteConversationView({
+  nodeId,
+  uuid,
+}: {
+  nodeId: string;
+  uuid: string;
+}): ReactElement {
+  const target = useRemoteConversationTarget(nodeId, uuid);
+  const bundleProblem = useMachineRegistryStore((state) => state.bundleProblem);
+  const featureId = target.feature?.id;
+  const sessionHeld = useWsSessionStore((state) =>
+    featureId === undefined ? false : remoteSessionId(nodeId, featureId) in state.sessions,
+  );
+  const state = remoteConversationState(target, bundleProblem, sessionHeld);
+  return (
+    <div
+      className="flex h-full min-h-0 flex-col bg-background"
+      data-remote-conversation-view={nodeId}
+    >
+      <RemoteConversationHeader title={target.feature?.title ?? null} machine={target.machine} />
+      {state.kind === "ready" ? (
+        <RemoteConversationSession
+          nodeId={nodeId}
+          machineName={state.machine.name}
+          featureId={state.feature.id}
+          projectPath={state.projectPath}
+          reachable={isMachineReachable(state.machine.connection)}
+        />
+      ) : (
+        <RemoteMachineState state={state} />
+      )}
+    </div>
+  );
+}
