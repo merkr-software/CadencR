@@ -77,12 +77,13 @@ export function PaneChrome(props: PaneChromeProps): ReactNode {
   return (
     <div
       ref={frameRef}
-      // `data-pane-frame` lets CadencR themes equalize the floating-pane gutter
-      // (the default `px-1.5 pb-1.5` has no top padding). Other themes ignore it.
+      // The split's gutters key on these: a floating card stands as far from
+      // the page's top edge as from its other edges (feature-panes.css).
       data-pane-frame={isRoot ? "root" : "floating"}
+      data-grid-top={slot?.gridTop || undefined}
       className={cn(
         popCollapsed && slot ? foldedFrameClass(slot) : "h-full w-full",
-        isRoot ? "pt-px" : "px-1.5 pb-1.5",
+        isRoot ? "pt-px" : "p-1.5",
       )}
       style={slidingFrameStyle(slot)}
     >

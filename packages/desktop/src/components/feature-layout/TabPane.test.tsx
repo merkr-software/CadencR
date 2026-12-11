@@ -459,6 +459,36 @@ describe("TabPane", () => {
     });
   });
 
+  it("marks a floating frame that runs along the grid's top edge", () => {
+    const pane: LayoutLeaf = { type: "leaf", id: "side", tabIds: ["git"], activeTabId: "git" };
+    const isMarked = (gridTop: boolean): boolean | undefined => {
+      const view = render(
+        <DndContext>
+          <TabPane
+            featureId={FEATURE_ID}
+            leaf={pane}
+            tabs={tabs}
+            slot={{
+              orientation: "horizontal",
+              index: 1,
+              pops: false,
+              popCollapsed: false,
+              slidingPx: null,
+              onFoldedSize: vi.fn(),
+              gridTop,
+            }}
+          />
+        </DndContext>,
+      );
+      const el = view.container.querySelector('[data-pane-frame="floating"]');
+      const marked = el?.hasAttribute("data-grid-top");
+      view.unmount();
+      return marked;
+    };
+    expect(isMarked(true)).toBe(true);
+    expect(isMarked(false)).toBe(false);
+  });
+
   describe("pop pane", () => {
     const popLeaf: LayoutLeaf = {
       type: "leaf",
@@ -467,7 +497,7 @@ describe("TabPane", () => {
       activeTabId: "terminal",
       pop: true,
     };
-    const slot = { orientation: "vertical", index: 1 } as const;
+    const slot = { orientation: "vertical", index: 1, gridTop: false } as const;
 
     it("folds to its own tab strip, whose tab opens the pane", () => {
       const onTerminalActivate = vi.fn();
@@ -525,6 +555,7 @@ describe("TabPane", () => {
               popCollapsed: !focused,
               slidingPx: null,
               onFoldedSize: vi.fn(),
+              gridTop: true,
             }}
           />
         );

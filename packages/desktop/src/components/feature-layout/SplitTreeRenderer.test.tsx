@@ -152,6 +152,44 @@ describe("SplitTreeRenderer", () => {
     expect(root?.type === "split" ? root.sizes : null).toEqual([70, 30]);
   });
 
+  it("tells a pane whether it runs along the grid's top edge", () => {
+    const term: LayoutNode = {
+      type: "leaf",
+      id: "term",
+      tabIds: ["terminal"],
+      activeTabId: "terminal",
+    };
+    const root = split.children[0];
+    const side = split.children[1];
+    const cases: Array<[LayoutNode, boolean]> = [
+      [{ type: "split", orientation: "horizontal", children: [root, term] }, true],
+      [{ type: "split", orientation: "vertical", children: [term, root] }, true],
+      [{ type: "split", orientation: "vertical", children: [root, term] }, false],
+      [
+        {
+          type: "split",
+          orientation: "horizontal",
+          children: [root, { type: "split", orientation: "vertical", children: [term, side] }],
+        },
+        true,
+      ],
+      [
+        {
+          type: "split",
+          orientation: "vertical",
+          children: [root, { type: "split", orientation: "horizontal", children: [side, term] }],
+        },
+        false,
+      ],
+    ];
+    for (const [node, gridTop] of cases) {
+      slots.length = 0;
+      const view = renderSplit(node);
+      expect(slots.at(-1)).toMatchObject({ gridTop });
+      view.unmount();
+    }
+  });
+
   describe("pop pane", () => {
     const popSplit: LayoutNode = {
       ...split,

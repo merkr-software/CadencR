@@ -3,31 +3,72 @@
  * (`FeatureLayoutShell`, `PaneChrome`, `pop-pane.tsx`).
  * ------------------------------------------------------------------------- */
 
-/* In a split, two panes side by side stand a gutter (6px) + the resize handle
- * (1px, `ResizableHandle`) + a gutter apart. The grid's outer edges have no
- * handle and no neighbour, so the panes along them sat a single gutter from
- * the sidebar and the window: the composer and the pop pane under it stood
- * closer to the sidebar than to the pane beside them. The shell gives its
- * sides the handle and the missing gutter. Stacked panes stand only a gutter +
- * the handle apart (floating frames have no top padding), so the bottom gets
- * just the handle; the CadencR pair, whose frames pad their top, takes the
- * gutter as well (theme-cadencr-material.css). The top stays flush: the root
- * pane's tab strip continues the page header there. */
+/* Split gutters. Every floating card sits in a frame padded by a gutter (6px,
+ * `p-1.5` in `PaneChrome`), so two panes stand a gutter + the resize handle
+ * (1px, `ResizableHandle`) + a gutter apart, side by side or stacked. The
+ * grid's outer edges have no handle and no neighbour: the shell gives its
+ * sides and bottom the handle and the missing gutter, so a card (or the
+ * composer) stands as far from the sidebar and the window as from the pane
+ * beside it. These are layout, not material: every theme gets them, whatever
+ * its id (a theme duplicated from the CadencR pair used to lose them). */
 [data-feature-layout-shell][data-has-floating-pane="true"] {
-  padding: 0 calc(0.375rem + 1px) 1px;
+  padding: 0 calc(0.375rem + 1px) calc(0.375rem + 1px);
 }
 
-/* In a split, the composer continues the floating pane cards' edges: the
- * cards sit 6px inside their frames (`px-1.5 pb-1.5`), so the composer takes
- * the same gutter on its sides and bottom instead of its own 12px / 16px. Its
- * card then lines up with a pane below it and bottoms out with a pane beside
- * it. (The CadencR pair, whose root frame already has that bottom gutter,
- * drops the composer's in theme-cadencr-material.css.) */
+/* The top stays flush for the root pane, whose tab strip continues the page
+ * header. A card along the top edge takes the handle and the missing gutter
+ * in its own frame instead, so it stands as far below the page's top edge as
+ * from the window's side and bottom. */
+[data-feature-layout-shell][data-has-floating-pane="true"]
+  [data-pane-frame="floating"][data-grid-top] {
+  padding-top: calc(0.75rem + 1px);
+}
+
+/* The root pane draws no card, so its frame keeps its sides and top at 0 (its
+ * ground fills its column) and only takes the bottom gutter, so it bottoms out
+ * with the cards beside it. */
+[data-feature-layout-shell][data-has-floating-pane="true"] [data-pane-frame="root"] {
+  padding: 0 0 0.375rem;
+}
+
+/* A card on the top edge beside the root pane: the root's tab strip drops by
+ * the card's top gutter and border, so the two strips are the same strip with
+ * and without a card around it. Their tabs and bottom hairlines line up. A
+ * segmented strip keeps its own 4px top padding (theme-chrome.css) on top of
+ * the drop: change one, change the other. */
+[data-feature-layout-shell][data-root-beside-top-card]
+  [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  padding-top: calc(0.75rem + 2px);
+}
+:root[data-tabs="segmented"]
+  [data-feature-layout-shell][data-root-beside-top-card]
+  [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  padding-top: calc(0.75rem + 2px + 4px);
+}
+/* The segmented track starts a gutter into the root pane, where the composer
+ * and a card above or beside it start, instead of the strip's own 8px. (With
+ * every pop pane folded the composer takes the agent-solo margins below.) */
+:root[data-tabs="segmented"]
+  [data-feature-layout-shell][data-has-floating-pane="true"]
+  [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  padding-left: 0.375rem;
+}
+
+/* In a split, the composer continues the floating cards' edges: it takes the
+ * cards' gutter on its sides instead of its own 12px, and no bottom inset of
+ * its own (the root frame has it). Its card then lines up with a pane below it
+ * and bottoms out with a pane beside it. */
 [data-feature-layout-shell][data-has-floating-pane="true"]
   [data-pane-root]
   [data-agent-prompt-bar] {
   padding-inline: 0.375rem;
-  padding-bottom: 0.375rem;
+  padding-bottom: 0;
 }
 
 /* The agent alone on screen, every pop pane folded to its header: transcript

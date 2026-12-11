@@ -13,6 +13,7 @@ describe("scrollbar CSS", () => {
     "utf8",
   );
   const chromeCss = readFileSync(join(process.cwd(), "src/theme-chrome.css"), "utf8");
+  const panesCss = readFileSync(join(process.cwd(), "src/feature-panes.css"), "utf8");
   // Comments in this file explain the fallbacks at length, naming the tokens
   // they deliberately avoid — so any assertion about the *rules* reads them out.
   const chromeRules = chromeCss.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -54,7 +55,17 @@ describe("scrollbar CSS", () => {
     expect(cadencrMaterialCss).toContain('[data-theme="cadencr-dark"]');
     expect(cadencrMaterialCss).toContain('[data-theme="cadencr-light"]');
     expect(cadencrMaterialCss).not.toContain(":has(");
-    expect(cadencrMaterialCss).toContain('[data-has-floating-pane="true"]');
+  });
+
+  it("gives every theme the split gutters, whatever its id", () => {
+    // A theme duplicated from the CadencR pair (a marketplace variant) used to
+    // lose them: they were keyed on the pair's ids in the material layer.
+    expect(indexCss).toContain('@import "./feature-panes.css";');
+    expect(panesCss).toContain('[data-has-floating-pane="true"]');
+    expect(panesCss).toContain("[data-grid-top]");
+    expect(panesCss).toContain("[data-root-beside-top-card]");
+    expect(panesCss.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\[data-theme=/);
+    expect(cadencrMaterialCss).not.toContain("[data-has-floating-pane");
   });
 
   it("reserves end padding on floating-pane and closable tabs for their close control", () => {
