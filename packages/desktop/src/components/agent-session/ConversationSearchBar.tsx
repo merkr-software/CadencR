@@ -65,7 +65,8 @@ export const ConversationSearchBar = memo(function ConversationSearchBar({
     <div
       {...{ [SEARCH_UI_ATTR]: "" }}
       className={cn(
-        "absolute right-3 top-2 z-20 flex items-center gap-1.5",
+        // Under the transcript's top fade, where it has one (stream-dissolve.css).
+        "absolute right-3 top-[max(0.5rem,var(--stream-top-fade,0px))] z-20 flex items-center gap-1.5",
         "rounded-md border bg-popover/95 px-2 py-1 shadow-md backdrop-blur",
       )}
       role="search"

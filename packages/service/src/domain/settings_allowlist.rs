@@ -385,6 +385,19 @@ mod tests {
         assert!(!is_project_key_allowed("agent_message_navigator_enabled"));
     }
     #[test]
+    fn workspace_accepts_agent_transcript_reading_aids() {
+        // Persisted by Settings → Appearance → Agent transcript ("Visible
+        // range", "Sticky prompt") via useSetting; without this they 400.
+        for key in [
+            "agent_message_navigator_range_enabled",
+            "agent_sticky_prompt_enabled",
+        ] {
+            assert!(is_workspace_key_allowed(key), "{key}");
+            assert!(!is_feature_key_allowed(key), "{key}");
+            assert!(!is_project_key_allowed(key), "{key}");
+        }
+    }
+    #[test]
     fn auto_layout_keys_are_scoped() {
         // Workspace default from Settings → Browser; per-feature override
         // from the auto layout toggle beside the layout menu.

@@ -2,7 +2,9 @@ import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import {
   memo,
   useCallback,
+  useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -15,7 +17,9 @@ import type { VirtuosoHandle } from "react-virtuoso";
 import type { DisplayItem } from "@/types/agent-stream";
 import { markIndexAtFraction, type UserMessageMark } from "@/lib/agent-message-navigator";
 import { cn } from "@/lib/utils";
+import { forwardWheel } from "./message-navigator-scroll";
 import { MessageNavigatorPreview, type RailBox } from "./MessageNavigatorPreview";
+import { StickyPrompt } from "./StickyPrompt";
 import { useMessageNavigator, type MessageNavigatorControls } from "./useMessageNavigator";
 
 /** Tick pitch while the rail has room; denser conversations compress to fit. */
@@ -120,13 +124,47 @@ const Tick = memo(function Tick({
   );
 });
 
+/**
+ * "You are here": a band behind the ticks of the prompts whose turns are on
+ * screen, from the turn at the top of the view to the one at its bottom.
+ */
+function VisibleRange({
+  from,
+  to,
+  count,
+}: {
+  from: number;
+  to: number;
+  count: number;
+}): ReactElement {
+  const style: CSSProperties = {
+    top: `${(from / count) * 100}%`,
+    height: `${((to - from + 1) / count) * 100}%`,
+  };
+  return (
+    <div
+      aria-hidden
+      data-testid="message-navigator-range"
+      style={style}
+      className={cn(
+        "pointer-events-none absolute inset-x-0.5 min-h-1 rounded-[3px] bg-foreground/[0.07]",
+        "transition-[top,height] duration-200 ease-[var(--ease-fluid)]",
+      )}
+    />
+  );
+}
+
 interface RailProps {
   marks: UserMessageMark[];
   activeIndex: number;
+  /** The turns on screen, for the visible range; null hides it. */
+  range: { from: number; to: number } | null;
   pendingKey: string | null;
   isLoadingPrompts: boolean;
   onRequestFullHistory: () => void;
   onJump: (index: number) => void;
+  /** Hands a wheel turned over the rail to the transcript; true once handed over. */
+  onWheel: (event: WheelEvent) => boolean;
 }
 
 interface HoverState {
@@ -141,14 +179,36 @@ function measureRail(nav: HTMLElement): RailBox {
   return { rect: nav.getBoundingClientRect(), ceiling };
 }
 
+/**
+ * Binds `onWheel` to the element by hand: React's wheel listener is passive,
+ * and a wheel handed to the transcript must not also scroll an ancestor (the
+ * /agents grid).
+ */
+function useHandedOverWheel(
+  ref: RefObject<HTMLElement | null>,
+  onWheel: (event: WheelEvent) => boolean,
+): void {
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const onNativeWheel = (event: WheelEvent): void => {
+      if (onWheel(event)) event.preventDefault();
+    };
+    element.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onNativeWheel);
+  }, [ref, onWheel]);
+}
+
 // Memoized: the stream re-renders on every streaming delta, the rail's props don't change.
 const MessageNavigatorRail = memo(function MessageNavigatorRail({
   marks,
   activeIndex,
+  range,
   pendingKey,
   isLoadingPrompts,
   onRequestFullHistory,
   onJump,
+  onWheel,
 }: RailProps): ReactElement {
   const { t } = useUiTranslation();
   const [hover, setHover] = useState<HoverState | null>(null);
@@ -159,6 +219,7 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
     const nav = navRef.current;
     setPendingRail(pendingKey === null || !nav ? null : measureRail(nav));
   }, [pendingKey]);
+  useHandedOverWheel(navRef, onWheel);
   const hovered = hover?.index ?? null;
   const count = marks.length;
   const onPointerMove = useCallback(
@@ -208,10 +269,11 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
       aria-label={t("conversation.stream.messageNavigator.yourMessages", "Your messages")}
       aria-busy={isLoadingPrompts || undefined}
       data-testid="message-navigator"
-      // Lives in the lane AgentStream reserves right of the scroller, so it
-      // never covers a message, the scrollbar or a split's resize handle.
+      // Stands in the lane AgentStream reserves at the rows' right, just left
+      // of the scrollbar's own lane (stream-column.css): it never covers a
+      // message, and the scrollbar, overlay or classic, never covers it.
       className={cn(
-        "absolute right-0 z-10 w-4 translate-x-full cursor-pointer [container-type:size]",
+        "absolute right-[var(--stream-scrollbar-lane,0px)] z-10 w-4 cursor-pointer [container-type:size]",
         isLoadingPrompts && "animate-pulse",
       )}
       style={railStyle}
@@ -221,6 +283,7 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
       onPointerLeave={() => setHover(null)}
       onClick={onRailClick}
     >
+      {range && <VisibleRange from={range.from} to={range.to} count={count} />}
       {marks.map((mark, index) => (
         <Tick
           key={mark.key}
@@ -250,7 +313,9 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
 /**
  * Discreet map of the user's prompts along the agent stream's right edge.
  * Hover a tick to preview the message, click it to scroll there; ⌥↑ / ⌥↓ walk
- * the same list from the keyboard. Disabled from Settings → Appearance.
+ * the same list from the keyboard. With it, the sticky prompt: the prompt the
+ * reply being read answers, recalled at the top. Each is a setting (Settings →
+ * Appearance → Agent transcript).
  */
 export const MessageNavigator = memo(function MessageNavigator({
   items,
@@ -262,6 +327,9 @@ export const MessageNavigator = memo(function MessageNavigator({
   const {
     marks,
     activeIndex,
+    topIndex,
+    bottomIndex,
+    topPromptHidden,
     pendingKey,
     hasMoreHistory,
     isLoadingPrompts,
@@ -274,17 +342,44 @@ export const MessageNavigator = memo(function MessageNavigator({
     controls,
     shortcutsEnabled,
   });
+  const { display } = controls;
+  const onWheel = useCallback(
+    (event: WheelEvent): boolean => {
+      const scroller = scrollerRef.current;
+      return scroller !== null && forwardWheel(scroller, event);
+    },
+    [scrollerRef],
+  );
+  // No band while no prompt's turn is on screen (above the first prompt). The
+  // indexes were measured a frame ago: clamp them to the marks drawn now.
+  const rangeTo = display.visibleRange ? Math.min(bottomIndex, marks.length - 1) : -1;
+  const rangeFrom = rangeTo < 0 ? -1 : Math.min(Math.max(0, topIndex), rangeTo);
+  // A new object only when the range moves: the memoized rail skips the other frames.
+  const range = useMemo(
+    () => (rangeFrom < 0 ? null : { from: rangeFrom, to: rangeTo }),
+    [rangeFrom, rangeTo],
+  );
   // A rail with a single tick has nowhere to jump unless older history sits
   // unloaded on the server (hovering or clicking loads its full prompt list).
-  if (marks.length < 2 && !(marks.length === 1 && hasMoreHistory) && !isLoadingPrompts) return null;
+  const showsRail =
+    display.rail &&
+    (marks.length >= 2 || (marks.length === 1 && hasMoreHistory) || isLoadingPrompts);
+  const recalled = display.stickyPrompt && topPromptHidden ? marks[topIndex] : undefined;
   return (
-    <MessageNavigatorRail
-      marks={marks}
-      activeIndex={activeIndex}
-      pendingKey={pendingKey}
-      isLoadingPrompts={isLoadingPrompts}
-      onRequestFullHistory={requestFullHistory}
-      onJump={jumpTo}
-    />
+    <>
+      {showsRail && (
+        <MessageNavigatorRail
+          marks={marks}
+          activeIndex={activeIndex}
+          range={range}
+          pendingKey={pendingKey}
+          isLoadingPrompts={isLoadingPrompts}
+          onRequestFullHistory={requestFullHistory}
+          onJump={jumpTo}
+          onWheel={onWheel}
+        />
+      )}
+      {recalled && <StickyPrompt mark={recalled} index={topIndex} onJump={jumpTo} />}
+    </>
   );
 });

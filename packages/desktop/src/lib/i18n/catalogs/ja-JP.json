@@ -303,7 +303,11 @@
         "messageNavigator": "メッセージナビゲーター",
         "messageNavigatorDescription": "エージェントタブの右端にある小さなダニでメッセージのそれぞれをマークします。 チェックをオンにしてメッセージをプレビューし、そこにスクロールするか、{{previousCombo}} / {{nextCombo}}を押します。",
         "title": "エージェントのトランスクリプト",
-        "messageNavigatorDescriptionTouch": "エージェントタブの右端に、自分の各メッセージを示す小さな目盛りを表示します。目盛りをタップすると、そのメッセージまでスクロールします。"
+        "messageNavigatorDescriptionTouch": "エージェントタブの右端に、自分の各メッセージを示す小さな目盛りを表示します。目盛りをタップすると、そのメッセージまでスクロールします。",
+        "messageNavigatorRange": "表示範囲",
+        "messageNavigatorRangeDescription": "メッセージナビゲーターで、返信が画面に表示されているメッセージの目盛りに網掛けを付け、会話のどこを読んでいるかを示します。",
+        "stickyPrompt": "メッセージを固定表示",
+        "stickyPromptDescription": "長い返信を読んでいる間、その返信の元のメッセージをトランスクリプトの上部に表示します。クリックまたはタップするとそのメッセージまでスクロールします。"
       }
     },
     "cli": {
@@ -2037,6 +2041,10 @@
           "copyPathWithLine": "行番号付きでパスをコピー",
           "openFile": "ファイルを開く",
           "pathCopied": "パスをコピーしました"
+        },
+        "stickyPrompt": {
+          "attachmentsOnly": "添付ファイル付きのメッセージ",
+          "scrollToPrompt": "自分のメッセージへスクロール: {{preview}}"
         }
       },
       "subagent-presentation": {
@@ -5184,6 +5192,14 @@
             "theme": {
               "keywords": "暗い、ライト、色",
               "label": "テーマ"
+            },
+            "message-navigator-range": {
+              "keywords": "メッセージナビゲーター, 現在位置, 位置, 目盛り",
+              "label": "表示範囲"
+            },
+            "sticky-prompt": {
+              "keywords": "固定, リマインダー, メッセージ, ヘッダー",
+              "label": "メッセージを固定表示"
             }
           },
           "label": "外観"

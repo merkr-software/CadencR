@@ -7,6 +7,7 @@ import {
   collectLoadedMarks,
   markIndexAtFraction,
   markIndexAtRow,
+  markPositions,
   mergeMarks,
   parseAgentMessageNavigator,
   promptListDrift,
@@ -125,7 +126,9 @@ describe("reuseMarksIfEqual", () => {
 });
 
 describe("mark lookup", () => {
-  const marks = mergeMarks([...PROMPTS, prompt(40, "Fourth")], collectLoadedMarks(ITEMS));
+  const marks = markPositions(
+    mergeMarks([...PROMPTS, prompt(40, "Fourth")], collectLoadedMarks(ITEMS)),
+  );
 
   it("attributes rows above the first loaded prompt to the newest unloaded one", () => {
     expect(markIndexAtRow(marks, 0)).toBe(1);
@@ -142,19 +145,45 @@ describe("mark lookup", () => {
   it("places the gap after the server's first-prompt anchor between its rows", () => {
     // Row 0 is the session's first prompt, shipped ahead of the window; 20 and
     // 30 are unloaded; the window starts at row 1 with the tail of 30's turn.
-    const anchored = mergeMarks(
-      [prompt(10, "First"), prompt(20, "Second"), prompt(30, "Third"), prompt(40, "Fourth")],
-      collectLoadedMarks([
-        block("msg-10", "user_message", "First", { messageDbId: 10 }),
-        block("a0", "text", "tail of the third turn"),
-        block("msg-40", "user_message", "Fourth", { messageDbId: 40 }),
-      ]),
+    const anchored = markPositions(
+      mergeMarks(
+        [prompt(10, "First"), prompt(20, "Second"), prompt(30, "Third"), prompt(40, "Fourth")],
+        collectLoadedMarks([
+          block("msg-10", "user_message", "First", { messageDbId: 10 }),
+          block("a0", "text", "tail of the third turn"),
+          block("msg-40", "user_message", "Fourth", { messageDbId: 40 }),
+        ]),
+      ),
     );
     expect(markIndexAtRow(anchored, 0)).toBe(0);
     expect(markIndexAtRow(anchored, 1)).toBe(2);
     expect(markIndexAtRow(anchored, 2)).toBe(3);
     expect(adjacentMarkIndex(anchored, 0, 1)).toBe(1);
     expect(adjacentMarkIndex(anchored, 2, -1)).toBe(2);
+  });
+
+  it("puts prompts missing from a history gap on the gap row, not on the turn before it", () => {
+    // Row 0 is prompt 10 and row 1 its reply; prompts 20 and 30 are in the gap
+    // at row 2; row 3 is the tail of 30's turn; row 4 is prompt 40.
+    const loaded = collectLoadedMarks([
+      block("msg-10", "user_message", "First", { messageDbId: 10 }),
+      block("a0", "text", "reply to the first"),
+      block("a-gap", "text", "stands in for the gap row"),
+      block("a1", "text", "tail of the third turn"),
+      block("msg-40", "user_message", "Fourth", { messageDbId: 40 }),
+    ]);
+    const all = mergeMarks(
+      [prompt(10, "First"), prompt(20, "Second"), prompt(30, "Third"), prompt(40, "Fourth")],
+      loaded,
+    );
+    const positions = markPositions(all, [2]);
+    expect(positions).toEqual([0, 2, 2, 4]);
+    expect(markIndexAtRow(positions, 1)).toBe(0);
+    expect(markIndexAtRow(positions, 3)).toBe(2);
+    expect(adjacentMarkIndex(positions, 1, 1)).toBe(1);
+    expect(adjacentMarkIndex(positions, 3, -1)).toBe(2);
+    // A gap past the next loaded prompt does not hold these prompts.
+    expect(markPositions(all, [5])).toEqual([0, 0.5, 0.5, 4]);
   });
 
   it("maps a rail position to a tick, clamped to the ends", () => {

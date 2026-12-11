@@ -150,6 +150,31 @@ export const AgentSessionFrame = memo(function AgentSessionFrame({
   );
 });
 
+/**
+ * The full-page transcript's box. Its right padding is narrow so the scrollbar
+ * keeps the pane's edge, clear of a split's resize handle hit area (8px on
+ * either side of it); the rows keep their distance inside the scroller, so a
+ * wheel turned beside them still scrolls it (stream-column.css).
+ */
+const TRANSCRIPT_AREA_CLASS = cn(
+  "flex-1 min-h-0 pr-2",
+  // The reading column, centred: every row keeps to it.
+  "[--stream-column:64rem]",
+  // The rows' distance from the box's left edge and from the scrollbar's lane.
+  "[--stream-inline-start:16px] [--stream-inline-end:8px]",
+  // The transcript fades out under the tab strip too, over this height
+  // (stream-dissolve.css); what floats at the top stands below it.
+  "[--stream-top-fade:12px]",
+  // The lane: the platform's scrollbar, classic (15px) or overlay (13px from
+  // the edge once hovered). A touch screen's scroll indicator is a hairline
+  // at the edge: the rows keep the screen's width. By the pointer, not the
+  // phone layout, which a narrow desktop window gets too.
+  "[--stream-scrollbar-lane:16px] pointer-coarse:[--stream-scrollbar-lane:4px]",
+  // The padding, lane and inline end hold no row: the dissolve leaves them be,
+  // and the scrollbar in them (stream-dissolve.css).
+  "[--stream-dissolve-keep:32px] pointer-coarse:[--stream-dissolve-keep:20px]",
+);
+
 /** The full-page transcript: loading, empty state, load failure, or the stream. */
 function TranscriptArea({
   isIdle,
@@ -189,12 +214,13 @@ function TranscriptArea({
       </div>
     );
   }
-  // No bottom padding: the dissolve is anchored to this box's bottom
-  // edge, which is where the scroller clips. The last message's
-  // breathing room lives inside the scroller — see `STREAM_BOTTOM_GAP_PX`.
-  // The phone's one-line header leaves less room, so 8px above the stream.
+  // No vertical padding: the scroller clips at this box's edges, so padding
+  // would cut the transcript short of them. At the bottom the dissolve is
+  // anchored to the box's edge; at the top the transcript scrolls up to the
+  // tab strip's divider. The room above the first row and under the last one
+  // lives inside the scroller (`STREAM_TOP_GAP_PX`, `STREAM_BOTTOM_GAP_PX`).
   return (
-    <div {...STREAM_DISSOLVE_PROPS} className="flex-1 min-h-0 px-4 pt-4 phone:pt-2">
+    <div {...STREAM_DISSOLVE_PROPS} className={TRANSCRIPT_AREA_CLASS}>
       {streamContent}
     </div>
   );

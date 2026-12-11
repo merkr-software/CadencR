@@ -1,6 +1,10 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { ThemeLibrary } from "@/components/theme/ThemeLibrary";
-import { AgentMessageNavigatorSetting } from "./AgentMessageNavigatorSetting";
+import {
+  AgentMessageNavigatorRangeSetting,
+  AgentMessageNavigatorSetting,
+} from "./AgentMessageNavigatorSetting";
+import { AgentStickyPromptSetting } from "./AgentStickyPromptSetting";
 import { AgentSummaryModeToggle } from "./AgentSummaryModeToggle";
 import { AgentVerbositySettings } from "./AgentVerbositySettings";
 import { AnimationsToggle } from "./AnimationsToggle";
@@ -63,6 +67,8 @@ export function AppearancePage(): React.JSX.Element {
         </SettingsSubsection>
         <AgentSummaryModeToggle />
         <AgentMessageNavigatorSetting />
+        <AgentMessageNavigatorRangeSetting />
+        <AgentStickyPromptSetting />
       </SettingsGroup>
     </SettingsPageSection>
   );

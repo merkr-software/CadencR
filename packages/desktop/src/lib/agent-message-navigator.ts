@@ -10,9 +10,34 @@ import { parseUserMessageContent } from "@/types/agent-types";
  */
 export const AGENT_MESSAGE_NAVIGATOR_SETTING_KEY = "agent_message_navigator_enabled";
 
-/** Parse the persisted navigator setting. Defaults to on. */
+/**
+ * Workspace setting key for the navigator's visible range: a band behind the
+ * ticks of the prompts whose turns are on screen. Same storage as above.
+ */
+export const AGENT_MESSAGE_NAVIGATOR_RANGE_SETTING_KEY = "agent_message_navigator_range_enabled";
+
+/**
+ * Workspace setting key for the sticky prompt: a one-line reminder at the top
+ * of the transcript of the prompt the reply being read answers. Same storage.
+ */
+export const AGENT_STICKY_PROMPT_SETTING_KEY = "agent_sticky_prompt_enabled";
+
+/**
+ * Parse a persisted navigator setting (the rail, its visible range, the
+ * sticky prompt). Each defaults to on.
+ */
 export function parseAgentMessageNavigator(value: string | null | undefined): boolean {
   return value !== "false";
+}
+
+/** Which of the navigator's reading aids are shown. */
+export interface MessageNavigatorDisplay {
+  /** The rail of ticks, and its ⌥↑ / ⌥↓ shortcuts. */
+  rail: boolean;
+  /** The band marking, on the rail, the prompts whose turns are on screen. */
+  visibleRange: boolean;
+  /** The reminder of the prompt being answered, at the transcript's top. */
+  stickyPrompt: boolean;
 }
 
 /** One user prompt the navigator can jump to. */
@@ -180,22 +205,40 @@ export function reuseMarksIfEqual(
 
 /**
  * Where each prompt sits along the loaded rows. A loaded prompt sits on its
- * row; an unloaded one just after the loaded row preceding it — before the
- * whole window when it is older history, or in the gap after the session's
- * first prompt, which the server ships ahead of the window as an anchor.
+ * row. An unloaded one sits on the history gap row that stands in for it — the
+ * first gap after the loaded row preceding it, when no loaded prompt comes
+ * between — or else just after that row: before the whole window when it is
+ * older history, or after the session's first prompt, which the server ships
+ * ahead of the window as an anchor.
  */
-function markPositions(marks: readonly UserMessageMark[]): number[] {
+export function markPositions(
+  marks: readonly UserMessageMark[],
+  gapRows: readonly number[] = [],
+): number[] {
   let previousRow = -1;
-  return marks.map((mark) => {
-    if (mark.rowIndex === null) return previousRow + 0.5;
-    previousRow = mark.rowIndex;
-    return mark.rowIndex;
+  let nextLoadedRow = Infinity;
+  return marks.map((mark, index) => {
+    if (mark.rowIndex !== null) {
+      previousRow = mark.rowIndex;
+      nextLoadedRow = Infinity;
+      return mark.rowIndex;
+    }
+    if (nextLoadedRow === Infinity) nextLoadedRow = nextLoadedRowAfter(marks, index);
+    const gapRow = gapRows.find((row) => row > previousRow);
+    return gapRow !== undefined && gapRow < nextLoadedRow ? gapRow : previousRow + 0.5;
   });
 }
 
-/** Index of the prompt whose turn contains `row`, or -1. */
-export function markIndexAtRow(marks: readonly UserMessageMark[], row: number): number {
-  const positions = markPositions(marks);
+function nextLoadedRowAfter(marks: readonly UserMessageMark[], index: number): number {
+  for (let i = index + 1; i < marks.length; i += 1) {
+    const row = marks[i]?.rowIndex;
+    if (row != null) return row;
+  }
+  return Infinity;
+}
+
+/** Index of the prompt whose turn contains `row`, or -1 ({@link markPositions}). */
+export function markIndexAtRow(positions: readonly number[], row: number): number {
   let found = -1;
   for (let i = 0; i < positions.length && positions[i] <= row; i += 1) found = i;
   return found;
@@ -206,11 +249,10 @@ export function markIndexAtRow(marks: readonly UserMessageMark[], row: number): 
  * unloaded prompts included, so the keyboard can walk into unloaded history.
  */
 export function adjacentMarkIndex(
-  marks: readonly UserMessageMark[],
+  positions: readonly number[],
   row: number,
   direction: -1 | 1,
 ): number {
-  const positions = markPositions(marks);
   if (direction === 1) return positions.findIndex((position) => position > row);
   return positions.findLastIndex((position) => position < row);
 }

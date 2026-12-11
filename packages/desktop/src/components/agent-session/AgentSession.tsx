@@ -24,10 +24,7 @@ import type { MetaBarHandle } from "./MetaBar";
 import { useAutoScrollShortcut } from "./useAutoScrollShortcut";
 import { AgentImageScope } from "@/components/AgentMarkdownImage";
 import { useSetting } from "@/hooks/useSetting";
-import {
-  AGENT_MESSAGE_NAVIGATOR_SETTING_KEY,
-  parseAgentMessageNavigator,
-} from "@/lib/agent-message-navigator";
+import { useMessageNavigatorDisplay } from "./useMessageNavigatorDisplay";
 import {
   AGENT_SUMMARY_MODE_SETTING_KEY,
   AGENT_VERBOSITY_SETTING_KEY,
@@ -118,9 +115,7 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
 
   const verbosityMode = parseAgentVerbosityMode(useSetting(AGENT_VERBOSITY_SETTING_KEY).value);
   const summaryMode = parseAgentSummaryMode(useSetting(AGENT_SUMMARY_MODE_SETTING_KEY).value);
-  const messageNavigatorEnabled = parseAgentMessageNavigator(
-    useSetting(AGENT_MESSAGE_NAVIGATOR_SETTING_KEY).value,
-  );
+  const navigatorDisplay = useMessageNavigatorDisplay();
   const fillGap = onFillHistoryGap
     ? (
         gapId: string,
@@ -148,8 +143,9 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
   const { onLoadPromptTurn } = props;
   const compactMode = verbosityMode === "compact";
   const messageNavigator = useMemo(() => {
-    // A hidden agent tab keeps streaming: skip the rail's per-delta work there.
-    if (!messageNavigatorEnabled || !agentTabActive || !onLoadPromptTurn) return null;
+    // A hidden agent tab keeps streaming: skip the navigator's per-delta work there.
+    const shown = navigatorDisplay.rail || navigatorDisplay.stickyPrompt;
+    if (!shown || !agentTabActive || !onLoadPromptTurn) return null;
     const loadPromptTurn = (messageDbId: number): Promise<boolean> => {
       // No gap fill may move the prompt's gap while its turn loads. Once it
       // has, the jump it leads to (a render later) takes over the hold.
@@ -165,9 +161,9 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
         },
       );
     };
-    return { startJump, loadPromptTurn };
+    return { startJump, loadPromptTurn, display: navigatorDisplay };
   }, [
-    messageNavigatorEnabled,
+    navigatorDisplay,
     agentTabActive,
     startJump,
     holdHistoryFills,

@@ -321,7 +321,11 @@
         "messageNavigator": "Navegador de mensagens",
         "messageNavigatorDescription": "Mostra um pequeno marcador para cada mensagem sua na borda direita da aba Agente. Passe o ponteiro sobre o marcador para ver a mensagem, clique para ir até ela ou pressione {{previousCombo}} / {{nextCombo}}.",
         "title": "Transcrição do agente",
-        "messageNavigatorDescriptionTouch": "Mostra um pequeno marcador para cada mensagem sua na borda direita da aba Agente. Toque em um marcador para ir até a mensagem dele."
+        "messageNavigatorDescriptionTouch": "Mostra um pequeno marcador para cada mensagem sua na borda direita da aba Agente. Toque em um marcador para ir até a mensagem dele.",
+        "messageNavigatorRange": "Intervalo visível",
+        "messageNavigatorRangeDescription": "Destaca no navegador de mensagens as marcas das mensagens cujas respostas estão na tela, para você ver onde está na conversa.",
+        "stickyPrompt": "Mensagem fixada",
+        "stickyPromptDescription": "Enquanto você lê uma resposta longa, mostra no topo da transcrição a mensagem que ela responde. Clique ou toque nela para voltar à mensagem."
       }
     },
     "cli": {
@@ -2147,6 +2151,10 @@
           "copyPathWithLine": "Copiar caminho com linha",
           "openFile": "Abrir arquivo",
           "pathCopied": "Caminho copiado"
+        },
+        "stickyPrompt": {
+          "attachmentsOnly": "Mensagem com anexos",
+          "scrollToPrompt": "Ir para sua mensagem: {{preview}}"
         }
       },
       "subagent-presentation": {
@@ -5396,6 +5404,14 @@
             "theme": {
               "keywords": "escuro, claro, cores",
               "label": "Tema"
+            },
+            "message-navigator-range": {
+              "keywords": "navegador de mensagens, você está aqui, posição, marcas",
+              "label": "Intervalo visível"
+            },
+            "sticky-prompt": {
+              "keywords": "fixada, lembrete, mensagem, cabeçalho",
+              "label": "Mensagem fixada"
             }
           },
           "label": "Aparência"

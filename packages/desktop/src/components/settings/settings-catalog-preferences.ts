@@ -100,6 +100,69 @@ function generalPage(t: SettingsTranslator): SettingsPageMeta {
   };
 }
 
+/** Appearance → Agent transcript: how a transcript reads. */
+function agentTranscriptEntries(t: SettingsTranslator): SettingsPageMeta["entries"] {
+  return [
+    {
+      ...settingsLabel(
+        t,
+        "settings.nav.appearance.entries.agent-output-verbosity.label",
+        "Agent output verbosity",
+      ),
+      anchor: A.agentOutput,
+      keywords: settingsKeywords(
+        t,
+        "settings.nav.appearance.entries.agent-output-verbosity.keywords",
+        "maximal, minimal, compact, transcript, tool calls",
+      ),
+    },
+    {
+      ...settingsLabel(t, "settings.nav.appearance.entries.summary-mode.label", "Summary mode"),
+      anchor: A.agentOutput,
+      keywords: settingsKeywords(
+        t,
+        "settings.nav.appearance.entries.summary-mode.keywords",
+        "recap",
+      ),
+    },
+    {
+      ...settingsLabel(
+        t,
+        "settings.nav.appearance.entries.message-navigator.label",
+        "Message navigator",
+      ),
+      anchor: A.agentOutput,
+      keywords: settingsKeywords(
+        t,
+        "settings.nav.appearance.entries.message-navigator.keywords",
+        "ticks, jump",
+      ),
+    },
+    {
+      ...settingsLabel(
+        t,
+        "settings.nav.appearance.entries.message-navigator-range.label",
+        "Visible range",
+      ),
+      anchor: A.agentOutput,
+      keywords: settingsKeywords(
+        t,
+        "settings.nav.appearance.entries.message-navigator-range.keywords",
+        "message navigator, you are here, position, ticks",
+      ),
+    },
+    {
+      ...settingsLabel(t, "settings.nav.appearance.entries.sticky-prompt.label", "Sticky prompt"),
+      anchor: A.agentOutput,
+      keywords: settingsKeywords(
+        t,
+        "settings.nav.appearance.entries.sticky-prompt.keywords",
+        "pinned, reminder, message, header",
+      ),
+    },
+  ];
+}
+
 function appearancePage(t: SettingsTranslator): SettingsPageMeta {
   return {
     id: "appearance",
@@ -160,41 +223,7 @@ function appearancePage(t: SettingsTranslator): SettingsPageMeta {
           "custom theme, create",
         ),
       },
-      {
-        ...settingsLabel(
-          t,
-          "settings.nav.appearance.entries.agent-output-verbosity.label",
-          "Agent output verbosity",
-        ),
-        anchor: A.agentOutput,
-        keywords: settingsKeywords(
-          t,
-          "settings.nav.appearance.entries.agent-output-verbosity.keywords",
-          "maximal, minimal, compact, transcript, tool calls",
-        ),
-      },
-      {
-        ...settingsLabel(t, "settings.nav.appearance.entries.summary-mode.label", "Summary mode"),
-        anchor: A.agentOutput,
-        keywords: settingsKeywords(
-          t,
-          "settings.nav.appearance.entries.summary-mode.keywords",
-          "recap",
-        ),
-      },
-      {
-        ...settingsLabel(
-          t,
-          "settings.nav.appearance.entries.message-navigator.label",
-          "Message navigator",
-        ),
-        anchor: A.agentOutput,
-        keywords: settingsKeywords(
-          t,
-          "settings.nav.appearance.entries.message-navigator.keywords",
-          "ticks, jump",
-        ),
-      },
+      ...agentTranscriptEntries(t),
     ],
   };
 }

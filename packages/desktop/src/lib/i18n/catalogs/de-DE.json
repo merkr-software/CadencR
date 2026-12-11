@@ -312,7 +312,11 @@
         "messageNavigator": "Nachrichtennavigator",
         "messageNavigatorDescription": "Markiert deine Nachrichten am rechten Rand des Agenten-Tabs. Fahr mit der Maus über eine Markierung, um eine Vorschau zu sehen, oder klicke darauf, um dorthin zu springen. Du kannst auch {{previousCombo}} oder {{nextCombo}} drücken.",
         "title": "Agent Transkript",
-        "messageNavigatorDescriptionTouch": "Markiert deine Nachrichten am rechten Rand des Agenten-Tabs. Tippe auf eine Markierung, um zu ihrer Nachricht zu springen."
+        "messageNavigatorDescriptionTouch": "Markiert deine Nachrichten am rechten Rand des Agenten-Tabs. Tippe auf eine Markierung, um zu ihrer Nachricht zu springen.",
+        "messageNavigatorRange": "Sichtbarer Bereich",
+        "messageNavigatorRangeDescription": "Hebt im Nachrichtennavigator die Markierungen der Nachrichten hervor, deren Antworten gerade zu sehen sind, damit du siehst, wo du in der Unterhaltung bist.",
+        "stickyPrompt": "Angeheftete Nachricht",
+        "stickyPromptDescription": "Beim Lesen einer langen Antwort wird oben im Verlauf die Nachricht angezeigt, auf die sie antwortet. Ein Klick oder Tippen darauf scrollt zurück zur Nachricht."
       }
     },
     "cli": {
@@ -2092,6 +2096,10 @@
           "copyPathWithLine": "Pfad mit Zeile kopieren",
           "openFile": "Datei öffnen",
           "pathCopied": "Pfad kopiert"
+        },
+        "stickyPrompt": {
+          "attachmentsOnly": "Nachricht mit Anhängen",
+          "scrollToPrompt": "Zu deiner Nachricht scrollen: {{preview}}"
         }
       },
       "subagent-presentation": {
@@ -5290,6 +5298,14 @@
             "theme": {
               "keywords": "dunkel, hell, Farben",
               "label": "Theme"
+            },
+            "message-navigator-range": {
+              "keywords": "Nachrichtennavigator, du bist hier, Position, Markierungen",
+              "label": "Sichtbarer Bereich"
+            },
+            "sticky-prompt": {
+              "keywords": "angeheftet, Erinnerung, Nachricht, Kopfzeile",
+              "label": "Angeheftete Nachricht"
             }
           },
           "label": "Darstellung"

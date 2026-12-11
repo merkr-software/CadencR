@@ -8,19 +8,19 @@ import { displayItemBlocks } from "@/lib/agent-stream-display";
 import { useScopedShortcut } from "@/hooks/useShortcut";
 import {
   adjacentMarkIndex,
-  markIndexAtRow,
+  markPositions,
+  type MessageNavigatorDisplay,
   type UserMessageMark,
 } from "@/lib/agent-message-navigator";
 import type { StartJump } from "./agent-session-scroll-utils";
 import { jumpToRow, rowAtOffset } from "./message-navigator-scroll";
 import { useSessionPromptMarks } from "./useSessionPromptMarks";
-
-/**
- * Probe just below where a jump parks a prompt (12px down): the turn crossing
- * it is the current one, and ⌥↑ skips the prompt already sitting there. A
- * line further down misattributes short turns to the next prompt.
- */
-const TOP_PROBE_PX = 16;
+import {
+  TOP_PROBE_PX,
+  useVisibleMarks,
+  type RowLookup,
+  type VisibleMarks,
+} from "./useVisibleMarks";
 
 /** What the navigator needs from the session's scroll owner. */
 export interface MessageNavigatorControls {
@@ -30,6 +30,8 @@ export interface MessageNavigatorControls {
    * resolves with whether the prompt is now in the transcript.
    */
   loadPromptTurn: (messageDbId: number) => Promise<boolean>;
+  /** Which reading aids to show: the rail (and its shortcuts), its range, the sticky prompt. */
+  display: MessageNavigatorDisplay;
 }
 
 interface UseMessageNavigatorArgs {
@@ -41,10 +43,8 @@ interface UseMessageNavigatorArgs {
   shortcutsEnabled: boolean;
 }
 
-export interface MessageNavigatorState {
+export interface MessageNavigatorState extends VisibleMarks {
   marks: UserMessageMark[];
-  /** Index (into `marks`) of the prompt whose turn is on screen, or -1. */
-  activeIndex: number;
   /** Key of a prompt whose turn is being loaded before the jump. */
   pendingKey: string | null;
   /** True when the session has unloaded older history on the server. */
@@ -69,60 +69,19 @@ export function rowsByBlockId(items: readonly DisplayItem[]): Map<string, number
 }
 
 /**
- * {@link rowsByBlockId}, built on first use: `items` changes on every streaming
- * delta, but rows are only looked up on scroll and on ⌥↑ / ⌥↓.
+ * {@link rowsByBlockId} and the history gaps' rows, built on first use: `items`
+ * changes on every streaming delta, but rows are only looked up on scroll and
+ * on ⌥↑ / ⌥↓.
  */
-function useRowByBlockId(items: readonly DisplayItem[]): () => Map<string, number> {
+function useRowLookup(items: readonly DisplayItem[]): () => RowLookup {
   return useMemo(() => {
-    let map: Map<string, number> | null = null;
-    return () => (map ??= rowsByBlockId(items));
-  }, [items]);
-}
-
-/** Tracks which prompt's turn is at the top of the view, re-evaluated per scroll frame. */
-function useActiveMarkIndex(
-  marks: UserMessageMark[],
-  rowByBlockId: () => Map<string, number>,
-  scrollerRef: RefObject<HTMLElement | null>,
-): number {
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const inputsRef = useRef({ marks, rowByBlockId });
-  inputsRef.current = { marks, rowByBlockId };
-
-  const measure = useCallback((): void => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-    const { marks: currentMarks, rowByBlockId: rows } = inputsRef.current;
-    const row = rowAtOffset(scroller, rows(), TOP_PROBE_PX);
-    setActiveIndex(row === null ? -1 : markIndexAtRow(currentMarks, row));
-  }, [scrollerRef]);
-
-  // Captured at the document rather than bound to the scroller: Virtuoso hands
-  // its scroller over in its own effects, which run after this one, so the
-  // element is not there yet when we subscribe.
-  useEffect(() => {
-    let raf = 0;
-    const onScroll = (event: Event): void => {
-      if (raf || event.target !== scrollerRef.current) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        measure();
+    let lookup: RowLookup | null = null;
+    return () =>
+      (lookup ??= {
+        byBlockId: rowsByBlockId(items),
+        gapRows: items.flatMap((item, row) => (item.kind === "gap" ? [row] : [])),
       });
-    };
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => {
-      document.removeEventListener("scroll", onScroll, { capture: true });
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [measure, scrollerRef]);
-
-  // A new prompt (or a history page) shifts rows without a scroll event.
-  useEffect(() => {
-    const raf = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(raf);
-  }, [marks, measure]);
-
-  return activeIndex;
+  }, [items]);
 }
 
 /**
@@ -247,8 +206,8 @@ export function useMessageNavigator({
 }: UseMessageNavigatorArgs): MessageNavigatorState {
   const { marks, hasMoreHistory, isLoadingPrompts, hasServerPrompts, requestFullHistory } =
     useSessionPromptMarks(items);
-  const rowByBlockId = useRowByBlockId(items);
-  const activeIndex = useActiveMarkIndex(marks, rowByBlockId, scrollerRef);
+  const rowLookup = useRowLookup(items);
+  const visible = useVisibleMarks(marks, rowLookup, scrollerRef);
   const { jumpTo, pendingKey } = useJumpToMark(marks, virtuosoRef, scrollerRef, controls);
   const pendingDirectionRef = useRef<-1 | 1 | null>(null);
 
@@ -256,11 +215,12 @@ export function useMessageNavigator({
     (direction: -1 | 1): { row: number; target: number } | null => {
       const scroller = scrollerRef.current;
       if (!scroller) return null;
-      const row = rowAtOffset(scroller, rowByBlockId(), TOP_PROBE_PX);
+      const { byBlockId, gapRows } = rowLookup();
+      const row = rowAtOffset(scroller, byBlockId, TOP_PROBE_PX);
       if (row === null) return null;
-      return { row, target: adjacentMarkIndex(marks, row, direction) };
+      return { row, target: adjacentMarkIndex(markPositions(marks, gapRows), row, direction) };
     },
-    [marks, rowByBlockId, scrollerRef],
+    [marks, rowLookup, scrollerRef],
   );
 
   const jumpAdjacent = useCallback(
@@ -299,7 +259,8 @@ export function useMessageNavigator({
   }, [adjacentTarget, hasServerPrompts, jumpTo]);
 
   const shortcutOptions = {
-    enabled: shortcutsEnabled && (marks.length > 0 || hasMoreHistory),
+    // The shortcuts belong to the rail: with only the sticky prompt shown they stay free.
+    enabled: shortcutsEnabled && controls.display.rail && (marks.length > 0 || hasMoreHistory),
     preventDefault: true,
   };
   useScopedShortcut("agent-previous-message", () => jumpAdjacent(-1), "agent", shortcutOptions);
@@ -308,13 +269,13 @@ export function useMessageNavigator({
   return useMemo(
     () => ({
       marks,
-      activeIndex,
+      ...visible,
       pendingKey,
       hasMoreHistory,
       isLoadingPrompts,
       requestFullHistory,
       jumpTo,
     }),
-    [marks, activeIndex, pendingKey, hasMoreHistory, isLoadingPrompts, requestFullHistory, jumpTo],
+    [marks, visible, pendingKey, hasMoreHistory, isLoadingPrompts, requestFullHistory, jumpTo],
   );
 }
