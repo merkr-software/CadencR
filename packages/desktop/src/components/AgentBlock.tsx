@@ -118,7 +118,7 @@ function AgentBlockBody({
   // Virtuoso recycling reuses it across mounts. The actively streaming block is
   // deliberately NOT cached: its content changes every batch, so caching each
   // partial snapshot would churn the LRU with entries never read again. Its
-  // re-parse is instead bounded by `useStreamingMarkdownThrottle` in the leaf
+  // re-parse is instead bounded by `useStreamingMarkdownReveal` in the leaf
   // block, and the component-level `useMemo` already skips re-parsing on
   // content-preserving re-renders (size measure passes, resizes).
   const markdownCacheKey = isStreaming ? undefined : block.id;
@@ -151,6 +151,8 @@ function AgentBlockBody({
           cacheKey={markdownCacheKey}
           isStreaming={isStreaming}
           revealFirstChunk={revealFirstChunk}
+          blockId={block.id}
+          streamStartedAt={block.createdAt}
           disableCache={loadedFullContent}
           actions={actions}
         />
@@ -178,6 +180,8 @@ function AgentBlockBody({
           content={block.content}
           cacheKey={markdownCacheKey}
           isStreaming={isStreaming}
+          blockId={block.id}
+          streamStartedAt={block.createdAt}
           expanded={controlledExpanded}
           onExpandedChange={onExpandedChange}
           disableCache={loadedFullContent}

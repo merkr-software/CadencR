@@ -8,7 +8,7 @@ import { CopyAsMenu } from "@/components/agent-session/CopyAsMenu";
 import { MessageActionsMenu } from "@/components/agent-session/MessageActionsMenu";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useLatestRef } from "@/hooks/useLatestRef";
-import { useStreamingMarkdownThrottle } from "@/hooks/useStreamingMarkdownThrottle";
+import { useStreamingMarkdownReveal } from "@/hooks/useStreamingMarkdownReveal";
 import { copyAs } from "@/lib/markdown-export";
 import { subagentResultText } from "@/lib/subagents/subagent-report";
 
@@ -30,6 +30,8 @@ export const TextBlock = memo(function TextBlock({
   cacheKey,
   isStreaming,
   revealFirstChunk,
+  blockId,
+  streamStartedAt,
   disableCache,
   actions = true,
 }: {
@@ -38,6 +40,9 @@ export const TextBlock = memo(function TextBlock({
   isStreaming?: boolean;
   /** This block opens the reply: its first streamed chunk skips the fade. */
   revealFirstChunk?: boolean;
+  /** The block's id and when it started streaming: a burst it first mounts with is revealed from the start. */
+  blockId?: string;
+  streamStartedAt?: string;
   disableCache?: boolean;
   /** Off for a truncated preview: copying it would copy cut content. */
   actions?: boolean;
@@ -47,9 +52,12 @@ export const TextBlock = memo(function TextBlock({
   const phone = useIsMobile();
   const rootRef = useRef<HTMLDivElement>(null);
   const contentRef = useLatestRef(content);
-  // Throttle re-parse of the actively streaming block; copy always uses the
-  // full latest content.
-  const displayContent = useStreamingMarkdownThrottle(content, !!isStreaming);
+  // Throttle re-parse of the actively streaming block and pace the bursts it
+  // receives; copy always uses the full latest content.
+  const reveal = useStreamingMarkdownReveal(content, !!isStreaming, {
+    blockId,
+    startedAt: streamStartedAt,
+  });
 
   const handleCopy = useCallback(() => {
     void copyAs("markdown", content);
@@ -60,9 +68,9 @@ export const TextBlock = memo(function TextBlock({
   return (
     <div className="group/textblock relative" ref={rootRef}>
       <Markdown
-        content={displayContent}
+        content={reveal.text}
         cacheKey={cacheKey}
-        isStreaming={isStreaming}
+        isStreaming={reveal.live}
         instantFirstChunk={revealFirstChunk}
         disableCache={disableCache}
       />
@@ -70,7 +78,7 @@ export const TextBlock = memo(function TextBlock({
         <MessageActionsMenu
           contentRef={contentRef}
           sourceRef={rootRef}
-          copyAsFormats={!isStreaming}
+          copyAsFormats={!reveal.live}
           side="start"
         />
       )}
@@ -96,7 +104,7 @@ export const TextBlock = memo(function TextBlock({
               </>
             )}
           </button>
-          {!isStreaming && <CopyAsMenu content={content} sourceRef={rootRef} />}
+          {!reveal.live && <CopyAsMenu content={content} sourceRef={rootRef} />}
         </div>
       )}
     </div>

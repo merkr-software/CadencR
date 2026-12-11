@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memo, useSyncExternalStore, type ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { useStreamingMarkdownThrottle } from "./useStreamingMarkdownThrottle";
+import { useStreamingMarkdownReveal } from "./useStreamingMarkdownReveal";
 
 /**
  * Real-scheduler reproduction of the "markdown frozen while streaming" bug: a
@@ -44,7 +44,7 @@ const SlowMarkdown = memo(function SlowMarkdown({ text }: { text: string }): Rea
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe("useStreamingMarkdownThrottle under continuous sync renders", () => {
+describe("useStreamingMarkdownReveal under continuous sync renders", () => {
   let root: Root | null = null;
   let host: HTMLDivElement;
   const actFlag = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -72,7 +72,7 @@ describe("useStreamingMarkdownThrottle under continuous sync renders", () => {
       const store = createTextStore("start");
       function StreamingLeaf(): ReactElement {
         const content = useSyncExternalStore(store.subscribe, store.get);
-        return <div data-testid="out">{useStreamingMarkdownThrottle(content, true)}</div>;
+        return <div data-testid="out">{useStreamingMarkdownReveal(content, true).text}</div>;
       }
       root = createRoot(host);
       flushSync(() => root?.render(<StreamingLeaf />));
@@ -92,7 +92,7 @@ describe("useStreamingMarkdownThrottle under continuous sync renders", () => {
     const store = createTextStore("start");
     function StreamingLeaf(): ReactElement {
       const content = useSyncExternalStore(store.subscribe, store.get);
-      const shown = useStreamingMarkdownThrottle(content, true);
+      const shown = useStreamingMarkdownReveal(content, true).text;
       return <SlowMarkdown text={shown} />;
     }
     root = createRoot(host);
@@ -111,6 +111,32 @@ describe("useStreamingMarkdownThrottle under continuous sync renders", () => {
       expect(store.get().startsWith(shown)).toBe(true);
     } finally {
       clearInterval(ticker);
+    }
+  });
+
+  it("keeps revealing bursts while deltas keep arriving", async () => {
+    const store = createTextStore("start ");
+    function StreamingLeaf(): ReactElement {
+      const content = useSyncExternalStore(store.subscribe, store.get);
+      return <SlowMarkdown text={useStreamingMarkdownReveal(content, true).text} />;
+    }
+    root = createRoot(host);
+    root.render(<StreamingLeaf />);
+    await wait(50);
+    const rendered = (): string => host.querySelector("[data-testid=out]")?.textContent ?? "";
+
+    // Paced publishes every ~50 ms, each flushed from its timer, between
+    // ordinary deltas and a fresh burst every 300 ms.
+    const ticker = setInterval(() => store.append("x"), 4);
+    const bursts = setInterval(() => store.append(" word".repeat(80)), 300);
+    try {
+      await wait(1200);
+      const shown = rendered();
+      expect(shown.length).toBeGreaterThan("start ".length + 400);
+      expect(store.get().startsWith(shown)).toBe(true);
+    } finally {
+      clearInterval(ticker);
+      clearInterval(bursts);
     }
   });
 });

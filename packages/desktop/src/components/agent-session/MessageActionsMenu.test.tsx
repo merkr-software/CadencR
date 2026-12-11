@@ -18,8 +18,11 @@ vi.mock("@/lib/markdown-export", () => ({
   copyAs: (...args: unknown[]) => copyAs(...(args as [])),
 }));
 vi.mock("@/lib/email-export", () => ({ rangeToEmailHtml: () => "<p>hello</p>" }));
-vi.mock("@/hooks/useStreamingMarkdownThrottle", () => ({
-  useStreamingMarkdownThrottle: (content: string) => content,
+vi.mock("@/hooks/useStreamingMarkdownReveal", () => ({
+  useStreamingMarkdownReveal: (content: string, active: boolean) => ({
+    text: content,
+    live: active,
+  }),
 }));
 vi.mock("@/components/Markdown", () => ({
   Markdown: ({ content }: { content: string }) => <p>{content}</p>,
