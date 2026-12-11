@@ -50,6 +50,10 @@ pub struct PeerSpawnRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PeerSpawnResponse {
     pub feature_id: i64,
+    /// The new conversation's cross-machine id: the other machine's client
+    /// opens it by this uuid. Absent from a machine that predates it.
+    #[serde(default)]
+    pub feature_uuid: Option<String>,
     pub session_id: i64,
     /// The new conversation's cross-machine id.
     pub session_uuid: String,

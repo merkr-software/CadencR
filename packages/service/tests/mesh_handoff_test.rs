@@ -197,6 +197,15 @@ async fn a_conversation_moves_to_another_machine_on_its_pushed_branch() {
     .await
     .unwrap();
     assert_eq!(on_b, ("Continue on B".into(), "feat/x".into()));
+    // The client opens it on B by the conversation's own uuid.
+    let conversation: String = sqlx::query_scalar(
+        "SELECT f.uuid FROM features f JOIN agent_sessions s ON s.feature_id = f.id WHERE s.uuid = ?",
+    )
+    .bind(&uuid)
+    .fetch_one(&b.read_pool)
+    .await
+    .unwrap();
+    assert_eq!(spawned["conversation_uuid"], conversation.as_str());
 
     // A keeps the link, by machine and uuid; a handoff link joins it.
     let link = json!({

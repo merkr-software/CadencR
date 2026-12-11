@@ -28,7 +28,7 @@ use crate::domain::sessions::user_messages::{
 };
 use crate::domain::ws_session::runtime::prompt::{publish_user_message, McpSettings};
 use crate::error::AppError;
-use crate::shared::cross_machine_id::{require_canonical_uuid, session_uuid};
+use crate::shared::cross_machine_id::{feature_uuid, require_canonical_uuid, session_uuid};
 
 /// How long the answer waits for the brief's delivery (worktree setup, agent
 /// start) before reporting it still running.
@@ -80,6 +80,7 @@ pub(crate) async fn accept_peer_spawn(
     .await?;
     let session_id = insert_spawned_session(state, created.id, &runtime, &permissions).await?;
     let session_uuid = session_uuid(&state.write_pool, session_id).await?;
+    let feature_uuid = feature_uuid(&state.write_pool, created.id).await?;
     let message = persist_brief(state, created.id, session_id, &brief).await?;
     state
         .feature_events_tx
@@ -88,6 +89,7 @@ pub(crate) async fn accept_peer_spawn(
     let (dispatch_error, dispatch_pending) = dispatch(state, created.id, session_id, message).await;
     Ok(PeerSpawnResponse {
         feature_id: created.id,
+        feature_uuid: Some(feature_uuid),
         session_id,
         session_uuid,
         project_id: project.id,

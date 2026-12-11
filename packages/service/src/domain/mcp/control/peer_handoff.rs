@@ -67,6 +67,9 @@ pub(super) struct PeerSpawnOutcome {
     node_id: String,
     machine_name: String,
     session_uuid: String,
+    /// The conversation's cross-machine id: the client opens it on that
+    /// machine by this uuid.
+    conversation_uuid: Option<String>,
     /// Ids on that machine; they mean nothing here.
     remote_feature_id: i64,
     remote_session_id: i64,
@@ -132,6 +135,7 @@ pub(super) async fn spawn_on_peer(
         node_id: peer.id().to_string(),
         machine_name: peer.name().to_string(),
         session_uuid: answer.session_uuid,
+        conversation_uuid: answer.feature_uuid,
         remote_feature_id: answer.feature_id,
         remote_session_id: answer.session_id,
         project,

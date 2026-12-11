@@ -1260,6 +1260,7 @@
         "inProject": "で {{project}}",
         "newConversation": "新しい会話",
         "notStarted": "未開始",
+        "onMachine": "{{machine}} で実行",
         "startingConversation": "会話の開始",
         "theConversationCouldNotBeCreated": "会話は作成できませんでした。",
         "unknownError": "不明なエラー"

@@ -97,8 +97,9 @@ The agent passes `node` to the project MCP tools:
   in a worktree with changes or with untracked or ignored files the push would
   replace (`MESH_BRANCH_CHECKED_OUT`); a clean worktree on it moves with it.
   The fetch runs SSH in batch mode: it fails rather than prompt. The peer runs its own checks (worktree, runtime, permissions)
-  before fetching. The answer carries the peer's `session_uuid`, `node_id` and
-  `machine_name`. The session is not followed: no gate relay, no completion
+  before fetching. The answer carries the peer's `session_uuid`, `conversation_uuid` (the
+  client opens `/machines/<node_id>/conversations/<conversation_uuid>`),
+  `node_id` and `machine_name`. The session is not followed: no gate relay, no completion
   push, so `follow`, `await_result`, `profile` and `permission_mode: "inherit"`
   are refused rather than dropped.
 - `project_read_session {node, session_uuid}` reads it through

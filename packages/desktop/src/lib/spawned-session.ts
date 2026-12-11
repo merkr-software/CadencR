@@ -77,6 +77,30 @@ export function parseSpawnResult(content: string | undefined): SpawnResult | nul
   };
 }
 
+/** A conversation `project_spawn_session` started on another machine of the mesh. */
+export interface RemoteSpawnResult {
+  nodeId: string;
+  machineName: string;
+  /** Opens it on that machine; absent from a machine that predates it. */
+  conversationUuid: string | null;
+  dispatchError: string | null;
+}
+
+export function parseRemoteSpawnResult(content: string | undefined): RemoteSpawnResult | null {
+  const response = findMcpResponse(
+    content,
+    (record) => typeof record.node_id === "string" && typeof record.session_uuid === "string",
+  );
+  if (!response) return null;
+  const text = (key: string): string | null =>
+    typeof response[key] === "string" ? (response[key] as string) : null;
+  return {
+    nodeId: response.node_id as string,
+    machineName: text("machine_name") ?? (response.node_id as string),
+    conversationUuid: text("conversation_uuid"),
+    dispatchError: text("dispatchError"),
+  };
+}
 function numberValue(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }

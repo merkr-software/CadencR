@@ -40,6 +40,20 @@ pub async fn session_uuid(
         .ok_or_else(|| crate::error::AppError::NotFound(format!("session {session_id} not found")))
 }
 
+/// The cross-machine id of conversation (feature) row `feature_id`.
+pub async fn feature_uuid(
+    pool: &sqlx::SqlitePool,
+    feature_id: i64,
+) -> Result<String, crate::error::AppError> {
+    sqlx::query_scalar("SELECT uuid FROM features WHERE id = ?")
+        .bind(feature_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| {
+            crate::error::AppError::NotFound(format!("conversation {feature_id} not found"))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

@@ -216,6 +216,43 @@ describe("spawned conversation card", () => {
     expect(screen.getByRole("button", { name: /Open conversation/ })).toBeDisabled();
   });
 
+  it("names the machine a conversation started on, and opens it there", async () => {
+    const user = userEvent.setup();
+    const remote = JSON.stringify({
+      node_id: "7a28576e-2445-43c4-8985-ffb42d503576",
+      machine_name: "Linux box",
+      session_uuid: "c86f71b8-2556-40e3-8e78-b4141f235850",
+      conversation_uuid: "02e3e8c0-a3d7-49a5-8a71-f00b4a25ec34",
+      remote_feature_id: 1,
+      followed: false,
+    });
+    renderCard(spawnResult(remote));
+
+    expect(screen.queryByText("Could not start")).toBeNull();
+    expect(screen.getByText("On Linux box")).toBeInTheDocument();
+    expect(screen.getByText("gpt-6.1-sol")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Review.*On Linux box/ }));
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/machines/$machineId/conversations/$conversationUuid",
+      params: {
+        machineId: "7a28576e-2445-43c4-8985-ffb42d503576",
+        conversationUuid: "02e3e8c0-a3d7-49a5-8a71-f00b4a25ec34",
+      },
+    });
+  });
+
+  it("keeps a conversation from a machine that names no uuid closed", () => {
+    const remote = JSON.stringify({
+      node_id: "n1",
+      machine_name: "Linux box",
+      session_uuid: "s1",
+      dispatchError: "provider missing",
+    });
+    renderCard(spawnResult(remote));
+    expect(screen.getByRole("button", { name: /On Linux box/ })).toBeDisabled();
+    expect(screen.getByText("First prompt not sent")).toHaveAttribute("title", "provider missing");
+  });
+
   it("explains a spawn that failed", () => {
     renderCard(spawnResult("Unknown provider", true));
     expect(screen.getByText("Could not start")).toBeInTheDocument();

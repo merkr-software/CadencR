@@ -1336,6 +1336,7 @@
         "inProject": "en {{project}}",
         "newConversation": "Nueva conversación",
         "notStarted": "Sin iniciar",
+        "onMachine": "En {{machine}}",
         "startingConversation": "Iniciando la conversación",
         "theConversationCouldNotBeCreated": "La conversación no pudo ser creada.",
         "unknownError": "error desconocido"
