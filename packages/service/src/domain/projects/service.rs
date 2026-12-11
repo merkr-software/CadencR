@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::models::{Project, ProjectAuthoringTarget, ProjectSetting};
 use super::repository;
@@ -82,7 +82,19 @@ pub async fn create_project(
     let (clean_name, canonical_path) = validate_new_project(name, path)?;
     let project = repository::create_project(pool, &clean_name, &canonical_path).await?;
     crate::domain::telemetry::product(crate::domain::telemetry::models::ProductEvent::ProjectAdded);
-    Ok(project)
+    // The project exists either way; an origin git could not read now is read
+    // again by the startup pass and by any lookup that misses
+    // (`origin::find_by_origin`), so it only delays the identity.
+    if let Err(error) =
+        super::origin::refresh_project(pool, project.id, Path::new(&canonical_path)).await
+    {
+        tracing::warn!(
+            project_id = project.id,
+            "could not read the new project's origin: {error}"
+        );
+        return Ok(project);
+    }
+    repository::get_project(pool, project.id).await
 }
 
 /// Create a first-class user project that owns one locally-authored plugin.

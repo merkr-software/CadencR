@@ -77,6 +77,9 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     domain::git::forge::spawn(state.clone());
     domain::mesh::spawn_startup_probe(state);
     domain::git::linked_branches::spawn(state.clone());
+    // Fill and refresh each project's git origin (its identity across
+    // machines): one `git config` per project, after the listener is up.
+    domain::projects::origin::spawn_startup_backfill(state.write_pool.clone());
     Ok(())
 }
 

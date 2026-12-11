@@ -107,7 +107,15 @@ async fn relocate(
         Ok(inner) => inner,
         Err(error) => return Err(undo_move(&plan, moved, error).await),
     };
-    let warnings = follow(&plan, &inner).await;
+    let mut warnings = follow(&plan, &inner).await;
+    // The folder now recorded may hold another clone, or another remote.
+    if let Err(error) =
+        super::origin::refresh_project(&state.write_pool, project.id, &plan.to).await
+    {
+        warnings.push(format!(
+            "Cadencr could not read the git remote of the new folder: {error}"
+        ));
+    }
     hold.release_into(&spellings, &plan.to).await;
     // Archived conversations show no folder until they are reopened.
     for &(feature_id, _) in features.iter().filter(|&&(_, archived)| !archived) {
@@ -377,6 +385,12 @@ mod tests {
         let (project_id, worktree) = project(&state, &root).await;
         let to = root.join("moved-by-hand");
         std::fs::rename(root.join("app"), &to).unwrap();
+        run_git(
+            &["remote", "add", "origin", "git@github.com:acme/app.git"],
+            &to,
+        )
+        .await
+        .unwrap();
         let missing = repository::get_project(&state.read_pool, project_id)
             .await
             .unwrap();
@@ -398,6 +412,11 @@ mod tests {
 
         assert_eq!(response.project.name, "app");
         assert!(!response.project.path_missing);
+        assert_eq!(
+            response.project.origin_identity.as_deref(),
+            Some("github.com/acme/app"),
+            "the located folder's remote is read"
+        );
         run_git(&["status"], &worktree).await.expect("repaired");
     }
 

@@ -240,6 +240,7 @@ pub fn build_api_routes() -> Router<AppState> {
         .merge(workspace_router())
         .merge(crate::domain::telemetry::routes::router())
         .merge(projects_router())
+        .merge(crate::domain::projects::clone::routes::router())
         .merge(features_router())
         .merge(recent_routes())
         .merge(search_routes())

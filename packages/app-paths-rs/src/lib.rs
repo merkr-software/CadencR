@@ -134,6 +134,50 @@ pub fn worktrees_dir() -> Result<PathBuf, String> {
     Ok(data_dir()?.join("worktrees"))
 }
 
+/// Root directory for repositories Cadencr clones on demand, one folder per
+/// normalized remote identity (see [`project_clone_dir`]).
+///
+/// Linux: `$XDG_DATA_HOME/cadencr/projects` (default
+/// `~/.local/share/cadencr/projects`).
+/// macOS: `~/.cadencr/projects`.
+pub fn projects_dir() -> Result<PathBuf, String> {
+    Ok(data_dir()?.join("projects"))
+}
+
+/// Where the repository with normalized identity `host/owner/repo` is cloned:
+/// `<projects_dir>/<host>/<owner…>/<repo>`. Nested groups become nested
+/// folders. Every segment must be a plain name: an empty, `.` or `..`
+/// segment, or one holding a backslash or NUL, is refused so an identity can
+/// never point outside [`projects_dir`].
+pub fn project_clone_dir(identity: &str) -> Result<PathBuf, String> {
+    clone_dir_under(&projects_dir()?, identity)
+}
+
+/// [`project_clone_dir`] under another root (tests, or a caller that already
+/// resolved [`projects_dir`]).
+pub fn clone_dir_under(root: &Path, identity: &str) -> Result<PathBuf, String> {
+    let segments: Vec<&str> = identity.split('/').collect();
+    if segments.len() < 2 {
+        return Err(format!(
+            "identity {identity:?} needs a host and a repository"
+        ));
+    }
+    let mut dir = root.to_path_buf();
+    for segment in segments {
+        let plain = !segment.is_empty()
+            && segment != "."
+            && segment != ".."
+            && !segment.contains(['\\', '\0']);
+        if !plain {
+            return Err(format!(
+                "identity {identity:?} has an invalid segment {segment:?}"
+            ));
+        }
+        dir.push(segment);
+    }
+    Ok(dir)
+}
+
 /// Directory holding the JSON settings files, as the desktop app passes it to
 /// the service via `--settings-dir`.
 ///
@@ -221,6 +265,15 @@ mod tests {
         assert_eq!(logs_dir().unwrap(), legacy.join("cache").join("logs"));
         assert_eq!(settings_dir().unwrap(), legacy.join("settings"));
         assert_eq!(run_dir().unwrap(), legacy.join("run"));
+        assert_eq!(projects_dir().unwrap(), legacy.join("projects"));
+        assert_eq!(
+            project_clone_dir("github.com/o/r").unwrap(),
+            legacy
+                .join("projects")
+                .join("github.com")
+                .join("o")
+                .join("r")
+        );
     }
 
     #[cfg(target_os = "linux")]
@@ -299,6 +352,75 @@ mod tests {
         assert_eq!(
             resolve_pinned(None, Kind::Data).unwrap(),
             shell.path().join("cadencr")
+        );
+        match prev {
+            Some(v) => std::env::set_var("XDG_DATA_HOME", v),
+            None => std::env::remove_var("XDG_DATA_HOME"),
+        }
+    }
+
+    #[test]
+    fn clone_dirs_nest_host_owner_and_repo_under_the_root() {
+        let root = Path::new("/data/projects");
+        assert_eq!(
+            clone_dir_under(root, "github.com/owner/repo").unwrap(),
+            PathBuf::from("/data/projects/github.com/owner/repo")
+        );
+        assert_eq!(
+            clone_dir_under(root, "gitlab.com/group/sub/repo").unwrap(),
+            PathBuf::from("/data/projects/gitlab.com/group/sub/repo")
+        );
+        assert_eq!(
+            clone_dir_under(root, "host/repo").unwrap(),
+            PathBuf::from("/data/projects/host/repo")
+        );
+    }
+
+    #[test]
+    fn clone_dirs_never_leave_the_root() {
+        let root = Path::new("/data/projects");
+        for identity in [
+            "",
+            "repo",
+            "host//repo",
+            "host/../../etc",
+            "host/./repo",
+            "/abs/repo",
+            "host/repo/",
+            "host/a\\b",
+            "host/a\0b",
+        ] {
+            assert!(clone_dir_under(root, identity).is_err(), "{identity:?}");
+        }
+    }
+
+    #[test]
+    fn a_data_root_holds_the_clone_dirs() {
+        let roots = Roots::under(Path::new("/qa/run/data"));
+        let root = resolve_pinned(Some(&roots), Kind::Data)
+            .unwrap()
+            .join("projects");
+        assert_eq!(
+            clone_dir_under(&root, "github.com/o/r").unwrap(),
+            PathBuf::from("/qa/run/data/projects/github.com/o/r")
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_clone_dirs_follow_xdg_data_home() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let xdg = tempfile::tempdir().unwrap();
+        let prev = std::env::var_os("XDG_DATA_HOME");
+        std::env::set_var("XDG_DATA_HOME", xdg.path());
+        assert_eq!(
+            project_clone_dir("github.com/o/r").unwrap(),
+            xdg.path()
+                .join("cadencr")
+                .join("projects")
+                .join("github.com")
+                .join("o")
+                .join("r")
         );
         match prev {
             Some(v) => std::env::set_var("XDG_DATA_HOME", v),

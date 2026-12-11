@@ -214,11 +214,15 @@ pub(crate) async fn ensure_restart_continuations_prerequisites(pool: &SqlitePool
 /// 20260724120000) either omit them or declare only the columns their own era
 /// needed; the missing pieces are added here, nullable where the copy fills
 /// them. Fixtures baselined earlier get the real tables from those migrations.
+///
+/// The project origin migration (20261211110000) adds columns to `projects`,
+/// so a fixture that omits it gets a bare one here too.
 pub(crate) async fn ensure_custom_action_schedule_prerequisites(pool: &SqlitePool) {
     ensure_subagent_runs_prerequisites(pool).await;
     if migration_applied(pool, 20260425153153).await {
         sqlx::raw_sql(
-            "CREATE TABLE IF NOT EXISTS features (id INTEGER PRIMARY KEY AUTOINCREMENT);
+            "CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY AUTOINCREMENT);
+             CREATE TABLE IF NOT EXISTS features (id INTEGER PRIMARY KEY AUTOINCREMENT);
              CREATE TABLE IF NOT EXISTS custom_actions (id INTEGER PRIMARY KEY AUTOINCREMENT);
              CREATE TABLE IF NOT EXISTS custom_action_schedules (id INTEGER PRIMARY KEY AUTOINCREMENT);",
         )

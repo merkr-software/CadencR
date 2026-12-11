@@ -1094,6 +1094,197 @@ export interface CliMcpServer {
   url?: string | null;
 }
 
+/**
+ * The precise cause within a code, when git told it: the hint depends on it.
+ */
+export type CloneErrorDetail = (typeof CloneErrorDetail)[keyof typeof CloneErrorDetail];
+
+export const CloneErrorDetail = {
+  ssh_key: "ssh_key",
+  ssh_host_key: "ssh_host_key",
+  https_credentials: "https_credentials",
+  dns: "dns",
+  network: "network",
+  timeout: "timeout",
+  other_repository: "other_repository",
+  not_empty: "not_empty",
+} as const;
+
+export type CloneErrorDetailProperty = null | CloneErrorDetail;
+
+export type CloneErrorCode = (typeof CloneErrorCode)[keyof typeof CloneErrorCode];
+
+export const CloneErrorCode = {
+  git_missing: "git_missing",
+  auth_failed: "auth_failed",
+  host_unreachable: "host_unreachable",
+  repository_not_found_or_no_access: "repository_not_found_or_no_access",
+  destination_conflict: "destination_conflict",
+  disk_full: "disk_full",
+  cancelled: "cancelled",
+  unknown: "unknown",
+} as const;
+
+/**
+ * A clone failure as the API returns it, in a failed job or an error body.
+ */
+export interface CloneError {
+  code: CloneErrorCode;
+  detail?: CloneErrorDetailProperty;
+  /** The command to run in a terminal to reproduce the clone. */
+  git_command: string;
+  /** What to do about it, in English; clients translate by `code`/`detail`. */
+  hint: string;
+  /** What happened, in one English sentence. */
+  message: string;
+  /** The last lines git printed (empty when git did not run). */
+  raw_output: string;
+}
+
+export type CloneJobError = null | CloneError;
+
+/**
+ * How a successful job got its project.
+ */
+export type CloneOutcome = (typeof CloneOutcome)[keyof typeof CloneOutcome];
+
+export const CloneOutcome = {
+  already_present: "already_present",
+  registered_existing: "registered_existing",
+  cloned: "cloned",
+} as const;
+
+export type CloneJobOutcome = null | CloneOutcome;
+
+/**
+ * The plugin content authored by an otherwise ordinary user project.
+ */
+export type ProjectAuthoringTarget =
+  (typeof ProjectAuthoringTarget)[keyof typeof ProjectAuthoringTarget];
+
+export const ProjectAuthoringTarget = {
+  theme: "theme",
+  provider: "provider",
+  tab: "tab",
+} as const;
+
+export type ProjectAuthoringTargetProperty = null | ProjectAuthoringTarget;
+
+export interface Project {
+  authoring_target?: ProjectAuthoringTargetProperty;
+  /** @nullable */
+  branch_prefix?: string | null;
+  created_at: string;
+  id: number;
+  name: string;
+  /**
+   * `origin_url` normalized to `host/owner/repo`: the project's identity
+   * across machines (`remote_identity`).
+   * @nullable
+   */
+  origin_identity?: string | null;
+  /**
+   * The folder's `remote.origin.url`, credentials removed; `None` without
+   * an origin (or before the startup backfill read it).
+   * @nullable
+   */
+  origin_url?: string | null;
+  path: string;
+  /**
+   * The folder is not where the project records it (moved or deleted
+   * outside Cadencr); the user can locate it.
+   */
+  path_missing: boolean;
+  /** @nullable */
+  plugin_id?: string | null;
+}
+
+export type CloneJobProject = null | Project;
+
+export type CloneStage = (typeof CloneStage)[keyof typeof CloneStage];
+
+export const CloneStage = {
+  connecting: "connecting",
+  preparing: "preparing",
+  receiving: "receiving",
+  resolving: "resolving",
+  checking_out: "checking_out",
+  registering: "registering",
+} as const;
+
+export interface CloneProgress {
+  /**
+   * The stage's own percent, when git reports one.
+   * @minimum 0
+   * @nullable
+   */
+  percent?: number | null;
+  stage: CloneStage;
+  /**
+   * Transfer size and rate while receiving (`12.40 MiB | 3.10 MiB/s`).
+   * @nullable
+   */
+  transfer?: string | null;
+}
+
+export type CloneJobStatus = (typeof CloneJobStatus)[keyof typeof CloneJobStatus];
+
+export const CloneJobStatus = {
+  running: "running",
+  succeeded: "succeeded",
+  failed: "failed",
+  cancelled: "cancelled",
+} as const;
+
+export interface CloneJob {
+  /** Where the repository is (or goes) on this machine. */
+  destination: string;
+  error?: CloneJobError;
+  /** Its normalized identity (`host/owner/repo`). */
+  identity: string;
+  job_id: string;
+  outcome?: CloneJobOutcome;
+  progress: CloneProgress;
+  project?: CloneJobProject;
+  /** The remote as given, credentials removed (`redact_credentials`). */
+  remote_url: string;
+  status: CloneJobStatus;
+}
+
+export type ExclusionReason = (typeof ExclusionReason)[keyof typeof ExclusionReason];
+
+export const ExclusionReason = {
+  machine_specific_path: "machine_specific_path",
+} as const;
+
+export interface ExcludedSetting {
+  key: string;
+  reason: ExclusionReason;
+}
+
+/**
+ * Key → stored value, for every portable project-scoped key that is set.
+ */
+export type PortableProjectSettingsSettings = { [key: string]: string };
+
+/**
+ * Project settings as one machine exports them for another.
+ */
+export interface PortableProjectSettings {
+  /** Keys set on this machine that do not travel, with why. */
+  excluded?: ExcludedSetting[];
+  /** Key → stored value, for every portable project-scoped key that is set. */
+  settings: PortableProjectSettingsSettings;
+}
+
+export type CloneProjectRequestSettings = null | PortableProjectSettings;
+
+export interface CloneProjectRequest {
+  /** Any remote URL git accepts (SSH, scp-like, HTTPS, git://, local path). */
+  remote_url: string;
+  settings?: CloneProjectRequestSettings;
+}
+
 export type CodexProfileDraftEnv = { [key: string]: string };
 
 export interface CodexProfileDraft {
@@ -5572,37 +5763,6 @@ export interface ProfilesResponse {
   profiles: ProfileView[];
 }
 
-/**
- * The plugin content authored by an otherwise ordinary user project.
- */
-export type ProjectAuthoringTarget =
-  (typeof ProjectAuthoringTarget)[keyof typeof ProjectAuthoringTarget];
-
-export const ProjectAuthoringTarget = {
-  theme: "theme",
-  provider: "provider",
-  tab: "tab",
-} as const;
-
-export type ProjectAuthoringTargetProperty = null | ProjectAuthoringTarget;
-
-export interface Project {
-  authoring_target?: ProjectAuthoringTargetProperty;
-  /** @nullable */
-  branch_prefix?: string | null;
-  created_at: string;
-  id: number;
-  name: string;
-  path: string;
-  /**
-   * The folder is not where the project records it (moved or deleted
-   * outside Cadencr); the user can locate it.
-   */
-  path_missing: boolean;
-  /** @nullable */
-  plugin_id?: string | null;
-}
-
 export type ProjectFolderMode = (typeof ProjectFolderMode)[keyof typeof ProjectFolderMode];
 
 export const ProjectFolderMode = {
@@ -9572,6 +9732,11 @@ export type PluginTabPutConfigurationParams = {
 
 export type PluginTabConsentParams = {
   project_id?: number;
+};
+
+export type GetProjectByOriginParams = {
+  /** A raw remote URL or a normalized identity (`host/owner/repo`). */
+  url: string;
 };
 
 export type ListPublicationOperationsParams = {
@@ -31499,6 +31664,369 @@ export const useCreateProject = <TError = ErrorType<unknown>, TContext = unknown
   return useMutation(getCreateProjectMutationOptions(options), queryClient);
 };
 
+export const getProjectByOrigin = (params: GetProjectByOriginParams, signal?: AbortSignal) => {
+  return customInstance<Project>({ url: `/api/projects/by-origin`, method: "GET", params, signal });
+};
+
+export const getGetProjectByOriginQueryKey = (params?: GetProjectByOriginParams) => {
+  return [`/api/projects/by-origin`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetProjectByOriginQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params: GetProjectByOriginParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetProjectByOriginQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectByOrigin>>> = ({ signal }) =>
+    getProjectByOrigin(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProjectByOrigin>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetProjectByOriginQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getProjectByOrigin>>
+>;
+export type GetProjectByOriginQueryError = ErrorType<void>;
+
+export function useGetProjectByOrigin<
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params: GetProjectByOriginParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProjectByOrigin>>,
+          TError,
+          Awaited<ReturnType<typeof getProjectByOrigin>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetProjectByOrigin<
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params: GetProjectByOriginParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProjectByOrigin>>,
+          TError,
+          Awaited<ReturnType<typeof getProjectByOrigin>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetProjectByOrigin<
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params: GetProjectByOriginParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetProjectByOrigin<
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params: GetProjectByOriginParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetProjectByOriginQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Start cloning a repository as a project; poll the returned job.
+ */
+export const cloneProject = (cloneProjectRequest: CloneProjectRequest, signal?: AbortSignal) => {
+  return customInstance<CloneJob>({
+    url: `/api/projects/clone`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: cloneProjectRequest,
+    signal,
+  });
+};
+
+export const getCloneProjectMutationKey = () => ["cloneProject"] as const;
+
+export const getCloneProjectMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cloneProject>>,
+    TError,
+    CloneProjectMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cloneProject>>,
+  TError,
+  CloneProjectMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCloneProjectMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cloneProject>>,
+    CloneProjectMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return cloneProject(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CloneProjectMutationResult = NonNullable<Awaited<ReturnType<typeof cloneProject>>>;
+export type CloneProjectMutationBody = CloneProjectRequest;
+export type CloneProjectMutationError = ErrorType<void>;
+export type CloneProjectMutationVariables = { data: CloneProjectRequest };
+
+/** @summary Start cloning a repository as a project; poll the returned job. */
+export const useCloneProject = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cloneProject>>,
+      TError,
+      CloneProjectMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cloneProject>>,
+  TError,
+  CloneProjectMutationVariables,
+  TContext
+> => {
+  return useMutation(getCloneProjectMutationOptions(options), queryClient);
+};
+
+export const getCloneJob = (jobId: string, signal?: AbortSignal) => {
+  return customInstance<CloneJob>({
+    url: `/api/projects/clone-jobs/${jobId}`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetCloneJobQueryKey = (jobId: string) => {
+  return [`/api/projects/clone-jobs/${jobId}`] as const;
+};
+
+export const getGetCloneJobQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCloneJobQueryKey(jobId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCloneJob>>> = ({ signal }) =>
+    getCloneJob(jobId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: jobId !== null && jobId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetCloneJobQueryResult = NonNullable<Awaited<ReturnType<typeof getCloneJob>>>;
+export type GetCloneJobQueryError = ErrorType<void>;
+
+export function useGetCloneJob<
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCloneJob>>,
+          TError,
+          Awaited<ReturnType<typeof getCloneJob>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetCloneJob<
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCloneJob>>,
+          TError,
+          Awaited<ReturnType<typeof getCloneJob>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetCloneJob<
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetCloneJob<
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetCloneJobQueryOptions(jobId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Cancel a running clone: while git runs, the job then ends `cancelled`;
+once the project is being registered, the cancel comes too late and the
+job ends as it would have.
+ */
+export const cancelCloneJob = (jobId: string, signal?: AbortSignal) => {
+  return customInstance<CloneJob>({
+    url: `/api/projects/clone-jobs/${jobId}`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getCancelCloneJobMutationKey = () => ["cancelCloneJob"] as const;
+
+export const getCancelCloneJobMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelCloneJob>>,
+    TError,
+    CancelCloneJobMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelCloneJob>>,
+  TError,
+  CancelCloneJobMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelCloneJobMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelCloneJob>>,
+    CancelCloneJobMutationVariables
+  > = (props) => {
+    const { jobId } = props ?? {};
+
+    return cancelCloneJob(jobId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelCloneJobMutationResult = NonNullable<Awaited<ReturnType<typeof cancelCloneJob>>>;
+
+export type CancelCloneJobMutationError = ErrorType<void>;
+export type CancelCloneJobMutationVariables = { jobId: string };
+
+/**
+ * @summary Cancel a running clone: while git runs, the job then ends `cancelled`;
+once the project is being registered, the cancel comes too late and the
+job ends as it would have.
+ */
+export const useCancelCloneJob = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelCloneJob>>,
+      TError,
+      CancelCloneJobMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelCloneJob>>,
+  TError,
+  CancelCloneJobMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelCloneJobMutationOptions(options), queryClient);
+};
+
 export const deleteProject = (id: number, signal?: AbortSignal) => {
   return customInstance<ProjectsSuccessResponse>({
     url: `/api/projects/${id}`,
@@ -32222,6 +32750,124 @@ export function useListProviderConversations<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getListProviderConversationsQueryOptions(id, provider, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getPortableSettings = (id: number, signal?: AbortSignal) => {
+  return customInstance<PortableProjectSettings>({
+    url: `/api/projects/${id}/portable-settings`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetPortableSettingsQueryKey = (id: number) => {
+  return [`/api/projects/${id}/portable-settings`] as const;
+};
+
+export const getGetPortableSettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPortableSettingsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPortableSettings>>> = ({ signal }) =>
+    getPortableSettings(id, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetPortableSettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPortableSettings>>
+>;
+export type GetPortableSettingsQueryError = ErrorType<void>;
+
+export function useGetPortableSettings<
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPortableSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getPortableSettings>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPortableSettings<
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPortableSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getPortableSettings>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPortableSettings<
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPortableSettings<
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPortableSettingsQueryOptions(id, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

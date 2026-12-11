@@ -241,6 +241,11 @@ pub struct AppState {
     /// persisted: a service restart drops jobs, which is fine because
     /// already-imported sessions are skipped on re-run.
     pub import_jobs: ImportJobRegistry,
+    /// In-flight and recent `POST /api/projects/clone` jobs.
+    pub clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,
+    /// Shares the origin refresh passes that `by-origin` and clone lookups
+    /// start on a miss.
+    pub project_origins: crate::domain::projects::origin::OriginRefresher,
     /// Lifecycle owner for the optional remote-access TLS listener. Shared
     /// (`Arc`) and interior-mutable; the loopback server is unaffected.
     pub remote: Arc<RemoteController>,
@@ -370,6 +375,8 @@ impl AppState {
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
             import_jobs: ImportJobRegistry::new(),
+            clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry::new(),
+            project_origins: crate::domain::projects::origin::OriginRefresher::new(),
             remote,
             mesh,
             push,
@@ -466,6 +473,8 @@ impl AppState {
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
             import_jobs: ImportJobRegistry::new(),
+            clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry::new(),
+            project_origins: crate::domain::projects::origin::OriginRefresher::new(),
             remote: Arc::new(RemoteController::new(RemoteConfig {
                 renderer_dir: None,
                 remote_port: 0,
