@@ -24,6 +24,9 @@ impl FeatureStatus {
 #[derive(Debug, Serialize, sqlx::FromRow, ToSchema)]
 pub struct Feature {
     pub id: i64,
+    /// Names this conversation on every CadencR machine; `id` is local to
+    /// this database.
+    pub uuid: String,
     pub project_id: i64,
     pub title: String,
     /// Feature archive state. Only `active` and `archived` are valid.
@@ -230,6 +233,7 @@ mod tests {
     fn test_feature_serde_roundtrip() {
         let feature = Feature {
             id: 1,
+            uuid: "4f8c1d2e-0a1b-4c3d-8e9f-a0b1c2d3e4f5".to_string(),
             project_id: 2,
             title: "Test Feature".to_string(),
             status: FeatureStatus::Active,

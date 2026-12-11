@@ -31,6 +31,8 @@ use crate::domain::features::settings_routes as features_settings_routes;
 use crate::domain::imports::models as imports_models;
 use crate::domain::imports::routes as imports_routes;
 use crate::domain::lsp::routes as lsp_routes;
+use crate::domain::mesh::models as mesh_models;
+use crate::domain::mesh::routes as mesh_routes;
 use crate::domain::neovim::migration as neovim_migration;
 use crate::domain::neovim::protocol as neovim_protocol;
 use crate::domain::neovim::routes as neovim_routes;
@@ -284,6 +286,9 @@ use crate::domain::ws_session::routes as ws_routes;
         imports_routes::start_claude_code_import_handler,
         imports_routes::start_provider_import_handler,
         imports_routes::get_import_job_handler,
+        mesh_routes::get_self_node,
+        mesh_routes::update_self_node,
+        mesh_routes::refresh_self_capabilities,
         remote_routes::status_handler,
         remote_routes::browser_origins_handler,
         remote_routes::enable_handler,
@@ -776,6 +781,11 @@ use crate::domain::ws_session::routes as ws_routes;
         imports_models::ImportedRecord,
         imports_models::SkippedRecord,
         imports_models::SkipReason,
+        mesh_models::NodeInfo,
+        mesh_models::NodeCapabilities,
+        mesh_models::ProviderCapability,
+        mesh_models::GitCapability,
+        mesh_models::UpdateSelfNodeRequest,
         remote_models::RemoteStatus,
         remote_models::RemoteBrowserOrigins,
         crate::remote::pairing::PairingState,

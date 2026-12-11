@@ -5698,7 +5698,21 @@
           },
           "label": "Armazenamento"
         },
-        "title": "Configurações"
+        "title": "Configurações",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "Nome da máquina",
+              "keywords": "computador, hostname, nó, identificador, renomear"
+            },
+            "capabilities": {
+              "label": "Provedores e Git nesta máquina",
+              "keywords": "instalado, conectado, versão, capacidades"
+            }
+          },
+          "label": "Máquinas",
+          "description": "Esta máquina como suas outras máquinas a veem: seu nome e o que ela pode executar."
+        }
       },
       "notifications": {
         "destination": "Destino da notificação",
@@ -6083,6 +6097,59 @@
       },
       "save": {
         "error": "Não foi possível salvar a configuração \"{{setting}}\": {{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "Esta máquina",
+          "system": "Sistema",
+          "headless": "Roda sem interface, com cadencr serve.",
+          "desktop": "Roda o aplicativo de desktop do CadencR.",
+          "version": "Versão do CadencR",
+          "identifier": "Identificador",
+          "identifierDescription": "Identifica esta máquina para suas outras máquinas; nunca muda."
+        },
+        "name": {
+          "saveError": "Não foi possível renomear esta máquina",
+          "label": "Nome",
+          "description": "Suas outras máquinas e dispositivos pareados mostram este nome. Deixe vazio para usar o nome próprio deste computador.",
+          "placeholder": "Nome deste computador",
+          "save": "Salvar"
+        },
+        "unknownError": "erro desconhecido",
+        "capabilities": {
+          "refreshError": "Não foi possível verificar de novo",
+          "title": "O que ela pode executar",
+          "checked": "Verificado {{ago}}.",
+          "checking": "Verificando…",
+          "refresh": "Verificar de novo",
+          "probing": "Verificando provedores de agentes e Git…",
+          "execute": "Executa agentes",
+          "executeYes": "O Git funciona e pelo menos um provedor está pronto.",
+          "executeNo": "Precisa do Git e de um provedor instalado que não esteja desconectado.",
+          "ready": "Pronta",
+          "notReady": "Não pronta",
+          "git": "Git",
+          "available": "Disponível",
+          "notFound": "Não encontrado",
+          "notInstalled": "Não instalado",
+          "connected": "Conectado",
+          "notConnected": "Não conectado",
+          "unknown": "Desconhecido",
+          "probeError": "Não foi possível verificar esta máquina: {{error}}",
+          "unavailable": "Indisponível até que esta máquina possa ser lida."
+        },
+        "loading": "Lendo a descrição desta máquina…",
+        "loadError": "Não foi possível ler esta máquina: {{error}}",
+        "remote": {
+          "title": "Celulares e navegadores",
+          "label": "Acesso remoto",
+          "description": "Pareie um celular ou navegador para acompanhar e conduzir os agentes desta máquina.",
+          "open": "Abrir acesso remoto"
+        }
       }
     },
     "shell": {

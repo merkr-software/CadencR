@@ -255,6 +255,7 @@ export function buildSampleConversations(now: number): readonly SampleConversati
       ports: rest.ports ?? [],
       feature: {
         id,
+        uuid: `sample-conversation-${-id}`,
         project_id: projectId,
         title,
         created_at: iso,

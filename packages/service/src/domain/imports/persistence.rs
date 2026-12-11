@@ -42,18 +42,19 @@ pub async fn persist_imported_conversation(
     }
 
     let feature_result = sqlx::query(
-        "INSERT INTO features (project_id, title, status, type, model_session, agent_runtime_session) VALUES (?, ?, 'active', 'ws-session', ?, ?)",
+        "INSERT INTO features (project_id, title, status, type, model_session, agent_runtime_session, uuid) VALUES (?, ?, 'active', 'ws-session', ?, ?, ?)",
     )
     .bind(project_id)
     .bind(&conv.title)
     .bind(conv.model.as_deref())
     .bind(provider.as_str())
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .execute(&mut *tx)
     .await?;
     let feature_id = feature_result.last_insert_rowid();
 
     let session_result = sqlx::query(
-        "INSERT INTO agent_sessions (feature_id, agent_type, runtime_provider, runtime_session_id, status, started_at, ended_at, model) VALUES (?, 'session', ?, ?, 'completed', ?, ?, ?)",
+        "INSERT INTO agent_sessions (feature_id, agent_type, runtime_provider, runtime_session_id, status, started_at, ended_at, model, uuid) VALUES (?, 'session', ?, ?, 'completed', ?, ?, ?, ?)",
     )
     .bind(feature_id)
     .bind(provider.as_str())
@@ -61,6 +62,7 @@ pub async fn persist_imported_conversation(
     .bind(conv.started_at.as_deref().or(conv.modified_at.as_deref()))
     .bind(conv.modified_at.as_deref())
     .bind(conv.model.as_deref())
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .execute(&mut *tx)
     .await?;
     let session_id = session_result.last_insert_rowid();
@@ -136,11 +138,11 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
-        sqlx::query("CREATE TABLE features (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', type TEXT NOT NULL DEFAULT 'ws-session', model_session TEXT, agent_runtime_session TEXT)")
+        sqlx::query("CREATE TABLE features (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))), project_id INTEGER NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', type TEXT NOT NULL DEFAULT 'ws-session', model_session TEXT, agent_runtime_session TEXT)")
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::query("CREATE TABLE agent_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, feature_id INTEGER NOT NULL, agent_type TEXT NOT NULL, runtime_provider TEXT, runtime_session_id TEXT, status TEXT NOT NULL DEFAULT 'pending', started_at TEXT, ended_at TEXT, model TEXT, profile TEXT)")
+        sqlx::query("CREATE TABLE agent_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))), feature_id INTEGER NOT NULL, agent_type TEXT NOT NULL, runtime_provider TEXT, runtime_session_id TEXT, status TEXT NOT NULL DEFAULT 'pending', started_at TEXT, ended_at TEXT, model TEXT, profile TEXT)")
             .execute(&pool)
             .await
             .unwrap();

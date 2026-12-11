@@ -17,6 +17,7 @@ export type SettingsPageId =
   | "browser"
   | "custom-tabs"
   | "actions"
+  | "machines"
   | "stats"
   | "storage"
   | "about";

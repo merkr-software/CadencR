@@ -1,4 +1,4 @@
-import { BarChart3, HardDrive, Info } from "lucide-react";
+import { BarChart3, HardDrive, Info, Server } from "lucide-react";
 import { SETTINGS_ANCHORS as A } from "./settings-anchor-ids";
 import {
   settingsIcon,
@@ -12,7 +12,40 @@ import {
 export function systemSettings(t: SettingsTranslator): SettingsNavGroup {
   return {
     ...settingsLabel(t, "settings.nav.groups.system", "System"),
-    pages: [statsPage(t), storagePage(t), aboutPage(t)],
+    pages: [machinesPage(t), statsPage(t), storagePage(t), aboutPage(t)],
+  };
+}
+
+function machinesPage(t: SettingsTranslator): SettingsPageMeta {
+  return {
+    id: "machines",
+    label: "Machines",
+    icon: settingsIcon(Server),
+    description: "This machine as your other machines see it: its name and what it can run.",
+    entries: [
+      {
+        ...settingsLabel(t, "settings.nav.machines.entries.machine-name.label", "Machine name"),
+        anchor: A.machineName,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.machine-name.keywords",
+          "computer, hostname, node, identifier, rename",
+        ),
+      },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.machines.entries.capabilities.label",
+          "Providers and Git on this machine",
+        ),
+        anchor: A.machineCapabilities,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.capabilities.keywords",
+          "installed, signed in, connected, version, capabilities",
+        ),
+      },
+    ],
   };
 }
 

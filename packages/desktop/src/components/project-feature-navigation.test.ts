@@ -12,6 +12,7 @@ import {
 function feature(id: number, status: Feature["status"] = "active"): Feature {
   return {
     id,
+    uuid: `feature-uuid-${id}`,
     title: `Feature ${id}`,
     status,
     type: "ws-session",

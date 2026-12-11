@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, type ReactElement } from "react";
-import { Loader2, Radio } from "lucide-react";
+import { useEffect, type ReactElement } from "react";
+import { Radio } from "lucide-react";
 import { formatExactNumber } from "@/lib/format-number";
 import { formattingLocale } from "@/lib/i18n/formatting-locale";
 import { isBrowserRemote } from "@/lib/remote/device-token";
@@ -7,11 +7,6 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { useRemoteStore } from "@/stores/remote-store";
 import { useRemoteDialogStore } from "@/stores/remote-dialog-store";
 import { cn } from "@/lib/utils";
-
-// The dialog (and its QR dependency) only loads when the user opens the panel.
-const RemoteAccessDialog = lazy(() =>
-  import("./RemoteAccessDialog").then((m) => ({ default: m.RemoteAccessDialog })),
-);
 
 // While remote access is on, re-poll the loopback status so the connected-device
 // count stays live (there's no push channel for remote connect/disconnect).
@@ -29,9 +24,8 @@ export function RemoteAccessButton(): ReactElement | null {
   const connected = useRemoteStore((s) => s.status?.connected_devices ?? 0);
   const loaded = useRemoteStore((s) => s.loaded);
   const refresh = useRemoteStore((s) => s.refresh);
-  // Dialog open state is lifted to a store so the "device connected" toast can
-  // open it (and jump to the device list) from outside this component.
-  const open = useRemoteDialogStore((s) => s.open);
+  // The dialog lives in `RemoteAccessDialogHost`, at the root: the "device
+  // connected" toast and Settings › Machines open it too.
   const setOpen = useRemoteDialogStore((s) => s.setOpen);
 
   // Fetch status once so the icon state is accurate before the dialog is opened.
@@ -61,41 +55,24 @@ export function RemoteAccessButton(): ReactElement | null {
     : t("remote.host.title", "Remote access");
 
   return (
-    <>
-      <button
-        type="button"
-        data-nav-item
-        onClick={() => setOpen(true)}
-        title={title}
-        aria-label={title}
-        className={cn(
-          "flex shrink-0 items-center gap-1 rounded-[var(--radius-pill)] border border-transparent px-2 py-0.5 phone:min-h-11 phone:min-w-11 phone:justify-center",
-          "text-[10px] text-muted-foreground transition-colors tabular-nums",
-          "hover:border-border hover:bg-accent hover:text-foreground",
-          "focus-visible:border-border focus-visible:bg-accent focus-visible:outline-none",
-        )}
-      >
-        <Radio
-          className={cn("size-3.5 shrink-0", enabled && "text-[var(--acc-green)]")}
-          aria-hidden
-        />
-        {enabled ? <span>{formatExactNumber(connected, locale)}</span> : null}
-      </button>
-
-      {open ? (
-        <Suspense
-          fallback={
-            // Brief dialog-chunk load: a dimmed backdrop + spinner so the open
-            // click has immediate, modal-shaped feedback instead of a dead frame.
-            <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/40">
-              <Loader2 className="size-5 animate-spin text-white" aria-hidden />
-              <span className="sr-only">{t("remote.host.opening", "Opening remote access…")}</span>
-            </div>
-          }
-        >
-          <RemoteAccessDialog onOpenChange={setOpen} />
-        </Suspense>
-      ) : null}
-    </>
+    <button
+      type="button"
+      data-nav-item
+      onClick={() => setOpen(true)}
+      title={title}
+      aria-label={title}
+      className={cn(
+        "flex shrink-0 items-center gap-1 rounded-[var(--radius-pill)] border border-transparent px-2 py-0.5 phone:min-h-11 phone:min-w-11 phone:justify-center",
+        "text-[10px] text-muted-foreground transition-colors tabular-nums",
+        "hover:border-border hover:bg-accent hover:text-foreground",
+        "focus-visible:border-border focus-visible:bg-accent focus-visible:outline-none",
+      )}
+    >
+      <Radio
+        className={cn("size-3.5 shrink-0", enabled && "text-[var(--acc-green)]")}
+        aria-hidden
+      />
+      {enabled ? <span>{formatExactNumber(connected, locale)}</span> : null}
+    </button>
   );
 }

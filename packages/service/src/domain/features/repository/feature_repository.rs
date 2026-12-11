@@ -6,7 +6,7 @@ use super::super::title::{
 };
 use crate::error::AppError;
 
-const FEATURE_COLUMNS: &str = r#"f.id, f.project_id, f.title, f.status,
+const FEATURE_COLUMNS: &str = r#"f.id, f.uuid, f.project_id, f.title, f.status,
            COALESCE(f.type, 'ws-session') as type_, f.label,
            COALESCE(ls.model, f.model_session) AS model_session,
            COALESCE(ls.runtime_provider, f.agent_runtime_session) AS runtime_provider,
@@ -203,11 +203,12 @@ pub async fn create_feature(
     type_: &str,
 ) -> Result<i64, AppError> {
     let result = sqlx::query(
-        "INSERT INTO features (project_id, title, status, type) VALUES (?, ?, 'active', ?)",
+        "INSERT INTO features (project_id, title, status, type, uuid) VALUES (?, ?, 'active', ?, ?)",
     )
     .bind(project_id)
     .bind(title)
     .bind(type_)
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .execute(pool)
     .await?;
     Ok(result.last_insert_rowid())
@@ -396,7 +397,7 @@ mod tests {
         let pool = SqlitePool::connect(":memory:").await.unwrap();
         sqlx::query(
             r#"CREATE TABLE features (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 project_id INTEGER NOT NULL,
                 title TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'active',
@@ -427,7 +428,7 @@ mod tests {
         .unwrap();
         sqlx::query(
             r#"CREATE TABLE agent_sessions (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 feature_id INTEGER NOT NULL,
                 status TEXT NOT NULL,
                 is_pinned INTEGER NOT NULL DEFAULT 0,

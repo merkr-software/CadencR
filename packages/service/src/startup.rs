@@ -173,6 +173,18 @@ fn build_state(
         .port(config.port)
         .remote(remote_controller)
         .remote_data_dir(&remote_data_dir)
+        .mesh(std::sync::Arc::new(
+            domain::mesh::MeshSelf::builder()
+                .node_file(domain::mesh::identity::default_path()?)
+                .headless(config.headless)
+                .cadencr_version(
+                    config
+                        .app_version
+                        .clone()
+                        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+                )
+                .build(),
+        ))
         .build();
     // AppState now owns the Browser bridge credentials too (read from
     // the env at construction): no child may inherit them.

@@ -56,7 +56,7 @@ mod session_queries_tests {
 
         sqlx::query(
             r#"CREATE TABLE agent_sessions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 feature_id INTEGER NOT NULL,
                 agent_type TEXT NOT NULL DEFAULT 'session',
                 status TEXT NOT NULL DEFAULT 'idle',

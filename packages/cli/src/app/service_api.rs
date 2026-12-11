@@ -41,6 +41,13 @@ pub(super) struct PairingCode {
     pub(super) expires_in_secs: u64,
 }
 
+/// This machine's identity in the CadencR mesh (`GET /api/mesh/self`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub(super) struct MachineNode {
+    pub(super) id: String,
+    pub(super) name: String,
+}
+
 /// The service's error body (`AppError`).
 #[derive(Deserialize)]
 struct ServiceError {
@@ -107,6 +114,17 @@ impl ServiceApi {
             .await
     }
 
+    /// This machine's identity; `None` from a service too old to have one.
+    pub(super) async fn machine(&self) -> Result<Option<MachineNode>, Diagnostic> {
+        let (status, body) = self
+            .fetch(self.client.get(self.url("/api/mesh/self")))
+            .await?;
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        parse(status, &body).map(Some)
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base_url)
     }
@@ -115,6 +133,14 @@ impl ServiceApi {
         &self,
         request: reqwest::RequestBuilder,
     ) -> Result<T, Diagnostic> {
+        let (status, body) = self.fetch(request).await?;
+        parse(status, &body)
+    }
+
+    async fn fetch(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<(reqwest::StatusCode, Vec<u8>), Diagnostic> {
         let response = request
             .header(TOKEN_HEADER, &self.token)
             .send()
@@ -125,12 +151,16 @@ impl ServiceApi {
             .bytes()
             .await
             .map_err(|error| operation_error("CLI_SERVICE_UNREACHABLE", error))?;
-        if !status.is_success() {
-            return Err(service_error(status, &body));
-        }
-        serde_json::from_slice(&body)
-            .map_err(|error| operation_error("CLI_SERVICE_RESPONSE_INVALID", error))
+        Ok((status, body.to_vec()))
     }
+}
+
+fn parse<T: DeserializeOwned>(status: reqwest::StatusCode, body: &[u8]) -> Result<T, Diagnostic> {
+    if !status.is_success() {
+        return Err(service_error(status, body));
+    }
+    serde_json::from_slice(body)
+        .map_err(|error| operation_error("CLI_SERVICE_RESPONSE_INVALID", error))
 }
 
 fn service_error(status: reqwest::StatusCode, body: &[u8]) -> Diagnostic {

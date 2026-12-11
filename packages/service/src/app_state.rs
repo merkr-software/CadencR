@@ -244,6 +244,8 @@ pub struct AppState {
     /// Lifecycle owner for the optional remote-access TLS listener. Shared
     /// (`Arc`) and interior-mutable; the loopback server is unaffected.
     pub remote: Arc<RemoteController>,
+    /// This machine as a mesh node: identity, row and capabilities.
+    pub mesh: Arc<crate::domain::mesh::MeshSelf>,
     /// Web Push (VAPID) keypair + client for PWA/remote background notifications.
     /// Shared by the subscription endpoints and the push dispatcher. See
     /// `domain::push`.
@@ -288,6 +290,7 @@ impl AppState {
         port: u16,
         remote: Arc<RemoteController>,
         remote_data_dir: &std::path::Path,
+        mesh: Arc<crate::domain::mesh::MeshSelf>,
     ) -> Self {
         let (session_status_tx, _) = broadcast::channel(64);
         let (feature_events_tx, _) = broadcast::channel(64);
@@ -368,6 +371,7 @@ impl AppState {
             lsp_crashes: CrashTracker::new(),
             import_jobs: ImportJobRegistry::new(),
             remote,
+            mesh,
             push,
             fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
                 black: Some("#1a1b1d".to_string()),
@@ -467,6 +471,16 @@ impl AppState {
                 remote_port: 0,
                 data_dir: std::env::temp_dir().join("cadencr-remote-test"),
             })),
+            mesh: Arc::new(
+                crate::domain::mesh::MeshSelf::builder()
+                    .node_file(
+                        std::env::temp_dir()
+                            .join(format!("cadencr-test-node-{}.json", uuid::Uuid::new_v4())),
+                    )
+                    .headless(false)
+                    .cadencr_version(env!("CARGO_PKG_VERSION").to_string())
+                    .build(),
+            ),
             push: Arc::new(PushNotifier::ephemeral()),
             fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
                 black: Some("#1a1b1d".to_string()),

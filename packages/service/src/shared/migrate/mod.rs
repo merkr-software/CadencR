@@ -25,6 +25,8 @@ mod custom_model_effort_migration_tests;
 #[cfg(test)]
 mod mcp_orchestration_migration_tests;
 #[cfg(test)]
+mod mesh_nodes_and_uuids_migration_tests;
+#[cfg(test)]
 mod message_uuid_migration_tests;
 #[cfg(test)]
 mod narrow_fts_migration_tests;
@@ -210,10 +212,13 @@ mod tests {
                 UPDATE feature_update_audit SET updates = updates + 1;
             END;
             INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p');
+            -- An explicit uuid, as the service inserts: the fallback that
+            -- fills a missing one is an UPDATE the audit would count.
             INSERT INTO features
-                (id, project_id, title, status, archived_at, compacted_at)
+                (id, project_id, title, status, archived_at, compacted_at, uuid)
                 VALUES (1, 1, 'Archived', 'archived',
-                        datetime('now', '-60 days'), datetime('now'));
+                        datetime('now', '-60 days'), datetime('now'),
+                        '5f0c8e0e-3d4b-4b8a-9a43-0e7f3b2c1d00');
             INSERT INTO agent_sessions (id, feature_id, agent_type)
                 VALUES (1, 1, 'session');
             INSERT INTO agent_messages

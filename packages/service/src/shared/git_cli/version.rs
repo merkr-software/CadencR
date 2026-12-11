@@ -69,6 +69,13 @@ pub fn detect() -> &'static Result<VersionKey, String> {
     })
 }
 
+/// Run `git --version` now (blocking), bypassing the process-wide cache:
+/// for a check the user repeats after installing or fixing Git. Feature
+/// gates keep the version startup detected.
+pub fn detect_uncached() -> Result<VersionKey, String> {
+    probe(super::git_std_command())
+}
+
 fn probe(mut command: std::process::Command) -> Result<VersionKey, String> {
     let output = command
         .arg("--version")

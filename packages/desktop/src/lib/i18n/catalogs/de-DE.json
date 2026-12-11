@@ -5592,7 +5592,21 @@
           },
           "label": "Speicher"
         },
-        "title": "Einstellungen"
+        "title": "Einstellungen",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "Rechnername",
+              "keywords": "Computer, Hostname, Knoten, Kennung, umbenennen"
+            },
+            "capabilities": {
+              "label": "Anbieter und Git auf diesem Rechner",
+              "keywords": "installiert, angemeldet, verbunden, Version, Fähigkeiten"
+            }
+          },
+          "label": "Rechner",
+          "description": "Dieser Rechner, wie Ihre anderen Rechner ihn sehen: sein Name und was er ausführen kann."
+        }
       },
       "notifications": {
         "destination": "Bestimmungsort der Meldung",
@@ -5974,6 +5988,59 @@
       },
       "save": {
         "error": "Konnte nicht speichern Einstellung \"{{setting}}\": {{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "Dieser Rechner",
+          "system": "System",
+          "headless": "Läuft ohne Oberfläche mit cadencr serve.",
+          "desktop": "Läuft mit der CadencR-Desktop-App.",
+          "version": "CadencR-Version",
+          "identifier": "Kennung",
+          "identifierDescription": "Bezeichnet diesen Rechner für Ihre anderen Rechner; sie ändert sich nie."
+        },
+        "name": {
+          "saveError": "Dieser Rechner konnte nicht umbenannt werden",
+          "label": "Name",
+          "description": "Ihre anderen Rechner und gekoppelten Geräte zeigen diesen Namen. Leer lassen, um den eigenen Namen dieses Computers zu verwenden.",
+          "placeholder": "Name dieses Computers",
+          "save": "Speichern"
+        },
+        "unknownError": "unbekannter Fehler",
+        "capabilities": {
+          "refreshError": "Erneute Prüfung fehlgeschlagen",
+          "title": "Was er ausführen kann",
+          "checked": "Geprüft {{ago}}.",
+          "checking": "Wird geprüft…",
+          "refresh": "Erneut prüfen",
+          "probing": "Agent-Anbieter und Git werden geprüft…",
+          "execute": "Führt Agenten aus",
+          "executeYes": "Git funktioniert und mindestens ein Anbieter ist bereit.",
+          "executeNo": "Benötigt Git und einen installierten Anbieter, der nicht abgemeldet ist.",
+          "ready": "Bereit",
+          "notReady": "Nicht bereit",
+          "git": "Git",
+          "available": "Verfügbar",
+          "notFound": "Nicht gefunden",
+          "notInstalled": "Nicht installiert",
+          "connected": "Verbunden",
+          "notConnected": "Nicht verbunden",
+          "unknown": "Unbekannt",
+          "probeError": "Dieser Rechner konnte nicht geprüft werden: {{error}}",
+          "unavailable": "Nicht verfügbar, solange dieser Rechner nicht gelesen werden kann."
+        },
+        "loading": "Beschreibung dieses Rechners wird gelesen…",
+        "loadError": "Dieser Rechner konnte nicht gelesen werden: {{error}}",
+        "remote": {
+          "title": "Telefone und Browser",
+          "label": "Fernzugriff",
+          "description": "Koppeln Sie ein Telefon oder einen Browser, um die Agenten dieses Rechners zu verfolgen und zu steuern.",
+          "open": "Fernzugriff öffnen"
+        }
       }
     },
     "shell": {

@@ -5,6 +5,7 @@ pub mod atomic_file;
 pub mod bounded_command;
 pub mod capped_read;
 pub mod cli_stderr;
+pub mod cross_machine_id;
 pub mod data_roots;
 pub mod db;
 pub mod discard;

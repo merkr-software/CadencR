@@ -27,8 +27,8 @@ pub(super) async fn insert_spawned_session(
         .map_err(|error| AppError::internal(format!("serialize runtime overrides: {error}")))?;
     Ok(sqlx::query_scalar(
         "INSERT INTO agent_sessions
-         (feature_id, agent_type, status, runtime_provider, model, profile, thinking_effort, permission_mode, codex_permission_mode, runtime_overrides, started_at)
-         VALUES (?, 'session', 'paused', ?, ?, ?, ?, ?, COALESCE(?, 'default'), ?, ?)
+         (feature_id, agent_type, status, runtime_provider, model, profile, thinking_effort, permission_mode, codex_permission_mode, runtime_overrides, started_at, uuid)
+         VALUES (?, 'session', 'paused', ?, ?, ?, ?, ?, COALESCE(?, 'default'), ?, ?, ?)
          RETURNING id",
     )
     .bind(feature_id)
@@ -43,6 +43,7 @@ pub(super) async fn insert_spawned_session(
     .bind(permissions.codex_permission_mode.as_deref())
     .bind(overrides)
     .bind(now)
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .fetch_one(&state.write_pool)
     .await?)
 }

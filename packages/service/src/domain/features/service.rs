@@ -138,11 +138,12 @@ pub async fn create_feature_with_worktree(
     };
     let mut tx = pool.begin().await?;
     let result = sqlx::query(
-        "INSERT INTO features (project_id, title, status, type) VALUES (?, ?, 'active', ?)",
+        "INSERT INTO features (project_id, title, status, type, uuid) VALUES (?, ?, 'active', ?, ?)",
     )
     .bind(project_id)
     .bind(&title)
     .bind(type_str)
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .execute(&mut *tx)
     .await?;
     let id = result.last_insert_rowid();

@@ -12,6 +12,7 @@ import { useRemoteDialogStore } from "@/stores/remote-dialog-store";
 import { useRemoteStore } from "@/stores/remote-store";
 import { act, render, screen } from "@/test-utils";
 import { RemoteAccessButton } from "./RemoteAccessButton";
+import { RemoteAccessDialogHost } from "./RemoteAccessDialogHost";
 import { RemoteActivitySection } from "./RemoteActivitySection";
 import { RemoteLanSection } from "./RemoteLanSection";
 import { RemoteDevicesSection } from "./RemoteDevicesSection";
@@ -59,7 +60,12 @@ it("formats the host badge and paired-device count for the display language", as
     },
   });
 
-  const view = render(<RemoteAccessButton />);
+  const view = render(
+    <>
+      <RemoteAccessButton />
+      <RemoteAccessDialogHost />
+    </>,
+  );
   try {
     const badge = screen.getByRole("button", { name: /Remote access ON/ });
     const english = new Intl.NumberFormat("en").format(count);

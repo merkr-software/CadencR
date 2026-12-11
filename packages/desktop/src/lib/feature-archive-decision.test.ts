@@ -16,6 +16,7 @@ vi.mock("@/api/client", () => ({ customInstance }));
 
 const feature = (status: Feature["status"] = "active"): Feature => ({
   id: 1,
+  uuid: "feature-uuid-1",
   project_id: 1,
   title: "Conversation",
   type: "ws-session",

@@ -11,7 +11,7 @@ use serde_json::json;
 use super::connection::{self, Connection};
 use super::install::Installation;
 use super::resources::ServiceResources;
-use super::service_api::{PairingCode, ServiceApi};
+use super::service_api::{MachineNode, PairingCode, ServiceApi};
 use super::service_process::ServiceProcess;
 use super::{block_on, emit, hex, say, SERVICE_PORT};
 use crate::{operation_error, Diagnostic};
@@ -57,6 +57,8 @@ async fn serve(
         service.stop().await;
         return Err(error);
     }
+    let node = machine(&api).await;
+    let connection = connection.with_node(node.clone());
     let connection_path = match connection.write() {
         Ok(path) => path,
         Err(error) => {
@@ -64,7 +66,7 @@ async fn serve(
             return Err(error);
         }
     };
-    let outcome = match announce(options, &api, json).await {
+    let outcome = match announce(options, &api, node.as_ref(), json).await {
         Ok(()) => service.run_until_stopped().await,
         Err(error) => {
             service.stop().await;
@@ -75,14 +77,40 @@ async fn serve(
     outcome.map(|()| Some("CadencR stopped.".to_string()))
 }
 
-async fn announce(options: &Options, api: &ServiceApi, json: bool) -> Result<(), Diagnostic> {
+/// The machine the service is. A service too old to name itself is still
+/// served; one that fails to answer is reported, not hidden.
+async fn machine(api: &ServiceApi) -> Option<MachineNode> {
+    match api.machine().await {
+        Ok(node) => node,
+        Err(error) => {
+            // stderr, like the service's own output: stdout stays JSON with --json.
+            eprintln!(
+                "warning: cannot read this machine's identity: {}",
+                error.message
+            );
+            None
+        }
+    }
+}
+
+async fn announce(
+    options: &Options,
+    api: &ServiceApi,
+    node: Option<&MachineNode>,
+    json: bool,
+) -> Result<(), Diagnostic> {
     let api_url = format!("http://127.0.0.1:{SERVICE_PORT}");
+    if let (Some(node), false) = (node, json) {
+        say(&format!("This machine: {} ({})", node.name, node.id))?;
+    }
     if !options.remote {
         // The child skips startup restoration. Persist the disabled setting
         // through the loopback API before announcing readiness.
         api.disable_remote().await?;
         if json {
-            return emit(&json!({ "ok": true, "code": "SERVE_READY", "api": api_url }));
+            return emit(
+                &json!({ "ok": true, "code": "SERVE_READY", "api": api_url, "node": node }),
+            );
         }
         say(&format!(
             "CadencR is running headless; its API listens on {api_url} (this machine only)."
@@ -93,8 +121,10 @@ async fn announce(options: &Options, api: &ServiceApi, json: bool) -> Result<(),
     let code = api.pairing_code().await?;
     let remote_port = status.port.unwrap_or(options.remote_port);
     if json {
-        return emit(&json!({ "ok": true, "code": "SERVE_READY", "api": api_url,
-                             "remote_port": remote_port, "pairing": code }));
+        return emit(
+            &json!({ "ok": true, "code": "SERVE_READY", "api": api_url, "node": node,
+                             "remote_port": remote_port, "pairing": code }),
+        );
     }
     say(&format!(
         "CadencR is running headless; remote devices connect on port {remote_port}."

@@ -448,6 +448,11 @@ export interface AgentSessionRow {
   status: string;
   /** @nullable */
   subprocess_id?: string | null;
+  /**
+   * Names this session on every CadencR machine; `id` is local to this
+   * database.
+   */
+  uuid: string;
   was_compacted: number;
 }
 
@@ -2341,6 +2346,11 @@ export interface Feature {
   thinking_effort?: string | null;
   title: string;
   type: string;
+  /**
+   * Names this conversation on every CadencR machine; `id` is local to
+   * this database.
+   */
+  uuid: string;
 }
 
 export interface FeatureActivity {
@@ -2829,6 +2839,14 @@ export interface GetFileContentBatchBody {
   mode: string;
   /** @nullable */
   target_branch?: string | null;
+}
+
+export interface GitCapability {
+  available: boolean;
+  /** @nullable */
+  detail?: string | null;
+  /** @nullable */
+  version?: string | null;
 }
 
 /**
@@ -4471,6 +4489,71 @@ export interface NewProjectBranchPayload {
 export interface NewWorktreePayload {
   /** @nullable */
   base_branch?: string | null;
+}
+
+export interface ProviderCapability {
+  /**
+   * `true` signed in, `false` signed out, `None` when it cannot be known
+   * without starting a turn.
+   * @nullable
+   */
+  authenticated?: boolean | null;
+  /**
+   * Why the answer is unknown or the CLI was not found, for the user.
+   * @nullable
+   */
+  detail?: string | null;
+  /** Provider id, as the agent catalog names it. */
+  id: string;
+  installed: boolean;
+  label: string;
+  /** @nullable */
+  version?: string | null;
+}
+
+/**
+ * What a machine can run, probed cheaply: no agent turn, no tokens.
+ */
+export interface NodeCapabilities {
+  /**
+   * Git works and at least one installed provider is not known to be
+   * signed out: the machine can take a conversation.
+   */
+  can_execute: boolean;
+  git: GitCapability;
+  /** When the probe ran (RFC 3339, UTC). */
+  probed_at: string;
+  /** Every agent provider registered on the machine, in registry order. */
+  providers: ProviderCapability[];
+}
+
+export type NodeInfoCapabilities = null | NodeCapabilities;
+
+/**
+ * One CadencR machine: this one (`is_self`) or a peer it knows.
+ */
+export interface NodeInfo {
+  /** `std::env::consts::ARCH`: `aarch64`, `x86_64`… */
+  arch: string;
+  /**
+   * Where a peer's API answers. Always `None` for this machine.
+   * @nullable
+   */
+  base_url?: string | null;
+  cadencr_version: string;
+  capabilities?: NodeInfoCapabilities;
+  created_at: string;
+  /** Runs `cadencr serve` (no desktop app) rather than the desktop app. */
+  headless: boolean;
+  /** Stable random (v4) UUID, kept in the machine's `<data>/node.json`. */
+  id: string;
+  is_self: boolean;
+  /** @nullable */
+  last_seen_at?: string | null;
+  name: string;
+  /** `std::env::consts::OS`: `macos` or `linux`. */
+  os: string;
+  updated_at: string;
 }
 
 /**
@@ -7771,6 +7854,17 @@ export interface UpdateProjectResponse {
   project: Project;
   /** What could not follow the folder, for the user. */
   warnings: string[];
+}
+
+export interface UpdateSelfNodeRequest {
+  /**
+   * The new name, required: `null` or blank gives the machine its own name
+   * back (macOS computer name, Linux pretty hostname, else the hostname),
+   * so a body without it must not reset the name by accident.
+   * @maxLength 64
+   * @nullable
+   */
+  name: string | null;
 }
 
 export interface UpdateStatusRequest {
@@ -28338,6 +28432,268 @@ export const useSetAsideMarketplaceTrust = <TError = ErrorType<unknown>, TContex
   TContext
 > => {
   return useMutation(getSetAsideMarketplaceTrustMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export const getSelfNode = (signal?: AbortSignal) => {
+  return customInstance<NodeInfo>({ url: `/api/mesh/self`, method: "GET", signal });
+};
+
+export const getGetSelfNodeQueryKey = () => {
+  return [`/api/mesh/self`] as const;
+};
+
+export const getGetSelfNodeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSelfNodeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSelfNode>>> = ({ signal }) =>
+    getSelfNode(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSelfNode>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetSelfNodeQueryResult = NonNullable<Awaited<ReturnType<typeof getSelfNode>>>;
+export type GetSelfNodeQueryError = ErrorType<unknown>;
+
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export function useGetSelfNode<
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSelfNode>>,
+          TError,
+          Awaited<ReturnType<typeof getSelfNode>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export function useGetSelfNode<
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSelfNode>>,
+          TError,
+          Awaited<ReturnType<typeof getSelfNode>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export function useGetSelfNode<
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export function useGetSelfNode<
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetSelfNodeQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Rename this machine; a `null` or blank name restores its own name.
+ */
+export const updateSelfNode = (
+  updateSelfNodeRequest: UpdateSelfNodeRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<NodeInfo>({
+    url: `/api/mesh/self`,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    data: updateSelfNodeRequest,
+    signal,
+  });
+};
+
+export const getUpdateSelfNodeMutationKey = () => ["updateSelfNode"] as const;
+
+export const getUpdateSelfNodeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSelfNode>>,
+    TError,
+    UpdateSelfNodeMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSelfNode>>,
+  TError,
+  UpdateSelfNodeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateSelfNodeMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSelfNode>>,
+    UpdateSelfNodeMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateSelfNode(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSelfNodeMutationResult = NonNullable<Awaited<ReturnType<typeof updateSelfNode>>>;
+export type UpdateSelfNodeMutationBody = UpdateSelfNodeRequest;
+export type UpdateSelfNodeMutationError = ErrorType<void>;
+export type UpdateSelfNodeMutationVariables = { data: UpdateSelfNodeRequest };
+
+/** @summary Rename this machine; a `null` or blank name restores its own name. */
+export const useUpdateSelfNode = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateSelfNode>>,
+      TError,
+      UpdateSelfNodeMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateSelfNode>>,
+  TError,
+  UpdateSelfNodeMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateSelfNodeMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Probe providers and Git again.
+ */
+export const refreshSelfCapabilities = (signal?: AbortSignal) => {
+  return customInstance<NodeInfo>({
+    url: `/api/mesh/self/capabilities/refresh`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getRefreshSelfCapabilitiesMutationKey = () => ["refreshSelfCapabilities"] as const;
+
+export const getRefreshSelfCapabilitiesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+    TError,
+    void,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getRefreshSelfCapabilitiesMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+    void
+  > = () => {
+    return refreshSelfCapabilities();
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RefreshSelfCapabilitiesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof refreshSelfCapabilities>>
+>;
+
+export type RefreshSelfCapabilitiesMutationError = ErrorType<unknown>;
+
+/** @summary Probe providers and Git again. */
+export const useRefreshSelfCapabilities = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+      TError,
+      void,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRefreshSelfCapabilitiesMutationOptions(options), queryClient);
 };
 
 export const detectRoute = (signal?: AbortSignal) => {

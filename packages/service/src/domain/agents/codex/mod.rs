@@ -1,5 +1,6 @@
 mod app_server_failure;
 mod async_questions;
+pub(crate) mod auth_status;
 mod branching;
 mod command_decisions;
 mod commands;

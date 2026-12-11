@@ -56,8 +56,8 @@ impl WsSessionPersistence {
         // below, rather than manufacturing a second runtime identity.
         let result: Result<Option<(i64,)>, sqlx::Error> = sqlx::query_as(
             "INSERT INTO agent_sessions
-             (feature_id, agent_type, status, model, permission_mode, codex_permission_mode, started_at)
-             SELECT ?, 'session', 'paused', ?, ?, COALESCE(?, 'default'), ?
+             (feature_id, agent_type, status, model, permission_mode, codex_permission_mode, started_at, uuid)
+             SELECT ?, 'session', 'paused', ?, ?, COALESCE(?, 'default'), ?, ?
              WHERE NOT EXISTS (
                  SELECT 1 FROM agent_sessions WHERE feature_id = ? AND agent_type = 'session'
              ) RETURNING id",
@@ -68,6 +68,7 @@ impl WsSessionPersistence {
         // `codex_permission_mode` is the legacy SQLite storage name.
         .bind(access_mode)
         .bind(&now)
+        .bind(crate::shared::cross_machine_id::new_uuid())
         .bind(self.feature_id)
         .fetch_optional(&self.write_pool)
         .await;
@@ -144,7 +145,7 @@ pub(super) mod session_bootstrap_tests {
 
         sqlx::query(
             r#"CREATE TABLE features (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 title TEXT NOT NULL DEFAULT ''
             )"#,
         )
@@ -159,7 +160,7 @@ pub(super) mod session_bootstrap_tests {
 
         sqlx::query(
             r#"CREATE TABLE agent_sessions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 feature_id INTEGER NOT NULL REFERENCES features(id),
                 agent_type TEXT NOT NULL DEFAULT 'session',
                 status TEXT NOT NULL DEFAULT 'idle',

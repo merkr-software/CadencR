@@ -5698,7 +5698,21 @@
           },
           "label": "Stockage"
         },
-        "title": "Réglages"
+        "title": "Réglages",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "Nom de la machine",
+              "keywords": "ordinateur, nom d’hôte, nœud, identifiant, renommer"
+            },
+            "capabilities": {
+              "label": "Fournisseurs et Git sur cette machine",
+              "keywords": "installé, connecté, version, capacités"
+            }
+          },
+          "label": "Machines",
+          "description": "Cette machine telle que vos autres machines la voient : son nom et ce qu’elle peut exécuter."
+        }
       },
       "notifications": {
         "destination": "Destination des notifications",
@@ -6083,6 +6097,59 @@
       },
       "save": {
         "error": "Impossible d'enregistrer le réglage \"{{setting}}\": {{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "Cette machine",
+          "system": "Système",
+          "headless": "Fonctionne sans interface, avec cadencr serve.",
+          "desktop": "Fait tourner l’application CadencR de bureau.",
+          "version": "Version de CadencR",
+          "identifier": "Identifiant",
+          "identifierDescription": "Désigne cette machine pour vos autres machines ; il ne change jamais."
+        },
+        "name": {
+          "saveError": "Impossible de renommer cette machine",
+          "label": "Nom",
+          "description": "Vos autres machines et appareils appairés affichent ce nom. Laissez-le vide pour reprendre le nom propre de cet ordinateur.",
+          "placeholder": "Nom de cet ordinateur",
+          "save": "Enregistrer"
+        },
+        "unknownError": "erreur inconnue",
+        "capabilities": {
+          "refreshError": "Nouvelle vérification impossible",
+          "title": "Ce qu’elle peut exécuter",
+          "checked": "Vérifié {{ago}}.",
+          "checking": "Vérification…",
+          "refresh": "Vérifier à nouveau",
+          "probing": "Vérification des fournisseurs d’agents et de Git…",
+          "execute": "Exécute des agents",
+          "executeYes": "Git fonctionne et au moins un fournisseur est prêt.",
+          "executeNo": "Nécessite Git et un fournisseur installé qui n’est pas déconnecté.",
+          "ready": "Prête",
+          "notReady": "Pas prête",
+          "git": "Git",
+          "available": "Disponible",
+          "notFound": "Introuvable",
+          "notInstalled": "Non installé",
+          "connected": "Connecté",
+          "notConnected": "Non connecté",
+          "unknown": "Inconnu",
+          "probeError": "Impossible de vérifier cette machine : {{error}}",
+          "unavailable": "Indisponible tant que cette machine ne peut pas être lue."
+        },
+        "loading": "Lecture de la description de cette machine…",
+        "loadError": "Impossible de lire cette machine : {{error}}",
+        "remote": {
+          "title": "Téléphones et navigateurs",
+          "label": "Accès distant",
+          "description": "Appairez un téléphone ou un navigateur pour suivre et piloter les agents de cette machine.",
+          "open": "Ouvrir l’accès distant"
+        }
       }
     },
     "shell": {

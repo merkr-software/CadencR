@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::service_api::MachineNode;
 use crate::{operation_error, Diagnostic};
 
 const FILE_NAME: &str = "serve.json";
@@ -24,6 +25,10 @@ pub(super) struct Connection {
     pub(super) pid: u32,
     pub(super) port: u16,
     pub(super) token: String,
+    /// The machine this service is, for scripts that pick among machines.
+    /// Absent when the service predates machine identities.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) node: Option<MachineNode>,
 }
 
 impl Connection {
@@ -33,7 +38,13 @@ impl Connection {
             pid,
             port,
             token,
+            node: None,
         }
+    }
+
+    pub(super) fn with_node(mut self, node: Option<MachineNode>) -> Self {
+        self.node = node;
+        self
     }
 
     /// The running headless service, if any. Removes a stale file.
@@ -162,7 +173,12 @@ mod tests {
         let path = dir.path().join("run").join(FILE_NAME);
         let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
-        let connection = Connection::new(std::process::id(), port, "secret".into());
+        let connection = Connection::new(std::process::id(), port, "secret".into()).with_node(
+            Some(MachineNode {
+                id: "1b4e28ba-2fa1-4d2e-883f-0016d3cca427".into(),
+                name: "Build box".into(),
+            }),
+        );
         write_private(&path, &connection).unwrap();
 
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();

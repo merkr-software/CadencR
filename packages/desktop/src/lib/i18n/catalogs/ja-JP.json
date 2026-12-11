@@ -5486,7 +5486,21 @@
           },
           "label": "ストレージ"
         },
-        "title": "設定"
+        "title": "設定",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "マシン名",
+              "keywords": "コンピューター, ホスト名, ノード, 識別子, 名前変更"
+            },
+            "capabilities": {
+              "label": "このマシンのプロバイダーと Git",
+              "keywords": "インストール済み, サインイン, 接続, バージョン, 機能"
+            }
+          },
+          "label": "マシン",
+          "description": "他のマシンから見たこのマシン：名前と実行できるもの。"
+        }
       },
       "notifications": {
         "destination": "通知先",
@@ -5865,6 +5879,59 @@
       },
       "save": {
         "error": "設定「{{setting}}」を保存できませんでした：{{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "このマシン",
+          "system": "システム",
+          "headless": "画面なしで cadencr serve により動作しています。",
+          "desktop": "CadencR デスクトップアプリで動作しています。",
+          "version": "CadencR のバージョン",
+          "identifier": "識別子",
+          "identifierDescription": "他のマシンからこのマシンを識別します。変わることはありません。"
+        },
+        "name": {
+          "saveError": "このマシンの名前を変更できませんでした",
+          "label": "名前",
+          "description": "他のマシンとペアリング済みデバイスにこの名前が表示されます。空欄にするとこのコンピューター自身の名前を使います。",
+          "placeholder": "このコンピューターの名前",
+          "save": "保存"
+        },
+        "unknownError": "不明なエラー",
+        "capabilities": {
+          "refreshError": "再確認できませんでした",
+          "title": "実行できるもの",
+          "checked": "{{ago}}に確認済み。",
+          "checking": "確認中…",
+          "refresh": "再確認",
+          "probing": "エージェントプロバイダーと Git を確認しています…",
+          "execute": "エージェントを実行",
+          "executeYes": "Git が使え、少なくとも 1 つのプロバイダーが準備できています。",
+          "executeNo": "Git と、サインアウトしていないインストール済みプロバイダーが必要です。",
+          "ready": "準備完了",
+          "notReady": "未準備",
+          "git": "Git",
+          "available": "利用可能",
+          "notFound": "見つかりません",
+          "notInstalled": "未インストール",
+          "connected": "接続済み",
+          "notConnected": "未接続",
+          "unknown": "不明",
+          "probeError": "このマシンを確認できませんでした: {{error}}",
+          "unavailable": "このマシンを読み込めるまで利用できません。"
+        },
+        "loading": "このマシンの情報を読み込んでいます…",
+        "loadError": "このマシンを読み込めませんでした: {{error}}",
+        "remote": {
+          "title": "スマートフォンとブラウザー",
+          "label": "リモートアクセス",
+          "description": "スマートフォンやブラウザーをペアリングして、このマシンのエージェントを確認・操作できます。",
+          "open": "リモートアクセスを開く"
+        }
       }
     },
     "shell": {

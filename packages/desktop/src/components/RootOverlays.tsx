@@ -20,6 +20,7 @@ import { ThemeDrawer } from "@/components/theme/ThemeDrawer";
 import { PluginTabPresenceKeeper } from "@/components/plugin-tabs/PluginTabPresenceKeeper";
 import { PluginEditorPresenceKeeper } from "@/components/editor/PluginEditorPresenceKeeper";
 import { PluginTabShortcutRelay } from "@/components/plugin-tabs/PluginTabShortcutRelay";
+import { RemoteAccessDialogHost } from "@/components/remote/RemoteAccessDialogHost";
 import { useRemoteUpdateCheck } from "@/hooks/useRemoteUpdateCheck";
 import { useRouteFeatureIds, useRouteProjectId } from "@/hooks/useRouteFeatureIds";
 import type { AppCloseState } from "@/hooks/useAppClose";
@@ -119,6 +120,7 @@ export const RootOverlays = memo(function RootOverlays({
       />
       <ArchiveCleanupNotices />
       <ArchiveCleanupDialog />
+      <RemoteAccessDialogHost />
       <AppCloseDialog state={appClose} />
     </>
   );

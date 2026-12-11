@@ -28,6 +28,9 @@ impl UserMessageDeliveryState {
 #[derive(Debug, Serialize, sqlx::FromRow, ToSchema)]
 pub struct AgentSessionRow {
     pub id: i64,
+    /// Names this session on every CadencR machine; `id` is local to this
+    /// database.
+    pub uuid: String,
     pub feature_id: i64,
     pub agent_type: String,
     pub runtime_provider: Option<String>,

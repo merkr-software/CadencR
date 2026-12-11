@@ -32,6 +32,7 @@ vi.mock("@/stores/ws-session-store", () => ({
 
 const features: Feature[] = [1, 2, 3, 4].map((id) => ({
   id,
+  uuid: `feature-uuid-${id}`,
   title: `Conversation ${id}`,
   project_id: 1,
   type: "ws-session",

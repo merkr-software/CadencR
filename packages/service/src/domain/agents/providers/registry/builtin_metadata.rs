@@ -5,6 +5,7 @@ use std::sync::Arc;
 use cli_discovery::DiscoverySpec;
 
 use super::{ProviderDiscoveryMetadata, ProviderRegistrationMetadata};
+use crate::domain::agents::auth_probe::ProviderAuthProbe;
 use crate::domain::agents::extensions::ExtensionCli;
 use crate::domain::agents::relocation::ProviderRelocator;
 use crate::domain::agents::updates::native_cli::{LatestVersionSource, NativeCliUpdater};
@@ -34,6 +35,9 @@ pub(super) fn claude_metadata() -> ProviderRegistrationMetadata {
     .with_relocator(Arc::new(
         crate::domain::agents::claude_code::relocation::ClaudeRelocator,
     ))
+    .with_auth_probe(Arc::new(
+        crate::domain::agents::claude_code::auth_status::ClaudeAuthProbe,
+    ))
 }
 
 pub(super) fn codex_metadata() -> ProviderRegistrationMetadata {
@@ -61,6 +65,9 @@ pub(super) fn codex_metadata() -> ProviderRegistrationMetadata {
     .with_relocator(Arc::new(
         crate::domain::agents::codex::relocation::CodexRelocator,
     ))
+    .with_auth_probe(Arc::new(
+        crate::domain::agents::codex::auth_status::CodexAuthProbe,
+    ))
 }
 
 pub(super) fn opencode_metadata() -> ProviderRegistrationMetadata {
@@ -80,6 +87,9 @@ pub(super) fn opencode_metadata() -> ProviderRegistrationMetadata {
             &["upgrade"],
         )
     }
+    .with_auth_probe(Arc::new(
+        crate::domain::agents::opencode::auth_status::OpenCodeAuthProbe,
+    ))
 }
 
 impl ProviderRegistrationMetadata {
@@ -90,6 +100,11 @@ impl ProviderRegistrationMetadata {
 
     fn with_relocator(mut self, relocator: Arc<dyn ProviderRelocator>) -> Self {
         self.relocator = Some(relocator);
+        self
+    }
+
+    fn with_auth_probe(mut self, probe: Arc<dyn ProviderAuthProbe>) -> Self {
+        self.auth_probe = Some(probe);
         self
     }
 }

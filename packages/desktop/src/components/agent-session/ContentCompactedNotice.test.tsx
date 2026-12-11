@@ -28,6 +28,7 @@ const session: AgentSessionContextValue = {
 function feature(status: FeatureStatus, contentCompactedAt: string | null): Feature {
   return {
     id: 7,
+    uuid: "feature-uuid-7",
     project_id: 1,
     title: "Old conversation",
     type: "ws-session",

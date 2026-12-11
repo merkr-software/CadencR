@@ -35,6 +35,8 @@ export const SETTINGS_ANCHORS = {
   browserSearch: "browser-search",
   browserDomains: "browser-domains",
   tabReplacements: "tab-replacements",
+  machineName: "machine-name",
+  machineCapabilities: "machine-capabilities",
   diagnostics: "diagnostics",
   telemetry: "telemetry",
 } as const;

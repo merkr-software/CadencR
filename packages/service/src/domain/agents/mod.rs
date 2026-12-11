@@ -1,5 +1,6 @@
 pub mod acp;
 pub mod adapter;
+pub mod auth_probe;
 pub mod canonical;
 pub(crate) mod catalog_cache;
 pub mod claude_code;

@@ -45,6 +45,7 @@ function request(overrides: Record<string, boolean> = {}): Record<string, boolea
 
 const feature: Feature = {
   id: 1,
+  uuid: "feature-uuid-1",
   title: "Feature One",
   status: "active",
   type: "ws-session",

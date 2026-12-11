@@ -75,6 +75,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // the cached result, and an old Git is logged here once.
     tokio::task::spawn_blocking(shared::git_cli::version::detect);
     domain::git::forge::spawn(state.clone());
+    domain::mesh::spawn_startup_probe(state);
     domain::git::linked_branches::spawn(state.clone());
     Ok(())
 }

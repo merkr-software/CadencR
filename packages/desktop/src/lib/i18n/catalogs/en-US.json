@@ -5669,7 +5669,21 @@
           },
           "label": "Storage"
         },
-        "title": "Settings"
+        "title": "Settings",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "Machine name",
+              "keywords": "computer, hostname, node, identifier, rename"
+            },
+            "capabilities": {
+              "label": "Providers and Git on this machine",
+              "keywords": "installed, signed in, connected, version, capabilities"
+            }
+          },
+          "label": "Machines",
+          "description": "This machine as your other machines see it: its name and what it can run."
+        }
       },
       "notifications": {
         "destination": "Notification destination",
@@ -6051,6 +6065,59 @@
       },
       "save": {
         "error": "Could not save setting \"{{setting}}\": {{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "This machine",
+          "system": "System",
+          "headless": "Runs headless, with cadencr serve.",
+          "desktop": "Runs the CadencR desktop app.",
+          "version": "CadencR version",
+          "identifier": "Identifier",
+          "identifierDescription": "Names this machine for your other machines; it never changes."
+        },
+        "name": {
+          "saveError": "Could not rename this machine",
+          "label": "Name",
+          "description": "Your other machines and paired devices show this name. Leave it empty to use this computer's own name.",
+          "placeholder": "This computer's name",
+          "save": "Save"
+        },
+        "unknownError": "unknown error",
+        "capabilities": {
+          "refreshError": "Could not check again",
+          "title": "What it can run",
+          "checked": "Checked {{ago}}.",
+          "checking": "Checking…",
+          "refresh": "Check again",
+          "probing": "Checking agent providers and Git…",
+          "execute": "Runs agents",
+          "executeYes": "Git works and at least one provider is ready.",
+          "executeNo": "Needs Git and an installed provider that is not signed out.",
+          "ready": "Ready",
+          "notReady": "Not ready",
+          "git": "Git",
+          "available": "Available",
+          "notFound": "Not found",
+          "notInstalled": "Not installed",
+          "connected": "Connected",
+          "notConnected": "Not connected",
+          "unknown": "Unknown",
+          "probeError": "Could not check this machine: {{error}}",
+          "unavailable": "Unavailable until this machine can be read."
+        },
+        "loading": "Reading this machine's description…",
+        "loadError": "Could not read this machine: {{error}}",
+        "remote": {
+          "title": "Phones and browsers",
+          "label": "Remote access",
+          "description": "Pair a phone or a browser to follow and drive this machine's agents.",
+          "open": "Open remote access"
+        }
       }
     },
     "shortcuts": {

@@ -14,6 +14,7 @@ pub mod lsp;
 pub mod maintenance;
 pub mod marketplace;
 pub mod mcp;
+pub mod mesh;
 pub mod neovim;
 pub mod permission_bridge;
 pub mod plugin_tabs;

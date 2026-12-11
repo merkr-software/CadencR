@@ -285,6 +285,7 @@ pub fn build_api_routes() -> Router<AppState> {
         // listener. Subscription management (device-keyed) is remote-only and
         // merged separately in `build_remote_router`.
         .merge(crate::domain::push::routes::vapid_key_router())
+        .merge(crate::domain::mesh::routes::mesh_router())
         .route("/ws", get(ws_handler))
         .route("/api/agent-catalog", get(get_agent_catalog))
         .route("/api/agent-profiles", get(get_agent_profiles))
