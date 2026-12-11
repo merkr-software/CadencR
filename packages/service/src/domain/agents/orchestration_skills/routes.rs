@@ -23,9 +23,6 @@ pub struct VirtualSkillParametersPayload {
     /// The placements offered when another machine of the mesh runs the
     /// session (`--machine`), the default first. Empty: no machine choice.
     pub machine_worktrees: Vec<SkillWorktree>,
-    /// The workflow waits for the spawned session's reply, which does not
-    /// come back from another machine by itself.
-    pub awaits_reply: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -49,7 +46,6 @@ impl From<&OrchestrationSkill> for VirtualSkillPayload {
                 agent: skill.parameters.agent,
                 worktrees: skill.parameters.worktrees.to_vec(),
                 machine_worktrees: skill.parameters.machine_worktrees.to_vec(),
-                awaits_reply: skill.parameters.awaits_reply,
             },
         }
     }
@@ -89,7 +85,6 @@ mod tests {
             serde_json::to_value(&review.parameters.machine_worktrees).unwrap(),
             serde_json::json!(["pushed", "new", "project"])
         );
-        assert!(review.parameters.awaits_reply);
         let status = skills
             .iter()
             .find(|skill| skill.command == "cadencr:status")

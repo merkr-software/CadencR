@@ -9,9 +9,11 @@ use axum::http::StatusCode;
 use serde::Serialize;
 
 use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
+use super::mesh_follow::{self, FollowWants};
 use super::peer_project::{find_or_clone, PeerProject};
 use super::remote_links::{self, RemoteTarget};
 use super::scope::SessionScope;
+use super::spawn_follow::SpawnFollowResponse;
 use super::spawn_permissions::INHERIT;
 use super::spawn_resolve::{branch_worktree_settings, SpawnBranch, TargetProject};
 use super::spawn_session::{SpawnSessionRequest, SpawnSessionResponse};
@@ -83,12 +85,19 @@ pub(super) struct PeerSpawnOutcome {
     dispatch_pending: bool,
     link_id: i64,
     followed: bool,
+    follow: SpawnFollowResponse,
     note: &'static str,
 }
 
-const NOT_FOLLOWED: &str = "A session on another machine is not followed: its gates and its \
-     reply do not come back here. Read it with project_read_session { node, session_uuid } \
-     before reporting on it.";
+const FOLLOWED: &str = "This session runs on another machine and is followed like a local \
+     child: its gates arrive as <cadencr-gate from-node=… from-session-uuid=…> (answer with \
+     project_respond_gate { node, session_uuid, request_id, decision }) and its turn end as \
+     <cadencr-reply>. Do not poll it.";
+const NOT_FOLLOWED: &str = "This session is not followed: its gates and its reply do not come \
+     back here. Read it with project_read_session { node, session_uuid } before reporting on it.";
+const UNFOLLOWABLE: &str = "That machine runs an older CadencR that cannot be followed: its \
+     gates and its reply do not come back here. Read the session with project_read_session \
+     { node, session_uuid } before reporting on it.";
 
 pub(super) async fn spawn_on_peer(
     state: &AppState,
@@ -134,6 +143,16 @@ pub(super) async fn spawn_on_peer(
         body.source_note.as_deref(),
     )
     .await?;
+    // A machine that records no wait predates following.
+    let followable = answer.reply_wait_id.is_some();
+    let wants = FollowWants {
+        gates: followable && body.follows_gates(),
+        completion: followable && body.follows_completion(),
+    };
+    let followed = wants.gates || wants.completion;
+    if followed {
+        mesh_follow::begin(state, source, peer.id(), &answer.session_uuid, wants).await?;
+    }
     let outcome = PeerSpawnOutcome {
         node_id: peer.id().to_string(),
         machine_name: peer.name().to_string(),
@@ -147,8 +166,13 @@ pub(super) async fn spawn_on_peer(
         dispatch_error: answer.dispatch_error,
         dispatch_pending: answer.dispatch_pending,
         link_id,
-        followed: false,
-        note: NOT_FOLLOWED,
+        followed,
+        note: match (followable, followed) {
+            (false, _) => UNFOLLOWABLE,
+            (true, true) => FOLLOWED,
+            (true, false) => NOT_FOLLOWED,
+        },
+        follow: SpawnFollowResponse::followed(wants.gates, wants.completion),
     };
     audit_peer_spawn(state, source, local_project, &outcome, started_at).await?;
     Ok(outcome)
@@ -190,10 +214,10 @@ async fn audit_peer_spawn(
 /// Arguments that only mean something on this machine: refused rather than
 /// dropped, so the agent knows what the other machine will not do.
 fn refuse_what_stays_here(body: &SpawnSessionRequest) -> Result<(), AppError> {
-    if body.asks_to_follow() {
+    if body.follows_merge() {
         return Err(AppError::BadRequest(
-            "follow and await_result cannot cross machines: leave them out and read the \
-             session with project_read_session { node, session_uuid }"
+            "follow.merge cannot cross machines: the other machine pushes its branch; merge it \
+             here once its <cadencr-reply> arrives"
                 .into(),
         ));
     }
@@ -262,17 +286,19 @@ mod tests {
     #[test]
     fn what_only_means_something_here_is_refused_on_another_machine() {
         assert!(refuse_what_stays_here(&request(serde_json::json!({}))).is_ok());
-        // An explicit "do not follow" is what happens anyway.
-        let detached = request(serde_json::json!({
-            "follow": { "gates": false, "completion": false },
-            "await_result": false
-        }));
-        assert!(refuse_what_stays_here(&detached).is_ok());
-        for refused in [
+        // Gates and completion are followed across machines; a merge is not.
+        for followed in [
             serde_json::json!({ "follow": { "gates": true } }),
             serde_json::json!({ "follow": { "completion": true } }),
-            serde_json::json!({ "follow": { "merge": true } }),
             serde_json::json!({ "await_result": true }),
+        ] {
+            assert!(
+                refuse_what_stays_here(&request(followed.clone())).is_ok(),
+                "{followed}"
+            );
+        }
+        for refused in [
+            serde_json::json!({ "follow": { "merge": true } }),
             serde_json::json!({ "profile": "work" }),
         ] {
             let error = refuse_what_stays_here(&request(refused.clone())).unwrap_err();

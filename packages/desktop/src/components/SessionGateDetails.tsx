@@ -7,7 +7,7 @@ import type { SessionGateEnvelope, SessionGateKind } from "@/lib/session-gate";
 import { parsePermissionPayload } from "@/stores/ws-envelope-payload";
 
 interface SessionGateDetailsProps {
-  gate: SessionGateEnvelope;
+  gate: Pick<SessionGateEnvelope, "kind" | "payload">;
 }
 
 export const SessionGateDetails = memo(function SessionGateDetails({

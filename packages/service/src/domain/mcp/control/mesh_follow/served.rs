@@ -1,0 +1,204 @@
+//! `POST /api/mesh/sessions/{session_uuid}/follow` on the machine that runs
+//! the conversation: its state, pending gates and the turn ends the calling
+//! machine waits for. A long poll: with the `version` the caller holds, the
+//! answer waits (at most [`FOLLOW_WAIT_MAX_MS`]) until something changes.
+
+use std::time::Duration;
+
+use tokio::sync::broadcast::error::RecvError;
+
+use super::peer_waits::{self, Waiter};
+use crate::app_state::AppState;
+use crate::domain::mesh::follow_wire::{
+    FollowRequest, FollowSnapshot, FollowState, PeerGate, FOLLOW_WAIT_MAX_MS,
+};
+use crate::error::AppError;
+use crate::shared::cross_machine_id::{require_canonical_uuid, session_by_uuid, session_not_found};
+
+#[derive(sqlx::FromRow)]
+struct Followed {
+    session_id: i64,
+    status: String,
+    conversation_uuid: String,
+    title: String,
+    feature_status: String,
+}
+
+pub(crate) async fn follow_session(
+    state: &AppState,
+    from_node: &str,
+    session_uuid: &str,
+    request: FollowRequest,
+) -> Result<FollowSnapshot, AppError> {
+    require_canonical_uuid(&request.source_session_uuid, "source_session_uuid")?;
+    let (session_id, _) = session_by_uuid(&state.read_pool, session_uuid).await?;
+    let waiter = Waiter {
+        node_id: from_node,
+        source_session_uuid: &request.source_session_uuid,
+    };
+    let wait = Duration::from_millis(request.wait_ms.min(FOLLOW_WAIT_MAX_MS));
+    let deadline = tokio::time::Instant::now() + wait;
+    // Subscribed before reading, so a change made meanwhile still wakes it.
+    let mut statuses = state.session_status_tx.subscribe();
+    let mut bumps = state.mesh.net().follow.subscribe_bumps();
+    loop {
+        let snapshot = snapshot(state, waiter, session_uuid, request.replies_after).await?;
+        if request.version.as_deref() != Some(snapshot.version.as_str())
+            || tokio::time::Instant::now() >= deadline
+        {
+            return Ok(snapshot);
+        }
+        tokio::select! {
+            () = tokio::time::sleep_until(deadline) => {}
+            () = changed_status(&mut statuses, session_id) => {}
+            () = bumped(&mut bumps, session_id) => {}
+        }
+    }
+}
+
+async fn changed_status(
+    rx: &mut tokio::sync::broadcast::Receiver<crate::domain::session_status::SessionStatusEvent>,
+    session_id: i64,
+) {
+    loop {
+        match rx.recv().await {
+            Ok(event) if event.session_id != session_id => {}
+            // A lag may have hidden this session's change: look again.
+            Ok(_) | Err(RecvError::Lagged(_)) => return,
+            Err(RecvError::Closed) => std::future::pending().await,
+        }
+    }
+}
+
+async fn bumped(rx: &mut tokio::sync::broadcast::Receiver<i64>, session_id: i64) {
+    loop {
+        match rx.recv().await {
+            Ok(bumped) if bumped != session_id => {}
+            Ok(_) | Err(RecvError::Lagged(_)) => return,
+            Err(RecvError::Closed) => std::future::pending().await,
+        }
+    }
+}
+
+async fn load(state: &AppState, session_uuid: &str) -> Result<Followed, AppError> {
+    sqlx::query_as(
+        "SELECT s.id AS session_id, s.status, f.uuid AS conversation_uuid, f.title,
+                f.status AS feature_status
+         FROM agent_sessions s JOIN features f ON f.id = s.feature_id
+         WHERE s.uuid = ?",
+    )
+    .bind(session_uuid)
+    .fetch_optional(&state.read_pool)
+    .await?
+    .ok_or_else(|| session_not_found(session_uuid))
+}
+
+/// The conversation as `waiter` sees it now.
+async fn snapshot(
+    state: &AppState,
+    waiter: Waiter<'_>,
+    session_uuid: &str,
+    replies_after: i64,
+) -> Result<FollowSnapshot, AppError> {
+    let followed = load(state, session_uuid).await?;
+    let session_id = followed.session_id;
+    state
+        .pending_gates
+        .ensure_loaded(&state.read_pool, session_id)
+        .await?;
+    let gates: Vec<PeerGate> = state
+        .pending_gates
+        .pending_all(session_id)
+        .await
+        .into_iter()
+        .map(|gate| PeerGate {
+            request_id: gate.request_id,
+            kind: gate.kind.as_str().to_string(),
+            payload: gate.payload,
+        })
+        .collect();
+    let (armed, last_ended) =
+        peer_waits::last_outcome(&state.read_pool, session_id, waiter).await?;
+    let busy = followed.status == "running" || state.session_status_tx.is_busy(session_id);
+    let last_failed = last_ended
+        .as_ref()
+        .is_some_and(|(_, status)| status == "failed");
+    let follow_state = derive_state(
+        !gates.is_empty(),
+        busy || armed,
+        last_failed || followed.status == "error",
+    );
+    let replies =
+        peer_waits::ended_after(&state.read_pool, session_id, waiter, replies_after).await?;
+    let archived = followed.feature_status == "archived";
+    let version = version(follow_state, archived, &gates, last_ended.map(|(id, _)| id));
+    Ok(FollowSnapshot {
+        session_uuid: session_uuid.to_string(),
+        conversation_uuid: followed.conversation_uuid,
+        title: followed.title,
+        state: follow_state,
+        archived,
+        gates,
+        replies,
+        version,
+    })
+}
+
+fn derive_state(gated: bool, working: bool, failed: bool) -> FollowState {
+    if gated {
+        FollowState::Waiting
+    } else if working {
+        FollowState::Running
+    } else if failed {
+        FollowState::Failed
+    } else {
+        FollowState::Done
+    }
+}
+
+/// Everything a follower acts on, in one comparable string.
+fn version(
+    state: FollowState,
+    archived: bool,
+    gates: &[PeerGate],
+    last_reply: Option<i64>,
+) -> String {
+    let gates: Vec<&str> = gates.iter().map(|gate| gate.request_id.as_str()).collect();
+    format!(
+        "{}|{archived}|{}|{}",
+        state.as_str(),
+        gates.join(","),
+        last_reply.unwrap_or(0)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_gate_outranks_a_working_turn_and_a_failure_shows_once_idle() {
+        assert_eq!(derive_state(true, true, true), FollowState::Waiting);
+        assert_eq!(derive_state(false, true, true), FollowState::Running);
+        assert_eq!(derive_state(false, false, true), FollowState::Failed);
+        assert_eq!(derive_state(false, false, false), FollowState::Done);
+    }
+
+    #[test]
+    fn the_version_moves_with_gates_replies_and_state() {
+        let gate = |id: &str| PeerGate {
+            request_id: id.into(),
+            kind: "permission".into(),
+            payload: serde_json::Value::Null,
+        };
+        let base = version(FollowState::Running, false, &[], None);
+        assert_ne!(
+            base,
+            version(FollowState::Running, false, &[gate("g1")], None)
+        );
+        assert_ne!(base, version(FollowState::Running, false, &[], Some(4)));
+        assert_ne!(base, version(FollowState::Done, false, &[], None));
+        assert_ne!(base, version(FollowState::Running, true, &[], None));
+        assert_eq!(base, version(FollowState::Running, false, &[], None));
+    }
+}

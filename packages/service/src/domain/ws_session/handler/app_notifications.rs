@@ -49,6 +49,15 @@ pub(super) fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
         "mesh_queue_changed",
         OnLag::ResendBare,
     );
+    // A conversation here follows one on another machine and its state
+    // there changed: clients refetch that conversation's remote follows. A
+    // bare event (after a lag) refetches every one shown.
+    forward_app_events(
+        sender,
+        app_state.mesh.net().follow.subscribe(),
+        "mesh_follow_changed",
+        OnLag::ResendBare,
+    );
 }
 
 /// Conversations an agent archived (`project_archive_session`): one-shot

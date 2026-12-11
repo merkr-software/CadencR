@@ -10,6 +10,7 @@
 
 #![allow(dead_code)]
 
+pub mod mesh;
 pub mod worktree;
 
 use std::process::Command;

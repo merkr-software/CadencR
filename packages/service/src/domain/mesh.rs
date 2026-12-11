@@ -15,6 +15,8 @@ pub mod client;
 pub mod code;
 pub mod devices;
 pub mod directory;
+pub mod follow_runtime;
+pub mod follow_wire;
 mod grants;
 pub mod host_name;
 pub mod identity;

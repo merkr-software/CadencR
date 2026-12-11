@@ -41,18 +41,6 @@ impl SpawnSessionRequest {
             .unwrap_or_else(|| self.await_result.unwrap_or(false))
     }
 
-    /// The call asks, explicitly, for the child to be followed.
-    pub(super) fn asks_to_follow(&self) -> bool {
-        let follow = self.follow.as_ref();
-        [
-            follow.and_then(|follow| follow.gates),
-            follow.and_then(|follow| follow.completion),
-            follow.and_then(|follow| follow.merge),
-            self.await_result,
-        ]
-        .contains(&Some(true))
-    }
-
     pub(super) fn follows_merge(&self) -> bool {
         self.follow
             .as_ref()
@@ -78,6 +66,17 @@ impl SpawnFollowResponse {
             gates: request.follows_gates(),
             completion: request.follows_completion(),
             merge: request.follows_merge(),
+            delivery: "steer_current_turn",
+            polling_required: false,
+        }
+    }
+
+    /// A session followed from another machine: gates and completion only.
+    pub(super) fn followed(gates: bool, completion: bool) -> Self {
+        Self {
+            gates,
+            completion,
+            merge: false,
             delivery: "steer_current_turn",
             polling_required: false,
         }

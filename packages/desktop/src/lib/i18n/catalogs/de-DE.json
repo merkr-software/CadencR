@@ -890,7 +890,8 @@
           "request": "Anfrage {{id}}",
           "resolved": "Erledigt",
           "session": "Sitzung {{id}}",
-          "titleUnavailable": "{{title}} (Titel nicht verfügbar)"
+          "titleUnavailable": "{{title}} (Titel nicht verfügbar)",
+          "stateUnavailable": "Status nicht verfügbar"
         },
         "sessionGateDetails": {
           "freeTextResponse": "Freitext-Antwort",
@@ -1025,7 +1026,6 @@
           "searchPlaceholder": "Maschinen suchen…",
           "noMatch": "Keine passende Maschine.",
           "runsOnHeading": "Läuft auf",
-          "replyStaysThere": "Die Antwort kommt nicht von selbst von {{machine}} zurück: Der Agent liest sie dort, bevor er berichtet.",
           "thisMachine": "Diese Maschine",
           "offline": "offline",
           "unpaired": "nicht gekoppelt",
@@ -1037,6 +1037,10 @@
           "notInMesh": "{{machine}} gehört nicht mehr zu Ihren Maschinen.",
           "cannotTakeIt": "{{machine}} kann die Sitzung gerade nicht übernehmen ({{status}}).",
           "autoChooses": "Auto: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "Unbenannte Unterhaltung",
+          "openOnMachine": "Unterhaltung auf {{machine}} öffnen"
         }
       },
       "config": {
@@ -1304,7 +1308,17 @@
         "onMachine": "Auf {{machine}}",
         "startingConversation": "Beginn des Gesprächs",
         "theConversationCouldNotBeCreated": "Das Gespräch konnte nicht erstellt werden.",
-        "unknownError": "unbekannter Fehler"
+        "unknownError": "unbekannter Fehler",
+        "remote": {
+          "loading": "Status wird geladen…",
+          "unavailable": "Status nicht verfügbar",
+          "running": "Läuft",
+          "waiting": "Wartet auf eine Antwort",
+          "done": "Fertig",
+          "failed": "Fehlgeschlagen",
+          "gone": "Dort archiviert oder gelöscht",
+          "unreachable": "{{machine}} nicht erreichbar: zuletzt bekannter Status"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "Letzte Aktivität nicht verfügbar",
@@ -2139,6 +2153,9 @@
           "copyPathWithLine": "Pfad mit Zeile kopieren",
           "openFile": "Datei öffnen",
           "pathCopied": "Pfad kopiert"
+        },
+        "remoteSessionReply": {
+          "subject": "Sitzung auf {{machine}}"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Nachricht mit Anhängen",

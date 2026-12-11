@@ -83,8 +83,23 @@ const NODE_ROUTES: &[(Method, &str, NodeScope)] = &[
         "/api/mesh/sessions/{session_uuid}/read",
         NodeScope::SessionsRead,
     ),
+    (
+        Method::POST,
+        "/api/mesh/sessions/{session_uuid}/follow",
+        NodeScope::SessionsRead,
+    ),
     (Method::POST, "/api/features", NodeScope::SessionsSpawn),
     (Method::POST, "/api/mesh/sessions", NodeScope::SessionsSpawn),
+    (
+        Method::POST,
+        "/api/mesh/sessions/{session_uuid}/messages",
+        NodeScope::SessionsSpawn,
+    ),
+    (
+        Method::POST,
+        "/api/mesh/sessions/{session_uuid}/gates/respond",
+        NodeScope::SessionsSpawn,
+    ),
     (
         Method::POST,
         "/api/sessions/{id}/prompts",
@@ -235,6 +250,19 @@ mod tests {
             ),
             Some(NodeScope::SessionsRead)
         );
+        // Following it, and driving it from the machine that follows.
+        let uuid = "0b1c2d3e-0000-4000-8000-000000000000";
+        assert_eq!(
+            required_scope(&Method::POST, &format!("/api/mesh/sessions/{uuid}/follow")),
+            Some(NodeScope::SessionsRead)
+        );
+        for path in ["messages", "gates/respond"] {
+            assert_eq!(
+                required_scope(&Method::POST, &format!("/api/mesh/sessions/{uuid}/{path}")),
+                Some(NodeScope::SessionsSpawn),
+                "{path}"
+            );
+        }
         assert_eq!(required_scope(&Method::GET, "/api/mesh/sessions"), None);
     }
 

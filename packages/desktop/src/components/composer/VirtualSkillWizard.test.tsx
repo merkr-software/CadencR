@@ -43,7 +43,6 @@ const SKILLS: VirtualSkillPayload[] = [
       agent: true,
       worktrees: ["same", "new", "project"],
       machine_worktrees: ["pushed", "new", "project"],
-      awaits_reply: true,
     },
   },
   {
@@ -51,7 +50,7 @@ const SKILLS: VirtualSkillPayload[] = [
     description: "Render the live tree",
     details: "Read-only.",
     argument_hint: null,
-    parameters: { agent: false, worktrees: [], machine_worktrees: [], awaits_reply: false },
+    parameters: { agent: false, worktrees: [], machine_worktrees: [] },
   },
 ];
 
@@ -214,7 +213,8 @@ describe("VirtualSkillWizard", () => {
     expect(
       screen.getByRole("button", { name: "Where it works: Same branch, pushed" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/does not come back from Linux box by itself/)).toBeInTheDocument();
+    // Followed from here like a session here: no degraded-follow warning.
+    expect(screen.queryByText(/does not come back from/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "send" }));
     await vi.waitFor(() =>
       expect(screen.getByTestId("sent")).toHaveTextContent(

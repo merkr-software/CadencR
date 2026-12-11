@@ -23,6 +23,7 @@ mod link_sessions;
 mod manage_schedule;
 pub(crate) mod merge_follow;
 mod merge_session;
+pub mod mesh_follow;
 pub mod message_queue;
 mod peer_handoff;
 mod peer_project;
@@ -174,6 +175,7 @@ pub fn control_router() -> Router<AppState> {
         .merge(settings_routes(SettingsTool::Project))
         .merge(settings_routes(SettingsTool::Workspace))
         .merge(gate_respond::routes())
+        .merge(mesh_follow::routes())
 }
 
 fn settings_routes(tool: SettingsTool) -> Router<AppState> {

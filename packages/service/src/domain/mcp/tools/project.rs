@@ -97,6 +97,17 @@ async fn dispatch_project_query_tool(
             read_session_by_node(ctx, args).await
         }
         "project_read_session" => read_session(ctx, args).await,
+        "project_get_session_status" | "project_list_pending_gates"
+            if args.get("node").is_some() =>
+        {
+            project_control::peer_session_status(name, args, ctx).await
+        }
+        "project_respond_gate" if args.get("node").is_some() => {
+            project_control::respond_peer_gate(args, ctx).await
+        }
+        "project_send_session_message" if args.get("node").is_some() => {
+            project_control::send_peer_session_message(args, ctx).await
+        }
         "project_get_session_status" => project_status::get_session_status(ctx, args).await,
         "project_find_related_sessions" => project_search::find_related_sessions(ctx, args).await,
         "project_read_session_tail" => project_tail::read_session_tail(ctx, args).await,

@@ -207,7 +207,6 @@ pub const ORCHESTRATION_SKILLS: &[OrchestrationSkill] = &[
             agent: true,
             worktrees: &[SkillWorktree::New],
             machine_worktrees: &[SkillWorktree::New],
-            awaits_reply: true,
         },
         body: include_str!("prompts/parallelize.md"),
         preamble: Preamble::FollowedWorkflow,
@@ -227,7 +226,6 @@ pub const ORCHESTRATION_SKILLS: &[OrchestrationSkill] = &[
             agent: true,
             worktrees: &[SkillWorktree::New],
             machine_worktrees: &[],
-            awaits_reply: true,
         },
         body: include_str!("prompts/orchestrate.md"),
         preamble: Preamble::FollowedWorkflow,
@@ -242,10 +240,7 @@ pub const ORCHESTRATION_SKILLS: &[OrchestrationSkill] = &[
                   the same worktree to continue on the exact same changes, uncommitted ones \
                   included, or ask to commit first.",
         argument_hint: Some("Who to hand off to, or why (e.g. commit first)"),
-        parameters: SkillParameters {
-            awaits_reply: false,
-            ..SPAWN_PARAMETERS
-        },
+        parameters: SkillParameters { ..SPAWN_PARAMETERS },
         body: include_str!("prompts/handoff.md"),
         preamble: Preamble::FollowedWorkflow,
     },
@@ -299,7 +294,6 @@ const SPAWN_PARAMETERS: SkillParameters = SkillParameters {
         SkillWorktree::New,
         SkillWorktree::Project,
     ],
-    awaits_reply: true,
 };
 
 #[cfg(test)]
@@ -738,7 +732,7 @@ mod tests {
             &format!("`node: \"{SOURCE_ID}\"` and `session_uuid: \"{SESSION_UUID}\"`"),
             "`setup_worktree`",
             "`git fetch origin`",
-            "do not wait for a\n`<cadencr-reply>`",
+            "`project_respond_gate` (`node`, `session_uuid`",
             "target_session_uuid",
         ] {
             assert!(expanded.contains(rule), "missing {rule:?}");
@@ -762,9 +756,6 @@ mod tests {
             let offers = skill.parameters.offers_machine();
             let expected = ["review", "rescue", "parallelize", "handoff"].contains(&skill.name);
             assert_eq!(offers, expected, "{}", skill.name);
-            if offers {
-                assert_eq!(skill.parameters.awaits_reply, skill.name != "handoff");
-            }
         }
     }
 }

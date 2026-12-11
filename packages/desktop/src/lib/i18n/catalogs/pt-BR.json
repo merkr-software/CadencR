@@ -919,7 +919,8 @@
           "request": "Solicitação {{id}}",
           "resolved": "Resolvido",
           "session": "Sessão {{id}}",
-          "titleUnavailable": "{{title}} (título indisponível)"
+          "titleUnavailable": "{{title}} (título indisponível)",
+          "stateUnavailable": "Status indisponível"
         },
         "sessionGateDetails": {
           "freeTextResponse": "Resposta em texto livre",
@@ -1055,7 +1056,6 @@
           "searchPlaceholder": "Buscar máquinas…",
           "noMatch": "Nenhuma máquina corresponde.",
           "runsOnHeading": "Executa em",
-          "replyStaysThere": "A resposta não volta sozinha de {{machine}}: o agente a lê lá antes de relatar.",
           "thisMachine": "Esta máquina",
           "offline": "offline",
           "unpaired": "não pareada",
@@ -1067,6 +1067,10 @@
           "notInMesh": "{{machine}} não é mais uma das suas máquinas.",
           "cannotTakeIt": "{{machine}} não pode assumir a sessão agora ({{status}}).",
           "autoChooses": "Auto: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "Conversa sem título",
+          "openOnMachine": "Abrir a conversa em {{machine}}"
         }
       },
       "config": {
@@ -1342,7 +1346,17 @@
         "onMachine": "Em {{machine}}",
         "startingConversation": "Iniciando conversa",
         "theConversationCouldNotBeCreated": "A conversa não pôde ser criada.",
-        "unknownError": "erro desconhecido"
+        "unknownError": "erro desconhecido",
+        "remote": {
+          "loading": "Carregando status…",
+          "unavailable": "Status indisponível",
+          "running": "Em execução",
+          "waiting": "Aguardando uma resposta",
+          "done": "Concluída",
+          "failed": "Falhou",
+          "gone": "Arquivada ou excluída lá",
+          "unreachable": "{{machine}} inacessível: último status conhecido"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "Última atividade indisponível.",
@@ -2194,6 +2208,9 @@
           "copyPathWithLine": "Copiar caminho com linha",
           "openFile": "Abrir arquivo",
           "pathCopied": "Caminho copiado"
+        },
+        "remoteSessionReply": {
+          "subject": "Sessão em {{machine}}"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Mensagem com anexos",

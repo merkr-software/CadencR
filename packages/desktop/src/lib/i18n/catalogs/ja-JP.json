@@ -861,7 +861,8 @@
           "request": "要求 {{id}}",
           "resolved": "解決する",
           "session": "セッション {{id}}",
-          "titleUnavailable": "{{title}} (タイトルは使用できません)"
+          "titleUnavailable": "{{title}} (タイトルは使用できません)",
+          "stateUnavailable": "状態を取得できません"
         },
         "sessionGateDetails": {
           "freeTextResponse": "無料テキスト応答",
@@ -995,7 +996,6 @@
           "searchPlaceholder": "マシンを検索…",
           "noMatch": "一致するマシンはありません。",
           "runsOnHeading": "実行先",
-          "replyStaysThere": "{{machine}} からの返信は自動では戻りません。エージェントが報告前にそこで読み取ります。",
           "thisMachine": "このマシン",
           "offline": "オフライン",
           "unpaired": "未ペアリング",
@@ -1007,6 +1007,10 @@
           "notInMesh": "{{machine}} はもうあなたのマシンではありません。",
           "cannotTakeIt": "{{machine}} は現在セッションを引き受けられません（{{status}}）。",
           "autoChooses": "自動: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "無題の会話",
+          "openOnMachine": "{{machine}} で会話を開く"
         }
       },
       "config": {
@@ -1266,7 +1270,17 @@
         "onMachine": "{{machine}} で実行",
         "startingConversation": "会話の開始",
         "theConversationCouldNotBeCreated": "会話は作成できませんでした。",
-        "unknownError": "不明なエラー"
+        "unknownError": "不明なエラー",
+        "remote": {
+          "loading": "ステータスを読み込み中…",
+          "unavailable": "ステータスを取得できません",
+          "running": "実行中",
+          "waiting": "回答待ち",
+          "done": "完了",
+          "failed": "失敗",
+          "gone": "相手側でアーカイブまたは削除済み",
+          "unreachable": "{{machine}} に接続できません：最後に確認した状態"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "最新のアクティビティが利用できなくなった",
@@ -2084,6 +2098,9 @@
           "copyPathWithLine": "行番号付きでパスをコピー",
           "openFile": "ファイルを開く",
           "pathCopied": "パスをコピーしました"
+        },
+        "remoteSessionReply": {
+          "subject": "{{machine}} のセッション"
         },
         "stickyPrompt": {
           "attachmentsOnly": "添付ファイル付きのメッセージ",

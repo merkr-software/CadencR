@@ -967,7 +967,8 @@
           "request": "Request {{id}}",
           "resolved": "Resolved",
           "session": "Session {{id}}",
-          "titleUnavailable": "{{title}} (title unavailable)"
+          "titleUnavailable": "{{title}} (title unavailable)",
+          "stateUnavailable": "State unavailable"
         },
         "sessionGateDetails": {
           "freeTextResponse": "Free-text response",
@@ -1102,7 +1103,6 @@
           "searchPlaceholder": "Search machines…",
           "noMatch": "No matching machine.",
           "runsOnHeading": "Runs on",
-          "replyStaysThere": "The reply does not come back from {{machine}} by itself: the agent reads it there before reporting.",
           "thisMachine": "This machine",
           "offline": "offline",
           "unpaired": "not paired",
@@ -1114,6 +1114,10 @@
           "notInMesh": "{{machine}} is no longer one of your machines.",
           "cannotTakeIt": "{{machine}} cannot take the session right now ({{status}}).",
           "autoChooses": "Auto: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "Untitled conversation",
+          "openOnMachine": "Open the conversation on {{machine}}"
         }
       },
       "config": {
@@ -1381,7 +1385,17 @@
         "onMachine": "On {{machine}}",
         "startingConversation": "Starting conversation",
         "theConversationCouldNotBeCreated": "The conversation could not be created.",
-        "unknownError": "unknown error"
+        "unknownError": "unknown error",
+        "remote": {
+          "loading": "Loading status…",
+          "unavailable": "Status unavailable",
+          "running": "Running",
+          "waiting": "Waiting for an answer",
+          "done": "Done",
+          "failed": "Failed",
+          "gone": "Archived or deleted there",
+          "unreachable": "{{machine}} unreachable: last state heard"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "Latest activity unavailable",
@@ -2216,6 +2230,9 @@
           "copyPathWithLine": "Copy path with line",
           "openFile": "Open file",
           "pathCopied": "Path copied"
+        },
+        "remoteSessionReply": {
+          "subject": "Session on {{machine}}"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Message with attachments",

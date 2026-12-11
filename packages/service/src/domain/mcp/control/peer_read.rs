@@ -16,7 +16,7 @@ use crate::domain::mesh::peer_api::PeerApi;
 use crate::domain::mesh::session_routes::read_path;
 use crate::domain::mesh::MeshPools;
 use crate::error::AppError;
-use crate::shared::cross_machine_id::require_canonical_uuid;
+use crate::shared::cross_machine_id::{require_canonical_uuid, session_by_uuid};
 
 #[derive(Debug, Deserialize)]
 pub(super) struct ReadPeerSessionRequest {
@@ -62,19 +62,7 @@ pub(crate) async fn read_session_by_uuid(
     session_uuid: &str,
     mut args: serde_json::Value,
 ) -> Result<serde_json::Value, AppError> {
-    require_canonical_uuid(session_uuid, "session_uuid")?;
-    let row: Option<(i64, i64)> =
-        sqlx::query_as("SELECT id, feature_id FROM agent_sessions WHERE uuid = ?")
-            .bind(session_uuid)
-            .fetch_optional(&state.read_pool)
-            .await?;
-    let (session_id, feature_id) = row.ok_or_else(|| {
-        AppError::coded(
-            StatusCode::NOT_FOUND,
-            "SESSION_NOT_FOUND",
-            format!("No conversation on this machine has uuid {session_uuid}"),
-        )
-    })?;
+    let (session_id, feature_id) = session_by_uuid(&state.read_pool, session_uuid).await?;
     if !args.is_object() {
         return Err(AppError::BadRequest("arguments must be an object".into()));
     }

@@ -108,11 +108,14 @@ describe("parseRemoteSpawnResult", () => {
       session_uuid: "s1",
       conversation_uuid: "c1",
       remote_feature_id: 4,
+      followed: true,
     });
     const content = JSON.stringify([{ type: "text", text }]);
     expect(parseRemoteSpawnResult(content)).toEqual({
       nodeId: "n1",
       machineName: "Linux box",
+      sessionUuid: "s1",
+      followed: true,
       conversationUuid: "c1",
       dispatchError: null,
     });

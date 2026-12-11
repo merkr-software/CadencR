@@ -1,10 +1,13 @@
 //! A result can outlive its turn. Freeze the recipients and transcript boundary
 //! before advertising idle, but only claim a wait when actually delivering it.
+//! Machines following the conversation (`mesh_peer_reply_waits`) wait for the
+//! same settled turn as local requesters.
 use super::text::{reply_body, REPLY_TEXT_BYTES};
 use super::{
     claim_and_deliver, load_armed_waits, take_over, unreported, ReplyOutcome, ReplyWait, TurnEnd,
 };
 use crate::app_state::AppState;
+use crate::domain::mcp::control::mesh_follow::{any_armed, end_turn, PeerTurnEnd};
 use crate::domain::mcp::message_queries::{
     latest_assistant_text_through, recent_assistant_texts, RecentText,
 };
@@ -14,6 +17,8 @@ use crate::error::AppError;
 pub(crate) struct TurnReplies {
     responder: i64,
     waits: Vec<ReplyWait>,
+    /// Another machine waits for this turn end too.
+    peers: bool,
     through: Option<i64>,
 }
 
@@ -38,7 +43,8 @@ impl Waiting {
 impl TurnReplies {
     pub(crate) async fn capture(pool: &sqlx::SqlitePool, responder: i64) -> Result<Self, AppError> {
         let waits = load_armed_waits(pool, responder).await?;
-        let through = if waits.is_empty() {
+        let peers = any_armed(pool, responder).await?;
+        let through = if waits.is_empty() && !peers {
             None
         } else {
             sqlx::query_scalar("SELECT MAX(id) FROM agent_messages WHERE session_id = ?")
@@ -49,6 +55,7 @@ impl TurnReplies {
         Ok(Self {
             responder,
             waits,
+            peers,
             through,
         })
     }
@@ -58,9 +65,20 @@ impl TurnReplies {
     }
 
     pub(crate) async fn failed(self, state: &AppState, reason: &str) -> Result<(), AppError> {
+        let peers = self.end_peer_turn(state, PeerTurnEnd::Failed(reason)).await;
         let lead = take_over(state, self.responder, TurnEnd::Failed(reason.into())).await?;
         self.deliver(state, lead, |_| (ReplyOutcome::Failed, reason.to_string()))
             .await
+            .and(peers)
+    }
+
+    /// Machines following this conversation hear of it even when a local
+    /// delivery fails.
+    async fn end_peer_turn(&self, state: &AppState, end: PeerTurnEnd<'_>) -> Result<(), AppError> {
+        if !self.peers {
+            return Ok(());
+        }
+        end_turn(state, self.responder, end).await
     }
 
     pub(crate) async fn complete(self, state: &AppState) -> Result<(), AppError> {
@@ -75,6 +93,15 @@ impl TurnReplies {
     /// request, through the boundary: the turns a deferred answer waited on
     /// included.
     async fn send(self, state: &AppState, waiting: Option<Waiting>) -> Result<(), AppError> {
+        let peers = match &waiting {
+            // The follower's wire has no partial status yet: it gets the
+            // reason, which says no further reply is scheduled.
+            Some(reason) => {
+                self.end_peer_turn(state, PeerTurnEnd::Failed(reason.reason()))
+                    .await
+            }
+            None => self.end_peer_turn(state, PeerTurnEnd::Completed).await,
+        };
         // A steer continues a merge follow. Failing it here would consume
         // the lead's new request before the child has even answered it.
         let lead = match &waiting {
@@ -116,6 +143,7 @@ impl TurnReplies {
             }
         })
         .await
+        .and(peers)
     }
 
     /// The texts every answer draws on, oldest first: the newest of those

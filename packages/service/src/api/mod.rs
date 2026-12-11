@@ -288,6 +288,7 @@ pub fn build_api_routes() -> Router<AppState> {
         .merge(crate::domain::push::routes::vapid_key_router())
         .merge(crate::domain::mesh::routes::mesh_router())
         .merge(crate::domain::mesh::link_routes::shared_router())
+        .merge(crate::domain::mcp::control::mesh_follow::api_router())
         .route("/ws", get(ws_handler))
         .route("/api/agent-catalog", get(get_agent_catalog))
         .route("/api/agent-profiles", get(get_agent_profiles))

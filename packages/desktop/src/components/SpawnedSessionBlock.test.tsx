@@ -2,7 +2,11 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
-import type { AgentActivityDigestResponse, AgentDigestToolCall } from "@/api/generated";
+import type {
+  AgentActivityDigestResponse,
+  AgentDigestToolCall,
+  RemoteFollow,
+} from "@/api/generated";
 import { AgentSessionProvider } from "@/components/agent-session/agent-session-context";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import type { LiveAgentStatus, PendingKind } from "@/types/agent";
@@ -11,6 +15,7 @@ import { AgentBlock } from "./AgentBlock";
 
 const navigate = vi.hoisted(() => vi.fn());
 const digest = vi.hoisted(() => vi.fn());
+const remoteFollows = vi.hoisted(() => ({ list: [] as RemoteFollow[] }));
 
 const SPAWNED_FEATURE = {
   id: 2658,
@@ -28,6 +33,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   getAgentActivityDigest: digest,
+  useListRemoteFollows: () => ({ data: remoteFollows.list, isLoading: false, isError: false }),
   // Only the spawned conversation exists: any other id reads as deleted.
   useGetFeature: (id: number) =>
     id === SPAWNED_FEATURE.id
@@ -94,10 +100,10 @@ function setStatus(
 }
 
 /** The card inside the parent's session, whose live status drives the pending states. */
-function renderCard(result?: AgentBlockData): void {
+function cardTree(result?: AgentBlockData): ReactElement {
   const toolResultMap = new Map(result ? [["toolu_spawn", result]] : []);
   const card: ReactElement = <AgentBlock block={spawnCall()} toolResultMap={toolResultMap} />;
-  render(
+  return (
     <AgentSessionProvider
       value={{
         wsSessionId: "ws-feature-1",
@@ -107,8 +113,12 @@ function renderCard(result?: AgentBlockData): void {
       }}
     >
       {card}
-    </AgentSessionProvider>,
+    </AgentSessionProvider>
   );
+}
+
+function renderCard(result?: AgentBlockData): ReturnType<typeof render> {
+  return render(cardTree(result));
 }
 
 describe("spawned conversation card", () => {
@@ -239,6 +249,37 @@ describe("spawned conversation card", () => {
         conversationUuid: "02e3e8c0-a3d7-49a5-8a71-f00b4a25ec34",
       },
     });
+  });
+
+  it("shows the live state of a followed conversation on another machine", () => {
+    const follow: RemoteFollow = {
+      node_id: "7a28576e-2445-43c4-8985-ffb42d503576",
+      session_uuid: "c86f71b8-2556-40e3-8e78-b4141f235850",
+      state: "waiting",
+      pending_gates: ["req-1"],
+      follow_gates: true,
+      follow_completion: true,
+      updated_at: "2026-12-11 10:00:00",
+    };
+    remoteFollows.list = [follow];
+    const remote = JSON.stringify({
+      node_id: follow.node_id,
+      machine_name: "Linux box",
+      session_uuid: follow.session_uuid,
+      conversation_uuid: "02e3e8c0-a3d7-49a5-8a71-f00b4a25ec34",
+      followed: true,
+    });
+    const { rerender } = renderCard(spawnResult(remote));
+    expect(screen.getByText("Waiting for an answer")).toBeInTheDocument();
+
+    remoteFollows.list = [{ ...follow, state: "done", pending_gates: [], last_error: "refused" }];
+    rerender(cardTree(spawnResult(remote)));
+    expect(screen.getByText("Done")).toBeInTheDocument();
+    expect(screen.getByText("Linux box unreachable: last state heard")).toHaveAttribute(
+      "title",
+      "refused",
+    );
+    remoteFollows.list = [];
   });
 
   it("keeps a conversation from a machine that names no uuid closed", () => {

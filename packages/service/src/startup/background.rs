@@ -81,6 +81,15 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // Closes the mesh gate before the remote listener is restored: devices
     // and peers are served once peers' revocations are in.
     domain::mesh::sync_runner::spawn(state);
+    // Conversations here following one on another machine pick up where
+    // they were: what they already delivered is recorded.
+    match domain::mcp::control::mesh_follow::resume_all(state).await {
+        Ok(0) => {}
+        Ok(resumed) => tracing::info!(resumed, "resumed following conversations on other machines"),
+        Err(error) => {
+            tracing::error!("could not resume following conversations on other machines: {error}")
+        }
+    }
     domain::git::linked_branches::spawn(state.clone());
     // Fill and refresh each project's git origin (its identity across
     // machines): one `git config` per project, after the listener is up.

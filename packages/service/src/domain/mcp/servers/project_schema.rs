@@ -4,6 +4,8 @@ use serde_json::{json, Value};
 use crate::domain::agents::providers::{provider_alias_metadata, valid_provider_ids};
 use crate::domain::mcp::settings_tool::SettingsTool;
 
+use super::project_node_schema::on_any_machine;
+
 pub(super) const PROJECT_TOOL_NAMES: [&str; 26] = [
     "project_list_sessions",
     "project_read_session",
@@ -60,8 +62,8 @@ fn core_project_tool(name: &'static str) -> (&'static str, Value) {
             read_session_tail_schema(),
         ),
         "project_get_session_status" => (
-            "Recovery snapshot of one session's status. Followed events arrive automatically: never poll status to wait for a child.",
-            required_session_schema(),
+            "Recovery snapshot of one session's status (or another machine's, with node). Followed events arrive automatically: never poll status to wait for a child.",
+            on_any_machine(required_session_schema(), "session_id", "session_uuid"),
         ),
         "project_get_worktree_status" => (
             "Worktree path, branch, and dirty-file ownership of sessions in this project.",
@@ -88,18 +90,22 @@ fn core_project_tool(name: &'static str) -> (&'static str, Value) {
             spawn_session_schema(),
         ),
         "project_send_session_message" => (
-            "Send a provenance-tracked message to another session of this project. It steers the active target turn by default.",
-            super::send_message_schema::schema(
-                "Current-project session id receiving the follow-up message.",
+            "Send a provenance-tracked message to another session of this project (or another machine's, with node). It steers the active target turn by default.",
+            on_any_machine(
+                super::send_message_schema::schema(
+                    "Current-project session id receiving the follow-up message.",
+                ),
+                "target_session_id",
+                "target_session_uuid",
             ),
         ),
         "project_list_pending_gates" => (
             "Recovery only, after a missed or stale notification: list a linked child's pending gates. A live <cadencr-gate> already holds the request id, kind, options, and payload; never poll this tool.",
-            required_session_schema(),
+            on_any_machine(required_session_schema(), "session_id", "session_uuid"),
         ),
         "project_respond_gate" => (
-            "Answer a linked child's gate with the session id, request id, kind, and payload of its automatically delivered <cadencr-gate>.",
-            respond_gate_schema(),
+            "Answer a linked child's gate with the session id, request id, kind, and payload of its automatically delivered <cadencr-gate>. A gate with from-node: answer with node + session_uuid.",
+            on_any_machine(respond_gate_schema(), "session_id", "session_uuid"),
         ),
         _ => unreachable!("unknown project tool {name}"),
     }
@@ -304,7 +310,7 @@ fn spawn_session_schema() -> Value {
             "initial_message": { "type": "string", "description": "First user message. Pass it as structured argument data; serialize complete arguments safely instead of interpolating this message into source code." },
             "project_id": { "type": "number", "description": "Target project id from workspace_list_projects; omit for your own project." },
             "project_path": { "type": "string", "description": "Alternative to project_id: a registered project root path exactly as workspace_list_projects shows it. If both are given they must agree." },
-            "node": { "type": "string", "description": "Machine id of the mesh to run the session on; omit for this machine. Push the branch first: another machine gets only what origin has. Not followed (follow, await_result, profile and permission_mode \"inherit\" are refused): read it back with project_read_session { node, session_uuid }." },
+            "node": { "type": "string", "description": "Machine id of the mesh to run the session on; omit for this machine. Push the branch first: another machine gets only what origin has. Followed like a local child; follow.merge, profile and permission_mode \"inherit\" are refused." },
             "provider": { "type": "string", "enum": valid_provider_ids(), "description": "Canonical provider id; common aliases are normalized." },
             "model": { "type": "string", "description": model_description() },
             "thinking_level": { "type": "string", "description": "One of the target provider/model pair's thinking_levels from project_list_agent_providers. Omitted: the last selection for that provider/model, else its default_thinking_level (a configuration profile keeps its own level)." },

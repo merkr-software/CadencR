@@ -34,9 +34,9 @@ pushed:
 - `branch` cannot be this conversation's worktree. Use the value in "Session
   configuration chosen by the user", else
   `{ "mode": "pushed_branch", "reuse_branch": "<branch>" }`.
-- Leave out `follow`, `await_result` and `profile`, and name the mode instead
-  of `permission_mode: "inherit"`: none of them crosses machines, and the call
-  is refused with them.
+- `follow` works as for a session here, except `follow.merge`. Leave out
+  `profile`, and name the mode instead of `permission_mode: "inherit"`: neither
+  crosses machines, and the call is refused with them.
 - The response names the session by `session_uuid` and `machine_name`; its ids
   mean nothing on this machine. The spawn already links it to this
   conversation. Wherever the workflow above calls `project_link_sessions` for
@@ -63,9 +63,11 @@ pushed:
   `git merge-base --is-ancestor <sha> HEAD` succeeds. It reports every
   difference before acting.
 
-**Results.** This machine does not follow a session on another machine: its
-gates and its reply never come back here by themselves, so do not wait for a
-`<cadencr-reply>`. Tell the user where the session runs (machine name and
-session uuid). Wherever the workflow above reports a child's result, first read
-it with `project_read_session` (`node`, `session_uuid`), and read it again
-whenever the user asks.
+**Results.** A session on another machine is followed like one here: its
+gates arrive as `<cadencr-gate>` and its turn end as `<cadencr-reply>`, both
+with `from-node` and `from-session-uuid` instead of a session id. Answer a gate
+with `project_respond_gate` (`node`, `session_uuid`, `request_id`,
+`decision`); message the session with `project_send_session_message` (`node`,
+`target_session_uuid`). Tell the user where it runs (machine name and session
+uuid). To read more than the reply carries, use `project_read_session`
+(`node`, `session_uuid`).

@@ -919,7 +919,8 @@
           "request": "Solicitud {{id}}",
           "resolved": "Resuelto",
           "session": "Sesión {{id}}",
-          "titleUnavailable": "{{title}} (título no disponible)"
+          "titleUnavailable": "{{title}} (título no disponible)",
+          "stateUnavailable": "Estado no disponible"
         },
         "sessionGateDetails": {
           "freeTextResponse": "Respuesta de texto libre",
@@ -1055,7 +1056,6 @@
           "searchPlaceholder": "Buscar máquinas…",
           "noMatch": "Ninguna máquina coincide.",
           "runsOnHeading": "Se ejecuta en",
-          "replyStaysThere": "La respuesta no vuelve sola desde {{machine}}: el agente la lee allí antes de informar.",
           "thisMachine": "Esta máquina",
           "offline": "sin conexión",
           "unpaired": "sin emparejar",
@@ -1067,6 +1067,10 @@
           "notInMesh": "{{machine}} ya no es una de tus máquinas.",
           "cannotTakeIt": "{{machine}} no puede encargarse de la sesión ahora ({{status}}).",
           "autoChooses": "Auto: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "Conversación sin título",
+          "openOnMachine": "Abrir la conversación en {{machine}}"
         }
       },
       "config": {
@@ -1342,7 +1346,17 @@
         "onMachine": "En {{machine}}",
         "startingConversation": "Iniciando la conversación",
         "theConversationCouldNotBeCreated": "La conversación no pudo ser creada.",
-        "unknownError": "error desconocido"
+        "unknownError": "error desconocido",
+        "remote": {
+          "loading": "Cargando estado…",
+          "unavailable": "Estado no disponible",
+          "running": "En curso",
+          "waiting": "Esperando una respuesta",
+          "done": "Terminada",
+          "failed": "Error",
+          "gone": "Archivada o eliminada allí",
+          "unreachable": "{{machine}} inaccesible: último estado conocido"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "Última actividad no disponible",
@@ -2194,6 +2208,9 @@
           "copyPathWithLine": "Copiar ruta con línea",
           "openFile": "Abrir archivo",
           "pathCopied": "Ruta copiada"
+        },
+        "remoteSessionReply": {
+          "subject": "Sesión en {{machine}}"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Mensaje con archivos adjuntos",

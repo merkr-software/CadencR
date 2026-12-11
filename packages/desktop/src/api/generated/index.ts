@@ -6981,6 +6981,32 @@ export interface RemoteDevice {
 }
 
 /**
+ * A conversation on another machine that one here follows, as clients show it.
+ */
+export interface RemoteFollow {
+  follow_completion: boolean;
+  follow_gates: boolean;
+  /**
+   * The last call to that machine failed (it may be offline); the state
+   * is the last one heard.
+   * @nullable
+   */
+  last_error?: string | null;
+  node_id: string;
+  /** Request ids of the gates pending there. */
+  pending_gates: string[];
+  session_uuid: string;
+  /**
+   * `running`, `waiting` (a gate waits for an answer), `done`, `failed`
+   * or `gone` (deleted or archived there).
+   */
+  state: string;
+  /** @nullable */
+  title?: string | null;
+  updated_at: string;
+}
+
+/**
  * Full remote-access state for the host dialog.
  */
 export interface RemoteStatus {
@@ -8655,11 +8681,6 @@ export interface VapidKeyResponse {
 export interface VirtualSkillParametersPayload {
   /** Provider, model, thinking level and permission mode are configurable. */
   agent: boolean;
-  /**
-   * The workflow waits for the spawned session's reply, which does not
-   * come back from another machine by itself.
-   */
-  awaits_reply: boolean;
   /**
    * The placements offered when another machine of the mesh runs the
    * session (`--machine`), the default first. Empty: no machine choice.
@@ -21312,6 +21333,121 @@ export const useSetFeatureProviderSetting = <TError = ErrorType<unknown>, TConte
 > => {
   return useMutation(getSetFeatureProviderSettingMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary What a conversation here follows on other machines.
+ */
+export const listRemoteFollows = (id: number, signal?: AbortSignal) => {
+  return customInstance<RemoteFollow[]>({
+    url: `/api/features/${id}/remote-follows`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getListRemoteFollowsQueryKey = (id: number) => {
+  return [`/api/features/${id}/remote-follows`] as const;
+};
+
+export const getListRemoteFollowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRemoteFollowsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRemoteFollows>>> = ({ signal }) =>
+    listRemoteFollows(id, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type ListRemoteFollowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRemoteFollows>>
+>;
+export type ListRemoteFollowsQueryError = ErrorType<unknown>;
+
+/** @summary What a conversation here follows on other machines. */
+export function useListRemoteFollows<
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRemoteFollows>>,
+          TError,
+          Awaited<ReturnType<typeof listRemoteFollows>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a conversation here follows on other machines. */
+export function useListRemoteFollows<
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRemoteFollows>>,
+          TError,
+          Awaited<ReturnType<typeof listRemoteFollows>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a conversation here follows on other machines. */
+export function useListRemoteFollows<
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a conversation here follows on other machines. */
+export function useListRemoteFollows<
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListRemoteFollowsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const respondGate = (
   id: number,

@@ -6,85 +6,17 @@
 //! Own test binary: the agent CLI overrides and `settings_store::init` are
 //! process-wide, and the brief's delivery must never start a real agent.
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+mod common;
 
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use std::path::{Path, PathBuf};
+
+use axum::http::StatusCode;
 use cadencr_service::app_state::AppState;
-use cadencr_service::domain::mcp::control::control_router;
-use cadencr_service::domain::mesh::{pairing, view, MeshSelf};
-use cadencr_service::remote::{RemoteConfig, RemoteController};
-use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
+use cadencr_service::domain::mesh::{pairing, view};
+use common::mesh::{exec, free_port, git, machine, post};
 use serde_json::{json, Value};
-use sqlx::sqlite::SqlitePoolOptions;
-use tower::ServiceExt;
 
 const IDENTITY: &str = "example.test/acme/app";
-
-/// A machine over `dir`; with `port`, its remote listener runs there.
-async fn machine(dir: &Path, port: Option<u16>) -> AppState {
-    std::fs::create_dir_all(dir).unwrap();
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect(&format!(
-            "sqlite:{}?mode=rwc",
-            dir.join("cadencr.db").display()
-        ))
-        .await
-        .unwrap();
-    run_migrations(&MigrationContext {
-        pool: &pool,
-        db_path: None,
-        app_version: None,
-    })
-    .await
-    .unwrap();
-    let renderer = dir.join("renderer");
-    std::fs::create_dir_all(&renderer).unwrap();
-    std::fs::write(renderer.join("index.html"), "<!doctype html>").unwrap();
-    let mut state = AppState::with_pool(pool);
-    state.remote = Arc::new(RemoteController::new(RemoteConfig {
-        renderer_dir: Some(renderer),
-        remote_port: port.unwrap_or(0),
-        data_dir: dir.join("remote"),
-    }));
-    state.mesh = Arc::new(
-        MeshSelf::builder()
-            .node_file(dir.join("node.json"))
-            .headless(port.is_some())
-            .cadencr_version("9.9.9".to_string())
-            .extra_urls(
-                port.map(|port| vec![format!("https://127.0.0.1:{port}")])
-                    .unwrap_or_default(),
-            )
-            .build(),
-    );
-    if port.is_some() {
-        state.remote.start(&state).await.unwrap();
-    }
-    state
-}
-
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("0.0.0.0:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let output = std::process::Command::new("git")
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(["-c", "init.defaultBranch=main"])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "git {args:?}: {output:?}");
-    String::from_utf8(output.stdout).unwrap().trim().to_string()
-}
 
 /// A bare origin, A's clone with `feat/x` pushed (its sha), and B's clone.
 fn repositories(root: &Path) -> (PathBuf, PathBuf, PathBuf, String) {
@@ -108,36 +40,6 @@ fn repositories(root: &Path) -> (PathBuf, PathBuf, PathBuf, String) {
     git(&b_repo, &["remote", "set-url", "origin", forge]);
     git(&b_repo, &["config", &format!("url.{url}.insteadOf"), forge]);
     (origin, a_repo, b_repo, sha)
-}
-
-async fn exec(state: &AppState, sql: &str, binds: &[&str]) {
-    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql.to_string()));
-    for bind in binds {
-        query = query.bind(*bind);
-    }
-    query.execute(&state.write_pool).await.unwrap();
-}
-
-async fn post(state: &AppState, path: &str, body: Value) -> (StatusCode, Value) {
-    let request = Request::builder()
-        .method("POST")
-        .uri(path)
-        .header("content-type", "application/json")
-        .body(Body::from(body.to_string()))
-        .unwrap();
-    let response = control_router()
-        .with_state(state.clone())
-        .oneshot(request)
-        .await
-        .unwrap();
-    let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    (
-        status,
-        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
-    )
 }
 
 fn spawn_body(node: &str, project_id: i64, branch: Value) -> Value {
@@ -181,7 +83,8 @@ async fn a_conversation_moves_to_another_machine_on_its_pushed_branch() {
     .await;
     assert_eq!(status, StatusCode::OK, "{spawned}");
     assert_eq!(spawned["node_id"], b_id.as_str());
-    assert_eq!(spawned["followed"], false);
+    // Gates are followed by default, as for a local spawn (see mesh_follow_test).
+    assert_eq!(spawned["followed"], true);
     assert_eq!(spawned["project"]["id"], 5);
     assert_eq!(spawned["project"]["cloned"], false);
     assert_eq!(spawned["branch"], "feat/x");
@@ -235,7 +138,52 @@ async fn a_conversation_moves_to_another_machine_on_its_pushed_branch() {
     let first = transcript["messages"][0]["content"].as_str().unwrap();
     assert!(first.contains("Handoff brief"), "{transcript}");
 
+    assert_new_worktree_from_a_checked_out_base(&a, &b_id, &a_repo, &b_repo).await;
     assert_typed_failures(&a, &b_id, &origin).await;
+}
+
+/// A new worktree forked from the pushed `main`, which B has checked out in
+/// its project folder, behind and with a commit of its own: B forks a new
+/// branch from the pushed commit and leaves its `main` where it was.
+async fn assert_new_worktree_from_a_checked_out_base(
+    a: &AppState,
+    b_id: &str,
+    a_repo: &Path,
+    b_repo: &Path,
+) {
+    git(b_repo, &["switch", "-q", "main"]);
+    git(b_repo, &["commit", "-q", "--allow-empty", "-m", "b only"]);
+    let b_main = git(b_repo, &["rev-parse", "HEAD"]);
+    git(a_repo, &["switch", "-q", "main"]);
+    git(a_repo, &["commit", "-q", "--allow-empty", "-m", "a main"]);
+    git(a_repo, &["push", "-q", "origin", "HEAD:main"]);
+    let pushed_main = git(a_repo, &["rev-parse", "HEAD"]);
+
+    let branch = json!({ "mode": "new_worktree", "base": "main" });
+    let (status, spawned) = post(
+        a,
+        "/internal/mcp/project/spawn-session",
+        spawn_body(b_id, 1, branch),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{spawned}");
+    let new_branch = spawned["branch"].as_str().unwrap();
+    assert!(new_branch.starts_with("feature/"), "{spawned}");
+    let worktree = PathBuf::from(spawned["worktreePath"].as_str().unwrap());
+    // The brief's delivery provisions the worktree, maybe after the answer.
+    for _ in 0..200 {
+        if worktree.join(".git").exists() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), pushed_main);
+    assert_eq!(
+        git(&worktree, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        new_branch
+    );
+    assert_eq!(git(b_repo, &["rev-parse", "HEAD"]), b_main);
+    assert_eq!(git(b_repo, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");
 }
 
 /// Unknown machine, branch never pushed, a follow that cannot cross, a read
@@ -269,13 +217,10 @@ async fn assert_typed_failures(a: &AppState, b_id: &str, origin: &Path) {
 
     // What only this machine can do is refused before B is called.
     let mut follow = spawn_body(b_id, 1, json!({ "mode": "none" }));
-    follow["follow"] = json!({ "completion": true });
+    follow["follow"] = json!({ "merge": true });
     let (status, error) = post(a, "/internal/mcp/project/spawn-session", follow).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
-    assert!(error["error"]
-        .as_str()
-        .unwrap()
-        .contains("project_read_session"));
+    assert!(error["error"].as_str().unwrap().contains("follow.merge"));
 
     // This machine's own sessions are read by id, inside the project scope.
     let self_id: String = sqlx::query_scalar("SELECT id FROM mesh_nodes WHERE is_self = 1")

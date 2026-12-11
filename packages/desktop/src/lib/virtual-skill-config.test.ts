@@ -21,13 +21,12 @@ function skill(overrides: Partial<VirtualSkillPayload> = {}): VirtualSkillPayloa
       agent: true,
       worktrees: ["same", "new", "project"],
       machine_worktrees: ["pushed", "new", "project"],
-      awaits_reply: true,
     },
     ...overrides,
   };
 }
 
-const LOCAL_ONLY = { machine_worktrees: [], awaits_reply: false };
+const LOCAL_ONLY = { machine_worktrees: [] };
 
 describe("virtualSkillCommandOf", () => {
   it("reads the command from either trigger at the prompt start", () => {
@@ -107,7 +106,6 @@ describe("another machine", () => {
             agent: false,
             worktrees: [],
             machine_worktrees: ["new"],
-            awaits_reply: true,
           },
         }),
       ),
@@ -140,7 +138,6 @@ describe("another machine", () => {
         agent: true,
         worktrees: ["new", "project"],
         machine_worktrees: ["new"],
-        awaits_reply: true,
       },
     });
     expect(withVirtualSkillMachine(parallelize, { worktree: "project" }, "node-b").worktree).toBe(

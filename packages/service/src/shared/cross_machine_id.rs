@@ -40,6 +40,30 @@ pub async fn session_uuid(
         .ok_or_else(|| crate::error::AppError::NotFound(format!("session {session_id} not found")))
 }
 
+/// `(session_id, feature_id)` of the session `session_uuid` names on this
+/// machine: a 400 for a malformed uuid, a 404 `SESSION_NOT_FOUND` for an
+/// unknown one.
+pub async fn session_by_uuid(
+    pool: &sqlx::SqlitePool,
+    session_uuid: &str,
+) -> Result<(i64, i64), crate::error::AppError> {
+    require_canonical_uuid(session_uuid, "session_uuid")?;
+    sqlx::query_as("SELECT id, feature_id FROM agent_sessions WHERE uuid = ?")
+        .bind(session_uuid)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| session_not_found(session_uuid))
+}
+
+/// The 404 for a session uuid this machine does not know.
+pub fn session_not_found(session_uuid: &str) -> crate::error::AppError {
+    crate::error::AppError::coded(
+        axum::http::StatusCode::NOT_FOUND,
+        "SESSION_NOT_FOUND",
+        format!("No conversation on this machine has uuid {session_uuid}"),
+    )
+}
+
 /// The cross-machine id of conversation (feature) row `feature_id`.
 pub async fn feature_uuid(
     pool: &sqlx::SqlitePool,

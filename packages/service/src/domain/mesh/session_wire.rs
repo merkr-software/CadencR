@@ -33,17 +33,6 @@ pub enum PeerBranch {
     None,
 }
 
-impl PeerBranch {
-    /// The pushed branch the receiver fetches, if any.
-    pub fn fetched_branch(&self) -> Option<&str> {
-        match self {
-            Self::PushedBranch { branch } => Some(branch),
-            Self::NewWorktree { base } => base.as_deref(),
-            Self::ProjectBranch { .. } | Self::OnBranch { .. } | Self::None => None,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PeerSpawnRequest {
     /// The project's id on the receiving machine.
@@ -59,8 +48,9 @@ pub struct PeerSpawnRequest {
     /// Codex's sandbox mode, when the session runs Codex.
     #[serde(default)]
     pub codex_permission_mode: Option<String>,
-    /// The conversation handing over, on the calling machine; absent for a
-    /// launch the caller queued (then `idempotency_key` is set).
+    /// The conversation handing over, on the calling machine: it waits for
+    /// the brief's turn (see `POST /api/mesh/sessions/{session_uuid}/follow`).
+    /// Absent for a launch the caller queued (then `idempotency_key` is set).
     #[serde(default)]
     pub source_session_uuid: Option<String>,
     /// A queued launch's uuid: a retry with the same key answers with the
@@ -102,6 +92,10 @@ pub struct PeerSpawnResponse {
     pub dispatch_error: Option<String>,
     /// Delivery was still running when the receiver answered.
     pub dispatch_pending: bool,
+    /// The calling conversation's wait for the brief's turn. Absent from a
+    /// machine that predates following.
+    #[serde(default)]
+    pub reply_wait_id: Option<i64>,
 }
 
 #[cfg(test)]
@@ -112,16 +106,26 @@ mod tests {
     fn branches_are_tagged_by_mode() {
         let pushed: PeerBranch =
             serde_json::from_str(r#"{"mode":"pushed_branch","branch":"feat/x"}"#).unwrap();
-        assert_eq!(pushed.fetched_branch(), Some("feat/x"));
+        assert_eq!(
+            pushed,
+            PeerBranch::PushedBranch {
+                branch: "feat/x".into()
+            }
+        );
         let none: PeerBranch = serde_json::from_str(r#"{"mode":"none"}"#).unwrap();
-        assert_eq!(none.fetched_branch(), None);
+        assert_eq!(none, PeerBranch::None);
         assert!(serde_json::from_str::<PeerBranch>(r#"{"mode":"reuse_worktree"}"#).is_err());
         // A caller that predates the optional base still reads the same.
         let new: PeerBranch =
             serde_json::from_str(r#"{"mode":"new_worktree","base":"main"}"#).unwrap();
-        assert_eq!(new.fetched_branch(), Some("main"));
+        assert_eq!(
+            new,
+            PeerBranch::NewWorktree {
+                base: Some("main".into())
+            }
+        );
         let head: PeerBranch = serde_json::from_str(r#"{"mode":"new_worktree"}"#).unwrap();
-        assert_eq!(head.fetched_branch(), None);
+        assert_eq!(head, PeerBranch::NewWorktree { base: None });
         let project: PeerBranch = serde_json::from_str(r#"{"mode":"project_branch"}"#).unwrap();
         assert_eq!(project, PeerBranch::ProjectBranch { base: None });
     }

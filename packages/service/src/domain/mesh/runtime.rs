@@ -30,6 +30,7 @@ pub struct MeshNet {
     pub gate: Gate,
     pub origins: PeerOrigins,
     pub machine_codes: PairingCodes,
+    pub follow: super::follow_runtime::FollowNet,
     /// Peers' last advertised loads, and this machine's power source.
     pub loads: super::load::PeerLoads,
     events: broadcast::Sender<MeshNodesChanged>,
@@ -52,6 +53,7 @@ impl Default for MeshNet {
             gate: Gate::default(),
             origins: PeerOrigins::default(),
             machine_codes: PairingCodes::with_ttl(MACHINE_CODE_TTL),
+            follow: super::follow_runtime::FollowNet::default(),
             loads: super::load::PeerLoads::default(),
             events: broadcast::channel(16).0,
             queue_events: broadcast::channel(64).0,

@@ -83,9 +83,6 @@ pub struct SkillParameters {
     /// The placements offered when the session runs on another machine of the
     /// mesh, the default first. Empty: the skill has no machine choice.
     pub machine_worktrees: &'static [SkillWorktree],
-    /// The workflow waits for the spawned session's reply, which does not come
-    /// back from another machine by itself.
-    pub awaits_reply: bool,
 }
 
 impl SkillParameters {
@@ -93,7 +90,6 @@ impl SkillParameters {
         agent: false,
         worktrees: &[],
         machine_worktrees: &[],
-        awaits_reply: false,
     };
 
     pub fn offers_machine(&self) -> bool {
@@ -243,7 +239,6 @@ mod tests {
             SkillWorktree::New,
             SkillWorktree::Project,
         ],
-        awaits_reply: false,
     };
 
     #[test]

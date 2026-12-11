@@ -2,6 +2,7 @@ pub mod browser;
 pub mod project;
 mod project_archive_schema;
 mod project_merge_schema;
+mod project_node_schema;
 mod project_schedule_schema;
 mod project_schema;
 mod project_ui_schema;

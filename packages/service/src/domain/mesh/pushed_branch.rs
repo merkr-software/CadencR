@@ -4,6 +4,9 @@
 //! commits the pushed one lacks is never moved, and neither is one checked
 //! out in the project's own folder or in a worktree with changes: a request
 //! from another machine does not rewrite files someone works in.
+//!
+//! A new worktree forked from a pushed branch needs only its commit:
+//! [`fetch_start_point`] fetches it and moves no local branch.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -26,10 +29,7 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Make `refs/heads/<branch>` in `repo` equal `origin`'s `<branch>`.
 pub async fn bring_here(repo: &Path, branch: &str) -> Result<(), AppError> {
-    // A name git would read differently (padded, an option) is refused as is.
-    if validate_reuse_branch(branch).ok().as_deref() != Some(branch) {
-        return Err(invalid(branch));
-    }
+    require_name(branch)?;
     // Full names: a tag or a local `origin/<branch>` never stands in for them.
     let local = format!("refs/heads/{branch}");
     let remote = format!("refs/remotes/origin/{branch}");
@@ -65,6 +65,37 @@ pub async fn bring_here(repo: &Path, branch: &str) -> Result<(), AppError> {
         .await
         .map(drop)
         .map_err(|_| checked_out(branch, worktree))
+}
+
+/// Fetch `origin`'s `<branch>` and name it as a start point:
+/// `origin/<branch>`, the remote-tracking ref the fetch wrote. The local
+/// `<branch>` is left as is: checked out, with changes or with commits of its
+/// own, it never stands in the way of a new branch forked from the push.
+pub async fn fetch_start_point(repo: &Path, branch: &str) -> Result<String, AppError> {
+    require_name(branch)?;
+    fetch(repo, branch).await?;
+    let start = format!("origin/{branch}");
+    // A local branch or tag named `origin/<branch>` would win over the fetch.
+    let fetched = resolve(repo, &format!("refs/remotes/{start}")).await?;
+    if resolve(repo, &start).await? != fetched {
+        return Err(AppError::coded(
+            StatusCode::CONFLICT,
+            "MESH_BRANCH_AMBIGUOUS",
+            format!(
+                "`{start}` names a local branch or tag on this machine, not the pushed \
+                 `{branch}`: rename it and retry."
+            ),
+        ));
+    }
+    Ok(start)
+}
+
+/// A name git would read differently (padded, an option) is refused as is.
+fn require_name(branch: &str) -> Result<(), AppError> {
+    if validate_reuse_branch(branch).ok().as_deref() != Some(branch) {
+        return Err(invalid(branch));
+    }
+    Ok(())
 }
 
 async fn fetch(repo: &Path, branch: &str) -> Result<(), AppError> {
@@ -372,13 +403,71 @@ mod tests {
         assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), before);
     }
 
+    /// A new worktree only forks from the push: the local branch, checked
+    /// out in the project folder or in a worktree with changes, behind or
+    /// with commits of its own, stays where it is.
+    #[tokio::test]
+    async fn a_start_point_is_fetched_without_moving_a_checked_out_branch() {
+        let (root, source, target) = machines();
+        let main = git(&target, &["rev-parse", "HEAD"]);
+        git(
+            &target,
+            &["commit", "-q", "--allow-empty", "-m", "local only"],
+        );
+        let local_main = git(&target, &["rev-parse", "HEAD"]);
+        assert_ne!(local_main, main);
+        git(&source, &["commit", "-q", "--allow-empty", "-m", "pushed"]);
+        git(&source, &["push", "-q", "origin", "HEAD:main"]);
+        let pushed_main = git(&source, &["rev-parse", "HEAD"]);
+        assert_eq!(
+            bring_here(&target, "main").await.unwrap_err().code(),
+            "MESH_BRANCH_DIVERGED"
+        );
+
+        let start = fetch_start_point(&target, "main").await.unwrap();
+        assert_eq!(start, "origin/main");
+        assert_eq!(git(&target, &["rev-parse", &start]), pushed_main);
+        assert_eq!(git(&target, &["rev-parse", "main"]), local_main);
+
+        git(&source, &["switch", "-q", "-c", "feat/x"]);
+        push_commit(&source, "one");
+        bring_here(&target, "feat/x").await.unwrap();
+        let worktree = root.path().join("wt");
+        let worktree_arg = worktree.to_str().unwrap();
+        git(&target, &["worktree", "add", "-q", worktree_arg, "feat/x"]);
+        std::fs::write(worktree.join("notes.txt"), "draft").unwrap();
+        git(&worktree, &["add", "notes.txt"]);
+        let local_x = git(&worktree, &["rev-parse", "HEAD"]);
+        let pushed_x = push_commit(&source, "two");
+        let start = fetch_start_point(&target, "feat/x").await.unwrap();
+        assert_eq!(git(&target, &["rev-parse", &start]), pushed_x);
+        assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), local_x);
+    }
+
+    /// A local `origin/<branch>` would be what git forks from: refused.
+    #[tokio::test]
+    async fn a_local_ref_shadowing_the_start_point_is_refused() {
+        let (_root, source, target) = machines();
+        git(&source, &["switch", "-q", "-c", "feat/x"]);
+        push_commit(&source, "one");
+        git(&target, &["branch", "origin/feat/x", "main"]);
+        let error = fetch_start_point(&target, "feat/x").await.unwrap_err();
+        assert_eq!(error.code(), "MESH_BRANCH_AMBIGUOUS");
+    }
+
     #[tokio::test]
     async fn a_branch_that_was_not_pushed_or_is_not_a_name_is_refused() {
         let (_root, _source, target) = machines();
         let error = bring_here(&target, "never-pushed").await.unwrap_err();
         assert_eq!(error.code(), "MESH_BRANCH_NOT_FETCHED");
+        let error = fetch_start_point(&target, "never-pushed")
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "MESH_BRANCH_NOT_FETCHED");
         for name in ["-x", "a..b", "bad name", " main"] {
             let error = bring_here(&target, name).await.unwrap_err();
+            assert_eq!(error.code(), "MESH_BRANCH_INVALID", "{name}");
+            let error = fetch_start_point(&target, name).await.unwrap_err();
             assert_eq!(error.code(), "MESH_BRANCH_INVALID", "{name}");
         }
     }

@@ -240,13 +240,7 @@ function SpawnedSessionStrip({
         )}
         {flags.length > 0 && <FlagCount flags={flags} />}
       </div>
-      {offersMachine && (
-        <SkillMachineHint
-          machines={machines}
-          value={config.machine}
-          awaitsReply={skill.parameters.awaits_reply}
-        />
-      )}
+      {offersMachine && <SkillMachineHint machines={machines} value={config.machine} />}
     </>
   );
 }

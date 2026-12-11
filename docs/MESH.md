@@ -59,9 +59,14 @@ placeholders match one segment. Machines grant each other every scope:
 | --- | --- |
 | `mesh.sync` | `POST /api/mesh/sync`, `POST /api/mesh/introduce` |
 | `devices.provision` | `POST /api/mesh/devices/provision` |
-| `sessions.read` | `GET /api/mesh/nodes`, `GET /api/mesh/self`, `GET /api/projects`, `GET /api/projects/{id}`, `GET /api/features`, `GET /api/features/{id}`, `…/status`, `…/sessions`, `…/agent-state`, `…/row-summary`, `GET /api/sessions/messages/{id}/full`, `POST /api/mesh/sessions/{session_uuid}/read` |
-| `sessions.spawn` | `POST /api/mesh/sessions`, `POST /api/features`, `POST /api/sessions/{id}/prompts`, `POST /api/sessions/{id}/interrupt` |
+| `sessions.read` | `GET /api/mesh/nodes`, `GET /api/mesh/self`, `GET /api/projects`, `GET /api/projects/{id}`, `GET /api/features`, `GET /api/features/{id}`, `…/status`, `…/sessions`, `…/agent-state`, `…/row-summary`, `GET /api/sessions/messages/{id}/full`, `POST /api/mesh/sessions/{session_uuid}/read`, `POST /api/mesh/sessions/{session_uuid}/follow` |
+| `sessions.spawn` | `POST /api/mesh/sessions`, `POST /api/mesh/sessions/{session_uuid}/messages`, `POST /api/mesh/sessions/{session_uuid}/gates/respond`, `POST /api/features`, `POST /api/sessions/{id}/prompts`, `POST /api/sessions/{id}/interrupt` |
 | `projects.clone` | `GET /api/projects/by-origin`, `POST /api/projects/clone`, `GET`/`DELETE /api/projects/clone-jobs/{job_id}`, `GET /api/projects/{id}/portable-settings` |
+
+A paired machine is trusted with the whole mesh, as a paired device is:
+scopes keep a node token off the rest of the API, not off some sessions, so
+any paired machine may read, message or answer the gates of any session here,
+whether or not one of its conversations follows it.
 
 A slice that needs another route for a peer adds it to `NODE_ROUTES` under
 the narrowest scope. WebSocket upgrades never accept a node token.
@@ -96,12 +101,19 @@ The agent passes `node` to the project MCP tools:
   (`MESH_BRANCH_DIVERGED`) or that is checked out in the project's checkout or
   in a worktree with changes or with untracked or ignored files the push would
   replace (`MESH_BRANCH_CHECKED_OUT`); a clean worktree on it moves with it.
+  `branch.mode: "new_worktree"` (with `base`) fetches `base` the same way but
+  moves no local branch: the new worktree gets a new branch (named from the
+  project's branch prefix) forked from `origin/<base>`, which is also its
+  compare and merge target, so a local `base` checked out there, behind or
+  diverged, does not stop it. A local branch or tag named `origin/<base>` is
+  refused (`MESH_BRANCH_AMBIGUOUS`).
   The fetch runs SSH in batch mode: it fails rather than prompt. The peer runs its own checks (worktree, runtime, permissions)
   before fetching. The answer carries the peer's `session_uuid`, `conversation_uuid` (the
   client opens `/machines/<node_id>/conversations/<conversation_uuid>`),
-  `node_id` and `machine_name`. The session is not followed: no gate relay, no completion
-  push, so `follow`, `await_result`, `profile` and `permission_mode: "inherit"`
-  are refused rather than dropped.
+  `node_id` and `machine_name`. The session is followed as a local child is
+  (`follow.gates`, `follow.completion`, `await_result`; see "Following a
+  session on another machine"); `follow.merge`, `profile` and
+  `permission_mode: "inherit"` are refused rather than dropped.
 - `project_read_session {node, session_uuid}` reads it through
   `POST /api/mesh/sessions/{session_uuid}/read`; the successor reads its
   predecessor back the same way. `node` must be another machine
@@ -109,6 +121,71 @@ The agent passes `node` to the project MCP tools:
   within the project's scope.
 - `project_link_sessions {node, target_session_uuid}` records the link in
   `agent_session_remote_links` (a spawn records `spawned` by itself).
+- `project_respond_gate {node, session_uuid, request_id, decision}` answers a
+  gate there (`…/gates/respond`); only a conversation that follows the
+  session or has a remote link to it may. `project_get_session_status` and
+  `project_list_pending_gates {node, session_uuid}` read its state and pending
+  gates (`…/follow` without waiting). `project_send_session_message {node,
+  target_session_uuid, message}` delivers a message there (`…/messages`,
+  steering the current turn: no other `delivery`). The conversation then
+  follows that session's gates; `reply: "on_turn_end"` also follows the
+  turn's end back.
+
+### Following a session on another machine
+
+A peer cannot open a WebSocket with a node token, and the machine running
+the session (B) may be unable to call the one following it (A), so A always
+calls. A conversation of A that follows one of B has a row in
+`agent_session_remote_follows` (what it follows, the state it last saw, the
+gates and turn ends it already delivered) and, while it is open, a loop that
+long-polls `POST <B>/api/mesh/sessions/{session_uuid}/follow
+{version, wait_ms, replies_after, source_session_uuid}` (`sessions.read`;
+`source_session_uuid`, the following conversation on A, is required). B
+answers at once when the session differs from `version`, else when it
+changes (a status event or a turn end) or after `wait_ms` (50 s at most,
+under the usual 60 s idle timeout of proxies and NATs): an idle follow costs
+about one request a minute.
+
+```json
+{ "session_uuid": "…", "conversation_uuid": "…", "title": "…",
+  "state": "running | waiting | done | failed", "archived": false,
+  "gates": [{ "request_id": "…", "kind": "permission", "payload": {} }],
+  "replies": [{ "id": 7, "status": "completed", "body": "…" }],
+  "version": "…" }
+```
+
+- Turn ends: B arms a wait in `mesh_peer_reply_waits`, per calling machine
+  and following conversation (`node_id`, `source_session_uuid`), for every
+  spawn and for every message with `await_reply` (A always asks one); the
+  answer's `reply_wait_id` says the session can be followed (a machine that
+  omits it runs an older CadencR). The same turn-end hook as local reply
+  waits ends it with the final text (or the failure, including a prompt that
+  could not be delivered). `replies` lists that conversation's ended waits
+  after `replies_after`, and only its armed waits keep `state` running: two
+  conversations of A following the same session never see each other's
+  replies.
+- A delivers each new gate as `<cadencr-gate from-node from-machine
+  from-session-uuid from-conversation-uuid from-feature-title kind
+  request-id>` and each turn end as `<cadencr-reply … status link="followed">`
+  (origin `system_generated`, notes `mesh_follow_gate` / `mesh_follow_reply`).
+  Each delivery has a fixed message uuid (v5 of machine, session and gate or
+  wait id), and the row records what was delivered: a restart of either
+  machine never delivers twice. A delivery written but never handed to the
+  agent (A stopped in between) is handed over when the follow sees it again.
+- At startup A resumes every open follow; an unreachable or restarting B is
+  retried (2 s doubling to 60 s) and the error recorded on the follow. A new
+  message or spawn towards a follow waiting out its retry delay wakes it at
+  once. Like a local child's link, a follow lasts until either side ends it:
+  it ends when the session there is gone or archived (`state: gone`), when
+  the machine is unknown, when the following conversation is archived or
+  deleted, or when B runs a CadencR without the follow route
+  (`MESH_FOLLOW_UNSUPPORTED`, reported in the conversation).
+- Clients read `GET /api/features/{id}/remote-follows` (`RemoteFollow {node_id,
+  session_uuid, state, title, pending_gates, follow_gates, follow_completion,
+  last_error, updated_at}`) and refetch it on `app/mesh_follow_changed
+  {feature_id}` (sent with `subscribe.mesh_events`; a bare event refetches
+  every one shown). A gate answered on B, from A or there, leaves
+  `pending_gates`.
 
 Peer errors keep their code: `MESH_PEER_UNREACHABLE`, `MESH_PEER_REFUSED`
 (with the peer's `status` and `code` in `details`), `MESH_PEER_NOT_LINKED`.
