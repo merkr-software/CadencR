@@ -42,7 +42,11 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
     let attachments = payload_attachments(&context.payload);
     // Expand Cadencr prompt directives only for the provider while keeping the
     // concise command and conversation-reference tokens persisted.
-    let prompt_text = expand_prompt_for_provider(&context.payload.text, &conversation_references);
+    let prompt_text = expand_prompt_for_provider(
+        &context.payload.text,
+        context.db_session_id,
+        &conversation_references,
+    );
     let prompt_text = match user_shell_context.append_to_prompt(prompt_text) {
         Ok(prompt) => prompt,
         Err(error) => {

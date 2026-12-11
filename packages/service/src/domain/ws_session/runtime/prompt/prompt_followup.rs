@@ -273,7 +273,11 @@ async fn stream_followup_prompt(
     let attachments = payload_attachments(&payload);
     // Expand Cadencr prompt directives only for the provider. The persisted
     // user message keeps the concise command and conversation-reference tokens.
-    let prompt_text = expand_prompt_for_provider(&payload.text, &conversation_references);
+    let prompt_text = expand_prompt_for_provider(
+        &payload.text,
+        context.db_session_id,
+        &conversation_references,
+    );
     let prompt_text = append_shell_context_or_fail(
         &context,
         &shell_context,

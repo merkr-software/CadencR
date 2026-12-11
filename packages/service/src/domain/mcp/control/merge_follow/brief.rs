@@ -19,7 +19,7 @@ pub(in crate::domain::mcp::control) async fn worker_brief(
     base_branch: &str,
 ) -> Result<String, AppError> {
     let task = latest_human_request(&state.read_pool, lead_session_id).await?;
-    Ok(compose(item, base_branch, task.as_deref()))
+    Ok(compose(item, base_branch, lead_session_id, task.as_deref()))
 }
 
 /// How a worker makes its branch mergeable into `base`, after committing:
@@ -32,7 +32,7 @@ pub(super) fn merge_steps(base: &str) -> String {
     )
 }
 
-fn compose(item: &str, base_branch: &str, task: Option<&str>) -> String {
+fn compose(item: &str, base_branch: &str, lead_session_id: i64, task: Option<&str>) -> String {
     let rules = format!(
         "## Worker rules (added by CadencR)\n\n\
          You are one worker of a parallel build: do only the item above, in your current \
@@ -40,7 +40,8 @@ fn compose(item: &str, base_branch: &str, task: Option<&str>) -> String {
          agents, switch branches, push or merge your branch anywhere yourself, and leave the \
          task's closing steps (merging every item, reports, the final full run) to the lead. In \
          shared files change only what your item needs, without reformatting or moving other \
-         code.\n\n\
+         code. When the task leaves your item unclear, read the lead's conversation (CadencR \
+         session {lead_session_id}) with `project_read_session` instead of guessing.\n\n\
          When your item works: run its tests and commit all your work \
          (`git add -A && git commit -m \"<item>\"`). {} CadencR then merges your branch into \
          `{base_branch}`.",
@@ -104,13 +105,14 @@ mod tests {
 
     #[test]
     fn brief_puts_the_item_first_then_the_rules_and_the_task() {
-        let brief = compose(" W1. Rate limiting. ", "main", Some("Ship W1 and W2."));
+        let brief = compose(" W1. Rate limiting. ", "main", 77, Some("Ship W1 and W2."));
         assert!(brief.starts_with("W1. Rate limiting.\n\n## Worker rules"));
         assert!(brief.contains("`git merge main`"));
+        assert!(brief.contains("(CadencR session 77) with `project_read_session`"));
         assert!(brief.ends_with("for context only\n\nShip W1 and W2."));
-        assert!(!compose("W1", "main", None).contains("whole task"));
+        assert!(!compose("W1", "main", 77, None).contains("whole task"));
         let long = "x".repeat(TASK_CHARS + 1);
-        assert!(compose("W1", "main", Some(&long)).ends_with("x\n…(truncated)"));
+        assert!(compose("W1", "main", 77, Some(&long)).ends_with("x\n…(truncated)"));
     }
 
     #[test]

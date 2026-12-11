@@ -30,13 +30,22 @@ Follow these steps exactly:
    - `follow`: `{ "gates": true, "completion": true }` — gates and the
      reviewer's result will steer this turn automatically.
    - `source_note`: `"cadencr:review"`.
-   - `initial_message`: a self-contained instruction telling the reviewer to:
-     read the diff for the requested scope from the working tree, act strictly
-     **read-only** (never edit files or commit — another agent owns this worktree),
-     and report findings as a prioritized list. Ask it to return, for each finding:
-     severity (blocker / warning / nit), file:line, a one-sentence problem
-     statement, and a concrete fix — plus an explicit "no issues found" if the code
-     is clean.
+   - `initial_message`: a self-contained brief the reviewer can act on without
+     this conversation:
+     - what the change is for, in the user's own words where they matter, and
+       the decisions it relies on (so a deliberate choice is not reported as a
+       bug);
+     - the branch, the exact diff command for the scope, and the checks that
+       verify the change (tests, lint), with their last result if already run;
+     - act strictly **read-only**: never edit files or commit — another agent
+       owns this worktree; it may run checks that change no tracked file (no
+       formatter, no `--fix`);
+     - when the intent behind a change is unclear, read this conversation with
+       `project_read_session` (`session_id: $SESSION_ID`) instead of guessing;
+     - its final message is the report, delivered back here automatically: for
+       each finding, severity (blocker / warning / nit), file:line, a
+       one-sentence problem statement, and a concrete fix — plus an explicit
+       "no issues found" if the code is clean.
 4. When the pushed `<cadencr-reply>` arrives, ask the user what they want to do
    with the review, such as discuss a finding, apply selected fixes, or request a
    follow-up review. Do not interpret or act on the findings unless the user

@@ -32,10 +32,18 @@ Follow these steps exactly:
      so concurrent edits cannot collide.
    - `follow`: `{ "gates": true, "completion": true }`.
    - `source_note`: `"cadencr:parallelize"`.
-   - `initial_message`: a self-contained instruction describing **only** that
-     sub-task, its goal, relevant context and constraints, and the result the
-     child should return. Do not make the child depend on this conversation's
-     back-scroll or on another child.
+   - `initial_message`: a self-contained brief for **only** that sub-task. The
+     child sees nothing of this conversation, so give it: the sub-task's goal
+     and why; the base branch and commit it starts from (uncommitted work here
+     is not in its worktree); the files and places to start from and the
+     decisions or constraints it must respect; that other sessions handle the
+     other sub-tasks, so it changes only what its own needs; how to verify it
+     (commands, tests); and what to end with — commit its changes on its
+     branch if it made any, then a final message with the commit sha,
+     verification results and open issues. Add that this conversation is
+     CadencR session `$SESSION_ID`, readable with `project_read_session` when
+     the brief leaves something unclear. Do not make the child depend on
+     another child.
 4. As each child's pushed `<cadencr-reply>` arrives, track only which sub-tasks
    have returned or failed, and keep waiting for outstanding children. Once all
    children have replied, give a brief completion-status update, then ask what

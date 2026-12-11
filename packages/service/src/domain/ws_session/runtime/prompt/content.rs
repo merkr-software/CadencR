@@ -8,11 +8,15 @@ use crate::domain::ws_session::protocol::PromptSendPayload;
 
 use super::conversation_references::ResolvedConversationReference;
 
+/// `session_id` is the CadencR session the prompt is sent to: a virtual skill
+/// names it in the briefs it has the agent write.
 pub(crate) fn expand_prompt_for_provider<'a>(
     text: &'a str,
+    session_id: i64,
     conversation_references: &[ResolvedConversationReference],
 ) -> std::borrow::Cow<'a, str> {
-    let command_expanded = crate::domain::agents::orchestration_skills::expand_prompt(text);
+    let command_expanded =
+        crate::domain::agents::orchestration_skills::expand_prompt(text, session_id);
     super::conversation_references::append_instructions(command_expanded, conversation_references)
 }
 

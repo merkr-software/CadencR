@@ -115,6 +115,8 @@ async fn link_sessions_writes_through_the_service() {
     );
 }
 
+/// Also the read a handoff successor makes: from its own feature, it reads its
+/// predecessor's conversation in another feature of the same project.
 #[tokio::test]
 async fn project_read_tools_record_their_audit_through_the_service() {
     let server = service().await;

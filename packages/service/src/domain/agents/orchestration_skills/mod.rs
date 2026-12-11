@@ -23,6 +23,12 @@ pub use config::{SkillParameters, SkillWorktree};
 /// Prefix that namespaces every virtual skill, e.g. `cadencr:review`.
 pub const ORCHESTRATION_SKILL_PREFIX: &str = "cadencr:";
 
+/// Placeholder a prompt body uses for the invoking CadencR session's id, so a
+/// brief can name its author without the agent having to look it up.
+const SESSION_ID_PLACEHOLDER: &str = "$SESSION_ID";
+/// Placeholder a prompt body uses for the text typed after the command.
+const ARGUMENTS_PLACEHOLDER: &str = "$ARGUMENTS";
+
 /// Shared boundary prepended to every expanded workflow.
 const PORTABLE_WORKFLOW_BOUNDARY: &str = include_str!("prompts/workflow_boundary.md");
 /// Additional boundary for workflows that can receive a pushed child completion.
@@ -65,11 +71,16 @@ impl OrchestrationSkill {
     /// argument string the user typed after the command replaces the
     /// `$ARGUMENTS` placeholder the prompt bodies reference (the standard
     /// slash-command convention); with no arguments the placeholder collapses
-    /// to empty. Leading configuration flags are consumed first and rendered
-    /// as a section after the body.
-    fn expand(&self, args: &str) -> String {
+    /// to empty. `$SESSION_ID` becomes the invoking session's id. Leading
+    /// configuration flags are consumed first and rendered as a section after
+    /// the body.
+    fn expand(&self, args: &str, session_id: i64) -> String {
         let (config, args) = SkillConfig::parse(args, &self.parameters);
-        let body = self.body.replace("$ARGUMENTS", args.trim());
+        // The id goes in before the arguments, which stay the user's verbatim text.
+        let body = self
+            .body
+            .replace(SESSION_ID_PLACEHOLDER, &session_id.to_string())
+            .replace(ARGUMENTS_PLACEHOLDER, args.trim());
         let body = match config.render() {
             Some(section) => format!("{body}\n\n{section}"),
             None => body,
@@ -86,14 +97,15 @@ impl OrchestrationSkill {
 
 /// If `text` starts with a virtual skill invocation — `/cadencr:<name>`,
 /// `$cadencr:<name>`, or a bare `cadencr:<name>` — expand it into that skill's
-/// full prompt body (substituting any trailing arguments for `$ARGUMENTS`).
+/// full prompt body (substituting any trailing arguments for `$ARGUMENTS` and
+/// `session_id`, the CadencR session the prompt is sent to, for `$SESSION_ID`).
 /// Otherwise return the text unchanged.
 ///
 /// Deliberately strict: it only matches the explicit `cadencr:` namespace on the
 /// FIRST token, so it can never hijack a normal message like "review this diff".
-pub fn expand_prompt(text: &str) -> Cow<'_, str> {
+pub fn expand_prompt(text: &str, session_id: i64) -> Cow<'_, str> {
     match invocation(text) {
-        Some((skill, rest)) => Cow::Owned(skill.expand(rest)),
+        Some((skill, rest)) => Cow::Owned(skill.expand(rest, session_id)),
         None => Cow::Borrowed(text),
     }
 }
@@ -195,11 +207,13 @@ pub const ORCHESTRATION_SKILLS: &[OrchestrationSkill] = &[
     OrchestrationSkill {
         name: "handoff",
         description: "Transfer this work to a successor session with a self-contained brief",
-        details: "Writes a self-contained brief (goal, decisions, worktree state, next step) and \
-                  hands the work to a successor session, recorded as a handoff in the session \
-                  graph. Keep the same worktree to continue on the exact same changes, \
-                  uncommitted ones included.",
-        argument_hint: Some("Who to hand off to, or why"),
+        details: "Writes a self-contained brief (goal, git state, decisions, commands run, what \
+                  is verified, next steps) and hands the work to a successor session, recorded \
+                  as a handoff in the session graph. The successor first checks the git state \
+                  against the brief and reads this conversation when something is unclear. Keep \
+                  the same worktree to continue on the exact same changes, uncommitted ones \
+                  included, or ask to commit first.",
+        argument_hint: Some("Who to hand off to, or why (e.g. commit first)"),
         parameters: SPAWN_PARAMETERS,
         body: include_str!("prompts/handoff.md"),
         preamble: Preamble::FollowedWorkflow,
@@ -254,6 +268,9 @@ const SPAWN_PARAMETERS: SkillParameters = SkillParameters {
 mod tests {
     use super::{expand_prompt, ORCHESTRATION_SKILLS, PORTABLE_WORKFLOW_BOUNDARY};
 
+    /// The session a test invocation is sent to.
+    const SESSION: i64 = 4242;
+
     fn skill_body(name: &str) -> &'static str {
         ORCHESTRATION_SKILLS
             .iter()
@@ -270,7 +287,7 @@ mod tests {
             skill_body("status").replace("$ARGUMENTS", "")
         );
         for token in ["cadencr:status", "/cadencr:status", "$cadencr:status"] {
-            let expanded = expand_prompt(token);
+            let expanded = expand_prompt(token, SESSION);
             assert_eq!(expanded, expected, "prefix {token}");
             assert!(expanded.starts_with("## CadencR workflow boundary"));
             assert!(expanded.contains("This virtual skill is self-contained"));
@@ -290,7 +307,7 @@ mod tests {
             ("handoff", "continue with a different model"),
         ] {
             let invocation = format!("/cadencr:{name} {arguments}");
-            let expanded = expand_prompt(&invocation);
+            let expanded = expand_prompt(&invocation, SESSION);
             assert!(expanded.contains(arguments), "skill {name}");
             assert!(!expanded.contains("$ARGUMENTS"), "skill {name}");
         }
@@ -298,7 +315,7 @@ mod tests {
 
     #[test]
     fn handoff_requires_spawn_before_explicit_handoff_link() {
-        let expanded = expand_prompt("/cadencr:handoff use another model");
+        let expanded = expand_prompt("/cadencr:handoff use another model", SESSION);
         let spawn = expanded
             .find("first call `project_spawn_session`")
             .expect("spawn instruction");
@@ -310,11 +327,70 @@ mod tests {
         assert!(expanded.contains("not successful until both"));
     }
 
+    /// The handoff brief template reaches the successor with its author's id
+    /// already filled in, so the successor can read its predecessor.
+    #[test]
+    fn handoff_brief_names_the_predecessor_and_the_successor_first_steps() {
+        let expanded = expand_prompt("/cadencr:handoff commit first", SESSION);
+        assert!(expanded.contains("# Handoff from CadencR session 4242"));
+        for section in [
+            "**Goal**",
+            "**State**",
+            "**Decisions**",
+            "**Where to look**",
+            "**Verified**",
+            "**Open questions**",
+            "**Next steps**",
+            "**How to verify**",
+        ] {
+            assert!(expanded.contains(section), "missing {section}");
+        }
+        let first_steps = expanded.find("## Your first steps").expect("first steps");
+        let check_git = expanded.find("`git status --short` match **State**");
+        let read = expanded.find("`project_read_session` (`session_id: 4242`");
+        let report = expanded.find("Report every discrepancy you found before changing");
+        assert!(Some(first_steps) < check_git);
+        assert!(check_git < read && read < report);
+        // Committing first is the user's call, and the brief carries the sha.
+        assert!(expanded.contains("If the user asks to commit first"));
+        assert!(expanded.contains("git log -1 --format='%H %s'"));
+        assert!(expanded.contains("Never push."));
+    }
+
+    #[test]
+    fn every_skill_names_the_invoking_session_and_never_leaks_the_placeholder() {
+        for skill in ORCHESTRATION_SKILLS {
+            let command = skill.command();
+            let expanded = expand_prompt(&command, SESSION);
+            assert!(!expanded.contains("$SESSION_ID"), "{}", skill.name);
+        }
+        let review = expand_prompt("/cadencr:review", SESSION);
+        assert!(review.contains("`project_read_session` (`session_id: 4242`)"));
+        for name in ["rescue", "parallelize"] {
+            let invocation = format!("/cadencr:{name}");
+            let expanded = expand_prompt(&invocation, SESSION);
+            assert!(expanded.contains("session `4242`, readable with"), "{name}");
+        }
+        // Whoever answers the child's gates lets it read the parent.
+        assert!(review.contains("Allow a child's"));
+    }
+
+    #[test]
+    fn session_id_never_rewrites_the_user_arguments() {
+        let expanded = expand_prompt("/cadencr:handoff keep $SESSION_ID literal", SESSION);
+        assert!(expanded.contains("`keep $SESSION_ID literal`"));
+        // A message that invokes no skill is never touched.
+        assert_eq!(
+            expand_prompt("echo $SESSION_ID", SESSION),
+            "echo $SESSION_ID"
+        );
+    }
+
     #[test]
     fn followed_skills_get_the_shared_child_completion_boundary() {
         for name in ["review", "rescue", "parallelize", "orchestrate", "handoff"] {
             let invocation = format!("/cadencr:{name}");
-            let expanded = expand_prompt(&invocation);
+            let expanded = expand_prompt(&invocation, SESSION);
             assert!(expanded.contains("## Child completion ownership"));
             assert!(
                 expanded.contains("visible to the user in this conversation"),
@@ -325,7 +401,7 @@ mod tests {
             ));
         }
 
-        let review = expand_prompt("/cadencr:review");
+        let review = expand_prompt("/cadencr:review", SESSION);
         assert!(review.contains("ask the user what they want to do"));
         assert!(review.contains("with the review"));
     }
@@ -341,7 +417,7 @@ mod tests {
             "orchestrate",
         ] {
             let invocation = format!("/cadencr:{name}");
-            let expanded = expand_prompt(&invocation);
+            let expanded = expand_prompt(&invocation, SESSION);
             assert!(
                 expanded.contains("```cadencr-ui"),
                 "{name} must recommend cadencr-ui"
@@ -356,12 +432,12 @@ mod tests {
             );
         }
 
-        assert!(expand_prompt("/cadencr:review").contains("ChecklistItem"));
-        assert!(expand_prompt("/cadencr:rescue").contains("OptionCard"));
-        assert!(expand_prompt("/cadencr:parallelize").contains("Checkbox"));
-        assert!(expand_prompt("/cadencr:handoff").contains("OptionCard"));
-        assert!(expand_prompt("/cadencr:status").contains("no `submit` action"));
-        assert!(expand_prompt("/cadencr:orchestrate").contains("no `submit` action"));
+        assert!(expand_prompt("/cadencr:review", SESSION).contains("ChecklistItem"));
+        assert!(expand_prompt("/cadencr:rescue", SESSION).contains("OptionCard"));
+        assert!(expand_prompt("/cadencr:parallelize", SESSION).contains("Checkbox"));
+        assert!(expand_prompt("/cadencr:handoff", SESSION).contains("OptionCard"));
+        assert!(expand_prompt("/cadencr:status", SESSION).contains("no `submit` action"));
+        assert!(expand_prompt("/cadencr:orchestrate", SESSION).contains("no `submit` action"));
     }
 
     /// The trigger line goes alone on the first line and the task follows it
@@ -370,7 +446,7 @@ mod tests {
     fn orchestrate_expands_the_task_after_a_lead_workflow_that_merges() {
         let task = "You are working in the Ledger repository.\n\nW1. Rate limiting. Module: src/rate-limiter.ts\n- It is a token bucket per key.";
         let invocation = format!("/cadencr:orchestrate\n{task}");
-        let expanded = expand_prompt(&invocation);
+        let expanded = expand_prompt(&invocation, SESSION);
         assert!(expanded.starts_with("## CadencR workflow boundary"));
         assert!(
             expanded.trim_end().ends_with(task),
@@ -391,7 +467,7 @@ mod tests {
 
     #[test]
     fn visualize_expands_to_self_contained_guidance() {
-        let expanded = expand_prompt("/cadencr:visualize weekly build times");
+        let expanded = expand_prompt("/cadencr:visualize weekly build times", SESSION);
         assert!(expanded.contains("weekly build times"));
         assert!(expanded.contains("```vega-lite"));
         assert!(expanded.contains("```cadencr-ui"));
@@ -468,7 +544,7 @@ mod tests {
 
     #[test]
     fn ui_expands_to_self_contained_guidance_and_the_catalog() {
-        let expanded = expand_prompt("/cadencr:ui which storage engine to use");
+        let expanded = expand_prompt("/cadencr:ui which storage engine to use", SESSION);
         assert!(expanded.starts_with("## CadencR interactive UI"));
         assert!(expanded.contains("which storage engine to use"));
         assert!(expanded.contains("```cadencr-ui"));
@@ -481,8 +557,10 @@ mod tests {
 
     #[test]
     fn expand_prompt_applies_the_wizard_configuration() {
-        let expanded =
-            expand_prompt("/cadencr:review --provider=codex --model=gpt-5 --worktree=new branch");
+        let expanded = expand_prompt(
+            "/cadencr:review --provider=codex --model=gpt-5 --worktree=new branch",
+            SESSION,
+        );
         assert!(expanded.contains("**Scope argument:** `branch`"));
         assert!(!expanded.contains("--model="));
         let section = expanded
@@ -494,9 +572,9 @@ mod tests {
         assert!(expanded.contains("\"mode\": \"new_worktree\""));
 
         // Without flags nothing is appended.
-        assert!(!expand_prompt("/cadencr:review").contains("Session configuration"));
+        assert!(!expand_prompt("/cadencr:review", SESSION).contains("Session configuration"));
         // A skill without parameters keeps flag-looking text as its argument.
-        let status = expand_prompt("/cadencr:status --model=opus");
+        let status = expand_prompt("/cadencr:status --model=opus", SESSION);
         assert!(status.contains("--model=opus"));
         assert!(!status.contains("Session configuration"));
     }
@@ -521,13 +599,13 @@ mod tests {
             "please run cadencr:status later",
             "",
         ] {
-            assert_eq!(expand_prompt(text), text, "text {text:?}");
+            assert_eq!(expand_prompt(text, SESSION), text, "text {text:?}");
         }
     }
 
     #[test]
     fn expand_prompt_ignores_unknown_skill_name() {
-        assert_eq!(expand_prompt("/cadencr:nope"), "/cadencr:nope");
+        assert_eq!(expand_prompt("/cadencr:nope", SESSION), "/cadencr:nope");
     }
 
     #[test]
