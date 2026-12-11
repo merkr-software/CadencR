@@ -45,21 +45,23 @@ struct NodeRow {
 const NODE_COLUMNS: &str = "id, name, os, arch, cadencr_version, headless, is_self, base_url, \
                             capabilities, last_seen_at, created_at, updated_at";
 
+/// The `mesh_nodes.capabilities` column of machine `id`.
+pub(super) fn decode_capabilities(
+    id: &str,
+    json: Option<&str>,
+) -> Result<Option<NodeCapabilities>, AppError> {
+    json.map(serde_json::from_str::<NodeCapabilities>)
+        .transpose()
+        .map_err(|error| {
+            AppError::internal(format!("machine {id} has unreadable capabilities: {error}"))
+        })
+}
+
 impl TryFrom<NodeRow> for NodeInfo {
     type Error = AppError;
 
     fn try_from(row: NodeRow) -> Result<Self, AppError> {
-        let capabilities = row
-            .capabilities
-            .as_deref()
-            .map(serde_json::from_str::<NodeCapabilities>)
-            .transpose()
-            .map_err(|error| {
-                AppError::internal(format!(
-                    "machine {} has unreadable capabilities: {error}",
-                    row.id
-                ))
-            })?;
+        let capabilities = decode_capabilities(&row.id, row.capabilities.as_deref())?;
         Ok(Self {
             id: row.id,
             name: row.name,

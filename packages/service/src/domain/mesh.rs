@@ -2,18 +2,54 @@
 //! that can run agents: it has a stable identity (`<data>/node.json`), a row
 //! in `mesh_nodes`, and capabilities other machines read before handing it a
 //! conversation. Peers join the same table once machines pair.
+//!
+//! Machines pair with a one-time code (`pairing`), call each other with
+//! scoped node tokens (`node_tokens`, `scopes`) over TLS pinned to each
+//! other's certificate (`client`), and keep each other current with one
+//! bidirectional sync (`sync`, `sync_runner`) carrying descriptions, peers,
+//! revocations and introductions. A device paired with any machine gets a
+//! token on every other one (`devices`). See `docs/MESH.md`.
 
 pub mod capabilities;
+pub mod client;
+pub mod code;
+pub mod devices;
+mod grants;
 pub mod host_name;
 pub mod identity;
+pub mod link_routes;
 pub mod models;
+pub mod node_tokens;
+pub mod pairing;
+pub mod peers;
+pub mod remote_routes;
 pub mod repository;
+pub mod revocations;
+pub mod revoke;
 pub mod routes;
+pub mod runtime;
+pub mod scopes;
+mod seal;
 mod service;
+pub mod sync;
+pub mod sync_runner;
+pub mod view;
+pub mod wire;
 
 pub use service::{MeshPools, MeshSelf, MAX_NAME_CHARS};
 
+use std::sync::Arc;
+
 use crate::app_state::AppState;
+use crate::error::AppError;
+
+/// The remote pepper: keys token hashes and seals stored mesh credentials.
+pub(crate) fn pepper(state: &AppState) -> Result<Arc<Vec<u8>>, AppError> {
+    state
+        .remote
+        .pepper()
+        .map_err(|error| AppError::internal(format!("mesh secrets unavailable: {error}")))
+}
 
 /// Startup spawns several agent CLIs (model catalogs, prewarm); the probe's
 /// own `--version` and sign-in checks wait until that burst is over, like

@@ -983,6 +983,7 @@ dependencies = [
  "rcgen",
  "regex-lite",
  "reqwest",
+ "ring",
  "rmcp",
  "rmpv",
  "roxmltree",

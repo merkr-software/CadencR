@@ -232,7 +232,8 @@ pub async fn revoke_handler(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<RemoteStatus>, AppError> {
-    if !super::revocation::revoke_device(&state, id).await? {
+    // Revoked here, then recorded for every machine of the mesh (sync).
+    if !crate::domain::mesh::revoke::revoke_device_everywhere(&state, id).await? {
         return Err(AppError::NotFound(format!("device {id}")));
     }
     Ok(Json(current_status(&state).await?))

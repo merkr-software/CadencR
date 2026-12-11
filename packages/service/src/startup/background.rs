@@ -76,6 +76,9 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     tokio::task::spawn_blocking(shared::git_cli::version::detect);
     domain::git::forge::spawn(state.clone());
     domain::mesh::spawn_startup_probe(state);
+    // Closes the mesh gate before the remote listener is restored: devices
+    // and peers are served once peers' revocations are in.
+    domain::mesh::sync_runner::spawn(state);
     domain::git::linked_branches::spawn(state.clone());
     // Fill and refresh each project's git origin (its identity across
     // machines): one `git config` per project, after the listener is up.

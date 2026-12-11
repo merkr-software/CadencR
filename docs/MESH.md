@@ -1,0 +1,182 @@
+# Mesh between machines
+
+Every CadencR install (desktop app or `cadencr serve`) is a machine with an id
+(`<data>/node.json`) and a row in `mesh_nodes`. Machines pair with each other,
+keep each other current, and let a device paired with one machine use every
+other machine directly. There is no central machine. Code:
+`packages/service/src/domain/mesh/`.
+
+## Pairing
+
+1. On machine B (remote access on): `POST /api/mesh/pairing-code` (loopback)
+   or `cadencr pair --machine` returns a one-time code, valid 10 minutes:
+   `cadencr-machine:` + base64url(JSON `{v: 1, node_id, name, urls,
+   fingerprint, secret}`). Minting a new code invalidates the previous one.
+2. On machine A (remote access may be off): `POST /api/mesh/pair {code}`
+   (loopback) or `cadencr pair --join <CODE>`. A calls
+   `POST <B>/api/mesh/pair/accept {secret, node, token}` (see "Peer calls"),
+   giving B a node token to call A; B answers `{node, token}` with a token to
+   call B. Both store the other and sync at once. Pairing again with an
+   unpaired machine lifts the unpairing. `pair/accept` shares the phone
+   pairing's rate limit. A refused attempt withdraws the token A minted; one
+   with no answer keeps it (B may have linked A). Every attempt is audited
+   (`mesh_pair`, `mesh_pair_failed` on A; `mesh_pair`, `mesh_pair_rejected`
+   on B).
+
+Errors: `MESH_PAIRING_REMOTE_DISABLED` (409), `MESH_PAIRING_CODE_MALFORMED`,
+`MESH_PAIRING_CODE_VERSION`, `MESH_PAIRING_CODE_INVALID` (used or expired),
+`MESH_PAIR_SELF`, `MESH_PAIR_INVALID_MACHINE` (400), `MESH_PAIR_UNREACHABLE`,
+`MESH_PAIR_IDENTITY_MISMATCH`, `MESH_PAIR_FAILED` (502).
+
+Machine ids and device uuids are lowercase hyphenated UUIDs; another spelling
+is refused, since ids compare as text.
+
+## Peer calls
+
+Calls go to the peer's URLs in order (its last working URL first) with a
+4 s connect and 20 s request timeout, no proxy, no redirect, and answers read
+up to 4 MiB. The TLS certificate must match the pinned fingerprint (from the
+code, then from the peer's advert). A URL with a DNS name (a tunnel) that
+fails the pin is tried once more with the system trust store: a tunnel
+terminates TLS with its own certificate, so that call trusts the web PKI for
+the name the peer advertised. IP URLs are pinned only.
+
+## Node tokens and scopes
+
+A machine mints node tokens for each peer, stored hashed in
+`mesh_node_tokens`. A peer keeps its two latest: a new one (re-pairing, an
+introduction) replaces the oldest, so a pairing whose answer was lost, or two
+introductions crossing, never cut a link that works. Unpairing revokes them
+all, and a token of an unpaired machine is refused even before that. A peer sends it as
+`X-Cadencr-Node-Token`, on the remote listener only. The token reaches only
+the routes listed in `domain::mesh::scopes::NODE_ROUTES`, and only with the
+route's scope; everything else answers `403 MESH_SCOPE_DENIED`, an unknown
+token `401`. In a route, `{id}` matches digits only (a row id), so a literal
+sibling such as `/api/features/active` stays out of reach; other `{name}`
+placeholders match one segment. Machines grant each other every scope:
+
+| Scope | Routes |
+| --- | --- |
+| `mesh.sync` | `POST /api/mesh/sync`, `POST /api/mesh/introduce` |
+| `devices.provision` | `POST /api/mesh/devices/provision` |
+| `sessions.read` | `GET /api/mesh/nodes`, `GET /api/mesh/self`, `GET /api/projects`, `GET /api/projects/{id}`, `GET /api/features`, `GET /api/features/{id}`, `…/status`, `…/sessions`, `…/agent-state`, `…/row-summary`, `GET /api/sessions/messages/{id}/full` |
+| `sessions.spawn` | `POST /api/features`, `POST /api/sessions/{id}/prompts`, `POST /api/sessions/{id}/interrupt` |
+| `projects.clone` | `GET /api/projects/by-origin`, `POST /api/projects/clone`, `GET`/`DELETE /api/projects/clone-jobs/{job_id}`, `GET /api/projects/{id}/portable-settings` |
+
+A slice that needs another route for a peer adds it to `NODE_ROUTES` under
+the narrowest scope. WebSocket upgrades never accept a node token.
+
+The token a machine holds to call a peer (`mesh_nodes.outbound_token`) and the
+device tokens peers provisioned through it (`mesh_device_grants`) are sealed
+with ChaCha20-Poly1305 under a key derived from the remote pepper
+(`<remote data dir>/pepper`), the row as associated data.
+
+## Sync
+
+`POST /api/mesh/sync` (`mesh.sync`): both directions carry the same
+`SyncPayload {node, peers, revocations, introductions}`:
+
+- `node`: the sender's own `NodeAdvert {id, name, os, arch, cadencr_version,
+  headless, capabilities, urls, fingerprint, version}`; `version` is the
+  sender's `updated_at` (bumped by a rename, a capability probe, or a change
+  of its URLs or certificate).
+- `peers`: every machine the sender knows, receiver included, with
+  `last_seen_at` and `linked` (the sender holds a token to call it).
+- `revocations`: every `mesh_revocations` row.
+- `introductions`: `{node, token}`: a token for the receiver to call `node`.
+
+Merge order on receipt: an unpaired sender is refused first
+(`403 MESH_NODE_REVOKED`); then revocations (enforced at once), then the
+sender's own advert (authoritative), then relayed adverts (applied only when
+their `version` is newer; an unknown machine is added), then introductions.
+
+Each machine syncs with every peer it holds a token for and that has URLs,
+every 30 s and at once after pairing, a revocation or `POST /api/mesh/sync-now`
+(loopback). An unreachable peer backs off (30 s doubling to 5 min). A peer
+that cannot be called (remote access off) stays current through its own calls.
+
+Introductions: when a peer X reports it has no token for this machine, this
+machine mints one for X and sends it. When X has no token for a peer Y this
+machine can call, this machine asks Y (`POST /api/mesh/introduce {node: X}`)
+to mint a token for X and relays it. So A paired with B, and B paired with
+C, end up linked A↔C, including when only B accepts connections. Those asks
+run in parallel, 5 s at most, and skip a peer whose last call failed; a
+refused or late one is recorded as that peer's `last_error`.
+
+A peer is `online` when it was heard from (by this machine or, relayed, by a
+machine this one syncs with) within 90 s, unless this machine's own last call
+to it failed since.
+
+## Revocation
+
+`mesh_revocations(kind, subject, revoked_at, lifted_at, origin_node_id)`:
+`device` names a `remote_devices.uuid` and is permanent; `node` names an
+unpaired machine and is lifted only by pairing with it again. Merge: latest
+`revoked_at`, latest `lifted_at`; revoked while never lifted or
+`revoked_at >= lifted_at` (a tie is a revocation). Received records are
+checked: timestamps must be RFC 3339 (else `400 MESH_REVOCATION_INVALID`), are
+stored in one spelling and clamped to the time of receipt (a record cannot
+outrank a later revocation by claiming the future); a machine cannot lift its
+own unpairing. A lift or a revocation made here lands after the record it
+answers even when that one was stamped ahead of this clock. Only records that
+change something are written.
+
+A revocation is enforced before it is stored, so a failure leaves it to be
+merged and enforced again on the next sync or retry; at startup every stored
+revocation is enforced again before the gate opens.
+
+- `DELETE /api/remote/devices/{id}` revokes the device row (first, by the
+  existing path), then its uuid on every machine: each revokes all its rows with that uuid (cache and sockets
+  included) and forgets the grants for it.
+- `DELETE /api/mesh/nodes/{id}` (loopback) unpairs a machine: every machine
+  revokes its node tokens, drops its token to call it and its grants, and
+  revokes the device rows it provisioned.
+- Every application writes a `remote_audit` row (`mesh_revocation`,
+  `mesh_unpair`, `mesh_pair`, `mesh_pair_failed`, `mesh_pair_rejected`,
+  `mesh_introduce`, `mesh_introduced`, `mesh_device_provisioned`).
+
+Gate: at service startup, before the remote listener is restored, the mesh
+gate closes. Until every linked peer has synced or proved unreachable, the
+remote listener answers device requests, device WebSockets and node tokens
+other than `mesh.sync` with `503 MESH_GATE_CLOSED`. A peer that answered but
+whose state could not be applied keeps it closed until a later round
+succeeds; a peer that can no longer be called (it refused this machine's
+token, was unpaired, lost its URLs) stops holding it. Inbound syncs are
+accepted while it is closed and count as heard.
+
+## Devices
+
+`GET /api/mesh/device-bundle[?refresh=<node_id>]`, device token on the remote
+listener or launch token on loopback:
+
+```json
+{ "device_uuid": "…", "machines": [
+  { "node_id": "…", "name": "…", "is_self": true, "online": true,
+    "urls": ["https://…"], "fingerprint": "AB:…", "device_token": null, "error": null },
+  { "node_id": "…", "name": "…", "is_self": false, "online": true,
+    "urls": ["https://…"], "fingerprint": "AB:…", "device_token": "…", "error": null }
+] }
+```
+
+`device_token` is null for this machine (keep the credential used for the
+call) and when provisioning failed (`error.code`: `MESH_PEER_UNREACHABLE`,
+`MESH_PEER_NOT_LINKED`, `MESH_PROVISION_REFUSED`; a machine whose last sync
+failed is reported unreachable without being called, unless `refresh` names
+it). Tokens are provisioned on
+demand (`POST /api/mesh/devices/provision {device_uuid, label}`,
+`devices.provision`) and handed out again on later calls; `refresh` asks for a
+new one when a machine refused the held token. A provisioned device appears in
+that machine's device list with `provisioned_by` set. The desktop app's
+identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
+`403 MESH_DEVICE_REVOKED` for a revoked device.
+
+## Clients
+
+- `GET /api/mesh/nodes`: this machine, then every paired machine:
+  `MeshNode {id, name, os, arch, cadencr_version, headless, is_self,
+  capabilities, urls, fingerprint, online, last_seen_at, linked, last_error}`.
+- WebSocket: `subscribe.mesh_events` on the `app` domain, then
+  `app/mesh_nodes_changed {reason}`: refetch the list.
+- Cross-origin: the remote listener admits, for CORS, WebSocket `Origin` and
+  the SPA's CSP `connect-src`, exactly the `https://host[:port]` origins of
+  paired machines' URLs.

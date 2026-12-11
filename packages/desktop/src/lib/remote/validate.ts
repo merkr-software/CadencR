@@ -16,6 +16,8 @@ const remoteStatus: z.ZodType<RemoteStatus> = z.object({
       label: z.string().nullish(),
       created_at: z.string(),
       last_seen_at: z.string().nullish(),
+      uuid: z.string(),
+      provisioned_by: z.string().nullish(),
     }),
   ),
   audit_tail: z.array(

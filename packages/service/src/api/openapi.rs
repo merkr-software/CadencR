@@ -33,6 +33,7 @@ use crate::domain::imports::routes as imports_routes;
 use crate::domain::lsp::routes as lsp_routes;
 use crate::domain::mesh::models as mesh_models;
 use crate::domain::mesh::routes as mesh_routes;
+use crate::domain::mesh::{devices as mesh_devices, link_routes as mesh_link_routes};
 use crate::domain::neovim::migration as neovim_migration;
 use crate::domain::neovim::protocol as neovim_protocol;
 use crate::domain::neovim::routes as neovim_routes;
@@ -294,6 +295,12 @@ use crate::domain::ws_session::routes as ws_routes;
         mesh_routes::get_self_node,
         mesh_routes::update_self_node,
         mesh_routes::refresh_self_capabilities,
+        mesh_link_routes::list_mesh_nodes,
+        mesh_link_routes::get_device_bundle,
+        mesh_link_routes::create_machine_pairing_code,
+        mesh_link_routes::pair_machine,
+        mesh_link_routes::unpair_machine,
+        mesh_link_routes::sync_mesh_now,
         remote_routes::status_handler,
         remote_routes::browser_origins_handler,
         remote_routes::enable_handler,
@@ -803,6 +810,12 @@ use crate::domain::ws_session::routes as ws_routes;
         mesh_models::ProviderCapability,
         mesh_models::GitCapability,
         mesh_models::UpdateSelfNodeRequest,
+        crate::domain::mesh::view::MeshNode,
+        crate::domain::mesh::pairing::MachinePairingCode,
+        crate::domain::mesh::pairing::PairMachineRequest,
+        mesh_devices::DeviceBundle,
+        mesh_devices::BundleMachine,
+        mesh_devices::BundleError,
         remote_models::RemoteStatus,
         remote_models::RemoteBrowserOrigins,
         crate::remote::pairing::PairingState,

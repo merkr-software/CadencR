@@ -32,6 +32,17 @@ pub(super) fn subscribe_remote_events(sender: &WsSender, app_state: &AppState) {
     );
 }
 
+/// Mesh membership, names, capabilities or reachability changed: clients
+/// refetch `GET /api/mesh/nodes`. The next event replaces a lost one.
+pub(super) fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
+    forward_app_events(
+        sender,
+        app_state.mesh.net().subscribe(),
+        "mesh_nodes_changed",
+        OnLag::ResendBare,
+    );
+}
+
 /// Conversations an agent archived (`project_archive_session`): one-shot
 /// notifications every client turns into the Archive dialog's local effects.
 pub(super) fn subscribe_agent_archived_events(sender: &WsSender, app_state: &AppState) {

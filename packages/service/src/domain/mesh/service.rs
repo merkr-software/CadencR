@@ -41,6 +41,11 @@ pub struct MeshSelf {
     probes: Singleflight<(), Result<(), String>>,
     /// Renames read, change and write `node.json` one at a time.
     renames: Mutex<()>,
+    /// Links with peers: gate, events, origins, pairing codes, backoff.
+    net: super::runtime::MeshNet,
+    /// Addresses advertised on top of the detected LAN addresses and tunnel
+    /// host while the remote listener runs (several machines on one host).
+    extra_urls: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -53,7 +58,12 @@ struct LocalNode {
 #[bon::bon]
 impl MeshSelf {
     #[builder]
-    pub fn new(node_file: PathBuf, headless: bool, cadencr_version: String) -> Self {
+    pub fn new(
+        node_file: PathBuf,
+        headless: bool,
+        cadencr_version: String,
+        #[builder(default)] extra_urls: Vec<String>,
+    ) -> Self {
         Self {
             node_file,
             headless,
@@ -61,6 +71,8 @@ impl MeshSelf {
             local: OnceCell::new(),
             probes: Singleflight::default(),
             renames: Mutex::new(()),
+            net: super::runtime::MeshNet::default(),
+            extra_urls,
         }
     }
 }
@@ -98,6 +110,19 @@ impl MeshSelf {
             .headless(self.headless)
             .is_self(true)
             .build()
+    }
+
+    /// This machine's mesh id (recording its row on first use).
+    pub async fn self_id(&self, pools: &MeshPools) -> Result<String, AppError> {
+        Ok(self.local(&pools.write).await?.id.clone())
+    }
+
+    pub fn net(&self) -> &super::runtime::MeshNet {
+        &self.net
+    }
+
+    pub fn extra_urls(&self) -> &[String] {
+        &self.extra_urls
     }
 
     /// This machine as recorded. Never waits for a probe: `capabilities` is

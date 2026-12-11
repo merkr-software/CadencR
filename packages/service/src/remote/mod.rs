@@ -7,10 +7,10 @@ pub mod live;
 mod net;
 pub mod pairing;
 pub mod paths;
-mod secrets;
+pub(crate) mod secrets;
 pub(crate) mod secure_fs;
 mod spa;
-mod tls;
+pub(crate) mod tls;
 mod tunnel;
 
 #[cfg(test)]
@@ -148,6 +148,9 @@ pub struct RemoteController {
     pairing: PairingCodes,
     live: Arc<LiveSessions>,
     token_cache: Arc<DeviceTokenCache>,
+    /// Loaded once, under the lock so two first callers cannot each generate
+    /// (and write) a different pepper.
+    pepper: std::sync::Mutex<Option<Arc<Vec<u8>>>>,
 }
 
 impl RemoteController {
@@ -158,7 +161,27 @@ impl RemoteController {
             pairing: PairingCodes::default(),
             live: Arc::new(LiveSessions::default()),
             token_cache: Arc::new(DeviceTokenCache::default()),
+            pepper: std::sync::Mutex::new(None),
         }
+    }
+
+    /// The secret that keys token hashes and seals mesh credentials, from
+    /// `<remote data dir>/pepper`. Available whether or not the listener
+    /// runs: a machine without remote access still pairs with peers.
+    pub fn pepper(&self) -> Result<Arc<Vec<u8>>, RemoteError> {
+        let mut slot = self
+            .pepper
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(pepper) = slot.as_ref() {
+            return Ok(Arc::clone(pepper));
+        }
+        let pepper = Arc::new(
+            secrets::load_or_generate_pepper(&self.config.data_dir)
+                .map_err(RemoteError::Secrets)?,
+        );
+        *slot = Some(Arc::clone(&pepper));
+        Ok(pepper)
     }
 
     /// Pairing-code store shared between the loopback `pairing-code` endpoint
@@ -233,8 +256,7 @@ impl RemoteController {
         let tls = tls::load_or_generate(&self.config.data_dir, cert_sans(&lan_ips))
             .await
             .map_err(RemoteError::Tls)?;
-        let pepper = secrets::load_or_generate_pepper(&self.config.data_dir)
-            .map_err(RemoteError::Secrets)?;
+        let pepper = self.pepper()?;
 
         let (listener, bound_addr) = bind_listener(self.config.remote_port)?;
         let port = bound_addr.port();
@@ -243,7 +265,7 @@ impl RemoteController {
         let context = RemoteContext {
             allowed_hosts: Arc::new(allowed_hosts(&lan_ips, port, tunnel_host.as_deref())),
             allowed_origins: Arc::new(allowed_origins(&lan_ips, port, tunnel_host.as_deref())),
-            pepper: Arc::new(pepper),
+            pepper,
         };
         let router = crate::api::build_remote_router(state.clone(), &renderer_dir, context);
 

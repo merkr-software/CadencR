@@ -983,6 +983,32 @@ export interface BranchRewoundPayload {
   sessionId: string;
 }
 
+export interface BundleError {
+  /** `MESH_PEER_UNREACHABLE`, `MESH_PEER_NOT_LINKED`, `MESH_PROVISION_REFUSED`. */
+  code: string;
+  message: string;
+}
+
+export type BundleMachineError = null | BundleError;
+
+export interface BundleMachine {
+  /**
+   * Send as `X-Cadencr-Token` to this machine. `None` for this machine
+   * (keep the credential used for this call) and when it could not be
+   * provisioned (`error` says why).
+   * @nullable
+   */
+  device_token?: string | null;
+  error?: BundleMachineError;
+  /** @nullable */
+  fingerprint?: string | null;
+  is_self: boolean;
+  name: string;
+  node_id: string;
+  online: boolean;
+  urls: string[];
+}
+
 /**
  * Porcelain-v2 unmerged `XY` state. Variant names preserve Git's canonical
  * seven conflict combinations while the wire values remain lowercase.
@@ -2297,6 +2323,13 @@ export const DeliveryStatus = {
 export interface DesktopQuitRequest {
   /** Resume them on the next launch (the default), or leave them stopped. */
   resume_agents: boolean;
+}
+
+export interface DeviceBundle {
+  /** The calling device's identity on every machine. */
+  device_uuid: string;
+  /** This machine first, then each paired peer. */
+  machines: BundleMachine[];
 }
 
 export type DiagnosticCategory = (typeof DiagnosticCategory)[keyof typeof DiagnosticCategory];
@@ -3737,6 +3770,20 @@ export interface LspRootResponse {
 }
 
 /**
+ * `POST /api/mesh/pairing-code`.
+ */
+export interface MachinePairingCode {
+  /** Paste it on the other machine (`POST /api/mesh/pair`). */
+  code: string;
+  /** @minimum 0 */
+  expires_in_secs: number;
+  fingerprint: string;
+  name: string;
+  node_id: string;
+  urls: string[];
+}
+
+/**
  * Inclusive Cadencr application compatibility bounds.
  */
 export interface ManagedAppCompatibility {
@@ -4521,6 +4568,79 @@ export interface MergeResult {
   warning?: string | null;
 }
 
+export interface ProviderCapability {
+  /**
+   * `true` signed in, `false` signed out, `None` when it cannot be known
+   * without starting a turn.
+   * @nullable
+   */
+  authenticated?: boolean | null;
+  /**
+   * Why the answer is unknown or the CLI was not found, for the user.
+   * @nullable
+   */
+  detail?: string | null;
+  /** Provider id, as the agent catalog names it. */
+  id: string;
+  installed: boolean;
+  label: string;
+  /** @nullable */
+  version?: string | null;
+}
+
+/**
+ * What a machine can run, probed cheaply: no agent turn, no tokens.
+ */
+export interface NodeCapabilities {
+  /**
+   * Git works and at least one installed provider is not known to be
+   * signed out: the machine can take a conversation.
+   */
+  can_execute: boolean;
+  git: GitCapability;
+  /** When the probe ran (RFC 3339, UTC). */
+  probed_at: string;
+  /** Every agent provider registered on the machine, in registry order. */
+  providers: ProviderCapability[];
+}
+
+export type MeshNodeCapabilities = null | NodeCapabilities;
+
+/**
+ * One machine of the mesh, as `GET /api/mesh/nodes` lists it.
+ */
+export interface MeshNode {
+  arch: string;
+  cadencr_version: string;
+  capabilities?: MeshNodeCapabilities;
+  /**
+   * SHA-256 of its TLS certificate, to pin when calling it.
+   * @nullable
+   */
+  fingerprint?: string | null;
+  headless: boolean;
+  id: string;
+  is_self: boolean;
+  /**
+   * Why this machine's last call to it failed.
+   * @nullable
+   */
+  last_error?: string | null;
+  /** @nullable */
+  last_seen_at?: string | null;
+  /** This machine holds a node token to call it (false for this machine). */
+  linked: boolean;
+  name: string;
+  /** Always true for this machine. */
+  online: boolean;
+  os: string;
+  /**
+   * `https://host[:port]` the machine answers on (LAN addresses, then its
+   * tunnel host); empty while its remote access is off.
+   */
+  urls: string[];
+}
+
 export interface MessageFullContentResponse {
   content: string;
 }
@@ -4682,42 +4802,6 @@ export interface NewWorktreePayload {
   base_branch?: string | null;
 }
 
-export interface ProviderCapability {
-  /**
-   * `true` signed in, `false` signed out, `None` when it cannot be known
-   * without starting a turn.
-   * @nullable
-   */
-  authenticated?: boolean | null;
-  /**
-   * Why the answer is unknown or the CLI was not found, for the user.
-   * @nullable
-   */
-  detail?: string | null;
-  /** Provider id, as the agent catalog names it. */
-  id: string;
-  installed: boolean;
-  label: string;
-  /** @nullable */
-  version?: string | null;
-}
-
-/**
- * What a machine can run, probed cheaply: no agent turn, no tokens.
- */
-export interface NodeCapabilities {
-  /**
-   * Git works and at least one installed provider is not known to be
-   * signed out: the machine can take a conversation.
-   */
-  can_execute: boolean;
-  git: GitCapability;
-  /** When the probe ran (RFC 3339, UTC). */
-  probed_at: string;
-  /** Every agent provider registered on the machine, in registry order. */
-  providers: ProviderCapability[];
-}
-
 export type NodeInfoCapabilities = null | NodeCapabilities;
 
 /**
@@ -4796,6 +4880,13 @@ export interface OpenLspSessionResponse {
 export interface OriginalBranchResponse {
   original_branch: string;
   worktree_branch: string;
+}
+
+/**
+ * `POST /api/mesh/pair`.
+ */
+export interface PairMachineRequest {
+  code: string;
 }
 
 /**
@@ -6511,6 +6602,17 @@ export interface RemoteDevice {
   label?: string | null;
   /** @nullable */
   last_seen_at?: string | null;
+  /**
+   * The peer machine that provisioned this device here (it paired with
+   * that machine); `None` when it paired with this one.
+   * @nullable
+   */
+  provisioned_by?: string | null;
+  /**
+   * The device's identity on every machine of the mesh: revoking it here
+   * revokes it everywhere.
+   */
+  uuid: string;
 }
 
 /**
@@ -9697,6 +9799,14 @@ export type GetMarketplaceListingMediaParams = {
    * exactly these bytes, so the response may be cached for good.
    */
   sha256: string;
+};
+
+export type GetDeviceBundleParams = {
+  /**
+   * Provision a new token on this machine (the one held was refused).
+   * @nullable
+   */
+  refresh?: string | null;
 };
 
 export type PluginTabListParams = {
@@ -28600,6 +28710,463 @@ export const useSetAsideMarketplaceTrust = <TError = ErrorType<unknown>, TContex
 };
 
 /**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export const getDeviceBundle = (params?: GetDeviceBundleParams, signal?: AbortSignal) => {
+  return customInstance<DeviceBundle>({
+    url: `/api/mesh/device-bundle`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetDeviceBundleQueryKey = (params?: GetDeviceBundleParams) => {
+  return [`/api/mesh/device-bundle`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetDeviceBundleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetDeviceBundleParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDeviceBundleQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDeviceBundle>>> = ({ signal }) =>
+    getDeviceBundle(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDeviceBundle>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetDeviceBundleQueryResult = NonNullable<Awaited<ReturnType<typeof getDeviceBundle>>>;
+export type GetDeviceBundleQueryError = ErrorType<void>;
+
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export function useGetDeviceBundle<
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params: undefined | GetDeviceBundleParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDeviceBundle>>,
+          TError,
+          Awaited<ReturnType<typeof getDeviceBundle>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export function useGetDeviceBundle<
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetDeviceBundleParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDeviceBundle>>,
+          TError,
+          Awaited<ReturnType<typeof getDeviceBundle>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export function useGetDeviceBundle<
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetDeviceBundleParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export function useGetDeviceBundle<
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetDeviceBundleParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetDeviceBundleQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export const listMeshNodes = (signal?: AbortSignal) => {
+  return customInstance<MeshNode[]>({ url: `/api/mesh/nodes`, method: "GET", signal });
+};
+
+export const getListMeshNodesQueryKey = () => {
+  return [`/api/mesh/nodes`] as const;
+};
+
+export const getListMeshNodesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMeshNodesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMeshNodes>>> = ({ signal }) =>
+    listMeshNodes(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMeshNodes>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListMeshNodesQueryResult = NonNullable<Awaited<ReturnType<typeof listMeshNodes>>>;
+export type ListMeshNodesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export function useListMeshNodes<
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMeshNodes>>,
+          TError,
+          Awaited<ReturnType<typeof listMeshNodes>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export function useListMeshNodes<
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMeshNodes>>,
+          TError,
+          Awaited<ReturnType<typeof listMeshNodes>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export function useListMeshNodes<
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export function useListMeshNodes<
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListMeshNodesQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Unpair a machine here and, through sync, on every machine.
+ */
+export const unpairMachine = (id: string, signal?: AbortSignal) => {
+  return customInstance<MeshNode[]>({ url: `/api/mesh/nodes/${id}`, method: "DELETE", signal });
+};
+
+export const getUnpairMachineMutationKey = () => ["unpairMachine"] as const;
+
+export const getUnpairMachineMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unpairMachine>>,
+    TError,
+    UnpairMachineMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof unpairMachine>>,
+  TError,
+  UnpairMachineMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUnpairMachineMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof unpairMachine>>,
+    UnpairMachineMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return unpairMachine(id);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UnpairMachineMutationResult = NonNullable<Awaited<ReturnType<typeof unpairMachine>>>;
+
+export type UnpairMachineMutationError = ErrorType<void>;
+export type UnpairMachineMutationVariables = { id: string };
+
+/** @summary Unpair a machine here and, through sync, on every machine. */
+export const useUnpairMachine = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof unpairMachine>>,
+      TError,
+      UnpairMachineMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof unpairMachine>>,
+  TError,
+  UnpairMachineMutationVariables,
+  TContext
+> => {
+  return useMutation(getUnpairMachineMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Pair with the machine whose code was pasted here.
+ */
+export const pairMachine = (pairMachineRequest: PairMachineRequest, signal?: AbortSignal) => {
+  return customInstance<MeshNode>({
+    url: `/api/mesh/pair`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: pairMachineRequest,
+    signal,
+  });
+};
+
+export const getPairMachineMutationKey = () => ["pairMachine"] as const;
+
+export const getPairMachineMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pairMachine>>,
+    TError,
+    PairMachineMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pairMachine>>,
+  TError,
+  PairMachineMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPairMachineMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pairMachine>>,
+    PairMachineMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pairMachine(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PairMachineMutationResult = NonNullable<Awaited<ReturnType<typeof pairMachine>>>;
+export type PairMachineMutationBody = PairMachineRequest;
+export type PairMachineMutationError = ErrorType<void>;
+export type PairMachineMutationVariables = { data: PairMachineRequest };
+
+/** @summary Pair with the machine whose code was pasted here. */
+export const usePairMachine = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pairMachine>>,
+      TError,
+      PairMachineMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pairMachine>>,
+  TError,
+  PairMachineMutationVariables,
+  TContext
+> => {
+  return useMutation(getPairMachineMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary A one-time code (10 min) to paste on another machine. Needs remote access.
+ */
+export const createMachinePairingCode = (signal?: AbortSignal) => {
+  return customInstance<MachinePairingCode>({
+    url: `/api/mesh/pairing-code`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getCreateMachinePairingCodeMutationKey = () => ["createMachinePairingCode"] as const;
+
+export const getCreateMachinePairingCodeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMachinePairingCode>>,
+    TError,
+    void,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createMachinePairingCode>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getCreateMachinePairingCodeMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createMachinePairingCode>>,
+    void
+  > = () => {
+    return createMachinePairingCode();
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateMachinePairingCodeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createMachinePairingCode>>
+>;
+
+export type CreateMachinePairingCodeMutationError = ErrorType<void>;
+
+/** @summary A one-time code (10 min) to paste on another machine. Needs remote access. */
+export const useCreateMachinePairingCode = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createMachinePairingCode>>,
+      TError,
+      void,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createMachinePairingCode>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getCreateMachinePairingCodeMutationOptions(options), queryClient);
+};
+
+/**
  * @summary This machine: identity, platform and its last capabilities (`null` while
 the startup probe runs; `POST …/capabilities/refresh` waits for one).
  */
@@ -28859,6 +29426,49 @@ export const useRefreshSelfCapabilities = <TError = ErrorType<unknown>, TContext
   TContext
 > => {
   return useMutation(getRefreshSelfCapabilitiesMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Sync with every reachable peer now, ignoring backoff.
+ */
+export const syncMeshNow = (signal?: AbortSignal) => {
+  return customInstance<MeshNode[]>({ url: `/api/mesh/sync-now`, method: "POST", signal });
+};
+
+export const getSyncMeshNowMutationKey = () => ["syncMeshNow"] as const;
+
+export const getSyncMeshNowMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof syncMeshNow>>, TError, void, TContext>;
+}): UseMutationOptions<Awaited<ReturnType<typeof syncMeshNow>>, TError, void, TContext> => {
+  const mutationKey = getSyncMeshNowMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncMeshNow>>, void> = () => {
+    return syncMeshNow();
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SyncMeshNowMutationResult = NonNullable<Awaited<ReturnType<typeof syncMeshNow>>>;
+
+export type SyncMeshNowMutationError = ErrorType<unknown>;
+
+/** @summary Sync with every reachable peer now, ignoring backoff. */
+export const useSyncMeshNow = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof syncMeshNow>>, TError, void, TContext>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof syncMeshNow>>, TError, void, TContext> => {
+  return useMutation(getSyncMeshNowMutationOptions(options), queryClient);
 };
 
 export const detectRoute = (signal?: AbortSignal) => {

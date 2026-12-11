@@ -34,6 +34,30 @@ pub(crate) async fn seed_applied_migrations_before(pool: &SqlitePool, version: i
         .await
         .unwrap();
     }
+    ensure_remote_devices(pool, version).await;
+}
+
+/// The mesh links migration (20261211120000) extends `remote_devices`, which
+/// the remote access migration (20260601120000) created. A fixture baselined
+/// after that one gets the table here, in its shape from then; an earlier one
+/// gets it from the migration itself.
+async fn ensure_remote_devices(pool: &SqlitePool, baseline: i64) {
+    if baseline <= 20260601120000 {
+        return;
+    }
+    sqlx::raw_sql(
+        "CREATE TABLE IF NOT EXISTS remote_devices (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            token_hash TEXT NOT NULL UNIQUE,
+            label TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            last_seen_at TEXT,
+            revoked_at TEXT
+        );",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 /// Declare the tables the schedules migration (20260724120000) FKs into.
@@ -512,6 +536,7 @@ pub(crate) async fn ensure_session_queue_prerequisites(pool: &SqlitePool, baseli
     // Every late-baselined fixture ends its setup here, so later prerequisites
     // on tables it declares minimally hang off this call too.
     ensure_feature_compaction_column(pool).await;
+    ensure_remote_devices(pool, baseline).await;
 }
 
 /// The content-compaction marker migration (20261206173000) copies

@@ -73,6 +73,15 @@ cadencr pair
 
 `cadencr serve` uses the same database and settings as the desktop app on that machine, and the same local port (`5004`), so the two cannot run at once: quit the app before `cadencr serve`, and stop `cadencr serve` before opening the app. While it runs, `cadencr add <folder>` adds projects through it. Closing the terminal or SSH session stops it too; use [systemd](#keep-it-running-with-systemd) to keep it running.
 
+To pair this machine with another CadencR machine, print a one-time code and paste it on the other machine, or join a code printed elsewhere:
+
+```bash
+cadencr pair --machine        # prints a code valid 10 minutes
+cadencr pair --join <CODE>    # pairs with the machine that printed CODE
+```
+
+Paired machines see each other, and a device paired with one of them can use all of them.
+
 <DocCallout title="A pairing link is a credential" variant="note">
   Anyone who opens a pairing link within its two minutes pairs a device with full access to the
   workspace. Share it only with the device you are pairing, and revoke devices you no longer use

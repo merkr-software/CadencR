@@ -47,7 +47,7 @@ pub async fn rate_limit_middleware(
         return connection_metadata_unavailable();
     };
     let now = Instant::now();
-    if request.method() == Method::POST && request.uri().path() == "/api/remote/pair" {
+    if request.method() == Method::POST && is_pairing_path(request.uri().path()) {
         if let Err(retry_after) = limiter.check(Client::Peer(ip), Bucket::Pair, now) {
             return too_many_requests(retry_after);
         }
@@ -65,6 +65,12 @@ pub async fn rate_limit_middleware(
     }
     let fingerprint = presented.map(|(fingerprint, _)| fingerprint);
     settle(&limiter, ip, fingerprint, next.run(request).await)
+}
+
+/// Unauthenticated pairing endpoints, which answer a guessed secret: a phone
+/// pairing, and a machine accepting a mesh pairing.
+fn is_pairing_path(path: &str) -> bool {
+    path == "/api/remote/pair" || path == crate::domain::mesh::remote_routes::PAIR_ACCEPT_PATH
 }
 
 /// Charge the request to its budget. `None` is an anonymous request.
@@ -135,4 +141,17 @@ fn presented_token(request: &Request) -> Option<&str> {
         return presented_ws_token(request.headers());
     }
     request.headers().get(AUTH_HEADER)?.to_str().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_pairing_path;
+
+    #[test]
+    fn both_pairing_endpoints_share_the_pairing_budget() {
+        assert!(is_pairing_path("/api/remote/pair"));
+        assert!(is_pairing_path("/api/mesh/pair/accept"));
+        assert!(!is_pairing_path("/api/mesh/pair"));
+        assert!(!is_pairing_path("/api/mesh/sync"));
+    }
 }

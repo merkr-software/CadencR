@@ -10,6 +10,13 @@ pub fn new_uuid() -> String {
     uuid::Uuid::new_v4().hyphenated().to_string()
 }
 
+/// Whether `id` is a UUID spelled the way [`new_uuid`] spells one (lowercase,
+/// hyphenated). Ids are compared as text, so another spelling of a known id
+/// must not pass for a different one.
+pub fn is_canonical_uuid(id: &str) -> bool {
+    uuid::Uuid::parse_str(id).is_ok_and(|parsed| parsed.hyphenated().to_string() == id)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -19,5 +26,15 @@ mod tests {
         assert_eq!(parsed.get_version_num(), 4);
         assert_eq!(id, id.to_lowercase());
         assert_ne!(id, super::new_uuid());
+    }
+
+    #[test]
+    fn only_the_lowercase_hyphenated_spelling_is_canonical() {
+        let id = super::new_uuid();
+        assert!(super::is_canonical_uuid(&id));
+        assert!(!super::is_canonical_uuid(&id.to_uppercase()));
+        assert!(!super::is_canonical_uuid(&id.replace('-', "")));
+        assert!(!super::is_canonical_uuid(&format!("{{{id}}}")));
+        assert!(!super::is_canonical_uuid("not-a-uuid"));
     }
 }

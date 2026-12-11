@@ -41,6 +41,24 @@ pub(super) struct PairingCode {
     pub(super) expires_in_secs: u64,
 }
 
+/// A one-time code pairing another machine with this one
+/// (`POST /api/mesh/pairing-code`).
+#[derive(Deserialize, Serialize)]
+pub(super) struct MachinePairingCode {
+    pub(super) code: String,
+    pub(super) expires_in_secs: u64,
+    pub(super) name: String,
+    pub(super) fingerprint: String,
+}
+
+/// A machine of the mesh (`POST /api/mesh/pair` answers the paired one).
+#[derive(Deserialize, Serialize)]
+pub(super) struct MeshMachine {
+    pub(super) id: String,
+    pub(super) name: String,
+    pub(super) online: bool,
+}
+
 /// This machine's identity in the CadencR mesh (`GET /api/mesh/self`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub(super) struct MachineNode {
@@ -112,6 +130,19 @@ impl ServiceApi {
     pub(super) async fn pairing_code(&self) -> Result<PairingCode, Diagnostic> {
         self.call(self.client.post(self.url("/api/remote/pairing-code")))
             .await
+    }
+
+    pub(super) async fn machine_pairing_code(&self) -> Result<MachinePairingCode, Diagnostic> {
+        self.call(self.client.post(self.url("/api/mesh/pairing-code")))
+            .await
+    }
+
+    pub(super) async fn join_machine(&self, code: &str) -> Result<MeshMachine, Diagnostic> {
+        let request = self
+            .client
+            .post(self.url("/api/mesh/pair"))
+            .json(&serde_json::json!({ "code": code }));
+        self.call(request).await
     }
 
     /// This machine's identity; `None` from a service too old to have one.

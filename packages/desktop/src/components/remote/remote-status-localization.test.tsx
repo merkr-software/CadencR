@@ -56,6 +56,7 @@ it("formats the host badge and paired-device count for the display language", as
       devices: Array.from({ length: count }, (_, id) => ({
         id,
         created_at: "2026-11-25 12:00:00",
+        uuid: `device-${id}`,
       })),
     },
   });
@@ -110,7 +111,7 @@ it("updates device and activity labels during a pending revoke, preserving raw d
     .mockReturnValue(request.promise);
   const status: RemoteStatus = {
     ...remoteStatus,
-    devices: [{ id: 5, label: "iPhone d’Ada", created_at: date }],
+    devices: [{ id: 5, label: "iPhone d’Ada", created_at: date, uuid: "device-5" }],
     audit_tail: [
       { event: "pair", detail: "Safari 18.1", created_at: date },
       { event: "future_event", created_at: "raw timestamp" },

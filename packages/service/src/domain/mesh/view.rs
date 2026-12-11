@@ -1,0 +1,194 @@
+//! This machine's advert and the node list clients read.
+
+use serde::Serialize;
+use utoipa::ToSchema;
+
+use super::models::NodeCapabilities;
+use super::peers::{self, PeerRow};
+use super::runtime::origin_of;
+use super::wire::NodeAdvert;
+use super::MeshPools;
+use crate::app_state::AppState;
+use crate::error::AppError;
+use crate::remote::RemoteInfo;
+
+/// A peer counts as online when this machine, or a machine it syncs with,
+/// heard from it within three sync intervals, unless this machine's own last
+/// exchange with it failed since.
+pub const ONLINE_WINDOW_SECS: i64 = 90;
+
+/// One machine of the mesh, as `GET /api/mesh/nodes` lists it.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct MeshNode {
+    pub id: String,
+    pub name: String,
+    pub os: String,
+    pub arch: String,
+    pub cadencr_version: String,
+    pub headless: bool,
+    pub is_self: bool,
+    pub capabilities: Option<NodeCapabilities>,
+    /// `https://host[:port]` the machine answers on (LAN addresses, then its
+    /// tunnel host); empty while its remote access is off.
+    pub urls: Vec<String>,
+    /// SHA-256 of its TLS certificate, to pin when calling it.
+    pub fingerprint: Option<String>,
+    /// Always true for this machine.
+    pub online: bool,
+    pub last_seen_at: Option<String>,
+    /// This machine holds a node token to call it (false for this machine).
+    pub linked: bool,
+    /// Why this machine's last call to it failed.
+    pub last_error: Option<String>,
+}
+
+/// URLs this machine answers on while its remote listener runs.
+pub fn advertised_urls(info: &RemoteInfo) -> Vec<String> {
+    let mut urls: Vec<String> = info
+        .lan_ips
+        .iter()
+        .map(|ip| match ip {
+            std::net::IpAddr::V4(v4) => format!("https://{v4}:{}", info.port),
+            std::net::IpAddr::V6(v6) => format!("https://[{v6}]:{}", info.port),
+        })
+        .collect();
+    if let Some(host) = &info.tunnel_host {
+        urls.push(format!("https://{host}"));
+    }
+    urls
+}
+
+/// This machine as it describes itself to peers, after recording its current
+/// reachability (a change bumps its advert version).
+pub async fn self_advert(state: &AppState) -> Result<NodeAdvert, AppError> {
+    let pools = MeshPools::from(state);
+    let info = state.mesh.info(&pools).await?;
+    let remote = state.remote.status().await;
+    let urls = match &remote {
+        Some(info) => {
+            let mut urls = advertised_urls(info);
+            urls.extend(state.mesh.extra_urls().iter().cloned());
+            urls
+        }
+        None => Vec::new(),
+    };
+    let fingerprint = remote.map(|info| info.fingerprint);
+    peers::set_self_reachability(&pools.write, &info.id, &urls, fingerprint.as_deref()).await?;
+    let info = state.mesh.info(&pools).await?;
+    Ok(NodeAdvert {
+        id: info.id,
+        name: info.name,
+        os: info.os,
+        arch: info.arch,
+        cadencr_version: info.cadencr_version,
+        headless: info.headless,
+        capabilities: info.capabilities,
+        urls,
+        fingerprint,
+        version: info.updated_at,
+    })
+}
+
+fn is_recent(last_seen_at: Option<&str>) -> bool {
+    let Some(seen) = last_seen_at
+        .and_then(|seen| chrono::NaiveDateTime::parse_from_str(seen, "%Y-%m-%d %H:%M:%S").ok())
+    else {
+        return false;
+    };
+    chrono::Utc::now().naive_utc() - seen <= chrono::TimeDelta::seconds(ONLINE_WINDOW_SECS)
+}
+
+fn peer_node(row: PeerRow, last_call_failed: bool) -> MeshNode {
+    MeshNode {
+        online: !last_call_failed && is_recent(row.last_seen_at.as_deref()),
+        linked: row.linked(),
+        id: row.id,
+        name: row.name,
+        os: row.os,
+        arch: row.arch,
+        cadencr_version: row.cadencr_version,
+        headless: row.headless,
+        is_self: false,
+        capabilities: row.capabilities,
+        urls: row.urls,
+        fingerprint: row.fingerprint,
+        last_seen_at: row.last_seen_at,
+        last_error: row.last_error,
+    }
+}
+
+/// This machine first, then every paired peer.
+pub async fn nodes(state: &AppState) -> Result<Vec<MeshNode>, AppError> {
+    let me = self_advert(state).await?;
+    let info = state.mesh.info(&MeshPools::from(state)).await?;
+    let mut nodes = vec![MeshNode {
+        id: me.id,
+        name: me.name,
+        os: me.os,
+        arch: me.arch,
+        cadencr_version: me.cadencr_version,
+        headless: me.headless,
+        is_self: true,
+        capabilities: me.capabilities,
+        urls: me.urls,
+        fingerprint: me.fingerprint,
+        online: true,
+        last_seen_at: info.last_seen_at,
+        linked: false,
+        last_error: None,
+    }];
+    nodes.extend(peers::list(&state.read_pool).await?.into_iter().map(|row| {
+        let failed = state.mesh.net().last_call_failed(&row.id);
+        peer_node(row, failed)
+    }));
+    Ok(nodes)
+}
+
+/// Recompute the origins the remote listener accepts from paired peers' URLs.
+pub async fn refresh_origins(state: &AppState) -> Result<(), AppError> {
+    let mut origins: Vec<String> = peers::list(&state.read_pool)
+        .await?
+        .iter()
+        .flat_map(|peer| peer.urls.iter().filter_map(|url| origin_of(url)))
+        .collect();
+    origins.sort();
+    origins.dedup();
+    state.mesh.net().origins.replace(origins);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn advertised_urls_list_lan_then_tunnel() {
+        let info = RemoteInfo {
+            fingerprint: "AB".into(),
+            port: 5006,
+            lan_ips: vec!["192.168.1.20".parse().unwrap(), "fd00::1".parse().unwrap()],
+            tunnel_host: Some("studio.ts.net".into()),
+        };
+        assert_eq!(
+            advertised_urls(&info),
+            [
+                "https://192.168.1.20:5006",
+                "https://[fd00::1]:5006",
+                "https://studio.ts.net"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_peer_is_online_when_heard_from_recently() {
+        let format = |delta: i64| {
+            (chrono::Utc::now().naive_utc() - chrono::TimeDelta::seconds(delta))
+                .format("%Y-%m-%d %H:%M:%S")
+                .to_string()
+        };
+        assert!(is_recent(Some(&format(10))));
+        assert!(!is_recent(Some(&format(ONLINE_WINDOW_SECS + 30))));
+        assert!(!is_recent(None));
+        assert!(!is_recent(Some("garbage")));
+    }
+}
