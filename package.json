@@ -52,7 +52,7 @@
   },
   "devDependencies": {
     "husky": "^9.1.7",
-    "oxfmt": "^0.79.0",
+    "oxfmt": "^0.80.0",
     "turbo": "^2.11.13"
   },
   "engines": {
