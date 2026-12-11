@@ -148,7 +148,8 @@ function usePromptSending(
     },
     [props.projectId, state.history.addEntry],
   );
-  const skillWizard = useVirtualSkillWizard(state.text);
+  // Auto in the skill wizard asks the placement for this project and agent.
+  const skillWizard = useVirtualSkillWizard(state.text, props);
   const send = useAgentPromptSend({
     editorRef: state.editorRef,
     setText: state.setText,

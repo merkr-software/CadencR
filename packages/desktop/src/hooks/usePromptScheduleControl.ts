@@ -22,7 +22,8 @@ interface UsePromptScheduleControlParams {
   enabled: boolean;
   textRef: MutableRefObject<string>;
   /** Rewrites the scheduled text like a send (the skill wizard's flags); history keeps it as typed. */
-  decorate: (text: string) => string;
+  /** A promise only with Auto; it rejects after telling the user why no machine fits. */
+  decorate: (text: string) => string | Promise<string>;
   editorRef: RefObject<PromptEditorHandle | null>;
   setText: (text: string) => void;
   saveDraft: (text: string | null) => void;
@@ -54,8 +55,17 @@ export function usePromptScheduleControl({
 
   const requestSchedule = useCallback(() => {
     const trimmed = textRef.current.trim();
-    if (!trimmed) return;
-    onScheduleRequest?.(decorate(trimmed), onScheduled);
+    if (!trimmed || !onScheduleRequest) return;
+    const decorated = decorate(trimmed);
+    if (typeof decorated === "string") {
+      onScheduleRequest(decorated, onScheduled);
+      return;
+    }
+    decorated.then(
+      (outgoing) => onScheduleRequest(outgoing, onScheduled),
+      // `decorate` already told the user why; the draft stays as typed.
+      () => undefined,
+    );
   }, [decorate, onScheduleRequest, onScheduled, textRef]);
 
   // Stable object so the prompt-bar action group can stay memoized.

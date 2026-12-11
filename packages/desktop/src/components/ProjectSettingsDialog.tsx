@@ -20,6 +20,9 @@ import { ProjectColorField } from "@/components/settings/ProjectColorField";
 import { ProjectIconField } from "@/components/settings/ProjectIconField";
 import { PROJECT_ICON_SETTING_KEY } from "@/lib/project-icon";
 import { ProjectJsonSettings } from "@/components/settings/SettingsJsonControls";
+import { ProjectPreferredMachineSetting } from "@/components/settings/ProjectPreferredMachineSetting";
+import { PREFERRED_MACHINE_KEY } from "@/lib/mesh/placement";
+import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { ProjectEditorToolingSettings } from "@/components/settings/ProjectEditorToolingSettings";
 import {
   WORKTREE_SETUP_KEYS,
@@ -34,6 +37,7 @@ const PROJECT_SETTING_KEYS = {
   ...WORKTREE_SETUP_KEYS,
   color: "color",
   iconPath: PROJECT_ICON_SETTING_KEY,
+  preferredMachine: PREFERRED_MACHINE_KEY,
 } as const;
 
 type ProjectSettingKey = (typeof PROJECT_SETTING_KEYS)[keyof typeof PROJECT_SETTING_KEYS];
@@ -108,6 +112,11 @@ export function ProjectSettingsDialog({
             </SettingsCard>
           </SettingsSection>
           <EditorToolingSection projectId={projectId} enabled={open} />
+          <MachinesSection
+            enabled={open}
+            preferredMachine={settings[PROJECT_SETTING_KEYS.preferredMachine]}
+            saveProjectSetting={saveProjectSetting}
+          />
           <GitAutomationSection
             projectId={projectId}
             branchPrefix={settings[PROJECT_SETTING_KEYS.branchPrefix]}
@@ -259,6 +268,36 @@ function EditorToolingSection({
     >
       <SettingsCard padded>
         <ProjectEditorToolingSettings projectId={projectId} enabled={enabled} />
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
+/** Shown once other machines are paired, or while a pin is set (so it can be cleared). */
+function MachinesSection({
+  enabled,
+  preferredMachine,
+  saveProjectSetting,
+}: {
+  enabled: boolean;
+  preferredMachine: string | undefined;
+  saveProjectSetting: (key: ProjectSettingKey, value: string) => void;
+}): React.JSX.Element | null {
+  const { t } = useUiTranslation();
+  const paired = useMachineRegistryStore((state) => state.peerIds.length > 0);
+  if (!paired && !preferredMachine) return null;
+  return (
+    <SettingsSection
+      size="sm"
+      title={t("project.settingsDialog.machines", "Machines")}
+      subtitle={t("project.settingsDialog.autoPlacement", "Auto placement")}
+    >
+      <SettingsCard padded>
+        <ProjectPreferredMachineSetting
+          value={preferredMachine}
+          enabled={enabled}
+          onSave={(nodeId) => saveProjectSetting(PROJECT_SETTING_KEYS.preferredMachine, nodeId)}
+        />
       </SettingsCard>
     </SettingsSection>
   );

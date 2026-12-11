@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { MonitorIcon } from "lucide-react";
 import { SidebarCollapsedChrome } from "@/components/SidebarCollapsedChrome";
+import { useMachinePlacementTitle } from "@/components/launch-machine/useMachinePlacementTitle";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -17,13 +18,21 @@ import { useRemoteConversationTarget } from "./useRemoteConversationTarget";
 function RemoteConversationHeader({
   title,
   machine,
+  featureId,
 }: {
   title: string | null;
   machine: RegistryMachine | undefined;
+  featureId: number | undefined;
 }): ReactElement {
   const { t } = useUiTranslation();
   const { collapsed: sidebarCollapsed, setCollapsed: setSidebarCollapsed } = useSidebarCollapsed();
   const reachable = machine ? isMachineReachable(machine.connection) : false;
+  const placementTitle = useMachinePlacementTitle(
+    machine?.nodeId ?? "",
+    featureId,
+    machine?.name,
+    reachable,
+  );
   return (
     <header
       data-feature-header
@@ -43,6 +52,7 @@ function RemoteConversationHeader({
         <span
           data-machine-id={machine.nodeId}
           data-machine-offline={reachable ? undefined : ""}
+          title={placementTitle}
           className={cn(
             "flex max-w-[40%] shrink-0 items-center gap-1.5 text-xs text-muted-foreground",
             !reachable && "opacity-55",
@@ -83,7 +93,11 @@ export function RemoteConversationView({
       className="flex h-full min-h-0 flex-col bg-background"
       data-remote-conversation-view={nodeId}
     >
-      <RemoteConversationHeader title={target.feature?.title ?? null} machine={target.machine} />
+      <RemoteConversationHeader
+        title={target.feature?.title ?? null}
+        machine={target.machine}
+        featureId={featureId}
+      />
       {state.kind === "ready" ? (
         <RemoteConversationSession
           nodeId={nodeId}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MeshNode, NodeCapabilities } from "@/api/generated";
-import { skillMachineOptions } from "./virtual-skill-machines";
+import { isSkillMachineDisabled, skillMachineOptions } from "./virtual-skill-machines";
 
 function node(overrides: Partial<MeshNode> & Pick<MeshNode, "id" | "name">): MeshNode {
   return {
@@ -67,5 +67,37 @@ describe("skillMachineOptions", () => {
         )[0].providerGap,
     );
     expect(gaps).toEqual([null, { label: "OpenCode", reason: "notInstalled" }, null]);
+  });
+
+  it("follows Auto's ranking and disables a peer it excludes, never this machine", () => {
+    const nodes = [
+      node({ id: "self", name: "Studio", is_self: true }),
+      node({ id: "a", name: "Alpha" }),
+      node({ id: "z", name: "Zulu" }),
+    ];
+    const ranked = (id: string, eligible: boolean, extra: object = {}) => ({
+      node_id: id,
+      name: id,
+      is_self: id === "self",
+      eligible,
+      reasons: [],
+      exclusions: [],
+      detail: null,
+      ...extra,
+    });
+    const options = skillMachineOptions(nodes, "claude-code", {
+      chosen: { node_id: "z", name: "Zulu" },
+      pinned_node_id: null,
+      ranked: [
+        ranked("z", true, { reasons: ["has_project"] }),
+        ranked("a", false, { exclusions: ["at_capacity"] }),
+        ranked("self", false, { exclusions: ["provider_signed_out"] }),
+      ],
+    });
+    expect(options.map((option) => option.id)).toEqual(["z", "a", "self"]);
+    expect(options[0].reasons).toEqual(["has_project"]);
+    // Auto's exclusions warn; only an unavailable peer is disabled.
+    expect(options.map(isSkillMachineDisabled)).toEqual([false, false, false]);
+    expect(options[1].exclusions).toEqual(["at_capacity"]);
   });
 });

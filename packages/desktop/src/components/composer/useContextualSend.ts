@@ -23,7 +23,7 @@ import { useSideQuestionRoute } from "./useSideQuestionRoute";
 export function useContextualSend(
   featureId: number | undefined,
   sessionId: number | undefined,
-  decorate: (text: string) => string,
+  decorate: (text: string) => string | Promise<string>,
 ) {
   const key = composerKeyFor(featureId);
   const items = useComposerContextItems(key);
@@ -32,7 +32,10 @@ export function useContextualSend(
     (send: SendFn): SendFn =>
       routeSideQuestion(async (text, attachments) => {
         const snapshot = useComposerContextStore.getState().items[key] ?? [];
-        await send(appendComposerContext(decorate(text), snapshot), attachments);
+        // Only Auto in the skill wizard waits; every other prompt leaves at once.
+        const decorated = decorate(text);
+        const outgoing = typeof decorated === "string" ? decorated : await decorated;
+        await send(appendComposerContext(outgoing, snapshot), attachments);
         useComposerContextStore.getState().remove(key, ...snapshot.map((item) => item.id));
         void settleSentReviewComments(featureId, snapshot);
       }),

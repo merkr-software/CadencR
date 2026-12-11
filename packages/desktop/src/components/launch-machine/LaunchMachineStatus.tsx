@@ -8,13 +8,15 @@ import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { cancelLaunch } from "@/lib/mesh/launch-on-machine";
 import type { StartPhase } from "@/lib/mesh/start-on-machine";
 import { useLaunchMachineStore, type LaunchStart } from "@/stores/launch-machine-store";
+import { LaunchAutoStatus } from "./LaunchAutoStatus";
 import { providerHint } from "./LaunchMachinePicker";
 import type { LaunchMachines } from "./useLaunchMachines";
 
 /**
  * Under the launch sentence: the start on another machine as it runs (the
  * clone's progress, Cancel), why it failed (Retry sends the draft again), or
- * a warning that the selected agent cannot run on the picked machine.
+ * a warning that the selected agent cannot run on the picked machine; with
+ * Auto, the machine it chooses and why.
  */
 export const LaunchMachineStatus = memo(function LaunchMachineStatus({
   featureId,
@@ -26,6 +28,7 @@ export const LaunchMachineStatus = memo(function LaunchMachineStatus({
   const { t } = useUiTranslation();
   const start = useLaunchMachineStore((state) => state.starts[featureId]);
   if (start) return <StartState featureId={featureId} start={start} />;
+  if (machines.auto) return <LaunchAutoStatus featureId={featureId} machines={machines} />;
   const selected = machines.selected;
   const hint = selected && !selected.isSelf ? providerHint(selected, t) : null;
   if (!hint) return null;

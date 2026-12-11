@@ -30,6 +30,7 @@ import {
 } from "./VirtualSkillMachineControl";
 import { SkillWorktreeControl } from "./VirtualSkillWorktreeControl";
 import { SkillWizardSection, useSkillWizardFocus } from "./useSkillWizardFocus";
+import { autoLanding, type SkillPlacementContext } from "./resolve-skill-machine";
 import type { VirtualSkillWizardState } from "./useVirtualSkillWizard";
 
 /**
@@ -83,6 +84,7 @@ export const VirtualSkillWizard = memo(function VirtualSkillWizard({
       skill={state.skill}
       config={state.config}
       setConfig={state.setConfig}
+      placement={state.placement}
       editorRef={editorRef}
       shortcutsEnabled={shortcutsEnabled}
     />
@@ -124,12 +126,14 @@ function ReadyWizard({
   skill,
   config,
   setConfig,
+  placement,
   editorRef,
   shortcutsEnabled,
 }: {
   skill: VirtualSkillPayload;
   config: VirtualSkillConfig;
   setConfig: (config: VirtualSkillConfig) => void;
+  placement: SkillPlacementContext;
   editorRef: RefObject<PromptEditorHandle | null>;
   shortcutsEnabled: boolean;
 }): ReactElement {
@@ -165,6 +169,7 @@ function ReadyWizard({
           skill={skill}
           config={config}
           setConfig={setConfig}
+          placement={placement}
           shortcutsActive={keysHere}
         />
       </section>
@@ -176,18 +181,27 @@ function SpawnedSessionStrip({
   skill,
   config,
   setConfig,
+  placement,
   shortcutsActive,
 }: {
   skill: VirtualSkillPayload;
   config: VirtualSkillConfig;
   setConfig: (config: VirtualSkillConfig) => void;
+  placement: SkillPlacementContext;
   shortcutsActive: boolean;
 }): ReactElement {
   const { t } = useUiTranslation();
   const offersMachine = offersVirtualSkillMachine(skill);
-  const machines = useSkillMachines(offersMachine, config.target?.providerId);
-  const worktrees = virtualSkillWorktrees(skill, config);
-  const flags = virtualSkillFlags(skill, config);
+  const machines = useSkillMachines(
+    offersMachine,
+    config.target?.providerId,
+    placement,
+    config.machine,
+  );
+  // With Auto, show the worktree choices and flags of the machine it picks now.
+  const shown = autoLanding(skill, config, machines.status === "ready" ? machines.placement : null);
+  const worktrees = virtualSkillWorktrees(skill, shown);
+  const flags = virtualSkillFlags(skill, shown);
   return (
     <>
       <div
@@ -218,7 +232,7 @@ function SpawnedSessionStrip({
           <span data-composer-group className="flex items-center">
             <SkillWorktreeControl
               options={worktrees}
-              value={config.worktree ?? worktrees[0]}
+              value={shown.worktree ?? worktrees[0]}
               onChange={(worktree) => setConfig({ ...config, worktree })}
               shortcutsActive={shortcutsActive}
             />

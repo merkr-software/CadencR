@@ -19,8 +19,20 @@ export interface VirtualSkillConfig {
   permissionMode?: PermissionMode;
   /** `undefined` keeps the skill's default placement (its first worktree). */
   worktree?: SkillWorktree;
-  /** Node id of another machine of the mesh to run on; `undefined`: this machine. */
+  /**
+   * Node id of another machine of the mesh to run on; `undefined`: this
+   * machine; [`AUTO_MACHINE`]: the placement service chooses when the prompt
+   * is sent (until then the session is configured as on this machine).
+   */
   machine?: string;
+}
+
+/** `VirtualSkillConfig.machine` value letting the placement service choose. */
+export const AUTO_MACHINE = "auto";
+
+/** A concrete other machine, neither this one nor Auto. */
+function elsewhere(config: VirtualSkillConfig): boolean {
+  return config.machine !== undefined && config.machine !== AUTO_MACHINE;
 }
 
 export const EMPTY_VIRTUAL_SKILL_CONFIG: VirtualSkillConfig = {};
@@ -52,7 +64,7 @@ export function virtualSkillWorktrees(
   skill: VirtualSkillPayload,
   config: VirtualSkillConfig,
 ): readonly SkillWorktree[] {
-  return config.machine && offersVirtualSkillMachine(skill)
+  return elsewhere(config) && offersVirtualSkillMachine(skill)
     ? skill.parameters.machine_worktrees
     : skill.parameters.worktrees;
 }
@@ -70,16 +82,16 @@ export function withVirtualSkillMachine(
 ): VirtualSkillConfig {
   const next: VirtualSkillConfig = { ...config, machine };
   const offered = virtualSkillWorktrees(skill, next);
-  const counterpart = config.worktree && swapWorktree(config.worktree, machine !== undefined);
+  const counterpart = config.worktree && swapWorktree(config.worktree, elsewhere(next));
   return {
     ...next,
     worktree: counterpart && offered.includes(counterpart) ? counterpart : undefined,
   };
 }
 
-function swapWorktree(worktree: SkillWorktree, elsewhere: boolean): SkillWorktree {
-  if (elsewhere && worktree === "same") return "pushed";
-  if (!elsewhere && worktree === "pushed") return "same";
+function swapWorktree(worktree: SkillWorktree, away: boolean): SkillWorktree {
+  if (away && worktree === "same") return "pushed";
+  if (!away && worktree === "pushed") return "same";
   return worktree;
 }
 
@@ -94,7 +106,8 @@ export function virtualSkillFlags(
     if (config.thinking) flags.push(`--thinking=${config.thinking}`);
     if (config.permissionMode) flags.push(`--mode=${config.permissionMode}`);
   }
-  if (config.machine && offersVirtualSkillMachine(skill)) {
+  // Auto is resolved to a machine before the flags are written.
+  if (elsewhere(config) && offersVirtualSkillMachine(skill)) {
     flags.push(`--machine=${config.machine}`);
   }
   const worktrees = virtualSkillWorktrees(skill, config);

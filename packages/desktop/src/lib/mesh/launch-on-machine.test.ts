@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CloneJob, Feature, Project } from "@/api/generated";
 import { INITIAL_MACHINE_REGISTRY, useMachineRegistryStore } from "@/stores/machine-registry-store";
-import { setLaunchTarget, useLaunchMachineStore } from "@/stores/launch-machine-store";
+import { useLaunchMachineStore } from "@/stores/launch-machine-store";
 
 const mocks = vi.hoisted(() => ({
   getMachineClient: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock("@/components/project-feature-navigation", () => ({
   removeFeatureFromCachedLists: vi.fn(),
 }));
 
-const { cancelLaunch, launchOnMachine, launchTargetNode } = await import("./launch-on-machine");
+const { cancelLaunch, launchOnMachine } = await import("./launch-on-machine");
 const { takeFirstPrompt } = await import("./pending-first-prompt");
 
 const LOCAL_PROJECT = {
@@ -84,6 +84,7 @@ function machineClient(routes: Record<string, () => Promise<unknown>>) {
     baseUrl: "https://b",
     get: call("GET"),
     post: call("POST"),
+    put: call("PUT"),
     delete: call("DELETE"),
   };
 }
@@ -128,22 +129,6 @@ beforeEach(() => {
   seedRegistry([{ uuid: "uuid-99" }]);
 });
 
-describe("launchTargetNode", () => {
-  it("is null for this machine, the default", () => {
-    expect(launchTargetNode(5)).toBeNull();
-    setLaunchTarget(5, { kind: "machine", nodeId: "node-a" });
-    expect(launchTargetNode(5)).toBeNull();
-    setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
-    expect(launchTargetNode(5)).toBe("node-b");
-  });
-
-  it("is null when the picked machine was unpaired since", () => {
-    setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
-    useMachineRegistryStore.setState({ peerIds: [] });
-    expect(launchTargetNode(5)).toBeNull();
-  });
-});
-
 describe("launchOnMachine", () => {
   it("starts on the machine, hands it the first prompt, opens it there and drops the empty local one", async () => {
     const client = machineClient({
@@ -167,6 +152,27 @@ describe("launchOnMachine", () => {
     expect(mocks.deleteFeature).toHaveBeenCalledWith(5);
     expect(mocks.closeFeatureSession).toHaveBeenCalledWith(5);
     expect(useLaunchMachineStore.getState().starts[5]).toBeUndefined();
+  });
+
+  it("keeps why Auto chose the machine on the conversation there", async () => {
+    const placement = {
+      node_id: "node-b",
+      name: "devbox",
+      reasons: ["has_project" as const, "less_loaded" as const],
+      decided_at: "2026-12-11T10:00:00.000Z",
+    };
+    const client = machineClient({
+      "GET /api/projects/by-origin": async () => REMOTE_PROJECT,
+      "POST /api/features": async () => ({ id: 99 }),
+      "PUT /api/features/99/settings": async () => ({ success: true }),
+      "GET /api/features/99": async () => ({ id: 99, uuid: "uuid-99" }),
+    });
+    mocks.getMachineClient.mockReturnValue(client);
+    await launchOnMachine("node-b", PAYLOAD, { ...context(), placement });
+    expect(client.put).toHaveBeenCalledWith("/api/features/99/settings", {
+      key: "placement",
+      value: JSON.stringify(placement),
+    });
   });
 
   it("keeps the failure for the composer's card and rejects so the draft comes back", async () => {

@@ -1110,7 +1110,8 @@
           "providerMissingOn": "{{provider}} is not installed on {{machine}}.",
           "providerSignedOutOn": "{{provider}} is signed out on {{machine}}.",
           "notInMesh": "{{machine}} is no longer one of your machines.",
-          "cannotTakeIt": "{{machine}} cannot take the session right now ({{status}})."
+          "cannotTakeIt": "{{machine}} cannot take the session right now ({{status}}).",
+          "autoChooses": "Auto: {{choice}}"
         }
       },
       "config": {
@@ -4709,7 +4710,9 @@
         "worktreeDefaults": "Worktree defaults",
         "worktreeDefaultsDescription": "Defaults applied to worktrees created for this project.",
         "worktrees": "Worktrees",
-        "worktreesDescription": "Git worktrees created for this project's features."
+        "worktreesDescription": "Git worktrees created for this project's features.",
+        "machines": "Machines",
+        "autoPlacement": "Auto placement"
       },
       "tree": {
         "addFailed": "Couldn't add the project",
@@ -4808,6 +4811,16 @@
         "trackingLost": "Cadencr cannot reach this clone right now and keeps trying. The clone goes on; you can close this window.",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s"
+      },
+      "preferredMachine": {
+        "label": "Preferred machine",
+        "hint": "Auto starts this project's new conversations on it while it can take them. When it can't, Auto says why and picks another machine.",
+        "loadFailed": "Couldn't load your machines.",
+        "loading": "Loading machines…",
+        "none": "No preference",
+        "thisMachine": "This machine ({{name}})",
+        "offline": "{{name}} (offline)",
+        "unknown": "A machine no longer paired ({{id}})"
       }
     },
     "projects": {
@@ -10795,6 +10808,50 @@
         "discardFailed": "The unfinished conversation could not be removed from the other machine: delete it from its sidebar",
         "cancelNotTaken": "The clone was not stopped on {{machine}}: it may still finish there",
         "readyOn": "The conversation is ready on {{machine}}: your prompt is sent when you open it"
+      },
+      "placement": {
+        "auto": "Auto",
+        "choosing": "Choosing a machine…",
+        "unavailable": "Couldn't ask which machine fits",
+        "autoOn": "Auto · {{machine}}",
+        "noEligibleWhy": "No machine can take this conversation: {{why}}.",
+        "pickInstead": "Pick a machine:",
+        "autoHint": "Picks the best machine when you send",
+        "noEligible": "No machine can take it now",
+        "choice": "{{machine}} — {{why}}",
+        "headerUnread": "Couldn't read why this machine was chosen",
+        "headerTitle": "Runs on {{machine}} · chosen by Auto: {{why}}",
+        "notKeptHere": "Why Auto chose this machine was not kept",
+        "noEligibleSend": "No machine can take this conversation: {{why}}. Pick a machine instead.",
+        "noProvider": "Pick an agent before Auto chooses a machine.",
+        "failed": "Couldn't choose a machine for this conversation",
+        "notKept": "{{machine}} did not keep why Auto chose it",
+        "reason": {
+          "pinned": "pinned",
+          "pinUnavailable": "pinned machine unavailable",
+          "hasProject": "has the project",
+          "willClone": "will clone the project",
+          "requestingMachine": "this machine",
+          "providerAuthUnknown": "agent sign-in not checked",
+          "lessLoaded": "less busy",
+          "onAcPower": "on AC power",
+          "nameOrder": "first by name"
+        },
+        "exclusion": {
+          "offline": "offline",
+          "unreachableFromDevice": "can't be reached from here",
+          "capabilitiesUnknown": "agents not checked yet",
+          "cannotExecute": "can't run agents",
+          "providerNotInstalled": "agent not installed",
+          "providerSignedOut": "agent signed out",
+          "gitMissing": "Git missing",
+          "versionIncompatible": "incompatible CadencR version",
+          "atCapacity": "at capacity",
+          "projectUnavailable": "project unavailable"
+        },
+        "headerTitleBare": "Runs on {{machine}} · chosen by Auto",
+        "pinUnread": "Couldn't read this project's preferred machine",
+        "noProject": "Auto chooses a machine for a project only."
       }
     }
   }

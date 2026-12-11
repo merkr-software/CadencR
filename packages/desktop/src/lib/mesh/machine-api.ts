@@ -10,6 +10,7 @@ import type {
   FeatureRespondGateRequest,
   FeatureRespondGateResponse,
   FeatureRowSummaryResponse,
+  FeatureSetting,
   FeaturesSuccessResponse,
   GetFeatureAgentStateParams,
   GitSuccessResponse,
@@ -158,4 +159,22 @@ export function respondMachineGate(
   body: FeatureRespondGateRequest,
 ) {
   return client.post<FeatureRespondGateResponse>(`/api/features/${featureId}/respond-gate`, body);
+}
+
+export function setMachineFeatureSetting(
+  client: MachineClient,
+  featureId: number,
+  key: string,
+  value: string,
+) {
+  return client.put<FeaturesSuccessResponse>(`/api/features/${featureId}/settings`, { key, value });
+}
+
+/** The conversation's settings there, as `{key, value}` rows. */
+export function getMachineFeatureSettings(
+  client: MachineClient,
+  featureId: number,
+  signal?: AbortSignal,
+) {
+  return client.get<FeatureSetting[]>(`/api/features/${featureId}/settings`, { signal });
 }

@@ -1,4 +1,4 @@
-import type { MeshNode, Project } from "@/api/generated";
+import type { MeshNode, PlacementAnswer, PlacementEntry, Project } from "@/api/generated";
 import { isMachineReachable } from "@/lib/mesh/machine-state";
 import type { RegistryMachine } from "@/stores/machine-registry-store";
 
@@ -13,10 +13,7 @@ export type LaunchBlock = "offline" | "unreachable" | "no_origin";
 /** Whether the selected provider can run there, as the machine last probed it. */
 export type ProviderReadiness = "ready" | "not_installed" | "signed_out" | "unknown";
 
-/**
- * One entry of a new conversation's machine picker. The placement slice (p2c)
- * puts an "Auto" entry before them (`LaunchTarget` `{ kind: "auto" }`).
- */
+/** One machine of a new conversation's picker; "Auto" comes before them. */
 export interface LaunchMachineChoice {
   nodeId: string;
   name: string;
@@ -26,6 +23,8 @@ export interface LaunchMachineChoice {
   provider: ProviderReadiness;
   /** The selected provider's name, as that machine lists it. */
   providerLabel: string | null;
+  /** Where Auto ranks it and why, once placement answered. */
+  placement: PlacementEntry | null;
 }
 
 export interface LaunchChoicesInput {
@@ -38,6 +37,8 @@ export interface LaunchChoicesInput {
   hasOrigin: boolean;
   /** The provider selected in the composer. */
   providerId: string | null;
+  /** Auto's last answer, when it was asked. */
+  placement?: PlacementAnswer;
 }
 
 /**
@@ -67,6 +68,7 @@ export function launchMachineChoices(input: LaunchChoicesInput): LaunchMachineCh
       providerLabel:
         node?.capabilities?.providers.find((candidate) => candidate.id === input.providerId)
           ?.label ?? null,
+      placement: input.placement?.ranked.find((entry) => entry.node_id === nodeId) ?? null,
     });
   }
   return choices;

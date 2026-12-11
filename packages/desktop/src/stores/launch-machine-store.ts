@@ -4,14 +4,11 @@ import type { CloneFailureText } from "@/lib/project-clone";
 import type { StartPhase } from "@/lib/mesh/start-on-machine";
 
 /**
- * Where a new conversation's first prompt runs. Today a machine of the mesh;
- * the placement slice (p2c) adds `{ kind: "auto" }`, resolved by
- * `domain::placement` when the prompt is sent.
+ * Where a new conversation's first prompt runs: a machine of the mesh, or
+ * `auto`, resolved by `POST /api/mesh/placement` when the picker opens and
+ * again when the prompt is sent.
  */
-export interface LaunchTarget {
-  kind: "machine";
-  nodeId: string;
-}
+export type LaunchTarget = { kind: "machine"; nodeId: string } | { kind: "auto" };
 
 /** A start on another machine: running, or failed (its card stays until retried or dismissed). */
 export type LaunchStart =
@@ -34,7 +31,7 @@ export type LaunchStart =
     };
 
 interface LaunchMachineState {
-  /** Local conversation id → its chosen target; absent means this machine. */
+  /** Local conversation id → its chosen target; absent: Auto when the project has a preferred machine, else this machine. */
   targets: Readonly<Record<number, LaunchTarget>>;
   /** Local conversation id → its start on another machine. */
   starts: Readonly<Record<number, LaunchStart>>;

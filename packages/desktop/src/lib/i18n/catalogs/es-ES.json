@@ -1063,7 +1063,8 @@
           "providerMissingOn": "{{provider}} no está instalado en {{machine}}.",
           "providerSignedOutOn": "{{provider}} no tiene la sesión iniciada en {{machine}}.",
           "notInMesh": "{{machine}} ya no es una de tus máquinas.",
-          "cannotTakeIt": "{{machine}} no puede encargarse de la sesión ahora ({{status}})."
+          "cannotTakeIt": "{{machine}} no puede encargarse de la sesión ahora ({{status}}).",
+          "autoChooses": "Auto: {{choice}}"
         }
       },
       "config": {
@@ -4721,7 +4722,9 @@
         "worktreeDefaults": "Valores predeterminados de los árboles de trabajo",
         "worktreeDefaultsDescription": "Ajustes predeterminados para los árboles de trabajo que se creen en este proyecto.",
         "worktrees": "Árboles de trabajo",
-        "worktreesDescription": "Árboles de trabajo de Git creados para las conversaciones de este proyecto."
+        "worktreesDescription": "Árboles de trabajo de Git creados para las conversaciones de este proyecto.",
+        "machines": "Máquinas",
+        "autoPlacement": "Ubicación automática"
       },
       "tree": {
         "addFailed": "No se ha podido añadir el proyecto.",
@@ -4820,6 +4823,16 @@
         "trackingLost": "Cadencr no puede contactar con este clon ahora mismo y sigue intentándolo. El clon continúa; puedes cerrar esta ventana.",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s"
+      },
+      "preferredMachine": {
+        "label": "Máquina preferida",
+        "hint": "Auto inicia ahí las nuevas conversaciones de este proyecto mientras pueda asumirlas. Si no puede, Auto explica por qué y elige otra máquina.",
+        "loadFailed": "No se pudieron cargar tus máquinas.",
+        "loading": "Cargando máquinas…",
+        "none": "Sin preferencia",
+        "thisMachine": "Esta máquina ({{name}})",
+        "offline": "{{name}} (sin conexión)",
+        "unknown": "Una máquina que ya no está emparejada ({{id}})"
       }
     },
     "projects": {
@@ -11027,6 +11040,50 @@
         "discardFailed": "No se pudo quitar la conversación sin terminar de la otra máquina: elimínala desde su barra lateral",
         "cancelNotTaken": "El clonado no se detuvo en {{machine}}: puede que aún termine allí",
         "readyOn": "La conversación está lista en {{machine}}: tu prompt se envía cuando la abras"
+      },
+      "placement": {
+        "auto": "Auto",
+        "choosing": "Eligiendo una máquina…",
+        "unavailable": "No se pudo consultar qué máquina conviene",
+        "autoOn": "Auto · {{machine}}",
+        "noEligibleWhy": "Ninguna máquina puede asumir esta conversación: {{why}}.",
+        "pickInstead": "Elige una máquina:",
+        "autoHint": "Elige la mejor máquina al enviar",
+        "noEligible": "Ninguna máquina puede asumirla ahora",
+        "choice": "{{machine}} — {{why}}",
+        "headerUnread": "No se pudo leer por qué se eligió esta máquina",
+        "headerTitle": "Se ejecuta en {{machine}} · elegida por Auto: {{why}}",
+        "notKeptHere": "No se guardó por qué Auto eligió esta máquina",
+        "noEligibleSend": "Ninguna máquina puede asumir esta conversación: {{why}}. Elige una máquina.",
+        "noProvider": "Elige un agente antes de que Auto elija una máquina.",
+        "failed": "No se pudo elegir una máquina para esta conversación",
+        "notKept": "{{machine}} no guardó por qué Auto la eligió",
+        "reason": {
+          "pinned": "fijada",
+          "pinUnavailable": "máquina fijada no disponible",
+          "hasProject": "tiene el proyecto",
+          "willClone": "clonará el proyecto",
+          "requestingMachine": "esta máquina",
+          "providerAuthUnknown": "inicio de sesión del agente sin comprobar",
+          "lessLoaded": "menos ocupada",
+          "onAcPower": "conectada a la corriente",
+          "nameOrder": "primera por nombre"
+        },
+        "exclusion": {
+          "offline": "sin conexión",
+          "unreachableFromDevice": "inaccesible desde aquí",
+          "capabilitiesUnknown": "agentes aún sin comprobar",
+          "cannotExecute": "no puede ejecutar agentes",
+          "providerNotInstalled": "agente no instalado",
+          "providerSignedOut": "sesión del agente cerrada",
+          "gitMissing": "falta Git",
+          "versionIncompatible": "versión de CadencR incompatible",
+          "atCapacity": "al límite de capacidad",
+          "projectUnavailable": "proyecto no disponible"
+        },
+        "headerTitleBare": "Se ejecuta en {{machine}} · elegida por Auto",
+        "pinUnread": "No se pudo leer la máquina preferida de este proyecto",
+        "noProject": "Auto solo elige una máquina para un proyecto."
       }
     }
   }

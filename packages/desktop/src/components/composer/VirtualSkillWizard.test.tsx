@@ -2,7 +2,7 @@ import { useState, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { screen } from "@/test-utils";
-import type { MeshNode, VirtualSkillPayload } from "@/api/generated";
+import type { MeshNode, PlacementEntry, VirtualSkillPayload } from "@/api/generated";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
 import { focusInSkillWizard } from "./skill-wizard-focus";
 import { useVirtualSkillWizard } from "./useVirtualSkillWizard";
@@ -13,16 +13,19 @@ import { rejectApiRequests } from "@/test/reject-api-requests";
 const render = renderWithQueries(emptyWorkspaceSettings);
 beforeEach(rejectApiRequests);
 
-const { mockUseListVirtualSkills, mockAgentCatalog, mockUseListMeshNodes } = vi.hoisted(() => ({
-  mockUseListVirtualSkills: vi.fn(),
-  mockAgentCatalog: vi.fn(),
-  mockUseListMeshNodes: vi.fn(),
-}));
+const { mockUseListVirtualSkills, mockAgentCatalog, mockUseListMeshNodes, mockPlaceTask } =
+  vi.hoisted(() => ({
+    mockUseListVirtualSkills: vi.fn(),
+    mockAgentCatalog: vi.fn(),
+    mockUseListMeshNodes: vi.fn(),
+    mockPlaceTask: vi.fn(),
+  }));
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   useListVirtualSkills: (...args: unknown[]) => mockUseListVirtualSkills(...args),
   useListMeshNodes: (...args: unknown[]) => mockUseListMeshNodes(...args),
+  placeTask: (...args: unknown[]) => mockPlaceTask(...args),
 }));
 
 vi.mock("@/api/agentRuntime", async (importOriginal) => ({
@@ -76,13 +79,16 @@ const MESH: MeshNode[] = [
 const focusPrompt = vi.fn();
 const editorRef = { current: { focus: focusPrompt } as unknown as PromptEditorHandle };
 
-function Harness({ text }: { text: string }): ReactElement {
-  const wizard = useVirtualSkillWizard(text);
+function Harness({ text, projectId }: { text: string; projectId?: number }): ReactElement {
+  const wizard = useVirtualSkillWizard(text, { projectId, providerId: "claude_code" });
   const [sent, setSent] = useState("");
   return (
     <>
       <VirtualSkillWizard state={wizard.state} editorRef={editorRef} shortcutsEnabled />
-      <button type="button" onClick={() => setSent(wizard.decorate(text))}>
+      <button
+        type="button"
+        onClick={() => void Promise.resolve(wizard.decorate(text)).then(setSent)}
+      >
         send
       </button>
       <output data-testid="sent">{sent}</output>
@@ -92,6 +98,7 @@ function Harness({ text }: { text: string }): ReactElement {
 
 beforeEach(() => {
   focusPrompt.mockReset();
+  mockPlaceTask.mockReset();
   mockUseListVirtualSkills.mockReturnValue({
     data: SKILLS,
     isLoading: false,
@@ -157,7 +164,9 @@ describe("VirtualSkillWizard", () => {
     // The wizard previews exactly what the send adds.
     expect(screen.getByTitle("Added after the command: --worktree=new")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "send" }));
-    expect(screen.getByTestId("sent")).toHaveTextContent("/cadencr:review --worktree=new branch");
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent("/cadencr:review --worktree=new branch"),
+    );
   });
 
   it("says who owns the keys and hands them back to the prompt on Esc", async () => {
@@ -207,7 +216,11 @@ describe("VirtualSkillWizard", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/does not come back from Linux box by itself/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "send" }));
-    expect(screen.getByTestId("sent")).toHaveTextContent("/cadencr:review --machine=node-b branch");
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(
+        "/cadencr:review --machine=node-b branch",
+      ),
+    );
 
     await user.click(screen.getByRole("combobox", { name: "Runs on: Linux box" }));
     await user.click(await screen.findByRole("option", { name: /Studio/ }));
@@ -234,4 +247,89 @@ describe("VirtualSkillWizard", () => {
       screen.getByText("Linux box cannot take the session right now (offline)."),
     ).toBeInTheDocument();
   });
+
+  it("ranks the machines like Auto and explains each excluded one", async () => {
+    mockPlaceTask.mockResolvedValue(LINUX_FIRST);
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review" projectId={3} />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await vi.waitFor(() =>
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "AutoLinux box — has the project, less busy",
+        "Linux boxhas the project, less busy",
+        "StudioThis machinewill clone the project, this machine",
+        "Zed boxoffline",
+      ]),
+    );
+    expect(mockPlaceTask).toHaveBeenCalledWith(
+      expect.objectContaining({ project_id: 3, provider_id: "claude_code" }),
+      expect.anything(),
+    );
+  });
+
+  it("asks Auto nothing while the draft runs here and the menu stays closed", async () => {
+    mockPlaceTask.mockResolvedValue(LINUX_FIRST);
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review" projectId={3} />);
+    await screen.findByRole("combobox", { name: "Runs on: This machine" });
+    expect(mockPlaceTask).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await vi.waitFor(() => expect(mockPlaceTask).toHaveBeenCalled());
+  });
+
+  it("Auto shows its choice before Send and writes the machine it resolves to", async () => {
+    mockPlaceTask.mockResolvedValue(LINUX_FIRST);
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" projectId={3} />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await user.click(await screen.findByRole("option", { name: /^Auto/ }));
+    expect(
+      await screen.findByText("Auto: Linux box — has the project, less busy"),
+    ).toBeInTheDocument();
+    // Where it works follows the machine Auto picks now.
+    expect(
+      screen.getByRole("button", { name: "Where it works: Same branch, pushed" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(
+        "/cadencr:review --machine=node-b branch",
+      ),
+    );
+    // Resolved this machine: no flag, the worktree stays here.
+    mockPlaceTask.mockResolvedValue(STUDIO_FIRST);
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(/^\/cadencr:review branch$/),
+    );
+  });
 });
+
+const LINUX_FIRST = {
+  chosen: { node_id: "node-b", name: "Linux box" },
+  pinned_node_id: null,
+  ranked: [
+    entry("node-b", "Linux box", { reasons: ["has_project", "less_loaded"] }),
+    entry("node-a", "Studio", { is_self: true, reasons: ["will_clone", "requesting_machine"] }),
+    entry("node-z", "Zed box", { eligible: false, exclusions: ["offline"] }),
+  ],
+};
+
+const STUDIO_FIRST = {
+  chosen: { node_id: "node-a", name: "Studio" },
+  pinned_node_id: null,
+  ranked: [entry("node-a", "Studio", { is_self: true, reasons: ["has_project"] })],
+};
+
+function entry(node_id: string, name: string, overrides: Partial<PlacementEntry>): PlacementEntry {
+  return {
+    node_id,
+    name,
+    is_self: false,
+    eligible: true,
+    reasons: [],
+    exclusions: [],
+    detail: null,
+    ...overrides,
+  };
+}

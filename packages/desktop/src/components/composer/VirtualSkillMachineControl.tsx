@@ -1,7 +1,6 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { useMemo, useRef, useState, type ReactElement } from "react";
-import { CheckIcon, ChevronDownIcon, Loader2Icon, MonitorIcon } from "lucide-react";
-import { useListMeshNodes } from "@/api/generated";
+import { useRef, useState, type ReactElement } from "react";
+import { CheckIcon, ChevronDownIcon, Loader2Icon, MonitorIcon, MonitorCogIcon } from "lucide-react";
 import {
   Command,
   CommandEmpty,
@@ -13,36 +12,21 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
-import {
-  skillMachineOptions,
-  type SkillMachineOption,
-  type SkillMachineProviderGap,
-} from "@/lib/virtual-skill-machines";
+import { autoDetail, autoLabel } from "@/components/launch-machine/launch-auto-text";
+import type { PlacementState } from "@/hooks/usePlacement";
+import { entryLineOf, exclusionsLineOf } from "@/lib/mesh/placement";
+import { AUTO_MACHINE } from "@/lib/virtual-skill-config";
+import { isSkillMachineDisabled, type SkillMachineOption } from "@/lib/virtual-skill-machines";
+import { providerGapLabel, unavailableLabel } from "./SkillMachineHint";
+import type { SkillMachines } from "./useSkillMachines";
 
-export type SkillMachines =
-  | { status: "loading" }
-  | { status: "error"; error: unknown }
-  | { status: "ready"; options: SkillMachineOption[]; refresh: () => void };
-
-/**
- * The machines of the mesh, ordered for the skill wizard, with what each says
- * about the pinned provider. Refreshed when the picker opens: a peer's online
- * state changes while the wizard sits there.
- */
-export function useSkillMachines(enabled: boolean, providerId: string | undefined): SkillMachines {
-  const query = useListMeshNodes({ query: { enabled, staleTime: 30_000 } });
-  const { data, error, isError, refetch } = query;
-  return useMemo((): SkillMachines => {
-    if (isError) return { status: "error", error };
-    if (!data) return { status: "loading" };
-    const refresh = (): void => void refetch();
-    return { status: "ready", options: skillMachineOptions(data, providerId), refresh };
-  }, [data, error, isError, providerId, refetch]);
-}
+export { SkillMachineHint } from "./SkillMachineHint";
+export { useSkillMachines } from "./useSkillMachines";
 
 /**
- * Which machine of the mesh runs the spawned session: this one first, then the
- * peers. Hidden while the mesh holds no other machine.
+ * Which machine of the mesh runs the spawned session: Auto (with a project),
+ * then the machines in Auto's order, each excluded one disabled with why.
+ * Hidden while the mesh holds no other machine.
  */
 export function SkillMachineControl({
   machines,
@@ -50,7 +34,7 @@ export function SkillMachineControl({
   onChange,
 }: {
   machines: SkillMachines;
-  /** The chosen peer's node id; `undefined`: this machine. */
+  /** The chosen peer's node id; `undefined`: this machine; `AUTO_MACHINE`: Auto. */
   value: string | undefined;
   onChange: (machine: string | undefined) => void;
 }): ReactElement | null {
@@ -80,6 +64,7 @@ export function SkillMachineControl({
     <span data-composer-group className="flex min-w-0 items-center">
       <MachinePicker
         options={machines.options}
+        auto={machines.autoOffered ? machines.placement : null}
         value={value}
         onChange={onChange}
         onOpen={machines.refresh}
@@ -90,11 +75,14 @@ export function SkillMachineControl({
 
 function MachinePicker({
   options,
+  auto,
   value,
   onChange,
   onOpen,
 }: {
   options: SkillMachineOption[];
+  /** Auto's state, `null` when Auto is not offered. */
+  auto: PlacementState | null;
   value: string | undefined;
   onChange: (machine: string | undefined) => void;
   onOpen: () => void;
@@ -102,8 +90,14 @@ function MachinePicker({
   const { t } = useUiTranslation();
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isAuto = value === AUTO_MACHINE;
   const selected = value === undefined ? options.find((option) => option.isSelf) : undefined;
-  const label = value === undefined ? thisMachine(t) : machineName(options, value);
+  const label =
+    isAuto && auto
+      ? autoLabel(auto, t)
+      : value === undefined
+        ? thisMachine(t)
+        : machineName(options, value);
   return (
     <Popover
       open={open}
@@ -127,7 +121,11 @@ function MachinePicker({
           )}
           title={selected ? selected.name : label}
         >
-          <MonitorIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          {isAuto ? (
+            <MonitorCogIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          ) : (
+            <MonitorIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          )}
           <span className="truncate">{label}</span>
           <ChevronDownIcon className="size-3 shrink-0 opacity-50" aria-hidden />
         </button>
@@ -151,29 +149,58 @@ function MachinePicker({
             )}
             className="h-9 text-xs"
           />
-          <CommandList className="max-h-64">
-            <CommandEmpty className="py-3 text-center text-xs">
-              {t("conversation.composer.virtualSkillMachine.noMatch", "No matching machine.")}
-            </CommandEmpty>
-            <CommandGroup
-              heading={t("conversation.composer.virtualSkillMachine.runsOnHeading", "Runs on")}
-            >
-              {options.map((option) => (
-                <MachineItem
-                  key={option.id}
-                  option={option}
-                  selected={option.isSelf ? value === undefined : option.id === value}
-                  onSelect={() => {
-                    onChange(option.isSelf ? undefined : option.id);
-                    setOpen(false);
-                  }}
-                />
-              ))}
-            </CommandGroup>
-          </CommandList>
+          <MachineList
+            options={options}
+            auto={auto}
+            value={value}
+            onPick={(machine) => {
+              onChange(machine);
+              setOpen(false);
+            }}
+          />
         </Command>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function MachineList({
+  options,
+  auto,
+  value,
+  onPick,
+}: {
+  options: SkillMachineOption[];
+  auto: PlacementState | null;
+  value: string | undefined;
+  onPick: (machine: string | undefined) => void;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <CommandList className="max-h-64">
+      <CommandEmpty className="py-3 text-center text-xs">
+        {t("conversation.composer.virtualSkillMachine.noMatch", "No matching machine.")}
+      </CommandEmpty>
+      <CommandGroup
+        heading={t("conversation.composer.virtualSkillMachine.runsOnHeading", "Runs on")}
+      >
+        {auto && (
+          <AutoItem
+            state={auto}
+            selected={value === AUTO_MACHINE}
+            onSelect={() => onPick(AUTO_MACHINE)}
+          />
+        )}
+        {options.map((option) => (
+          <MachineItem
+            key={option.id}
+            option={option}
+            selected={option.isSelf ? value === undefined : option.id === value}
+            onSelect={() => onPick(option.isSelf ? undefined : option.id)}
+          />
+        ))}
+      </CommandGroup>
+    </CommandList>
   );
 }
 
@@ -187,16 +214,23 @@ function MachineItem({
   onSelect: () => void;
 }): ReactElement {
   const { t } = useUiTranslation();
+  const excluded = option.exclusions.length > 0;
   const status = option.isSelf
     ? thisMachine(t)
-    : option.unavailable
-      ? unavailableLabel(t, option.unavailable)
-      : null;
+    : option.unavailable && unavailableLabel(t, option.unavailable);
+  // Auto's exclusions warn (the pick stays possible); else a provider gap.
+  // An unavailable peer's status already says why.
+  const warning = option.unavailable
+    ? null
+    : excluded
+      ? exclusionsLineOf(option.exclusions, t)
+      : option.providerGap && providerGapLabel(t, option.providerGap);
+  const reasons = excluded ? "" : entryLineOf(option.reasons, t);
   return (
     <CommandItem
       value={option.id}
       keywords={[option.name]}
-      disabled={option.unavailable !== null}
+      disabled={isSkillMachineDisabled(option)}
       onSelect={onSelect}
       className="items-start gap-2 text-xs"
     >
@@ -206,77 +240,43 @@ function MachineItem({
           {option.name}
           {status && <span className="ml-1.5 text-muted-foreground">{status}</span>}
         </span>
-        {option.providerGap && (
-          <span className="text-[11px] text-[var(--acc-yellow)]">
-            {providerGapLabel(t, option.providerGap)}
-          </span>
-        )}
+        {warning && <span className="text-[11px] text-[var(--acc-yellow)]">{warning}</span>}
+        {reasons && <span className="text-[11px] text-muted-foreground">{reasons}</span>}
       </span>
       {selected && <CheckIcon className="mt-0.5 size-3.5 text-primary" aria-hidden />}
     </CommandItem>
   );
 }
 
-/**
- * One line under the strip once a peer is chosen: the pinned provider would
- * not run there, and a workflow that waits on the reply reads it itself.
- */
-export function SkillMachineHint({
-  machines,
-  value,
-  awaitsReply,
+/** Auto: the placement service chooses when the prompt is sent; its current choice below. */
+function AutoItem({
+  state,
+  selected,
+  onSelect,
 }: {
-  machines: SkillMachines;
-  value: string | undefined;
-  awaitsReply: boolean;
-}): ReactElement | null {
+  state: PlacementState;
+  selected: boolean;
+  onSelect: () => void;
+}): ReactElement {
   const { t } = useUiTranslation();
-  if (value === undefined || machines.status !== "ready") return null;
-  const option = machines.options.find((entry) => entry.id === value);
-  const machine = option?.name ?? value;
-  const warning = selectedMachineWarning(t, option, machine);
-  if (!warning && !awaitsReply) return null;
+  const auto = t("mesh.placement.auto", "Auto");
   return (
-    <div className="flex flex-col gap-0.5 pl-6 text-[11px] leading-[1.5]">
-      {warning && (
-        <p className="text-[var(--acc-yellow)]" role="status">
-          {warning}
-        </p>
-      )}
-      {awaitsReply && (
-        <p className="text-muted-foreground">
-          {t(
-            "conversation.composer.virtualSkillMachine.replyStaysThere",
-            "The reply does not come back from {{machine}} by itself: the agent reads it there before reporting.",
-            { machine },
-          )}
-        </p>
-      )}
-    </div>
+    <CommandItem
+      value={AUTO_MACHINE}
+      keywords={[auto]}
+      onSelect={onSelect}
+      className="items-start gap-2 text-xs"
+    >
+      <MonitorCogIcon className="mt-0.5 size-3.5 text-muted-foreground" aria-hidden />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={cn("truncate", selected && "font-medium")}>{auto}</span>
+        <span data-skill-auto-detail={state.status} className="text-[11px] text-muted-foreground">
+          {autoDetail(state, t)}
+        </span>
+      </span>
+      {selected && <CheckIcon className="mt-0.5 size-3.5 text-primary" aria-hidden />}
+    </CommandItem>
   );
-}
-
-/** Why the chosen machine would not run the session as configured, if it would not. */
-function selectedMachineWarning(
-  t: UiTranslator,
-  option: SkillMachineOption | undefined,
-  machine: string,
-): string | null {
-  if (!option) {
-    return t(
-      "conversation.composer.virtualSkillMachine.notInMesh",
-      "{{machine}} is no longer one of your machines.",
-      { machine },
-    );
-  }
-  if (option.unavailable) {
-    return t(
-      "conversation.composer.virtualSkillMachine.cannotTakeIt",
-      "{{machine}} cannot take the session right now ({{status}}).",
-      { machine, status: unavailableLabel(t, option.unavailable) },
-    );
-  }
-  return option.providerGap ? providerGapOn(t, option.providerGap, machine) : null;
 }
 
 function thisMachine(t: UiTranslator): string {
@@ -285,39 +285,4 @@ function thisMachine(t: UiTranslator): string {
 
 function machineName(options: SkillMachineOption[], id: string): string {
   return options.find((option) => option.id === id)?.name ?? id;
-}
-
-function unavailableLabel(t: UiTranslator, reason: NonNullable<SkillMachineOption["unavailable"]>) {
-  switch (reason) {
-    case "offline":
-      return t("conversation.composer.virtualSkillMachine.offline", "offline");
-    case "unpaired":
-      return t("conversation.composer.virtualSkillMachine.unpaired", "not paired");
-    case "cannotRun":
-      return t("conversation.composer.virtualSkillMachine.cannotRun", "cannot run sessions");
-  }
-}
-
-function providerGapLabel(t: UiTranslator, gap: SkillMachineProviderGap): string {
-  return gap.reason === "notInstalled"
-    ? t("conversation.composer.virtualSkillMachine.providerMissing", "{{provider}} not installed", {
-        provider: gap.label,
-      })
-    : t("conversation.composer.virtualSkillMachine.providerSignedOut", "{{provider}} signed out", {
-        provider: gap.label,
-      });
-}
-
-function providerGapOn(t: UiTranslator, gap: SkillMachineProviderGap, machine: string): string {
-  return gap.reason === "notInstalled"
-    ? t(
-        "conversation.composer.virtualSkillMachine.providerMissingOn",
-        "{{provider}} is not installed on {{machine}}.",
-        { provider: gap.label, machine },
-      )
-    : t(
-        "conversation.composer.virtualSkillMachine.providerSignedOutOn",
-        "{{provider}} is signed out on {{machine}}.",
-        { provider: gap.label, machine },
-      );
 }

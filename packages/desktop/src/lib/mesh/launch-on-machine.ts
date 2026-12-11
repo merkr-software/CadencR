@@ -4,6 +4,7 @@ import {
   deleteFeature,
   getListProjectsQueryOptions,
   getPortableSettings,
+  type PlacementSummary,
   type Project,
 } from "@/api/generated";
 import {
@@ -21,7 +22,8 @@ import { clearLaunch, setLaunchStart, useLaunchMachineStore } from "@/stores/lau
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { remoteSessionId } from "@/stores/ws-session-targets";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
-import { cancelMachineClone } from "./machine-api";
+import { cancelMachineClone, setMachineFeatureSetting } from "./machine-api";
+import { keepPlacementSummary } from "./placement";
 import { getMachineClient, refreshMachineSnapshot } from "./machine-registry";
 import {
   stashFirstPrompt,
@@ -58,21 +60,11 @@ export interface LaunchContext {
   queryClient: QueryClient;
   /** Open the conversation on its machine (`/machines/$machineId/conversations/$uuid`). */
   open: (nodeId: string, uuid: string) => Promise<void>;
+  /** Auto chose the machine: kept on the conversation there. */
+  placement?: PlacementSummary;
 }
 
 const controllers = new Map<number, AbortController>();
-
-/**
- * The machine a new conversation's first prompt goes to, or null for this
- * one: also when the picked machine was unpaired since.
- */
-export function launchTargetNode(featureId: number): string | null {
-  const target = useLaunchMachineStore.getState().targets[featureId];
-  if (!target) return null;
-  const { selfId, peerIds } = useMachineRegistryStore.getState();
-  if (target.nodeId === selfId || !peerIds.includes(target.nodeId)) return null;
-  return target.nodeId;
-}
 
 /**
  * Start the conversation on the machine picked in its composer, then open it
@@ -104,6 +96,16 @@ export async function launchOnMachine(
     const setup = remoteLaunchSetup(payload.choice);
     const deps = { client, exportSettings: getPortableSettings, wait: abortableWait };
     const started = await startOnMachine({ project, setup }, deps, report, controller.signal);
+    if (context.placement) {
+      // Beside the wait below: opening the conversation never waits on it.
+      void keepPlacementSummary(
+        (key, value) => setMachineFeatureSetting(client, started.featureId, key, value),
+        context.placement,
+        translateUi("mesh.placement.notKept", "{{machine}} did not keep why Auto chose it", {
+          machine: machineName,
+        }),
+      );
+    }
     const sessionId = remoteSessionId(nodeId, started.featureId);
     stashFirstPrompt(sessionId, {
       text: payload.text,
