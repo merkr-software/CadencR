@@ -98,4 +98,73 @@ describe("main-process sidecar credential broker", () => {
     );
     expect(headers).toEqual({ "X-Cadencr-Plugin-Token": "grant" });
   });
+
+  describe("device tokens for other machines of the mesh", () => {
+    const peer = "https://10.0.0.5:5004";
+    const isPeerUrl = (url: string) => url.startsWith(`${peer}/`);
+    const peerRequest = {
+      ...request,
+      url: `${peer}/api/features/active`,
+      requestHeaders: { "X-Cadencr-Token": "device-token-for-box" },
+    };
+
+    it("lets the renderer's device token through to a pinned machine", () => {
+      const headers = serviceRequestHeaders(peerRequest, renderer, target, config, isPeerUrl);
+      expect(headers).toEqual({ "X-Cadencr-Token": "device-token-for-box" });
+    });
+
+    it("never forwards it to an origin that is not pinned", () => {
+      const headers = serviceRequestHeaders(
+        { ...peerRequest, url: "https://evil.example/api/features/active" },
+        renderer,
+        target,
+        config,
+        isPeerUrl,
+      );
+      expect(headers).not.toHaveProperty("X-Cadencr-Token");
+    });
+
+    it("never lets the launch credential out, even to a pinned machine", () => {
+      const headers = serviceRequestHeaders(
+        { ...peerRequest, requestHeaders: { "X-Cadencr-Token": config.authToken } },
+        renderer,
+        target,
+        config,
+        isPeerUrl,
+      );
+      expect(Object.values(headers)).not.toContain(config.authToken);
+    });
+
+    it("strips renderer tokens when no machine is pinned", () => {
+      expect(serviceRequestHeaders(peerRequest, renderer, target, config)).not.toHaveProperty(
+        "X-Cadencr-Token",
+      );
+    });
+
+    it("drops the renderer's Origin from a socket to a pinned machine only", () => {
+      const socket = {
+        ...peerRequest,
+        url: "wss://10.0.0.5:5004/ws",
+        resourceType: "webSocket",
+        requestHeaders: { Origin: "null" },
+      };
+      const peerWs = (url: string) => url.startsWith("wss://10.0.0.5:5004/");
+      expect(serviceRequestHeaders(socket, renderer, target, config, peerWs)).not.toHaveProperty(
+        "Origin",
+      );
+      // A pinned machine's HTTP answers keep CORS, and other sockets their Origin.
+      expect(
+        serviceRequestHeaders({ ...socket, resourceType: "xhr" }, renderer, target, config, peerWs),
+      ).toHaveProperty("Origin", "null");
+      expect(
+        serviceRequestHeaders(
+          { ...socket, url: "wss://evil.example/ws" },
+          renderer,
+          target,
+          config,
+          peerWs,
+        ),
+      ).toHaveProperty("Origin", "null");
+    });
+  });
 });

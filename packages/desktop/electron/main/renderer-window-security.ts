@@ -1,6 +1,8 @@
 import path from "node:path";
 import { app, session, shell, type WebContents } from "electron";
 import { rendererCsp, resolveRendererCspDevelopment } from "./csp";
+import { rendererOrigin, withPeerCors } from "./mesh-peer-cors";
+import { currentPeerPins, isPinnedPeerUrl } from "./mesh-peer-pins";
 import { approvedExternalUrl, isAllowedNavigationUrl, isLoopbackDevUrl } from "./navigation";
 import { packagedRendererDir } from "./sidecar";
 import { keepsOwnCsp } from "./visual-frame-csp";
@@ -8,16 +10,21 @@ import { keepsOwnCsp } from "./visual-frame-csp";
 export function installCsp(): void {
   const development = resolveRendererCspDevelopment(process.env);
   const csp = rendererCsp(app.isPackaged, development);
+  const origin = rendererOrigin(rendererLoadTarget());
+  // The session's only response hook: the renderer's CSP, and read access
+  // to the mesh machines this app pinned (`mesh-peer-cors`).
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     if (keepsOwnCsp(details)) {
       callback({});
       return;
     }
+    const peer = isPinnedPeerUrl(currentPeerPins(), details.url);
     callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        "Content-Security-Policy": [csp],
-      },
+      responseHeaders: withPeerCors(
+        { ...details.responseHeaders, "Content-Security-Policy": [csp] },
+        origin,
+        peer,
+      ),
     });
   });
 }

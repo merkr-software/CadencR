@@ -1,4 +1,6 @@
 import type { BrowserWindow, OnBeforeSendHeadersListenerDetails, Session } from "electron";
+import { blocksUnpinnedConnection } from "./mesh-peer-cors";
+import { currentPeerPins, isPinnedPeerUrl } from "./mesh-peer-pins";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config";
 import { isMainRendererFrame, type RendererFrame, type RendererTarget } from "./renderer-trust";
 import { rendererLoadTarget } from "./renderer-window-security";
@@ -16,17 +18,31 @@ interface ServiceRenderer {
   mainFrame: RendererFrame;
 }
 
-/** The browser owns bytes, uploads and sockets; only main can add the launch credential. */
+/**
+ * The browser owns bytes, uploads and sockets; only main can add the launch
+ * credential. The one token the renderer may send itself is its device token
+ * for another machine of the mesh, to that machine's pinned origin only, and
+ * never the launch credential.
+ */
 export function serviceRequestHeaders(
   request: ServiceRequest,
   renderer: ServiceRenderer | null,
   target: RendererTarget,
   config: RuntimeConfig,
+  isPeerUrl: (url: string) => boolean = () => false,
 ): Record<string, string> {
   const headers = { ...request.requestHeaders };
+  const peer = isPeerUrl(request.url);
   // Redirects re-enter this hook: never forward an injected bearer to another origin.
   for (const key of Object.keys(headers)) {
-    if (key.toLowerCase() === "x-cadencr-token") delete headers[key];
+    const name = key.toLowerCase();
+    if (name === "x-cadencr-token" && (headers[key] === config.authToken || !peer)) {
+      delete headers[key];
+    }
+    // A machine checks a WebSocket's Origin against the pages it trusts, which
+    // this app's renderer is not; it then admits it, as any client without a
+    // page, on the device token alone.
+    if (name === "origin" && peer && request.resourceType === "webSocket") delete headers[key];
   }
   if (
     !renderer ||
@@ -64,6 +80,21 @@ export function installServiceTransport(
   getMainWindow: () => BrowserWindow | null,
 ): void {
   // Default renderer session only. Browser profiles and plugin guests use separate sessions.
+  // TLS only: the app's own requests (assets, the local service) never hop to main here.
+  session.webRequest.onBeforeRequest(
+    { urls: ["https://*/*", "wss://*/*"] },
+    (details, callback) => {
+      const win = getMainWindow();
+      const fromApp = win !== null && details.webContentsId === win.webContents.id;
+      callback({
+        cancel:
+          fromApp &&
+          blocksUnpinnedConnection(details.url, details.resourceType, (url) =>
+            isPinnedPeerUrl(currentPeerPins(), url),
+          ),
+      });
+    },
+  );
   session.webRequest.onBeforeSendHeaders(
     (details: OnBeforeSendHeadersListenerDetails, callback) => {
       const win = getMainWindow();
@@ -77,6 +108,7 @@ export function installServiceTransport(
           win.webContents,
           rendererLoadTarget(),
           getRuntimeConfig(),
+          (url) => isPinnedPeerUrl(currentPeerPins(), url),
         ),
       });
     },
