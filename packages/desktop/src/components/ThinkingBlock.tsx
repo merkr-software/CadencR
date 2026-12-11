@@ -5,7 +5,7 @@ import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import { Markdown } from "@/components/Markdown";
 import { cn } from "@/lib/utils";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
-import { useStreamingMarkdownThrottle } from "@/hooks/useStreamingMarkdownThrottle";
+import { useStreamingMarkdownReveal } from "@/hooks/useStreamingMarkdownReveal";
 
 /** First non-empty line of the reasoning, stripped of leading markdown markers
  * and bold marks (reasoning often opens on a `**Heading**`), used as a one-line
@@ -44,6 +44,9 @@ interface ThinkingBlockProps {
   content: string;
   cacheKey?: string;
   isStreaming?: boolean;
+  /** The block's id and when it started streaming: a burst it first mounts with is revealed from the start. */
+  blockId?: string;
+  streamStartedAt?: string;
   expanded?: boolean;
   onExpandedChange?: (next: boolean) => void;
   disableCache?: boolean;
@@ -53,6 +56,8 @@ export const ThinkingBlock = memo(function ThinkingBlock({
   content,
   cacheKey,
   isStreaming,
+  blockId,
+  streamStartedAt,
   expanded,
   onExpandedChange,
   disableCache,
@@ -60,8 +65,13 @@ export const ThinkingBlock = memo(function ThinkingBlock({
   const { t } = useUiTranslation();
   const [internalExpanded, setInternalExpanded] = useState(true);
   const isExpanded = expanded ?? internalExpanded;
-  // Throttle re-parse of the actively streaming thinking block (see hook).
-  const displayContent = useStreamingMarkdownThrottle(content, !!isStreaming);
+  // Throttle re-parse of the actively streaming thinking block and pace its
+  // bursts (see hook).
+  const reveal = useStreamingMarkdownReveal(content, !!isStreaming, {
+    blockId,
+    startedAt: streamStartedAt,
+  });
+  const displayContent = reveal.text;
   // Only the collapsed header shows the preview, and it reads from the same
   // throttled string as the body — so streaming reasoning doesn't recompute it
   // on every raw token.
@@ -119,7 +129,7 @@ export const ThinkingBlock = memo(function ThinkingBlock({
           <Markdown
             content={displayContent}
             cacheKey={cacheKey}
-            isStreaming={isStreaming}
+            isStreaming={reveal.live}
             className="text-xs text-muted-foreground"
             disableCache={disableCache}
           />

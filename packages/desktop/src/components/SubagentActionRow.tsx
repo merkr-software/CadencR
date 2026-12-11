@@ -13,7 +13,7 @@ import { Markdown } from "@/components/Markdown";
 import { NumStat } from "@/components/NumStat";
 import { thinkingPreview } from "@/components/ThinkingBlock";
 import { truncateSubagentText, firstSubagentMarkdownLine } from "@/components/subagent-actions";
-import { useStreamingMarkdownThrottle } from "@/hooks/useStreamingMarkdownThrottle";
+import { useStreamingMarkdownReveal } from "@/hooks/useStreamingMarkdownReveal";
 import { cn } from "@/lib/utils";
 import { toolCallFailure } from "@/lib/tool-failure";
 import {
@@ -123,12 +123,12 @@ function TextActionLine({
   isStreaming: boolean;
 }): ReactElement {
   const source = expanded ? content.trim() : firstSubagentMarkdownLine(content);
-  const markdown = useStreamingMarkdownThrottle(source, isStreaming);
+  const markdown = useStreamingMarkdownReveal(source, isStreaming);
   return (
     <div className={cn("min-w-0 py-0.5", !expanded && "overflow-hidden")}>
       <Markdown
-        content={markdown}
-        isStreaming={isStreaming}
+        content={markdown.text}
+        isStreaming={markdown.live}
         className={expanded ? SUBAGENT_MARKDOWN_CLASS : SUBAGENT_MARKDOWN_COLLAPSED_CLASS}
       />
     </div>
@@ -145,7 +145,7 @@ function ThinkingActionLine({
   isStreaming: boolean;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const displayContent = useStreamingMarkdownThrottle(content, isStreaming);
+  const displayContent = useStreamingMarkdownReveal(content, isStreaming).text;
   if (expanded) {
     return (
       <div className="min-w-0 py-0.5 text-xs">
