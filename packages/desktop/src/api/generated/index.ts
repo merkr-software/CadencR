@@ -1697,8 +1697,12 @@ export interface ThemeHalo {
   /** Gaussian blur radius, in px. */
   blur: number;
   color: string;
-  /** Seconds for one drift cycle. `0` holds the halo still. */
-  drift: number;
+  /**
+   * Legacy per-halo duration in seconds, used only when the texture omits
+   * its shared duration. New themes set `chrome.texture.drift` instead.
+   * @nullable
+   */
+  drift?: number | null;
   opacity: number;
   /** Diameter, in `vw`. */
   size: number;
@@ -1732,9 +1736,24 @@ export interface ThemeImage {
   scale: number;
 }
 
+/**
+ * How the texture's halos move. The texture's `drift` sets the duration;
+ * `still` ignores it.
+ */
+export type ThemeMotion = (typeof ThemeMotion)[keyof typeof ThemeMotion];
+
+export const ThemeMotion = {
+  still: "still",
+  circular: "circular",
+  lava: "lava",
+  glow: "glow",
+} as const;
+
 export type ThemeTextureGrain = null | ThemeGrain;
 
 export type ThemeTextureImage = null | ThemeImage;
+
+export type ThemeTextureMotion = null | ThemeMotion;
 
 /**
  * Everything painted behind the app, bottom to top: a flat base, drifting
@@ -1749,9 +1768,22 @@ export interface ThemeTexture {
    * @nullable
    */
   base?: string | null;
+  /**
+   * Duration in seconds shared by all halos. Zero holds them still.
+   * If omitted, each halo uses its legacy duration or stays still.
+   * @nullable
+   */
+  drift?: number | null;
   grain?: ThemeTextureGrain;
   halos?: ThemeHalo[];
   image?: ThemeTextureImage;
+  /**
+   * Multiplier applied to every halo's opacity. 1.0 keeps the authored
+   * opacity; 0.0 hides all halos; 2.0 doubles them (capped at 1.0 per halo
+   * at render time).
+   */
+  intensity?: number;
+  motion?: ThemeTextureMotion;
   /**
    * Wash the finished field with the page background, so surfaces above it
    * keep their contrast. This is what keeps a lively texture legible.

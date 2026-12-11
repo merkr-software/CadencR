@@ -259,7 +259,7 @@ async fn write_file(id: &str, content: &str) -> Result<(), AppError> {
 mod tests {
     use super::*;
     use crate::domain::themes::chrome::{
-        ThemeBlend, ThemeChassis, ThemeGrain, ThemeHalo, ThemeTabs, ThemeTexture,
+        ThemeBlend, ThemeChassis, ThemeGrain, ThemeHalo, ThemeMotion, ThemeTabs, ThemeTexture,
     };
     use crate::domain::themes::test_support::{dracula_css_vars, dracula_xterm};
 
@@ -379,8 +379,10 @@ mod tests {
                     y: 32.0,
                     blur: 80.0,
                     opacity: 0.56,
-                    drift: 28.0,
+                    drift: None,
                 }],
+                motion: Some(ThemeMotion::Glow),
+                drift: Some(28.0),
                 image: None,
                 grain: Some(ThemeGrain {
                     color: "#9ea8c7".into(),
@@ -389,6 +391,7 @@ mod tests {
                     scale: 180.0,
                 }),
                 veil: true,
+                intensity: 1.0,
             },
         };
         let created = create()
@@ -402,6 +405,11 @@ mod tests {
             .expect("creates");
 
         assert_eq!(created.theme.expect("valid").chrome, chrome);
+        let json: serde_json::Value = serde_json::from_str(&created.content).expect("serializes");
+        let texture = &json["chrome"]["texture"];
+        assert_eq!(texture["motion"].as_str(), Some("glow"));
+        assert_eq!(texture["drift"].as_f64(), Some(28.0));
+        assert!(texture["halos"][0].get("drift").is_none());
         assert!(
             created.content.contains("\"chassis\": \"rail\""),
             "the file must spell the chrome out so it can be edited:\n{}",

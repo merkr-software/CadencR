@@ -9,8 +9,8 @@
  *   data-tabs="segmented"    pane tabs are a segmented control, not an underline
  *   data-texture-base        the texture owns the backdrop root (see below)
  *
- * The texture's own layers are elements rendered by <AmbientBackground/>, not
- * rules here — only their stacking, drift and pause behavior lives in this file.
+ * `ambient-background.css` handles the stacking and motion of the layers
+ * rendered by <AmbientBackground/>.
  *
  * Every rule below keys off those attributes and NEVER off a theme id. That is
  * the whole point: these looks used to be hardcoded against `cadencr-*` and
@@ -23,6 +23,8 @@
  * The root-pane lamplight only needs `--primary` and `color-scheme`, so it
  * travels with `chassis: "rail"` here and adapts to any rail theme's primary.
  * ------------------------------------------------------------------------- */
+
+@import "./ambient-background.css";
 
 /* ── Chassis: rail ───────────────────────────────────────────────────────
  * The feature view and the unified-agents page read as a machined instrument
@@ -261,12 +263,7 @@
   color: var(--primary);
 }
 
-/* ── Texture ─────────────────────────────────────────────────────────────
- * The layers <AmbientBackground/> renders when the theme declares one. Their
- * colors, strengths, blends and geometry all arrive as inline styles from the
- * theme's data; what lives here is only the stacking, the drift paths and the
- * pause rules — the parts that are the same whatever the theme asked for.
- *
+/* ── Texture backdrop ────────────────────────────────────────────────────
  * Opaque backdrop root: a *partial*-alpha `body` background silently disables
  * every `backdrop-filter` beneath it (a translucent backdrop root has nothing
  * to blur). So `:root` takes the texture's opaque base — it paints behind the
@@ -315,64 +312,4 @@
 :root[data-texture-base] [data-slot="dialog-content"] {
   background-color: oklch(from var(--popover) l c h / 0.97);
   color: var(--popover-foreground);
-}
-
-.ambient,
-.texture-image,
-.grain,
-.ambient-veil {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.ambient {
-  overflow: hidden;
-}
-.ambient-veil {
-  background-color: var(--background);
-}
-.halo {
-  position: absolute;
-  border-radius: 50%;
-  animation-timing-function: steps(120, jump-none);
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-}
-
-/* Each halo drifts via `steps(120, …)` rather than smooth easing: the motion is
- * a 28–42s crawl, so 120 discrete steps over the duration (~3-4fps) is visually
- * identical to per-vsync easing but caps composited frames at a few per second
- * instead of the display's full refresh rate — the actual battery cost. */
-@keyframes cadencr-drift-1 {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(8vw, 6vh) scale(1.1);
-  }
-}
-@keyframes cadencr-drift-2 {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(-6vw, 10vh) scale(0.95);
-  }
-}
-@keyframes cadencr-drift-3 {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(10vw, -8vh) scale(1.08);
-  }
-}
-
-/* Freeze the drift when the window is hidden or unfocused
- * (`data-ambient-paused` is toggled by <AmbientBackground/>). The drift runs at
- * the display refresh rate, so without this a backgrounded or off-screen window
- * keeps the GPU compositing a fresh frame every vsync for motion no one can see. */
-:root[data-ambient-paused] .halo {
-  animation-play-state: paused;
 }
