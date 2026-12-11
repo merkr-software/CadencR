@@ -981,7 +981,29 @@
           "spawnedSession": "スパンセッション",
           "whatToTypeAfterTheCommand": "コマンドの後に入力するべきこと",
           "whereItWorks": "作品の場所",
-          "worktreeLocation": "作品場所: {{location}}"
+          "worktreeLocation": "作品場所: {{location}}",
+          "pushedBranch": "同じブランチ（プッシュ済み）",
+          "pushedBranchDescription": "このブランチをプッシュし、もう一方のマシンがワークツリーに取得します。"
+        },
+        "virtualSkillMachine": {
+          "loading": "マシンを読み込み中…",
+          "loadFailed": "マシンを読み込めませんでした。",
+          "runsOn": "実行先: {{machine}}",
+          "search": "マシンを検索",
+          "searchPlaceholder": "マシンを検索…",
+          "noMatch": "一致するマシンはありません。",
+          "runsOnHeading": "実行先",
+          "replyStaysThere": "{{machine}} からの返信は自動では戻りません。エージェントが報告前にそこで読み取ります。",
+          "thisMachine": "このマシン",
+          "offline": "オフライン",
+          "unpaired": "未ペアリング",
+          "cannotRun": "セッションを実行できません",
+          "providerMissing": "{{provider}} 未インストール",
+          "providerSignedOut": "{{provider}} サインアウト中",
+          "providerMissingOn": "{{provider}} は {{machine}} にインストールされていません。",
+          "providerSignedOutOn": "{{provider}} は {{machine}} でサインアウトしています。",
+          "notInMesh": "{{machine}} はもうあなたのマシンではありません。",
+          "cannotTakeIt": "{{machine}} は現在セッションを引き受けられません（{{status}}）。"
         }
       },
       "config": {

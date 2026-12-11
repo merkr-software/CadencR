@@ -104,7 +104,7 @@ pub(super) async fn resolve_spawn_permissions(
     let caller_unrestricted = caller.has_unrestricted_access(state, source).await?;
 
     if requested.as_deref() != Some(INHERIT) {
-        let codex = codex_permission_mode_for_spawn(state, runtime, body).await?;
+        let codex = codex_permission_mode_for_spawn(state, runtime, body.codex_permission_mode.as_deref()).await?;
         if !body.user_initiated {
             reject_agent_escalation(
                 requested.as_deref(),
@@ -122,7 +122,7 @@ pub(super) async fn resolve_spawn_permissions(
     let codex_permission_mode = match inherited.codex_permission_mode {
         Some(mode) => Some(mode),
         None => {
-            let codex = codex_permission_mode_for_spawn(state, runtime, body).await?;
+            let codex = codex_permission_mode_for_spawn(state, runtime, body.codex_permission_mode.as_deref()).await?;
             if !body.user_initiated {
                 reject_agent_escalation(None, codex.escalates_above_default, caller_unrestricted)?;
             }

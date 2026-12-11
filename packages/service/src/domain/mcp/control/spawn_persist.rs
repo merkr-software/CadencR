@@ -151,6 +151,7 @@ mod tests {
             await_result: Some(true),
             target_project_id: Some(7),
             target_project_path: None,
+            node: None,
             start_archived: false,
             user_initiated: false,
         };
@@ -198,6 +199,7 @@ mod tests {
             await_result: None,
             target_project_id: Some(7),
             target_project_path: None,
+            node: None,
             start_archived: false,
             user_initiated: false,
         };

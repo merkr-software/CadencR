@@ -52,7 +52,7 @@ fn core_project_tool(name: &'static str) -> (&'static str, Value) {
             list_sessions_schema(),
         ),
         "project_read_session" => (
-            "Read a session of this project, paginated and filtered.",
+            "Read a session of this project, paginated and filtered. With node + session_uuid instead of session_id: a session on another machine of the mesh.",
             read_session_schema(),
         ),
         "project_read_session_tail" => (
@@ -191,9 +191,10 @@ fn read_session_schema() -> Value {
             "limit": limit_property(),
             "include_tool_details": include_tool_details_property(),
             "include_metadata": include_metadata_property(),
-            "query": { "type": "string", "description": "Full-text search query." }
-        },
-        "required": ["session_id"]
+            "query": { "type": "string", "description": "Full-text search query." },
+            "node": { "type": "string", "description": "Id of another machine of the mesh the session runs on (with session_uuid, instead of session_id); this machine's id is refused." },
+            "session_uuid": { "type": "string", "description": "The session's cross-machine uuid, with node." }
+        }
     })
 }
 
@@ -254,14 +255,15 @@ fn link_sessions_schema() -> Value {
         "type": "object",
         "properties": {
             "target_session_id": session_id_property(),
+            "node": { "type": "string", "description": "Machine id of the mesh the target session runs on (with target_session_uuid, instead of target_session_id)." },
+            "target_session_uuid": { "type": "string", "description": "The target session's cross-machine uuid, with node. Only spawned and handoff links." },
             "link_type": {
                 "type": "string",
                 "enum": ["spawned", "messaged", "referenced", "handoff"],
                 "description": "Relationship to record."
             },
             "note": { "type": "string", "description": "Short provenance note: why this link or session exists." }
-        },
-        "required": ["target_session_id"]
+        }
     })
 }
 
@@ -302,6 +304,7 @@ fn spawn_session_schema() -> Value {
             "initial_message": { "type": "string", "description": "First user message. Pass it as structured argument data; serialize complete arguments safely instead of interpolating this message into source code." },
             "project_id": { "type": "number", "description": "Target project id from workspace_list_projects; omit for your own project." },
             "project_path": { "type": "string", "description": "Alternative to project_id: a registered project root path exactly as workspace_list_projects shows it. If both are given they must agree." },
+            "node": { "type": "string", "description": "Machine id of the mesh to run the session on; omit for this machine. Push the branch first: another machine gets only what origin has. Not followed (follow, await_result, profile and permission_mode \"inherit\" are refused): read it back with project_read_session { node, session_uuid }." },
             "provider": { "type": "string", "enum": valid_provider_ids(), "description": "Canonical provider id; common aliases are normalized." },
             "model": { "type": "string", "description": model_description() },
             "thinking_level": { "type": "string", "description": "One of the target provider/model pair's thinking_levels from project_list_agent_providers. Omitted: the last selection for that provider/model, else its default_thinking_level (a configuration profile keeps its own level)." },
@@ -311,9 +314,9 @@ fn spawn_session_schema() -> Value {
             "branch": {
                 "type": "object",
                 "properties": {
-                    "mode": { "type": "string", "enum": ["none", "new_project_branch", "new_worktree", "reuse_worktree"], "description": "Prefer new_worktree for independent implementation tasks." },
+                    "mode": { "type": "string", "enum": ["none", "new_project_branch", "new_worktree", "reuse_worktree", "pushed_branch"], "description": "Prefer new_worktree for independent implementation tasks. With node naming another machine: pushed_branch, new_worktree or none." },
                     "base": { "type": "string", "description": "Base branch for new_worktree/new_project_branch, usually main." },
-                    "reuse_branch": { "type": "string", "description": "Existing branch for reuse_worktree." }
+                    "reuse_branch": { "type": "string", "description": "Existing branch for reuse_worktree, or the pushed branch for pushed_branch." }
                 },
                 "description": "Worktree/branch of the new session."
             },
@@ -591,7 +594,19 @@ mod tests {
         let link = schema_for("project_link_sessions");
         assert_eq!(link["properties"]["target_session_id"]["type"], "number");
         assert_eq!(link["properties"]["link_type"]["enum"][2], "referenced");
-        assert_eq!(link["required"][0], "target_session_id");
+        // A local target by id, or one on another machine by node + uuid.
+        assert!(link.get("required").is_none());
+        assert_eq!(link["properties"]["target_session_uuid"]["type"], "string");
+        let read = schema_for("project_read_session");
+        assert!(read.get("required").is_none());
+        assert_eq!(read["properties"]["node"]["type"], "string");
+        assert_eq!(read["properties"]["session_uuid"]["type"], "string");
+        let spawn = schema_for("project_spawn_session");
+        assert_eq!(spawn["properties"]["node"]["type"], "string");
+        assert_eq!(
+            spawn["properties"]["branch"]["properties"]["mode"]["enum"][4],
+            "pushed_branch"
+        );
         let worktree = schema_for("project_get_worktree_status");
         assert_eq!(worktree["properties"]["session_id"]["type"], "number");
 

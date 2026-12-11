@@ -78,7 +78,13 @@ const NODE_ROUTES: &[(Method, &str, NodeScope)] = &[
         "/api/sessions/messages/{id}/full",
         NodeScope::SessionsRead,
     ),
+    (
+        Method::POST,
+        "/api/mesh/sessions/{session_uuid}/read",
+        NodeScope::SessionsRead,
+    ),
     (Method::POST, "/api/features", NodeScope::SessionsSpawn),
+    (Method::POST, "/api/mesh/sessions", NodeScope::SessionsSpawn),
     (
         Method::POST,
         "/api/sessions/{id}/prompts",
@@ -217,6 +223,19 @@ mod tests {
             required_scope(&Method::GET, "/api/projects/clone-jobs/job-7f3a"),
             Some(NodeScope::ProjectsClone)
         );
+        // A handed-over conversation, and reading one by its uuid.
+        assert_eq!(
+            required_scope(&Method::POST, "/api/mesh/sessions"),
+            Some(NodeScope::SessionsSpawn)
+        );
+        assert_eq!(
+            required_scope(
+                &Method::POST,
+                "/api/mesh/sessions/0b1c2d3e-0000-4000-8000-000000000000/read"
+            ),
+            Some(NodeScope::SessionsRead)
+        );
+        assert_eq!(required_scope(&Method::GET, "/api/mesh/sessions"), None);
     }
 
     #[test]

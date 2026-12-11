@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::generated_message::dispatch_generated_prompt;
 use super::merge_follow;
+use super::peer_handoff::{peer_node, spawn_on_peer, SpawnOutcome};
 use super::scope::resolve_session_scope;
 use super::spawn_follow::{SpawnFollowOptions, SpawnFollowResponse};
 use super::spawn_permissions::{enforce_bypass_permission_opt_in, resolve_spawn_permissions};
@@ -40,6 +41,10 @@ pub(super) struct SpawnSessionRequest {
     pub(super) await_result: Option<bool>,
     pub(super) target_project_id: Option<i64>,
     pub(super) target_project_path: Option<String>,
+    /// The machine of the mesh to start the session on; omitted or this
+    /// machine's id: here.
+    #[serde(default)]
+    pub(super) node: Option<String>,
     /// Born archived: a temporary conversation (a side question) that stays
     /// out of the sidebar until the user keeps it. Never set over the wire.
     #[serde(skip)]
@@ -73,7 +78,7 @@ pub(super) struct SpawnSessionResponse {
 pub(super) async fn spawn_session_handler(
     State(state): State<AppState>,
     Json(body): Json<SpawnSessionRequest>,
-) -> Result<Json<SpawnSessionResponse>, AppError> {
+) -> Result<Json<SpawnOutcome>, AppError> {
     let started_at = std::time::Instant::now();
     let source = resolve_session_scope(&state.write_pool, body.source_session_id).await?;
     if source.feature_id != body.source_feature_id {
@@ -114,8 +119,17 @@ pub(super) async fn spawn_session_handler(
 
     // Everything past target resolution is audited against the resolved target, so the
     // pipeline uses `?` and a single failure-audit site instead of repeating the dance.
-    match spawn_into_target(&state, &source, &target_project, &body, started_at).await {
-        Ok(response) => Ok(Json(response)),
+    let outcome = match peer_node(&state, body.node.as_deref()).await {
+        Ok(Some(node)) => spawn_on_peer(&state, &source, &target_project, &body, &node, started_at)
+            .await
+            .map(SpawnOutcome::Peer),
+        Ok(None) => spawn_into_target(&state, &source, &target_project, &body, started_at)
+            .await
+            .map(SpawnOutcome::Here),
+        Err(error) => Err(error),
+    };
+    match outcome {
+        Ok(outcome) => Ok(Json(outcome)),
         Err(error) => {
             audit_spawn_error(
                 &state,
@@ -149,7 +163,8 @@ async fn spawn_into_target(
         McpSettings::read()?;
         preflight_spawn_worktree(target_project, &worktree_mode)?;
     }
-    let runtime = resolve_spawn_runtime(state, source, target_project, body).await?;
+    let runtime =
+        resolve_spawn_runtime(state, Some(source), target_project, body.runtime_request()).await?;
     let permissions = resolve_spawn_permissions(state, source, &runtime, body).await?;
     if launches {
         enforce_bypass_permission_opt_in(state, target_project.id, &runtime, &permissions).await?;

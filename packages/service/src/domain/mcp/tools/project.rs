@@ -93,6 +93,9 @@ async fn dispatch_project_query_tool(
 ) -> Option<Result<serde_json::Value, String>> {
     Some(match name {
         "project_list_sessions" => project_list::list_sessions(ctx, args).await,
+        "project_read_session" if args.get("node").is_some() => {
+            read_session_by_node(ctx, args).await
+        }
         "project_read_session" => read_session(ctx, args).await,
         "project_get_session_status" => project_status::get_session_status(ctx, args).await,
         "project_find_related_sessions" => project_search::find_related_sessions(ctx, args).await,
@@ -237,7 +240,40 @@ fn push_string_filter(builder: &mut QueryBuilder<Sqlite>, column: &str, values: 
     builder.push(")");
 }
 
-async fn read_session(
+/// `project_read_session` with `node` + `session_uuid`: a session of any
+/// machine of the mesh, read by the service (it holds the machine's token).
+async fn read_session_by_node(
+    ctx: &McpContext,
+    args: &serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let text = |key: &str| {
+        args.get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| format!("{key} is required to read a session with node"))
+    };
+    let (node, session_uuid) = (text("node")?, text("session_uuid")?);
+    let mut rest = args.clone();
+    if let Some(rest) = rest.as_object_mut() {
+        for key in ["node", "session_uuid", "session_id"] {
+            rest.remove(key);
+        }
+    }
+    let source_session_id = project_control::require_source_session(ctx, "project_read_session")?;
+    ctx.control()?
+        .post_json(
+            "/internal/mcp/project/read-peer-session",
+            json!({
+                "source_session_id": source_session_id,
+                "node": node,
+                "session_uuid": session_uuid,
+                "args": rest,
+            }),
+        )
+        .await
+}
+
+pub(crate) async fn read_session(
     ctx: &McpContext,
     args: &serde_json::Value,
 ) -> Result<serde_json::Value, String> {

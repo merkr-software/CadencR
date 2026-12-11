@@ -27,6 +27,8 @@ pub mod routes;
 mod run;
 mod work;
 
+pub(crate) use self::run::batch_ssh_command;
+
 use std::path::Path;
 use std::time::Duration;
 

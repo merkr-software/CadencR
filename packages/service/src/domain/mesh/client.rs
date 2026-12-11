@@ -7,18 +7,16 @@
 //! retries with the system trust store.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::{verify_tls12_signature, verify_tls13_signature, CryptoProvider};
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{DigitallySignedStruct, SignatureScheme};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
-use crate::remote::tls::{ensure_crypto_provider, fingerprint_of_der};
 use crate::shared::http_relay::{read_capped, ReadError};
+
+mod pinning;
+use pinning::pinned_client;
 
 /// Header carrying a node token on the remote listener.
 pub const NODE_TOKEN_HEADER: &str = "x-cadencr-node-token";
@@ -88,27 +86,75 @@ impl PeerHttp {
         path: &str,
         body: &B,
     ) -> Result<(R, String), PeerError> {
+        let call = Call::new(reqwest::Method::POST, path, Some(body));
+        self.call(target, call).await.map_err(|failed| failed.error)
+    }
+
+    /// [`Self::post`] for a call that must not run twice (it creates
+    /// something on the peer): the next address is tried only when this one
+    /// was never reached, never after the request may have arrived (a
+    /// timeout, a dropped answer). `timeout` replaces the default request
+    /// timeout for a call the peer takes long to answer.
+    pub async fn post_once<B: Serialize, R: DeserializeOwned>(
+        &self,
+        target: &PeerTarget<'_>,
+        path: &str,
+        body: &B,
+        timeout: Option<Duration>,
+    ) -> Result<(R, String), Failed> {
+        let call = Call {
+            timeout,
+            once: true,
+            ..Call::new(reqwest::Method::POST, path, Some(body))
+        };
+        self.call(target, call).await
+    }
+
+    /// `GET url + path` (`path` carries its query); the answer and the URL
+    /// that worked.
+    pub async fn get<R: DeserializeOwned>(
+        &self,
+        target: &PeerTarget<'_>,
+        path: &str,
+    ) -> Result<(R, String), PeerError> {
+        let call = Call::<()>::new(reqwest::Method::GET, path, None);
+        self.call(target, call).await.map_err(|failed| failed.error)
+    }
+
+    async fn call<B: Serialize, R: DeserializeOwned>(
+        &self,
+        target: &PeerTarget<'_>,
+        call: Call<'_, B>,
+    ) -> Result<(R, String), Failed> {
         let mut last = PeerError::Offline("the machine has no address".into());
         for base in target.urls {
-            let url = format!("{}{path}", base.trim_end_matches('/'));
-            let pinned = self.pinned_client(target.fingerprint)?;
-            match send(&pinned, &url, target.token, body).await {
-                Err(PeerError::Offline(detail)) if is_dns_host(base) => {
-                    let system = self.system_client()?;
-                    match send(&system, &url, target.token, body).await {
-                        Err(PeerError::Offline(retry)) => {
-                            last = PeerError::Offline(format!("{base}: {detail}; {retry}"));
-                        }
-                        other => return other.map(|answer| (answer, base.clone())),
-                    }
+            let url = format!("{}{}", base.trim_end_matches('/'), call.path);
+            let pinned = self
+                .pinned_client(target.fingerprint)
+                .map_err(Failed::unreached)?;
+            let request = Request {
+                method: &call.method,
+                url: &url,
+                token: target.token,
+                body: call.body,
+                timeout: call.timeout,
+            };
+            let detail = match send(&pinned, &request).await {
+                Ok(answer) => return Ok((answer, base.clone())),
+                Err(failed) => failed.next_address(call.once)?,
+            };
+            let detail = if is_dns_host(base) {
+                let system = self.system_client().map_err(Failed::unreached)?;
+                match send(&system, &request).await {
+                    Ok(answer) => return Ok((answer, base.clone())),
+                    Err(failed) => format!("{detail}; {}", failed.next_address(call.once)?),
                 }
-                Err(PeerError::Offline(detail)) => {
-                    last = PeerError::Offline(format!("{base}: {detail}"));
-                }
-                other => return other.map(|answer| (answer, base.clone())),
-            }
+            } else {
+                detail
+            };
+            last = PeerError::Offline(format!("{base}: {detail}"));
         }
-        Err(last)
+        Err(Failed::unreached(last))
     }
 
     /// [`Self::post`] to a paired machine, at its known addresses.
@@ -161,36 +207,114 @@ fn base_builder() -> reqwest::ClientBuilder {
         .http1_only()
 }
 
+/// What to ask a peer, at whichever of its addresses answers.
+struct Call<'a, B> {
+    method: reqwest::Method,
+    path: &'a str,
+    body: Option<&'a B>,
+    timeout: Option<Duration>,
+    /// Not idempotent: after a request that may have reached the peer, the
+    /// next address is not tried.
+    once: bool,
+}
+
+impl<'a, B> Call<'a, B> {
+    fn new(method: reqwest::Method, path: &'a str, body: Option<&'a B>) -> Self {
+        Self {
+            method,
+            path,
+            body,
+            timeout: None,
+            once: false,
+        }
+    }
+}
+
+/// A call that failed, and whether the peer may have received it: for a
+/// call that must not run twice, an `Offline` error after the request left
+/// does not say it did not happen.
+#[derive(Debug)]
+pub struct Failed {
+    pub error: PeerError,
+    pub reached: bool,
+}
+
+impl Failed {
+    fn unreached(error: PeerError) -> Self {
+        Self {
+            error,
+            reached: false,
+        }
+    }
+
+    fn reached(error: PeerError) -> Self {
+        Self {
+            error,
+            reached: true,
+        }
+    }
+
+    /// Why this address failed, when another one may be tried; otherwise
+    /// the error to return.
+    fn next_address(self, once: bool) -> Result<String, Self> {
+        match self.error {
+            PeerError::Offline(detail) if !(once && self.reached) => Ok(detail),
+            error => Err(Self { error, ..self }),
+        }
+    }
+}
+
+/// One call to one URL.
+struct Request<'a, B> {
+    method: &'a reqwest::Method,
+    url: &'a str,
+    token: Option<&'a str>,
+    body: Option<&'a B>,
+    timeout: Option<Duration>,
+}
+
 async fn send<B: Serialize, R: DeserializeOwned>(
     client: &reqwest::Client,
-    url: &str,
-    token: Option<&str>,
-    body: &B,
-) -> Result<R, PeerError> {
-    let mut request = client.post(url).json(body);
-    if let Some(token) = token {
+    call: &Request<'_, B>,
+) -> Result<R, Failed> {
+    let mut request = client.request(call.method.clone(), call.url);
+    if let Some(body) = call.body {
+        request = request.json(body);
+    }
+    if let Some(token) = call.token {
         request = request.header(NODE_TOKEN_HEADER, token);
     }
-    let response = request
-        .send()
-        .await
-        .map_err(|error| PeerError::Offline(error_chain(&error)))?;
+    if let Some(timeout) = call.timeout {
+        request = request.timeout(timeout);
+    }
+    let response = request.send().await.map_err(|error| {
+        // Only a connection that never opened is sure not to have delivered it.
+        let offline = PeerError::Offline(error_chain(&error));
+        if error.is_connect() {
+            Failed::unreached(offline)
+        } else {
+            Failed::reached(offline)
+        }
+    })?;
     let status = response.status();
     let bytes = read_capped(response, MAX_ANSWER_BYTES)
         .await
-        .map_err(|error| match error {
-            ReadError::TooLarge => PeerError::Invalid("the answer is too large".into()),
-            ReadError::Body(error) => PeerError::Offline(error_chain(&error)),
+        .map_err(|error| {
+            Failed::reached(match error {
+                ReadError::TooLarge => PeerError::Invalid("the answer is too large".into()),
+                ReadError::Body(error) => PeerError::Offline(error_chain(&error)),
+            })
         })?;
     if !status.is_success() {
         let parsed = serde_json::from_slice::<ErrorBody>(&bytes).ok();
-        return Err(PeerError::Rejected {
+        return Err(Failed::reached(PeerError::Rejected {
             status: status.as_u16(),
             code: parsed.as_ref().map(|body| body.code.clone()),
             message: parsed.map_or_else(|| status.to_string(), |body| body.error),
-        });
+        }));
     }
-    serde_json::from_slice(&bytes).map_err(|error| PeerError::Invalid(error.to_string()))
+    serde_json::from_slice(&bytes)
+        .map_err(|error| Failed::reached(PeerError::Invalid(error.to_string())))
 }
 
 /// The service's error body (`AppError`).
@@ -218,87 +342,6 @@ fn is_dns_host(url: &str) -> bool {
         .is_some_and(|host| !host.starts_with('[') && host.parse::<std::net::IpAddr>().is_err())
 }
 
-fn pinned_client(fingerprint: &str) -> Result<reqwest::Client, String> {
-    ensure_crypto_provider();
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let mut config = rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
-        .with_safe_default_protocol_versions()
-        .map_err(|error| error.to_string())?
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(FingerprintVerifier {
-            expected: fingerprint.to_ascii_uppercase(),
-            provider,
-        }))
-        .with_no_client_auth();
-    config.alpn_protocols = vec![b"http/1.1".to_vec()];
-    base_builder()
-        .use_preconfigured_tls(config)
-        .build()
-        .map_err(|error| error.to_string())
-}
-
-/// Accepts exactly the certificate whose SHA-256 is pinned; handshake
-/// signatures are still verified, so only its key holder passes.
-#[derive(Debug)]
-struct FingerprintVerifier {
-    expected: String,
-    provider: Arc<CryptoProvider>,
-}
-
-impl ServerCertVerifier for FingerprintVerifier {
-    fn verify_server_cert(
-        &self,
-        end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
-        _server_name: &ServerName<'_>,
-        _ocsp_response: &[u8],
-        _now: UnixTime,
-    ) -> Result<ServerCertVerified, rustls::Error> {
-        let presented = fingerprint_of_der(end_entity.as_ref());
-        if crate::shared::security::constant_time_str_eq(&presented, &self.expected) {
-            Ok(ServerCertVerified::assertion())
-        } else {
-            Err(rustls::Error::General(
-                "the certificate is not the paired machine's".into(),
-            ))
-        }
-    }
-
-    fn verify_tls12_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls12_signature(
-            message,
-            cert,
-            dss,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn verify_tls13_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls13_signature(
-            message,
-            cert,
-            dss,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.provider
-            .signature_verification_algorithms
-            .supported_schemes()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -320,6 +363,56 @@ mod tests {
         };
         assert!(rejected.is_rejected_status(401));
         assert_eq!(rejected.to_string(), "refused (401 UNAUTHORIZED): no");
+    }
+
+    /// Counts the connections a listener accepts, and holds them open
+    /// without a word.
+    async fn silent_listener() -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("https://{}", listener.local_addr().unwrap());
+        let accepted = std::sync::Arc::new(AtomicUsize::new(0));
+        let count = std::sync::Arc::clone(&accepted);
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                count.fetch_add(1, Ordering::SeqCst);
+                held.push(stream);
+            }
+        });
+        (url, accepted)
+    }
+
+    /// A call that must not run twice skips an address that refuses the
+    /// connection, and stops at one that took it without answering.
+    #[tokio::test]
+    async fn a_call_that_may_have_arrived_is_not_sent_again() {
+        use std::sync::atomic::Ordering;
+        let closed = {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            format!("https://{}", listener.local_addr().unwrap())
+        };
+        let (silent, silent_accepted) = silent_listener().await;
+        let (next, next_accepted) = silent_listener().await;
+        let urls = [closed, silent, next];
+        let target = PeerTarget {
+            urls: &urls,
+            fingerprint: "00",
+            token: None,
+        };
+        let failed = PeerHttp::default()
+            .post_once::<_, serde_json::Value>(
+                &target,
+                "/spawn",
+                &serde_json::json!({}),
+                Some(Duration::from_millis(300)),
+            )
+            .await
+            .unwrap_err();
+        assert!(failed.reached, "{failed:?}");
+        assert!(matches!(failed.error, PeerError::Offline(_)), "{failed:?}");
+        assert_eq!(silent_accepted.load(Ordering::SeqCst), 1);
+        assert_eq!(next_accepted.load(Ordering::SeqCst), 0);
     }
 
     /// A listener whose certificate is not the pinned one is unreachable,

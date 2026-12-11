@@ -7738,6 +7738,7 @@ export const SkillWorktree = {
   same: "same",
   new: "new",
   project: "project",
+  pushed: "pushed",
 } as const;
 
 export interface StartImportRequest {
@@ -8289,6 +8290,16 @@ export interface VapidKeyResponse {
 export interface VirtualSkillParametersPayload {
   /** Provider, model, thinking level and permission mode are configurable. */
   agent: boolean;
+  /**
+   * The workflow waits for the spawned session's reply, which does not
+   * come back from another machine by itself.
+   */
+  awaits_reply: boolean;
+  /**
+   * The placements offered when another machine of the mesh runs the
+   * session (`--machine`), the default first. Empty: no machine choice.
+   */
+  machine_worktrees: SkillWorktree[];
   /**
    * Offered worktree placements; the first is the default. Shown as a choice
    * only when there are at least two.

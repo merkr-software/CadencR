@@ -123,7 +123,8 @@ pub async fn spawn_session_with_client(
                 "link_to_current_session": optional_bool(args, "link_to_current_session"),
                 "await_result": optional_bool(args, "await_result"),
                 "target_project_id": optional_i64(args, "project_id"),
-                "target_project_path": optional_string(args, "project_path")
+                "target_project_path": optional_string(args, "project_path"),
+                "node": optional_string(args, "node")
             }),
         )
         .await

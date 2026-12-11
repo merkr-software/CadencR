@@ -1041,7 +1041,29 @@
           "spawnedSession": "Session lancée",
           "whatToTypeAfterTheCommand": "Que saisir après la commande",
           "whereItWorks": "Emplacement d’exécution",
-          "worktreeLocation": "Emplacement d’exécution : {{location}}"
+          "worktreeLocation": "Emplacement d’exécution : {{location}}",
+          "pushedBranch": "Même branche, poussée",
+          "pushedBranchDescription": "Cette branche est poussée, puis l’autre machine la récupère dans un arbre de travail."
+        },
+        "virtualSkillMachine": {
+          "loading": "Chargement des machines…",
+          "loadFailed": "Impossible de charger les machines.",
+          "runsOn": "S’exécute sur : {{machine}}",
+          "search": "Rechercher une machine",
+          "searchPlaceholder": "Rechercher une machine…",
+          "noMatch": "Aucune machine ne correspond.",
+          "runsOnHeading": "S’exécute sur",
+          "replyStaysThere": "La réponse ne revient pas seule de {{machine}} : l’agent la lit là-bas avant de rendre compte.",
+          "thisMachine": "Cette machine",
+          "offline": "hors ligne",
+          "unpaired": "non appairée",
+          "cannotRun": "ne peut pas lancer de session",
+          "providerMissing": "{{provider}} non installé",
+          "providerSignedOut": "{{provider}} déconnecté",
+          "providerMissingOn": "{{provider}} n’est pas installé sur {{machine}}.",
+          "providerSignedOutOn": "{{provider}} est déconnecté sur {{machine}}.",
+          "notInMesh": "{{machine}} ne fait plus partie de vos machines.",
+          "cannotTakeIt": "{{machine}} ne peut pas prendre la session pour le moment ({{status}})."
         }
       },
       "config": {

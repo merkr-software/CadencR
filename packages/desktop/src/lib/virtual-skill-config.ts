@@ -19,6 +19,8 @@ export interface VirtualSkillConfig {
   permissionMode?: PermissionMode;
   /** `undefined` keeps the skill's default placement (its first worktree). */
   worktree?: SkillWorktree;
+  /** Node id of another machine of the mesh to run on; `undefined`: this machine. */
+  machine?: string;
 }
 
 export const EMPTY_VIRTUAL_SKILL_CONFIG: VirtualSkillConfig = {};
@@ -33,7 +35,52 @@ export function virtualSkillCommandOf(text: string): string | null {
 
 /** A skill gets a wizard only when it has something to configure. */
 export function hasVirtualSkillParameters(skill: VirtualSkillPayload): boolean {
-  return skill.parameters.agent || skill.parameters.worktrees.length > 1;
+  return (
+    skill.parameters.agent ||
+    skill.parameters.worktrees.length > 1 ||
+    offersVirtualSkillMachine(skill)
+  );
+}
+
+/** The skill can run its session on another machine of the mesh. */
+export function offersVirtualSkillMachine(skill: VirtualSkillPayload): boolean {
+  return skill.parameters.machine_worktrees.length > 0;
+}
+
+/** The placements offered where the session runs, its default first. */
+export function virtualSkillWorktrees(
+  skill: VirtualSkillPayload,
+  config: VirtualSkillConfig,
+): readonly SkillWorktree[] {
+  return config.machine && offersVirtualSkillMachine(skill)
+    ? skill.parameters.machine_worktrees
+    : skill.parameters.worktrees;
+}
+
+/**
+ * The configuration with its session moved to `machine` (`undefined`: this
+ * machine). Another machine cannot share this worktree: "same" becomes the
+ * pushed branch there and back again, and a placement the new side does not
+ * offer falls back to its default.
+ */
+export function withVirtualSkillMachine(
+  skill: VirtualSkillPayload,
+  config: VirtualSkillConfig,
+  machine: string | undefined,
+): VirtualSkillConfig {
+  const next: VirtualSkillConfig = { ...config, machine };
+  const offered = virtualSkillWorktrees(skill, next);
+  const counterpart = config.worktree && swapWorktree(config.worktree, machine !== undefined);
+  return {
+    ...next,
+    worktree: counterpart && offered.includes(counterpart) ? counterpart : undefined,
+  };
+}
+
+function swapWorktree(worktree: SkillWorktree, elsewhere: boolean): SkillWorktree {
+  if (elsewhere && worktree === "same") return "pushed";
+  if (!elsewhere && worktree === "pushed") return "same";
+  return worktree;
 }
 
 /** The flags `applyVirtualSkillConfig` writes after the command, in order. */
@@ -47,12 +94,11 @@ export function virtualSkillFlags(
     if (config.thinking) flags.push(`--thinking=${config.thinking}`);
     if (config.permissionMode) flags.push(`--mode=${config.permissionMode}`);
   }
-  const defaultWorktree = skill.parameters.worktrees[0];
-  if (
-    config.worktree &&
-    config.worktree !== defaultWorktree &&
-    skill.parameters.worktrees.includes(config.worktree)
-  ) {
+  if (config.machine && offersVirtualSkillMachine(skill)) {
+    flags.push(`--machine=${config.machine}`);
+  }
+  const worktrees = virtualSkillWorktrees(skill, config);
+  if (config.worktree && config.worktree !== worktrees[0] && worktrees.includes(config.worktree)) {
     flags.push(`--worktree=${config.worktree}`);
   }
   return flags;

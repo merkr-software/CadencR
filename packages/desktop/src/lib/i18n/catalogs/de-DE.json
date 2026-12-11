@@ -1011,7 +1011,29 @@
           "spawnedSession": "Gestartete Sitzung",
           "whatToTypeAfterTheCommand": "Was nach dem Befehl einzugeben ist",
           "whereItWorks": "Arbeitsort",
-          "worktreeLocation": "Arbeitsort: {{location}}"
+          "worktreeLocation": "Arbeitsort: {{location}}",
+          "pushedBranch": "Gleicher Branch, gepusht",
+          "pushedBranchDescription": "Dieser Branch wird gepusht, dann holt die andere Maschine ihn in einen Worktree."
+        },
+        "virtualSkillMachine": {
+          "loading": "Maschinen werden geladen…",
+          "loadFailed": "Die Maschinen konnten nicht geladen werden.",
+          "runsOn": "Läuft auf: {{machine}}",
+          "search": "Maschinen suchen",
+          "searchPlaceholder": "Maschinen suchen…",
+          "noMatch": "Keine passende Maschine.",
+          "runsOnHeading": "Läuft auf",
+          "replyStaysThere": "Die Antwort kommt nicht von selbst von {{machine}} zurück: Der Agent liest sie dort, bevor er berichtet.",
+          "thisMachine": "Diese Maschine",
+          "offline": "offline",
+          "unpaired": "nicht gekoppelt",
+          "cannotRun": "kann keine Sitzungen ausführen",
+          "providerMissing": "{{provider}} nicht installiert",
+          "providerSignedOut": "{{provider}} abgemeldet",
+          "providerMissingOn": "{{provider}} ist auf {{machine}} nicht installiert.",
+          "providerSignedOutOn": "{{provider}} ist auf {{machine}} abgemeldet.",
+          "notInMesh": "{{machine}} gehört nicht mehr zu Ihren Maschinen.",
+          "cannotTakeIt": "{{machine}} kann die Sitzung gerade nicht übernehmen ({{status}})."
         }
       },
       "config": {

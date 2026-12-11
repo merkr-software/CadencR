@@ -1088,7 +1088,29 @@
           "spawnedSession": "Spawned session",
           "whatToTypeAfterTheCommand": "What to type after the command",
           "whereItWorks": "Where it works",
-          "worktreeLocation": "Where it works: {{location}}"
+          "worktreeLocation": "Where it works: {{location}}",
+          "pushedBranch": "Same branch, pushed",
+          "pushedBranchDescription": "This branch is pushed, then the other machine fetches it into a worktree."
+        },
+        "virtualSkillMachine": {
+          "loading": "Loading machines…",
+          "loadFailed": "Could not load the machines.",
+          "runsOn": "Runs on: {{machine}}",
+          "search": "Search machines",
+          "searchPlaceholder": "Search machines…",
+          "noMatch": "No matching machine.",
+          "runsOnHeading": "Runs on",
+          "replyStaysThere": "The reply does not come back from {{machine}} by itself: the agent reads it there before reporting.",
+          "thisMachine": "This machine",
+          "offline": "offline",
+          "unpaired": "not paired",
+          "cannotRun": "cannot run sessions",
+          "providerMissing": "{{provider}} not installed",
+          "providerSignedOut": "{{provider}} signed out",
+          "providerMissingOn": "{{provider}} is not installed on {{machine}}.",
+          "providerSignedOutOn": "{{provider}} is signed out on {{machine}}.",
+          "notInMesh": "{{machine}} is no longer one of your machines.",
+          "cannotTakeIt": "{{machine}} cannot take the session right now ({{status}})."
         }
       },
       "config": {

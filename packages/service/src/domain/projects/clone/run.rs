@@ -245,7 +245,7 @@ async fn stop(
 
 /// The SSH command to force batch mode with, unless the user set their own
 /// (`GIT_SSH_COMMAND`, `GIT_SSH` or `core.sshCommand`), which is kept.
-pub(super) async fn batch_ssh_command(cwd: &Path) -> Option<String> {
+pub(crate) async fn batch_ssh_command(cwd: &Path) -> Option<String> {
     if std::env::var_os("GIT_SSH_COMMAND").is_some() || std::env::var_os("GIT_SSH").is_some() {
         return None;
     }

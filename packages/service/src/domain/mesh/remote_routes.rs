@@ -31,9 +31,13 @@ pub fn router() -> Router<AppState> {
         .route("/api/mesh/sync", post(sync))
         .route("/api/mesh/introduce", post(introduce))
         .route("/api/mesh/devices/provision", post(provision))
+        .merge(super::session_routes::router())
 }
 
-fn require(auth: Option<Extension<NodeAuth>>, scope: NodeScope) -> Result<NodeAuth, AppError> {
+pub(super) fn require(
+    auth: Option<Extension<NodeAuth>>,
+    scope: NodeScope,
+) -> Result<NodeAuth, AppError> {
     match auth {
         Some(Extension(auth)) if auth.allows(scope) => Ok(auth),
         _ => Err(scope_denied()),

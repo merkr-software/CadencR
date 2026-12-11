@@ -24,7 +24,12 @@ mod manage_schedule;
 pub(crate) mod merge_follow;
 mod merge_session;
 pub mod message_queue;
+mod peer_handoff;
+mod peer_project;
+mod peer_read;
+mod peer_spawn;
 mod read_audit;
+mod remote_links;
 mod reply_audit;
 mod reply_envelope;
 pub(crate) mod reply_wait;
@@ -46,6 +51,8 @@ mod spawn_session;
 mod spawn_thinking;
 mod visuals;
 
+pub(crate) use peer_read::read_session_by_uuid;
+pub(crate) use peer_spawn::accept_peer_spawn;
 pub(crate) use scope::is_active_db_state;
 pub(crate) use visuals::{VISUAL_CREATE_ENDPOINT, VISUAL_EDIT_ENDPOINT, VISUAL_READ_ENDPOINT};
 
@@ -151,6 +158,14 @@ pub fn control_router() -> Router<AppState> {
         .route(
             "/internal/mcp/project/link-sessions",
             post(link_sessions::link_sessions_handler),
+        )
+        .route(
+            "/internal/mcp/project/link-remote-session",
+            post(remote_links::link_remote_handler),
+        )
+        .route(
+            "/internal/mcp/project/read-peer-session",
+            post(peer_read::read_peer_session_handler),
         )
         .route(ASK_UI_ENDPOINT, post(ask_ui::ask_ui_handler))
         .merge(read_audit::routes())

@@ -5,6 +5,9 @@ import {
   applyVirtualSkillConfig,
   hasVirtualSkillParameters,
   virtualSkillCommandOf,
+  virtualSkillFlags,
+  virtualSkillWorktrees,
+  withVirtualSkillMachine,
 } from "./virtual-skill-config";
 
 function skill(overrides: Partial<VirtualSkillPayload> = {}): VirtualSkillPayload {
@@ -13,10 +16,17 @@ function skill(overrides: Partial<VirtualSkillPayload> = {}): VirtualSkillPayloa
     description: "Review",
     details: "Spawns a reviewer.",
     argument_hint: "unstaged or branch",
-    parameters: { agent: true, worktrees: ["same", "new", "project"] },
+    parameters: {
+      agent: true,
+      worktrees: ["same", "new", "project"],
+      machine_worktrees: ["pushed", "new", "project"],
+      awaits_reply: true,
+    },
     ...overrides,
   };
 }
+
+const LOCAL_ONLY = { machine_worktrees: [], awaits_reply: false };
 
 describe("virtualSkillCommandOf", () => {
   it("reads the command from either trigger at the prompt start", () => {
@@ -34,11 +44,15 @@ describe("virtualSkillCommandOf", () => {
 describe("hasVirtualSkillParameters", () => {
   it("skips skills with nothing to configure", () => {
     expect(hasVirtualSkillParameters(skill())).toBe(true);
-    expect(hasVirtualSkillParameters(skill({ parameters: { agent: false, worktrees: [] } }))).toBe(
-      false,
-    );
     expect(
-      hasVirtualSkillParameters(skill({ parameters: { agent: false, worktrees: ["new"] } })),
+      hasVirtualSkillParameters(
+        skill({ parameters: { ...LOCAL_ONLY, agent: false, worktrees: [] } }),
+      ),
+    ).toBe(false);
+    expect(
+      hasVirtualSkillParameters(
+        skill({ parameters: { ...LOCAL_ONLY, agent: false, worktrees: ["new"] } }),
+      ),
     ).toBe(false);
   });
 });
@@ -80,5 +94,61 @@ describe("applyVirtualSkillConfig", () => {
         target: { providerId: "codex", modelId: "gpt-5" },
       }),
     ).toBe("/cadencr:handoff");
+  });
+});
+
+describe("another machine", () => {
+  it("offers a choice of machine on its own", () => {
+    expect(
+      hasVirtualSkillParameters(
+        skill({
+          parameters: {
+            agent: false,
+            worktrees: [],
+            machine_worktrees: ["new"],
+            awaits_reply: true,
+          },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("names the machine and measures the placement against the pushed branch", () => {
+    const config = withVirtualSkillMachine(skill(), {}, "node-b");
+    expect(virtualSkillWorktrees(skill(), config)).toEqual(["pushed", "new", "project"]);
+    expect(virtualSkillFlags(skill(), config)).toEqual(["--machine=node-b"]);
+    expect(virtualSkillFlags(skill(), { ...config, worktree: "new" })).toEqual([
+      "--machine=node-b",
+      "--worktree=new",
+    ]);
+  });
+
+  it("swaps this worktree for the pushed branch and back", () => {
+    const there = withVirtualSkillMachine(skill(), { worktree: "same" }, "node-b");
+    expect(there.worktree).toBe("pushed");
+    const back = withVirtualSkillMachine(skill(), there, undefined);
+    expect(back).toEqual({ machine: undefined, worktree: "same" });
+    expect(withVirtualSkillMachine(skill(), { worktree: "project" }, "node-b").worktree).toBe(
+      "project",
+    );
+  });
+
+  it("falls back to the default a machine does not offer", () => {
+    const parallelize = skill({
+      parameters: {
+        agent: true,
+        worktrees: ["new", "project"],
+        machine_worktrees: ["new"],
+        awaits_reply: true,
+      },
+    });
+    expect(withVirtualSkillMachine(parallelize, { worktree: "project" }, "node-b").worktree).toBe(
+      undefined,
+    );
+  });
+
+  it("never writes a machine for a skill that stays here", () => {
+    const orchestrate = skill({ parameters: { agent: true, worktrees: ["new"], ...LOCAL_ONLY } });
+    expect(virtualSkillFlags(orchestrate, { machine: "node-b" })).toEqual([]);
   });
 });

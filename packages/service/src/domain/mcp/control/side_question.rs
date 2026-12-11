@@ -127,6 +127,7 @@ fn side_request(
         await_result: None,
         target_project_id: None,
         target_project_path: None,
+        node: None,
         start_archived: true,
         user_initiated: true,
     }
@@ -163,6 +164,7 @@ pub async fn ask_session_side_question(
         Json(side_request(&row, &body, question, &excerpt, branch)),
     )
     .await?;
+    let spawned = spawned.into_local()?;
     // The conversation exists but the question never reached its agent:
     // saying "sent" would leave the user waiting on nothing. It leaves the
     // archive so the user can find it and retry there.

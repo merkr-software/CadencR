@@ -17,6 +17,29 @@ pub fn is_canonical_uuid(id: &str) -> bool {
     uuid::Uuid::parse_str(id).is_ok_and(|parsed| parsed.hyphenated().to_string() == id)
 }
 
+/// `value` as [`is_canonical_uuid`] requires it, else a 400 naming `field`.
+pub fn require_canonical_uuid(value: &str, field: &str) -> Result<(), crate::error::AppError> {
+    if is_canonical_uuid(value) {
+        Ok(())
+    } else {
+        Err(crate::error::AppError::BadRequest(format!(
+            "{field} must be a lowercase, hyphenated UUID"
+        )))
+    }
+}
+
+/// The cross-machine id of session row `session_id`.
+pub async fn session_uuid(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+) -> Result<String, crate::error::AppError> {
+    sqlx::query_scalar("SELECT uuid FROM agent_sessions WHERE id = ?")
+        .bind(session_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| crate::error::AppError::NotFound(format!("session {session_id} not found")))
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

@@ -59,8 +59,8 @@ placeholders match one segment. Machines grant each other every scope:
 | --- | --- |
 | `mesh.sync` | `POST /api/mesh/sync`, `POST /api/mesh/introduce` |
 | `devices.provision` | `POST /api/mesh/devices/provision` |
-| `sessions.read` | `GET /api/mesh/nodes`, `GET /api/mesh/self`, `GET /api/projects`, `GET /api/projects/{id}`, `GET /api/features`, `GET /api/features/{id}`, `…/status`, `…/sessions`, `…/agent-state`, `…/row-summary`, `GET /api/sessions/messages/{id}/full` |
-| `sessions.spawn` | `POST /api/features`, `POST /api/sessions/{id}/prompts`, `POST /api/sessions/{id}/interrupt` |
+| `sessions.read` | `GET /api/mesh/nodes`, `GET /api/mesh/self`, `GET /api/projects`, `GET /api/projects/{id}`, `GET /api/features`, `GET /api/features/{id}`, `…/status`, `…/sessions`, `…/agent-state`, `…/row-summary`, `GET /api/sessions/messages/{id}/full`, `POST /api/mesh/sessions/{session_uuid}/read` |
+| `sessions.spawn` | `POST /api/mesh/sessions`, `POST /api/features`, `POST /api/sessions/{id}/prompts`, `POST /api/sessions/{id}/interrupt` |
 | `projects.clone` | `GET /api/projects/by-origin`, `POST /api/projects/clone`, `GET`/`DELETE /api/projects/clone-jobs/{job_id}`, `GET /api/projects/{id}/portable-settings` |
 
 A slice that needs another route for a peer adds it to `NODE_ROUTES` under
@@ -70,6 +70,52 @@ The token a machine holds to call a peer (`mesh_nodes.outbound_token`) and the
 device tokens peers provisioned through it (`mesh_device_grants`) are sealed
 with ChaCha20-Poly1305 under a key derived from the remote pepper
 (`<remote data dir>/pepper`), the row as associated data.
+
+## Sessions on another machine
+
+`/cadencr:handoff`, `review`, `rescue` and `parallelize` take
+`--machine=<node id>` (the skill wizard's machine picker writes it; an id no
+machine of the mesh has fails the prompt with `MESH_UNKNOWN_MACHINE`, listing
+the known ones). On another machine the expansion adds a "Cross-machine
+session" section: commit, push, check `git ls-remote origin <branch>` equals
+`HEAD` (or stop and say why), and write a brief that names this machine and
+the predecessor's session uuid. Its placements are `pushed` (the default: the
+pushed branch, fetched there), `new` and `project`; this worktree cannot
+follow. `orchestrate` stays on this machine: Cadencr merges its workers.
+
+The agent passes `node` to the project MCP tools:
+
+- `project_spawn_session {node, ...}` finds the project there by origin
+  identity (`GET /api/projects/by-origin`), clones it with this project's
+  portable settings when missing (polling the clone job; a failure answers
+  `502 MESH_PEER_CLONE_FAILED` with the peer's `clone_error`), then
+  `POST /api/mesh/sessions` creates the conversation with the brief as its
+  first prompt. `branch.mode: "pushed_branch"` (with `reuse_branch`) fetches
+  the branch there (60 s at most) and fast-forwards it, refusing a branch that
+  is not pushed (`MESH_BRANCH_NOT_FETCHED`), that diverged
+  (`MESH_BRANCH_DIVERGED`) or that is checked out in the project's checkout or
+  in a worktree with changes or with untracked or ignored files the push would
+  replace (`MESH_BRANCH_CHECKED_OUT`); a clean worktree on it moves with it.
+  The fetch runs SSH in batch mode: it fails rather than prompt. The peer runs its own checks (worktree, runtime, permissions)
+  before fetching. The answer carries the peer's `session_uuid`, `node_id` and
+  `machine_name`. The session is not followed: no gate relay, no completion
+  push, so `follow`, `await_result`, `profile` and `permission_mode: "inherit"`
+  are refused rather than dropped.
+- `project_read_session {node, session_uuid}` reads it through
+  `POST /api/mesh/sessions/{session_uuid}/read`; the successor reads its
+  predecessor back the same way. `node` must be another machine
+  (`400 MESH_NODE_IS_SELF`): this machine's sessions are read by `session_id`,
+  within the project's scope.
+- `project_link_sessions {node, target_session_uuid}` records the link in
+  `agent_session_remote_links` (a spawn records `spawned` by itself).
+
+Peer errors keep their code: `MESH_PEER_UNREACHABLE`, `MESH_PEER_REFUSED`
+(with the peer's `status` and `code` in `details`), `MESH_PEER_NOT_LINKED`.
+A read tries each of the peer's addresses in turn; a spawn is sent once and
+moves to the next address only when the previous one could not be reached,
+never after a timeout or a reset, so a slow peer never gets it twice. Such
+a call that left without an answer fails with `504 MESH_PEER_OUTCOME_UNKNOWN`
+rather than `MESH_PEER_UNREACHABLE`: it may have taken effect there.
 
 ## Sync
 
