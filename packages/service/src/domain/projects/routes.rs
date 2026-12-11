@@ -116,14 +116,25 @@ pub async fn set_project_setting_handler(
     Path(id): Path<i64>,
     Json(body): Json<SetProjectSettingRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
-    if !settings_allowlist::is_project_key_allowed(&body.key) {
-        return Err(AppError::BadRequest(format!(
-            "unknown project settings key: {}",
-            body.key
-        )));
-    }
+    check_project_setting(&body.key, &body.value)?;
     service::set_project_setting(&state.write_pool, id, &body.key, &body.value).await?;
     Ok(Json(SuccessResponse { success: true }))
+}
+
+/// Refuse a key the project scope does not have, and a value its key's spec
+/// refuses: stored anyway, it would fail every later read of the key.
+fn check_project_setting(key: &str, value: &str) -> Result<(), AppError> {
+    if !settings_allowlist::is_project_key_allowed(key) {
+        return Err(AppError::BadRequest(format!(
+            "unknown project settings key: {key}"
+        )));
+    }
+    if settings_store::registry::project_spec(key).is_some_and(|spec| !spec.is_valid(value)) {
+        return Err(AppError::BadRequest(format!(
+            "invalid value for project setting {key}"
+        )));
+    }
+    Ok(())
 }
 
 #[utoipa::path(get, path = "/api/projects/{id}/settings-file", params(("id" = i64, Path,)), responses((status = 200, body = SettingsFileResponse)))]
@@ -181,4 +192,37 @@ pub fn projects_router() -> Router<AppState> {
             "/api/projects/{id}/icon",
             get(icon::get_project_icon_handler),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_project_setting;
+    use crate::error::AppError;
+
+    #[test]
+    fn a_setting_write_needs_a_known_key_and_a_value_its_spec_accepts() {
+        for (key, value) in [
+            ("preferred_machine", "3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
+            ("preferred_machine", ""),
+            ("default_worktree_mode", "skip"),
+            ("branch_prefix", ""),
+            ("branch_prefix", "rle/"),
+        ] {
+            assert!(check_project_setting(key, value).is_ok(), "{key}={value:?}");
+        }
+        for (key, value) in [
+            ("preferred_machine", "Studio"),
+            ("default_worktree_mode", "clone"),
+            ("default_worktree_mode", ""),
+            ("theme_current", "dark"),
+        ] {
+            assert!(
+                matches!(
+                    check_project_setting(key, value),
+                    Err(AppError::BadRequest(_))
+                ),
+                "{key}={value:?}"
+            );
+        }
+    }
 }
