@@ -32,24 +32,35 @@ extraResources:
   - from: icons/512x512.png
     to: icons/512x512.png
 mac:
-  # Intentionally NOT setting `identity: null` — that disables codesign
-  # entirely, and macOS UNUserNotificationCenter then refuses to register
-  # the bundle (every `new Notification(...)` fails with `UNErrorDomain
-  # error 1`). Leaving `identity` unset lets electron-builder fall back to
-  # an ad-hoc signature (`codesign --sign -`), which the Electron docs
-  # treat as "code-signed" for notification delivery.
+  # Intentionally NOT setting `identity: null` (unsigned) or hardcoding `-`
+  # (ad-hoc): on macOS 15+, UNUserNotificationCenter / TCC tie notification
+  # permissions to a stable code identity (Team ID / Designated Requirement),
+  # and ad-hoc signing rotates the cdhash on every rebuild. Leaving `identity`
+  # unset lets electron-builder auto-discover a Developer ID or local
+  # self-signed Code Signing certificate when present in the Keychain.
+
+  # Local builds are never notarized, so disabling Apple's remote timestamp
+  # authority avoids sequential HTTPS round-trips during signing and lets local
+  # self-signed certificates succeed offline.
+  timestamp: "none"
   category: public.app-category.developer-tools
-  # Hardened runtime is only meaningful when paired with notarization.
-  # Combined with ad-hoc signing it adds restrictions for no benefit and
-  # destabilizes local notification delivery, so we leave it off for the
-  # local builder. The production `electron-builder.yml` keeps it on.
+  # Hardened runtime is only meaningful when paired with notarization; leaving
+  # it off avoids unnecessary local restrictions and keeps local notification
+  # delivery reliable. The production `electron-builder.yml` keeps it on.
   hardenedRuntime: false
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  # Keep in sync with `electron-builder.yml` (see there for the rationale).
   signIgnore:
-    - Contents/Resources/cadencr-service$
-    - Contents/Resources/bin/cadencr$
+    - /Contents/Resources/cadencr-service$
+    - /Contents/Resources/bin/cadencr$
+    - /Contents/Resources/renderer/
+    - /Contents/Resources/icons/
+    - '/Contents/Resources/(app\.asar|icon\.icns)$'
+    - '/Contents/Frameworks/[^/]+\.framework/Versions/Current/'
+    - '/Contents/Frameworks/[^/]+\.framework/(?!Versions/).+'
+    - '/Contents/Frameworks/Electron Framework\.framework/Versions/[^/]+/Resources/.*\.(pak|nib|dat|bin)$'
   target:
     - target: dmg
       arch:

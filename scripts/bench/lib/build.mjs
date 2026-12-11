@@ -70,8 +70,8 @@ export function prepareWorktree(repoRoot, srcDir, sha) {
 function buildEnv() {
   const env = { ...process.env };
   for (const name of Object.keys(env)) if (BUILD_VARIABLE.test(name)) delete env[name];
-  // electron-builder.local.yml means an ad-hoc signature; without this it picks
-  // any Developer ID in the login keychain and timestamps every file with Apple.
+  // Skip certificate discovery so the bench app never signs with a personal
+  // Developer ID from the login keychain (which would fail `signatureOf`).
   env.CSC_IDENTITY_AUTO_DISCOVERY = "false";
   return env;
 }
@@ -110,7 +110,7 @@ function asarProductName(appPath) {
   return JSON.parse(readAsarFile(asar, "package.json")).productName ?? "";
 }
 
-/** The bench build must carry the ad-hoc signature of the local config, never a personal identity. */
+/** The bench build must keep Electron's ad-hoc signature (via CSC_IDENTITY_AUTO_DISCOVERY=false), never a personal identity. */
 function signatureOf(appPath) {
   const shown = spawnSync("codesign", ["-dv", appPath], { encoding: "utf8" });
   if (shown.status !== 0) throw new Error(`codesign -dv: ${shown.stderr.trim()}`);
@@ -208,7 +208,7 @@ export function buildApp({ repoRoot, root, ref, force = false }) {
       `service port ${SHIPPED_PORT} -> ${BENCH_PORT} (sidecar-port.ts, cli SERVICE_PORT)`,
       `productName "${SHIPPED_PRODUCT}" -> "${BENCH_PRODUCT}" (userData folder and lock)`,
       `appId ${SHIPPED_APP_ID} -> ${BENCH_APP_ID}`,
-      "electron-builder.local.yml: ad-hoc signature, no hardened runtime, no notarization",
+      "electron-builder.local.yml + CSC_IDENTITY_AUTO_DISCOVERY=false: ad-hoc signature, no hardened runtime, no notarization",
       "arm64 only, no telemetry or managed-catalog build variables",
     ],
   };

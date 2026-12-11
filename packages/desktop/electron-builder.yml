@@ -53,8 +53,19 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   signIgnore:
-    - Contents/Resources/cadencr-service$
-    - Contents/Resources/bin/cadencr$
+    - /Contents/Resources/cadencr-service$
+    - /Contents/Resources/bin/cadencr$
+    # `@electron/osx-sign` checks `isBinaryFile()` instead of Mach-O headers
+    # and walks symlinks with `fs.stat()`, so it otherwise signs static data
+    # files and framework symlink aliases one by one against Apple's timestamp
+    # server. None below are unique Mach-O code; static files stay sealed by
+    # the enclosing bundle's CodeResources for notarization.
+    - /Contents/Resources/renderer/
+    - /Contents/Resources/icons/
+    - '/Contents/Resources/(app\.asar|icon\.icns)$'
+    - '/Contents/Frameworks/[^/]+\.framework/Versions/Current/'
+    - '/Contents/Frameworks/[^/]+\.framework/(?!Versions/).+'
+    - '/Contents/Frameworks/Electron Framework\.framework/Versions/[^/]+/Resources/.*\.(pak|nib|dat|bin)$'
   target:
     - target: dmg
       arch:

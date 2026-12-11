@@ -167,3 +167,119 @@ exit "${command === "pnpm" ? "$BUILD_EXIT" : "0"}"
     }
   }
 });
+
+test("macOS signing skips static resources and framework symlinks without bypassing Mach-O code", async () => {
+  const { createRequire } = await import("node:module");
+  const desktopRequire = createRequire(join(root, "packages/desktop/package.json"));
+  const { MacTargetHelper } = desktopRequire("app-builder-lib/out/mac/MacTargetHelper");
+
+  const local = parseYaml(read("packages/desktop/electron-builder.local.yml"));
+  const release = parseYaml(read("packages/desktop/electron-builder.yml"));
+
+  assert.equal(
+    local.mac.identity,
+    undefined,
+    "local builds keep certificate discovery so macOS UNUserNotificationCenter keeps a stable identity",
+  );
+  assert.equal(local.mac.timestamp, "none", "local builds must not hit Apple's timestamp server");
+  assert.equal(local.mac.hardenedRuntime, false);
+  assert.equal(release.mac.identity, undefined, "release builds must keep certificate discovery");
+  assert.equal(
+    release.mac.timestamp,
+    undefined,
+    "release builds keep Apple's timestamp for notarization",
+  );
+  assert.equal(release.mac.hardenedRuntime, true);
+  assert.ok(Array.isArray(release.mac.signIgnore));
+  assert.deepEqual(
+    local.mac.signIgnore,
+    release.mac.signIgnore,
+    "local and release configs must keep identical signIgnore rules",
+  );
+
+  // Exercise electron-builder's real MacTargetHelper plumbing rather than
+  // re-implementing regex matching or timestamp forwarding.
+  const appPath = "/tmp/Cadencr.app";
+  const buildOptions = async (config) => {
+    const helper = new MacTargetHelper({
+      config: { electronVersion: "42.0.0" },
+      platformSpecificBuildOptions: config.mac,
+      resourceList: Promise.resolve([]),
+      info: { buildResourcesDir: join(root, "packages/desktop/build") },
+    });
+    return helper.buildSignOptions(appPath, null, "distribution", false, config.mac, null, null);
+  };
+
+  const localOpts = await buildOptions(local);
+  const releaseOpts = await buildOptions(release);
+  assert.equal(localOpts.optionsForFile(appPath).timestamp, "none");
+  assert.equal(localOpts.optionsForFile(appPath).hardenedRuntime, false);
+  assert.equal(releaseOpts.optionsForFile(appPath).timestamp, undefined);
+  assert.equal(releaseOpts.optionsForFile(appPath).hardenedRuntime, true);
+
+  const rendererResource = release.extraResources.find((entry) => entry.from === "out/renderer");
+  assert.ok(rendererResource?.to, "extraResources must stage out/renderer");
+  const rendererPrefix = `${appPath}/Contents/Resources/${rendererResource.to}`;
+
+  const preSignedBinaries = [
+    `${appPath}/Contents/Resources/cadencr-service`,
+    `${appPath}/Contents/Resources/bin/cadencr`,
+  ];
+  const staticAssets = [
+    `${rendererPrefix}/index.html.br`,
+    `${rendererPrefix}/assets/NotoSansJP-subset.woff2`,
+    `${rendererPrefix}/pdfjs/wasm/openjpeg.wasm`,
+    `${appPath}/Contents/Resources/app.asar`,
+    `${appPath}/Contents/Resources/icon.icns`,
+    `${appPath}/Contents/Resources/icons/512x512.png`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/en.lproj/locale.pak`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/MainMenu.nib`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/icudtl.dat`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/v8_context_snapshot.arm64.bin`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/v8_context_snapshot.x86_64.bin`,
+  ];
+  const frameworkSymlinks = [
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Electron Framework`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Libraries/libffmpeg.dylib`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Resources/en.lproj/locale.pak`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/Current/Electron Framework`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/Current/Resources/icudtl.dat`,
+    `${appPath}/Contents/Frameworks/Squirrel.framework/Resources/ShipIt`,
+    `${appPath}/Contents/Frameworks/Squirrel.framework/Versions/Current/Resources/ShipIt`,
+  ];
+  const signedCode = [
+    `${appPath}/Contents/MacOS/Cadencr`,
+    `${appPath}/Contents/Resources/native/mac-window.node`,
+    `${appPath}/Contents/Resources/renderer.node`,
+    `${appPath}/Contents/Frameworks/Cadencr Helper.app`,
+    `${appPath}/Contents/Frameworks/Cadencr Helper (Renderer).app/Contents/MacOS/Cadencr Helper (Renderer)`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Helpers/chrome_crashpad_handler`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/helper.dylib`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/foo.bin.dylib`,
+    `${appPath}/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/foo_pak`,
+    `${appPath}/Contents/Frameworks/Squirrel.framework`,
+    `${appPath}/Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt`,
+    `${appPath}/Contents/Frameworks/Mantle.framework`,
+    `${appPath}/Contents/Frameworks/Mantle.framework/Versions/A/Mantle`,
+  ];
+
+  for (const file of preSignedBinaries) {
+    assert.equal(
+      releaseOpts.ignore(file),
+      true,
+      `should skip sidecar signed in after-pack: ${file}`,
+    );
+  }
+  for (const file of staticAssets) {
+    assert.equal(releaseOpts.ignore(file), true, `should ignore non-Mach-O asset: ${file}`);
+  }
+  for (const file of frameworkSymlinks) {
+    assert.equal(releaseOpts.ignore(file), true, `should ignore framework symlink alias: ${file}`);
+  }
+  for (const file of signedCode) {
+    assert.equal(releaseOpts.ignore(file), false, `must still sign executable/bundle: ${file}`);
+  }
+});
