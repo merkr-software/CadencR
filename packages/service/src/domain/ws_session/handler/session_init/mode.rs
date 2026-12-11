@@ -1,7 +1,9 @@
 use std::path::Path;
 
 use crate::app_state::AppState;
-use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeError, RuntimePermissionMode};
+use crate::domain::agents::adapter::{
+    AgentRuntimeAdapter, RuntimeCapabilities, RuntimeError, RuntimePermissionMode,
+};
 use crate::domain::agents::permission_modes::{parse_permission_mode_wire, permission_mode_wire};
 use crate::domain::ws_session::persistence::SessionRow;
 use crate::domain::ws_session::runtime::helpers::send_warning;
@@ -16,6 +18,7 @@ pub(super) struct OfflineFallback {
 }
 
 pub(super) struct Prepared {
+    pub capabilities: RuntimeCapabilities,
     pub mode: Option<RuntimePermissionMode>,
     pub offline: Option<OfflineFallback>,
 }
@@ -31,11 +34,8 @@ pub(super) async fn prepare(
     row: Option<&SessionRow>,
 ) -> Option<Prepared> {
     let saved = row.and_then(|row| row.permission_mode.as_deref());
-    let mode = match adapter
-        .resolve_initial_permission_mode(cwd, requested.or(saved))
-        .await
-    {
-        Ok(mode) => mode,
+    let capabilities = match adapter.workspace_capabilities(cwd).await {
+        Ok(capabilities) => capabilities,
         Err(error) => {
             let restoring = is_restoring(&app_state.read_pool, row)
                 .await
@@ -54,6 +54,7 @@ pub(super) async fn prepare(
             }
             let mode = saved.and_then(parse_permission_mode_wire);
             return Some(Prepared {
+                capabilities: adapter.provider_capabilities(),
                 mode,
                 offline: Some(OfflineFallback {
                     wire: saved.map(str::to_owned),
@@ -63,7 +64,8 @@ pub(super) async fn prepare(
         }
     };
     Some(Prepared {
-        mode,
+        mode: capabilities.initial_permission_mode(requested.or(saved)),
+        capabilities,
         offline: None,
     })
 }
@@ -144,11 +146,10 @@ mod tests {
             panic!("opening history should not spawn a runtime")
         }
 
-        async fn resolve_initial_permission_mode(
+        async fn workspace_capabilities(
             &self,
             _: &Path,
-            _: Option<&str>,
-        ) -> Result<Option<RuntimePermissionMode>, RuntimeError> {
+        ) -> Result<RuntimeCapabilities, RuntimeError> {
             Err(RuntimeError::new("fixture model discovery unavailable"))
         }
     }
@@ -257,9 +258,10 @@ mod tests {
             let requested_mode = row.permission_mode.as_deref();
             let adapter = runtime_adapter(provider).unwrap();
             let mode = adapter
-                .resolve_initial_permission_mode(&std::env::temp_dir(), requested_mode)
+                .workspace_capabilities(&std::env::temp_dir())
                 .await
-                .unwrap();
+                .unwrap()
+                .initial_permission_mode(requested_mode);
             let (wire, persist, warning) = finalize(None, requested_mode, false, mode.as_ref());
             assert!(warning.is_none());
             super::super::writes::InitWrites {

@@ -271,7 +271,12 @@ itself; the host does not route provider extension methods.
 
 Mode and access-mode selectors are declared in the `models` output
 ([`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md#mode-and-access-mode-selectors)).
-At runtime:
+
+The host resolves the model list, mapped permission and access modes, and
+provisional prompt steering together for the session's working directory.
+A failed refresh can reuse the last successful discovery for that directory.
+A cold failure cannot borrow another directory's controls. A running session
+keeps the mapping it started with, including after a catalog refresh.
 
 1. **Applying a mode.** At spawn (before the first prompt) and on every mode
    change, the host maps its permission mode to the provider value. When the
@@ -377,9 +382,12 @@ Other keys in the object are ignored.
 ## Prompt capabilities
 
 The host remembers the last `initialize` response's
-`agentCapabilities.promptCapabilities` per installed provider (in memory) and
-reports it as the catalog's `prompt_capabilities`
-(`{image, audio, embedded_context}`), absent until a runtime has been spawned.
+`agentCapabilities.promptCapabilities` for the current workspace catalog
+entry in memory. Its `prompt_capabilities` field
+(`{image, audio, embedded_context}`) is absent until a runtime using that entry
+reports its capabilities. Each session enforces its own handshake. Likewise,
+the live steering negotiation supersedes the workspace's provisional receipt
+policy, including when a viewer reconnects.
 A document attachment (PDF) is sent as a standard ACP embedded resource
 `{"type": "resource", "resource": {"uri": "file:///attachments/<name>",
 "mimeType", "blob"}}`; text files stay inline text. Before `session/prompt` the

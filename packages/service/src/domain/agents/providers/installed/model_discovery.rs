@@ -39,6 +39,7 @@ pub struct DiscoveredModels {
     /// Optional mode / access-mode selectors mapped onto host modes.
     pub modes: ProviderModeMap,
     pub prompt_steering: bool,
+    pub(super) prompt_capabilities: super::prompt_capabilities::SharedPromptCapabilities,
 }
 
 #[derive(Debug, Clone)]
@@ -174,6 +175,7 @@ fn parse_models(bytes: &[u8]) -> Result<DiscoveredModels, ModelDiscoveryError> {
         default_model,
         models,
         modes: ProviderModeMap::parse(&options)?,
+        prompt_capabilities: Default::default(),
         prompt_steering: supports_prompt_steering(primary.meta.as_ref()),
     })
 }

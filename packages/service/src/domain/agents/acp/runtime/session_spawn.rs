@@ -312,6 +312,7 @@ impl AcpRuntimeSession {
     ) -> AcpRuntimeSession {
         let prompt_cancel = PromptCancel::new().with_cancel_grace(hooks.cancel_grace());
         AcpRuntimeSession {
+            capabilities: hooks.session_capabilities(negotiated.supports_prompt_steering),
             client: client.clone(),
             session_id: Arc::new(RwLock::new(Some(negotiated.session_id.clone()))),
             // Start as `None` so the first `set_config_option` call doesn't

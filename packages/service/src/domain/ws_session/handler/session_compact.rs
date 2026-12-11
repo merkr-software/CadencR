@@ -324,6 +324,7 @@ mod tests {
             runtime_control_endpoint: None,
             resume_session_id: None,
             config: SessionConfig {
+                prompt_receipts: Default::default(),
                 cwd: PathBuf::new(),
                 canonical_cwd: PathBuf::new(),
                 permission_mode: None,

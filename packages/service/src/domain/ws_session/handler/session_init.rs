@@ -40,18 +40,10 @@ pub(super) async fn handle_init(
     let initial_read = provider::resolve(app_state, feature_id, payload.provider.as_deref());
     let (initial_provider, configured_initial_access_mode) =
         setting_or_report(sender, &envelope.id, "agent provider", initial_read.await)?;
-    let configured_initial_access_wire = configured_initial_access_mode
-        .as_ref()
-        .map(crate::domain::agents::adapter::access_mode_wire);
-
     // Find or create DB session row
     let mut persistence = WsSessionPersistence::new(app_state.write_pool.clone(), feature_id);
     let db_session_id = match persistence
-        .find_or_create_session_for_binding(
-            payload.model.as_deref(),
-            None,
-            configured_initial_access_wire,
-        )
+        .find_or_create_session_for_binding(payload.model.as_deref(), None, None)
         .await
     {
         Ok(id) => id,
@@ -196,6 +188,7 @@ pub(super) async fn handle_init(
         ..Default::default()
     };
     let Some(mode::Prepared {
+        capabilities,
         mode: permission_mode,
         offline: offline_mode,
     }) = mode::prepare()
@@ -221,10 +214,18 @@ pub(super) async fn handle_init(
     else {
         return Some(db_session_id);
     };
-    runtime_config.access_mode = super::access::runtime_access_mode(
-        &effective_provider,
-        row.as_ref()
-            .and_then(|session| session.codex_permission_mode.as_deref()),
+    // A new row's SQLite default is a placeholder until the workspace
+    // has verified the provider setting. Never seed unsupported access.
+    let unbound = !inherited
+        && row
+            .as_ref()
+            .is_some_and(|r| r.runtime_provider.is_none() && r.runtime_session_id.is_none());
+    let stored = row
+        .as_ref()
+        .and_then(|r| r.codex_permission_mode.as_deref());
+    let use_default = unbound && matches!(stored, None | Some("default"));
+    runtime_config.access_mode = capabilities.access_mode(
+        if use_default { None } else { stored },
         configured_access_mode,
     );
     let effective_access_mode_wire = runtime_config
@@ -232,6 +233,9 @@ pub(super) async fn handle_init(
         .as_ref()
         .map(crate::domain::agents::adapter::access_mode_wire)
         .map(ToOwned::to_owned);
+    if use_default && effective_access_mode_wire.as_deref() != stored {
+        writes.access_mode = effective_access_mode_wire.clone();
+    }
     runtime_config.system_prompt = payload.system_prompt.clone();
     let profile_config = match profile::resolve(
         profile::ResolveOptions::builder()
@@ -321,6 +325,7 @@ pub(super) async fn handle_init(
 
     let runtime_overrides = runtime_config.overrides.clone();
     let handle = binding::pending_handle()
+        .receipts(capabilities.receipts)
         .runtime_config(runtime_config)
         .feature_id(feature_id)
         .runtime_provider(effective_provider.clone())
@@ -345,8 +350,8 @@ pub(super) async fn handle_init(
         input_tokens: init_input_tokens.map(|v| v as u64),
         output_tokens: init_output_tokens.map(|v| v as u64),
         context_window: init_context_window.map(|v| v as u64),
-        supports_prompt_receipts: adapter.supports_prompt_receipts(),
-        prompt_receipts_at_submission: adapter.prompt_receipts_at_submission(),
+        supports_prompt_receipts: capabilities.receipts.supported(),
+        prompt_receipts_at_submission: capabilities.receipts.at_submission(),
     };
     let pending = binding::PendingInit {
         handle,

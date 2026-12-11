@@ -152,7 +152,7 @@ mod tests {
         handle.runtime_provider = "no-auto".into();
         handle.desired_model = options.model.clone();
         handle.desired_permission_mode = options.permission_mode.clone();
-        handle.config = SessionConfig::from_runtime(&options, None);
+        handle.config = SessionConfig::from_runtime(&options, None, Default::default());
         let handle_identity = handle.identity.clone();
         let sdk_sessions = Arc::new(Mutex::new(HashMap::from([(7, handle)])));
         let (sender, receiver) = mpsc::unbounded_channel();
@@ -166,7 +166,7 @@ mod tests {
             provider_id: "no-auto".to_string(),
             spawned_model: options.model.clone(),
             spawned_thinking_effort: None,
-            config: SessionConfig::from_runtime(&options, None),
+            config: SessionConfig::from_runtime(&options, None, Default::default()),
             options,
             payload: serde_json::from_value(serde_json::json!({
                 "session_id": "7",

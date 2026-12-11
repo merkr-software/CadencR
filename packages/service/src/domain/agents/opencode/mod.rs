@@ -107,13 +107,17 @@ impl AgentRuntimeAdapter for OpenCodeAdapter {
     }
 
     /// Status and models need no project agent list (`opencode agent list`).
-    async fn catalog_entry_live_for_models(
+    async fn model_snapshot(
         &self,
         _read_pool: &sqlx::SqlitePool,
         _cwd: Option<&std::path::Path>,
         _profile: Option<&str>,
-    ) -> Result<crate::domain::agents::runtime::ProviderCatalogEntry, RuntimeError> {
-        Ok(self.catalog_entry_live().await)
+    ) -> Result<crate::domain::agents::adapter::CatalogSnapshot, RuntimeError> {
+        Ok(crate::domain::agents::adapter::CatalogSnapshot {
+            entry: self.catalog_entry_live().await,
+            capabilities: Some(self.provider_capabilities()),
+            prompt_capabilities: None,
+        })
     }
 
     async fn context_window_for_model(&self, model_id: &str) -> Option<u64> {
@@ -127,10 +131,6 @@ impl AgentRuntimeAdapter for OpenCodeAdapter {
             return None;
         }
         Some(super::providers::opencode::supports_effort_level_for_model_ref(model_id, effort))
-    }
-
-    fn supports_prompt_receipts(&self) -> bool {
-        true
     }
 
     async fn default_model_id(&self) -> Option<String> {
@@ -198,23 +198,27 @@ impl AgentRuntimeAdapter for OpenCodeAdapter {
         Some(RuntimeCompactionStrategy::LiveRuntime)
     }
 
-    fn supports_permission_mode(
-        &self,
-        mode: &crate::domain::agents::adapter::RuntimePermissionMode,
-    ) -> bool {
-        // OpenCode primary agents are `build` (default/acceptEdits) and `plan`.
-        // Auto / Bypass / DontAsk have no equivalent.
-        use crate::domain::agents::adapter::RuntimePermissionMode;
-        matches!(
-            mode,
-            RuntimePermissionMode::Default
-                | RuntimePermissionMode::AcceptEdits
-                | RuntimePermissionMode::Plan
-                | RuntimePermissionMode::OpenCodeAgent(_)
-        )
+    fn provider_capabilities(&self) -> crate::domain::agents::adapter::RuntimeCapabilities {
+        use crate::domain::agents::adapter::{
+            PermissionModes, PromptReceipts, RuntimeCapabilities,
+        };
+        RuntimeCapabilities {
+            permissions: PermissionModes::Fixed(|mode| {
+                // OpenCode primary agents are `build` (default/acceptEdits) and `plan`.
+                // Auto / Bypass / DontAsk have no equivalent.
+                use crate::domain::agents::adapter::RuntimePermissionMode;
+                matches!(
+                    mode,
+                    RuntimePermissionMode::Default
+                        | RuntimePermissionMode::AcceptEdits
+                        | RuntimePermissionMode::Plan
+                        | RuntimePermissionMode::OpenCodeAgent(_)
+                )
+            }),
+            receipts: PromptReceipts::OnDelivery,
+            ..Default::default()
+        }
     }
-    // Default `default_permission_mode_wire` ("acceptEdits") maps to OpenCode's
-    // `build` agent in the adapter — see `permission_mode_agent` in model.rs.
 
     async fn session_finished(&self, runtime_session_id: &str) -> bool {
         // ACP signals subprocess exit through `AcpEvent::ProcessExited` on
@@ -259,7 +263,7 @@ mod tests {
     fn acp_reuses_non_empty_resume_session_ids() {
         let adapter = OpenCodeAdapter;
         assert!(adapter.is_valid_resume_session_id("ses_stale"));
-        assert!(adapter.supports_prompt_receipts());
+        assert!(adapter.provider_capabilities().receipts.supported());
         assert_eq!(
             adapter.resolve_resume_session_id(Some("  ses_stale  ")),
             Some("ses_stale".to_string())

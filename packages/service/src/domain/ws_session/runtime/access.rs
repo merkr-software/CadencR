@@ -1,6 +1,6 @@
 use sqlx::SqlitePool;
 
-use crate::domain::agents::adapter::{parse_access_mode_wire, RuntimeAccessMode};
+use crate::domain::agents::adapter::RuntimeAccessMode;
 use crate::domain::agents::runtime_adapter;
 use crate::error::AppError;
 
@@ -14,16 +14,16 @@ pub(in crate::domain::ws_session) async fn configured_access_mode(
     adapter.configured_access_mode(read_pool).await
 }
 
-pub(in crate::domain::ws_session) fn runtime_access_mode(
+#[cfg(test)]
+fn runtime_access_mode(
     provider_id: &str,
     stored_mode: Option<&str>,
     configured_mode: Option<RuntimeAccessMode>,
 ) -> Option<RuntimeAccessMode> {
     let adapter = runtime_adapter(provider_id)?;
-    let mode = stored_mode
-        .and_then(parse_access_mode_wire)
-        .or(configured_mode)?;
-    adapter.supports_access_mode(&mode).then_some(mode)
+    adapter
+        .provider_capabilities()
+        .access_mode(stored_mode, configured_mode)
 }
 
 #[cfg(test)]

@@ -144,6 +144,7 @@ fn live_payload(
         .map(access_mode_wire)
         .map(str::to_owned);
     let adapter = runtime_adapter(&handle.runtime_provider);
+    let receipts = handle.config.prompt_receipts;
     let payload = SessionInitializedPayload {
         session_id: id.to_string(),
         runtime_session_id: None,
@@ -165,11 +166,8 @@ fn live_payload(
         input_tokens: row.and_then(|row| row.input_tokens).map(|v| v as u64),
         output_tokens: row.and_then(|row| row.output_tokens).map(|v| v as u64),
         context_window: row.and_then(|row| row.context_window).map(|v| v as u64),
-        supports_prompt_receipts: adapter
-            .as_ref()
-            .is_some_and(|adapter| adapter.supports_prompt_receipts()),
-        prompt_receipts_at_submission: adapter
-            .is_some_and(|adapter| adapter.prompt_receipts_at_submission()),
+        supports_prompt_receipts: receipts.supported(),
+        prompt_receipts_at_submission: receipts.at_submission(),
     };
     Some((payload, live_query))
 }
@@ -177,12 +175,13 @@ fn live_payload(
 #[bon::builder]
 pub(super) fn pending_handle(
     runtime_config: crate::domain::agents::adapter::RuntimeSpawnConfig,
+    #[builder(default)] receipts: crate::domain::agents::adapter::PromptReceipts,
     feature_id: i64,
     runtime_provider: String,
     profile: Option<String>,
     resume_session_id: Option<String>,
 ) -> SdkHandle {
-    let config = SessionConfig::from_runtime(&runtime_config, profile.clone());
+    let config = SessionConfig::from_runtime(&runtime_config, profile.clone(), receipts);
     SdkHandle {
         identity: crate::domain::ws_session::runtime::state::RuntimeHandleIdentity::default(),
         feature_id,
@@ -285,6 +284,8 @@ mod tests {
                 .build();
             let mut current = make_active_handle(1, None);
             if spawning {
+                current.config.prompt_receipts =
+                    crate::domain::agents::adapter::PromptReceipts::AtSubmission;
                 current.state = QueryState::Pending(RuntimeSpawnConfig::default());
             }
             current.desired_model = Some("existing-model".into());
@@ -330,6 +331,8 @@ mod tests {
                 assert_eq!(snapshot.payload["model"], "existing-model");
                 assert_eq!(snapshot.payload["config_ready"], !spawning);
                 if spawning {
+                    assert_eq!(snapshot.payload["supports_prompt_receipts"], true);
+                    assert_eq!(snapshot.payload["prompt_receipts_at_submission"], true);
                     let saved: WsEnvelope =
                         serde_json::from_str(receiver.try_recv().unwrap().to_text().unwrap())
                             .unwrap();

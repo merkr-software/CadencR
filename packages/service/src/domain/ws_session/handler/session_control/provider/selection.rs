@@ -1,9 +1,9 @@
 use crate::app_state::AppState;
-use crate::domain::agents::adapter::{access_mode_wire, RuntimeSpawnConfig};
-use crate::domain::agents::permission_modes::{effective_permission_mode, permission_mode_wire};
-use crate::domain::agents::providers::{
-    resolve_requested_model_entry_or_provider_default, runtime_adapter,
+use crate::domain::agents::adapter::{
+    access_mode_wire, AgentRuntimeAdapter, PromptReceipts, RuntimeSpawnConfig,
 };
+use crate::domain::agents::permission_modes::permission_mode_wire;
+use crate::domain::agents::providers::{complete_live_entry, requested_or_default};
 use crate::domain::settings::target_thinking_effort;
 use crate::domain::ws_session::protocol::{ProviderSetOkPayload, ProviderSetPayload};
 
@@ -13,16 +13,21 @@ pub(super) struct SwitchSelection {
     pub provider: String,
     pub runtime: RuntimeSpawnConfig,
     pub provider_changed: bool,
+    pub receipts: PromptReceipts,
     pub permission_mode_wire: String,
 }
 
-pub(super) fn reply(provider: &str, runtime: &RuntimeSpawnConfig) -> ProviderSetOkPayload {
+pub(super) fn reply(
+    provider: &str,
+    runtime: &RuntimeSpawnConfig,
+    receipts: PromptReceipts,
+) -> ProviderSetOkPayload {
     let access_mode = runtime
         .access_mode
         .as_ref()
         .map(access_mode_wire)
         .map(str::to_string);
-    let adapter = runtime_adapter(provider);
+
     ProviderSetOkPayload {
         provider: provider.to_string(),
         model: runtime.model.clone().unwrap_or_default(),
@@ -30,11 +35,8 @@ pub(super) fn reply(provider: &str, runtime: &RuntimeSpawnConfig) -> ProviderSet
         runtime_overrides: runtime.overrides.clone(),
         thinking_effort: runtime.thinking_effort.clone(),
         fast_mode: runtime.fast_mode,
-        supports_prompt_receipts: adapter
-            .as_ref()
-            .is_some_and(|adapter| adapter.supports_prompt_receipts()),
-        prompt_receipts_at_submission: adapter
-            .is_some_and(|adapter| adapter.prompt_receipts_at_submission()),
+        supports_prompt_receipts: receipts.supported(),
+        prompt_receipts_at_submission: receipts.at_submission(),
         codex_permission_mode: access_mode.clone(),
         access_mode,
     }
@@ -42,60 +44,58 @@ pub(super) fn reply(provider: &str, runtime: &RuntimeSpawnConfig) -> ProviderSet
 
 pub(super) async fn resolve(
     state: &AppState,
+    adapter: &dyn AgentRuntimeAdapter,
     payload: &ProviderSetPayload,
     snapshot: SwitchSnapshot,
 ) -> Result<SwitchSelection, ProviderSetError> {
-    let adapter = runtime_adapter(&payload.provider).ok_or_else(|| {
-        ProviderSetError::new("UNSUPPORTED_PROVIDER", "Runtime provider is unavailable")
-    })?;
     let provider_changed = snapshot.provider != payload.provider;
     let previous_model = snapshot.model.clone();
     let mut runtime = snapshot.into_runtime();
     if provider_changed {
-        let profile = adapter
-            .resolve_profile_for_selection(None, &runtime.cwd)
-            .await
-            .map_err(|error| {
-                let error = error.into_profile_error();
-                ProviderSetError::new(error.coded_error_or("PROFILE_ERROR"), error.to_string())
-            })?;
-        runtime.profile = profile.as_ref().map(|profile| profile.identity.clone());
-        runtime.env = profile
-            .as_ref()
-            .map(|profile| profile.env.clone())
-            .filter(|env| !env.is_empty());
-        runtime.env_unset = profile
-            .as_ref()
-            .map(|profile| profile.env_unset.clone())
-            .unwrap_or_default();
-        runtime.profile_revision = profile.as_ref().map(|profile| profile.revision.clone());
-        runtime.profile_state_identity = profile.and_then(|profile| profile.state_identity);
-        runtime.overrides = Default::default();
-        runtime.thinking_effort = None;
-        runtime.fast_mode = false;
-        // Spawn in the mode the chip is about to show (`permission_mode_wire`
-        // below), exactly as `session.init` resolves it.
-        runtime.permission_mode = effective_permission_mode(&payload.provider, None);
-        runtime.access_mode = adapter
-            .configured_access_mode(&state.read_pool)
-            .await
-            .map_err(|error| ProviderSetError::new(error.code(), error.to_string()))?;
-        runtime.allow_bypass_permissions = false;
+        reset_provider(adapter, &mut runtime).await?;
+    }
+    let snapshot = adapter
+        .model_snapshot(
+            &state.read_pool,
+            Some(&runtime.cwd),
+            runtime.profile.as_deref(),
+        )
+        .await
+        .map_err(|error| {
+            let error = error.into_profile_error();
+            ProviderSetError::new(error.code(), error.to_string())
+        })?;
+    let capabilities = snapshot.capabilities.ok_or_else(|| {
+        ProviderSetError::new(
+            "PROVIDER_MODE_DISCOVERY_FAILED",
+            snapshot
+                .entry
+                .status_message
+                .as_deref()
+                .unwrap_or("model discovery failed"),
+        )
+    })?;
+    if provider_changed {
+        runtime.permission_mode = capabilities.permission_mode(None);
+        runtime.access_mode = if capabilities.access.is_some() {
+            capabilities.access_mode(
+                None,
+                adapter
+                    .configured_access_mode(&state.read_pool)
+                    .await
+                    .map_err(|error| ProviderSetError::new(error.code(), error.to_string()))?,
+            )
+        } else {
+            None
+        };
     }
     let requested_model = payload.model.as_deref().or_else(|| {
         (!provider_changed)
             .then_some(runtime.model.as_deref())
             .flatten()
     });
-    let entry = resolve_requested_model_entry_or_provider_default(
-        &state.read_pool,
-        Some(&runtime.cwd),
-        &payload.provider,
-        requested_model,
-        runtime.profile.as_deref(),
-    )
-    .await
-    .map_err(|error| ProviderSetError::new(error.code(), error.to_string()))?;
+    let catalog = complete_live_entry(&state.read_pool, adapter, snapshot.entry).await;
+    let entry = requested_or_default(adapter, &catalog, requested_model);
     runtime.model = entry.as_ref().map(|entry| entry.id.clone());
     if provider_changed || runtime.model != previous_model {
         // A new provider/model resumes its last-used level, else its default,
@@ -133,13 +133,43 @@ pub(super) async fn resolve(
         .permission_mode
         .as_ref()
         .map(permission_mode_wire)
-        .unwrap_or_else(|| adapter.default_permission_mode_wire().into_owned());
+        .unwrap_or_else(|| capabilities.default_mode.into_owned());
     Ok(SwitchSelection {
         provider: payload.provider.clone(),
         runtime,
         provider_changed,
+        receipts: capabilities.receipts,
         permission_mode_wire: mode_wire,
     })
+}
+
+async fn reset_provider(
+    adapter: &dyn AgentRuntimeAdapter,
+    runtime: &mut RuntimeSpawnConfig,
+) -> Result<(), ProviderSetError> {
+    let profile = adapter
+        .resolve_profile_for_selection(None, &runtime.cwd)
+        .await
+        .map_err(|error| {
+            let error = error.into_profile_error();
+            ProviderSetError::new(error.coded_error_or("PROFILE_ERROR"), error.to_string())
+        })?;
+    runtime.profile = profile.as_ref().map(|profile| profile.identity.clone());
+    runtime.env = profile
+        .as_ref()
+        .map(|profile| profile.env.clone())
+        .filter(|env| !env.is_empty());
+    runtime.env_unset = profile
+        .as_ref()
+        .map(|profile| profile.env_unset.clone())
+        .unwrap_or_default();
+    runtime.profile_revision = profile.as_ref().map(|profile| profile.revision.clone());
+    runtime.profile_state_identity = profile.and_then(|profile| profile.state_identity);
+    runtime.overrides = Default::default();
+    runtime.thinking_effort = None;
+    runtime.fast_mode = false;
+    runtime.allow_bypass_permissions = false;
+    Ok(())
 }
 
 fn record_explicit_model(runtime: &mut RuntimeSpawnConfig, requested_model: Option<&str>) {

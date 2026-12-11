@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use super::adapter::{AgentRuntimeAdapter, RuntimePermissionMode};
+use super::adapter::RuntimePermissionMode;
 use super::runtime_adapter;
 
 /// Strictly parse a permission mode wire string, returning `None` for unknown
@@ -42,18 +42,6 @@ pub(crate) fn permission_mode_wire(mode: &RuntimePermissionMode) -> String {
     }
 }
 
-/// Whether a given runtime provider can run a given permission mode.
-/// Dispatches to the adapter so the (provider, mode) matrix lives next to
-/// each adapter's CLI-arg mapping rather than as a switch in shared code.
-/// Mirrored on the frontend by `lib/provider-modes.ts`. Unknown providers
-/// default to allowing the request — a new adapter must be wired into the
-/// registry before its mode policy can be enforced anyway.
-pub(crate) fn provider_supports_mode(provider: &str, mode: &RuntimePermissionMode) -> bool {
-    runtime_adapter(provider)
-        .map(|adapter| adapter.supports_permission_mode(mode))
-        .unwrap_or(true)
-}
-
 /// How a permission answer reaches this provider's runtime. Unknown providers
 /// use the session's `respond_permission`, the trait default.
 pub(crate) fn provider_permission_response_route(
@@ -68,7 +56,7 @@ pub(crate) fn provider_permission_response_route(
 /// provider. Mirrors `defaultEditModeFor` in `lib/provider-modes.ts`.
 pub(crate) fn default_permission_mode_wire(provider: &str) -> Cow<'static, str> {
     runtime_adapter(provider)
-        .map(|adapter| adapter.default_permission_mode_wire())
+        .map(|adapter| adapter.provider_capabilities().default_mode)
         .unwrap_or(Cow::Borrowed("acceptEdits"))
 }
 
@@ -79,33 +67,6 @@ pub(crate) fn default_permission_mode(provider: &str) -> RuntimePermissionMode {
     parse_permission_mode(&default_permission_mode_wire(provider))
 }
 
-/// Resolve the requested (or provider-default) permission mode only when the
-/// active adapter actually supports it. Generic ACP providers negotiate
-/// permissions at runtime and intentionally support no host-owned mode, so
-/// carrying the shared `acceptEdits` fallback into their spawn config would
-/// claim a capability they never advertised.
-pub(crate) fn effective_permission_mode(
-    provider: &str,
-    requested: Option<&str>,
-) -> Option<RuntimePermissionMode> {
-    let mode = requested
-        .map(parse_permission_mode)
-        .unwrap_or_else(|| default_permission_mode(provider));
-    provider_supports_mode(provider, &mode).then_some(mode)
-}
-
-/// Resolve a requested mode or fall back to the adapter's supported default.
-pub(crate) fn supported_or_default_permission_mode(
-    adapter: &(impl AgentRuntimeAdapter + ?Sized),
-    requested: Option<&str>,
-) -> Option<RuntimePermissionMode> {
-    let default = || parse_permission_mode(&adapter.default_permission_mode_wire());
-    requested
-        .map(parse_permission_mode)
-        .filter(|mode| adapter.supports_permission_mode(mode))
-        .or_else(|| Some(default()).filter(|mode| adapter.supports_permission_mode(mode)))
-}
-
 /// Wire string the chip should land on after a plan is approved
 /// (post-`ExitPlanMode`). Dispatches to the adapter so the per-provider
 /// matrix lives next to the rest of each adapter's mode policy. Mirrored on
@@ -113,10 +74,12 @@ pub(crate) fn supported_or_default_permission_mode(
 pub(crate) fn post_plan_approval_mode_wire(
     provider: &str,
     model: Option<&str>,
+    default: Cow<'static, str>,
 ) -> Cow<'static, str> {
-    runtime_adapter(provider)
-        .map(|adapter| adapter.post_plan_approval_mode_wire(model))
-        .unwrap_or(Cow::Borrowed("acceptEdits"))
+    match runtime_adapter(provider) {
+        Some(adapter) => adapter.post_plan_approval_mode_wire(model, default),
+        None => default,
+    }
 }
 
 /// If the post-plan target mode was rejected by the CLI, return the
@@ -132,10 +95,7 @@ pub(crate) fn post_plan_approval_fallback_mode_wire(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        effective_permission_mode, parse_permission_mode, permission_mode_wire,
-        supported_or_default_permission_mode,
-    };
+    use super::{parse_permission_mode, permission_mode_wire};
     use crate::domain::agents::adapter::RuntimePermissionMode;
 
     #[test]
@@ -162,26 +122,31 @@ mod tests {
 
     #[test]
     fn effective_mode_filters_values_the_adapter_does_not_support() {
+        let caps = crate::domain::agents::runtime_adapter("codex_cli")
+            .unwrap()
+            .provider_capabilities();
         assert_eq!(
-            effective_permission_mode("codex_cli", Some("plan")),
+            caps.permission_mode(Some("plan")),
             Some(RuntimePermissionMode::Plan)
         );
-        assert_eq!(effective_permission_mode("codex_cli", Some("ask")), None);
+        assert_eq!(caps.permission_mode(Some("ask")), None);
     }
 
     #[test]
     fn an_unsupported_request_falls_back_to_the_provider_default() {
-        let adapter = crate::domain::agents::runtime_adapter("codex_cli").unwrap();
+        let caps = crate::domain::agents::runtime_adapter("codex_cli")
+            .unwrap()
+            .provider_capabilities();
         assert_eq!(
-            supported_or_default_permission_mode(&*adapter, Some("auto")),
+            caps.initial_permission_mode(Some("auto")),
             Some(RuntimePermissionMode::Default)
         );
         assert_eq!(
-            supported_or_default_permission_mode(&*adapter, Some("plan")),
+            caps.initial_permission_mode(Some("plan")),
             Some(RuntimePermissionMode::Plan)
         );
         assert_eq!(
-            supported_or_default_permission_mode(&*adapter, None),
+            caps.initial_permission_mode(None),
             Some(RuntimePermissionMode::Default)
         );
     }

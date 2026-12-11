@@ -42,10 +42,15 @@ pub struct WithdrawnInputs {
 #[async_trait]
 pub trait AgentRuntimeSession: Send + Sync {
     fn take_message_rx(&mut self) -> RuntimeMessageRx;
+    /// Controls bound to this process at spawn. None keeps the provider's fixed policy.
+    fn session_capabilities(&self) -> Option<&super::RuntimeCapabilities> {
+        None
+    }
     /// Whether this session negotiated concurrent ACP prompts acknowledged at submission position.
     /// Other runtimes keep their adapter's receipt policy.
     fn negotiated_prompt_steering(&self) -> Option<bool> {
-        None
+        self.session_capabilities()
+            .map(|caps| caps.receipts.at_submission())
     }
     /// Controls at the last accepted turn, for providers that resolve settings inside their runtime.
     async fn delivered_turn_config(&self) -> Option<super::config::RuntimeEffectiveConfig> {

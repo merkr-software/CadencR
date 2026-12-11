@@ -6,8 +6,8 @@ use serde_json::Value;
 
 use super::branching::SessionBranching;
 use super::config::{
-    ResolvedRuntimeProfile, RuntimeAccessMode, RuntimeAccessModeChange, RuntimeConfigOverrides,
-    RuntimeEffectiveConfig, RuntimePermissionMode, RuntimeSpawnConfig,
+    ResolvedRuntimeProfile, RuntimeAccessMode, RuntimeConfigOverrides, RuntimeEffectiveConfig,
+    RuntimePermissionMode, RuntimeSpawnConfig,
 };
 use super::error::RuntimeError;
 use super::event_types::RuntimeEvent;
@@ -173,17 +173,15 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         Ok(self.catalog_entry_live_for_cwd(cwd).await)
     }
 
-    /// Entry for callers that read only its status and models (availability,
-    /// model validation); a provider whose cwd-scoped extras cost a probe
-    /// skips them here.
-    async fn catalog_entry_live_for_models(
+    /// Selection needs models and controls from one probe. Providers can skip
+    /// presentation-only work here (for example enumerating agent labels).
+    async fn model_snapshot(
         &self,
         read_pool: &sqlx::SqlitePool,
         cwd: Option<&Path>,
         profile: Option<&str>,
-    ) -> Result<super::super::runtime::ProviderCatalogEntry, RuntimeError> {
-        self.catalog_entry_live_for_settings(read_pool, cwd, profile)
-            .await
+    ) -> Result<super::CatalogSnapshot, RuntimeError> {
+        self.catalog_snapshot(read_pool, cwd, profile).await
     }
 
     /// Extra models contributed by user configuration (e.g. custom Claude Code
@@ -239,15 +237,33 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         None
     }
 
-    /// Whether prompts can be acknowledged when delivered to a live runtime.
-    fn supports_prompt_receipts(&self) -> bool {
-        false
+    /// Controls that are invariant across directories, before any discovery.
+    fn provider_capabilities(&self) -> super::RuntimeCapabilities {
+        Default::default()
     }
 
-    /// Keep a pending prompt at its submission position in the transcript.
-    /// Its receipt still depends on the provider accepting the prompt.
-    fn prompt_receipts_at_submission(&self) -> bool {
-        false
+    /// Resolve all provisional controls from one workspace snapshot.
+    async fn workspace_capabilities(
+        &self,
+        _cwd: &Path,
+    ) -> Result<super::RuntimeCapabilities, RuntimeError> {
+        Ok(self.provider_capabilities())
+    }
+
+    /// Keep discovery metadata and the entry it describes on the same cache generation.
+    async fn catalog_snapshot(
+        &self,
+        read_pool: &sqlx::SqlitePool,
+        cwd: Option<&Path>,
+        profile: Option<&str>,
+    ) -> Result<super::CatalogSnapshot, RuntimeError> {
+        Ok(super::CatalogSnapshot {
+            entry: self
+                .catalog_entry_live_for_settings(read_pool, cwd, profile)
+                .await?,
+            capabilities: Some(self.provider_capabilities()),
+            prompt_capabilities: None,
+        })
     }
 
     /// Extract an authoritative context window for the current event.
@@ -343,44 +359,11 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         None
     }
 
-    /// Last-negotiated prompt content capabilities; `None` until observed.
-    fn prompt_capabilities(&self) -> Option<super::super::runtime::ProviderPromptCapabilities> {
-        None
-    }
-
-    /// Whether this provider's CLI can run a permission mode; `mode.set` rejects
-    /// the rest (frontend mirror: `lib/provider-modes.ts`). Defaults to none, so
-    /// a new provider never silently accepts modes its CLI can't execute.
-    fn supports_permission_mode(&self, _mode: &RuntimePermissionMode) -> bool {
-        false
-    }
-    /// Resolve the initial mode before starting the runtime. Connectors with
-    /// workspace-specific modes resolve against that workspace's catalog.
-    async fn resolve_initial_permission_mode(
-        &self,
-        _cwd: &Path,
-        requested: Option<&str>,
-    ) -> Result<Option<RuntimePermissionMode>, RuntimeError> {
-        Ok(super::super::permission_modes::supported_or_default_permission_mode(self, requested))
-    }
-
-    /// Whether this provider supports the provider-neutral access/autonomy
-    /// axis (Default, Full Access, Auto Review). Providers own the concrete
-    /// CLI mapping; shared orchestration only persists and transports it.
-    fn supports_access_mode(&self, _mode: &RuntimeAccessMode) -> bool {
-        false
-    }
-
     /// Workspace setting used as the default for new conversations. Keeping
     /// this on the adapter avoids provider ids and setting keys in shared
     /// session orchestration.
     fn access_mode_setting_key(&self) -> Option<Cow<'static, str>> {
         None
-    }
-
-    /// How a live runtime takes an access-mode change.
-    fn access_mode_change(&self) -> RuntimeAccessModeChange {
-        RuntimeAccessModeChange::Respawn
     }
 
     async fn configured_access_mode(
@@ -395,14 +378,13 @@ pub trait AgentRuntimeAdapter: Send + Sync {
             .map(Some)
     }
 
-    /// Initial mode after `provider.set`; matches the frontend catalog fallback.
-    fn default_permission_mode_wire(&self) -> Cow<'static, str> {
-        Cow::Borrowed("acceptEdits")
-    }
-
     /// Wire string selected after plan approval; `model` may refine the choice.
-    fn post_plan_approval_mode_wire(&self, _model: Option<&str>) -> Cow<'static, str> {
-        self.default_permission_mode_wire()
+    fn post_plan_approval_mode_wire(
+        &self,
+        _model: Option<&str>,
+        default: Cow<'static, str>,
+    ) -> Cow<'static, str> {
+        default
     }
 
     /// Fallback after the CLI rejects the post-plan mode. `None` propagates
@@ -506,8 +488,8 @@ mod tests {
         assert!(adapter
             .parse_permission_request(&json!({"type": "none"}))
             .is_none());
-        assert!(!adapter.supports_prompt_receipts());
-        assert!(!adapter.prompt_receipts_at_submission());
+        assert!(!adapter.provider_capabilities().receipts.supported());
+        assert!(!adapter.provider_capabilities().receipts.at_submission());
         assert_eq!(
             adapter.permission_response_route(),
             RuntimePermissionResponseRoute::Session

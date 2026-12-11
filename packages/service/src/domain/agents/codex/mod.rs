@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn advertises_prompt_receipts_for_steering_messages() {
         let adapter = CodexAdapter;
-        assert!(adapter.supports_prompt_receipts());
+        assert!(adapter.provider_capabilities().receipts.supported());
     }
 
     #[test]

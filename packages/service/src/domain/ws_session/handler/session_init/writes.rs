@@ -33,6 +33,7 @@ pub(super) struct InitWrites {
     pub(super) effort_anchor: Option<String>,
     /// The provider's resolved mode, when it differs from the saved one.
     pub(super) permission_mode: Option<String>,
+    pub(super) access_mode: Option<String>,
     /// The provider's default profile, for a row that had none.
     pub(super) default_profile: Option<String>,
     /// The restored fast mode is no longer supported by the model.
@@ -72,6 +73,11 @@ impl InitWrites {
             WsSessionPersistence::update_permission_mode_static(pool, session_id, mode)
                 .await
                 .map_err(|error| WriteFailure::saving("permission mode", error))?;
+        }
+        if let Some(mode) = &self.access_mode {
+            WsSessionPersistence::update_access_mode_static(pool, session_id, mode)
+                .await
+                .map_err(|error| WriteFailure::saving("access mode", error))?;
         }
         if let Some(profile) = &self.default_profile {
             WsSessionPersistence::update_profile_static(pool, session_id, profile)

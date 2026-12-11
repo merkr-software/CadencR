@@ -104,10 +104,6 @@ impl AgentRuntimeAdapter for CodexAdapter {
         });
     }
 
-    fn supports_prompt_receipts(&self) -> bool {
-        true
-    }
-
     fn worktree_config_paths(&self) -> Vec<Cow<'static, str>> {
         static_config_paths(worktree_config::CONFIG_PATHS)
     }
@@ -138,36 +134,37 @@ impl AgentRuntimeAdapter for CodexAdapter {
         Some(RuntimeCompactionStrategy::LiveRuntime)
     }
 
-    fn supports_permission_mode(
-        &self,
-        mode: &crate::domain::agents::adapter::RuntimePermissionMode,
-    ) -> bool {
-        use crate::domain::agents::adapter::RuntimePermissionMode;
-        matches!(
-            mode,
-            RuntimePermissionMode::Default
-                | RuntimePermissionMode::AcceptEdits
-                | RuntimePermissionMode::Plan
-                | RuntimePermissionMode::BypassPermissions
-        )
-    }
-
-    fn supports_access_mode(&self, _mode: &RuntimeAccessMode) -> bool {
-        true
+    fn provider_capabilities(&self) -> crate::domain::agents::adapter::RuntimeCapabilities {
+        use crate::domain::agents::adapter::{
+            AccessModes, PermissionModes, PromptReceipts, RuntimeAccessModeChange,
+            RuntimeCapabilities, RuntimePermissionMode,
+        };
+        RuntimeCapabilities {
+            permissions: PermissionModes::Fixed(|mode| {
+                matches!(
+                    mode,
+                    RuntimePermissionMode::Default
+                        | RuntimePermissionMode::AcceptEdits
+                        | RuntimePermissionMode::Plan
+                        | RuntimePermissionMode::BypassPermissions
+                )
+            }),
+            receipts: PromptReceipts::OnDelivery,
+            default_mode: Cow::Borrowed("default"),
+            // Adopt live, then relaunch with the matching sandbox.
+            access: Some(AccessModes {
+                supported: Cow::Borrowed(&[
+                    RuntimeAccessMode::Default,
+                    RuntimeAccessMode::FullAccess,
+                    RuntimeAccessMode::AutoReview,
+                ]),
+                change: RuntimeAccessModeChange::LiveThenRespawn,
+            }),
+        }
     }
 
     fn access_mode_setting_key(&self) -> Option<Cow<'static, str>> {
         Some(Cow::Borrowed(self::model::ACCESS_MODE_SETTING_KEY))
-    }
-
-    /// The app server adopts the policy live; the next prompt relaunches the
-    /// thread with the matching sandbox.
-    fn access_mode_change(&self) -> super::adapter::RuntimeAccessModeChange {
-        super::adapter::RuntimeAccessModeChange::LiveThenRespawn
-    }
-
-    fn default_permission_mode_wire(&self) -> Cow<'static, str> {
-        Cow::Borrowed("default")
     }
 
     async fn spawn(

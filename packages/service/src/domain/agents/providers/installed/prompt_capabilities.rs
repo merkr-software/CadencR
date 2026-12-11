@@ -1,4 +1,4 @@
-//! Last-observed ACP `promptCapabilities` for one installation.
+//! Last-observed ACP `promptCapabilities` for one workspace catalog generation.
 //!
 //! Each spawned runtime reports what its `initialize` response advertised; the
 //! adapter exposes the latest report in the catalog so the composer can gate
@@ -9,7 +9,7 @@ use std::sync::{Arc, RwLock};
 
 use crate::domain::agents::runtime::ProviderPromptCapabilities;
 
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct SharedPromptCapabilities(Arc<RwLock<Option<ProviderPromptCapabilities>>>);
 
 impl SharedPromptCapabilities {

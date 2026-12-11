@@ -4,7 +4,12 @@
 
 use super::support::*;
 
-// ----- parse_permission_mode + provider_supports_mode -----
+fn provider_supports_mode(provider: &str, mode: &RuntimePermissionMode) -> bool {
+    crate::domain::agents::runtime_adapter(provider)
+        .unwrap()
+        .provider_capabilities()
+        .supports_permission_mode(mode)
+}
 
 #[test]
 fn parse_permission_mode_recognizes_auto() {
@@ -110,27 +115,22 @@ fn default_permission_mode_wire_matches_frontend_catalog() {
 
 #[test]
 fn post_plan_approval_mode_wire_matches_frontend_catalog() {
+    let resolve = |provider: &str, model: Option<&str>| {
+        post_plan_approval_mode_wire(provider, model, default_permission_mode_wire(provider))
+    };
+    assert_eq!(
+        post_plan_approval_mode_wire("__unknown__", None, "ask".into()),
+        "ask"
+    );
     // OpenCode + Codex inherit their `default_permission_mode_wire` since
     // they don't have a classifier-backed mode. The Claude branch is
     // exercised by adapter-level tests with a seeded model catalog —
     // here we just confirm the dispatch + non-Claude fallbacks.
-    assert_eq!(
-        post_plan_approval_mode_wire("opencode", None),
-        "acceptEdits"
-    );
-    assert_eq!(
-        post_plan_approval_mode_wire("opencode", Some("opencode-default")),
-        "acceptEdits"
-    );
-    assert_eq!(post_plan_approval_mode_wire("codex_cli", None), "default");
-    assert_eq!(
-        post_plan_approval_mode_wire("codex_cli", Some("gpt-5")),
-        "default"
-    );
-    assert_eq!(
-        post_plan_approval_mode_wire("__unknown__", None),
-        "acceptEdits"
-    );
+    assert_eq!(resolve("opencode", None), "acceptEdits");
+    assert_eq!(resolve("opencode", Some("opencode-default")), "acceptEdits");
+    assert_eq!(resolve("codex_cli", None), "default");
+    assert_eq!(resolve("codex_cli", Some("gpt-5")), "default");
+    assert_eq!(resolve("__unknown__", None), "acceptEdits");
 }
 
 // ----- handle_mode_set integration: provider/mode validation -----
@@ -231,6 +231,7 @@ async fn mode_set_rejection_keeps_accepted_mode_as_desired_mode() {
             runtime_control_endpoint: None,
             resume_session_id: None,
             config: SessionConfig {
+                prompt_receipts: Default::default(),
                 cwd: PathBuf::from("/tmp/test"),
                 canonical_cwd: PathBuf::from("/tmp/test"),
                 permission_mode: Some(RuntimePermissionMode::Plan),
@@ -339,6 +340,7 @@ async fn claude_bypass_mode_set_rearms_existing_session_before_next_prompt() {
             runtime_control_endpoint: None,
             resume_session_id: None,
             config: SessionConfig {
+                prompt_receipts: Default::default(),
                 cwd: PathBuf::from("/tmp/test"),
                 canonical_cwd: PathBuf::from("/tmp/test"),
                 permission_mode: Some(RuntimePermissionMode::Plan),
