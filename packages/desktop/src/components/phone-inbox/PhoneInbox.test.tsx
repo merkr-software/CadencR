@@ -200,6 +200,17 @@ describe("PhoneInbox sections", () => {
     ]);
   });
 
+  it("names a conversation's label on its card, beside a verb too, nothing for one without", () => {
+    mocks.recent.data = [{ ...feature(7, "Labelled", 2), label: "infra" }, feature(8, "Bare")];
+    renderInbox({
+      actions: [{ feature: { ...feature(5, "Read me"), label: "bug" }, kind: "review" }],
+    });
+    const labels = (name: string) =>
+      [...section(name).querySelectorAll("[data-feature-label]")].map((label) => label.textContent);
+    expect(labels("For me")).toEqual(["bug"]);
+    expect(labels("Recent")).toEqual(["infra"]);
+  });
+
   it("opens the conversation from a card's body, preloading it on press", async () => {
     mocks.recent.data = [feature(7, "Recent one", 2)];
     const { user } = renderInbox();

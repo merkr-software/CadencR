@@ -2,6 +2,7 @@ import { memo, useRef, type ReactElement, type ReactNode } from "react";
 import type { Feature } from "@/api/generated";
 import { ActivityTime } from "@/components/ActivityTime";
 import { ConversationStatus } from "@/components/ConversationStatus";
+import { FeatureLabelChip } from "@/components/FeatureLabelChip";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { useSidebarRowActions } from "@/components/SidebarRowActionsProvider";
 import { useCrossProjectRowSwipe } from "@/components/useFeatureRowSwipe";
@@ -43,7 +44,7 @@ export interface InboxCardProps {
 /**
  * One conversation in the phone inbox: a card at least 56px tall whose body
  * opens the conversation, its status first, then its title and the time of
- * its last activity, what it asks under them, and its project. A touch on the
+ * its last activity, what it asks under them, and its project and label. A touch on the
  * body preloads the conversation and its view's chunk, so the workspace opens
  * on its transcript. Swiped left on a touch screen, it reveals the sidebar
  * rows' actions (Pin, Archive, a For me card's Done) through the inbox's
@@ -107,6 +108,8 @@ export const InboxCard = memo(function InboxCard({
             <span className="min-w-0 truncate">
               {projectName ?? t("palette.preview.unknownProject", "Unknown project")}
             </span>
+            {/* The drawer's rows have no room for it: the card names it, under the time. */}
+            <FeatureLabelChip label={feature.label} className="ml-auto max-w-[45%]" />
           </span>
         </span>
       </button>
