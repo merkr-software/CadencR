@@ -261,6 +261,15 @@ describe("Markdown", () => {
     expect(container.firstChild).toHaveClass("custom-class");
   });
 
+  it("wraps overly long unbroken tokens by default and allows callers to override wrapping", () => {
+    const { container, rerender } = render(<Markdown content="text" />);
+    expect(container.firstChild).toHaveClass("wrap-break-word");
+
+    rerender(<Markdown content="text" className="wrap-normal" />);
+    expect(container.firstChild).toHaveClass("wrap-normal");
+    expect(container.firstChild).not.toHaveClass("wrap-break-word");
+  });
+
   it("preprocesses PLAN_START/PLAN_END markers", () => {
     render(<Markdown content="---PLAN_START---\nPlan content\n---PLAN_END---" />);
     expect(screen.getByText(/Plan content/)).toBeInTheDocument();

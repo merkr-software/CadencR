@@ -230,7 +230,7 @@ export const Markdown = memo(function Markdown({
   return (
     <div
       className={cn(
-        "text-sm leading-relaxed text-foreground",
+        "wrap-break-word text-sm leading-relaxed text-foreground",
         isStreaming && "stream-reveal",
         className,
       )}
