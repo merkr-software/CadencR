@@ -70,8 +70,10 @@ async fn steering_supported(binary: &Path, cwd: &Path) -> bool {
         .current_dir(cwd)
         .stdin(Stdio::null());
     match tokio::time::timeout(Duration::from_secs(2), command.output()).await {
-        Ok(Ok(output)) if output.status.success() => std::str::from_utf8(&output.stdout)
-            .is_ok_and(|version| crate::native_compat::supports_prompt_steering(version.trim())),
+        Ok(Ok(output)) if output.status.success() => {
+            cli::version_from_output(&String::from_utf8_lossy(&output.stdout))
+                .is_some_and(|version| crate::native_compat::supports_prompt_steering(&version))
+        }
         _ => {
             eprintln!("Could not read the agy version. Mid-turn prompts will be queued.");
             false

@@ -23,6 +23,15 @@ The CLI manages authentication and credentials. You can start ACP sign-in
 from a terminal with `agy acp --login`. Terminal resume resolves `agy`
 through the terminal's `PATH`.
 
+CadencR's provider settings compare the installed CLI version
+(`agy --version`) with the latest release. The connector reads the release
+server from Google's installer (`https://antigravity.google/cli/install.sh`,
+`DOWNLOAD_BASE_URL`) and the version from that server's
+`manifests/<platform>.json`, both fetched with the system `curl`. Without
+`curl` or a reachable release server, the check fails with that reason. A
+release older than the installed CLI is never offered. Updating runs
+`agy update` noninteractively, which installs only the latest release.
+
 Saved conversation history remains available when CLI discovery fails.
 CadencR keeps the saved permission mode in that case and validates it against
 the provider's available modes before the next turn.

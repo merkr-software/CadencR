@@ -11,6 +11,16 @@ const LOCAL_COMMAND_ENV: &str = "CADENCR_ANTIGRAVITY_COMMAND";
 pub const SIGN_IN: &str = "Sign in with `agy acp --login` in a terminal, then retry.";
 
 pub fn resolve() -> Result<PathBuf, ProviderError> {
+    find()?.ok_or_else(|| {
+        ProviderError::cli_not_found(format!(
+            "Antigravity CLI (`agy`) was not found. Install it from https://antigravity.google/docs/cli/tutorial/ and add it to PATH, or set {COMMAND_ENV} to its absolute path."
+        ))
+    })
+}
+
+/// `Ok(None)`: no CLI is installed. An override naming an unusable path is
+/// an error, not a missing CLI.
+pub fn find() -> Result<Option<PathBuf>, ProviderError> {
     if let Some((key, path)) = [COMMAND_ENV, LOCAL_COMMAND_ENV]
         .into_iter()
         .find_map(|key| {
@@ -21,7 +31,7 @@ pub fn resolve() -> Result<PathBuf, ProviderError> {
     {
         let path = PathBuf::from(path);
         if path.is_absolute() && is_executable(&path)? {
-            return Ok(path);
+            return Ok(Some(path));
         }
         return Err(ProviderError::new(format!(
             "{key} must name an absolute path to an executable Antigravity CLI."
@@ -31,16 +41,12 @@ pub fn resolve() -> Result<PathBuf, ProviderError> {
     // The service inherits the user's login-shell PATH. Also check Google's
     // default installer location for GUI and standalone launches.
     if let Some(path) = cli_discovery::find_on_path(BINARY) {
-        return Ok(path);
+        return Ok(Some(path));
     }
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-        if let Some(path) = default_installation(&home)? {
-            return Ok(path);
-        }
+    match std::env::var_os("HOME").map(PathBuf::from) {
+        Some(home) => Ok(default_installation(&home)?),
+        None => Ok(None),
     }
-    Err(ProviderError::cli_not_found(format!(
-        "Antigravity CLI (`agy`) was not found. Install it from https://antigravity.google/docs/cli/tutorial/ and add it to PATH, or set {COMMAND_ENV} to its absolute path."
-    )))
 }
 
 fn default_installation(home: &Path) -> io::Result<Option<PathBuf>> {
@@ -76,6 +82,35 @@ pub fn runtime() -> io::Result<tokio::runtime::Runtime> {
 }
 
 pub const STDIN_SHUTDOWN: Duration = Duration::from_millis(100);
+
+/// A semantic version such as `1.5.27`, accepting a leading `v`.
+pub fn parse_version(token: &str) -> Option<String> {
+    let version = token.trim().trim_start_matches('v');
+    semver::Version::parse(version)
+        .is_ok()
+        .then(|| version.to_owned())
+}
+
+/// The version in `agy --version` output, which today is a bare `1.5.27`.
+pub fn version_from_output(text: &str) -> Option<String> {
+    text.split_whitespace().find_map(parse_version)
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_cli_version() {
+        assert_eq!(version_from_output("1.5.27\n").as_deref(), Some("1.5.27"));
+        assert_eq!(
+            version_from_output("agy version v1.6.0").as_deref(),
+            Some("1.6.0")
+        );
+        assert_eq!(version_from_output("no version"), None);
+        assert_eq!(parse_version("1.6"), None);
+    }
+}
 
 #[cfg(all(test, unix))]
 mod tests {
