@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use super::load::LoadAdvert;
 use super::models::NodeCapabilities;
 
 /// A machine as it describes itself to the mesh.
@@ -69,6 +70,9 @@ pub struct SyncPayload {
     pub revocations: Vec<RevocationRecord>,
     #[serde(default)]
     pub introductions: Vec<Introduction>,
+    /// The sender's own load; absent from a CadencR that predates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load: Option<LoadAdvert>,
 }
 
 /// `POST /api/mesh/introduce`: "here is `node`, mint it a token to call you".

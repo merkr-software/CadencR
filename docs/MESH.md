@@ -121,7 +121,7 @@ rather than `MESH_PEER_UNREACHABLE`: it may have taken effect there.
 ## Sync
 
 `POST /api/mesh/sync` (`mesh.sync`): both directions carry the same
-`SyncPayload {node, peers, revocations, introductions}`:
+`SyncPayload {node, peers, revocations, introductions, load?}`:
 
 - `node`: the sender's own `NodeAdvert {id, name, os, arch, cadencr_version,
   headless, capabilities, urls, fingerprint, version}`; `version` is the
@@ -131,6 +131,15 @@ rather than `MESH_PEER_UNREACHABLE`: it may have taken effect there.
   `last_seen_at` and `linked` (the sender holds a token to call it).
 - `revocations`: every `mesh_revocations` row.
 - `introductions`: `{node, token}`: a token for the receiver to call `node`.
+- `load` (optional): the sender's own `{running_agents, max_parallel,
+  on_battery}`. `running_agents` counts conversations with a turn running;
+  `max_parallel` is the cap advertised by `CADENCR_MAX_PARALLEL` when set,
+  else `null` (no limit; placement excludes a machine at its cap, nothing
+  else enforces it yet); `on_battery` comes from `pmset -g batt` (macOS) or
+  `/sys/class/power_supply` (Linux: the `Mains` entries, else whether a
+  battery discharges, for USB-C-only laptops), `null` when unknown. The receiver keeps
+  it in memory, stamped on arrival, and reports it for 90 s; a CadencR that
+  predates it sends none and its load reads `null`.
 
 Merge order on receipt: an unpaired sender is refused first
 (`403 MESH_NODE_REVOKED`); then revocations (enforced at once), then the
@@ -221,7 +230,9 @@ identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
 
 - `GET /api/mesh/nodes`: this machine, then every paired machine:
   `MeshNode {id, name, os, arch, cadencr_version, headless, is_self,
-  capabilities, urls, fingerprint, online, last_seen_at, linked, last_error}`.
+  capabilities, urls, fingerprint, online, last_seen_at, linked, last_error,
+  load}`; `load` is `{running_agents, max_parallel, on_battery, reported_at}`
+  (live for this machine) or `null`.
 - WebSocket: `subscribe.mesh_events` on the `app` domain, then
   `app/mesh_nodes_changed {reason}`: refetch the list.
 - The desktop shows them in Settings › Machines (`components/settings/machines/`):
@@ -264,3 +275,33 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   there. A project without a git remote cannot be started elsewhere.
 - Stop all agents, OS suspend and the local status book ignore remote
   sessions.
+
+## Placement
+
+`POST /api/mesh/placement` (loopback and device listeners; no node scope)
+says where a new task should run:
+
+- Body: `{project_id | origin_identity, provider_id, model_id?,
+  exclude_unreachable?: [node_id]}`. A client lists in `exclude_unreachable`
+  the machines it cannot reach itself; they are excluded with
+  `unreachable_from_device`.
+- The answering machine builds one candidate per machine of `GET
+  /api/mesh/nodes` (online state, capabilities, `load`), asks every online
+  peer `GET /api/projects/by-origin?identity=` with its node token (in
+  parallel, 4 s each), reads the project's `preferred_machine` pin and runs
+  `domain::placement::place`. A peer that cannot answer is excluded with
+  `project_unavailable` and the error in `detail`; a project without a git
+  remote only runs where it is.
+- Answer: `{chosen: {node_id, name} | null, ranked: [{node_id, name, is_self,
+  eligible, reasons, exclusions, detail}], pinned_node_id}`. Ranking rules and
+  codes: `domain/placement/ranking.rs` (pin, project present then cloneable,
+  requesting machine, load, AC power over battery, name). A request from a
+  device has no requesting machine. A machine whose load is unknown (an older
+  peer) ties on load, never ranks as less busy; an offline peer is not asked
+  about the project, so its entry carries no project fact.
+- The desktop's "Auto" (composer launch picker and skill wizard) resolves it
+  when the picker opens and again right before sending, then starts the task
+  through the regular path (here, or `startOnMachine`). The chosen machine
+  and its reasons are kept on the conversation as the feature setting
+  `placement` (`PlacementSummary {node_id, name, reasons, decided_at}`, JSON,
+  validated on write) on the machine that runs it.

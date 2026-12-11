@@ -12,12 +12,14 @@ mod eligibility;
 mod model;
 mod pin;
 mod ranking;
+mod summary;
 
 pub use model::{
     ExclusionCode, PlacementCandidate, PlacementDecision, PlacementRequest, PlacementTask,
     ProjectAvailability, RankedCandidate, ReasonCode,
 };
 pub use pin::{is_preferred_machine_value, preferred_machine, PREFERRED_MACHINE_KEY};
+pub use summary::{normalize_summary, PlacementSummary, PLACEMENT_SETTING_KEY};
 
 /// Rank every candidate and choose the best eligible one, if any.
 pub fn place(request: &PlacementRequest) -> PlacementDecision {
@@ -165,6 +167,20 @@ mod tests {
                 vec!["me", "other"],
                 vec![R::HasProject, R::RequestingMachine],
             ),
+            // Lower load beats the power source.
+            (
+                vec![
+                    {
+                        let mut battery = loaded("idle", "a", 0, Some(4));
+                        battery.on_battery = Some(true);
+                        battery
+                    },
+                    loaded("busy", "z", 1, Some(4)),
+                ],
+                None,
+                vec!["idle", "busy"],
+                vec![R::HasProject, R::LessLoaded],
+            ),
             // Lower load beats the name.
             (
                 vec![
@@ -174,6 +190,20 @@ mod tests {
                 None,
                 vec!["idle", "busy"],
                 vec![R::HasProject, R::LessLoaded],
+            ),
+            // AC power beats the name; an unknown source counts as AC.
+            (
+                vec![
+                    {
+                        let mut battery = candidate("battery", "a");
+                        battery.on_battery = Some(true);
+                        battery
+                    },
+                    candidate("unknown", "z"),
+                ],
+                None,
+                vec!["unknown", "battery"],
+                vec![R::HasProject, R::OnAcPower],
             ),
             // Everything else equal: the name decides.
             (
@@ -349,6 +379,21 @@ mod tests {
     }
 
     #[test]
+    fn an_unknown_load_never_ranks_as_less_busy() {
+        let mut silent = loaded("silent", "a", 0, None);
+        silent.load_known = false;
+        let mut placement = request(vec![silent, loaded("busy", "b", 3, Some(4))]);
+        placement.requesting_node_id = None;
+        let decision = place(&placement);
+        // The load rule ties; the name decides, and says so.
+        assert_eq!(order(&decision), vec!["silent", "busy"]);
+        assert_eq!(
+            entry(&decision, "silent").score_reasons,
+            vec![R::HasProject, R::NameOrder]
+        );
+    }
+
+    #[test]
     fn a_missing_project_is_excluded_and_unknown_sign_in_is_flagged() {
         let mut unknown = candidate("unknown", "u");
         unknown.node.capabilities.as_mut().unwrap().providers[0].authenticated = None;
@@ -368,14 +413,32 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_the_device_cannot_reach_is_excluded_even_when_pinned() {
+        let mut hidden = candidate("hidden", "a");
+        hidden.reachable_from_device = false;
+        let mut placement = request(vec![hidden, candidate("ok", "z")]);
+        placement.pinned_node_id = Some("hidden".into());
+        let decision = place(&placement);
+        assert_eq!(decision.chosen.as_deref(), Some("ok"));
+        assert_eq!(
+            entry(&decision, "hidden").exclusions,
+            vec![X::UnreachableFromDevice]
+        );
+        assert_eq!(
+            entry(&decision, "ok").score_reasons,
+            vec![R::PinUnavailable, R::HasProject]
+        );
+    }
+
+    #[test]
     fn codes_serialize_as_snake_case() {
         assert_eq!(
             serde_json::to_value([R::PinUnavailable, R::WillClone]).unwrap(),
             serde_json::json!(["pin_unavailable", "will_clone"])
         );
         assert_eq!(
-            serde_json::to_value([X::ProviderSignedOut, X::AtCapacity]).unwrap(),
-            serde_json::json!(["provider_signed_out", "at_capacity"])
+            serde_json::to_value([X::ProviderSignedOut, X::UnreachableFromDevice]).unwrap(),
+            serde_json::json!(["provider_signed_out", "unreachable_from_device"])
         );
     }
 }

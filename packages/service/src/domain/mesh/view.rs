@@ -3,6 +3,7 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::load::{self, NodeLoad};
 use super::models::NodeCapabilities;
 use super::peers::{self, PeerRow};
 use super::runtime::origin_of;
@@ -40,6 +41,9 @@ pub struct MeshNode {
     pub linked: bool,
     /// Why this machine's last call to it failed.
     pub last_error: Option<String>,
+    /// How busy it is: live for this machine, a peer's last sync otherwise;
+    /// `null` for a peer not heard from lately or whose CadencR predates it.
+    pub load: Option<NodeLoad>,
 }
 
 /// URLs this machine answers on while its remote listener runs.
@@ -98,8 +102,9 @@ fn is_recent(last_seen_at: Option<&str>) -> bool {
     chrono::Utc::now().naive_utc() - seen <= chrono::TimeDelta::seconds(ONLINE_WINDOW_SECS)
 }
 
-fn peer_node(row: PeerRow, last_call_failed: bool) -> MeshNode {
+fn peer_node(row: PeerRow, last_call_failed: bool, load: Option<NodeLoad>) -> MeshNode {
     MeshNode {
+        load,
         online: !last_call_failed && is_recent(row.last_seen_at.as_deref()),
         linked: row.linked(),
         id: row.id,
@@ -136,10 +141,13 @@ pub async fn nodes(state: &AppState) -> Result<Vec<MeshNode>, AppError> {
         last_seen_at: info.last_seen_at,
         linked: false,
         last_error: None,
+        load: Some(load::self_load(state).await),
     }];
     nodes.extend(peers::list(&state.read_pool).await?.into_iter().map(|row| {
-        let failed = state.mesh.net().last_call_failed(&row.id);
-        peer_node(row, failed)
+        let net = state.mesh.net();
+        let failed = net.last_call_failed(&row.id);
+        let load = net.loads.get(&row.id);
+        peer_node(row, failed, load)
     }));
     Ok(nodes)
 }

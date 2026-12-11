@@ -47,8 +47,29 @@ pub struct PlacementCandidate {
     pub running_agents: u32,
     /// How many agents the machine runs at once; `None` when it set no limit.
     pub max_parallel: Option<u32>,
+    /// `running_agents` and `max_parallel` were reported (an older or silent
+    /// peer reports nothing): an unknown load never ranks as less busy.
+    #[builder(default = true)]
+    #[serde(default = "known_by_default")]
+    pub load_known: bool,
     /// Its CadencR speaks a protocol this machine can drive.
     pub protocol_compatible: bool,
+    /// Runs on battery; `None` when unknown (counts as AC power).
+    #[serde(default)]
+    pub on_battery: Option<bool>,
+    /// The client asking can reach it. A phone or browser names the machines
+    /// it cannot reach itself; a machine reaches every peer it is linked to.
+    #[builder(default = true)]
+    #[serde(default = "reachable_by_default")]
+    pub reachable_from_device: bool,
+}
+
+fn reachable_by_default() -> bool {
+    true
+}
+
+fn known_by_default() -> bool {
+    true
 }
 
 /// Everything one placement decision depends on.
@@ -75,6 +96,8 @@ pub struct PlacementRequest {
 #[serde(rename_all = "snake_case")]
 pub enum ExclusionCode {
     Offline,
+    /// The client asking (a phone, a browser) cannot reach it itself.
+    UnreachableFromDevice,
     /// The machine was never probed: nothing is known about its providers.
     CapabilitiesUnknown,
     /// Its probe says it cannot take a conversation at all.
@@ -112,6 +135,9 @@ pub enum ReasonCode {
     ProviderAuthUnknown,
     /// Outranks the next eligible machine because it is less loaded.
     LessLoaded,
+    /// Outranks the next eligible machine because it runs on AC power and
+    /// that one on battery.
+    OnAcPower,
     /// Ties the next eligible machine on every other rule; ahead by name
     /// (then node id, for equal names).
     NameOrder,

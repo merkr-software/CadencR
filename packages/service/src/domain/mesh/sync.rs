@@ -67,6 +67,7 @@ pub async fn build_payload(
         peers,
         revocations: revocations::list(&state.read_pool).await?,
         introductions,
+        load: Some(super::load::self_advert(state).await),
     })
 }
 
@@ -97,6 +98,7 @@ pub async fn apply_payload(
     let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
     changed |= peers::merge_advert(&state.write_pool, &payload.node, true).await?;
     peers::touch_seen(&state.write_pool, from).await?;
+    state.mesh.net().loads.record(from, payload.load.as_ref());
     let mut linked = HashSet::new();
     for report in &payload.peers {
         let id = &report.node.id;
@@ -265,6 +267,7 @@ mod tests {
             peers,
             revocations,
             introductions: Vec::new(),
+            load: None,
         }
     }
 
@@ -323,6 +326,37 @@ mod tests {
             peers::get(&state.read_pool, C).await.unwrap().unwrap().name,
             "renamed"
         );
+    }
+
+    #[tokio::test]
+    async fn a_peer_load_round_trips_and_an_older_peer_reads_as_none() {
+        let state = state().await;
+        let mut sent = payload(advert(B, "b", "v"), Vec::new(), Vec::new());
+        sent.load = Some(crate::domain::mesh::load::LoadAdvert {
+            running_agents: 3,
+            max_parallel: Some(4),
+            on_battery: Some(true),
+        });
+        // Over the wire, as a peer sends it.
+        let wire: SyncPayload =
+            serde_json::from_value(serde_json::to_value(&sent).unwrap()).unwrap();
+        apply_payload(&state, B, &wire).await.unwrap();
+        let load = state.mesh.net().loads.get(B).unwrap();
+        assert_eq!(
+            (load.running_agents, load.max_parallel, load.on_battery),
+            (3, Some(4), Some(true))
+        );
+        // A CadencR that predates the load signal sends no `load` key.
+        let mut old =
+            serde_json::to_value(payload(advert(B, "b", "v"), Vec::new(), Vec::new())).unwrap();
+        assert!(old.as_object_mut().unwrap().remove("load").is_none());
+        let old: SyncPayload = serde_json::from_value(old).unwrap();
+        assert_eq!(old.load, None);
+        apply_payload(&state, B, &old).await.unwrap();
+        assert_eq!(state.mesh.net().loads.get(B), None);
+        // This machine always advertises its own.
+        let ours = build_payload(&state, Vec::new()).await.unwrap();
+        assert_eq!(ours.load.unwrap().running_agents, 0);
     }
 
     #[tokio::test]

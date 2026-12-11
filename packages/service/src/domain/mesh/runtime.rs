@@ -29,6 +29,8 @@ pub struct MeshNet {
     pub gate: Gate,
     pub origins: PeerOrigins,
     pub machine_codes: PairingCodes,
+    /// Peers' last advertised loads, and this machine's power source.
+    pub loads: super::load::PeerLoads,
     events: broadcast::Sender<MeshNodesChanged>,
     links: Mutex<HashMap<String, HashSet<String>>>,
     backoff: Mutex<HashMap<String, Backoff>>,
@@ -46,6 +48,7 @@ impl Default for MeshNet {
             gate: Gate::default(),
             origins: PeerOrigins::default(),
             machine_codes: PairingCodes::with_ttl(MACHINE_CODE_TTL),
+            loads: super::load::PeerLoads::default(),
             events: broadcast::channel(16).0,
             links: Mutex::default(),
             backoff: Mutex::default(),
@@ -130,6 +133,7 @@ impl MeshNet {
 
     /// Forget everything held about an unpaired machine.
     pub fn forget(&self, peer: &str) {
+        self.loads.forget(peer);
         self.links
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

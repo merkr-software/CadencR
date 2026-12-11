@@ -2496,6 +2496,25 @@ export interface EnqueuePromptRequest {
 }
 
 /**
+ * Why a machine cannot take the task. Codes, never prose: the UI translates
+ * them.
+ */
+export type ExclusionCode = (typeof ExclusionCode)[keyof typeof ExclusionCode];
+
+export const ExclusionCode = {
+  offline: "offline",
+  unreachable_from_device: "unreachable_from_device",
+  capabilities_unknown: "capabilities_unknown",
+  cannot_execute: "cannot_execute",
+  provider_not_installed: "provider_not_installed",
+  provider_signed_out: "provider_signed_out",
+  git_missing: "git_missing",
+  version_incompatible: "version_incompatible",
+  at_capacity: "at_capacity",
+  project_unavailable: "project_unavailable",
+} as const;
+
+/**
  * A CLI that could not report its extensions; the others still answer.
  */
 export interface ExtensionCliError {
@@ -4640,6 +4659,25 @@ export interface NodeCapabilities {
 export type MeshNodeCapabilities = null | NodeCapabilities;
 
 /**
+ * A machine's load as clients read it on `MeshNode`.
+ */
+export interface NodeLoad {
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  max_parallel?: number | null;
+  /** @nullable */
+  on_battery?: boolean | null;
+  /** When this machine received it (RFC 3339, UTC); now for this machine. */
+  reported_at: string;
+  /** @minimum 0 */
+  running_agents: number;
+}
+
+export type MeshNodeLoad = null | NodeLoad;
+
+/**
  * One machine of the mesh, as `GET /api/mesh/nodes` lists it.
  */
 export interface MeshNode {
@@ -4663,6 +4701,7 @@ export interface MeshNode {
   last_seen_at?: string | null;
   /** This machine holds a node token to call it (false for this machine). */
   linked: boolean;
+  load?: MeshNodeLoad;
   name: string;
   /** Always true for this machine. */
   online: boolean;
@@ -5025,6 +5064,97 @@ export const PersistenceStatusState = {
   recovered: "recovered",
   failed: "failed",
 } as const;
+
+export interface PlacedMachine {
+  name: string;
+  node_id: string;
+}
+
+export type PlacementAnswerChosen = null | PlacedMachine;
+
+/**
+ * Why a machine ranks where it does. Codes, never prose.
+ */
+export type ReasonCode = (typeof ReasonCode)[keyof typeof ReasonCode];
+
+export const ReasonCode = {
+  pinned: "pinned",
+  pin_unavailable: "pin_unavailable",
+  has_project: "has_project",
+  will_clone: "will_clone",
+  requesting_machine: "requesting_machine",
+  provider_auth_unknown: "provider_auth_unknown",
+  less_loaded: "less_loaded",
+  on_ac_power: "on_ac_power",
+  name_order: "name_order",
+} as const;
+
+/**
+ * One machine of the answer: best first, excluded ones last.
+ */
+export interface PlacementEntry {
+  /**
+   * The error behind an exclusion when asking the machine failed.
+   * @nullable
+   */
+  detail?: string | null;
+  eligible: boolean;
+  /** Why it cannot take the task; empty when eligible. */
+  exclusions: ExclusionCode[];
+  is_self: boolean;
+  name: string;
+  node_id: string;
+  /** Why it ranks where it does, in rule order. */
+  reasons: ReasonCode[];
+}
+
+export interface PlacementAnswer {
+  chosen?: PlacementAnswerChosen;
+  /**
+   * The project's preferred machine, when set.
+   * @nullable
+   */
+  pinned_node_id?: string | null;
+  ranked: PlacementEntry[];
+}
+
+/**
+ * Body of `POST /api/mesh/placement`: exactly one of `project_id` and
+ * `origin_identity`.
+ */
+export interface PlacementQuery {
+  /**
+   * Machines the client cannot reach itself: excluded with
+   * `unreachable_from_device`.
+   */
+  exclude_unreachable?: string[];
+  /** @nullable */
+  model_id?: string | null;
+  /**
+   * A normalized remote identity (`host/owner/repo`), for a client that
+   * only knows the project by its origin.
+   * @nullable
+   */
+  origin_identity?: string | null;
+  /**
+   * A project of the machine answering.
+   * @nullable
+   */
+  project_id?: number | null;
+  provider_id: string;
+}
+
+/**
+ * The machine "Auto" chose for a conversation, and why.
+ */
+export interface PlacementSummary {
+  /** When it was chosen (RFC 3339, UTC). */
+  decided_at: string;
+  /** The machine's name when it was chosen. */
+  name: string;
+  node_id: string;
+  reasons: ReasonCode[];
+}
 
 export interface PluginBackendCallError {
   code: string;
@@ -29219,6 +29349,85 @@ export const useCreateMachinePairingCode = <TError = ErrorType<void>, TContext =
   TContext
 > => {
   return useMutation(getCreateMachinePairingCodeMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Where a new task should run, and why: every machine ranked with its
+reasons, or excluded with what stands in the way.
+ */
+export const placeTask = (placementQuery: PlacementQuery, signal?: AbortSignal) => {
+  return customInstance<PlacementAnswer>({
+    url: `/api/mesh/placement`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: placementQuery,
+    signal,
+  });
+};
+
+export const getPlaceTaskMutationKey = () => ["placeTask"] as const;
+
+export const getPlaceTaskMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof placeTask>>,
+    TError,
+    PlaceTaskMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof placeTask>>,
+  TError,
+  PlaceTaskMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPlaceTaskMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof placeTask>>,
+    PlaceTaskMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return placeTask(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PlaceTaskMutationResult = NonNullable<Awaited<ReturnType<typeof placeTask>>>;
+export type PlaceTaskMutationBody = PlacementQuery;
+export type PlaceTaskMutationError = ErrorType<void>;
+export type PlaceTaskMutationVariables = { data: PlacementQuery };
+
+/**
+ * @summary Where a new task should run, and why: every machine ranked with its
+reasons, or excluded with what stands in the way.
+ */
+export const usePlaceTask = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof placeTask>>,
+      TError,
+      PlaceTaskMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof placeTask>>,
+  TError,
+  PlaceTaskMutationVariables,
+  TContext
+> => {
+  return useMutation(getPlaceTaskMutationOptions(options), queryClient);
 };
 
 /**

@@ -311,6 +311,17 @@ impl ActiveTurnRegistry {
             .is_some_and(|turn| turn.generation == generation && !turn.ended)
     }
 
+    /// How many conversations have a turn running now: a live runtime cell
+    /// whose current turn has not ended. The load this machine advertises.
+    pub(crate) async fn running_turns(&self) -> usize {
+        self.turns
+            .lock()
+            .await
+            .values()
+            .filter(|turn| !turn.ended && turn.owner.strong_count() > 0)
+            .count()
+    }
+
     /// Resolve the runtime cell for a live logical turn. The service registry
     /// keeps it alive independently of connected clients.
     pub(crate) async fn owner_sessions(&self, db_session_id: i64) -> Option<SdkSessions> {

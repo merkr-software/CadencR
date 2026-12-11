@@ -19,6 +19,7 @@ pub fn shared_router() -> Router<AppState> {
     Router::new()
         .route("/api/mesh/nodes", get(list_mesh_nodes))
         .route("/api/mesh/device-bundle", get(get_device_bundle))
+        .merge(super::placement_routes::router())
 }
 
 /// Loopback only: pairing and unpairing are this machine's owner's call.

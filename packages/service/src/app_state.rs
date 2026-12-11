@@ -268,9 +268,8 @@ pub struct AppState {
 impl AppState {
     /// Read max_parallel_agents from CADENCR_MAX_PARALLEL env var, defaulting to 3.
     pub fn max_parallel_from_env() -> usize {
-        std::env::var("CADENCR_MAX_PARALLEL")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
+        crate::domain::mesh::load::explicit_max_parallel()
+            .and_then(|max| usize::try_from(max).ok())
             .unwrap_or(3)
     }
 

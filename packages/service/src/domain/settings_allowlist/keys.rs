@@ -27,6 +27,9 @@ pub const FEATURE_ALLOWED_KEYS: &[&str] = &[
     "worktree_base_branch",
     "target_branch",
     "git_view_mode",
+    // The machine "Auto" placement chose for this conversation and why
+    // (JSON `PlacementSummary`, validated on write).
+    crate::domain::placement::PLACEMENT_SETTING_KEY,
 ];
 
 /// Keys writable via `PUT /api/projects/{id}/settings`.

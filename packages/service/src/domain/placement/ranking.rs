@@ -8,8 +8,10 @@
 //! 4. the machine the user is on;
 //! 5. lower load: `running / max_parallel`, compared exactly; a machine with
 //!    no limit counts as having `u32::MAX` slots (so nearly unloaded next to
-//!    any limit), and equal ratios go to fewer running agents;
-//! 6. name, ignoring ASCII case, then node id: the order of the machine list
+//!    any limit), and equal ratios go to fewer running agents; a machine
+//!    whose load is unknown ties with every other on this rule;
+//! 6. AC power before battery (an unknown power source counts as AC);
+//! 7. name, ignoring ASCII case, then node id: the order of the machine list
 //!    (`name COLLATE NOCASE, id`).
 //!
 //! Node ids are unique, so the last rule separates any two machines and the
@@ -48,6 +50,7 @@ enum Rule {
     Project,
     Requesting,
     Load,
+    Power,
     Name,
 }
 
@@ -108,6 +111,10 @@ fn compare(a: &Assessed<'_>, b: &Assessed<'_>) -> (Ordering, Rule) {
         ),
         (Rule::Requesting, b.requesting.cmp(&a.requesting)),
         (Rule::Load, compare_load(a.candidate, b.candidate)),
+        (
+            Rule::Power,
+            on_battery(a.candidate).cmp(&on_battery(b.candidate)),
+        ),
         (Rule::Name, compare_name(a.candidate, b.candidate)),
     ];
     rules
@@ -128,6 +135,9 @@ fn project_rank(project: Option<ProjectAvailability>) -> u8 {
 /// `running / max` compared by cross-multiplication, so no float rounding
 /// decides a rank. No limit reads as `u32::MAX` slots.
 fn compare_load(a: &PlacementCandidate, b: &PlacementCandidate) -> Ordering {
+    if !(a.load_known && b.load_known) {
+        return Ordering::Equal;
+    }
     let capacity = |candidate: &PlacementCandidate| {
         u64::from(candidate.max_parallel.unwrap_or(u32::MAX).max(1))
     };
@@ -136,6 +146,10 @@ fn compare_load(a: &PlacementCandidate, b: &PlacementCandidate) -> Ordering {
     a_share
         .cmp(&b_share)
         .then(a.running_agents.cmp(&b.running_agents))
+}
+
+fn on_battery(candidate: &PlacementCandidate) -> bool {
+    candidate.on_battery == Some(true)
 }
 
 /// SQLite's `NOCASE`: ASCII letters folded, everything else compared as is.
@@ -150,7 +164,7 @@ fn folded(name: &str) -> impl Iterator<Item = u8> + '_ {
 }
 
 /// The facts that place `entry`, then the rule that put it ahead of the next
-/// eligible machine when that rule is a tie-break (load or name).
+/// eligible machine when that rule is a tie-break (load, power or name).
 fn reasons(
     entry: &Assessed<'_>,
     next: Option<&Assessed<'_>>,
@@ -177,6 +191,7 @@ fn reasons(
     if entry.eligible() {
         match next.map(|next| compare(entry, next).1) {
             Some(Rule::Load) => reasons.push(ReasonCode::LessLoaded),
+            Some(Rule::Power) => reasons.push(ReasonCode::OnAcPower),
             Some(Rule::Name) => reasons.push(ReasonCode::NameOrder),
             Some(Rule::Eligibility | Rule::Pin | Rule::Project | Rule::Requesting) | None => {}
         }

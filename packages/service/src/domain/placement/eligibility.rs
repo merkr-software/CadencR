@@ -14,6 +14,9 @@ pub(super) fn exclusions(
     if !candidate.online {
         found.push(ExclusionCode::Offline);
     }
+    if !candidate.reachable_from_device {
+        found.push(ExclusionCode::UnreachableFromDevice);
+    }
     match &candidate.node.capabilities {
         None => found.push(ExclusionCode::CapabilitiesUnknown),
         Some(capabilities) => {
@@ -98,8 +101,12 @@ mod tests {
     #[test]
     fn each_shortcoming_has_its_own_code() {
         type Breaker = fn(&mut PlacementCandidate);
-        let cases: [(Breaker, ExclusionCode); 8] = [
+        let cases: [(Breaker, ExclusionCode); 9] = [
             (|c| c.online = false, ExclusionCode::Offline),
+            (
+                |c| c.reachable_from_device = false,
+                ExclusionCode::UnreachableFromDevice,
+            ),
             (
                 |c| c.node.capabilities = None,
                 ExclusionCode::CapabilitiesUnknown,
