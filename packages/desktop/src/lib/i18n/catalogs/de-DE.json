@@ -2085,6 +2085,13 @@
           "compactedOn": "Unterhaltung am {{date}} komprimiert",
           "whatWasRemoved": "Bilder und große Tool-Ausgaben wurden entfernt, um Speicherplatz zu sparen. Nachrichten und Tool-Aufrufe bleiben erhalten.",
           "hide": "Bis zum nächsten Öffnen ausblenden"
+        },
+        "fileLinkMenu": {
+          "title": "Datei",
+          "copyPath": "Pfad kopieren",
+          "copyPathWithLine": "Pfad mit Zeile kopieren",
+          "openFile": "Datei öffnen",
+          "pathCopied": "Pfad kopiert"
         }
       },
       "subagent-presentation": {

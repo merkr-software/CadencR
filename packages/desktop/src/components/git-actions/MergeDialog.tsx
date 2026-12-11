@@ -1,8 +1,9 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { Fragment, useCallback, useEffect, useRef, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, type ReactElement } from "react";
 import { AlertTriangle, GitMerge } from "lucide-react";
 
 import { useGetWorkspaceSetting } from "@/api/generated";
+import { BreakablePath } from "@/components/BreakablePath";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -267,25 +268,5 @@ function ConflictFileList({ files }: { files: string[] }): ReactElement {
         </p>
       )}
     </div>
-  );
-}
-
-// Lets a long path wrap after a `/` rather than mid-segment on narrow screens;
-// `wrap-anywhere` on the list still splits a single over-long segment.
-function BreakablePath({ path }: { path: string }): ReactElement {
-  const segments = path.split("/");
-  return (
-    <>
-      {segments.map((segment, index) => (
-        <Fragment key={index}>
-          {segment}
-          {index < segments.length - 1 && (
-            <>
-              /<wbr />
-            </>
-          )}
-        </Fragment>
-      ))}
-    </>
   );
 }

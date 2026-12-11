@@ -2162,6 +2162,13 @@
           "compactedOn": "Conversation compacted on {{date}}",
           "whatWasRemoved": "Images and large tool outputs were removed to save space. Messages and tool calls are kept.",
           "hide": "Hide until reopened"
+        },
+        "fileLinkMenu": {
+          "title": "File",
+          "copyPath": "Copy path",
+          "copyPathWithLine": "Copy path with line",
+          "openFile": "Open file",
+          "pathCopied": "Path copied"
         }
       },
       "subagent-presentation": {

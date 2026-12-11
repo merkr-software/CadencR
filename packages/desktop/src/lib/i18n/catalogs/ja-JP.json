@@ -2030,6 +2030,13 @@
           "compactedOn": "{{date}} に会話を圧縮しました",
           "whatWasRemoved": "容量を節約するため、画像と大きなツール出力を削除しました。メッセージとツール呼び出しは残っています。",
           "hide": "次に開くまで非表示"
+        },
+        "fileLinkMenu": {
+          "title": "ファイル",
+          "copyPath": "パスをコピー",
+          "copyPathWithLine": "行番号付きでパスをコピー",
+          "openFile": "ファイルを開く",
+          "pathCopied": "パスをコピーしました"
         }
       },
       "subagent-presentation": {

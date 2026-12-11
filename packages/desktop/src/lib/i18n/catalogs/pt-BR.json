@@ -2140,6 +2140,13 @@
           "compactedOn": "Conversa compactada em {{date}}",
           "whatWasRemoved": "Imagens e saídas longas de ferramentas foram removidas para economizar espaço. As mensagens e as chamadas de ferramentas foram mantidas.",
           "hide": "Ocultar até abrir de novo"
+        },
+        "fileLinkMenu": {
+          "title": "Arquivo",
+          "copyPath": "Copiar caminho",
+          "copyPathWithLine": "Copiar caminho com linha",
+          "openFile": "Abrir arquivo",
+          "pathCopied": "Caminho copiado"
         }
       },
       "subagent-presentation": {
