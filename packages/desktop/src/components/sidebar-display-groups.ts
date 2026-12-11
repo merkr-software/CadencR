@@ -36,6 +36,7 @@ export const DISPLAY_GROUPS: readonly DisplayGroup[] = [
       "titleSource",
       "label",
       "provider",
+      "machine",
       "preview",
       "uniformRows",
       "compactRows",

@@ -16,6 +16,7 @@ const options = {
   activity: true,
   label: "chip",
   provider: "logo",
+  machine: "auto",
 } as const;
 
 describe("rowLayout", () => {
@@ -99,6 +100,13 @@ describe("rowLayout with a fixed row height", () => {
     expect(
       rowLayout({ ...noActivity, provider: "logo_model" }, "idle", false).holdsActivityLane,
     ).toBe(true);
+    // Naming every row's machine holds the line; auto names only some rows.
+    for (const machine of ["name", "icon"] as const) {
+      expect(rowLayout({ ...noActivity, machine }, "idle", false).holdsActivityLane).toBe(true);
+    }
+    for (const machine of ["auto", "hidden"] as const) {
+      expect(rowLayout({ ...noActivity, machine }, "idle", false).holdsActivityLane).toBe(false);
+    }
   });
 
   it("puts the details beside the title without a reply to fill the lines", () => {
@@ -239,6 +247,31 @@ describe("fixedRowLines", () => {
       code: true,
       activity: false,
       replyLines: 0,
+    });
+  });
+
+  it("borrows a spare reply line for another machine's name under Auto", () => {
+    const noActivity = rowLayout(
+      {
+        ...options,
+        rowHeight: "fixed",
+        uniformRows: false,
+        preview: "last_message",
+        ports: false,
+        activity: false,
+        todos: false,
+        label: "hidden",
+        machine: "auto",
+      },
+      "idle",
+      false,
+    );
+    expect(noActivity.holdsActivityLane).toBe(false);
+    expect(fixedRowLines(noActivity, { ...bare, activity: true, namesMachine: true })).toEqual({
+      asks: false,
+      code: false,
+      activity: true,
+      replyLines: 1,
     });
   });
 

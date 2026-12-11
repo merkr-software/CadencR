@@ -6681,7 +6681,6 @@
           }
         },
         "lens": {
-          "description": "Gruppierung unterhalb der Bereiche: nach Projekt oder projektübergreifend nach Status, Worktree-Branch, Provider, Markierung oder letzter Aktivität. Du kannst auch eine einzelne Liste anzeigen.",
           "label": "Gruppieren nach",
           "option": {
             "date": {
@@ -6704,8 +6703,12 @@
             },
             "worktree": {
               "label": "Worktree"
+            },
+            "machine": {
+              "label": "Rechner"
             }
-          }
+          },
+          "descriptionWithMachine": "Gruppierung unterhalb der Bereiche: nach Projekt oder projektübergreifend nach Status, Worktree-Branch, Provider, Rechner, Markierung oder letzter Aktivität. Du kannst auch eine einzelne Liste anzeigen."
         },
         "preview": {
           "description": "Eine Zeile unter dem Titel mit dem Beginn der letzten Antwort des Agenten.",
@@ -6935,6 +6938,26 @@
         "workingBlock": {
           "description": "Alle aktiven Agenten aus allen Projekten.",
           "label": "Bereich „In Bearbeitung“"
+        },
+        "machine": {
+          "label": "Rechner",
+          "description": "Der Rechner, auf dem eine Unterhaltung läuft, unter ihren Details. Auto nennt ihn nur, wenn es ein anderer Rechner ist.",
+          "option": {
+            "auto": {
+              "label": "Auto",
+              "title": "Nur Unterhaltungen, die auf einem anderen Rechner laufen"
+            },
+            "name": {
+              "label": "Name"
+            },
+            "icon": {
+              "label": "Symbol",
+              "title": "Ein Rechnersymbol, der Name beim Darüberfahren"
+            },
+            "hidden": {
+              "label": "Ausgeblendet"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -7080,7 +7103,8 @@
         "manageViews": "Verwalten von Views...",
         "projects": "Projekte",
         "untitledView": "Unbetitelte Ansicht",
-        "views": "Ansichten"
+        "views": "Ansichten",
+        "byMachine": "Nach Rechner"
       },
       "manualOrder": {
         "reorderFailed": "Konnte Gespräche nicht neu ordnen: {{error}}",
@@ -7499,6 +7523,13 @@
       "workingSection": {
         "inProgress": "In Bearbeitung",
         "noAgentAtWork": "Kein Agent bei der Arbeit"
+      },
+      "machine": {
+        "runsOn": "Läuft auf {{name}}",
+        "runsOnOffline": "Läuft auf {{name}} (offline)",
+        "thisMachine": "Dieser Rechner",
+        "offline": "{{name}} ist offline",
+        "runsHere": "Läuft auf diesem Rechner"
       }
     },
     "system": {

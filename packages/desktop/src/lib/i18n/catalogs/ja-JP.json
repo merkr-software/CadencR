@@ -6560,7 +6560,6 @@
           }
         },
         "lens": {
-          "description": "ブロックの下に会話がグループ化される方法:プロジェクトの下、またはステータス、ワークツリーのブランチ、プロバイダー、ラベル、または最後のアクティビティ、または1つのフラットリストでプロジェクトを横断します。",
           "label": "グループ別",
           "option": {
             "date": {
@@ -6583,8 +6582,12 @@
             },
             "worktree": {
               "label": "ワークツリー"
+            },
+            "machine": {
+              "label": "マシン"
             }
-          }
+          },
+          "descriptionWithMachine": "ブロックの下に会話がグループ化される方法:プロジェクトの下、またはステータス、ワークツリーのブランチ、プロバイダー、マシン、ラベル、または最後のアクティビティ、または1つのフラットリストでプロジェクトを横断します。"
         },
         "preview": {
           "description": "エージェントの最後の返信の開始でタイトルの下にライン。",
@@ -6814,6 +6817,26 @@
         "workingBlock": {
           "description": "あらゆるプロジェクトで作業する全てのエージェント。",
           "label": "進行中のブロック"
+        },
+        "machine": {
+          "label": "マシン",
+          "description": "会話が実行されているマシンを詳細に表示します。自動では、別のマシンの場合にのみ名前を表示します。",
+          "option": {
+            "auto": {
+              "label": "自動",
+              "title": "別のマシンで実行中の会話のみ"
+            },
+            "name": {
+              "label": "名前"
+            },
+            "icon": {
+              "label": "アイコン",
+              "title": "マシンのアイコン、ホバーで名前を表示"
+            },
+            "hidden": {
+              "label": "非表示"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -6957,7 +6980,8 @@
         "manageViews": "ビューを管理する...",
         "projects": "プロジェクト",
         "untitledView": "無題のビュー",
-        "views": "プロフィール"
+        "views": "プロフィール",
+        "byMachine": "マシン別"
       },
       "manualOrder": {
         "reorderFailed": "会話を並べ替えられませんでした：{{error}}",
@@ -7353,6 +7377,13 @@
       "workingSection": {
         "inProgress": "処理中",
         "noAgentAtWork": "仕事でのエージェントなし"
+      },
+      "machine": {
+        "runsOn": "{{name}} で実行中",
+        "runsOnOffline": "{{name}} で実行中（オフライン）",
+        "thisMachine": "このマシン",
+        "offline": "{{name}} はオフラインです",
+        "runsHere": "このマシンで実行中"
       }
     },
     "system": {

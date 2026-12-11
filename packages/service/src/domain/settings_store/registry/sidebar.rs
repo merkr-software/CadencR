@@ -47,6 +47,10 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
             ValueKind::Enum(&["logo", "logo_model", "hidden"]),
             Some("logo"),
         ),
+        "sidebar_row_machine" => SettingSpec::new(
+            ValueKind::Enum(&["auto", "name", "icon", "hidden"]),
+            Some("auto"),
+        ),
         "sidebar_project_badges" => {
             SettingSpec::new(ValueKind::Enum(&["count", "dot", "none"]), Some("count"))
         }
@@ -71,7 +75,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
         }
         "sidebar_lens" => SettingSpec::new(
             ValueKind::Enum(&[
-                "project", "status", "worktree", "provider", "label", "date", "flat",
+                "project", "status", "worktree", "provider", "machine", "label", "date", "flat",
             ]),
             Some("project"),
         ),
@@ -170,6 +174,7 @@ mod tests {
         let lens = workspace_spec("sidebar_lens").unwrap();
         assert_eq!(lens.default, Some("project"));
         assert!(lens.is_valid("date"));
+        assert!(lens.is_valid("machine"));
         assert!(!lens.is_valid("tree"));
         let project_sort = workspace_spec("sidebar_project_sort").unwrap();
         assert!(project_sort.is_valid("name"));
@@ -185,6 +190,13 @@ mod tests {
             workspace_spec("sidebar_compact_rows").unwrap().default,
             Some("false")
         );
+        let machine = workspace_spec("sidebar_row_machine").unwrap();
+        assert_eq!(machine.default, Some("auto"));
+        for value in ["auto", "name", "icon", "hidden"] {
+            assert!(machine.is_valid(value), "{value} must validate");
+        }
+        assert!(!machine.is_valid("logo"));
+        assert!(!machine.is_valid(""));
         let row_height = workspace_spec("sidebar_row_height").unwrap();
         assert_eq!(row_height.default, Some("auto"));
         assert!(!row_height.is_valid("4"));

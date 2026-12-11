@@ -17,6 +17,7 @@ import { useCrossProjectNavigate } from "@/hooks/useCrossProjectNavigate";
 import { useFeaturePorts } from "@/hooks/useFeaturePorts";
 import { crossProjectRowData, type PinnedActivity } from "@/hooks/usePinnedActivity";
 import { useReorderAnimation } from "@/hooks/useReorderAnimation";
+import { MachineHeaderContext } from "@/hooks/useRowMachine";
 import { useSidebarVirtualList } from "@/hooks/useVirtualFeatureFocus";
 import type { LensGroup } from "@/lib/sidebar-lens";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
@@ -122,34 +123,36 @@ export function SidebarLensList(props: SidebarLensListProps): ReactElement {
     );
   }
   return (
-    <div
-      ref={list.wrapperRef}
-      data-virtual-nav-list
-      data-sidebar-lens-list
-      role="list"
-      aria-label={t("sidebar.lensList.conversations", "Conversations")}
-      className="flex min-w-0 flex-col"
-    >
-      {sticky && list.scrollParent && (
-        <StuckGroupHeader
-          scrollParent={list.scrollParent}
-          rootRef={list.rootRef}
-          groupAt={groupAt}
-        />
-      )}
-      {list.scrollParent && (
-        <Virtuoso
-          ref={list.virtuosoRef}
-          customScrollParent={list.scrollParent}
-          data={entries}
-          initialTopMostItemIndex={Math.max(list.revealIndex, 0)}
-          computeItemKey={entryKey}
-          rangeChanged={list.handleRangeChanged}
-          increaseViewportBy={144}
-          itemContent={itemContent}
-        />
-      )}
-    </div>
+    <MachineHeaderContext.Provider value={showHeaders && groups[0]?.lens === "machine"}>
+      <div
+        ref={list.wrapperRef}
+        data-virtual-nav-list
+        data-sidebar-lens-list
+        role="list"
+        aria-label={t("sidebar.lensList.conversations", "Conversations")}
+        className="flex min-w-0 flex-col"
+      >
+        {sticky && list.scrollParent && (
+          <StuckGroupHeader
+            scrollParent={list.scrollParent}
+            rootRef={list.rootRef}
+            groupAt={groupAt}
+          />
+        )}
+        {list.scrollParent && (
+          <Virtuoso
+            ref={list.virtuosoRef}
+            customScrollParent={list.scrollParent}
+            data={entries}
+            initialTopMostItemIndex={Math.max(list.revealIndex, 0)}
+            computeItemKey={entryKey}
+            rangeChanged={list.handleRangeChanged}
+            increaseViewportBy={144}
+            itemContent={itemContent}
+          />
+        )}
+      </div>
+    </MachineHeaderContext.Provider>
   );
 }
 

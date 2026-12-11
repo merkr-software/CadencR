@@ -6802,7 +6802,6 @@
           }
         },
         "lens": {
-          "description": "Comment les conversations sont regroupées sous les blocs : sous leur projet, ou entre les projets par statut, branche arbre de travail, fournisseur, étiquette ou dernière activité, ou une liste plate.",
           "label": "Regrouper par",
           "option": {
             "date": {
@@ -6825,8 +6824,12 @@
             },
             "worktree": {
               "label": "Arbre de travail"
+            },
+            "machine": {
+              "label": "Machine"
             }
-          }
+          },
+          "descriptionWithMachine": "Comment les conversations sont regroupées sous les blocs : sous leur projet, ou entre les projets par statut, branche arbre de travail, fournisseur, machine, étiquette ou dernière activité, ou une liste plate."
         },
         "preview": {
           "description": "Une ligne sous le titre avec le début de la dernière réponse du mandataire.",
@@ -7056,6 +7059,26 @@
         "workingBlock": {
           "description": "Chaque agent au travail, dans chaque projet.",
           "label": "Bloc en cours"
+        },
+        "machine": {
+          "label": "Machine",
+          "description": "La machine sur laquelle tourne une conversation, parmi ses détails. Auto ne la nomme que lorsqu'il s'agit d'une autre machine.",
+          "option": {
+            "auto": {
+              "label": "Auto",
+              "title": "Seulement les conversations qui tournent sur une autre machine"
+            },
+            "name": {
+              "label": "Nom"
+            },
+            "icon": {
+              "label": "Icône",
+              "title": "Un pictogramme de machine, son nom au survol"
+            },
+            "hidden": {
+              "label": "Masquée"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -7203,7 +7226,8 @@
         "manageViews": "Gérer les vues…",
         "projects": "Projets",
         "untitledView": "Vue sans titre",
-        "views": "Vues"
+        "views": "Vues",
+        "byMachine": "Par machine"
       },
       "manualOrder": {
         "reorderFailed": "Impossible de réorganiser les conversations : {{error}}",
@@ -7645,6 +7669,13 @@
       "workingSection": {
         "inProgress": "En cours",
         "noAgentAtWork": "Aucun agent au travail"
+      },
+      "machine": {
+        "runsOn": "Tourne sur {{name}}",
+        "runsOnOffline": "Tourne sur {{name}} (hors ligne)",
+        "thisMachine": "Cette machine",
+        "offline": "{{name}} est hors ligne",
+        "runsHere": "Tourne sur cette machine"
       }
     },
     "system": {

@@ -3,6 +3,7 @@ import type { Feature, FeatureWorktreeInfo } from "@/api/generated";
 import { parseUTCDateTime } from "@/lib/date-utils";
 import { normalizeLabel } from "@/lib/feature-labels";
 import { getFileName } from "@/lib/file-language";
+import { isSelfMachine, type RowMachine } from "@/lib/row-machine";
 import type { AttentionState } from "@/lib/sidebar-attention";
 import type { SidebarConfig } from "@/lib/sidebar-config";
 import { sortByManualOrder } from "@/lib/sidebar-manual-order";
@@ -23,6 +24,8 @@ export interface LensGroup {
 export interface LensContext {
   stateOf: (featureId: number) => AttentionState;
   worktreeOf: (featureId: number) => FeatureWorktreeInfo | undefined;
+  /** Where a conversation runs; `undefined` is this machine. */
+  machineOf: (feature: Feature) => RowMachine | undefined;
   now: number;
 }
 
@@ -98,6 +101,10 @@ function valueOf(feature: Feature, lens: CrossProjectLens, context: LensContext)
       return worktreeNameOf(context.worktreeOf(feature.id));
     case "provider":
       return feature.runtime_provider ?? null;
+    case "machine": {
+      const machine = context.machineOf(feature);
+      return isSelfMachine(machine) ? null : (machine?.id ?? null);
+    }
     case "label":
       return normalizeLabel(feature.label ?? "");
     case "date":
@@ -115,9 +122,27 @@ function fixedOrder(lens: CrossProjectLens): readonly string[] | null {
 }
 
 /**
+ * This machine's group (null) first, then the other machines by name; a
+ * conversation of each names its machine.
+ */
+function machineOrder(
+  byValue: ReadonlyMap<string | null, readonly Feature[]>,
+  context: LensContext,
+): (string | null)[] {
+  const nameOf = (value: string): string => {
+    const first = byValue.get(value)?.[0];
+    return (first && context.machineOf(first)?.name) ?? value;
+  };
+  const others = [...byValue.keys()].filter((value) => value !== null);
+  others.sort((a, b) => NAME_COLLATOR.compare(nameOf(a), nameOf(b)));
+  return byValue.has(null) ? [null, ...others] : others;
+}
+
+/**
  * Groups conversations for a cross-project lens. Within a group they keep
- * their given order (sort them first). Groups without a fixed order come in
- * the order of their first conversation, the "none" group (no worktree, no
+ * their given order (sort them first). Machine groups put this machine first,
+ * then the others by name. Other groups without a fixed order come in the
+ * order of their first conversation, the "none" group (no worktree, no
  * label…) last. Empty groups are left out.
  */
 export function groupConversations(
@@ -133,9 +158,12 @@ export function groupConversations(
     else byValue.set(value, [feature]);
   }
   const order = fixedOrder(lens);
-  const values = order
-    ? order.filter((value) => byValue.has(value))
-    : [...byValue.keys()].sort((a, b) => Number(a === null) - Number(b === null));
+  const values =
+    lens === "machine"
+      ? machineOrder(byValue, context)
+      : order
+        ? order.filter((value) => byValue.has(value))
+        : [...byValue.keys()].sort((a, b) => Number(a === null) - Number(b === null));
   return values.map((value) => ({
     key: `${lens}:${value ?? ""}`,
     lens,

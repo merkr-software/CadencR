@@ -6681,7 +6681,6 @@
           }
         },
         "lens": {
-          "description": "How conversations are grouped below the blocks: under their project, or across projects by status, worktree branch, provider, label or last activity, or one flat list.",
           "label": "Group by",
           "option": {
             "date": {
@@ -6704,8 +6703,12 @@
             },
             "worktree": {
               "label": "Worktree"
+            },
+            "machine": {
+              "label": "Machine"
             }
-          }
+          },
+          "descriptionWithMachine": "How conversations are grouped below the blocks: under their project, or across projects by status, worktree branch, provider, machine, label or last activity, or one flat list."
         },
         "preview": {
           "description": "A line under the title with the start of the agent's last reply.",
@@ -6935,6 +6938,26 @@
         "workingBlock": {
           "description": "Every agent at work, across every project.",
           "label": "In progress block"
+        },
+        "machine": {
+          "label": "Machine",
+          "description": "The machine a conversation runs on, among its details. Auto names it only when it is another machine.",
+          "option": {
+            "auto": {
+              "label": "Auto",
+              "title": "Only conversations running on another machine"
+            },
+            "name": {
+              "label": "Name"
+            },
+            "icon": {
+              "label": "Icon",
+              "title": "A machine glyph, its name on hover"
+            },
+            "hidden": {
+              "label": "Hidden"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -7080,7 +7103,8 @@
         "manageViews": "Manage views…",
         "projects": "Projects",
         "untitledView": "Untitled view",
-        "views": "Views"
+        "views": "Views",
+        "byMachine": "By machine"
       },
       "manualOrder": {
         "reorderFailed": "Could not reorder conversations: {{error}}",
@@ -7499,6 +7523,13 @@
       "workingSection": {
         "inProgress": "In progress",
         "noAgentAtWork": "No agent at work"
+      },
+      "machine": {
+        "runsOn": "Runs on {{name}}",
+        "runsOnOffline": "Runs on {{name}} (offline)",
+        "thisMachine": "This machine",
+        "offline": "{{name}} is offline",
+        "runsHere": "Runs on this machine"
       }
     },
     "system": {

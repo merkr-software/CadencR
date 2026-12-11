@@ -95,16 +95,22 @@ export function FeatureRowTitleLine({
           data-feature-title-fold
           className="flex h-6 min-w-8 flex-1 flex-wrap content-start items-center gap-x-2 overflow-clip"
         >
-          {/* At least 6rem of title before any detail; it takes what they leave.
-              A full 24px line, so whatever wraps lands below the clip. `min-w-8`
-              on the fold: the trailing time never squeezes the title out. */}
+          {/* At least 6rem of title before any detail. The room they leave
+              goes to the title first, up to its full text (`fitText`), then to
+              a detail that grows (the machine name) up to its own, and the
+              rest to the spacer, which keeps the details at the far end (its
+              negative margin takes back its gap). A full 24px line, so
+              whatever wraps lands below the clip. `min-w-8` on the fold: the
+              trailing time never squeezes the title out. */}
           <RowTitle
             title={title}
             conversationTitle={conversationTitle}
             isAutoNaming={isAutoNaming}
             tone={tone}
-            className="min-w-0 shrink grow basis-24 leading-6"
+            className="min-w-0 shrink grow-[9999] basis-24 leading-6"
+            fitText
           />
+          <span aria-hidden className="-ml-2 h-6 shrink grow basis-0" />
           {details}
         </div>
       ) : (
@@ -148,20 +154,25 @@ function RowTitle({
   isAutoNaming,
   tone,
   className,
+  fitText = false,
 }: {
   title: string;
   conversationTitle: string;
   isAutoNaming: boolean;
   tone: TitleTone;
   className: string;
+  /** Grows no wider than its text (the skeleton, than its own 8rem). */
+  fitText?: boolean;
 }): ReactElement {
-  if (isAutoNaming) return <Skeleton className={cn("h-4 w-32", className)} />;
+  if (isAutoNaming) {
+    return <Skeleton className={cn("h-4 w-32", className, fitText && "max-w-32")} />;
+  }
   return (
     <span
       data-feature-title
       data-tone={tone}
       title={title === conversationTitle ? undefined : conversationTitle}
-      className={cn("truncate", className)}
+      className={cn("truncate", className, fitText && "max-w-fit")}
     >
       {title}
     </span>

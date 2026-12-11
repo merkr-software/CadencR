@@ -5,6 +5,7 @@ import { useListActiveFeatures, type Feature } from "@/api/generated";
 import { useSidebarAttention } from "@/components/SidebarAttentionProvider";
 import { useMinuteClock } from "@/hooks/useMinuteClock";
 import { usePinnedActivity, type PinnedActivity } from "@/hooks/usePinnedActivity";
+import { useRowMachineResolver } from "@/hooks/useRowMachine";
 import { useSidebarFilteredFeatures } from "@/hooks/useSidebarFilteredFeatures";
 import { useStableFeatureOrder } from "@/hooks/useStableFeatureOrder";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -51,14 +52,16 @@ export function useCrossProjectConversations(
   const features = purpose === "sidebar" ? filtered : ordered;
   const { entries } = useSidebarAttention();
   const now = useMinuteClock();
+  const machineOf = useRowMachineResolver();
   const context = useMemo<LensContext>(() => {
     const stateById = new Map(entries.map((entry) => [entry.featureId, entry.state]));
     return {
       stateOf: (featureId) => stateById.get(featureId) ?? "idle",
       worktreeOf: (featureId) => activity.worktreeByFeatureId.get(featureId),
+      machineOf,
       now,
     };
-  }, [activity.worktreeByFeatureId, entries, now]);
+  }, [activity.worktreeByFeatureId, entries, machineOf, now]);
   return useMemo(
     () => ({ features, activity, context, isPending: enabled && query.isPending }),
     [activity, context, enabled, features, query.isPending],

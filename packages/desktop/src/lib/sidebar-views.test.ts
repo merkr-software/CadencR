@@ -47,6 +47,7 @@ const worktrees = new Map<number, FeatureWorktreeInfo>([
 const context: LensContext = {
   stateOf: (id) => states[id] ?? "idle",
   worktreeOf: (id) => worktrees.get(id),
+  machineOf: () => undefined,
   now: NOW,
 };
 

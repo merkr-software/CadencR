@@ -41,6 +41,19 @@ describe("parseSidebarConfig", () => {
     ).toBe("logo_model");
   });
 
+  it("shows the machine on auto by default and reads each of its values", () => {
+    expect(DEFAULT_SIDEBAR_CONFIG.machine).toBe("auto");
+    for (const value of ["auto", "name", "icon", "hidden"] as const) {
+      expect(parseSidebarConfig(reader({ sidebar_row_machine: value })).machine).toBe(value);
+    }
+    expect(parseSidebarConfig(reader({ sidebar_row_machine: "logo" })).machine).toBe("auto");
+    expect(SIDEBAR_SETTING_KEYS).toContain("sidebar_row_machine");
+  });
+
+  it("groups by machine when the lens says so", () => {
+    expect(parseSidebarConfig(reader({ sidebar_lens: "machine" })).lens).toBe("machine");
+  });
+
   it("lists the legacy key among the keys a reset clears", () => {
     expect(SIDEBAR_SETTING_KEYS).toContain(LEGACY_PROVIDER_LOGOS_KEY);
     expect(SIDEBAR_SETTING_KEYS).toContain("sidebar_density");

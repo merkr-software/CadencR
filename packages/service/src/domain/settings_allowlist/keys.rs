@@ -323,6 +323,7 @@ pub const SIDEBAR_DISPLAY_KEYS: &[&str] = &[
     "sidebar_row_activity",
     "sidebar_row_label",
     "sidebar_row_provider",
+    "sidebar_row_machine",
     "sidebar_type_to_filter",
     "sidebar_row_pending_request",
     "sidebar_project_badges",

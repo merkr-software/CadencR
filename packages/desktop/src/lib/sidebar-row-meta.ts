@@ -5,6 +5,7 @@ import type {
   GitStats,
   PrStatusSnapshot,
 } from "@/api/generated";
+import { rowMachineBadge, type RowMachine, type RowMachineBadge } from "@/lib/row-machine";
 import type { SidebarConfig } from "@/lib/sidebar-config";
 import { hasOpenTodos, type RowSummary } from "@/lib/sidebar-row-summary";
 
@@ -18,6 +19,7 @@ export function rowMetaOptions(config: SidebarConfig) {
     activity: config.activity,
     ports: config.ports,
     provider: config.provider,
+    machine: config.machine,
     todos: config.todos,
   };
 }
@@ -35,6 +37,12 @@ export interface RowMetaInput {
   downloadCount: number;
   ports: readonly AllocatedPort[];
   summary?: RowSummary;
+  /** The machine the conversation runs on; `undefined` is this machine. */
+  machine?: RowMachine;
+  /** This machine's name, for the rows that run on it; unknown until the mesh says. */
+  selfMachineName?: string;
+  /** Listed under its machine's group header (the machine lens): `auto` leaves the name to it. */
+  underMachineHeader?: boolean;
 }
 
 /** Which of a row's details show: the options switched on, and this row's data. */
@@ -45,6 +53,8 @@ export interface RowMetaItems {
   label: string | null;
   /** "Logo + model": the logo keeps its title-line slot, the model reads with the details. */
   model: string | null;
+  /** Where it runs, per the "Machine" option. */
+  machine: RowMachineBadge | null;
   stats: GitStats | null;
   pr: boolean;
   activity: boolean;
@@ -67,6 +77,12 @@ export function rowMetaItems(show: RowMetaOptions, input: RowMetaInput): RowMeta
       show.provider === "logo_model" && feature.runtime_provider
         ? feature.model_session?.trim() || "Default"
         : null,
+    machine: rowMachineBadge(
+      show.machine,
+      input.machine,
+      input.selfMachineName,
+      input.underMachineHeader,
+    ),
     stats:
       show.diff &&
       gitStats != null &&
@@ -97,11 +113,12 @@ export function hasCodeItems(items: RowMetaItems): boolean {
   return items.branch != null || items.stats != null || items.pr;
 }
 
-/** Whether the activity details (running sub-agents, label, todos, shells and tabs, ports, model) have anything to show. */
+/** Whether the activity details (running sub-agents, label, machine, todos, shells and tabs, ports, model) have anything to show. */
 export function hasActivityItems(items: RowMetaItems): boolean {
   return (
     items.subagents > 0 ||
     items.label != null ||
+    items.machine != null ||
     items.model != null ||
     items.activity ||
     items.ports ||
@@ -119,6 +136,7 @@ export function rowMetaPart(items: RowMetaItems, part: RowMetaPart | undefined):
       ...items,
       subagents: 0,
       label: null,
+      machine: null,
       model: null,
       activity: false,
       ports: false,

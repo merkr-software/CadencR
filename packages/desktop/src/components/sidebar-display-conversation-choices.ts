@@ -226,6 +226,39 @@ export const CONVERSATION_CHOICES: readonly SidebarChoice[] = [
     ],
   ),
   displayChoice(
+    "machine",
+    () => translateUi("sidebar.display.machine.label", "Machine"),
+    () =>
+      translateUi(
+        "sidebar.display.machine.description",
+        "The machine a conversation runs on, among its details. Auto names it only when it is another machine.",
+      ),
+    [
+      displayOption(
+        "auto",
+        () => translateUi("sidebar.display.machine.option.auto.label", "Auto"),
+        () =>
+          translateUi(
+            "sidebar.display.machine.option.auto.title",
+            "Only conversations running on another machine",
+          ),
+      ),
+      displayOption("name", () => translateUi("sidebar.display.machine.option.name.label", "Name")),
+      displayOption(
+        "icon",
+        () => translateUi("sidebar.display.machine.option.icon.label", "Icon"),
+        () =>
+          translateUi(
+            "sidebar.display.machine.option.icon.title",
+            "A machine glyph, its name on hover",
+          ),
+      ),
+      displayOption("hidden", () =>
+        translateUi("sidebar.display.machine.option.hidden.label", "Hidden"),
+      ),
+    ],
+  ),
+  displayChoice(
     "preview",
     () => translateUi("sidebar.display.preview.label", "Preview"),
     () =>

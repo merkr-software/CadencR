@@ -369,6 +369,7 @@ html[data-animations="off"] :is(.sidebar-status-working, .sidebar-status-dot-wor
 [data-sidebar-highlight="time"] [data-feature-time],
 [data-sidebar-highlight="label"] [data-feature-label],
 [data-sidebar-highlight="provider"] :is(.sidebar-provider-logo, [data-feature-model]),
+[data-sidebar-highlight="machine"] [data-feature-machine],
 [data-sidebar-highlight="pendingRequest"] [data-feature-pending-request],
 [data-sidebar-highlight="worktreeIcon"] [data-feature-worktree-icon],
 [data-sidebar-highlight="branch"] [data-feature-branch],

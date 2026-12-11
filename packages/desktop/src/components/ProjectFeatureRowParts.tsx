@@ -17,6 +17,7 @@ import { FeatureLabelChip } from "@/components/FeatureLabelChip";
 import { FeatureMetaBadge } from "@/components/FeatureMetaBadge";
 import { FeaturePortsBadge } from "@/components/FeaturePortsBadge";
 import { FeatureLabelEditor } from "@/components/FeatureLabelEditor";
+import { FeatureMachineBadge } from "@/components/FeatureMachineBadge";
 import { FeaturePrIndicator } from "@/components/PrStatusIndicators";
 import { FeatureTodoProgress } from "@/components/FeatureRowSummaryParts";
 import { NumStat } from "@/components/NumStat";
@@ -57,7 +58,7 @@ export interface FeatureLabelEditing {
 }
 
 /**
- * A sidebar feature row's details: label, branch, diff stat, pull-request
+ * A sidebar feature row's details: label, branch, machine, diff stat, pull-request
  * state, todo progress and running-activity badges, each one switchable in the
  * display options. Its own line under the title, or (`inline`) items that sit
  * beside the title as far as they fit. Renders nothing when the row has none of
@@ -127,6 +128,7 @@ export function FeatureRowMetaItems({
           </span>
         </span>
       )}
+      {items.machine && <FeatureMachineBadge badge={items.machine} />}
       {model && (
         <span
           data-feature-model

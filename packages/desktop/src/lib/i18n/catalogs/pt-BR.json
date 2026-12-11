@@ -6802,7 +6802,6 @@
           }
         },
         "lens": {
-          "description": "Define como agrupar as conversas abaixo dos blocos: por projeto ou, entre projetos, por status, branch da worktree, provedor, etiqueta ou última atividade. Também é possível exibir uma única lista.",
           "label": "Agrupar por",
           "option": {
             "date": {
@@ -6825,8 +6824,12 @@
             },
             "worktree": {
               "label": "Worktree"
+            },
+            "machine": {
+              "label": "Máquina"
             }
-          }
+          },
+          "descriptionWithMachine": "Define como agrupar as conversas abaixo dos blocos: por projeto ou, entre projetos, por status, branch da worktree, provedor, máquina, etiqueta ou última atividade. Também é possível exibir uma única lista."
         },
         "preview": {
           "description": "Uma linha sob o título com o início da última resposta do agente.",
@@ -7056,6 +7059,26 @@
         "workingBlock": {
           "description": "Todos os agentes em execução em todos os projetos.",
           "label": "Bloco Em andamento"
+        },
+        "machine": {
+          "label": "Máquina",
+          "description": "A máquina em que uma conversa é executada, entre os seus detalhes. Auto só a nomeia quando é outra máquina.",
+          "option": {
+            "auto": {
+              "label": "Auto",
+              "title": "Só as conversas executadas em outra máquina"
+            },
+            "name": {
+              "label": "Nome"
+            },
+            "icon": {
+              "label": "Ícone",
+              "title": "Um ícone de máquina, o nome ao passar o cursor"
+            },
+            "hidden": {
+              "label": "Oculta"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -7203,7 +7226,8 @@
         "manageViews": "Gerenciar visualizações…",
         "projects": "Projetos",
         "untitledView": "Visualização sem título",
-        "views": "Visualizações"
+        "views": "Visualizações",
+        "byMachine": "Por máquina"
       },
       "manualOrder": {
         "reorderFailed": "Não foi possível reordenar conversas: {{error}}",
@@ -7645,6 +7669,13 @@
       "workingSection": {
         "inProgress": "Em andamento",
         "noAgentAtWork": "Nenhum agente em execução"
+      },
+      "machine": {
+        "runsOn": "Executa em {{name}}",
+        "runsOnOffline": "Executa em {{name}} (offline)",
+        "thisMachine": "Esta máquina",
+        "offline": "{{name}} está offline",
+        "runsHere": "Executa nesta máquina"
       }
     },
     "system": {

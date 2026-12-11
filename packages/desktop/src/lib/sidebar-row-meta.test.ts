@@ -14,6 +14,7 @@ const items: RowMetaItems = {
   branch: "feat/dark-mode",
   label: "bug",
   model: "opus",
+  machine: { style: "name", name: "build-box", isSelf: false, online: true },
   stats: { insertions: 3, deletions: 1 } as RowMetaItems["stats"],
   pr: true,
   activity: true,
@@ -27,6 +28,7 @@ describe("rowMetaPart", () => {
     expect(hasCodeItems(code)).toBe(true);
     expect(hasActivityItems(code)).toBe(false);
     expect(code.subagents).toBe(0);
+    expect(code.machine).toBeNull();
   });
 
   it("keeps running sub-agents, label, todos, activity, ports and model on the activity line", () => {
@@ -34,6 +36,7 @@ describe("rowMetaPart", () => {
     expect(hasActivityItems(activity)).toBe(true);
     expect(hasCodeItems(activity)).toBe(false);
     expect(activity.subagents).toBe(2);
+    expect(activity.machine?.name).toBe("build-box");
   });
 
   it("keeps every item without a part", () => {
@@ -50,6 +53,7 @@ describe("rowMetaItems", () => {
     activity: false,
     ports: false,
     provider: "logo",
+    machine: "auto",
     todos: false,
   } as const;
   const input = (prStatus: Partial<PrStatusSnapshot>): RowMetaInput => ({
@@ -69,6 +73,24 @@ describe("rowMetaItems", () => {
 
   it("leaves a forge that needs setting up to the Git tab, as the indicator does", () => {
     expect(rowMetaItems(show, input({ error: "no token", setup_required: true })).pr).toBe(false);
+  });
+
+  it("names another machine under auto, never this one", () => {
+    const allOff = { ...show, pr: false };
+    expect(rowMetaItems(allOff, input({})).machine).toBeNull();
+    const remote = { id: "r", name: "build-box", isSelf: false, online: true };
+    const onRemote = rowMetaItems(allOff, { ...input({}), machine: remote });
+    expect(onRemote.machine?.name).toBe("build-box");
+    expect(hasActivityItems(onRemote)).toBe(true);
+    const named = rowMetaItems(
+      { ...allOff, machine: "name" },
+      { ...input({}), selfMachineName: "laptop" },
+    );
+    expect(named.machine?.name).toBe("laptop");
+    // Under the machine lens's header, auto leaves the name to the header.
+    expect(
+      rowMetaItems(allOff, { ...input({}), machine: remote, underMachineHeader: true }).machine,
+    ).toBeNull();
   });
 
   it("always includes running sub-agents regardless of display options", () => {
