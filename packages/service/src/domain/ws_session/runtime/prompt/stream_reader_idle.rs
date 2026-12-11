@@ -449,7 +449,7 @@ pub(super) mod tests {
         assert!(!closed.load(Ordering::SeqCst));
     }
 
-    fn reader_state() -> StreamReaderState {
+    pub(in crate::domain::ws_session::runtime::prompt) fn reader_state() -> StreamReaderState {
         StreamReaderState::new(RuntimeUsageSnapshot {
             input_tokens: 0,
             output_tokens: 0,

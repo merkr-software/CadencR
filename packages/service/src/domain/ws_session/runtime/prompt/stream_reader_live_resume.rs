@@ -46,7 +46,11 @@ impl StreamReaderTask {
         if state.turn_state.is_between_turns() {
             return false;
         }
-        let Some(mut launch) = self.plan_live_resume(state, LiveFailure::AgentExited).await else {
+        let support = runtime_resume_support(self.runtime_session_handle.as_ref()).await;
+        let Some(mut launch) = self
+            .plan_live_resume(state, LiveFailure::AgentExited, support)
+            .await
+        else {
             return false;
         };
         let adapter = runtime_adapter(&self.runtime_provider);
@@ -113,7 +117,11 @@ impl StreamReaderTask {
     /// The turn just failed: plan its resume when the provider error it
     /// reported is one its adapter calls transient (a lost connection, a
     /// server-side failure), as opposed to a refused request.
-    pub(super) async fn plan_provider_resume(&self, state: &mut StreamReaderState) {
+    pub(super) async fn plan_provider_resume(
+        &self,
+        state: &mut StreamReaderState,
+        support: Option<bool>,
+    ) {
         let Some(code) = state.turn_state.provider_error_code() else {
             return;
         };
@@ -121,7 +129,7 @@ impl StreamReaderTask {
             .is_some_and(|adapter| adapter.provider_error_is_transient(code));
         if transient {
             state.live_resume = self
-                .plan_live_resume(state, LiveFailure::ProviderUnavailable)
+                .plan_live_resume(state, LiveFailure::ProviderUnavailable, support)
                 .await;
         }
     }
@@ -130,12 +138,13 @@ impl StreamReaderTask {
         &self,
         state: &StreamReaderState,
         failure: LiveFailure,
+        support: Option<bool>,
     ) -> Option<LiveResumeLaunch> {
         // A session id the runtime cannot resume would restart the
         // conversation blank: the user gets the error instead.
         let has_resume_id = state.runtime_session_id.is_some()
             // A runtime already gone says nothing against resuming.
-            && runtime_resume_support(self.runtime_session_handle.as_ref()).await != Some(false);
+            && support != Some(false);
         let turn = LiveTurn {
             feature_id: self.feature_id,
             session_id: self.db_session_id,

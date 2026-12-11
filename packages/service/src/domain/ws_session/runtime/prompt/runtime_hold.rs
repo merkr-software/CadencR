@@ -247,6 +247,28 @@ mod tests {
     }
 
     #[test]
+    fn a_child_message_cannot_undo_a_user_stop() {
+        use crate::domain::agents::adapter::RuntimeStreamEvent;
+        let mut hold = RuntimeHold::default();
+        hold.observe(&snapshot(1), true);
+        hold.stop_by_user();
+        let child = RuntimeEvent::new(
+            RuntimeEventMetadata::default(),
+            RuntimeEventKind::StreamEvent {
+                event: RuntimeStreamEvent::MessageStart {
+                    model: None,
+                    input_tokens: None,
+                },
+                parent_tool_use_id: Some("background".into()),
+            },
+        );
+        assert!(!hold.observe(&child, false));
+        assert!(!hold.owes_resume());
+        assert!(hold.observe(&turn_started(), false));
+        assert!(hold.owes_resume());
+    }
+
+    #[test]
     fn a_user_stop_cancels_the_owed_resume_until_a_new_turn_starts() {
         let start = Instant::now();
         let mut hold = RuntimeHold::default();

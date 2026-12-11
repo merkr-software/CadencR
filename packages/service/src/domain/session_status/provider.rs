@@ -73,22 +73,14 @@ fn event_kind_implies_turn_started(event: &RuntimeEvent) -> bool {
     }
 }
 
-/// Whether this event explicitly starts a fresh turn.
-///
-/// After a turn ends (Result event), tool_results, content deltas, etc.
-/// can still arrive on a stale stream — these must NOT re-enter the
-/// "Agent is working" state. Only an explicit `MessageStart` is a valid
-/// turn-start signal post-Result. Provider-neutral: every adapter is
-/// expected to synthesize `MessageStart` at the top of every turn (Codex
-/// emits one on `turn/started`, Claude on `message_start`, OpenCode on
-/// stream open). See `stream_reader.rs` for the call site that uses this
-/// to gate post-turn status broadcasts.
+/// Only a root start can revive a completed turn or release a user Stop.
+/// Trailing deltas and child messages may still arrive between root turns.
 pub fn event_starts_fresh_turn(event: &RuntimeEvent) -> bool {
     event.is_turn_started_signal()
         || matches!(
             event.stream_event(),
             Some(RuntimeStreamEvent::MessageStart { .. })
-        )
+        ) && event.parent_tool_use_id().is_none()
 }
 
 #[cfg(test)]

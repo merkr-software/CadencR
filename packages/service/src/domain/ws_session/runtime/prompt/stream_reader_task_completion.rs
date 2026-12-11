@@ -16,6 +16,7 @@ use crate::domain::ws_session::protocol::{SessionEndedPayload, SessionErrorPaylo
 
 use super::stream_diagnostics::append_diagnostics_note;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
+use super::stream_reader_turn_state::{TurnEnd, TurnResult};
 
 impl StreamReaderTask {
     pub(super) async fn record_turn_outcome(
@@ -39,12 +40,10 @@ impl StreamReaderTask {
         runtime_event: &RuntimeEvent,
         persisted_message: Option<PersistedEventRef>,
         current_model: Option<&str>,
-        interrupted_generation: Option<u64>,
+        result: Option<TurnResult>,
     ) -> Option<WsEnvelope> {
-        if runtime_event.is_result() {
-            return self
-                .result_envelope(state, interrupted_generation, runtime_event)
-                .await;
+        if let Some(result) = result {
+            return self.result_envelope(state, result).await;
         }
         // Phase 3 migration seam: v1 index-based events are assigned stable
         // canonical ids and materialized before the legacy desktop projection.
@@ -83,46 +82,34 @@ impl StreamReaderTask {
     async fn result_envelope(
         &self,
         state: &mut StreamReaderState,
-        interrupted_generation: Option<u64>,
-        event: &RuntimeEvent,
+        result: TurnResult,
     ) -> Option<WsEnvelope> {
         state.canonical_projection.finish_turn();
         state.turn_state.mark_result();
 
-        // Issue #58: a `run_in_background` Agent/Task can still be alive after
-        // this turn's `Result` (it launches, the turn ends, then the CLI
-        // auto-resumes the main agent once the background agent finishes). While
-        // one is live the session is NOT idle: keep it `running` so the header
-        // shows the working spinner, the reconnect snapshot derives Agent (the
-        // DB stays `running`), and deferred teardown's `turn_running` guard
-        // won't kill the detached agent.
-        //
-        // Returning `None` here suppresses the turn-complete envelope, which is
-        // what keeps the header's "Working - Xs" timer ticking: that envelope is
-        // the only signal that flips the frontend turn lifecycle to `terminal`,
-        // and the CLI's auto-resume would otherwise start a brand-new turn,
-        // resetting elapsed time to 0s. The resume turn's final `Result` arrives
-        // with the set empty and ends the turn normally below.
-        if interrupted_generation.is_none() && !state.live_background_agents.is_empty() {
-            // A provider can explicitly acknowledge this prompt while reporting
-            // outstanding work. Its later autonomous completion owns no receipts.
-            if !event.is_detached_reply_end() && event.background_agent_signal().is_some() {
-                self.settle_prompt_result(state, event.result_error().is_some())
-                    .await;
+        if result.end == TurnEnd::Superseded {
+            return None;
+        }
+
+        // Withhold the terminal frame and preserve the clock while a
+        // background agent keeps the session working (issue #58).
+        if result.held {
+            if result.settles_prompt {
+                self.settle_prompt_result(state, result.end).await;
             }
             self.record_turn_ended_with_background_work().await;
             return None;
         }
-        if let Some(generation) = interrupted_generation {
-            return self
-                .interrupted_result_envelope(state, generation, event.is_detached_reply_end())
-                .await;
+        if let TurnEnd::Interrupted(_) = result.end {
+            return Some(
+                self.interrupted_result_envelope(state, result.settles_prompt)
+                    .await,
+            );
         }
 
         self.record_completed().await;
-        let failed = event.result_error().is_some();
-        if !event.is_detached_reply_end() {
-            self.settle_prompt_result(state, failed).await;
+        if result.settles_prompt {
+            self.settle_prompt_result(state, result.end).await;
         }
         if let Some(gate) = self.gate_left_pending().await {
             self.show_gate_left_pending(gate);
@@ -131,34 +118,24 @@ impl StreamReaderTask {
             // error alone does not: an unrecognized message or a retried
             // provider error still lets the turn complete.
             let status_tx = &self.session_status_tx;
-            if failed {
+            if result.end == TurnEnd::Failed {
                 status_tx.broadcast_turn_failed(self.db_session_id, self.feature_id);
-                self.plan_provider_resume(state).await;
+                self.plan_provider_resume(state, result.resume_support)
+                    .await;
             } else {
                 status_tx.broadcast(self.db_session_id, self.feature_id, AgentStatus::Idle, None);
             }
         }
-        Some(
-            WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
-                reason: "turn_complete".into(),
-                received_prompt_message_uuids: std::mem::take(
-                    &mut state.received_prompt_message_uuids,
-                ),
-            }))
-            .expect("session event payload should serialize"),
-        )
+        Some(Self::ended_envelope(state, "turn_complete"))
     }
 
-    async fn settle_prompt_result(&self, state: &StreamReaderState, failed: bool) {
-        self.record_turn_outcome(
-            state,
-            if failed {
-                TurnOutcome::Failed
-            } else {
-                TurnOutcome::Completed
-            },
-        )
-        .await;
+    async fn settle_prompt_result(&self, state: &StreamReaderState, end: TurnEnd) {
+        let outcome = match end {
+            TurnEnd::Failed => TurnOutcome::Failed,
+            TurnEnd::Completed => TurnOutcome::Completed,
+            TurnEnd::Interrupted(_) | TurnEnd::Superseded => return,
+        };
+        self.record_turn_outcome(state, outcome).await;
         if let Err(error) = crate::domain::sessions::user_messages::resolve_pending_delivery_states(
             &self.write_pool,
             self.db_session_id,
@@ -173,38 +150,10 @@ impl StreamReaderTask {
     async fn interrupted_result_envelope(
         &self,
         state: &mut StreamReaderState,
-        interrupted_generation: u64,
-        detached_reply: bool,
-    ) -> Option<WsEnvelope> {
-        // Detached results already hold this lock across their dispatch.
-        let _generation_guard = if detached_reply {
-            None
-        } else {
-            Some(
-                self.app_state
-                    .active_turns
-                    .lock_turn_generation(self.db_session_id)
-                    .await,
-            )
-        };
-        if !self
-            .app_state
-            .active_turns
-            .is_current_generation(self.db_session_id, interrupted_generation)
-            .await
-        {
-            if !detached_reply {
-                self.settle_followups(true, true).await;
-            }
-            info!(
-                self.db_session_id,
-                interrupted_generation,
-                "superseded interrupted turn ended without changing the current turn"
-            );
-            return None;
-        }
+        settles_prompt: bool,
+    ) -> WsEnvelope {
         self.record_completed().await;
-        if !detached_reply {
+        if settles_prompt {
             self.record_turn_outcome(state, TurnOutcome::Interrupted)
                 .await;
         }
@@ -229,15 +178,15 @@ impl StreamReaderTask {
                 None,
             );
         }
-        Some(
-            WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
-                reason: "turn_interrupted".into(),
-                received_prompt_message_uuids: std::mem::take(
-                    &mut state.received_prompt_message_uuids,
-                ),
-            }))
-            .expect("session event payload should serialize"),
-        )
+        Self::ended_envelope(state, "turn_interrupted")
+    }
+
+    fn ended_envelope(state: &mut StreamReaderState, reason: &str) -> WsEnvelope {
+        WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
+            reason: reason.into(),
+            received_prompt_message_uuids: std::mem::take(&mut state.received_prompt_message_uuids),
+        }))
+        .expect("session event payload should serialize")
     }
 
     pub(in crate::domain::ws_session) async fn handle_stream_error(
@@ -369,13 +318,19 @@ impl StreamReaderTask {
             self.db_session_id,
             interrupted_generation, "agent turn stopped intentionally"
         );
-        if let Some(end_env) = self
-            .interrupted_result_envelope(state, interrupted_generation, false)
+        let turns = &self.app_state.active_turns;
+        let guard = turns.lock_turn_generation(self.db_session_id).await;
+        if !turns
+            .is_current_generation(self.db_session_id, interrupted_generation)
             .await
         {
-            self.publish(Message::Text(String::from(end_env).into()))
-                .await;
+            self.settle_followups(true, true).await;
+            return;
         }
+        let end_env = self.interrupted_result_envelope(state, true).await;
+        self.publish(Message::Text(String::from(end_env).into()))
+            .await;
+        drop(guard);
         self.after_stopped_turn(interrupted_generation).await;
     }
 
@@ -384,11 +339,7 @@ impl StreamReaderTask {
         state: &mut StreamReaderState,
     ) {
         info!(self.db_session_id, "SDK stream closed");
-        let end_env = WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
-            reason: "stream_closed".into(),
-            received_prompt_message_uuids: std::mem::take(&mut state.received_prompt_message_uuids),
-        }))
-        .expect("session event payload should serialize");
+        let end_env = Self::ended_envelope(state, "stream_closed");
         self.publish(Message::Text(String::from(end_env).into()))
             .await;
     }

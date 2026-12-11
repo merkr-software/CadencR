@@ -12,13 +12,7 @@ use crate::domain::subagents::repository::{self, SubagentChange};
 use crate::domain::subagents::SubagentRun;
 use crate::domain::ws_session::protocol::{WsEnvelope, WsSessionEvent};
 
-/// How a turn ended, which decides what becomes of sub-agents bound to it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum TurnEnd {
-    Completed,
-    Failed,
-    Interrupted,
-}
+use super::stream_reader_turn_state::TurnEnd;
 
 impl StreamReaderTask {
     /// A reader serves one runtime. Runs of this session still marked running
@@ -35,20 +29,13 @@ impl StreamReaderTask {
         &self,
         state: &mut StreamReaderState,
         event: &RuntimeEvent,
-        interrupted: bool,
+        end: Option<TurnEnd>,
     ) {
         let mut changed = false;
         for change in state.subagents.observe(event) {
             changed |= self.publish_subagent_change(&change).await;
         }
-        if event.is_result() {
-            let end = if interrupted {
-                TurnEnd::Interrupted
-            } else if event.result_error().is_some() {
-                TurnEnd::Failed
-            } else {
-                TurnEnd::Completed
-            };
+        if let Some(end) = end {
             changed |= self.settle_turn_subagents(state, end).await;
         }
         if changed {
@@ -68,7 +55,9 @@ impl StreamReaderTask {
         let patch = match end {
             TurnEnd::Completed => RuntimeSubagentPatch::status(RuntimeSubagentStatus::Completed),
             TurnEnd::Failed => RuntimeSubagentPatch::stopped(stop_reason::TURN_FAILED),
-            TurnEnd::Interrupted => RuntimeSubagentPatch::stopped(stop_reason::INTERRUPTED),
+            TurnEnd::Interrupted(_) | TurnEnd::Superseded => {
+                RuntimeSubagentPatch::stopped(stop_reason::INTERRUPTED)
+            }
         };
         self.settle_running(state, false, patch).await
     }

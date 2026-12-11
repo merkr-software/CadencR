@@ -3,6 +3,7 @@ use super::mcp_servers::mcp_servers_message_if_init;
 use super::stream_reader_resume::runtime_resume_support;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_task_event_phases::EventObservation;
+use super::stream_reader_turn_state::{Activity, TurnEnd, TurnResult};
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeEvent};
 use crate::domain::runtime_stream::{capture_runtime_session_id, persist_usage};
 use crate::domain::ws_session::persistence::{TranscriptPersistenceError, WsSessionPersistence};
@@ -28,7 +29,17 @@ impl StreamReaderTask {
         }
         state.last_runtime_activity = tokio::time::Instant::now();
         state.diagnostics.record(runtime_event.raw_json());
-        let detached_generation = if runtime_event.is_detached_reply_end() {
+        // Follow-ups acquire the runtime before the generation lock. Never
+        // read it under that lock: a queued writer could deadlock both paths.
+        let resume_support = if (state.runtime_session_id.is_none()
+            && runtime_event.session_id().is_some())
+            || runtime_event.result_error().is_some()
+        {
+            runtime_resume_support(self.runtime_session_handle.as_ref()).await
+        } else {
+            None
+        };
+        let generation_guard = if runtime_event.is_result() {
             Some(
                 self.app_state
                     .active_turns
@@ -38,44 +49,47 @@ impl StreamReaderTask {
         } else {
             None
         };
-        if !self.accepts_result_event(state, &runtime_event).await {
-            return;
-        }
-        let EventObservation::Continue {
-            interrupted_generation,
-        } = self.observe_runtime_event(state, &runtime_event).await
-        else {
-            return;
+        let observation = self
+            .observe_runtime_event(state, &runtime_event, resume_support)
+            .await;
+        let result = match observation {
+            EventObservation::Consumed => return,
+            EventObservation::Activity(_) => None,
+            EventObservation::Result(result) => Some(result),
         };
         if self
-            .handle_before_persistence(state, runtime_adapter, persistence, &runtime_event)
+            .handle_before_persistence(
+                state,
+                runtime_adapter,
+                persistence,
+                &runtime_event,
+                resume_support,
+            )
             .await
         {
             return;
         }
         if self
-            .surface_event_errors(state, persistence, &runtime_event, interrupted_generation)
+            .surface_event_errors(state, persistence, &runtime_event, result)
             .await
         {
             return;
         }
-        if self.handle_non_result_signal(state, &runtime_event).await {
-            return;
+        if let EventObservation::Activity(activity) = observation {
+            if self
+                .handle_non_result_signal(activity, &runtime_event)
+                .await
+            {
+                return;
+            }
         }
 
-        self.persist_and_forward_event(
-            state,
-            runtime_adapter,
-            persistence,
-            &runtime_event,
-            interrupted_generation,
-        )
-        .await;
+        self.persist_and_forward_event(state, runtime_adapter, persistence, &runtime_event, result)
+            .await;
         // Queue delivery can begin a new generation in this same session.
-        drop(detached_generation);
-        if runtime_event.is_result() {
-            self.continue_after_result(state, interrupted_generation)
-                .await;
+        drop(generation_guard);
+        if let Some(result) = result {
+            self.continue_after_result(state, result).await;
         }
     }
 
@@ -84,6 +98,7 @@ impl StreamReaderTask {
         state: &mut StreamReaderState,
         adapter: Option<&dyn AgentRuntimeAdapter>,
         runtime_event: &RuntimeEvent,
+        resume_support: Option<bool>,
     ) {
         let Some(runtime_sid) =
             capture_runtime_session_id(runtime_event, state.runtime_session_id.as_deref())
@@ -92,9 +107,7 @@ impl StreamReaderTask {
         };
         // Negotiated capability belongs to the exact live runtime: when it
         // is gone, persisting its id would be a fail-open guess.
-        let durable = if runtime_resume_support(self.runtime_session_handle.as_ref()).await
-            == Some(true)
-        {
+        let durable = if resume_support == Some(true) {
             adapter.and_then(|adapter| adapter.persistable_resume_session_id(Some(&runtime_sid)))
         } else {
             None
@@ -141,44 +154,30 @@ impl StreamReaderTask {
 
     async fn handle_non_result_signal(
         &self,
-        state: &mut StreamReaderState,
+        activity: Activity,
         runtime_event: &RuntimeEvent,
     ) -> bool {
-        if runtime_event.is_result() {
-            return false;
-        }
-        let fresh = runtime_event.parent_tool_use_id().is_none()
-            && crate::domain::session_status::event_starts_fresh_turn(runtime_event);
-        let after_result = fresh && state.turn_state.has_completed_turn();
-        if fresh {
-            // New turn: clear any error surfaced in the previous turn so this
-            // turn's terminal error-result (if any) can surface (issue #78).
-            state.turn_state.mark_fresh_turn_started();
-            // Also a turn the CLI opened itself: a Stop during it must count.
-            self.app_state
-                .active_turns
-                .resume_turn(self.db_session_id)
-                .await;
-        }
-        if !state.turn_state.is_between_turns() {
-            self.broadcast_runtime_signal(runtime_event, after_result)
-                .await;
-        }
-        runtime_event.is_turn_started_signal()
-    }
-
-    async fn broadcast_runtime_signal(&self, runtime_event: &RuntimeEvent, after_result: bool) {
-        if after_result {
-            self.record_running_after_result().await;
-        } else if runtime_event.is_turn_started_signal() {
-            self.record_running().await;
+        match activity {
+            Activity::BetweenTurns => return false,
+            Activity::Continuing => {}
+            Activity::Resumed => self.record_running_after_result().await,
+            Activity::Started if runtime_event.is_turn_started_signal() => {
+                self.record_running().await
+            }
+            Activity::Started => {
+                self.app_state
+                    .active_turns
+                    .resume_turn(self.db_session_id)
+                    .await
+            }
         }
         self.session_status_tx
             .stream_event(self.db_session_id, self.feature_id, runtime_event);
-        // A turn the CLI opened itself (no prompt) is in the book only now.
-        if crate::domain::session_status::event_starts_fresh_turn(runtime_event) {
+        // An autonomous turn may only now have an entry in the status book.
+        if matches!(activity, Activity::Started | Activity::Resumed) {
             self.reflect_reported_status(runtime_event);
         }
+        runtime_event.is_turn_started_signal()
     }
 
     async fn persist_and_forward_event(
@@ -187,7 +186,7 @@ impl StreamReaderTask {
         runtime_adapter: Option<&dyn AgentRuntimeAdapter>,
         persistence: &mut WsSessionPersistence,
         runtime_event: &RuntimeEvent,
-        interrupted_generation: Option<u64>,
+        result: Option<TurnResult>,
     ) {
         let usage_update = state
             .usage_state
@@ -250,7 +249,7 @@ impl StreamReaderTask {
                 runtime_event,
                 persisted_message,
                 current_model,
-                interrupted_generation,
+                result,
             )
             .await;
         // Live forwarding continues even when transcript durability is degraded.
@@ -271,15 +270,14 @@ impl StreamReaderTask {
         self.flush_due_deltas(persistence).await;
     }
 
-    async fn continue_after_result(
-        &self,
-        state: &mut StreamReaderState,
-        interrupted_generation: Option<u64>,
-    ) {
+    async fn continue_after_result(&self, state: &mut StreamReaderState, result: TurnResult) {
+        if result.end == TurnEnd::Superseded {
+            return;
+        }
         self.launch_live_resume(state);
-        if let Some(generation) = interrupted_generation {
+        if let TurnEnd::Interrupted(generation) = result.end {
             self.after_stopped_turn(generation).await;
-        } else if state.live_background_agents.is_empty() {
+        } else if !result.held {
             if let Err(error) = crate::domain::mcp::control::reply_wait::deliver_completed(
                 &self.app_state,
                 self.db_session_id,
@@ -295,28 +293,161 @@ impl StreamReaderTask {
 
 #[cfg(test)]
 mod tests {
+    use super::super::stream_reader_idle::tests::reader_state;
     use super::*;
     use crate::domain::agents::adapter::{
         AgentRuntimeSession, BackgroundAgentSignal, RuntimeError, RuntimeEventKind,
         RuntimeEventMetadata, RuntimeSpawnConfig, RuntimeStreamEvent,
     };
-    use crate::domain::runtime_stream::RuntimeUsageSnapshot;
     use serde_json::json;
+
+    fn persistence_for(task: &StreamReaderTask) -> WsSessionPersistence {
+        WsSessionPersistence::with_session_id(
+            task.write_pool.clone(),
+            task.feature_id,
+            Some(task.db_session_id),
+        )
+    }
+
+    fn start() -> RuntimeEvent {
+        RuntimeEvent::new(
+            RuntimeEventMetadata::default(),
+            RuntimeEventKind::TurnStarted {
+                source: crate::domain::agents::adapter::RuntimeTurnStartedSource::ProviderActivity,
+            },
+        )
+        .with_background_task_count(Some(1))
+    }
+
+    #[tokio::test]
+    async fn a_superseded_stop_releases_old_work_and_rearms_background_resume_on_the_next_start() {
+        use super::super::runtime_hold_registry;
+        let (task, runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
+        let id = task.db_session_id;
+        let turns = &task.app_state.active_turns;
+        let mut state = reader_state();
+        let mut persistence = persistence_for(&task);
+        let key = -97121;
+        let _registration = runtime_hold_registry::register(
+            key,
+            &std::sync::Arc::downgrade(&runtime),
+            &state.runtime_hold,
+        );
+        turns.begin_turn(id, &task.sdk_sessions).await;
+        task.handle_runtime_event(&mut state, None, &mut persistence, start())
+            .await;
+        state.live_background_agents.insert("old".into());
+        runtime_hold_registry::stop_by_user(key, &runtime);
+        assert!(!state.runtime_hold.owes_resume());
+        assert_eq!(turns.request_interruption(id, &runtime).await, Some(1));
+        turns.begin_turn(id, &task.sdk_sessions).await;
+        let late = RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Result)
+            .with_background_agent(Some(BackgroundAgentSignal::Finished {
+                agent_id: "old".into(),
+            }));
+        task.handle_runtime_event(&mut state, None, &mut persistence, late)
+            .await;
+        assert!(state.live_background_agents.is_empty());
+        assert!(state.turn_state.has_completed_turn());
+        task.handle_runtime_event(&mut state, None, &mut persistence, start())
+            .await;
+        assert!(state.runtime_hold.owes_resume());
+    }
+
+    #[tokio::test]
+    async fn consecutive_stops_only_end_the_current_prompt_on_its_own_result() {
+        let (mut task, runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
+        let (sender, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        task.sender = sender.into();
+        let id = task.db_session_id;
+        let turns = &task.app_state.active_turns;
+        let mut state = reader_state();
+        let mut persistence = persistence_for(&task);
+        for generation in 1..=2 {
+            turns.begin_turn(id, &task.sdk_sessions).await;
+            task.handle_runtime_event(&mut state, None, &mut persistence, start())
+                .await;
+            assert_eq!(
+                turns.request_interruption(id, &runtime).await,
+                Some(generation)
+            );
+        }
+        let result =
+            || RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Result);
+        state.received_prompt_message_uuids.push("newer".into());
+        task.handle_runtime_event(&mut state, None, &mut persistence, result())
+            .await;
+        assert!(turns.is_running_generation(id, 2).await);
+        assert!(!state.turn_state.is_between_turns());
+        assert_eq!(state.received_prompt_message_uuids, ["newer"]);
+        assert!(inbox.try_recv().is_err());
+        task.handle_runtime_event(&mut state, None, &mut persistence, result())
+            .await;
+        assert!(!turns.is_running_generation(id, 2).await);
+        let end: crate::domain::ws_session::protocol::WsEnvelope =
+            serde_json::from_str(inbox.try_recv().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(end.payload["reason"], "turn_interrupted");
+        assert!(state.received_prompt_message_uuids.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_late_stopped_result_cannot_authorize_a_detached_end_of_the_next_prompt() {
+        let (mut task, runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
+        let (sender, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        task.sender = sender.into();
+        let id = task.db_session_id;
+        let turns = &task.app_state.active_turns;
+        let mut state = reader_state();
+        let mut persistence = persistence_for(&task);
+        turns.begin_turn(id, &task.sdk_sessions).await;
+        assert_eq!(turns.request_interruption(id, &runtime).await, Some(1));
+        turns.begin_turn(id, &task.sdk_sessions).await;
+        task.record_running().await;
+        task.session_status_tx
+            .broadcast_running(id, task.feature_id);
+        let mut statuses = task.session_status_tx.subscribe();
+        let event = |kind| RuntimeEvent::new(RuntimeEventMetadata::default(), kind);
+        for kind in [
+            RuntimeEventKind::Result,
+            RuntimeEventKind::DetachedReplyEnded,
+        ] {
+            task.handle_runtime_event(&mut state, None, &mut persistence, event(kind))
+                .await;
+            assert!(turns.is_running_generation(id, 2).await);
+            assert!(statuses.try_recv().is_err());
+            assert!(inbox.try_recv().is_err());
+        }
+        task.handle_runtime_event(
+            &mut state,
+            None,
+            &mut persistence,
+            event(RuntimeEventKind::Result),
+        )
+        .await;
+        assert!(!turns.is_running_generation(id, 2).await);
+        assert_eq!(
+            statuses.try_recv().unwrap().status,
+            crate::domain::session_status::AgentStatus::Idle
+        );
+        let mut next = || -> crate::domain::ws_session::protocol::WsEnvelope {
+            serde_json::from_str(inbox.try_recv().unwrap().to_text().unwrap()).unwrap()
+        };
+        let end = next();
+        assert_eq!(end.action, "ended");
+        assert_eq!(end.payload["reason"], "turn_complete");
+        assert_eq!(next().action, "mcp_servers");
+        assert!(inbox.try_recv().is_err());
+    }
 
     #[tokio::test]
     async fn held_acp_boundaries_keep_one_clock_and_one_persisted_turn_summary() {
         use crate::domain::session_status::AgentStatus;
 
         let (task, _runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
-        let mut state = StreamReaderState::new(RuntimeUsageSnapshot {
-            input_tokens: 0,
-            output_tokens: 0,
-            context_window: None,
-        });
+        let mut state = reader_state();
         let id = task.db_session_id;
         let pool = &task.write_pool;
-        let mut persistence =
-            WsSessionPersistence::with_session_id(pool.clone(), task.feature_id, Some(id));
+        let mut persistence = persistence_for(&task);
         task.record_running().await;
         let statuses = &task.session_status_tx;
         statuses.broadcast_running(id, task.feature_id);
@@ -399,16 +530,11 @@ mod tests {
         use crate::domain::ws_session::persistence::PendingUserInput;
 
         let (task, _runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
-        let mut state = StreamReaderState::new(RuntimeUsageSnapshot {
-            input_tokens: 0,
-            output_tokens: 0,
-            context_window: None,
-        });
+        let mut state = reader_state();
         let id = task.db_session_id;
         let pool = &task.write_pool;
         let turns = &task.app_state.active_turns;
-        let mut persistence =
-            WsSessionPersistence::with_session_id(pool.clone(), task.feature_id, Some(id));
+        let mut persistence = persistence_for(&task);
         let message_uuid = uuid::Uuid::new_v4();
         persistence
             .persist_user_message_with_delivery(
@@ -420,9 +546,9 @@ mod tests {
             .await
             .unwrap();
         turns.begin_turn(id, &task.sdk_sessions).await;
-        assert!(state
+        state
             .turn_state
-            .accepts_result_generation(false, turns.current_generation(id).await));
+            .record_prompt_result(turns.current_generation(id).await);
         state.turn_state.mark_fresh_turn_started();
 
         // The newer foreground prompt is preparing, before its ACP request
@@ -453,9 +579,9 @@ mod tests {
 
         // When the detached reply belongs to the current generation, its
         // boundary closes the stream without deciding the pending question.
-        assert!(state
+        state
             .turn_state
-            .accepts_result_generation(false, turns.current_generation(id).await));
+            .record_prompt_result(turns.current_generation(id).await);
         let gate = json!({"request_id":"detached-gate", "tool_name":"AskUserQuestion"});
         WsSessionPersistence::set_pending_user_input_static(
             pool,
@@ -484,26 +610,30 @@ mod tests {
 
     #[tokio::test]
     async fn stale_background_release_does_not_interrupt_the_new_prompt() {
-        check_background_release_after_new_prompt(false).await;
+        check_background_release_after_new_prompt(false, RuntimeEventKind::DetachedReplyEnded)
+            .await;
     }
 
     #[tokio::test]
     async fn stale_background_release_preserves_a_stop_of_the_new_prompt() {
-        check_background_release_after_new_prompt(true).await;
+        check_background_release_after_new_prompt(true, RuntimeEventKind::DetachedReplyEnded).await;
     }
 
-    async fn check_background_release_after_new_prompt(stop_new_prompt: bool) {
+    #[tokio::test]
+    async fn a_background_notification_cannot_acknowledge_a_newer_stop() {
+        check_background_release_after_new_prompt(true, RuntimeEventKind::Other).await;
+    }
+
+    async fn check_background_release_after_new_prompt(
+        stop_new_prompt: bool,
+        kind: RuntimeEventKind,
+    ) {
         let (task, runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
-        let mut state = StreamReaderState::new(RuntimeUsageSnapshot {
-            input_tokens: 0,
-            output_tokens: 0,
-            context_window: None,
-        });
+        let mut state = reader_state();
         let id = task.db_session_id;
         let pool = &task.write_pool;
         let turns = &task.app_state.active_turns;
-        let mut persistence =
-            WsSessionPersistence::with_session_id(pool.clone(), task.feature_id, Some(id));
+        let mut persistence = persistence_for(&task);
         let result =
             || RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Result);
 
@@ -520,13 +650,10 @@ mod tests {
             assert_eq!(turns.request_interruption(id, &runtime).await, Some(2));
         }
 
-        let release = RuntimeEvent::new(
-            RuntimeEventMetadata::default(),
-            RuntimeEventKind::DetachedReplyEnded,
-        )
-        .with_background_agent(Some(BackgroundAgentSignal::Finished {
-            agent_id: "older-work".into(),
-        }));
+        let release = RuntimeEvent::new(RuntimeEventMetadata::default(), kind)
+            .with_background_agent(Some(BackgroundAgentSignal::Finished {
+                agent_id: "older-work".into(),
+            }));
         task.handle_runtime_event(&mut state, None, &mut persistence, release)
             .await;
         assert!(state.live_background_agents.is_empty());
@@ -584,12 +711,7 @@ mod tests {
         task.sender = sender.into();
         let (viewer, mut viewer_receiver) = tokio::sync::mpsc::unbounded_channel();
         task.feature_senders.register(task.feature_id, viewer).await;
-        let mut state =
-            StreamReaderState::new(crate::domain::runtime_stream::RuntimeUsageSnapshot {
-                input_tokens: 0,
-                output_tokens: 0,
-                context_window: None,
-            });
+        let mut state = reader_state();
         let event = RuntimeEvent::new(
             RuntimeEventMetadata {
                 session_id: Some("native-session".into()),
@@ -599,8 +721,14 @@ mod tests {
             },
             RuntimeEventKind::Other,
         );
-        task.capture_runtime_session_id(&mut state, Some(&BoundOwnerAdapter), &event)
-            .await;
+        let mut persistence = persistence_for(&task);
+        task.handle_runtime_event(
+            &mut state,
+            Some(&BoundOwnerAdapter),
+            &mut persistence,
+            event,
+        )
+        .await;
         // A crash can happen here: no shutdown/close persistence has run.
         drop(runtime);
         let row = WsSessionPersistence::get_session_row(&task.write_pool, task.db_session_id)
