@@ -8,6 +8,7 @@ import { useProjectExpansion } from "@/hooks/useProjectExpansion";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ProjectRowActions, ProjectRowContextMenu } from "./ProjectRowMenus";
 import { useAddProjectAtPath } from "@/hooks/useAddProjectAtPath";
+import { useCloneProjectFlow } from "@/hooks/useCloneProjectFlow";
 import { useStartConversation } from "@/hooks/useStartConversation";
 import { useNewProjectOnboarding } from "@/lib/project-onboarding";
 import { toastError } from "@/lib/api-errors";
@@ -109,9 +110,15 @@ function useProjectTreeController(props: ProjectTreeProps) {
       setIsAddingProject(false);
     }
   }, [addProjectAtPath, maybeOnboard]);
+  const revealProject = useCallback(
+    (projectId: number) => setProjectExpanded(projectId, true),
+    [setProjectExpanded],
+  );
+  const cloneFlow = useCloneProjectFlow({ reveal: revealProject, onboard: maybeOnboard });
   return useMemo(
     () => ({
       addProject,
+      cloneFlow,
       archiveSessionsProject,
       deleteProject,
       expansion,
@@ -131,6 +138,7 @@ function useProjectTreeController(props: ProjectTreeProps) {
     }),
     [
       addProject,
+      cloneFlow,
       archiveSessionsProject,
       deleteProject,
       expansion,
@@ -171,8 +179,9 @@ export function ProjectTree(props: ProjectTreeProps) {
         fold={fold}
         dragHandle={reorder.handle}
         onAddProject={controller.addProject}
+        onCloneProject={controller.cloneFlow.show}
         isAddingProject={controller.isAddingProject}
-        canAddProject={isDesktopShell()}
+        canPickFolder={isDesktopShell()}
         onRefresh={mode.kind !== "tree" || projectSort !== "frozen" ? undefined : refreshProjects}
         isRefreshing={controller.ordered.isRefreshing}
       />

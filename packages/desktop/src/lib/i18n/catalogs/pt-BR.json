@@ -4737,6 +4737,54 @@
         "worktreeDestroyCommands": "Comandos de destruição da worktree",
         "destroyCommandsDescription": "Sua própria limpeza, executada dentro da worktree <strong>antes</strong> de o CadencR excluí-la (um por linha). Se um comando falhar, a worktree é mantida.",
         "runsBeforeRemoval": "executa antes de a worktree ser removida · um comando por linha"
+      },
+      "clone": {
+        "error": {
+          "authFailed": "O host recusou as credenciais desta máquina",
+          "cancelled": "A clonagem foi cancelada",
+          "destinationConflict": "A pasta de clonagem já contém outra coisa",
+          "diskFull": "Esta máquina ficou sem espaço em disco",
+          "dns": "O nome do host não foi encontrado",
+          "gitMissing": "O Git não está instalado nesta máquina",
+          "jobLost": "O Cadencr perdeu o acompanhamento deste clone, provavelmente porque o serviço foi reiniciado. Inicie-o novamente.",
+          "notFound": "O repositório não existe ou esta máquina não tem acesso a ele",
+          "sshHostKey": "Esta máquina ainda não confia na chave SSH do host",
+          "timeout": "A conexão com o host expirou",
+          "unreachable": "Não foi possível alcançar o host"
+        },
+        "hint": {
+          "sshKey": "Carregue sua chave no agente SSH (ssh-add) ou adicione a chave pública desta máquina à sua conta no host e tente novamente. Você também pode usar a URL HTTPS.",
+          "sshHostKey": "Execute `ssh -T git@{{host}}` uma vez em um terminal nesta máquina, confira a impressão digital e aceite-a, depois tente novamente.",
+          "httpsCredentials": "Configure um credential helper do Git (ou entre com a CLI da sua forja, como gh auth login) ou use um token de acesso pessoal e tente novamente. Você também pode usar a URL SSH.",
+          "dns": "Verifique a URL e a rede, o DNS ou a VPN desta máquina.",
+          "network": "Verifique a rede, a VPN, o proxy ou o firewall desta máquina e tente novamente.",
+          "destination": "Mova ou exclua essa pasta e tente novamente.",
+          "gitMissing": "Instale o Git (no macOS: xcode-select --install; no Linux: o pacote git da sua distribuição) e tente novamente.",
+          "notFound": "Verifique a URL. Para um repositório privado, confirme que a conta usada pelo Git nesta máquina tem acesso.",
+          "diskFull": "Libere espaço em disco e tente novamente.",
+          "cancelled": "Nada foi mantido; tente novamente quando quiser."
+        },
+        "stage": {
+          "connecting": "Conectando ao host…",
+          "preparing": "O host está preparando o repositório…",
+          "receiving": "Recebendo objetos",
+          "resolving": "Resolvendo deltas",
+          "checkingOut": "Gravando arquivos",
+          "registering": "Adicionando o projeto…"
+        },
+        "gitOutput": "Saída do Git",
+        "commandCopied": "Comando do Git copiado",
+        "copyCommand": "Copiar o comando git",
+        "title": "Clonar de uma URL",
+        "description": "O Cadencr clona o repositório em uma pasta própria nesta máquina e o adiciona como projeto. Arquivos ignorados como .env não fazem parte de um clone.",
+        "urlLabel": "URL do repositório",
+        "cancelFailed": "Não foi possível cancelar a clonagem. Tente novamente.",
+        "cancelling": "Cancelando…",
+        "cancel": "Cancelar a clonagem",
+        "cloning": "Clonando…",
+        "submit": "Clonar",
+        "progress": "Progresso da clonagem",
+        "alreadyPresent": "{{name}} já é um projeto aqui"
       }
     },
     "projects": {
@@ -7296,7 +7344,9 @@
         "addProject": "Adicionar projeto",
         "collapseProjects": "Recolher projetos",
         "expandProjects": "Expandir projetos",
-        "reSortProjects": "Reordenar projetos"
+        "reSortProjects": "Reordenar projetos",
+        "openFolder": "Abrir uma pasta…",
+        "cloneFromUrl": "Clonar de uma URL…"
       },
       "provider": {
         "defaultEffort": "Padrão",
@@ -10633,7 +10683,8 @@
         "page": "página",
         "thisPage": "esta página",
         "onboarding": "configuração inicial",
-        "source": "código-fonte"
+        "source": "código-fonte",
+        "cloneProject": "clonar de uma URL"
       },
       "loading": "Carregando {{label}}…",
       "failed": "Falha ao carregar {{label}}. Verifique a conexão."

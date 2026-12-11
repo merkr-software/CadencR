@@ -18,22 +18,14 @@ export function projectNameFromPath(folder: string): string {
 }
 
 /**
- * Adds `folder` as a project (the sidebar, the palette, `cadencr add`): the
- * folder's name, then a palette color. Resolves with the project the service
- * created; a failed create rejects, a failed color only warns (the project
- * exists). The per-project onboarding dialog belongs to the sidebar, which
- * opens it itself; the palette and `cadencr add` go straight to the project.
+ * Gives a new project its palette color. A failure only warns: the project
+ * exists either way.
  */
-export function useAddProjectAtPath(): (folder: string) => Promise<Project> {
+export function useAssignProjectColor(): (project: Project) => Promise<void> {
   const queryClient = useQueryClient();
-  const { mutateAsync: createProject } = useCreateProject();
   const { mutateAsync: setProjectSetting } = useSetProjectSetting();
   return useCallback(
-    async (folder: string) => {
-      const project = await createProject({
-        data: { name: projectNameFromPath(folder), path: folder },
-      });
-      await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+    async (project: Project) => {
       const color = PROJECT_COLORS[project.id % PROJECT_COLORS.length];
       try {
         await setProjectSetting({ id: project.id, data: { key: "color", value: color } });
@@ -49,8 +41,31 @@ export function useAddProjectAtPath(): (folder: string) => Promise<Project> {
           ),
         );
       }
+    },
+    [queryClient, setProjectSetting],
+  );
+}
+
+/**
+ * Adds `folder` as a project (the sidebar, the palette, `cadencr add`): the
+ * folder's name, then a palette color. Resolves with the project the service
+ * created; a failed create rejects, a failed color only warns (the project
+ * exists). The per-project onboarding dialog belongs to the sidebar, which
+ * opens it itself; the palette and `cadencr add` go straight to the project.
+ */
+export function useAddProjectAtPath(): (folder: string) => Promise<Project> {
+  const queryClient = useQueryClient();
+  const { mutateAsync: createProject } = useCreateProject();
+  const assignColor = useAssignProjectColor();
+  return useCallback(
+    async (folder: string) => {
+      const project = await createProject({
+        data: { name: projectNameFromPath(folder), path: folder },
+      });
+      await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+      await assignColor(project);
       return project;
     },
-    [createProject, queryClient, setProjectSetting],
+    [assignColor, createProject, queryClient],
   );
 }

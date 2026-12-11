@@ -4559,6 +4559,54 @@
         "worktreeDestroyCommands": "ワークツリーの破棄コマンド",
         "destroyCommandsDescription": "CadencR がワークツリーを削除する<strong>前に</strong>、そのワークツリー内で実行する独自のクリーンアップ（1 行に 1 コマンド）。コマンドが失敗した場合、ワークツリーは残ります。",
         "runsBeforeRemoval": "ワークツリーの削除前に実行 · 1 行に 1 コマンド"
+      },
+      "clone": {
+        "error": {
+          "authFailed": "ホストがこのマシンの認証情報を拒否しました",
+          "cancelled": "クローンはキャンセルされました",
+          "destinationConflict": "クローン先のフォルダーに別のものがすでにあります",
+          "diskFull": "このマシンのディスク容量が不足しています",
+          "dns": "ホスト名が見つかりません",
+          "gitMissing": "このマシンに Git がインストールされていません",
+          "jobLost": "サービスが再起動したため、Cadencr はこのクローンを追跡できなくなりました。もう一度開始してください。",
+          "notFound": "リポジトリが存在しないか、このマシンにアクセス権がありません",
+          "sshHostKey": "このマシンはまだホストの SSH 鍵を信頼していません",
+          "timeout": "ホストへの接続がタイムアウトしました",
+          "unreachable": "ホストに接続できません"
+        },
+        "hint": {
+          "sshKey": "鍵を SSH エージェントに読み込む (ssh-add) か、このマシンの公開鍵をホストのアカウントに追加してから再試行してください。HTTPS の URL を使うこともできます。",
+          "sshHostKey": "このマシンのターミナルで `ssh -T git@{{host}}` を一度実行し、フィンガープリントを確認して受け入れてから再試行してください。",
+          "httpsCredentials": "Git の credential helper を設定する (または gh auth login などフォージの CLI でサインインする) か、個人アクセストークンを使ってから再試行してください。SSH の URL を使うこともできます。",
+          "dns": "URL に誤りがないか、このマシンのネットワーク、DNS、VPN を確認してください。",
+          "network": "このマシンのネットワーク、VPN、プロキシ、ファイアウォールを確認してから再試行してください。",
+          "destination": "そのフォルダーを移動または削除してから再試行してください。",
+          "gitMissing": "Git をインストールしてから再試行してください (macOS: xcode-select --install、Linux: ディストリビューションの git パッケージ)。",
+          "notFound": "URL を確認してください。プライベートリポジトリの場合は、このマシンで Git が使うアカウントにアクセス権があることを確認してください。",
+          "diskFull": "ディスク容量を空けてから再試行してください。",
+          "cancelled": "何も残していません。いつでも再試行できます。"
+        },
+        "stage": {
+          "connecting": "ホストに接続しています…",
+          "preparing": "ホストがリポジトリを準備しています…",
+          "receiving": "オブジェクトを受信中",
+          "resolving": "差分を解決中",
+          "checkingOut": "ファイルを書き込み中",
+          "registering": "プロジェクトを追加しています…"
+        },
+        "gitOutput": "Git の出力",
+        "commandCopied": "Git コマンドをコピーしました",
+        "copyCommand": "git コマンドをコピー",
+        "title": "URL からクローン",
+        "description": "Cadencr はこのマシン上の専用フォルダーにリポジトリをクローンし、プロジェクトとして追加します。.env などの無視されたファイルはクローンに含まれません。",
+        "urlLabel": "リポジトリの URL",
+        "cancelFailed": "クローンをキャンセルできませんでした。もう一度お試しください。",
+        "cancelling": "キャンセルしています…",
+        "cancel": "クローンをキャンセル",
+        "cloning": "クローン中…",
+        "submit": "クローン",
+        "progress": "クローンの進行状況",
+        "alreadyPresent": "{{name}} はすでにこのマシンのプロジェクトです"
       }
     },
     "projects": {
@@ -7036,7 +7084,9 @@
         "addProject": "プロジェクトを追加",
         "collapseProjects": "プロジェクトを折りたたむ",
         "expandProjects": "プロジェクトの拡大",
-        "reSortProjects": "再ソートプロジェクト"
+        "reSortProjects": "再ソートプロジェクト",
+        "openFolder": "フォルダーを開く…",
+        "cloneFromUrl": "URL からクローン…"
       },
       "provider": {
         "defaultEffort": "デフォルト",
@@ -10177,7 +10227,8 @@
         "page": "ページ",
         "thisPage": "このページ",
         "onboarding": "初期設定",
-        "source": "ソース"
+        "source": "ソース",
+        "cloneProject": "URL からのクローン"
       },
       "loading": "{{label}} を読み込んでいます…",
       "failed": "{{label}} を読み込めませんでした。接続を確認してください。"

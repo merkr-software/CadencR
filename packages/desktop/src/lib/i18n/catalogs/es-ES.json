@@ -4737,6 +4737,54 @@
         "worktreeDestroyCommands": "Comandos de destrucción del árbol de trabajo",
         "destroyCommandsDescription": "Tu propia limpieza, que se ejecuta dentro del árbol de trabajo <strong>antes</strong> de que CadencR lo elimine (uno por línea). Si un comando falla, el árbol de trabajo se conserva.",
         "runsBeforeRemoval": "se ejecuta antes de eliminar el árbol de trabajo · un comando por línea"
+      },
+      "clone": {
+        "error": {
+          "authFailed": "El host rechazó las credenciales de esta máquina",
+          "cancelled": "Se canceló el clonado",
+          "destinationConflict": "La carpeta de clonado ya contiene otra cosa",
+          "diskFull": "Esta máquina se quedó sin espacio en disco",
+          "dns": "No se encontró el nombre del host",
+          "gitMissing": "Git no está instalado en esta máquina",
+          "jobLost": "Cadencr perdió el seguimiento de esta clonación, probablemente porque su servicio se reinició. Vuelve a iniciarla.",
+          "notFound": "El repositorio no existe o esta máquina no tiene acceso a él",
+          "sshHostKey": "Esta máquina aún no confía en la clave SSH del host",
+          "timeout": "Se agotó el tiempo de conexión con el host",
+          "unreachable": "No se pudo contactar con el host"
+        },
+        "hint": {
+          "sshKey": "Carga tu clave en el agente SSH (ssh-add) o añade la clave pública de esta máquina a tu cuenta en el host y vuelve a intentarlo. También puedes usar la URL HTTPS.",
+          "sshHostKey": "Ejecuta `ssh -T git@{{host}}` una vez en una terminal de esta máquina, comprueba la huella y acéptala, y vuelve a intentarlo.",
+          "httpsCredentials": "Configura un credential helper de Git (o inicia sesión con la CLI de tu forja, como gh auth login) o usa un token de acceso personal, y vuelve a intentarlo. También puedes usar la URL SSH.",
+          "dns": "Revisa la URL y la red, el DNS o la VPN de esta máquina.",
+          "network": "Revisa la red, la VPN, el proxy o el cortafuegos de esta máquina y vuelve a intentarlo.",
+          "destination": "Mueve o elimina esa carpeta y vuelve a intentarlo.",
+          "gitMissing": "Instala Git (en macOS: xcode-select --install; en Linux: el paquete git de tu distribución) y vuelve a intentarlo.",
+          "notFound": "Revisa la URL. Si el repositorio es privado, asegúrate de que la cuenta que usa Git en esta máquina tenga acceso.",
+          "diskFull": "Libera espacio en disco y vuelve a intentarlo.",
+          "cancelled": "No se conservó nada; vuelve a intentarlo cuando quieras."
+        },
+        "stage": {
+          "connecting": "Conectando con el host…",
+          "preparing": "El host está preparando el repositorio…",
+          "receiving": "Recibiendo objetos",
+          "resolving": "Resolviendo deltas",
+          "checkingOut": "Escribiendo archivos",
+          "registering": "Añadiendo el proyecto…"
+        },
+        "gitOutput": "Salida de Git",
+        "commandCopied": "Comando de Git copiado",
+        "copyCommand": "Copiar el comando git",
+        "title": "Clonar desde una URL",
+        "description": "Cadencr clona el repositorio en su propia carpeta de esta máquina y lo añade como proyecto. Los archivos ignorados como .env no forman parte de un clon.",
+        "urlLabel": "URL del repositorio",
+        "cancelFailed": "No se pudo cancelar el clonado. Vuelve a intentarlo.",
+        "cancelling": "Cancelando…",
+        "cancel": "Cancelar el clonado",
+        "cloning": "Clonando…",
+        "submit": "Clonar",
+        "progress": "Progreso del clonado",
+        "alreadyPresent": "{{name}} ya es un proyecto aquí"
       }
     },
     "projects": {
@@ -7296,7 +7344,9 @@
         "addProject": "Añadir proyecto",
         "collapseProjects": "Proyectos de colapso",
         "expandProjects": "Ampliar los proyectos",
-        "reSortProjects": "Proyectos de reagrupación"
+        "reSortProjects": "Proyectos de reagrupación",
+        "openFolder": "Abrir una carpeta…",
+        "cloneFromUrl": "Clonar desde una URL…"
       },
       "provider": {
         "defaultEffort": "Predeterminado",
@@ -10633,7 +10683,8 @@
         "page": "página",
         "thisPage": "esta página",
         "onboarding": "configuración inicial",
-        "source": "código fuente"
+        "source": "código fuente",
+        "cloneProject": "clonar desde una URL"
       },
       "loading": "Cargando: {{label}}…",
       "failed": "No se ha podido cargar: {{label}}. Comprueba la conexión."

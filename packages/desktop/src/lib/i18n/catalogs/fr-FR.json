@@ -4737,6 +4737,54 @@
         "worktreeDestroyCommands": "Commandes de destruction de l’arbre de travail",
         "destroyCommandsDescription": "Votre propre nettoyage, exécuté dans l’arbre de travail <strong>avant</strong> que CadencR ne le supprime (une par ligne). Si une commande échoue, l’arbre de travail est conservé.",
         "runsBeforeRemoval": "s’exécute avant la suppression de l’arbre de travail · une commande par ligne"
+      },
+      "clone": {
+        "error": {
+          "authFailed": "L’hôte a refusé les identifiants de cette machine",
+          "cancelled": "Le clonage a été annulé",
+          "destinationConflict": "Le dossier de clonage contient déjà autre chose",
+          "diskFull": "Cette machine n’a plus d’espace disque",
+          "dns": "Le nom d’hôte est introuvable",
+          "gitMissing": "Git n’est pas installé sur cette machine",
+          "jobLost": "Cadencr a perdu la trace de ce clonage, sans doute parce que son service a redémarré. Relancez-le.",
+          "notFound": "Le dépôt n’existe pas, ou cette machine n’y a pas accès",
+          "sshHostKey": "Cette machine ne fait pas encore confiance à la clé SSH de l’hôte",
+          "timeout": "La connexion à l’hôte a expiré",
+          "unreachable": "L’hôte est injoignable"
+        },
+        "hint": {
+          "sshKey": "Chargez votre clé dans l’agent SSH (ssh-add) ou ajoutez la clé publique de cette machine à votre compte sur l’hôte, puis réessayez. Vous pouvez aussi utiliser l’URL HTTPS.",
+          "sshHostKey": "Lancez `ssh -T git@{{host}}` une fois dans un terminal sur cette machine, vérifiez l’empreinte et acceptez-la, puis réessayez.",
+          "httpsCredentials": "Configurez un credential helper Git (ou connectez-vous avec la CLI de votre forge, comme gh auth login) ou utilisez un jeton d’accès personnel, puis réessayez. Vous pouvez aussi utiliser l’URL SSH.",
+          "dns": "Vérifiez l’URL, ainsi que le réseau, le DNS ou le VPN de cette machine.",
+          "network": "Vérifiez le réseau, le VPN, le proxy ou le pare-feu de cette machine, puis réessayez.",
+          "destination": "Déplacez ou supprimez ce dossier, puis réessayez.",
+          "gitMissing": "Installez Git (sur macOS : xcode-select --install ; sur Linux : le paquet git de votre distribution), puis réessayez.",
+          "notFound": "Vérifiez l’URL. Pour un dépôt privé, assurez-vous que le compte utilisé par Git sur cette machine y a accès.",
+          "diskFull": "Libérez de l’espace disque, puis réessayez.",
+          "cancelled": "Rien n’a été conservé ; réessayez quand vous voulez."
+        },
+        "stage": {
+          "connecting": "Connexion à l’hôte…",
+          "preparing": "L’hôte prépare le dépôt…",
+          "receiving": "Réception des objets",
+          "resolving": "Résolution des deltas",
+          "checkingOut": "Écriture des fichiers",
+          "registering": "Ajout du projet…"
+        },
+        "gitOutput": "Sortie de Git",
+        "commandCopied": "Commande Git copiée",
+        "copyCommand": "Copier la commande git",
+        "title": "Cloner depuis une URL",
+        "description": "Cadencr clone le dépôt dans son propre dossier sur cette machine et l’ajoute comme projet. Les fichiers ignorés comme .env ne font pas partie d’un clone.",
+        "urlLabel": "URL du dépôt",
+        "cancelFailed": "Le clonage n’a pas pu être annulé. Réessayez.",
+        "cancelling": "Annulation…",
+        "cancel": "Annuler le clonage",
+        "cloning": "Clonage…",
+        "submit": "Cloner",
+        "progress": "Progression du clonage",
+        "alreadyPresent": "{{name}} est déjà un projet ici"
       }
     },
     "projects": {
@@ -7296,7 +7344,9 @@
         "addProject": "Ajouter un projet",
         "collapseProjects": "Effacer les projets",
         "expandProjects": "Élargir les projets",
-        "reSortProjects": "Projets de remplacement"
+        "reSortProjects": "Projets de remplacement",
+        "openFolder": "Ouvrir un dossier…",
+        "cloneFromUrl": "Cloner depuis une URL…"
       },
       "provider": {
         "defaultEffort": "Par défaut",
@@ -10633,7 +10683,8 @@
         "page": "page",
         "thisPage": "cette page",
         "onboarding": "configuration initiale",
-        "source": "source"
+        "source": "source",
+        "cloneProject": "clonage depuis une URL"
       },
       "loading": "Chargement : {{label}}…",
       "failed": "Impossible de charger : {{label}}. Vérifiez la connexion."
