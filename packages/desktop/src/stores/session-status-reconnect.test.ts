@@ -12,7 +12,12 @@ import {
   WS_RATE_LIMIT_RETRY_MS,
 } from "@/lib/ws-reconnect";
 import { createAppWsConnection } from "./session-status-connection";
-import type { SessionStatusState } from "./session-status-store";
+import {
+  installSessionStatusEffects,
+  useSessionStatusStore,
+  type SessionStatusState,
+} from "./session-status-store";
+import { isSessionIdle } from "./session-status-selectors";
 import { useConnectionStatusStore } from "./connection-status-store";
 
 vi.mock("./forge-visibility", () => ({ subscribeForgeStatus: vi.fn(() => vi.fn()) }));
@@ -81,6 +86,54 @@ afterEach(() => {
 });
 
 describe("app socket lifecycle", () => {
+  it("waits for the new socket's snapshot before treating an absent session as idle", async ({
+    onTestFinished,
+  }) => {
+    const dispose = installSessionStatusEffects({
+      handleEnvelope: vi.fn(),
+      snapshotApplied: vi.fn(),
+      updateApplied: vi.fn(),
+    });
+    onTestFinished(() => {
+      useSessionStatusStore.getState().disconnect();
+      useSessionStatusStore.setState(useSessionStatusStore.getInitialState());
+      dispose();
+    });
+    const snapshot = (socket: MockWebSocket, payload: object) =>
+      socket.fire("message", {
+        data: JSON.stringify({
+          id: "app-test",
+          domain: "app",
+          action: "session_status.snapshot",
+          payload,
+        }),
+      });
+    const previous = { states: { 7: { feature_id: 1, status: "agent" } }, seq: 4, epoch: 1 };
+    const status = useSessionStatusStore.getState;
+    status().connect();
+    const first = MockWebSocket.instances.at(-1)!;
+    first.open();
+    snapshot(first, previous);
+    expect(isSessionIdle(status(), 8)).toBe(true);
+    first.drop(1006);
+    await vi.advanceTimersByTimeAsync(WS_RATE_LIMIT_RETRY_MS * 3);
+    const second = MockWebSocket.instances.at(-1)!;
+    second.open();
+    snapshot(first, { states: {}, seq: 5, epoch: 1 });
+    expect(status().bySession[7]?.status).toBe("agent");
+    expect(isSessionIdle(status(), 8)).toBe(false);
+    snapshot(second, previous);
+    expect(isSessionIdle(status(), 8)).toBe(true);
+    second.drop(1006);
+    await vi.advanceTimersByTimeAsync(WS_RATE_LIMIT_RETRY_MS * 3);
+    const third = MockWebSocket.instances.at(-1)!;
+    third.open();
+    expect(isSessionIdle(status(), 8)).toBe(false);
+    snapshot(third, { states: {}, seq: 1, epoch: 2 });
+    expect(isSessionIdle(status(), 7)).toBe(true);
+    expect(isSessionIdle(status(), 8)).toBe(true);
+  });
+
   it("holds every socket off on an overload close, then reconnects and replays its subscriptions", async () => {
     const store = harness();
     store.getState().connect();

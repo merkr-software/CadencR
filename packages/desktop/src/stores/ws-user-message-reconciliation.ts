@@ -243,6 +243,19 @@ function mergeAdditionsByDatabaseOrder(
       return left.databaseId - right.databaseId || left.index - right.index;
     });
   const result: AgentBlockData[] = [];
+  // session.ended has no row id. Match live Stops only within the same
+  // turn, even if missed text arrives on an earlier replay page.
+  let liveStop = -1;
+  function append(block: AgentBlockData, databaseId: number | null): void {
+    if (block.type === "user_message" || block.type === "turn_summary") liveStop = -1;
+    if (block.type === "turn_interrupted") {
+      if (databaseId != null && liveStop >= 0 && result[liveStop].content === block.content) {
+        result.splice(liveStop, 1);
+      }
+      liveStop = databaseId == null ? result.length : -1;
+    }
+    result.push(block);
+  }
   let additionIndex = 0;
   for (const block of existing) {
     const databaseId = blockMessageDbId(block);
@@ -251,13 +264,14 @@ function mergeAdditionsByDatabaseOrder(
       if (addition.databaseId == null || databaseId == null || addition.databaseId >= databaseId) {
         break;
       }
-      result.push(addition.block);
+      append(addition.block, addition.databaseId);
       additionIndex += 1;
     }
-    result.push(block);
+    append(block, databaseId);
   }
   while (additionIndex < ordered.length) {
-    result.push(ordered[additionIndex].block);
+    const addition = ordered[additionIndex];
+    append(addition.block, addition.databaseId);
     additionIndex += 1;
   }
   return result;

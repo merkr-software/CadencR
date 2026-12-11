@@ -103,6 +103,93 @@ describe("resyncMessagesOnReconnect", () => {
     expect(apiMocks.getFeatureAgentState).toHaveBeenCalledWith(1077, afterCursor(10, 7));
   });
 
+  it.each([1, 2])("reconciles a Stop after missed text in %i replay pages", async (pages) => {
+    const stop = (id: string): AgentBlockData => ({ id, type: "turn_interrupted", content: "" });
+    const ctx = createCtx(createSession([makeBlock("msg-10", "first"), stop("interrupted-1")], 10));
+    const text = makeBlock("msg-11", "missed");
+    if (pages === 2) {
+      apiMocks.getFeatureAgentState.mockResolvedValueOnce({
+        sessions: [{ sessionDbId: 2586, blocks: [text], maxMessageId: 11 }],
+      });
+      await resyncMessagesOnReconnect(ctx, "s1");
+    }
+    const blocks = pages === 1 ? [text, stop("msg-12")] : [stop("msg-12")];
+    apiMocks.getFeatureAgentState.mockResolvedValueOnce({
+      sessions: [{ sessionDbId: 2586, blocks, maxMessageId: 12 }],
+    });
+    await resyncMessagesOnReconnect(ctx, "s1");
+    expect(ctx.getSession("s1").blocks.map((b) => b.id)).toEqual(["msg-10", "msg-11", "msg-12"]);
+  });
+
+  it("keeps a live Stop when a later turn has its own persisted Stop", async () => {
+    const ctx = createCtx(
+      createSession(
+        [
+          makeBlock("msg-10", "first"),
+          { id: "interrupted-1", type: "turn_interrupted", content: "" },
+        ],
+        10,
+      ),
+    );
+    apiMocks.getFeatureAgentState.mockResolvedValueOnce({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [
+            { id: "msg-11", type: "user_message", content: "second" },
+            { id: "msg-12", type: "turn_interrupted", content: "" },
+          ],
+          maxMessageId: 12,
+        },
+      ],
+    });
+    await resyncMessagesOnReconnect(ctx, "s1");
+    expect(ctx.getSession("s1").blocks.map((b) => b.id)).toEqual([
+      "msg-10",
+      "interrupted-1",
+      "msg-11",
+      "msg-12",
+    ]);
+  });
+
+  it("reconciles live Stop markers with their persisted rows across multiple turns", async () => {
+    const stop = (id: string): AgentBlockData => ({ id, type: "turn_interrupted", content: "" });
+    const first = makeBlock("msg-10", "first");
+    const second = makeBlock("msg-13", "second");
+    const ctx = createCtx(
+      createSession(
+        [
+          first,
+          stop("interrupted-1"),
+          { id: "msg-12", type: "turn_summary", content: "{}" },
+          second,
+          stop("interrupted-2"),
+        ],
+        10,
+      ),
+    );
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [stop("msg-11"), second, stop("msg-14"), stop("msg-15")],
+          maxMessageId: 15,
+        },
+      ],
+    });
+
+    await resyncMessagesOnReconnect(ctx, "s1");
+
+    expect(ctx.getSession("s1").blocks.map((b) => b.id)).toEqual([
+      "msg-10",
+      "msg-11",
+      "msg-12",
+      "msg-13",
+      "msg-14",
+      "msg-15",
+    ]);
+  });
+
   it("drops the stale reconnect notice once the server reports a restart", async () => {
     const ctx = createCtx(createSession([makeBlock("msg-10", "working"), reconnectNotice], 10));
     apiMocks.getFeatureAgentState.mockResolvedValue({

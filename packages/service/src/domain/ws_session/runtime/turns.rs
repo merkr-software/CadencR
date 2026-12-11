@@ -23,10 +23,9 @@ struct ActiveTurn {
     /// the generation lets the old turn finish without marking the newer turn
     /// idle.
     generation: u64,
-    /// Generation explicitly interrupted by the user. Provider runtimes may
-    /// report that normal control action as an error result or a closed stream;
-    /// the stream reader consumes this marker and treats it as benign.
-    interrupted_turn: Option<InterruptedTurn>,
+    /// One Stop per pending generation. Results from the same runtime arrive
+    /// in stream order, even when two Stops preceded the first result.
+    interruptions: Vec<InterruptedTurn>,
     /// Whether this generation's turn already ended (its stream reader wrote
     /// the end, and saw no turn start since). A stop mark of an ended turn is
     /// never carried into the next one: no result would answer it there.
@@ -37,7 +36,6 @@ struct ActiveTurn {
     queue_after_stop: Option<u64>,
 }
 
-#[derive(Clone)]
 struct InterruptedTurn {
     generation: u64,
     runtime: RuntimeSessionWeakHandle,
@@ -136,26 +134,30 @@ impl ActiveTurnRegistry {
         // A stop of a turn still ending is carried, so that turn's late result
         // is not taken for this one's; the mark of a turn that already ended
         // would only swallow this turn's result.
-        let (generation, interrupted_turn) = turns
-            .get(&db_session_id)
+        let (generation, interruptions) = turns
+            .remove(&db_session_id)
             .map(|turn| {
-                let carried = turn.interrupted_turn.clone().filter(|_| !turn.ended);
+                let carried = if turn.ended {
+                    Vec::new()
+                } else {
+                    turn.interruptions
+                };
                 (turn.generation.saturating_add(1), carried)
             })
-            .unwrap_or((1, None));
+            .unwrap_or((1, Vec::new()));
         turns.insert(
             db_session_id,
             ActiveTurn {
                 owner: Arc::downgrade(owner),
                 generation,
-                interrupted_turn,
+                interruptions,
                 ended: false,
                 queue_after_stop: None,
             },
         );
     }
 
-    /// Keep the generation stable across a detached completion's status and
+    /// Keep the generation stable across a completion's status and
     /// transcript writes. Other sessions can still begin their own turns.
     pub(in crate::domain::ws_session) async fn lock_turn_generation(
         &self,
@@ -173,13 +175,8 @@ impl ActiveTurnRegistry {
     pub(crate) async fn end_turn(&self, db_session_id: i64) {
         if let Some(turn) = self.turns.lock().await.get_mut(&db_session_id) {
             turn.ended = true;
-            if turn
-                .interrupted_turn
-                .as_ref()
-                .is_some_and(|mark| mark.generation == turn.generation)
-            {
-                turn.interrupted_turn = None;
-            }
+            turn.interruptions
+                .retain(|mark| mark.generation != turn.generation);
         }
     }
 
@@ -201,7 +198,9 @@ impl ActiveTurnRegistry {
     ) -> Option<u64> {
         let mut turns = self.turns.lock().await;
         let turn = turns.get_mut(&db_session_id)?;
-        turn.interrupted_turn = Some(InterruptedTurn {
+        turn.interruptions
+            .retain(|mark| mark.generation != turn.generation && mark.runtime.strong_count() > 0);
+        turn.interruptions.push(InterruptedTurn {
             generation: turn.generation,
             runtime: Arc::downgrade(runtime),
         });
@@ -241,11 +240,30 @@ impl ActiveTurnRegistry {
     ) -> Option<u64> {
         let mut turns = self.turns.lock().await;
         let turn = turns.get_mut(&db_session_id)?;
-        let interrupted = turn.interrupted_turn.as_ref()?;
-        if !Weak::ptr_eq(&interrupted.runtime, runtime) {
-            return None;
-        }
-        turn.interrupted_turn.take().map(|turn| turn.generation)
+        let index = turn
+            .interruptions
+            .iter()
+            .position(|mark| Weak::ptr_eq(&mark.runtime, runtime))?;
+        Some(turn.interruptions.remove(index).generation)
+    }
+
+    /// A closed stream answers all outstanding Stops on this runtime.
+    pub(super) async fn finish_interruptions(
+        &self,
+        id: i64,
+        runtime: &RuntimeSessionWeakHandle,
+    ) -> Option<u64> {
+        let mut turns = self.turns.lock().await;
+        let turn = turns.get_mut(&id)?;
+        let mut last = None;
+        turn.interruptions.retain(|mark| {
+            let matches = Weak::ptr_eq(&mark.runtime, runtime);
+            if matches {
+                last = Some(mark.generation);
+            }
+            !matches
+        });
+        last
     }
 
     /// Clear a marker only when it still belongs to the failed control request.
@@ -259,15 +277,11 @@ impl ActiveTurnRegistry {
         let Some(turn) = turns.get_mut(&db_session_id) else {
             return false;
         };
-        let Some(interrupted) = turn.interrupted_turn.as_ref() else {
-            return false;
-        };
         let runtime = Arc::downgrade(runtime);
-        if interrupted.generation == generation && Weak::ptr_eq(&interrupted.runtime, &runtime) {
-            turn.interrupted_turn = None;
-            return true;
-        }
-        false
+        let before = turn.interruptions.len();
+        turn.interruptions
+            .retain(|mark| mark.generation != generation || !Weak::ptr_eq(&mark.runtime, &runtime));
+        turn.interruptions.len() != before
     }
 
     /// The newest logical turn's generation for a session.
@@ -539,6 +553,23 @@ mod tests {
                 .await,
             Some(interrupted)
         );
+    }
+
+    #[tokio::test]
+    async fn closing_the_runtime_consumes_all_its_stops_and_reports_the_latest_once() {
+        let reg = ActiveTurnRegistry::new();
+        let owner = empty_sessions();
+        let runtime = runtime_session();
+        for generation in 1..=2 {
+            reg.begin_turn(42, &owner).await;
+            assert_eq!(
+                reg.request_interruption(42, &runtime).await,
+                Some(generation)
+            );
+        }
+        let weak = Arc::downgrade(&runtime);
+        assert_eq!(reg.finish_interruptions(42, &weak).await, Some(2));
+        assert_eq!(reg.take_interruption(42, &weak).await, None);
     }
 
     #[tokio::test]

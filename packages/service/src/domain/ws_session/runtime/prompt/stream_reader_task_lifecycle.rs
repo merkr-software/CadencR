@@ -17,7 +17,7 @@ impl StreamReaderTask {
         if self.discard_if_superseded("closed").await {
             return;
         }
-        if let Some(generation) = self.take_interruption().await {
+        if let Some(generation) = self.finish_interruptions().await {
             self.handle_interrupted_end(state, generation).await;
         } else if self.end_turn_cut_off_by_shutdown(state).await {
             // The next start resumes it; departing clients need no error.
@@ -39,7 +39,7 @@ impl StreamReaderTask {
         if self.discard_if_superseded("failed").await {
             return;
         }
-        if let Some(generation) = self.take_interruption().await {
+        if let Some(generation) = self.finish_interruptions().await {
             info!(
                 self.db_session_id,
                 error = %error,
@@ -82,7 +82,7 @@ impl StreamReaderTask {
         if !state.turn_state.has_completed_turn() {
             return;
         }
-        if let Some(generation) = self.take_interruption().await {
+        if let Some(generation) = self.take_background_stop(state).await {
             self.handle_interrupted_end(state, generation).await;
         }
     }
@@ -196,6 +196,14 @@ impl StreamReaderTask {
         self.discard_if_superseded("emitted an event").await
     }
 
+    async fn finish_interruptions(&self) -> Option<u64> {
+        let runtime = self.runtime_session_handle.as_ref()?;
+        self.app_state
+            .active_turns
+            .finish_interruptions(self.db_session_id, runtime)
+            .await
+    }
+
     pub(in crate::domain::ws_session) async fn take_interruption(&self) -> Option<u64> {
         let runtime = self.runtime_session_handle.as_ref()?;
         self.app_state
@@ -216,26 +224,26 @@ impl StreamReaderTask {
         ) {
             track_background_agents(&mut state.live_background_agents, event);
         }
-        let generation = state.turn_state.detached_result_generation();
-        let runtime = self
-            .runtime_session_handle
-            .as_ref()
-            .and_then(std::sync::Weak::upgrade);
-        if let (Some(generation), Some(runtime)) = (generation, runtime) {
-            // A Stop can carry into the new generation while the older work
-            // drains. Consume only the Stop this detached result answered.
-            self.app_state
-                .active_turns
-                .clear_interruption(self.db_session_id, generation, &runtime)
-                .await;
-        }
+        let _ = self.take_background_stop(state).await;
+    }
+
+    /// A background notification and a detached result can both release old
+    /// work while a new prompt is preparing. Neither can answer its Stop.
+    async fn take_background_stop(&self, state: &StreamReaderState) -> Option<u64> {
+        let generation = state.turn_state.detached_result_generation()?;
+        let runtime = self.runtime_session_handle.as_ref()?.upgrade()?;
+        self.app_state
+            .active_turns
+            .clear_interruption(self.db_session_id, generation, &runtime)
+            .await
+            .then_some(generation)
     }
 
     async fn discard_if_superseded(&self, action: &str) -> bool {
         if self.runtime_is_current().await {
             return false;
         }
-        let _ = self.take_interruption().await;
+        let _ = self.finish_interruptions().await;
         info!(
             self.db_session_id,
             action, "superseded runtime stream ended without affecting the current turn"

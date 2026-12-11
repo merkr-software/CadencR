@@ -33,7 +33,12 @@ function sendAppEnvelope(ws: WsConnection, action: string, payload: object = {})
 
 function markAppWsConnected({ set }: AppWsConnection): void {
   resetServerClock();
-  set((state) => ({ isConnected: true, connectionEpoch: state.connectionEpoch + 1 }));
+  // Keep the last entries visible, but absence only means idle after this socket's snapshot.
+  set((state) => ({
+    isConnected: true,
+    connectionEpoch: state.connectionEpoch + 1,
+    hasSnapshot: false,
+  }));
 }
 
 /** The service forgets a socket's subscriptions with it: every open re-sends them. */
