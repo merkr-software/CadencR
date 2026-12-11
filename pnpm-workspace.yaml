@@ -199,3 +199,6 @@ patchedDependencies:
   "rimraf@2.6.3": patches/rimraf@2.6.3.patch
   # Feed the downloaded headers to tar 8 through `input` (it is no longer piped into).
   "node-gyp@12.4.0": patches/node-gyp@12.4.0.patch
+  # Drop the Toaster's deferred add of a toast dismissed meanwhile: Electron can run the
+  # dismissal's two animation frames first, leaving a loading toast on screen for good.
+  "sonner@2.0.8": patches/sonner@2.0.8.patch
