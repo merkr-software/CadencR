@@ -3,7 +3,7 @@ from pathlib import Path
 from time import monotonic, sleep
 
 
-def pause_at(name):
+def pause_at(name, timeout=30):
     armed = Path(f".provider-{name}.armed")
     reached = armed.with_suffix(".reached")
     try:
@@ -11,7 +11,7 @@ def pause_at(name):
     except FileNotFoundError:
         return
 
-    deadline = monotonic() + 30
+    deadline = monotonic() + timeout
     while reached.exists():
         if monotonic() >= deadline:
             raise TimeoutError(f"test did not release provider checkpoint {name}")

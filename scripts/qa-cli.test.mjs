@@ -23,6 +23,7 @@ const RUN = "/scratch/qa/20261117-101500-a1b2c3";
 test("qa:up options default to the real Electron app and validate the surface", () => {
   assert.deepEqual(parseUpOptions([]), {
     surface: "electron",
+    fixtureProviders: false,
     skipBuild: false,
     marketplace: false,
     headed: false,
@@ -30,6 +31,7 @@ test("qa:up options default to the real Electron app and validate the surface", 
     startTimeoutSec: 300,
   });
   assert.equal(parseUpOptions(["--surface", "renderer", "--marketplace"]).marketplace, true);
+  assert.equal(parseUpOptions(["--fixture-providers"]).fixtureProviders, true);
   assert.throws(() => parseUpOptions(["--surface", "html"]), /--surface/);
   assert.throws(() => parseUpOptions(["--start-timeout", "soon"]), /seconds/);
 });
@@ -69,6 +71,7 @@ test("qa runs on the engines Node, rerunning itself on an installed one when nee
 
 test("only the commands that start a run say qa switched Node", () => {
   assert.ok(announcesNodeSwitch("up"));
+  assert.ok(announcesNodeSwitch("electron"));
   assert.ok(announcesNodeSwitch("build"));
   for (const command of ["env", "status", "list", "cdp", "down", undefined]) {
     assert.equal(announcesNodeSwitch(command), false, String(command));

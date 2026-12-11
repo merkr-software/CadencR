@@ -16,10 +16,11 @@ import { isAlive, portOwnedBy, spawnDetached } from "./processes.mjs";
 import { databasePath } from "./run.mjs";
 
 /** Poll `probe` until it returns a truthy value; fail as soon as a watched process exits. */
-export async function waitFor(what, probe, { timeoutMs, watch = [], logs = [] }) {
+export async function waitFor(what, probe, { timeoutMs, watch = [], logs = [], signal }) {
   const deadline = Date.now() + timeoutMs;
   let lastProblem = "no answer yet";
   while (Date.now() < deadline) {
+    signal?.throwIfAborted();
     const dead = watch.find((record) => !isAlive(record));
     if (dead) throw new Error(`${dead.role} exited while waiting for ${what}; see ${dead.log}`);
     try {
@@ -70,7 +71,7 @@ async function healthStatus(serviceUrl, token) {
 }
 
 /** Start the service from the run's own copy of the debug binary. */
-export function spawnService({ layout, ports, token }) {
+export function spawnService({ layout, ports, token, env = process.env }) {
   return spawnDetached({
     role: "service",
     command: join(layout.bin, "cadencr-service"),
@@ -78,7 +79,7 @@ export function spawnService({ layout, ports, token }) {
     // The debug binary loads packages/service/.env by its compile-time path;
     // every value that matters is overridden by the flags above.
     cwd: layout.app,
-    env: { ...process.env, RUST_LOG: process.env.RUST_LOG ?? "info" },
+    env: { ...env, RUST_LOG: env.RUST_LOG ?? "info" },
     logFile: join(layout.logs, "service.log"),
   });
 }
@@ -87,13 +88,14 @@ export function spawnService({ layout, ports, token }) {
  * Prove three things before anything talks to the service: it answers with our
  * token, refuses a request without one, and the port's listener is this process.
  */
-export async function verifyService({ record, ports, token, serviceUrl, timeoutMs }) {
+export async function verifyService({ record, ports, token, serviceUrl, timeoutMs, signal }) {
   await waitFor(
     "the service health check",
     async () => (await healthStatus(serviceUrl, token)) === 200,
     {
       timeoutMs,
       watch: [record],
+      signal,
       logs: [record.log],
     },
   );
@@ -105,13 +107,9 @@ export async function verifyService({ record, ports, token, serviceUrl, timeoutM
   }
 }
 
-/**
- * A fresh database opens on onboarding and the telemetry decision: QA starts
- * past both (telemetry off, a QA run reports nothing) with one scratch project.
- */
-export async function seedWorkspace({ serviceUrl, token, projectPath }) {
+export function qaApi(serviceUrl, token) {
   const headers = { "X-Cadencr-Token": token, "Content-Type": "application/json" };
-  const request = async (method, path, body) => {
+  return async (method, path, body) => {
     const response = await fetch(`${serviceUrl}${path}`, {
       method,
       headers,
@@ -122,6 +120,14 @@ export async function seedWorkspace({ serviceUrl, token, projectPath }) {
       throw new Error(`${method} ${path} answered ${response.status}: ${await response.text()}`);
     return response.json();
   };
+}
+
+/**
+ * A fresh database opens on onboarding and the telemetry decision: QA starts
+ * past both (telemetry off, a QA run reports nothing) with one scratch project.
+ */
+export async function seedWorkspace({ serviceUrl, token, projectPath }) {
+  const request = qaApi(serviceUrl, token);
   await request("PUT", "/api/workspace/settings/onboarding_step", { value: "completed" });
   await request("PUT", "/api/telemetry", {
     diagnostics_enabled: false,
@@ -168,7 +174,7 @@ function viteBin(desktopDir) {
   return join(dirname(require.resolve("vite/package.json")), "bin", "vite.js");
 }
 
-export function startDesktop({ repoRoot, layout, ports, token, runId, surface }) {
+export function startDesktop({ repoRoot, layout, ports, token, runId, surface, disableHttpCache }) {
   const desktopDir = join(repoRoot, "packages", "desktop");
   const env = desktopEnv({ layout, ports, token, runId });
   const logFile = join(layout.logs, "desktop.log");
@@ -181,6 +187,8 @@ export function startDesktop({ repoRoot, layout, ports, token, runId, surface })
         "dev",
         "--remoteDebuggingPort",
         String(ports.cdp),
+        // Keep Vite's large dev module graph off Chromium's warm HTTP cache on relaunch.
+        ...(disableHttpCache ? ["--", "--disable-http-cache"] : []),
       ],
       cwd: desktopDir,
       env,
@@ -242,11 +250,11 @@ export function startChrome({ layout, ports, rendererUrl, headed }) {
 }
 
 /** The renderer page is up on CDP, served by this run, and the app has mounted. */
-export async function waitForApp({ ports, rendererUrl, owner, watch, timeoutMs, logs }) {
+export async function waitForApp({ ports, rendererUrl, owner, watch, timeoutMs, logs, signal }) {
   await waitFor(
     "the renderer page on CDP",
     async () => pickRendererTarget(await listTargets(ports.cdp), rendererUrl),
-    { timeoutMs, watch, logs },
+    { timeoutMs, watch, logs, signal },
   );
   if (!portOwnedBy(ports.cdp, owner)) {
     throw new Error(`CDP port ${ports.cdp} is not served by this run's ${owner.role}`);
@@ -261,7 +269,7 @@ export async function waitForApp({ ports, rendererUrl, owner, watch, timeoutMs, 
         session.close();
       }
     },
-    { timeoutMs, watch, logs },
+    { timeoutMs, watch, logs, signal },
   );
 }
 

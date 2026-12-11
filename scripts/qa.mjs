@@ -2,6 +2,7 @@
 //
 //   pnpm qa:build                       toolchain checks + Rust build (no time limit)
 //   pnpm qa:up [--surface electron|renderer|service] [--skip-build] [--headed] [--marketplace]
+//   pnpm qa:electron [--skip-build]     run isolated Electron regressions and clean up
 //   pnpm qa:down <run> [--purge]        stop and remove exactly that run
 //   pnpm qa -- status <run> | list | env <run>
 //   pnpm qa -- cdp <run> eval <js> | click <selector|text=…> | type <text> | key <key>
@@ -37,6 +38,7 @@ export function parseUpOptions(args) {
     options: {
       surface: { type: "string", default: "electron" },
       "skip-build": { type: "boolean", default: false },
+      "fixture-providers": { type: "boolean", default: false },
       marketplace: { type: "boolean", default: false },
       headed: { type: "boolean", default: false },
       "no-seed": { type: "boolean", default: false },
@@ -52,6 +54,7 @@ export function parseUpOptions(args) {
   }
   return {
     surface: values.surface,
+    fixtureProviders: values["fixture-providers"],
     skipBuild: values["skip-build"],
     marketplace: values.marketplace,
     headed: values.headed,
@@ -135,6 +138,14 @@ async function cdpCommand(state, [action, ...rest]) {
 const runState = (target) => readState(resolveRunDir(target, runsRoot()));
 
 async function main([command, ...args]) {
+  if (command === "electron") {
+    const { regression } = await import("./electron-qa/run.mjs");
+    const options = parseUpOptions(args);
+    if (options.surface !== "electron" || !options.seed) {
+      throw new Error("qa:electron requires the seeded Electron surface");
+    }
+    return regression(repoRoot, options);
+  }
   if (command === "build") return build({ repoRoot, ...parseUpOptions(args) });
   if (command === "up") return printReady(await up({ repoRoot, options: parseUpOptions(args) }));
   if (command === "down") {
@@ -154,7 +165,7 @@ async function main([command, ...args]) {
     return cdpCommand(state, args.slice(1));
   }
   throw new Error(
-    "usage: qa.mjs build|up|down|status|list|env|cdp (see the header of scripts/qa.mjs)",
+    "usage: qa.mjs build|up|electron|down|status|list|env|cdp (see the header of scripts/qa.mjs)",
   );
 }
 
@@ -176,11 +187,11 @@ export function nodeForRuns(requirement, current, findInstalled = findInstalledN
 
 /**
  * Whether `command` says it switched Node: only the commands that start
- * children on it (`build`, `up`), so once per run. `env`, `status` or `cdp`,
+ * children on it (`build`, `up`, `electron`), so once per run. `env`, `status` or `cdp`,
  * run many times against a run, switch silently.
  */
 export function announcesNodeSwitch(command) {
-  return command === "build" || command === "up";
+  return command === "build" || command === "up" || command === "electron";
 }
 
 function runOnQualifyingNode(args) {

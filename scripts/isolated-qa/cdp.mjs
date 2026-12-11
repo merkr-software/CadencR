@@ -29,7 +29,7 @@ export function pickRendererTarget(targets, rendererUrl) {
   return targets.find((target) => target.type === "page" && isMainPage(target.url)) ?? null;
 }
 
-export async function openSession(cdpPort, rendererUrl) {
+export async function openSession(cdpPort, rendererUrl, onEvent) {
   const target = pickRendererTarget(await listTargets(cdpPort), rendererUrl);
   if (!target) throw new Error(`no page from ${rendererUrl} on CDP port ${cdpPort}`);
   const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -47,6 +47,7 @@ export async function openSession(cdpPort, rendererUrl) {
   };
   socket.addEventListener("message", (event) => {
     const message = JSON.parse(String(event.data));
+    if (message.method) return onEvent?.(message);
     const waiter = settle(message.id);
     if (!waiter) return;
     if (message.error) waiter.reject(new Error(`${waiter.method}: ${message.error.message}`));
@@ -97,7 +98,7 @@ export async function evaluate(session, expression) {
 }
 
 /** Centre of the first element matching a CSS selector, or `text=…` for visible text. */
-function locateExpression(locator) {
+function locateExpression(locator, requireReady = false) {
   const byText = locator.startsWith("text=");
   const needle = JSON.stringify(byText ? locator.slice(5) : locator);
   const find = byText
@@ -107,7 +108,19 @@ function locateExpression(locator) {
     : `document.querySelector(${needle})`;
   return `(() => { const el = ${find}; if (!el) return null;
     el.scrollIntoView({ block: "center", inline: "center" });
-    const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`;
+    const r = el.getBoundingClientRect();
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    if (${requireReady}) {
+      const dialog = el.closest('[role="dialog"]');
+      if (dialog?.getAnimations().some(a => a.playState === "running")) return null;
+      if (!el.contains(document.elementFromPoint(x, y))) return null;
+    }
+    return { x, y }; })()`;
+}
+
+/** Wait for popovers to settle and the click to reach the intended control. */
+export function clickablePoint(session, locator) {
+  return evaluate(session, locateExpression(locator, true));
 }
 
 /** A real mouse click (Radix ignores synthetic `el.click()` for some triggers). */
@@ -151,7 +164,7 @@ export function keyDescriptor(key) {
   return { code: key, keyCode: 0 };
 }
 
-export async function pressKey(session, key) {
+export async function pressKey(session, key, modifiers = 0) {
   const { code, keyCode } = keyDescriptor(key);
   for (const type of ["keyDown", "keyUp"]) {
     await session.send("Input.dispatchKeyEvent", {
@@ -159,6 +172,7 @@ export async function pressKey(session, key) {
       key,
       code,
       windowsVirtualKeyCode: keyCode,
+      modifiers,
     });
   }
 }
