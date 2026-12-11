@@ -7346,7 +7346,7 @@
           "delete": "Supprimer la vue",
           "deleteNamed": "Supprimer {{name}}",
           "deleteUnnamed": "Supprimer cette vue",
-          "description": "Enregistrez des recherches qui portent sur toutes les conversations. Choisissez une recherche dans le menu de l’en-tête « Projets » pour remplacer la liste des projets jusqu’au prochain choix de regroupement. Les recherches acceptent les filtres de la grille des agents ({{grid}}), ainsi que {{status}}, {{label}}, {{provider}} et {{worktree}}. Les autres mots sont recherchés dans les titres.",
+          "description": "Enregistrez des recherches qui portent sur toutes les conversations. Choisissez une recherche dans le menu de l’en-tête « Projets » pour remplacer la liste des projets jusqu’au prochain choix de regroupement. Les recherches acceptent les filtres de la grille des agents ({{grid}}), ainsi que {{status}}, {{label}}, {{provider}} et {{worktree}}. Les autres mots sont recherchés dans les titres. Les filtres côte à côte doivent tous correspondre ; reliez des alternatives par OR, regroupez-les entre parenthèses et placez - devant un filtre, un mot ou un groupe pour l’exclure : {{example}}. Mettez entre guillemets les valeurs qui contiennent des parenthèses.",
           "matchCount_many": "{{count, number}} matchs",
           "matchCount_one": "{{count, number}} résultat",
           "matchCount_other": "{{count, number}} matchs",

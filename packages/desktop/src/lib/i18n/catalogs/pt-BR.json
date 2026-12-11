@@ -7346,7 +7346,7 @@
           "delete": "Excluir visualização",
           "deleteNamed": "Excluir {{name}}",
           "deleteUnnamed": "Excluir esta visualização",
-          "description": "Consultas com nome que pesquisam todas as conversas. Escolha uma no menu do cabeçalho Projetos da barra lateral. Ela substitui a lista de projetos até você selecionar outro agrupamento. As consultas usam os filtros da grade de agentes ({{grid}}) e também {{status}}, {{label}}, {{provider}} e {{worktree}}. Outras palavras são buscadas nos títulos.",
+          "description": "Consultas com nome que pesquisam todas as conversas. Escolha uma no menu do cabeçalho Projetos da barra lateral. Ela substitui a lista de projetos até você selecionar outro agrupamento. As consultas usam os filtros da grade de agentes ({{grid}}) e também {{status}}, {{label}}, {{provider}} e {{worktree}}. Outras palavras são buscadas nos títulos. Filtros lado a lado precisam corresponder todos. Ligue alternativas com OR, agrupe com parênteses e coloque - antes de um filtro, uma palavra ou um grupo para excluí-lo: {{example}}. Coloque entre aspas os valores que contêm parênteses.",
           "matchCount_many": "{{count, number}} resultados",
           "matchCount_one": "{{count, number}} resultado",
           "matchCount_other": "{{count, number}} resultados",

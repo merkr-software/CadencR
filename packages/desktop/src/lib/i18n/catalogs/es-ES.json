@@ -7346,7 +7346,7 @@
           "delete": "Eliminar vista",
           "deleteNamed": "Eliminar {{name}}",
           "deleteUnnamed": "Eliminar esta vista",
-          "description": "Guarda consultas con nombre sobre todas las conversaciones. Selecciona una en el menú de Proyectos de la barra lateral. La vista sustituye a la lista de proyectos hasta que vuelvas a elegir una agrupación. Puedes usar los filtros de la vista de agentes ({{grid}}), además de {{status}}, {{label}}, {{provider}} y {{worktree}}. Los demás términos buscan en los títulos.",
+          "description": "Guarda consultas con nombre sobre todas las conversaciones. Selecciona una en el menú de Proyectos de la barra lateral. La vista sustituye a la lista de proyectos hasta que vuelvas a elegir una agrupación. Puedes usar los filtros de la vista de agentes ({{grid}}), además de {{status}}, {{label}}, {{provider}} y {{worktree}}. Los demás términos buscan en los títulos. Los filtros contiguos deben cumplirse todos. Une alternativas con OR, agrúpalas entre paréntesis y pon - delante de un filtro, una palabra o un grupo para excluirlo: {{example}}. Escribe entre comillas los valores que contengan paréntesis.",
           "matchCount_many": "{{count, number}} coincidencias",
           "matchCount_one": "{{count, number}} coincidencia",
           "matchCount_other": "{{count, number}} coincidencias",

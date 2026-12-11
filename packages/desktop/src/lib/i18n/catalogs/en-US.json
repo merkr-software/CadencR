@@ -7210,7 +7210,7 @@
           "delete": "Delete view",
           "deleteNamed": "Delete {{name}}",
           "deleteUnnamed": "Delete this view",
-          "description": "Named queries over every conversation. Pick one from the menu on the sidebar's Projects header: it replaces the project list until you pick a grouping again. Queries use the Agents grid filters ({{grid}}) plus {{status}}, {{label}}, {{provider}} and {{worktree}}; other words search titles.",
+          "description": "Named queries over every conversation. Pick one from the menu on the sidebar's Projects header: it replaces the project list until you pick a grouping again. Queries use the Agents grid filters ({{grid}}) plus {{status}}, {{label}}, {{provider}} and {{worktree}}; other words search titles. Filters side by side must all match; join alternatives with OR, group with parentheses, and put - before a filter, a word or a group to exclude it: {{example}}. Quote values that contain parentheses.",
           "matchCount_zero": "{{count, number}} matches",
           "matchCount_one": "{{count, number}} match",
           "matchCount_other": "{{count, number}} matches",
