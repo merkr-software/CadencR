@@ -4,7 +4,8 @@
 //!
 //! Every project-scoped key the settings store accepts
 //! (`PROJECT_ALLOWED_KEYS`: `branch_prefix`, `setup_worktree`, `color`,
-//! `default_worktree_mode`, the editor tooling keys, …) travels as stored,
+//! `default_worktree_mode`, the editor tooling keys, `preferred_machine` (a
+//! mesh-wide node id), …) travels as stored,
 //! with one exception: an absolute `icon_path` (a logo picked from outside the
 //! repository) names a file on this machine only, so it is left out and
 //! listed in `excluded`. A repository-relative `icon_path` travels. Files are
@@ -127,6 +128,7 @@ mod tests {
             ("branch_prefix", "rle/"),
             ("setup_worktree", "pnpm install\ncp ../.env .env"),
             ("color", "#22c55e"),
+            ("preferred_machine", "3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
             ("icon_path", "/Users/me/Pictures/logo.png"),
             ("not_a_project_key", "x"),
         ]));
@@ -135,6 +137,7 @@ mod tests {
             map(&[
                 ("branch_prefix", "rle/"),
                 ("color", "#22c55e"),
+                ("preferred_machine", "3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
                 ("setup_worktree", "pnpm install\ncp ../.env .env"),
             ])
         );
@@ -160,6 +163,7 @@ mod tests {
             map(&[("theme_current", "x")]),
             map(&[("default_worktree_mode", "sometimes")]),
             map(&[("icon_path", "/abs/logo.png")]),
+            map(&[("preferred_machine", "Studio")]),
         ] {
             assert!(
                 matches!(validate(&bad), Err(AppError::BadRequest(_))),

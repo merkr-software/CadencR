@@ -56,6 +56,9 @@ pub const PROJECT_ALLOWED_KEYS: &[&str] = &[
     // Project-scoped JSON map of exact-file and extension language-mode
     // associations selected from the editor status bar.
     "editor_language_overrides",
+    // Node id of the machine this project's tasks prefer (placement engine);
+    // empty for none. Mesh-wide, so it travels with the portable settings.
+    crate::domain::placement::PREFERRED_MACHINE_KEY,
 ];
 
 /// Keys writable via `PUT /api/workspace/settings/{key}`.

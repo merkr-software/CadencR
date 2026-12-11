@@ -126,9 +126,12 @@ pub(super) fn catalog(scope: SettingsScope, only: &[String]) -> Catalog {
 fn catalog_entry(scope: Scope, key: &'static str) -> CatalogEntry {
     let spec = scope.spec(key);
     let (kind, allowed, min, max) = match spec.map(|spec| spec.kind) {
-        Some(ValueKind::LspLanguages | ValueKind::StringArray | ValueKind::TabReplacements) => {
-            ("string", None, None, None)
-        }
+        Some(
+            ValueKind::LspLanguages
+            | ValueKind::StringArray
+            | ValueKind::TabReplacements
+            | ValueKind::MachineId,
+        ) => ("string", None, None, None),
         Some(ValueKind::Bool) => ("boolean", None, None, None),
         Some(ValueKind::Enum(values)) => ("enum", Some(values), None, None),
         Some(ValueKind::Number) => ("number", None, None, None),
@@ -244,6 +247,9 @@ fn expected_shape(kind: ValueKind) -> String {
             "expected a JSON object mapping built-in tabs ({}) to distinct custom tab ids",
             cadencr_plugin_core::tab::REPLACEABLE_TABS.join(", ")
         ),
+        ValueKind::MachineId => {
+            "expected a machine id (lowercase UUID), or an empty string for none".into()
+        }
     }
 }
 
