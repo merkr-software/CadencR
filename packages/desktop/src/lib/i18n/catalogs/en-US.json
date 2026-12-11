@@ -4738,11 +4738,13 @@
           "notFound": "The repository does not exist, or this machine has no access to it",
           "sshHostKey": "This machine does not trust the host's SSH key yet",
           "timeout": "The connection to the host timed out",
-          "unreachable": "The host could not be reached"
+          "unreachable": "The host could not be reached",
+          "startFailed": "The clone could not start",
+          "unknown": "The repository could not be cloned"
         },
         "hint": {
           "sshKey": "Load your key into the SSH agent (ssh-add) or add this machine's public key to your account on the host, then retry. You can also use the HTTPS URL.",
-          "sshHostKey": "Run `ssh -T git@{{host}}` once in a terminal on this machine, check the fingerprint and accept it, then retry.",
+          "sshHostKey": "Run `ssh -T {{target}}` once in a terminal on this machine, check the fingerprint and accept it, then retry.",
           "httpsCredentials": "Set up a Git credential helper (or sign in with your forge's CLI, such as gh auth login) or use a personal access token, then retry. You can also use the SSH URL.",
           "dns": "Check the URL for typos, and this machine's network, DNS or VPN.",
           "network": "Check this machine's network, VPN, proxy or firewall, then retry.",
@@ -4750,7 +4752,11 @@
           "gitMissing": "Install Git (on macOS: xcode-select --install; on Linux: your distribution's git package), then retry.",
           "notFound": "Check the URL. For a private repository, make sure the account Git uses on this machine has access.",
           "diskFull": "Free some disk space, then retry.",
-          "cancelled": "Nothing was kept; retry whenever you want."
+          "cancelled": "Nothing was kept; retry whenever you want.",
+          "startFailed": "Check the URL and that Cadencr is running, then retry. The details say what went wrong.",
+          "unsafePath": "Cadencr never clones through a symbolic link or into another repository's folder. Replace the link with a plain folder, or move that repository, then retry.",
+          "authFailed": "Check that the account Git uses on this machine can reach the repository, then retry.",
+          "unknown": "The details below say why. Retry, or run the command in a terminal to see more."
         },
         "stage": {
           "connecting": "Connecting to the host…",
@@ -4772,7 +4778,10 @@
         "cloning": "Cloning…",
         "submit": "Clone",
         "progress": "Clone progress",
-        "alreadyPresent": "{{name}} is already a project here"
+        "alreadyPresent": "{{name}} is already a project here",
+        "trackingLost": "Cadencr cannot reach this clone right now and keeps trying. The clone goes on; you can close this window.",
+        "counts": "{{done, number}}/{{total, number}}",
+        "rate": "{{size}}/s"
       }
     },
     "projects": {

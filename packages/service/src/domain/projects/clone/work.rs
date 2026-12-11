@@ -1,41 +1,53 @@
-//! The clone itself, in its own task: git into a staging folder, the move
-//! into place, then the project registered and given its settings.
+//! The clone itself, in its own task: git into a staging folder of its own,
+//! the move into place, then the project registered and given its settings.
 
-use std::path::{Path, PathBuf};
+use std::collections::BTreeMap;
 
 use sqlx::SqlitePool;
 use tokio_util::sync::CancellationToken;
 
-use super::destination::{self, DestinationPlan};
+use super::destination::{blocking, Destination, DestinationPlan};
 use super::error::{self, CloneError, CloneErrorCode, CloneErrorDetail};
 use super::jobs::{CloneJobRegistry, CloneJobStatus, CloneOutcome};
+use super::place::{self, Folder, PlaceError, Staging};
 use super::progress::{CloneProgress, CloneStage};
-use super::run::{self, CloneRun, CloneRunEnd};
+use super::redact::redact;
+use super::run::{self, CloneRun, CloneRunEnd, CloneSpec};
 use super::{job_command, service_error};
 use crate::domain::projects::models::Project;
 use crate::domain::projects::portable_settings::{self, PortableProjectSettings};
 use crate::domain::projects::remote_identity::ParsedRemote;
+use crate::domain::projects::remote_url::RemoteAuth;
 use crate::domain::projects::{repository, service};
 use crate::error::AppError;
 
-/// Where git clones before the result is moved to `destination`: a hidden
-/// sibling, so the rename stays on one file system.
-pub(super) fn staging_dir(destination: &Path) -> PathBuf {
-    let name = destination
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    destination.with_file_name(format!(".{name}.cadencr-clone"))
+/// How git reaches the repository.
+pub(super) struct CloneSource {
+    pub(super) public_url: String,
+    pub(super) auth: Option<RemoteAuth>,
+    /// `GIT_ALLOW_PROTOCOL`.
+    pub(super) protocols: String,
+}
+
+impl CloneSource {
+    pub(super) fn secrets(&self) -> Vec<String> {
+        self.auth
+            .as_ref()
+            .map(RemoteAuth::secrets)
+            .unwrap_or_default()
+    }
 }
 
 pub(super) struct CloneWork {
     pub(super) pool: SqlitePool,
     pub(super) registry: CloneJobRegistry,
     pub(super) job_id: String,
-    pub(super) url: String,
+    pub(super) source: CloneSource,
     pub(super) remote: ParsedRemote,
-    pub(super) destination: PathBuf,
+    pub(super) destination: Destination,
     pub(super) plan: DestinationPlan,
+    /// Valid project names, best first (`destination::name_candidates`).
+    pub(super) names: Vec<String>,
     pub(super) settings: Option<PortableProjectSettings>,
     pub(super) cancel: CancellationToken,
 }
@@ -44,6 +56,7 @@ impl CloneWork {
     pub(super) async fn run(self) {
         let finished = self.clone_and_register().await;
         let host = self.remote.identity.host().to_string();
+        let secrets = self.source.secrets();
         self.registry.update(&self.job_id, |job| {
             let command = job_command(job);
             match finished {
@@ -58,18 +71,20 @@ impl CloneWork {
                     } else {
                         CloneJobStatus::Failed
                     };
-                    let output = error.raw_output.clone();
+                    let output = redact(&error.raw_output, &secrets);
                     job.error = Some(error.with_output(output, command));
                 }
                 Err(Failure::Service(error)) => {
                     job.status = CloneJobStatus::Failed;
-                    job.error = Some(service_error(&host, &error.to_string(), command));
+                    let problem = redact(&error.to_string(), &secrets);
+                    job.error = Some(service_error(&host, &problem, command));
                 }
             }
         });
     }
 
     async fn clone_and_register(&self) -> Result<(CloneOutcome, Project), Failure> {
+        self.not_cancelled()?;
         let outcome = match self.plan {
             DestinationPlan::Register => CloneOutcome::RegisteredExisting,
             DestinationPlan::Clone => {
@@ -77,65 +92,132 @@ impl CloneWork {
                 CloneOutcome::Cloned
             }
         };
-        self.set_stage(CloneStage::Registering);
-        let name = destination::project_name(&self.pool, &self.remote.identity).await?;
-        let path = self.destination.to_string_lossy();
-        let project = service::create_project(&self.pool, &name, &path).await?;
-        if let Some(settings) = &self.settings {
-            portable_settings::apply(&self.pool, project.id, &settings.settings).await?;
-        }
-        Ok((
-            outcome,
-            repository::get_project(&self.pool, project.id).await?,
-        ))
+        self.not_cancelled()?;
+        self.registry.update(&self.job_id, |job| {
+            job.progress = CloneProgress::at(CloneStage::Registering);
+        });
+        Ok((outcome, self.register().await?))
     }
 
-    /// Clone into the staging folder, then move it to the destination. Every
-    /// failure removes the staging folder; the destination is only ever
-    /// replaced when it is an empty folder.
-    async fn clone_repository(&self) -> Result<(), Failure> {
-        let host = self.remote.identity.host();
-        let staging = staging_dir(&self.destination);
-        // A staging folder left by an earlier run cut short: this job owns
-        // the repository now (`claim`), so it is stale.
-        if let Some(problem) = remove_folder(&staging).await {
-            return Err(Failure::Clone(
-                CloneError::new(CloneErrorCode::Unknown, None, host)
-                    .with_output(problem, String::new()),
-            ));
+    /// A job cancelled (or the service stopping) before git started, or
+    /// before registering, starts nothing more.
+    fn not_cancelled(&self) -> Result<(), Failure> {
+        if !self.cancel.is_cancelled() {
+            return Ok(());
         }
+        let host = self.remote.identity.host();
+        Err(Failure::Clone(CloneError::new(
+            CloneErrorCode::Cancelled,
+            None,
+            host,
+        )))
+    }
+
+    /// Register the project and give it exactly the requested settings (none
+    /// requested: every setting at its default), as one step for the caller:
+    /// settings that cannot be applied remove the project again, so a retry
+    /// registers and applies them instead of finding the project "already
+    /// present" without them.
+    pub(super) async fn register(&self) -> Result<Project, AppError> {
+        let path = self.destination.path.to_string_lossy();
+        let project =
+            service::create_project_with_free_name(&self.pool, &self.names, &path).await?;
+        let none = BTreeMap::new();
+        let settings = self.settings.as_ref().map_or(&none, |s| &s.settings);
+        if let Err(error) = portable_settings::apply(&self.pool, project.id, settings).await {
+            return Err(
+                match service::delete_project(&self.pool, project.id).await {
+                    Ok(_) => error,
+                    Err(undo) => AppError::internal(format!(
+                        "{error}; the project could not be removed again either: {undo}"
+                    )),
+                },
+            );
+        }
+        repository::get_project(&self.pool, project.id).await
+    }
+
+    /// Clone into a staging folder of this job's own, then move it to the
+    /// destination. Every failure removes that folder and nothing else; the
+    /// destination is only ever taken when it is missing or an empty folder.
+    async fn clone_repository(&self) -> Result<(), Failure> {
+        let host = self.remote.identity.host().to_string();
+        let root = self.destination.root.clone();
+        let staged = blocking(move || {
+            let root = Folder::open_root(&root)?;
+            let staging = Staging::create(&root)?;
+            Ok::<_, PlaceError>((root, staging))
+        })
+        .await?;
+        let (root, staging) = staged.map_err(|error| place_failure(error, &host))?;
         let run = self.run_git(&staging).await;
-        let moved = match run {
+        let (staging, moved) = match run {
             Ok(CloneRun {
                 end: CloneRunEnd::Succeeded,
                 ..
-            }) => tokio::fs::rename(&staging, &self.destination)
-                .await
-                .map_err(|error| io_failure(error, host)),
-            Ok(run) => Err(Failure::Clone(self.run_error(run))),
-            Err(failure) => Err(failure),
+            }) => self.publish(root, staging).await?,
+            Ok(run) => (staging, Err(Failure::Clone(self.run_error(run)))),
+            Err(failure) => (staging, Err(failure)),
         };
         let Err(mut failure) = moved else {
             return Ok(());
         };
-        if let (Some(problem), Failure::Clone(error)) =
-            (remove_folder(&staging).await, &mut failure)
-        {
-            error.raw_output.push_str(&format!("\n{problem}"));
+        let path = staging.path();
+        // The clone's own failure is what the job reports; one removing the
+        // partial clone is added to it (the startup sweep retries that).
+        let problem = match blocking(move || staging.remove()).await {
+            Ok(Ok(())) => None,
+            Ok(Err(problem)) => Some(problem.to_string()),
+            Err(problem) => Some(problem.to_string()),
+        };
+        if let (Some(problem), Failure::Clone(error)) = (problem, &mut failure) {
+            error.raw_output.push_str(&format!(
+                "\nCadencr could not remove the partial clone at {}: {problem}",
+                path.display()
+            ));
         }
         Err(failure)
     }
 
-    async fn run_git(&self, staging: &Path) -> Result<CloneRun, Failure> {
+    /// Walk to the destination's folder again (creating what is missing,
+    /// never through a link) and move the staged clone there. The staging
+    /// folder comes back for the caller to remove when that failed.
+    async fn publish(
+        &self,
+        root: Folder,
+        staging: Staging,
+    ) -> Result<(Staging, Result<(), Failure>), Failure> {
+        let host = self.remote.identity.host().to_string();
+        let key = self.destination.key.clone();
+        let (staging, published) = blocking(move || {
+            let published = place::parent_of(&root, &key, true).and_then(|found| {
+                let (parent, name) =
+                    found.ok_or_else(|| PlaceError::Io(std::io::ErrorKind::NotFound.into()))?;
+                staging.publish(&parent, &name)
+            });
+            (staging, published)
+        })
+        .await?;
+        Ok((
+            staging,
+            published.map_err(|error| place_failure(error, &host)),
+        ))
+    }
+
+    async fn run_git(&self, staging: &Staging) -> Result<CloneRun, Failure> {
         let host = self.remote.identity.host();
-        if let Some(parent) = staging.parent() {
-            tokio::fs::create_dir_all(parent)
-                .await
-                .map_err(|error| io_failure(error, host))?;
-        }
+        let destination = staging.path();
+        let ssh_command = run::batch_ssh_command(&self.destination.root).await;
+        let spec = CloneSpec {
+            url: &self.source.public_url,
+            auth: self.source.auth.as_ref(),
+            destination: &destination,
+            protocols: &self.source.protocols,
+            ssh_command,
+        };
         let registry = self.registry.clone();
         let job_id = self.job_id.clone();
-        run::run_git_clone(&self.url, staging, &self.cancel, |progress| {
+        run::run_git_clone(&spec, &self.cancel, |progress| {
             registry.update(&job_id, |job| job.progress = progress);
         })
         .await
@@ -160,28 +242,6 @@ impl CloneWork {
         };
         CloneError::new(code, detail, host).with_output(run.output, String::new())
     }
-
-    fn set_stage(&self, stage: CloneStage) {
-        self.registry.update(&self.job_id, |job| {
-            job.progress = CloneProgress {
-                stage,
-                percent: None,
-                transfer: None,
-            };
-        });
-    }
-}
-
-/// Remove `folder` if it is there; returns the problem when it could not be.
-async fn remove_folder(folder: &Path) -> Option<String> {
-    match tokio::fs::remove_dir_all(folder).await {
-        Ok(()) => None,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => Some(format!(
-            "Cadencr could not remove the partial clone at {}: {error}",
-            folder.display()
-        )),
-    }
 }
 
 pub(super) enum Failure {
@@ -192,6 +252,27 @@ pub(super) enum Failure {
 impl From<AppError> for Failure {
     fn from(error: AppError) -> Self {
         Self::Service(error)
+    }
+}
+
+fn place_failure(error: PlaceError, host: &str) -> Failure {
+    match error {
+        PlaceError::Unsafe(problem) => Failure::Clone(
+            CloneError::new(
+                CloneErrorCode::DestinationConflict,
+                Some(CloneErrorDetail::UnsafePath),
+                host,
+            )
+            .with_output(problem, String::new()),
+        ),
+        PlaceError::Io(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            Failure::Clone(CloneError::new(
+                CloneErrorCode::DestinationConflict,
+                Some(CloneErrorDetail::NotEmpty),
+                host,
+            ))
+        }
+        PlaceError::Io(error) => io_failure(error, host),
     }
 }
 

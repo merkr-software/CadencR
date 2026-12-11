@@ -8,7 +8,8 @@ import {
   type CloneProgress,
 } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { translateUi } from "@/lib/i18n/ui";
+import { formatBytes } from "@/lib/diff-thresholds";
+import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 
 const cloneErrorSchema = z.object({
   code: z.enum(CloneErrorCode),
@@ -28,7 +29,11 @@ export function cloneErrorFromResponse(error: unknown): CloneError | null {
   return parsed.success ? parsed.data.details : null;
 }
 
-/** Any other request failure, as a clone error card can show it. */
+/**
+ * Any other request failure, as a clone error card can show it: the service's
+ * own (English) message goes to the details, under a translated summary
+ * (`startFailureText`).
+ */
 export function genericCloneError(error: unknown): CloneError {
   const message = apiErrorMessage(error, translateUi("common.unknownError", "Unknown error"));
   return {
@@ -36,7 +41,7 @@ export function genericCloneError(error: unknown): CloneError {
     detail: null,
     message,
     hint: "",
-    raw_output: "",
+    raw_output: message,
     git_command: "",
   };
 }
@@ -46,18 +51,31 @@ export function isCloneJobGone(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 404;
 }
 
-/** The card shown when the job polled is gone. */
-export function lostCloneError(): CloneError {
+/** A card's summary and hint when the client, not the clone, has something to say. */
+export interface CloneFailureText {
+  title: string;
+  hint: string;
+}
+
+/** The request that starts the clone failed (a refused URL, the service unreachable). */
+export function startFailureText(): CloneFailureText {
   return {
-    code: CloneErrorCode.unknown,
-    detail: null,
-    message: translateUi(
+    title: translateUi("project.clone.error.startFailed", "The clone could not start"),
+    hint: translateUi(
+      "project.clone.hint.startFailed",
+      "Check the URL and that Cadencr is running, then retry. The details say what went wrong.",
+    ),
+  };
+}
+
+/** The job polled is gone: the service restarted, and jobs live in memory. */
+export function lostJobText(): CloneFailureText {
+  return {
+    title: translateUi(
       "project.clone.error.jobLost",
       "Cadencr lost track of this clone, probably because its service restarted. Start it again.",
     ),
     hint: "",
-    raw_output: "",
-    git_command: "",
   };
 }
 
@@ -97,11 +115,21 @@ export function cloneErrorTitle(error: CloneError): string {
     case "cancelled":
       return translateUi("project.clone.error.cancelled", "The clone was cancelled");
     case "unknown":
-      return error.message;
+      return translateUi("project.clone.error.unknown", "The repository could not be cloned");
   }
 }
 
-/** What to do about it, translated; the service's English hint otherwise. */
+/** What follows `ssh -T` to reach `host` (`host`, `host:port`, `[v6]:port`). */
+function sshTarget(host: string): string {
+  const match = /^(\[[^\]]+\]|[^:]+):(\d+)$/.exec(host);
+  if (match === null) {
+    return `git@${host.replace(/^\[|\]$/g, "")}`;
+  }
+  const [, name, port] = match;
+  return `-p ${port} git@${name.replace(/^\[|\]$/g, "")}`;
+}
+
+/** What to do about it, translated by detail, then by code. */
 export function cloneErrorHint(error: CloneError, host: string): string {
   switch (error.detail) {
     case "ssh_key":
@@ -112,8 +140,8 @@ export function cloneErrorHint(error: CloneError, host: string): string {
     case "ssh_host_key":
       return translateUi(
         "project.clone.hint.sshHostKey",
-        "Run `ssh -T git@{{host}}` once in a terminal on this machine, check the fingerprint and accept it, then retry.",
-        { host },
+        "Run `ssh -T {{target}}` once in a terminal on this machine, check the fingerprint and accept it, then retry.",
+        { target: sshTarget(host) },
       );
     case "https_credentials":
       return translateUi(
@@ -130,6 +158,11 @@ export function cloneErrorHint(error: CloneError, host: string): string {
       return translateUi(
         "project.clone.hint.network",
         "Check this machine's network, VPN, proxy or firewall, then retry.",
+      );
+    case "unsafe_path":
+      return translateUi(
+        "project.clone.hint.unsafePath",
+        "Cadencr never clones through a symbolic link or into another repository's folder. Replace the link with a plain folder, or move that repository, then retry.",
       );
     case "other_repository":
     case "not_empty":
@@ -161,8 +194,26 @@ function codeHint(error: CloneError): string {
         "project.clone.hint.cancelled",
         "Nothing was kept; retry whenever you want.",
       );
-    default:
-      return error.hint;
+    case "auth_failed":
+      return translateUi(
+        "project.clone.hint.authFailed",
+        "Check that the account Git uses on this machine can reach the repository, then retry.",
+      );
+    case "host_unreachable":
+      return translateUi(
+        "project.clone.hint.network",
+        "Check this machine's network, VPN, proxy or firewall, then retry.",
+      );
+    case "destination_conflict":
+      return translateUi(
+        "project.clone.hint.destination",
+        "Move or delete that folder, then retry.",
+      );
+    case "unknown":
+      return translateUi(
+        "project.clone.hint.unknown",
+        "The details below say why. Retry, or run the command in a terminal to see more.",
+      );
   }
 }
 
@@ -187,6 +238,28 @@ function stageLabel(stage: CloneStage): string {
     case "registering":
       return translateUi("project.clone.stage.registering", "Adding the project…");
   }
+}
+
+/** Counts, size and rate of the running stage (`450/1000 · 1.2 MB · 2.4 MB/s`), if any. */
+export function cloneTransferLabel(progress: CloneProgress, t: UiTranslator): string | null {
+  const parts: string[] = [];
+  if (progress.done != null && progress.total != null) {
+    parts.push(
+      t("project.clone.counts", "{{done, number}}/{{total, number}}", {
+        done: progress.done,
+        total: progress.total,
+      }),
+    );
+  }
+  if (progress.received_bytes != null) parts.push(formatBytes(progress.received_bytes, t, "GB"));
+  if (progress.bytes_per_second != null) {
+    parts.push(
+      t("project.clone.rate", "{{size}}/s", {
+        size: formatBytes(progress.bytes_per_second, t),
+      }),
+    );
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** Overall progress (0–100) across the stages, for one steady bar. */

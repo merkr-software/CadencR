@@ -1134,6 +1134,7 @@ export const CloneErrorDetail = {
   timeout: "timeout",
   other_repository: "other_repository",
   not_empty: "not_empty",
+  unsafe_path: "unsafe_path",
 } as const;
 
 export type CloneErrorDetailProperty = null | CloneErrorDetail;
@@ -1163,7 +1164,10 @@ export interface CloneError {
   hint: string;
   /** What happened, in one English sentence. */
   message: string;
-  /** The last lines git printed (empty when git did not run). */
+  /**
+   * The last lines git printed (empty when git did not run), with anything
+   * credential-like masked (`redact`).
+   */
   raw_output: string;
 }
 
@@ -1238,19 +1242,42 @@ export const CloneStage = {
   registering: "registering",
 } as const;
 
+/**
+ * Where a clone stands, in numbers only: no text from git or the remote
+ * ever reaches a client through it.
+ */
 export interface CloneProgress {
+  /**
+   * Transfer rate, while receiving.
+   * @minimum 0
+   * @nullable
+   */
+  bytes_per_second?: number | null;
+  /**
+   * Objects (or deltas, or files) done in the stage.
+   * @minimum 0
+   * @nullable
+   */
+  done?: number | null;
   /**
    * The stage's own percent, when git reports one.
    * @minimum 0
    * @nullable
    */
   percent?: number | null;
-  stage: CloneStage;
   /**
-   * Transfer size and rate while receiving (`12.40 MiB | 3.10 MiB/s`).
+   * Bytes received so far, while receiving.
+   * @minimum 0
    * @nullable
    */
-  transfer?: string | null;
+  received_bytes?: number | null;
+  stage: CloneStage;
+  /**
+   * Objects (or deltas, or files) the stage has in all.
+   * @minimum 0
+   * @nullable
+   */
+  total?: number | null;
 }
 
 export type CloneJobStatus = (typeof CloneJobStatus)[keyof typeof CloneJobStatus];
@@ -1272,7 +1299,10 @@ export interface CloneJob {
   outcome?: CloneJobOutcome;
   progress: CloneProgress;
   project?: CloneJobProject;
-  /** The remote as given, credentials removed (`redact_credentials`). */
+  /**
+   * The remote as given, without credentials, query or fragment
+   * (`remote_url::public_url`).
+   */
   remote_url: string;
   status: CloneJobStatus;
 }
@@ -1306,7 +1336,10 @@ export interface PortableProjectSettings {
 export type CloneProjectRequestSettings = null | PortableProjectSettings;
 
 export interface CloneProjectRequest {
-  /** Any remote URL git accepts (SSH, scp-like, HTTPS, git://, local path). */
+  /**
+   * Any remote URL git accepts (SSH, scp-like, HTTPS, git://; a local path
+   * only from this machine).
+   */
   remote_url: string;
   settings?: CloneProjectRequestSettings;
 }
@@ -9845,8 +9878,17 @@ export type PluginTabConsentParams = {
 };
 
 export type GetProjectByOriginParams = {
-  /** A raw remote URL or a normalized identity (`host/owner/repo`). */
-  url: string;
+  /**
+   * A raw remote URL, in any form git accepts.
+   * @nullable
+   */
+  url?: string | null;
+  /**
+   * A normalized identity as the API returns it (`host[:port]/owner/repo`,
+   * `[::1]:2222/o/r`): read as an identity, never as a URL.
+   * @nullable
+   */
+  identity?: string | null;
 };
 
 export type ListPublicationOperationsParams = {
@@ -32274,7 +32316,7 @@ export const useCreateProject = <TError = ErrorType<unknown>, TContext = unknown
   return useMutation(getCreateProjectMutationOptions(options), queryClient);
 };
 
-export const getProjectByOrigin = (params: GetProjectByOriginParams, signal?: AbortSignal) => {
+export const getProjectByOrigin = (params?: GetProjectByOriginParams, signal?: AbortSignal) => {
   return customInstance<Project>({ url: `/api/projects/by-origin`, method: "GET", params, signal });
 };
 
@@ -32286,7 +32328,7 @@ export const getGetProjectByOriginQueryOptions = <
   TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
   TError = ErrorType<void>,
 >(
-  params: GetProjectByOriginParams,
+  params?: GetProjectByOriginParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
   },
@@ -32314,7 +32356,7 @@ export function useGetProjectByOrigin<
   TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
   TError = ErrorType<void>,
 >(
-  params: GetProjectByOriginParams,
+  params: undefined | GetProjectByOriginParams,
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>> &
       Pick<
@@ -32332,7 +32374,7 @@ export function useGetProjectByOrigin<
   TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
   TError = ErrorType<void>,
 >(
-  params: GetProjectByOriginParams,
+  params?: GetProjectByOriginParams,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>
@@ -32352,7 +32394,7 @@ export function useGetProjectByOrigin<
   TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
   TError = ErrorType<void>,
 >(
-  params: GetProjectByOriginParams,
+  params?: GetProjectByOriginParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
   },
@@ -32362,7 +32404,7 @@ export function useGetProjectByOrigin<
   TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
   TError = ErrorType<void>,
 >(
-  params: GetProjectByOriginParams,
+  params?: GetProjectByOriginParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
   },

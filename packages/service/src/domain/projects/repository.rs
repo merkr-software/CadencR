@@ -1,4 +1,5 @@
 use super::models::{Project, ProjectAuthoringTarget, ProjectSetting};
+use super::remote_identity::RemoteIdentity;
 use crate::error::AppError;
 use sqlx::SqlitePool;
 
@@ -101,18 +102,24 @@ pub async fn get_project(pool: &SqlitePool, id: i64) -> Result<Project, AppError
     project_from_row(row)
 }
 
-/// Every project recorded with origin identity `identity` (ASCII case
-/// ignored), oldest first.
+/// Every project recorded with origin identity `identity`, oldest first:
+/// compared ignoring ASCII case on a case-insensitive forge
+/// (`RemoteIdentity::case_insensitive`), exactly elsewhere.
 /// Reads the folders on disk (`path_missing`), off the runtime.
 pub async fn projects_with_identity(
     pool: &SqlitePool,
-    identity: &str,
+    identity: &RemoteIdentity,
 ) -> Result<Vec<Project>, AppError> {
+    let collation = if identity.case_insensitive() {
+        "COLLATE NOCASE"
+    } else {
+        ""
+    };
     let rows = sqlx::query_as::<_, ProjectRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {PROJECT_COLUMNS} FROM projects \
-         WHERE origin_identity = ? COLLATE NOCASE ORDER BY id"
+         WHERE origin_identity = ? {collation} ORDER BY id"
     )))
-    .bind(identity)
+    .bind(identity.to_string())
     .fetch_all(pool)
     .await?;
     tokio::task::spawn_blocking(move || {
@@ -124,20 +131,24 @@ pub async fn projects_with_identity(
     .map_err(|error| AppError::internal(format!("project lookup task failed: {error}")))?
 }
 
-/// Record a project's origin (both `None` when the folder has none).
+/// Record the origin read from project `id`'s folder at `path` (both `None`
+/// when it has none), unless the project moved since: a relocation that
+/// landed while the folder was read keeps its own origin.
 pub async fn set_origin(
     pool: &SqlitePool,
     id: i64,
+    path: &str,
     origin_url: Option<&str>,
     origin_identity: Option<&str>,
 ) -> Result<(), AppError> {
     sqlx::query(
         "UPDATE projects SET origin_url = ?, origin_identity = ? \
-         WHERE id = ? AND (origin_url IS NOT ? OR origin_identity IS NOT ?)",
+         WHERE id = ? AND path = ? AND (origin_url IS NOT ? OR origin_identity IS NOT ?)",
     )
     .bind(origin_url)
     .bind(origin_identity)
     .bind(id)
+    .bind(path)
     .bind(origin_url)
     .bind(origin_identity)
     .execute(pool)

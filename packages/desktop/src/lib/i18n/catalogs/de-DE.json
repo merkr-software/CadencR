@@ -4661,11 +4661,13 @@
           "notFound": "Das Repository existiert nicht, oder dieser Rechner hat keinen Zugriff darauf",
           "sshHostKey": "Dieser Rechner vertraut dem SSH-Schlüssel des Hosts noch nicht",
           "timeout": "Die Verbindung zum Host hat das Zeitlimit überschritten",
-          "unreachable": "Der Host ist nicht erreichbar"
+          "unreachable": "Der Host ist nicht erreichbar",
+          "startFailed": "Der Klon konnte nicht starten",
+          "unknown": "Das Repository konnte nicht geklont werden"
         },
         "hint": {
           "sshKey": "Laden Sie Ihren Schlüssel in den SSH-Agenten (ssh-add) oder fügen Sie den öffentlichen Schlüssel dieses Rechners Ihrem Konto beim Host hinzu, und versuchen Sie es dann erneut. Sie können auch die HTTPS-URL verwenden.",
-          "sshHostKey": "Führen Sie `ssh -T git@{{host}}` einmal in einem Terminal auf diesem Rechner aus, prüfen Sie den Fingerabdruck und akzeptieren Sie ihn, und versuchen Sie es dann erneut.",
+          "sshHostKey": "Führen Sie `ssh -T {{target}}` einmal in einem Terminal auf diesem Rechner aus, prüfen Sie den Fingerabdruck und akzeptieren Sie ihn, und versuchen Sie es dann erneut.",
           "httpsCredentials": "Richten Sie einen Git-Credential-Helper ein (oder melden Sie sich mit der CLI Ihrer Forge an, etwa gh auth login) oder verwenden Sie ein persönliches Zugriffstoken, und versuchen Sie es dann erneut. Sie können auch die SSH-URL verwenden.",
           "dns": "Prüfen Sie die URL auf Tippfehler sowie Netzwerk, DNS oder VPN dieses Rechners.",
           "network": "Prüfen Sie Netzwerk, VPN, Proxy oder Firewall dieses Rechners, und versuchen Sie es dann erneut.",
@@ -4673,7 +4675,11 @@
           "gitMissing": "Installieren Sie Git (unter macOS: xcode-select --install; unter Linux: das git-Paket Ihrer Distribution), und versuchen Sie es dann erneut.",
           "notFound": "Prüfen Sie die URL. Stellen Sie bei einem privaten Repository sicher, dass das Konto, das Git auf diesem Rechner verwendet, Zugriff hat.",
           "diskFull": "Geben Sie Speicherplatz frei, und versuchen Sie es dann erneut.",
-          "cancelled": "Es wurde nichts behalten; versuchen Sie es jederzeit erneut."
+          "cancelled": "Es wurde nichts behalten; versuchen Sie es jederzeit erneut.",
+          "startFailed": "Prüfen Sie die URL und ob Cadencr läuft, und versuchen Sie es dann erneut. Die Details nennen den Grund.",
+          "unsafePath": "Cadencr klont nie über einen symbolischen Link oder in den Ordner eines anderen Repositorys. Ersetzen Sie den Link durch einen normalen Ordner oder verschieben Sie dieses Repository, und versuchen Sie es dann erneut.",
+          "authFailed": "Prüfen Sie, ob das Konto, das Git auf diesem Rechner nutzt, auf das Repository zugreifen kann, und versuchen Sie es dann erneut.",
+          "unknown": "Die Details unten nennen den Grund. Versuchen Sie es erneut oder führen Sie den Befehl in einem Terminal aus, um mehr zu sehen."
         },
         "stage": {
           "connecting": "Verbindung zum Host wird hergestellt…",
@@ -4695,7 +4701,10 @@
         "cloning": "Wird geklont…",
         "submit": "Klonen",
         "progress": "Klon-Fortschritt",
-        "alreadyPresent": "{{name}} ist hier bereits ein Projekt"
+        "alreadyPresent": "{{name}} ist hier bereits ein Projekt",
+        "trackingLost": "Cadencr erreicht diesen Klon gerade nicht und versucht es weiter. Der Klon läuft weiter; Sie können dieses Fenster schließen.",
+        "counts": "{{done, number}}/{{total, number}}",
+        "rate": "{{size}}/s"
       }
     },
     "projects": {

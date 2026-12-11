@@ -24,7 +24,12 @@ function job(patch: Partial<CloneJob>): CloneJob {
     identity: "github.com/acme/tool",
     destination: project.path,
     status: "running",
-    progress: { stage: "receiving", percent: 40, transfer: "1.00 MiB | 2.00 MiB/s" },
+    progress: {
+      stage: "receiving",
+      percent: 40,
+      received_bytes: 1_048_576,
+      bytes_per_second: 2_097_152,
+    },
     ...patch,
   };
 }
@@ -163,6 +168,45 @@ describe("CloneProjectDialog", () => {
     expect(polls).toBe(seen);
     const closes = screen.getAllByRole("button", { name: "Close" });
     fireEvent.click(closes[closes.length - 1] as HTMLElement);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("keeps the job through a polling outage and lets the dialog close meanwhile", async () => {
+    let outage = false;
+    serveJobs([job({})]);
+    server.use(
+      http.get("*/api/projects/clone-jobs/job-1", () =>
+        outage
+          ? HttpResponse.json({ error: "down", code: "INTERNAL" }, { status: 503 })
+          : HttpResponse.json(job({ progress: { stage: "receiving", percent: 60 } })),
+      ),
+    );
+    const { onClose } = renderDialog();
+    typeUrlAndClone();
+    expect(await screen.findByText("Receiving objects · 60%")).toBeInTheDocument();
+    // Only the dialog's own ✕, which holds while git runs.
+    const closes = () => screen.queryAllByRole("button", { name: "Close" });
+    expect(closes()).toHaveLength(1);
+
+    outage = true;
+    expect(
+      await screen.findByText(/cannot reach this clone/, undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Receiving objects · 60%")).toBeInTheDocument();
+    expect(closes()).toHaveLength(2);
+    expect(closes()[1]).toBeEnabled();
+
+    outage = false;
+    await waitFor(() => expect(screen.queryByText(/cannot reach this clone/)).toBeNull(), {
+      timeout: 3000,
+    });
+    expect(closes()).toHaveLength(1);
+    fireEvent.click(closes()[0] as HTMLElement);
+    expect(onClose).not.toHaveBeenCalled();
+
+    outage = true;
+    await screen.findByText(/cannot reach this clone/, undefined, { timeout: 3000 });
+    fireEvent.click(closes()[0] as HTMLElement);
     expect(onClose).toHaveBeenCalled();
   });
 

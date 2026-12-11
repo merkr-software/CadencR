@@ -4750,11 +4750,13 @@
           "notFound": "El repositorio no existe o esta máquina no tiene acceso a él",
           "sshHostKey": "Esta máquina aún no confía en la clave SSH del host",
           "timeout": "Se agotó el tiempo de conexión con el host",
-          "unreachable": "No se pudo contactar con el host"
+          "unreachable": "No se pudo contactar con el host",
+          "startFailed": "No se pudo iniciar el clon",
+          "unknown": "No se pudo clonar el repositorio"
         },
         "hint": {
           "sshKey": "Carga tu clave en el agente SSH (ssh-add) o añade la clave pública de esta máquina a tu cuenta en el host y vuelve a intentarlo. También puedes usar la URL HTTPS.",
-          "sshHostKey": "Ejecuta `ssh -T git@{{host}}` una vez en una terminal de esta máquina, comprueba la huella y acéptala, y vuelve a intentarlo.",
+          "sshHostKey": "Ejecuta `ssh -T {{target}}` una vez en una terminal de esta máquina, comprueba la huella y acéptala, y vuelve a intentarlo.",
           "httpsCredentials": "Configura un credential helper de Git (o inicia sesión con la CLI de tu forja, como gh auth login) o usa un token de acceso personal, y vuelve a intentarlo. También puedes usar la URL SSH.",
           "dns": "Revisa la URL y la red, el DNS o la VPN de esta máquina.",
           "network": "Revisa la red, la VPN, el proxy o el cortafuegos de esta máquina y vuelve a intentarlo.",
@@ -4762,7 +4764,11 @@
           "gitMissing": "Instala Git (en macOS: xcode-select --install; en Linux: el paquete git de tu distribución) y vuelve a intentarlo.",
           "notFound": "Revisa la URL. Si el repositorio es privado, asegúrate de que la cuenta que usa Git en esta máquina tenga acceso.",
           "diskFull": "Libera espacio en disco y vuelve a intentarlo.",
-          "cancelled": "No se conservó nada; vuelve a intentarlo cuando quieras."
+          "cancelled": "No se conservó nada; vuelve a intentarlo cuando quieras.",
+          "startFailed": "Comprueba la URL y que Cadencr está en marcha, y vuelve a intentarlo. Los detalles explican qué falló.",
+          "unsafePath": "Cadencr nunca clona a través de un enlace simbólico ni dentro de la carpeta de otro repositorio. Sustituye el enlace por una carpeta normal o mueve ese repositorio, y vuelve a intentarlo.",
+          "authFailed": "Comprueba que la cuenta que usa Git en esta máquina tiene acceso al repositorio, y vuelve a intentarlo.",
+          "unknown": "Los detalles de abajo explican el motivo. Vuelve a intentarlo o ejecuta el comando en una terminal para ver más."
         },
         "stage": {
           "connecting": "Conectando con el host…",
@@ -4784,7 +4790,10 @@
         "cloning": "Clonando…",
         "submit": "Clonar",
         "progress": "Progreso del clonado",
-        "alreadyPresent": "{{name}} ya es un proyecto aquí"
+        "alreadyPresent": "{{name}} ya es un proyecto aquí",
+        "trackingLost": "Cadencr no puede contactar con este clon ahora mismo y sigue intentándolo. El clon continúa; puedes cerrar esta ventana.",
+        "counts": "{{done, number}}/{{total, number}}",
+        "rate": "{{size}}/s"
       }
     },
     "projects": {

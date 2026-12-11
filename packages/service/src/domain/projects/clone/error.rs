@@ -42,6 +42,9 @@ pub enum CloneErrorDetail {
     OtherRepository,
     /// The destination holds files that are not a repository.
     NotEmpty,
+    /// A symbolic link, a file or another repository's folder stands on the
+    /// way to the destination: Cadencr never clones through it.
+    UnsafePath,
 }
 
 /// A clone failure as the API returns it, in a failed job or an error body.
@@ -53,7 +56,8 @@ pub struct CloneError {
     pub message: String,
     /// What to do about it, in English; clients translate by `code`/`detail`.
     pub hint: String,
-    /// The last lines git printed (empty when git did not run).
+    /// The last lines git printed (empty when git did not run), with anything
+    /// credential-like masked (`redact`).
     pub raw_output: String,
     /// The command to run in a terminal to reproduce the clone.
     pub git_command: String,

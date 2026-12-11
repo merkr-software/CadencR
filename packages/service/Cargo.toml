@@ -98,6 +98,8 @@ nvim-rs = { version = "0.10", features = ["use_tokio"] }
 rmpv = "1"
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# Directory-anchored file operations (`openat`, `renameat` without replace)
+# for clones placed under a root that must not be escaped, and editor saves.
 rustix = { version = "1", features = ["fs"] }
 
 [target.'cfg(windows)'.dependencies]

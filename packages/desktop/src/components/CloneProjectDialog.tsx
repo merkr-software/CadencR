@@ -1,6 +1,6 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
 import type { ProjectCloneState } from "@/hooks/useProjectClone";
-import { GitBranch, Loader2 } from "lucide-react";
+import { GitBranch, Loader2, WifiOff } from "lucide-react";
 import type { CloneJob, CloneProgress, Project } from "@/api/generated";
 import { CloneErrorCard } from "@/components/CloneErrorCard";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
@@ -17,12 +17,13 @@ import { Input } from "@/components/ui/input";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { useProjectClone } from "@/hooks/useProjectClone";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { cloneOverallPercent, cloneStageLabel } from "@/lib/project-clone";
+import { cloneOverallPercent, cloneStageLabel, cloneTransferLabel } from "@/lib/project-clone";
 
-/** The host part of a job's identity (`host/owner/repo`), for hints. */
 /**
  * "Clone from a URL": paste a git remote, watch the clone, then the project
  * opens. Closing is held while git runs; the clone is cancelled from here.
+ * While the service cannot be reached the dialog can close: the clone goes
+ * on without it.
  */
 export function CloneProjectDialog({
   onClose,
@@ -41,8 +42,12 @@ export function CloneProjectDialog({
   );
   const clone = useProjectClone(finish);
   const { state } = clone;
-  const busy = state.kind === "starting" || state.kind === "running";
-  const canSubmit = !busy && url.trim().length > 0 && state.kind !== "failed";
+  const busy = state.kind === "starting" || (state.kind === "running" && !state.trackingLost);
+  const canSubmit =
+    state.kind !== "starting" &&
+    state.kind !== "running" &&
+    url.trim().length > 0 &&
+    state.kind !== "failed";
   const submit = useCallback(() => {
     if (canSubmit) clone.begin(url);
   }, [canSubmit, clone, url]);
@@ -68,18 +73,23 @@ export function CloneProjectDialog({
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <UrlField
             value={url}
-            disabled={busy}
+            disabled={state.kind === "starting" || state.kind === "running"}
             onChange={(value) => {
               setUrl(value);
               if (state.kind === "failed") clone.reset();
             }}
           />
           {state.kind === "running" ? (
-            <CloneProgressPanel progress={state.job.progress} destination={state.job.destination} />
+            <CloneProgressPanel
+              progress={state.job.progress}
+              destination={state.job.destination}
+              trackingLost={state.trackingLost}
+            />
           ) : null}
           {state.kind === "failed" ? (
             <CloneErrorCard
               error={state.error}
+              text={state.text}
               host={failedJob?.identity.split("/")[0] ?? ""}
               onRetry={() => clone.begin(url)}
             />
@@ -104,12 +114,15 @@ export function CloneProjectDialog({
 function CloneProgressPanel({
   progress,
   destination,
+  trackingLost,
 }: {
   progress: CloneProgress;
   destination: string;
+  trackingLost: boolean;
 }) {
   const { t } = useUiTranslation();
   const percent = cloneOverallPercent(progress);
+  const transfer = cloneTransferLabel(progress, t);
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3" aria-live="polite">
       <div className="flex items-center justify-between gap-3 text-xs">
@@ -117,9 +130,9 @@ function CloneProgressPanel({
           {percent === null ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
           {cloneStageLabel(progress)}
         </span>
-        {progress.transfer ? (
+        {transfer ? (
           <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-            {progress.transfer}
+            {transfer}
           </span>
         ) : null}
       </div>
@@ -135,6 +148,15 @@ function CloneProgressPanel({
       <p className="truncate font-mono text-[11px] text-muted-foreground" title={destination}>
         {destination}
       </p>
+      {trackingLost ? (
+        <p role="status" className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <WifiOff className="mt-0.5 size-3 shrink-0" aria-hidden />
+          {t(
+            "project.clone.trackingLost",
+            "Cadencr cannot reach this clone right now and keeps trying. The clone goes on; you can close this window.",
+          )}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -184,6 +206,7 @@ function CloneDialogFooter({
 }) {
   const { t } = useUiTranslation();
   const working = state.kind === "starting" || state.kind === "running" || state.kind === "done";
+  const closable = state.kind === "running" ? state.trackingLost : !working;
   return (
     <DialogFooter>
       {state.kind === "running" ? (
@@ -193,11 +216,12 @@ function CloneDialogFooter({
             ? t("project.clone.cancelling", "Cancelling…")
             : t("project.clone.cancel", "Cancel clone")}
         </Button>
-      ) : (
-        <Button type="button" variant="outline" onClick={onClose} disabled={working}>
+      ) : null}
+      {state.kind !== "running" || state.trackingLost ? (
+        <Button type="button" variant="outline" onClick={onClose} disabled={!closable}>
           {t("common.close", "Close")}
         </Button>
-      )}
+      ) : null}
       {state.kind === "failed" ? null : (
         <Button type="submit" disabled={!canSubmit}>
           {working ? <Loader2 className="animate-spin" aria-hidden /> : <GitBranch aria-hidden />}

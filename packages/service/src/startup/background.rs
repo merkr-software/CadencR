@@ -83,6 +83,13 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // Fill and refresh each project's git origin (its identity across
     // machines): one `git config` per project, after the listener is up.
     domain::projects::origin::spawn_startup_backfill(state.write_pool.clone());
+    tokio::spawn(async {
+        match domain::projects::clone::sweep_stale_staging().await {
+            Ok(0) => {}
+            Ok(removed) => tracing::info!(removed, "removed staging folders of interrupted clones"),
+            Err(error) => tracing::warn!("could not sweep interrupted clones: {error}"),
+        }
+    });
     Ok(())
 }
 

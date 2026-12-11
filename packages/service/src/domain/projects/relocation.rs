@@ -110,7 +110,8 @@ async fn relocate(
     let mut warnings = follow(&plan, &inner).await;
     // The folder now recorded may hold another clone, or another remote.
     if let Err(error) =
-        super::origin::refresh_project(&state.write_pool, project.id, &plan.to).await
+        super::origin::refresh_project(&state.write_pool, project.id, &plan.to.to_string_lossy())
+            .await
     {
         warnings.push(format!(
             "Cadencr could not read the git remote of the new folder: {error}"

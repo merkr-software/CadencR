@@ -65,3 +65,35 @@ async fn existing_projects_gain_empty_origin_columns() {
         .unwrap();
     assert_eq!(violations, 0);
 }
+
+/// Exact identity lookups (every host but the case-insensitive forges) get an
+/// index of their own; the NOCASE one still serves the others.
+#[tokio::test]
+async fn exact_and_case_insensitive_lookups_both_use_an_index() {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    for (query, index) in [
+        (
+            "SELECT id FROM projects WHERE origin_identity = 'git.corp/O/R'",
+            "idx_projects_origin_identity_exact",
+        ),
+        (
+            "SELECT id FROM projects WHERE origin_identity = 'github.com/o/r' COLLATE NOCASE",
+            "idx_projects_origin_identity ",
+        ),
+    ] {
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {query}")))
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert!(
+            plan.iter().any(|row| format!("{} ", row.3).contains(index)),
+            "{query}: {plan:?}"
+        );
+    }
+}

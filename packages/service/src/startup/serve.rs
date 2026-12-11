@@ -24,6 +24,7 @@ pub(super) async fn serve(
     let remote_for_shutdown = state.remote.clone();
     let backends_for_shutdown = state.plugin_tab_backends.clone();
     let write_pool_for_shutdown = state.write_pool.clone();
+    let clone_jobs_for_shutdown = state.clone_jobs.clone();
     let maintenance_read_pool = state.read_pool.clone();
     let maintenance_write_pool = state.write_pool.clone();
     let maintenance_events = state.storage_maintenance_events_tx.clone();
@@ -67,6 +68,7 @@ pub(super) async fn serve(
         remote_for_shutdown,
         backends_for_shutdown,
         write_pool_for_shutdown,
+        clone_jobs_for_shutdown,
     )
     .await?;
     Ok(())

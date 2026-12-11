@@ -4,27 +4,31 @@ import type { CloneError } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { cloneErrorHint, cloneErrorTitle } from "@/lib/project-clone";
+import { cloneErrorHint, cloneErrorTitle, type CloneFailureText } from "@/lib/project-clone";
 import { cn } from "@/lib/utils";
 
 /**
  * Why a clone failed: the cause in plain words, what to do, git's own output
  * behind a toggle, and the Retry / Copy git command actions. A cancelled
- * clone gets the same card in neutral tones: nothing went wrong.
+ * clone gets the same card in neutral tones: nothing went wrong. `text`
+ * replaces the summary and hint when the client, not the clone, failed.
  */
 export function CloneErrorCard({
   error,
   host,
+  text,
   onRetry,
 }: {
   error: CloneError;
   host: string;
+  text?: CloneFailureText;
   onRetry: () => void;
 }) {
   const { t } = useUiTranslation();
   const [showOutput, setShowOutput] = useState(false);
   const cancelled = error.code === "cancelled";
-  const hint = cloneErrorHint(error, host);
+  const title = text?.title ?? cloneErrorTitle(error);
+  const hint = text ? text.hint : cloneErrorHint(error, host);
   return (
     <div
       role={cancelled ? "status" : "alert"}
@@ -43,7 +47,7 @@ export function CloneErrorCard({
           aria-hidden
         />
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-sm font-semibold text-foreground">{cloneErrorTitle(error)}</p>
+          <p className="text-sm font-semibold text-foreground">{title}</p>
           {hint ? <p className="text-xs leading-5 text-muted-foreground">{hint}</p> : null}
         </div>
       </div>

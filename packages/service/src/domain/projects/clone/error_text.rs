@@ -11,7 +11,7 @@ pub(super) fn describe(code: Code, detail: Option<Detail>, host: &str) -> (Strin
         ),
         (Code::AuthFailed, Some(Detail::SshHostKey)) => (
             format!("This machine does not trust the SSH key of {host}."),
-            format!("Run `ssh -T git@{host}` once in a terminal on this machine, check the fingerprint and accept it, then retry."),
+            format!("Run `ssh -T {}` once in a terminal on this machine, check the fingerprint and accept it, then retry.", ssh_target(host)),
         ),
         (Code::AuthFailed, Some(Detail::SshKey)) => (
             format!("{host} refused this machine's SSH keys."),
@@ -45,6 +45,10 @@ pub(super) fn describe(code: Code, detail: Option<Detail>, host: &str) -> (Strin
             "The clone folder already holds another repository.".to_string(),
             "Move or delete that folder, then retry.".to_string(),
         ),
+        (Code::DestinationConflict, Some(Detail::UnsafePath)) => (
+            "A symbolic link or another repository stands on the way to the clone folder.".to_string(),
+            "Cadencr never clones through a link. Replace the link with a plain folder or move that repository, then retry.".to_string(),
+        ),
         (Code::DestinationConflict, _) => (
             "The clone folder already exists and is not empty.".to_string(),
             "Move or delete that folder, then retry.".to_string(),
@@ -58,11 +62,30 @@ pub(super) fn describe(code: Code, detail: Option<Detail>, host: &str) -> (Strin
             "Nothing was kept; retry whenever you want.".to_string(),
         ),
         (Code::Unknown, _) => (
-            "Git could not clone the repository.".to_string(),
-            "Git's output below says why. Retry, or run the command in a terminal to see more.".to_string(),
+            "The repository could not be cloned.".to_string(),
+            "The details below say why. Retry, or run the command in a terminal to see more.".to_string(),
         ),
     };
     (message, hint)
+}
+
+/// What follows `ssh -T` to reach `host` (`host`, `host:port`, `[v6]:port`).
+fn ssh_target(host: &str) -> String {
+    let (name, port) = match host.rsplit_once(':') {
+        Some((name, port))
+            if !port.is_empty()
+                && port.chars().all(|c| c.is_ascii_digit())
+                && (!name.contains(':') || name.ends_with(']')) =>
+        {
+            (name, Some(port))
+        }
+        _ => (host, None),
+    };
+    let name = name.trim_start_matches('[').trim_end_matches(']');
+    match port {
+        Some(port) => format!("-p {port} git@{name}"),
+        None => format!("git@{name}"),
+    }
 }
 
 #[cfg(test)]
@@ -74,7 +97,10 @@ mod tests {
         let (_, ssh) = describe(Code::AuthFailed, Some(Detail::SshKey), "github.com");
         assert!(ssh.contains("ssh-add"));
         let (_, host_key) = describe(Code::AuthFailed, Some(Detail::SshHostKey), "github.com");
-        assert!(host_key.contains("ssh -T git@github.com"));
+        assert!(host_key.contains("ssh -T git@github.com`"));
+        let (_, ported) = describe(Code::AuthFailed, Some(Detail::SshHostKey), "git.corp:2222");
+        assert!(ported.contains("ssh -T -p 2222 git@git.corp`"), "{ported}");
+        assert_eq!(ssh_target("[::1]:2222"), "-p 2222 git@::1");
         let (_, https) = describe(
             Code::AuthFailed,
             Some(Detail::HttpsCredentials),

@@ -1,5 +1,5 @@
-//! `git clone --progress` output: the stage and percent it reports, and the
-//! tail kept for the error card.
+//! `git clone --progress` output: the stage, percent and counts it reports
+//! (numbers only), and the tail kept for the error card.
 //!
 //! Git redraws a progress line with `\r` and ends it with `\n`; the tail keeps
 //! only the last drawing of each line, so a long transfer does not flood it.
@@ -12,9 +12,10 @@ use utoipa::ToSchema;
 const TAIL_LINES: usize = 40;
 const LINE_CHARS: usize = 400;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CloneStage {
+    #[default]
     /// Waiting for git to reach the remote.
     Connecting,
     /// The remote enumerates, counts and compresses objects.
@@ -26,21 +27,32 @@ pub enum CloneStage {
     Registering,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+/// Where a clone stands, in numbers only: no text from git or the remote
+/// ever reaches a client through it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct CloneProgress {
     pub stage: CloneStage,
     /// The stage's own percent, when git reports one.
     pub percent: Option<u8>,
-    /// Transfer size and rate while receiving (`12.40 MiB | 3.10 MiB/s`).
-    pub transfer: Option<String>,
+    /// Objects (or deltas, or files) done in the stage.
+    pub done: Option<u64>,
+    /// Objects (or deltas, or files) the stage has in all.
+    pub total: Option<u64>,
+    /// Bytes received so far, while receiving.
+    pub received_bytes: Option<u64>,
+    /// Transfer rate, while receiving.
+    pub bytes_per_second: Option<u64>,
 }
 
 impl CloneProgress {
     pub fn starting() -> Self {
+        Self::at(CloneStage::Connecting)
+    }
+
+    pub fn at(stage: CloneStage) -> Self {
         Self {
-            stage: CloneStage::Connecting,
-            percent: None,
-            transfer: None,
+            stage,
+            ..Self::default()
         }
     }
 }
@@ -63,18 +75,58 @@ pub fn parse_line(line: &str) -> Option<CloneProgress> {
         .split_once('%')
         .and_then(|(before, _)| before.trim().parse::<u8>().ok())
         .map(|p| p.min(100));
-    let transfer = (stage == CloneStage::Receiving)
-        .then(|| {
-            rest.split_once("),")
-                .map(|(_, t)| t.trim().trim_end_matches(", done.").to_string())
-        })
-        .flatten()
-        .filter(|t| !t.is_empty());
+    let (done, total) = counts(rest);
+    let (received_bytes, bytes_per_second) = if stage == CloneStage::Receiving {
+        transfer(rest)
+    } else {
+        (None, None)
+    };
     Some(CloneProgress {
         stage,
         percent,
-        transfer,
+        done,
+        total,
+        received_bytes,
+        bytes_per_second,
     })
+}
+
+/// `(450/1000)` → done and total.
+fn counts(rest: &str) -> (Option<u64>, Option<u64>) {
+    let inner = rest
+        .split_once('(')
+        .and_then(|(_, after)| after.split_once(')'))
+        .map(|(inner, _)| inner);
+    match inner.and_then(|inner| inner.split_once('/')) {
+        Some((done, total)) => (done.trim().parse().ok(), total.trim().parse().ok()),
+        None => (None, None),
+    }
+}
+
+/// `…), 1.20 MiB | 2.40 MiB/s` → bytes received and per second.
+fn transfer(rest: &str) -> (Option<u64>, Option<u64>) {
+    let Some((_, after)) = rest.split_once("),") else {
+        return (None, None);
+    };
+    let after = after.trim().trim_end_matches(", done.");
+    let (size, rate) = after.split_once('|').unwrap_or((after, ""));
+    (bytes(size), bytes(rate.trim().trim_end_matches("/s")))
+}
+
+/// `1.20 MiB` (git's units: bytes, KiB, MiB, GiB, TiB) → bytes.
+fn bytes(text: &str) -> Option<u64> {
+    let (number, unit) = text.trim().split_once(' ')?;
+    let number: f64 = number.trim().parse().ok()?;
+    let scale: f64 = match unit.trim() {
+        "byte" | "bytes" => 1.0,
+        "KiB" => 1024.0,
+        "MiB" => 1024.0 * 1024.0,
+        "GiB" => 1024.0 * 1024.0 * 1024.0,
+        "TiB" => 1024.0 * 1024.0 * 1024.0 * 1024.0,
+        _ => return None,
+    };
+    let value = (number * scale).round();
+    (value.is_finite() && value >= 0.0 && value < u64::MAX as f64).then_some(value as u64)
 }
 
 /// Git's output as a terminal would show it at the end, bounded.
@@ -186,12 +238,22 @@ mod tests {
                 "{line}"
             );
         }
+        let receiving =
+            parse_line("Receiving objects:  45% (450/1000), 1.20 MiB | 2.40 MiB/s").unwrap();
+        assert_eq!((receiving.done, receiving.total), (Some(450), Some(1000)));
+        assert_eq!(receiving.received_bytes, Some(1_258_291));
+        assert_eq!(receiving.bytes_per_second, Some(2_516_582));
+        let done =
+            parse_line("Receiving objects: 100% (9/9), 512 bytes | 512.00 KiB/s, done.").unwrap();
+        assert_eq!(done.received_bytes, Some(512));
+        assert_eq!(done.bytes_per_second, Some(524_288));
+        let remote_text =
+            parse_line("remote: Counting objects: 50% (1/2) <script>x</script>").unwrap();
         assert_eq!(
-            parse_line("Receiving objects:  45% (450/1000), 1.20 MiB | 2.40 MiB/s")
-                .unwrap()
-                .transfer
-                .as_deref(),
-            Some("1.20 MiB | 2.40 MiB/s")
+            serde_json::to_value(&remote_text).unwrap(),
+            serde_json::json!({"stage": "preparing", "percent": 50, "done": 1, "total": 2,
+                "received_bytes": null, "bytes_per_second": null}),
+            "only numbers travel"
         );
     }
 

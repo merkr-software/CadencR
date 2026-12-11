@@ -3,9 +3,12 @@
 //!
 //! The columns are filled when a project is created and by one background
 //! pass after startup, which also catches a remote changed since the last
-//! run. A lookup that misses re-reads every origin first (one bounded
-//! `git config` per project), so a remote added or changed while the service
-//! runs is still found; `OriginRefresher` keeps those passes shared and rare.
+//! run. A lookup re-reads the origin of the projects it found before
+//! answering (a remote changed since is not reused), and one that misses
+//! re-reads every origin (one bounded `git config` per project), so a remote
+//! added or changed while the service runs is still found; `OriginRefresher`
+//! keeps those passes shared and rare. A stored origin is only written for
+//! the folder it was read from: a project relocated meanwhile keeps its own.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -15,7 +18,8 @@ use futures::stream::{self, StreamExt};
 use sqlx::SqlitePool;
 
 use super::models::Project;
-use super::remote_identity::{self, redact_credentials};
+use super::remote_identity::{self, RemoteIdentity};
+use super::remote_url::public_url;
 use super::repository;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_readonly_bounded;
@@ -27,11 +31,20 @@ const REFRESH_CONCURRENCY: usize = 8;
 /// remote must not start one `git config` per project on every request.
 const MISS_REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 
-/// A folder's origin: the URL as recorded (credentials removed) and its identity.
+/// A folder's origin: the URL as recorded (`public_url`: no credentials,
+/// query or fragment) and its identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Origin {
     pub url: String,
     pub identity: String,
+}
+
+impl Origin {
+    /// Whether this origin is the repository `identity` names.
+    pub fn is(&self, identity: &RemoteIdentity) -> bool {
+        remote_identity::parse_identity(&self.identity)
+            .is_ok_and(|found| found.same_repository(identity))
+    }
 }
 
 /// Read `folder`'s `remote.origin.url`, time-bounded. `None` when the folder
@@ -52,22 +65,31 @@ fn origin_from_url(url: &str) -> Option<Origin> {
     }
     let identity = remote_identity::normalize(url).ok()?;
     Some(Origin {
-        url: redact_credentials(url),
+        url: public_url(url),
         identity: identity.to_string(),
     })
 }
 
-/// Read and store project `id`'s origin. A folder git cannot read keeps the
-/// stored value and the error is returned.
-pub async fn refresh_project(pool: &SqlitePool, id: i64, folder: &Path) -> Result<(), AppError> {
-    let origin = read_origin(folder).await?;
-    store(pool, id, origin.as_ref()).await
+/// Read and store the origin of project `id`, whose folder is `folder` (its
+/// path as stored). A folder git cannot read keeps the stored value and the
+/// error is returned.
+pub async fn refresh_project(pool: &SqlitePool, id: i64, folder: &str) -> Result<(), AppError> {
+    let origin = read_origin(Path::new(folder)).await?;
+    store(pool, id, folder, origin.as_ref()).await
 }
 
-async fn store(pool: &SqlitePool, id: i64, origin: Option<&Origin>) -> Result<(), AppError> {
+/// Store `origin` as read from `folder`; nothing when the project's stored
+/// path is no longer `folder`.
+async fn store(
+    pool: &SqlitePool,
+    id: i64,
+    folder: &str,
+    origin: Option<&Origin>,
+) -> Result<(), AppError> {
     repository::set_origin(
         pool,
         id,
+        folder,
         origin.map(|o| o.url.as_str()),
         origin.map(|o| o.identity.as_str()),
     )
@@ -133,7 +155,7 @@ async fn refresh_row(pool: &SqlitePool, row: &StoredOrigin) -> Result<(), AppErr
     if row.matches(origin.as_ref()) {
         return Ok(());
     }
-    store(pool, row.id, origin.as_ref()).await
+    store(pool, row.id, &row.path, origin.as_ref()).await
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,22 +211,19 @@ impl OriginRefresher {
     }
 }
 
-/// The local project for `url` (a raw remote URL or a normalized identity):
-/// among projects with that identity, the oldest whose folder exists, else the
-/// oldest. `NotFound` when none has it, `BadRequest` for a malformed URL.
+/// The local project for `identity`: among projects with that identity whose
+/// folder still has it, the oldest whose folder exists, else the oldest.
+/// `NotFound` when none has it.
 pub async fn find_by_origin(
     pool: &SqlitePool,
     refresher: &OriginRefresher,
-    url: &str,
+    identity: &RemoteIdentity,
 ) -> Result<Project, AppError> {
-    let identity = remote_identity::normalize(url)
-        .map_err(|error| AppError::BadRequest(format!("invalid remote URL: {error}")))?
-        .to_string();
-    if let Some(project) = best_match(repository::projects_with_identity(pool, &identity).await?) {
+    if let Some(project) = best_match(verified(pool, identity).await?) {
         return Ok(project);
     }
     let summary = refresher.refresh_on_miss(pool).await?;
-    best_match(repository::projects_with_identity(pool, &identity).await?).ok_or_else(|| {
+    best_match(verified(pool, identity).await?).ok_or_else(|| {
         let unread = match summary.failed {
             0 => String::new(),
             n => format!(" (the origin of {n} project(s) could not be read; see the service log)"),
@@ -215,6 +234,40 @@ pub async fn find_by_origin(
             message: format!("no project here has the remote {identity}{unread}"),
         }
     })
+}
+
+/// The projects stored with `identity`, each re-read from its folder: one
+/// whose remote changed since is updated and left out. A folder that is gone
+/// cannot be re-read and keeps its stored origin (`best_match` ranks it last);
+/// so does one git cannot read now (a slow mount, a lock), after the verified
+/// ones, so one unreadable folder does not make the repository unreachable.
+async fn verified(pool: &SqlitePool, identity: &RemoteIdentity) -> Result<Vec<Project>, AppError> {
+    let mut kept = Vec::new();
+    let mut unread = Vec::new();
+    for project in repository::projects_with_identity(pool, identity).await? {
+        if project.path_missing {
+            kept.push(project);
+            continue;
+        }
+        let origin = match read_origin(Path::new(&project.path)).await {
+            Ok(origin) => origin,
+            Err(error) => {
+                tracing::warn!(
+                    project_id = project.id,
+                    "origin could not be re-read, its stored remote is used: {error}"
+                );
+                unread.push(project);
+                continue;
+            }
+        };
+        if origin.as_ref().is_some_and(|origin| origin.is(identity)) {
+            kept.push(project);
+        } else {
+            store(pool, project.id, &project.path, origin.as_ref()).await?;
+        }
+    }
+    kept.extend(unread);
+    Ok(kept)
 }
 
 fn best_match(projects: Vec<Project>) -> Option<Project> {
@@ -232,6 +285,10 @@ mod tests {
     use crate::domain::projects::test_git::git;
     use crate::shared::test_query_plan::migrated_pool;
 
+    fn id(text: &str) -> RemoteIdentity {
+        remote_identity::normalize(text).unwrap()
+    }
+
     fn not_found(result: Result<Project, AppError>) -> bool {
         matches!(
             result,
@@ -245,7 +302,7 @@ mod tests {
     #[test]
     fn urls_become_origins_with_credentials_removed() {
         assert_eq!(
-            origin_from_url("https://me:secret@github.com/o/r.git\n"),
+            origin_from_url("https://me:secret@github.com/o/r.git?token=x\n"),
             Some(Origin {
                 url: "https://github.com/o/r.git".into(),
                 identity: "github.com/o/r".into(),
@@ -283,7 +340,7 @@ mod tests {
         assert_eq!(project.origin_identity, None);
         let refresher = OriginRefresher::new();
         assert!(not_found(
-            find_by_origin(&pool, &refresher, "https://github.com/acme/tool").await
+            find_by_origin(&pool, &refresher, &id("https://github.com/acme/tool")).await
         ));
 
         git(
@@ -297,12 +354,12 @@ mod tests {
         );
         // The miss just refreshed: another one this soon reuses that pass.
         assert!(not_found(
-            find_by_origin(&pool, &refresher, "git@github.com:acme/tool.git").await
+            find_by_origin(&pool, &refresher, &id("git@github.com:acme/tool.git")).await
         ));
         let found = find_by_origin(
             &pool,
             &OriginRefresher::new(),
-            "git@github.com:acme/tool.git",
+            &id("git@github.com:acme/tool.git"),
         )
         .await
         .unwrap();
@@ -321,14 +378,79 @@ mod tests {
                 "git@github.com:acme/renamed.git",
             ],
         );
-        let found = find_by_origin(&pool, &OriginRefresher::new(), "github.com/ACME/Renamed")
+        // The project found by its stored remote is checked first: the
+        // stale `acme/tool` is not reused, even within the miss interval.
+        assert!(not_found(
+            find_by_origin(&pool, &refresher, &id("git@github.com:acme/tool.git")).await
+        ));
+        let found = find_by_origin(
+            &pool,
+            &OriginRefresher::new(),
+            &id("github.com/ACME/Renamed"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(found.id, project.id);
+    }
+
+    #[tokio::test]
+    async fn off_the_big_forges_case_and_port_tell_remotes_apart() {
+        let pool = migrated_pool().await;
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q"]);
+        git(
+            dir.path(),
+            &["remote", "add", "origin", "https://git.corp:8443/Team/Repo"],
+        );
+        let path = dir.path().to_str().unwrap();
+        super::super::service::create_project(&pool, "repo", path)
             .await
             .unwrap();
-        assert_eq!(found.id, project.id);
-        assert!(matches!(
-            find_by_origin(&pool, &refresher, "not a url").await,
-            Err(AppError::BadRequest(_))
-        ));
+        let refresher = OriginRefresher::new();
+        for other in [
+            "https://git.corp/Team/Repo",
+            "https://git.corp:8443/team/repo",
+        ] {
+            assert!(
+                not_found(find_by_origin(&pool, &refresher, &id(other)).await),
+                "{other}"
+            );
+        }
+        let found = find_by_origin(&pool, &refresher, &id("git.corp:8443/Team/Repo")).await;
+        assert!(
+            found.is_err(),
+            "an identity is not a URL: the port reads as a path"
+        );
+        let identity = remote_identity::parse_identity("git.corp:8443/Team/Repo").unwrap();
+        assert!(find_by_origin(&pool, &refresher, &identity).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn an_origin_read_before_a_relocation_is_not_stored_after_it() {
+        let pool = migrated_pool().await;
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q"]);
+        let path = dir.path().to_str().unwrap();
+        let project = super::super::service::create_project(&pool, "tool", path)
+            .await
+            .unwrap();
+        let read_from = project.path.clone();
+        sqlx::query("UPDATE projects SET path = '/moved/elsewhere' WHERE id = ?")
+            .bind(project.id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let stale = origin_from_url("https://github.com/acme/old");
+        store(&pool, project.id, &read_from, stale.as_ref())
+            .await
+            .unwrap();
+        let stored: Option<String> =
+            sqlx::query_scalar("SELECT origin_identity FROM projects WHERE id = ?")
+                .bind(project.id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(stored, None);
     }
 
     #[tokio::test]

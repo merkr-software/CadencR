@@ -11,6 +11,7 @@ pub mod publication_release;
 mod publication_storage;
 pub mod relocation;
 pub mod remote_identity;
+pub mod remote_url;
 pub mod repository;
 pub mod routes;
 pub mod service;
