@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::spawn_resolve::TargetProject;
 use crate::app_state::AppState;
-use crate::domain::mesh::peer_api::PeerApi;
+use crate::domain::mesh::peer_api::{by_origin_path, PeerApi};
 use crate::domain::projects::clone::error::CloneError;
 use crate::domain::projects::clone::jobs::CloneJobStatus;
 use crate::domain::projects::portable_settings;
@@ -124,18 +124,6 @@ async fn origin_of(state: &AppState, local: &TargetProject) -> Result<(String, S
     }
 }
 
-/// Everything but unreserved URL characters is escaped.
-const QUERY_VALUE: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
-    .remove(b'-')
-    .remove(b'.')
-    .remove(b'_')
-    .remove(b'~');
-
-fn by_origin_path(identity: &str) -> String {
-    let identity = percent_encoding::utf8_percent_encode(identity, QUERY_VALUE);
-    format!("/api/projects/by-origin?identity={identity}")
-}
-
 async fn wait_for_clone(
     peer: &PeerApi<'_>,
     mut job: CloneJobView,
@@ -227,18 +215,6 @@ fn clone_failed(peer: &PeerApi<'_>, job: &CloneJobView, origin_url: &str) -> App
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_identity_is_sent_as_a_query_value() {
-        assert_eq!(
-            by_origin_path("github.com/acme/app"),
-            "/api/projects/by-origin?identity=github.com%2Facme%2Fapp"
-        );
-        assert_eq!(
-            by_origin_path("[::1]:2222/o/r"),
-            "/api/projects/by-origin?identity=%5B%3A%3A1%5D%3A2222%2Fo%2Fr"
-        );
-    }
 
     #[test]
     fn a_failed_job_reads_as_its_typed_clone_error() {

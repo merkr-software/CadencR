@@ -7,7 +7,7 @@ use axum::extract::State;
 use axum::routing::post;
 use axum::{Extension, Json, Router};
 
-use super::peer_api::PeerApi;
+use super::peer_api::{by_origin_path, PeerApi};
 use super::placement_query::{self, PeerProject, PlacementAnswer, PlacementQuery};
 use super::view::MeshNode;
 use crate::app_state::AppState;
@@ -59,10 +59,7 @@ async fn answer(
 /// Whether `node` holds the project `identity`, asked with this machine's
 /// node token (`projects.clone` scope).
 async fn ask_peer(state: &AppState, node: &MeshNode, identity: &str) -> PeerProject {
-    let path = format!(
-        "/api/projects/by-origin?identity={}",
-        percent_encoding::utf8_percent_encode(identity, percent_encoding::NON_ALPHANUMERIC)
-    );
+    let path = by_origin_path(identity);
     let call = async {
         let peer = PeerApi::connect(state, &node.id).await?;
         peer.get_unless::<serde_json::Value>(&path, "PROJECT_ORIGIN_NOT_FOUND")

@@ -16,6 +16,20 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 use crate::shared::discard::cleanup;
 
+/// Everything but unreserved URL characters is escaped.
+const QUERY_VALUE: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
+
+/// A peer's project lookup by origin identity
+/// (`GET /api/projects/by-origin`, `projects.clone`).
+pub fn by_origin_path(identity: &str) -> String {
+    let identity = percent_encoding::utf8_percent_encode(identity, QUERY_VALUE);
+    format!("/api/projects/by-origin?identity={identity}")
+}
+
 /// A paired machine this machine can call.
 pub struct PeerApi<'a> {
     state: &'a AppState,
@@ -232,6 +246,18 @@ mod tests {
             last_seen_at: None,
             last_error: None,
         }
+    }
+
+    #[test]
+    fn the_identity_is_sent_as_a_query_value() {
+        assert_eq!(
+            by_origin_path("github.com/acme/app"),
+            "/api/projects/by-origin?identity=github.com%2Facme%2Fapp"
+        );
+        assert_eq!(
+            by_origin_path("[::1]:2222/o/r"),
+            "/api/projects/by-origin?identity=%5B%3A%3A1%5D%3A2222%2Fo%2Fr"
+        );
     }
 
     #[test]
