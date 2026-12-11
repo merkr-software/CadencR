@@ -38,6 +38,7 @@ export type SessionConfigError =
   | { kind: "invalid" };
 
 export interface SessionConfigState {
+  boundModes: import("@/lib/workspace-provider").BoundModes | null;
   sessionConfig: RuntimeSessionConfigSnapshot | null;
   sessionConfigLoading: boolean;
   sessionConfigSupported: boolean | null;
@@ -47,6 +48,7 @@ export interface SessionConfigState {
 
 export function createSessionConfigState(): SessionConfigState {
   return {
+    boundModes: null,
     sessionConfig: null,
     sessionConfigLoading: false,
     sessionConfigSupported: null,

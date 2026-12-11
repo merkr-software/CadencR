@@ -435,6 +435,19 @@ describe("handleEnvelope cleared", () => {
 });
 
 describe("handleEnvelope mode.changed", () => {
+  it("accepts the running connector's confirmed mode despite a missing catalog mapping", () => {
+    const session = createSessionEntry();
+    session.currentSelection = { providerId: "workspace-connector", modelId: "small" };
+    session.permissionMode = "default";
+    const ctx = createTestContext(session);
+    handleEnvelope(ctx, "s1", {
+      domain: "session",
+      action: "mode.changed",
+      payload: { mode: "auto" },
+    });
+    expect(ctx.getSession("s1").permissionMode).toBe("auto");
+  });
+
   it("accepts a mode that exists in the active provider's catalog", () => {
     const session = createSessionEntry();
     session.currentSelection = { providerId: "claude_code", modelId: "opus" };

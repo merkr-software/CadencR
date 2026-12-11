@@ -314,14 +314,26 @@ export function providerAcceptsMode(
   );
 }
 
+/** The service validated this event against the bound runtime. The latest
+ * workspace probe cannot revoke a connector's confirmed choice. */
+export function acceptsConfirmedMode(providerId: string, modeId: PermissionMode): boolean {
+  return providerId in PROVIDER_MODES
+    ? providerAcceptsMode(providerId, modeId)
+    : !modeId.startsWith(OPENCODE_AGENT_MODE_PREFIX);
+}
+
 /**
  * Whether the init replay may send `modeId` to a session on `providerId`.
  * Built-in adapters resolve a mode they can't hold to their own default, so
  * they always get the replay; catalog-declared providers only get a mode
  * their catalog lists (never the built-in frontend fallback).
  */
-export function canReplayPermissionMode(providerId: string, modeId: PermissionMode): boolean {
-  return providerId in PROVIDER_MODES || providerAcceptsMode(providerId, modeId);
+export function canReplayPermissionMode(
+  providerId: string,
+  modeId: PermissionMode,
+  modes?: readonly RuntimeProviderModeOption[],
+): boolean {
+  return providerId in PROVIDER_MODES || providerAcceptsMode(providerId, modeId, modes);
 }
 
 /**

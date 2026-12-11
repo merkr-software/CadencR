@@ -81,8 +81,9 @@ export function subscribeProviderCatalog(
 
 /**
  * Publish provider-level metadata from a successful catalog response. Model
- * probes vary by cwd/profile; labels, icons and declared host capabilities do
- * not. Unchanged providers keep their snapshot object.
+ * probes and controls can vary by workspace. Conversation controls must use
+ * their own query or negotiated session options. Unchanged providers keep
+ * their snapshot object.
  */
 export function setProviderCatalogMetadata<Entry extends CatalogProviderInput>(
   entries: readonly Entry[],

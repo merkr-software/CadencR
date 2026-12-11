@@ -199,7 +199,7 @@ function useSessionInitialization({
     // the persisted session row and settings, with the live catalog we do
     // not have here.
     initSession({
-      cwd,
+      cwd: data.effectiveCwd || cwd,
       featureId,
       permissionMode:
         (latest ? latest.pendingInitPermissionMode : pendingPermissionMode) ?? undefined,
@@ -208,6 +208,7 @@ function useSessionInitialization({
     autoInitSession,
     controls.initializedRef,
     cwd,
+    data.effectiveCwd,
     featureId,
     initSession,
     isConnected,

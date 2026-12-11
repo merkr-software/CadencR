@@ -12,6 +12,7 @@ import type {
   UpsertCustomModelRequest,
 } from "./generated";
 import { getGetAgentSelectionQueryKey } from "./generated";
+import { agentCatalogKey } from "@/lib/workspace-provider";
 import { setProviderCatalogMetadata } from "@/lib/provider-catalog-registry";
 import {
   validateHostCapabilityFields,
@@ -124,7 +125,7 @@ export function useAgentCatalog(extras?: QueryExtras) {
   // prompt-area profile selector refetches the catalog for that profile rather
   // than serving the active profile's stale models.
   const query = useQuery({
-    queryKey: ["agent-catalog", cwd ?? null, provider ?? null, profile ?? null],
+    queryKey: agentCatalogKey(cwd, provider, profile),
     queryFn: async () => {
       const catalog = await customInstance<AgentCatalog>({
         method: "GET",

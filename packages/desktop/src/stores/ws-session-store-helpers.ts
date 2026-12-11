@@ -6,7 +6,9 @@ import { createAccessModeSet, createModeSet, createPromptSend } from "@/lib/ws-e
 import type { QueuedPrompt } from "./ws-session-types";
 import { blocksPatchWithDerived } from "./ws-block-mutations";
 import type { AgentBlockData } from "@/types/agent-block";
-import { canReplayPermissionMode } from "@/lib/provider-modes";
+import { parsePermissionMode, type PermissionMode } from "@/types/permission-mode";
+import { canReplayPermissionMode, providerAcceptsMode } from "@/lib/provider-modes";
+import { workspaceProvider } from "@/lib/workspace-provider";
 import { providerAccessModeConfig } from "@/lib/provider-access-modes";
 export { buildSlashCommandsKey } from "@/lib/slash-command-key";
 
@@ -79,6 +81,31 @@ export function buildQueuedPromptPatch(
   };
 }
 
+/**
+ * The initialization reply owns the current mode. Keep an explicit chip
+ * choice only while the replay still has to send it to the confirmed provider.
+ */
+export function initializedPermissionMode(
+  session: SessionEntry,
+  provider: string | undefined,
+  reported: string | undefined,
+): PermissionMode | null {
+  const providerId = provider ?? session.currentSelection?.providerId;
+  const pending = session.pendingInitPermissionMode;
+  if (!reported) return null;
+  if (
+    providerId &&
+    pending &&
+    providerAcceptsMode(
+      providerId,
+      pending,
+      workspaceProvider(session.worktreePath ?? session.cwd, providerId)?.modes ?? [],
+    )
+  )
+    return pending;
+  return parsePermissionMode(reported);
+}
+
 export function buildQueuedInitEnvelopes(session: SessionEntry): WsEnvelope[] {
   if (!session.serverSessionId) return [];
 
@@ -92,18 +119,26 @@ export function buildQueuedInitEnvelopes(session: SessionEntry): WsEnvelope[] {
   // `handleInitialized`; it is dropped. Providers without a built-in mode
   // table get only the modes their catalog declares.
   const providerId = session.currentSelection?.providerId;
+  const provider = providerId
+    ? workspaceProvider(session.worktreePath ?? session.cwd, providerId)
+    : undefined;
   const pendingMode = session.pendingInitPermissionMode;
   if (
     pendingMode !== null &&
     pendingMode === session.permissionMode &&
-    (!providerId || canReplayPermissionMode(providerId, pendingMode))
+    (!providerId || canReplayPermissionMode(providerId, pendingMode, provider?.modes ?? []))
   ) {
     envelopes.push(createModeSet(session.serverSessionId, pendingMode));
   }
   // Initialization reports the persisted mode, which can predate a chip change.
-  // Replay the explicit pre-init choice before the first prompt starts Codex.
-  if (session.pendingInitAccessMode && (!providerId || providerAccessModeConfig(providerId))) {
-    envelopes.push(createAccessModeSet(session.serverSessionId, session.pendingInitAccessMode));
+  const pendingAccess = session.pendingInitAccessMode;
+  if (
+    pendingAccess &&
+    (!providerId ||
+      providerAccessModeConfig(providerId, null) ||
+      provider?.access_modes?.some(({ id }) => id === pendingAccess))
+  ) {
+    envelopes.push(createAccessModeSet(session.serverSessionId, pendingAccess));
   }
   for (const prompt of session.queuedPrompts) {
     envelopes.push(

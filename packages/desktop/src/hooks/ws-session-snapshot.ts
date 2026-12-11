@@ -75,6 +75,7 @@ export function selectControlState(entry: SessionEntry | undefined) {
     runtimeOverridesPending: entry?.runtimeOverridesPending ?? false,
     runtimeSessionId: entry?.runtimeSessionId ?? "",
     runtimeConfigReady: entry?.runtimeConfigReady ?? false,
+    boundModes: entry?.boundModes ?? null,
     sessionConfig: entry?.sessionConfig ?? null,
     sessionConfigLoading: entry?.sessionConfigLoading ?? false,
     sessionConfigSupported: entry?.sessionConfigSupported ?? null,

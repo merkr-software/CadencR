@@ -21,13 +21,15 @@ import { buildClearedGatePatch } from "./ws-gate-state";
 import { blocksPatchWithDerived, createStreamingState } from "./ws-message-processing";
 import { normalizeContextWindow } from "@/types/agent";
 import { parseAccessMode } from "@/types/access-mode";
-import { parsePermissionMode, type PermissionMode } from "@/types/permission-mode";
-import { providerAcceptsMode } from "@/lib/provider-modes";
+import { bindWorkspaceModes } from "@/lib/workspace-provider";
 import type { SessionEntry } from "./ws-session-types";
 import { createSessionConfigState, createStreamHealth, updateSession } from "./ws-session-types";
 import { transitionTurn } from "./ws-turn-lifecycle";
 import { upsertPendingPermission } from "@/lib/pending-permission-queue";
-import { appendClientTranscriptErrorPatch } from "./ws-session-store-helpers";
+import {
+  appendClientTranscriptErrorPatch,
+  initializedPermissionMode,
+} from "./ws-session-store-helpers";
 import { markPromptDeliveryFailed, markPromptReceived } from "./ws-pending-prompts";
 import type { StoreAccessors } from "./ws-envelope-types";
 
@@ -91,22 +93,6 @@ export function handleGateClosed(ctx: StoreAccessors, sessionId: string, payload
   );
 }
 
-/**
- * The initialization reply owns the current mode. Keep an explicit chip
- * choice only while the replay still has to send it to the confirmed provider.
- */
-function initializedPermissionMode(
-  session: SessionEntry,
-  provider: string | undefined,
-  reported: string | undefined,
-): PermissionMode | null {
-  const providerId = provider ?? session.currentSelection?.providerId;
-  const pending = session.pendingInitPermissionMode;
-  if (!reported) return null;
-  if (providerId && pending && providerAcceptsMode(providerId, pending)) return pending;
-  return parsePermissionMode(reported);
-}
-
 export function handleInitialized(ctx: StoreAccessors, sessionId: string, payload: unknown): void {
   const p = parseInitializedPayload(payload);
   if (!p) return;
@@ -141,6 +127,16 @@ export function handleInitialized(ctx: StoreAccessors, sessionId: string, payloa
       Object.assign(updates, createSessionConfigState());
     }
   }
+  const providerId = p.provider ?? session.currentSelection?.providerId;
+  const sameBinding =
+    session.serverSessionId === p.session_id &&
+    session.runtimeSessionId === p.runtime_session_id &&
+    session.boundModes?.id === providerId;
+  updates.boundModes = p.config_ready
+    ? sameBinding
+      ? session.boundModes
+      : bindWorkspaceModes(session.worktreePath ?? session.cwd, providerId)
+    : null;
   if (p.profile) updates.currentProfile = p.profile;
   const permissionMode = initializedPermissionMode(session, p.provider, p.permission_mode);
   if (permissionMode) updates.permissionMode = permissionMode;
