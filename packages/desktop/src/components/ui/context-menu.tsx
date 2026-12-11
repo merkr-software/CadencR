@@ -4,6 +4,24 @@ import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
 
+/** Length of the tick that confirms a long press opened a menu. */
+const LONG_PRESS_HAPTIC_MS = 10;
+
+/** The touch gate of `touch-press.css`, read here as `matchMedia` (not `@/lib/form-factor`): `@cadencr/tab-kit` re-exports this primitive and allows no app module. */
+const COARSE_POINTER_QUERY = "(pointer: coarse)";
+
+/**
+ * On a touch device a context menu opens from a long press: confirm it with a
+ * short tick, as native menus do. The gate is the device's primary pointer, not
+ * the gesture, so a mouse right-click on such a device ticks too. Android only:
+ * iOS Safari has no Vibration API, and the call is a no-op where the browser
+ * declines it (no user activation yet). Read once per opening.
+ */
+function tickLongPressHaptic(): void {
+  if (!("vibrate" in navigator) || !window.matchMedia(COARSE_POINTER_QUERY).matches) return;
+  navigator.vibrate(LONG_PRESS_HAPTIC_MS);
+}
+
 /** Whether the enclosing context menu is open (Radix keeps no controlled `open` for it). */
 const ContextMenuOpenContext = React.createContext(false);
 
@@ -14,6 +32,7 @@ function ContextMenu({
   const [open, setOpen] = React.useState(false);
   const handleOpenChange = React.useCallback(
     (next: boolean) => {
+      if (next) tickLongPressHaptic();
       setOpen(next);
       onOpenChange?.(next);
     },
