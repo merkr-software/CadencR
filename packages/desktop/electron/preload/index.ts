@@ -43,11 +43,9 @@ applyDocumentAppZoom();
 type RouteType = "workflow" | "session";
 type DesktopTheme = "light" | "dark";
 
-interface NotificationClickPayload {
-  feature_id: number;
-  project_id: number;
-  route_type: RouteType;
-}
+type NotificationClickPayload =
+  | { route_type: RouteType; feature_id: number; project_id: number }
+  | { route_type: "machine"; machine_id: string; conversation_uuid: string };
 
 interface NotificationFallbackPayload {
   title: string;
@@ -57,14 +55,14 @@ interface NotificationFallbackPayload {
 
 type NotifyMode = "native" | "in_app";
 
-interface NotifyOptions {
+type NotifyOptions = {
   title: string;
   body: string;
-  featureId: number;
-  projectId: number;
-  routeType: RouteType;
   mode: NotifyMode;
-}
+} & (
+  | { routeType: RouteType; featureId: number; projectId: number }
+  | { routeType: "machine"; machineId: string; conversationUuid: string }
+);
 
 interface FileDropItem {
   handle: string;

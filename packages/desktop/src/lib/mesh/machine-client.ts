@@ -21,6 +21,7 @@ export interface MachineClient {
   readonly baseUrl: string;
   get<T>(url: string, request?: MachineRequest): Promise<T>;
   post<T>(url: string, body: unknown, request?: MachineRequest): Promise<T>;
+  patch<T>(url: string, body: unknown, request?: MachineRequest): Promise<T>;
   put<T>(url: string, body: unknown, request?: MachineRequest): Promise<T>;
   delete<T>(url: string, request?: MachineRequest): Promise<T>;
   /** The machine's WebSocket endpoint and the subprotocols that carry this device's token. */
@@ -75,6 +76,8 @@ export function createMachineClient(options: MachineClientOptions): MachineClien
       send(() => instance.get(url, { params: request?.params, signal: request?.signal })),
     post: (url, body, request) =>
       send(() => instance.post(url, body, { params: request?.params, signal: request?.signal })),
+    patch: (url, body, request) =>
+      send(() => instance.patch(url, body, { params: request?.params, signal: request?.signal })),
     put: (url, body, request) =>
       send(() => instance.put(url, body, { params: request?.params, signal: request?.signal })),
     delete: (url, request) =>

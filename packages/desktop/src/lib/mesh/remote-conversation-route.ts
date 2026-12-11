@@ -21,6 +21,13 @@ export function useIsRemoteConversationOpen(uuid: string): boolean {
   });
 }
 
+/** Whether the page on screen is another machine's conversation. */
+export function useIsRemoteConversationRoute(): boolean {
+  return useRouterState({
+    select: (state) => parseRemoteConversationPath(state.location.pathname) !== null,
+  });
+}
+
 /** Open another machine's conversation: its machine's client and socket serve the view. */
 export function useOpenRemoteConversation(): (
   conversation: Pick<RemoteConversation, "nodeId" | "uuid">,

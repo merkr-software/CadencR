@@ -1,9 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { memo, useCallback, type ReactElement } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useGetFeature } from "@/api/generated";
-import { navigateToFeatureIdOrHome } from "@/components/project-feature-navigation";
+import { memo, type ReactElement } from "react";
 import { SessionReplyCard, SessionReplyResponderLink } from "@/components/SessionReplyCard";
+import { useScopedFeature } from "@/hooks/useScopedFeature";
 import type { SessionReplyEnvelope } from "@/lib/session-reply";
 
 interface SessionReplyBlockProps {
@@ -14,10 +12,10 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
   reply,
 }: SessionReplyBlockProps): ReactElement {
   const { t } = useUiTranslation();
-  const navigate = useNavigate();
   const needsFeatureLookup = !reply.responderFeatureTitle || reply.responderProjectId === undefined;
-  const featureQuery = useGetFeature(reply.responderFeatureId, {
-    query: { enabled: needsFeatureLookup },
+  const featureQuery = useScopedFeature(reply.responderFeatureId, {
+    enabled: needsFeatureLookup,
+    fallbackProjectId: reply.responderProjectId,
   });
   const isFailed = reply.status === "failed";
   const isWaiting = reply.status === "waiting";
@@ -25,8 +23,8 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
     reply.link === "spawned"
       ? t("conversation.stream.sessionReplyBlock.spawnedSession", "Spawned session")
       : t("conversation.stream.sessionReplyBlock.session", "Session");
-  const featureTitle = featureQuery.data?.title ?? reply.responderFeatureTitle;
-  const projectId = featureQuery.data?.project_id ?? reply.responderProjectId;
+  const featureTitle = featureQuery.feature?.title ?? reply.responderFeatureTitle;
+  const openConversation = featureQuery.open;
   const responder = featureTitle
     ? `“${featureTitle}”`
     : featureQuery.isLoading
@@ -41,10 +39,6 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
     : reply.link === "spawned" && !isWaiting
       ? t("conversation.stream.sessionReplyBlock.completed", "completed")
       : t("conversation.stream.sessionReplyBlock.replied", "replied");
-  const openConversation = useCallback((): void => {
-    if (projectId === undefined) return;
-    navigateToFeatureIdOrHome(navigate, projectId, reply.responderFeatureId);
-  }, [navigate, projectId, reply.responderFeatureId]);
 
   return (
     <SessionReplyCard
@@ -54,7 +48,7 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
       isWaiting={isWaiting}
       body={reply.body}
       responder={
-        projectId === undefined ? (
+        openConversation === null ? (
           <span
             title={
               featureQuery.isError

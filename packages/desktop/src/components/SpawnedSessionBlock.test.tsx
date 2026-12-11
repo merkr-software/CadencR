@@ -8,6 +8,8 @@ import type {
   RemoteFollow,
 } from "@/api/generated";
 import { AgentSessionProvider } from "@/components/agent-session/agent-session-context";
+import { MachineScope } from "@/lib/mesh/machine-scope";
+import { useRemoteStatusStore } from "@/stores/remote-status-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import type { LiveAgentStatus, PendingKind } from "@/types/agent";
 import type { AgentBlockData } from "@/types/agent-block";
@@ -310,6 +312,28 @@ describe("spawned conversation card", () => {
     renderCard();
     expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.getByText("Review")).toBeInTheDocument();
+  });
+
+  it("reads an unanswered call in another machine's conversation from that machine's book", () => {
+    act(() => {
+      useRemoteStatusStore.setState({
+        byMachine: {
+          "node-b": {
+            epoch: 1,
+            snapshotSeq: 1,
+            bySession: { 9: { featureId: 31, status: "agent", kind: null, seq: 1 } },
+            byFeature: { 31: "agent" },
+          },
+        },
+      });
+    });
+    render(
+      <MachineScope nodeId="node-b" featureId={31}>
+        <AgentBlock block={spawnCall()} toolResultMap={new Map()} />
+      </MachineScope>,
+    );
+    expect(screen.getByText("Starting conversation")).toBeInTheDocument();
+    act(() => useRemoteStatusStore.setState({ byMachine: {} }));
   });
 
   it("keeps provider sub-agents free of a provider mark", () => {

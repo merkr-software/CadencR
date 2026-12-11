@@ -1,8 +1,9 @@
 import { type UiTranslator, useUiTranslation } from "@/lib/i18n/ui";
 import { useEffect, useLayoutEffect, useMemo, type ReactElement, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
-import { getGetMessageFullContentQueryKey, useGetMessageFullContent } from "@/api/generated";
+import { useMachineScope } from "@/lib/mesh/machine-scope";
+import { messageFullContentQuery } from "@/lib/mesh/message-full-content";
 import { suppressAutoScrollPin } from "@/lib/agent-scroll-suppression";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { formatBytes } from "@/lib/diff-thresholds";
@@ -40,9 +41,10 @@ const FULL_CONTENT_GC_MS = 5 * 60_000;
  */
 function useFullContentRequest(messageId: number | undefined) {
   const queryClient = useQueryClient();
+  const machine = useMachineScope();
   return useMemo(() => {
     const drop = (id: number): void =>
-      queryClient.removeQueries({ queryKey: getGetMessageFullContentQueryKey(id) });
+      queryClient.removeQueries({ queryKey: messageFullContentQuery(machine, id).queryKey });
     return {
       request: (preview: string): void => {
         if (messageId === undefined) return;
@@ -57,7 +59,7 @@ function useFullContentRequest(messageId: number | undefined) {
         drop(messageId);
       },
     };
-  }, [queryClient, messageId]);
+  }, [queryClient, machine, messageId]);
 }
 
 /**
@@ -113,14 +115,14 @@ function RequestedFullContent({
 }: Required<Pick<FullContentPreviewProps, "messageId">> &
   Omit<FullContentPreviewProps, "messageId" | "hideLine"> & { release: () => void }): ReactElement {
   const { t } = useUiTranslation();
-  const query = useGetMessageFullContent(messageId, {
-    query: {
-      gcTime: FULL_CONTENT_GC_MS,
-      staleTime: Number.POSITIVE_INFINITY,
-      retry: false,
-      // A failure waits for the explicit Retry, not for the next remount.
-      retryOnMount: false,
-    },
+  const machine = useMachineScope();
+  const query = useQuery({
+    ...messageFullContentQuery(machine, messageId),
+    gcTime: FULL_CONTENT_GC_MS,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+    // A failure waits for the explicit Retry, not for the next remount.
+    retryOnMount: false,
   });
   // The response lands after the click's suppression window; keep this
   // user-requested height change from scrolling the row out of view.

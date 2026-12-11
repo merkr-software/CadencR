@@ -3,6 +3,7 @@ import type { ImageAttachment } from "@/hooks/useImageAttachments";
 import type { SlashCommand } from "@/lib/slash-command";
 import type { SessionInfoPanelProps } from "../agent-session/SessionInfoChip";
 import type { ContextUsageState } from "@/types/agent";
+import type { PromptQueueTarget } from "@/lib/prompt-queue";
 
 /**
  * Imperative access to the composer's editor for the composer's satellite
@@ -28,6 +29,10 @@ export interface ComposerContextValue {
   projectId?: number;
   sessionId?: number;
   wsSessionId?: string;
+  /** The composer's context tray and its storage (`composerKeyFor`, `machineComposerKey`). */
+  composerKey: string;
+  /** Where the conversation's prompt queue lives, once it has a session. */
+  queueTarget: PromptQueueTarget | null;
   /** True while the agent is working. */
   isRunning: boolean;
   /** No turn has been sent yet in this conversation. */

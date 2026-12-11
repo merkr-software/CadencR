@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from "react";
 import {
   appendComposerContext,
-  composerKeyFor,
   useComposerContextItems,
   useComposerContextStore,
 } from "@/stores/composer-context-store";
@@ -21,11 +20,11 @@ import { useSideQuestionRoute } from "./useSideQuestionRoute";
  * failed send's restore all keep the text as typed.
  */
 export function useContextualSend(
+  key: string,
   featureId: number | undefined,
   sessionId: number | undefined,
   decorate: (text: string) => string | Promise<string>,
 ) {
-  const key = composerKeyFor(featureId);
   const items = useComposerContextItems(key);
   const routeSideQuestion = useSideQuestionRoute(sessionId, featureId);
   const withContext = useCallback(

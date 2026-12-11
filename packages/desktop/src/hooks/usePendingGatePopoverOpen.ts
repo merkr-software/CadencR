@@ -10,10 +10,8 @@ import {
   type GatePopoverOrigin,
   type GatePopoverSurface,
 } from "@/stores/pending-gate-popover-store";
-import { useRowPendingRequestId } from "@/hooks/feature-gate-transport";
+import { rowIsWaiting, useRowPendingRequestId } from "@/hooks/feature-gate-transport";
 import { useNewestQuickReplyFeatureId } from "@/stores/pending-gate-popover-selectors";
-import { useSessionStatusStore } from "@/stores/session-status-store";
-import { isFeatureWaiting } from "@/stores/session-status-selectors";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { SidebarSurfaceContext } from "@/stores/sidebar-surface-store";
 
@@ -70,7 +68,8 @@ export function usePendingGatePopoverOpen(
   const isMobile = useIsMobile();
   const usesSheet = useUsesGateSheet();
   const mode = useSidebarOption("gatePopover");
-  const liveMostRecentFeatureId = useNewestQuickReplyFeatureId();
+  // Only the tree shows other machines' rows.
+  const liveMostRecentFeatureId = useNewestQuickReplyFeatureId({ remote: surface === "tree" });
   const liveRequestId = useRowPendingRequestId(featureId);
   // The display options preview stages its own "newest request".
   const mostRecentFeatureId = sample ? sample.mostRecentPendingFeatureId : liveMostRecentFeatureId;
@@ -144,8 +143,7 @@ function useReleaseOnUnmount(
       const store = usePendingGatePopoverStore.getState();
       if (store.open?.featureId !== featureId) return;
       // A preview sample has no live status: the host never moves it on.
-      const stillWaiting =
-        preview || isFeatureWaiting(useSessionStatusStore.getState().bySession, featureId);
+      const stillWaiting = preview || rowIsWaiting(featureId);
       if (stillWaiting) store.releaseGate(featureId, surface);
     },
     [featureId, surface, preview],

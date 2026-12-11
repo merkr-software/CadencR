@@ -1,8 +1,10 @@
-import { memo, useCallback, useMemo, type ReactElement, type RefObject } from "react";
+import { memo, useCallback, useMemo, useRef, type ReactElement, type RefObject } from "react";
 import { ServerOff } from "lucide-react";
 import { AgentPromptBar, type AgentPromptBarHandle } from "@/components/AgentPromptBar";
 import type { AgentPromptBarProps } from "@/components/agent-prompt-bar-types";
+import type { MetaBarHandle } from "@/components/agent-session/MetaBar";
 import { ConversationNotice } from "@/components/agent-session/ConversationNotice";
+import type { MachineConversationRef } from "@/hooks/useMachinePromptDraft";
 import type { WebSocketSessionControls } from "@/hooks/useWebSocketSession";
 import { useLatestRef } from "@/hooks/useLatestRef";
 import { toastError } from "@/lib/api-errors";
@@ -14,10 +16,14 @@ import { useWsSessionStore } from "@/stores/ws-session-store";
 import type { LiveAgentStatus } from "@/types/agent";
 import type { PermissionDecisionValue } from "@/types/agent-permission";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
+import { RemoteSessionInstruments, useRemoteSessionInfo } from "./RemoteSessionInstruments";
+import type { RemoteSessionRuntime } from "./useRemoteSessionRuntime";
 
 interface RemoteComposerProps {
   sessionId: string;
+  conversation: MachineConversationRef;
   controls: WebSocketSessionControls;
+  runtime: RemoteSessionRuntime;
   machineName: string;
   /** The conversation's status on its machine. */
   status: LiveAgentStatus;
@@ -27,15 +33,21 @@ interface RemoteComposerProps {
 
 /**
  * Prompts, gate answers and Stop, all over the conversation's own socket on
- * its machine (`ws-remote-*` session): never this machine's service.
+ * its machine (`ws-remote-*` session): never this machine's service. Each
+ * prompt carries the profile picked there, as a local prompt does.
  */
-function useRemoteComposerActions(controls: WebSocketSessionControls) {
+function useRemoteComposerActions(
+  controls: WebSocketSessionControls,
+  runtime: RemoteSessionRuntime,
+) {
   // Read when a callback runs: the controls change with every gate.
   const latest = useLatestRef(controls);
+  const latestRuntime = useLatestRef(runtime);
   return useMemo(
     () => ({
       onSend: async (text: string, attachments?: PromptAttachmentPayload[]): Promise<void> => {
         const ws = latest.current;
+        const { supportsProfiles, profile } = latestRuntime.current;
         if (text.trim() === "/clear") {
           ws.clearSession();
           return;
@@ -49,7 +61,10 @@ function useRemoteComposerActions(controls: WebSocketSessionControls) {
         try {
           const refusal = compactionSendRefusal(ws.isCompacting, { attachments });
           if (refusal) throw refusal;
-          await ws.deliverPrompt(text, { attachments });
+          await ws.deliverPrompt(text, {
+            attachments,
+            claudeProfile: supportsProfiles ? profile.promptProfile : undefined,
+          });
         } catch (error) {
           toastError(
             error,
@@ -69,7 +84,7 @@ function useRemoteComposerActions(controls: WebSocketSessionControls) {
       },
       onGateClose: (): void => latest.current.closeGate("escape"),
     }),
-    [latest],
+    [latest, latestRuntime],
   );
 }
 
@@ -84,29 +99,67 @@ function useRemoteSlashCommands(sessionId: string) {
   return { commands, loading, error, policy };
 }
 
+/** The mode, model, effort and Fast mode chips, and the "…" menu, of that machine. */
+function useRemoteInstruments(
+  controls: WebSocketSessionControls,
+  runtime: RemoteSessionRuntime,
+  promptBarRef: RefObject<AgentPromptBarHandle | null>,
+) {
+  const metaBarRef = useRef<MetaBarHandle>(null);
+  const openModelPicker = useCallback(() => metaBarRef.current?.openModelPicker(), []);
+  const focusPrompt = useCallback(() => promptBarRef.current?.focusInput(), [promptBarRef]);
+  const sessionInfo = useRemoteSessionInfo(controls, runtime);
+  const instruments = (
+    <RemoteSessionInstruments
+      controls={controls}
+      runtime={runtime}
+      metaBarRef={metaBarRef}
+      onModelSelected={focusPrompt}
+    />
+  );
+  return { instruments, sessionInfo, openModelPicker };
+}
+
 /**
  * The composer of a conversation that runs on another machine: the same
- * prompt bar as this machine's, wired to that machine's socket. What only
- * makes sense here is left out: this machine's files and conversations (`@`,
- * `@@`), its prompt history, queue, drafts, schedules and side questions.
+ * prompt bar as this machine's, wired to that machine's socket, with its
+ * queue, model, mode, effort, Fast mode and profile there, and a draft kept
+ * here per machine and conversation. What only makes sense here is left out:
+ * this machine's files and conversations (`@`, `@@`), its prompt history,
+ * schedules and side questions.
  */
 export const RemoteComposer = memo(function RemoteComposer({
   sessionId,
+  conversation,
   controls,
+  runtime,
   machineName,
   status,
   reachable,
   promptBarRef,
 }: RemoteComposerProps): ReactElement {
-  const actions = useRemoteComposerActions(controls);
+  const actions = useRemoteComposerActions(controls, runtime);
   const slash = useRemoteSlashCommands(sessionId);
+  const { instruments, sessionInfo, openModelPicker } = useRemoteInstruments(
+    controls,
+    runtime,
+    promptBarRef,
+  );
   const props: AgentPromptBarProps = {
     onSend: actions.onSend,
     onStop: actions.onStop,
     status,
     disabled: !reachable,
     wsSessionId: sessionId,
+    machineSessionId: controls.sessionDbId ?? undefined,
+    machineConversation: conversation,
     providerId: controls.currentSelection?.providerId,
+    permissionMode: controls.permissionMode,
+    onPermissionModeToggle: runtime.handlePermissionModeToggle,
+    onOpenModelPicker: openModelPicker,
+    steeringAcknowledged: runtime.steeringAcknowledged,
+    sessionInfo,
+    instrumentLeading: instruments,
     localReferences: false,
     contextUsage: controls.contextUsage,
     pendingQuestions: controls.pendingQuestions.length > 0 ? controls.pendingQuestions : undefined,
@@ -151,9 +204,20 @@ function OfflineNotice({ machineName }: { machineName: string }): ReactElement {
   );
 }
 
-/** Give a prompt that could not be sent back to the composer, as a draft. */
+/**
+ * Give a prompt that could not be sent back to the composer, as a draft.
+ * False when no composer is on screen to take it.
+ */
 export function useRestoreDraft(
   promptBarRef: RefObject<AgentPromptBarHandle | null>,
-): (text: string) => void {
-  return useCallback((text: string) => promptBarRef.current?.setDraft(text), [promptBarRef]);
+): (text: string) => boolean {
+  return useCallback(
+    (text: string) => {
+      const bar = promptBarRef.current;
+      if (!bar) return false;
+      bar.setDraft(text);
+      return true;
+    },
+    [promptBarRef],
+  );
 }

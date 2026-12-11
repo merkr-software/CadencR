@@ -10785,7 +10785,12 @@
         "certificate": "Zertifikat von {{machine}} akzeptieren",
         "openMachine": "{{machine}} öffnen",
         "certificateHint": "Dieser Browser vertraut dem Rechner noch nicht. Öffnen Sie ihn, akzeptieren Sie sein Zertifikat und versuchen Sie es dann hier erneut.",
-        "offlineComposer": "Dies ist der zuletzt empfangene Verlauf. Sie können wieder schreiben, sobald der Rechner zurück ist."
+        "offlineComposer": "Dies ist der zuletzt empfangene Verlauf. Sie können wieder schreiben, sobald der Rechner zurück ist.",
+        "draftUnreadable": "Der Entwurf dieser Unterhaltung war nicht lesbar und wurde zurückgesetzt.",
+        "draftNotSaved": "Der Entwurf konnte auf diesem Gerät nicht gespeichert werden",
+        "linkNotListed": "Diese Unterhaltung konnte nicht geöffnet werden: {{machine}} führt sie nicht (archiviert oder noch nicht geladen)",
+        "fileOnMachine": "Diese Datei liegt auf {{machine}}",
+        "bypassSettingUnread": "Die Berechtigungseinstellungen dieser Maschine konnten nicht gelesen werden, daher wird ihr Bypass-Modus nicht angeboten"
       },
       "registry": {
         "bundleFailed": "Ihre anderen Rechner konnten nicht geladen werden"
@@ -10834,7 +10839,17 @@
         "failedOn": "{{machine}}: {{title}}",
         "discardFailed": "Die unfertige Unterhaltung konnte nicht vom anderen Rechner entfernt werden: Lösche sie in dessen Seitenleiste",
         "cancelNotTaken": "Das Klonen wurde auf {{machine}} nicht gestoppt: Es kann dort noch abgeschlossen werden",
-        "readyOn": "Die Unterhaltung ist auf {{machine}} bereit: Dein Prompt wird gesendet, sobald du sie öffnest"
+        "readyOn": "Die Unterhaltung ist auf {{machine}} bereit: Dein Prompt wird gesendet, sobald du sie öffnest",
+        "firstPromptNotKept": "Der erste Prompt konnte nicht für nach einem Neuladen gespeichert werden: Lass dieses Fenster offen, bis er gesendet ist",
+        "firstPromptUnreadable": "Der für eine Unterhaltung auf einem anderen Rechner gespeicherte erste Prompt war nicht lesbar und wurde verworfen.",
+        "extrasUnchecked": "Profile und Modelle von {{machine}} konnten nicht geprüft werden: Der erste Prompt geht ohne Profil und Fast mode",
+        "profileMissing": "{{machine}} hat kein Profil „{{profile}}“: Die Unterhaltung nutzt dort das Standardprofil",
+        "profilesUnsupported": "Dieser Agent hat auf {{machine}} keine Profile: Die Unterhaltung startet ohne „{{profile}}“",
+        "fastModeUnsupported": "Fast mode ist für dieses Modell auf {{machine}} nicht verfügbar: Die Unterhaltung startet ohne",
+        "firstPromptExpired": "Der für diese Unterhaltung aufbewahrte erste Prompt war älter als einen Tag und wurde daher nicht gesendet"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
       },
       "placement": {
         "auto": "Auto",

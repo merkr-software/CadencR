@@ -2,7 +2,7 @@ import { statusSyncPatch, type StatusSyncEntry } from "./session-status-patch";
 import { flushStreamDeltas } from "./ws-delta-coalescer";
 import type { StoreAccessors } from "./ws-envelope-types";
 import type { WsSessionStore } from "./ws-session-types";
-import { isRemoteSessionId } from "./ws-session-targets";
+import { remoteSessionNode } from "./ws-session-targets";
 import { patchSessionEntry } from "./ws-session-update";
 
 const IDLE_ENTRY: StatusSyncEntry = { status: "idle", kind: null };
@@ -16,15 +16,18 @@ function confirmedStatus(
   return previous && previous.status !== "idle" ? IDLE_ENTRY : null;
 }
 
-/** The app socket can settle a turn before the conversation socket sends its end. */
+/**
+ * The app socket can settle a turn before the conversation socket sends its end.
+ * A book describes one machine's conversations (`nodeId`, or this machine's
+ * when absent): ids of two machines never meet.
+ */
 export function createStatusSync(ctx: StoreAccessors): WsSessionStore["syncSessionStatuses"] {
-  return (previous, next, onlySessionId) => {
+  return (previous, next, onlySessionId, nodeId) => {
     const targets = [];
     for (const [id, session] of Object.entries(ctx.get().sessions)) {
-      // Another machine's conversation: its ids are that machine's, never this book's.
-      if (isRemoteSessionId(id)) continue;
       const dbId = session.sessionDbId;
       if (dbId == null || (onlySessionId != null && dbId !== onlySessionId)) continue;
+      if (remoteSessionNode(id) !== (nodeId ?? null)) continue;
       const entry = confirmedStatus(previous[dbId], next[dbId]);
       const stopped =
         entry?.status !== "agent" && session.pendingCommandActions.includes("interrupt");

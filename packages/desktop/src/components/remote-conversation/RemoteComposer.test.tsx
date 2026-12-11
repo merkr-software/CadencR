@@ -19,7 +19,23 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   enqueueSessionPrompt: localApi.enqueue,
 }));
 
+vi.mock("./RemoteSessionInstruments", () => ({
+  RemoteSessionInstruments: () => <div data-testid="remote-instruments" />,
+  useRemoteSessionInfo: () => ({ runtimeProvider: "claude_code" }),
+}));
+
 const { RemoteComposer } = await import("./RemoteComposer");
+type Runtime = import("./useRemoteSessionRuntime").RemoteSessionRuntime;
+
+function runtime(overrides: Partial<Runtime> = {}): Runtime {
+  return {
+    supportsProfiles: false,
+    profile: { promptProfile: undefined },
+    handlePermissionModeToggle: vi.fn(),
+    steeringAcknowledged: true,
+    ...overrides,
+  } as unknown as Runtime;
+}
 
 const SESSION = "ws-remote-node-b-12";
 
@@ -46,11 +62,13 @@ function controls(overrides: Partial<WebSocketSessionControls> = {}): WebSocketS
   } as unknown as WebSocketSessionControls;
 }
 
-function renderComposer(ws: WebSocketSessionControls, reachable = true) {
+function renderComposer(ws: WebSocketSessionControls, reachable = true, rt = runtime()) {
   render(
     <RemoteComposer
       sessionId={SESSION}
+      conversation={{ nodeId: "node-b", uuid: "conv-1" }}
       controls={ws}
+      runtime={rt}
       machineName="devbox"
       status="agent"
       reachable={reachable}
@@ -80,7 +98,41 @@ describe("RemoteComposer", () => {
       mimeType: "image/png",
     };
     await props.onSend("hello", [image]);
-    expect(ws.deliverPrompt).toHaveBeenCalledWith("hello", { attachments: [image] });
+    expect(ws.deliverPrompt).toHaveBeenCalledWith("hello", {
+      attachments: [image],
+      claudeProfile: undefined,
+    });
+  });
+
+  it("sends the profile picked on that machine with each prompt", async () => {
+    const ws = controls();
+    const rt = runtime({
+      supportsProfiles: true,
+      profile: { promptProfile: "work" } as Runtime["profile"],
+    });
+    const props = renderComposer(ws, true, rt);
+    await props.onSend("hello");
+    expect(ws.deliverPrompt).toHaveBeenCalledWith("hello", {
+      attachments: undefined,
+      claudeProfile: "work",
+    });
+  });
+
+  it("queues, drafts and changes the runtime on that machine like a local conversation", () => {
+    const rt = runtime();
+    const props = renderComposer(
+      controls({ sessionDbId: 31, permissionMode: "default" }),
+      true,
+      rt,
+    );
+    expect(props.machineSessionId).toBe(31);
+    expect(props.machineConversation).toEqual({ nodeId: "node-b", uuid: "conv-1" });
+    expect(props.permissionMode).toBe("default");
+    expect(props.onPermissionModeToggle).toBe(rt.handlePermissionModeToggle);
+    expect(props.onOpenModelPicker).toBeTypeOf("function");
+    expect(props.sessionInfo).toEqual({ runtimeProvider: "claude_code" });
+    render(<>{props.instrumentLeading}</>);
+    expect(screen.getByTestId("remote-instruments")).toBeInTheDocument();
   });
 
   it("answers gates and stops through the same session, never this machine's API", () => {

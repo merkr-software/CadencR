@@ -13,9 +13,8 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { stopArmKeyFor } from "@/stores/stop-arm-store";
 import { lineCountLabel } from "@/lib/add-to-prompt";
 import { setComposerDraft } from "./agent-prompt-draft-restore";
-import { composerKeyFor, useComposerContextStore } from "@/stores/composer-context-store";
+import { useComposerContextStore } from "@/stores/composer-context-store";
 import { usePromptAttachments } from "@/hooks/usePromptAttachments";
-import { usePromptDraft } from "@/hooks/usePromptDraft";
 import { usePromptHistory } from "@/hooks/usePromptHistory";
 import { usePromptScheduleControl } from "@/hooks/usePromptScheduleControl";
 import {
@@ -33,6 +32,7 @@ import { shouldFocusPromptFromSurfaceClick } from "./agent-prompt-focus";
 import type { PromptEditorHandle } from "./prompt-editor/PromptEditor";
 import { useDeferredAgentPrompts } from "./useDeferredAgentPrompts";
 import { discardEditedQueueIntent, useQueueSend } from "./composer/useQueueSend";
+import { useComposerIdentity } from "./composer/useComposerIdentity";
 import { useContextualSend } from "./composer/useContextualSend";
 import { useVirtualSkillWizard } from "./composer/useVirtualSkillWizard";
 
@@ -49,9 +49,9 @@ function usePromptState(props: AgentPromptBarProps) {
   const sendInFlightRef = useRef(false);
   const hadSpecialStateRef = useRef(false);
   const shouldRestoreFocusRef = useRef(false);
-  const draft = usePromptDraft({ featureId: props.featureId });
+  const { draft, draftOwnerId, composerKey, queueTarget } = useComposerIdentity(props);
   useFeaturePromptDraftRestore({
-    featureId: props.featureId,
+    featureId: draftOwnerId,
     restoredDraft: draft.initialDraft,
     draftFeatureId: draft.draftFeatureId,
     textRef,
@@ -68,8 +68,18 @@ function usePromptState(props: AgentPromptBarProps) {
     featureId: props.featureId,
     providerId: props.providerId,
   });
+  const { addEntry } = history;
+  const addHistoryEntry = useCallback(
+    (entry: string): void => {
+      if (props.projectId) addEntry(entry);
+    },
+    [props.projectId, addEntry],
+  );
   return {
+    addHistoryEntry,
     attachments,
+    composerKey,
+    queueTarget,
     draft,
     editorRef,
     hadSpecialStateRef,
@@ -132,6 +142,17 @@ function useSpecialPromptState(props: AgentPromptBarProps, state: PromptState) {
 
 type SpecialPromptState = ReturnType<typeof useSpecialPromptState>;
 
+/** Text, attachments or context to send; a shell command takes text only. */
+function hasSendableContent(
+  state: PromptState,
+  isShellCommandMode: boolean,
+  contextItemCount: number,
+): boolean {
+  const attachmentCount = state.attachments.attachments.length;
+  if (isShellCommandMode) return state.text.slice(1).trim().length > 0 && attachmentCount === 0;
+  return state.text.trim().length > 0 || attachmentCount > 0 || contextItemCount > 0;
+}
+
 function usePromptSending(
   props: AgentPromptBarProps,
   state: PromptState,
@@ -142,12 +163,7 @@ function usePromptSending(
     () => state.attachments.attachments,
     [state.attachments.attachments],
   );
-  const addHistoryEntry = useCallback(
-    (entry: string): void => {
-      if (props.projectId) state.history.addEntry(entry);
-    },
-    [props.projectId, state.history.addEntry],
-  );
+  const { addHistoryEntry } = state;
   // Auto in the skill wizard asks the placement for this project and agent.
   const skillWizard = useVirtualSkillWizard(state.text, props);
   const send = useAgentPromptSend({
@@ -162,14 +178,14 @@ function usePromptSending(
     interactedRef: state.interactedRef,
     sendInFlightRef: state.sendInFlightRef,
   });
-  const contextual = useContextualSend(props.featureId, props.sessionId, skillWizard.decorate);
-  const hasSendableContent = isShellCommandMode
-    ? state.text.slice(1).trim().length > 0 && state.attachments.attachments.length === 0
-    : state.text.trim().length > 0 ||
-      state.attachments.attachments.length > 0 ||
-      contextual.contextItemCount > 0;
+  const contextual = useContextualSend(
+    state.composerKey,
+    props.featureId,
+    props.sessionId,
+    skillWizard.decorate,
+  );
   const canSend =
-    hasSendableContent &&
+    hasSendableContent(state, isShellCommandMode, contextual.contextItemCount) &&
     !props.disabled &&
     !send.sending &&
     !special.permissionDeferred &&
@@ -208,7 +224,7 @@ function usePromptSending(
     return true;
   }, [canSend, handleSend, handleSplitAction, isShellCommandMode, props.splitSendActions]);
   const queue = useQueueSend({
-    sessionId: props.sessionId,
+    queueTarget: state.queueTarget,
     isRunning: props.status === "agent",
     steeringAcknowledged: props.steeringAcknowledged,
     draft: state.text,
@@ -241,7 +257,7 @@ function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) 
       // The send-time clear must not wipe the persisted draft: it stays until
       // the prompt is delivered, so an app closed mid-send can restore it.
       if (state.restoringDraftRef.current || state.sendInFlightRef.current) return;
-      discardEditedQueueIntent(props.sessionId, newText);
+      discardEditedQueueIntent(state.queueTarget, newText);
       state.interactedRef.current = true;
       if (state.navigatingHistoryRef.current) {
         state.navigatingHistoryRef.current = false;
@@ -251,11 +267,11 @@ function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) 
       state.history.resetNavigation();
     },
     [
-      props.sessionId,
       state.draft.saveDraft,
       state.history.resetNavigation,
       state.interactedRef,
       state.navigatingHistoryRef,
+      state.queueTarget,
       state.restoringDraftRef,
       state.sendInFlightRef,
       state.setText,
@@ -301,14 +317,14 @@ function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) 
   ]);
   const handlePasteLongText = useCallback(
     (text: string): void => {
-      useComposerContextStore.getState().add(composerKeyFor(props.featureId), {
+      useComposerContextStore.getState().add(state.composerKey, {
         kind: "pasted",
         label: "Pasted text",
         detail: lineCountLabel(text),
         content: text,
       });
     },
-    [props.featureId],
+    [state.composerKey],
   );
   const handleSurfaceClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>): void => {

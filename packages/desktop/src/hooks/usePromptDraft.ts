@@ -26,7 +26,7 @@ interface UsePromptDraftOptions {
   featureId: number | undefined;
 }
 
-interface UsePromptDraftResult {
+export interface UsePromptDraftResult {
   initialDraft: string | null;
   draftFeatureId: number | null;
   saveDraft: (text: string | null) => void;

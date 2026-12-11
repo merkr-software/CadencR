@@ -27,7 +27,7 @@ import { keepPlacementSummary } from "./placement";
 import { getMachineClient, refreshMachineSnapshot } from "./machine-registry";
 import {
   stashFirstPrompt,
-  takeFirstPrompt,
+  settleFirstPrompt,
   type FirstPromptSettings,
 } from "./pending-first-prompt";
 import {
@@ -118,7 +118,7 @@ export async function launchOnMachine(
       await waitForConversation(nodeId, started.uuid, controller.signal);
     } catch (error) {
       // Never opened: neither the prompt nor the conversation stays behind.
-      takeFirstPrompt(sessionId);
+      settleFirstPrompt(sessionId);
       await discardRemoteConversation(client, started.featureId);
       throw error;
     }

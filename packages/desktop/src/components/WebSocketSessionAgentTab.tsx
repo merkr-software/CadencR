@@ -16,6 +16,7 @@ import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
 import {
   claudeProfileForPrompt,
+  launchProfileForPrompt,
   type useSessionControls,
   type useSessionFeatureData,
 } from "@/components/WebSocketSessionFeatureBlockHooks";
@@ -29,6 +30,15 @@ import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
 import { useLaunchOnMachine } from "@/hooks/useLaunchOnMachine";
 
 type SessionControls = ReturnType<typeof useSessionControls>;
+
+/**
+ * What a runtime change needs of a session's controls: this machine's
+ * (`useSessionControls`) or a conversation's on another machine.
+ */
+export type RuntimeChangeControls<K extends keyof SessionControls["ws"]> = Pick<
+  SessionControls,
+  "supportsConfigInheritance"
+> & { ws: Pick<SessionControls["ws"], K> };
 const NO_SLASH_COMMANDS: NonNullable<AgentSessionProps["slashCommandsOverride"]> = [];
 
 /**
@@ -206,7 +216,10 @@ function AgentTabContent({
  * Fast mode, through the session command queue like the model and effort:
  * a runtime override for providers that take one, `fast_mode.set` otherwise.
  */
-export function changeFastMode(controls: SessionControls, enabled: boolean): Promise<void> {
+export function changeFastMode(
+  controls: RuntimeChangeControls<"queueRuntimeOverride" | "setFastMode">,
+  enabled: boolean,
+): Promise<void> {
   if (controls.supportsConfigInheritance) {
     controls.ws.queueRuntimeOverride({ fast_mode: enabled });
     return Promise.resolve();
@@ -293,6 +306,8 @@ function useAgentSendHandler(args: {
         permissionMode,
         accessMode,
         thinkingEffort: controls.ws.currentThinkingEffort,
+        claudeProfile: launchProfileForPrompt(controls, claudeProfile),
+        fastMode: controls.ws.fastMode,
       };
       if (
         isFirstPrompt &&
@@ -353,7 +368,9 @@ function useAgentSendHandler(args: {
 export function handleModelChange(
   nextProviderId: string,
   modelId: string,
-  controls: ReturnType<typeof useSessionControls>,
+  controls: RuntimeChangeControls<
+    "currentSelection" | "queueRuntimeOverride" | "setModel" | "setProvider"
+  >,
 ): void {
   // `provider.set` is rejected once the session is active, so it is reserved
   // for cross-provider picks that genuinely need the atomic switch. A plain

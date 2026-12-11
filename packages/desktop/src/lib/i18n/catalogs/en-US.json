@@ -10785,7 +10785,12 @@
         "certificate": "Accept {{machine}}'s certificate",
         "openMachine": "Open {{machine}}",
         "certificateHint": "This browser does not trust the machine yet. Open it, accept its certificate, then come back and try again.",
-        "offlineComposer": "This is the transcript as last received. You can write again when the machine is back."
+        "offlineComposer": "This is the transcript as last received. You can write again when the machine is back.",
+        "draftUnreadable": "The draft of this conversation could not be read; it was reset.",
+        "draftNotSaved": "Couldn't save the draft on this device",
+        "linkNotListed": "Couldn't open this conversation: {{machine}} doesn't list it (archived, or not loaded yet)",
+        "fileOnMachine": "This file is on {{machine}}",
+        "bypassSettingUnread": "Couldn't read that machine's permission settings, so its bypass mode is not offered"
       },
       "registry": {
         "bundleFailed": "Couldn't load your other machines"
@@ -10834,7 +10839,17 @@
         "failedOn": "{{machine}}: {{title}}",
         "discardFailed": "The unfinished conversation could not be removed from the other machine: delete it from its sidebar",
         "cancelNotTaken": "The clone was not stopped on {{machine}}: it may still finish there",
-        "readyOn": "The conversation is ready on {{machine}}: your prompt is sent when you open it"
+        "readyOn": "The conversation is ready on {{machine}}: your prompt is sent when you open it",
+        "firstPromptNotKept": "Couldn't keep the first prompt for after a reload: keep this window open until it is sent",
+        "firstPromptUnreadable": "The first prompt kept for a conversation on another machine could not be read; it was dropped.",
+        "extrasUnchecked": "Couldn't check {{machine}}'s profiles and models: the first prompt goes without the profile or Fast mode",
+        "profileMissing": "{{machine}} has no profile “{{profile}}”: the conversation uses its default profile there",
+        "profilesUnsupported": "This agent has no profiles on {{machine}}: the conversation starts without “{{profile}}”",
+        "fastModeUnsupported": "Fast mode isn't available for this model on {{machine}}: the conversation starts without it",
+        "firstPromptExpired": "The first prompt kept for this conversation was more than a day old, so it was not sent"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
       },
       "placement": {
         "auto": "Auto",

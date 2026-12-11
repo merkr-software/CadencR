@@ -28,6 +28,20 @@ export function claudeProfileForPrompt(controls: SessionControls): string | unde
     : undefined;
 }
 
+/**
+ * The profile a conversation started on another machine carries: only one the
+ * user picked here. Without a pick, that machine uses its own active profile.
+ */
+export function launchProfileForPrompt(
+  controls: SessionControls,
+  explicit: string | undefined,
+): string | undefined {
+  const picked = explicit ?? claudeProfileForPrompt(controls);
+  return picked !== undefined && picked !== controls.claudeProfile.activeClaudeProfile
+    ? picked
+    : undefined;
+}
+
 interface SessionRefs {
   agent: RefObject<AgentSessionHandle | null>;
   terminal: RefObject<FeatureTerminalTabHandle | null>;

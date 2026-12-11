@@ -9,7 +9,8 @@ import { useGateAdvance } from "@/hooks/useGateAdvance";
 import { useGateQueueIds } from "@/hooks/useGateQueue";
 import { useOpenGateQuickReply } from "@/hooks/useOpenGateQuickReply";
 import { useGlobalShortcutById } from "@/hooks/useShortcut";
-import { mostRecentPendingFeatureId } from "@/stores/pending-gate-popover-selectors";
+import { newestPendingRow } from "@/stores/pending-gate-popover-selectors";
+import { useRemotePendingGates } from "@/stores/remote-pending-gates";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 
@@ -48,11 +49,13 @@ export function PendingGateHost({
 
 /**
  * "Answer newest request": opens the newest request's quick reply as the
- * user's own, so focus lands on its first action. Needs the quick reply on.
+ * user's own, so focus lands on its first action, whether the conversation
+ * runs here or on another machine. Needs the quick reply on.
  */
 function useAnswerNewestShortcut(): void {
   const mode = useSidebarOption("gatePopover");
   const queue = useGateQueueIds();
+  const remote = useRemotePendingGates();
   const openQuickReply = useOpenGateQuickReply();
   useGlobalShortcutById("answer-newest-request", (event) => {
     event.preventDefault();
@@ -66,10 +69,9 @@ function useAnswerNewestShortcut(): void {
       return;
     }
     const queued = new Set(queue);
-    const featureId = mostRecentPendingFeatureId(
-      useSessionStatusStore.getState().bySession,
-      (entry) => queued.has(entry.featureId),
-    );
+    const featureId = newestPendingRow(useSessionStatusStore.getState().bySession, remote, {
+      accept: (id) => queued.has(id),
+    });
     if (featureId == null) {
       toast.message(
         translateUi("sidebar.pendingGateHost.noRequestToAnswerHere", "No request to answer here"),

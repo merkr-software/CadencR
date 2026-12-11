@@ -21,7 +21,12 @@ import { invalidateUiAsks } from "@/lib/generative-ui/ui-ask-invalidation";
 import { optionalNumber } from "@/stores/ws-envelope-payload-primitives";
 import { applyCustomActionEvent } from "@/lib/custom-actions/events";
 import { invalidateFeatureLists, invalidateFeatureQueries } from "@/lib/featureUpdated";
-import { isViewingFeature, notifyAgentDone, notifyAgentNeedsInput } from "@/lib/notify-agent-done";
+import {
+  isViewingFeature,
+  notifyAgentDone,
+  notifyAgentNeedsInput,
+  transitionNotifyStatus,
+} from "@/lib/notify-agent-done";
 import { openingClearsForMe } from "@/stores/for-me-ack";
 import { useUnreadStore } from "@/stores/unread-store";
 import { handleGitEnvelope } from "@/stores/ws-git-status-handler";
@@ -69,7 +74,8 @@ export function notifyTransition(
   nextStatus: LiveAgentStatus,
   failed = false,
 ): void {
-  const endedTurn = nextStatus === "idle" && (failed || prevStatus === "agent");
+  const status = transitionNotifyStatus(prevStatus, nextStatus, failed);
+  const endedTurn = status === "completed" || status === "error";
   markUnseenOutcome(featureId, nextStatus, endedTurn, failed);
   const feature = lookupFeature(featureId);
   if (!feature) return;
@@ -79,11 +85,8 @@ export function notifyTransition(
     projectId: feature.project_id,
     routeType: "session" as const,
   };
-  if (nextStatus === "question" && prevStatus !== "question") {
-    notifyAgentNeedsInput(opts);
-  } else if (endedTurn) {
-    notifyAgentDone({ ...opts, status: failed ? "error" : "completed" });
-  }
+  if (status === "needs_input") notifyAgentNeedsInput(opts);
+  else if (status) notifyAgentDone({ ...opts, status });
 }
 
 /**

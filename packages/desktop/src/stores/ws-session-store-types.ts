@@ -62,11 +62,15 @@ export interface WsSessionStore {
   /** Set to navigate the originating client to a just-forked feature, then consumed. */
   forkNavigation: ForkNavigation | null;
 
-  /** Project a confirmed app-socket update or snapshot onto mounted conversations. */
+  /**
+   * Project a confirmed app-socket update or snapshot onto mounted conversations:
+   * this machine's, or those of the machine `nodeId` whose book it is.
+   */
   syncSessionStatuses: (
-    previous: Record<number, SessionStatusEntry>,
-    next: Record<number, SessionStatusEntry>,
+    previous: Readonly<Record<number, SessionStatusEntry>>,
+    next: Readonly<Record<number, SessionStatusEntry>>,
     onlySessionId?: number,
+    nodeId?: string,
   ) => void;
   connect: (sessionId: string) => void;
   /** Close the session's socket and stop its agent runtime. */

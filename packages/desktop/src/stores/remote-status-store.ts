@@ -28,33 +28,123 @@ const EMPTY_BOOK: MachineStatusBook = { epoch: null, snapshotSeq: 0, bySession: 
  */
 export const useRemoteStatusStore = create<RemoteStatusState>(() => ({ byMachine: {} }));
 
+/**
+ * A status change of another machine's session that this device may notify:
+ * a gate opening, or a turn ending. The same transitions this machine's book
+ * notifies (`notifyTransition`), with what dedupes them across reconnects.
+ */
+export interface RemoteStatusTransition {
+  sessionId: number;
+  featureId: number;
+  prevStatus: LiveAgentStatus | undefined;
+  nextStatus: LiveAgentStatus;
+  /** The update ended a failed turn. */
+  failed: boolean;
+  /** The open gate's request, while `nextStatus` is `question`. */
+  requestId: string | null;
+  /** The turn's server-stamped start: the turn that ended, or the one the gate pauses. */
+  turnStartedAtMs: number | null;
+}
+
+type TransitionsListener = (nodeId: string, transitions: readonly RemoteStatusTransition[]) => void;
+let transitionsListener: TransitionsListener | null = null;
+
+/**
+ * What the app does with another machine's transitions (notify them), set by
+ * the composition root (`installSessionIntegration`) so the machine sockets
+ * never load the presentation layer. Returns the uninstall.
+ */
+export function installRemoteTransitionsListener(listener: TransitionsListener): () => void {
+  if (transitionsListener) throw new Error("Remote status transitions already have a listener");
+  transitionsListener = listener;
+  return () => {
+    if (transitionsListener === listener) transitionsListener = null;
+  };
+}
+
+/**
+ * Apply one of a machine's `session_status.*` envelopes; returns the
+ * transitions it made, which the installed listener also receives.
+ */
 export function applyRemoteStatusEnvelope(
   nodeId: string,
   action: string,
   payload: Record<string, unknown>,
-): void {
+): RemoteStatusTransition[] {
   const book = useRemoteStatusStore.getState().byMachine[nodeId] ?? EMPTY_BOOK;
-  const next = nextBook(book, action, payload);
-  if (!next) return;
-  useRemoteStatusStore.setState((state) => ({ byMachine: { ...state.byMachine, [nodeId]: next } }));
+  const result = nextBook(book, action, payload);
+  if (!result) return [];
+  if (result.book !== book) {
+    useRemoteStatusStore.setState((state) => ({
+      byMachine: { ...state.byMachine, [nodeId]: result.book },
+    }));
+  }
+  if (result.transitions.length > 0) transitionsListener?.(nodeId, result.transitions);
+  return result.transitions;
+}
+
+interface BookChange {
+  book: MachineStatusBook;
+  transitions: RemoteStatusTransition[];
 }
 
 function nextBook(
   book: MachineStatusBook,
   action: string,
   payload: Record<string, unknown>,
-): MachineStatusBook | null {
+): BookChange | null {
   if (action === "session_status.snapshot") {
     const bySession = applySnapshot({ ...book.bySession }, payload, book.epoch);
     const { seq, epoch } = snapshotCursor(payload);
-    return { epoch, snapshotSeq: seq, bySession, byFeature: featureStatuses(bySession) };
+    // A restarted machine has a fresh book: its restored gates are reported
+    // again. The notifier still shows a request it already showed only once.
+    const restarted = epoch != null && book.epoch != null && epoch !== book.epoch;
+    const transitions = openedGates(restarted ? {} : book.bySession, bySession);
+    const next = { epoch, snapshotSeq: seq, bySession, byFeature: featureStatuses(bySession) };
+    return { book: next, transitions };
   }
   if (action === "session_status.update") {
     const result = applyUpdate({ ...book.bySession }, payload, book.snapshotSeq);
-    if (!result.next) return null;
-    return { ...book, bySession: result.next, byFeature: featureStatuses(result.next) };
+    const transitions: RemoteStatusTransition[] = [];
+    if (result.sessionId != null && result.featureId != null && result.nextStatus && result.entry) {
+      const previous = book.bySession[result.sessionId];
+      transitions.push({
+        sessionId: result.sessionId,
+        featureId: result.featureId,
+        prevStatus: result.prevStatus,
+        nextStatus: result.nextStatus,
+        failed: result.failed,
+        requestId: result.entry.requestId ?? null,
+        turnStartedAtMs: result.entry.turnStartedAtMs ?? previous?.turnStartedAtMs ?? null,
+      });
+    }
+    if (!result.next) return { book, transitions };
+    const next = { ...book, bySession: result.next, byFeature: featureStatuses(result.next) };
+    return { book: next, transitions };
   }
   return null;
+}
+
+/** Gates a snapshot shows that the book did not: opened while the socket was down. */
+function openedGates(
+  before: Readonly<Record<number, SessionStatusEntry>>,
+  after: Readonly<Record<number, SessionStatusEntry>>,
+): RemoteStatusTransition[] {
+  const transitions: RemoteStatusTransition[] = [];
+  for (const [id, entry] of Object.entries(after)) {
+    const previous = before[Number(id)];
+    if (entry.status !== "question" || previous?.status === "question") continue;
+    transitions.push({
+      sessionId: Number(id),
+      featureId: entry.featureId,
+      prevStatus: previous?.status,
+      nextStatus: "question",
+      failed: false,
+      requestId: entry.requestId ?? null,
+      turnStartedAtMs: entry.turnStartedAtMs ?? null,
+    });
+  }
+  return transitions;
 }
 
 function featureStatuses(

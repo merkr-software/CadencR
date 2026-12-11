@@ -70,6 +70,8 @@ vi.mock("./PullRequestLinkSuggestion", () => ({ PullRequestLinkSuggestion: () =>
 
 const composer: ComposerContextValue = {
   featureId: 46,
+  composerKey: "feature-46",
+  queueTarget: null,
   isRunning: false,
   isFirstPrompt: false,
   editor: { focus: vi.fn(), getText: () => "", setText: vi.fn(), insertText: vi.fn() },

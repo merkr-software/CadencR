@@ -60,3 +60,11 @@ export const INITIAL_MACHINE_REGISTRY: MachineRegistryState = {
  * sockets live in the registry, outside observable state.
  */
 export const useMachineRegistryStore = create<MachineRegistryState>(() => INITIAL_MACHINE_REGISTRY);
+
+/** A machine's name as the user knows it, or its node id while it has none. */
+export function machineDisplayName(
+  state: Pick<MachineRegistryState, "machines">,
+  nodeId: string,
+): string {
+  return state.machines[nodeId]?.name ?? nodeId;
+}

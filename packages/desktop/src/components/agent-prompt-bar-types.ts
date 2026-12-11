@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { MachineConversationRef } from "@/hooks/useMachinePromptDraft";
 import type { SlashCommand } from "@/lib/slash-command";
 import type { SessionInfoPanelProps } from "./agent-session/SessionInfoChip";
 import type { PromptCommandPolicy } from "@/lib/prompt-command-policy";
@@ -64,6 +65,17 @@ export interface AgentPromptBarProps {
   projectId?: number;
   sessionId?: number;
   wsSessionId?: string;
+  /**
+   * A conversation running on another machine (`wsSessionId` is a
+   * `ws-remote-*` session): its session id there, where its prompt queue
+   * lives. `sessionId` stays unset: it names this machine's sessions.
+   */
+  machineSessionId?: number;
+  /**
+   * The conversation on another machine this composer drives: its draft and
+   * context tray are kept on this device under that machine and uuid.
+   */
+  machineConversation?: MachineConversationRef;
   /** Active provider controls which prompt attachment types are accepted. */
   providerId?: string;
   onToggleMaximize?: () => void;

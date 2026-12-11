@@ -14,6 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AgentCardStatusGlyph, waitingLabel } from "@/components/UnifiedAgentCardStatus";
 import { useFeatureAttention } from "@/hooks/useFeatureAttention";
 import { usePointSidebarFeature } from "@/hooks/usePointSidebarFeature";
+import { useScopedFeatureStatus } from "@/hooks/useScopedFeature";
+import { useMachineScope, useMachineScopeFeatureId } from "@/lib/mesh/machine-scope";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useProviderMetadata } from "@/lib/provider-icons";
 import { ATTENTION_LABEL } from "@/lib/sidebar-attention";
@@ -25,6 +27,7 @@ import {
   type SpawnRequest,
   type SpawnResult,
 } from "@/lib/spawned-session";
+import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { useFeatureStatus } from "@/stores/session-status-selectors";
 import type { PendingKind } from "@/types/agent";
 import type { AgentBlockData } from "@/types/agent-block";
@@ -60,6 +63,10 @@ export const SpawnedSessionBlock = memo(function SpawnedSessionBlock({
     () => (result && !result.isError && !spawned ? parseRemoteSpawnResult(result.content) : null),
     [result, spawned],
   );
+  const machine = useMachineScope();
+  if (spawned && machine) {
+    return <MachineSpawnedCard request={request} spawned={spawned} nodeId={machine} />;
+  }
   if (spawned) {
     return <SpawnedConversationCard request={request} spawned={spawned} basePath={basePath} />;
   }
@@ -83,13 +90,41 @@ export const SpawnedSessionBlock = memo(function SpawnedSessionBlock({
 });
 
 /**
+ * A conversation spawned by a conversation shown from another machine: it
+ * runs on that machine too, so it opens there (by its uuid in that machine's
+ * list) instead of being looked up here.
+ */
+function MachineSpawnedCard({
+  request,
+  spawned,
+  nodeId,
+}: {
+  request: SpawnRequest;
+  spawned: SpawnResult;
+  nodeId: string;
+}): ReactElement {
+  const machineName = useMachineRegistryStore((state) => machineDisplayName(state, nodeId));
+  const uuid = useMachineRegistryStore(
+    (state) =>
+      state.snapshots[nodeId]?.features.find((item) => item.id === spawned.featureId)?.uuid ?? null,
+  );
+  const remote = useMemo(
+    () => ({ nodeId, machineName, conversationUuid: uuid, dispatchError: null }),
+    [machineName, nodeId, uuid],
+  );
+  return <RemoteSpawnedSessionCard request={request} spawned={remote} />;
+}
+
+/**
  * No answer yet. The parent's live state is the only signal: at work it is
  * starting the conversation, on a gate it most likely waits for this call's
  * approval, idle it ended without an answer (an interrupted turn).
  */
 function UnansweredSpawnCard({ request }: { request: SpawnRequest }): ReactElement {
   const { featureId } = useAgentSessionContext();
-  const { status, kind } = useFeatureStatus(featureId);
+  // Another machine's conversation has no session context here: its scope names it.
+  const machineFeatureId = useMachineScopeFeatureId();
+  const { status, kind } = useScopedFeatureStatus(machineFeatureId ?? featureId);
   const state = status === "agent" ? "starting" : status === "question" ? "waiting" : "stopped";
   return <PendingSpawnCard request={request} state={state} kind={kind} />;
 }

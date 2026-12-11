@@ -8,7 +8,8 @@ import {
   Loader2Icon,
   TerminalIcon,
 } from "lucide-react";
-import { getGetMessageFullContentQueryKey, getMessageFullContent } from "@/api/generated";
+import { useMachineScope } from "@/lib/mesh/machine-scope";
+import { messageFullContentQuery } from "@/lib/mesh/message-full-content";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { suppressAutoScrollPin } from "@/lib/agent-scroll-suppression";
 import { cn } from "@/lib/utils";
@@ -339,9 +340,9 @@ function FetchedBashBodyContent({
   runningFooter,
 }: FetchedBashBodyContentProps): ReactElement {
   const { t } = useUiTranslation();
+  const machine = useMachineScope();
   const fullContentQuery = useQuery({
-    queryKey: getGetMessageFullContentQueryKey(messageId),
-    queryFn: ({ signal }) => getMessageFullContent(messageId, signal),
+    ...messageFullContentQuery(machine, messageId),
     // Full output lives only while the user is viewing earlier lines.
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,

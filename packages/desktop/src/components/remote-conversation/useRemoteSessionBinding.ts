@@ -4,8 +4,18 @@ import { useWebSocketSessionControls } from "@/hooks/useWebSocketSession";
 import { toastError } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
 import { providerAccessModeConfig } from "@/lib/provider-access-modes";
-import { takeFirstPrompt, type PendingFirstPrompt } from "@/lib/mesh/pending-first-prompt";
+import { changeFastMode } from "@/components/WebSocketSessionAgentTab";
+import { getMachineClient } from "@/lib/mesh/machine-registry";
+import {
+  releaseFirstPrompt,
+  settleFirstPrompt,
+  takeFirstPrompt,
+  type PendingFirstPrompt,
+} from "@/lib/mesh/pending-first-prompt";
+import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import { remoteSessionNode } from "@/stores/ws-session-targets";
+import { resolveFirstPromptExtras, type FirstPromptExtras } from "./first-prompt-extras";
 
 type Controls = ReturnType<typeof useWebSocketSessionControls>;
 
@@ -20,7 +30,8 @@ export function useRemoteSessionBinding(
   featureId: number,
   projectPath: string,
   reachable: boolean,
-  onFirstPromptFailed: (text: string) => void,
+  /** Gives the text back to the composer; false when none is on screen. */
+  onFirstPromptFailed: (text: string) => boolean,
 ): Controls {
   const controls = useWebSocketSessionControls(sessionId, featureId);
   const { isConnected, initSession } = controls;
@@ -43,7 +54,7 @@ export function useRemoteSessionBinding(
     serverSessionId,
     sessionId,
   ]);
-  useFirstPrompt(sessionId, serverSessionId, controls, onFirstPromptFailed);
+  useFirstPrompt(sessionId, serverSessionId, projectPath, controls, onFirstPromptFailed);
   useRemoteSlashCommands(sessionId, serverSessionId, projectPath, controls);
   // The machine is back: reopen now rather than at the socket's next backoff step.
   useEffect(() => {
@@ -52,32 +63,74 @@ export function useRemoteSessionBinding(
   return controls;
 }
 
+/** The profile and Fast mode picked here, checked against the conversation's machine. */
+async function firstPromptExtras(
+  sessionId: string,
+  projectPath: string,
+  prompt: PendingFirstPrompt,
+  controls: Controls,
+): Promise<FirstPromptExtras> {
+  const nodeId = remoteSessionNode(sessionId);
+  if (!nodeId || !getMachineClient(nodeId)) return { claudeProfile: undefined, fastMode: null };
+  return resolveFirstPromptExtras(prompt, {
+    machine: nodeId,
+    machineName: machineDisplayName(useMachineRegistryStore.getState(), nodeId),
+    projectPath,
+    currentProviderId: controls.currentSelection?.providerId,
+    currentModelId: controls.currentSelection?.modelId,
+  });
+}
+
+/** The picks, Fast mode, then the prompt with its profile and branch setup. */
+async function sendFirstPrompt(
+  sessionId: string,
+  projectPath: string,
+  prompt: PendingFirstPrompt,
+  latest: { readonly current: Controls },
+): Promise<void> {
+  const extras = await firstPromptExtras(sessionId, projectPath, prompt, latest.current);
+  const controls = latest.current;
+  applyComposerPicks(sessionId, prompt, controls);
+  if (extras.fastMode) {
+    await changeFastMode({ ...extras.fastMode, ws: controls }, true);
+  }
+  await controls.deliverPrompt(prompt.text, {
+    ...prompt.options,
+    claudeProfile: extras.claudeProfile,
+  });
+}
+
 /**
  * The first prompt of a conversation this device started on the machine:
- * the provider, model and modes picked in the composer first, then the
- * prompt with its branch setup. A failure gives the text back to the composer.
+ * the provider, model, modes and Fast mode picked in the composer first, then
+ * the prompt with its profile and branch setup. A failure gives the text back
+ * to the composer.
  */
 function useFirstPrompt(
   sessionId: string,
   serverSessionId: string,
+  projectPath: string,
   controls: Controls,
-  onFailed: (text: string) => void,
+  onFailed: (text: string) => boolean,
 ): void {
-  const { deliverPrompt } = controls;
   const latestControls = useLatestRef(controls);
   useEffect(() => {
     if (serverSessionId === "") return;
     const prompt = takeFirstPrompt(sessionId);
     if (!prompt) return;
-    applyComposerPicks(sessionId, prompt, latestControls.current);
-    deliverPrompt(prompt.text, prompt.options).catch((error: unknown) => {
-      toastError(
-        error,
-        translateUi("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
-      );
-      onFailed(prompt.text);
-    });
-  }, [deliverPrompt, latestControls, onFailed, serverSessionId, sessionId]);
+    sendFirstPrompt(sessionId, projectPath, prompt, latestControls).then(
+      () => settleFirstPrompt(sessionId),
+      (error: unknown) => {
+        toastError(
+          error,
+          translateUi("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
+        );
+        // Back in the composer, or kept to try again when the conversation reopens.
+        if (onFailed(prompt.text)) settleFirstPrompt(sessionId);
+        else releaseFirstPrompt(sessionId, prompt);
+      },
+    );
+  }, [latestControls, onFailed, projectPath, serverSessionId, sessionId]);
 }
 
 /**

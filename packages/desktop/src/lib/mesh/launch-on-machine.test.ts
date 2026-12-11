@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CloneJob, Feature, Project } from "@/api/generated";
@@ -122,6 +123,7 @@ const PAYLOAD = {
 };
 
 beforeEach(() => {
+  localStorage.clear();
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listProjects.mockResolvedValue([LOCAL_PROJECT]);
   mocks.deleteFeature.mockResolvedValue(undefined);

@@ -10553,7 +10553,12 @@
         "certificate": "{{machine}} の証明書を承認してください",
         "openMachine": "{{machine}} を開く",
         "certificateHint": "このブラウザーはまだこのマシンを信頼していません。マシンを開いて証明書を承認し、戻って再試行してください。",
-        "offlineComposer": "最後に受信したトランスクリプトです。マシンが復帰すると再び入力できます。"
+        "offlineComposer": "最後に受信したトランスクリプトです。マシンが復帰すると再び入力できます。",
+        "draftUnreadable": "この会話の下書きを読み取れなかったため、リセットしました。",
+        "draftNotSaved": "下書きをこのデバイスに保存できませんでした",
+        "linkNotListed": "この会話を開けませんでした。{{machine}} の一覧にありません（アーカイブ済み、またはまだ読み込まれていません）",
+        "fileOnMachine": "このファイルは {{machine}} にあります",
+        "bypassSettingUnread": "そのマシンの権限設定を読み取れなかったため、バイパスモードは表示されません"
       },
       "registry": {
         "bundleFailed": "他のマシンを読み込めませんでした"
@@ -10602,7 +10607,17 @@
         "failedOn": "{{machine}}: {{title}}",
         "discardFailed": "未完了の会話をもう一方のマシンから削除できませんでした。そのサイドバーから削除してください",
         "cancelNotTaken": "{{machine}} でクローンを停止できませんでした。そちらで完了する可能性があります",
-        "readyOn": "{{machine}} で会話の準備ができました。開くとプロンプトが送信されます"
+        "readyOn": "{{machine}} で会話の準備ができました。開くとプロンプトが送信されます",
+        "firstPromptNotKept": "再読み込み後のために最初のプロンプトを保持できませんでした。送信されるまでこのウィンドウを開いたままにしてください",
+        "firstPromptUnreadable": "別のマシンの会話用に保持していた最初のプロンプトを読み取れなかったため、破棄しました。",
+        "extrasUnchecked": "{{machine}} のプロファイルとモデルを確認できませんでした。最初のプロンプトはプロファイルと Fast mode なしで送信されます",
+        "profileMissing": "{{machine}} にはプロファイル「{{profile}}」がありません。会話はそこで既定のプロファイルを使います",
+        "profilesUnsupported": "このエージェントは {{machine}} にプロファイルがありません。会話は「{{profile}}」なしで始まります",
+        "fastModeUnsupported": "{{machine}} ではこのモデルで Fast mode を使えません。会話は Fast mode なしで始まります",
+        "firstPromptExpired": "この会話のために保存していた最初のプロンプトは1日以上前のものだったため、送信されませんでした"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
       },
       "placement": {
         "auto": "自動",

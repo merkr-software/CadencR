@@ -11017,7 +11017,12 @@
         "certificate": "Acceptez le certificat de {{machine}}",
         "openMachine": "Ouvrir {{machine}}",
         "certificateHint": "Ce navigateur ne fait pas encore confiance à cette machine. Ouvrez-la, acceptez son certificat, puis revenez et réessayez.",
-        "offlineComposer": "Voici la transcription telle que reçue en dernier. Vous pourrez écrire de nouveau au retour de la machine."
+        "offlineComposer": "Voici la transcription telle que reçue en dernier. Vous pourrez écrire de nouveau au retour de la machine.",
+        "draftUnreadable": "Le brouillon de cette conversation est illisible ; il a été réinitialisé.",
+        "draftNotSaved": "Impossible d'enregistrer le brouillon sur cet appareil",
+        "linkNotListed": "Impossible d'ouvrir cette conversation : {{machine}} ne la liste pas (archivée, ou pas encore chargée)",
+        "fileOnMachine": "Ce fichier est sur {{machine}}",
+        "bypassSettingUnread": "Impossible de lire les réglages de permissions de cette machine : son mode bypass n'est pas proposé"
       },
       "registry": {
         "bundleFailed": "Impossible de charger vos autres machines"
@@ -11066,7 +11071,17 @@
         "failedOn": "{{machine}} : {{title}}",
         "discardFailed": "La conversation inachevée n’a pas pu être retirée de l’autre machine : supprimez-la depuis sa barre latérale",
         "cancelNotTaken": "Le clonage n’a pas été arrêté sur {{machine}} : il peut encore s’y terminer",
-        "readyOn": "La conversation est prête sur {{machine}} : votre prompt part quand vous l’ouvrez"
+        "readyOn": "La conversation est prête sur {{machine}} : votre prompt part quand vous l’ouvrez",
+        "firstPromptNotKept": "Impossible de conserver le premier prompt pour après un rechargement : gardez cette fenêtre ouverte jusqu'à son envoi",
+        "firstPromptUnreadable": "Le premier prompt conservé pour une conversation sur une autre machine est illisible ; il a été abandonné.",
+        "extrasUnchecked": "Impossible de vérifier les profils et modèles de {{machine}} : le premier prompt part sans le profil ni le Fast mode",
+        "profileMissing": "{{machine}} n'a pas de profil « {{profile}} » : la conversation y utilise son profil par défaut",
+        "profilesUnsupported": "Cet agent n'a pas de profils sur {{machine}} : la conversation démarre sans « {{profile}} »",
+        "fastModeUnsupported": "Le Fast mode n'est pas disponible pour ce modèle sur {{machine}} : la conversation démarre sans",
+        "firstPromptExpired": "Le premier prompt gardé pour cette conversation datait de plus d'un jour : il n'a pas été envoyé"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
       },
       "placement": {
         "auto": "Auto",

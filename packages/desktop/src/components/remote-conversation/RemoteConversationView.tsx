@@ -103,6 +103,7 @@ export function RemoteConversationView({
           nodeId={nodeId}
           machineName={state.machine.name}
           featureId={state.feature.id}
+          uuid={uuid}
           projectPath={state.projectPath}
           reachable={isMachineReachable(state.machine.connection)}
         />

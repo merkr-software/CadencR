@@ -3,6 +3,9 @@ import { scopedToastDescription } from "@/components/ToastScope";
 import { noteUserPrompt } from "@/lib/auto-layout/auto-layout-controller";
 import { revealAgentDocument } from "@/lib/auto-layout/agent-document-activity";
 import { acknowledgeForMe } from "@/stores/for-me-ack";
+import { installRemoteSessionSync } from "@/lib/mesh/remote-session-sync";
+import { notifyRemoteTransitions } from "@/lib/mesh/remote-notify";
+import { installRemoteTransitionsListener } from "@/stores/remote-status-store";
 import { handleAppSocketError } from "@/stores/app-socket-errors";
 import { resyncPushMaintainedQueries } from "@/stores/app-socket-resync";
 import { reconcileQuestionDrafts } from "@/stores/question-drafts";
@@ -69,6 +72,8 @@ function resyncOnReconnect(): () => void {
 export function installSessionIntegration(): () => void {
   const removeStatusEffects = installSessionStatusEffects(statusEffects);
   const removeReconnectResync = resyncOnReconnect();
+  const removeRemoteSessionSync = installRemoteSessionSync();
+  const removeRemoteNotify = installRemoteTransitionsListener(notifyRemoteTransitions);
   let removePresentationEffects: () => void;
   try {
     removePresentationEffects = installSessionPresentationEffects({
@@ -79,6 +84,8 @@ export function installSessionIntegration(): () => void {
       },
     });
   } catch (error) {
+    removeRemoteNotify();
+    removeRemoteSessionSync();
     removeReconnectResync();
     removeStatusEffects();
     throw error;
@@ -87,6 +94,8 @@ export function installSessionIntegration(): () => void {
   return () => {
     if (disposed) return;
     disposed = true;
+    removeRemoteNotify();
+    removeRemoteSessionSync();
     removeReconnectResync();
     useSessionStatusStore.getState().disconnect();
     const sessions = useWsSessionStore.getState();

@@ -11017,7 +11017,12 @@
         "certificate": "Aceite o certificado de {{machine}}",
         "openMachine": "Abrir {{machine}}",
         "certificateHint": "Este navegador ainda não confia na máquina. Abra-a, aceite o certificado e volte para tentar novamente.",
-        "offlineComposer": "Esta é a transcrição como recebida por último. Você poderá escrever de novo quando a máquina voltar."
+        "offlineComposer": "Esta é a transcrição como recebida por último. Você poderá escrever de novo quando a máquina voltar.",
+        "draftUnreadable": "Não foi possível ler o rascunho desta conversa; ele foi redefinido.",
+        "draftNotSaved": "Não foi possível salvar o rascunho neste dispositivo",
+        "linkNotListed": "Não foi possível abrir esta conversa: {{machine}} não a lista (arquivada, ou ainda não carregada)",
+        "fileOnMachine": "Este arquivo está em {{machine}}",
+        "bypassSettingUnread": "Não foi possível ler as configurações de permissão dessa máquina, então o modo bypass não é oferecido"
       },
       "registry": {
         "bundleFailed": "Não foi possível carregar suas outras máquinas"
@@ -11066,7 +11071,17 @@
         "failedOn": "{{machine}}: {{title}}",
         "discardFailed": "Não foi possível remover a conversa inacabada da outra máquina: exclua-a pela barra lateral dela",
         "cancelNotTaken": "A clonagem não foi interrompida em {{machine}}: ela ainda pode terminar lá",
-        "readyOn": "A conversa está pronta em {{machine}}: seu prompt é enviado quando você abri-la"
+        "readyOn": "A conversa está pronta em {{machine}}: seu prompt é enviado quando você abri-la",
+        "firstPromptNotKept": "Não foi possível guardar o primeiro prompt para depois de recarregar: mantenha esta janela aberta até ele ser enviado",
+        "firstPromptUnreadable": "Não foi possível ler o primeiro prompt guardado para uma conversa em outra máquina; ele foi descartado.",
+        "extrasUnchecked": "Não foi possível verificar os perfis e modelos de {{machine}}: o primeiro prompt vai sem o perfil nem o Fast mode",
+        "profileMissing": "{{machine}} não tem o perfil “{{profile}}”: a conversa usa lá o perfil padrão",
+        "profilesUnsupported": "Este agente não tem perfis em {{machine}}: a conversa começa sem “{{profile}}”",
+        "fastModeUnsupported": "O Fast mode não está disponível para este modelo em {{machine}}: a conversa começa sem ele",
+        "firstPromptExpired": "O primeiro prompt guardado para esta conversa tinha mais de um dia, então não foi enviado"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
       },
       "placement": {
         "auto": "Auto",

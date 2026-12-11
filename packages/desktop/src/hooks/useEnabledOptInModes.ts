@@ -9,7 +9,11 @@ import { useSetting } from "./useSetting";
 const NO_OPT_IN_MODES: PermissionMode[] = [];
 const BYPASS_PERMISSION_MODES: PermissionMode[] = ["bypassPermissions"];
 
-function modesForProvider(providerId: string, claudeBypassEnabled: boolean): PermissionMode[] {
+/** The opt-in modes a provider offers when the Claude bypass setting is on (or off). */
+export function modesForProvider(
+  providerId: string,
+  claudeBypassEnabled: boolean,
+): PermissionMode[] {
   if (providerId === PROVIDER_IDS.CLAUDE_CODE && claudeBypassEnabled) {
     return BYPASS_PERMISSION_MODES;
   }

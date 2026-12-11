@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { customInstance } from "./client";
 import { AGENT_TYPES, type AgentTypeSetting } from "../shared/models";
@@ -20,6 +20,7 @@ import {
 } from "@/lib/provider-host-capabilities";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { invalidateExtensionInventories } from "@/lib/agent-extensions";
+import { requireMachineClient } from "@/lib/mesh/machine-registry";
 
 export type RuntimeModelOption = {
   [Key in keyof ModelCatalogEntry]: Exclude<ModelCatalogEntry[Key], null>;
@@ -92,6 +93,26 @@ interface QueryExtras {
   cwd?: string;
   provider?: string;
   profile?: string;
+  /**
+   * Another machine of the mesh (its node id) to ask instead of this one: a
+   * conversation running there picks among its agents, models and profiles.
+   */
+  machine?: string;
+}
+
+/** A GET on this machine's service, or on another machine through its client. */
+function getOn<T>(
+  machine: string | undefined,
+  url: string,
+  params: Record<string, unknown> | undefined,
+): Promise<T> {
+  if (machine) return requireMachineClient(machine).get<T>(url, { params });
+  return customInstance<T>({ method: "GET", url, params });
+}
+
+/** Another machine's answers are cached apart: its catalog is not this machine's. */
+function machineKey(machine: string | undefined, key: readonly unknown[]): readonly unknown[] {
+  return machine ? ["mesh", machine, ...key] : key;
 }
 
 function readQueryExtras(arg: boolean | QueryExtras | undefined): QueryExtras {
@@ -118,27 +139,28 @@ function servesLastKnownCatalog(catalog: AgentCatalog | undefined): boolean {
   return catalog?.providers.some((provider) => provider.refresh_error) ?? false;
 }
 
-export function useAgentCatalog(extras?: QueryExtras) {
-  const { cwd, provider, profile, ...queryExtras } = extras ?? {};
+type CatalogScope = Pick<QueryExtras, "cwd" | "provider" | "profile" | "machine">;
+
+/** The agent catalog query, shared by its hook and by reads outside React. */
+export function agentCatalogQueryOptions({ cwd, provider, profile, machine }: CatalogScope = {}) {
   // The Claude model probe is profile-dependent (Bedrock/Vertex expose
   // different model ids), so `profile` is part of the cache key — switching the
   // prompt-area profile selector refetches the catalog for that profile rather
   // than serving the active profile's stale models.
-  const query = useQuery({
-    queryKey: agentCatalogKey(cwd, provider, profile),
-    queryFn: async () => {
-      const catalog = await customInstance<AgentCatalog>({
-        method: "GET",
-        url: "/api/agent-catalog",
-        params:
-          cwd || provider || profile
-            ? {
-                ...(cwd ? { cwd } : {}),
-                ...(provider ? { provider } : {}),
-                ...(profile ? { profile } : {}),
-              }
-            : undefined,
-      });
+  return queryOptions({
+    queryKey: machineKey(machine, agentCatalogKey(cwd, provider, profile)),
+    queryFn: async (): Promise<AgentCatalog> => {
+      const catalog = await getOn<AgentCatalog>(
+        machine,
+        "/api/agent-catalog",
+        cwd || provider || profile
+          ? {
+              ...(cwd ? { cwd } : {}),
+              ...(provider ? { provider } : {}),
+              ...(profile ? { profile } : {}),
+            }
+          : undefined,
+      );
       return {
         ...catalog,
         providers: catalog.providers.map(validateHostCapabilityFields),
@@ -151,24 +173,38 @@ export function useAgentCatalog(extras?: QueryExtras) {
     refetchInterval: (catalogQuery) =>
       servesLastKnownCatalog(catalogQuery.state.data) ? AGENT_CATALOG_LAST_KNOWN_POLL_MS : false,
     gcTime: AGENT_CATALOG_GC_MS,
+  });
+}
+
+export function useAgentCatalog(extras?: QueryExtras) {
+  const { cwd, provider, profile, machine, ...queryExtras } = extras ?? {};
+  const query = useQuery({
+    ...agentCatalogQueryOptions({ cwd, provider, profile, machine }),
     ...queryExtras,
   });
   // Also runs for a hydrated cache hit, where `queryFn` may not execute.
+  // Only this machine's catalog describes the providers this client runs.
   useEffect(() => {
-    if (query.data) setProviderCatalogMetadata(query.data.providers);
-  }, [query.data]);
+    if (query.data && !machine) setProviderCatalogMetadata(query.data.providers);
+  }, [machine, query.data]);
   return query;
 }
 
-export function useAgentProfiles(provider: string | undefined, cwd?: string) {
-  return useQuery({
-    queryKey: ["agent-profiles", provider ?? null, cwd ?? null],
+/** A provider's profiles query, shared by its hook and by reads outside React. */
+export function agentProfilesQueryOptions(provider: string, cwd?: string, machine?: string) {
+  return queryOptions({
+    queryKey: machineKey(machine, ["agent-profiles", provider, cwd ?? null]),
     queryFn: () =>
-      customInstance<AgentProfilesResponse>({
-        method: "GET",
-        url: "/api/agent-profiles",
-        params: { provider, ...(cwd ? { cwd } : {}) },
+      getOn<AgentProfilesResponse>(machine, "/api/agent-profiles", {
+        provider,
+        ...(cwd ? { cwd } : {}),
       }),
+  });
+}
+
+export function useAgentProfiles(provider: string | undefined, cwd?: string, machine?: string) {
+  return useQuery({
+    ...agentProfilesQueryOptions(provider ?? "", cwd, machine),
     enabled: provider != null,
   });
 }

@@ -116,6 +116,27 @@ describe("sendNotification — mode: native, packaged", () => {
     });
   });
 
+  it("opens a conversation of another machine on click", () => {
+    const win = fakeWindow();
+    const machineId = "0b8f4a3e-6a3c-4a4e-9c55-1f0b7f7e2a10";
+    const conversationUuid = "5d1c0b52-2f43-4a77-8b0a-9e0c3f6f1d22";
+    sendNotification(win as unknown as BrowserWindow, {
+      title: "Done",
+      body: "Agent finished",
+      routeType: "machine",
+      machineId,
+      conversationUuid,
+      mode: "native",
+    });
+
+    electronState.clickHandlers[0]();
+    expect(win.webContents.send).toHaveBeenCalledWith("notification-clicked", {
+      route_type: "machine",
+      machine_id: machineId,
+      conversation_uuid: conversationUuid,
+    });
+  });
+
   it("emits a synthetic failure when the OS does not support notifications", () => {
     electronState.isSupported = false;
     const win = fakeWindow();

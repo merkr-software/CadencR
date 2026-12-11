@@ -333,9 +333,43 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   prompt envelope, so every kind travels), `/clear`, Stop, slash commands from
   the remote machine, and the permission, question and plan gates. Gates on a
   sidebar row go to `GET /api/features/{id}/pending-gate` and
-  `POST /api/features/{id}/respond-gate` on the owning machine. Machine-local
-  references (`@` files, `@@` conversations), the prompt queue, schedules,
-  side questions and model/mode switches stay local-only.
+  `POST /api/features/{id}/respond-gate` on the owning machine. Everything the
+  view reads is wrapped in `MachineScope` (`lib/mesh/machine-scope.tsx`): a
+  transcript block that names a conversation or message by id reads it from
+  that machine (sender, spawned card, child gate, reply, `@@` link, full
+  message content via `/api/sessions/messages/{id}/full`) and opens it there.
+- **Same controls as here.** Model, thinking effort, Fast mode, permission and
+  access mode, ACP session options and the Claude profile change over the
+  session's socket like a local session's. The catalog, profiles and bypass
+  setting are that machine's (`GET /api/agent-catalog`,
+  `GET /api/agent-profiles`,
+  `GET /api/workspace/settings/claude_bypass_permissions_enabled`), cached
+  under `["mesh", nodeId, …]`. Each prompt carries the profile picked there.
+- **Prompt queue.** A follow-up sent while the agent works is queued on that
+  machine (`GET|POST /api/sessions/{id}/prompt-queue`,
+  `PATCH|DELETE …/prompt-queue/{item}`, `POST …/prompt-queue/{item}/send`,
+  `lib/mesh/machine-prompt-queue.ts`); the machine link subscribes to
+  `prompt_queue_events` and refetches on `app/prompt_queue_changed`.
+- **Drafts.** A remote conversation's draft is kept on this device under
+  `cadencr:remote-draft:<nodeId>:<uuid>` (localStorage), one per machine and
+  conversation. Drafts written before that key existed are not migrated.
+- **Notifications.** Gates and finished turns of other machines' sessions,
+  read from the status sockets the client already holds, notify this device
+  like its own (`lib/mesh/remote-notify.ts`): the same setting, nothing while
+  the conversation is focused on screen, the notch mode falls back to the
+  system banner. A click opens the remote route (`routeType: "machine"`,
+  `machineId`, `conversationUuid` in `notify:send`). The same gate (request id)
+  or turn end (turn start) notifies once across reconnects and snapshots. A
+  browser (phone) gets no notification for another machine's conversations:
+  it keeps the Web Push of the machine it subscribed to.
+- **Gates in the sidebar.** "Answer newest request" and the quick reply's
+  auto-open consider other machines' rows (`stores/remote-pending-gates.ts`):
+  the newest gate wins by its opening time; another machine's row opens in
+  the tree, as "For me" lists only this machine's.
+- **This machine's actions.** Editor, terminal, git, Finder and the sidebar
+  row actions are not mounted on the remote route; the sidebar selection is
+  cleared there so shortcuts acting on the selected conversation do nothing.
+  A file link says which machine holds the file.
 - **Starting elsewhere.** Before the first prompt, the launch manifest picks
   the machine (`stores/launch-machine-store.ts`). Sending on another machine
   runs `startOnMachine`: `GET /api/projects/by-origin?identity=`; when the
@@ -344,10 +378,16 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice,
   an optional `POST /api/git/checkout`, and `GET /api/features/{id}`. The first
   prompt is handed to the remote session, the app opens the remote route and
-  removes the empty local conversation. Before that prompt, the session there
-  takes the composer's provider, model, permission mode, access mode and
-  thinking effort; the Claude profile and Fast mode are not carried, and later
-  switches stay local-only. A conversation created there that fails to open
+  removes the empty local conversation (nothing writes to it afterwards, its
+  draft included: `lib/deleted-features.ts`). Before that prompt, the session
+  there takes the composer's provider, model, permission mode, access mode,
+  thinking effort and Fast mode (when that machine's model offers it), and the
+  prompt carries a Claude profile picked here (not merely this machine's
+  active one) when that machine has one by that name; a toast says what was
+  left out. The pending first prompt is kept in localStorage
+  (`cadencr:remote-first-prompt:<sessionId>`) until it is delivered, so a
+  reload before or while it is sent still sends it; one not sent within a day
+  is dropped. A conversation created there that fails to open
   (a later step fails, Cancel, or it is not listed within 10 s) is deleted
   there. A project without a git remote cannot be started elsewhere.
 - Stop all agents, OS suspend and the local status book ignore remote

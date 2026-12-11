@@ -13,6 +13,7 @@ import {
 import { writeCachedSnapshot } from "@/lib/mesh/snapshot-cache";
 import type { Feature, Project } from "@/api/generated";
 import { applyRemoteStatusEnvelope } from "@/stores/remote-status-store";
+import { invalidateMachinePromptQueue } from "@/lib/mesh/machine-prompt-queue";
 
 /** Several feature events in a row (a prompt, its title) cost one refetch. */
 const SNAPSHOT_DEBOUNCE_MS = 750;
@@ -140,12 +141,17 @@ export class MachineLink {
       replay: (connection) => {
         connection.sendJson(createEnvelope("app", "subscribe.session_status", {}));
         connection.sendJson(createEnvelope("app", "subscribe.feature_events", {}));
+        // Queued follow-ups of its conversations (`prompt_queue_changed` pings).
+        connection.sendJson(createEnvelope("app", "subscribe.prompt_queue_events", {}));
       },
       // What changed while the socket was down: the session-status snapshot
-      // answers the subscription, the lists are fetched again (`start` fetched
-      // them for the first open).
+      // answers the subscription, the lists and queues are fetched again
+      // (`start` fetched the lists for the first open).
       resync: () => {
-        if (this.openedOnce) this.scheduleSnapshot(0);
+        if (this.openedOnce) {
+          this.scheduleSnapshot(0);
+          invalidateMachinePromptQueue(this.nodeId, undefined);
+        }
         this.openedOnce = true;
       },
       onMessage: (data) => this.handleMessage(data),
@@ -180,6 +186,9 @@ export class MachineLink {
       applyRemoteStatusEnvelope(this.nodeId, envelope.action, payload);
     } else if (envelope.action === "feature_event") {
       this.scheduleSnapshot();
+    } else if (envelope.action === "prompt_queue_changed") {
+      const sessionId = typeof payload.session_id === "number" ? payload.session_id : undefined;
+      invalidateMachinePromptQueue(this.nodeId, sessionId);
     }
   }
 

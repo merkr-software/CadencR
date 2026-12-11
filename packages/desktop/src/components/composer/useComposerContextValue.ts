@@ -39,12 +39,15 @@ export function useComposerContextValue(
     () => ({ items: attachments, add: addFiles, remove: removeAttachment }),
     [attachments, addFiles, removeAttachment],
   );
+  const { queueTarget } = state;
   return useMemo(
     () => ({
       featureId: props.featureId,
       projectId: props.projectId,
       sessionId: props.sessionId,
       wsSessionId: props.wsSessionId,
+      queueTarget,
+      composerKey: state.composerKey,
       isRunning: controller.isRunning,
       isFirstPrompt: props.isFirstPrompt ?? false,
       editor,
@@ -73,6 +76,8 @@ export function useComposerContextValue(
       props.projectId,
       props.sessionId,
       props.wsSessionId,
+      queueTarget,
+      state.composerKey,
     ],
   );
 }

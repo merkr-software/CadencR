@@ -1,12 +1,12 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { memo, useCallback, type ReactElement } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useShallow } from "zustand/react/shallow";
-import { useGetFeature } from "@/api/generated";
-import { navigateToFeatureIdOrHome } from "@/components/project-feature-navigation";
+import { memo, type ReactElement } from "react";
 import { SessionGateCard } from "@/components/SessionGateCard";
+import {
+  useOpenScopedFeature,
+  useScopedFeature,
+  useScopedSessionStatus,
+} from "@/hooks/useScopedFeature";
 import type { SessionGateEnvelope } from "@/lib/session-gate";
-import { useSessionStatusStore } from "@/stores/session-status-store";
 
 interface SessionGateBlockProps {
   gate: SessionGateEnvelope;
@@ -14,7 +14,8 @@ interface SessionGateBlockProps {
 
 interface GatePresentationProps extends SessionGateBlockProps {
   title: string;
-  projectId?: number;
+  /** Opens the child conversation; null when it can't be. */
+  openChild: (() => void) | null;
   lookupError?: boolean;
 }
 
@@ -22,24 +23,26 @@ export const SessionGateBlock = memo(function SessionGateBlock({
   gate,
 }: SessionGateBlockProps): ReactElement {
   if (gate.childFeatureTitle && gate.childProjectId !== undefined) {
-    return (
-      <GatePresentation
-        gate={gate}
-        title={gate.childFeatureTitle}
-        projectId={gate.childProjectId}
-      />
-    );
+    return <KnownChildGate gate={gate} title={gate.childFeatureTitle} />;
   }
   return <SessionGateLookup gate={gate} />;
 });
 
+/** The envelope names the child already: only opening it is resolved. */
+function KnownChildGate({ gate, title }: SessionGateBlockProps & { title: string }): ReactElement {
+  const openChild = useOpenScopedFeature(gate.childFeatureId, gate.childProjectId);
+  return <GatePresentation gate={gate} title={title} openChild={openChild} />;
+}
+
 const SessionGateLookup = memo(function SessionGateLookup({
   gate,
 }: SessionGateBlockProps): ReactElement {
-  const featureQuery = useGetFeature(gate.childFeatureId);
+  const featureQuery = useScopedFeature(gate.childFeatureId, {
+    fallbackProjectId: gate.childProjectId,
+  });
   const { t } = useUiTranslation();
   const title =
-    featureQuery.data?.title ??
+    featureQuery.feature?.title ??
     gate.childFeatureTitle ??
     (featureQuery.isLoading
       ? t("conversation.composer.sessionGateBlock.loading", "Loading conversation…")
@@ -50,7 +53,7 @@ const SessionGateLookup = memo(function SessionGateLookup({
     <GatePresentation
       gate={gate}
       title={title}
-      projectId={featureQuery.data?.project_id ?? gate.childProjectId}
+      openChild={featureQuery.open}
       lookupError={featureQuery.isError}
     />
   );
@@ -59,14 +62,11 @@ const SessionGateLookup = memo(function SessionGateLookup({
 const GatePresentation = memo(function GatePresentation({
   gate,
   title,
-  projectId,
+  openChild,
   lookupError = false,
 }: GatePresentationProps): ReactElement {
   const { t } = useUiTranslation();
-  const navigate = useNavigate();
-  const [childStatus, hasStatusSnapshot] = useSessionStatusStore(
-    useShallow((state) => [state.bySession[gate.childSessionId], state.hasSnapshot] as const),
-  );
+  const [childStatus, hasStatusSnapshot] = useScopedSessionStatus(gate.childSessionId);
   const isPending =
     childStatus === undefined
       ? !hasStatusSnapshot
@@ -74,17 +74,12 @@ const GatePresentation = memo(function GatePresentation({
         (childStatus.requestId === null ||
           childStatus.requestId === undefined ||
           childStatus.requestId === gate.requestId);
-  const openChild = useCallback((): void => {
-    if (projectId !== undefined)
-      navigateToFeatureIdOrHome(navigate, projectId, gate.childFeatureId);
-  }, [gate.childFeatureId, navigate, projectId]);
   return (
     <SessionGateCard
       gate={gate}
       state={isPending ? "pending" : "resolved"}
       link={{
         onOpen: openChild,
-        disabled: projectId === undefined,
         title: lookupError
           ? t(
               "conversation.composer.sessionGateBlock.childConversationCouldNotBeLoaded",

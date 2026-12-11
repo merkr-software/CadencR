@@ -54,11 +54,10 @@ export interface MeshPeerPin {
 export type RouteType = "session";
 export type DesktopTheme = "light" | "dark";
 
-export interface NotificationClickPayload {
-  feature_id: number;
-  project_id: number;
-  route_type: RouteType;
-}
+/** A notification's click: a conversation of this machine, or one running on another machine. */
+export type NotificationClickPayload =
+  | { route_type: RouteType; feature_id: number; project_id: number }
+  | { route_type: "machine"; machine_id: string; conversation_uuid: string };
 
 export interface NotificationFallbackPayload {
   title: string;
@@ -73,14 +72,14 @@ export interface NotificationFallbackPayload {
  */
 export type NotifyMode = "native" | "in_app";
 
-export interface NotifyBridgeOptions {
+export type NotifyBridgeOptions = {
   title: string;
   body: string;
-  featureId: number;
-  projectId: number;
-  routeType: RouteType;
   mode: NotifyMode;
-}
+} & (
+  | { routeType: RouteType; featureId: number; projectId: number }
+  | { routeType: "machine"; machineId: string; conversationUuid: string }
+);
 
 export interface FileDropItem {
   handle: string;

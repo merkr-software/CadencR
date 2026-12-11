@@ -13,7 +13,12 @@ import { requireMachineClient } from "@/lib/mesh/machine-registry";
 import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useFeaturePendingRequestId } from "@/stores/pending-gate-popover-selectors";
 import { selectRemotePendingRequestId, useRemoteStatusStore } from "@/stores/remote-status-store";
-import { featureStatusIn, useFeatureStatus } from "@/stores/session-status-selectors";
+import { useSessionStatusStore } from "@/stores/session-status-store";
+import {
+  featureStatusIn,
+  isFeatureWaiting,
+  useFeatureStatus,
+} from "@/stores/session-status-selectors";
 import type { LiveAgentStatus, PendingKind } from "@/types/agent";
 
 /**
@@ -104,4 +109,18 @@ export function useRowFeatureStatus(featureId: number | null): RowStatus {
     }),
   );
   return remoteRow ? remote : local;
+}
+
+/** Whether a row's conversation awaits the user now (read once, outside render). */
+export function rowIsWaiting(featureId: number): boolean {
+  if (!isRemoteRowId(featureId)) {
+    return isFeatureWaiting(useSessionStatusStore.getState().bySession, featureId);
+  }
+  const conversation = lookupRemoteConversation(featureId);
+  const book = conversation
+    ? useRemoteStatusStore.getState().byMachine[conversation.nodeId]
+    : undefined;
+  return conversation !== undefined && book !== undefined
+    ? isFeatureWaiting(book.bySession, conversation.featureId)
+    : false;
 }
