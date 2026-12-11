@@ -1,27 +1,37 @@
 import { createContext, useCallback, useContext } from "react";
 import type { Feature } from "@/api/generated";
 import type { RowMachine } from "@/lib/row-machine";
+import { useShallow } from "zustand/react/shallow";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
-import { useRowMachineStore } from "@/stores/row-machine-store";
+import { rowMachineKey, useRowMachineStore } from "@/stores/row-machine-store";
 
 /**
  * Where conversations run, by conversation: the display options preview's
  * made-up machines while it shows, the live seam (`useRowMachineStore`)
- * everywhere else. `undefined` is this machine.
+ * everywhere else. `undefined` is this machine. For the machine lens, which
+ * regroups whenever any machine changes; a row reads `useRowMachine`.
  */
 export function useRowMachineResolver(): (feature: Feature) => RowMachine | undefined {
   const sample = useSidebarSample();
-  const machineOf = useRowMachineStore((state) => state.machineOf);
+  const machines = useRowMachineStore((state) => state.machines);
   const sampleMachines = sample?.machines;
   return useCallback(
-    (feature: Feature) => (sampleMachines ? sampleMachines.get(feature.id) : machineOf(feature)),
-    [machineOf, sampleMachines],
+    (feature: Feature) =>
+      sampleMachines ? sampleMachines.get(feature.id) : machines.get(rowMachineKey(feature)),
+    [machines, sampleMachines],
   );
 }
 
-/** The machine a row's conversation runs on; `undefined` is this machine. */
+/**
+ * The machine a row's conversation runs on; `undefined` is this machine. The
+ * row re-renders only when its own machine changes, not when another row's
+ * does.
+ */
 export function useRowMachine(feature: Feature): RowMachine | undefined {
-  return useRowMachineResolver()(feature);
+  const sample = useSidebarSample();
+  const key = rowMachineKey(feature);
+  const live = useRowMachineStore(useShallow((state) => state.machines.get(key)));
+  return sample ? sample.machines.get(feature.id) : live;
 }
 
 /**

@@ -10,7 +10,7 @@ import { FeatureMachineBadge } from "./FeatureMachineBadge";
 const remote: RowMachine = { id: "r", name: "build-box", isSelf: false, online: true };
 const offline: RowMachine = { id: "o", name: "mac-mini", isSelf: false, online: false };
 
-afterEach(() => useRowMachineStore.setState({ self: null, machineOf: () => undefined }));
+afterEach(() => useRowMachineStore.setState({ self: null, machines: new Map() }));
 
 describe("FeatureMachineBadge", () => {
   it("names the machine and says where the conversation runs", () => {
@@ -53,7 +53,7 @@ function header(value: string | null, features: readonly Feature[]): LensGroup {
 
 describe("machine lens group header", () => {
   it("names this machine's group by its role, and another's by its name", () => {
-    useRowMachineStore.setState({ machineOf: (f) => (f.id === 2 ? remote : undefined) });
+    useRowMachineStore.setState({ machines: new Map([["2", remote]]) });
     render(
       <>
         <SidebarLensGroupHeader
@@ -73,7 +73,7 @@ describe("machine lens group header", () => {
   });
 
   it("dims an offline machine and says so to assistive tech", () => {
-    useRowMachineStore.setState({ machineOf: () => offline });
+    useRowMachineStore.setState({ machines: new Map([["3", offline]]) });
     render(
       <SidebarLensGroupHeader
         group={header("o", [feature(3)])}
