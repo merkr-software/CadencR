@@ -47,6 +47,9 @@ export function genericCloneError(error: unknown): CloneError {
 }
 
 /** The service no longer knows the job: it restarted, and jobs live in memory. */
+/** How often a running clone job is polled, here or on another machine. */
+export const CLONE_POLL_MS = 500;
+
 export function isCloneJobGone(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 404;
 }

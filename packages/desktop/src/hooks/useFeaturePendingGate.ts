@@ -1,18 +1,11 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
-import {
-  getPendingGate,
-  respondGate,
-  type FeatureGateDecision,
-  type FeaturePendingGateResponse,
-} from "@/api/generated";
+import type { FeatureGateDecision, FeaturePendingGateResponse } from "@/api/generated";
+import { featureGateTransport, useRowPendingRequestId } from "@/hooks/feature-gate-transport";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { queryClient } from "@/lib/queryClient";
-import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useSidebarSample, type SidebarSampleData } from "@/lib/sidebar-sample-context";
-import { useFeaturePendingRequestId } from "@/stores/pending-gate-popover-selectors";
 import { toast } from "sonner";
 
 interface UseFeaturePendingGateOptions {
@@ -41,14 +34,15 @@ export function useFeaturePendingGate({
 }: UseFeaturePendingGateOptions): UseFeaturePendingGateResult {
   // Include the live request id so a question→question transition (stacked /
   // sequential gates) cannot keep serving the previous gate's cached payload.
-  const liveRequestId = useFeaturePendingRequestId(featureId);
+  // Another machine's row reads and answers its gate on that machine.
+  const liveRequestId = useRowPendingRequestId(featureId);
   const sample = useSidebarSample();
+  const transport = featureGateTransport(featureId);
 
   const query = useQuery({
-    queryKey: ["/api/features", featureId, "pending-gate", liveRequestId ?? ""],
-    queryFn: ({ signal }) => fetchOpenGate(featureId, signal),
-    // Another machine's conversation (p2b answers its gates there): nothing here to ask.
-    enabled: enabled && sample === null && !isRemoteRowId(featureId),
+    queryKey: [...transport.keyPrefix, liveRequestId ?? ""],
+    queryFn: ({ signal }) => transport.fetch(signal),
+    enabled: enabled && sample === null && transport.available,
     retry: false,
     // A request id names one immutable request: rows remounting (scroll,
     // expand) reuse its payload. Without an id, or while no gate is open yet
@@ -76,7 +70,7 @@ export function useFeaturePendingGate({
           ),
         );
       }
-      return respondGate(featureId, { request_id: requestId, decision });
+      return transport.respond({ request_id: requestId, decision });
     },
     onError: (error: unknown) => {
       toast.error(
@@ -92,9 +86,7 @@ export function useFeaturePendingGate({
           id: `pending-gate-warning:${featureId}:${response.request_id}:${index}`,
         });
       }
-      await queryClient.invalidateQueries({
-        queryKey: ["/api/features", featureId, "pending-gate"],
-      });
+      await queryClient.invalidateQueries({ queryKey: transport.keyPrefix });
     },
   });
 
@@ -126,24 +118,6 @@ export function useFeaturePendingGate({
   );
   const sampled = useMemo(() => sample && sampleGate(sample, featureId), [sample, featureId]);
   return sampled ?? live;
-}
-
-/**
- * The feature's open gate, or null when none is open: the service answers
- * that with 404 (its documented contract), an ordinary answer here rather
- * than a failure to show. It happens while a restart continuation re-raises
- * the gate a row still shows, or right after the gate was answered.
- */
-async function fetchOpenGate(
-  featureId: number,
-  signal: AbortSignal,
-): Promise<FeaturePendingGateResponse | null> {
-  try {
-    return await getPendingGate(featureId, signal);
-  } catch (error) {
-    if (isAxiosError(error) && error.response?.status === 404) return null;
-    throw error;
-  }
 }
 
 /** A display options preview sample: its request is local, answering it sends nothing. */

@@ -98,6 +98,11 @@ export interface AgentPromptBarProps {
    */
   instrumentLeading?: ReactNode;
   slashCommandsOverride?: SlashCommand[];
+  /**
+   * `@` files and `@@` conversations of this machine. Off in a conversation
+   * running on another machine, whose agent cannot read them. Default true.
+   */
+  localReferences?: boolean;
   promptCommandPolicy?: PromptCommandPolicy;
   slashCommandsLoading?: boolean;
   /** Why the provider's own commands could not be listed, shown in the `/` menu. */

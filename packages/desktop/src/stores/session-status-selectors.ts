@@ -87,25 +87,49 @@ export function useSessionStatus(sessionId: number | null | undefined): SessionS
   );
 }
 
+/**
+ * A conversation's status in a status book (this machine's, or another
+ * machine's): waiting on the user wins, then working, else idle.
+ */
+export function featureStatusIn(
+  bySession: SessionStatusState["bySession"],
+  featureId: number,
+): { status: LiveAgentStatus; kind: PendingKind | null } {
+  let best = EMPTY_FEATURE_STATUS;
+  for (const id in bySession) {
+    const entry = bySession[Number(id)];
+    if (!entry) continue;
+    if (entry.featureId !== featureId) continue;
+    if (entry.status === "question") return { status: "question", kind: entry.kind };
+    if (entry.status === "agent" && best.status === "idle") {
+      best = { status: "agent", kind: null };
+    }
+  }
+  return best;
+}
+
+/** The newest pending `request_id` of a conversation in a status book, if it waits on the user. */
+export function pendingRequestIdIn(
+  bySession: SessionStatusState["bySession"],
+  featureId: number,
+): string | null {
+  let best: { requestId: string | null; seq: number } | null = null;
+  for (const entry of Object.values(bySession)) {
+    if (entry.featureId !== featureId || entry.status !== "question") continue;
+    if (!best || entry.seq > best.seq)
+      best = { requestId: entry.requestId ?? null, seq: entry.seq };
+  }
+  return best?.requestId ?? null;
+}
+
 export function useFeatureStatus(featureId: number | null | undefined): {
   status: LiveAgentStatus;
   kind: PendingKind | null;
 } {
   return useSessionStatusStore(
-    useShallow((s) => {
-      if (featureId == null) return EMPTY_FEATURE_STATUS;
-      let best = EMPTY_FEATURE_STATUS;
-      for (const id in s.bySession) {
-        const entry = s.bySession[Number(id)];
-        if (!entry) continue;
-        if (entry.featureId !== featureId) continue;
-        if (entry.status === "question") return { status: "question", kind: entry.kind };
-        if (entry.status === "agent" && best.status === "idle") {
-          best = { status: "agent", kind: null };
-        }
-      }
-      return best;
-    }),
+    useShallow((s) =>
+      featureId == null ? EMPTY_FEATURE_STATUS : featureStatusIn(s.bySession, featureId),
+    ),
   );
 }
 

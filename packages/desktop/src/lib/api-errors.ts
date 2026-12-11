@@ -105,3 +105,8 @@ export function apiErrorCode(err: unknown): string | null {
 export function isApiErrorBody(value: unknown): value is ApiErrorBody {
   return typeof value === "object" && value !== null;
 }
+
+/** A request the service answered `404`: for some reads, an ordinary "none" rather than a failure. */
+export function isNotFound(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 404;
+}

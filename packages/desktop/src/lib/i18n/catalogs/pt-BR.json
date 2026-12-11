@@ -597,7 +597,8 @@
           "queueHint": "{{enter}} para marcar sua mensagem até o agente terminar.",
           "sending": "Enviando…",
           "steer": "Dirige o agente...",
-          "steerHint": "{{enter}} para orientar o agente na próxima etapa, {{queueCombo}} para enfileirar a mensagem até o fim deste turno"
+          "steerHint": "{{enter}} para orientar o agente na próxima etapa, {{queueCombo}} para enfileirar a mensagem até o fim deste turno",
+          "messageWithCommands": "Escreva para o agente — {{commands}}"
         },
         "agentPromptPendingIndicator": {
           "finishTypingToReviewIt": "Termine de digitar para revê-lo.",
@@ -733,7 +734,9 @@
         },
         "launchManifest": {
           "branch": "Branch. <branch>{{prefix}}…</branch> Nome do seu prompt.",
-          "runsIn": "Corre para dentro."
+          "runsIn": "Corre para dentro.",
+          "runsOn": "Executa em",
+          "in": "em"
         },
         "modeControl": {
           "accessibleMode": "Modo: {{label}}. {{risk}}. {{description}}",
@@ -10790,14 +10793,6 @@
     },
     "mesh": {
       "conversation": {
-        "gate": {
-          "permission": "Permissão para usar {{tool}}",
-          "plan": "Um plano para aprovar"
-        },
-        "offlineTranscript": "Esta é a transcrição como recebida pela última vez. Ela será atualizada quando a máquina voltar.",
-        "waiting": "Aguardando uma resposta em {{machine}}",
-        "waitingHint": "O agente está aguardando uma decisão.",
-        "onMachine": "Conversa em {{machine}}",
         "untitled": "Conversa",
         "retry": "Tentar novamente",
         "finding": "Procurando esta máquina…",
@@ -10813,7 +10808,8 @@
         "notFound": "Esta conversa não está mais ativa em {{machine}}",
         "certificate": "Aceite o certificado de {{machine}}",
         "openMachine": "Abrir {{machine}}",
-        "certificateHint": "Este navegador ainda não confia na máquina. Abra-a, aceite o certificado e volte para tentar novamente."
+        "certificateHint": "Este navegador ainda não confia na máquina. Abra-a, aceite o certificado e volte para tentar novamente.",
+        "offlineComposer": "Esta é a transcrição como recebida por último. Você poderá escrever de novo quando a máquina voltar."
       },
       "registry": {
         "bundleFailed": "Não foi possível carregar suas outras máquinas"
@@ -10824,6 +10820,45 @@
       },
       "session": {
         "machineUnavailable": "A máquina desta conversa não está acessível."
+      },
+      "launch": {
+        "thisMachine": "Esta máquina",
+        "pickerLabel": "Máquina que executa o agente: {{machine}}",
+        "sheetTitle": "Máquina que executa o agente",
+        "capabilitiesFailed": "Não foi possível ler quais agentes cada máquina pode executar.",
+        "offline": "Offline",
+        "unreachable": "Não pode ser alcançada daqui",
+        "noOrigin": "Este projeto não tem remoto git, então não pode rodar em outra máquina",
+        "peer": "Máquina pareada",
+        "servesPage": "Serve esta página",
+        "theAgent": "O agente",
+        "providerMissing": "{{provider}} não está instalado lá",
+        "providerSignedOut": "{{provider}} não está conectado lá",
+        "providerHint": "{{hint}}. O primeiro prompt pode falhar em {{machine}}."
+      },
+      "start": {
+        "finding": "Procurando este projeto em {{machine}}…",
+        "exporting": "Lendo as configurações deste projeto…",
+        "cloning": "Clonando o projeto em {{machine}}…",
+        "creating": "Iniciando a conversa em {{machine}}…",
+        "opening": "Abrindo a conversa em {{machine}}…",
+        "error": {
+          "requestFailed": "A conversa não pôde começar nesta máquina",
+          "unreachable": "Esta máquina não pode ser alcançada agora",
+          "openTimeout": "A conversa foi criada lá, mas não apareceu a tempo"
+        },
+        "projectMissing": "Este projeto não está mais aqui.",
+        "hint": {
+          "unreachable": "Aguarde até ela voltar a ficar online ou escolha outra máquina.",
+          "requestFailed": "Verifique se a máquina está online e tente de novo. Os detalhes dizem o que deu errado.",
+          "openTimeout": "Ela foi removida para que nada fique lá. Tente de novo quando a máquina voltar a responder."
+        },
+        "placeholderDeleteFailed": "A conversa começou na outra máquina, mas a cópia vazia aqui não pôde ser removida",
+        "noOrigin": "Este projeto não tem remoto git, então outra máquina não pode obtê-lo.",
+        "failedOn": "{{machine}}: {{title}}",
+        "discardFailed": "Não foi possível remover a conversa inacabada da outra máquina: exclua-a pela barra lateral dela",
+        "cancelNotTaken": "A clonagem não foi interrompida em {{machine}}: ela ainda pode terminar lá",
+        "readyOn": "A conversa está pronta em {{machine}}: seu prompt é enviado quando você abri-la"
       }
     }
   }

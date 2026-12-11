@@ -11,7 +11,7 @@ import { useFeaturePendingGate } from "@/hooks/useFeaturePendingGate";
 import { prAction, type NextActionKind } from "@/lib/next-actions";
 import { cn } from "@/lib/utils";
 import type { PendingKind } from "@/types/agent";
-import { useFeatureStatus } from "@/stores/session-status-selectors";
+import { useRowFeatureStatus } from "@/hooks/feature-gate-transport";
 
 type VerbTone = "permission" | "question" | "failed" | "quiet";
 
@@ -180,7 +180,7 @@ export function actionView(
  */
 export function useWaitingActionView(featureId: number): NextActionView {
   const { t } = useUiTranslation();
-  const { kind: liveKind } = useFeatureStatus(featureId);
+  const { kind: liveKind } = useRowFeatureStatus(featureId);
   const { gate, conversationOnly, errorMessage } = useFeaturePendingGate({
     featureId,
     enabled: true,

@@ -77,6 +77,7 @@ const composer: ComposerContextValue = {
   contextUsage: null,
   slashCommands: undefined,
   send: vi.fn(),
+  submit: vi.fn(),
   history: [],
 };
 

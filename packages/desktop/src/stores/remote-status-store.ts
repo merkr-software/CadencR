@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { LiveAgentStatus } from "@/types/agent";
 import type { SessionStatusEntry } from "@/stores/session-status-store";
 import { applySnapshot, applyUpdate, snapshotCursor } from "@/stores/session-status-reducers";
-import { aggregateFeatureStatuses } from "@/stores/session-status-selectors";
+import { aggregateFeatureStatuses, pendingRequestIdIn } from "@/stores/session-status-selectors";
 
 /** One machine's status book, as its app socket sends it. */
 interface MachineStatusBook {
@@ -99,4 +99,14 @@ export function selectRemoteSessionStatus(
 ): SessionStatusEntry | undefined {
   if (sessionDbId === null) return undefined;
   return state.byMachine[nodeId]?.bySession[sessionDbId];
+}
+
+/** The newest pending request id of a conversation on its machine, if it waits on the user. */
+export function selectRemotePendingRequestId(
+  state: RemoteStatusState,
+  nodeId: string,
+  featureId: number,
+): string | null {
+  const book = state.byMachine[nodeId];
+  return book ? pendingRequestIdIn(book.bySession, featureId) : null;
 }

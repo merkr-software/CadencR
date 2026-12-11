@@ -26,6 +26,7 @@ import {
 export { installSessionPresentationEffects } from "./ws-session-presentation";
 export type { SessionPresentationEffects } from "./ws-session-presentation";
 import { createWsSessionConfigActions } from "./ws-session-config-actions";
+import { isRemoteSessionId } from "./ws-session-targets";
 import { sendSessionCommand, type SessionCommandSpec } from "./ws-session-commands";
 
 export type { PermissionMode, PendingPlanApproval } from "./ws-session-types";
@@ -100,7 +101,10 @@ function dispatchPrompt(
 ): string | null {
   const { get, set } = ctx;
   const session = getSessionEntry(get, sessionId);
-  if (session.featureId !== null) presentation.onUserPromptDispatched(session.featureId);
+  // Another machine's feature id is not this machine's: its layout and For me are not touched.
+  if (session.featureId !== null && !isRemoteSessionId(sessionId)) {
+    presentation.onUserPromptDispatched(session.featureId);
+  }
   const messageUuid = options.messageUuid ?? crypto.randomUUID();
   if (session.serverSessionId) {
     const envelope = createPromptSend(session.serverSessionId, text, {

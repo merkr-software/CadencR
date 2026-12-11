@@ -220,6 +220,7 @@ function PromptSurface({
           isBrowsingHistory={editorActions.isBrowsingHistory}
           placeholder={promptPlaceholder(props, controller, { citesKeys, queueCombo }, t)}
           className="min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-0 py-0 text-sm leading-[22px] shadow-none focus:border-0 focus:ring-0"
+          localReferences={props.localReferences}
           mentionProjectId={props.projectId}
           mentionFeatureId={props.featureId}
           slashCommands={slashCommands}
@@ -346,6 +347,12 @@ function promptPlaceholder(
     return t(
       "conversation.composer.agentPromptBar.describeWithSyntax",
       "Describe the task — @ for files, / for commands",
+    );
+  if (props.localReferences === false)
+    return t(
+      "conversation.composer.agentPromptBar.messageWithCommands",
+      "Message the agent — {{commands}}",
+      { commands: controller.promptCommandHint },
     );
   return t(
     "conversation.composer.agentPromptBar.messageWithSyntax",

@@ -657,7 +657,8 @@
           "queueHint": "{{enter}} to queue your message until the agent finishes",
           "sending": "Sending…",
           "steer": "Steer the agent…",
-          "steerHint": "{{enter}} to steer the agent at its next step, {{queueCombo}} to queue it after this turn"
+          "steerHint": "{{enter}} to steer the agent at its next step, {{queueCombo}} to queue it after this turn",
+          "messageWithCommands": "Message the agent — {{commands}}"
         },
         "agentPromptPendingIndicator": {
           "finishTypingToReviewIt": "Finish typing to review it",
@@ -792,7 +793,9 @@
         },
         "launchManifest": {
           "branch": "branch <branch>{{prefix}}…</branch> named from your prompt",
-          "runsIn": "Runs in"
+          "runsIn": "Runs in",
+          "runsOn": "Runs on",
+          "in": "in"
         },
         "modeControl": {
           "accessibleMode": "Mode: {{label}}. {{risk}}. {{description}}",
@@ -10561,14 +10564,6 @@
     },
     "mesh": {
       "conversation": {
-        "gate": {
-          "permission": "Permission to use {{tool}}",
-          "plan": "A plan to approve"
-        },
-        "offlineTranscript": "This is the transcript as last received. It updates when the machine is back.",
-        "waiting": "Waiting for an answer on {{machine}}",
-        "waitingHint": "The agent is waiting for a decision.",
-        "onMachine": "Conversation on {{machine}}",
         "untitled": "Conversation",
         "retry": "Try again",
         "finding": "Finding this machine…",
@@ -10584,7 +10579,8 @@
         "notFound": "This conversation is no longer active on {{machine}}",
         "certificate": "Accept {{machine}}'s certificate",
         "openMachine": "Open {{machine}}",
-        "certificateHint": "This browser does not trust the machine yet. Open it, accept its certificate, then come back and try again."
+        "certificateHint": "This browser does not trust the machine yet. Open it, accept its certificate, then come back and try again.",
+        "offlineComposer": "This is the transcript as last received. You can write again when the machine is back."
       },
       "registry": {
         "bundleFailed": "Couldn't load your other machines"
@@ -10595,6 +10591,45 @@
       },
       "session": {
         "machineUnavailable": "This conversation's machine is not reachable."
+      },
+      "launch": {
+        "thisMachine": "This machine",
+        "pickerLabel": "Machine that runs the agent: {{machine}}",
+        "sheetTitle": "Machine that runs the agent",
+        "capabilitiesFailed": "Couldn't read which agents each machine can run.",
+        "offline": "Offline",
+        "unreachable": "Can't be reached from here",
+        "noOrigin": "This project has no git remote, so it can't run on another machine",
+        "peer": "Paired machine",
+        "servesPage": "Serves this page",
+        "theAgent": "The agent",
+        "providerMissing": "{{provider}} is not installed there",
+        "providerSignedOut": "{{provider}} is not signed in there",
+        "providerHint": "{{hint}}. The first prompt may fail on {{machine}}."
+      },
+      "start": {
+        "finding": "Looking for this project on {{machine}}…",
+        "exporting": "Reading this project's settings…",
+        "cloning": "Cloning the project on {{machine}}…",
+        "creating": "Starting the conversation on {{machine}}…",
+        "opening": "Opening the conversation on {{machine}}…",
+        "error": {
+          "requestFailed": "The conversation could not start on this machine",
+          "unreachable": "This machine cannot be reached now",
+          "openTimeout": "The conversation was created there but did not show up in time"
+        },
+        "projectMissing": "This project is no longer here.",
+        "hint": {
+          "unreachable": "Wait until it is online again, or pick another machine.",
+          "requestFailed": "Check that the machine is online, then retry. The details say what went wrong.",
+          "openTimeout": "It was removed so that nothing is left over there. Retry when the machine answers again."
+        },
+        "placeholderDeleteFailed": "The conversation started on the other machine, but its empty copy here could not be removed",
+        "noOrigin": "This project has no git remote, so another machine cannot get it.",
+        "failedOn": "{{machine}}: {{title}}",
+        "discardFailed": "The unfinished conversation could not be removed from the other machine: delete it from its sidebar",
+        "cancelNotTaken": "The clone was not stopped on {{machine}}: it may still finish there",
+        "readyOn": "The conversation is ready on {{machine}}: your prompt is sent when you open it"
       }
     }
   }

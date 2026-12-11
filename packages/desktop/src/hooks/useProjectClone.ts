@@ -12,13 +12,11 @@ import {
   cloneErrorFromResponse,
   genericCloneError,
   isCloneJobGone,
+  CLONE_POLL_MS,
   lostJobText,
   startFailureText,
   type CloneFailureText,
 } from "@/lib/project-clone";
-
-/** How often a running clone job is polled. */
-const POLL_MS = 500;
 
 export type ProjectCloneState =
   | { kind: "idle" }
@@ -60,7 +58,7 @@ export function useProjectClone(onDone: (job: CloneJob) => void) {
       // A job the service no longer knows never comes back: stop asking.
       refetchInterval: (query) =>
         query.state.data?.status === "running" && !isCloneJobGone(query.state.error)
-          ? POLL_MS
+          ? CLONE_POLL_MS
           : false,
     },
   });

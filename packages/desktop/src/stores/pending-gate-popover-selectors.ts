@@ -1,4 +1,5 @@
 import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
+import { pendingRequestIdIn } from "@/stores/session-status-selectors";
 import {
   useSessionStatusStore,
   type SessionStatusEntry,
@@ -51,16 +52,8 @@ export function useNewestQuickReplyFeatureId(): number | null {
 }
 
 /** Live pending `request_id` for a feature, if any session is in `question`. */
-export function useFeaturePendingRequestId(featureId: number): string | null {
-  return useSessionStatusStore((s) => {
-    let best: { requestId: string | null; seq: number } | null = null;
-    for (const entry of Object.values(s.bySession)) {
-      if (entry.featureId !== featureId) continue;
-      if (entry.status !== "question") continue;
-      if (!best || entry.seq > best.seq) {
-        best = { requestId: entry.requestId ?? null, seq: entry.seq };
-      }
-    }
-    return best?.requestId ?? null;
-  });
+export function useFeaturePendingRequestId(featureId: number | null): string | null {
+  return useSessionStatusStore((s) =>
+    featureId === null ? null : pendingRequestIdIn(s.bySession, featureId),
+  );
 }

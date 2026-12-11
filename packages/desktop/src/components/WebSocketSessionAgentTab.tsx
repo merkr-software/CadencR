@@ -1,4 +1,5 @@
-import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
+import { useUiTranslation } from "@/lib/i18n/ui";
+import { compactionSendRefusal } from "@/lib/compaction-send-guard";
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AgentIcon } from "@/components/AgentIcon";
@@ -8,8 +9,8 @@ import { SessionInfoMcpServersProvider } from "@/components/agent-session/McpSer
 import { isNewConversation } from "@/components/agent-session/AgentSessionHistoryFailure";
 import { resolveWorktreeChoice } from "@/lib/worktree-mode";
 import { toastError } from "@/lib/api-errors";
-import { checkoutSelectedBranch, saveWorktreeChoice } from "@/components/worktree-send-helpers";
-import type { FirstPromptBranchSetup, PromptDispatchOptions } from "@/lib/ws-envelope";
+import { firstPromptBranchSetup } from "@/components/worktree-send-helpers";
+import type { PromptDispatchOptions } from "@/lib/ws-envelope";
 import type { FeatureTabDef } from "@/components/feature-layout/types";
 import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
@@ -25,6 +26,7 @@ import type { AgentSessionProps, SessionConfigControls } from "./agent-session/t
 import { useSessionTranscript } from "@/hooks/useWebSocketSession";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
+import { useLaunchOnMachine } from "@/hooks/useLaunchOnMachine";
 
 type SessionControls = ReturnType<typeof useSessionControls>;
 const NO_SLASH_COMMANDS: NonNullable<AgentSessionProps["slashCommandsOverride"]> = [];
@@ -259,6 +261,7 @@ function useAgentSendHandler(args: {
   const queryClient = useQueryClient();
   const setFeatureSetting = useSetFeatureSetting();
   const checkoutMutateAsync = useCheckoutBranch().mutateAsync;
+  const launchElsewhere = useLaunchOnMachine(featureId, projectId);
   // Read at send time: depending on `controls.ws` would rebuild this handler,
   // and so the composer's context, whenever a session setting changes.
   const latest = useLatestRef(args);
@@ -284,60 +287,38 @@ function useAgentSendHandler(args: {
         selectedBranch: controls.selectedBranch,
         defaultBranch: data.defaultBranch,
       });
-      // First-prompt branch provisioning, done by the backend: a new worktree's
-      // branch starts provisional and takes the feature's name once auto-named;
-      // a "From branch" fork waits for that name. `undefined` = no setup.
-      let branchSetup: FirstPromptBranchSetup | undefined;
-      if (isFirstPrompt) {
-        if (choice.backendMode === "skip") {
-          // "On branch": run in the project folder, switching to the picked
-          // branch first when it differs from the current one.
-          if (choice.checkout != null) {
-            const ok = await checkoutSelectedBranch({
-              branch: choice.checkout,
-              projectId,
-              featureId,
-              queryClient,
-              checkoutMutateAsync,
-            });
-            if (!ok) return;
-          }
-        } else if (choice.backendMode === "project_branch") {
-          // "From branch": the backend forks a project-path branch named after
-          // the feature once it has auto-named — no worktree, no pre-send git op.
-          branchSetup = { kind: "project_branch", base: choice.base };
-        } else if (choice.backendMode === "new") {
-          // The prompt carries the choice: the service records it before
-          // provisioning, with no settings round trip ahead of the send.
-          branchSetup = { kind: "new_worktree", baseBranch: choice.baseBranch };
-        } else {
-          // Reusing a branch persists its settings before send (the service
-          // validates the branch) so `ensure_worktree` reads them. A failure
-          // throws + aborts.
-          await saveWorktreeChoice({ choice, featureId, setFeatureSetting });
-          branchSetup = { kind: "worktree" };
-        }
-      }
+      // The composer picked another machine: the conversation starts there.
+      const { currentSelection: selection, permissionMode, accessMode } = controls.ws;
+      const settings = {
+        permissionMode,
+        accessMode,
+        thinkingEffort: controls.ws.currentThinkingEffort,
+      };
+      if (
+        isFirstPrompt &&
+        (await launchElsewhere({ text, attachments, choice, selection, settings }))
+      )
+        return;
+      // First-prompt branch provisioning, done by the backend. `null`: the checkout failed.
+      const branchSetup = isFirstPrompt
+        ? await firstPromptBranchSetup({
+            choice,
+            projectId,
+            featureId,
+            queryClient,
+            checkoutMutateAsync,
+            setFeatureSetting,
+          })
+        : undefined;
+      if (branchSetup === null) return;
       // Awaiting delivery keeps the composer pending while the session
       // initializes; a rejection hands the text back to the composer.
       try {
-        if (controls.ws.isCompacting && attachments?.length) {
-          throw new Error(
-            translateUi(
-              "conversation.webSocketSessionAgentTab.keepAttachmentsInTheComposerUntilCompactionFinishes",
-              "Keep attachments in the composer until compaction finishes.",
-            ),
-          );
-        }
-        // The service would refuse it: only typed prompts wait out a compaction.
-        if (controls.ws.isCompacting && options?.source) {
-          throw new Error(
-            translateUi(
-              "conversation.webSocketSessionAgentTab.submitAgainAfterCompaction",
-              "Compaction is in progress. Submit again once it finishes.",
-            ),
-          );
-        }
+        const refusal = compactionSendRefusal(controls.ws.isCompacting, {
+          attachments,
+          source: options?.source,
+        });
+        if (refusal) throw refusal;
         await controls.ws.deliverPrompt(text, {
           attachments,
           branchSetup,
@@ -356,7 +337,16 @@ function useAgentSendHandler(args: {
         throw error;
       }
     },
-    [checkoutMutateAsync, featureId, latest, projectId, queryClient, setFeatureSetting, t],
+    [
+      checkoutMutateAsync,
+      featureId,
+      latest,
+      launchElsewhere,
+      projectId,
+      queryClient,
+      setFeatureSetting,
+      t,
+    ],
   );
 }
 

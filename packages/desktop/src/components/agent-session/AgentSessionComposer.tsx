@@ -9,7 +9,7 @@ import type { AgentSessionProps } from "./types";
 import { MetaBar, type MetaBarHandle, type MetaBarSection } from "./MetaBar";
 import { findProviderMode } from "@/lib/provider-modes";
 import { useSessionSchedules } from "./SessionSchedules";
-import { LaunchManifest } from "../composer/LaunchManifest";
+import { MachineLaunchManifest } from "../launch-machine/MachineLaunchManifest";
 import { useIsNewConversation } from "./AgentSessionHistoryFailure";
 import { AgentTodoList } from "../AgentTodoList";
 import { AutoScrollChip } from "./AutoScrollChip";
@@ -328,7 +328,9 @@ function launchManifest(props: AgentSessionComposerProps): ReactElement | undefi
   const session = props.sessionProps;
   if (!props.showWorktreeChip) return undefined;
   return (
-    <LaunchManifest
+    <MachineLaunchManifest
+      featureId={session.featureId}
+      providerId={session.selection?.providerId ?? null}
       worktreeProjectId={session.worktreeProjectId}
       worktreeDefaultBranch={session.worktreeDefaultBranch}
       worktreeProjectPath={session.worktreeProjectPath}

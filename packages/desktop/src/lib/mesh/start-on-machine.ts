@@ -1,0 +1,305 @@
+import { isAxiosError } from "axios";
+import { toast } from "sonner";
+import type {
+  CloneError,
+  CloneJob,
+  CreateFeatureRequest,
+  PortableProjectSettings,
+  Project,
+} from "@/api/generated";
+import { apiErrorMessage } from "@/lib/api-errors";
+import {
+  CLONE_POLL_MS,
+  cloneErrorFromResponse,
+  genericCloneError,
+  isCloneJobGone,
+  lostJobText,
+  startFailureText,
+  type CloneFailureText,
+} from "@/lib/project-clone";
+import type { FirstPromptBranchSetup } from "@/lib/ws-envelope";
+import { firstPromptBranchSetupFor, type ResolvedWorktreeChoice } from "@/lib/worktree-mode";
+import { translateUi } from "@/lib/i18n/ui";
+import {
+  checkoutMachineBranch,
+  createMachineFeature,
+  deleteMachineFeature,
+  findMachineProjectByOrigin,
+  getMachineCloneJob,
+  getMachineFeature,
+  startMachineClone,
+} from "./machine-api";
+import type { MachineClient } from "./machine-client";
+
+/** The longest wait between two polls while the clone's machine does not answer. */
+const LOST_POLL_MAX_MS = 5_000;
+
+/** Where a start on another machine is, for the composer to show. */
+export type StartPhase =
+  | { kind: "finding" }
+  | { kind: "exporting" }
+  /** `trackingLost`: the last poll failed; the clone goes on over there. */
+  | { kind: "cloning"; job: CloneJob; trackingLost: boolean }
+  | { kind: "creating" }
+  | { kind: "opening" };
+
+/**
+ * Why a start failed, as a clone error card shows it: a typed clone error,
+ * or any other failure as a generic one with a summary (`text`).
+ */
+export class StartOnMachineError extends Error {
+  constructor(
+    readonly error: CloneError,
+    readonly text?: CloneFailureText,
+  ) {
+    super(text?.title ?? error.message);
+    this.name = "StartOnMachineError";
+  }
+}
+
+/** The composer's branch/worktree choice, as the other machine's API takes it. */
+export interface RemoteLaunchSetup {
+  /** Saved with the conversation: `skip` works in the project folder, `reuse` on an existing branch's worktree. */
+  worktreeMode: "skip" | "reuse" | null;
+  reuseBranch: string | null;
+  /** "On branch" with another branch than the current one: checked out there first. */
+  checkout: string | null;
+  /** What the first prompt provisions (new worktree, new branch, reused worktree). */
+  branchSetup: FirstPromptBranchSetup | undefined;
+}
+
+/** The same choices the composer offers locally (`useAgentSendHandler`), for another machine. */
+export function remoteLaunchSetup(choice: ResolvedWorktreeChoice): RemoteLaunchSetup {
+  const branchSetup = firstPromptBranchSetupFor(choice);
+  switch (choice.backendMode) {
+    case "skip":
+      return { worktreeMode: "skip", reuseBranch: null, checkout: choice.checkout, branchSetup };
+    case "reuse":
+      // Saved with the conversation there, as `saveWorktreeChoice` does here.
+      return {
+        worktreeMode: "reuse",
+        reuseBranch: choice.reuseBranch,
+        checkout: null,
+        branchSetup,
+      };
+    case "project_branch":
+    case "new":
+      return { worktreeMode: null, reuseBranch: null, checkout: null, branchSetup };
+  }
+}
+
+export interface StartOnMachineRequest {
+  /** The project on the machine that has it (this one, or the one serving the page). */
+  project: Pick<Project, "id" | "origin_url" | "origin_identity">;
+  setup: RemoteLaunchSetup;
+}
+
+export interface StartOnMachineDeps {
+  client: MachineClient;
+  /** This project's settings, from the machine that has it. */
+  exportSettings: (projectId: number, signal: AbortSignal) => Promise<PortableProjectSettings>;
+  wait: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+export interface StartedConversation {
+  featureId: number;
+  uuid: string;
+  projectId: number;
+  /** The project's folder there: the session's working directory. */
+  projectPath: string;
+}
+
+/**
+ * Start a conversation on another machine, talking to it directly with this
+ * device's token: find the project there by its origin, clone it with this
+ * project's settings when it is missing, then create the conversation with
+ * the composer's branch/worktree choice. The first prompt is sent by the
+ * conversation view once it opens (`pending-first-prompt`).
+ */
+export async function startOnMachine(
+  request: StartOnMachineRequest,
+  deps: StartOnMachineDeps,
+  report: (phase: StartPhase) => void,
+  signal: AbortSignal,
+): Promise<StartedConversation> {
+  const { origin_identity: identity, origin_url: remoteUrl } = request.project;
+  if (!identity || !remoteUrl) throw noOriginError();
+  report({ kind: "finding" });
+  let project = await step(() => findMachineProjectByOrigin(deps.client, identity, signal));
+  if (!project) {
+    report({ kind: "exporting" });
+    const settings = await step(() => deps.exportSettings(request.project.id, signal));
+    project = await cloneOnMachine(remoteUrl, settings, deps, report, signal);
+  }
+  report({ kind: "creating" });
+  const { id: projectId, path: projectPath } = project;
+  const featureId = await step(() =>
+    createConversation(deps.client, projectId, request.setup, signal),
+  );
+  try {
+    return await step(async () => {
+      if (request.setup.checkout !== null) {
+        const body = {
+          project_id: projectId,
+          feature_id: featureId,
+          branch: request.setup.checkout,
+        };
+        await checkoutMachineBranch(deps.client, body, signal);
+      }
+      const feature = await getMachineFeature(deps.client, featureId, signal);
+      return { featureId, uuid: feature.uuid, projectId, projectPath };
+    });
+  } catch (error) {
+    // Cancelled or failed half-way: the conversation never ran, so it does not stay there.
+    await discardRemoteConversation(deps.client, featureId);
+    throw error;
+  }
+}
+
+/**
+ * Delete a conversation created over there that will never open. A failure
+ * is told (it stays in that machine's sidebar, where it can be deleted).
+ */
+export async function discardRemoteConversation(
+  client: MachineClient,
+  featureId: number,
+): Promise<void> {
+  try {
+    await deleteMachineFeature(client, featureId);
+  } catch (error) {
+    toast.error(
+      apiErrorMessage(
+        error,
+        translateUi(
+          "mesh.start.discardFailed",
+          "The unfinished conversation could not be removed from the other machine: delete it from its sidebar",
+        ),
+      ),
+    );
+  }
+}
+
+async function createConversation(
+  client: MachineClient,
+  projectId: number,
+  setup: RemoteLaunchSetup,
+  signal: AbortSignal,
+): Promise<number> {
+  const body: CreateFeatureRequest = {
+    project_id: projectId,
+    type: "ws-session",
+    worktree_mode: setup.worktreeMode,
+    reuse_branch: setup.reuseBranch,
+  };
+  const created = await createMachineFeature(client, body, signal);
+  return created.id;
+}
+
+/**
+ * Clone there, polling the job until it ends; a typed error stays typed.
+ * Polls back off while the machine does not answer, and only a change is reported.
+ */
+async function cloneOnMachine(
+  remoteUrl: string,
+  settings: PortableProjectSettings,
+  deps: StartOnMachineDeps,
+  report: (phase: StartPhase) => void,
+  signal: AbortSignal,
+): Promise<Project> {
+  let job: CloneJob;
+  try {
+    job = await startMachineClone(deps.client, { remote_url: remoteUrl, settings }, signal);
+  } catch (error) {
+    throw cloneStartError(error);
+  }
+  let trackingLost = false;
+  let delay = CLONE_POLL_MS;
+  let reported = "";
+  while (job.status === "running") {
+    const shown = JSON.stringify([job.progress, trackingLost]);
+    if (shown !== reported) report({ kind: "cloning", job, trackingLost });
+    reported = shown;
+    await deps.wait(delay, signal);
+    try {
+      job = await getMachineCloneJob(deps.client, job.job_id, signal);
+      trackingLost = false;
+      delay = CLONE_POLL_MS;
+    } catch (error) {
+      if (signal.aborted) throw error;
+      // The service restarted: jobs live in memory, this one is gone.
+      if (isCloneJobGone(error))
+        throw new StartOnMachineError(genericCloneError(null), lostJobText());
+      trackingLost = true;
+      delay = Math.min(delay * 2, LOST_POLL_MAX_MS);
+    }
+  }
+  if (job.status === "succeeded" && job.project) return job.project;
+  throw new StartOnMachineError(job.error ?? genericCloneError(null));
+}
+
+function cloneStartError(error: unknown): StartOnMachineError {
+  const typed = cloneErrorFromResponse(error);
+  if (typed) return new StartOnMachineError(typed);
+  return new StartOnMachineError(genericCloneError(error), startFailureText());
+}
+
+/** Any other failed request of the start, as a generic card. */
+async function step<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof StartOnMachineError || isAbort(error)) throw error;
+    throw requestFailedError(error);
+  }
+}
+
+/** A failed request of the start (or a step around it), with its details kept. */
+export function requestFailedError(error: unknown): StartOnMachineError {
+  return new StartOnMachineError(genericCloneError(error), {
+    title: translateUi(
+      "mesh.start.error.requestFailed",
+      "The conversation could not start on this machine",
+    ),
+    hint: translateUi(
+      "mesh.start.hint.requestFailed",
+      "Check that the machine is online, then retry. The details say what went wrong.",
+    ),
+  });
+}
+
+function noOriginError(): StartOnMachineError {
+  const message = translateUi(
+    "mesh.start.noOrigin",
+    "This project has no git remote, so another machine cannot get it.",
+  );
+  return new StartOnMachineError(genericCloneError(new Error(message)), {
+    title: message,
+    hint: "",
+  });
+}
+
+export function isAbort(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === "AbortError") ||
+    (isAxiosError(error) && error.code === "ERR_CANCELED")
+  );
+}
+
+/** A wait that ends early when the start is cancelled. */
+export function abortableWait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}

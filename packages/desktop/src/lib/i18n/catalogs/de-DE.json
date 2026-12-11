@@ -580,7 +580,8 @@
           "queueHint": "{{enter}}, um deine Nachricht in die Warteschlange zu stellen, bis der Agent fertig ist",
           "sending": "Wird gesendet…",
           "steer": "Agenten umlenken …",
-          "steerHint": "Mit {{enter}} den Agenten beim nächsten Schritt umlenken oder mit {{queueCombo}} die Nachricht nach dieser Runde senden"
+          "steerHint": "Mit {{enter}} den Agenten beim nächsten Schritt umlenken oder mit {{queueCombo}} die Nachricht nach dieser Runde senden",
+          "messageWithCommands": "Nachricht an den Agenten ({{commands}})"
         },
         "agentPromptPendingIndicator": {
           "finishTypingToReviewIt": "Beende die Eingabe, um sie zu prüfen",
@@ -715,7 +716,9 @@
         },
         "launchManifest": {
           "branch": "Branch <branch>{{prefix}}…</branch> mit einem Namen aus deiner Eingabe",
-          "runsIn": "Läuft"
+          "runsIn": "Läuft",
+          "runsOn": "Läuft auf",
+          "in": "in"
         },
         "modeControl": {
           "accessibleMode": "Modus: {{label}}. {{risk}}. {{description}}",
@@ -10561,14 +10564,6 @@
     },
     "mesh": {
       "conversation": {
-        "gate": {
-          "permission": "Erlaubnis für {{tool}}",
-          "plan": "Ein Plan zur Freigabe"
-        },
-        "offlineTranscript": "Dies ist das zuletzt empfangene Transkript. Es wird aktualisiert, sobald der Rechner wieder erreichbar ist.",
-        "waiting": "Wartet auf eine Antwort auf {{machine}}",
-        "waitingHint": "Der Agent wartet auf eine Entscheidung.",
-        "onMachine": "Unterhaltung auf {{machine}}",
         "untitled": "Unterhaltung",
         "retry": "Erneut versuchen",
         "finding": "Rechner wird gesucht…",
@@ -10584,7 +10579,8 @@
         "notFound": "Diese Unterhaltung ist auf {{machine}} nicht mehr aktiv",
         "certificate": "Zertifikat von {{machine}} akzeptieren",
         "openMachine": "{{machine}} öffnen",
-        "certificateHint": "Dieser Browser vertraut dem Rechner noch nicht. Öffnen Sie ihn, akzeptieren Sie sein Zertifikat und versuchen Sie es dann hier erneut."
+        "certificateHint": "Dieser Browser vertraut dem Rechner noch nicht. Öffnen Sie ihn, akzeptieren Sie sein Zertifikat und versuchen Sie es dann hier erneut.",
+        "offlineComposer": "Dies ist der zuletzt empfangene Verlauf. Sie können wieder schreiben, sobald der Rechner zurück ist."
       },
       "registry": {
         "bundleFailed": "Ihre anderen Rechner konnten nicht geladen werden"
@@ -10595,6 +10591,45 @@
       },
       "session": {
         "machineUnavailable": "Der Rechner dieser Unterhaltung ist nicht erreichbar."
+      },
+      "launch": {
+        "thisMachine": "Dieser Rechner",
+        "pickerLabel": "Rechner, auf dem der Agent läuft: {{machine}}",
+        "sheetTitle": "Rechner, auf dem der Agent läuft",
+        "capabilitiesFailed": "Es konnte nicht gelesen werden, welche Agenten jeder Rechner ausführen kann.",
+        "offline": "Offline",
+        "unreachable": "Von hier aus nicht erreichbar",
+        "noOrigin": "Dieses Projekt hat kein Git-Remote und kann daher nicht auf einem anderen Rechner laufen",
+        "peer": "Gekoppelter Rechner",
+        "servesPage": "Stellt diese Seite bereit",
+        "theAgent": "Der Agent",
+        "providerMissing": "{{provider}} ist dort nicht installiert",
+        "providerSignedOut": "{{provider}} ist dort nicht angemeldet",
+        "providerHint": "{{hint}}. Der erste Prompt könnte auf {{machine}} fehlschlagen."
+      },
+      "start": {
+        "finding": "Dieses Projekt wird auf {{machine}} gesucht…",
+        "exporting": "Die Einstellungen dieses Projekts werden gelesen…",
+        "cloning": "Das Projekt wird auf {{machine}} geklont…",
+        "creating": "Die Unterhaltung wird auf {{machine}} gestartet…",
+        "opening": "Die Unterhaltung auf {{machine}} wird geöffnet…",
+        "error": {
+          "requestFailed": "Die Unterhaltung konnte auf diesem Rechner nicht starten",
+          "unreachable": "Dieser Rechner ist gerade nicht erreichbar",
+          "openTimeout": "Die Unterhaltung wurde dort erstellt, erschien aber nicht rechtzeitig"
+        },
+        "projectMissing": "Dieses Projekt ist nicht mehr vorhanden.",
+        "hint": {
+          "unreachable": "Warten Sie, bis er wieder online ist, oder wählen Sie einen anderen Rechner.",
+          "requestFailed": "Prüfen Sie, ob der Rechner online ist, und versuchen Sie es erneut. Die Details nennen den Fehler.",
+          "openTimeout": "Sie wurde entfernt, damit dort nichts zurückbleibt. Versuche es erneut, sobald der Rechner wieder antwortet."
+        },
+        "placeholderDeleteFailed": "Die Unterhaltung wurde auf dem anderen Rechner gestartet, aber ihre leere Kopie hier konnte nicht entfernt werden",
+        "noOrigin": "Dieses Projekt hat kein Git-Remote, daher kann ein anderer Rechner es nicht abrufen.",
+        "failedOn": "{{machine}}: {{title}}",
+        "discardFailed": "Die unfertige Unterhaltung konnte nicht vom anderen Rechner entfernt werden: Lösche sie in dessen Seitenleiste",
+        "cancelNotTaken": "Das Klonen wurde auf {{machine}} nicht gestoppt: Es kann dort noch abgeschlossen werden",
+        "readyOn": "Die Unterhaltung ist auf {{machine}} bereit: Dein Prompt wird gesendet, sobald du sie öffnest"
       }
     }
   }

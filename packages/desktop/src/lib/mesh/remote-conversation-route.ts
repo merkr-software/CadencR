@@ -22,10 +22,12 @@ export function useIsRemoteConversationOpen(uuid: string): boolean {
 }
 
 /** Open another machine's conversation: its machine's client and socket serve the view. */
-export function useOpenRemoteConversation(): (conversation: RemoteConversation) => void {
+export function useOpenRemoteConversation(): (
+  conversation: Pick<RemoteConversation, "nodeId" | "uuid">,
+) => void {
   const navigate = useNavigate();
   return useCallback(
-    (conversation: RemoteConversation) =>
+    (conversation: Pick<RemoteConversation, "nodeId" | "uuid">) =>
       void navigate({
         to: "/machines/$machineId/conversations/$conversationUuid",
         params: { machineId: conversation.nodeId, conversationUuid: conversation.uuid },

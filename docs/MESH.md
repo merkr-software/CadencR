@@ -180,3 +180,35 @@ identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
 - Cross-origin: the remote listener admits, for CORS, WebSocket `Origin` and
   the SPA's CSP `connect-src`, exactly the `https://host[:port]` origins of
   paired machines' URLs.
+
+## Delegation
+
+A device pilots and starts conversations on another machine with its own
+device token, straight to that machine (`requireMachineClient(nodeId)` in
+`packages/desktop/src/lib/mesh/`).
+
+- **Piloting.** A remote conversation (`/machines/{id}/conversations/{uuid}`)
+  binds the session `ws-remote-<nodeId>-<featureId>` to that machine's socket
+  and uses the regular composer: prompts with attachments (base64 in the
+  prompt envelope, so every kind travels), `/clear`, Stop, slash commands from
+  the remote machine, and the permission, question and plan gates. Gates on a
+  sidebar row go to `GET /api/features/{id}/pending-gate` and
+  `POST /api/features/{id}/respond-gate` on the owning machine. Machine-local
+  references (`@` files, `@@` conversations), the prompt queue, schedules,
+  side questions and model/mode switches stay local-only.
+- **Starting elsewhere.** Before the first prompt, the launch manifest picks
+  the machine (`stores/launch-machine-store.ts`). Sending on another machine
+  runs `startOnMachine`: `GET /api/projects/by-origin?identity=`; when the
+  project is missing, `GET /api/projects/{id}/portable-settings` here, then
+  `POST /api/projects/clone` there and poll `GET /api/projects/clone-jobs/{id}`
+  (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice,
+  an optional `POST /api/git/checkout`, and `GET /api/features/{id}`. The first
+  prompt is handed to the remote session, the app opens the remote route and
+  removes the empty local conversation. Before that prompt, the session there
+  takes the composer's provider, model, permission mode, access mode and
+  thinking effort; the Claude profile and Fast mode are not carried, and later
+  switches stay local-only. A conversation created there that fails to open
+  (a later step fails, Cancel, or it is not listed within 10 s) is deleted
+  there. A project without a git remote cannot be started elsewhere.
+- Stop all agents, OS suspend and the local status book ignore remote
+  sessions.

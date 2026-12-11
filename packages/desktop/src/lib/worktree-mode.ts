@@ -21,6 +21,7 @@ import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
  */
 import type { BranchInfo } from "@/api/generated";
 import type { DefaultWorktreeMode } from "@/lib/default-worktree-mode";
+import type { FirstPromptBranchSetup } from "@/lib/ws-envelope";
 
 export type WorktreeMode = "on_branch" | "branch_worktree" | "from_branch" | "from_branch_worktree";
 
@@ -289,5 +290,25 @@ export function resolveWorktreeChoice(args: {
       return { backendMode: "project_branch", base: explicitBranch };
     case "from_branch_worktree":
       return { backendMode: "new", baseBranch: explicitBranch };
+  }
+}
+
+/**
+ * What the first prompt asks the service to provision for a choice: a new
+ * worktree, a project-path branch, or the reused branch's worktree. "On
+ * branch" provisions nothing (any checkout happens before the send).
+ */
+export function firstPromptBranchSetupFor(
+  choice: ResolvedWorktreeChoice,
+): FirstPromptBranchSetup | undefined {
+  switch (choice.backendMode) {
+    case "skip":
+      return undefined;
+    case "project_branch":
+      return { kind: "project_branch", base: choice.base };
+    case "new":
+      return { kind: "new_worktree", baseBranch: choice.baseBranch };
+    case "reuse":
+      return { kind: "worktree" };
   }
 }

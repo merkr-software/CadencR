@@ -80,6 +80,11 @@ export function requireMachineClient(nodeId: string): MachineClient {
   );
 }
 
+/** Read a machine's lists now (it just changed there: a conversation was created). */
+export function refreshMachineSnapshot(nodeId: string): void {
+  links.get(nodeId)?.scheduleSnapshot(0);
+}
+
 /** Try a machine again now (after accepting its certificate, or from its offline notice). */
 export function retryMachine(nodeId: string): void {
   const link = links.get(nodeId);

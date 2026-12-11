@@ -66,6 +66,8 @@ interface PromptEditorProps {
   onChange?: (text: string) => void;
   placeholder?: string;
   className?: string;
+  /** `@` file mentions and `@@` conversation references (default true). */
+  localReferences?: boolean;
   /** Project/feature scope for the `@` file-mention backend search. */
   mentionProjectId?: number;
   mentionFeatureId?: number;
@@ -212,12 +214,42 @@ function editableClassName(
   );
 }
 
+/** The editor's plain text on every change, for `onChange`. */
+function useEditorTextChange(onChange: ((text: string) => void) | undefined) {
+  return useCallback(
+    (_editorState: EditorState, editor: LexicalEditor) => {
+      if (!onChange) return;
+      editor.getEditorState().read(() => {
+        onChange(getEditorText());
+      });
+    },
+    [onChange],
+  );
+}
+
+/** `@` file mentions and `@@` conversation references: what this machine holds. */
+function LocalReferencePlugins({
+  projectId,
+  featureId,
+}: {
+  projectId: number | undefined;
+  featureId: number | undefined;
+}) {
+  return (
+    <>
+      <MentionPlugin projectId={projectId} featureId={featureId} />
+      <ConversationReferencePlugin currentFeatureId={featureId} />
+    </>
+  );
+}
+
 const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
   function PromptEditorInner(
     {
       onChange,
       placeholder,
       className,
+      localReferences = true,
       mentionProjectId,
       mentionFeatureId,
       slashCommands,
@@ -243,15 +275,7 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
     });
     usePromptEditorHandle(ref, editorRef, promptCommandPolicy.userShell);
 
-    const handleChange = useCallback(
-      (_editorState: EditorState, editor: LexicalEditor) => {
-        if (!onChange) return;
-        editor.getEditorState().read(() => {
-          onChange(getEditorText());
-        });
-      },
-      [onChange],
-    );
+    const handleChange = useEditorTextChange(onChange);
 
     return (
       <>
@@ -288,8 +312,9 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
         <ConversationReferenceBadgesPlugin />
         {!shellCommandState.active && (
           <>
-            <MentionPlugin projectId={mentionProjectId} featureId={mentionFeatureId} />
-            <ConversationReferencePlugin currentFeatureId={mentionFeatureId} />
+            {localReferences ? (
+              <LocalReferencePlugins projectId={mentionProjectId} featureId={mentionFeatureId} />
+            ) : null}
             {promptCommandTriggers(promptCommandPolicy).map((trigger) => (
               <SlashCommandPlugin
                 key={`${trigger.triggerChar}:${trigger.commandKindsAtPromptStart.join(",")}:${trigger.commandKindsMidPrompt.join(",")}`}

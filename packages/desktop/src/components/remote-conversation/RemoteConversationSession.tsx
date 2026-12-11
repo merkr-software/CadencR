@@ -1,12 +1,12 @@
-import { memo, useEffect, useMemo, type ReactElement } from "react";
+import { memo, useMemo, useRef, type ReactElement } from "react";
+import type { AgentPromptBarHandle } from "@/components/AgentPromptBar";
 import { AgentSessionStreamNotice } from "@/components/agent-session/AgentSessionStreamNotice";
-import { useWebSocketSessionControls } from "@/hooks/useWebSocketSession";
 import { turnClockFromStatus } from "@/lib/turn-clock";
 import { selectRemoteSessionStatus, useRemoteStatusStore } from "@/stores/remote-status-store";
-import { useWsSessionStore } from "@/stores/ws-session-store";
 import { remoteSessionId } from "@/stores/ws-session-targets";
-import { RemoteConversationFooter, type RemoteGate } from "./RemoteConversationFooter";
+import { RemoteComposer, useRestoreDraft } from "./RemoteComposer";
 import { RemoteTranscript } from "./RemoteTranscript";
+import { useRemoteSessionBinding } from "./useRemoteSessionBinding";
 
 interface RemoteConversationSessionProps {
   nodeId: string;
@@ -20,45 +20,9 @@ interface RemoteConversationSessionProps {
 }
 
 /**
- * Binds this viewer to the session on its machine once the socket is open
- * and the saved history read, as a phone opening it would: the machine
- * streams the live turn to it from then on. It sends nothing else.
+ * Another machine's conversation: its live transcript and status, and the
+ * composer that drives it there (prompts, gates, Stop).
  */
-function useRemoteSessionBinding(
-  sessionId: string,
-  featureId: number,
-  projectPath: string,
-  reachable: boolean,
-): ReturnType<typeof useWebSocketSessionControls> {
-  const controls = useWebSocketSessionControls(sessionId, featureId);
-  const { isConnected, initSession } = controls;
-  const serverSessionId = useWsSessionStore(
-    (state) => state.sessions[sessionId]?.serverSessionId ?? "",
-  );
-  const persistedLoaded = useWsSessionStore(
-    (state) => state.sessions[sessionId]?.persistedLoaded ?? false,
-  );
-  useEffect(() => {
-    if (!isConnected || serverSessionId !== "" || !persistedLoaded) return;
-    if (useWsSessionStore.getState().sessions[sessionId]?.initRequestId) return;
-    initSession({ cwd: projectPath, featureId });
-  }, [
-    featureId,
-    initSession,
-    isConnected,
-    persistedLoaded,
-    projectPath,
-    serverSessionId,
-    sessionId,
-  ]);
-  // The machine is back: reopen now rather than at the socket's next backoff step.
-  useEffect(() => {
-    if (reachable) useWsSessionStore.getState().connect(sessionId);
-  }, [reachable, sessionId]);
-  return controls;
-}
-
-/** Another machine's conversation: its live transcript, its status, and what it waits on. */
 export const RemoteConversationSession = memo(function RemoteConversationSession({
   nodeId,
   machineName,
@@ -67,30 +31,31 @@ export const RemoteConversationSession = memo(function RemoteConversationSession
   reachable,
 }: RemoteConversationSessionProps): ReactElement {
   const sessionId = remoteSessionId(nodeId, featureId);
-  const controls = useRemoteSessionBinding(sessionId, featureId, projectPath, reachable);
+  const promptBarRef = useRef<AgentPromptBarHandle>(null);
+  const restoreDraft = useRestoreDraft(promptBarRef);
+  const controls = useRemoteSessionBinding(
+    sessionId,
+    featureId,
+    projectPath,
+    reachable,
+    restoreDraft,
+  );
   const statusEntry = useRemoteStatusStore((state) =>
     selectRemoteSessionStatus(state, nodeId, controls.sessionDbId),
   );
   const status = reachable ? (statusEntry?.status ?? "idle") : "idle";
   const turnClock = useMemo(() => turnClockFromStatus(statusEntry), [statusEntry]);
-  const { pendingQuestions, pendingPermission, pendingPlanApproval } = controls;
-  const gate = useMemo<RemoteGate>(
-    () => ({
-      questions: pendingQuestions,
-      permission: pendingPermission,
-      planApproval: pendingPlanApproval,
-    }),
-    [pendingPermission, pendingPlanApproval, pendingQuestions],
-  );
   return (
     <>
       <RemoteTranscript sessionId={sessionId} status={status} turnClock={turnClock} />
       <AgentSessionStreamNotice sessionId={sessionId} />
-      <RemoteConversationFooter
+      <RemoteComposer
+        sessionId={sessionId}
+        controls={controls}
         machineName={machineName}
-        waiting={status === "question"}
-        offline={!reachable}
-        gate={gate}
+        status={status}
+        reachable={reachable}
+        promptBarRef={promptBarRef}
       />
     </>
   );

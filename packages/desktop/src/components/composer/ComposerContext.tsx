@@ -39,6 +39,8 @@ export interface ComposerContextValue {
   slashCommands: SlashCommand[] | undefined;
   /** Send text as the next prompt (Enter semantics: steers while running). */
   send: (text: string) => void;
+  /** Send the draft and its attachments as the Send button does (restored if the send fails). */
+  submit: () => void;
   /** Session details shown from the composer's menu, when the embedder has a session. */
   sessionInfo?: SessionInfoPanelProps;
   /** Project prompt history, newest first (history search). */

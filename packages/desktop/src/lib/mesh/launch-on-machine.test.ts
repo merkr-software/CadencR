@@ -1,0 +1,299 @@
+import { QueryClient } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CloneJob, Feature, Project } from "@/api/generated";
+import { INITIAL_MACHINE_REGISTRY, useMachineRegistryStore } from "@/stores/machine-registry-store";
+import { setLaunchTarget, useLaunchMachineStore } from "@/stores/launch-machine-store";
+
+const mocks = vi.hoisted(() => ({
+  getMachineClient: vi.fn(),
+  refreshMachineSnapshot: vi.fn(),
+  deleteFeature: vi.fn(),
+  getPortableSettings: vi.fn(),
+  listProjects: vi.fn(),
+  closeFeatureSession: vi.fn(),
+}));
+
+vi.mock("./machine-registry", () => ({
+  getMachineClient: mocks.getMachineClient,
+  refreshMachineSnapshot: mocks.refreshMachineSnapshot,
+}));
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
+  deleteFeature: mocks.deleteFeature,
+  getPortableSettings: mocks.getPortableSettings,
+  getListProjectsQueryOptions: () => ({ queryKey: ["/api/projects"], queryFn: mocks.listProjects }),
+}));
+vi.mock("@/components/project-feature-navigation", () => ({
+  closeFeatureSession: mocks.closeFeatureSession,
+  removeFeatureFromCachedLists: vi.fn(),
+}));
+
+const { cancelLaunch, launchOnMachine, launchTargetNode } = await import("./launch-on-machine");
+const { takeFirstPrompt } = await import("./pending-first-prompt");
+
+const LOCAL_PROJECT = {
+  id: 3,
+  name: "app",
+  path: "/Users/me/app",
+  origin_url: "git://127.0.0.1:19418/app.git",
+  origin_identity: "127.0.0.1/app",
+} as Project;
+const REMOTE_PROJECT = { id: 42, name: "app", path: "/data/app" } as Project;
+const NOT_FOUND = () =>
+  Promise.reject(
+    Object.assign(new Error("404"), { isAxiosError: true, response: { status: 404 } }),
+  );
+const RUNNING = { job_id: "job-1", status: "running", progress: {}, destination: "/d" } as CloneJob;
+
+/** A start stopped in its clone, its next poll held until `finish` answers it. */
+function cloningMachine(extra: Record<string, () => Promise<unknown>> = {}) {
+  let finish: (job: CloneJob) => void = () => undefined;
+  const client = machineClient({
+    "GET /api/projects/by-origin": NOT_FOUND,
+    "POST /api/projects/clone": async () => RUNNING,
+    "GET /api/projects/clone-jobs/job-1": () =>
+      new Promise<CloneJob>((resolve) => (finish = resolve)),
+    ...extra,
+  });
+  mocks.getMachineClient.mockReturnValue(client);
+  mocks.getPortableSettings.mockResolvedValue({ settings: {} });
+  return { client, finish: (job: CloneJob) => finish(job) };
+}
+
+async function untilCloning(): Promise<void> {
+  await vi.waitFor(() =>
+    expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({
+      phase: { kind: "cloning" },
+    }),
+  );
+}
+
+function machineClient(routes: Record<string, () => Promise<unknown>>) {
+  // As axios does: a request made with a cancelled signal is not sent.
+  const call = (method: string) =>
+    vi.fn((url: string, ...rest: unknown[]) => {
+      const aborted = rest.some(
+        (arg) => (arg as { signal?: AbortSignal } | undefined)?.signal?.aborted === true,
+      );
+      if (aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+      const route = routes[`${method} ${url}`];
+      return route ? route() : Promise.reject(new Error(`unexpected ${method} ${url}`));
+    });
+  return {
+    nodeId: "node-b",
+    baseUrl: "https://b",
+    get: call("GET"),
+    post: call("POST"),
+    delete: call("DELETE"),
+  };
+}
+
+function seedRegistry(features: Partial<Feature>[] = []): void {
+  useMachineRegistryStore.setState({
+    ...INITIAL_MACHINE_REGISTRY,
+    selfId: "node-a",
+    peerIds: ["node-b"],
+    machines: {
+      "node-b": { nodeId: "node-b", name: "devbox" } as never,
+    },
+    snapshots: {
+      "node-b": { projects: [], features: features as Feature[], fetchedAt: 0, cached: false },
+    },
+  });
+}
+
+function context(open = vi.fn(async () => undefined)) {
+  return { featureId: 5, projectId: 3, queryClient: new QueryClient(), open };
+}
+
+const PAYLOAD = {
+  text: "fix the bug",
+  attachments: [
+    { base64: "aGk=", fileName: "a.png", kind: "image" as const, mimeType: "image/png" },
+  ],
+  choice: { backendMode: "new" as const, baseBranch: null },
+  selection: { providerId: "claude_code", modelId: "haiku" },
+  settings: {
+    permissionMode: "plan" as const,
+    accessMode: "default" as const,
+    thinkingEffort: "high",
+  },
+};
+
+beforeEach(() => {
+  for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.listProjects.mockResolvedValue([LOCAL_PROJECT]);
+  mocks.deleteFeature.mockResolvedValue(undefined);
+  useLaunchMachineStore.setState({ targets: {}, starts: {} });
+  seedRegistry([{ uuid: "uuid-99" }]);
+});
+
+describe("launchTargetNode", () => {
+  it("is null for this machine, the default", () => {
+    expect(launchTargetNode(5)).toBeNull();
+    setLaunchTarget(5, { kind: "machine", nodeId: "node-a" });
+    expect(launchTargetNode(5)).toBeNull();
+    setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
+    expect(launchTargetNode(5)).toBe("node-b");
+  });
+
+  it("is null when the picked machine was unpaired since", () => {
+    setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
+    useMachineRegistryStore.setState({ peerIds: [] });
+    expect(launchTargetNode(5)).toBeNull();
+  });
+});
+
+describe("launchOnMachine", () => {
+  it("starts on the machine, hands it the first prompt, opens it there and drops the empty local one", async () => {
+    const client = machineClient({
+      "GET /api/projects/by-origin": async () => REMOTE_PROJECT,
+      "POST /api/features": async () => ({ id: 99 }),
+      "GET /api/features/99": async () => ({ id: 99, uuid: "uuid-99" }),
+    });
+    mocks.getMachineClient.mockReturnValue(client);
+    const ctx = context();
+    await launchOnMachine("node-b", PAYLOAD, ctx);
+    expect(ctx.open).toHaveBeenCalledWith("node-b", "uuid-99");
+    expect(takeFirstPrompt("ws-remote-node-b-99")).toEqual({
+      text: "fix the bug",
+      options: {
+        attachments: PAYLOAD.attachments,
+        branchSetup: { kind: "new_worktree", baseBranch: null },
+      },
+      selection: PAYLOAD.selection,
+      settings: PAYLOAD.settings,
+    });
+    expect(mocks.deleteFeature).toHaveBeenCalledWith(5);
+    expect(mocks.closeFeatureSession).toHaveBeenCalledWith(5);
+    expect(useLaunchMachineStore.getState().starts[5]).toBeUndefined();
+  });
+
+  it("keeps the failure for the composer's card and rejects so the draft comes back", async () => {
+    const client = machineClient({
+      "GET /api/projects/by-origin": () => Promise.reject(new Error("boom")),
+    });
+    mocks.getMachineClient.mockReturnValue(client);
+    const ctx = context();
+    await expect(launchOnMachine("node-b", PAYLOAD, ctx)).rejects.toThrow();
+    expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({
+      status: "failed",
+      nodeId: "node-b",
+      machineName: "devbox",
+      host: "127.0.0.1",
+    });
+    expect(ctx.open).not.toHaveBeenCalled();
+    expect(mocks.deleteFeature).not.toHaveBeenCalled();
+  });
+
+  it("fails at once when the machine has no client (offline, refused)", async () => {
+    mocks.getMachineClient.mockReturnValue(null);
+    await expect(launchOnMachine("node-b", PAYLOAD, context())).rejects.toThrow();
+    expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({ status: "failed" });
+  });
+
+  it("cancels a running clone on its machine; the job's cancelled answer ends the start", async () => {
+    const running = {
+      job_id: "job-1",
+      status: "running",
+      progress: {},
+      destination: "/d",
+    } as CloneJob;
+    let finish: (job: CloneJob) => void = () => undefined;
+    const client = machineClient({
+      "GET /api/projects/by-origin": () =>
+        Promise.reject(
+          Object.assign(new Error("404"), { isAxiosError: true, response: { status: 404 } }),
+        ),
+      "POST /api/projects/clone": async () => running,
+      "GET /api/projects/clone-jobs/job-1": () =>
+        new Promise<CloneJob>((resolve) => (finish = resolve)),
+      "DELETE /api/projects/clone-jobs/job-1": async () => ({}),
+    });
+    mocks.getMachineClient.mockReturnValue(client);
+    mocks.getPortableSettings.mockResolvedValue({ settings: {} });
+    const started = launchOnMachine("node-b", PAYLOAD, context());
+    await vi.waitFor(() =>
+      expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({
+        phase: { kind: "cloning" },
+      }),
+    );
+    await cancelLaunch(5);
+    // The poll that will read the job's answer is out.
+    await vi.waitFor(() =>
+      expect(client.get).toHaveBeenCalledWith("/api/projects/clone-jobs/job-1", expect.anything()),
+    );
+    expect(client.delete).toHaveBeenCalledWith("/api/projects/clone-jobs/job-1");
+    expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({ cancelling: true });
+    finish({
+      ...running,
+      status: "cancelled",
+      error: { code: "cancelled", message: "", hint: "", raw_output: "", git_command: "" },
+    } as CloneJob);
+    await expect(started).rejects.toThrow();
+    expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({
+      status: "failed",
+      error: { code: "cancelled" },
+      // The clone's hints speak of "this machine": the title says which one.
+      text: { title: expect.stringMatching(/^devbox: /) },
+    });
+  });
+
+  it("abandons the start when Cancel came as the clone ended there", async () => {
+    const { client, finish } = cloningMachine({
+      "DELETE /api/projects/clone-jobs/job-1": async () => ({}),
+    });
+    const started = launchOnMachine("node-b", PAYLOAD, context());
+    await untilCloning();
+    await cancelLaunch(5);
+    await vi.waitFor(() =>
+      expect(client.get).toHaveBeenCalledWith("/api/projects/clone-jobs/job-1", expect.anything()),
+    );
+    finish({ ...RUNNING, status: "succeeded", project: REMOTE_PROJECT } as CloneJob);
+    // The conversation is not created: its request goes out with a cancelled signal.
+    await expect(started).rejects.toMatchObject({ name: "AbortError" });
+    expect(useLaunchMachineStore.getState().starts[5]).toBeUndefined();
+  });
+
+  it("abandons the start here when the machine does not take the cancel", async () => {
+    const { client } = cloningMachine({
+      "DELETE /api/projects/clone-jobs/job-1": () => Promise.reject(new Error("offline")),
+    });
+    const started = launchOnMachine("node-b", PAYLOAD, context());
+    await untilCloning();
+    await cancelLaunch(5);
+    await expect(started).rejects.toThrow();
+    expect(client.delete).toHaveBeenCalledWith("/api/projects/clone-jobs/job-1");
+    expect(useLaunchMachineStore.getState().starts[5]).toBeUndefined();
+  });
+
+  it("removes the conversation there and its prompt when it never shows up", async () => {
+    vi.useFakeTimers();
+    try {
+      seedRegistry([]);
+      const client = machineClient({
+        "GET /api/projects/by-origin": async () => REMOTE_PROJECT,
+        "POST /api/features": async () => ({ id: 99 }),
+        "GET /api/features/99": async () => ({ id: 99, uuid: "uuid-99" }),
+        "DELETE /api/features/99": async () => ({}),
+      });
+      mocks.getMachineClient.mockReturnValue(client);
+      const ctx = context();
+      const started = launchOnMachine("node-b", PAYLOAD, ctx);
+      const outcome = started.catch((caught: unknown) => caught);
+      await vi.waitFor(() =>
+        expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({
+          phase: { kind: "opening" },
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await outcome).toBeInstanceOf(Error);
+      expect(client.delete).toHaveBeenCalledWith("/api/features/99");
+      expect(takeFirstPrompt("ws-remote-node-b-99")).toBeNull();
+      expect(ctx.open).not.toHaveBeenCalled();
+      expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({ status: "failed" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
