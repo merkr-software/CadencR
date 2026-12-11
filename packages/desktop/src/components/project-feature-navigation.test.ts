@@ -8,6 +8,7 @@ import {
   navigateToFeatureIdOrHome,
   removeFeatureFromCachedLists,
 } from "@/components/project-feature-navigation";
+import { isFeatureDeleted } from "@/lib/deleted-features";
 
 function feature(id: number, status: Feature["status"] = "active"): Feature {
   return {
@@ -31,6 +32,17 @@ describe("project feature navigation cache helpers", () => {
     removeFeatureFromCachedLists(queryClient, 1);
 
     expect(queryClient.getQueryData<Feature[]>(key)).toEqual([]);
+    queryClient.clear();
+  });
+
+  it("marks a deleted conversation so nothing writes to it any more", () => {
+    const queryClient = new QueryClient();
+    expect(isFeatureDeleted(73)).toBe(false);
+
+    removeFeatureFromCachedLists(queryClient, 73);
+
+    expect(isFeatureDeleted(73)).toBe(true);
+    expect(isFeatureDeleted(74)).toBe(false);
     queryClient.clear();
   });
 

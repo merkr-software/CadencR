@@ -2,9 +2,21 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { toast } from "sonner";
+import { noteFeatureDeleted } from "@/lib/deleted-features";
 import { resetPromptDraftMemoryForTest, usePromptDraft } from "./usePromptDraft";
 
-const mockSetFeatureSettingMutate = vi.fn();
+interface PendingSave {
+  resolve: () => void;
+  reject: (error: unknown) => void;
+}
+/** Each save, settled by the test: the backend's answer. */
+const saves: PendingSave[] = [];
+const mockSetFeatureSettingMutate = vi.fn(
+  (_variables: SetFeatureSettingVariables) =>
+    new Promise<void>((resolve, reject) => {
+      saves.push({ resolve, reject });
+    }),
+);
 const mockFeatureSettingsData = vi.fn(
   (): Array<{ key: string; value: string }> | undefined => undefined,
 );
@@ -17,11 +29,6 @@ interface SetFeatureSettingVariables {
   data: { key: string; value: string };
 }
 
-interface MutationCallbacks {
-  onError?: (error: unknown) => void;
-  onSuccess?: (data: unknown, variables: SetFeatureSettingVariables) => void;
-}
-
 vi.mock("sonner", () => ({
   toast: { error: vi.fn() },
 }));
@@ -32,7 +39,7 @@ vi.mock("@tanstack/react-query", () => ({
 
 vi.mock("../api/generated", () => ({
   getGetFeatureSettingsQueryKey: (id?: number) => [`/api/features/${id}/settings`],
-  useSetFeatureSetting: vi.fn(() => ({ mutate: mockSetFeatureSettingMutate })),
+  useSetFeatureSetting: vi.fn(() => ({ mutateAsync: mockSetFeatureSettingMutate })),
   useGetFeatureSettings: vi.fn(() => ({
     data: mockFeatureSettingsData(),
     isError: mockFeatureSettingsIsError(),
@@ -40,8 +47,11 @@ vi.mock("../api/generated", () => ({
   })),
 }));
 
-function mutationCallbacksAt(index: number): MutationCallbacks | undefined {
-  return mockSetFeatureSettingMutate.mock.calls[index]?.[1] as MutationCallbacks | undefined;
+async function settleSave(index: number, error?: Error): Promise<void> {
+  await act(async () => {
+    if (error) saves[index]?.reject(error);
+    else saves[index]?.resolve();
+  });
 }
 
 describe("usePromptDraft", () => {
@@ -49,6 +59,7 @@ describe("usePromptDraft", () => {
     vi.useFakeTimers();
     resetPromptDraftMemoryForTest();
     mockSetFeatureSettingMutate.mockClear();
+    saves.length = 0;
     mockFeatureSettingsData.mockReturnValue(undefined);
     mockFeatureSettingsIsError.mockReturnValue(false);
     mockFeatureSettingsError.mockReturnValue(null);
@@ -112,26 +123,20 @@ describe("usePromptDraft", () => {
     act(() => result.current.saveDraft("feature-local draft"));
     act(() => vi.advanceTimersByTime(500));
 
-    expect(mockSetFeatureSettingMutate).toHaveBeenCalledWith(
-      {
-        id: 7,
-        data: { key: "draft_prompt", value: "feature-local draft" },
-      },
-      expect.any(Object),
-    );
+    expect(mockSetFeatureSettingMutate).toHaveBeenCalledWith({
+      id: 7,
+      data: { key: "draft_prompt", value: "feature-local draft" },
+    });
   });
 
-  it("patches the owning feature settings cache only after save succeeds", () => {
+  it("patches the owning feature settings cache only after save succeeds", async () => {
     const { result } = renderHook(() => usePromptDraft({ featureId: 7 }));
 
     expect(mockSetQueryData).not.toHaveBeenCalled();
     act(() => result.current.saveDraft("saved after confirmation"));
     act(() => vi.advanceTimersByTime(500));
 
-    mutationCallbacksAt(0)?.onSuccess?.(undefined, {
-      id: 7,
-      data: { key: "draft_prompt", value: "saved after confirmation" },
-    });
+    await settleSave(0);
 
     expect(mockSetQueryData).toHaveBeenCalledWith(
       ["/api/features/7/settings"],
@@ -149,16 +154,13 @@ describe("usePromptDraft", () => {
     ]);
   });
 
-  it("does not allocate a new settings cache value for unchanged drafts", () => {
+  it("does not allocate a new settings cache value for unchanged drafts", async () => {
     const { result } = renderHook(() => usePromptDraft({ featureId: 7 }));
 
     act(() => result.current.saveDraft("same draft"));
     act(() => vi.advanceTimersByTime(500));
 
-    mutationCallbacksAt(0)?.onSuccess?.(undefined, {
-      id: 7,
-      data: { key: "draft_prompt", value: "same draft" },
-    });
+    await settleSave(0);
 
     const updater = mockSetQueryData.mock.calls[0]?.[1] as
       | ((settings: Array<{ key: string; value: string }> | undefined) => Array<{
@@ -181,13 +183,10 @@ describe("usePromptDraft", () => {
     act(() => vi.advanceTimersByTime(500));
 
     expect(mockSetFeatureSettingMutate).toHaveBeenCalledTimes(1);
-    expect(mockSetFeatureSettingMutate).toHaveBeenCalledWith(
-      {
-        id: 7,
-        data: { key: "draft_prompt", value: "abc" },
-      },
-      expect.any(Object),
-    );
+    expect(mockSetFeatureSettingMutate).toHaveBeenCalledWith({
+      id: 7,
+      data: { key: "draft_prompt", value: "abc" },
+    });
   });
 
   it("flushes a pending draft on unmount", () => {
@@ -196,13 +195,10 @@ describe("usePromptDraft", () => {
     act(() => result.current.saveDraft("pending on unmount"));
     unmount();
 
-    expect(mockSetFeatureSettingMutate).toHaveBeenCalledWith(
-      {
-        id: 7,
-        data: { key: "draft_prompt", value: "pending on unmount" },
-      },
-      expect.any(Object),
-    );
+    expect(mockSetFeatureSettingMutate).toHaveBeenCalledWith({
+      id: 7,
+      data: { key: "draft_prompt", value: "pending on unmount" },
+    });
   });
 
   it("does not save when no feature owns the prompt", () => {
@@ -220,40 +216,53 @@ describe("usePromptDraft", () => {
     act(() => result.current.saveDraft(null));
     act(() => vi.advanceTimersByTime(500));
 
-    expect(mockSetFeatureSettingMutate).toHaveBeenCalledWith(
-      {
-        id: 7,
-        data: { key: "draft_prompt", value: "" },
-      },
-      expect.any(Object),
-    );
+    expect(mockSetFeatureSettingMutate).toHaveBeenCalledWith({
+      id: 7,
+      data: { key: "draft_prompt", value: "" },
+    });
   });
 
-  it("ignores an older save confirmation after a newer clear was requested", () => {
+  it("ignores an older save confirmation after a newer clear was requested", async () => {
     const { result } = renderHook(() => usePromptDraft({ featureId: 7 }));
 
     act(() => result.current.saveDraft("already sent"));
     act(() => vi.advanceTimersByTime(500));
     act(() => result.current.saveDraft(null));
 
-    mutationCallbacksAt(0)?.onSuccess?.(undefined, {
-      id: 7,
-      data: { key: "draft_prompt", value: "already sent" },
-    });
+    await settleSave(0);
 
     expect(mockSetQueryData).not.toHaveBeenCalled();
   });
 
-  it("surfaces draft load and save failures to the user", () => {
+  it("surfaces draft load and save failures to the user", async () => {
     mockFeatureSettingsIsError.mockReturnValue(true);
     mockFeatureSettingsError.mockReturnValue(new Error("load failed"));
 
     const { result } = renderHook(() => usePromptDraft({ featureId: 7 }));
     act(() => result.current.saveDraft("will fail"));
     act(() => vi.advanceTimersByTime(500));
-    mutationCallbacksAt(0)?.onError?.(new Error("save failed"));
+    await settleSave(0, new Error("save failed"));
 
     expect(toast.error).toHaveBeenCalledWith("Could not load draft: load failed");
+    expect(toast.error).toHaveBeenCalledWith("Could not save draft: save failed");
+  });
+
+  it("drops the draft of a conversation deleted here instead of writing to it", () => {
+    // Its conversation moved to another machine: the empty copy here was deleted.
+    const { result, unmount } = renderHook(() => usePromptDraft({ featureId: 41 }));
+    act(() => result.current.saveDraft(null));
+    noteFeatureDeleted(41);
+    unmount();
+
+    expect(mockSetFeatureSettingMutate).not.toHaveBeenCalled();
+  });
+
+  it("reports a save that fails after its view unmounted", async () => {
+    const { result, unmount } = renderHook(() => usePromptDraft({ featureId: 7 }));
+    act(() => result.current.saveDraft("pending on unmount"));
+    unmount();
+
+    await settleSave(0, new Error("save failed"));
     expect(toast.error).toHaveBeenCalledWith("Could not save draft: save failed");
   });
 });

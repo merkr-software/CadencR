@@ -18,6 +18,7 @@ import {
 } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { isFeatureDeleted } from "@/lib/deleted-features";
 
 const FEATURE_DRAFT_KEY = "draft_prompt";
 
@@ -71,7 +72,9 @@ export function usePromptDraft({ featureId }: UsePromptDraftOptions): UsePromptD
   const featureSettingsQuery = useGetFeatureSettings(featureId ?? 0, {
     query: { enabled: !!featureId },
   });
-  const { mutate: saveFeatureSetting } = useSetFeatureSetting();
+  // `mutateAsync`: its outcome arrives even once the view unmounted (the
+  // flush on unmount), where `mutate`'s callbacks would be dropped.
+  const { mutateAsync: saveFeatureSetting } = useSetFeatureSetting();
 
   const restoredFromSettings = useMemo(
     () => draftFromSettings(featureSettingsQuery.data),
@@ -87,25 +90,21 @@ export function usePromptDraft({ featureId }: UsePromptDraftOptions): UsePromptD
       const draft = pendingRef.current.value;
       const requestSeq = pendingRef.current.seq;
       pendingRef.current = undefined;
-      if (!targetFeatureId) return;
-      saveFeatureSetting(
-        {
-          id: targetFeatureId,
-          data: { key: FEATURE_DRAFT_KEY, value: draft ?? "" },
+      // A deleted conversation (one moved to another machine too) took its draft with it.
+      if (!targetFeatureId || isFeatureDeleted(targetFeatureId)) return;
+      const value = draft ?? "";
+      saveFeatureSetting({ id: targetFeatureId, data: { key: FEATURE_DRAFT_KEY, value } }).then(
+        (): void => {
+          if (requestSeqRef.current !== requestSeq) return;
+          queryClient.setQueryData(
+            getGetFeatureSettingsQueryKey(targetFeatureId),
+            (settings: FeatureSetting[] | undefined) => upsertDraftSetting(settings, value),
+          );
         },
-        {
-          onSuccess: (_data, variables): void => {
-            if (requestSeqRef.current !== requestSeq) return;
-            queryClient.setQueryData(
-              getGetFeatureSettingsQueryKey(variables.id),
-              (settings: FeatureSetting[] | undefined) =>
-                upsertDraftSetting(settings, variables.data.value),
-            );
-          },
-          onError: (error: unknown): void => {
-            if (requestSeqRef.current !== requestSeq) return;
-            reportDraftSaveError(error);
-          },
+        (error: unknown): void => {
+          // Deleted meanwhile: its draft went with it, there is nothing to report.
+          if (requestSeqRef.current !== requestSeq || isFeatureDeleted(targetFeatureId)) return;
+          reportDraftSaveError(error);
         },
       );
     },
