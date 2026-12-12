@@ -12,6 +12,11 @@ use crate::domain::git::worktree_context::{
 use crate::domain::workflow::worktree::cancel_setups;
 use crate::error::AppError;
 
+use tokio_util::sync::CancellationToken;
+
+use super::worktree_destroy::{
+    run_destroy_script, run_destroy_script_in, BeforeRemoval, RemovalConsent,
+};
 use super::{
     dirty_worktree_response, ensure_feature_belongs_to_project, error_response,
     is_dirty_worktree_remove_error, migrate_provider_config_for_context, normalize_git_path,
@@ -78,23 +83,54 @@ pub async fn create_worktree(
     })
 }
 
+/// The conversation's worktree, as `(project folder, worktree folder)`, or
+/// the answer when there is none Cadencr may remove.
+async fn removable_worktree(
+    state: &AppState,
+    project_id: i64,
+    feature_id: i64,
+) -> Result<Result<(String, String), SuccessResponse>, AppError> {
+    ensure_feature_belongs_to_project(&state.read_pool, feature_id, project_id).await?;
+    let project_path = repository::get_project_path(&state.read_pool, project_id).await?;
+    let wt_path =
+        repository::get_feature_setting(&state.read_pool, feature_id, SETTING_WORKTREE_PATH)
+            .await?
+            .ok_or_else(|| AppError::NotFound("No worktree found for this feature".into()))?;
+    if is_default_worktree_path(&project_path, &wt_path) {
+        return Ok(Err(default_worktree_blocked()));
+    }
+    Ok(Ok((project_path, wt_path)))
+}
+
+/// Removes the worktree whatever its changes; the project's destroy commands
+/// still run first, and their failure still keeps it.
 pub async fn remove_worktree(
     state: &AppState,
     params: RemoveWorktreeParams,
 ) -> Result<SuccessResponse, AppError> {
-    ensure_feature_belongs_to_project(&state.read_pool, params.feature_id, params.project_id)
-        .await?;
-    let project_path = repository::get_project_path(&state.read_pool, params.project_id).await?;
-    let wt_path =
-        repository::get_feature_setting(&state.read_pool, params.feature_id, SETTING_WORKTREE_PATH)
-            .await?
-            .ok_or_else(|| AppError::NotFound("No worktree found for this feature".into()))?;
-
-    if is_default_worktree_path(&project_path, &wt_path) {
-        return Ok(default_worktree_blocked());
-    }
-
+    let (project_path, wt_path) =
+        match removable_worktree(state, params.project_id, params.feature_id).await? {
+            Ok(paths) => paths,
+            Err(response) => return Ok(response),
+        };
     cancel_setups(&state.worktree_setup_runs, &[params.feature_id]).await;
+    let consent = RemovalConsent {
+        force: true,
+        skip_destroy_commands: false,
+    };
+    let cancellation = CancellationToken::new();
+    let _slot = match run_destroy_script(
+        &state.read_pool,
+        params.project_id,
+        &wt_path,
+        consent,
+        &cancellation,
+    )
+    .await
+    {
+        BeforeRemoval::Proceed(slot) => slot,
+        BeforeRemoval::Stop(response) => return Ok(response),
+    };
     commands::remove_worktree(Path::new(&project_path), Path::new(&wt_path), true).await?;
     repository::delete_feature_settings(
         &state.write_pool,
@@ -102,29 +138,54 @@ pub async fn remove_worktree(
         &[SETTING_WORKTREE_PATH],
     )
     .await?;
+    Ok(SuccessResponse::ok())
+}
 
-    Ok(SuccessResponse {
-        success: true,
-        error: None,
-        blocked_reason: None,
-    })
+/// The archive cleanup's destroy step: the project's destroy commands, run
+/// in the conversation's worktree ahead of its removal, which then skips
+/// them. A dirty worktree is refused first unless `force` (the removal's own
+/// consent), so that refusal comes before any cleanup. `cancellation` (an
+/// unarchive) stops them and keeps the worktree.
+pub async fn run_worktree_destroy_commands(
+    state: &AppState,
+    project_id: i64,
+    feature_id: i64,
+    force: bool,
+    cancellation: &CancellationToken,
+) -> Result<SuccessResponse, AppError> {
+    let wt_path = match removable_worktree(state, project_id, feature_id).await? {
+        Ok((_, wt_path)) => wt_path,
+        Err(response) => return Ok(response),
+    };
+    // A setup still running there would fight the cleanup.
+    cancel_setups(&state.worktree_setup_runs, &[feature_id]).await;
+    let consent = RemovalConsent {
+        force,
+        skip_destroy_commands: false,
+    };
+    match run_destroy_script(
+        &state.read_pool,
+        project_id,
+        &wt_path,
+        consent,
+        cancellation,
+    )
+    .await
+    {
+        BeforeRemoval::Proceed(_) => Ok(SuccessResponse::ok()),
+        BeforeRemoval::Stop(response) => Ok(response),
+    }
 }
 
 pub async fn delete_worktree(
     state: &AppState,
     params: DeleteWorktreeParams,
 ) -> Result<SuccessResponse, AppError> {
-    ensure_feature_belongs_to_project(&state.read_pool, params.feature_id, params.project_id)
-        .await?;
-    let project_path = repository::get_project_path(&state.read_pool, params.project_id).await?;
-    let wt_path =
-        repository::get_feature_setting(&state.read_pool, params.feature_id, SETTING_WORKTREE_PATH)
-            .await?
-            .ok_or_else(|| AppError::NotFound("No worktree found for this feature".into()))?;
-
-    if is_default_worktree_path(&project_path, &wt_path) {
-        return Ok(default_worktree_blocked());
-    }
+    let (project_path, wt_path) =
+        match removable_worktree(state, params.project_id, params.feature_id).await? {
+            Ok(paths) => paths,
+            Err(response) => return Ok(response),
+        };
 
     // A live Neovim has this worktree as its cwd (and may hold swap files in
     // it), so `git worktree remove` would fail or leave residue. `/api/terminal/
@@ -136,6 +197,24 @@ pub async fn delete_worktree(
     }
     // Same for a setup script still running in it.
     cancel_setups(&state.worktree_setup_runs, &[params.feature_id]).await;
+    // Then the user's own cleanup, while the worktree still exists.
+    let consent = RemovalConsent {
+        force: params.force,
+        skip_destroy_commands: params.skip_destroy_commands,
+    };
+    let cancellation = CancellationToken::new();
+    let _slot = match run_destroy_script(
+        &state.read_pool,
+        params.project_id,
+        &wt_path,
+        consent,
+        &cancellation,
+    )
+    .await
+    {
+        BeforeRemoval::Proceed(slot) => slot,
+        BeforeRemoval::Stop(response) => return Ok(response),
+    };
 
     match commands::remove_worktree(Path::new(&project_path), Path::new(&wt_path), params.force)
         .await
@@ -147,11 +226,7 @@ pub async fn delete_worktree(
                 &[SETTING_WORKTREE_PATH],
             )
             .await?;
-            Ok(SuccessResponse {
-                success: true,
-                error: None,
-                blocked_reason: None,
-            })
+            Ok(SuccessResponse::ok())
         }
         Err(e) if !params.force && is_dirty_worktree_remove_error(&e) => {
             Ok(dirty_worktree_response())
@@ -228,6 +303,26 @@ pub async fn remove_orphan_worktree(
     {
         return Ok(error_response(error));
     }
+    // Like a feature's, the commands run in the project's folder within the
+    // worktree (a monorepo sub-project), not at the worktree's root.
+    let script_cwd = orphan_session_cwd(&project_path, &body.worktree_path);
+    let consent = RemovalConsent {
+        force: body.force,
+        skip_destroy_commands: body.skip_destroy_commands,
+    };
+    let _slot = match run_destroy_script_in(
+        &state.read_pool,
+        body.project_id,
+        &body.worktree_path,
+        script_cwd,
+        consent,
+        &CancellationToken::new(),
+    )
+    .await
+    {
+        BeforeRemoval::Proceed(slot) => slot,
+        BeforeRemoval::Stop(response) => return Ok(response),
+    };
     match commands::remove_worktree(
         Path::new(&project_path),
         Path::new(&body.worktree_path),
@@ -235,16 +330,19 @@ pub async fn remove_orphan_worktree(
     )
     .await
     {
-        Ok(_) => Ok(SuccessResponse {
-            success: true,
-            error: None,
-            blocked_reason: None,
-        }),
+        Ok(_) => Ok(SuccessResponse::ok()),
         Err(e) if !body.force && is_dirty_worktree_remove_error(&e) => {
             Ok(dirty_worktree_response())
         }
         Err(e) => Ok(error_response(e)),
     }
+}
+
+async fn orphan_session_cwd(project_path: &str, worktree_path: &str) -> Result<String, String> {
+    let selected = Path::new(project_path);
+    let source_root = resolve_source_git_root(selected).await?;
+    let context = build_worktree_context(&source_root, selected, Path::new(worktree_path))?;
+    Ok(context.session_cwd.to_string_lossy().into_owned())
 }
 
 fn default_worktree_blocked() -> SuccessResponse {

@@ -61,6 +61,9 @@ pub fn steps_for(selection: &CleanupSelection) -> Vec<PlannedStep> {
     if selection.close_browser_tabs {
         push(StepName::BrowserTabs, false, false);
     }
+    if (selection.remove_worktree || selection.remove_branch) && selection.run_destroy_commands {
+        push(StepName::DestroyCommands, false, !selection.remove_worktree);
+    }
     if selection.remove_worktree || selection.remove_branch {
         push(
             StepName::Worktree,
@@ -113,17 +116,31 @@ pub async fn load(pool: &SqlitePool, feature_id: i64) -> Result<Vec<PlannedStep>
     Ok(rows.into_iter().filter_map(StepRow::into_planned).collect())
 }
 
-/// The report clients see. An implied worktree step that had nothing to do
-/// goes unreported, as in the dialog.
+/// Reason of destroy commands the user chose to go past once they failed.
+pub(super) const SKIPPED_AFTER_FAILURE: &str = "not run again, at your request, after they failed";
+
+/// The report clients see. An implied step (the worktree removal a branch
+/// deletion takes, and its destroy commands) that had nothing to do goes
+/// unreported, as in the dialog; commands the user went past stay listed.
 pub fn report(steps: &[PlannedStep]) -> CleanupReport {
     let mut report = CleanupReport::default();
     for planned in steps {
-        if planned.implied && planned.outcome.status == StepStatus::Skipped {
+        let gone_past = planned.outcome.reason.as_deref() == Some(SKIPPED_AFTER_FAILURE);
+        if planned.implied && planned.outcome.status == StepStatus::Skipped && !gone_past {
             continue;
         }
         *report.slot(planned.step) = Some(planned.outcome.clone());
     }
     report
+}
+
+/// The user went past destroy commands that failed.
+pub(super) async fn record_destroy_commands_skipped(
+    pool: &SqlitePool,
+    feature_id: i64,
+) -> Result<(), AppError> {
+    let skipped = StepOutcome::skipped(SKIPPED_AFTER_FAILURE);
+    record(pool, feature_id, StepName::DestroyCommands, &skipped).await
 }
 
 pub async fn record(
@@ -264,6 +281,57 @@ mod tests {
         assert!(steps[3].force && !steps[3].implied);
     }
 
+    #[test]
+    fn destroy_commands_run_just_before_a_worktree_removal_and_only_when_set() {
+        let names = |selection: CleanupSelection| {
+            steps_for(&selection)
+                .iter()
+                .map(|s| (s.step, s.implied))
+                .collect::<Vec<_>>()
+        };
+        let with_commands = CleanupSelection {
+            kill_terminals: true,
+            remove_worktree: true,
+            run_destroy_commands: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            names(with_commands.clone()),
+            [
+                (StepName::Terminals, false),
+                (StepName::DestroyCommands, false),
+                (StepName::Worktree, false),
+            ]
+        );
+        // Implied with the worktree a branch deletion takes.
+        let branch_only = CleanupSelection {
+            remove_branch: true,
+            run_destroy_commands: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            names(branch_only),
+            [
+                (StepName::DestroyCommands, true),
+                (StepName::Worktree, true),
+                (StepName::Branch, false),
+            ]
+        );
+        let without_commands = CleanupSelection {
+            run_destroy_commands: false,
+            ..with_commands
+        };
+        assert!(!names(without_commands)
+            .iter()
+            .any(|(step, _)| *step == StepName::DestroyCommands));
+        let keep_worktree = CleanupSelection {
+            kill_terminals: true,
+            run_destroy_commands: true,
+            ..Default::default()
+        };
+        assert_eq!(names(keep_worktree), [(StepName::Terminals, false)]);
+    }
+
     #[tokio::test]
     async fn a_restart_interrupts_what_was_pending_or_running_and_keeps_the_rest() {
         let (pool, feature) = setup().await;
@@ -343,6 +411,20 @@ mod tests {
         assert!(report.worktree.is_none());
         assert!(report.is_settled());
         assert!(unsettled_feature_ids(&pool).await.unwrap().is_empty());
+    }
+
+    #[test]
+    fn implied_destroy_commands_the_user_went_past_stay_reported() {
+        let skipped = |reason| PlannedStep {
+            step: StepName::DestroyCommands,
+            force: false,
+            implied: true,
+            outcome: StepOutcome::skipped(reason),
+        };
+        assert!(report(&[skipped(SKIPPED_AFTER_FAILURE)])
+            .destroy_commands
+            .is_some());
+        assert!(report(&[skipped("none")]).destroy_commands.is_none());
     }
 
     #[tokio::test]

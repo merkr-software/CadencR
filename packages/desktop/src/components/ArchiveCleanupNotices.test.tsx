@@ -50,6 +50,32 @@ describe("ArchiveCleanupNotices", () => {
     expect(toast.dismiss).toHaveBeenCalledWith("archive-cleanup-3");
   });
 
+  it("says why the destroy commands failed without their output, left to the dialog", () => {
+    mockList.mockReturnValue({
+      data: [
+        {
+          ...interrupted(5),
+          cleanup: {
+            destroy_commands: {
+              status: "blocked",
+              reason: "destroy_script_failed",
+              message:
+                "Destroy script exited with status 1\n$ docker compose down\nno such service",
+            },
+            worktree: { status: "pending", reason: "waiting for the destroy commands" },
+          },
+        },
+      ],
+      error: null,
+    });
+    render(<ArchiveCleanupNotices />);
+
+    const [, options] = vi.mocked(toast.warning).mock.calls[0] ?? [];
+    expect(options).toMatchObject({
+      description: "Destroy commands: Blocked: Destroy script exited with status 1",
+    });
+  });
+
   it("surfaces a failure to load the cleanups", () => {
     mockList.mockReturnValue({ data: undefined, error: new Error("service down") });
     render(<ArchiveCleanupNotices />);

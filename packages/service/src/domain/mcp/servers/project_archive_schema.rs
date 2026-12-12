@@ -13,7 +13,7 @@ pub(super) fn schema() -> Value {
             "close_browser_tabs": { "type": "boolean", "default": false, "description": "Close its CadencR browser tabs." },
             "remove_worktree": { "type": "boolean", "default": false, "description": "Remove its worktree, keeping the branch (skipped in the main checkout)." },
             "remove_branch": { "type": "boolean", "default": false, "description": "Delete its feature branch (its worktree is removed first). Unmerged needs force_remove_branch; default and target branches are never deleted." },
-            "force_remove_worktree": { "type": "boolean", "default": false, "description": "Remove the worktree and lose its uncommitted/untracked changes. Only after a blocked attempt and checking they aren't needed." },
+            "force_remove_worktree": { "type": "boolean", "default": false, "description": "Remove the worktree and lose its uncommitted/untracked changes. Only after a blocked attempt and checking they aren't needed. The project's destroy commands still run first; if they fail, the worktree is kept." },
             "force_remove_branch": { "type": "boolean", "default": false, "description": "Delete the branch and lose its unmerged commits. Only after a blocked attempt and checking they aren't needed (e.g. a squash-merged PR)." }
         },
         "required": ["session_id"]

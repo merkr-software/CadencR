@@ -1,8 +1,20 @@
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
-import type { ReactElement, ReactNode } from "react";
+import { useMemo, type ReactElement, type ReactNode } from "react";
 import { AlertTriangleIcon, GitBranchIcon, Trash2Icon } from "lucide-react";
 import { CleanupOption } from "@/components/CleanupOption";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { useGetProjectSettings } from "@/api/generated";
+import { settingsArrayToMap } from "@/api/settings";
+import { WORKTREE_SETUP_KEYS } from "@/components/settings/WorktreeSetupFields";
+
+/** Whether removing a worktree of this project first runs its destroy commands. */
+export function useProjectRunsDestroyCommands(projectId: number, enabled: boolean): boolean {
+  const { data } = useGetProjectSettings(projectId, { query: { enabled } });
+  return useMemo(
+    () => (settingsArrayToMap(data)[WORKTREE_SETUP_KEYS.destroyWorktree] ?? "").trim() !== "",
+    [data],
+  );
+}
 
 interface ArchiveCleanupOptionsProps {
   showWorktreeRemoval: boolean;
@@ -10,6 +22,8 @@ interface ArchiveCleanupOptionsProps {
   removeWorktree: boolean;
   removeBranch: boolean;
   hasLiveWorktree: boolean;
+  /** The project's destroy commands run inside the worktree before it goes. */
+  runsDestroyCommands: boolean;
   branchRemovalDisabled: boolean;
   noWorktreeBranchMode: boolean;
   isCheckingBranchRemovalSafety: boolean;
@@ -41,10 +55,17 @@ export function ArchiveCleanupOptions(props: ArchiveCleanupOptionsProps): ReactE
           icon={<Trash2Icon className="size-4" />}
           label={t("conversation.archiveCleanupOptions.removeWorktree", "Remove worktree")}
           shortcut="W"
-          description={t(
-            "conversation.archiveCleanupOptions.deleteTheRelatedWorktreeFolderWithoutDeleting",
-            "Delete the related worktree folder without deleting the branch.",
-          )}
+          description={
+            props.runsDestroyCommands
+              ? t(
+                  "conversation.archiveCleanupOptions.runDestroyCommandsThenDeleteWorktree",
+                  "Run the project's destroy commands inside the worktree first, then delete its folder without deleting the branch.",
+                )
+              : t(
+                  "conversation.archiveCleanupOptions.deleteTheRelatedWorktreeFolderWithoutDeleting",
+                  "Delete the related worktree folder without deleting the branch.",
+                )
+          }
           onCheckedChange={props.toggleWorktree}
         />
       )}

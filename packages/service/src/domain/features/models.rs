@@ -126,6 +126,8 @@ impl ArchiveRequest {
             remove_branch: self.remove_branch,
             force_remove_worktree: self.force_remove_worktree,
             force_remove_branch: self.force_remove_branch,
+            // Known only from the project's settings: the archive sets it.
+            run_destroy_commands: false,
         }
     }
 }

@@ -4,6 +4,7 @@
 
 use serde::Deserialize;
 use serde_json::json;
+use tokio_util::sync::CancellationToken;
 
 use super::{StepName, StepOutcome};
 use crate::app_state::AppState;
@@ -22,12 +23,16 @@ const UNAVAILABLE_BLOCKS: [&str; 3] = ["default_worktree", "default_branch", "ta
 /// Why a browser step waits: it runs when the desktop app registers its bridge.
 pub(super) const WAITING_FOR_DESKTOP: &str = "waiting for the desktop app";
 
+/// `force` is what the user confirmed losing (for the destroy commands, the
+/// worktree removal's); `cancellation` (an unarchive) stops destroy commands
+/// still running.
 pub(super) async fn run(
     state: &AppState,
     project_id: i64,
     feature_id: i64,
     step: StepName,
-    force: bool,
+    consent: git_service::RemovalConsent,
+    cancellation: &CancellationToken,
 ) -> StepOutcome {
     match step {
         StepName::Terminals => {
@@ -35,11 +40,23 @@ pub(super) async fn run(
             StepOutcome::done(Some(format!("killed {killed} shell(s)")))
         }
         StepName::BrowserTabs => close_browser_tabs(state, feature_id).await,
+        StepName::DestroyCommands => git_outcome(
+            git_service::run_worktree_destroy_commands(
+                state,
+                project_id,
+                feature_id,
+                consent.force,
+                cancellation,
+            )
+            .await,
+        ),
         StepName::Worktree => {
             let params = DeleteWorktreeParams {
                 project_id,
                 feature_id,
-                force,
+                force: consent.force,
+                // Ran in their own step, when the plan has one.
+                skip_destroy_commands: consent.skip_destroy_commands,
             };
             // Also cancels a setup still running in the worktree.
             git_outcome(git_service::delete_worktree(state, params).await)
@@ -50,7 +67,7 @@ pub(super) async fn run(
             let params = DeleteFeatureBranchParams {
                 project_id,
                 feature_id,
-                force,
+                force: consent.force,
             };
             git_outcome(git_service::delete_feature_branch(state, params).await)
         }
@@ -153,7 +170,9 @@ mod tests {
     async fn without_a_desktop_the_browser_step_waits_for_one() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         let state = AppState::with_pool(pool);
-        let outcome = run(&state, 1, 1, StepName::BrowserTabs, false).await;
+        let cancellation = CancellationToken::new();
+        let consent = git_service::RemovalConsent::default();
+        let outcome = run(&state, 1, 1, StepName::BrowserTabs, consent, &cancellation).await;
         assert_eq!(outcome.status, StepStatus::Pending);
         assert_eq!(outcome.reason.as_deref(), Some(WAITING_FOR_DESKTOP));
     }

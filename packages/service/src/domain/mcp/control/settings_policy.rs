@@ -18,8 +18,10 @@ use crate::domain::settings_store::Scope;
 /// Keys the settings UI writes but an agent may not: they lift approval gates
 /// (permission modes), swap the agent CLI that every future turn runs, route
 /// API credentials (Codex profiles, forge hosts), or expose this machine to the
-/// network (remote access). `setup_worktree` stays writable: it is the point of
-/// the tools, and its output shows in each worktree's setup log.
+/// network (remote access). `setup_worktree` and `destroy_worktree` stay
+/// writable: they are the point of the tools. A setup's output shows in the
+/// worktree's setup log; destroy commands show theirs only when one fails, in
+/// the error of the removal they kept.
 const AGENT_PROTECTED_KEYS: &[&str] = &[
     "claude_bypass_permissions_enabled",
     "codex_full_access_enabled",

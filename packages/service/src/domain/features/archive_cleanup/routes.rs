@@ -31,6 +31,10 @@ pub struct RetryArchiveCleanupRequest {
     /// Delete the branch even though it is not merged.
     #[serde(default)]
     pub force_remove_branch: bool,
+    /// Remove the worktree without its destroy commands, which failed.
+    /// Counts only while the destroy step is stopped on that failure.
+    #[serde(default)]
+    pub skip_destroy_commands: bool,
 }
 
 #[utoipa::path(get, path = "/api/features/{id}/archive-cleanup",
@@ -60,6 +64,7 @@ pub async fn retry_archive_cleanup_handler(
     let force = runner::ResumeForce {
         worktree: body.force_remove_worktree,
         branch: body.force_remove_branch,
+        skip_destroy_commands: body.skip_destroy_commands,
     };
     runner::resume(&state, id, force).await?;
     status_of(&state, id)

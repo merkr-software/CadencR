@@ -126,11 +126,13 @@
   padding: 0;
   list-style: none;
 }
+/* The toast is as narrow as the sidebar: a long label ("Destroy commands")
+ * wraps rather than pushing its status out of the toast. */
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] .archive-progress-steps li {
   display: flex;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
+  min-width: 0;
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] .archive-progress-steps svg {
   flex-shrink: 0;
@@ -142,10 +144,12 @@
   .archive-progress-steps
   li
   > span:first-of-type {
+  min-width: 0;
   color: var(--popover-foreground);
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] .archive-progress-step-status {
   margin-left: auto;
+  white-space: nowrap;
 }
 [data-sonner-toaster]
   [data-sonner-toast][data-styled="true"]

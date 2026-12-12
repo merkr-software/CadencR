@@ -104,18 +104,31 @@ export function agentExtensionOperationTimeout(config: TimeoutConfig): number | 
   return config.method?.toUpperCase() === "POST" ? 900000 : 600000;
 }
 
-// Archiving answers once its whole cleanup has run (terminals, browser tabs,
-// worktree removal, branch deletion), which a large worktree can stretch past
-// the default. The cleanup goes on if the request gives up; only the
-// confirmation is lost.
-const ARCHIVE_PATH = /^\/api\/features\/\d+\/archive$/;
+// Archiving, and retrying its cleanup, answer once the whole cleanup has run
+// (terminals, browser tabs, worktree removal, branch deletion). The worktree
+// removal alone may run the project's destroy commands for up to 10 minutes.
+// The cleanup goes on if the request gives up; only the confirmation is lost.
+const ARCHIVE_PATH = /^\/api\/features\/\d+\/archive(?:-cleanup\/retry)?$/;
 
 export function archiveOperationTimeout(config: TimeoutConfig): number | undefined {
   if (config.timeout !== undefined) return config.timeout;
   return config.method?.toUpperCase() === "POST" &&
     typeof config.url === "string" &&
     ARCHIVE_PATH.test(config.url)
-    ? 600000
+    ? 720000
+    : undefined;
+}
+
+// Removing a worktree first runs the project's destroy commands inside it,
+// which the service stops after 10 minutes; leave a minute for the removal.
+const WORKTREE_REMOVAL_PATH = /^\/api\/git\/worktree(?:\/safe|\/orphan)?(?:\?|$)/;
+
+export function worktreeRemovalOperationTimeout(config: TimeoutConfig): number | undefined {
+  if (config.timeout !== undefined) return config.timeout;
+  return config.method?.toUpperCase() === "DELETE" &&
+    typeof config.url === "string" &&
+    WORKTREE_REMOVAL_PATH.test(config.url)
+    ? 660000
     : undefined;
 }
 

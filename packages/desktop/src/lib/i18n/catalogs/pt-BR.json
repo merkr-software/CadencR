@@ -443,7 +443,8 @@
         "statusWithDetail": "{{status}}: {{detail}}",
         "stepWithStatus": "{{step}}: {{status}}",
         "terminals": "Terminais",
-        "worktree": "Worktree"
+        "worktree": "Worktree",
+        "destroyCommands": "Comandos de destruição"
       },
       "archive-progress-toast": {
         "cleanupReportMissing": "O serviço não respondeu antes de a limpeza terminar. As etapas pendentes serão listadas para revisão."
@@ -471,7 +472,9 @@
         "skipped": "Ignorado",
         "theBranchHasCommitsThatAreNot": "A branch tem commits que ainda não foram mesclados à branch de destino. Se você a excluir, perderá esses commits a menos que eles estejam em outro lugar, como em um pull request mesclado com squash.",
         "theWorktreeHasUncommittedOrUntrackedChanges": "A worktree tem alterações sem commit ou não rastreadas. Se você a remover, perderá essas alterações permanentemente.",
-        "thisSessionHasNoArchiveCleanup": "Não há limpeza após o arquivamento para esta sessão"
+        "thisSessionHasNoArchiveCleanup": "Não há limpeza após o arquivamento para esta sessão",
+        "removeWorktreeAnyway": "Remover a worktree mesmo assim",
+        "destroyCommandsFailedDescription": "Um dos comandos de destruição do projeto falhou, então a worktree foi mantida. Removê-la mesmo assim a exclui sem executá-los de novo: o que eles deveriam limpar (contêineres, bancos de dados) fica como está."
       },
       "archiveCleanupEvents": {
         "couldNotLeaveTheArchivedSession": "Não foi possível sair da sessão arquivada",
@@ -498,7 +501,8 @@
         "gitNoLongerRecognizesThisWorktreeBut": "O Git não reconhece mais esta worktree, mas ainda há arquivos na pasta. Confirme para excluir permanentemente esses arquivos residuais.",
         "removeBranch": "Remover branch",
         "removeWorktree": "Remover worktree",
-        "thisWorktreeHasUncommittedOrUntrackedFiles": "Esta worktree tem arquivos sem commit ou não rastreados. Confirme para forçar sua remoção e perder permanentemente as alterações locais nela."
+        "thisWorktreeHasUncommittedOrUntrackedFiles": "Esta worktree tem arquivos sem commit ou não rastreados. Confirme para forçar sua remoção e perder permanentemente as alterações locais nela.",
+        "runDestroyCommandsThenDeleteWorktree": "Executa primeiro os comandos de destruição do projeto dentro da worktree e depois exclui a pasta dela sem excluir a branch."
       },
       "archiveCleanupReport": {
         "cleanupFinished": "Limpeza concluída: {{steps}}."
@@ -4710,7 +4714,9 @@
         "noLinkedFeature": "Nenhuma conversa vinculada",
         "noWorktrees": "Nenhuma worktree",
         "removeWorktree": "Remover worktree",
-        "worktreeHasLocalChanges": "A worktree tem alterações locais."
+        "worktreeHasLocalChanges": "A worktree tem alterações locais.",
+        "destroyScriptFailed": "Os comandos de destruição falharam",
+        "destroyScriptFailedDescription": "Os comandos de destruição do projeto são executados antes de a worktree ser removida. Um deles falhou, então a worktree foi mantida. Corrija-os em Git e automação e tente novamente, ou remova a worktree sem executá-los."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Prefixo de branch",
@@ -4718,7 +4724,10 @@
         "branchPrefixExample": "por exemplo, feature/",
         "commandsDescription": "Comandos do shell executados após criar uma worktree, um por linha.",
         "oneCommandPerLine": "um comando por linha",
-        "worktreeSetupCommands": "Comandos de configuração da worktree"
+        "worktreeSetupCommands": "Comandos de configuração da worktree",
+        "worktreeDestroyCommands": "Comandos de destruição da worktree",
+        "destroyCommandsDescription": "Sua própria limpeza, executada dentro da worktree <strong>antes</strong> de o CadencR excluí-la (um por linha). Se um comando falhar, a worktree é mantida.",
+        "runsBeforeRemoval": "executa antes de a worktree ser removida · um comando por linha"
       }
     },
     "projects": {

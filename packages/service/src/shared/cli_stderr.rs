@@ -193,7 +193,7 @@ fn closing_quote(body: &str, quote: char) -> Option<usize> {
 }
 
 /// `line` without ANSI escape sequences (colors, cursor moves).
-fn strip_terminal_escapes(line: &str) -> String {
+pub(crate) fn strip_terminal_escapes(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut chars = line.chars().peekable();
     while let Some(char) = chars.next() {

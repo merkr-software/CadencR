@@ -208,6 +208,10 @@ pub struct DeleteWorktreeParams {
     pub feature_id: i64,
     #[serde(default)]
     pub force: bool,
+    /// Remove the worktree without running the project's destroy commands:
+    /// the user's choice once they failed.
+    #[serde(default)]
+    pub skip_destroy_commands: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -232,6 +236,10 @@ pub struct RemoveOrphanWorktreeBody {
     pub worktree_path: String,
     #[serde(default)]
     pub force: bool,
+    /// Remove the worktree without running the project's destroy commands:
+    /// the user's choice once they failed.
+    #[serde(default)]
+    pub skip_destroy_commands: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

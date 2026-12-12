@@ -15,6 +15,7 @@ mod graph;
 mod image;
 mod stash;
 mod worktree;
+mod worktree_destroy;
 mod worktree_list;
 
 pub use blame::*;
@@ -26,6 +27,10 @@ pub use graph::*;
 pub use image::*;
 pub use stash::*;
 pub use worktree::*;
+pub(crate) use worktree_destroy::{RemovalConsent, DESTROY_SCRIPT_FAILED};
+
+/// `blocked_reason` of a removal that would lose uncommitted changes.
+pub(crate) const DIRTY_WORKTREE: &str = "dirty_worktree";
 pub use worktree_list::*;
 
 // ---------------------------------------------------------------------------
@@ -76,7 +81,7 @@ pub(super) fn dirty_worktree_response() -> crate::domain::git::models::SuccessRe
     crate::domain::git::models::SuccessResponse {
         success: false,
         error: Some("Worktree has uncommitted or untracked changes".into()),
-        blocked_reason: Some("dirty_worktree".into()),
+        blocked_reason: Some(DIRTY_WORKTREE.into()),
     }
 }
 

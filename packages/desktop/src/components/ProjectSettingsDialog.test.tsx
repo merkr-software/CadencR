@@ -1,6 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import type { ReactNode } from "react";
-import { render, screen } from "@/test-utils";
+import { render, screen, waitFor } from "@/test-utils";
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
 
 const generatedMocks = vi.hoisted(() => ({
@@ -124,8 +124,33 @@ describe("ProjectSettingsDialog", () => {
     render(
       <ProjectSettingsDialog projectId={1} projectName="Test" open={true} onOpenChange={vi.fn()} />,
     );
-    expect(screen.getByText("Shell")).toBeInTheDocument();
+    expect(screen.getAllByText("Shell")).toHaveLength(2);
     expect(screen.getByPlaceholderText(/pnpm install/i)).toHaveClass("font-mono");
+  });
+
+  it("saves destroy commands, presented as running before the worktree is removed", async () => {
+    generatedMocks.getProjectSettings.mockReturnValue({
+      data: [{ key: "destroy_worktree", value: "docker compose down" }],
+    });
+    const { user } = render(
+      <ProjectSettingsDialog projectId={1} projectName="Test" open={true} onOpenChange={vi.fn()} />,
+    );
+    const destroyInput = screen.getByRole("textbox", { name: "Worktree destroy commands" });
+    expect(destroyInput).toHaveValue("docker compose down");
+    expect(screen.getByText("before")).toBeInTheDocument();
+    expect(
+      screen.getByText("runs before the worktree is removed · one command per line"),
+    ).toBeInTheDocument();
+
+    await user.type(destroyInput, " -v");
+
+    await waitFor(() =>
+      expect(generatedMocks.setProjectSetting).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { key: "destroy_worktree", value: "docker compose down -v" },
+        }),
+      ),
+    );
   });
 
   it("does not render removed autonomy, parallel, or QA settings", () => {

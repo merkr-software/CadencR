@@ -7,6 +7,7 @@ import {
   isNoTimeoutPath,
   neovimOperationTimeout,
   projectUpdateOperationTimeout,
+  worktreeRemovalOperationTimeout,
 } from "./operation-timeouts";
 
 describe("auto-rename request timeout", () => {
@@ -86,24 +87,26 @@ describe("agent extension request timeout", () => {
 });
 
 describe("archive request timeout", () => {
-  it("waits for the whole cleanup the service runs before answering", async () => {
-    const timeout = await customInstance<number>({
-      method: "POST",
-      url: "/api/features/7/archive",
-      adapter: async (config) => ({
-        data: config.timeout,
-        status: 200,
-        statusText: "OK",
-        headers: {},
-        config,
-      }),
-    });
-    expect(timeout).toBe(600000);
-  });
+  it.each(["/api/features/7/archive", "/api/features/7/archive-cleanup/retry"])(
+    "waits for the whole cleanup the service runs before answering %s",
+    async (url) => {
+      const timeout = await customInstance<number>({
+        method: "POST",
+        url,
+        adapter: async (config) => ({
+          data: config.timeout,
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        }),
+      });
+      expect(timeout).toBe(720000);
+    },
+  );
 
   it.each([
     { method: "GET", url: "/api/features/7/archive" },
-    { method: "POST", url: "/api/features/7/archive-cleanup/retry" },
     { method: "POST", url: "/api/features/7/archive-preview" },
   ])("keeps $method $url on its normal timeout", (config) => {
     expect(archiveOperationTimeout(config)).toBeUndefined();
@@ -131,6 +134,35 @@ describe("project update request timeout", () => {
     { method: "PATCH", url: "/api/projects/7/settings" },
   ])("keeps $method $url on its normal timeout", (config) => {
     expect(projectUpdateOperationTimeout(config)).toBeUndefined();
+  });
+});
+
+describe("worktree removal request timeout", () => {
+  it.each([
+    "/api/git/worktree?project_id=1&feature_id=2",
+    "/api/git/worktree/safe?project_id=1&feature_id=2&force=false",
+    "/api/git/worktree/orphan",
+  ])("waits for the project's destroy commands before %s", async (url) => {
+    const timeout = await customInstance<number>({
+      method: "DELETE",
+      url,
+      adapter: async (config) => ({
+        data: config.timeout,
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      }),
+    });
+    expect(timeout).toBe(660000);
+  });
+
+  it.each([
+    { method: "GET", url: "/api/git/worktree/info?project_id=1&feature_id=2" },
+    { method: "POST", url: "/api/git/worktree" },
+    { method: "DELETE", url: "/api/git/worktrees" },
+  ])("keeps $method $url on its normal timeout", (config) => {
+    expect(worktreeRemovalOperationTimeout(config)).toBeUndefined();
   });
 });
 

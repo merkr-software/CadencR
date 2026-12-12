@@ -214,4 +214,50 @@ describe("WorktreeList", () => {
     expect(mockRemoveOrphanMutate).toHaveBeenCalled();
     expect(mockDeleteMutate).not.toHaveBeenCalled();
   });
+
+  describe("the project's destroy commands", () => {
+    type RemovalReply = { success: boolean; error?: string; blocked_reason?: string };
+    type MutateOptions = {
+      onSuccess?: (result: RemovalReply) => void;
+      onSettled?: OnSettledFn;
+    };
+
+    function replyWith(reply: RemovalReply): void {
+      mockDeleteWorktree.mockImplementation((hookOpts: object) => ({
+        mutate: (input: unknown, opts: MutateOptions) => {
+          mockDeleteMutate(input, opts);
+          opts.onSuccess?.(reply);
+          opts.onSettled?.();
+        },
+        isLoading: false,
+        ...hookOpts,
+      }));
+    }
+
+    it("explains a failed destroy script and removes the worktree past it only on request", async () => {
+      replyWith({
+        success: false,
+        error: "Destroy script exited with status 1\ndocker: not found",
+        blocked_reason: "destroy_script_failed",
+      });
+      const { user } = render(<WorktreeList projectId={1} />);
+      const [first] = screen.getAllByRole("button");
+
+      await user.click(first);
+      await user.click(first);
+
+      expect(await screen.findByText("Destroy commands failed")).toBeInTheDocument();
+      expect(screen.getByText(/docker: not found/)).toBeInTheDocument();
+      expect(screen.queryByText("Worktree has local changes")).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Force remove worktree" }));
+
+      expect(mockDeleteMutate).toHaveBeenLastCalledWith(
+        {
+          params: { project_id: 1, feature_id: 1, force: false, skip_destroy_commands: true },
+        },
+        expect.anything(),
+      );
+    });
+  });
 });

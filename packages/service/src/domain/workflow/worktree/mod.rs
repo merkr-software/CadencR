@@ -14,10 +14,13 @@
 //!   `WorktreeAttached`).
 //! - [`setup`] — `run_setup_commands`: streams the project's setup script
 //!   into the freshly-created worktree.
+//! - [`destroy`] — `run_destroy_commands`: runs the project's destroy script
+//!   inside a worktree just before it is removed.
 //! - [`envelope`] — tiny `WsEnvelope` send helper.
 
 mod branch;
 mod db;
+mod destroy;
 mod envelope;
 mod new_branch;
 mod provisional;
@@ -36,6 +39,7 @@ pub use db::{
     get_project_directory, get_project_id_for_feature, get_setting, read_worktree_mode,
     resolve_feature_cwd, resolve_live_worktree, set_setting,
 };
+pub use destroy::{resolve_destroy_commands, run_destroy_commands, DestroyError};
 pub use new_branch::branch_prefix;
 pub use provisional::{
     adopt_provisional, create_provisional, discard_provisional, head_state, head_state_is,

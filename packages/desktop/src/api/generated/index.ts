@@ -622,6 +622,8 @@ export type CleanupReportBranch = null | StepOutcome;
 
 export type CleanupReportBrowserTabs = null | StepOutcome;
 
+export type CleanupReportDestroyCommands = null | StepOutcome;
+
 export type CleanupReportTerminals = null | StepOutcome;
 
 export type CleanupReportWorktree = null | StepOutcome;
@@ -632,6 +634,7 @@ export type CleanupReportWorktree = null | StepOutcome;
 export interface CleanupReport {
   branch?: CleanupReportBranch;
   browser_tabs?: CleanupReportBrowserTabs;
+  destroy_commands?: CleanupReportDestroyCommands;
   terminals?: CleanupReportTerminals;
   worktree?: CleanupReportWorktree;
 }
@@ -6319,6 +6322,11 @@ export interface RemoveManagedThemeResponse {
 export interface RemoveOrphanWorktreeBody {
   force?: boolean;
   project_id: number;
+  /**
+   * Remove the worktree without running the project's destroy commands:
+   * the user's choice once they failed.
+   */
+  skip_destroy_commands?: boolean;
   worktree_path: string;
 }
 
@@ -6405,6 +6413,11 @@ export interface RetryArchiveCleanupRequest {
   force_remove_branch?: boolean;
   /** Discard the worktree's uncommitted changes. */
   force_remove_worktree?: boolean;
+  /**
+   * Remove the worktree without its destroy commands, which failed.
+   * Counts only while the destroy step is stopped on that failure.
+   */
+  skip_destroy_commands?: boolean;
 }
 
 export interface RetryWorktreeBody {
@@ -9369,6 +9382,7 @@ export type DeleteWorktreeParams = {
   project_id: number;
   feature_id: number;
   force?: boolean;
+  skip_destroy_commands?: boolean;
 };
 
 export type ListProjectWorktreesParams = {
@@ -25797,6 +25811,11 @@ export const useCreateWorktree = <TError = ErrorType<unknown>, TContext = unknow
   return useMutation(getCreateWorktreeMutationOptions(options), queryClient);
 };
 
+/**
+ * @summary Remove the conversation's worktree whatever its changes. The project's
+destroy commands still run first; when they fail the worktree is kept, and
+only `DELETE /api/git/worktree/safe` with `skip_destroy_commands` goes past.
+ */
 export const removeWorktree = (params: RemoveWorktreeParams, signal?: AbortSignal) => {
   return customInstance<GitSuccessResponse>({
     url: `/api/git/worktree`,
@@ -25848,6 +25867,11 @@ export type RemoveWorktreeMutationResult = NonNullable<Awaited<ReturnType<typeof
 export type RemoveWorktreeMutationError = ErrorType<unknown>;
 export type RemoveWorktreeMutationVariables = { params: RemoveWorktreeParams };
 
+/**
+ * @summary Remove the conversation's worktree whatever its changes. The project's
+destroy commands still run first; when they fail the worktree is kept, and
+only `DELETE /api/git/worktree/safe` with `skip_destroy_commands` goes past.
+ */
 export const useRemoveWorktree = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
