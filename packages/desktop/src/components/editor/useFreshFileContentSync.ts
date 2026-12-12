@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { EditorBuffer, EditorFileVersion } from "@/stores/editor-store-types";
 import { Text, Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 
 interface FreshFileContentSyncOptions {
+  buffer?: EditorBuffer;
   content: string | undefined;
   revision?: string;
   viewRef: RefObject<EditorView | null>;
   onDirtyChange: (dirty: boolean) => void;
 }
 
-// Git conflict results come from the diff endpoint without a revision.
-// Keep the original bytes for those until the first conditional save.
-export type EditorFileVersion = { revision: string } | { content: string };
 interface Snapshot {
   doc: Text | null; // A 409 reports the revision without reading the whole file back.
   version: EditorFileVersion;
@@ -34,8 +33,9 @@ function useReconcile(
   baseline: RefObject<EditorFileVersion | null>,
   disk: RefObject<Snapshot | null>,
   onDirtyChange: (dirty: boolean) => void,
+  buffer?: EditorBuffer,
 ) {
-  const dirtyRef = useRef(false);
+  const dirtyRef = useRef(Boolean(buffer?.doc));
   const conflictRef = useRef(false);
   const [diskChanged, setDiskChanged] = useState(false);
   const onDirtyRef = useRef(onDirtyChange);
@@ -44,7 +44,11 @@ function useReconcile(
   const reconcile = useCallback(
     (doc: Text): boolean => {
       const current = disk.current;
-      if (!current) return false;
+      if (!current) {
+        // A remounted draft may precede the read, or outlive a deleted file.
+        if (buffer?.doc) buffer.doc = doc;
+        return dirtyRef.current;
+      }
       const dirty = !current.doc || !doc.eq(current.doc);
       if (!dirty) {
         baseline.current = current.version;
@@ -57,13 +61,17 @@ function useReconcile(
         conflictRef.current = conflict;
         setDiskChanged(conflict);
       }
+      if (buffer) {
+        buffer.doc = dirty ? doc : undefined;
+        buffer.baseline = dirty ? (baseline.current ?? undefined) : undefined;
+      }
       if (dirtyRef.current !== dirty) {
         dirtyRef.current = dirty;
         onDirtyRef.current(dirty);
       }
       return dirty;
     },
-    [baseline, disk],
+    [baseline, disk, buffer],
   );
 
   return useMemo(
@@ -73,18 +81,20 @@ function useReconcile(
 }
 
 export function useFreshFileContentSync({
+  buffer,
   content,
   revision,
   viewRef,
   onDirtyChange,
 }: FreshFileContentSyncOptions) {
-  const baseline = useRef<EditorFileVersion | null>(null);
+  const baseline = useRef<EditorFileVersion | null>(buffer?.baseline ?? null);
   const disk = useRef<Snapshot | null>(null);
   const applying = useRef(false);
   const { dirtyRef, conflictRef, diskChanged, reconcile } = useReconcile(
     baseline,
     disk,
     onDirtyChange,
+    buffer,
   );
 
   const applyDisk = useCallback(

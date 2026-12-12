@@ -1,3 +1,4 @@
+import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { EditorView } from "@codemirror/view";
 import { toast } from "sonner";
@@ -12,11 +13,12 @@ export function useEditorFocusState(
   isEditorFocused: boolean,
   target: EditorTarget,
 ) {
+  const activity = useWorkspaceActivity();
   const rootRef = useRef<HTMLDivElement>(null);
   const editorViewsRef = useRef<Map<string, EditorView>>(new Map());
   const mounted = useRef(false);
-  const latest = useRef({ target, isEditorFocused });
-  latest.current = { target, isEditorFocused };
+  const latest = useRef({ target, isEditorFocused, activePaneId });
+  latest.current = { target, isEditorFocused, activePaneId };
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -24,6 +26,7 @@ export function useEditorFocusState(
     };
   }, []);
   const focusActiveEditor = useCallback((): void => {
+    if (!activity.isActive()) return;
     if (editorNavigation.isOpening(featureId) && target.kind !== "codemirror") return;
     const editor = editorViewsRef.current.get(activePaneId);
     if (editor && target.kind === "codemirror") editor.focus();
@@ -41,7 +44,7 @@ export function useEditorFocusState(
         .catch((error: unknown) =>
           toast.error(apiErrorMessage(error, "The editor could not be focused")),
         );
-  }, [activePaneId, featureId, target]);
+  }, [activity, activePaneId, featureId, target]);
   useEffect(
     () =>
       registerCodeMirrorFocus(featureId, () => editorViewsRef.current.get(activePaneId)?.focus()),
@@ -49,6 +52,7 @@ export function useEditorFocusState(
   );
   const shouldRestoreEditorFocus = useCallback((): boolean => {
     const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest("[data-editor-file-tab]")) return true;
     return !(active instanceof HTMLElement && rootRef.current?.contains(active));
   }, []);
   const handleEditorViewChange = useCallback(
@@ -59,10 +63,19 @@ export function useEditorFocusState(
       }
       editorViewsRef.current.set(paneId, view);
       if (isEditorFocused && paneId === activePaneId && shouldRestoreEditorFocus()) {
-        requestAnimationFrame(() => view.focus());
+        requestAnimationFrame(() => {
+          if (
+            activity.isActive() &&
+            latest.current.isEditorFocused &&
+            latest.current.activePaneId === paneId &&
+            editorViewsRef.current.get(paneId) === view &&
+            shouldRestoreEditorFocus()
+          )
+            view.focus();
+        });
       }
     },
-    [activePaneId, isEditorFocused, shouldRestoreEditorFocus],
+    [activity, activePaneId, isEditorFocused, shouldRestoreEditorFocus],
   );
   const getActiveView = useCallback(
     () => editorViewsRef.current.get(activePaneId) ?? null,

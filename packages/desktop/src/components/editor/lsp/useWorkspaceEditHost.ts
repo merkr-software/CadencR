@@ -39,12 +39,11 @@ export function useWorkspaceEditHost({
       if (!abs || !workspaceRoot) return;
       const feature = useEditorStore.getState().features[featureId];
       if (!feature) return;
-      // Find every open tab whose absolute path matches and save it. Multiple
-      // panes can show the same file; saving any one persists the buffer.
+      // Only a modified view owns a write. Inactive clean tabs may be unmounted.
       for (const [paneId, pane] of Object.entries(feature.panes)) {
         for (const tab of pane.tabs) {
-          if (joinRoot(workspaceRoot, tab.filePath) === abs) {
-            await saveFile(paneId, tab.filePath);
+          if (tab.isDirty && joinRoot(workspaceRoot, tab.filePath) === abs) {
+            await saveFile({ featureId, paneId, filePath: tab.filePath });
           }
         }
       }

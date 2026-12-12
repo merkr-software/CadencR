@@ -10,6 +10,7 @@ import {
 } from "./editor-store-types";
 import {
   DEFAULT_PANE_ID,
+  appendTab,
   defaultFeatureState,
   defaultPaneState,
   disambiguateTabNames,
@@ -27,6 +28,7 @@ type EditorTabActions = Pick<
   | "convertUntitledToFile"
   | "setActiveFile"
   | "renameFilePath"
+  | "changePendingWrites"
   | "setDirty"
   | "setCursorPosition"
   | "openArtifact"
@@ -68,6 +70,7 @@ function createBasicTabActions(
 
           const fileName = getFileName(filePath);
           const newTab: EditorTab = {
+            buffer: {},
             filePath,
             fileName,
             disambiguatedName: fileName,
@@ -77,31 +80,23 @@ function createBasicTabActions(
             pendingGoToColumn: goToColumn,
           };
 
-          let tabs = [...pane.tabs, newTab];
-
-          if (maxTabs > 0 && tabs.length > maxTabs) {
-            const oldestNonDirtyIdx = tabs.findIndex((t) => !t.isDirty);
-            if (oldestNonDirtyIdx !== -1) {
-              tabs = tabs.filter((_, i) => i !== oldestNonDirtyIdx);
-            }
-          }
-
-          return { tabs: disambiguateTabNames(tabs), activeFilePath: filePath };
+          return appendTab(pane, newTab, maxTabs);
         });
         return updateFeature(state, featureId, next);
       }),
 
-    closeTab: (featureId, paneId, filePath) =>
+    closeTab: (featureId, paneId, paths) =>
       set((state) => {
         const feature = state.features[featureId];
         if (!feature) return state;
         const next = updatePane(feature, paneId, (pane) => {
-          const idx = pane.tabs.findIndex((t) => t.filePath === filePath);
-          if (idx === -1) return pane;
-          const tabs = disambiguateTabNames(pane.tabs.filter((t) => t.filePath !== filePath));
+          const closing = new Set(typeof paths === "string" ? [paths] : paths);
+          const tabs = disambiguateTabNames(pane.tabs.filter((t) => !closing.has(t.filePath)));
           let activeFilePath = pane.activeFilePath;
-          if (activeFilePath === filePath) {
-            activeFilePath = tabs[Math.max(0, idx - 1)]?.filePath ?? tabs[0]?.filePath ?? null;
+          if (activeFilePath && closing.has(activeFilePath)) {
+            const idx = pane.tabs.findIndex((t) => t.filePath === activeFilePath);
+            const left = pane.tabs.slice(0, idx).findLast((t) => !closing.has(t.filePath));
+            activeFilePath = left?.filePath ?? tabs[0]?.filePath ?? null;
           }
           return { tabs, activeFilePath };
         });
@@ -134,6 +129,7 @@ function createUntitledTabActions(
           const fileName = `Untitled-${n}`;
 
           const newTab: EditorTab = {
+            buffer: {},
             filePath: newPath,
             fileName,
             disambiguatedName: fileName,
@@ -145,14 +141,7 @@ function createUntitledTabActions(
             cursorPosition: { line: 1, col: 1 },
           };
 
-          let tabs = [...pane.tabs, newTab];
-          if (tabs.length > maxTabs) {
-            const oldestNonDirtyIdx = tabs.findIndex((t) => !t.isDirty);
-            if (oldestNonDirtyIdx !== -1) {
-              tabs = tabs.filter((_, i) => i !== oldestNonDirtyIdx);
-            }
-          }
-          return { tabs: disambiguateTabNames(tabs), activeFilePath: newPath };
+          return appendTab(pane, newTab, maxTabs);
         });
         return updateFeature(state, featureId, next);
       });
@@ -167,17 +156,20 @@ function createUntitledTabActions(
           const idx = pane.tabs.findIndex((t) => t.filePath === untitledPath);
           if (idx === -1) return pane;
 
-          // Destination already open in this pane: drop the untitled and
-          // activate the existing tab. Avoids two tabs pointing at the same
-          // file after a save-as collision.
+          // Keep the existing destination and preserve background focus.
           const existingIdx = pane.tabs.findIndex(
             (t, i) => i !== idx && t.filePath === newFilePath,
           );
           if (existingIdx !== -1) {
             const tabs = disambiguateTabNames(pane.tabs.filter((_, i) => i !== idx));
-            return { tabs, activeFilePath: newFilePath };
+            return {
+              tabs,
+              activeFilePath:
+                pane.activeFilePath === untitledPath ? newFilePath : pane.activeFilePath,
+            };
           }
 
+          pane.tabs[idx].buffer.doc = undefined;
           const fileName = getFileName(newFilePath);
           const updated: EditorTab = {
             ...pane.tabs[idx],
@@ -204,6 +196,7 @@ function createPathTabActions(
       set((state) => {
         const feature = state.features[featureId];
         if (!feature) return state;
+        if (!feature.panes[paneId]?.tabs.some((tab) => tab.filePath === filePath)) return state;
         const next = updatePane(feature, paneId, (pane) => ({ ...pane, activeFilePath: filePath }));
         return updateFeature(state, featureId, next);
       }),
@@ -277,8 +270,28 @@ function createPathTabActions(
 
 function createTabMetadataActions(
   set: EditorSet,
-): Pick<EditorTabActions, "setDirty" | "setCursorPosition" | "clearPendingGoToLine"> {
+): Pick<
+  EditorTabActions,
+  "changePendingWrites" | "setDirty" | "setCursorPosition" | "clearPendingGoToLine"
+> {
   return {
+    changePendingWrites: (featureId, paneId, buffer, delta) =>
+      set((state) => {
+        const feature = state.features[featureId];
+        if (!feature?.panes[paneId]?.tabs.some((tab) => tab.buffer === buffer)) return state;
+        return updateFeature(
+          state,
+          featureId,
+          updatePane(feature, paneId, (pane) => ({
+            ...pane,
+            tabs: pane.tabs.map((tab) =>
+              tab.buffer === buffer
+                ? { ...tab, pendingWrites: (tab.pendingWrites ?? 0) + delta }
+                : tab,
+            ),
+          })),
+        );
+      }),
     setDirty: (featureId, paneId, filePath, isDirty) =>
       set((state) => {
         const feature = state.features[featureId];
@@ -338,6 +351,7 @@ function createArtifactTabActions(
             return { ...pane, activeFilePath: filePath };
           }
           const newTab: EditorTab = {
+            buffer: {},
             filePath,
             fileName: displayName,
             disambiguatedName: displayName,
@@ -348,14 +362,7 @@ function createArtifactTabActions(
             artifactPhaseSlug: phaseSlug,
             artifactType,
           };
-          let tabs = [...pane.tabs, newTab];
-          if (tabs.length > maxTabs) {
-            const oldestNonDirtyIdx = tabs.findIndex((t) => !t.isDirty);
-            if (oldestNonDirtyIdx !== -1) {
-              tabs = tabs.filter((_, i) => i !== oldestNonDirtyIdx);
-            }
-          }
-          return { tabs: disambiguateTabNames(tabs), activeFilePath: filePath };
+          return appendTab(pane, newTab, maxTabs);
         });
         return updateFeature(state, featureId, next);
       }),

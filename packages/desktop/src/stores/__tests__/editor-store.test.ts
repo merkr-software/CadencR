@@ -80,19 +80,34 @@ describe("openFile", () => {
     expect(tabs.find((t) => t.filePath === "/extra.ts")).toBeDefined();
   });
 
-  it("does not close dirty tabs when max exceeded; new non-dirty tab is removed instead", () => {
+  it("keeps the active tab and all edits when no prior tab can be evicted", () => {
     for (let i = 0; i < DEFAULT_MAX_TABS; i++) {
       getStore().openFile(FEATURE_ID, PANE_ID, `/file${i}.ts`);
       getStore().setDirty(FEATURE_ID, PANE_ID, `/file${i}.ts`, true);
     }
     getStore().openFile(FEATURE_ID, PANE_ID, "/extra.ts");
-    // All existing tabs are dirty; the newly added (non-dirty) tab is the
-    // only eviction candidate and gets removed — count stays at max.
-    expect(pane().tabs).toHaveLength(DEFAULT_MAX_TABS);
+    expect(pane().tabs).toHaveLength(DEFAULT_MAX_TABS + 1);
+    expect(pane().activeFilePath).toBe("/extra.ts");
+    expect(pane().tabs.at(-1)?.filePath).toBe(pane().activeFilePath);
     // None of the dirty tabs should have been removed
     for (let i = 0; i < DEFAULT_MAX_TABS; i++) {
       expect(pane().tabs.find((t) => t.filePath === `/file${i}.ts`)).toBeDefined();
     }
+  });
+
+  it("protects a pending write even when undo has made the tab temporarily clean", () => {
+    const store = getStore();
+    store.openFile(FEATURE_ID, PANE_ID, "a", 1);
+    const { buffer } = pane().tabs[0];
+    store.changePendingWrites(FEATURE_ID, PANE_ID, buffer, 1);
+    store.openArtifact(FEATURE_ID, PANE_ID, "plan", 1);
+    expect(pane().tabs[0].filePath).toBe("a");
+    expect(pane().tabs.at(-1)?.filePath).toBe(pane().activeFilePath);
+    store.changePendingWrites(FEATURE_ID, PANE_ID, buffer, -1);
+    const untitled = store.openUntitledBuffer(FEATURE_ID, PANE_ID, 0);
+    store.setActiveFile(FEATURE_ID, PANE_ID, "missing");
+    expect(pane().activeFilePath).toBe(untitled);
+    expect(pane().tabs).toHaveLength(3);
   });
 
   it("disambiguates tab names when two files share a filename", () => {

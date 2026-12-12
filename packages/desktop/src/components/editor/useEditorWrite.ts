@@ -5,7 +5,9 @@ import { useCallback, useMemo, useRef, type RefObject } from "react";
 import type { EditorView } from "@codemirror/view";
 import { useQueryClient } from "@tanstack/react-query";
 import { getReadFileQueryKey, readFile, useWriteFile } from "@/api/generated";
-import type { EditorFileVersion, useFreshFileContentSync } from "./useFreshFileContentSync";
+import { useEditorStore } from "@/stores/editor-store";
+import type { EditorFileVersion } from "@/stores/editor-store-types";
+import type { useFreshFileContentSync } from "./useFreshFileContentSync";
 import { readFileResponseFromContent } from "./editor-file-cache";
 
 const conflictBody = z.object({
@@ -25,20 +27,33 @@ interface EditorWriteOptions {
   viewRef: RefObject<EditorView | null>;
   beforeWrite?: () => Promise<void>;
   sync: ReturnType<typeof useFreshFileContentSync>;
+  enqueue: ReturnType<typeof useSaveQueue>["enqueue"];
 }
 
-export function useSaveQueue() {
-  // Serialize saves and reloads: an older write must never finish after a newer one.
+export function useSaveQueue(featureId: number, paneId: string, filePath: string) {
+  const buffer = useEditorStore(
+    (s) =>
+      s.features?.[featureId]?.panes[paneId]?.tabs.find((tab) => tab.filePath === filePath)?.buffer,
+  );
+  const changePendingWrites = useEditorStore((s) => s.changePendingWrites);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  return useCallback(<T>(operation: () => Promise<T>): Promise<T> => {
-    const task = queue.current.then(operation);
-    // Callers surface failures; a rejected operation must not poison the queue.
-    queue.current = task.then(
-      () => undefined,
-      () => undefined,
-    );
-    return task;
-  }, []);
+  const enqueue = useCallback(
+    <T>(operation: () => Promise<T>): Promise<T> => {
+      // Protect the exact tab even if undo makes it clean while a save is queued.
+      if (buffer) changePendingWrites(featureId, paneId, buffer, 1);
+      const task = queue.current.then(operation).finally(() => {
+        if (buffer) changePendingWrites(featureId, paneId, buffer, -1);
+      });
+      // Callers surface failures; a rejected operation must not poison the queue.
+      queue.current = task.then(
+        () => undefined,
+        () => undefined,
+      );
+      return task;
+    },
+    [buffer, changePendingWrites, featureId, paneId],
+  );
+  return { buffer, enqueue };
 }
 
 function canWrite(
@@ -70,12 +85,12 @@ export function useEditorWrite({
   viewRef,
   beforeWrite,
   sync,
+  enqueue,
 }: EditorWriteOptions) {
   const queryClient = useQueryClient();
   const mutation = useWriteFile();
   const latest = useRef({ beforeWrite, mutate: mutation.mutateAsync, sync });
   latest.current = { beforeWrite, mutate: mutation.mutateAsync, sync };
-  const enqueue = useSaveQueue();
   const params = useMemo(
     () => ({ project_id: projectId, feature_id: featureId, file_path: filePath }),
     [projectId, featureId, filePath],

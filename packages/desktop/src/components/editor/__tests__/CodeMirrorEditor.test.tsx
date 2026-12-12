@@ -303,24 +303,10 @@ describe("CodeMirrorEditor", () => {
     expect(gitBlameExtension).toHaveBeenCalledWith(mockBlameReturn.data?.lines);
   });
 
-  it("clears stale isDirty exactly once per mount, not on later data updates", () => {
+  it("does not clear unsaved work on mount while disk data is loading", () => {
     mockReadFileReturn = { data: undefined, isLoading: true, error: null };
-    const { rerender } = render(<CodeMirrorEditor {...defaultProps} />);
-
-    // Mount fires the reset once — stale `isDirty` from a prior open is cleared
-    // before the user can see it, regardless of whether disk content has arrived.
-    expect(mockSetDirty).toHaveBeenCalledTimes(1);
-    expect(mockSetDirty).toHaveBeenCalledWith(1, "pane-1", "/test.ts", false);
-
-    // Disk content arriving (a `data` identity change) must NOT re-clear dirty,
-    // otherwise a later refetch would wipe genuine in-editor edits.
-    mockReadFileReturn = { data: { content: "hello" }, isLoading: false, error: null };
-    rerender(<CodeMirrorEditor {...defaultProps} onCloseSearch={() => {}} />);
-    expect(mockSetDirty).toHaveBeenCalledTimes(1);
-
-    mockReadFileReturn = { data: { content: "hello updated" }, isLoading: false, error: null };
-    rerender(<CodeMirrorEditor {...defaultProps} onCloseSearch={() => {}} />);
-    expect(mockSetDirty).toHaveBeenCalledTimes(1);
+    render(<CodeMirrorEditor {...defaultProps} />);
+    expect(mockSetDirty).not.toHaveBeenCalled();
   });
 
   it("applies refetched disk content when the clean editor was mounted from stale cache", () => {

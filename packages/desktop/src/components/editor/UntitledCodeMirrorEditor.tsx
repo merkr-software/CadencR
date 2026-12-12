@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 /**
- * Editor view for a never-saved "untitled" scratch buffer. Renders a
- * blank CodeMirror, skips read/blame/LSP entirely (none of them have a
+ * Editor view for a never-saved "untitled" scratch buffer. Restores its
+ * in-memory document, skips read/blame/LSP entirely (none of them have a
  * meaningful target before the buffer is saved), and routes CMD+S into
  * the native Save As dialog via `useSaveAsDialog`. After the file lands
  * on disk the parent unmounts this component and a real
@@ -13,7 +13,7 @@ import { useEditorStore } from "@/stores/editor-store";
 import { toastError } from "@/lib/api-errors";
 import BaseCodeMirrorEditor from "./BaseCodeMirrorEditor";
 import { EditorStatusBar } from "./EditorStatusBar";
-import { registerSave, unregisterSave } from "./editorSaveRegistry";
+import { registerSave, unsavedChangesError } from "./editorSaveRegistry";
 import { useSaveAsDialog } from "./useSaveAsDialog";
 
 interface UntitledCodeMirrorEditorProps {
@@ -33,36 +33,42 @@ export default function UntitledCodeMirrorEditor({
 }: UntitledCodeMirrorEditorProps) {
   const viewRef = useRef<EditorView | null>(null);
 
-  const setCursorPosition = useEditorStore((s) => s.setCursorPosition);
-  // The tab can disappear before this subscriber unmounts. Keep the snapshot
-  // stable then: allocating a fallback inside the selector loops in React (#185).
-  const cursorPosition = useEditorStore(
-    (s) =>
-      s.features[featureId]?.panes[paneId]?.tabs.find((t) => t.filePath === filePath)
-        ?.cursorPosition,
-  ) ?? { line: 1, col: 1 };
-  const suggestedName = useEditorStore(
-    (s) =>
-      s.features[featureId]?.panes[paneId]?.tabs.find((t) => t.filePath === filePath)?.fileName ??
-      "Untitled",
+  const tab = useEditorStore((s) =>
+    s.features[featureId]?.panes[paneId]?.tabs.find((item) => item.filePath === filePath),
   );
-
+  const buffer = tab?.buffer;
+  const cursorPosition = tab?.cursorPosition ?? { line: 1, col: 1 };
+  const suggestedName = tab?.fileName ?? "Untitled";
+  const setCursorPosition = useEditorStore((s) => s.setCursorPosition);
   const { saveAs, isSaving } = useSaveAsDialog({ projectId, featureId, paneId });
 
-  const save = useCallback(async () => {
+  const pending = useRef<Promise<boolean> | null>(null);
+  const save = useCallback((): Promise<boolean> => {
+    if (pending.current) return pending.current;
     const view = viewRef.current;
-    if (!view) return;
-    try {
-      await saveAs(filePath, suggestedName, view.state.doc.toString());
-    } catch (err) {
-      // useSaveAsDialog already surfaces toasts for known errors, but a
-      // bubbling unexpected error still deserves user-visible feedback.
-      toastError(err, translateUi("workspace.editor.untitled.saveFailed", "Failed to save buffer"));
-    }
-  }, [saveAs, filePath, suggestedName]);
+    if (!view || !buffer) return Promise.reject(unsavedChangesError());
+    const doc = view.state.doc;
+    const isCurrent = () =>
+      viewRef.current === view &&
+      view.state.doc === doc &&
+      useEditorStore
+        .getState()
+        .features[featureId]?.panes[paneId]?.tabs.some(
+          (tab) => tab.filePath === filePath && tab.buffer === buffer,
+        ) === true;
+    const { changePendingWrites } = useEditorStore.getState();
+    changePendingWrites(featureId, paneId, buffer, 1);
+    pending.current = saveAs(filePath, suggestedName, doc.toString(), isCurrent).finally(() => {
+      pending.current = null;
+      changePendingWrites(featureId, paneId, buffer, -1);
+    });
+    return pending.current;
+  }, [buffer, featureId, paneId, saveAs, filePath, suggestedName]);
 
   const handleSave = useCallback(() => {
-    void save();
+    void save().catch((err: unknown) =>
+      toastError(err, translateUi("workspace.editor.untitled.saveFailed", "Failed to save buffer")),
+    );
   }, [save]);
 
   const handleEditorViewChange = useCallback(
@@ -96,14 +102,16 @@ export default function UntitledCodeMirrorEditor({
   // Register the same key in the save registry so existing call sites
   // (Save All, save-and-close prompt in EditorSubTabs) work uniformly.
   useEffect(() => {
-    registerSave(paneId, filePath, save);
-    return () => unregisterSave(paneId, filePath);
-  }, [paneId, filePath, save]);
+    return registerSave({ featureId, paneId, filePath }, save);
+  }, [featureId, paneId, filePath, save]);
 
   return (
     <div className="h-full flex flex-col">
       <BaseCodeMirrorEditor
-        initialContent=""
+        initialContent={buffer?.doc ?? ""}
+        onDocChange={(doc) => {
+          if (buffer) buffer.doc = doc;
+        }}
         onSave={handleSave}
         extraExtensions={extraExtensions}
         editorViewRef={viewRef}

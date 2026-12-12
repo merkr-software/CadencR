@@ -8,7 +8,9 @@ import type { ReactNode } from "react";
 import { useEditorSave } from "./useEditorSave";
 import { useExcalidrawSave } from "./useExcalidrawSave";
 
-const { mutate, read, setDirty, toastError } = vi.hoisted(() => ({
+const { mutate, read, setDirty, toastError, track, drawing } = vi.hoisted(() => ({
+  track: vi.fn(),
+  drawing: { filePath: "drawing.excalidraw", buffer: {} },
   mutate: vi.fn(),
   read: vi.fn(),
   setDirty: vi.fn(),
@@ -20,8 +22,12 @@ vi.mock("@/api/generated", () => ({
   getReadFileQueryKey: (params: unknown) => ["/api/editor/read", params],
 }));
 vi.mock("@/stores/editor-store", () => ({
-  useEditorStore: (select: (state: { setDirty: typeof setDirty }) => unknown) =>
-    select({ setDirty }),
+  useEditorStore: (select: (state: Record<string, unknown>) => unknown) =>
+    select({
+      setDirty,
+      changePendingWrites: track,
+      features: { 2: { panes: { pane: { tabs: [drawing] } } } },
+    }),
 }));
 vi.mock("@/lib/api-errors", () => ({
   toastError,
@@ -33,6 +39,7 @@ beforeEach(() => {
   mutate.mockReset().mockResolvedValue({ revision: "saved" });
   read.mockReset();
   setDirty.mockClear();
+  track.mockClear();
   toastError.mockClear();
 });
 afterEach(() => views.splice(0).forEach((view) => view.destroy()));
@@ -230,6 +237,8 @@ describe("save and reload ordering", () => {
     await act(async () => {
       await expect(h.result.current.saveForClose()).rejects.toThrow("File changed on disk");
     });
+    expect(toastError).not.toHaveBeenCalled();
+    expect(h.result.current.errorMessage).toContain("File changed on disk");
     expect(mutate).not.toHaveBeenCalled();
     expect(h.view.state.doc.toString()).toBe("mine");
   });
@@ -454,7 +463,7 @@ describe("conditional editor writes", () => {
 it("chains drawing revisions and leaves the scene dirty on a rejected save", async () => {
   const client = new QueryClient();
   const revision = { current: "initial" };
-  const onSaved = vi.fn();
+  const onSaved = vi.fn(() => true);
   const serialize = vi.fn().mockReturnValueOnce("first").mockReturnValueOnce("second");
   const { result } = renderHook(
     () =>
@@ -483,9 +492,23 @@ it("chains drawing revisions and leaves the scene dirty on a rejected save", asy
     "initial",
     "published",
   ]);
+  expect(track.mock.calls).toEqual(
+    [1, 1, -1, -1].map((delta) => [2, "pane", drawing.buffer, delta]),
+  );
   expect(revision.current).toBe("published");
   expect(onSaved).toHaveBeenCalledTimes(1);
   expect(setDirty).toHaveBeenCalledTimes(1);
   expect(toastError).toHaveBeenCalledTimes(1);
   expect(result.current.autoSavedVisible).toBe(false);
+
+  serialize.mockReturnValue("third");
+  mutate.mockRejectedValueOnce(new Error("File changed"));
+  await expect(result.current.saveForClose()).rejects.toThrow("File changed");
+  expect(setDirty).toHaveBeenCalledTimes(1);
+
+  onSaved.mockReturnValueOnce(false);
+  await expect(result.current.saveForClose()).rejects.toThrow("unsaved changes");
+  expect(setDirty).toHaveBeenLastCalledWith(2, "pane", "drawing.excalidraw", true);
+  await result.current.saveForClose();
+  expect(setDirty).toHaveBeenLastCalledWith(2, "pane", "drawing.excalidraw", false);
 });

@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getReadFileQueryKey, useWriteFile } from "@/api/generated";
 import { toastError } from "@/lib/api-errors";
 import { useEditorStore } from "@/stores/editor-store";
+import { unsavedChangesError } from "./editorSaveRegistry";
 import { useSaveQueue } from "./useEditorWrite";
 import { readFileResponseFromContent } from "./editor-file-cache";
 
@@ -19,13 +20,14 @@ interface UseExcalidrawSaveArgs {
    */
   serialize: () => string | null;
   revision: React.RefObject<string | undefined>;
-  /** Called after a write succeeds — lets the editor reset its dirty baseline. */
-  onSaved?: () => void;
+  /** Advance the baseline and report whether the live scene still matches. */
+  onSaved: () => boolean;
 }
 
 interface UseExcalidrawSaveResult {
   /** Save the current scene; surfaces errors via toast. */
   save: () => Promise<void>;
+  saveForClose: () => Promise<void>;
   /** Save quietly (auto-save); flashes the "Auto-saved" status briefly. */
   saveQuiet: () => Promise<void>;
   /** True for ~1.5s after a successful auto-save — drives the status bar. */
@@ -68,7 +70,7 @@ export function useExcalidrawSave({
     [projectId, featureId, filePath],
   );
 
-  const enqueue = useSaveQueue();
+  const { enqueue } = useSaveQueue(featureId, paneId, filePath);
   const write = useCallback(async (): Promise<string | null> => {
     const next = serializeRef.current();
     if (next === null) return null;
@@ -86,10 +88,14 @@ export function useExcalidrawSave({
     // scene, and clear the dirty flag now the backend has confirmed the write.
     revision.current = saved.revision;
     queryClient.setQueryData(readFileQueryKey, readFileResponseFromContent(next, saved.revision));
-    setDirty(featureId, paneId, filePath, false);
-    onSavedRef.current?.();
-    return next;
+    const current = onSavedRef.current();
+    setDirty(featureId, paneId, filePath, !current);
+    return current ? next : null;
   }, [projectId, featureId, paneId, filePath, queryClient, readFileQueryKey, setDirty, revision]);
+
+  const saveForClose = useCallback(async () => {
+    if ((await enqueue(write)) === null) throw unsavedChangesError();
+  }, [enqueue, write]);
 
   const save = useCallback(async () => {
     try {
@@ -126,5 +132,5 @@ export function useExcalidrawSave({
     };
   }, []);
 
-  return { save, saveQuiet, autoSavedVisible };
+  return { save, saveForClose, saveQuiet, autoSavedVisible };
 }

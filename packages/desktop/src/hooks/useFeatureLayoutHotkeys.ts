@@ -1,3 +1,4 @@
+import { requestTabChange } from "@/components/editor/editor-leave";
 import { useCallback } from "react";
 
 import { useBrowserShortcutRelay } from "@/hooks/useBrowserShortcutRelay";
@@ -41,13 +42,15 @@ export function useFeatureLayoutHotkeys(
 
   const activate = useCallback(
     (tab: BuiltinTabKind) => {
-      if (!activateFeatureTab(featureId, tab)) return;
-      noteUserLayoutChange(featureId);
-      if (tab === "terminal") onTerminalActivate?.();
-      if (tab === "editor") onEditorActivate?.();
-      // Runs after the handlers' own next-frame focus, so it only clears focus
-      // still stranded in another split pane.
-      requestAnimationFrame(() => releaseFocusOutsideTab(tab));
+      requestTabChange(featureId, tab, () => {
+        if (!activateFeatureTab(featureId, tab)) return;
+        noteUserLayoutChange(featureId);
+        if (tab === "terminal") onTerminalActivate?.();
+        if (tab === "editor") onEditorActivate?.();
+        // Runs after the handlers' own next-frame focus, so it only clears focus
+        // still stranded in another split pane.
+        requestAnimationFrame(() => releaseFocusOutsideTab(tab));
+      });
     },
     [featureId, onTerminalActivate, onEditorActivate],
   );

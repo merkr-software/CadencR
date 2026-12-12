@@ -1,10 +1,12 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { toastError } from "@/lib/api-errors";
 import { useEditorStore } from "@/stores/editor-store";
 import { EditorOperationError, editorErrorMessage, editorSyncFailed } from "./editor-error-message";
-import { useEditorWrite } from "./useEditorWrite";
+import { unsavedChangesError } from "./editorSaveRegistry";
+import { useEditorWrite, useSaveQueue } from "./useEditorWrite";
 import { useFreshFileContentSync } from "./useFreshFileContentSync";
 
 interface UseEditorSaveArgs {
@@ -26,6 +28,7 @@ interface UseEditorSaveArgs {
 }
 
 interface UseEditorSaveResult {
+  draft: Text | undefined;
   /** Save the current buffer; surfaces errors via toast. */
   save: () => Promise<void>;
   /** Rejects failures and concurrent edits so close/leave guards cannot discard them. */
@@ -48,28 +51,19 @@ interface UseEditorSaveResult {
  * the dirty flag, and the transient "Auto-saved" indicator. Extracted from
  * `CodeMirrorEditor` to keep that component under the file-size cap.
  */
-export function useEditorSave({
-  projectId,
-  featureId,
-  paneId,
-  filePath,
-  content,
-  revision,
-  viewRef,
-  beforeWrite,
-}: UseEditorSaveArgs): UseEditorSaveResult {
+export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
+  const { projectId, featureId, paneId, filePath, content, revision, viewRef, beforeWrite } = args;
+  const { buffer, enqueue } = useSaveQueue(featureId, paneId, filePath);
   const setDirty = useEditorStore((s) => s.setDirty);
+  const onDirtyChange = useCallback(
+    (dirty: boolean) => setDirty(featureId, paneId, filePath, dirty),
+    [featureId, paneId, filePath, setDirty],
+  );
+  const sync = useFreshFileContentSync({ buffer, content, revision, viewRef, onDirtyChange });
   const [autoSavedVisible, setAutoSavedVisible] = useState(false);
   const [pendingSaveCount, setPendingSaveCount] = useState(0);
   const autoSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const onDirtyChange = useCallback(
-    (dirty: boolean) => {
-      setDirty(featureId, paneId, filePath, dirty);
-    },
-    [featureId, paneId, filePath, setDirty],
-  );
-  const sync = useFreshFileContentSync({ content, revision, viewRef, onDirtyChange });
   const { write, reload } = useEditorWrite({
     projectId,
     featureId,
@@ -77,6 +71,7 @@ export function useEditorSave({
     viewRef,
     beforeWrite,
     sync,
+    enqueue,
   });
 
   const { clear, report, errorMessage } = useEditorSyncError();
@@ -87,7 +82,7 @@ export function useEditorSave({
       try {
         await operation();
       } catch (err) {
-        report(err);
+        report(err, propagate);
         if (propagate) throw err;
       } finally {
         setPendingSaveCount((count) => Math.max(0, count - 1));
@@ -122,6 +117,7 @@ export function useEditorSave({
 
   return useMemo(
     () => ({
+      draft: buffer?.doc,
       save,
       saveQuiet,
       saveForClose,
@@ -134,6 +130,7 @@ export function useEditorSave({
       overwriteDisk,
     }),
     [
+      buffer,
       autoSavedVisible,
       errorMessage,
       pendingSaveCount,
@@ -152,16 +149,8 @@ async function writeAndCheckDirty(
   write: ReturnType<typeof useEditorWrite>["write"],
   dirtyRef: RefObject<boolean>,
 ) {
-  await write(false);
-  if (dirtyRef.current) {
-    throw new EditorOperationError(
-      "The buffer still has unsaved changes. Please save again before closing.",
-      (t) =>
-        t(
-          "workspace.editor.save.stillUnsaved",
-          "The buffer still has unsaved changes. Please save again before closing.",
-        ),
-    );
+  if ((await write(false)) === null || dirtyRef.current) {
+    throw unsavedChangesError();
   }
 }
 
@@ -169,8 +158,10 @@ function useEditorSyncError() {
   const { t } = useUiTranslation();
   const [failure, setFailure] = useState<{ reason: unknown } | null>(null);
   const clear = useCallback(() => setFailure(null), []);
-  const report = useCallback((reason: unknown) => {
+  const report = useCallback((reason: unknown, handledByCaller: boolean) => {
     setFailure({ reason });
+    // Close, leave and LSP callers already show the propagated error.
+    if (handledByCaller) return;
     const fallback =
       reason instanceof EditorOperationError
         ? reason.localize(translateUi)

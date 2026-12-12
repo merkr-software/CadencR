@@ -1,14 +1,15 @@
-import { useUiTranslation, translateUi, UiTrans, type UiTranslator } from "@/lib/i18n/ui";
-import { useCallback, useMemo, useState } from "react";
+import { useUiTranslation, UiTrans, type UiTranslator } from "@/lib/i18n/ui";
+import { useState } from "react";
+import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
+import { requestCodeMirrorFocus } from "@/lib/editors/code-mirror-focus";
 import { ClipboardCopyIcon, EyeIcon, PanelRightCloseIcon, X } from "lucide-react";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
 import { cn } from "@/lib/utils";
 import { copyFilePath } from "./copyFilePath";
 import { FileSymbolIcon } from "./file-icons";
 import { isUntitledPath, useEditorStore } from "@/stores/editor-store";
-import { saveFile } from "./editorSaveRegistry";
-import { editorErrorMessage } from "./editor-error-message";
-import { displayGitPath, displayGitTreePath } from "@/lib/git-display-path";
+import { useEditorClose } from "./useEditorClose";
+import { displayGitTreePath } from "@/lib/git-display-path";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +19,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -35,11 +35,6 @@ interface EditorSubTabsProps {
   projectId: number;
 }
 
-interface PendingClose {
-  filePath: string;
-  fileName: string;
-}
-
 function useEditorSubTabShortcuts({
   activeFilePath,
   featureId,
@@ -51,10 +46,11 @@ function useEditorSubTabShortcuts({
   activeFilePath: string | null;
   featureId: number;
   paneId: string;
-  requestClose: (filePath: string, fileName: string, isDirty: boolean) => void;
+  requestClose: (filePath: string) => void;
   setActiveFile: ReturnType<typeof useEditorStore.getState>["setActiveFile"];
   tabs: EditorTab[];
 }): void {
+  const enabled = useEditorStore((state) => state.features[featureId]?.activePaneId === paneId);
   useScopedGlobalShortcutById(
     "editor-next-tab",
     (event) => {
@@ -65,6 +61,7 @@ function useEditorSubTabShortcuts({
       if (next) setActiveFile(featureId, paneId, next.filePath);
     },
     "editor",
+    { enabled },
   );
   useScopedGlobalShortcutById(
     "editor-prev-tab",
@@ -76,6 +73,7 @@ function useEditorSubTabShortcuts({
       if (previous) setActiveFile(featureId, paneId, previous.filePath);
     },
     "editor",
+    { enabled },
   );
   useScopedGlobalShortcutById(
     "editor-close",
@@ -83,99 +81,30 @@ function useEditorSubTabShortcuts({
       if (!activeFilePath) return;
       event.preventDefault();
       event.stopPropagation();
-      const tab = tabs.find((candidate) => candidate.filePath === activeFilePath);
-      if (tab) requestClose(tab.filePath, tab.fileName, tab.isDirty);
+      requestClose(activeFilePath);
     },
     "editor",
+    { enabled },
   );
 }
 
 function useEditorSubTabsController({ featureId, paneId, projectId }: EditorSubTabsProps) {
   const pane = useEditorStore((state) => state.features[featureId]?.panes[paneId]);
   const setActiveFile = useEditorStore((state) => state.setActiveFile);
-  const closeTab = useEditorStore((state) => state.closeTab);
+  const close = useEditorClose(featureId, paneId);
   const { reveal } = useFileTreeMutations(projectId, featureId);
   const [hoveredClose, setHoveredClose] = useState<string | null>(null);
-  const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
   const tabs = pane?.tabs ?? [];
   const activeFilePath = pane?.activeFilePath ?? null;
-  const closeMany = useCallback(
-    (filter: (path: string) => boolean): void => {
-      for (const tab of tabs.filter((candidate) => filter(candidate.filePath))) {
-        closeTab(featureId, paneId, tab.filePath);
-      }
-    },
-    [closeTab, featureId, paneId, tabs],
-  );
-  const requestClose = useCallback(
-    (filePath: string, fileName: string, isDirty: boolean): void => {
-      if (isDirty) setPendingClose({ filePath, fileName });
-      else closeTab(featureId, paneId, filePath);
-    },
-    [closeTab, featureId, paneId],
-  );
-  const handleDiscard = useCallback((): void => {
-    if (!pendingClose) return;
-    closeTab(featureId, paneId, pendingClose.filePath);
-    setPendingClose(null);
-  }, [closeTab, featureId, paneId, pendingClose]);
-  const handleSaveAndClose = useCallback(async (): Promise<void> => {
-    if (!pendingClose) return;
-    setIsSaving(true);
-    try {
-      await saveFile(paneId, pendingClose.filePath);
-      closeTab(featureId, paneId, pendingClose.filePath);
-      setPendingClose(null);
-    } catch (error) {
-      toast.error(
-        editorErrorMessage(
-          error,
-          translateUi("workspace.editor.editorSubTabs.saveFailed", "Failed to save file"),
-        ),
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  }, [closeTab, featureId, paneId, pendingClose]);
   useEditorSubTabShortcuts({
     activeFilePath,
     featureId,
     paneId,
-    requestClose,
+    requestClose: close.requestClose,
     setActiveFile,
     tabs,
   });
-  return useMemo(
-    () => ({
-      activeFilePath,
-      closeMany,
-      handleDiscard,
-      handleSaveAndClose,
-      hoveredClose,
-      isSaving,
-      pendingClose,
-      requestClose,
-      reveal,
-      setActiveFile,
-      setHoveredClose,
-      setPendingClose,
-      tabs,
-    }),
-    [
-      activeFilePath,
-      closeMany,
-      handleDiscard,
-      handleSaveAndClose,
-      hoveredClose,
-      isSaving,
-      pendingClose,
-      requestClose,
-      reveal,
-      setActiveFile,
-      tabs,
-    ],
-  );
+  return { ...close, activeFilePath, hoveredClose, reveal, setActiveFile, setHoveredClose, tabs };
 }
 
 type EditorSubTabsController = ReturnType<typeof useEditorSubTabsController>;
@@ -190,7 +119,7 @@ export default function EditorSubTabs(props: EditorSubTabsProps) {
           <EditorSubTab key={tab.filePath} tab={tab} controller={controller} {...props} />
         ))}
       </div>
-      <UnsavedChangesDialog controller={controller} />
+      <UnsavedChangesDialog featureId={props.featureId} controller={controller} />
     </>
   );
 }
@@ -218,6 +147,7 @@ function EditorSubTab({
             "flex items-center gap-1.5 px-3 py-1.5 text-sm border-r border-border border-b-2 border-b-transparent whitespace-nowrap shrink-0 hover:bg-accent transition-colors",
             isActive ? "bg-background text-foreground border-b-primary" : "text-muted-foreground",
           )}
+          data-editor-file-tab
           onClick={() => controller.setActiveFile(featureId, paneId, tab.filePath)}
         >
           <FileSymbolIcon fileName={tab.fileName} className="shrink-0 flex items-center" />
@@ -232,13 +162,15 @@ function EditorSubTab({
             onMouseEnter={() => controller.setHoveredClose(tab.filePath)}
             onMouseLeave={() => controller.setHoveredClose(null)}
             onClick={(event) => {
+              event.preventDefault();
               event.stopPropagation();
-              controller.requestClose(tab.filePath, tab.fileName, tab.isDirty);
+              controller.requestClose(tab.filePath);
             }}
             onKeyDown={(event) => {
               if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
               event.stopPropagation();
-              controller.requestClose(tab.filePath, tab.fileName, tab.isDirty);
+              controller.requestClose(tab.filePath);
             }}
           >
             {showClose ? (
@@ -264,10 +196,7 @@ function EditorSubTabMenu({
   const { t } = useUiTranslation();
   return (
     <ContextMenuContent>
-      <ContextMenuActionItem
-        icon={X}
-        onSelect={() => controller.requestClose(tab.filePath, tab.fileName, tab.isDirty)}
-      >
+      <ContextMenuActionItem icon={X} onSelect={() => controller.requestClose(tab.filePath)}>
         {t("workspace.editor.editorSubTabs.close", "Close")}
       </ContextMenuActionItem>
       <ContextMenuActionItem
@@ -282,9 +211,7 @@ function EditorSubTabMenu({
           const index = controller.tabs.findIndex(
             (candidate) => candidate.filePath === tab.filePath,
           );
-          controller.closeMany(
-            (path) => controller.tabs.findIndex((candidate) => candidate.filePath === path) > index,
-          );
+          if (index >= 0) controller.closeMany((_, position) => position > index);
         }}
       >
         {t("workspace.editor.editorSubTabs.closeToTheRight", "Close to the Right")}
@@ -307,16 +234,33 @@ function EditorSubTabMenu({
   );
 }
 
-function UnsavedChangesDialog({ controller }: { controller: EditorSubTabsController }) {
+function UnsavedChangesDialog({
+  controller,
+  featureId,
+}: {
+  controller: EditorSubTabsController;
+  featureId: number;
+}) {
+  const activity = useWorkspaceActivity();
   const { t } = useUiTranslation();
   return (
     <Dialog
       open={controller.pendingClose !== null}
       onOpenChange={(open) => {
-        if (!open) controller.setPendingClose(null);
+        if (!open) controller.cancel();
       }}
     >
-      <DialogContent showCloseButton={false}>
+      <DialogContent
+        showCloseButton={false}
+        onCloseAutoFocus={(event) => {
+          // The trigger may have disappeared. Only reclaim unassigned focus.
+          event.preventDefault();
+          requestCodeMirrorFocus(
+            featureId,
+            () => activity.isActive() && document.activeElement === document.body,
+          );
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {t("workspace.editor.editorSubTabs.unsavedChanges", "Unsaved Changes")}
@@ -326,8 +270,8 @@ function UnsavedChangesDialog({ controller }: { controller: EditorSubTabsControl
               i18nKey="workspace.editor.editorSubTabs.discardPrompt"
               defaults="You have unsaved changes in <file>{{name}}</file>. Discard changes?"
               values={{
-                name: displayGitPath(
-                  controller.pendingClose ? untitledTabName(controller.pendingClose, t) : "",
+                name: displayGitTreePath(
+                  controller.pendingClose ? tabDisplayName(controller.pendingClose, t) : "",
                 ),
               }}
               components={{ file: <strong /> }}
@@ -335,10 +279,20 @@ function UnsavedChangesDialog({ controller }: { controller: EditorSubTabsControl
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => controller.setPendingClose(null)}>
+          <Button variant="outline" disabled={controller.isSaving} onClick={controller.cancel}>
             {t("workspace.editor.editorSubTabs.cancel", "Cancel")}
           </Button>
-          <Button variant="outline" onClick={controller.handleDiscard}>
+          <Button
+            variant="outline"
+            disabled={
+              controller.isSaving ||
+              controller.tabs.some(
+                (tab) =>
+                  tab.buffer === controller.pendingClose?.buffer && Boolean(tab.pendingWrites),
+              )
+            }
+            onClick={controller.handleDiscard}
+          >
             {t("workspace.editor.editorSubTabs.discard", "Discard")}
           </Button>
           <Button
@@ -369,7 +323,7 @@ function tabDisplayName(tab: EditorTab, t: UiTranslator): string {
   return isUntitledPath(tab.filePath) ? untitledTabName(tab, t) : tab.disambiguatedName;
 }
 
-function untitledTabName(tab: PendingClose, t: UiTranslator): string {
+function untitledTabName(tab: EditorTab, t: UiTranslator): string {
   if (isUntitledPath(tab.filePath)) {
     const bufferNumber = /^Untitled-(\d+)$/.exec(tab.fileName)?.[1];
     if (bufferNumber) {

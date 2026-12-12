@@ -13,7 +13,7 @@ import { getPreviewKind } from "@/lib/file-language";
 import { useLsp } from "@/lib/lsp/useLsp";
 import { useEditorStore } from "@/stores/editor-store";
 import { scrollToEditorLine } from "./editor-lines";
-import { registerSave, unregisterSave } from "./editorSaveRegistry";
+import { registerSave } from "./editorSaveRegistry";
 import { gitBlameExtension } from "./git-blame-extension";
 import { getLanguageExtension } from "./language-extensions";
 import { useEditorFormat } from "./useEditorFormat";
@@ -22,6 +22,7 @@ import { useEditorSave } from "./useEditorSave";
 import { useLargeFileMode } from "./useLargeFileMode";
 
 export interface CodeMirrorEditorProps {
+  background?: boolean;
   filePath: string;
   projectId: number;
   paneId: string;
@@ -164,24 +165,19 @@ interface BufferLifecycleInput {
   clearPendingGoToLine: ReturnType<typeof useEditorStore.getState>["clearPendingGoToLine"];
   pendingGoToLine: number | undefined;
   pendingGoToColumn: number | undefined;
-  setDirty: ReturnType<typeof useEditorStore.getState>["setDirty"];
 }
 
 function useBufferLifecycle(input: BufferLifecycleInput) {
   const { props } = input;
   useEffect(() => {
-    registerSave(props.paneId, props.filePath, input.save);
-    return () => unregisterSave(props.paneId, props.filePath);
-  }, [input.save, props.filePath, props.paneId]);
+    return registerSave(props, input.save);
+  }, [input.save, props.featureId, props.filePath, props.paneId]);
   useEffect(
     () => () => {
       if (input.autoSaveTimerRef.current) clearTimeout(input.autoSaveTimerRef.current);
     },
     [input.autoSaveTimerRef],
   );
-  useEffect(() => {
-    input.setDirty(props.featureId, props.paneId, props.filePath, false);
-  }, [input.setDirty, props.featureId, props.filePath, props.paneId]);
   useEffect(() => {
     if (!input.editorView || !input.data.fileQuery.data || input.pendingGoToLine == null) return;
     scrollToEditorLine(input.editorView, input.pendingGoToLine, input.pendingGoToColumn);
@@ -206,7 +202,6 @@ function useEditorBuffer(props: CodeMirrorEditorProps, data: EditorFileData) {
   autoSaveEnabledRef.current = data.isAutoSaveEnabled;
   const blameCompartment = useRef(new Compartment());
   const lspCompartment = useRef(new Compartment());
-  const setDirty = useEditorStore((state) => state.setDirty);
   const setCursorPosition = useEditorStore((state) => state.setCursorPosition);
   const clearPendingGoToLine = useEditorStore((state) => state.clearPendingGoToLine);
   const { cursorPosition, pendingGoToLine, pendingGoToColumn } = useEditorTabPosition(props);
@@ -268,7 +263,6 @@ function useEditorBuffer(props: CodeMirrorEditorProps, data: EditorFileData) {
     clearPendingGoToLine,
     pendingGoToLine,
     pendingGoToColumn,
-    setDirty,
   });
   return {
     autoSavedVisible: saveState.autoSavedVisible,
@@ -313,7 +307,7 @@ function useEditorPreview(
       toggle();
     },
     "editor",
-    { enabled: supported },
+    { enabled: supported && !props.background },
   );
   return useMemo(
     () => ({
