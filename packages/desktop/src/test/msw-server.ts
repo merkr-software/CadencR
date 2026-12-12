@@ -15,6 +15,22 @@ import { developmentApiBaseUrl } from "@/api/runtime-origin";
 // so installing MSW does not initialize or cache the API client before mocks.
 export const API_BASE_URL = developmentApiBaseUrl();
 
+const fallbacks = new Map<string, number>();
+
+export function reportApiFallbacks() {
+  if (!fallbacks.size) return;
+  const summary = Array.from(fallbacks, ([route, count]) => `  ${count} × ${route}`);
+  fallbacks.clear();
+  console.warn(`[MSW] API requests without an explicit handler:\n${summary.join("\n")}`);
+}
+
 export const server = setupServer(
-  http.all(`${API_BASE_URL}/*`, () => HttpResponse.json({}, { status: 200 })),
+  http.all(`${API_BASE_URL}/*`, ({ request }) => {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/api/")) {
+      const route = `${request.method} ${pathname}`;
+      fallbacks.set(route, (fallbacks.get(route) ?? 0) + 1);
+    }
+    return HttpResponse.json({}, { status: 200 });
+  }),
 );
