@@ -76,17 +76,28 @@ pub(super) fn delivery_uuid(origin: &Origin<'_>, what: &str) -> uuid::Uuid {
     uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, name.as_bytes())
 }
 
+/// What became of a delivery.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Delivered {
+    Yes,
+    /// The conversation here was archived: nothing was written or handed over.
+    TargetArchived,
+}
+
 /// Record `envelope` in the target's transcript and hand it to its agent.
 /// Recorded already (a retry after a restart): handed over again only when
 /// its first hand-off never began, which a crash in between leaves behind.
 /// A failed hand-off stays visible on the message, as for a local child.
+/// Never into an archived conversation: the archive is checked inside the
+/// transaction that writes the message (so none commits in between), and
+/// again before the hand-over.
 pub(super) async fn deliver(
     state: &AppState,
     target: &Target,
     envelope: &str,
     note: &str,
     message_uuid: uuid::Uuid,
-) -> Result<(), AppError> {
+) -> Result<Delivered, AppError> {
     let mut tx = state.write_pool.begin().await?;
     let message = persist_user_message(
         &mut tx,
@@ -98,12 +109,16 @@ pub(super) async fn deliver(
         },
     )
     .await?;
+    if archived(&mut tx, target.feature_id).await? {
+        tx.rollback().await?;
+        return Ok(Delivered::TargetArchived);
+    }
     if !message.inserted {
         tx.commit().await?;
         if never_handed_over(&state.read_pool, message.id).await? {
-            dispatch(state, target, envelope, message_uuid).await;
+            return dispatch(state, target, envelope, message_uuid).await;
         }
-        return Ok(());
+        return Ok(Delivered::Yes);
     }
     sqlx::query(
         "INSERT INTO agent_message_origins (message_id, origin_kind, note)
@@ -119,8 +134,22 @@ pub(super) async fn deliver(
             .await?
             .ok_or_else(|| AppError::internal(format!("message {} lost its origin", message.id)))?;
     publish_generated_user_message(state, target.feature_id, &message, origin).await?;
-    dispatch(state, target, envelope, message_uuid).await;
-    Ok(())
+    dispatch(state, target, envelope, message_uuid).await
+}
+
+/// Whether the conversation `feature_id` is archived (or gone). On the
+/// connection given, so the check can run inside a transaction.
+async fn archived(
+    connection: &mut sqlx::SqliteConnection,
+    feature_id: i64,
+) -> Result<bool, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT status = 'archived' FROM features WHERE id = ?")
+            .bind(feature_id)
+            .fetch_optional(connection)
+            .await?
+            .unwrap_or(true),
+    )
 }
 
 /// Still waiting for its agent, and no dispatch of it ever started.
@@ -136,7 +165,17 @@ async fn never_handed_over(pool: &sqlx::SqlitePool, message_id: i64) -> Result<b
     .await?)
 }
 
-async fn dispatch(state: &AppState, target: &Target, envelope: &str, message_uuid: uuid::Uuid) {
+async fn dispatch(
+    state: &AppState,
+    target: &Target,
+    envelope: &str,
+    message_uuid: uuid::Uuid,
+) -> Result<Delivered, AppError> {
+    let mut connection = state.read_pool.acquire().await?;
+    if archived(&mut connection, target.feature_id).await? {
+        return Ok(Delivered::TargetArchived);
+    }
+    drop(connection);
     let delivery = dispatch_generated_prompt(
         state,
         target.feature_id,
@@ -150,6 +189,7 @@ async fn dispatch(state: &AppState, target: &Target, envelope: &str, message_uui
         // sees it there): report the failure without trying it again.
         tracing::warn!(target.session_id, error = %error, "a relayed mesh event was not delivered");
     }
+    Ok(Delivered::Yes)
 }
 
 #[cfg(test)]
@@ -189,6 +229,41 @@ mod tests {
         let text = reply_envelope(&origin(), &reply);
         assert!(text.contains("status=\"completed\" link=\"followed\""));
         assert!(text.ends_with("All green\n</cadencr-reply>"));
+    }
+
+    /// An archived conversation receives nothing: the message is not kept.
+    #[tokio::test]
+    async fn an_archived_target_receives_nothing() {
+        use crate::shared::migrate::{run_migrations, MigrationContext};
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        run_migrations(&MigrationContext::pool_only(&pool))
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (7, 'P', '/tmp/p');
+             INSERT INTO features (id, project_id, title, status, type)
+             VALUES (43, 7, 'Lead', 'archived', 'ws-session');
+             INSERT INTO agent_sessions (id, feature_id, agent_type, status)
+             VALUES (888, 43, 'session', 'idle');",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let state = AppState::with_pool(pool);
+        let target = Target {
+            session_id: 888,
+            feature_id: 43,
+        };
+        let uuid = delivery_uuid(&origin(), "reply:1");
+        let delivered = deliver(&state, &target, "<cadencr-reply/>", REPLY_NOTE, uuid)
+            .await
+            .unwrap();
+        assert_eq!(delivered, Delivered::TargetArchived);
+        let kept: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_messages")
+            .fetch_one(&state.read_pool)
+            .await
+            .unwrap();
+        assert_eq!(kept, 0);
     }
 
     #[test]

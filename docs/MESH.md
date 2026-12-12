@@ -177,20 +177,45 @@ about one request a minute.
   and following conversation (`node_id`, `source_session_uuid`), for every
   spawn and for every message with `await_reply` (A always asks one); the
   answer's `reply_wait_id` says the session can be followed (a machine that
-  omits it runs an older CadencR). The same turn-end hook as local reply
-  waits ends it with the final text (or the failure, including a prompt that
-  could not be delivered). `replies` lists that conversation's ended waits
-  after `replies_after`, and only its armed waits keep `state` running: two
-  conversations of A following the same session never see each other's
-  replies.
+  omits it runs an older CadencR). A machine waits at most once per message.
+  B records the message, its hand-over (`agent_message_dispatches`,
+  `pending`) and the wait in one transaction, then claims the hand-over
+  once: the same `message_uuid` sent again (a lost answer, or B stopped
+  before handing it over) is handed over if it never was, and otherwise
+  answers what became of the first (`dispatch_pending` while it runs, its
+  `dispatch_error` if it failed), never delivering it twice. At startup B
+  hands over a message recorded with its wait but never begun, and ends as
+  failed the wait of a prompt whose hand-over failed, was cut by the stop,
+  or was withdrawn by a Stop before the agent received it.
+- The same turn-end hook as local reply waits ends a wait, with the final
+  text (or the failure, including a prompt that could not be delivered),
+  once the agent received its message (its receipt): a turn that ends while
+  the message is still on its way does not answer it. A failed turn also
+  ends the waits whose message was handed over without a receipt, and any
+  turn end ends as failed the wait of a message a Stop withdrew before the
+  agent took it in.
+- `replies` lists that conversation's ended waits after `replies_after`, and
+  only its armed waits keep `state` running: two conversations of A
+  following the same session never see each other's replies. A reply's `id`
+  is its place in the order turn ends were recorded on B (not the order they
+  were armed), so a turn armed early and ended late is not skipped by A's
+  cursor; turn ends recorded before this order existed keep their wait id,
+  and later places come after every wait id B issued.
+  One answer carries the replies that fit 1 MiB (one at least, each cut to
+  512 KiB with a note pointing to `project_read_session`); its `version`
+  names the last reply it carries, so A, past them, gets the next ones at
+  once. A peer on the previous build reads these answers unchanged.
 - A delivers each new gate as `<cadencr-gate from-node from-machine
   from-session-uuid from-conversation-uuid from-feature-title kind
   request-id>` and each turn end as `<cadencr-reply … status link="followed">`
   (origin `system_generated`, notes `mesh_follow_gate` / `mesh_follow_reply`).
   Each delivery has a fixed message uuid (v5 of machine, session and gate or
-  wait id), and the row records what was delivered: a restart of either
+  reply id), and the row records what was delivered: a restart of either
   machine never delivers twice. A delivery written but never handed to the
   agent (A stopped in between) is handed over when the follow sees it again.
+  Nothing is delivered to a conversation archived on A: the follow checks
+  again after each poll, and the archive is checked inside the transaction
+  that writes a delivery and before its hand-over; the follow then ends.
 - At startup A resumes every open follow; an unreachable or restarting B is
   retried (2 s doubling to 60 s) and the error recorded on the follow. A new
   message or spawn towards a follow waiting out its retry delay wakes it at

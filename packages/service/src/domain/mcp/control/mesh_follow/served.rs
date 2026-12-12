@@ -131,7 +131,14 @@ async fn snapshot(
     let replies =
         peer_waits::ended_after(&state.read_pool, session_id, waiter, replies_after).await?;
     let archived = followed.feature_status == "archived";
-    let version = version(follow_state, archived, &gates, last_ended.map(|(id, _)| id));
+    // A backlog comes one answer at a time: each answer's version names the
+    // last turn end it carries, so the next one (asked with that version,
+    // past those turn ends) differs and answers at once.
+    let last_reply = replies
+        .last()
+        .map(|reply| reply.id)
+        .or(last_ended.map(|(id, _)| id));
+    let version = version(follow_state, archived, &gates, last_reply);
     Ok(FollowSnapshot {
         session_uuid: session_uuid.to_string(),
         conversation_uuid: followed.conversation_uuid,

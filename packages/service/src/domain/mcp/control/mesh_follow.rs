@@ -4,7 +4,7 @@
 //! conversation's uuid, and the gates are answered from here.
 //!
 //! The machine running the conversation serves it (`served`, `peer_waits`,
-//! `accept`); the one following it long-polls it (`follower`), delivers
+//! `reply_page`, `accept`, `peer_dispatch`); the one following it long-polls it (`follower`), delivers
 //! what is new (`deliver`) and remembers what it delivered (`follows`).
 //! Peers cannot open a WebSocket with a node token, and the followed
 //! machine may be unable to call the follower, so the follower always calls.
@@ -17,17 +17,19 @@ mod accept;
 mod deliver;
 mod follower;
 mod follows;
+mod peer_dispatch;
 mod peer_waits;
+mod reply_page;
 mod served;
 mod tools;
 
-pub(crate) use accept::{
-    accept_peer_gate_answer, accept_peer_message, dispatch_peer_prompt, persist_peer_prompt,
-};
+pub(crate) use accept::{accept_peer_gate_answer, accept_peer_message, persist_peer_prompt};
 pub(super) use follower::begin;
 pub use follower::resume_all;
 pub(crate) use follows::FollowWants;
 pub use follows::RemoteFollow;
+pub(crate) use peer_dispatch::dispatch_peer_prompt;
+pub use peer_dispatch::recover_peer_deliveries;
 pub(crate) use peer_waits::{any_armed, arm, end_turn, PeerTurnEnd, Waiter};
 pub(crate) use served::follow_session;
 

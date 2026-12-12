@@ -11,7 +11,7 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use tokio::sync::broadcast;
 
-use super::deliver::{self, Origin, Target};
+use super::deliver::{self, Delivered, Origin, Target};
 use super::follows::{self, FollowRow, FollowWants};
 use crate::app_state::AppState;
 use crate::domain::mcp::control::scope::SessionScope;
@@ -168,12 +168,19 @@ async fn step(state: &AppState, id: i64, version: Option<String>) -> Result<Step
     if version.as_deref() == Some(snapshot.version.as_str()) {
         return Ok(Step::Continue(version));
     }
-    // Asked more of while the poll waited (a message awaiting its turn's
-    // end): act on the follow as it is now.
+    // Asked more of, ended or archived here while the poll waited: act on
+    // the follow as it is now.
     let Some(row) = follows::load(&state.read_pool, id).await? else {
         return Ok(Step::Stop);
     };
-    apply(state, &row, peer.name(), &snapshot).await?;
+    if row.ended_at.is_some() {
+        return Ok(Step::Stop);
+    }
+    if row.source_archived
+        || apply(state, &row, peer.name(), &snapshot).await? == Delivered::TargetArchived
+    {
+        return stop(state, &row, false).await;
+    }
     if snapshot.archived {
         return stop(state, &row, true).await;
     }
@@ -214,13 +221,14 @@ async fn stop(state: &AppState, row: &FollowRow, gone: bool) -> Result<Step, App
     Ok(Step::Stop)
 }
 
-/// Deliver what is new, then record the state clients show.
-pub(super) async fn apply(
+/// Deliver what is new, then record the state clients show. Stops at the
+/// first delivery the archive of the conversation here refused.
+async fn apply(
     state: &AppState,
     row: &FollowRow,
     machine_name: &str,
     snapshot: &FollowSnapshot,
-) -> Result<(), AppError> {
+) -> Result<Delivered, AppError> {
     let target = Target {
         session_id: row.source_session_id,
         feature_id: row.source_feature_id,
@@ -240,7 +248,10 @@ pub(super) async fn apply(
             }
             let envelope = deliver::gate_envelope(&origin, gate)?;
             let uuid = deliver::delivery_uuid(&origin, &format!("gate:{}", gate.request_id));
-            deliver::deliver(state, &target, &envelope, deliver::GATE_NOTE, uuid).await?;
+            let outcome = deliver::deliver(state, &target, &envelope, deliver::GATE_NOTE, uuid);
+            if outcome.await? == Delivered::TargetArchived {
+                return Ok(Delivered::TargetArchived);
+            }
             delivered.push(gate.request_id.clone());
             follows::mark_gates_delivered(&state.write_pool, row.id, delivered.clone()).await?;
         }
@@ -253,7 +264,10 @@ pub(super) async fn apply(
         if row.follow_completion {
             let envelope = deliver::reply_envelope(&origin, reply);
             let uuid = deliver::delivery_uuid(&origin, &format!("reply:{}", reply.id));
-            deliver::deliver(state, &target, &envelope, deliver::REPLY_NOTE, uuid).await?;
+            let outcome = deliver::deliver(state, &target, &envelope, deliver::REPLY_NOTE, uuid);
+            if outcome.await? == Delivered::TargetArchived {
+                return Ok(Delivered::TargetArchived);
+            }
         }
         follows::mark_reply_delivered(&state.write_pool, row.id, reply.id).await?;
     }
@@ -273,7 +287,7 @@ pub(super) async fn apply(
     {
         state.mesh.net().follow.changed(row.source_feature_id);
     }
-    Ok(())
+    Ok(Delivered::Yes)
 }
 
 /// The call failed: shown on the follow (the machine may be offline), and

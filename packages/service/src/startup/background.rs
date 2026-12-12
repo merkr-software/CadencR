@@ -81,6 +81,16 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // Closes the mesh gate before the remote listener is restored: devices
     // and peers are served once peers' revocations are in.
     domain::mesh::sync_runner::spawn(state);
+    // Prompts other machines sent that a stop left before reaching the agent
+    // here: handed over when they never began, or reported failed to the
+    // machine waiting for them (after `recover_orphaned_claims`).
+    match domain::mcp::control::mesh_follow::recover_peer_deliveries(state).await {
+        Ok(0) => {}
+        Ok(settled) => tracing::info!(settled, "settled prompts from other machines cut by a stop"),
+        Err(error) => {
+            tracing::error!("could not settle prompts from other machines cut by a stop: {error}")
+        }
+    }
     // Conversations here following one on another machine pick up where
     // they were: what they already delivered is recorded.
     match domain::mcp::control::mesh_follow::resume_all(state).await {

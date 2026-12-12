@@ -11,6 +11,7 @@
 #![allow(dead_code)]
 
 pub mod mesh;
+pub mod mesh_follow;
 pub mod worktree;
 
 use std::process::Command;
