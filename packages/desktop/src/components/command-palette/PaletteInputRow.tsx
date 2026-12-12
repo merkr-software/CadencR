@@ -3,9 +3,8 @@ import { forwardRef, type KeyboardEvent, type ReactElement, type ReactNode } fro
 import { Command as CommandPrimitive } from "cmdk";
 import { AtSignIcon, ChevronRightIcon, HashIcon, SearchIcon } from "lucide-react";
 import type { PaletteScope, PrefixMode } from "@/lib/command-palette/palette-query";
-import { formatCombo, formatCompactCombo } from "@/lib/shortcuts/format";
-import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
 import { ComboCap } from "./PaletteText";
+import { useShortcutKeys, useShortcutLabel } from "@/hooks/useShortcutLabel";
 
 export function modeLabel(mode: PrefixMode, t: UiTranslator): string {
   switch (mode) {
@@ -64,8 +63,8 @@ function ScopeButton({
   onCycle: () => void;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const { keys } = useResolvedShortcut("palette-scope");
-  const { label, title } = scopeCopy(scope, formatCompactCombo(keys), t);
+  const keys = useShortcutKeys("palette-scope");
+  const { label, title } = scopeCopy(scope, useShortcutLabel("palette-scope"), t);
   return (
     <button
       type="button"
@@ -76,7 +75,7 @@ function ScopeButton({
       onClick={onCycle}
     >
       {label}
-      <ComboCap keys={formatCombo(keys)} />
+      <ComboCap keys={keys} />
     </button>
   );
 }

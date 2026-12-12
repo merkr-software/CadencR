@@ -10,14 +10,13 @@ import {
   Settings2Icon,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useMemo, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
-import { formatCombo } from "@/lib/shortcuts/format";
-import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
 import type { ReviewThreadSummary } from "@/lib/pr-review-threads";
 import { FORGE_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 
 export interface GitReviewStatusProps {
   isLoading: boolean;
@@ -179,10 +178,8 @@ function ReviewThreadNavigation({
   "activePosition" | "targetCount" | "onPrevious" | "onNext"
 >): ReactElement {
   const { t } = useUiTranslation();
-  const previousShortcut = useResolvedShortcut("git-previous-review-thread");
-  const nextShortcut = useResolvedShortcut("git-next-review-thread");
-  const previousKeys = useMemo(() => formatCombo(previousShortcut.keys), [previousShortcut.keys]);
-  const nextKeys = useMemo(() => formatCombo(nextShortcut.keys), [nextShortcut.keys]);
+  const previousKeys = useShortcutKeys("git-previous-review-thread");
+  const nextKeys = useShortcutKeys("git-next-review-thread");
   return (
     <div className="ml-auto flex items-center gap-1">
       <ShortcutTooltip

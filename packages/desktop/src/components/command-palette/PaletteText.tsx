@@ -1,9 +1,9 @@
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import type { MatchRange } from "@/lib/command-palette/palette-score";
 import { KbdKeyContent } from "@/components/kbd-key";
-import { formatCombo, PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
-import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
+import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
 import type { ShortcutId } from "@/lib/shortcuts/registry";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 
 /** `text` with the matched ranges set in full contrast and weight. */
 export function HighlightedText({
@@ -72,8 +72,8 @@ export function SnippetText({ snippet }: { snippet: string }): ReactElement {
 
 /** The live binding of `id`, as key caps. */
 export function PaletteKeys({ id }: { id: ShortcutId }): ReactElement {
-  const { keys } = useResolvedShortcut(id);
-  return <KeyCaps keys={formatCombo(keys)} />;
+  const keys = useShortcutKeys(id);
+  return <KeyCaps keys={keys} />;
 }
 
 export function KeyCaps({ keys }: { keys: readonly string[] }): ReactElement {

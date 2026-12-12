@@ -7,11 +7,10 @@ import type { PrIndicatorTone } from "@/components/PrStatusIndicators";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatCombo } from "@/lib/shortcuts/format";
-import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { GitTabToggle, type GitViewMode } from "./GitTabToggle";
 import { PhoneGitViewPicker } from "./PhoneGitViewPicker";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 
 export interface GitTabToolbarProps {
   viewMode: GitViewMode;
@@ -148,7 +147,7 @@ function FileListToggle({
   onToggle: () => void;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const { keys } = useResolvedShortcut("diff-toggle-sidebar");
+  const keys = useShortcutKeys("diff-toggle-sidebar");
   const label = unavailable
     ? t("workspace.git.gitTabToolbar.noFileListInThisView", "No file list in this view")
     : collapsed
@@ -162,7 +161,7 @@ function FileListToggle({
       label={label}
       // The binding is gated with the button, so advertising it here would be
       // offering a key that does nothing.
-      keys={unavailable ? undefined : formatCombo(keys)}
+      keys={unavailable ? undefined : keys}
       alignLeft
       className="shrink-0"
     >

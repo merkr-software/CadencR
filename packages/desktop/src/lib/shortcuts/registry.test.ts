@@ -1,10 +1,64 @@
+// @vitest-environment happy-dom
+import type { HotkeyPlatform } from "@tanstack/hotkeys";
 import { describe, expect, it } from "vitest";
-import { SHORTCUTS } from "./registry";
+
+import { compileHotkeyMatcher } from "./match";
+import { SHORTCUTS, type ShortcutScopeId } from "./registry";
+import { resolveHotkeyTrigger } from "./resolve";
 
 function shortcutKeys(id: string): string[] {
   const shortcut = SHORTCUTS.find((entry) => entry.id === id);
   if (!shortcut) throw new Error(`Shortcut not found: ${id}`);
   return shortcut.keys;
+}
+
+const NAMED_KEYS: Readonly<Record<string, { key: string; code: string }>> = {
+  backspace: { key: "Backspace", code: "Backspace" },
+  f2: { key: "F2", code: "F2" },
+  up: { key: "ArrowUp", code: "ArrowUp" },
+  down: { key: "ArrowDown", code: "ArrowDown" },
+};
+
+/** The keydown a US keyboard sends for a registry chord of letters or named keys. */
+function pressOf(keys: readonly string[], platform: HotkeyPlatform): KeyboardEvent {
+  const last = keys.at(-1) ?? "";
+  const shift = keys.includes("shift");
+  const named = NAMED_KEYS[last];
+  const mod = keys.includes("mod");
+  const event = new KeyboardEvent("keydown", {
+    key: named?.key ?? (shift ? last.toUpperCase() : last),
+    code: named?.code ?? `Key${last.toUpperCase()}`,
+    metaKey: mod && platform === "mac",
+    ctrlKey: (mod && platform !== "mac") || keys.includes("ctrl"),
+    altKey: keys.includes("alt"),
+    shiftKey: shift,
+  });
+  // happy-dom reports Ctrl+Alt as AltGraph, as Windows does; Chromium on
+  // macOS and Linux does not.
+  const modifierState = event.getModifierState.bind(event);
+  Object.defineProperty(event, "getModifierState", {
+    value: (name: string): boolean => name !== "AltGraph" && modifierState(name),
+  });
+  return event;
+}
+
+/**
+ * The shortcuts in `scopes` that fire on a press of `id`'s chord, on macOS
+ * and Linux, matched the way the app matches keys: modifier order, Shift
+ * aliasing and digit ranges all count, not only an identical spelling.
+ */
+function clashesWith(id: string, scopes: readonly ShortcutScopeId[]): string[] {
+  const clashes = new Set<string>();
+  for (const platform of ["mac", "linux"] as const) {
+    const press = pressOf(shortcutKeys(id), platform);
+    for (const shortcut of SHORTCUTS) {
+      if (shortcut.id === id || !scopes.includes(shortcut.scope)) continue;
+      if (compileHotkeyMatcher(resolveHotkeyTrigger(shortcut), platform)(press)) {
+        clashes.add(shortcut.id);
+      }
+    }
+  }
+  return [...clashes];
 }
 
 describe("shortcut registry", () => {
@@ -111,22 +165,17 @@ describe("shortcut registry", () => {
     ]);
     expect(rowActions.every((shortcut) => shortcut.scope === "sidebar")).toBe(true);
     // No global chord may collide with them: a global binding would fire too.
-    const globalChords = new Set(
-      SHORTCUTS.filter((shortcut) => shortcut.scope === "global").map((s) => s.keys.join("+")),
-    );
-    for (const shortcut of rowActions)
-      expect(globalChords.has(shortcut.keys.join("+"))).toBe(false);
+    for (const shortcut of rowActions) expect(clashesWith(shortcut.id, ["global"])).toEqual([]);
+    // The check sees real overlaps: the terminal's ⌘⌫ is a row action's chord too.
+    expect(clashesWith("terminal-delete-line", ["sidebar"])).toEqual(["sidebar-row-archive"]);
   });
 });
 
 describe("answer-newest-request shortcut", () => {
   it("is global on a free chord (⌘⇧A is the Agent tab's)", () => {
     expect(shortcutKeys("answer-newest-request")).toEqual(["mod", "alt", "a"]);
-    const chord = "mod+alt+a";
-    const clashes = SHORTCUTS.filter(
-      (shortcut) => shortcut.id !== "answer-newest-request" && shortcut.keys.join("+") === chord,
-    );
-    expect(clashes).toEqual([]);
+    const everyScope = [...new Set(SHORTCUTS.map((shortcut) => shortcut.scope))];
+    expect(clashesWith("answer-newest-request", everyScope)).toEqual([]);
     expect(SHORTCUTS.find((s) => s.id === "answer-newest-request")?.scope).toBe("global");
   });
 });
@@ -136,14 +185,7 @@ describe("sidebar reorder shortcuts", () => {
     expect(shortcutKeys("sidebar-reorder-up")).toEqual(["mod", "alt", "shift", "up"]);
     expect(shortcutKeys("sidebar-reorder-down")).toEqual(["mod", "alt", "shift", "down"]);
     for (const id of ["sidebar-reorder-up", "sidebar-reorder-down"]) {
-      const chord = shortcutKeys(id).join("+");
-      const clashes = SHORTCUTS.filter(
-        (shortcut) =>
-          shortcut.id !== id &&
-          (shortcut.scope === "global" || shortcut.scope === "sidebar") &&
-          shortcut.keys.join("+") === chord,
-      );
-      expect(clashes).toEqual([]);
+      expect(clashesWith(id, ["global", "sidebar"])).toEqual([]);
     }
   });
 });
