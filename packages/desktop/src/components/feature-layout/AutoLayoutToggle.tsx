@@ -7,12 +7,11 @@ import { Button } from "@/components/ui/button";
 import { useShortcut } from "@/hooks/useShortcut";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useAutoLayoutMode } from "@/lib/auto-layout/auto-layout-mode";
-import { formatCombo } from "@/lib/shortcuts/format";
-import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
 import { cn } from "@/lib/utils";
 import { useAutoLayoutStore } from "@/stores/auto-layout-store";
 
 import { useFeatureLayoutContext } from "./FeatureLayoutContext";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 
 /** Length of the ring's one-shot animation (`auto-layout-pulse` in auto-layout.css). */
 const PULSE_DURATION_MS = 1_100;
@@ -33,7 +32,7 @@ export function AutoLayoutToggle({ featureId }: { featureId: number }): ReactNod
   // return a different snapshot on every call.)
   const pulsing = Date.now() - pulsedAt < PULSE_DURATION_MS;
   const hotkeysEnabled = useFeatureLayoutContext()?.hotkeysEnabled ?? true;
-  const { keys } = useResolvedShortcut("layout-auto-toggle");
+  const keys = useShortcutKeys("layout-auto-toggle");
   const failed = error !== null;
   const busy = isLoading || isSaving || failed;
   useShortcut(
@@ -62,7 +61,7 @@ export function AutoLayoutToggle({ featureId }: { featureId: number }): ReactNod
       : t("workspace.tools.autoLayoutToggle.autoLayoutOff", "Auto layout off");
 
   return (
-    <ShortcutTooltip label={label} keys={formatCombo(keys)} alignRight>
+    <ShortcutTooltip label={label} keys={keys} alignRight>
       <Button
         variant="ghost"
         size="icon"

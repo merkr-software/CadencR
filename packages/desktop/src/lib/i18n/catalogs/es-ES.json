@@ -326,6 +326,13 @@
         "messageNavigatorRangeDescription": "Sombrea en el navegador de mensajes las marcas de los mensajes cuyas respuestas están en pantalla, para ver en qué punto de la conversación estás.",
         "stickyPrompt": "Mensaje fijado",
         "stickyPromptDescription": "Mientras lees una respuesta larga, muestra arriba de la transcripción el mensaje al que responde. Haz clic o toca en él para volver al mensaje."
+      },
+      "layout": {
+        "title": "Diseño",
+        "fullscreenKeep": {
+          "label": "Mantener la pantalla completa entre conversaciones",
+          "description": "La pantalla completa ({{shortcut}}) pliega la barra lateral y muestra solo la pestaña actual. Desactivado, abrir otra conversación sale de la pantalla completa."
+        }
       }
     },
     "cli": {
@@ -4302,7 +4309,8 @@
         "toggle-sidebar": "escondite, show, panel",
         "zoom-in": "más grande, fuente, escala",
         "zoom-out": "menor, fuente, escala",
-        "zoom-reset": "tamaño real, 100%"
+        "zoom-reset": "tamaño real, 100%",
+        "layout-fullscreen": "zen, enfoque, maximizar, zoom, distracción"
       },
       "shortcuts": {
         "agent-model-picker": "Modelo de cambio…",
@@ -4332,7 +4340,8 @@
         "unavailable": "{{command}} ya no está disponible aquí",
         "zoom-in": "Ampliar",
         "zoom-out": "Reducir",
-        "zoom-reset": "Restablecer el zoom"
+        "zoom-reset": "Restablecer el zoom",
+        "layout-fullscreen": "Alternar pantalla completa"
       },
       "status": {
         "archived": "Archivado",
@@ -5412,6 +5421,10 @@
             "sticky-prompt": {
               "keywords": "fijado, recordatorio, mensaje, encabezado",
               "label": "Mensaje fijado"
+            },
+            "fullscreen": {
+              "label": "Mantener la pantalla completa entre conversaciones",
+              "keywords": "pantalla completa, zen, enfoque, barra lateral, diseño"
             }
           },
           "label": "Apariencia"
@@ -6304,7 +6317,8 @@
         "toggle-sidebar": "Mostrar u ocultar la barra lateral",
         "zoom-in": "Ampliar",
         "zoom-out": "Alejar",
-        "zoom-reset": "Restablecer el zoom"
+        "zoom-reset": "Restablecer el zoom",
+        "layout-fullscreen": "Alternar pantalla completa (solo la pestaña actual)"
       },
       "keyCap": {
         "alt": "Alt",
@@ -6388,7 +6402,15 @@
         }
       },
       "searchLabel": "Buscar atajos",
-      "searchPlaceholder": "Busca atajos. Prueba con «zoom», «git» o «{{combo}}»…"
+      "searchPlaceholder": "Busca atajos. Prueba con «zoom», «git» o «{{combo}}»…",
+      "recorder": {
+        "needsModifier": "Mantén {{modifiers}} junto con la tecla.",
+        "pressKeys": "Pulsa las teclas…",
+        "record": "Grabar atajo",
+        "usedByAction": "Ya lo usa «{{action}}».",
+        "clear": "Quitar el atajo",
+        "unsupportedKey": "Esta tecla no se puede usar en un atajo."
+      }
     },
     "sidebar": {
       "activity": {
@@ -10337,7 +10359,9 @@
           "saveLayoutAs": "Guardar el diseño como…",
           "setDefault": "Establecer predeterminado",
           "undoAutoLayout": "Deshacer el diseño automático",
-          "updateNamed": "Actualización “{{name}}”"
+          "updateNamed": "Actualización “{{name}}”",
+          "keyboardShortcuts": "Atajos de teclado…",
+          "shortcutsUnreadable": "No se pudieron leer los atajos"
         },
         "mobileTerminalKeyBar": {
           "ctrl": "ctrl",
@@ -10489,6 +10513,20 @@
           "dismiss": "Descartar el aviso del terminal de compatibilidad",
           "hiddenUntilReload": "Oculto hasta la próxima recarga",
           "dismissNotRemembered": "Este navegador no permite que Cadencr recuerde que lo has descartado."
+        },
+        "fullscreenToggle": {
+          "exit": "Salir de pantalla completa",
+          "enter": "Pantalla completa: ocultar la barra lateral y mostrar solo esta pestaña",
+          "fullscreen": "Pantalla completa"
+        },
+        "layoutShortcuts": {
+          "title": "Atajos de diseños",
+          "description": "Pulsa un atajo para aplicar un diseño guardado desde cualquier parte de una conversación.",
+          "unreadable": "No se pudieron leer los atajos guardados ({{reason}}). Grabar uno los reemplaza.",
+          "loading": "Cargando atajos…",
+          "usedByLayout": "Ya aplica el diseño «{{name}}».",
+          "recordFor": "Atajo para «{{name}}»",
+          "invalidSetting": "se esperaba cada id de diseño guardado asociado a una lista de teclas"
         }
       }
     },

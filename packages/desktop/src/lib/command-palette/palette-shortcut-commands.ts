@@ -44,6 +44,16 @@ export const PALETTE_SHORTCUT_COMMANDS = {
     keywords: (t) =>
       localizedSearchKeywords(t, "palette.shortcutKeywords.toggle-sidebar", "hide, show, panel"),
   },
+  "layout-fullscreen": {
+    title: (t) => t("palette.shortcuts.layout-fullscreen", "Toggle fullscreen"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.layout-fullscreen",
+        "zen, focus, maximize, zoom, distraction",
+      ),
+  },
   "zoom-in": {
     title: (t) => t("palette.shortcuts.zoom-in", "Zoom in"),
     group: "View",

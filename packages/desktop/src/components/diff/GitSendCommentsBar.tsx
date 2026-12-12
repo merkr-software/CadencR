@@ -1,11 +1,10 @@
 import { useUiTranslation, UiTrans } from "@/lib/i18n/ui";
 import { Loader2Icon, SendIcon } from "lucide-react";
-import { useMemo, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { KbdShortcut } from "@/components/KbdShortcut";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
-import { formatCombo } from "@/lib/shortcuts/format";
-import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 
 export interface GitSendCommentsBarProps {
   /** Local draft comments. Omitted when there are none to send. */
@@ -35,12 +34,9 @@ export function GitSendCommentsBar({
   reviews,
 }: GitSendCommentsBarProps): ReactElement | null {
   const { t } = useUiTranslation();
-  const reviewShortcut = useResolvedShortcut("diff-send-review-comments");
-  const pickShortcut = useResolvedShortcut("git-toggle-thread-picked");
-  const draftShortcut = useResolvedShortcut("diff-send-comments");
-  const reviewKeys = useMemo(() => formatCombo(reviewShortcut.keys), [reviewShortcut.keys]);
-  const pickKeys = useMemo(() => formatCombo(pickShortcut.keys), [pickShortcut.keys]);
-  const draftKeys = useMemo(() => formatCombo(draftShortcut.keys), [draftShortcut.keys]);
+  const reviewKeys = useShortcutKeys("diff-send-review-comments");
+  const pickKeys = useShortcutKeys("git-toggle-thread-picked");
+  const draftKeys = useShortcutKeys("diff-send-comments");
   if (!drafts && !reviews) return null;
   return (
     <div className="flex min-h-13 items-center justify-end gap-2 border-t border-border bg-card/30 px-4 py-2.5">

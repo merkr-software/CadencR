@@ -4,12 +4,11 @@ import { memo, useMemo, type ReactElement, type ReactNode } from "react";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { PR_ICON_STYLE, PR_TONE_DOT, type PrIndicatorTone } from "@/components/PrStatusIndicators";
 import { useDelayedPending } from "@/hooks/useDelayedPending";
-import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
 import type { ShortcutId } from "@/lib/shortcuts/registry";
-import { formatCombo } from "@/lib/shortcuts/format";
 import { cn } from "@/lib/utils";
 import { GIT_VIEW_SPINNER_DELAY_MS, gitTargetLabel, gitViews } from "./gitViews";
 import { useSegmentedThumb } from "./useSegmentedThumb";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 
 export type GitViewMode = "uncommitted" | "vs-target" | "pr" | "graph" | "branches" | "stashes";
 
@@ -217,8 +216,7 @@ function Tab({
   labelClassName,
   children,
 }: TabProps): ReactElement {
-  const { keys } = useResolvedShortcut(shortcutId);
-  const combo = useMemo(() => formatCombo(keys), [keys]);
+  const combo = useShortcutKeys(shortcutId);
   return (
     <ShortcutTooltip
       label={compact ? `${label} — ${hint}` : hint}

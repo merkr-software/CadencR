@@ -196,6 +196,14 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // the agent and opened links). "true" / "false"; unset means on. Each
     // feature can override it via `layout_auto_mode`.
     "layout_auto_mode_default",
+    // Keyboard shortcuts bound to saved layouts, as a JSON object mapping a
+    // `feature_layouts.id` to its registry key tokens: `{"3":["mod","alt","1"]}`.
+    // See packages/desktop/src/lib/layout-shortcuts.ts.
+    "layout_shortcuts",
+    // Whether fullscreen mode (sidebar folded, current tab only) survives a
+    // switch to another conversation. "true" / "false"; unset means off: the
+    // switch leaves fullscreen.
+    "layout_fullscreen_keep_on_switch",
     // Custom tabs shown in place of built-in feature-page tabs, as a JSON
     // object `{"git":"my-vcs"}` (docs/CUSTOM_TABS.md §10). Unset: every
     // built-in shows. See packages/desktop/src/lib/plugin-tabs/tab-replacements.ts.

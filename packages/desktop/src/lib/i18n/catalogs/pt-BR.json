@@ -326,6 +326,13 @@
         "messageNavigatorRangeDescription": "Destaca no navegador de mensagens as marcas das mensagens cujas respostas estão na tela, para você ver onde está na conversa.",
         "stickyPrompt": "Mensagem fixada",
         "stickyPromptDescription": "Enquanto você lê uma resposta longa, mostra no topo da transcrição a mensagem que ela responde. Clique ou toque nela para voltar à mensagem."
+      },
+      "layout": {
+        "title": "Layout",
+        "fullscreenKeep": {
+          "label": "Manter a tela cheia entre conversas",
+          "description": "A tela cheia ({{shortcut}}) recolhe a barra lateral e mostra só a aba atual. Desativado, abrir outra conversa sai da tela cheia."
+        }
       }
     },
     "cli": {
@@ -4302,7 +4309,8 @@
         "toggle-sidebar": "ocultar, mostrar, painel",
         "zoom-in": "maior, fonte, escala",
         "zoom-out": "menor, fonte, escala",
-        "zoom-reset": "tamanho real, 100%"
+        "zoom-reset": "tamanho real, 100%",
+        "layout-fullscreen": "zen, foco, maximizar, zoom, distração"
       },
       "shortcuts": {
         "agent-model-picker": "Alterar modelo…",
@@ -4332,7 +4340,8 @@
         "unavailable": "{{command}} não está mais disponível aqui",
         "zoom-in": "Ampliar",
         "zoom-out": "Reduzir",
-        "zoom-reset": "Redefinir zoom"
+        "zoom-reset": "Redefinir zoom",
+        "layout-fullscreen": "Alternar tela cheia"
       },
       "status": {
         "archived": "Arquivado",
@@ -5412,6 +5421,10 @@
             "sticky-prompt": {
               "keywords": "fixada, lembrete, mensagem, cabeçalho",
               "label": "Mensagem fixada"
+            },
+            "fullscreen": {
+              "label": "Manter a tela cheia entre conversas",
+              "keywords": "tela cheia, zen, foco, barra lateral, layout"
             }
           },
           "label": "Aparência"
@@ -6304,7 +6317,8 @@
         "toggle-sidebar": "Alternar a barra lateral",
         "zoom-in": "Ampliar",
         "zoom-out": "Reduzir",
-        "zoom-reset": "Redefinir zoom"
+        "zoom-reset": "Redefinir zoom",
+        "layout-fullscreen": "Alternar tela cheia (só a aba atual)"
       },
       "keyCap": {
         "alt": "Alt",
@@ -6388,7 +6402,15 @@
         }
       },
       "searchLabel": "Buscar atalhos",
-      "searchPlaceholder": "Buscar atalhos… Experimente “zoom”, “git” ou “{{combo}}”"
+      "searchPlaceholder": "Buscar atalhos… Experimente “zoom”, “git” ou “{{combo}}”",
+      "recorder": {
+        "needsModifier": "Segure {{modifiers}} com a tecla.",
+        "pressKeys": "Pressione as teclas…",
+        "record": "Gravar atalho",
+        "usedByAction": "Já usado por “{{action}}”.",
+        "clear": "Remover o atalho",
+        "unsupportedKey": "Esta tecla não pode ser usada em um atalho."
+      }
     },
     "sidebar": {
       "activity": {
@@ -10337,7 +10359,9 @@
           "saveLayoutAs": "Salvar layout como…",
           "setDefault": "Definir o padrão",
           "undoAutoLayout": "Desfazer o layout automático",
-          "updateNamed": "Atualização \"{{name}}\""
+          "updateNamed": "Atualização \"{{name}}\"",
+          "keyboardShortcuts": "Atalhos de teclado…",
+          "shortcutsUnreadable": "Não foi possível ler os atalhos"
         },
         "mobileTerminalKeyBar": {
           "ctrl": "Ctrl.",
@@ -10489,6 +10513,20 @@
           "dismiss": "Dispensar o aviso do terminal de compatibilidade",
           "hiddenUntilReload": "Oculto até a próxima recarga",
           "dismissNotRemembered": "Este navegador não permite que o Cadencr lembre que você dispensou o aviso."
+        },
+        "fullscreenToggle": {
+          "exit": "Sair da tela cheia",
+          "enter": "Tela cheia: ocultar a barra lateral e mostrar só esta aba",
+          "fullscreen": "Tela cheia"
+        },
+        "layoutShortcuts": {
+          "title": "Atalhos de layouts",
+          "description": "Pressione um atalho para aplicar um layout salvo de qualquer lugar de uma conversa.",
+          "unreadable": "Não foi possível ler os atalhos salvos ({{reason}}). Gravar um os substitui.",
+          "loading": "Carregando atalhos…",
+          "usedByLayout": "Já aplica o layout “{{name}}”.",
+          "recordFor": "Atalho para “{{name}}”",
+          "invalidSetting": "esperava cada id de layout salvo associado a uma lista de teclas"
         }
       }
     },

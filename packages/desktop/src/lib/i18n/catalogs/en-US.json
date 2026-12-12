@@ -387,6 +387,13 @@
         "messageNavigatorRangeDescription": "Shade the message navigator's ticks of the messages whose replies are on screen, so you see where you are in the conversation.",
         "stickyPrompt": "Sticky prompt",
         "stickyPromptDescription": "While you read a long reply, recall the message it answers at the top of the transcript. Click or tap it to scroll back to the message."
+      },
+      "layout": {
+        "title": "Layout",
+        "fullscreenKeep": {
+          "label": "Keep fullscreen across conversations",
+          "description": "Fullscreen ({{shortcut}}) folds the sidebar and shows only the current tab. When off, opening another conversation leaves fullscreen."
+        }
       }
     },
     "appSocket": {
@@ -4294,7 +4301,8 @@
         "toggle-sidebar": "hide, show, panel",
         "zoom-in": "bigger, font, scale",
         "zoom-out": "smaller, font, scale",
-        "zoom-reset": "actual size, 100%"
+        "zoom-reset": "actual size, 100%",
+        "layout-fullscreen": "zen, focus, maximize, zoom, distraction"
       },
       "shortcuts": {
         "agent-model-picker": "Change model…",
@@ -4324,7 +4332,8 @@
         "unavailable": "{{command}} isn't available here anymore",
         "zoom-in": "Zoom in",
         "zoom-out": "Zoom out",
-        "zoom-reset": "Reset zoom"
+        "zoom-reset": "Reset zoom",
+        "layout-fullscreen": "Toggle fullscreen"
       },
       "status": {
         "archived": "Archived",
@@ -5383,6 +5392,10 @@
             "sticky-prompt": {
               "keywords": "pinned, reminder, message, header",
               "label": "Sticky prompt"
+            },
+            "fullscreen": {
+              "label": "Keep fullscreen across conversations",
+              "keywords": "fullscreen, zen, focus, sidebar, layout"
             }
           },
           "label": "Appearance"
@@ -6193,7 +6206,8 @@
         "toggle-sidebar": "Toggle sidebar",
         "zoom-in": "Zoom in",
         "zoom-out": "Zoom out",
-        "zoom-reset": "Reset zoom"
+        "zoom-reset": "Reset zoom",
+        "layout-fullscreen": "Toggle fullscreen (current tab only)"
       },
       "keyCap": {
         "alt": "Alt",
@@ -6277,7 +6291,15 @@
         }
       },
       "searchLabel": "Search shortcuts",
-      "searchPlaceholder": "Search shortcuts — try “zoom”, “git”, or “{{combo}}”…"
+      "searchPlaceholder": "Search shortcuts — try “zoom”, “git”, or “{{combo}}”…",
+      "recorder": {
+        "needsModifier": "Hold {{modifiers}} with the key.",
+        "pressKeys": "Press keys…",
+        "record": "Record shortcut",
+        "usedByAction": "Already used by “{{action}}”.",
+        "clear": "Remove the shortcut",
+        "unsupportedKey": "This key can't be used in a shortcut."
+      }
     },
     "sidebar": {
       "activity": {
@@ -10110,7 +10132,9 @@
           "saveLayoutAs": "Save layout as…",
           "setDefault": "Set default",
           "undoAutoLayout": "Undo auto layout",
-          "updateNamed": "Update “{{name}}”"
+          "updateNamed": "Update “{{name}}”",
+          "keyboardShortcuts": "Keyboard shortcuts…",
+          "shortcutsUnreadable": "Shortcuts could not be read"
         },
         "mobileTerminalKeyBar": {
           "ctrl": "ctrl",
@@ -10261,6 +10285,20 @@
           "dismiss": "Dismiss compatibility terminal notice",
           "hiddenUntilReload": "Hidden until the next reload",
           "dismissNotRemembered": "This browser does not let Cadencr remember that you dismissed it."
+        },
+        "fullscreenToggle": {
+          "exit": "Exit fullscreen",
+          "enter": "Fullscreen: hide the sidebar and show only this tab",
+          "fullscreen": "Fullscreen"
+        },
+        "layoutShortcuts": {
+          "title": "Layout shortcuts",
+          "description": "Press a shortcut to apply a saved layout from anywhere in a conversation.",
+          "unreadable": "The saved shortcuts could not be read ({{reason}}). Recording one replaces them.",
+          "loading": "Loading shortcuts…",
+          "usedByLayout": "Already applies the layout “{{name}}”.",
+          "recordFor": "Shortcut for “{{name}}”",
+          "invalidSetting": "expected each saved layout id mapped to a list of keys"
         }
       }
     },

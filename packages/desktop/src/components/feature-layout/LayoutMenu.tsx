@@ -1,6 +1,13 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useState, type ReactNode } from "react";
-import { CheckIcon, LayoutTemplateIcon, StarIcon, Undo2Icon } from "lucide-react";
+import {
+  CheckIcon,
+  KeyboardIcon,
+  LayoutTemplateIcon,
+  StarIcon,
+  TriangleAlertIcon,
+  Undo2Icon,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,11 +29,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { KeyboardOnlyShortcutHint } from "@/components/KbdShortcut";
+import { useLayoutShortcuts } from "@/hooks/useLayoutShortcuts";
 import { useSavedLayouts } from "@/hooks/useSavedLayouts";
+import type { LayoutShortcuts } from "@/lib/layout-shortcuts";
+import { formatCombo } from "@/lib/shortcuts/format";
 import { noteUserLayoutChange, undoAutoLayout } from "@/lib/auto-layout/auto-layout-controller";
 import { useAutoLayoutStore } from "@/stores/auto-layout-store";
 import { selectFeatureLayout, useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import type { FeatureLayout } from "@/api/generated";
+
+import { LayoutShortcutsDialog } from "./LayoutShortcutsDialog";
 
 interface LayoutMenuProps {
   featureId: number;
@@ -35,10 +48,12 @@ interface LayoutMenuProps {
 function SavedLayoutItems({
   layouts,
   appliedLayoutId,
+  shortcuts,
   onApply,
 }: {
   layouts: FeatureLayout[];
   appliedLayoutId: number | null;
+  shortcuts: LayoutShortcuts;
   onApply: (layout: FeatureLayout) => void;
 }): ReactNode {
   const { t } = useUiTranslation();
@@ -58,6 +73,9 @@ function SavedLayoutItems({
       )}
       <span className="flex-1 truncate">{layout.name}</span>
       {layout.is_default && <StarIcon className="size-3.5 text-yellow-500" />}
+      {shortcuts[String(layout.id)] && (
+        <KeyboardOnlyShortcutHint keys={formatCombo(shortcuts[String(layout.id)])} />
+      )}
     </DropdownMenuItem>
   ));
 }
@@ -92,6 +110,44 @@ function DefaultLayoutSubmenu({
   );
 }
 
+/** The menu's tail: undo auto layout's last move, reset, and which layout is the default. */
+function LayoutResetItems({
+  featureId,
+  defaultLayout,
+}: {
+  featureId: number;
+  defaultLayout: FeatureLayout | null;
+}): ReactNode {
+  const { t } = useUiTranslation();
+  const resetToFlat = useFeatureLayoutStore((s) => s.resetToFlat);
+  const canUndoAuto = useAutoLayoutStore((s) => featureId in s.undo);
+  return (
+    <>
+      {canUndoAuto && (
+        <DropdownMenuItem onSelect={() => undoAutoLayout(featureId)}>
+          <Undo2Icon className="size-4" />
+          {t("workspace.tools.layoutMenu.undoAutoLayout", "Undo auto layout")}
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem
+        onSelect={() => {
+          noteUserLayoutChange(featureId, { structural: true });
+          resetToFlat(featureId);
+        }}
+      >
+        {t("workspace.tools.layoutMenu.resetLayout", "Reset layout")}
+      </DropdownMenuItem>
+      {defaultLayout && (
+        <DropdownMenuLabel className="text-xs italic text-muted-foreground">
+          {t("workspace.tools.layoutMenu.defaultNamed", "Default: {{name}}", {
+            name: defaultLayout.name,
+          })}
+        </DropdownMenuLabel>
+      )}
+    </>
+  );
+}
+
 /**
  * End-of-strip menu for managing saved layouts. Lives at the right edge of
  * the root pane's tab strip.
@@ -120,22 +176,26 @@ export function LayoutMenu({ featureId }: LayoutMenuProps): ReactNode {
   const appliedLayoutId = useFeatureLayoutStore(
     (s) => selectFeatureLayout(featureId)(s).appliedLayoutId,
   );
-  const resetToFlat = useFeatureLayoutStore((s) => s.resetToFlat);
-  const canUndoAuto = useAutoLayoutStore((s) => featureId in s.undo);
-
   const appliedLayout = layouts.find((l) => l.id === appliedLayoutId) ?? null;
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const { shortcuts, error: shortcutsError } = useLayoutShortcuts();
 
   return (
     <>
       <DropdownMenu>
         <LayoutMenuTrigger disabled={isLoading} />
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent align="end" className="w-64">
           <DropdownMenuLabel>
             {t("workspace.tools.layoutMenu.layouts", "Layouts")}
           </DropdownMenuLabel>
-          <SavedLayoutItems layouts={layouts} appliedLayoutId={appliedLayoutId} onApply={apply} />
+          <SavedLayoutItems
+            layouts={layouts}
+            appliedLayoutId={appliedLayoutId}
+            shortcuts={shortcuts}
+            onApply={apply}
+          />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={() => {
@@ -156,6 +216,13 @@ export function LayoutMenu({ featureId }: LayoutMenuProps): ReactNode {
             layouts={layouts}
             onSetDefault={(layoutId) => void setDefault(layoutId)}
           />
+          {layouts.length > 0 && (
+            <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+              <KeyboardIcon className="size-4" />
+              {t("workspace.tools.layoutMenu.keyboardShortcuts", "Keyboard shortcuts…")}
+              {shortcutsError && <UnreadableShortcutsMark />}
+            </DropdownMenuItem>
+          )}
           {appliedLayout && (
             <DropdownMenuItem
               variant="destructive"
@@ -167,30 +234,15 @@ export function LayoutMenu({ featureId }: LayoutMenuProps): ReactNode {
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
-          {canUndoAuto && (
-            <DropdownMenuItem onSelect={() => undoAutoLayout(featureId)}>
-              <Undo2Icon className="size-4" />
-              {t("workspace.tools.layoutMenu.undoAutoLayout", "Undo auto layout")}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem
-            onSelect={() => {
-              noteUserLayoutChange(featureId, { structural: true });
-              resetToFlat(featureId);
-            }}
-          >
-            {t("workspace.tools.layoutMenu.resetLayout", "Reset layout")}
-          </DropdownMenuItem>
-          {defaultLayout && (
-            <DropdownMenuLabel className="text-xs italic text-muted-foreground">
-              {t("workspace.tools.layoutMenu.defaultNamed", "Default: {{name}}", {
-                name: defaultLayout.name,
-              })}
-            </DropdownMenuLabel>
-          )}
+          <LayoutResetItems featureId={featureId} defaultLayout={defaultLayout} />
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <LayoutShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+        layouts={layouts}
+      />
       <SaveAsNewDialog
         open={saveOpen}
         name={saveName}
@@ -288,5 +340,20 @@ function LayoutMenuTrigger({ disabled }: { disabled: boolean }): ReactNode {
         <LayoutTemplateIcon className="size-4" />
       </Button>
     </DropdownMenuTrigger>
+  );
+}
+
+/** The saved layout shortcuts could not be read, so none is bound; the dialog says why. */
+function UnreadableShortcutsMark(): ReactNode {
+  const { t } = useUiTranslation();
+  return (
+    <TriangleAlertIcon
+      role="img"
+      aria-label={t(
+        "workspace.tools.layoutMenu.shortcutsUnreadable",
+        "Shortcuts could not be read",
+      )}
+      className="ml-auto size-3.5 text-destructive"
+    />
   );
 }

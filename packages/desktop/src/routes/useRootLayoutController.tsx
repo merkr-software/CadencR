@@ -21,6 +21,7 @@ import { useArchiveFeatureAction } from "@/hooks/useArchiveFeatureAction";
 import { useAutoUpdateBridge } from "@/hooks/useAutoUpdateBridge";
 import { useConnectionWatchdog } from "@/hooks/useConnectionWatchdog";
 import { useDockedSidebar } from "@/hooks/useDockedSidebar";
+import { useFullscreenConversationScope } from "@/hooks/useFullscreenConversationScope";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePowerBusySignal } from "@/hooks/usePowerBusySignal";
 import { usePowerEvents } from "@/hooks/usePowerEvents";
@@ -49,6 +50,7 @@ import { stopUnloadedAgents } from "@/stores/unloaded-agent-control";
 import { isMeaningfulScreenPath, useLastScreenStore } from "@/stores/last-screen-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useShortcutsHelpStore } from "@/stores/shortcuts-help-store";
+import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { type SidebarController, useSidebarController } from "./useSidebarController";
 
@@ -229,6 +231,7 @@ function useRootShortcuts(
   sidebar: SidebarController,
   features: RootFeatureActions,
   setCommandPaletteOpen: React.Dispatch<React.SetStateAction<boolean>>,
+  isMobile: boolean,
 ) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -236,6 +239,14 @@ function useRootShortcuts(
     event.preventDefault();
     sidebar.setCollapsed(!sidebar.collapsed);
   });
+  useGlobalShortcutById(
+    "layout-fullscreen",
+    (event) => {
+      event.preventDefault();
+      if (!event.repeat) useLayoutFullscreenStore.getState().toggle();
+    },
+    { enabled: !isMobile },
+  );
   useShortcut("open-settings", (event) => {
     event.preventDefault();
     void navigate({ to: "/settings" });
@@ -304,8 +315,9 @@ export function useRootLayoutController() {
     [activeFeatureId, activeProjectId],
   );
   const features = useRootFeatureActions(routeIds);
+  useFullscreenConversationScope(activeFeatureId, isMobile);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  useRootShortcuts(routeIds, sidebar, features, setCommandPaletteOpen);
+  useRootShortcuts(routeIds, sidebar, features, setCommandPaletteOpen, isMobile);
   const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
   return useMemo(
     () => ({

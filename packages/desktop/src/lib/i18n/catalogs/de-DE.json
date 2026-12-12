@@ -317,6 +317,13 @@
         "messageNavigatorRangeDescription": "Hebt im Nachrichtennavigator die Markierungen der Nachrichten hervor, deren Antworten gerade zu sehen sind, damit du siehst, wo du in der Unterhaltung bist.",
         "stickyPrompt": "Angeheftete Nachricht",
         "stickyPromptDescription": "Beim Lesen einer langen Antwort wird oben im Verlauf die Nachricht angezeigt, auf die sie antwortet. Ein Klick oder Tippen darauf scrollt zurück zur Nachricht."
+      },
+      "layout": {
+        "title": "Layout",
+        "fullscreenKeep": {
+          "label": "Vollbild über Unterhaltungen hinweg beibehalten",
+          "description": "Vollbild ({{shortcut}}) klappt die Seitenleiste ein und zeigt nur den aktuellen Tab. Wenn aus, beendet das Öffnen einer anderen Unterhaltung das Vollbild."
+        }
       }
     },
     "cli": {
@@ -4217,7 +4224,8 @@
         "toggle-sidebar": "Versteck, Show, Panel",
         "zoom-in": "größer, Schriftart, Maßstab",
         "zoom-out": "kleiner, Schriftart, Maßstab",
-        "zoom-reset": "tatsächliche Größe, 100%"
+        "zoom-reset": "tatsächliche Größe, 100%",
+        "layout-fullscreen": "zen, fokus, maximieren, zoom, ablenkung"
       },
       "shortcuts": {
         "agent-model-picker": "Änderungsmodell...",
@@ -4247,7 +4255,8 @@
         "unavailable": "{{command}} ist hier nicht mehr verfügbar",
         "zoom-in": "Vergrößern",
         "zoom-out": "Verkleinern",
-        "zoom-reset": "Zoom zurücksetzen"
+        "zoom-reset": "Zoom zurücksetzen",
+        "layout-fullscreen": "Vollbild umschalten"
       },
       "status": {
         "archived": "Archiviert",
@@ -5306,6 +5315,10 @@
             "sticky-prompt": {
               "keywords": "angeheftet, Erinnerung, Nachricht, Kopfzeile",
               "label": "Angeheftete Nachricht"
+            },
+            "fullscreen": {
+              "label": "Vollbild über Unterhaltungen hinweg beibehalten",
+              "keywords": "vollbild, zen, fokus, seitenleiste, layout"
             }
           },
           "label": "Darstellung"
@@ -6193,7 +6206,8 @@
         "toggle-sidebar": "Sidebar umschalten",
         "zoom-in": "Vergrößern",
         "zoom-out": "Verkleinern",
-        "zoom-reset": "Zoom zurücksetzen"
+        "zoom-reset": "Zoom zurücksetzen",
+        "layout-fullscreen": "Vollbild umschalten (nur aktueller Tab)"
       },
       "keyCap": {
         "alt": "Alt",
@@ -6277,7 +6291,15 @@
         }
       },
       "searchLabel": "Tastenkürzel suchen",
-      "searchPlaceholder": "Tastenkürzel suchen, z. B. „Zoom“, „Git“ oder „{{combo}}“ …"
+      "searchPlaceholder": "Tastenkürzel suchen, z. B. „Zoom“, „Git“ oder „{{combo}}“ …",
+      "recorder": {
+        "needsModifier": "Halte {{modifiers}} zusammen mit der Taste.",
+        "pressKeys": "Tasten drücken…",
+        "record": "Tastenkürzel aufnehmen",
+        "usedByAction": "Bereits belegt durch „{{action}}“.",
+        "clear": "Tastenkürzel entfernen",
+        "unsupportedKey": "Diese Taste kann nicht in einem Tastenkürzel verwendet werden."
+      }
     },
     "sidebar": {
       "activity": {
@@ -10110,7 +10132,9 @@
           "saveLayoutAs": "Speichere das Layout als...",
           "setDefault": "Standardabweichung",
           "undoAutoLayout": "Automatisches Layout rückgängig machen",
-          "updateNamed": "Update „{{name}}"
+          "updateNamed": "Update „{{name}}",
+          "keyboardShortcuts": "Tastenkürzel…",
+          "shortcutsUnreadable": "Tastenkürzel konnten nicht gelesen werden"
         },
         "mobileTerminalKeyBar": {
           "ctrl": "strg",
@@ -10261,6 +10285,20 @@
           "dismiss": "Hinweis zum Kompatibilitätsterminal schließen",
           "hiddenUntilReload": "Bis zum nächsten Neuladen ausgeblendet",
           "dismissNotRemembered": "Dieser Browser erlaubt Cadencr nicht, sich zu merken, dass du den Hinweis geschlossen hast."
+        },
+        "fullscreenToggle": {
+          "exit": "Vollbild beenden",
+          "enter": "Vollbild: Seitenleiste ausblenden und nur diesen Tab zeigen",
+          "fullscreen": "Vollbild"
+        },
+        "layoutShortcuts": {
+          "title": "Layout-Tastenkürzel",
+          "description": "Drücke ein Tastenkürzel, um ein gespeichertes Layout überall in einer Unterhaltung anzuwenden.",
+          "unreadable": "Die gespeicherten Tastenkürzel konnten nicht gelesen werden ({{reason}}). Ein neues aufzunehmen ersetzt sie.",
+          "loading": "Tastenkürzel werden geladen…",
+          "usedByLayout": "Wendet bereits das Layout „{{name}}“ an.",
+          "recordFor": "Tastenkürzel für „{{name}}“",
+          "invalidSetting": "erwartet wird jede ID eines gespeicherten Layouts, zugeordnet zu einer Liste von Tasten"
         }
       }
     },

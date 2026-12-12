@@ -33,6 +33,16 @@ export const APP_SHORTCUTS = [
     scope: "global",
   },
   {
+    // ⌘⌥Z: Z for zoom, as in tmux's pane zoom. ⌘⌥F is the editor's Replace.
+    id: "layout-fullscreen",
+    keys: ["mod", "alt", "z"],
+    describe(t) {
+      return t("shortcuts.descriptions.layout-fullscreen", "Toggle fullscreen (current tab only)");
+    },
+    scope: "global",
+    aliases: ["zen", "focus", "maximize", "zoom"],
+  },
+  {
     id: "navigate-back",
     keys: ["mod", "lbracket"],
     describe(t) {

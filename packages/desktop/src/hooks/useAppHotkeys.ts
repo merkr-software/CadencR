@@ -14,6 +14,7 @@ import {
 } from "@/components/workspace-pool/workspace-activity";
 import { expandCharacterHotkey } from "@/lib/shortcuts/character-hotkeys";
 import { isTypingIntoField } from "@/lib/shortcuts/hotkey-compat";
+import { isRecordingShortcut } from "@/lib/shortcuts/recording";
 import { shellOwnsKeyEvent } from "@/lib/shortcuts/shell-keys";
 
 export type ShortcutKeys = string | string[];
@@ -104,7 +105,7 @@ function toHotkeyCallback(
     // A workspace kept mounted but hidden (see `WorkspacePool`) handles no key.
     // Read when the key arrives: re-binding on every switch would re-render
     // each shortcut's host in two whole workspaces.
-    if (!activity.isActive()) return;
+    if (!activity.isActive() || isRecordingShortcut()) return;
     if (resolveIgnoreInputs(options) && isTypingIntoField(event)) return;
     // Optional Shift is already expanded explicitly for layout-produced glyphs.
     const chord = context.kind === "chord" ? context.parsedChord : context.parsedSequence.at(-1);

@@ -308,6 +308,13 @@
         "messageNavigatorRangeDescription": "メッセージナビゲーターで、返信が画面に表示されているメッセージの目盛りに網掛けを付け、会話のどこを読んでいるかを示します。",
         "stickyPrompt": "メッセージを固定表示",
         "stickyPromptDescription": "長い返信を読んでいる間、その返信の元のメッセージをトランスクリプトの上部に表示します。クリックまたはタップするとそのメッセージまでスクロールします。"
+      },
+      "layout": {
+        "title": "レイアウト",
+        "fullscreenKeep": {
+          "label": "会話を切り替えても全画面を維持",
+          "description": "全画面（{{shortcut}}）はサイドバーを折りたたみ、現在のタブだけを表示します。オフの場合、別の会話を開くと全画面を終了します。"
+        }
       }
     },
     "cli": {
@@ -4132,7 +4139,8 @@
         "toggle-sidebar": "非表示, ショー, パネル",
         "zoom-in": "より大きい、壷、スケール",
         "zoom-out": "より小さい、壷、スケール",
-        "zoom-reset": "実際のサイズ、100%"
+        "zoom-reset": "実際のサイズ、100%",
+        "layout-fullscreen": "zen, フォーカス, 最大化, ズーム, 集中"
       },
       "shortcuts": {
         "agent-model-picker": "モデルを切り替え…",
@@ -4162,7 +4170,8 @@
         "unavailable": "{{command}} はもう利用できません",
         "zoom-in": "拡大",
         "zoom-out": "縮小",
-        "zoom-reset": "表示倍率をリセット"
+        "zoom-reset": "表示倍率をリセット",
+        "layout-fullscreen": "全画面の切り替え"
       },
       "status": {
         "archived": "アーカイブ",
@@ -5200,6 +5209,10 @@
             "sticky-prompt": {
               "keywords": "固定, リマインダー, メッセージ, ヘッダー",
               "label": "メッセージを固定表示"
+            },
+            "fullscreen": {
+              "label": "会話を切り替えても全画面を維持",
+              "keywords": "全画面, zen, フォーカス, サイドバー, レイアウト"
             }
           },
           "label": "外観"
@@ -6082,7 +6095,8 @@
         "toggle-sidebar": "サイドバーをトグル",
         "zoom-in": "拡大",
         "zoom-out": "縮小",
-        "zoom-reset": "リセットズーム"
+        "zoom-reset": "リセットズーム",
+        "layout-fullscreen": "全画面の切り替え（現在のタブのみ）"
       },
       "keyCap": {
         "alt": "Alt",
@@ -6166,7 +6180,15 @@
         }
       },
       "searchLabel": "ショートカット検索",
-      "searchPlaceholder": "\"zoom\"、\"git\"、\"{{combo}}\"を試す..."
+      "searchPlaceholder": "\"zoom\"、\"git\"、\"{{combo}}\"を試す...",
+      "recorder": {
+        "needsModifier": "キーと一緒に {{modifiers}} を押してください。",
+        "pressKeys": "キーを押してください…",
+        "record": "ショートカットを記録",
+        "usedByAction": "「{{action}}」で使用中です。",
+        "clear": "ショートカットを削除",
+        "unsupportedKey": "このキーはショートカットに使用できません。"
+      }
     },
     "sidebar": {
       "activity": {
@@ -9883,7 +9905,9 @@
           "saveLayoutAs": "レイアウトをそのまま保存する...",
           "setDefault": "デフォルト設定",
           "undoAutoLayout": "自動レイアウトを元に戻す",
-          "updateNamed": "更新 “{{name}}”"
+          "updateNamed": "更新 “{{name}}”",
+          "keyboardShortcuts": "キーボードショートカット…",
+          "shortcutsUnreadable": "ショートカットを読み込めませんでした"
         },
         "mobileTerminalKeyBar": {
           "ctrl": "カラフル",
@@ -10033,6 +10057,20 @@
           "dismiss": "互換ターミナルのお知らせを閉じる",
           "hiddenUntilReload": "次に再読み込みするまで非表示",
           "dismissNotRemembered": "このブラウザーでは、お知らせを閉じたことを Cadencr が記憶できません。"
+        },
+        "fullscreenToggle": {
+          "exit": "全画面を終了",
+          "enter": "全画面: サイドバーを隠してこのタブだけを表示",
+          "fullscreen": "全画面"
+        },
+        "layoutShortcuts": {
+          "title": "レイアウトのショートカット",
+          "description": "ショートカットを押すと、会話内のどこからでも保存済みレイアウトを適用できます。",
+          "unreadable": "保存済みのショートカットを読み込めませんでした（{{reason}}）。新しく記録すると置き換えられます。",
+          "loading": "ショートカットを読み込み中…",
+          "usedByLayout": "すでにレイアウト「{{name}}」を適用します。",
+          "recordFor": "「{{name}}」のショートカット",
+          "invalidSetting": "保存済みレイアウトの ID ごとにキーのリストが必要です"
         }
       }
     },
