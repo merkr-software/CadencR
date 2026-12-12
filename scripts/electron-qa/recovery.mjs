@@ -2,19 +2,10 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { evaluate, openSession } from "../isolated-qa/cdp.mjs";
-import { api, events, gate, until } from "./driver.mjs";
+import { activeWork, api, events, gate, history, stopButton, until } from "./driver.mjs";
 import { transcript } from "./scenarios.mjs";
 import { checkRecovery, checkStopped, checkVisibleRecovery } from "./recovery-history.mjs";
 import { restartService } from "./recovery-service.mjs";
-
-const active = (state) => api(state, "restart-continuations/active-work");
-const stopButton = '[data-workspace-slot="active"] [aria-label="Stop agent"]';
-
-async function history(state, feature) {
-  const { sessions } = await api(state, `features/${feature.id}/agent-state`);
-  assert.equal(sessions.length, 1);
-  return sessions[0];
-}
 
 async function stopControl({ state, ui }, feature) {
   await ui.select(feature);
@@ -23,7 +14,7 @@ async function stopControl({ state, ui }, feature) {
   await ui.see("Stopped by you");
   await until(
     "stopped turn and its background command settled",
-    async () => (await active(state)).length === 0,
+    async () => (await activeWork(state)).length === 0,
   );
   const stopped = await until("durable user Stop", async () => {
     const saved = await history(state, feature);
@@ -65,7 +56,7 @@ async function interruptibleTurn({ state, ui }, feature) {
   const [detail, setting, work] = await Promise.all([
     api(state, "features/" + feature.id),
     api(state, "workspace/settings/agent_restart_resume_enabled"),
-    active(state),
+    activeWork(state),
   ]);
   assert.equal(detail.status, "active");
   assert(setting.value == null || setting.value === "true", "restart resume disabled");
@@ -154,9 +145,11 @@ async function serviceCrash(ctx) {
     stoppedText.match(/probe-stop|begin-stop|Stopped by you|Resumed after restart/g),
     ["probe-stop", "begin-stop", "Stopped by you"],
   );
-  await ui.select(parallel);
+  // With a full sidebar the restart notification covers the second project's row.
+  await ui.see(`Resumed 1 agent that was working: ${parallel.title}.`);
+  await ui.select(parallel, '[data-sonner-toast][data-type="success"] button[data-action]');
   checkVisibleRecovery(await visibleHistory(ui, "QA session"));
-  await until("continuation settled", async () => (await active(state)).length === 0);
+  await until("continuation settled", async () => (await activeWork(state)).length === 0);
   const [after, control] = await Promise.all([history(state, parallel), history(state, reconnect)]);
   checkStopped(stopped, control);
   checkRecovery(saved, after, events(state).slice(baseline.length));

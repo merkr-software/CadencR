@@ -78,15 +78,31 @@ emits controlled deltas and launches real child processes. No provider account
 is required. To inspect these fixtures manually, use
 `pnpm qa:up --fixture-providers` and stop the run yourself with `pnpm qa:down`.
 
-The suite checks provider and model selection, streaming across navigation,
-recovery after closing the service WebSockets while offline, and Stop while
-another project streams. It chooses **Stop agents and quit** and restarts the
-external dev service and Electron with the same database and profile. Fixture
-runs disable Chromium's HTTP cache to avoid exhausting resources loading
-Vite modules on relaunch. The packaged Linux launch smoke test remains separate.
+The runner exercises 20 scenarios in one isolated environment, in the following order.
 
-Each run keeps an evidence summary, logs and a failure screenshot when the
-renderer is reachable. If the harness itself is killed, use `pnpm -s qa list`
+- Provider and model selection, streaming across navigation, WebSocket
+  recovery, Stop while another project streams, and **Stop agents and quit**
+  followed by a restart with the same database and profile.
+- Independent edits to the same file, saving an inactive tab, cancelling a
+  batch close and keeping modified drafts beyond the tab limit.
+- Cancelling and confirming archive cleanup for a disposable conversation,
+  checking the worktree and branch with Git.
+- External edits, deletion, stale overwrites and read-only files. Run as a
+  user without elevated privileges so the write denial is real.
+- Lost queue responses, retries, intentional repeats, edits and removal.
+- Command approval and denial, question responses and history pagination
+  across a conversation switch. Each history turn must finish in the service
+  before the runner sends the next prompt.
+- Recovery after a crash of the run's own service while Electron stays open.
+  Only the eligible turn should resume. A user-stopped turn must stay stopped.
+
+Fixture runs disable Chromium's HTTP cache to avoid exhausting resources
+loading Vite modules on relaunch. The packaged Linux launch smoke test remains
+separate.
+
+The runner stops at the first failed scenario and shuts down the run. It keeps
+`evidence.md`, logs and a failure screenshot when the renderer is reachable.
+If the harness itself is killed, use `pnpm -s qa list`
 and `pnpm qa:down "<run>"` for that run only. Treat local state and logs as
 private. CI uploads only the summary and failure screenshot.
 

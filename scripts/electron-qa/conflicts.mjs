@@ -1,27 +1,23 @@
 import assert from "node:assert/strict";
 import { chmodSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { evaluate, pressKey, typeText } from "../isolated-qa/cdp.mjs";
-import { until } from "./driver.mjs";
+import { evaluate, pressKey } from "../isolated-qa/cdp.mjs";
+import { dialog, modifier, until, workspace } from "./driver.mjs";
+import {
+  closeButton,
+  content,
+  editFile,
+  enterEmptyEditor,
+  replaceText,
+  returnToAgent,
+} from "./editor.mjs";
 import { checkPreserved, duringWrite } from "./conflicts-write.mjs";
 
-const modifier = process.platform === "darwin" ? 4 : 2;
-const editor = '[data-workspace-slot="active"] .cm-content[contenteditable="true"]:not([hidden] *)';
-const indicator = '[data-workspace-slot="active"] button[title^="File changed on disk"]';
-const dialog = '[role="dialog"]';
+const indicator = workspace + ' button[title^="File changed on disk"]';
 const save = (ui) => pressKey(ui.session, "s", modifier);
-const closeButton = (file) =>
-  `[data-workspace-slot="active"] [data-editor-file-tab] [aria-label="Close ${file.name}"]`;
 
 function buffer(ui) {
-  return evaluate(ui.session, `document.querySelector('${editor}')?.innerText`);
-}
-
-async function edit(ui, value) {
-  await ui.press(editor);
-  await pressKey(ui.session, "a", modifier);
-  await typeText(ui.session, value);
-  await until("typed " + value, async () => (await buffer(ui)) === value);
+  return evaluate(ui.session, `document.querySelector('${content}')?.innerText`);
 }
 
 async function openDraft({ ui, features }, id) {
@@ -31,25 +27,19 @@ async function openDraft({ ui, features }, id) {
   const original = "original-" + id;
   const draft = "local-" + id;
   writeFileSync(path, original, { flag: "wx", mode: 0o600 });
-  await ui.select(feature);
-  await ui.press("text=Editor");
-  await ui.press("text=Search files…");
-  await until("file search", () => ui.visible('[role="dialog"] input:focus'));
-  await typeText(ui.session, name);
-  await ui.press(`[role="dialog"] [cmdk-item][data-value="${name}"]`);
-  await until("loaded " + name, async () => (await buffer(ui)) === original);
-  await edit(ui, draft);
+  await enterEmptyEditor(ui, feature);
+  await editFile(ui, [name], original, draft);
   assert.equal(readFileSync(path, "utf8"), original);
   return { feature, name, path, original, draft };
 }
 
 async function preserved(ui, file, disk) {
-  assert(await ui.visible(closeButton(file)), "file tab disappeared");
+  assert(await ui.visible(closeButton(file.name)), "file tab disappeared");
   checkPreserved(file, await buffer(ui), disk);
 }
 
 async function requestClose(ui, file) {
-  await ui.press(closeButton(file));
+  await ui.press(closeButton(file.name));
   await ui.see("You have unsaved changes in " + file.name);
 }
 
@@ -68,8 +58,11 @@ async function resolveChange(ui, file, action, expected) {
 }
 
 async function saveAndFinish(ui, file, expected = file.draft) {
-  if (expected === file.draft) await ui.press(editor);
-  else await edit(ui, expected);
+  await ui.press(content);
+  if (expected !== file.draft) {
+    await replaceText(ui, expected);
+    await until("typed " + expected, async () => (await buffer(ui)) === expected);
+  }
   await save(ui);
   await until(
     "saved " + file.name,
@@ -77,13 +70,10 @@ async function saveAndFinish(ui, file, expected = file.draft) {
       readFileSync(file.path, "utf8") === expected && !(await ui.body()).includes("Saving…"),
   );
   assert.equal(await buffer(ui), expected);
-  await ui.press(closeButton(file));
-  await until("closed " + file.name, async () => !(await ui.visible(closeButton(file))));
+  await ui.press(closeButton(file.name));
+  await until("closed " + file.name, async () => !(await ui.visible(closeButton(file.name))));
   assert(!(await ui.visible(dialog)), "unexpected close confirmation");
-  await ui.press("text=Agent");
-  await until("agent composer", () =>
-    ui.visible('[data-workspace-slot="active"] [aria-label="Message to the agent"]'),
-  );
+  await returnToAgent(ui);
   assert.equal(readFileSync(file.path, "utf8"), expected);
   unlinkSync(file.path);
 }

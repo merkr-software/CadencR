@@ -158,6 +158,11 @@ for line in sys.stdin:
         receive_input(msg)
         continue
     method, params = msg["method"], msg.get("params", {})
+    # A fast completion can race the service processing the turn/start reply.
+    # An idle server must reject steering so the service can start a new turn.
+    if method == "turn/steer" and running is None:
+        emit({"id": msg["id"], "error": {"code": -32600, "message": "no active turn to steer"}})
+        continue
     if method == "turn/start":
         generation += 1
         running = f"{thread}-{generation}"

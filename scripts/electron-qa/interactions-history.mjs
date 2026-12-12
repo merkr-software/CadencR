@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { evaluate, openSession } from "../isolated-qa/cdp.mjs";
-import { api, events, until } from "./driver.mjs";
-import { checkBoundary } from "./interactions-checks.mjs";
+import { events, history, responseJson, stopButton, until } from "./driver.mjs";
+import { checkBoundary, completedTurn } from "./interactions-checks.mjs";
 
 const scroller = '[data-workspace-slot="active"] [data-testid="agent-stream-scroller"]';
 const turns = Array.from({ length: 16 }, (_, i) => "history-" + String(i + 1).padStart(2, "0"));
@@ -46,24 +46,21 @@ async function visible(ui) {
   );
 }
 
-export async function paginate({ state, ui }, feature, other, send) {
+export async function paginate({ state, ui }, feature, other) {
   const path = "features/" + feature.id + "/agent-state";
   const start = events(state).length;
   let saved;
   for (const [i, prompt] of prompts.entries()) {
-    await send(ui, prompt);
+    await ui.submit(prompt);
     const answer = "answer-" + turns[i];
     await ui.see(answer);
     saved = await until("completed and saved " + prompt, async () => {
-      if (await ui.visible('[data-workspace-slot="active"] [aria-label="Stop agent"]')) return;
-      const [session] = (await api(state, path)).sessions;
-      return (
-        session.status === "completed" &&
-        session.blocks.some((b) => b.type === "text" && b.content === answer) &&
-        session
-      );
+      if (await ui.visible(stopButton)) return;
+      const session = await history(state, feature);
+      return completedTurn(session, prompt, answer) && session;
     });
   }
+  console.log("Completed and saved", turns.length, "history turns");
   assert.deepEqual(
     saved.blocks.filter((b) => ["user_message", "text"].includes(b.type)).map((b) => b.content),
     markers,
@@ -101,10 +98,7 @@ export async function paginate({ state, ui }, feature, other, send) {
     assert.equal(page.request.method, "GET");
     assert.equal(page.responseStatusCode, 200);
     const { requestId } = page;
-    const { body, base64Encoded } = await session.send("Fetch.getResponseBody", { requestId });
-    const [older] = JSON.parse(
-      base64Encoded ? Buffer.from(body, "base64").toString() : body,
-    ).sessions;
+    const [older] = (await responseJson(session, requestId)).sessions;
     assert.equal(older.sessionDbId, saved.sessionDbId);
     const previous = older.blocks
       .filter((b) => ["user_message", "text"].includes(b.type))

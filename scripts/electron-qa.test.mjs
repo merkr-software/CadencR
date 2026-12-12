@@ -20,11 +20,16 @@ test("only Linux fixture launches move Chromium shared memory off /dev/shm", () 
   ]);
 });
 
-test("both test CLIs work in a private run with no provider credentials", (t) => {
+function fixtureRun(t) {
   const root = mkdtempSync(join(tmpdir(), "qa fixture "));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const layout = createRunDir(root, newRunId());
   installProviders(layout);
+  return layout;
+}
+
+test("both test CLIs work in a private run with no provider credentials", (t) => {
+  const layout = fixtureRun(t);
   const settings = JSON.parse(readFileSync(join(layout.settings, "settings.json"), "utf8"));
   for (const cli of ["codex", "claude"]) {
     const binary = settings[cli + "_cli_path"];
@@ -50,6 +55,30 @@ test("both test CLIs work in a private run with no provider credentials", (t) =>
   assert.throws(() => installProviders(layout), /EEXIST/);
   assert.equal(readFileSync(events, "utf8"), "prior event");
   assert.equal(readFileSync(join(layout.settings, "settings.json"), "utf8"), "existing");
+});
+
+test("a completed history turn cannot silently accept the next prompt as steering", (t) => {
+  const layout = fixtureRun(t);
+  const requests = [
+    { id: 1, method: "turn/start", params: { input: [{ text: "probe-history-01" }] } },
+    { id: 2, method: "turn/steer", params: { input: [{ text: "probe-history-02" }] } },
+  ];
+  const result = spawnSync(join(layout.bin, "codex"), [], {
+    input: requests.map((r) => JSON.stringify(r) + "\n").join(""),
+    encoding: "utf8",
+    env: { PATH: "/usr/bin:/bin", HOME: layout.app },
+    timeout: 5000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const messages = result.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert(messages.some((m) => m.method === "turn/completed"));
+  assert.deepEqual(messages.at(-1), {
+    id: 2,
+    error: { code: -32600, message: "no active turn to steer" },
+  });
 });
 
 test("recovery rejects lost, duplicated and reordered transcript fragments", () => {

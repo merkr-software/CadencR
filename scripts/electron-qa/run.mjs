@@ -7,7 +7,11 @@ import { up } from "../isolated-qa/up.mjs";
 import { down } from "../isolated-qa/down.mjs";
 import { archiveScenarios } from "./archive.mjs";
 import { bufferScenarios } from "./buffers.mjs";
-import { cancellation, connect, seed, events, until } from "./driver.mjs";
+import { conflictScenarios } from "./conflicts.mjs";
+import { interactionScenarios } from "./interactions.mjs";
+import { queueScenarios } from "./queue.mjs";
+import { recoveryScenarios } from "./recovery.mjs";
+import { cancellation, composer, connect, seed, events, until } from "./driver.mjs";
 import { firstStream, reconnect, stop, quit } from "./scenarios.mjs";
 
 const scenarios = [
@@ -17,6 +21,10 @@ const scenarios = [
   ["Stop agents and quit, restart both processes and verify history", quit],
   ...bufferScenarios,
   ...archiveScenarios,
+  ...conflictScenarios,
+  ...queueScenarios,
+  ...interactionScenarios,
+  ...recoveryScenarios,
 ];
 
 async function logSummary(state) {
@@ -93,7 +101,9 @@ async function run(repoRoot, options) {
       `# Electron regression — ${state.runId}
 
 ${state.git.sha}${state.git.dirty ? " plus working changes" : ""} on ${state.platform.os} ${state.platform.arch}.
-Development Electron and Rust service. API-seeded Git projects, local CLI fixtures and CDP socket interruption.
+Development Electron and Rust service with isolated Git projects and local CLI fixtures.
+Suite scope includes provider selection, streaming, reconnect, Stop, quit, editor buffers and conflicts, archive cleanup,
+prompt queues, approvals, questions, history pagination and service crash recovery.
 No packaged builds, live models or other platforms exercised by this run.
 
 `,
@@ -101,13 +111,12 @@ No packaged builds, live models or other platforms exercised by this run.
     ctx.ui = await connect(state);
     await until("project sidebar", () => ctx.ui.visible('[data-nav-type="project"]'));
     if ((await ctx.ui.body()).includes("Not now")) await ctx.ui.press("text=Not now");
-    await until("initial conversation ready", () =>
-      ctx.ui.visible('[data-workspace-slot="active"] [aria-label="Message to the agent"]'),
-    );
+    await until("initial conversation ready", () => ctx.ui.visible(composer));
     for (const [label, scenario] of scenarios) {
       step = label;
       console.log("RUN", step);
       await scenario(ctx);
+      await ctx.ui.idle();
       console.log("PASS", step);
       evidence("- PASS " + step);
     }

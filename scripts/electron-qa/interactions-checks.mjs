@@ -25,6 +25,19 @@ export function checkResponse(trace, prompt, expected) {
   return reply;
 }
 
+// A rendered answer can precede the durable status change. A completed
+// snapshot from the previous turn must not unlock the next submission either.
+export function completedTurn(session, prompt, answer) {
+  if (session?.status !== "completed") return false;
+  const messages = session.blocks.filter((b) => b.type === "user_message" || b.type === "text");
+  return (
+    messages.at(-2)?.type === "user_message" &&
+    messages.at(-2).content === prompt &&
+    messages.at(-1)?.type === "text" &&
+    messages.at(-1).content === answer
+  );
+}
+
 // The stream is virtualized. Require the mounted slice to span the seam,
 // and compare every marker in that slice, including repeated text.
 export function checkBoundary(expected, older, shown) {

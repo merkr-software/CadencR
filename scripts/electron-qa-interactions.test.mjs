@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkResponse, checkBoundary } from "./electron-qa/interactions-checks.mjs";
+import { checkResponse, checkBoundary, completedTurn } from "./electron-qa/interactions-checks.mjs";
 
 const prompt = "probe-deny";
 const start = { event: "start", prompt, thread: "thread-1" };
@@ -63,4 +63,19 @@ test("a virtualized history window must contain both sides once and in order", (
     ["b", "c", "other", "d", "e"],
   ])
     assert.throws(() => checkBoundary(all, older, shown));
+});
+
+test("pagination waits for the current prompt, answer and durable completion", () => {
+  const turn = (id) => [
+    { type: "user_message", content: "probe-" + id },
+    { type: "text", content: "answer-" + id },
+    { type: "turn_summary" },
+  ];
+  const blocks = [...turn(1), ...turn(2)];
+  const ready = (session) => completedTurn(session, "probe-2", "answer-2");
+  assert(!ready({ status: "running", blocks }));
+  assert(!ready({ status: "completed", blocks: turn(1) }));
+  assert(!ready({ status: "completed", blocks: [turn(1)[0], turn(2)[1]] }));
+  assert(!ready({ status: "completed", blocks: blocks.slice(0, -2) }));
+  assert(ready({ status: "completed", blocks }));
 });

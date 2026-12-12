@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import { pressKey } from "../isolated-qa/cdp.mjs";
-import { api, cancellation, connect, disconnect, events, gate, until } from "./driver.mjs";
+import {
+  activeWork,
+  api,
+  cancellation,
+  connect,
+  disconnect,
+  events,
+  gate,
+  history,
+  modifier,
+  sessions,
+  stopButton,
+  until,
+} from "./driver.mjs";
 import {
   isAlive,
   isSameProcess,
@@ -9,12 +22,6 @@ import {
   collectRunProcesses,
 } from "../isolated-qa/processes.mjs";
 import { startStack } from "../isolated-qa/up.mjs";
-
-const active = (state) => api(state, "restart-continuations/active-work");
-async function sessions(state, feature) {
-  return (await api(state, `features/${feature.id}/agent-state`)).sessions;
-}
-const history = async (state, feature) => (await sessions(state, feature))[0];
 
 export function transcript(text, name) {
   onceInOrder(
@@ -56,7 +63,7 @@ export function quitHistory(text, savedSessions) {
 async function completed({ state, ui }, feature, name) {
   await ui.see("end-" + name);
   const saved = await until("finished " + name, async () => {
-    if (await ui.visible('[data-workspace-slot="active"] [aria-label="Stop agent"]')) return false;
+    if (await ui.visible(stopButton)) return false;
     const session = await history(state, feature);
     return session?.status === "completed" && session;
   });
@@ -152,11 +159,11 @@ export async function stop(ctx) {
   await ui.send("stop");
   const { provider, child } = worker(state, "stop");
   assert.deepEqual(
-    (await active(state)).map((f) => f.feature_id).sort(),
+    (await activeWork(state)).map((f) => f.feature_id).sort(),
     [parallel.id, stop.id].sort(),
   );
   assert(!(await ui.body()).includes("begin-parallel"));
-  await ui.press('[data-workspace-slot="active"] [aria-label="Stop agent"]');
+  await ui.press(stopButton);
   await ui.see("Stopped by you");
   await until("worker exit", () => !isAlive(child));
   const commands = events(state).filter(
@@ -168,7 +175,7 @@ export async function stop(ctx) {
   );
   assert.equal(commands[1].child, child.pid);
   await until("only the second project is still working", async () => {
-    const work = await active(state);
+    const work = await activeWork(state);
     return (
       work.length === 1 &&
       work[0].feature_id === parallel.id &&
@@ -195,7 +202,7 @@ export async function quit(ctx) {
   const starts = baseline.filter((e) => e.event === "start" && e.prompt === "probe-quit");
   assert.equal(starts.length, 1, "expected one quit turn");
   const [{ thread }] = starts;
-  await pressKey(ui.session, "q", process.platform === "darwin" ? 4 : 2);
+  await pressKey(ui.session, "q", modifier);
   await ui.press("text=Stop agents and quit");
   const electron = state.processes.find((p) => p.role === "electron");
   await until("voluntary Electron exit", () => !isAlive(electron), 55000);
@@ -203,7 +210,7 @@ export async function quit(ctx) {
     const table = readProcessTable();
     return !isSameProcess(provider, table) && !isSameProcess(child, table);
   });
-  assert.deepEqual(await active(state), []);
+  assert.deepEqual(await activeWork(state), []);
   ui.session.close();
   // Development Electron prepares the quit, but the service is externally supervised.
   const stopped = await stopRunProcesses(state.processes, state.paths);
@@ -222,7 +229,7 @@ export async function quit(ctx) {
     const body = await ctx.ui.body();
     return (body.includes(quitMarker) || historyFailure.test(body)) && body;
   });
-  const [saved, work] = await Promise.all([sessions(state, quit), active(state)]);
+  const [saved, work] = await Promise.all([sessions(state, quit), activeWork(state)]);
   quitHistory(text, saved);
   assert.deepEqual(work, []);
   await ctx.ui.select(first);
@@ -233,7 +240,7 @@ export async function quit(ctx) {
   await ctx.ui.send("after");
   await release();
   await completed(ctx, first, "after");
-  assert.deepEqual(await active(state), []);
+  assert.deepEqual(await activeWork(state), []);
   const after = events(state).slice(baseline.length);
   assert(
     !after.some((e) => e.event === "thread/resume" && e.thread === thread),

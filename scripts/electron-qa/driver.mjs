@@ -14,6 +14,39 @@ export function api(state, path, method = "GET", data) {
   return qaApi(state.urls.service, state.token)(method, "/api/" + path, data);
 }
 
+export async function responseJson(session, requestId) {
+  const { body, base64Encoded } = await session.send("Fetch.getResponseBody", { requestId });
+  return JSON.parse(base64Encoded ? Buffer.from(body, "base64").toString() : body);
+}
+
+export const modifier = process.platform === "darwin" ? 4 : 2;
+export const workspace = '[data-workspace-slot="active"]';
+export const composer = workspace + ' [aria-label="Message to the agent"]';
+export const sendButton = workspace + ' [aria-label="Send message"]:enabled';
+export const stopButton = workspace + ' [aria-label="Stop agent"]';
+export const panel = workspace + " .agent-prompt-gate-panel";
+export const rail = workspace + " [data-composer-queue]";
+export const dialog = '[role="dialog"]';
+
+export async function conversation(state, title, project = state.project) {
+  const { id } = await api(state, "features", "POST", {
+    project_id: project.id,
+    title,
+    worktree_mode: "skip",
+  });
+  return { id, title, cwd: project.path };
+}
+
+export const activeWork = (state) => api(state, "restart-continuations/active-work");
+export async function sessions(state, feature) {
+  return (await api(state, `features/${feature.id}/agent-state`)).sessions;
+}
+export async function history(state, feature) {
+  const saved = await sessions(state, feature);
+  assert.equal(saved.length, 1, "expected one session for " + feature.title);
+  return saved[0];
+}
+
 export async function seed(state) {
   const other = join(state.paths.app, "second");
   createScratchProject(other);
@@ -30,14 +63,7 @@ export async function seed(state) {
       value: "skip",
     });
   }
-  async function feature(title, index = 0) {
-    const { id } = await api(state, "features", "POST", {
-      project_id: projects[index].id,
-      title,
-      worktree_mode: "skip",
-    });
-    return { id, title, cwd: index ? other : state.paths.project };
-  }
+  const feature = (title, index = 0) => conversation(state, title, projects[index]);
   return {
     first: await feature("First conversation"),
     stop: await feature("Cancel a command"),
@@ -94,26 +120,60 @@ export async function connect(state) {
     await until(selector, () => clickablePoint(session, selector));
     await click(session, selector);
   }
-  const input = '[data-workspace-slot="active"] [aria-label="Message to the agent"]';
-  async function select(feature) {
-    await press(`[data-nav-type="feature"][data-nav-id="${feature.id}"]`);
+  async function selectWorkspace(
+    feature,
+    entry = `[data-nav-type="feature"][data-nav-id="${feature.id}"]`,
+  ) {
+    await press(entry);
+    const active = `${workspace}[data-workspace-session="ws-feature-${feature.id}"]`;
     await until(feature.title, () =>
       read(
-        `document.querySelector('[data-workspace-slot="active"] [data-feature-header]')?.innerText.includes(${JSON.stringify(feature.title)})`,
+        `document.querySelector('${active} [data-feature-header]')?.innerText.includes(${JSON.stringify(feature.title)})`,
       ),
     );
-    await until("composer", () => visible(input));
+    return active;
+  }
+  async function select(feature, entry) {
+    await selectWorkspace(feature, entry);
+    await until("composer", () => visible(composer));
+  }
+  async function submit(prompt) {
+    await press(composer);
+    await typeText(session, prompt);
+    await press(sendButton);
   }
   async function send(name) {
-    await press(input);
-    await typeText(session, "probe-" + name);
-    await press('[data-workspace-slot="active"] [aria-label="Send message"]:enabled');
+    await submit("probe-" + name);
     await see("begin-" + name);
-    await until("live Stop button", () =>
-      visible('[data-workspace-slot="active"] [aria-label="Stop agent"]'),
-    );
+    await until("live Stop button", () => visible(stopButton));
   }
-  return { session, body, see, press, select, send, visible, receivedEnd: () => receivedEnd };
+  function idle() {
+    const pending = [dialog, rail, panel, stopButton, "[data-editor-file-tab]"];
+    return until("clean workspace", async () => {
+      const state = await read(`(() => {
+        const input = document.querySelector('${composer}');
+        return {
+          composer: input?.checkVisibility() ? input.innerText.trim() : null,
+          pending: ${JSON.stringify(pending)}.filter(selector => document.querySelector(selector))
+        };
+      })()`);
+      assert.deepEqual(state, { composer: "", pending: [] });
+      return true;
+    });
+  }
+  return {
+    session,
+    body,
+    see,
+    press,
+    selectWorkspace,
+    select,
+    submit,
+    send,
+    idle,
+    visible,
+    receivedEnd: () => receivedEnd,
+  };
 }
 
 // Disconnect only the real service sockets, keeping CDP and Vite attached.

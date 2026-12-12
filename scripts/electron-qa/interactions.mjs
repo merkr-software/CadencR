@@ -1,61 +1,29 @@
 import assert from "node:assert/strict";
-import { evaluate, pressKey, typeText } from "../isolated-qa/cdp.mjs";
-import { api, events, until } from "./driver.mjs";
+import { pressKey, typeText } from "../isolated-qa/cdp.mjs";
+import { conversation, events, history, panel, until } from "./driver.mjs";
 import { paginate } from "./interactions-history.mjs";
 import { checkResponse } from "./interactions-checks.mjs";
-
-const active = '[data-workspace-slot="active"]';
-const editor = active + ' [aria-label="Message to the agent"]';
-const panel = active + " .agent-prompt-gate-panel";
-
-async function conversation(state, title) {
-  const { id } = await api(state, "features", "POST", {
-    project_id: state.project.id,
-    title,
-    worktree_mode: "skip",
-  });
-  return { id, title };
-}
-
-async function send(ui, prompt) {
-  await ui.press(editor);
-  await typeText(ui.session, prompt);
-  await ui.press(active + ' [aria-label="Send message"]:enabled');
-}
-
-async function cleanComposer(ui) {
-  await until(
-    "empty composer without a pending decision",
-    async () =>
-      (await evaluate(ui.session, `document.querySelector('${editor}')?.innerText.trim()`)) ===
-        "" &&
-      !(await ui.visible(panel + ', [role="dialog"], ' + active + ' [aria-label="Stop agent"]')),
-  );
-}
 
 function interaction(name, expected, answer) {
   return async ({ state, ui }) => {
     const feature = await conversation(state, "Interaction " + name);
     await ui.select(feature);
-    const history = async () =>
-      (await api(state, `features/${feature.id}/agent-state`)).sessions[0];
     const start = events(state).length;
     const prompt = "probe-" + name;
-    await send(ui, prompt);
+    await ui.submit(prompt);
     await ui.see("begin-" + name);
     await until("open " + name, () => ui.visible(panel));
     const key = name === "questions" ? "pendingQuestions" : "pendingPermission";
     const pending = await until("saved " + key, async () => {
-      const session = await history();
+      const session = await history(state, feature);
       return session?.[key] && session;
     });
     const trace = () => events(state).slice(start);
     assert(!trace().some((e) => e.event === "response"), "response before user action");
     await answer(ui);
     await ui.see("end-" + name);
-    await cleanComposer(ui);
     const saved = await until("completed turn without a pending request", async () => {
-      const session = await history();
+      const session = await history(state, feature);
       return (
         session.status === "completed" &&
         !session.pendingPermission &&
@@ -103,12 +71,11 @@ async function questions(ui) {
   await ui.press("text=Submit");
 }
 
-async function history(ctx) {
+async function historySwitch(ctx) {
   const other = await conversation(ctx.state, "Pagination neighbor");
   const feature = await conversation(ctx.state, "Paginated transcript");
   await ctx.ui.select(feature);
-  await paginate(ctx, feature, other, send);
-  await cleanComposer(ctx.ui);
+  await paginate(ctx, feature, other);
 }
 
 export const interactionScenarios = [
@@ -127,5 +94,5 @@ export const interactionScenarios = [
       questions,
     ),
   ],
-  ["Page through saved history across a quick conversation switch", history],
+  ["Page through saved history across a quick conversation switch", historySwitch],
 ];

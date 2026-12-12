@@ -1,18 +1,26 @@
 import assert from "node:assert/strict";
 import { checkDeliveries, checkDistinct, checkReplay, hold } from "./queue-checks.mjs";
 import { evaluate, openSession, pressKey, typeText } from "../isolated-qa/cdp.mjs";
-import { api, events, gate, until } from "./driver.mjs";
-
-const active = '[data-workspace-slot="active"]';
-const editor = active + ' [aria-label="Message to the agent"]';
-const rail = active + " [data-composer-queue]";
-const modifier = process.platform === "darwin" ? 4 : 2;
+import {
+  api,
+  composer,
+  conversation,
+  events,
+  gate,
+  history,
+  modifier,
+  rail,
+  responseJson,
+  sendButton,
+  stopButton,
+  until,
+} from "./driver.mjs";
 
 async function draft(ui, text) {
   await until(
     "composer draft " + JSON.stringify(text),
     async () =>
-      (await evaluate(ui.session, `document.querySelector('${editor}')?.innerText.trim()`)) ===
+      (await evaluate(ui.session, `document.querySelector('${composer}')?.innerText.trim()`)) ===
       text,
   );
 }
@@ -47,8 +55,7 @@ async function intercept(state, path) {
     );
     assert.equal(request.url, url);
     assert.equal(responseStatusCode, 200);
-    const { body, base64Encoded } = await session.send("Fetch.getResponseBody", { requestId });
-    const row = JSON.parse(base64Encoded ? Buffer.from(body, "base64").toString() : body);
+    const row = await responseJson(session, requestId);
     const { content, message_uuid: uuid } = JSON.parse(request.postData);
     if (lose)
       await session.send("Fetch.failRequest", { requestId, errorReason: "ConnectionReset" });
@@ -79,15 +86,10 @@ async function intercept(state, path) {
 
 async function start({ state, ui }, name) {
   const title = "Queue " + name;
-  const { id } = await api(state, "features", "POST", {
-    project_id: state.project.id,
-    title,
-    worktree_mode: "skip",
-  });
-  const feature = { id, title, cwd: state.paths.project };
+  const feature = await conversation(state, title);
+  const { id } = feature;
   await ui.select(feature);
-  const history = async () => (await api(state, `features/${id}/agent-state`)).sessions[0];
-  const { sessionDbId } = await until(title + " session", history);
+  const { sessionDbId } = await until(title + " session", () => history(state, feature));
   const path = `sessions/${sessionDbId}/prompt-queue`;
   const baseline = events(state).length;
   const release = gate(state, feature, hold);
@@ -103,14 +105,11 @@ async function start({ state, ui }, name) {
   }
 
   async function submit({ type = false, lose = false, click = false } = {}) {
-    await ui.press(editor);
+    await ui.press(composer);
     if (type) await typeText(ui.session, content);
     await draft(ui, content);
     const post = await traffic.response(
-      () =>
-        click
-          ? ui.press(active + ' [aria-label="Send message"]:enabled')
-          : pressKey(ui.session, "Enter", modifier),
+      () => (click ? ui.press(sendButton) : pressKey(ui.session, "Enter", modifier)),
       lose,
     );
     assert.equal(post.content, content);
@@ -149,8 +148,8 @@ async function start({ state, ui }, name) {
   async function completed(posts, expectedDraft = "") {
     await Promise.all([draft(ui, expectedDraft), savedDraft(expectedDraft)]);
     const saved = await until(title + " completed", async () => {
-      if (await ui.visible(rail + ", " + active + ' [aria-label="Stop agent"]')) return false;
-      const session = await history();
+      if (await ui.visible(rail + ", " + stopButton)) return false;
+      const session = await history(state, feature);
       return session.status === "completed" && session;
     });
     assert.equal(saved.sessionDbId, sessionDbId);
