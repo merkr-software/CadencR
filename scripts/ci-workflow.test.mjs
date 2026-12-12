@@ -95,6 +95,20 @@ test("the Web job excludes packages whose checks belong to the Rust workspace", 
   }
 });
 
+test("the scripts job checks complexity against the PR base and retains failed reports", () => {
+  const { steps } = ci.jobs.scripts;
+  const checkout = steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  assert.ok(checkout.with["fetch-depth"] >= 200);
+  const check = steps.find((step) => step.run?.includes("python scripts/complexity --check"));
+  assert.match(check.env.BASE_SHA, /github\.event\.pull_request\.base\.sha/);
+  assert.match(check.run, /--base "\$BASE_SHA"/);
+  assert.match(check.run, /--require-hashes/);
+  assert.match(check.run, /unittest discover -s scripts\/complexity/);
+  const report = steps.find((step) => step.with?.name === "complexity");
+  assert.equal(report.if, "!cancelled()");
+  assert.match(report.with.path, /complexity\.json$/);
+});
+
 test("only branch pushes save the Turbo cache", () => {
   for (const jobId of ["web", "vitest"]) {
     const steps = ci.jobs[jobId].steps;

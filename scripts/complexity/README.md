@@ -1,0 +1,67 @@
+# Code complexity checks
+
+Run from the repository root with Git and CPython 3.10–3.14 on macOS or glibc
+Linux (x64 or arm64). The parsers run in a disposable virtual environment.
+
+```sh
+python3 -m venv .cadencr/complexity
+source .cadencr/complexity/bin/activate
+python -m pip install --only-binary=:all: --require-hashes -r scripts/complexity/requirements.txt
+python -m unittest discover -s scripts/complexity
+python scripts/complexity --check --json .cadencr/complexity.json
+```
+
+Omit `--check` for an inventory. The console lists the ten highest values per
+metric. The JSON includes every measured function, source locations, all cyclic
+edges, clone groups, small files by directory, code line counts and Git counts.
+The required CI scripts job saves this report as the `complexity` artifact for
+14 days, including on budget failures.
+
+The scan reads the working copies of **tracked** Rust, TypeScript and TSX files
+under `packages/*/{src,electron}` and `plugins/providers/*/src`. Stage new files
+before checking. Test paths, fixtures, declarations, generated clients, route
+trees and Rust items marked with `#[cfg(test)]`, `#[test]` or `#[tokio::test]`
+are excluded. Syntax errors in analyzed code fail the scan.
+
+## Interpreting the measurements
+
+| Metric                | Measurement                                                                                              | Default budget     |
+| --------------------- | -------------------------------------------------------------------------------------------------------- | ------------------ |
+| Cyclomatic complexity | One per function or closure plus decisions. Nested functions have independent scores.                    | 20 per function    |
+| Dependency cycles     | Directed imports inside strongly connected components spanning multiple files                            | Zero cyclic edges  |
+| Duplication           | Identical function bodies of at least 100 syntax tokens, ignoring comments and whitespace between tokens | One copy per body  |
+| Fragmentation         | Files with 1–20 lines containing token starts, directly in the same directory                            | Five per directory |
+| Change frequency      | Commits touching each current path                                                                       | Informational      |
+| Co-changes            | Commits touching both paths, excluding commits touching more than 20 measured files                      | Informational      |
+
+Decisions include conditionals, conditional loops, each non-default switch case,
+catch clauses, ternaries, short-circuit binary operators, Rust `?`, match guards
+and the number of match arms beyond the first. Rust macros are unexpanded.
+Repeated names within a scope are ranked by score to tolerate line moves.
+
+The import graph resolves relative TS imports and re-exports, desktop `@/`,
+and Rust `use` paths starting at `crate`, `self` or `super` (including groups).
+It omits type-only TS imports, dynamic loading, external packages, Rust module
+declarations and fully qualified references outside imports. A cycle is a
+structural signal and may involve re-exports. Duplication detects entire bodies,
+so partial or renamed copies can escape detection. Review small files together
+with their co-change counts before deciding whether to consolidate them.
+
+Git counts cover up to 200 non-merge commits available from HEAD. Renames use
+their current path without following earlier names. A shallow clone may have
+less history. The report records the sample size. Neither count affects CI.
+
+## Maintaining the baseline
+
+`baseline.json` holds thresholds and existing exceptions. `cycle_edges.txt`
+lists individual allowed edges. New exceptions or growth above an existing
+allowance fail `--check` even when another exception disappears. A moved or
+renamed function has a new identity. Inspect the reported path and line, then
+reduce the score, break the dependency or consolidate the duplicated logic.
+
+After improving a metric, run `python scripts/complexity --tighten` and review
+the baseline diff with the code change. This command only lowers or removes
+allowances and refuses to write on regressions. Until retired, an allowance
+remains available to that same identity. PR checks pass `--base <base-sha>`
+to reject increases to the checked-in allowances once the base contains the
+baseline. Check thresholds and parser changes as policy changes during review.

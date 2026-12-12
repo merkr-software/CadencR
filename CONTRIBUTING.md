@@ -30,6 +30,9 @@ pnpm --filter @cadencr/desktop <script>
 pnpm --filter @cadencr/service <script>
 ```
 
+For cyclomatic complexity, dependency cycles, duplication, fragmentation and
+files that frequently change together, see the [complexity checks](scripts/complexity/README.md).
+
 ### Isolated QA runs
 
 `pnpm qa:up` starts the app on throwaway state for manual or agent QA, and
