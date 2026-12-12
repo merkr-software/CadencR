@@ -10,6 +10,8 @@ By participating, you agree to the [Code of Conduct](./.github/CODE_OF_CONDUCT.m
 
 Setup (prerequisites, `pnpm setup:dev`, `pnpm doctor`, worktrees) lives in the [README — Run from source](./README.md#run-from-source). Follow that first. The notes below assume your dev environment is running; when it is not, `pnpm doctor` names the problem and its fix.
 
+See the [architecture guide](./docs/ARCHITECTURE.md) to find the process, package or source file that owns a change.
+
 ## Common Commands
 
 The shared [command reference](./AGENTS.md#commands) lists development, build,
