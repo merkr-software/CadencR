@@ -25,9 +25,18 @@ pub fn worktree_name_for_branch(branch: &str) -> String {
 /// for `git worktree add` to create.
 pub async fn compute_worktree_path(project_name: &str, branch: &str) -> Result<String, String> {
     let root = default_worktrees_root()?;
-    let worktree_name = worktree_name_for_branch(branch);
-    let path = build_contained_worktree_path(&root, project_name, &worktree_name).await?;
+    let path = worktree_path_under(&root, project_name, branch).await?;
     Ok(path.to_string_lossy().to_string())
+}
+
+/// [`compute_worktree_path`] under `root`: `<root>/{project}/{safe-branch}`.
+pub async fn worktree_path_under(
+    root: &Path,
+    project_name: &str,
+    branch: &str,
+) -> Result<PathBuf, String> {
+    let worktree_name = worktree_name_for_branch(branch);
+    build_contained_worktree_path(root, project_name, &worktree_name).await
 }
 
 /// Build `{root}/{project_name}/{worktree_name}` and verify the canonical

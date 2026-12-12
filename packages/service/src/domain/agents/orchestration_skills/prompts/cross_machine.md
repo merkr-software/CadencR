@@ -28,7 +28,11 @@ pushed:
   `details.code` says why: `MESH_BRANCH_NOT_FETCHED` (the branch is not
   pushed), `MESH_BRANCH_DIVERGED` (its copy there has commits the push lacks),
   `MESH_BRANCH_CHECKED_OUT` (it is checked out there with changes, or in the
-  project folder itself). `MESH_PEER_OUTCOME_UNKNOWN` means the request left
+  project folder itself), `MESH_BRANCH_AMBIGUOUS` (another ref there is named
+  `origin/<base>`), `MESH_WORKTREE_PATH_TAKEN` (something other than an
+  empty folder is where the worktree goes), `MESH_WORKTREE_MISSING` (its worktree there was deleted),
+  `MESH_PROJECT_NO_COMMIT` (no commit to fork from).
+  `MESH_PEER_OUTCOME_UNKNOWN` means the request left
   but no answer came back: the session may exist there, so never spawn again
   before the user has checked that machine.
 - `branch` cannot be this conversation's worktree. Use the value in "Session

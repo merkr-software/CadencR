@@ -135,14 +135,25 @@ The agent passes `node` to the project MCP tools:
   (`MESH_BRANCH_DIVERGED`) or that is checked out in the project's checkout or
   in a worktree with changes or with untracked or ignored files the push would
   replace (`MESH_BRANCH_CHECKED_OUT`); a clean worktree on it moves with it.
+  Its worktree must be one it can get: a branch checked out in the project's
+  folder itself, a worktree of it whose folder was deleted
+  (`MESH_WORKTREE_MISSING`, until `git worktree prune`) and anything but an
+  empty folder, or a folder git still lists as another worktree, where its
+  new worktree goes (`MESH_WORKTREE_PATH_TAKEN`) are refused.
   `branch.mode: "new_worktree"` (with `base`) fetches `base` the same way but
   moves no local branch: the new worktree gets a new branch (named from the
   project's branch prefix) forked from `origin/<base>`, which is also its
   compare and merge target, so a local `base` checked out there, behind or
-  diverged, does not stop it. A local branch or tag named `origin/<base>` is
-  refused (`MESH_BRANCH_AMBIGUOUS`).
+  diverged, does not stop it. Any other ref git also reads `origin/<base>` as
+  (a local branch or tag of that name, `refs/origin/<base>`, or one differing
+  only in case where `core.ignorecase` is set) is refused
+  (`MESH_BRANCH_AMBIGUOUS`), even on the pushed commit: `git worktree add`
+  refuses an ambiguous name. Without `base` the worktree forks from the
+  project's `HEAD` there, and a project without any commit is refused
+  (`MESH_PROJECT_NO_COMMIT`).
   The fetch runs SSH in batch mode: it fails rather than prompt. The peer runs its own checks (worktree, runtime, permissions)
-  before fetching. The answer carries the peer's `session_uuid`, `conversation_uuid` (the
+  before fetching, and these checks refuse before the conversation exists
+  there. The answer carries the peer's `session_uuid`, `conversation_uuid` (the
   client opens `/machines/<node_id>/conversations/<conversation_uuid>`),
   `node_id` and `machine_name`. The session is followed as a local child is
   (`follow.gates`, `follow.completion`, `await_result`; see "Following a

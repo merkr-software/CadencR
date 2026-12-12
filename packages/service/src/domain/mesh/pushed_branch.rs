@@ -81,19 +81,55 @@ pub async fn fetch_start_point(repo: &Path, branch: &str) -> Result<String, AppE
     require_name(branch)?;
     fetch(repo, branch).await?;
     let start = format!("origin/{branch}");
-    // A local branch or tag named `origin/<branch>` would win over the fetch.
-    let fetched = resolve(repo, &format!("refs/remotes/{start}")).await?;
-    if resolve(repo, &start).await? != fetched {
+    let shadows = shadowing_refs(repo, &start).await?;
+    if !shadows.is_empty() {
         return Err(AppError::coded(
             StatusCode::CONFLICT,
             "MESH_BRANCH_AMBIGUOUS",
             format!(
-                "`{start}` names a local branch or tag on this machine, not the pushed \
-                 `{branch}`: rename it and retry."
+                "`{start}` also names {} on this machine, not only the pushed `{branch}`: \
+                 rename it and retry.",
+                shadows.join(", ")
             ),
         ));
     }
     Ok(start)
+}
+
+/// The refs git also reads `start` as, besides `refs/remotes/<start>`
+/// (`git help revisions`). With any of them `start` is ambiguous: `git
+/// worktree add` refuses it, even when they name the same commit.
+async fn shadowing_refs(repo: &Path, start: &str) -> Result<Vec<String>, AppError> {
+    let candidates = [
+        format!("refs/{start}"),
+        format!("refs/tags/{start}"),
+        format!("refs/heads/{start}"),
+    ];
+    // Where refs ignore case (APFS opens a loose ref under any case), git
+    // also reads `start` as `refs/heads/Origin/x`.
+    let config = [
+        "config",
+        "--type=bool",
+        "--default=false",
+        "core.ignorecase",
+    ];
+    let fold = run_git_readonly_bounded(&config, repo).await? == "true";
+    let mut args = vec!["for-each-ref", "--format=%(refname)"];
+    if fold {
+        args.push("--ignore-case");
+    }
+    args.extend(candidates.iter().map(String::as_str));
+    let listed = run_git_readonly_bounded(&args, repo).await?;
+    let same = |candidate: &str, name: &str| match fold {
+        true => candidate.eq_ignore_ascii_case(name),
+        false => candidate == name,
+    };
+    // A pattern also matches the refs below it (`refs/heads/origin/x/y`).
+    Ok(listed
+        .lines()
+        .filter(|name| candidates.iter().any(|candidate| same(candidate, name)))
+        .map(str::to_string)
+        .collect())
 }
 
 /// A name git would read differently (padded, an option) is refused as is.
@@ -531,6 +567,55 @@ mod tests {
         git(&target, &["branch", "origin/feat/x", "main"]);
         let error = fetch_start_point(&target, "feat/x").await.unwrap_err();
         assert_eq!(error.code(), "MESH_BRANCH_AMBIGUOUS");
+    }
+
+    /// `git worktree add` refuses an ambiguous start point whatever commit
+    /// each name holds: a shadow on the pushed commit is refused too.
+    #[tokio::test]
+    async fn a_shadow_on_the_pushed_commit_is_refused_too() {
+        let (_root, source, target) = machines();
+        git(&source, &["switch", "-q", "-c", "feat/x"]);
+        let pushed = push_commit(&source, "one");
+        let shadows: [&[&str]; 3] = [
+            &["branch", "origin/feat/x", &pushed],
+            &["tag", "origin/feat/x", &pushed],
+            &["update-ref", "refs/origin/feat/x", &pushed],
+        ];
+        let removals: [&[&str]; 3] = [
+            &["branch", "-D", "origin/feat/x"],
+            &["tag", "-d", "origin/feat/x"],
+            &["update-ref", "-d", "refs/origin/feat/x"],
+        ];
+        for (shadow, removal) in shadows.iter().zip(removals) {
+            fetch_start_point(&target, "feat/x").await.unwrap();
+            git(&target, shadow);
+            let error = fetch_start_point(&target, "feat/x").await.unwrap_err();
+            assert_eq!(error.code(), "MESH_BRANCH_AMBIGUOUS", "{shadow:?}");
+            git(&target, removal);
+        }
+        // A branch below the name is no shadow.
+        git(&target, &["branch", "origin/feat/x/sub", &pushed]);
+        assert_eq!(
+            fetch_start_point(&target, "feat/x").await.unwrap(),
+            "origin/feat/x"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_shadow_differing_only_in_case_counts_where_refs_ignore_case() {
+        let (_root, source, target) = machines();
+        git(&source, &["switch", "-q", "-c", "feat/x"]);
+        let pushed = push_commit(&source, "one");
+        fetch_start_point(&target, "feat/x").await.unwrap();
+        git(&target, &["branch", "Origin/feat/x", &pushed]);
+        git(&target, &["config", "core.ignorecase", "true"]);
+        let error = fetch_start_point(&target, "feat/x").await.unwrap_err();
+        assert_eq!(error.code(), "MESH_BRANCH_AMBIGUOUS");
+        git(&target, &["config", "core.ignorecase", "false"]);
+        assert_eq!(
+            fetch_start_point(&target, "feat/x").await.unwrap(),
+            "origin/feat/x"
+        );
     }
 
     #[tokio::test]
