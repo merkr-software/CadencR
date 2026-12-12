@@ -77,5 +77,7 @@ export function frostTexture(options: FrostTextureOptions): ThemeTexture {
     // The halos and grain would otherwise wash out every surface above them;
     // the veil is what the translucent `body` background used to do.
     veil: true,
+    drift: null,
+    intensity: 1.0,
   };
 }

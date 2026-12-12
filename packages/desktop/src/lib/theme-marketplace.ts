@@ -34,6 +34,7 @@ const image = z
     scale: z.number().positive(),
   })
   .strict();
+const drift = z.number().min(0).max(600).nullish();
 const chrome = z
   .object({
     chassis: z.enum(["flat", "rail"]).optional(),
@@ -47,7 +48,8 @@ const chrome = z
               .object({
                 blur: z.number().nonnegative(),
                 color,
-                drift: z.number().nonnegative(),
+                // Legacy themes can still carry their own durations.
+                drift,
                 opacity: z.number().min(0).max(1),
                 size: z.number().positive(),
                 x: z.number(),
@@ -64,6 +66,11 @@ const chrome = z
           .nullable()
           .optional(),
         veil: z.boolean().optional(),
+        // The generated wire type is `null | ThemeMotion`, so a null has to
+        // survive here exactly like `drift: null` does.
+        motion: z.enum(["still", "circular", "lava", "glow"]).nullish(),
+        drift,
+        intensity: z.number().min(0).max(2).optional(),
       })
       .strict()
       .optional(),

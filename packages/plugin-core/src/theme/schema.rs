@@ -24,9 +24,9 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 
 use super::chrome::{
-    Range, ThemeBlend, ThemeChassis, ThemeImageFit, ThemeTabs, ASSET_EXTENSIONS, GRAIN_SCALE,
-    HALO_BLUR, HALO_DRIFT, HALO_OFFSET, HALO_SIZE, IMAGE_SCALE, MAX_ASSET_NAME_LEN, MAX_HALOS,
-    OPACITY,
+    Range, ThemeBlend, ThemeChassis, ThemeImageFit, ThemeMotion, ThemeTabs, ASSET_EXTENSIONS,
+    GRAIN_SCALE, HALO_BLUR, HALO_DRIFT, HALO_OFFSET, HALO_SIZE, IMAGE_SCALE, INTENSITY,
+    MAX_ASSET_NAME_LEN, MAX_HALOS, OPACITY,
 };
 use super::tokens::{OPTIONAL_TOKENS, REQUIRED_TOKENS};
 use super::validate::MAX_LABEL_LEN;
@@ -190,7 +190,7 @@ fn xterm() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::chrome::{ThemeChrome, ThemeGrain, ThemeHalo, ThemeImage};
+    use crate::theme::chrome::{ThemeChrome, ThemeGrain, ThemeHalo, ThemeImage, ThemeTexture};
     use crate::theme::test_support::valid_document;
     use regex_lite::Regex;
 
@@ -240,7 +240,11 @@ mod tests {
         );
         assert_eq!(
             properties(&schema, "/$defs/texture"),
-            keys_of(&ThemeChrome::default().texture)
+            keys_of(&ThemeTexture {
+                motion: Some(ThemeMotion::Circular),
+                drift: Some(12.0),
+                ..Default::default()
+            })
         );
         assert_eq!(properties(&schema, "/$defs/halo"), keys_of(&halo_value()));
         assert_eq!(properties(&schema, "/$defs/grain"), keys_of(&grain_value()));
@@ -299,6 +303,10 @@ mod tests {
         for (pointer, values) in [
             ("/$defs/chrome/properties/chassis", names(ThemeChassis::ALL)),
             ("/$defs/chrome/properties/tabs", names(ThemeTabs::ALL)),
+            (
+                "/$defs/texture/properties/motion/oneOf/0",
+                names(ThemeMotion::ALL),
+            ),
             ("/$defs/grain/properties/blend", names(ThemeBlend::ALL)),
             ("/$defs/image/properties/fit", names(ThemeImageFit::ALL)),
         ] {
@@ -308,6 +316,28 @@ mod tests {
                 .clone();
             assert_eq!(listed, values.iter().map(|v| json!(v)).collect::<Vec<_>>());
         }
+    }
+
+    #[test]
+    fn the_schema_does_not_default_the_motion_mode() {
+        let schema = document();
+        assert!(schema["$defs"]["texture"]["properties"]["motion"]
+            .get("default")
+            .is_none());
+    }
+
+    /// `motion` is `Option<ThemeMotion>` on the backend, which reads an explicit
+    /// `null` as no mode at all. It means the same as omitting the key. A schema
+    /// that listed only the four names would have an editor reject a theme the
+    /// app loads without complaint.
+    #[test]
+    fn motion_accepts_an_explicit_null_beside_its_enum() {
+        let schema = document();
+        assert_eq!(
+            schema["$defs"]["texture"]["properties"]["motion"]["oneOf"],
+            json!([{ "enum": names(ThemeMotion::ALL) }, { "type": "null" }]),
+            "`\"motion\": null` needs a null alternative next to the enum"
+        );
     }
 
     /// A completion the schema offers has to be a value the app accepts —
@@ -350,6 +380,15 @@ mod tests {
         let blur = &schema["$defs"]["halo"]["properties"]["blur"];
         assert_eq!(blur["minimum"], json!(HALO_BLUR.0));
         assert_eq!(blur["maximum"], json!(HALO_BLUR.1));
+        for parent in ["texture", "halo"] {
+            let drift = &schema["$defs"][parent]["properties"]["drift"];
+            assert_eq!(drift["minimum"], json!(HALO_DRIFT.0));
+            assert_eq!(drift["maximum"], json!(HALO_DRIFT.1));
+        }
+        assert_eq!(
+            schema["$defs"]["halo"]["properties"]["drift"]["deprecated"],
+            json!(true)
+        );
         assert_eq!(
             schema["$defs"]["texture"]["properties"]["halos"]["maxItems"],
             json!(MAX_HALOS)
@@ -371,7 +410,7 @@ mod tests {
             y: 32.0,
             blur: 80.0,
             opacity: 0.5,
-            drift: 28.0,
+            drift: Some(28.0),
         }
     }
 

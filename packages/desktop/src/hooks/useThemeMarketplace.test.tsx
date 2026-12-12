@@ -93,6 +93,29 @@ describe("server-confirmed theme operations", () => {
     },
   );
 
+  it("confirms a duplicate whose theme came back with the texture defaults", async () => {
+    vi.mocked(duplicateManagedTheme).mockResolvedValue({
+      theme: {
+        ...entry.theme,
+        id: "midnight-copy",
+        theme: { ...entry.theme.theme, chrome: { texture: { halos: [], intensity: 1 } } },
+      },
+      workspace: { project_id: 1, feature_id: 2, cwd: "/copy", created: true },
+    });
+    const { result, client } = setup();
+    await waitFor(() => expect(result.current.inventory.isSuccess).toBe(true));
+    await act(async () => {
+      await result.current.mutation.mutateAsync({
+        kind: "duplicate",
+        id: "midnight",
+        label: "Copy",
+      });
+    });
+    expect(result.current.notice?.tone).toBe("done");
+    expect(result.current.notice?.text(translateUi)).toContain("duplicate confirmed by Cadencr.");
+    client.clear();
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(getManagedThemes).mockResolvedValue([entry]);
