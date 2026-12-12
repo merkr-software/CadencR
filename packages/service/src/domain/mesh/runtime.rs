@@ -44,6 +44,8 @@ pub struct MeshNet {
     pub(super) rounds: tokio::sync::Mutex<()>,
     /// One revocation merge at a time: inbound and outbound syncs both merge.
     pub(super) merges: tokio::sync::Mutex<()>,
+    /// One preferred-machine merge or reconcile at a time.
+    pub(super) pins: tokio::sync::Mutex<()>,
     /// One device provisioning per (device uuid, machine) at a time.
     pub(super) provisioning: crate::shared::keyed_locks::KeyedLocks<(String, String)>,
 }
@@ -66,6 +68,7 @@ impl Default for MeshNet {
             wake: Notify::new(),
             rounds: tokio::sync::Mutex::new(()),
             merges: tokio::sync::Mutex::new(()),
+            pins: tokio::sync::Mutex::new(()),
             provisioning: crate::shared::keyed_locks::KeyedLocks::default(),
         }
     }

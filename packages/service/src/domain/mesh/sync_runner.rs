@@ -12,7 +12,7 @@ use super::peers::{self, PeerRow};
 use super::pepper;
 use super::sync::{apply_payload, build_payload, introductions_for, outbound_token};
 use super::wire::SyncPayload;
-use super::{revocations, revoke, view};
+use super::{project_pins, revocations, revoke, view};
 use crate::app_state::AppState;
 use crate::error::AppError;
 
@@ -59,6 +59,14 @@ pub async fn run_round(state: &AppState, force: bool) -> Result<(), AppError> {
         view::refresh_origins(state).await?;
     }
     let peers = peers::list(&state.read_pool).await?;
+    // A hand edit, a clone or an origin found since: published before the
+    // payloads are built. It never holds up the round (revocations ride it).
+    if !peers.is_empty() {
+        // Boxed for the same reason as the merge in `sync::apply_payload`.
+        if let Err(error) = Box::pin(project_pins::reconcile(state)).await {
+            tracing::warn!(%error, "could not reconcile preferred machines before syncing");
+        }
+    }
     let callable: Vec<&PeerRow> = peers
         .iter()
         .filter(|peer| {

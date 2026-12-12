@@ -23,7 +23,8 @@ interface MachineOption {
 /**
  * The project's preferred machine (`preferred_machine`): Auto runs its new
  * conversations there while it can take them, and says so when it cannot.
- * A node id, mesh-wide, so it travels with the project's portable settings.
+ * A node id, and one value for the project on every paired machine: the
+ * service shares a change with the others through the mesh sync.
  */
 export function ProjectPreferredMachineSetting({
   value,
@@ -39,8 +40,8 @@ export function ProjectPreferredMachineSetting({
   const nodes = useListMeshNodes({ query: { enabled, staleTime: 15_000 } });
   const label = t("project.preferredMachine.label", "Preferred machine");
   const hint = t(
-    "project.preferredMachine.hint",
-    "Auto starts this project's new conversations on it while it can take them. When it can't, Auto says why and picks another machine.",
+    "project.preferredMachine.sharedHint",
+    "Applies on all your machines. Auto starts this project's new conversations on it while it can take them. When it can't, Auto says why and picks another machine.",
   );
   if (nodes.isError) {
     return (

@@ -39,6 +39,11 @@ describe("ProjectPreferredMachineSetting", () => {
     expect(onSave).toHaveBeenCalledWith(B);
   });
 
+  it("says the setting applies on every machine", () => {
+    render(<ProjectPreferredMachineSetting value="" enabled onSave={vi.fn()} />);
+    expect(screen.getByText(/Applies on all your machines\./)).toBeInTheDocument();
+  });
+
   it("clears the pin with an empty value and names a machine no longer paired", async () => {
     const onSave = vi.fn();
     render(<ProjectPreferredMachineSetting value="deadbeef-0000" enabled onSave={onSave} />);

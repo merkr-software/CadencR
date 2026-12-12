@@ -5,7 +5,8 @@
 //! Every project-scoped key the settings store accepts
 //! (`PROJECT_ALLOWED_KEYS`: `branch_prefix`, `setup_worktree`, `color`,
 //! `default_worktree_mode`, the editor tooling keys, `preferred_machine` (a
-//! mesh-wide node id), …) travels as stored,
+//! mesh-wide node id; the receiving machine then brings it in line with the
+//! mesh's latest change, `domain::mesh::project_pins`), …) travels as stored,
 //! with one exception: an absolute `icon_path` (a logo picked from outside the
 //! repository) names a file on this machine only, so it is left out and
 //! listed in `excluded`. A repository-relative `icon_path` travels. Files are

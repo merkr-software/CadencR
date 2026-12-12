@@ -1,7 +1,9 @@
 //! A project's preferred machine: the `preferred_machine` project setting.
 //!
-//! The value is a node id, mesh-wide like the node itself, so it travels with
-//! the project's portable settings. Empty means no preference.
+//! The value is a node id, mesh-wide like the node itself. It is one value
+//! per repository across the mesh: `domain::mesh::project_pins` publishes a
+//! change made here and writes one made elsewhere into this setting. Empty
+//! means no preference.
 
 use sqlx::SqlitePool;
 

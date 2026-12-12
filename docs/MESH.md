@@ -258,7 +258,8 @@ rather than `MESH_PEER_UNREACHABLE`: it may have taken effect there.
 ## Sync
 
 `POST /api/mesh/sync` (`mesh.sync`): both directions carry the same
-`SyncPayload {node, peers, revocations, introductions, load?}`:
+`SyncPayload {node, peers, revocations, introductions, load?,
+project_pins?}`:
 
 - `node`: the sender's own `NodeAdvert {id, name, os, arch, cadencr_version,
   headless, capabilities, urls, fingerprint, version}`; `version` is the
@@ -277,11 +278,22 @@ rather than `MESH_PEER_UNREACHABLE`: it may have taken effect there.
   battery discharges, for USB-C-only laptops), `null` when unknown. The receiver keeps
   it in memory, stamped on arrival, and reports it for 90 s; a CadencR that
   predates it sends none and its load reads `null`.
+- `project_pins` (optional, omitted when empty): every record of
+  `mesh_project_pins` the sender holds, `{origin, node_id, changed_at,
+  changed_by}` (see [Placement](#placement), "One preferred machine per
+  project"). A CadencR that predates it sends none and ignores the key (no
+  `deny_unknown_fields`): it keeps its own per-machine value, and nothing
+  fails on either side.
 
 Merge order on receipt: an unpaired sender is refused first
 (`403 MESH_NODE_REVOKED`); then revocations (enforced at once), then the
 sender's own advert (authoritative), then relayed adverts (applied only when
-their `version` is newer; an unknown machine is added), then introductions.
+their `version` is newer; an unknown machine is added), then introductions,
+then `project_pins` (after the revocation lock is released). A pin record
+this build cannot read (an origin that is not a normalized identity, a
+machine or author that is not a canonical node id, a timestamp that is not
+RFC 3339, or stamped in year 9000 or later) is left out and logged; the
+others and the rest of the sync apply.
 
 The endpoint (`urls`, `fingerprint`) is what node tokens are sent to, so a
 relay is held to more (`peers::merge`): it never replaces a fingerprint this
@@ -578,7 +590,9 @@ says where a new task should run:
 - The answering machine builds one candidate per machine of `GET
   /api/mesh/nodes` (online state, capabilities, `load`), asks every online
   peer `GET /api/projects/by-origin?identity=` with its node token (in
-  parallel, 4 s each), reads the project's `preferred_machine` pin and runs
+  parallel, 4 s each), reads the project's `preferred_machine` pin (for a
+  project this machine lacks, the pin the mesh holds for its repository: see
+  below) and runs
   `domain::placement::place`. A peer that cannot answer is excluded with
   `project_unavailable` and the error in `detail`; a project without a git
   remote only runs where it is.
@@ -597,6 +611,55 @@ says where a new task should run:
   and its reasons are kept on the conversation as the feature setting
   `placement` (`PlacementSummary {node_id, name, reasons, decided_at}`, JSON,
   validated on write) on the machine that runs it.
+
+### One preferred machine per project
+
+The pin (`preferred_machine`, Project Settings › Machines) is one value per
+repository across the mesh: projects are matched by origin identity (as `GET
+/api/projects/by-origin` does), and the latest change wins, "No preference"
+included. A project without a git remote keeps a setting of its own machine.
+`domain/mesh/project_pins.rs` owns it:
+
+- The settings file stays what Project Settings and Auto read. Each machine
+  also keeps the latest change per repository in `mesh_project_pins
+  (origin_key, node_id, changed_at, changed_by)`, `origin_key` being the
+  identity's lookup key (lowercased on a case-insensitive forge), including
+  for repositories it does not hold; and, per local project,
+  `mesh_project_pin_baselines (project_id, origin_key, node_id)`: the value
+  last brought in line.
+- Order: `(changed_at, changed_by, node_id)` compared as text (RFC 3339 UTC
+  with milliseconds), so a tie is broken the same way everywhere. A change
+  made here is stamped now, or 1 ms after the record it replaces when this
+  clock runs behind; a received record stamped ahead of this clock is kept
+  as sent, so the change made last still wins.
+- The unit is a settings file as the disk sees it (names that differ only by
+  case are one file on a disk that ignores case): projects of one name share
+  one file, one value and one baseline. A file shared by projects of different
+  repositories is left out of the sync; changing its pin here answers
+  `409 PROJECT_PIN_SHARED_SETTINGS_FILE` (the value is saved locally).
+- Reconciling a file compares its value, its baseline and the record: a
+  value that moved from its baseline was changed here and is published; a
+  record that differs was changed elsewhere and is written to the file, only
+  over the value read (a write made meanwhile is kept and published next);
+  the settings watcher then tells clients to refetch. A project seen for the
+  first time (added, cloned, or pinned before pins were shared) takes any
+  existing record over the value it brought, so a clone's portable settings
+  never override it; with no record, its value is published stamped
+  `1970-01-01T00:00:00.000Z`, which any later change outranks (two machines
+  that each held a pin before the upgrade converge on the tie-break).
+- When: on a write here (`PUT /api/projects/{id}/settings` with that key,
+  the settings file editor when the value changed and is valid, MCP
+  `update-settings`; then a sync round is woken), when a sync brings a newer
+  record (for that repository's projects), and at the start of every sync
+  round while the machine has peers (a hand edit, a clone, an origin found
+  later: a project cloned or added picks the record up within one round). A
+  file that cannot be read or written is skipped and retried each round; the
+  error is the one Project Settings and Auto meet on the same file.
+- Placement asked about a repository this machine lacks (`origin_identity`
+  without a local project) uses the record's machine as the pin.
+- A pin naming a machine that is later unpaired stays as is: Project
+  Settings shows it as a machine no longer paired, and Auto ranks it
+  `pin_unavailable`.
 
 ## Offline queue
 
@@ -786,9 +849,6 @@ stores `null`.
 - Pairing proves the code's secret and the pinned certificate, not a
   per-machine identity key: a machine is not asked to prove later that it
   holds the key behind its id.
-- A project's preferred machine (`preferred_machine`) is a setting of the
-  project on each machine, not synchronized: Auto on another machine uses
-  that machine's own setting for the project.
 - The launch queue lives on the machine the client talks to: while that
   machine is off, its queued launches wait with it.
 - A remote conversation mounts no editor, terminal, Git or browser pane:

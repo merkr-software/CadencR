@@ -5,7 +5,8 @@
 //! Merge order: revocations first (so a revoked device or machine never gets
 //! through on what follows), then the sender's own description (it is
 //! authoritative about itself), then the peers it relays (newer description
-//! wins; an unknown machine is introduced), then introductions.
+//! wins; an unknown machine is introduced), then introductions, then the
+//! projects' preferred machines (`project_pins`), outside the merge lock.
 
 use std::collections::HashSet;
 
@@ -17,7 +18,7 @@ use super::scopes::MACHINE_SCOPES;
 use super::wire::{
     IntroduceRequest, IntroduceResponse, Introduction, PeerReport, RevocationKind, SyncPayload,
 };
-use super::{node_tokens, pepper, revoke, seal, view, MeshPools};
+use super::{node_tokens, pepper, project_pins, revoke, seal, view, MeshPools};
 use crate::app_state::AppState;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
@@ -70,6 +71,7 @@ pub async fn build_payload(
         revocations: revocations::list(&state.read_pool).await?,
         introductions,
         load: Some(super::load::self_advert(state).await),
+        project_pins: project_pins::outgoing(state).await?,
     })
 }
 
@@ -120,6 +122,11 @@ pub async fn apply_payload(
         changed |= accept_introduction(state, from, &self_id, introduction).await?;
     }
     view::refresh_origins(state).await?;
+    drop(_merging);
+    // Boxed: inline, its state would join every sync future's, which nests
+    // deep enough (an inbound sync answered while an outbound one waits) to
+    // overflow a 2 MiB thread stack in a debug build.
+    Box::pin(project_pins::merge(state, &payload.project_pins)).await?;
     Ok(changed)
 }
 
@@ -278,6 +285,7 @@ mod tests {
             revocations,
             introductions: Vec::new(),
             load: None,
+            project_pins: Vec::new(),
         }
     }
 

@@ -112,9 +112,11 @@ where
         return Err(AppError::BadRequest("provider_id is required".into()));
     }
     let target = resolve_target(state, query).await?;
-    let pinned = match target.local_id {
-        Some(id) => placement::preferred_machine(&state.read_pool, id).await?,
-        None => None,
+    // A project this machine lacks: the pin the mesh holds for its repository.
+    let pinned = match (target.local_id, target.identity.as_deref()) {
+        (Some(id), _) => placement::preferred_machine(&state.read_pool, id).await?,
+        (None, Some(identity)) => super::project_pins::pinned_for_origin(state, identity).await?,
+        (None, None) => None,
     };
     let nodes = view::nodes(state).await?;
     let asks = nodes.iter().filter_map(|node| {
@@ -490,6 +492,35 @@ mod tests {
             vec![R::PinUnavailable, R::HasProject, R::RequestingMachine]
         );
         assert_eq!(entry(&answer, B).exclusions, vec![X::UnreachableFromDevice]);
+    }
+
+    /// Asked about a repository this machine lacks (a device of this
+    /// machine, a project only on another one), Auto still honours the pin
+    /// the mesh holds for it.
+    #[tokio::test]
+    async fn the_mesh_pin_of_a_repository_this_machine_lacks_is_honoured() {
+        let state = mesh().await;
+        let pin = crate::domain::mesh::wire::ProjectPinRecord {
+            origin: ORIGIN.into(),
+            node_id: B.into(),
+            changed_at: "2026-12-12T09:00:00.000Z".into(),
+            changed_by: B.into(),
+        };
+        crate::domain::mesh::project_pins::merge(&state, &[pin])
+            .await
+            .unwrap();
+        let (_, present) = lookup(PeerProject::Present);
+        let answer = decide(
+            &state,
+            &query(None, Some(ORIGIN)),
+            Requester::ThisMachine,
+            present,
+        )
+        .await
+        .unwrap();
+        assert_eq!(answer.pinned_node_id.as_deref(), Some(B));
+        assert_eq!(answer.chosen.as_ref().unwrap().node_id, B);
+        assert_eq!(entry(&answer, B).reasons, vec![R::Pinned, R::HasProject]);
     }
 
     #[tokio::test]

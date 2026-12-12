@@ -73,6 +73,25 @@ pub struct SyncPayload {
     /// The sender's own load; absent from a CadencR that predates it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub load: Option<LoadAdvert>,
+    /// Every repository's latest preferred-machine change the sender holds;
+    /// absent from a CadencR that predates it (and ignored by one).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub project_pins: Vec<ProjectPinRecord>,
+}
+
+/// The latest change of a repository's preferred machine
+/// (`preferred_machine`), as every machine holds and exchanges it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+pub struct ProjectPinRecord {
+    /// The repository: its origin identity's lookup key
+    /// (`RemoteIdentity::lookup_key`).
+    pub origin: String,
+    /// The preferred machine's node id; empty for no preference.
+    pub node_id: String,
+    /// RFC 3339 UTC, milliseconds: the latest change wins.
+    pub changed_at: String,
+    /// The machine the change was made on; breaks a tie.
+    pub changed_by: String,
 }
 
 /// `POST /api/mesh/introduce`: "here is `node`, mint it a token to call you".

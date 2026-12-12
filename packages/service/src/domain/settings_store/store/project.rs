@@ -12,7 +12,10 @@ use crate::error::AppError;
 use crate::shared::no_replace_rename::rename_no_replace;
 
 use super::super::{cache, dir, file, lock, paths, Scope, SettingWarning};
-use super::{read, read_for_edit, read_key, set_value, set_values, write_content, SettingsMap};
+use super::{
+    read, read_for_edit, read_key, set_value, set_values, update_document_locked, write_content,
+    ReadPolicy, SettingsMap,
+};
 
 pub async fn project_path(pool: &SqlitePool, project_id: i64) -> Result<PathBuf, AppError> {
     paths::project_file(&dir::global_dir(), pool, project_id).await
@@ -56,6 +59,35 @@ pub async fn project_set(
 ) -> Result<(), AppError> {
     let path = project_path(pool, project_id).await?;
     set_value(&path, key, value).await
+}
+
+/// Set `key` to `value` only while it still reads `expected` (a missing key
+/// reads as empty), so a write made meanwhile is never overwritten. Returns
+/// whether it was written.
+pub async fn project_set_if_current(
+    pool: &SqlitePool,
+    project_id: i64,
+    key: &str,
+    expected: &str,
+    value: &str,
+) -> Result<bool, AppError> {
+    let path = project_path(pool, project_id).await?;
+    let (key, expected, value) = (key.to_string(), expected.to_string(), value.to_string());
+    let written = update_document_locked(
+        &path,
+        ReadPolicy::Strict,
+        "conditional project setting",
+        move |doc| {
+            let current = file::read_scalar(doc, Scope::Project, &key)?.unwrap_or_default();
+            let write = current == expected && expected != value;
+            if write {
+                doc.insert(key, value.into());
+            }
+            Ok((write, write))
+        },
+    )
+    .await?;
+    Ok(written == Some(true))
 }
 
 /// Set or remove (`None`) several project keys in one atomic write, returning
@@ -269,6 +301,23 @@ mod tests {
                 .unwrap()
                 .as_deref(),
             Some("pnpm install")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_conditional_write_never_overwrites_a_write_made_meanwhile() {
+        let pool = pool_with(&[(1, "Alpha")]).await;
+        let set =
+            |expected, value| project_set_if_current(&pool, 1, "branch_prefix", expected, value);
+        assert!(set("", "a/").await.unwrap(), "a missing key reads as empty");
+        assert!(!set("", "b/").await.unwrap());
+        assert!(set("a/", "c/").await.unwrap());
+        assert_eq!(
+            project_get(&pool, 1, "branch_prefix")
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("c/")
         );
     }
 

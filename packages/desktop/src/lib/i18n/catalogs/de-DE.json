@@ -4759,7 +4759,7 @@
       },
       "preferredMachine": {
         "label": "Bevorzugte Maschine",
-        "hint": "Auto startet neue Unterhaltungen dieses Projekts dort, solange sie sie übernehmen kann. Sonst nennt Auto den Grund und wählt eine andere Maschine.",
+        "sharedHint": "Gilt auf allen deinen Maschinen. Auto startet neue Unterhaltungen dieses Projekts dort, solange sie sie übernehmen kann. Sonst nennt Auto den Grund und wählt eine andere Maschine.",
         "loadFailed": "Deine Maschinen konnten nicht geladen werden.",
         "loading": "Maschinen werden geladen…",
         "none": "Keine Präferenz",

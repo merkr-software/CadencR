@@ -32,8 +32,18 @@ pub fn now_stamp() -> String {
     stamp(Utc::now())
 }
 
-fn stamp(at: DateTime<Utc>) -> String {
+pub fn stamp(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+/// A stamp for a change that replaces one stamped `held`: `now`, or just
+/// after `held` when this clock runs behind the machine that stamped it.
+pub fn stamp_after(held: &str, now: DateTime<Utc>) -> Result<String, AppError> {
+    let after = DateTime::parse_from_rfc3339(held)
+        .map_err(|error| AppError::internal(format!("stored mesh time unreadable: {error}")))?
+        .with_timezone(&Utc)
+        + TimeDelta::milliseconds(1);
+    Ok(stamp(now.max(after)))
 }
 
 /// Whether a record with these timestamps revokes its subject.
@@ -285,11 +295,7 @@ pub async fn lift_node(pool: &SqlitePool, node_id: &str, self_id: &str) -> Resul
     let Some(held) = get(pool, RevocationKind::Node, node_id).await? else {
         return Ok(());
     };
-    let after_revocation = DateTime::parse_from_rfc3339(&held.revoked_at)
-        .map_err(|error| AppError::internal(format!("stored revocation time unreadable: {error}")))?
-        .with_timezone(&Utc)
-        + TimeDelta::milliseconds(1);
-    let lifted = stamp(Utc::now().max(after_revocation));
+    let lifted = stamp_after(&held.revoked_at, Utc::now())?;
     sqlx::query(
         "UPDATE mesh_revocations SET lifted_at = ?, origin_node_id = ?, changed_at = ? \
          WHERE kind = 'node' AND subject = ?",

@@ -4848,7 +4848,7 @@
       },
       "preferredMachine": {
         "label": "Máquina preferida",
-        "hint": "O Auto inicia nela as novas conversas deste projeto enquanto ela puder assumi-las. Quando não puder, o Auto explica o motivo e escolhe outra máquina.",
+        "sharedHint": "Vale em todas as suas máquinas. O Auto inicia nela as novas conversas deste projeto enquanto ela puder assumi-las. Quando não puder, o Auto explica o motivo e escolhe outra máquina.",
         "loadFailed": "Não foi possível carregar suas máquinas.",
         "loading": "Carregando máquinas…",
         "none": "Sem preferência",

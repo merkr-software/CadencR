@@ -4836,7 +4836,7 @@
       },
       "preferredMachine": {
         "label": "Preferred machine",
-        "hint": "Auto starts this project's new conversations on it while it can take them. When it can't, Auto says why and picks another machine.",
+        "sharedHint": "Applies on all your machines. Auto starts this project's new conversations on it while it can take them. When it can't, Auto says why and picks another machine.",
         "loadFailed": "Couldn't load your machines.",
         "loading": "Loading machines…",
         "none": "No preference",

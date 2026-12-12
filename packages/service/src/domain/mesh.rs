@@ -32,6 +32,7 @@ pub mod peers;
 pub mod placement_query;
 pub mod placement_routes;
 mod power;
+pub mod project_pins;
 pub mod pushed_branch;
 pub mod remote_routes;
 pub mod repository;
