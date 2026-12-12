@@ -8,6 +8,7 @@ import { useSidebarPointedFeatureStore } from "@/stores/sidebar-pointed-feature-
 import { PinnedConversationRow } from "./PinnedConversationRow";
 
 const mocks = vi.hoisted(() => ({
+  updateLabel: vi.fn(),
   prefetch: Object.assign(vi.fn(), { cancel: vi.fn() }),
   title: { title: null as string | null, isAutoNaming: false },
   actions: null as null | {
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 beforeEach(() => {
+  mocks.updateLabel.mockClear();
   mocks.prefetch.mockClear();
   mocks.prefetch.cancel.mockClear();
   mocks.title = { title: null, isAutoNaming: false };
@@ -31,6 +33,7 @@ vi.mock("@/hooks/useFeatureTitle", () => ({
 }));
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  useUpdateFeatureLabel: () => ({ mutate: mocks.updateLabel, isPending: false }),
   useListFeatureLabels: () => ({ data: ["design"], isLoading: false, error: null }),
 }));
 vi.mock("@/components/SidebarRowActionsProvider", () => ({
@@ -197,6 +200,19 @@ describe("PinnedConversationRow context menu", () => {
     fireEvent.contextMenu(screen.getByText("Pinned conversation"));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
     expect(actions.archiveOrDelete).toHaveBeenCalledWith(feature);
+  });
+
+  it("saves the selected suggestion on the pinned row without navigating", async () => {
+    sidebarActions();
+    const { user, onNavigate } = renderRow();
+    fireEvent.contextMenu(screen.getByText("Pinned conversation"));
+    await user.click(await screen.findByRole("menuitem", { name: "Set label" }));
+    await user.click(await screen.findByRole("option", { name: "design" }));
+    expect(mocks.updateLabel).toHaveBeenCalledExactlyOnceWith({
+      id: feature.id,
+      data: { label: "design" },
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it("answers the row shortcuts: label inline, pin, archive", () => {
