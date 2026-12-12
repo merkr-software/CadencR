@@ -6,11 +6,14 @@
 //! whether an adapter is plugged in; without one (a laptop charged over
 //! USB-C only), the battery's own `status` does. A peripheral's supply (a
 //! wireless mouse's battery, a tablet's charger: `scope` `Device`) powers
-//! that peripheral, not the machine, and is left out, as UPower does. `None`
-//! whenever it cannot be told: a desktop without power supply entries, an
-//! unreadable directory, a failed command.
+//! that peripheral, not the machine, and is left out, as UPower does. An
+//! entry that cannot be read is left out too, and logged with its path when
+//! it stops answering: the others still decide. `None` whenever it cannot be told: a desktop without
+//! power supply entries, an unreadable directory, a failed command.
 
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// `pmset` answers in milliseconds; past this the answer is unknown.
@@ -74,7 +77,10 @@ pub struct PowerSupply {
 
 async fn linux_on_battery(dir: &Path) -> Option<bool> {
     match read_supplies(dir).await {
-        Ok(supplies) => supplies_on_battery(&supplies),
+        Ok(supplies) => {
+            report_unreadable(dir, &supplies.unreadable);
+            supplies_on_battery(&supplies.readable)
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => {
             tracing::info!(path = %dir.display(), %error, "cannot read power supplies; power source unknown");
@@ -83,28 +89,63 @@ async fn linux_on_battery(dir: &Path) -> Option<bool> {
     }
 }
 
-async fn read_supplies(dir: &Path) -> std::io::Result<Vec<PowerSupply>> {
-    let mut supplies = Vec::new();
+/// The entries of each power supply directory that could not be read last
+/// time: the power source is read again every 30 s, and an entry that stays
+/// unreadable warns once, when it stops answering, then only at debug level.
+static UNREADABLE: Mutex<BTreeMap<PathBuf, BTreeSet<PathBuf>>> = Mutex::new(BTreeMap::new());
+
+fn report_unreadable(dir: &Path, unreadable: &[(PathBuf, std::io::Error)]) {
+    let mut known = UNREADABLE.lock().unwrap_or_else(PoisonError::into_inner);
+    let now: BTreeSet<PathBuf> = unreadable.iter().map(|(path, _)| path.clone()).collect();
+    let before = known.insert(dir.to_path_buf(), now).unwrap_or_default();
+    for (path, error) in unreadable {
+        if before.contains(path) {
+            tracing::debug!(path = %path.display(), %error, "power supply still unreadable");
+        } else {
+            tracing::warn!(path = %path.display(), %error, "cannot read a power supply; it is left out of the power source");
+        }
+    }
+}
+
+/// The entries of the power supply directory: those read, and those that
+/// could not be (a peripheral that stopped answering), with why.
+#[derive(Default)]
+struct Supplies {
+    readable: Vec<PowerSupply>,
+    unreadable: Vec<(PathBuf, std::io::Error)>,
+}
+
+async fn read_supplies(dir: &Path) -> std::io::Result<Supplies> {
+    let mut supplies = Supplies::default();
     let mut entries = tokio::fs::read_dir(dir).await?;
     while let Some(entry) = entries.next_entry().await? {
         let path = entry.path();
-        if read_trimmed(&path.join("scope")).await?.as_deref() == Some("Device") {
-            continue;
+        match read_supply(&path).await {
+            Ok(Some(supply)) => supplies.readable.push(supply),
+            Ok(None) => {}
+            Err(error) => supplies.unreadable.push((path, error)),
         }
-        let Some(kind) = read_trimmed(&path.join("type")).await? else {
-            continue;
-        };
-        let online = read_trimmed(&path.join("online"))
-            .await?
-            .map(|value| value == "1");
-        let status = read_trimmed(&path.join("status")).await?;
-        supplies.push(PowerSupply {
-            kind,
-            online,
-            status,
-        });
     }
     Ok(supplies)
+}
+
+/// One entry; `None` for a peripheral's supply or one without a type.
+async fn read_supply(path: &Path) -> std::io::Result<Option<PowerSupply>> {
+    if read_trimmed(&path.join("scope")).await?.as_deref() == Some("Device") {
+        return Ok(None);
+    }
+    let Some(kind) = read_trimmed(&path.join("type")).await? else {
+        return Ok(None);
+    };
+    let online = read_trimmed(&path.join("online"))
+        .await?
+        .map(|value| value == "1");
+    let status = read_trimmed(&path.join("status")).await?;
+    Ok(Some(PowerSupply {
+        kind,
+        online,
+        status,
+    }))
 }
 
 /// A file's trimmed contents; `None` when it does not exist.
@@ -154,6 +195,7 @@ pub fn supplies_on_battery(supplies: &[PowerSupply]) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::test_tracing::capture_warnings;
 
     #[test]
     fn pmset_names_the_power_source() {
@@ -268,5 +310,40 @@ mod tests {
         std::fs::write(tablet.join("scope"), "Device\n").unwrap();
         std::fs::write(tablet.join("online"), "0\n").unwrap();
         assert_eq!(linux_on_battery(dir.path()).await, Some(false));
+    }
+
+    /// A battery that stopped answering (its `status` cannot be read) is
+    /// left out and logged; the mains adapter still says AC.
+    #[tokio::test]
+    async fn an_unreadable_entry_is_logged_and_the_others_still_decide() {
+        let dir = tempfile::tempdir().unwrap();
+        let ac = dir.path().join("AC");
+        std::fs::create_dir(&ac).unwrap();
+        std::fs::write(ac.join("type"), "Mains\n").unwrap();
+        std::fs::write(ac.join("online"), "1\n").unwrap();
+        let battery = dir.path().join("BAT0");
+        std::fs::create_dir(&battery).unwrap();
+        std::fs::write(battery.join("type"), "Battery\n").unwrap();
+        // Unreadable as a file, whoever runs the test (root included).
+        std::fs::create_dir(battery.join("status")).unwrap();
+
+        let (_guard, warnings) = capture_warnings();
+        assert_eq!(linux_on_battery(dir.path()).await, Some(false));
+        let logged = warnings();
+        assert!(logged.contains("cannot read a power supply"), "{logged}");
+        assert!(logged.contains(&battery.display().to_string()), "{logged}");
+
+        // Still unreadable at the next read: no new warning.
+        assert_eq!(linux_on_battery(dir.path()).await, Some(false));
+        assert_eq!(warnings(), logged);
+
+        // Readable, then unreadable again: it warns again.
+        std::fs::remove_dir(battery.join("status")).unwrap();
+        std::fs::write(battery.join("status"), "Charging\n").unwrap();
+        assert_eq!(linux_on_battery(dir.path()).await, Some(false));
+        std::fs::remove_file(battery.join("status")).unwrap();
+        std::fs::create_dir(battery.join("status")).unwrap();
+        assert_eq!(linux_on_battery(dir.path()).await, Some(false));
+        assert_eq!(warnings().matches("cannot read a power supply").count(), 2);
     }
 }
