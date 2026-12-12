@@ -22,6 +22,8 @@ import type { ThemeCssVars } from "./tokens";
 export const THEME_IDS = [
   "cadencr-dark",
   "cadencr-light",
+  "cadencr-terminal-dark",
+  "cadencr-terminal-light",
   "dracula",
   "aurora",
   "one-dark",

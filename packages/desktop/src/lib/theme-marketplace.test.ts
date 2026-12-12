@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { AxiosError } from "axios";
+import { ThemeChassis, ThemeTabs } from "@/api/generated";
 import { translateUi, uiI18n } from "@/lib/i18n/ui";
 import { marketplaceError } from "./marketplace";
 import {
@@ -10,6 +11,7 @@ import {
   parseManagedThemeResponse,
 } from "./theme-marketplace";
 import { DRACULA_THEME } from "./themes/dracula";
+import { TERMINAL_DARK_THEME, TERMINAL_LIGHT_THEME } from "./themes/cadencr-terminal";
 
 const theme = {
   id: "managed:midnight",
@@ -29,6 +31,41 @@ const entry = {
 };
 
 describe("managed theme response boundaries", () => {
+  it("allows all independent chassis and tab combinations supported by the service", () => {
+    for (const chassis of Object.values(ThemeChassis)) {
+      for (const tabs of Object.values(ThemeTabs)) {
+        const document = { ...theme.theme, chrome: { chassis, tabs } };
+        const parsed = managedThemeEntrySchema.parse({
+          ...entry,
+          theme: { ...theme, theme: document },
+        });
+        expect(parsed.theme?.theme?.chrome).toEqual({ chassis, tabs });
+      }
+    }
+  });
+
+  it.each([TERMINAL_DARK_THEME, TERMINAL_LIGHT_THEME])(
+    "accepts $id chrome and a custom caret color and rejects unknown chrome",
+    ({ label, appearance, xterm, chrome }) => {
+      const cssVars = {
+        ...DRACULA_THEME.cssVars,
+        "--prompt-marker": "#2db47d",
+        "--tab-block-bg": "#2db47d",
+        "--tab-block-fg": "#08090b",
+      };
+      const document = { label, appearance, cssVars, xterm, chrome };
+      const managed = { ...entry, theme: { ...theme, theme: document } };
+      expect(managedThemeEntrySchema.parse(managed).theme?.theme).toEqual(document);
+      for (const key of ["tabs", "chassis"]) {
+        const invalid = { ...document, chrome: { ...chrome, [key]: "unknown" } };
+        expect(
+          managedThemeEntrySchema.safeParse({ ...entry, theme: { ...theme, theme: invalid } })
+            .success,
+        ).toBe(false);
+      }
+    },
+  );
+
   it("preserves optional offline policy warnings at managed boundaries", () => {
     const warning = "Remote policy unavailable; cached policy used.";
     expect(managedThemeEntrySchema.parse({ ...entry, warning }).warning).toBe(warning);

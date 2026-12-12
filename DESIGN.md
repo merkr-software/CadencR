@@ -392,6 +392,8 @@ Cadencr ships with two brand defaults — **CadencR Dark** and **CadencR Light**
 ```
 cadencr-dark  → CadencR Dark (default dark and first paint)
 cadencr-light → CadencR Light (default system-follow light)
+cadencr-terminal-dark  → CadencR Terminal Dark
+cadencr-terminal-light → CadencR Terminal Light
 aurora        → Aurora
 dracula       → Dracula
 one-dark      → One Dark
@@ -399,13 +401,18 @@ one-dark      → One Dark
 
 **Chrome — the shape of a theme, not its palette.** Three structural traits travel with a theme as data (`chrome` in `theme.json`; `ThemeDefinition.chrome` for a built-in), because a theme duplicated from another one has to _look_ like it and not just be colored like it:
 
-| Trait     | Values                    | What it decides                                                                                                                                                                                                                                                                                       |
-| --------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chassis` | `flat` · `rail`           | Whether the page tucks into the sidebar rail as a raised card with a rounded top-left corner, sharing one continuous header band (CadencR pair), or sits full-bleed under its own header (everything else). Desktop layout only — the phone layout is flat in every theme.                            |
-| `tabs`    | `underline` · `segmented` | Whether the active pane tab is a hairline indicator or a raised pill in a recessed track.                                                                                                                                                                                                             |
-| `texture` | layers                    | What is painted behind the app: a flat `base`, drifting blurred `halos`, an `image` from the theme's own folder, generated `grain`, and a `veil` that washes the field back down with `--background` so surfaces stay legible. The Frost pair is one instance of this vocabulary, not a special case. |
+| Trait     | Values                              | What it decides                                                                                                                                                                                                                                                                                       |
+| --------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chassis` | `flat` · `rail` · `terminal`        | Flat puts the page under its own header. Rail tucks it into a continuous sidebar band on desktop. Terminal adds monospace text, compact corners and a block caret to the flat layout.                                                                                                                 |
+| `tabs`    | `underline` · `segmented` · `block` | The active pane tab uses a hairline, a raised pill in a recessed track or a solid rectangular selection.                                                                                                                                                                                              |
+| `texture` | layers                              | What is painted behind the app: a flat `base`, drifting blurred `halos`, an `image` from the theme's own folder, generated `grain`, and a `veil` that washes the field back down with `--background` so surfaces stay legible. The Frost pair is one instance of this vocabulary, not a special case. |
 
 `applyThemeToDocument` publishes the first two as `<html data-chassis data-tabs>`. The texture is rendered by `<AmbientBackground/>` and laid out by `ambient-background.css`, which must never contain a `data-theme` selector. The texture can set a shared `motion` mode and `drift` duration for all halos, plus an `intensity` multiplier for their opacity. Without a shared duration, only halos with a positive legacy `drift` move. When `motion` is omitted, moving halos drift near their authored anchors. Declaring `circular` also rotates them around the viewport centre and preserves their paint order. `lava` runs a small simulation (`useLavaMotion`) and holds the current positions while the shared duration is zero. A texture that declares a `base` also makes `:root` opaque and `body` transparent so `backdrop-filter` can paint.
+
+**Terminal chrome.** The Terminal pair shares the CadencR Dark and Light palettes in `theme-cadencr.css`, including editor, syntax and diff colors. Both use CadencR Dark for the live terminal. The independent settings below are available to any theme through `theme-terminal.css`. Every color is optional and falls back to a semantic palette token.
+
+- `chrome.chassis: "terminal"` uses the selected `--font-mono` for the whole UI except the brand wordmark. Section labels use brackets and `--section-ink`. The composer takes `--prompt-surface`, `--prompt-border` on focus and `--prompt-marker` for the native block caret. The `$` button appears only in shell command mode and exits that mode without changing the command text. Delivered prompts use `--message-stripe` along the leading edge.
+- `chrome.tabs: "block"` uses `--tab-track-bg` and `--pane-border`. The focused pane uses `--tab-block-bg` and `--tab-block-fg` for the selected tab. Other panes keep a neutral selection. Segmented tabs keep their own `--tab-active-bg`, so changing tab styles in a duplicate preserves contrast.
 
 Floating overlays above an opaque texture base share backdrop blur, including
 user and managed themes. Dialogs also blur the interface behind their scrim and
@@ -416,7 +423,7 @@ theme rules; Frost retains its own blur, modal tint and shadows.
 
 The CadencR pair's _material_ (pane elevation, machined wells, prompt chrome) stays theme-scoped in `theme-cadencr-material.css`: it depends on tokens only those themes declare, and it is a look rather than a structural choice. The root-pane lamplight (`radial-gradient` from `--primary` at 4% dark / 7% light) lives in `theme-chrome.css` under `data-chassis="rail"` so every rail-chassis theme — including duplicated and marketplace CadencR variants — keeps the top glow tinted with its own primary color.
 
-**Chrome has colors, and they belong to the theme.** The token vocabulary has two tiers. The required set is the palette every theme defines in full; a short optional set — `--tab-track-bg`, `--tab-track-border`, `--tab-active-bg`, `--pane-border` — colors the shapes a theme opted into, and `theme-chrome.css` derives a fallback from `--foreground`/`--background` for any a theme leaves out. They are optional because most themes draw neither shape; they exist because without them the only way to recolor a segmented tab strip was to edit the app's shared stylesheet — a change no installed Cadencr can receive, applied to every theme at once. An unknown key is still an error: this widens the vocabulary, it does not open it. `--tab-active-shadow` and `--page-shadow` stay out, being `box-shadow` values rather than colors. Duplication carries whichever of them the source theme declares, which is how a copy of CadencR Dark keeps its tab colors and not just its tab _shape_. `--chart-6`, the categorical palette's sixth slot, is optional for a different reason: it arrived after themes were published, so every built-in theme defines it and every reader falls back to `color-mix(in oklch, var(--chart-2), var(--chart-4))` for a theme that doesn't.
+The required palette is shared by every theme. The optional colors for pane edges, tabs and terminal controls travel with duplicates. The chrome stylesheets derive defaults from the required palette, so earlier themes keep their appearance. The segmented track also accepts `--tab-track-border`. Unknown keys and shadow values such as `--tab-active-shadow` and `--page-shadow` stay outside the color vocabulary. The sixth chart color, `--chart-6`, defaults to `color-mix(in oklch, var(--chart-2), var(--chart-4))` for older themes.
 
 **A theme folder explains itself, and answers back.** A user theme is edited in its own project, which in practice means an agent with `theme.json` open and nothing else to go on — and the document is self-describing for colors and opaque for chrome. Worse, the verdict on what it writes lands on a settings card it cannot see, so a theme could be declared finished while the app quietly refused to apply it. Four files beside `theme.json` close that loop:
 
@@ -434,7 +441,7 @@ Chrome additionally denies unknown fields, so a misspelled key is a reported iss
 **Adding a theme.**
 
 1. Add a complete typed `ThemeDefinition` under `src/lib/themes/`, including a full xterm palette and stable swatch.
-2. Add the theme's semantic CSS selector without changing another theme's tokens.
+2. Supply all semantic tokens as `cssVars` or in a theme-specific stylesheet.
 3. Register it in `registry.ts`; the picker is registry-driven and must not hardcode a second list.
 4. Extend registry and scrollbar contract tests, then verify editor, terminal, agent tools, diffs, onboarding, and system-follow behavior in the running app.
 
@@ -791,7 +798,7 @@ The dot's color is the meaning. Do not introduce a fourth color without register
 
 ## Don'ts
 
-1. **Use the registered font families for their designated roles.** Use Inter for UI text, JetBrains Mono for code, and Figtree for the `CADENCR` wordmark (`--font-brand`, weight 800). Noto Sans JP supplies missing Japanese glyphs. Register any additional face here with a clear role.
+1. **Use the registered font families for their designated roles.** Use Inter for UI text (the selected monospace face on the terminal chassis), the selected monospace face for code, and Figtree for the `CADENCR` wordmark (`--font-brand`, weight 800). Noto Sans JP supplies missing Japanese glyphs. Register any additional face here with a clear role.
 2. **No hardcoded hex in JSX.** Every color in a component file goes through a `var(--...)` lookup. Inline `style={{ color: "#..." }}` is forbidden except for placeholder squares in fixtures (and even those should be CSS classes).
 3. **No purple gradients on white.** Aurora is light but not whimsical. Solid colors only; the only gradients in the system are the `--primary-glow` color-mix effects on focus/hover.
 4. **No new spacing values outside the kit.css scale.** If you need 11px, you actually need 10 or 12. If you need 13px, use 12 or 14. Pick the closest step.

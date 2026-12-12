@@ -1,6 +1,7 @@
 import { AURORA_THEME } from "./aurora";
 import { CADENCR_DARK_THEME } from "./cadencr-dark";
 import { CADENCR_LIGHT_THEME } from "./cadencr-light";
+import { TERMINAL_DARK_THEME, TERMINAL_LIGHT_THEME } from "./cadencr-terminal";
 import { CARBON_OWL_THEME } from "./carbon-owl";
 import { CATPPUCCIN_LATTE_THEME } from "./catppuccin-latte";
 import { CATPPUCCIN_MOCHA_THEME } from "./catppuccin-mocha";
@@ -22,28 +23,12 @@ import {
   type ThemeId,
 } from "./types";
 
-/** Display order in the settings picker. */
-export const THEME_LIST: ThemeDefinition[] = [
-  CADENCR_DARK_THEME,
-  CADENCR_LIGHT_THEME,
-  DRACULA_THEME,
-  AURORA_THEME,
-  ONE_DARK_THEME,
-  ONE_LIGHT_THEME,
-  MONOKAI_THEME,
-  MONOKAI_LIGHT_THEME,
-  FROST_DARK_THEME,
-  FROST_LIGHT_THEME,
-  CARBON_OWL_THEME,
-  PAPER_OWL_THEME,
-  CATPPUCCIN_MOCHA_THEME,
-  CATPPUCCIN_LATTE_THEME,
-];
-
 /** All themes shipped with Cadencr, keyed by id. */
 export const THEMES: Record<BuiltInThemeId, ThemeDefinition> = {
   "cadencr-dark": CADENCR_DARK_THEME,
   "cadencr-light": CADENCR_LIGHT_THEME,
+  "cadencr-terminal-dark": TERMINAL_DARK_THEME,
+  "cadencr-terminal-light": TERMINAL_LIGHT_THEME,
   dracula: DRACULA_THEME,
   aurora: AURORA_THEME,
   "one-dark": ONE_DARK_THEME,
@@ -57,6 +42,9 @@ export const THEMES: Record<BuiltInThemeId, ThemeDefinition> = {
   "catppuccin-mocha": CATPPUCCIN_MOCHA_THEME,
   "catppuccin-latte": CATPPUCCIN_LATTE_THEME,
 };
+
+/** Display order in the settings picker. */
+export const THEME_LIST = THEME_IDS.map((id) => THEMES[id]);
 
 export const DEFAULT_THEME_ID: BuiltInThemeId = "cadencr-dark";
 

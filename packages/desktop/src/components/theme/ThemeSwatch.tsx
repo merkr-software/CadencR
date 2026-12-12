@@ -1,4 +1,5 @@
 import type { ThemeDefinition } from "@/lib/themes";
+import { chromeOf } from "@/lib/themes/chrome";
 
 /**
  * Compact theme preview: top half the page background carrying sample text in
@@ -18,7 +19,7 @@ export function ThemeSwatch({ theme }: { theme: ThemeDefinition }): React.JSX.El
         style={{ backgroundColor: background }}
       >
         <span className="text-[8px] font-bold" style={{ color: foreground }}>
-          Aa
+          {chromeOf(theme).chassis === "terminal" ? ">_" : "Aa"}
         </span>
       </div>
       <div className="flex h-1/2">

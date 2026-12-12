@@ -27,6 +27,18 @@ describe("theme registry", () => {
     expect(ids).toContain("catppuccin-latte");
   });
 
+  it.each(["dark", "light"] as const)("matches CadencR %s in the Terminal picker", (appearance) => {
+    const id = `cadencr-terminal-${appearance}` as const;
+    const theme = getTheme(id);
+    expect(isThemeId(id)).toBe(true);
+    expect(THEME_LIST).toContain(theme);
+    expect(theme.appearance).toBe(appearance);
+    expect(theme.logo.variant).toBe(appearance);
+    expect(theme.chrome).toMatchObject({ chassis: "terminal", tabs: "block" });
+    expect(theme.swatch).toEqual(getTheme(`cadencr-${appearance}`).swatch);
+    expect(theme.xterm).toEqual(getTheme("cadencr-dark").xterm);
+  });
+
   it("gives every built-in somewhere to read its tokens from", () => {
     // Duplicating a built-in seeds the new theme from its token values, taken
     // either from `cssVars` or — for the themes still authored in CSS — by

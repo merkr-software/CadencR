@@ -1,8 +1,9 @@
 import { registerCustomTheme } from "@pierre/diffs";
+import type { PierreThemeName } from "./pierre-theme-names";
 
-export type PierreThemeRegistration = Parameters<
-  typeof registerCustomTheme
->[1] extends () => Promise<infer Theme>
+type PierreThemeRegistration = Parameters<typeof registerCustomTheme>[1] extends () => Promise<
+  infer Theme
+>
   ? Theme
   : never;
 
@@ -39,15 +40,11 @@ export interface EditorColors {
 }
 
 export function buildPierreTheme(
-  // `string`, not the `PierreThemeName` union: that union is built from the
-  // name constants in pierre-theme.ts, which imports this module — typing it
-  // here would create an import cycle. Call sites still pass the branded
-  // constants, so the theme names stay constrained at the call boundary.
-  name: string,
+  name: PierreThemeName,
   type: "dark" | "light",
   editor: EditorColors,
   palette: Palette,
-): PierreThemeRegistration {
+) {
   return {
     name,
     type,
@@ -66,5 +63,5 @@ export function buildPierreTheme(
           : { foreground: palette[entry.key] },
       };
     }),
-  };
+  } satisfies PierreThemeRegistration;
 }
