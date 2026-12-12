@@ -35,7 +35,9 @@ pub(super) trait Placer {
     ) -> Result<PlacementAnswer, AppError>;
 }
 
-/// The placement endpoint's own answer.
+/// The placement endpoint's own answer, asked on nobody's behalf: a
+/// schedule has no requesting machine, so this one gets no preference over
+/// a less busy peer (`placement_routes::place`, `Requester::Nobody`).
 pub(super) struct LivePlacer;
 
 impl Placer for LivePlacer {
@@ -368,7 +370,10 @@ mod tests {
     use crate::domain::mesh::launch_queue::store;
     use crate::domain::mesh::launch_queue::test_support::{mesh, FakePeer, OFFLINE, ONLINE};
     use crate::domain::mesh::launch_queue::{announce_schedule_launches, test_support};
-    use crate::domain::mesh::placement_query::{PlacedMachine, PlacementEntry};
+    use crate::domain::mesh::load::LoadAdvert;
+    use crate::domain::mesh::placement_query::{
+        decide, PeerProject, PlacedMachine, PlacementEntry, Requester,
+    };
     use crate::domain::placement::{ExclusionCode, ReasonCode};
     use crate::domain::schedules::machine_target::{
         pause_for_unpaired, record_run_machine, sync_run,
@@ -791,6 +796,64 @@ mod tests {
         let placement = row.placement().unwrap().unwrap();
         assert_eq!(placement.node_id, ONLINE);
         assert_eq!(placement.reasons, vec![ReasonCode::HasProject]);
+    }
+
+    /// The real ranking for `requester`, every online peer holding the
+    /// project as this machine does.
+    struct Ranking(Requester);
+
+    impl Placer for Ranking {
+        async fn place(
+            &self,
+            state: &AppState,
+            query: &PlacementQuery,
+        ) -> Result<PlacementAnswer, AppError> {
+            decide(state, query, self.0, |_, _| {
+                std::future::ready(PeerProject::Present)
+            })
+            .await
+        }
+    }
+
+    /// S19: a schedule asks on nobody's behalf, so this machine busy with
+    /// two turns does not win over an idle peer that holds the project
+    /// too; asked by this machine's desktop, it would.
+    #[tokio::test]
+    async fn auto_runs_on_an_idle_peer_rather_than_a_busy_machine_here() {
+        let (state, project) = mesh().await;
+        let schedule = schedule_on(&state, project, AUTO_TARGET).await;
+        let owner = Default::default();
+        for session in [1, 2] {
+            state.active_turns.begin_turn(session, &owner).await;
+        }
+        let idle = LoadAdvert {
+            running_agents: 0,
+            max_parallel: None,
+            on_battery: None,
+        };
+        state.mesh.net().loads.record(ONLINE, Some(&idle));
+        let place = |requester| {
+            let (state, target) = (state.clone(), schedule.target.clone());
+            async move {
+                let placer = Ranking(requester);
+                place_auto(&state, &placer, project, "claude_code", &target)
+                    .await
+                    .unwrap()
+                    .unwrap()
+            }
+        };
+        let Placed::There(node_id, summary) = place(Requester::Nobody).await else {
+            panic!("the busy machine here won");
+        };
+        assert_eq!(node_id, ONLINE);
+        assert!(
+            summary.reasons.contains(&ReasonCode::LessLoaded),
+            "{summary:?}"
+        );
+        assert!(matches!(
+            place(Requester::ThisMachine).await,
+            Placed::Here(_)
+        ));
     }
 
     /// S8: an Auto occurrence retried after a crash goes where its first
