@@ -2,7 +2,7 @@ import { compactFlowBlockFrom, countRenderableDisplayRows } from "@/lib/agent-st
 import type { DisplayRowMode } from "@/types/agent-stream";
 import type { AgentBlockData } from "@/types/agent-block";
 import { blocksPatchWithDerived } from "./ws-message-processing";
-import type { StoreAccessors } from "./ws-envelope-handler";
+import type { StoreAccessors } from "./ws-envelope-types";
 import type { HistoryGap } from "./ws-history-gaps";
 import { updateSession } from "./ws-session-types";
 import { mergeCanonicalBlocks, sameMessageIdentity } from "./ws-user-message-reconciliation";

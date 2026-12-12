@@ -1,20 +1,12 @@
+import { createStatusSync } from "./ws-session-status-sync";
 import { translateUi } from "@/lib/i18n/ui";
 import { createPermissionActions } from "./ws-session-permission-actions";
 import { create, type StateCreator, type StoreApi } from "zustand";
-import {
-  type PromptDispatchOptions,
-  type WsEnvelope,
-  createSessionInit,
-  createPromptSend,
-} from "@/lib/ws-envelope";
+import { type PromptDispatchOptions, type WsEnvelope, createPromptSend } from "@/lib/ws-envelope";
 import * as branch from "./ws-session-branch";
 import type { BranchDeps } from "./ws-session-branch";
-import type { StoreAccessors } from "./ws-envelope-handler";
-import {
-  alwaysTracksReceipt,
-  buildQueuedInitEnvelopes,
-  buildQueuedPromptPatch,
-} from "./ws-session-store-helpers";
+import type { StoreAccessors } from "./ws-envelope-types";
+import { alwaysTracksReceipt, buildQueuedPromptPatch } from "./ws-session-store-helpers";
 import {
   type SessionEntry,
   type WsSessionStore,
@@ -22,8 +14,8 @@ import {
   updateSession,
 } from "./ws-session-types";
 import { isTurnActive } from "./ws-turn-lifecycle";
-import type { SocketHandlerDeps } from "./ws-session-socket-handler";
-import { connectSession, initRequestIdAfterDrop } from "./ws-session-connect";
+import { connectSession } from "./ws-session-connect";
+import { createHistoryActions } from "./ws-session-history-actions";
 import { createWsSessionSimpleActions } from "./ws-session-simple-actions";
 import { createWsSessionTransportActions } from "./ws-session-transport-actions";
 import { SessionTransportRegistry } from "./ws-session-transport";
@@ -34,12 +26,7 @@ import {
 export { installSessionPresentationEffects } from "./ws-session-presentation";
 export type { SessionPresentationEffects } from "./ws-session-presentation";
 import { createWsSessionConfigActions } from "./ws-session-config-actions";
-import {
-  abandonInFlight,
-  queuedCommandHooks,
-  sendSessionCommand,
-  type SessionCommandSpec,
-} from "./ws-session-commands";
+import { sendSessionCommand, type SessionCommandSpec } from "./ws-session-commands";
 
 export type { PermissionMode, PendingPlanApproval } from "./ws-session-types";
 export {
@@ -67,83 +54,6 @@ function getSessionEntry(get: WsStoreGet, sessionId: string): SessionEntry {
 /** Returns false when the envelope was parked in the outbound queue instead. */
 function sendRawEnvelope(ctx: StoreAccessors, sessionId: string, envelope: WsEnvelope): boolean {
   return !!ctx.get().sessions[sessionId] && ctx.transport.send(sessionId, envelope);
-}
-
-function forceReconnectSession(ctx: StoreAccessors, sessionId: string): void {
-  const { set, get, transport } = ctx;
-  const session = get().sessions[sessionId];
-  const resources = transport.get(sessionId);
-  if (resources?.conn) {
-    abandonInFlight(ctx, sessionId);
-    const conn = resources.conn;
-    resources.conn = null;
-    conn.close(1000, "force-reconnect");
-    // The close handler ignores this intentional close, so drop a sent init here.
-    set(
-      updateSession(get(), sessionId, {
-        isConnected: false,
-        isConnecting: false,
-        runtimeConfigReady: false,
-        initRequestId: initRequestIdAfterDrop(session, resources.outboundQueue),
-      }),
-    );
-  }
-  get().connect(sessionId);
-}
-
-function flushQueuedInitActions(ctx: StoreAccessors, sessionId: string): void {
-  const { set, get, transport } = ctx;
-  const session = get().sessions[sessionId];
-  if (!session || !session.serverSessionId) return;
-  for (const envelope of buildQueuedInitEnvelopes(session)) {
-    sendRawEnvelope(ctx, sessionId, envelope);
-  }
-  transport
-    .get(sessionId)
-    ?.delivery.settle(session.queuedPrompts.map((prompt) => prompt.messageUuid));
-  if (
-    session.queuedPrompts.length === 0 &&
-    !session.pendingInitAccessMode &&
-    !session.pendingInitPermissionMode
-  ) {
-    return;
-  }
-  set(
-    updateSession(get(), sessionId, {
-      queuedPrompts: [],
-      pendingInitAccessMode: null,
-      pendingInitPermissionMode: null,
-    }),
-  );
-}
-
-/**
- * `session.init` was refused: its queued prompts will never be sent. Awaiting
- * callers get theirs back; fire-and-forget `sendPrompt` callers only see the
- * inline error block. `pendingInitAccessMode` is kept — it is still the
- * user's choice for the next init.
- */
-function failQueuedInit(ctx: StoreAccessors, sessionId: string, message: string) {
-  ctx.set(updateSession(ctx.get(), sessionId, { queuedPrompts: [], initRequestId: null }));
-  ctx.transport.get(sessionId)?.delivery.fail(message);
-}
-
-function reinitOnReconnect(ctx: StoreAccessors, sessionId: string): void {
-  const { get } = ctx;
-  const session = get().sessions[sessionId];
-  if (!session?.featureId || !session.serverSessionId || !session.cwd) return;
-  sendRawEnvelope(
-    ctx,
-    sessionId,
-    createSessionInit({
-      cwd: session.cwd,
-      featureId: session.featureId,
-      provider: session.currentSelection?.providerId || undefined,
-      model: session.currentSelection?.modelId || undefined,
-      thinkingEffort: session.currentThinkingEffort,
-      permissionMode: session.permissionMode,
-    }),
-  );
 }
 
 function createBranchActions(
@@ -250,7 +160,7 @@ function buildWsSessionStore(
   const sendRaw = (sessionId: string, envelope: WsEnvelope): void => {
     sendRawEnvelope(ctx, sessionId, envelope);
   };
-  const ctx: StoreAccessors = { get, set, getSession, transport };
+  const ctx: StoreAccessors = { get, set, getSession, transport, presentation };
   const sendCommand = (sessionId: string, envelope: WsEnvelope, spec: SessionCommandSpec) =>
     sendSessionCommand(ctx, sessionId, envelope, spec);
   const branchDeps: BranchDeps = {
@@ -259,29 +169,14 @@ function buildWsSessionStore(
     sendRequest: (sessionId, envelope, timeoutMs) =>
       get().sendRequest(sessionId, envelope, timeoutMs),
   };
-  const socketDeps: SocketHandlerDeps = {
-    ctx,
-    flushQueuedInitActions: (sessionId) => flushQueuedInitActions(ctx, sessionId),
-    failQueuedInit: (sessionId, message) => failQueuedInit(ctx, sessionId, message),
-  };
   return {
     sessions: {},
+    syncSessionStatuses: createStatusSync(ctx),
     branchConfirm: null,
     composerPrefill: null,
     forkNavigation: null,
     ...createBranchActions(set, get, branchDeps),
-    connect: (sessionId) =>
-      connectSession(
-        {
-          ctx,
-          socketDeps,
-          sourceKey,
-          forceReconnectSession: (id) => forceReconnectSession(ctx, id),
-          reinitOnReconnect: (id) => reinitOnReconnect(ctx, id),
-          flushOutboundQueue: (id) => transport.flush(id, queuedCommandHooks(ctx, id)),
-        },
-        sessionId,
-      ),
+    connect: (sessionId) => connectSession(ctx, sessionId, sourceKey(sessionId)),
     ...createWsSessionTransportActions({
       ctx,
       sendRaw,
@@ -289,6 +184,7 @@ function buildWsSessionStore(
     }),
     ...createWsSessionConfigActions(ctx),
     ...createPromptActions(ctx, presentation),
+    ...createHistoryActions(ctx),
     ...createPermissionActions(set, get),
     ...createWsSessionSimpleActions({
       ctx,

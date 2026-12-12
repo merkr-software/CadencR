@@ -24,6 +24,8 @@ interface FlushHooks {
 
 interface SessionTransport {
   conn: WsConnection | null;
+  /** A scheduled frame owns just this burst. Removing the transport discards it. */
+  pendingDeltas?: { payloads: unknown[]; flush: () => void };
   pendingWsRequests: Map<string, (payload: unknown) => void>;
   pendingCommands: Map<string, PendingSessionCommand>;
   outboundQueue: WsEnvelope[];
@@ -54,6 +56,36 @@ export class SessionTransportRegistry {
       this.sessions.set(sessionId, transport);
     }
     return transport;
+  }
+
+  /** A request can wait for reconnect, but must never execute after its timeout. */
+  request(
+    sessionId: string,
+    envelope: WsEnvelope,
+    timeoutMs = WS_REPLY_TIMEOUT_MS,
+  ): Promise<unknown> {
+    const transport = this.ensure(sessionId);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        transport.pendingWsRequests.delete(envelope.id);
+        this.unqueue(sessionId, envelope.id);
+        resolve(null);
+      }, timeoutMs);
+      transport.pendingWsRequests.set(envelope.id, (payload) => {
+        clearTimeout(timer);
+        resolve(payload);
+      });
+      this.send(sessionId, envelope);
+    });
+  }
+
+  resolveRequest(sessionId: string, ref: string, payload: unknown): boolean {
+    const requests = this.get(sessionId)?.pendingWsRequests;
+    const callback = requests?.get(ref);
+    if (!requests || !callback) return false;
+    requests.delete(ref);
+    callback(payload);
+    return true;
   }
 
   /** Failed requests must never execute later as stale queued side effects. */

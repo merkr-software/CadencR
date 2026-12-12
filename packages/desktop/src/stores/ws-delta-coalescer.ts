@@ -27,68 +27,36 @@ import { scheduleDeltaFlush } from "./ws-delta-scheduler";
  */
 export const MAX_PENDING_STREAM_DELTAS = 512;
 
-interface SessionBuffer {
-  payloads: unknown[];
-  scheduled: boolean;
-}
-
-const buffersByTransport = new WeakMap<StoreAccessors["transport"], Map<string, SessionBuffer>>();
-
-function getBuffers(ctx: StoreAccessors): Map<string, SessionBuffer> {
-  let buffers = buffersByTransport.get(ctx.transport);
-  if (!buffers) {
-    buffers = new Map();
-    buffersByTransport.set(ctx.transport, buffers);
-  }
-  return buffers;
-}
-
-/**
- * Buffer a `session.message` stream-delta payload, scheduling one coalesced
- * flush per frame. A burst of N deltas produces a single store commit.
- */
+/** Schedule once per burst, even if a throttled window hits the cap repeatedly. */
 export function bufferStreamDelta(ctx: StoreAccessors, sessionId: string, payload: unknown): void {
-  const buffers = getBuffers(ctx);
-  let buf = buffers.get(sessionId);
-  if (!buf) {
-    buf = { payloads: [], scheduled: false };
-    buffers.set(sessionId, buf);
-  }
-  buf.payloads.push(payload);
-  if (buf.payloads.length >= MAX_PENDING_STREAM_DELTAS) {
-    // The scheduled flush stays armed; it finds an empty buffer and no-ops.
-    applyBufferedDeltas(ctx, sessionId, buf);
+  const transport = ctx.transport.get(sessionId);
+  if (!transport) return;
+  const pending = transport.pendingDeltas;
+  if (pending) {
+    pending.payloads.push(payload);
+    if (pending.payloads.length >= MAX_PENDING_STREAM_DELTAS) {
+      const batch = pending.payloads;
+      pending.payloads = [];
+      handleMessageBatch(ctx, sessionId, batch);
+    }
     return;
   }
-  if (buf.scheduled) return;
-  buf.scheduled = true;
-  scheduleDeltaFlush(() => flushStreamDeltas(ctx, sessionId));
+
+  // Compare callbacks so a throttled frame cannot retain an already drained
+  // payload array or consume the next burst after release or an eager flush.
+  const flush = () => {
+    if (ctx.transport.get(sessionId)?.pendingDeltas?.flush === flush)
+      flushStreamDeltas(ctx, sessionId);
+  };
+  transport.pendingDeltas = { payloads: [payload], flush };
+  scheduleDeltaFlush(flush);
 }
 
-/**
- * Apply every buffered delta for a session in one commit. Safe to call anytime:
- * a no-op when the buffer is empty. Called both by the scheduled flush and
- * eagerly before any non-delta envelope so ordering is preserved.
- */
+/** Drain before any event that can overtake these tokens, including app-socket gates and idle. */
 export function flushStreamDeltas(ctx: StoreAccessors, sessionId: string): void {
-  const buf = buffersByTransport.get(ctx.transport)?.get(sessionId);
-  if (!buf) return;
-  buf.scheduled = false;
-  applyBufferedDeltas(ctx, sessionId, buf);
-}
-
-function applyBufferedDeltas(ctx: StoreAccessors, sessionId: string, buf: SessionBuffer): void {
-  if (buf.payloads.length === 0) return;
-  const payloads = buf.payloads;
-  buf.payloads = [];
-  handleMessageBatch(ctx, sessionId, payloads);
-}
-
-/**
- * Drop any buffered deltas for a session without applying them. Called on
- * teardown (disconnect/destroy/deleted) so a stale scheduled flush can't apply
- * into a removed session. The deltas are already persisted server-side.
- */
-export function discardStreamDeltas(ctx: StoreAccessors, sessionId: string): void {
-  buffersByTransport.get(ctx.transport)?.delete(sessionId);
+  const transport = ctx.transport.get(sessionId);
+  const pending = transport?.pendingDeltas;
+  if (!transport || !pending) return;
+  transport.pendingDeltas = undefined;
+  if (pending.payloads.length) handleMessageBatch(ctx, sessionId, pending.payloads);
 }

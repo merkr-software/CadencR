@@ -1,18 +1,13 @@
 import { translateUi } from "@/lib/i18n/ui";
-/**
- * Socket `onMessage` dispatch for a session connection — the streaming hot path.
- *
- * Extracted from `ws-session-store.ts` so the coalesce/flush/dispatch wiring
- * lives in one focused module instead of accumulating inside the store factory.
- * The store's `onMessage` callback is a one-line delegation to
- * `handleSocketMessage`.
- */
-
 import { type WsEnvelope, parseEnvelope } from "@/lib/ws-envelope";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { handleEnvelope } from "./ws-envelope-handler";
-import type { StoreAccessors } from "./ws-envelope-handler";
-import { appendClientTranscriptErrorPatch, makeErrorBlock } from "./ws-session-store-helpers";
+import type { StoreAccessors } from "./ws-envelope-types";
+import {
+  appendClientTranscriptErrorPatch,
+  buildQueuedInitEnvelopes,
+  makeErrorBlock,
+} from "./ws-session-store-helpers";
 import { updateSession } from "./ws-session-types";
 import { blocksPatchWithDerived } from "./ws-message-processing";
 import { bufferStreamDelta, flushStreamDeltas } from "./ws-delta-coalescer";
@@ -41,12 +36,41 @@ function initRefusalMessage(payload: unknown): string {
     : translateUi("conversation.connection.startFailed", "The session could not start.");
 }
 
-export interface SocketHandlerDeps {
-  ctx: StoreAccessors;
-  /** Replays queued init-time envelopes once `session.initialized` lands. */
-  flushQueuedInitActions: (sessionId: string) => void;
-  /** Drops the init queue once the backend refuses `session.init`. */
-  failQueuedInit: (sessionId: string, message: string) => void;
+function flushQueuedInitActions(ctx: StoreAccessors, sessionId: string): void {
+  const { set, get, transport } = ctx;
+  const session = get().sessions[sessionId];
+  if (!session || !session.serverSessionId) return;
+  for (const envelope of buildQueuedInitEnvelopes(session)) {
+    transport.send(sessionId, envelope);
+  }
+  transport
+    .get(sessionId)
+    ?.delivery.settle(session.queuedPrompts.map((prompt) => prompt.messageUuid));
+  if (
+    session.queuedPrompts.length === 0 &&
+    !session.pendingInitAccessMode &&
+    !session.pendingInitPermissionMode
+  ) {
+    return;
+  }
+  set(
+    updateSession(get(), sessionId, {
+      queuedPrompts: [],
+      pendingInitAccessMode: null,
+      pendingInitPermissionMode: null,
+    }),
+  );
+}
+
+/**
+ * `session.init` was refused: its queued prompts will never be sent. Awaiting
+ * callers get theirs back; fire-and-forget `sendPrompt` callers only see the
+ * inline error block. `pendingInitAccessMode` is kept — it is still the
+ * user's choice for the next init.
+ */
+function failQueuedInit(ctx: StoreAccessors, sessionId: string, message: string) {
+  ctx.set(updateSession(ctx.get(), sessionId, { queuedPrompts: [], initRequestId: null }));
+  ctx.transport.get(sessionId)?.delivery.fail(message);
 }
 
 /**
@@ -56,12 +80,7 @@ export interface SocketHandlerDeps {
  * clue). Stream deltas are buffered into the coalescer; every other envelope
  * flushes the pending buffer first so it can never overtake preceding deltas.
  */
-export function handleSocketMessage(
-  deps: SocketHandlerDeps,
-  sessionId: string,
-  data: string,
-): void {
-  const { ctx } = deps;
+export function handleSocketMessage(ctx: StoreAccessors, sessionId: string, data: string): void {
   let envelope: WsEnvelope;
   try {
     envelope = parseEnvelope(data);
@@ -91,9 +110,9 @@ export function handleSocketMessage(
   try {
     handleEnvelope(ctx, sessionId, envelope);
     if (envelope.domain === "session" && envelope.action === SESSION_ACTION.initialized) {
-      deps.flushQueuedInitActions(sessionId);
+      flushQueuedInitActions(ctx, sessionId);
     } else if (isInitRefusal(ctx, sessionId, envelope)) {
-      deps.failQueuedInit(sessionId, initRefusalMessage(envelope.payload));
+      failQueuedInit(ctx, sessionId, initRefusalMessage(envelope.payload));
     }
   } catch (err) {
     console.error("[ws-session] handleEnvelope error:", err);

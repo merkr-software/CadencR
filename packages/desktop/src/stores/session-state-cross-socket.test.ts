@@ -170,23 +170,79 @@ describe("session state across the app and feature sockets", () => {
     expect(turnSummaries()).toBe(1);
   });
 
-  // Known ordering gap: the app socket's idle ends the turn while the feature
-  // socket still buffers deltas; the flushed delta then reopens the turn until
-  // `session.ended`, so "Working" and the power signal come back briefly. Kept
-  // as a failing expectation until status changes are applied behind the
-  // pending deltas.
-  it.fails("keeps a turn the live status ended closed when buffered text flushes", async () => {
+  it.each(["idle", "snapshot", "question"])(
+    "applies %s after the pending burst and keeps the lifecycle stable on the next frame",
+    async (status) => {
+      const { appWs, featureWs } = await openConversation();
+      appStatus(appWs, 1, "agent");
+      const pending: Array<() => void> = [];
+      setDeltaFlushScheduler((flush) => pending.push(flush));
+      for (const text of ["last", "words"]) {
+        featureWs.emit({ domain: "session", action: "message", payload: assistantText(text) });
+      }
+      expect(session().blocks).toHaveLength(0);
+      if (status === "snapshot") {
+        appWs.emit({
+          domain: "app",
+          action: "session_status.snapshot",
+          payload: { seq: 2, states: {} },
+        });
+      } else {
+        appStatus(appWs, 2, status, status === "question" ? { kind: "question" } : {});
+      }
+      const settled = session();
+      expect(settled.blocks.map((block) => block.content)).toEqual(["last", "words"]);
+      expect(settled.lifecycle).toEqual(
+        status === "question"
+          ? { phase: "paused", reason: "question" }
+          : { phase: "terminal", reason: "completed" },
+      );
+      for (const flush of pending) flush();
+      expect(session()).toBe(settled);
+    },
+  );
+
+  it("drains both conversations before applying one idle snapshot", async () => {
     const { appWs, featureWs } = await openConversation();
+    useWsSessionStore.getState().connect("s2");
+    const second = MockWebSocket.instances.at(-1)!;
+    second.fire("open");
+    second.emit({ domain: "session", action: "initialized", payload: { session_id: "8" } });
     appStatus(appWs, 1, "agent");
-    const pendingFlushes: Array<() => void> = [];
-    setDeltaFlushScheduler((flush) => pendingFlushes.push(flush));
+    appStatus(appWs, 2, "agent", { session_id: 8 });
+    const pending: Array<() => void> = [];
+    setDeltaFlushScheduler((flush) => pending.push(flush));
+    featureWs.emit({ domain: "session", action: "message", payload: assistantText("one") });
+    second.emit({ domain: "session", action: "message", payload: assistantText("two") });
+    appWs.emit({
+      domain: "app",
+      action: "session_status.snapshot",
+      payload: { seq: 3, states: {} },
+    });
+    const { sessions } = useWsSessionStore.getState();
+    expect(sessions.s1.blocks.at(-1)?.content).toBe("one");
+    expect(sessions.s2.blocks.at(-1)?.content).toBe("two");
+    expect(sessions.s1.lifecycle.phase).toBe("terminal");
+    expect(sessions.s2.lifecycle.phase).toBe("terminal");
+    for (const flush of pending) flush();
+    expect(useWsSessionStore.getState().sessions).toBe(sessions);
+  });
 
-    featureWs.emit({ domain: "session", action: "message", payload: assistantText("last words") });
+  it("leaves streaming batches alone on unrelated, stale and active updates", async () => {
+    const { appWs, featureWs } = await openConversation();
+    appStatus(appWs, 3, "agent");
+    const pending: Array<() => void> = [];
+    setDeltaFlushScheduler((flush) => pending.push(flush));
+    const before = session();
+    featureWs.emit({ domain: "session", action: "message", payload: assistantText("first") });
     appStatus(appWs, 2, "idle");
-    for (const flush of pendingFlushes.splice(0)) flush();
-
-    expect(session().blocks.at(-1)).toMatchObject({ type: "text", content: "last words" });
-    expect(session().lifecycle).toEqual({ phase: "terminal", reason: "completed" });
+    appStatus(appWs, 4, "idle", { session_id: 8 });
+    appStatus(appWs, 5, "agent", { running_subagents: 1 });
+    featureWs.emit({ domain: "session", action: "message", payload: assistantText("second") });
+    expect(session()).toBe(before);
+    expect(pending).toHaveLength(1);
+    pending[0]();
+    expect(session().blocks.map((block) => block.content)).toEqual(["first", "second"]);
   });
 
   it("notifies once when a snapshot shows a session newly awaiting the user", async () => {

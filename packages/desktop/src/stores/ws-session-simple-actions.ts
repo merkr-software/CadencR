@@ -23,8 +23,7 @@ import {
 import { DEFAULT_PROMPT_COMMAND_POLICY } from "@/lib/prompt-command-policy";
 import type { AccessMode } from "@/types/access-mode";
 import { submitPlanDecision } from "./ws-session-plan-actions";
-import { createHistoryActions } from "./ws-session-history-actions";
-import type { StoreAccessors } from "./ws-envelope-handler";
+import type { StoreAccessors } from "./ws-envelope-types";
 import { parseErrorPayload } from "./ws-envelope-payload";
 import { buildSlashCommandsKey } from "./ws-session-store-helpers";
 import type { PermissionMode, WsSessionStore } from "./ws-session-types";
@@ -52,14 +51,6 @@ type SimpleSessionActions = Pick<
   | "closeGate"
   | "retryWorktreeSetup"
   | "requestSlashCommands"
-  | "markPersistedLoaded"
-  | "failPersistedLoad"
-  | "retryPersistedLoad"
-  | "setPersistedState"
-  | "hydratePersistedState"
-  | "fillHistoryGap"
-  | "loadPromptTurn"
-  | "refreshSessionMessages"
 >;
 
 interface SimpleSessionActionDeps {
@@ -75,7 +66,6 @@ export function createWsSessionSimpleActions(deps: SimpleSessionActionDeps): Sim
     ...createConfigurationActions(deps),
     ...createRuntimeOverrideActions(deps),
     ...createWorkflowActions(deps),
-    ...createHistoryActions(deps.ctx),
   };
 }
 

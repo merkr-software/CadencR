@@ -4,9 +4,9 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import type { WsConnection } from "@/lib/ws-connection";
 import { RECONNECT_INTERVAL_MS } from "@/lib/ws-reconnect";
 import type { AgentBlockData } from "@/types/agent-block";
-import type { StoreAccessors } from "./ws-envelope-handler";
+import type { StoreAccessors } from "./ws-envelope-types";
 import { blocksPatchWithDerived } from "./ws-message-processing";
-import { updateSession, WS_RECONNECTING_CODE } from "./ws-session-types";
+import { sameTranscript, updateSession, WS_RECONNECTING_CODE } from "./ws-session-types";
 
 export function withoutReconnectNotices(blocks: AgentBlockData[]): AgentBlockData[] {
   if (!blocks.some((block) => block.errorCode === WS_RECONNECTING_CODE)) return blocks;
@@ -75,7 +75,8 @@ export async function recoverConnectedHistory(
   const dbId = session.sessionDbId;
   if (dbId == null) return;
   const isCurrent = () =>
-    isLiveSocket(ctx, sessionId, connection) && ctx.get().sessions[sessionId]?.sessionDbId === dbId;
+    isLiveSocket(ctx, sessionId, connection) &&
+    sameTranscript(ctx.get().sessions[sessionId], session, dbId);
   const failure = session.historyLoadFailure;
   if (failure?.resyncSessionDbId === dbId) {
     ctx.set(
@@ -120,10 +121,11 @@ export async function recoverDisconnectedHistory(
   connection: WsConnection | null,
   read: () => Promise<void>,
 ): Promise<void> {
-  const dbId = ctx.get().sessions[sessionId]?.sessionDbId;
+  const session = ctx.get().sessions[sessionId];
+  const dbId = session?.sessionDbId;
   if (dbId == null) return;
   // The session was closed or rebound: its new binding reads for itself.
-  const isBound = () => ctx.get().sessions[sessionId]?.sessionDbId === dbId;
+  const isBound = () => sameTranscript(ctx.get().sessions[sessionId], session, dbId);
   try {
     await read();
   } catch (error) {

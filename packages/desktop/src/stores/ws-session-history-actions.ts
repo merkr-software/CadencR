@@ -2,7 +2,7 @@ import type { DisplayRowMode } from "@/types/agent-stream";
 import { applyPersistedState } from "./ws-session-actions";
 import type { HistoryGapFillDirection } from "./ws-history-gaps";
 import { type FillHistoryGapOptions, fillSessionHistoryGap } from "./ws-session-history-fill";
-import type { StoreAccessors } from "./ws-envelope-handler";
+import type { StoreAccessors } from "./ws-envelope-types";
 import { loadSessionPromptTurn } from "./ws-session-prompt-turn";
 import { resyncMessagesOnReconnect } from "./ws-session-resync";
 import type { PersistedStatePayload, ResyncTarget, WsSessionStore } from "./ws-session-types";

@@ -1,7 +1,3 @@
-import { scopedToastDescription } from "@/components/ToastScope";
-import { apiErrorMessage } from "@/lib/api-errors";
-import { historyReadText } from "@/lib/history-read-error";
-import { translateUi } from "@/lib/i18n/ui";
 import {
   parseEndedPayload,
   parseStreamStatusPayload,
@@ -9,7 +5,7 @@ import {
 } from "./ws-envelope-payload";
 import { blocksPatchWithDerived } from "./ws-message-processing";
 import type { SessionEntry } from "./ws-session-types";
-import { updateSession } from "./ws-session-types";
+import { sameTranscript, updateSession } from "./ws-session-types";
 import { transitionTurn, type TurnTerminalReason } from "./ws-turn-lifecycle";
 import {
   markPendingPromptsUnknown,
@@ -21,7 +17,7 @@ import { repairPersistedBlocksAfterTurn } from "./ws-session-resync";
 import { repairRecoveredPersistence } from "./ws-persistence-resync";
 import type { StoreAccessors } from "./ws-envelope-types";
 import { normalizeContextWindow, type ContextUsageState } from "@/types/agent";
-import { toast } from "sonner";
+import { showInvalidTurn, showTailRepairFailure } from "./ws-session-presentation";
 
 /**
  * `session.stream_status` envelope handler. The backend emits this when
@@ -81,28 +77,6 @@ export function handleUsageUpdate(ctx: StoreAccessors, sessionId: string, payloa
   ctx.set(updateSession(ctx.get(), sessionId, { contextUsage: next }));
 }
 
-/**
- * The transcript may show a truncated answer until the next turn's end repairs
- * it. A network error once the socket is gone is the service going away right
- * after the turn: like a closed-socket resync, it is left to that retry.
- */
-function reportTailRepairFailure(ctx: StoreAccessors, sessionId: string, error: unknown): void {
-  if (isNetworkError(error) && !ctx.transport.get(sessionId)?.conn?.isOpen()) return;
-  const featureId = ctx.get().sessions[sessionId]?.featureId ?? undefined;
-  toast.error(
-    translateUi("conversation.history.refreshError", "Could not refresh this conversation"),
-    {
-      // One per session: a repeated failure replaces it.
-      id: `tail-repair:${sessionId}`,
-      // Names the conversation, which may be a hidden one.
-      description: scopedToastDescription(
-        { featureId },
-        apiErrorMessage(error, historyReadText({ issue: "incomplete" }, translateUi)),
-      ),
-    },
-  );
-}
-
 export function handleTurnComplete(ctx: StoreAccessors, sessionId: string, payload: unknown): void {
   const session = ctx.getSession(sessionId);
   if (session.pendingPlanApproval != null) {
@@ -111,12 +85,7 @@ export function handleTurnComplete(ctx: StoreAccessors, sessionId: string, paylo
   const ended = parseEndedPayload(payload);
   if (!ended) {
     console.warn("[ws-session] dropped malformed session.ended envelope", payload);
-    toast.error(
-      translateUi(
-        "conversation.stream.invalidTurn",
-        "The agent sent an invalid turn-complete update. The conversation was not changed.",
-      ),
-    );
+    showInvalidTurn();
     return;
   }
   const state = session.streamingState;
@@ -132,8 +101,11 @@ export function handleTurnComplete(ctx: StoreAccessors, sessionId: string, paylo
     // never retry the repair and the truncated blocks stay lost.
     state.tailRepairNeeded = false;
     repairPersistedBlocksAfterTurn(ctx, sessionId).catch((err: unknown) => {
+      if (!sameTranscript(ctx.get().sessions[sessionId], session)) return;
       state.tailRepairNeeded = true;
-      reportTailRepairFailure(ctx, sessionId, err);
+      // The reconnect owns a network failure once the socket is gone.
+      if (isNetworkError(err) && !ctx.transport.get(sessionId)?.conn?.isOpen()) return;
+      showTailRepairFailure(ctx.presentation, sessionId, session.featureId, err);
     });
   }
   // The turn only ends once every subagent — foreground and background — has

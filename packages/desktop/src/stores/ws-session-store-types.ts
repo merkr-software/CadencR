@@ -1,3 +1,4 @@
+import type { SessionStatusEntry } from "./session-status-store";
 import type { HistoryReadDetail } from "@/lib/history-read-error";
 import type { AgentQuestionAnswers } from "@/types/agent-question";
 import type { PermissionDecisionValue } from "@/types/agent-permission";
@@ -61,6 +62,12 @@ export interface WsSessionStore {
   /** Set to navigate the originating client to a just-forked feature, then consumed. */
   forkNavigation: ForkNavigation | null;
 
+  /** Project a confirmed app-socket update or snapshot onto mounted conversations. */
+  syncSessionStatuses: (
+    previous: Record<number, SessionStatusEntry>,
+    next: Record<number, SessionStatusEntry>,
+    onlySessionId?: number,
+  ) => void;
   connect: (sessionId: string) => void;
   /** Close the session's socket and stop its agent runtime. */
   disconnect: (sessionId: string) => void;

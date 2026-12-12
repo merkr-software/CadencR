@@ -1,3 +1,4 @@
+import type { SessionPresentationEffects } from "./ws-session-presentation";
 import type { SessionEntry, WsSessionStore } from "./ws-session-types";
 import type { SessionTransportRegistry } from "./ws-session-transport";
 
@@ -5,6 +6,7 @@ import type { SessionTransportRegistry } from "./ws-session-transport";
 
 export interface StoreAccessors {
   transport: SessionTransportRegistry;
+  presentation?: SessionPresentationEffects;
   get: () => WsSessionStore;
   set: (partial: Partial<WsSessionStore>) => void;
   getSession: (sessionId: string) => SessionEntry;

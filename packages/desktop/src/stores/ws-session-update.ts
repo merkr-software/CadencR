@@ -10,6 +10,11 @@ export function updateSession(
 ): Partial<WsSessionStore> {
   const prev = state.sessions[sessionId];
   if (!prev) return {};
+  return { sessions: { ...state.sessions, [sessionId]: patchSessionEntry(prev, patch) } };
+}
+
+/** Apply the same lifecycle and draft rules to a single update or a status snapshot. */
+export function patchSessionEntry(prev: SessionEntry, patch: Partial<SessionEntry>): SessionEntry {
   const normalizedPatch = normalizeSessionPatch(prev, patch);
   const next = { ...prev, ...normalizedPatch };
   if (
@@ -19,12 +24,7 @@ export function updateSession(
   ) {
     clearQuestionDraft(prev.sessionDbId, prev.pendingRequestId);
   }
-  return {
-    sessions: {
-      ...state.sessions,
-      [sessionId]: next,
-    },
-  };
+  return next;
 }
 
 function normalizeSessionPatch(

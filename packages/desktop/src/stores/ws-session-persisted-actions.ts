@@ -4,7 +4,7 @@ import { parseAskUserQuestions } from "@/lib/agent-question-parser";
 import type { AgentQuestion } from "@/types/agent-question";
 import type { PendingPermission } from "@/types/agent-permission";
 import { blocksPatchWithDerived, parseTodosFromBlocks } from "./ws-message-processing";
-import type { StoreAccessors } from "./ws-envelope-handler";
+import type { StoreAccessors } from "./ws-envelope-types";
 import { parsePermissionPayload } from "./ws-envelope-payload";
 import { trimTailPromptTurnBoundary } from "./ws-pending-prompts";
 import { type PersistedStatePayload, type SessionEntry, updateSession } from "./ws-session-types";
