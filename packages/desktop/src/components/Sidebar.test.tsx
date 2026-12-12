@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import { act, render, screen, waitFor, fireEvent } from "@/test-utils";
+import { rejectApiRequests } from "@/test/reject-api-requests";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useSidebarFilterStore } from "@/stores/sidebar-filter-store";
@@ -8,11 +9,13 @@ import { getRegistryShortcut } from "@/lib/shortcuts/resolve";
 import { Sidebar } from "./Sidebar";
 import { collectSidebarNavItems } from "@/hooks/useSidebarKeyboardNavigation";
 
-import type { Feature } from "@/api/generated";
+import type { Feature, RemoteStatus } from "@/api/generated";
 import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
 
 const mockNavigate = vi.fn();
 let mockPinnedFeatures: Feature[] = [];
+
+beforeEach(rejectApiRequests);
 
 let mockLocation: { pathname: string; search?: Record<string, unknown> } = {
   pathname: "/",
@@ -58,8 +61,13 @@ vi.mock("@/hooks/useTheme", () => ({
   }),
 }));
 
-// Keep the workspace-settings plumbing (useSetting → useGetWorkspaceSetting)
-// out of the ProjectTree render tree pulled in by the sidebar.
+// The provider reads every display option via useQueries, independently of
+// useGetWorkspaceSetting. Keep the real provider and its store subscription.
+vi.mock("@/hooks/useSidebarSettings", async (original) => ({
+  ...(await original<typeof import("@/hooks/useSidebarSettings")>()),
+  useSidebarSettings: () => ({ config: DEFAULT_SIDEBAR_CONFIG, isFetched: true }),
+}));
+
 vi.mock("@/lib/project-onboarding", () => ({
   useNewProjectOnboarding: () => ({
     onboardingProject: null,
@@ -73,8 +81,32 @@ vi.mock("@/lib/project-onboarding", () => ({
   }),
 }));
 
+// Keep the generated per-project keys and polling options used by useQueries.
+function withEmptySidebarLists(api: typeof import("../api/generated")) {
+  function emptyList<Args extends unknown[]>(options: (...args: Args) => object) {
+    return (...args: Args) => ({ ...options(...args), queryFn: async () => [] });
+  }
+  return {
+    ...api,
+    getListFeaturesQueryOptions: emptyList(api.getListFeaturesQueryOptions),
+    getListFeatureWorktreesQueryOptions: emptyList(api.getListFeatureWorktreesQueryOptions),
+    getListFeatureActivityQueryOptions: emptyList(api.getListFeatureActivityQueryOptions),
+  };
+}
+
 vi.mock("../api/generated", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../api/generated")>()),
+  ...withEmptySidebarLists(await importOriginal<typeof import("../api/generated")>()),
+  getManagedThemes: async () => [],
+  remoteStatus: async (): Promise<RemoteStatus> => ({
+    enabled: false,
+    connected_devices: 0,
+    devices: [],
+    audit_tail: [],
+    lan_urls: [],
+    pairing_state: "none",
+  }),
+  useGetArchivedFeatureCount: () => ({ data: { count: 0 } }),
+  useGetFeature: () => ({ data: undefined }),
   useGetWorkspaceSetting: vi.fn(() => ({ data: { value: "true" }, isLoading: false })),
   useArchiveFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useGetFeatureArchivePreview: vi.fn(() => ({
@@ -112,7 +144,6 @@ vi.mock("../api/generated", async (importOriginal) => ({
     error: null,
   })),
   useGetGitStatus: vi.fn(() => ({ data: undefined, isLoading: false })),
-  getListFeaturesQueryKey: vi.fn((id: number) => ["features", "list", id]),
   getGetFeatureQueryKey: (id: number) => ["features", "detail", id],
   getGetFeatureSettingsQueryKey: (id: number) => ["features", "settings", id],
   useSetProjectSetting: vi.fn(() => ({ mutate: vi.fn() })),

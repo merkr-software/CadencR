@@ -5,11 +5,18 @@
 // DOM. Stubs below are unconditional so both DOM implementations behave alike.
 
 import "@testing-library/jest-dom/vitest";
+import { setImmediate } from "node:timers/promises";
 import { vi, afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
+import { getInFlightApiCount } from "./api/in-flight";
 
-// Automatically cleanup DOM after each test
-afterEach(cleanup);
+afterEach(async () => {
+  // happy-dom sends XHR through node:http. Unmounting in the same turn can
+  // abort ClientRequest before MSW sees its socket. Yield to Node's check
+  // phase, without waiting for delayed handlers or advancing fake timers.
+  if ("happyDOM" in window && getInFlightApiCount() > 0) await setImmediate();
+  cleanup();
+});
 
 // ---------------------------------------------------------------------------
 // window.matchMedia

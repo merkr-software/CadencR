@@ -1,3 +1,4 @@
+import { mockSidebarSectionLists } from "@/test/sidebar-section";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@/test-utils";
 import type { Feature } from "@/api/generated";
@@ -44,6 +45,8 @@ function section() {
     </SidebarAttentionProvider>
   );
 }
+
+beforeEach(mockSidebarSectionLists);
 
 beforeEach(() => {
   recent.calls = [];

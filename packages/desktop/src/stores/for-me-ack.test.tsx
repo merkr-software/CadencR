@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from "react";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getGetWorkspaceSettingQueryKey, type PrStatusSnapshot } from "@/api/generated";
 import { deriveNextActions } from "@/lib/next-actions";
@@ -9,6 +10,7 @@ import { queryClient } from "@/lib/queryClient";
 import { acknowledgeForMe, openingClearsForMe, useMarkFeatureRead } from "@/stores/for-me-ack";
 import { useUnreadStore } from "@/stores/unread-store";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
+import { API_BASE_URL, server } from "@/test/msw-server";
 
 const ACK_KEY = getGetWorkspaceSettingQueryKey("sidebar_for_me_ack");
 
@@ -71,13 +73,23 @@ describe("useMarkFeatureRead", () => {
     expect(useUnreadStore.getState().failedByFeature[8]).toBeUndefined();
   });
 
-  it("waits for the setting, so a restart in When done reads nothing", () => {
-    useUnreadStore.getState().markUnread(7);
-    openConversation(7);
-    expect(useUnreadStore.getState().byFeature[7]).toBe(true);
-    act(() => seedAckSetting("manual"));
-    expect(useUnreadStore.getState().byFeature[7]).toBe(true);
-  });
+  it.each(["manual", "open"])(
+    "keeps the conversation unread until the %s setting loads after restart",
+    async (value) => {
+      server.use(
+        http.get(`${API_BASE_URL}/api/workspace/settings/sidebar_for_me_ack`, () =>
+          HttpResponse.json({ value }),
+        ),
+      );
+      useUnreadStore.getState().markUnread(7);
+      openConversation(7);
+      expect(useUnreadStore.getState().byFeature[7]).toBe(true);
+      await waitFor(() => {
+        expect(queryClient.getQueryData(ACK_KEY)).toEqual({ value });
+        expect(useUnreadStore.getState().byFeature[7]).toBe(value === "manual" ? true : undefined);
+      });
+    },
+  );
 
   it("keeps the entry while open when For me clears only when done", () => {
     seedAckSetting("manual");

@@ -2,8 +2,9 @@
 // vitest projects (see `vitest.config.ts`). Anything that needs `window` or
 // `document` belongs in `./test-setup-dom.ts`, which is only loaded when the
 // file runs in a DOM environment.
+import { setImmediate } from "node:timers/promises";
 import { vi, afterEach, afterAll, beforeAll, beforeEach } from "vitest";
-import { server } from "./test/msw-server";
+import { reportApiFallbacks, server } from "./test/msw-server";
 import { setDeltaFlushScheduler } from "./stores/ws-delta-scheduler";
 
 // ---------------------------------------------------------------------------
@@ -23,15 +24,9 @@ beforeEach(() => {
 // MSW — intercept HTTP so unmocked React Query hooks resolve cleanly
 // ---------------------------------------------------------------------------
 //
-// Many component tests mount real components whose React Query hooks fire
-// axios requests against `http://127.0.0.1:5005`. There is no backend in
-// tests, so without MSW every unmocked hook would emit a full `AxiosError:
-// Network Error` stack via React Query's default `onError` — dozens of lines
-// per test. MSW's catch-all handler (see `./test/msw-server.ts`) returns an
-// empty JSON body for any request, so hooks resolve to an empty payload and
-// stay silent. Tests that need a real response shape mock at the hook layer
-// (`vi.mock("@/api/generated", …)`), which short-circuits before the request
-// reaches MSW.
+// Explicit handlers take precedence over the legacy empty response. Report
+// API calls that reached that fallback once per file. Suites mocking above
+// the client can fail on unexpected requests with beforeEach(rejectApiRequests).
 //
 // `onUnhandledFrame: "bypass"` keeps non-API fetches (asset URLs, etc.)
 // silent — unmatched requests just fall through to the (absent) network.
@@ -48,7 +43,13 @@ beforeAll(() => {
   });
 });
 afterEach(() => server.resetHandlers());
-afterAll(() => server.close());
+afterAll(async () => {
+  // Even an already cancelled XHR can have socket work queued in Node.
+  // Keep MSW installed through that turn so it cannot reach localhost.
+  if (typeof window !== "undefined" && "happyDOM" in window) await setImmediate();
+  server.close();
+  reportApiFallbacks();
+});
 
 // ---------------------------------------------------------------------------
 // navigator.platform — pretend tests run on macOS
