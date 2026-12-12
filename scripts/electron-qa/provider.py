@@ -31,6 +31,14 @@ worker = None
 generation = 0
 running = None
 
+# Only named probes may use filesystem checkpoints. Other prompts can be
+# background naming requests, even when they quote a probe.
+STREAM_PROBES = {
+    "first", "network", "parallel", "after",
+    "queue-hold", "queue-retry", "queue-repeat", "queue-late",
+}
+WORKER_PROBES = {"stop", "quit"}
+
 
 def record(**fields):
     with binary.with_name("events.jsonl").open("a") as out:
@@ -77,12 +85,12 @@ def start(params):
     item = "note-" + running
     notify("item/started", threadId=thread, turnId=running,
            item={"type": "agentMessage", "id": item, "text": ""})
-    if prompt not in {"probe-first", "probe-network", "probe-stop", "probe-parallel", "probe-quit", "probe-after"}:
+    name = prompt.removeprefix("probe-")
+    if not prompt.startswith("probe-") or name not in STREAM_PROBES | WORKER_PROBES:
         delta(item, "__FEATURE_NAME_START__QA session__FEATURE_NAME_END__")
         finish("completed")
         return
-    name = prompt.removeprefix("probe-")
-    if name in ("stop", "quit"):
+    if name in WORKER_PROBES:
         # A background terminal survives interrupt until explicitly terminated.
         # EOF also releases it if the app-server itself dies.
         worker = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
@@ -93,7 +101,7 @@ def start(params):
             "cwd": ".", "processId": str(worker.pid), "status": "inProgress",
             "commandActions": []})
     delta(item, "begin-" + name)
-    if name not in ("stop", "quit"):
+    if name in STREAM_PROBES:
         threading.Thread(target=stream, args=(name, item), daemon=True).start()
 
 
