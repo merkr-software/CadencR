@@ -219,15 +219,16 @@ const conflictControlTheme = EditorView.theme({
     padding: "2px 9px",
     border: "1px solid var(--border)",
     borderRadius: "5px",
-    backgroundColor: "var(--code-bg)",
-    color: "var(--foreground)",
+    backgroundColor: "var(--editor-bg)",
+    color: "var(--editor-fg)",
     cursor: "pointer",
     fontFamily: "var(--font-sans)",
     fontSize: "11px",
     fontWeight: "500",
   },
-  ".cm-conflictActionButton:hover": {
+  '.cm-conflictActionButton[data-choice="both"]:hover': {
     backgroundColor: "var(--accent)",
+    color: "var(--accent-foreground)",
   },
   ".cm-conflictActionButton:focus-visible": {
     outline: "2px solid var(--ring)",
@@ -235,19 +236,17 @@ const conflictControlTheme = EditorView.theme({
   },
   '.cm-conflictActionButton[data-choice="current"]': {
     borderColor: `color-mix(in srgb, ${CURRENT} 60%, var(--border))`,
-    backgroundColor: `color-mix(in srgb, ${CURRENT} 16%, var(--code-bg))`,
-    color: CURRENT,
+    backgroundColor: `color-mix(in srgb, ${CURRENT} 16%, var(--editor-bg))`,
   },
   '.cm-conflictActionButton[data-choice="current"]:hover': {
-    backgroundColor: `color-mix(in srgb, ${CURRENT} 28%, var(--code-bg))`,
+    backgroundColor: `color-mix(in srgb, ${CURRENT} 28%, var(--editor-bg))`,
   },
   '.cm-conflictActionButton[data-choice="incoming"]': {
     borderColor: `color-mix(in srgb, ${INCOMING} 60%, var(--border))`,
-    backgroundColor: `color-mix(in srgb, ${INCOMING} 16%, var(--code-bg))`,
-    color: INCOMING,
+    backgroundColor: `color-mix(in srgb, ${INCOMING} 16%, var(--editor-bg))`,
   },
   '.cm-conflictActionButton[data-choice="incoming"]:hover': {
-    backgroundColor: `color-mix(in srgb, ${INCOMING} 28%, var(--code-bg))`,
+    backgroundColor: `color-mix(in srgb, ${INCOMING} 28%, var(--editor-bg))`,
   },
   ".cm-line.cm-conflictCurrentLine": {
     boxShadow: `inset 3px 0 0 ${CURRENT}`,
