@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 pub(super) fn on_any_machine(mut schema: Value, id_key: &str, uuid_key: &str) -> Value {
     schema["properties"]["node"] = json!({
         "type": "string",
-        "description": "Another machine's id, with the session's uuid instead of its id."
+        "description": "Another machine's id, with the uuid instead of the id."
     });
     schema["properties"][uuid_key] = json!({
         "type": "string",
