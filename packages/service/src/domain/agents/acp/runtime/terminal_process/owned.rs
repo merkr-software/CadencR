@@ -73,38 +73,67 @@ fn exit_info(status: std::io::Result<std::process::ExitStatus>) -> ExitOutcome {
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 mod tests {
     use super::*;
-    use crate::shared::process_table::stop_pinned_session;
+    use crate::shared::process_table::{owned_process_is_live, stop_pinned_session};
     use cli_discovery::ChildSessionObserver;
     use std::future::Future;
     use std::pin::Pin;
-    use std::sync::Arc;
+    use std::sync::{Arc, OnceLock};
 
-    struct VerifyDrain;
+    #[derive(Default)]
+    struct VerifyDrain {
+        drained: OnceLock<u32>,
+    }
 
     impl ChildSessionObserver for VerifyDrain {
         fn started(&self, _: u32) {}
 
         fn before_reap(&self, pid: u32) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-            Box::pin(async move { stop_pinned_session(pid).await.unwrap() })
+            Box::pin(async move {
+                stop_pinned_session(pid).await.unwrap();
+                self.drained.set(pid).expect("only one drain per terminal");
+            })
         }
     }
 
     #[tokio::test]
     async fn natural_exit_keeps_owned_work_until_the_terminal_is_killed() {
-        let owner = ChildSession::new(Arc::new(VerifyDrain));
+        let observer = Arc::new(VerifyDrain::default());
+        let owner = ChildSession::new(observer.clone());
+        let dir = tempfile::tempdir().unwrap();
         let mut command = tokio::process::Command::new("/bin/sh");
-        command.args(["-c", "sleep 15 & exit 7"]).kill_on_drop(true);
+        command
+            .current_dir(dir.path())
+            .args(["-c", "sleep 15 & echo $! > worker.pid; exit 7"])
+            .kill_on_drop(true);
         let child = owner.spawn(command).await.unwrap();
-        let pid = child.id().unwrap();
+        let leader = child.id().unwrap();
         let process = super::super::TerminalProcess::start(child, Vec::new(), Some(owner));
 
         let exit = tokio::time::timeout(Duration::from_secs(3), process.exit_waiter().wait())
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(exit["exitCode"], 7);
-        assert!(pinned_session_has_work(pid).await.unwrap());
+        assert_eq!(exit, serde_json::json!({ "exitCode": 7, "signal": null }));
+        let worker = std::fs::read_to_string(dir.path().join("worker.pid"))
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        assert!(pinned_session_has_work(leader).await.unwrap());
+        assert!(
+            owned_process_is_live(worker, leader).unwrap(),
+            "worker {worker} must survive the natural exit of leader {leader}"
+        );
+        assert!(observer.drained.get().is_none());
+
         process.kill().await.unwrap();
-        assert!(!pinned_session_has_work(pid).await.unwrap());
+        // The drain proves emptiness while the leader still pins the session.
+        // A later scan can report work just because an unrelated PID vanished.
+        assert_eq!(observer.drained.get(), Some(&leader));
+        assert!(
+            !owned_process_is_live(worker, leader).unwrap(),
+            "worker {worker} outlived terminal/kill for session {leader}"
+        );
+        assert_eq!(process.exit_info().unwrap().exit_code, Some(7));
     }
 }
