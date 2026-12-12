@@ -107,6 +107,7 @@ vi.mock("../api/generated", async (importOriginal) => ({
   }),
   useGetArchivedFeatureCount: () => ({ data: { count: 0 } }),
   useGetFeature: () => ({ data: undefined }),
+  useListLaunches: () => ({ data: [], error: null, refetch: vi.fn(), isFetching: false }),
   useGetWorkspaceSetting: vi.fn(() => ({ data: { value: "true" }, isLoading: false })),
   useArchiveFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useGetFeatureArchivePreview: vi.fn(() => ({

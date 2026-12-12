@@ -43,17 +43,18 @@ describe("usePromptQueue on another machine", () => {
     });
   });
 
-  it("toasts a refused enqueue and rejects so the composer keeps the text", async () => {
+  it("rejects a refused enqueue without a toast: the composer owns that intent", async () => {
     client.post.mockRejectedValue(new Error("machine offline"));
     const { result } = renderHook(() => usePromptQueue(TARGET), { wrapper });
 
     await act(async () => {
-      await expect(result.current.enqueue("hello")).rejects.toThrow();
+      await expect(result.current.enqueue("hello", "uuid-1")).rejects.toThrow();
     });
     expect(client.post).toHaveBeenCalledWith("/api/sessions/31/prompt-queue", {
       content: "hello",
+      message_uuid: "uuid-1",
     });
-    expect(toasts.error).toHaveBeenCalledTimes(1);
+    expect(toasts.error).not.toHaveBeenCalled();
   });
 
   it("is unavailable without a target", () => {

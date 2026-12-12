@@ -2,7 +2,11 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryErrorToast } from "@/hooks/useQueryErrorToast";
 import type { UiTranslator } from "@/lib/i18n/ui";
-import { useAgentCatalog, type RuntimeProviderAccessModeOption } from "@/api/agentRuntime";
+import {
+  useAgentCatalog,
+  type RuntimeProviderAccessModeOption,
+  type RuntimeProviderModeOption,
+} from "@/api/agentRuntime";
 import type { SettingValueResponse } from "@/api/generated";
 import { useAgentProfileSelection } from "@/components/agent-session/useAgentProfileSelection";
 import { useAgentSessionModelState } from "@/components/agent-session/useAgentSessionModelState";
@@ -26,6 +30,7 @@ import { CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY } from "@/shared/permission-mode-
 import { FAST_MODE_COMMAND_KINDS } from "@/stores/ws-session-commands";
 
 type Controls = ReturnType<typeof useWebSocketSessionControls>;
+const NO_MODES: readonly RuntimeProviderModeOption[] = [];
 const NO_ACCESS_MODES: readonly RuntimeProviderAccessModeOption[] = [];
 
 function bypassSettingErrorLabel(t: UiTranslator): string {
@@ -168,7 +173,8 @@ export function useRemoteSessionRuntime(
   });
   const enabledOptInModes = useMachineOptInModes(nodeId, model.activeProviderId, reachable);
   const providerModes = useMemo(
-    () => restrictPermissionModesToSession(activeProvider?.modes, controls.sessionConfig),
+    () =>
+      restrictPermissionModesToSession(activeProvider?.modes ?? NO_MODES, controls.sessionConfig),
     [activeProvider?.modes, controls.sessionConfig],
   );
   const changes = useRuntimeChanges(sessionId, controls, supportsConfigInheritance);

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
 import App from "@/App";
 import { installSessionIntegration } from "@/lib/session-integration";
+import { http, HttpResponse } from "msw";
+import { API_BASE_URL, server } from "@/test/msw-server";
 
 /**
  * Guards the cost of opening a conversation outside its workspace: the router
@@ -130,6 +132,13 @@ import { Route } from "./__root";
 
 let disposeSessionIntegration: () => void;
 beforeEach(() => {
+  // Lists the root reads on mount: the catch-all's `{}` is not one.
+  server.use(
+    http.get(`${API_BASE_URL}/api/archive-cleanups`, () => HttpResponse.json([])),
+    http.get(`${API_BASE_URL}/api/mesh/device-bundle`, () =>
+      HttpResponse.json({ device_uuid: "device", machines: [] }),
+    ),
+  );
   disposeSessionIntegration = installSessionIntegration();
 });
 afterEach(() => {

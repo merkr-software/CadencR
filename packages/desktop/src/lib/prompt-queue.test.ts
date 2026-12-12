@@ -54,7 +54,7 @@ describe("promptQueueTransport", () => {
     const signal = new AbortController().signal;
 
     await transport.list(signal);
-    await transport.enqueue("hello");
+    await transport.enqueue("hello", "uuid-1");
     await transport.update(4, "edited");
     await transport.remove(4);
     await transport.sendNow(4);
@@ -63,6 +63,7 @@ describe("promptQueueTransport", () => {
     expect(client.get).toHaveBeenCalledWith("/api/sessions/31/prompt-queue", { signal });
     expect(client.post).toHaveBeenNthCalledWith(1, "/api/sessions/31/prompt-queue", {
       content: "hello",
+      message_uuid: "uuid-1",
     });
     expect(client.patch).toHaveBeenCalledWith("/api/sessions/31/prompt-queue/4", {
       content: "edited",
@@ -83,6 +84,6 @@ describe("promptQueueTransport", () => {
       throw new Error("offline");
     });
     const transport = promptQueueTransport({ kind: "machine", nodeId: NODE, sessionId: 31 });
-    expect(() => transport.enqueue("hello")).toThrow("offline");
+    expect(() => transport.enqueue("hello", "uuid-1")).toThrow("offline");
   });
 });
