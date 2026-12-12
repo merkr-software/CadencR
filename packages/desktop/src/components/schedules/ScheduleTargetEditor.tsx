@@ -5,6 +5,7 @@ import type { Project, ScheduleTarget } from "@/api/generated";
 import { cn } from "@/lib/utils";
 import { ConversationPicker } from "./ConversationPicker";
 import { ProjectPicker } from "./ProjectPicker";
+import { ScheduleMachineField } from "./ScheduleMachineField";
 
 export interface ScheduleTargetEditorProps {
   value: ScheduleTarget;
@@ -79,6 +80,8 @@ export const ScheduleTargetEditor = memo(function ScheduleTargetEditor({
               ...value,
               kind: "conversation",
               project_id: value.project_id ?? projects[0]?.id,
+              // An existing conversation stays on its own machine.
+              node: null,
             })
           }
         />
@@ -98,6 +101,10 @@ export const ScheduleTargetEditor = memo(function ScheduleTargetEditor({
           }
         />
       </Field>
+
+      {value.kind === "new_conversation" && (
+        <ScheduleMachineField value={value} onChange={onChange} />
+      )}
 
       {value.kind === "conversation" && (
         <Field label={t("schedules.editor.conversation", "Conversation")}>

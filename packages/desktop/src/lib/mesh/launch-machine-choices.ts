@@ -3,8 +3,9 @@ import { isMachineReachable } from "@/lib/mesh/machine-state";
 import type { RegistryMachine } from "@/stores/machine-registry-store";
 
 /**
- * Why a machine cannot take the new conversation:
- * - `offline`: it does not answer now;
+ * Why a machine cannot take the new conversation now:
+ * - `offline`: it does not answer now; it can still be picked, and the
+ *   prompt waits in the launch queue until it is back (`canQueueFor`);
  * - `unreachable`: it answers the mesh but not this client (certificate, token);
  * - `no_origin`: the project has no git remote, so the machine cannot get it.
  */
@@ -75,10 +76,16 @@ export function launchMachineChoices(input: LaunchChoicesInput): LaunchMachineCh
 }
 
 function peerBlock(machine: RegistryMachine, hasOrigin: boolean): LaunchBlock | null {
-  if (machine.connection === "offline") return "offline";
+  // Offline, it gets the project by its remote once back: without one it never can.
+  if (machine.connection === "offline") return hasOrigin ? "offline" : "no_origin";
   if (!isMachineReachable(machine.connection) || machine.baseUrl === null) return "unreachable";
   if (!hasOrigin) return "no_origin";
   return null;
+}
+
+/** An offline machine picked explicitly: the first prompt waits for it in the launch queue. */
+export function canQueueFor(choice: Pick<LaunchMachineChoice, "block">): boolean {
+  return choice.block === "offline";
 }
 
 /** The selected provider on a machine: installed and signed in, as its last probe said. */

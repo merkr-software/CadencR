@@ -2496,6 +2496,161 @@ export interface EnqueuePromptRequest {
 }
 
 /**
+ * Why a machine ranks where it does. Codes, never prose.
+ */
+export type ReasonCode = (typeof ReasonCode)[keyof typeof ReasonCode];
+
+export const ReasonCode = {
+  pinned: "pinned",
+  pin_unavailable: "pin_unavailable",
+  has_project: "has_project",
+  will_clone: "will_clone",
+  requesting_machine: "requesting_machine",
+  provider_auth_unknown: "provider_auth_unknown",
+  less_loaded: "less_loaded",
+  on_ac_power: "on_ac_power",
+  name_order: "name_order",
+} as const;
+
+/**
+ * The machine "Auto" chose for a conversation, and why.
+ */
+export interface PlacementSummary {
+  /** When it was chosen (RFC 3339, UTC). */
+  decided_at: string;
+  /** The machine's name when it was chosen. */
+  name: string;
+  node_id: string;
+  reasons: ReasonCode[];
+}
+
+export type EnqueueLaunchRequestPlacement = null | PlacementSummary;
+
+export interface PromptAttachmentPayload {
+  base64: string;
+  fileName?: string;
+  /** @nullable */
+  kind?: string | null;
+  mimeType: string;
+}
+
+export type PeerBranchOneOfMode = (typeof PeerBranchOneOfMode)[keyof typeof PeerBranchOneOfMode];
+
+export const PeerBranchOneOfMode = {
+  pushed_branch: "pushed_branch",
+} as const;
+
+export type PeerBranchOneOfThreeMode =
+  (typeof PeerBranchOneOfThreeMode)[keyof typeof PeerBranchOneOfThreeMode];
+
+export const PeerBranchOneOfThreeMode = {
+  new_worktree: "new_worktree",
+} as const;
+
+export type PeerBranchOneOfFiveMode =
+  (typeof PeerBranchOneOfFiveMode)[keyof typeof PeerBranchOneOfFiveMode];
+
+export const PeerBranchOneOfFiveMode = {
+  project_branch: "project_branch",
+} as const;
+
+export type PeerBranchOneOfSevenMode =
+  (typeof PeerBranchOneOfSevenMode)[keyof typeof PeerBranchOneOfSevenMode];
+
+export const PeerBranchOneOfSevenMode = {
+  on_branch: "on_branch",
+} as const;
+
+export type PeerBranchOneOfNineMode =
+  (typeof PeerBranchOneOfNineMode)[keyof typeof PeerBranchOneOfNineMode];
+
+export const PeerBranchOneOfNineMode = {
+  none: "none",
+} as const;
+
+/**
+ * The pushed branch itself, in a worktree of its own on the receiver.
+ */
+export type PeerBranchOneOf = {
+  branch: string;
+  mode: PeerBranchOneOfMode;
+};
+
+/**
+ * A fresh worktree on a new branch forked from the pushed `base`, or
+ * from the project's current HEAD there without one.
+ */
+export type PeerBranchOneOfThree = {
+  /** @nullable */
+  base?: string | null;
+  mode: PeerBranchOneOfThreeMode;
+};
+
+/**
+ * A new branch in the project's folder there (no worktree), forked from
+ * `base` or its current HEAD, named after the conversation.
+ */
+export type PeerBranchOneOfFive = {
+  /** @nullable */
+  base?: string | null;
+  mode: PeerBranchOneOfFiveMode;
+};
+
+/**
+ * The project's folder there, switched to `branch` first.
+ */
+export type PeerBranchOneOfSeven = {
+  branch: string;
+  mode: PeerBranchOneOfSevenMode;
+};
+
+/**
+ * The project's main checkout there, without a worktree.
+ */
+export type PeerBranchOneOfNine = {
+  mode: PeerBranchOneOfNineMode;
+};
+
+/**
+ * Where the successor works on the receiving machine. Nothing local travels:
+ * the branch must be pushed, and the receiver fetches it first.
+ */
+export type PeerBranch =
+  | PeerBranchOneOf
+  | PeerBranchOneOfThree
+  | PeerBranchOneOfFive
+  | PeerBranchOneOfSeven
+  | PeerBranchOneOfNine;
+
+/**
+ * Body of `POST /api/mesh/queue`: what the composer would have started.
+ */
+export interface EnqueueLaunchRequest {
+  /**
+   * The provider's access mode (Codex sandboxing).
+   * @nullable
+   */
+  access_mode?: string | null;
+  attachments?: PromptAttachmentPayload[];
+  branch: PeerBranch;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  permission_mode?: string | null;
+  placement?: EnqueueLaunchRequestPlacement;
+  /** A project of this machine with a git remote. */
+  project_id: number;
+  prompt: string;
+  /** @nullable */
+  provider?: string | null;
+  target_node_id: string;
+  /** @nullable */
+  thinking_level?: string | null;
+  /** @nullable */
+  title?: string | null;
+}
+
+/**
  * Why a machine cannot take the task. Codes, never prose: the UI translates
  * them.
  */
@@ -3665,6 +3820,34 @@ export interface KillTerminalsResponse {
   /** @minimum 0 */
   killed: number;
 }
+
+/**
+ * Why a launch failed, or why its last attempt did.
+ */
+export interface LaunchError {
+  /** Stable code (`MESH_PEER_CLONE_FAILED`, `MESH_PEER_REFUSED`, …). */
+  code: string;
+  /**
+   * The error's public details: the peer's `status`/`code`, a
+   * `clone_error`.
+   */
+  details?: unknown;
+  message: string;
+}
+
+/**
+ * Where a queued launch is.
+ */
+export type LaunchState = (typeof LaunchState)[keyof typeof LaunchState];
+
+export const LaunchState = {
+  waiting: "waiting",
+  delivering: "delivering",
+  delivered: "delivered",
+  failed: "failed",
+  cancelled: "cancelled",
+  skipped: "skipped",
+} as const;
 
 export interface ListImportConversationsResponse {
   conversations: ImportConversationSummary[];
@@ -5073,23 +5256,6 @@ export interface PlacedMachine {
 export type PlacementAnswerChosen = null | PlacedMachine;
 
 /**
- * Why a machine ranks where it does. Codes, never prose.
- */
-export type ReasonCode = (typeof ReasonCode)[keyof typeof ReasonCode];
-
-export const ReasonCode = {
-  pinned: "pinned",
-  pin_unavailable: "pin_unavailable",
-  has_project: "has_project",
-  will_clone: "will_clone",
-  requesting_machine: "requesting_machine",
-  provider_auth_unknown: "provider_auth_unknown",
-  less_loaded: "less_loaded",
-  on_ac_power: "on_ac_power",
-  name_order: "name_order",
-} as const;
-
-/**
  * One machine of the answer: best first, excluded ones last.
  */
 export interface PlacementEntry {
@@ -5142,18 +5308,6 @@ export interface PlacementQuery {
    */
   project_id?: number | null;
   provider_id: string;
-}
-
-/**
- * The machine "Auto" chose for a conversation, and why.
- */
-export interface PlacementSummary {
-  /** When it was chosen (RFC 3339, UTC). */
-  decided_at: string;
-  /** The machine's name when it was chosen. */
-  name: string;
-  node_id: string;
-  reasons: ReasonCode[];
 }
 
 export interface PluginBackendCallError {
@@ -6063,14 +6217,6 @@ export interface ProjectsSuccessResponse {
   success: boolean;
 }
 
-export interface PromptAttachmentPayload {
-  base64: string;
-  fileName?: string;
-  /** @nullable */
-  kind?: string | null;
-  mimeType: string;
-}
-
 export interface PromptCommandsResponse {
   commands: SlashCommandPayload[];
   /**
@@ -6592,6 +6738,60 @@ export interface PutPluginTabConfigurationRequest {
 
 export interface QueuePromptRequest {
   content: string;
+}
+
+export type QueuedLaunchLastError = null | LaunchError;
+
+/**
+ * A launch held here for another machine.
+ */
+export interface QueuedLaunch {
+  attachment_count: number;
+  attempts: number;
+  created_at: string;
+  /**
+   * Open it as `/machines/<target>/conversations/<uuid>`.
+   * @nullable
+   */
+  delivered_conversation_uuid?: string | null;
+  /** @nullable */
+  delivered_session_uuid?: string | null;
+  last_error?: QueuedLaunchLastError;
+  /** @nullable */
+  model?: string | null;
+  /**
+   * When a waiting launch is tried again at the latest (RFC 3339);
+   * `null`: as soon as its machine is reachable.
+   * @nullable
+   */
+  next_attempt_at?: string | null;
+  origin_identity: string;
+  /**
+   * This machine's project it came from (`null` once deleted).
+   * @nullable
+   */
+  project_id?: number | null;
+  prompt: string;
+  /** @nullable */
+  provider?: string | null;
+  requested_by: string;
+  /** `device` (a device uuid) or `node` (a machine id). */
+  requested_by_kind: string;
+  /** @nullable */
+  schedule_id?: number | null;
+  /** The request left for the machine: it can no longer be cancelled. */
+  sent: boolean;
+  state: LaunchState;
+  /**
+   * The target's name as this machine knows it.
+   * @nullable
+   */
+  target_name?: string | null;
+  target_node_id: string;
+  /** @nullable */
+  title?: string | null;
+  updated_at: string;
+  uuid: string;
 }
 
 export type QueuedPromptOrigin = null | AgentMessageOrigin;
@@ -7145,6 +7345,13 @@ export interface ScheduleTarget {
    */
   model?: string | null;
   /**
+   * The machine a `new_conversation` run starts on: absent for this
+   * machine, a paired machine's id, or `auto` (placement decides at each
+   * run). An offline machine's run waits in the mesh launch queue.
+   * @nullable
+   */
+  node?: string | null;
+  /**
    * Collaboration mode (`default` | `acceptEdits` | `plan` | …), the chip the
    * composer cycles with Shift+Tab. Applies to both kinds: a nightly sweep
    * may run in plan mode inside a conversation the user drives normally.
@@ -7233,6 +7440,11 @@ export type ScheduleLastCheckProperty = null | ScheduleLastCheck;
 export interface ScheduleLastRun {
   /** ISO-8601 UTC. */
   at: string;
+  /**
+   * The conversation it opened there (`/machines/<node_id>/conversations/<uuid>`).
+   * @nullable
+   */
+  conversation_uuid?: string | null;
   /** @nullable */
   error?: string | null;
   /**
@@ -7240,6 +7452,17 @@ export interface ScheduleLastRun {
    * @nullable
    */
   feature_id?: number | null;
+  /**
+   * The machine a run elsewhere went to.
+   * @nullable
+   */
+  node_id?: string | null;
+  /**
+   * The launch carrying it in the mesh queue (`GET /api/mesh/queue`):
+   * with `status = sent` and no `conversation_uuid` yet, it waits there.
+   * @nullable
+   */
+  queue_uuid?: string | null;
   /** `sent` | `failed` | `skipped`. */
   status: string;
 }
@@ -7289,6 +7512,12 @@ export interface Schedule {
   condition?: ScheduleConditionProperty;
   context: ScheduleContext;
   created_at: string;
+  /**
+   * The conversation whose agent created it to start conversations on
+   * another machine (`project_create_schedule {node}`).
+   * @nullable
+   */
+  created_by_feature_id?: number | null;
   enabled: boolean;
   id: number;
   last_check?: ScheduleLastCheckProperty;
@@ -7300,6 +7529,12 @@ export interface Schedule {
    * @nullable
    */
   next_run_at?: string | null;
+  /**
+   * Why the service paused it (its target machine was unpaired); cleared
+   * when it is resumed.
+   * @nullable
+   */
+  paused_reason?: string | null;
   prompt: string;
   recurrence: Recurrence;
   run_count: number;
@@ -29428,6 +29663,339 @@ export const usePlaceTask = <TError = ErrorType<void>, TContext = unknown>(
   TContext
 > => {
   return useMutation(getPlaceTaskMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first. `app/mesh_queue_changed` tells when to refetch.
+ */
+export const listLaunches = (signal?: AbortSignal) => {
+  return customInstance<QueuedLaunch[]>({ url: `/api/mesh/queue`, method: "GET", signal });
+};
+
+export const getListLaunchesQueryKey = () => {
+  return [`/api/mesh/queue`] as const;
+};
+
+export const getListLaunchesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListLaunchesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listLaunches>>> = ({ signal }) =>
+    listLaunches(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLaunches>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListLaunchesQueryResult = NonNullable<Awaited<ReturnType<typeof listLaunches>>>;
+export type ListLaunchesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first. `app/mesh_queue_changed` tells when to refetch.
+ */
+export function useListLaunches<
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLaunches>>,
+          TError,
+          Awaited<ReturnType<typeof listLaunches>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first. `app/mesh_queue_changed` tells when to refetch.
+ */
+export function useListLaunches<
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLaunches>>,
+          TError,
+          Awaited<ReturnType<typeof listLaunches>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first. `app/mesh_queue_changed` tells when to refetch.
+ */
+export function useListLaunches<
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first. `app/mesh_queue_changed` tells when to refetch.
+ */
+export function useListLaunches<
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListLaunchesQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Hold a launch until its machine can take it. Delivered at once when it
+is reachable.
+ */
+export const enqueueLaunch = (enqueueLaunchRequest: EnqueueLaunchRequest, signal?: AbortSignal) => {
+  return customInstance<QueuedLaunch>({
+    url: `/api/mesh/queue`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: enqueueLaunchRequest,
+    signal,
+  });
+};
+
+export const getEnqueueLaunchMutationKey = () => ["enqueueLaunch"] as const;
+
+export const getEnqueueLaunchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof enqueueLaunch>>,
+    TError,
+    EnqueueLaunchMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof enqueueLaunch>>,
+  TError,
+  EnqueueLaunchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getEnqueueLaunchMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof enqueueLaunch>>,
+    EnqueueLaunchMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return enqueueLaunch(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EnqueueLaunchMutationResult = NonNullable<Awaited<ReturnType<typeof enqueueLaunch>>>;
+export type EnqueueLaunchMutationBody = EnqueueLaunchRequest;
+export type EnqueueLaunchMutationError = ErrorType<void>;
+export type EnqueueLaunchMutationVariables = { data: EnqueueLaunchRequest };
+
+/**
+ * @summary Hold a launch until its machine can take it. Delivered at once when it
+is reachable.
+ */
+export const useEnqueueLaunch = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof enqueueLaunch>>,
+      TError,
+      EnqueueLaunchMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof enqueueLaunch>>,
+  TError,
+  EnqueueLaunchMutationVariables,
+  TContext
+> => {
+  return useMutation(getEnqueueLaunchMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Cancel a launch that has not left for its machine, or that failed.
+ */
+export const cancelLaunch = (uuid: string, signal?: AbortSignal) => {
+  return customInstance<QueuedLaunch>({ url: `/api/mesh/queue/${uuid}`, method: "DELETE", signal });
+};
+
+export const getCancelLaunchMutationKey = () => ["cancelLaunch"] as const;
+
+export const getCancelLaunchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelLaunch>>,
+    TError,
+    CancelLaunchMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelLaunch>>,
+  TError,
+  CancelLaunchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelLaunchMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelLaunch>>,
+    CancelLaunchMutationVariables
+  > = (props) => {
+    const { uuid } = props ?? {};
+
+    return cancelLaunch(uuid);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelLaunchMutationResult = NonNullable<Awaited<ReturnType<typeof cancelLaunch>>>;
+
+export type CancelLaunchMutationError = ErrorType<void>;
+export type CancelLaunchMutationVariables = { uuid: string };
+
+/** @summary Cancel a launch that has not left for its machine, or that failed. */
+export const useCancelLaunch = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelLaunch>>,
+      TError,
+      CancelLaunchMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelLaunch>>,
+  TError,
+  CancelLaunchMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelLaunchMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Put a failed launch back in line, tried at once if its machine is online.
+ */
+export const retryLaunch = (uuid: string, signal?: AbortSignal) => {
+  return customInstance<QueuedLaunch>({
+    url: `/api/mesh/queue/${uuid}/retry`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getRetryLaunchMutationKey = () => ["retryLaunch"] as const;
+
+export const getRetryLaunchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof retryLaunch>>,
+    TError,
+    RetryLaunchMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof retryLaunch>>,
+  TError,
+  RetryLaunchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRetryLaunchMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof retryLaunch>>,
+    RetryLaunchMutationVariables
+  > = (props) => {
+    const { uuid } = props ?? {};
+
+    return retryLaunch(uuid);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RetryLaunchMutationResult = NonNullable<Awaited<ReturnType<typeof retryLaunch>>>;
+
+export type RetryLaunchMutationError = ErrorType<void>;
+export type RetryLaunchMutationVariables = { uuid: string };
+
+/** @summary Put a failed launch back in line, tried at once if its machine is online. */
+export const useRetryLaunch = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof retryLaunch>>,
+      TError,
+      RetryLaunchMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof retryLaunch>>,
+  TError,
+  RetryLaunchMutationVariables,
+  TContext
+> => {
+  return useMutation(getRetryLaunchMutationOptions(options), queryClient);
 };
 
 /**

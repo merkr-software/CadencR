@@ -36,6 +36,7 @@ pub async fn list_schedules_handler(
             ScheduleFilter {
                 feature_id: params.feature_id,
                 project_id: params.project_id,
+                owned_by_feature_id: None,
             },
         )
         .await?,

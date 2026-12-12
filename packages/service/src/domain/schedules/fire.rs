@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use super::condition::{self, CheckRecord, Evaluation};
 use super::custom_action::{self, Wait};
 use super::dispatch;
+use super::machine_target::{self, RemoteRun};
 use super::models::{Schedule, ScheduleCheckStatus, ScheduleCondition, TargetKind};
 use super::repository;
 use crate::app_state::AppState;
@@ -27,8 +28,12 @@ pub enum FireOutcome {
     /// The target's agent was still working, so the command wasn't run.
     Busy,
     /// The schedule was paused (by the user, or by archiving its conversation)
-    /// while its command ran: nothing is sent.
+    /// while its command ran, or because its target machine was unpaired:
+    /// nothing is sent.
     Paused,
+    /// Handed to another machine: delivered there, or waiting in the mesh
+    /// launch queue until it is reachable.
+    Elsewhere(RemoteRun),
 }
 
 /// Fire `schedule` once.
@@ -52,6 +57,14 @@ pub async fn fire(
             Wait::ForStart
         };
         return custom_action::fire(state, schedule, wait).await;
+    }
+    let schedule = match machine_target::resolve_auto_skill(state, schedule).await {
+        Ok(schedule) => schedule,
+        Err(error) => return FireOutcome::Failed { error },
+    };
+    let schedule = schedule.as_ref();
+    if let Some(node) = schedule.target.node.as_deref() {
+        return machine_target::fire_elsewhere(state, schedule, node, occurrence).await;
     }
     let Some(condition) = &schedule.condition else {
         return deliver(state, schedule, occurrence).await;

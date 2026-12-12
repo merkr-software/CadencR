@@ -76,6 +76,8 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     tokio::task::spawn_blocking(shared::git_cli::version::detect);
     domain::git::forge::spawn(state.clone());
     domain::mesh::spawn_startup_probe(state);
+    // Delivers launches queued here for other machines once they are online.
+    domain::mesh::launch_queue::worker::spawn(state);
     // Closes the mesh gate before the remote listener is restored: devices
     // and peers are served once peers' revocations are in.
     domain::mesh::sync_runner::spawn(state);

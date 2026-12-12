@@ -1,0 +1,223 @@
+//! Schedules that start their conversation on another machine of the mesh
+//! (`target.node`: a paired machine's id, or `auto`). The schedule lives on
+//! the machine that created it; at fire time a run goes through the mesh
+//! launch queue (`domain::mesh::launch_queue`): delivered at once when its
+//! machine is online, held until it is otherwise. `auto` asks placement at
+//! each run. A target that gets unpaired pauses the schedule with a visible
+//! reason: it never runs here instead.
+
+mod auto_skill;
+mod fire;
+
+pub(super) use auto_skill::resolve as resolve_auto_skill;
+
+use axum::http::StatusCode;
+use sqlx::SqlitePool;
+
+pub(super) use fire::fire_elsewhere;
+
+use super::models::{ScheduleTarget, TargetKind};
+use super::pins::trimmed;
+use super::service::announce_changed;
+use crate::app_state::AppState;
+use crate::domain::mesh::directory;
+use crate::error::AppError;
+
+/// `target.node` letting placement choose at each run.
+pub const AUTO_TARGET: &str = "auto";
+
+/// Where a run elsewhere went.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteRun {
+    pub node_id: String,
+    pub queue_uuid: String,
+    /// Set once delivered; absent while the launch waits.
+    pub conversation_uuid: Option<String>,
+}
+
+fn refused(code: &'static str, message: &str) -> AppError {
+    AppError::coded(StatusCode::BAD_REQUEST, code, message.to_string())
+}
+
+/// The machine to store for `target`: `None` for this machine (omitted, or
+/// named by its own id), `auto`, or a paired machine's id. Only a schedule
+/// that creates its conversation can run elsewhere, without a gating
+/// command (it would run here) and without a profile (one of this machine's).
+pub async fn normalize(
+    pool: &SqlitePool,
+    target: &ScheduleTarget,
+    has_condition: bool,
+) -> Result<Option<String>, AppError> {
+    let Some(node) = trimmed(target.node.as_deref()) else {
+        return Ok(None);
+    };
+    if target.kind != TargetKind::NewConversation {
+        return Err(refused(
+            "SCHEDULE_NODE_NEEDS_NEW_CONVERSATION",
+            "Only a schedule that starts a new conversation can run on another machine: an \
+             existing conversation stays on its own machine",
+        ));
+    }
+    if has_condition {
+        return Err(refused(
+            "SCHEDULE_NODE_CONDITION",
+            "A schedule gated on a command runs the command here: it cannot target another \
+             machine",
+        ));
+    }
+    if trimmed(target.profile.as_deref()).is_some() {
+        return Err(refused(
+            "SCHEDULE_NODE_PROFILE",
+            "A profile names a profile of this machine: leave it out to run on another machine",
+        ));
+    }
+    if node == AUTO_TARGET {
+        return Ok(Some(node));
+    }
+    let machines = directory::known_machines(pool).await?;
+    let machine = directory::find(&machines, &node)?;
+    Ok((!machine.is_self).then(|| machine.id.clone()))
+}
+
+/// Note the conversation whose agent created `schedule_id` to run elsewhere.
+pub async fn mark_created_by(
+    pool: &SqlitePool,
+    schedule_id: i64,
+    feature_id: i64,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE schedules SET created_by_feature_id = ? WHERE id = ?")
+        .bind(feature_id)
+        .bind(schedule_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Record where the run just finished went; a run here clears it.
+pub async fn record_run_machine(
+    pool: &SqlitePool,
+    schedule_id: i64,
+    run: Option<&RemoteRun>,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE schedules SET last_node_id = ?, last_queue_uuid = ?, last_conversation_uuid = ?
+         WHERE id = ?",
+    )
+    .bind(run.map(|run| &run.node_id))
+    .bind(run.map(|run| &run.queue_uuid))
+    .bind(run.and_then(|run| run.conversation_uuid.as_ref()))
+    .bind(schedule_id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The launch may have settled before the run was recorded (its machine
+/// came back meanwhile): bring the record up to date.
+pub async fn sync_run(state: &AppState, run: &RemoteRun) -> Result<(), AppError> {
+    crate::domain::mesh::launch_queue::sync_schedule_run(state, &run.queue_uuid).await
+}
+
+/// Pause the schedule with `reason` shown in its list.
+pub(super) async fn pause_with_reason(
+    pool: &SqlitePool,
+    schedule_id: i64,
+    reason: &str,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE schedules SET enabled = 0, paused_reason = ?, updated_at = datetime('now')
+         WHERE id = ?",
+    )
+    .bind(reason)
+    .bind(schedule_id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub(super) fn unpaired_reason(node_id: &str) -> String {
+    format!("Paused: its machine ({node_id}) was unpaired. Pick another machine, then resume it.")
+}
+
+/// `node_id` was unpaired: every armed schedule targeting it pauses.
+pub async fn pause_for_unpaired(state: &AppState, node_id: &str) -> Result<(), AppError> {
+    let paused: Vec<i64> = sqlx::query_scalar(
+        "UPDATE schedules SET enabled = 0, paused_reason = ?, updated_at = datetime('now')
+         WHERE target_node_id = ? AND enabled = 1 RETURNING id",
+    )
+    .bind(unpaired_reason(node_id))
+    .bind(node_id)
+    .fetch_all(&state.write_pool)
+    .await?;
+    announce_changed(state, &paused);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::mesh::launch_queue::test_support::{mesh, ONLINE};
+    use crate::domain::mesh::MeshPools;
+    use crate::domain::schedules::repository::test_support::daily_new_conversation;
+
+    fn on(node: &str) -> ScheduleTarget {
+        let mut target = daily_new_conversation(1, "09:00").target;
+        target.node = Some(node.into());
+        target
+    }
+
+    async fn code_of(state: &AppState, target: &ScheduleTarget, gated: bool) -> &'static str {
+        normalize(&state.read_pool, target, gated)
+            .await
+            .unwrap_err()
+            .code()
+    }
+
+    #[tokio::test]
+    async fn a_target_is_this_machine_auto_or_a_paired_machine() {
+        let (state, _) = mesh().await;
+        let me = state.mesh.self_id(&MeshPools::from(&state)).await.unwrap();
+        let pool = &state.read_pool;
+        assert_eq!(normalize(pool, &on(" "), false).await.unwrap(), None);
+        assert_eq!(normalize(pool, &on(&me), false).await.unwrap(), None);
+        assert_eq!(
+            normalize(pool, &on("auto"), false)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("auto")
+        );
+        assert_eq!(
+            normalize(pool, &on(ONLINE), false)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some(ONLINE)
+        );
+        assert_eq!(
+            code_of(&state, &on("nope"), false).await,
+            "MESH_UNKNOWN_MACHINE"
+        );
+    }
+
+    #[tokio::test]
+    async fn only_a_plain_new_conversation_can_run_elsewhere() {
+        let (state, _) = mesh().await;
+        let mut existing = on(ONLINE);
+        existing.kind = TargetKind::Conversation;
+        assert_eq!(
+            code_of(&state, &existing, false).await,
+            "SCHEDULE_NODE_NEEDS_NEW_CONVERSATION"
+        );
+        assert_eq!(
+            code_of(&state, &on(ONLINE), true).await,
+            "SCHEDULE_NODE_CONDITION"
+        );
+        let mut profiled = on("auto");
+        profiled.profile = Some("work".into());
+        assert_eq!(
+            code_of(&state, &profiled, false).await,
+            "SCHEDULE_NODE_PROFILE"
+        );
+    }
+}

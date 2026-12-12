@@ -22,12 +22,14 @@ import {
 export type LaunchDestination =
   | { kind: "here" }
   | { kind: "machine"; nodeId: string }
+  /** A machine picked while offline: the prompt waits in the launch queue. */
+  | { kind: "queue"; nodeId: string }
   | { kind: "auto" };
 
 /**
  * The composer's pick, else Auto when the project has a preferred machine,
  * else this machine. A picked machine unpaired since, or no other machine at
- * all, is this machine.
+ * all, is this machine; one offline at send time is queued for.
  */
 export function launchDestination(featureId: number, pinned: boolean): LaunchDestination {
   const { selfId, peerIds } = useMachineRegistryStore.getState();
@@ -36,6 +38,8 @@ export function launchDestination(featureId: number, pinned: boolean): LaunchDes
   if (!target) return pinned ? { kind: "auto" } : { kind: "here" };
   if (target.kind === "auto") return target;
   if (target.nodeId === selfId || !peerIds.includes(target.nodeId)) return { kind: "here" };
+  const machine = useMachineRegistryStore.getState().machines[target.nodeId];
+  if (machine?.connection === "offline") return { kind: "queue", nodeId: target.nodeId };
   return { kind: "machine", nodeId: target.nodeId };
 }
 

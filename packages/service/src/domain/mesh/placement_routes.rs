@@ -32,14 +32,28 @@ pub async fn place_task(
     remote: Option<Extension<RemoteContext>>,
     Json(query): Json<PlacementQuery>,
 ) -> Result<Json<PlacementAnswer>, AppError> {
-    let from_device = remote.is_some();
+    Ok(Json(answer(&state, &query, remote.is_some()).await?))
+}
+
+/// Where a task this machine starts by itself (a schedule) should run: the
+/// route's answer, with this machine as the requesting one.
+pub(crate) async fn place(
+    state: &AppState,
+    query: &PlacementQuery,
+) -> Result<PlacementAnswer, AppError> {
+    answer(state, query, false).await
+}
+
+async fn answer(
+    state: &AppState,
+    query: &PlacementQuery,
+    from_device: bool,
+) -> Result<PlacementAnswer, AppError> {
     let lookup = |node: MeshNode, identity: String| {
         let state = state.clone();
         async move { ask_peer(&state, &node, &identity).await }
     };
-    Ok(Json(
-        placement_query::decide(&state, &query, from_device, lookup).await?,
-    ))
+    placement_query::decide(state, query, from_device, lookup).await
 }
 
 /// Whether `node` holds the project `identity`, asked with this machine's

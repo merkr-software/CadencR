@@ -777,7 +777,9 @@
           "stopAgent": "Agenten stoppen",
           "stopTheAgent": "Agenten stoppen",
           "stopping": "Wird gestoppt …",
-          "stoppingAgent": "Agent wird gestoppt"
+          "stoppingAgent": "Agent wird gestoppt",
+          "queueFor": "Für {{machine}} einreihen",
+          "queueForTitle": "{{machine}} ist offline: Dieser Rechner behält den Prompt und startet die Unterhaltung dort, sobald er wieder da ist"
         },
         "promptEditor": {
           "editorError": "Editorfehler: {{error}}",
@@ -4967,7 +4969,10 @@
           "runCount_zero": "lief {{count, number}} mal",
           "runNow": "Jetzt laufen",
           "runScheduleNow": "Jetzt läuft {{name}}",
-          "sent": "Gesendet {{when}}"
+          "sent": "Gesendet {{when}}",
+          "onMachine": "Auf {{machine}}",
+          "startedOn": "Letzter Lauf auf {{machine}} gestartet",
+          "waitsFor": "Letzter Lauf wartet auf {{machine}}"
         },
         "schedulesView": {
           "all": "alle",
@@ -5043,7 +5048,12 @@
         "promptNameHint": "Optional — fällt zurück auf die erste Zeile der Eingabeaufforderung",
         "scheduleKind": "Was der Zeitplan tut",
         "sendTo": "Senden Sie an",
-        "when": "Wann"
+        "when": "Wann",
+        "machine": "Rechner",
+        "machineAutoHint": "Jeder Lauf geht an den Rechner, den Auto dann wählt. Ist keiner geeignet, schlägt der Lauf fehl, statt hier zu laufen.",
+        "machineElsewhereHint": "Jeder Lauf startet dort eine Unterhaltung. Läufe auf einem anderen Rechner können nicht an einen Befehl gebunden werden.",
+        "machineOffline": "{{machine}} (offline)",
+        "machineOfflineHint": "Gerade offline: Ein Lauf wartet hier auf ihn, und ein neuerer Lauf ersetzt einen noch wartenden."
       },
       "instruments": {
         "accessDescription": "Jeder Durchlauf verwendet den hier gewählten Modus. Er gilt nur für diesen Zeitplan. Manuell gestartete Unterhaltungen behalten ihren eigenen Modus.",
@@ -10775,7 +10785,6 @@
         "pickerLabel": "Rechner, auf dem der Agent läuft: {{machine}}",
         "sheetTitle": "Rechner, auf dem der Agent läuft",
         "capabilitiesFailed": "Es konnte nicht gelesen werden, welche Agenten jeder Rechner ausführen kann.",
-        "offline": "Offline",
         "unreachable": "Von hier aus nicht erreichbar",
         "noOrigin": "Dieses Projekt hat kein Git-Remote und kann daher nicht auf einem anderen Rechner laufen",
         "peer": "Gekoppelter Rechner",
@@ -10783,7 +10792,8 @@
         "theAgent": "Der Agent",
         "providerMissing": "{{provider}} ist dort nicht installiert",
         "providerSignedOut": "{{provider}} ist dort nicht angemeldet",
-        "providerHint": "{{hint}}. Der erste Prompt könnte auf {{machine}} fehlschlagen."
+        "providerHint": "{{hint}}. Der erste Prompt könnte auf {{machine}} fehlschlagen.",
+        "offlineQueue": "Offline: Dein Prompt wartet hier, bis er zurück ist"
       },
       "start": {
         "finding": "Dieses Projekt wird auf {{machine}} gesucht…",
@@ -10852,6 +10862,19 @@
         "headerTitleBare": "Läuft auf {{machine}} · von Auto gewählt",
         "pinUnread": "Die bevorzugte Maschine dieses Projekts konnte nicht gelesen werden",
         "noProject": "Auto wählt nur für ein Projekt eine Maschine."
+      },
+      "queue": {
+        "cancel": "Start auf {{machine}} abbrechen",
+        "cancelFailed": "Konnte nicht abgebrochen werden",
+        "delivered": "Auf {{machine}} gestartet",
+        "delivering": "Wird auf {{machine}} gestartet…",
+        "failed": "Auf {{machine}} nicht gestartet: {{error}}",
+        "queueFailed": "Diese Unterhaltung konnte nicht für {{machine}} eingereiht werden",
+        "queued": "Für {{machine}} eingereiht: Die Unterhaltung startet dort, sobald er wieder online ist",
+        "retry": "Auf {{machine}} erneut versuchen",
+        "retryFailed": "Konnte nicht erneut versucht werden",
+        "waiting": "Wartet auf {{machine}}",
+        "waitingScheduled": "Geplanter Lauf wartet auf {{machine}}"
       }
     }
   }

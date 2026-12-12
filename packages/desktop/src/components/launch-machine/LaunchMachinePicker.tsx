@@ -8,7 +8,7 @@ import {
 } from "@/components/PhoneSheetMenu";
 import { WORKTREE_MANIFEST_SEGMENT } from "@/components/agent-session/meta-bar-chip-styles";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import type { LaunchMachineChoice } from "@/lib/mesh/launch-machine-choices";
+import { canQueueFor, type LaunchMachineChoice } from "@/lib/mesh/launch-machine-choices";
 import { entryLine } from "@/lib/mesh/placement";
 import { isBrowserRemote } from "@/lib/remote/device-token";
 import { cn } from "@/lib/utils";
@@ -19,8 +19,9 @@ import type { LaunchMachines } from "./useLaunchMachines";
 /**
  * The machine token of a new conversation's launch sentence ("Runs on
  * [machine] in [New worktree] …"): Auto first, then this machine and the
- * paired ones. Each machine says why Auto ranks it or leaves it out; offline
- * or unreachable machines stay listed, disabled, with why. Gone once the
+ * paired ones. Each machine says why Auto ranks it or leaves it out;
+ * unreachable machines stay listed, disabled, with why. An offline machine
+ * can be picked: the prompt then waits for it in the launch queue. Gone once the
  * first prompt is sent: a conversation's machine is fixed then.
  */
 export const LaunchMachinePicker = memo(function LaunchMachinePicker({
@@ -87,7 +88,7 @@ export const LaunchMachinePicker = memo(function LaunchMachinePicker({
           return (
             <AdaptiveMenuItem
               key={choice.nodeId}
-              disabled={choice.block !== null}
+              disabled={choice.block !== null && !canQueueFor(choice)}
               aria-current={current ? "true" : undefined}
               className="items-start gap-2"
               onSelect={() =>
@@ -134,7 +135,7 @@ function ChoiceDetail({ choice, t }: { choice: LaunchMachineChoice; t: UiTransla
 function choiceDetail(choice: LaunchMachineChoice, t: UiTranslator): string {
   switch (choice.block) {
     case "offline":
-      return t("mesh.launch.offline", "Offline");
+      return t("mesh.launch.offlineQueue", "Offline: your prompt waits here until it is back");
     case "unreachable":
       return t("mesh.launch.unreachable", "Can't be reached from here");
     case "no_origin":

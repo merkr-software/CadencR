@@ -25,6 +25,8 @@ mod custom_model_effort_migration_tests;
 #[cfg(test)]
 mod mcp_orchestration_migration_tests;
 #[cfg(test)]
+mod mesh_launch_queue_migration_tests;
+#[cfg(test)]
 mod mesh_links_migration_tests;
 #[cfg(test)]
 mod mesh_nodes_and_uuids_migration_tests;

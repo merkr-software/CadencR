@@ -9,6 +9,7 @@ import {
   getAlacrittyConfigRouteQueryKey,
   getGetFeatureQueryKey,
   getListFeaturesQueryKey,
+  getListLaunchesQueryKey,
   getListMeshNodesQueryKey,
   type Feature,
 } from "@/api/generated";
@@ -251,6 +252,11 @@ export function handleAppEnvelope(
   if (domain === "app" && action === "mesh_nodes_changed") {
     void queryClient.invalidateQueries({ queryKey: getListMeshNodesQueryKey() });
     onMeshNodesChanged();
+    return true;
+  }
+  if (domain === "app" && action === "mesh_queue_changed") {
+    // A launch moved ({uuid, state}): the queue list says where it stands.
+    void queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() });
     return true;
   }
   if (domain === "app" && action === "feature_event") {

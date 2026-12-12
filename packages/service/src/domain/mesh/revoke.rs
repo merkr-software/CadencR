@@ -42,6 +42,7 @@ async fn enforce(state: &AppState, record: &RevocationRecord) -> Result<(), AppE
                 revoke_device(state, id).await?;
             }
             state.mesh.net().forget(&record.subject);
+            super::launch_queue::on_node_unpaired(state, &record.subject).await?;
         }
     }
     Ok(())

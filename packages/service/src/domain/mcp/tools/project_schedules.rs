@@ -4,14 +4,15 @@ use crate::domain::mcp::context::McpContext;
 use crate::domain::schedules::repository::{self, ScheduleFilter};
 
 /// Every schedule delivering into the calling conversation — the agent's own
-/// and any the user set up — in the Schedules page's reading order. Read
+/// and any the user set up — and those its agent created to start
+/// conversations on another machine, in the Schedules page's reading order. Read
 /// straight from the database like the other read tools; only writes need the
 /// service.
 pub async fn list_schedules(ctx: &McpContext) -> Result<serde_json::Value, String> {
     let schedules = repository::list(
         &ctx.read_pool,
         ScheduleFilter {
-            feature_id: Some(ctx.feature_id),
+            owned_by_feature_id: Some(ctx.feature_id),
             ..ScheduleFilter::default()
         },
     )

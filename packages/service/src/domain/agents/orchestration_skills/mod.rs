@@ -14,6 +14,7 @@
 
 use std::borrow::Cow;
 
+pub mod auto_machine;
 mod config;
 mod machines;
 pub mod routes;

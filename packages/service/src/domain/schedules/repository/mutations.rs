@@ -5,6 +5,7 @@ use super::archive::refuse_arming_into_archived;
 use super::reads::get;
 use crate::domain::features::worktree_validation::{validate_reuse_branch, validate_worktree_mode};
 use crate::domain::schedules::condition;
+use crate::domain::schedules::machine_target;
 use crate::domain::schedules::models::{
     SaveScheduleRequest, Schedule, ScheduleCondition, ScheduleTarget, TargetKind,
 };
@@ -183,7 +184,8 @@ async fn require_available_action(
 
 type Sql<'q> = sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>;
 
-/// The 23 values `insert` and `update` both write, in one place and one order.
+/// The 23 values `insert` and `update` both write (the machine target is
+/// bound after them, once normalized against the mesh), in one place and one order.
 /// Their SQL stays written out — static strings are what sqlx wants and what
 /// greps find — but a pin bound in one statement and forgotten in the other
 /// would be a silently half-saved schedule, so the binding itself is shared.
@@ -223,6 +225,7 @@ pub async fn insert(pool: &SqlitePool, body: SaveScheduleRequest) -> Result<Sche
     let enabled = body.enabled.unwrap_or(true);
     let write = ScheduleWrite::from_request(body)?;
     require_available_action(pool, &write.target).await?;
+    let node = machine_target::normalize(pool, &write.target, write.condition.is_some()).await?;
     let mut tx = pool.begin().await?;
     refuse_arming_into_archived(&mut tx, &write.target, enabled).await?;
     let id: i64 = bind_write(
@@ -233,14 +236,15 @@ pub async fn insert(pool: &SqlitePool, body: SaveScheduleRequest) -> Result<Sche
                 worktree_mode, reuse_branch, base_branch,
                 recurrence_kind, interval_seconds, time_of_day, weekdays, day_of_month, timezone,
                 condition_command, condition_timeout_seconds,
-                enabled, next_run_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                enabled, next_run_at, target_node_id
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              RETURNING id",
         ),
         &write,
     )
     .bind(enabled)
     .bind(&write.next_run_at)
+    .bind(&node)
     .fetch_one(&mut *tx)
     .await?
     .get(0);
@@ -297,6 +301,7 @@ async fn write_update(
     write: &ScheduleWrite,
 ) -> Result<Schedule, AppError> {
     require_available_action(pool, &write.target).await?;
+    let node = machine_target::normalize(pool, &write.target, write.condition.is_some()).await?;
     let mut tx = pool.begin().await?;
     let armed = match enabled {
         Some(enabled) => enabled,
@@ -317,7 +322,8 @@ async fn write_update(
                 recurrence_kind = ?, interval_seconds = ?, time_of_day = ?, weekdays = ?,
                 day_of_month = ?, timezone = ?,
                 condition_command = ?, condition_timeout_seconds = ?,
-                enabled = COALESCE(?, enabled), next_run_at = ?,
+                enabled = COALESCE(?, enabled), next_run_at = ?, target_node_id = ?,
+                paused_reason = CASE WHEN ? THEN NULL ELSE paused_reason END,
                 updated_at = datetime('now')
              WHERE id = ?",
         ),
@@ -325,6 +331,8 @@ async fn write_update(
     )
     .bind(enabled)
     .bind(&write.next_run_at)
+    .bind(&node)
+    .bind(armed)
     .bind(id)
     .execute(&mut *tx)
     .await?
@@ -352,11 +360,14 @@ pub async fn set_enabled(pool: &SqlitePool, id: i64, enabled: bool) -> Result<Sc
         current.next_run_at.clone()
     };
     sqlx::query(
-        "UPDATE schedules SET enabled = ?, next_run_at = datetime(?), updated_at = datetime('now')
+        "UPDATE schedules SET enabled = ?, next_run_at = datetime(?),
+            paused_reason = CASE WHEN ? THEN NULL ELSE paused_reason END,
+            updated_at = datetime('now')
          WHERE id = ?",
     )
     .bind(enabled)
     .bind(&next_run_at)
+    .bind(enabled)
     .bind(id)
     .execute(&mut *tx)
     .await?;

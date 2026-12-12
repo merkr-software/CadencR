@@ -116,7 +116,10 @@ pub(super) async fn spawn_on_peer(
         thinking_level: trimmed_optional(body.thinking_level.as_deref()),
         permission_mode: trimmed_optional(body.permission_mode.as_deref()),
         codex_permission_mode: trimmed_optional(body.codex_permission_mode.as_deref()),
-        source_session_uuid,
+        source_session_uuid: Some(source_session_uuid),
+        idempotency_key: None,
+        attachments: Vec::new(),
+        placement: None,
     };
     let answer: PeerSpawnResponse = peer.post(SPAWN_PATH, &request, Some(SPAWN_TIMEOUT)).await?;
     let target = RemoteTarget {
@@ -223,7 +226,7 @@ pub(super) fn peer_branch(branch: Option<&SpawnBranch>) -> Result<PeerBranch, Ap
     match mode.as_str() {
         "skip" => Ok(PeerBranch::None),
         "new" => base
-            .map(|base| PeerBranch::NewWorktree { base })
+            .map(|base| PeerBranch::NewWorktree { base: Some(base) })
             .ok_or_else(|| {
                 AppError::BadRequest(
                     "branch.base is required for a new worktree on another machine: name the \
@@ -309,7 +312,7 @@ mod tests {
         assert_eq!(
             peer_branch(Some(&alias)).unwrap(),
             PeerBranch::NewWorktree {
-                base: "main".into()
+                base: Some("main".into())
             }
         );
         let baseless = branch(serde_json::json!({ "mode": "new" }));

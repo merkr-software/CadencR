@@ -759,7 +759,9 @@
           "stopAgent": "エージェントを停止",
           "stopTheAgent": "エージェントを停止",
           "stopping": "停止しています…",
-          "stoppingAgent": "エージェントを停止しています"
+          "stoppingAgent": "エージェントを停止しています",
+          "queueFor": "{{machine}} 向けにキューに追加",
+          "queueForTitle": "{{machine}} はオフラインです。このマシンがプロンプトを保持し、復帰したらそちらで会話を開始します"
         },
         "promptEditor": {
           "editorError": "エディターのエラー：{{error}}",
@@ -4875,7 +4877,10 @@
           "runCount_zero": "ran {{count, number}} 回",
           "runNow": "今すぐ実行する",
           "runScheduleNow": "今すぐ{{name}}を実行",
-          "sent": "罪の {{when}}"
+          "sent": "罪の {{when}}",
+          "onMachine": "{{machine}} で実行",
+          "startedOn": "前回の実行は {{machine}} で開始されました",
+          "waitsFor": "前回の実行は {{machine}} を待機中です"
         },
         "schedulesView": {
           "all": "すべて すべて すべて",
@@ -4949,7 +4954,12 @@
         "promptNameHint": "任意。空欄ならプロンプトの1行目を使用します",
         "scheduleKind": "スケジュールの動作",
         "sendTo": "送信先",
-        "when": "実行日時"
+        "when": "実行日時",
+        "machine": "マシン",
+        "machineAutoHint": "各実行はその時点で Auto が選んだマシンで行われます。対象がなければ、ここで実行せずに失敗します。",
+        "machineElsewhereHint": "各実行はそのマシンで会話を開始します。別のマシンでの実行はコマンドの結果を条件にできません。",
+        "machineOffline": "{{machine}}（オフライン）",
+        "machineOfflineHint": "現在オフラインです。実行はここで待機し、新しい実行が待機中のものを置き換えます。"
       },
       "instruments": {
         "accessDescription": "このスケジュールの各実行で、ここで選んだモードを使用します。自分で開始する会話のモードは変わりません。",
@@ -10543,7 +10553,6 @@
         "pickerLabel": "エージェントを実行するマシン: {{machine}}",
         "sheetTitle": "エージェントを実行するマシン",
         "capabilitiesFailed": "各マシンで実行できるエージェントを読み取れませんでした。",
-        "offline": "オフライン",
         "unreachable": "ここからは接続できません",
         "noOrigin": "このプロジェクトには git リモートがないため、別のマシンでは実行できません",
         "peer": "ペアリング済みのマシン",
@@ -10551,7 +10560,8 @@
         "theAgent": "エージェント",
         "providerMissing": "そのマシンには {{provider}} がインストールされていません",
         "providerSignedOut": "そのマシンでは {{provider}} にサインインしていません",
-        "providerHint": "{{hint}}。{{machine}} では最初のプロンプトが失敗する可能性があります。"
+        "providerHint": "{{hint}}。{{machine}} では最初のプロンプトが失敗する可能性があります。",
+        "offlineQueue": "オフライン：復帰するまでプロンプトはここで待機します"
       },
       "start": {
         "finding": "{{machine}} でこのプロジェクトを探しています…",
@@ -10620,6 +10630,19 @@
         "headerTitleBare": "{{machine}} で実行 · 自動で選択",
         "pinUnread": "このプロジェクトの優先マシンを読み込めませんでした",
         "noProject": "自動でマシンを選べるのはプロジェクトがある場合のみです。"
+      },
+      "queue": {
+        "cancel": "{{machine}} での起動をキャンセル",
+        "cancelFailed": "キャンセルできませんでした",
+        "delivered": "{{machine}} で開始しました",
+        "delivering": "{{machine}} で開始中…",
+        "failed": "{{machine}} で開始できませんでした：{{error}}",
+        "queueFailed": "この会話を {{machine}} 向けにキューに追加できませんでした",
+        "queued": "{{machine}} 向けにキューに追加しました。オンラインに戻ると会話が開始されます",
+        "retry": "{{machine}} で再試行",
+        "retryFailed": "再試行できませんでした",
+        "waiting": "{{machine}} を待機中",
+        "waitingScheduled": "予定された実行が {{machine}} を待機中"
       }
     }
   }

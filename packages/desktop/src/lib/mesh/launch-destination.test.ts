@@ -90,6 +90,18 @@ describe("launchDestination", () => {
     useMachineRegistryStore.setState({ peerIds: [] });
     expect(launchDestination(5, true)).toEqual({ kind: "here" });
   });
+
+  it("queues for a picked machine that is offline at send time", () => {
+    const { machines } = useMachineRegistryStore.getState();
+    useMachineRegistryStore.setState({
+      machines: {
+        ...machines,
+        "node-b": { ...machines["node-b"], connection: "offline" },
+      } as never,
+    });
+    setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
+    expect(launchDestination(5, false)).toEqual({ kind: "queue", nodeId: "node-b" });
+  });
 });
 
 describe("resolveLaunchDestination", () => {

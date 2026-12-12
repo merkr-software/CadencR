@@ -3,6 +3,7 @@ import type { MeshNode } from "@/api/generated";
 import type { MachineConnection } from "@/lib/mesh/machine-state";
 import type { RegistryMachine } from "@/stores/machine-registry-store";
 import {
+  canQueueFor,
   projectHasOrigin,
   launchMachineChoices,
   selectedLaunchChoice,
@@ -63,7 +64,7 @@ function input(overrides: Partial<LaunchChoicesInput> = {}): LaunchChoicesInput 
 }
 
 describe("launchMachineChoices", () => {
-  it("lists this machine first, then the paired ones; offline ones stay listed, disabled", () => {
+  it("lists this machine first, then the paired ones; offline ones stay listed, queueable", () => {
     const choices = launchMachineChoices(input());
     expect(choices.map((choice) => [choice.nodeId, choice.block])).toEqual([
       ["self", null],
@@ -71,6 +72,7 @@ describe("launchMachineChoices", () => {
       ["c", "offline"],
     ]);
     expect(choices[0]?.isSelf).toBe(true);
+    expect(choices.map(canQueueFor)).toEqual([false, false, true]);
   });
 
   it("disables a machine this client cannot reach (certificate, refused token)", () => {
@@ -82,7 +84,9 @@ describe("launchMachineChoices", () => {
 
   it("disables every other machine for a project without a git remote, never this one", () => {
     const choices = launchMachineChoices(input({ hasOrigin: false }));
-    expect(choices.map((choice) => choice.block)).toEqual([null, "no_origin", "offline"]);
+    // Offline too: it could never get the project once back.
+    expect(choices.map((choice) => choice.block)).toEqual([null, "no_origin", "no_origin"]);
+    expect(choices.map(canQueueFor)).toEqual([false, false, false]);
   });
 
   it("flags the selected provider when it is not installed or signed out there", () => {

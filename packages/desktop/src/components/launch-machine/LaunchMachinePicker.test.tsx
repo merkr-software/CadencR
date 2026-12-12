@@ -47,12 +47,21 @@ describe("LaunchMachinePicker", () => {
     await userEvent.click(trigger);
     expect(screen.getByText("This machine")).toBeInTheDocument();
     expect(screen.getByText("Claude Code is not signed in there")).toBeInTheDocument();
-    expect(screen.getByText("Offline")).toBeInTheDocument();
+    expect(
+      screen.getByText("Offline: your prompt waits here until it is back"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("This project has no git remote, so it can't run on another machine"),
     ).toBeInTheDocument();
     const offline = screen.getByText("nas").closest("[role='menuitem']");
-    expect(offline).toHaveAttribute("data-disabled");
+    expect(offline).not.toHaveAttribute("data-disabled");
+  });
+
+  it("lets an offline machine be picked: the prompt waits for it", async () => {
+    render(<LaunchMachinePicker featureId={5} machines={machines()} />);
+    await userEvent.click(screen.getByRole("button", { name: /laptop/ }));
+    await userEvent.click(screen.getByText("nas"));
+    expect(useLaunchMachineStore.getState().targets[5]).toEqual({ kind: "machine", nodeId: "c" });
   });
 
   it("picks another machine for the first prompt", async () => {

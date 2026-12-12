@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { VirtualSkillPayload } from "@/api/generated";
 import { parseThinkingEffort } from "@/shared/thinking-effort";
 import {
+  AUTO_MACHINE,
   applyVirtualSkillConfig,
   hasVirtualSkillParameters,
   virtualSkillCommandOf,
@@ -150,5 +151,22 @@ describe("another machine", () => {
   it("never writes a machine for a skill that stays here", () => {
     const orchestrate = skill({ parameters: { agent: true, worktrees: ["new"], ...LOCAL_ONLY } });
     expect(virtualSkillFlags(orchestrate, { machine: "node-b" })).toEqual([]);
+  });
+
+  it("keeps Auto as --machine=auto only for a scheduled prompt", () => {
+    expect(virtualSkillFlags(skill(), { machine: AUTO_MACHINE })).toEqual([]);
+    expect(virtualSkillFlags(skill(), { machine: AUTO_MACHINE }, { scheduled: true })).toEqual([
+      "--machine=auto",
+    ]);
+    expect(
+      applyVirtualSkillConfig(
+        "/cadencr:review branch",
+        skill(),
+        { machine: AUTO_MACHINE },
+        {
+          scheduled: true,
+        },
+      ),
+    ).toBe("/cadencr:review --machine=auto branch");
   });
 });

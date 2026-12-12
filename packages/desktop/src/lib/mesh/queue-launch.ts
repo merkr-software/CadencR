@@ -1,0 +1,70 @@
+import type { QueryClient } from "@tanstack/react-query";
+import {
+  enqueueLaunch,
+  getListLaunchesQueryKey,
+  type EnqueueLaunchRequest,
+  type PeerBranch,
+  type QueuedLaunch,
+} from "@/api/generated";
+import type { ResolvedWorktreeChoice } from "@/lib/worktree-mode";
+import { clearLaunch } from "@/stores/launch-machine-store";
+import { dropLocalPlaceholder, type FirstPromptPayload } from "./launch-on-machine";
+
+/** The composer's worktree choice, as the machine that gets the launch applies it. */
+export function queuedBranch(choice: ResolvedWorktreeChoice): PeerBranch {
+  switch (choice.backendMode) {
+    case "skip":
+      return choice.checkout ? { mode: "on_branch", branch: choice.checkout } : { mode: "none" };
+    case "project_branch":
+      return { mode: "project_branch", base: choice.base };
+    case "reuse":
+      return { mode: "pushed_branch", branch: choice.reuseBranch };
+    case "new":
+      return { mode: "new_worktree", base: choice.baseBranch };
+  }
+}
+
+/** The first prompt and its settings, held by this machine for `nodeId`. */
+export function enqueueRequest(
+  nodeId: string,
+  projectId: number,
+  payload: FirstPromptPayload,
+): EnqueueLaunchRequest {
+  return {
+    target_node_id: nodeId,
+    project_id: projectId,
+    prompt: payload.text,
+    attachments: payload.attachments ?? [],
+    branch: queuedBranch(payload.choice),
+    provider: payload.selection?.providerId ?? null,
+    model: payload.selection?.modelId ?? null,
+    thinking_level: payload.settings.thinkingEffort ?? null,
+    permission_mode: payload.settings.permissionMode,
+    access_mode: payload.settings.accessMode,
+  };
+}
+
+export interface QueueContext {
+  /** This machine's (or the serving machine's) new, empty conversation. */
+  featureId: number;
+  projectId: number;
+  queryClient: QueryClient;
+}
+
+/**
+ * Hand the first prompt to the launch queue of the machine this client talks
+ * to: it starts the conversation on `nodeId` once that machine is back. The
+ * empty conversation here goes; the sidebar shows the waiting launch under
+ * its project. Rejects (the composer keeps the draft) when the queue refuses.
+ */
+export async function queueOnMachine(
+  nodeId: string,
+  payload: FirstPromptPayload,
+  context: QueueContext,
+): Promise<QueuedLaunch> {
+  const queued = await enqueueLaunch(enqueueRequest(nodeId, context.projectId, payload));
+  clearLaunch(context.featureId);
+  void context.queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() });
+  await dropLocalPlaceholder(context);
+  return queued;
+}

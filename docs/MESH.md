@@ -305,3 +305,102 @@ says where a new task should run:
   and its reasons are kept on the conversation as the feature setting
   `placement` (`PlacementSummary {node_id, name, reasons, decided_at}`, JSON,
   validated on write) on the machine that runs it.
+
+## Offline queue
+
+A task started for a machine that is offline waits in the launch queue of
+the machine the client talks to, and is delivered when that machine comes
+back. The queue lives there and nowhere else: if that machine goes offline
+too, the queue waits with it.
+
+- Table `mesh_launch_queue`: `uuid`, `target_node_id`, `project_id`,
+  `origin_identity`, `remote_url`, `title`, `prompt`, `attachments` (JSON
+  `{blob, mimeType, fileName, kind}`: the bytes go to the blob store),
+  `branch` (JSON `PeerBranch`), `provider`, `model`, `thinking_level`,
+  `permission_mode`, `access_mode`, `placement`, `requested_by_kind`
+  (`device` with the device uuid, or `node`), `schedule_id`, `state`,
+  `attempts`, `next_attempt_at`, `sent_at`, `last_error_code`, `last_error`,
+  `last_error_details`, `delivered_session_uuid`,
+  `delivered_conversation_uuid`.
+- States: `waiting` → `delivering` → `delivered`; `failed` (a typed refusal,
+  retried only on request), `cancelled`, `skipped` (replaced by a newer run of
+  the same schedule, code `MESH_QUEUE_REPLACED`).
+- Delivery runs when a machine becomes reachable or syncs
+  (`app/mesh_nodes_changed`), when a launch is queued, and every 30 s. It
+  finds or clones the project there (as `project_spawn_session` does), then
+  `POST /api/mesh/sessions` with `idempotency_key` = the launch uuid. A
+  transient failure (`MESH_PEER_UNREACHABLE`, `MESH_PEER_OUTCOME_UNKNOWN`,
+  `MESH_PEER_CLONE_TIMEOUT`, `MESH_PEER_NOT_LINKED`, or a refusal with status
+  429 or ≥ 500, `MESH_GATE_CLOSED`, `MESH_SPAWN_IN_PROGRESS`) waits 30 s,
+  doubled up to 5 min; a reachability change lifts the wait. Any other error
+  fails the launch with its code, message and details. A launch interrupted
+  by a restart goes back to `waiting`.
+- The receiver keeps `mesh_spawn_requests(idempotency_key, from_node_id,
+  response)`: the same key answers the conversation it already created, a
+  key still being handled answers `409 MESH_SPAWN_IN_PROGRESS`, a key used by
+  another machine `409 MESH_SPAWN_KEY_TAKEN`. A retried delivery never
+  creates a second conversation.
+- `GET /api/mesh/queue` lists open launches and those settled within a day
+  (`QueuedLaunch`, with `target_name` and `sent`). `POST /api/mesh/queue`
+  queues one (`EnqueueLaunchRequest {target_node_id, project_id, title?,
+  prompt, attachments, branch, provider?, model?, thinking_level?,
+  permission_mode?, access_mode?, placement?}`; `400
+  MESH_QUEUE_TARGET_IS_SELF`, `409 PROJECT_NO_ORIGIN`). `DELETE
+  /api/mesh/queue/{uuid}` cancels a launch not yet sent, or a failed one
+  (`409 MESH_QUEUE_ALREADY_SENT`); `POST /api/mesh/queue/{uuid}/retry` sends
+  a failed one again (`409 MESH_QUEUE_NOT_FAILED`). Loopback and device
+  listeners only.
+- Every change broadcasts `app/mesh_queue_changed {uuid, state}` on the
+  `mesh_events` subscription.
+- Unpairing a machine fails its open launches (`MESH_NODE_UNPAIRED`).
+- Desktop: an offline machine stays selectable in the composer's launch
+  picker (not without a git remote); Send then reads "Queue for <machine>"
+  and posts the first prompt to the queue (`lib/mesh/queue-launch.ts`), the
+  empty local conversation goes and the project's home opens. Under the
+  project the sidebar shows each open launch (`QueuedLaunchRows`): "Waiting
+  for <machine>" with Cancel, the typed error with Retry and Cancel once
+  failed, until that machine lists the delivered conversation. Auto never
+  queues: it only picks machines online now.
+
+A queued launch carries its first prompt in `PeerSpawnRequest`: without
+`source_session_uuid`, the receiver sends `initial_message` and
+`attachments` as the user's first message (message uuid derived from the
+key) instead of a brief, and keeps `placement` as the conversation's
+`placement` setting. `PeerBranch` also takes `project_branch {base?}` (a new
+branch in the project's checkout) and `on_branch {branch}` (check out that
+branch there); `new_worktree` takes an optional `base`.
+
+## Schedules on another machine
+
+`schedules.target_node_id` (`ScheduleTarget.node`) runs a schedule's
+conversations elsewhere: `null` is this machine, a paired machine's id, or
+`auto`. Only a `new_conversation` schedule without a condition or profile can
+target another machine (`SCHEDULE_NODE_NEEDS_NEW_CONVERSATION`,
+`SCHEDULE_NODE_CONDITION`, `SCHEDULE_NODE_PROFILE`); naming this machine
+stores `null`.
+
+- At fire time the run becomes a launch (uuid derived from the schedule and
+  the occurrence, so a run fired twice is one launch): delivered at once when
+  the machine is online, queued otherwise. A schedule has at most one
+  waiting launch: a newer run marks the previous one `skipped`. The run is
+  recorded `sent` with `last_node_id` and `last_queue_uuid`; delivery fills
+  `last_conversation_uuid`, a failure turns it `failed` with the error, a
+  cancel `skipped`.
+- `auto` asks placement at each run (no requesting machine) and writes the
+  placement summary on the conversation. When no machine is eligible the run
+  fails with "No eligible machine for this run" and the exclusions; it never
+  falls back to this machine. A prompt that asks `/cadencr:* --machine=auto`
+  is resolved the same way at fire time.
+- A target that is unpaired, or unknown at fire time, pauses the schedule
+  with `paused_reason`; resuming clears it. The schedule never runs here
+  instead.
+- The schedule editor's Machine select (this machine, Auto, the paired
+  machines, offline ones marked) shows for a new-conversation schedule; the
+  list names the machine, the pause reason and where the last run went. A
+  `/cadencr:*` prompt scheduled with the skill wizard on Auto keeps
+  `--machine=auto`.
+- `project_create_schedule {node}` makes a schedule that starts a new
+  conversation of the caller's project on that machine; the caller owns it
+  through `schedules.created_by_feature_id`, so `project_update_schedule`
+  (which also takes `node`), `project_delete_schedule` and
+  `project_list_schedules` reach it.

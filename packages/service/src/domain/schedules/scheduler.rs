@@ -13,6 +13,7 @@ use chrono::Utc;
 use tracing::{info, warn};
 
 use super::fire::{self, FireOutcome};
+use super::machine_target;
 use super::models::{Schedule, ScheduleRanEvent, TargetKind};
 use super::planner::{self, DueAction};
 use super::repository::{self, ClaimedSchedule, RunOutcome};
@@ -74,6 +75,8 @@ async fn tick(state: &AppState) -> Result<(), AppError> {
         };
         if claimed.schedule.condition.is_some()
             || claimed.schedule.target.kind == TargetKind::CustomAction
+            // A clone on another machine can take minutes too.
+            || claimed.schedule.target.node.is_some()
         {
             // A condition command or a custom action can run for minutes;
             // evaluated inline it would hold every other schedule behind it.
@@ -147,6 +150,10 @@ async fn record(
     outcome: FireOutcome,
     next_run_at: Option<String>,
 ) -> Result<(), AppError> {
+    let elsewhere = match &outcome {
+        FireOutcome::Elsewhere(run) => Some(run.clone()),
+        _ => None,
+    };
     let outcome = match outcome {
         // Paused mid-check: keep the claimed instant, as pausing does, so a
         // one-off still has its time when it is resumed.
@@ -180,8 +187,19 @@ async fn record(
             feature_id: None,
             next_run_at,
         },
+        FireOutcome::Elsewhere(_) => RunOutcome {
+            status: "sent",
+            error: None,
+            feature_id: None,
+            next_run_at,
+        },
     };
-    repository::finish_run(&state.write_pool, schedule.id, claim_token, outcome).await
+    repository::finish_run(&state.write_pool, schedule.id, claim_token, outcome).await?;
+    machine_target::record_run_machine(&state.write_pool, schedule.id, elsewhere.as_ref()).await?;
+    match &elsewhere {
+        Some(run) => machine_target::sync_run(state, run).await,
+        None => Ok(()),
+    }
 }
 
 fn skipped(next_run_at: Option<String>) -> RunOutcome {

@@ -2,7 +2,7 @@
 //! here. Remote listener only, node token required (`scopes::NODE_ROUTES`):
 //! `sessions.spawn` to hand a conversation over, `sessions.read` to read one.
 
-use axum::extract::{Path, State};
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::routing::post;
 use axum::{Extension, Json, Router};
 
@@ -23,7 +23,13 @@ pub fn read_path(session_uuid: &str) -> String {
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route(SPAWN_PATH, post(spawn))
+        // A queued launch's first prompt may carry screenshots and files.
+        .route(
+            SPAWN_PATH,
+            post(spawn).layer(DefaultBodyLimit::max(
+                super::launch_queue::routes::MAX_LAUNCH_BODY_BYTES,
+            )),
+        )
         .route("/api/mesh/sessions/{session_uuid}/read", post(read))
 }
 

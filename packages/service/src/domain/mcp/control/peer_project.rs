@@ -28,10 +28,10 @@ const CLONE_BUDGET: Duration = Duration::from_secs(15 * 60);
 
 /// The project on the peer, and whether it was cloned for this call.
 #[derive(Debug, Clone, Serialize)]
-pub(super) struct PeerProject {
-    pub(super) id: i64,
-    pub(super) name: String,
-    pub(super) cloned: bool,
+pub(crate) struct PeerProject {
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    pub(crate) cloned: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,8 +54,33 @@ pub(super) async fn find_or_clone(
     local: &TargetProject,
 ) -> Result<PeerProject, AppError> {
     let (origin_url, identity) = origin_of(state, local).await?;
+    let origin = ProjectOrigin {
+        url: &origin_url,
+        identity: &identity,
+        settings_from: Some(local.id),
+    };
+    find_or_clone_origin(state, peer, &origin).await
+}
+
+/// A project as another machine finds it: by its normalized remote, cloned
+/// from `url` when missing, with `settings_from`'s portable settings here.
+pub(crate) struct ProjectOrigin<'a> {
+    pub(crate) url: &'a str,
+    pub(crate) identity: &'a str,
+    /// This machine's project whose settings travel; `None` keeps the
+    /// clone's defaults.
+    pub(crate) settings_from: Option<i64>,
+}
+
+/// The project on `peer`, found by its origin or cloned there (the clone
+/// polled to its end; a failure keeps its typed `CloneError`).
+pub(crate) async fn find_or_clone_origin(
+    state: &AppState,
+    peer: &PeerApi<'_>,
+    origin: &ProjectOrigin<'_>,
+) -> Result<PeerProject, AppError> {
     let found: Option<ProjectRef> = peer
-        .get_unless(&by_origin_path(&identity), "PROJECT_ORIGIN_NOT_FOUND")
+        .get_unless(&by_origin_path(origin.identity), "PROJECT_ORIGIN_NOT_FOUND")
         .await?;
     if let Some(project) = found {
         return Ok(PeerProject {
@@ -64,15 +89,18 @@ pub(super) async fn find_or_clone(
             cloned: false,
         });
     }
-    let settings = portable_settings::export(&state.read_pool, local.id).await?;
+    let settings = match origin.settings_from {
+        Some(id) => Some(portable_settings::export(&state.read_pool, id).await?),
+        None => None,
+    };
     let job: CloneJobView = peer
         .post(
             "/api/projects/clone",
-            &json!({ "remote_url": origin_url, "settings": settings }),
+            &json!({ "remote_url": origin.url, "settings": settings }),
             None,
         )
         .await?;
-    let project = wait_for_clone(peer, job, &origin_url).await?;
+    let project = wait_for_clone(peer, job, origin.url).await?;
     Ok(PeerProject {
         id: project.id,
         name: project.name,

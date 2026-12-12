@@ -93,6 +93,43 @@ pub(crate) async fn dispatch_live_resume_prompt(
     .await
 }
 
+/// The first prompt of a launch another machine queued for this one: sent as
+/// the user's own message (persisted and broadcast by the prompt path), with
+/// the composer's attachments and "from branch" setup.
+pub(crate) struct LaunchPrompt {
+    pub text: String,
+    pub attachments: Vec<crate::domain::ws_session::protocol::PromptAttachmentPayload>,
+    pub new_project_branch: Option<crate::domain::ws_session::protocol::NewProjectBranchPayload>,
+    /// Derived from the launch's idempotency key: a second dispatch of the
+    /// same launch reconciles with the message already persisted.
+    pub message_uuid: uuid::Uuid,
+}
+
+pub(crate) async fn dispatch_launch_prompt(
+    state: &AppState,
+    feature_id: i64,
+    session_id: i64,
+    launch: LaunchPrompt,
+) -> Result<PromptDispatchOutcome, AppError> {
+    let mut payload = replay_payload(
+        session_id,
+        &launch.text,
+        None,
+        false,
+        Some(launch.message_uuid),
+    );
+    payload.attachments = launch.attachments;
+    payload.new_project_branch = launch.new_project_branch;
+    control_dispatch::dispatch(
+        state,
+        feature_id,
+        session_id,
+        payload,
+        PromptOrigin::Control { replay: false },
+    )
+    .await
+}
+
 /// A user-authored queued prompt updates the workspace selection once delivered.
 pub(crate) async fn dispatch_queued_user_prompt(
     state: &AppState,

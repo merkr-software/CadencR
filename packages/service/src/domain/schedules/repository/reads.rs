@@ -10,6 +10,9 @@ use crate::error::AppError;
 pub struct ScheduleFilter {
     pub feature_id: Option<i64>,
     pub project_id: Option<i64>,
+    /// Delivering into this conversation, or created by its agent to start
+    /// conversations on another machine.
+    pub owned_by_feature_id: Option<i64>,
 }
 
 /// Every schedule matching the filter.
@@ -25,6 +28,9 @@ pub async fn list(pool: &SqlitePool, filter: ScheduleFilter) -> Result<Vec<Sched
     if filter.project_id.is_some() {
         sql.push_str(" AND COALESCE(s.project_id, f.project_id) = ?");
     }
+    if filter.owned_by_feature_id.is_some() {
+        sql.push_str(" AND (s.feature_id = ? OR s.created_by_feature_id = ?)");
+    }
     sql.push_str(
         " ORDER BY CASE WHEN s.next_run_at IS NULL THEN 1 ELSE 0 END,
                    s.next_run_at ASC, s.id DESC",
@@ -36,6 +42,9 @@ pub async fn list(pool: &SqlitePool, filter: ScheduleFilter) -> Result<Vec<Sched
     }
     if let Some(project_id) = filter.project_id {
         query = query.bind(project_id);
+    }
+    if let Some(owner) = filter.owned_by_feature_id {
+        query = query.bind(owner).bind(owner);
     }
     query
         .fetch_all(pool)
@@ -152,7 +161,7 @@ mod tests {
             &pool,
             ScheduleFilter {
                 feature_id: Some(feature_id),
-                project_id: None,
+                ..ScheduleFilter::default()
             },
         )
         .await
@@ -165,8 +174,8 @@ mod tests {
         let for_project = list(
             &pool,
             ScheduleFilter {
-                feature_id: None,
                 project_id: Some(project_id),
+                ..ScheduleFilter::default()
             },
         )
         .await

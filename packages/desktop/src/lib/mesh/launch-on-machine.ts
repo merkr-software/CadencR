@@ -266,7 +266,11 @@ function openTimeoutError(): StartOnMachineError {
  * The empty conversation the composer was in: its conversation now runs on
  * the other machine, so this one goes (it never ran a turn). Already gone is fine.
  */
-async function dropLocalPlaceholder({ featureId, projectId, queryClient }: LaunchContext) {
+export async function dropLocalPlaceholder({
+  featureId,
+  projectId,
+  queryClient,
+}: Pick<LaunchContext, "featureId" | "projectId" | "queryClient">): Promise<void> {
   try {
     await deleteFeature(featureId);
   } catch (error) {

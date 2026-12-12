@@ -30,6 +30,7 @@ mod target_branch;
 mod update_branch;
 
 pub use branches::list_branches;
+pub(crate) use checkout::checkout_project_branch;
 pub(crate) use checkout::resolve_ref as resolve_checkout_ref;
 pub use commit_push::{commit, get_uncommitted_files};
 pub(crate) use default_branch::resolve_default_branch_verified;

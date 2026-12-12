@@ -191,7 +191,7 @@ function usePromptSending(
     featureId: props.featureId,
     enabled: canSend && state.text.trim().length > 0,
     textRef: state.textRef,
-    decorate: skillWizard.decorate,
+    decorate: skillWizard.decorateScheduled,
     editorRef: state.editorRef,
     setText: state.setText,
     saveDraft: state.draft.saveDraft,

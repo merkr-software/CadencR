@@ -31,6 +31,8 @@ interface PromptBarActionsProps {
   onQueue?: () => void;
   /** The provider can't take mid-turn prompts: the main button queues. */
   queuesOnEnter?: boolean;
+  /** The first prompt waits for this offline machine: Send reads "Queue for <machine>". */
+  queueFor?: string | null;
 }
 
 const PRIMARY =
@@ -59,10 +61,12 @@ export function PromptBarActions({
   schedule,
   onQueue,
   queuesOnEnter = false,
+  queueFor = null,
 }: PromptBarActionsProps) {
   const { t } = useUiTranslation();
   const showMenu = !!schedule || !!onQueue;
   const showActionGroup = showSendButton || showMenu;
+  const queued = !isRunning && queueFor !== null;
 
   return (
     <div className="flex shrink-0 items-center gap-1.5 self-end phone:gap-2.5">
@@ -80,17 +84,27 @@ export function PromptBarActions({
               data-composer-action="filled"
               onClick={queuesOnEnter && onQueue ? onQueue : onSend}
               disabled={!canSend}
-              aria-label={runLabel(t, isRunning, queuesOnEnter)}
+              aria-label={queued ? queueLabel(t, queueFor) : runLabel(t, isRunning, queuesOnEnter)}
               aria-busy={sending}
-              title={runTitle(t, isRunning, queuesOnEnter)}
+              title={queued ? queueTitle(t, queueFor) : runTitle(t, isRunning, queuesOnEnter)}
+              data-queue-for={queued ? queueFor : undefined}
               className={cn(
                 PRIMARY,
-                isRunning ? "px-2 text-[12px] font-medium" : "w-(--composer-instrument-size)",
+                isRunning || queued
+                  ? "px-2 text-[12px] font-medium"
+                  : "w-(--composer-instrument-size)",
                 showMenu ? "rounded-l-md rounded-r-none" : "rounded-md",
               )}
             >
               {sending ? (
                 <Loader2 className="size-3.5 animate-spin" />
+              ) : queued ? (
+                <>
+                  <ListPlus className="size-3.5" />
+                  <span className="max-w-[12rem] truncate @max-[30rem]:hidden">
+                    {queueLabel(t, queueFor)}
+                  </span>
+                </>
               ) : isRunning ? (
                 <>
                   {queuesOnEnter ? (
@@ -166,6 +180,20 @@ function StopAction({
         </span>
       </button>
     </ShortcutTooltip>
+  );
+}
+
+function queueLabel(t: UiTranslator, machine: string | null): string {
+  return t("conversation.composer.promptBarActions.queueFor", "Queue for {{machine}}", {
+    machine: machine ?? "",
+  });
+}
+
+function queueTitle(t: UiTranslator, machine: string | null): string {
+  return t(
+    "conversation.composer.promptBarActions.queueForTitle",
+    "{{machine}} is offline: this machine keeps the prompt and starts the conversation there once it is back",
+    { machine: machine ?? "" },
   );
 }
 

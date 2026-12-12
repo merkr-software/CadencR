@@ -854,7 +854,9 @@
           "stopAgent": "Stop agent",
           "stopping": "Stopping…",
           "stoppingAgent": "Stopping agent",
-          "stopTheAgent": "Stop the agent"
+          "stopTheAgent": "Stop the agent",
+          "queueFor": "Queue for {{machine}}",
+          "queueForTitle": "{{machine}} is offline: this machine keeps the prompt and starts the conversation there once it is back"
         },
         "promptEditor": {
           "editorError": "Editor error: {{error}}",
@@ -5044,7 +5046,10 @@
           "runCount_other": "ran {{count, number}} times",
           "runNow": "Run now",
           "runScheduleNow": "Run {{name}} now",
-          "sent": "Sent {{when}}"
+          "sent": "Sent {{when}}",
+          "onMachine": "On {{machine}}",
+          "startedOn": "Last run started on {{machine}}",
+          "waitsFor": "Last run waits for {{machine}}"
         },
         "schedulesView": {
           "all": "All",
@@ -5120,7 +5125,12 @@
         "promptNameHint": "Optional — falls back to the first line of the prompt",
         "scheduleKind": "What the schedule does",
         "sendTo": "Send to",
-        "when": "When"
+        "when": "When",
+        "machine": "Machine",
+        "machineAutoHint": "Each run goes to the machine Auto picks then. With none eligible, the run fails rather than running here.",
+        "machineElsewhereHint": "Each run starts a conversation there. Runs on another machine can't wait on a command.",
+        "machineOffline": "{{machine}} (offline)",
+        "machineOfflineHint": "Offline now: a run waits for it here, and a newer run replaces one still waiting."
       },
       "instruments": {
         "accessDescription": "Every run of this schedule uses the mode you pick here. It applies to this schedule only — conversations you start yourself keep their own.",
@@ -10775,7 +10785,6 @@
         "pickerLabel": "Machine that runs the agent: {{machine}}",
         "sheetTitle": "Machine that runs the agent",
         "capabilitiesFailed": "Couldn't read which agents each machine can run.",
-        "offline": "Offline",
         "unreachable": "Can't be reached from here",
         "noOrigin": "This project has no git remote, so it can't run on another machine",
         "peer": "Paired machine",
@@ -10783,7 +10792,8 @@
         "theAgent": "The agent",
         "providerMissing": "{{provider}} is not installed there",
         "providerSignedOut": "{{provider}} is not signed in there",
-        "providerHint": "{{hint}}. The first prompt may fail on {{machine}}."
+        "providerHint": "{{hint}}. The first prompt may fail on {{machine}}.",
+        "offlineQueue": "Offline: your prompt waits here until it is back"
       },
       "start": {
         "finding": "Looking for this project on {{machine}}…",
@@ -10852,6 +10862,19 @@
         "headerTitleBare": "Runs on {{machine}} · chosen by Auto",
         "pinUnread": "Couldn't read this project's preferred machine",
         "noProject": "Auto chooses a machine for a project only."
+      },
+      "queue": {
+        "cancel": "Cancel the launch on {{machine}}",
+        "cancelFailed": "Couldn't cancel it",
+        "delivered": "Started on {{machine}}",
+        "delivering": "Starting on {{machine}}…",
+        "failed": "Not started on {{machine}}: {{error}}",
+        "queueFailed": "Couldn't queue this conversation for {{machine}}",
+        "queued": "Queued for {{machine}}: the conversation starts there when it is back online",
+        "retry": "Retry on {{machine}}",
+        "retryFailed": "Couldn't retry it",
+        "waiting": "Waiting for {{machine}}",
+        "waitingScheduled": "Scheduled run waiting for {{machine}}"
       }
     }
   }

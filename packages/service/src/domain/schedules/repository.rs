@@ -59,6 +59,7 @@ pub(crate) mod test_support {
                 worktree_mode: None,
                 reuse_branch: None,
                 base_branch: None,
+                node: None,
             },
             recurrence: RecurrenceInput {
                 kind: RecurrenceKind::Once,
@@ -92,6 +93,7 @@ pub(crate) mod test_support {
                 worktree_mode: Some("skip".into()),
                 reuse_branch: None,
                 base_branch: None,
+                node: None,
             },
             recurrence: RecurrenceInput {
                 kind: RecurrenceKind::Daily,

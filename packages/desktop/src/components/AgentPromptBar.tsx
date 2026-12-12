@@ -11,6 +11,7 @@ import { AgentGateStack, AgentPromptStack } from "./AgentPromptStack";
 import { AgentQuestionDrawer } from "./AgentQuestionDrawer";
 import { PlanApprovalBar } from "./PlanApprovalBar";
 import { PromptBarActions } from "./PromptBarActions";
+import { useQueueTargetName } from "./launch-machine/useQueueTargetName";
 import { PromptEditor } from "./prompt-editor/PromptEditor";
 import { ShellCommandModeMarker } from "./ShellCommandModeMarker";
 import { SplitSendActions } from "./SplitSendActions";
@@ -257,6 +258,7 @@ function ComposerInstruments({
 }) {
   const { sending, state } = controller;
   const stopping = useSessionCommandPending(props.wsSessionId, "interrupt");
+  const queueFor = useQueueTargetName(props.featureId);
   return (
     <>
       {place("autoscroll", props.instrumentStart)}
@@ -286,6 +288,7 @@ function ComposerInstruments({
           schedule={controller.isShellCommandMode ? undefined : sending.scheduleControl}
           onQueue={sending.canQueue ? sending.handleQueue : undefined}
           queuesOnEnter={sending.queuesOnEnter}
+          queueFor={queueFor}
         />,
       )}
     </>

@@ -32,16 +32,15 @@ describe("usePromptScheduleControl", () => {
     expect(addHistoryEntry).toHaveBeenCalledWith("/cadencr:review branch");
   });
 
-  it("schedules nothing when decorating refuses (Auto found no machine)", async () => {
+  it("schedules Auto as written: the service picks the machine at each run", () => {
     const onScheduleRequest = vi.fn();
-    const decorate = vi.fn(async () => Promise.reject(new Error("no machine")));
     const { result } = renderHook(() =>
       usePromptScheduleControl({
         onScheduleRequest,
         featureId: 1,
         enabled: true,
         textRef: { current: "/cadencr:review" },
-        decorate,
+        decorate: (text) => text.replace("/cadencr:review", "/cadencr:review --machine=auto"),
         editorRef: { current: null },
         setText: vi.fn(),
         saveDraft: vi.fn(),
@@ -50,7 +49,9 @@ describe("usePromptScheduleControl", () => {
       }),
     );
     result.current?.requestSchedule();
-    await vi.waitFor(() => expect(decorate).toHaveBeenCalled());
-    expect(onScheduleRequest).not.toHaveBeenCalled();
+    expect(onScheduleRequest).toHaveBeenCalledWith(
+      "/cadencr:review --machine=auto",
+      expect.any(Function),
+    );
   });
 });

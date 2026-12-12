@@ -4,10 +4,12 @@ import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { setFeatureSetting, type PlacementSummary } from "@/api/generated";
 import { locationFeatureId } from "@/hooks/useRouteFeatureIds";
+import { toastError } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
 import { resolveAutoForSend, resolveLaunchDestination } from "@/lib/mesh/launch-destination";
 import { launchOnMachine, type FirstPromptPayload } from "@/lib/mesh/launch-on-machine";
 import { keepPlacementSummary } from "@/lib/mesh/placement";
+import { queueOnMachine } from "@/lib/mesh/queue-launch";
 import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 
@@ -17,7 +19,9 @@ import { useMachineRegistryStore } from "@/stores/machine-registry-store";
  * this resolves `true` once it is open; `false` sends it here as usual. Auto
  * asks the service again right before sending, for the provider about to be
  * used; when no machine can take it, this rejects and the composer keeps the
- * draft. Stable: it reads the pick at send time. The conversation opens only
+ * draft. A machine picked while offline gets the prompt through the launch
+ * queue: the empty conversation here goes and the project's home opens, the
+ * sidebar showing the waiting launch. Stable: it reads the pick at send time. The conversation opens only
  * if its composer is still the one on screen; otherwise a toast stays until
  * it is opened: its first prompt is sent when its view binds.
  */
@@ -32,6 +36,38 @@ export function useLaunchOnMachine(
     async (payload) => {
       const destination = await resolveLaunchDestination(queryClient, featureId, projectId);
       if (destination.kind === "here") return false;
+      if (destination.kind === "queue") {
+        const machine =
+          useMachineRegistryStore.getState().machines[destination.nodeId]?.name ??
+          destination.nodeId;
+        try {
+          await queueOnMachine(destination.nodeId, payload, { featureId, projectId, queryClient });
+        } catch (error) {
+          // The composer keeps the draft; the toast says why.
+          toastError(
+            error,
+            translateUi(
+              "mesh.queue.queueFailed",
+              "Couldn't queue this conversation for {{machine}}",
+              {
+                machine,
+              },
+            ),
+          );
+          throw error;
+        }
+        if (locationFeatureId(router.state.location) === featureId) {
+          void router.navigate({ to: "/", search: { projectId } });
+        }
+        toast.success(
+          translateUi(
+            "mesh.queue.queued",
+            "Queued for {{machine}}: the conversation starts there when it is back online",
+            { machine },
+          ),
+        );
+        return true;
+      }
       let nodeId: string;
       let placement: PlacementSummary | undefined;
       if (destination.kind === "auto") {

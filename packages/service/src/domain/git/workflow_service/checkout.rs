@@ -140,6 +140,25 @@ async fn checkout(state: &AppState, body: CheckoutBody) -> Result<SuccessRespons
     Ok(SuccessResponse::ok())
 }
 
+/// Switch the project's own folder (no worktree) to `branch`, as the branch
+/// picker does: a conversation another machine queued "on branch" here.
+pub(crate) async fn checkout_project_branch(
+    state: &AppState,
+    project_id: i64,
+    branch: &str,
+) -> Result<(), AppError> {
+    checkout(
+        state,
+        CheckoutBody {
+            project_id,
+            feature_id: None,
+            branch: branch.to_string(),
+        },
+    )
+    .await
+    .map(drop)
+}
+
 /// Validate inputs, look up the project path, and resolve the user-supplied
 /// branch name to the local name we'll hand to `git checkout` (DWIM strips
 /// the leading `<remote>/` when the pick is a remote-tracking ref).

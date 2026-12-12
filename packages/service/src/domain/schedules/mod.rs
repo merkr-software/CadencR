@@ -3,6 +3,7 @@ mod custom_action;
 pub mod dispatch;
 pub mod fire;
 pub mod local_zone;
+pub mod machine_target;
 pub mod models;
 pub mod pins;
 pub mod planner;

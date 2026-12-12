@@ -89,6 +89,11 @@ pub struct ScheduleTarget {
     pub reuse_branch: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_branch: Option<String>,
+    /// The machine a `new_conversation` run starts on: absent for this
+    /// machine, a paired machine's id, or `auto` (placement decides at each
+    /// run). An offline machine's run waits in the mesh launch queue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<String>,
 }
 
 impl ScheduleTarget {
@@ -109,6 +114,7 @@ impl ScheduleTarget {
             worktree_mode: None,
             reuse_branch: None,
             base_branch: None,
+            node: None,
         }
     }
 }
@@ -145,6 +151,16 @@ pub struct ScheduleLastRun {
     /// Conversation it delivered into, when that conversation still exists.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feature_id: Option<i64>,
+    /// The machine a run elsewhere went to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node_id: Option<String>,
+    /// The launch carrying it in the mesh queue (`GET /api/mesh/queue`):
+    /// with `status = sent` and no `conversation_uuid` yet, it waits there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub queue_uuid: Option<String>,
+    /// The conversation it opened there (`/machines/<node_id>/conversations/<uuid>`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conversation_uuid: Option<String>,
 }
 
 /// Gates a run on a shell command: at each firing the command runs in the
@@ -202,6 +218,14 @@ pub struct Schedule {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<ScheduleCondition>,
     pub enabled: bool,
+    /// The conversation whose agent created it to start conversations on
+    /// another machine (`project_create_schedule {node}`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_by_feature_id: Option<i64>,
+    /// Why the service paused it (its target machine was unpaired); cleared
+    /// when it is resumed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paused_reason: Option<String>,
     /// A one-shot schedule that has already fired. It is neither upcoming nor
     /// paused — a third state the UI has to name, so it ships on the wire
     /// rather than being re-derived from two other fields on every render.

@@ -795,7 +795,9 @@
           "stopAgent": "Arrêter l’agent",
           "stopTheAgent": "Arrêter l’agent",
           "stopping": "Arrêt en cours…",
-          "stoppingAgent": "Arrêt de l’agent"
+          "stoppingAgent": "Arrêt de l’agent",
+          "queueFor": "Mettre en file pour {{machine}}",
+          "queueForTitle": "{{machine}} est hors ligne : cette machine garde le prompt et lance la conversation là-bas dès son retour"
         },
         "promptEditor": {
           "editorError": "Erreur de l'éditeur: {{error}}",
@@ -5059,7 +5061,10 @@
           "runCount_zero": "{{count, number}} exécutions",
           "runNow": "Exécuter maintenant",
           "runScheduleNow": "Exécuter {{name}} maintenant",
-          "sent": "Envoyé {{when}}"
+          "sent": "Envoyé {{when}}",
+          "onMachine": "Sur {{machine}}",
+          "startedOn": "Dernière exécution lancée sur {{machine}}",
+          "waitsFor": "La dernière exécution attend {{machine}}"
         },
         "schedulesView": {
           "all": "Tous",
@@ -5137,7 +5142,12 @@
         "promptNameHint": "Facultatif. Si le champ est vide, la première ligne de la demande est utilisée.",
         "scheduleKind": "Ce que fait la tâche planifiée",
         "sendTo": "Envoyer à",
-        "when": "Quand"
+        "when": "Quand",
+        "machine": "Machine",
+        "machineAutoHint": "Chaque exécution part sur la machine qu’Auto choisit à ce moment-là. Si aucune n’est éligible, l’exécution échoue au lieu de tourner ici.",
+        "machineElsewhereHint": "Chaque exécution y démarre une conversation. Une exécution sur une autre machine ne peut pas dépendre d’une commande.",
+        "machineOffline": "{{machine}} (hors ligne)",
+        "machineOfflineHint": "Hors ligne pour l’instant : une exécution l’attend ici, et une exécution plus récente remplace celle qui attend encore."
       },
       "instruments": {
         "accessDescription": "Chaque exécution utilise le mode choisi ici. Ce réglage s’applique uniquement à cette tâche planifiée. Les conversations que vous lancez vous-même conservent leur propre mode.",
@@ -11007,7 +11017,6 @@
         "pickerLabel": "Machine qui exécute l’agent : {{machine}}",
         "sheetTitle": "Machine qui exécute l’agent",
         "capabilitiesFailed": "Impossible de lire quels agents chaque machine peut exécuter.",
-        "offline": "Hors ligne",
         "unreachable": "Injoignable d’ici",
         "noOrigin": "Ce projet n’a pas de remote git, il ne peut donc pas s’exécuter sur une autre machine",
         "peer": "Machine appairée",
@@ -11015,7 +11024,8 @@
         "theAgent": "L’agent",
         "providerMissing": "{{provider}} n’y est pas installé",
         "providerSignedOut": "{{provider}} n’y est pas connecté",
-        "providerHint": "{{hint}}. Le premier prompt risque d’échouer sur {{machine}}."
+        "providerHint": "{{hint}}. Le premier prompt risque d’échouer sur {{machine}}.",
+        "offlineQueue": "Hors ligne : votre prompt attend ici son retour"
       },
       "start": {
         "finding": "Recherche de ce projet sur {{machine}}…",
@@ -11084,6 +11094,19 @@
         "headerTitleBare": "S’exécute sur {{machine}} · choisie par Auto",
         "pinUnread": "Impossible de lire la machine préférée de ce projet",
         "noProject": "Auto ne choisit une machine que pour un projet."
+      },
+      "queue": {
+        "cancel": "Annuler le lancement sur {{machine}}",
+        "cancelFailed": "Impossible de l’annuler",
+        "delivered": "Lancée sur {{machine}}",
+        "delivering": "Lancement sur {{machine}}…",
+        "failed": "Non lancée sur {{machine}} : {{error}}",
+        "queueFailed": "Impossible de mettre cette conversation en file pour {{machine}}",
+        "queued": "En file pour {{machine}} : la conversation y démarrera quand elle sera de nouveau en ligne",
+        "retry": "Réessayer sur {{machine}}",
+        "retryFailed": "Impossible de réessayer",
+        "waiting": "En attente de {{machine}}",
+        "waitingScheduled": "Exécution planifiée en attente de {{machine}}"
       }
     }
   }

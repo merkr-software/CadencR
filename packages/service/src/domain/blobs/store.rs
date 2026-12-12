@@ -67,6 +67,15 @@ pub fn put(bytes: &[u8]) -> Result<BlobHash, AppError> {
     put_in(&blob_dir(), bytes)
 }
 
+/// Async write path: the root is resolved on the caller's thread and the
+/// hashing and write run in one blocking task.
+pub async fn put_async(bytes: Vec<u8>) -> Result<BlobHash, AppError> {
+    let root = blob_dir();
+    tokio::task::spawn_blocking(move || put_in(&root, &bytes))
+        .await
+        .map_err(|error| AppError::internal(format!("failed to join blob write task: {error}")))?
+}
+
 /// Create the process blob root and make its directory entry durable before
 /// background maintenance can replace inline payloads with blob references.
 pub fn ensure_root(root: &Path) -> Result<(), AppError> {

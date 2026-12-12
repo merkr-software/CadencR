@@ -95,10 +95,19 @@ function swapWorktree(worktree: SkillWorktree, away: boolean): SkillWorktree {
   return worktree;
 }
 
+/**
+ * How the flags are written: `scheduled` keeps Auto as `--machine=auto`, which
+ * the service resolves when the scheduled prompt runs; a send resolves it first.
+ */
+export interface VirtualSkillFlagOptions {
+  scheduled?: boolean;
+}
+
 /** The flags `applyVirtualSkillConfig` writes after the command, in order. */
 export function virtualSkillFlags(
   skill: VirtualSkillPayload,
   config: VirtualSkillConfig,
+  options: VirtualSkillFlagOptions = {},
 ): string[] {
   const flags: string[] = [];
   if (skill.parameters.agent && config.target) {
@@ -106,8 +115,10 @@ export function virtualSkillFlags(
     if (config.thinking) flags.push(`--thinking=${config.thinking}`);
     if (config.permissionMode) flags.push(`--mode=${config.permissionMode}`);
   }
-  // Auto is resolved to a machine before the flags are written.
-  if (elsewhere(config) && offersVirtualSkillMachine(skill)) {
+  // Auto is resolved to a machine before the flags are written, except for a
+  // scheduled prompt: the service resolves it at each run.
+  const autoKept = options.scheduled === true && config.machine === AUTO_MACHINE;
+  if ((elsewhere(config) || autoKept) && offersVirtualSkillMachine(skill)) {
     flags.push(`--machine=${config.machine}`);
   }
   const worktrees = virtualSkillWorktrees(skill, config);
@@ -127,10 +138,11 @@ export function applyVirtualSkillConfig(
   text: string,
   skill: VirtualSkillPayload,
   config: VirtualSkillConfig,
+  options: VirtualSkillFlagOptions = {},
 ): string {
   const match = SKILL_COMMAND.exec(text);
   if (!match || match[2] !== skill.command) return text;
-  const flags = virtualSkillFlags(skill, config);
+  const flags = virtualSkillFlags(skill, config, options);
   if (flags.length === 0) return text;
   const head = match[0];
   const rest = text.slice(head.length).trimStart();

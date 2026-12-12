@@ -170,6 +170,11 @@ impl SkillConfig {
         true
     }
 
+    /// The provider `--provider` pinned.
+    pub(super) fn provider(&self) -> Option<&str> {
+        self.provider.as_deref()
+    }
+
     /// The machine id `--machine` named, for the caller to resolve.
     pub(super) fn machine(&self) -> Option<&str> {
         self.machine.as_deref()

@@ -12,6 +12,7 @@ import { VirtualizedArchivedFeatureList } from "@/components/VirtualizedArchived
 import { useReorderAnimation } from "@/hooks/useReorderAnimation";
 import { SidebarReorderProvider } from "@/components/SidebarReorderProvider";
 import { RemoteProjectRows } from "@/components/SidebarRemoteProjects";
+import { QueuedLaunchRows } from "@/components/QueuedLaunchRows";
 
 export function ProjectFeatures(props: ProjectFeaturesProps) {
   const controller = useProjectFeaturesController(props);
@@ -44,6 +45,7 @@ export function ProjectFeatures(props: ProjectFeaturesProps) {
           </>
         )}
         <RemoteProjectRows projectId={props.projectId} />
+        <QueuedLaunchRows projectId={props.projectId} />
         <DormantFeatureList controller={controller} />
         <ProjectFeatureDialogs projectId={props.projectId} controller={controller} />
         {virtualizeArchived ? (

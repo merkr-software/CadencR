@@ -41,6 +41,14 @@ pub(super) fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
         "mesh_nodes_changed",
         OnLag::ResendBare,
     );
+    // Launches queued here for other machines: clients refetch
+    // `GET /api/mesh/queue`.
+    forward_app_events(
+        sender,
+        app_state.mesh.net().subscribe_queue(),
+        "mesh_queue_changed",
+        OnLag::ResendBare,
+    );
 }
 
 /// Conversations an agent archived (`project_archive_session`): one-shot

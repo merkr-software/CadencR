@@ -17,7 +17,7 @@ use crate::domain::schedules::local_zone::local_timezone;
 use crate::domain::schedules::models::{
     RecurrenceInput, SaveScheduleRequest, Schedule, ScheduleCondition, ScheduleTarget, TargetKind,
 };
-use crate::domain::schedules::repository;
+use crate::domain::schedules::{machine_target, repository};
 use crate::error::AppError;
 
 const TOOL_NAME: &str = "project_create_schedule";
@@ -33,6 +33,9 @@ pub(super) struct CreateScheduleRequest {
     model: Option<String>,
     thinking_level: Option<String>,
     permission_mode: Option<String>,
+    /// Another machine of the mesh (its id, or `auto`): each run starts a
+    /// new conversation there instead of messaging this one.
+    node: Option<String>,
 }
 
 pub(super) async fn create_schedule_handler(
@@ -43,7 +46,15 @@ pub(super) async fn create_schedule_handler(
     let source = resolve_session_scope(&state.write_pool, body.source_session_id).await?;
     let result = async {
         require_conversation(&source, body.source_feature_id)?;
-        repository::insert(&state.write_pool, save_request(&source, body)).await
+        let elsewhere = elsewhere(body.node.as_deref());
+        let created = repository::insert(&state.write_pool, save_request(&source, body)).await?;
+        if !elsewhere {
+            return Ok(created);
+        }
+        machine_target::mark_created_by(&state.write_pool, created.id, source.feature_id).await?;
+        repository::get(&state.write_pool, created.id)
+            .await?
+            .ok_or_else(|| AppError::internal("created schedule vanished"))
     }
     .await;
     if let Ok(schedule) = &result {
@@ -53,19 +64,29 @@ pub(super) async fn create_schedule_handler(
     result.map(Json)
 }
 
-/// The target is pinned to the caller's conversation; everything else is the
+fn elsewhere(node: Option<&str>) -> bool {
+    node.is_some_and(|node| !node.trim().is_empty())
+}
+
+/// The target is pinned to the caller's conversation, or with `node` to a
+/// new conversation of its project on that machine; everything else is the
 /// agent's choice, validated by the ordinary save path.
 fn save_request(source: &SessionScope, body: CreateScheduleRequest) -> SaveScheduleRequest {
     let mut recurrence = body.recurrence;
     recurrence.timezone.get_or_insert_with(local_timezone);
+    let elsewhere = elsewhere(body.node.as_deref());
     SaveScheduleRequest {
         name: body.name,
         prompt: body.prompt,
         target: ScheduleTarget {
-            kind: TargetKind::Conversation,
-            feature_id: Some(source.feature_id),
+            kind: if elsewhere {
+                TargetKind::NewConversation
+            } else {
+                TargetKind::Conversation
+            },
+            feature_id: (!elsewhere).then_some(source.feature_id),
             action_id: None,
-            project_id: None,
+            project_id: elsewhere.then_some(source.project_id),
             provider: None,
             model: body.model,
             thinking_level: body.thinking_level,
@@ -75,6 +96,7 @@ fn save_request(source: &SessionScope, body: CreateScheduleRequest) -> SaveSched
             worktree_mode: None,
             reuse_branch: None,
             base_branch: None,
+            node: body.node,
         },
         recurrence,
         condition: body.condition,
@@ -164,6 +186,62 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(count, 0);
+    }
+
+    // With `node` each run starts a conversation of the caller's project on
+    // that machine; the caller keeps ownership of the schedule.
+    #[tokio::test]
+    async fn an_agent_schedules_runs_on_another_machine() {
+        let (pool, project_id, feature_id) = fixture().await;
+        let session_id = session(&pool, feature_id).await;
+        let state = AppState::with_pool(pool.clone());
+        let base = json!({
+            "source_feature_id": feature_id,
+            "source_session_id": session_id,
+            "prompt": "Run the nightly benchmark.",
+            "recurrence": { "kind": "interval", "interval_seconds": 3600 },
+        });
+        let with = |extra: Value| {
+            let mut body = base.clone();
+            body.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            body
+        };
+
+        let (status, body) = create(state.clone(), with(json!({ "node": "auto" }))).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["target"]["kind"], "new_conversation");
+        assert_eq!(body["target"]["project_id"], project_id);
+        assert_eq!(body["target"]["feature_id"], Value::Null);
+        assert_eq!(body["target"]["node"], "auto");
+        assert_eq!(body["created_by_feature_id"], feature_id);
+
+        let (status, body) = post(
+            state.clone(),
+            "/internal/mcp/project/update-schedule",
+            with(json!({ "schedule_id": body["id"], "model": "haiku" })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["target"]["model"], "haiku");
+        assert_eq!(body["target"]["node"], "auto");
+
+        state
+            .mesh
+            .self_id(&crate::domain::mesh::MeshPools::from(&state))
+            .await
+            .unwrap();
+        let (status, body) = create(state.clone(), with(json!({ "node": "nope" }))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["code"], "MESH_UNKNOWN_MACHINE");
+        let (status, body) = create(
+            state,
+            with(json!({ "node": "auto", "condition": { "command": "true" } })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["code"], "SCHEDULE_NODE_CONDITION");
     }
 
     #[tokio::test]

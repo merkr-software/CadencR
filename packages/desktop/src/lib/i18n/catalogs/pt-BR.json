@@ -795,7 +795,9 @@
           "stopAgent": "Parar o agente",
           "stopTheAgent": "Parar o agente",
           "stopping": "Parando…",
-          "stoppingAgent": "Parando o agente"
+          "stoppingAgent": "Parando o agente",
+          "queueFor": "Enfileirar para {{machine}}",
+          "queueForTitle": "{{machine}} está offline: esta máquina guarda o prompt e inicia a conversa lá assim que ela voltar"
         },
         "promptEditor": {
           "editorError": "Erro do editor: {{error}}",
@@ -5059,7 +5061,10 @@
           "runCount_zero": "executado {{count, number}} vezes",
           "runNow": "Executar agora",
           "runScheduleNow": "Executar {{name}} agora",
-          "sent": "Enviado {{when}}"
+          "sent": "Enviado {{when}}",
+          "onMachine": "Em {{machine}}",
+          "startedOn": "Última execução iniciada em {{machine}}",
+          "waitsFor": "A última execução aguarda {{machine}}"
         },
         "schedulesView": {
           "all": "Todos",
@@ -5137,7 +5142,12 @@
         "promptNameHint": "Opcional — usa a primeira linha do prompt se ficar em branco",
         "scheduleKind": "O que o agendamento faz",
         "sendTo": "Enviar para",
-        "when": "Quando"
+        "when": "Quando",
+        "machine": "Máquina",
+        "machineAutoHint": "Cada execução vai para a máquina que o Auto escolher na hora. Se nenhuma for elegível, a execução falha em vez de rodar aqui.",
+        "machineElsewhereHint": "Cada execução inicia uma conversa lá. Execuções em outra máquina não podem depender de um comando.",
+        "machineOffline": "{{machine}} (offline)",
+        "machineOfflineHint": "Offline agora: uma execução espera por ela aqui, e uma mais recente substitui a que ainda espera."
       },
       "instruments": {
         "accessDescription": "Cada execução usa o modo escolhido aqui. Ele só vale para este agendamento. Conversas que você inicia manualmente mantêm o próprio modo.",
@@ -11007,7 +11017,6 @@
         "pickerLabel": "Máquina que executa o agente: {{machine}}",
         "sheetTitle": "Máquina que executa o agente",
         "capabilitiesFailed": "Não foi possível ler quais agentes cada máquina pode executar.",
-        "offline": "Offline",
         "unreachable": "Não pode ser alcançada daqui",
         "noOrigin": "Este projeto não tem remoto git, então não pode rodar em outra máquina",
         "peer": "Máquina pareada",
@@ -11015,7 +11024,8 @@
         "theAgent": "O agente",
         "providerMissing": "{{provider}} não está instalado lá",
         "providerSignedOut": "{{provider}} não está conectado lá",
-        "providerHint": "{{hint}}. O primeiro prompt pode falhar em {{machine}}."
+        "providerHint": "{{hint}}. O primeiro prompt pode falhar em {{machine}}.",
+        "offlineQueue": "Offline: seu prompt espera aqui até ela voltar"
       },
       "start": {
         "finding": "Procurando este projeto em {{machine}}…",
@@ -11084,6 +11094,19 @@
         "headerTitleBare": "Executa em {{machine}} · escolhida pelo Auto",
         "pinUnread": "Não foi possível ler a máquina preferida deste projeto",
         "noProject": "O Auto só escolhe uma máquina para um projeto."
+      },
+      "queue": {
+        "cancel": "Cancelar o início em {{machine}}",
+        "cancelFailed": "Não foi possível cancelar",
+        "delivered": "Iniciada em {{machine}}",
+        "delivering": "Iniciando em {{machine}}…",
+        "failed": "Não iniciada em {{machine}}: {{error}}",
+        "queueFailed": "Não foi possível enfileirar esta conversa para {{machine}}",
+        "queued": "Na fila para {{machine}}: a conversa começa lá quando ela voltar a ficar online",
+        "retry": "Tentar novamente em {{machine}}",
+        "retryFailed": "Não foi possível tentar novamente",
+        "waiting": "Aguardando {{machine}}",
+        "waitingScheduled": "Execução agendada aguardando {{machine}}"
       }
     }
   }

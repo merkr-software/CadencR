@@ -27,9 +27,10 @@ pub(super) fn require_conversation(
 }
 
 /// A schedule the caller may change: one delivering into its own conversation,
-/// whoever created it. Anything else — another conversation's schedule, a
-/// new-conversation rule — reads as not found, so an id can't be used to probe
-/// or rewrite the user's other schedules.
+/// whoever created it, or one its agent created to start conversations on
+/// another machine. Anything else — another conversation's schedule, the
+/// user's new-conversation rules — reads as not found, so an id can't be used
+/// to probe or rewrite the user's other schedules.
 pub(super) async fn owned_schedule(
     state: &AppState,
     source: &SessionScope,
@@ -38,8 +39,9 @@ pub(super) async fn owned_schedule(
     repository::get(&state.write_pool, schedule_id)
         .await?
         .filter(|schedule| {
-            schedule.target.kind == TargetKind::Conversation
-                && schedule.target.feature_id == Some(source.feature_id)
+            schedule.created_by_feature_id == Some(source.feature_id)
+                || (schedule.target.kind == TargetKind::Conversation
+                    && schedule.target.feature_id == Some(source.feature_id))
         })
         .ok_or_else(|| {
             AppError::NotFound(format!(

@@ -51,6 +51,7 @@ mod spawn_session;
 mod spawn_thinking;
 mod visuals;
 
+pub(crate) use peer_project::{find_or_clone_origin, ProjectOrigin};
 pub(crate) use peer_read::read_session_by_uuid;
 pub(crate) use peer_spawn::accept_peer_spawn;
 pub(crate) use scope::is_active_db_state;

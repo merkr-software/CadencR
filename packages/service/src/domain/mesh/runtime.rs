@@ -10,6 +10,7 @@ use serde::Serialize;
 use tokio::sync::{broadcast, Notify};
 
 use super::client::PeerHttp;
+use super::launch_queue::model::MeshQueueChanged;
 use crate::remote::pairing::PairingCodes;
 
 /// A machine pairing code is typed or pasted on another machine: it lives
@@ -32,6 +33,9 @@ pub struct MeshNet {
     /// Peers' last advertised loads, and this machine's power source.
     pub loads: super::load::PeerLoads,
     events: broadcast::Sender<MeshNodesChanged>,
+    queue_events: broadcast::Sender<MeshQueueChanged>,
+    /// Ask the launch queue to look for deliveries now.
+    pub(super) queue_wake: Notify,
     links: Mutex<HashMap<String, HashSet<String>>>,
     backoff: Mutex<HashMap<String, Backoff>>,
     online: Mutex<HashMap<String, bool>>,
@@ -50,6 +54,8 @@ impl Default for MeshNet {
             machine_codes: PairingCodes::with_ttl(MACHINE_CODE_TTL),
             loads: super::load::PeerLoads::default(),
             events: broadcast::channel(16).0,
+            queue_events: broadcast::channel(64).0,
+            queue_wake: Notify::new(),
             links: Mutex::default(),
             backoff: Mutex::default(),
             online: Mutex::default(),
@@ -72,6 +78,22 @@ impl MeshNet {
                 self.events.send(MeshNodesChanged { reason }),
             );
         }
+    }
+
+    pub fn subscribe_queue(&self) -> broadcast::Receiver<MeshQueueChanged> {
+        self.queue_events.subscribe()
+    }
+
+    /// A queued launch changed: clients refetch `GET /api/mesh/queue`.
+    pub fn queue_changed(&self, event: MeshQueueChanged) {
+        if self.queue_events.receiver_count() > 0 {
+            crate::shared::discard::IgnoreClosed::ignore_closed(self.queue_events.send(event));
+        }
+    }
+
+    /// Ask the launch queue for a delivery pass now.
+    pub fn wake_queue(&self) {
+        self.queue_wake.notify_one();
     }
 
     /// Ask the sync loop for a round now (pairing, revocation, sync-now).

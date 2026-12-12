@@ -2,6 +2,7 @@ use crate::shared::discard::IgnoreClosed;
 use chrono::Utc;
 
 use super::fire::{self, FireOutcome};
+use super::machine_target;
 use super::models::{ScheduleRanEvent, ScheduleRunResult};
 use super::repository;
 use crate::app_state::AppState;
@@ -28,10 +29,19 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
             // failing the request would invite a retry that sends the user's
             // conversation a second real message. Losing the history row is the
             // lesser of the two, and the run itself still succeeded.
-            if let Err(error) =
-                repository::record_manual_run(&state.write_pool, id, "sent", None, Some(feature_id))
-                    .await
-            {
+            let recorded = repository::record_manual_run(
+                &state.write_pool,
+                id,
+                "sent",
+                None,
+                Some(feature_id),
+            )
+            .await;
+            let recorded = match recorded {
+                Ok(()) => machine_target::record_run_machine(&state.write_pool, id, None).await,
+                Err(error) => Err(error),
+            };
+            if let Err(error) = recorded {
                 tracing::warn!(
                     error = %error,
                     schedule_id = id,
@@ -48,11 +58,23 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
         FireOutcome::Failed { error } => {
             repository::record_manual_run(&state.write_pool, id, "failed", Some(&error), None)
                 .await?;
+            machine_target::record_run_machine(&state.write_pool, id, None).await?;
             ScheduleRunResult {
                 ran: false,
                 condition_passed: false,
                 feature_id: None,
                 error: Some(error),
+            }
+        }
+        FireOutcome::Elsewhere(run) => {
+            repository::record_manual_run(&state.write_pool, id, "sent", None, None).await?;
+            machine_target::record_run_machine(&state.write_pool, id, Some(&run)).await?;
+            machine_target::sync_run(state, &run).await?;
+            ScheduleRunResult {
+                ran: true,
+                condition_passed: false,
+                feature_id: None,
+                error: None,
             }
         }
         // Not a run: nothing reached the agent. (A manual run never skips for

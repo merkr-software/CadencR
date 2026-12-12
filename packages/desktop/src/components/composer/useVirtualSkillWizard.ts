@@ -32,6 +32,11 @@ export interface VirtualSkillWizard {
    * (after telling why) when none fits; otherwise it answers at once.
    */
   decorate: (text: string) => string | Promise<string>;
+  /**
+   * The prompt to schedule with the pinned configuration written into it:
+   * Auto stays `--machine=auto`, resolved by the service at each run.
+   */
+  decorateScheduled: (text: string) => string;
 }
 
 /**
@@ -75,6 +80,11 @@ export function useVirtualSkillWizard(
     },
     [queryClient],
   );
+  const decorateScheduled = useCallback((outgoing: string): string => {
+    const { skill: current, config: pinned } = latest.current;
+    if (!current || virtualSkillCommandOf(outgoing) !== current.command) return outgoing;
+    return applyVirtualSkillConfig(outgoing, current, pinned, { scheduled: true });
+  }, []);
   const { projectId, providerId } = placement;
   const placementContext = useMemo(() => ({ projectId, providerId }), [projectId, providerId]);
 
@@ -102,5 +112,8 @@ export function useVirtualSkillWizard(
     setConfig,
   ]);
 
-  return useMemo(() => ({ state, decorate }), [decorate, state]);
+  return useMemo(
+    () => ({ state, decorate, decorateScheduled }),
+    [decorate, decorateScheduled, state],
+  );
 }

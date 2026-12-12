@@ -152,7 +152,7 @@ async fn resolve_model(
     Ok((model.clone(), model.filter(|_| chosen)))
 }
 
-async fn resolve_provider(
+pub(super) async fn resolve_provider(
     state: &AppState,
     project_id: i64,
     project_path: &str,
