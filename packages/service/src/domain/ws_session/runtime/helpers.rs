@@ -200,7 +200,7 @@ fn session_error_message(code: &str, message: String) -> Message {
 
 /// Show a session error to every viewer of the feature, for failures found by
 /// work no request is waiting on.
-pub(in crate::domain::ws_session) async fn broadcast_session_error(
+pub(crate) async fn broadcast_session_error(
     feature_senders: &WsFeatureSenderRegistry,
     feature_id: i64,
     code: &str,

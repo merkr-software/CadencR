@@ -5,6 +5,7 @@ use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_task_event_phases::EventObservation;
 use super::stream_reader_turn_state::{Activity, TurnEnd, TurnResult};
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeEvent};
+use crate::domain::mcp::control::reply_wait::TurnReplies;
 use crate::domain::runtime_stream::{capture_runtime_session_id, persist_usage};
 use crate::domain::ws_session::persistence::{TranscriptPersistenceError, WsSessionPersistence};
 use axum::extract::ws::Message;
@@ -76,6 +77,9 @@ impl StreamReaderTask {
             return;
         }
         if let EventObservation::Activity(activity) = observation {
+            if activity == Activity::Resumed {
+                self.release_on_new_prompt(state).await;
+            }
             if self
                 .handle_non_result_signal(activity, &runtime_event)
                 .await
@@ -84,12 +88,14 @@ impl StreamReaderTask {
             }
         }
 
+        let replies = self.capture_replies(result).await;
         self.persist_and_forward_event(state, runtime_adapter, persistence, &runtime_event, result)
             .await;
         // Queue delivery can begin a new generation in this same session.
         drop(generation_guard);
         if let Some(result) = result {
-            self.continue_after_result(state, result).await;
+            self.continue_after_result(state, result, replies, &runtime_event)
+                .await;
         }
     }
 
@@ -270,21 +276,26 @@ impl StreamReaderTask {
         self.flush_due_deltas(persistence).await;
     }
 
-    async fn continue_after_result(&self, state: &mut StreamReaderState, result: TurnResult) {
+    async fn continue_after_result(
+        &self,
+        state: &mut StreamReaderState,
+        result: TurnResult,
+        replies: Option<TurnReplies>,
+        event: &RuntimeEvent,
+    ) {
         if result.end == TurnEnd::Superseded {
             return;
         }
+        let retrying = state.live_resume.is_some();
         self.launch_live_resume(state);
         if let TurnEnd::Interrupted(generation) = result.end {
             self.after_stopped_turn(generation).await;
         } else if !result.held {
-            if let Err(error) = crate::domain::mcp::control::reply_wait::deliver_completed(
-                &self.app_state,
-                self.db_session_id,
-            )
-            .await
-            {
-                error!(self.db_session_id, error = %error, "failed to deliver MCP session reply");
+            if retrying {
+                // A fresh generation will answer the still-armed requests.
+                state.runtime_hold.lock().deferred_reply = None;
+            } else if let Some(replies) = replies {
+                self.reply_after_result(state, event, replies).await;
             }
             self.after_turn_result().await;
         }

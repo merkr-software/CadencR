@@ -39,6 +39,7 @@ mod stream_reader_idle;
 mod stream_reader_live_resume;
 mod stream_reader_mode_change;
 mod stream_reader_persistence_health;
+mod stream_reader_replies;
 mod stream_reader_reported_state;
 pub(in crate::domain::ws_session) mod stream_reader_resume;
 mod stream_reader_stop;

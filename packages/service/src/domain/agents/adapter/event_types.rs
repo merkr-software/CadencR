@@ -78,10 +78,11 @@ pub enum BackgroundAgentSignal {
 /// runtime process that re-invokes the agent with a new turn).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScheduledWakeup {
-    /// The agent asked to be woken after `due_in`. `tool_use_id` identifies
-    /// the scheduling call, so a call the runtime rejected can release it.
+    /// The runtime can fire from `earliest_in` through `due_in` (timer rounding).
+    /// The scheduling call's id lets a rejection release the hold.
     Scheduled {
         tool_use_id: String,
+        earliest_in: std::time::Duration,
         due_in: std::time::Duration,
     },
     /// The agent cancelled its pending wake-up.

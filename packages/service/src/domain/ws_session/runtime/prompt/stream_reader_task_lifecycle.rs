@@ -27,6 +27,7 @@ impl StreamReaderTask {
                 self.handle_unexpected_stop(state).await;
             }
         } else {
+            self.finish_deferred_reply_on_close(state).await;
             self.send_stream_closed(state).await;
         }
     }

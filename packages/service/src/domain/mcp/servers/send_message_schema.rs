@@ -26,7 +26,7 @@ pub(super) fn schema(target_session_description: &str) -> Value {
                 "type": "string",
                 "enum": ["none", "on_turn_end"],
                 "default": "none",
-                "description": "on_turn_end: get the target turn result as a reactive <cadencr-reply>; never poll for it."
+                "description": "With on_turn_end, receive one automatic <cadencr-reply> after background work and scheduled wakes settle. A new prompt or two-hour limit can close it with status=waiting and partial text. Wait for the reply and never poll."
             },
             "source_note": {
                 "type": "string",

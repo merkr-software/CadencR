@@ -748,3 +748,31 @@ pub(crate) fn freeze_paused_clock() -> FrozenClock {
         }
     }))
 }
+
+/// The frozen clock disables tokio timeouts, so waits are bounded in real
+/// time: a reader that stalls fails the test instead of hanging it.
+pub(super) struct RealDeadline(std::time::Instant);
+
+impl RealDeadline {
+    pub(super) fn new() -> Self {
+        Self(std::time::Instant::now() + std::time::Duration::from_secs(30))
+    }
+
+    pub(super) fn check(&self, what: &str) {
+        assert!(std::time::Instant::now() < self.0, "{what}");
+    }
+}
+
+pub(super) async fn recv_bounded<T>(rx: &mut mpsc::UnboundedReceiver<T>) -> Option<T> {
+    let deadline = RealDeadline::new();
+    loop {
+        match rx.try_recv() {
+            Ok(message) => return Some(message),
+            Err(mpsc::error::TryRecvError::Disconnected) => return None,
+            Err(mpsc::error::TryRecvError::Empty) => {
+                deadline.check("the reader stalled");
+                tokio::task::yield_now().await;
+            }
+        }
+    }
+}

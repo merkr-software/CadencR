@@ -303,7 +303,7 @@ fn spawn_session_schema() -> Value {
                 "type": "object",
                 "properties": {
                     "gates": { "type": "boolean", "default": true, "description": "Steer the child's permission, plan, and question gates to you as <cadencr-gate>." },
-                    "completion": { "type": "boolean", "default": true, "description": "Steer the child's first turn result to you as a <cadencr-reply>." },
+                    "completion": { "type": "boolean", "default": true, "description": "Receive one <cadencr-reply> for the initial request after background work and scheduled wakes settle. A new prompt or two-hour limit can close it with status=waiting and partial text." },
                     "merge": { "type": "boolean", "default": false, "description": "Needs branch {mode:new_worktree, base}. CadencR adds worker rules and your task to initial_message, merges the child's branch into base when it ends, and sends one <cadencr-reply> once all such children settled." }
                 },
                 "description": "Reactive subscription; do not poll. Without follow, only gates are followed. A deliberate child stop is not a failure: completion stays armed for a later resumed result."

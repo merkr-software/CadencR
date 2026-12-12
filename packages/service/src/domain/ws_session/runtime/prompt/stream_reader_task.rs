@@ -170,6 +170,7 @@ impl StreamReaderTask {
         });
 
         loop {
+            self.check_deferred_reply(&state).await;
             match self
                 .next_action(&mut state, &mut persistence, &mut clock)
                 .await

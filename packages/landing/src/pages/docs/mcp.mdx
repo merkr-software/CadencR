@@ -81,6 +81,14 @@ turn. It should not tail or poll the child.
 | Child branch to land                | Opt in with `follow.merge: true` (new worktree children)     | Without it, merge each child yourself with `project_merge_session` |
 | Messaged session result             | Push `<cadencr-reply>` using `reply: "on_turn_end"`          | Keep `reply: "none"` when no result is needed                      |
 
+A child can go idle while a background command runs or a scheduled wake-up is
+pending. The reply waits for the child's last resumed turn. If the child is
+still waiting two hours after the first deferred result, a new prompt starts
+another turn, or its runtime closes before resuming, you receive the last
+available update with `status="waiting"`. This closes the original request.
+Send another message with `reply: "on_turn_end"` if you need a later result.
+Archiving the child sends a failure to a requester that remains active.
+
 Stopping a child is normal interactive control, not a failed result. CadencR
 does not emit an error or a failed `<cadencr-reply>` for that interruption. A
 requested completion follow remains armed, so you can steer new instructions to
@@ -89,11 +97,13 @@ the same child and receive its next completed result normally.
 With `follow.merge: true`, CadencR also lands the child's work. It needs
 `branch: { mode: "new_worktree", base: "<branch>" }`: the base is where the work lands. The child's
 first message gets the worker rules and the parent's own task appended, so the parent only names the
-child's item. When the child ends its turn, CadencR merges its branch into the base branch, like
+child's item. When the child's background work and wake-up turns settle,
+CadencR merges its branch into the base branch, like
 `project_merge_session`. A branch the child can fix (a conflict, nothing committed, uncommitted work)
 goes back to it with what to fix, at most twice. The parent gets no reply per child: once every
 child it spawned this way has settled, one `<cadencr-reply>` lists each child, its branch, and
-whether it merged. Replies the child owes other sessions are delivered as usual. A child archived or deleted
+whether it merged. New instructions continue the same merge follow. A timeout or early runtime
+closure reports the child as unmerged. Replies the child owes other sessions are delivered as usual. A child archived or deleted
 before it settles, or whose merge a service restart cut short, is listed as not merged with its
 branch, so the parent never waits for it.
 
