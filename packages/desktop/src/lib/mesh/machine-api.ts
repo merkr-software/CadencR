@@ -157,6 +157,11 @@ export function getMachineFeature(client: MachineClient, featureId: number, sign
   return client.get<Feature>(`/api/features/${featureId}`, { signal });
 }
 
+/** The conversation a create under `launchKey` made there (`FEATURE_LAUNCH_KEY_UNKNOWN` when none). */
+export function getMachineFeatureByLaunchKey(client: MachineClient, launchKey: string) {
+  return client.get<Feature>(`/api/features/by-launch-key/${encodeURIComponent(launchKey)}`);
+}
+
 export function deleteMachineFeature(client: MachineClient, featureId: number) {
   return client.delete<FeaturesSuccessResponse>(`/api/features/${featureId}`);
 }

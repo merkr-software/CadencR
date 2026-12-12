@@ -6385,7 +6385,10 @@
             "count_one": "{{name}} n’a pas reçu {{count, number}} révocation",
             "count_many": "{{name}} n’a pas reçu {{count, number}} révocations",
             "count_other": "{{name}} n’a pas reçu {{count, number}} révocations",
-            "warning": "Elle n’a pas pu être jointe pour les recevoir, et une fois désappairée elle ne les recevra jamais : les téléphones et navigateurs que vous avez révoqués entre-temps peuvent rester acceptés par cette machine. Annulez et désappairez-la à nouveau quand elle est en ligne, ou désappairez-la quand même."
+            "warning": "Elle n’a pas pu être jointe pour les recevoir, et une fois désappairée elle ne les recevra jamais : les téléphones et navigateurs que vous avez révoqués entre-temps peuvent rester acceptés par cette machine. Annulez et désappairez-la à nouveau quand elle est en ligne, ou désappairez-la quand même.",
+            "warningCount_one": "Elle n’a pas pu être jointe pour la recevoir, et une fois désappairée elle ne la recevra jamais : le téléphone ou navigateur que vous avez révoqué entre-temps peut rester accepté par cette machine. Annulez et désappairez-la à nouveau quand elle est en ligne, ou désappairez-la quand même.",
+            "warningCount_many": "Elle n’a pas pu être jointe pour les recevoir, et une fois désappairée elle ne les recevra jamais : les téléphones et navigateurs que vous avez révoqués entre-temps peuvent rester acceptés par cette machine. Annulez et désappairez-la à nouveau quand elle est en ligne, ou désappairez-la quand même.",
+            "warningCount_other": "Elle n’a pas pu être jointe pour les recevoir, et une fois désappairée elle ne les recevra jamais : les téléphones et navigateurs que vous avez révoqués entre-temps peuvent rester acceptés par cette machine. Annulez et désappairez-la à nouveau quand elle est en ligne, ou désappairez-la quand même."
           }
         },
         "pairErrors": {

@@ -275,7 +275,7 @@ describe("useRemoteSessionBinding", () => {
     expect(ws.deliverPrompt).not.toHaveBeenCalled();
   });
 
-  it("holds the prompt when a picked setting cannot even leave", async () => {
+  it("keeps the prompt for the next connection when a picked setting cannot even leave", async () => {
     ws.setPermissionMode.mockReturnValue(false);
     stashFirstPrompt(
       SESSION,
@@ -284,8 +284,41 @@ describe("useRemoteSessionBinding", () => {
     seedSession("server-1");
     const onFailed = vi.fn(() => true);
     renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, onFailed));
-    await waitFor(() => expect(onFailed).toHaveBeenCalled());
+    // The store already said the setting could not leave: no second toast, nothing restored.
+    await waitFor(() => expect(takeFirstPrompt(SESSION)?.text).toBe("fix the bug"));
+    expect(ws.setPermissionMode).toHaveBeenCalled();
+    expect(onFailed).not.toHaveBeenCalled();
     expect(ws.deliverPrompt).not.toHaveBeenCalled();
+  });
+
+  it("checks the saved history before sending anything", async () => {
+    stashFirstPrompt(SESSION, firstPrompt({}));
+    seedSession("server-1");
+    useWsSessionStore.setState((state) => ({
+      sessions: {
+        ...state.sessions,
+        [SESSION]: { ...state.sessions[SESSION], persistedLoaded: false },
+      },
+    }));
+    renderHook(() =>
+      useRemoteSessionBinding(
+        SESSION,
+        99,
+        "/data/app",
+        true,
+        vi.fn(() => true),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(ws.deliverPrompt).not.toHaveBeenCalled();
+
+    useWsSessionStore.setState((state) => ({
+      sessions: {
+        ...state.sessions,
+        [SESSION]: { ...state.sessions[SESSION], persistedLoaded: true },
+      },
+    }));
+    await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalledTimes(1));
   });
 
   it("keeps a failed prompt no composer took back, to send when the conversation reopens", async () => {

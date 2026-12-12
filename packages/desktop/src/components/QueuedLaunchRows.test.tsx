@@ -125,6 +125,21 @@ describe("QueuedLaunchRows", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("says once, not under every project, that the queue was never read", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    customInstance.mockRejectedValue(new Error("boom"));
+    render(
+      <>
+        <QueuedLaunchRows projectId={1} />
+        <QueuedLaunchRows projectId={2} />
+      </>,
+      { queryClient },
+    );
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
   it("keeps a delivered launch whose prompt did not run, to open with that prompt or dismiss", async () => {
     remote.all = [{ uuid: "c1" }];
     const delivered = launch({
@@ -141,6 +156,13 @@ describe("QueuedLaunchRows", () => {
       screen.getByRole("button", { name: "Open on devbox with its prompt to send" }),
     );
     expect(openRemote).toHaveBeenCalledWith({ nodeId: "node-b", uuid: "c1" });
+    expect(JSON.parse(localStorage.getItem("cadencr:remote-draft:node-b:c1") ?? "null")).toBe(
+      "Fix the flaky test\nthen ship",
+    );
+    // A second Open (the draft untouched meanwhile) does not add the prompt again.
+    await user.click(
+      screen.getByRole("button", { name: "Open on devbox with its prompt to send" }),
+    );
     expect(JSON.parse(localStorage.getItem("cadencr:remote-draft:node-b:c1") ?? "null")).toBe(
       "Fix the flaky test\nthen ship",
     );

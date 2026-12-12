@@ -204,6 +204,32 @@ describe("PairedMachinesGroup", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("says a single missed revocation in the singular", async () => {
+    list(node({}));
+    const response = {
+      status: 409,
+      statusText: "",
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: {
+        code: "MESH_UNPAIR_REVOCATIONS_PENDING",
+        error: "devbox-01 has not received 1 revocation(s)",
+        details: { pending: 1, outcome: "Offline", error: "no answer within 30 s" },
+      },
+    } satisfies AxiosResponse;
+    mocks.unpair.mockRejectedValueOnce(
+      new AxiosError("refused", "ERR_BAD_REQUEST", undefined, undefined, response),
+    );
+    const { user } = render(<PairedMachinesGroup />);
+    await user.click(screen.getByRole("button", { name: "Unpair devbox-01" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Unpair everywhere" }));
+
+    const notice = await within(dialog).findByRole("alert");
+    expect(notice).toHaveTextContent("devbox-01 has missed 1 revocation");
+    expect(notice).toHaveTextContent(/to receive it, .* a phone or browser you revoked/);
+  });
+
   it("is read-only in a paired phone or browser, and says where to manage it", () => {
     mocks.remote = true;
     list(node({}));

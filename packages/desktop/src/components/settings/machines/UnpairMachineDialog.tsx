@@ -115,10 +115,19 @@ function RefusalNotice({
     <PairFailureNotice
       failure={{
         title,
-        action: t(
-          "settings.machines.unpair.refused.warning",
-          "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway.",
-        ),
+        action:
+          refusal.pending === null
+            ? t(
+                "settings.machines.unpair.refused.warning",
+                "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway.",
+              )
+            : t("settings.machines.unpair.refused.warningCount", {
+                count: refusal.pending,
+                defaultValue_one:
+                  "It could not be reached to receive it, and once unpaired it never will: a phone or browser you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway.",
+                defaultValue_other:
+                  "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway.",
+              }),
         detail: refusal.cause,
       }}
     />

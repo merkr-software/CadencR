@@ -65,15 +65,16 @@ export async function queueOnMachine(
   payload: FirstPromptPayload,
   context: QueueContext,
 ): Promise<QueuedLaunch> {
+  const destination = { via: "queue", nodeId } as const;
   const request = enqueueRequest(
     nodeId,
     context.projectId,
     payload,
-    launchKeyFor(context.featureId),
+    launchKeyFor(context.featureId, destination),
   );
   const queued = await enqueueOnce(request);
   clearLaunch(context.featureId);
-  forgetLaunchKey(context.featureId);
+  forgetLaunchKey(context.featureId, destination);
   void context.queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() });
   await dropLocalPlaceholder(context);
   return queued;

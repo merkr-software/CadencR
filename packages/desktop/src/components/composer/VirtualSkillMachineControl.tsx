@@ -9,7 +9,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { useInPhoneSheet } from "@/components/PhoneSheet";
+import { PHONE_SHEET_COMMAND_LIST_CLASS, useInPhoneSheet } from "@/components/PhoneSheet";
 import {
   AdaptivePopover,
   AdaptivePopoverContent,
@@ -147,9 +147,6 @@ function MachinePicker({
   );
 }
 
-/** The phone sheet: the list takes the sheet's height, its rows 44px touch targets. */
-const SHEET_LIST_CLASS = "max-h-none min-h-0 flex-1 [&_[cmdk-item]]:min-h-11";
-
 /**
  * The search and the list: a popover on desktop, whose search takes the focus,
  * a bottom sheet on phone, which focuses nothing so the keyboard stays down.
@@ -195,7 +192,7 @@ function MachinePickerContent({
           options={options}
           auto={auto}
           value={value}
-          listClassName={inSheet ? SHEET_LIST_CLASS : "max-h-64"}
+          listClassName={inSheet ? PHONE_SHEET_COMMAND_LIST_CLASS : "max-h-64"}
           onPick={onPick}
         />
       </Command>

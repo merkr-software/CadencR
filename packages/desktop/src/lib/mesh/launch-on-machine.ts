@@ -96,7 +96,8 @@ export async function launchOnMachine(
     if (!client) throw unreachableError();
     const setup = remoteLaunchSetup(payload.choice);
     const deps = { client, exportSettings: getPortableSettings, wait: abortableWait };
-    const launchKey = launchKeyFor(featureId);
+    const destination = { via: "machine", nodeId } as const;
+    const launchKey = launchKeyFor(featureId, destination);
     const started = await startOnMachine(
       { project, setup, launchKey },
       deps,
@@ -131,7 +132,7 @@ export async function launchOnMachine(
       throw error;
     }
     clearLaunch(featureId);
-    forgetLaunchKey(featureId);
+    forgetLaunchKey(featureId, destination);
     await context.open(nodeId, started.uuid);
     await dropLocalPlaceholder(context);
   } catch (error) {

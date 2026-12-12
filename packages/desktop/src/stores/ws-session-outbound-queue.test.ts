@@ -745,6 +745,42 @@ describe("ws-session outbound queue", () => {
     await expect(dropped).resolves.toEqual(["unconfirmed"]);
   });
 
+  it("tells a waiting step a setting went unanswered, not confirmed", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = useWsSessionStore.getState();
+      store.connect("s-silent");
+      await vi.advanceTimersByTimeAsync(0);
+      getWs().simulateMessage({
+        domain: "session",
+        action: "initialized",
+        payload: { session_id: "9" },
+      });
+      store.setModel("s-silent", "opus", "claude-code");
+      const outcomes = store.awaitPendingCommands("s-silent");
+      // No reply within the window: the store moves on, the waiter is told so.
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(outcomes).resolves.toEqual(["silent"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends a waiting step when its session is closed with a setting still pending", async () => {
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    getWs().simulateMessage({
+      domain: "session",
+      action: "initialized",
+      payload: { session_id: "7" },
+    });
+    store.setModel("s1", "opus", "claude-code");
+    const outcomes = store.awaitPendingCommands("s1");
+    store.disconnect("s1");
+    await expect(outcomes).resolves.toEqual(["unconfirmed"]);
+  });
+
   it("reports a setting refused before it could leave", async () => {
     await connectInitializedThenDrop();
     const store = useWsSessionStore.getState();

@@ -57,10 +57,14 @@ export function useRemoteFirstPrompt(
 ): void {
   const restore = useLatestRef(onFailed);
   const isConnected = useWsSessionStore((state) => state.sessions[sessionId]?.isConnected ?? false);
+  // Its saved history first: what the machine already holds is checked before anything is sent.
+  const persistedLoaded = useWsSessionStore(
+    (state) => state.sessions[sessionId]?.persistedLoaded ?? false,
+  );
   useEffect(() => {
-    if (serverSessionId === "" || !isConnected) return;
+    if (serverSessionId === "" || !isConnected || !persistedLoaded) return;
     withFirstPromptLock(sessionId, () => runFirstPrompt(sessionId, projectPath, restore)).catch(
       (error: unknown) => toastError(error, messageNotSent()),
     );
-  }, [isConnected, projectPath, restore, serverSessionId, sessionId]);
+  }, [isConnected, persistedLoaded, projectPath, restore, serverSessionId, sessionId]);
 }

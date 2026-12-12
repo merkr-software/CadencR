@@ -1,14 +1,16 @@
 import { memo, useEffect, useMemo, useState, type ReactElement } from "react";
 import { AlertTriangle, Clock, Loader2, RotateCw } from "lucide-react";
-import { useListLaunches, type QueuedLaunch } from "@/api/generated";
+import { z } from "zod";
+import { create } from "zustand";
+import { useListLaunches, type LaunchError, type QueuedLaunch } from "@/api/generated";
 import { FeatureHierarchyGutter } from "@/components/FeatureHierarchyGutter";
-import { LaunchActions } from "@/components/QueuedLaunchActions";
-import { Button } from "@/components/ui/button";
+import { ActionButton, LaunchActions } from "@/components/QueuedLaunchActions";
 import { useRemoteSidebar } from "@/hooks/useRemoteSidebar";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { pruneDismissedLaunches, useDismissedLaunchesStore } from "@/lib/mesh/dismissed-launches";
 import { refreshMachineSnapshot } from "@/lib/mesh/machine-registry";
+import { checkoutRefusalTitle } from "@/lib/mesh/start-on-machine";
 import {
   deliveredWithoutPrompt,
   launchTitle,
@@ -57,8 +59,10 @@ export const QueuedLaunchRows = memo(function QueuedLaunchRows({
     () => pendingLaunchRows(data, projectId, remoteUuids, now, dismissed),
     [data, projectId, remoteUuids, now, dismissed],
   );
-  // Unread, any project may have launches; read before, only those with rows go stale.
-  const unreadable = error != null && (data === undefined || rows.length > 0);
+  const ownsUnreadFailure = useOwnsUnreadFailure();
+  // Read before, the projects with rows go stale; never read, one project says so for all.
+  const unreadable =
+    error != null && (rows.length > 0 || (data === undefined && ownsUnreadFailure));
   if (rows.length === 0 && !unreadable) return null;
   return (
     <div data-queued-launches className="flex flex-col gap-0.5">
@@ -71,6 +75,22 @@ export const QueuedLaunchRows = memo(function QueuedLaunchRows({
     </div>
   );
 });
+
+/** The queue sections on screen, in mount order. */
+const useQueueSections = create<{ sections: readonly symbol[] }>(() => ({ sections: [] }));
+
+/** Whether this section is the first on screen: the one to say a never-read queue failed. */
+function useOwnsUnreadFailure(): boolean {
+  const [section] = useState(() => Symbol("queue-section"));
+  useEffect(() => {
+    useQueueSections.setState((state) => ({ sections: [...state.sections, section] }));
+    return () =>
+      useQueueSections.setState((state) => ({
+        sections: state.sections.filter((other) => other !== section),
+      }));
+  }, [section]);
+  return useQueueSections((state) => state.sections[0] === section);
+}
 
 /** The queue could not be read: its rows may be missing or stale until it is. */
 function QueueReadFailure({
@@ -94,17 +114,9 @@ function QueueReadFailure({
       <FeatureHierarchyGutter depth={0} />
       <AlertTriangle className="size-3.5 shrink-0 text-(--acc-red)" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-[10.5px] text-(--acc-red)">{label}</span>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="shrink-0 text-muted-foreground hover:text-foreground phone:hit-area"
-        disabled={retrying}
-        onClick={onRetry}
-        aria-label={t("common.retry", "Retry")}
-        title={t("common.retry", "Retry")}
-      >
+      <ActionButton label={t("common.retry", "Retry")} disabled={retrying} onClick={onRetry}>
         <RotateCw className={cn("size-3", retrying && "animate-spin")} aria-hidden />
-      </Button>
+      </ActionButton>
     </div>
   );
 }
@@ -184,12 +196,26 @@ function LaunchGlyph({ launch }: { launch: QueuedLaunch }): ReactElement {
   }
 }
 
+/** `MESH_PEER_REFUSED`'s details: the code the other machine refused with. */
+const peerRefusalSchema = z.object({ code: z.string().nullish() });
+
+/**
+ * A launch's error in the user's language when it is a typed refusal this
+ * desktop knows; otherwise the service's own text.
+ */
+function launchErrorText(error: LaunchError | null | undefined): string {
+  if (!error) return "";
+  const refused = peerRefusalSchema.safeParse(error.details);
+  const peerCode = error.code === "MESH_PEER_REFUSED" && refused.success ? refused.data.code : null;
+  return checkoutRefusalTitle(peerCode) ?? (error.message || error.code);
+}
+
 function launchLine(launch: QueuedLaunch, machine: string, t: UiTranslator): string {
   switch (launch.state) {
     case "failed":
       return t("mesh.queue.failed", "Not started on {{machine}}: {{error}}", {
         machine,
-        error: launch.last_error?.message ?? launch.last_error?.code ?? "",
+        error: launchErrorText(launch.last_error),
       });
     case "delivering":
       return t("mesh.queue.delivering", "Starting on {{machine}}…", { machine });
@@ -198,7 +224,7 @@ function launchLine(launch: QueuedLaunch, machine: string, t: UiTranslator): str
         return t(
           "mesh.queue.deliveredWithoutPrompt",
           "Started on {{machine}}, but its prompt did not run: {{error}}",
-          { machine, error: launch.last_error?.message ?? launch.last_error?.code ?? "" },
+          { machine, error: launchErrorText(launch.last_error) },
         );
       return t("mesh.queue.delivered", "Started on {{machine}}", { machine });
     default:

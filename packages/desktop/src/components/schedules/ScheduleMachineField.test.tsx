@@ -60,6 +60,13 @@ describe("ScheduleMachineField", () => {
 
   // "New worktree from main" here leaves the base to this checkout's HEAD; the
   // other machine's repository may be on another branch, so the move pins it.
+  it("waits for this checkout's branch before runs can move elsewhere", () => {
+    mockUseGetBranch.mockReturnValue({ data: undefined, isLoading: true });
+    useMachineRegistryStore.setState({ peerIds: ["node-b"], machines: MACHINES });
+    render(<ScheduleMachineField value={{ ...TARGET, worktree_mode: "new" }} onChange={vi.fn()} />);
+    expect(screen.getByRole("combobox", { name: "Machine" })).toBeDisabled();
+  });
+
   it("pins the worktree base when the runs move to another machine", async () => {
     useMachineRegistryStore.setState({ peerIds: ["node-b"], machines: MACHINES });
     const onChange = vi.fn();

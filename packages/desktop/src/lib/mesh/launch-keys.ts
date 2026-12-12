@@ -12,8 +12,18 @@ import { readLocalJson, writeLocalJson } from "@/lib/local-json";
  */
 const STORAGE_PREFIX = "cadencr:launch-key:";
 
-function storageKey(featureId: number): string {
-  return `${STORAGE_PREFIX}${featureId}`;
+/**
+ * Where a launch goes: a machine directly, or this machine's queue for one.
+ * Each has its own key, so what an unanswered attempt made on one machine is
+ * never taken for a launch sent elsewhere afterwards.
+ */
+export interface LaunchDestination {
+  via: "machine" | "queue";
+  nodeId: string;
+}
+
+function storageKey(featureId: number, to: LaunchDestination): string {
+  return `${STORAGE_PREFIX}${featureId}:${to.via}:${to.nodeId}`;
 }
 
 function notKept(): string {
@@ -23,9 +33,9 @@ function notKept(): string {
   );
 }
 
-/** The launch key of the composer of `featureId` (this machine's empty conversation). */
-export function launchKeyFor(featureId: number): string {
-  const stored = readLocalJson(storageKey(featureId), z.string().uuid(), () =>
+/** The launch key of the composer of `featureId` (this machine's empty conversation) for `to`. */
+export function launchKeyFor(featureId: number, to: LaunchDestination): string {
+  const stored = readLocalJson(storageKey(featureId, to), z.string().uuid(), () =>
     translateUi(
       "mesh.start.launchKeyUnreadable",
       "This launch's identity could not be read; a new one is used",
@@ -33,13 +43,13 @@ export function launchKeyFor(featureId: number): string {
   );
   if (stored) return stored;
   const key = crypto.randomUUID();
-  writeLocalJson(storageKey(featureId), key, notKept);
+  writeLocalJson(storageKey(featureId, to), key, notKept);
   return key;
 }
 
 /** The launch went through: the next one from this composer is another launch. */
-export function forgetLaunchKey(featureId: number): void {
-  writeLocalJson(storageKey(featureId), null, notKept);
+export function forgetLaunchKey(featureId: number, to: LaunchDestination): void {
+  writeLocalJson(storageKey(featureId, to), null, notKept);
 }
 
 /**

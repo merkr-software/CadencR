@@ -274,35 +274,47 @@ function outcomeUnknownError(error: LaunchOutcomeUnknownError): StartOnMachineEr
 
 /**
  * The other machine refused to switch its project folder ("On branch") over
- * work in progress there: uncommitted changes, or an agent working in it.
+ * work in progress there: what to tell the user, by the refusal's code; null
+ * for any other code.
  */
+export function checkoutRefusalTitle(code: string | null | undefined): string | null {
+  switch (code) {
+    case "CHECKOUT_UNCOMMITTED_CHANGES":
+      return translateUi(
+        "mesh.start.error.uncommittedChanges",
+        "The project's folder on that machine has uncommitted changes",
+      );
+    case "CHECKOUT_AGENT_WORKING":
+      return translateUi(
+        "mesh.start.error.agentWorking",
+        "An agent is working in the project's folder on that machine",
+      );
+    default:
+      return null;
+  }
+}
+
+function checkoutRefusalHint(code: string | null | undefined): string {
+  return code === "CHECKOUT_UNCOMMITTED_CHANGES"
+    ? translateUi(
+        "mesh.start.hint.uncommittedChanges",
+        "Nothing was switched there. Commit or stash them on that machine, or start in a new worktree.",
+      )
+    : translateUi(
+        "mesh.start.hint.agentWorking",
+        "Nothing was switched there. Wait until it is done, or start in a new worktree.",
+      );
+}
+
+/** A checkout refusal (`checkoutRefusalTitle`) as the start's error, with its hint. */
 function checkoutRefusal(error: unknown): StartOnMachineError | null {
   const code = apiErrorCode(error);
-  const text =
-    code === "CHECKOUT_UNCOMMITTED_CHANGES"
-      ? {
-          title: translateUi(
-            "mesh.start.error.uncommittedChanges",
-            "The project's folder on that machine has uncommitted changes",
-          ),
-          hint: translateUi(
-            "mesh.start.hint.uncommittedChanges",
-            "Nothing was switched there. Commit or stash them on that machine, or start in a new worktree.",
-          ),
-        }
-      : code === "CHECKOUT_AGENT_WORKING"
-        ? {
-            title: translateUi(
-              "mesh.start.error.agentWorking",
-              "An agent is working in the project's folder on that machine",
-            ),
-            hint: translateUi(
-              "mesh.start.hint.agentWorking",
-              "Nothing was switched there. Wait until it is done, or start in a new worktree.",
-            ),
-          }
-        : null;
-  return text ? new StartOnMachineError(genericCloneError(error), text) : null;
+  const title = checkoutRefusalTitle(code);
+  if (title === null) return null;
+  return new StartOnMachineError(genericCloneError(error), {
+    title,
+    hint: checkoutRefusalHint(code),
+  });
 }
 
 /** A failed request of the start (or a step around it), with its details kept. */

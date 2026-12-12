@@ -119,12 +119,7 @@ pub async fn create_feature_handler(
             }
             created
         }
-        None => {
-            let mut tx = state.write_pool.begin().await?;
-            let created = service::insert_feature_with_worktree(&mut tx, feature).await?;
-            tx.commit().await?;
-            created
-        }
+        None => service::create_new_feature(&state.write_pool, feature).await?,
     };
     // Tell every connected client (including remote devices) to refresh their
     // sidebar feature lists so the new conversation appears without a manual

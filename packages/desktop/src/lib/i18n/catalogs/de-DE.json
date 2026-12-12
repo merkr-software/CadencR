@@ -6272,7 +6272,9 @@
             "title": "{{name}} fehlen Widerrufe",
             "count_one": "{{name}} fehlt {{count, number}} Widerruf",
             "count_other": "{{name}} fehlen {{count, number}} Widerrufe",
-            "warning": "Der Rechner war nicht erreichbar, um sie zu empfangen, und nach dem Entkoppeln erhält er sie nie: Telefone und Browser, die Sie inzwischen widerrufen haben, können von diesem Rechner weiter akzeptiert werden. Brechen Sie ab und entkoppeln Sie ihn erneut, wenn er online ist, oder entkoppeln Sie ihn trotzdem."
+            "warning": "Der Rechner war nicht erreichbar, um sie zu empfangen, und nach dem Entkoppeln erhält er sie nie: Telefone und Browser, die Sie inzwischen widerrufen haben, können von diesem Rechner weiter akzeptiert werden. Brechen Sie ab und entkoppeln Sie ihn erneut, wenn er online ist, oder entkoppeln Sie ihn trotzdem.",
+            "warningCount_one": "Der Rechner war nicht erreichbar, um ihn zu empfangen, und nach dem Entkoppeln erhält er ihn nie: Ein Telefon oder Browser, den Sie inzwischen widerrufen haben, kann von diesem Rechner weiter akzeptiert werden. Brechen Sie ab und entkoppeln Sie ihn erneut, wenn er online ist, oder entkoppeln Sie ihn trotzdem.",
+            "warningCount_other": "Der Rechner war nicht erreichbar, um sie zu empfangen, und nach dem Entkoppeln erhält er sie nie: Telefone und Browser, die Sie inzwischen widerrufen haben, können von diesem Rechner weiter akzeptiert werden. Brechen Sie ab und entkoppeln Sie ihn erneut, wenn er online ist, oder entkoppeln Sie ihn trotzdem."
           }
         },
         "pairErrors": {

@@ -477,8 +477,9 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   project is missing, `GET /api/projects/{id}/portable-settings` here, then
   `POST /api/projects/clone` there and poll `GET /api/projects/clone-jobs/{id}`
   (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice
-  and a `launch_key` (a UUID kept per composer in localStorage,
-  `cadencr:launch-key:<featureId>`, until a launch from it succeeds), an
+  and a `launch_key` (a UUID kept per composer and destination in
+  localStorage, `cadencr:launch-key:<featureId>:<machine|queue>:<nodeId>`,
+  until a launch from it succeeds; lowercased by the machine), an
   optional `POST /api/git/checkout`, and `GET /api/features/{id}`. The machine
   records the key with the conversation (`feature_launch_keys`, deleted with
   it): the same key answers the conversation it already made (`409
@@ -497,14 +498,17 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   prompt carries a Claude profile picked here (not merely this machine's
   active one) when that machine has one by that name; a toast says what was
   left out. Each setting is a tracked session command: the prompt waits for
-  the machine's answer to every one, and a refused or unanswered one holds it
-  (back in the composer, with its attachments, before what was typed since).
+  the machine's answer to every one (every setting answers its `ref`, so
+  silence after 10 s is not a confirmation), and a refused or unanswered one
+  holds it (back in the composer, with its attachments, before what was typed
+  since). A setting that cannot even leave (the socket is down) keeps the
+  prompt for the next connection.
   The composer takes no other prompt meanwhile. The pending first prompt
   carries a `messageUuid` chosen when it is kept, sent with every attempt (the
   machine stores a user message once per uuid), and stays in localStorage
   (`cadencr:remote-first-prompt:<sessionId>`) until that machine's history
-  shows the message under that uuid; a reload or a reconnect first checks the
-  history, then sends it again under the same uuid. One window of the device
+  shows the message under that uuid; a reload or a reconnect first loads and
+  checks the history, then sends it again under the same uuid. One window of the device
   sends it at a time (Web Lock named after the storage key). Everything is
   bound to the session it was started for, whatever the view shows meanwhile.
   One not sent within a day is dropped. A conversation created there that fails to open
@@ -630,7 +634,8 @@ too, the queue waits with it.
   permission_mode?, access_mode?, placement?}`; `400
   MESH_QUEUE_TARGET_IS_SELF`, `409 PROJECT_NO_ORIGIN`). `uuid` is the
   client's launch key: a repeat from the same requester for the same machine
-  answers the launch already queued (`409 MESH_QUEUE_UUID_TAKEN` otherwise).
+  and project answers the launch already queued (`409 MESH_QUEUE_UUID_TAKEN`
+  otherwise).
   The desktop sends its composer's launch key and repeats a request whose
   answer was lost once. `DELETE
   /api/mesh/queue/{uuid}` cancels a launch not yet sent, or dismisses a
@@ -652,10 +657,12 @@ too, the queue waits with it.
   lists the delivered conversation. A delivered launch carrying
   `MESH_LAUNCH_PROMPT_NOT_STARTED` or `MESH_LAUNCH_PROMPT_UNCONFIRMED` stays
   with that warning: "Open" puts its prompt in that conversation's draft on
-  this device and opens it, "Dismiss" hides it on this device
+  this device (once: a draft already holding it is left as it is) and opens
+  it, "Dismiss" hides it on this device
   (`cadencr:dismissed-launches`). The queue is read whatever the machines
   paired (a launch the last unpair failed still shows), again on every app
-  socket reconnect, and a failed read shows under the projects with Retry.
+  socket reconnect, and a failed read shows with Retry under the projects
+  with launches (once, under the first project shown, before any read).
   Auto never queues: it only picks machines online now.
 
 A queued launch carries its first prompt in `PeerSpawnRequest`: without

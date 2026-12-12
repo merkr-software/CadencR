@@ -19,7 +19,8 @@ export function machineDraftStorageKey(ref: MachineConversationRef): string {
   return `${STORAGE_PREFIX}${ref.nodeId}:${ref.uuid}`;
 }
 
-function readDraft(ref: MachineConversationRef): string | null {
+/** The draft kept for `ref`, or null (an unreadable one is reported and reset). */
+export function readDraft(ref: MachineConversationRef): string | null {
   const text = readLocalJson(machineDraftStorageKey(ref), z.string(), () =>
     translateUi(
       "mesh.conversation.draftUnreadable",
@@ -29,8 +30,9 @@ function readDraft(ref: MachineConversationRef): string | null {
   return text ? text : null;
 }
 
-function writeDraft(ref: MachineConversationRef, text: string | null): void {
-  writeLocalJson(machineDraftStorageKey(ref), text ? text : null, () =>
+/** Keep `text` as the draft of `ref` (none when empty); false when it could not be saved. */
+export function writeDraft(ref: MachineConversationRef, text: string | null): boolean {
+  return writeLocalJson(machineDraftStorageKey(ref), text ? text : null, () =>
     translateUi("mesh.conversation.draftNotSaved", "Couldn't save the draft on this device"),
   );
 }

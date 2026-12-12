@@ -235,11 +235,11 @@ function reportUnsent(failure: string, envelopeId: string, why: string = notConn
   toast.error(failure, { id: `ws-command:${envelopeId}`, description: why });
 }
 
-/** On the wire: once its window closes, silence means success. */
+/** On the wire: once its window closes, silence means success (`silent` to a waiter). */
 function armAckTimer(ctx: StoreAccessors, sessionId: string, command: PendingSessionCommand): void {
   clearTimeout(command.timer);
   command.timer = setTimeout(
-    () => settle(ctx, sessionId, command.envelope.id, "confirmed"),
+    () => settle(ctx, sessionId, command.envelope.id, "silent"),
     command.spec.ackWindowMs ?? WS_REPLY_TIMEOUT_MS,
   );
 }

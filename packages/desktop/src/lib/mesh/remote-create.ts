@@ -1,8 +1,8 @@
-import type { CreateFeatureRequest, Feature } from "@/api/generated";
+import type { CreateFeatureRequest } from "@/api/generated";
 import { apiErrorCode } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
 import { isAmbiguousFailure } from "./launch-keys";
-import { createMachineFeature } from "./machine-api";
+import { createMachineFeature, getMachineFeatureByLaunchKey } from "./machine-api";
 import type { MachineClient } from "./machine-client";
 
 /** What a launch key made on the machine, as it answers it. */
@@ -18,9 +18,7 @@ export async function lookUpLaunch(
   launchKey: string,
 ): Promise<LaunchOutcome> {
   try {
-    const feature = await client.get<Feature>(
-      `/api/features/by-launch-key/${encodeURIComponent(launchKey)}`,
-    );
+    const feature = await getMachineFeatureByLaunchKey(client, launchKey);
     return { kind: "made", featureId: feature.id };
   } catch (error) {
     if (apiErrorCode(error) === "FEATURE_LAUNCH_KEY_UNKNOWN") return { kind: "none" };

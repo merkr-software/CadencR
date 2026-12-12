@@ -120,7 +120,6 @@ pub async fn create_feature_with_worktree(
     reuse_branch: Option<String>,
     base_branch: Option<String>,
 ) -> Result<CreateFeatureResponse, AppError> {
-    let mut tx = pool.begin().await?;
     let feature = NewFeature {
         project_id,
         title,
@@ -129,6 +128,15 @@ pub async fn create_feature_with_worktree(
         reuse_branch,
         base_branch,
     };
+    create_new_feature(pool, feature).await
+}
+
+/// [`insert_feature_with_worktree`] in a transaction of its own.
+pub async fn create_new_feature(
+    pool: &SqlitePool,
+    feature: NewFeature,
+) -> Result<CreateFeatureResponse, AppError> {
+    let mut tx = pool.begin().await?;
     let created = insert_feature_with_worktree(&mut tx, feature).await?;
     tx.commit().await?;
     Ok(created)

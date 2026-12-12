@@ -28,6 +28,14 @@ pub fn require_canonical_uuid(value: &str, field: &str) -> Result<(), crate::err
     }
 }
 
+/// A UUID a client chose (any spelling), in the canonical form [`new_uuid`]
+/// gives, else a 400 naming `field`.
+pub fn canonical_client_uuid(raw: &str, field: &str) -> Result<String, crate::error::AppError> {
+    uuid::Uuid::parse_str(raw.trim())
+        .map(|parsed| parsed.hyphenated().to_string())
+        .map_err(|_| crate::error::AppError::BadRequest(format!("{field} must be a UUID")))
+}
+
 /// The cross-machine id of session row `session_id`.
 pub async fn session_uuid(
     pool: &sqlx::SqlitePool,

@@ -9,20 +9,18 @@ import {
 } from "@/api/generated";
 import { mergedRestoredText } from "@/components/agent-prompt-bar-handle";
 import { Button } from "@/components/ui/button";
-import { machineDraftStorageKey } from "@/hooks/useMachinePromptDraft";
+import { readDraft, writeDraft, type MachineConversationRef } from "@/hooks/useMachinePromptDraft";
 import { toastError } from "@/lib/api-errors";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { readLocalJson, writeLocalJson } from "@/lib/local-json";
 import { dismissLaunch } from "@/lib/mesh/dismissed-launches";
 import { canCancelLaunch, deliveredWithoutPrompt } from "@/lib/mesh/pending-launches";
 import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
-import { translateUi } from "@/lib/i18n/ui";
-import { z } from "zod";
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 
 const ACTION = "shrink-0 text-muted-foreground hover:text-foreground phone:hit-area";
 
-function ActionButton({
+/** An icon action of a queue row, named by its label. */
+export function ActionButton({
   label,
   disabled,
   onClick,
@@ -50,19 +48,13 @@ function ActionButton({
 
 /**
  * The launch's prompt into its conversation's draft there (before what the
- * draft held), so opening the conversation offers it again to send.
+ * draft held), so opening the conversation offers it again to send. A draft
+ * that already holds it (an earlier Open) keeps it once.
  */
-function keepPromptAsDraft(nodeId: string, uuid: string, prompt: string): boolean {
-  const key = machineDraftStorageKey({ nodeId, uuid });
-  const unreadable = () =>
-    translateUi(
-      "mesh.conversation.draftUnreadable",
-      "The draft of this conversation could not be read; it was reset.",
-    );
-  const current = readLocalJson(key, z.string(), unreadable) ?? "";
-  return writeLocalJson(key, mergedRestoredText(prompt, current), () =>
-    translateUi("mesh.conversation.draftNotSaved", "Couldn't save the draft on this device"),
-  );
+function keepPromptAsDraft(ref: MachineConversationRef, prompt: string): boolean {
+  const current = readDraft(ref) ?? "";
+  if (current.includes(prompt.trim())) return true;
+  return writeDraft(ref, mergedRestoredText(prompt, current));
 }
 
 /** A delivered launch whose prompt did not run: open it with that prompt, or dismiss the row. */
@@ -72,8 +64,8 @@ function RecoverActions({ launch, machine }: { launch: QueuedLaunch; machine: st
   const uuid = launch.delivered_conversation_uuid;
   const open = (): void => {
     if (!uuid) return;
-    if (keepPromptAsDraft(launch.target_node_id, uuid, launch.prompt))
-      openRemote({ nodeId: launch.target_node_id, uuid });
+    const ref = { nodeId: launch.target_node_id, uuid };
+    if (keepPromptAsDraft(ref, launch.prompt)) openRemote(ref);
   };
   const openLabel = t("mesh.queue.openWithPrompt", "Open on {{machine}} with its prompt to send", {
     machine,

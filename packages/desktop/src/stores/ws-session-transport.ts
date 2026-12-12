@@ -25,7 +25,13 @@ export interface PendingSessionCommand {
  * through its window), a newer one of its kind replaced it while it waited,
  * the backend refused it, or the socket dropped before it was answered.
  */
-export type CommandOutcome = "confirmed" | "superseded" | "refused" | "unconfirmed";
+/**
+ * How a session command ended: answered with success (`confirmed`), replaced
+ * by a newer one of its kind (`superseded`), refused (`refused`), lost with
+ * the socket or the session (`unconfirmed`), or unanswered when its window
+ * closed (`silent`: success for the store, but not a confirmation).
+ */
+export type CommandOutcome = "confirmed" | "superseded" | "refused" | "unconfirmed" | "silent";
 
 interface FlushHooks {
   onSent: (envelopeId: string) => void;
@@ -145,7 +151,11 @@ export class SessionTransportRegistry {
     if (!transport) return;
     this.rejectPendingRequests(sessionId);
     transport.outboundQueue.splice(0);
-    for (const command of transport.pendingCommands.values()) clearTimeout(command.timer);
+    for (const command of transport.pendingCommands.values()) {
+      clearTimeout(command.timer);
+      // A step waiting on it (a first prompt) must not wait forever.
+      for (const waiter of command.waiters.splice(0)) waiter("unconfirmed");
+    }
     transport.pendingCommands.clear();
     transport.delivery.fail(reason);
     // Remove ownership before closing: synchronous or late callbacks are stale.

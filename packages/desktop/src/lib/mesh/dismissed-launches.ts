@@ -42,7 +42,9 @@ export function dismissLaunch(uuid: string): void {
 /** Forget dismissals of launches the queue no longer lists. */
 export function pruneDismissedLaunches(listed: readonly { uuid: string }[]): void {
   const { dismissed } = useDismissedLaunchesStore.getState();
-  const kept = new Set([...dismissed].filter((uuid) => listed.some((l) => l.uuid === uuid)));
+  if (dismissed.size === 0) return;
+  const stillListed = new Set(listed.map((launch) => launch.uuid));
+  const kept = new Set([...dismissed].filter((uuid) => stillListed.has(uuid)));
   if (kept.size === dismissed.size) return;
   writeLocalJson(STORAGE_KEY, kept.size > 0 ? [...kept] : null, notKept);
   useDismissedLaunchesStore.setState({ dismissed: kept });

@@ -5,6 +5,7 @@ import { getMachineClient } from "@/lib/mesh/machine-registry";
 import type { PendingFirstPrompt } from "@/lib/mesh/pending-first-prompt";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import type { SessionEntry } from "@/stores/ws-session-types";
 import { remoteSessionNode } from "@/stores/ws-session-targets";
 import { resolveFirstPromptExtras, type FirstPromptExtras } from "./first-prompt-extras";
 
@@ -30,17 +31,29 @@ function machineNameOf(sessionId: string): string {
   return nodeId ? machineDisplayName(useMachineRegistryStore.getState(), nodeId) : "";
 }
 
-/** The machine already stored a message under this uuid: the prompt arrived. */
-export function promptInHistory(sessionId: string, messageUuid: string): boolean {
-  const wanted = normalizeMessageUuid(messageUuid);
-  const blocks = useWsSessionStore.getState().sessions[sessionId]?.blocks ?? [];
-  return blocks.some(
-    (block) =>
+type SessionBlocks = SessionEntry["blocks"];
+
+/** `blocks` hold the machine's stored copy of the message `wanted` (a normalized uuid). */
+function holdsStoredMessage(blocks: SessionBlocks | undefined, wanted: string): boolean {
+  if (!blocks) return false;
+  // The prompt is among the newest user messages: search from the end.
+  for (let i = blocks.length - 1; i >= 0; i -= 1) {
+    const block = blocks[i];
+    if (
       block.type === "user_message" &&
       block.messageDbId != null &&
       block.messageUuid !== undefined &&
-      normalizeMessageUuid(block.messageUuid) === wanted,
-  );
+      normalizeMessageUuid(block.messageUuid) === wanted
+    )
+      return true;
+  }
+  return false;
+}
+
+/** The machine already stored a message under this uuid: the prompt arrived. */
+export function promptInHistory(sessionId: string, messageUuid: string): boolean {
+  const blocks = useWsSessionStore.getState().sessions[sessionId]?.blocks;
+  return holdsStoredMessage(blocks, normalizeMessageUuid(messageUuid));
 }
 
 /**
@@ -55,6 +68,7 @@ export function waitForPromptInHistory(
 ): Promise<boolean> {
   if (promptInHistory(sessionId, messageUuid)) return Promise.resolve(true);
   if (!useWsSessionStore.getState().sessions[sessionId]?.isConnected) return Promise.resolve(false);
+  const wanted = normalizeMessageUuid(messageUuid);
   return new Promise((resolve) => {
     const finish = (found: boolean): void => {
       clearTimeout(timer);
@@ -62,9 +76,15 @@ export function waitForPromptInHistory(
       resolve(found);
     };
     const timer = setTimeout(() => finish(false), timeoutMs);
+    // Every store write reaches here (any session streaming): only this session's changes are read.
+    let seen = useWsSessionStore.getState().sessions[sessionId];
     const unsubscribe = useWsSessionStore.subscribe((state) => {
-      if (promptInHistory(sessionId, messageUuid)) finish(true);
-      else if (!state.sessions[sessionId]?.isConnected) finish(false);
+      const session = state.sessions[sessionId];
+      if (session === seen) return;
+      const blocksChanged = session?.blocks !== seen?.blocks;
+      seen = session;
+      if (blocksChanged && holdsStoredMessage(session?.blocks, wanted)) finish(true);
+      else if (!session?.isConnected) finish(false);
     });
   });
 }
@@ -126,7 +146,8 @@ function applyComposerPicks(sessionId: string, prompt: PendingFirstPrompt): bool
 /** Every setting sent so far was confirmed by the machine, or the prompt is held. */
 async function requireConfirmedSettings(sessionId: string): Promise<void> {
   const outcomes = await useWsSessionStore.getState().awaitPendingCommands(sessionId);
-  if (outcomes.some((outcome) => outcome === "refused" || outcome === "unconfirmed"))
+  // Every setting answers with success; silence is not a confirmation.
+  if (outcomes.some((outcome) => outcome !== "confirmed" && outcome !== "superseded"))
     throw new FirstPromptSettingsRefused(machineNameOf(sessionId));
 }
 
@@ -156,8 +177,8 @@ export async function sendFirstPrompt(
   // Already there: an earlier attempt arrived before its answer was lost.
   if (promptInHistory(sessionId, prompt.messageUuid)) return true;
   const extras = await firstPromptExtras(sessionId, projectPath, prompt);
-  if (!applyComposerPicks(sessionId, prompt))
-    throw new FirstPromptSettingsRefused(machineNameOf(sessionId));
+  // A setting could not even leave (not connected, already said): kept for the next connection.
+  if (!applyComposerPicks(sessionId, prompt)) return false;
   await requireConfirmedSettings(sessionId);
   if (extras.fastMode) {
     await turnFastModeOn(sessionId, extras.fastMode);

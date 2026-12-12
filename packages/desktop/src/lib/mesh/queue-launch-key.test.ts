@@ -48,6 +48,15 @@ describe("queueOnMachine", () => {
     expect(sent[3]).not.toBe(sent[0]);
   });
 
+  it("gives a launch to another machine its own uuid after an unanswered one", async () => {
+    api.enqueueLaunch.mockRejectedValue(lost());
+    await expect(queueOnMachine("node-b", { ...PAYLOAD }, context())).rejects.toBeDefined();
+    api.enqueueLaunch.mockResolvedValue({ uuid: "q" });
+    await queueOnMachine("node-c", { ...PAYLOAD }, context());
+    const sent = uuidsSent();
+    expect(sent.at(-1)).not.toBe(sent[0]);
+  });
+
   it("does not repeat a refusal", async () => {
     api.enqueueLaunch.mockRejectedValue(
       new AxiosError("refused", "409", undefined, undefined, {

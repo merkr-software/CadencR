@@ -13,12 +13,11 @@ use super::models::{CreateFeatureResponse, Feature};
 use super::service::{self, insert_feature_with_worktree, NewFeature};
 use crate::app_state::AppState;
 use crate::error::AppError;
+use crate::shared::cross_machine_id::canonical_client_uuid;
 
 /// A launch key, as a client sends it: a UUID, kept in its canonical form.
 pub fn parse(raw: &str) -> Result<String, AppError> {
-    uuid::Uuid::parse_str(raw.trim())
-        .map(|key| key.to_string())
-        .map_err(|_| AppError::BadRequest("launch_key must be a UUID".into()))
+    canonical_client_uuid(raw, "launch_key")
 }
 
 async fn feature_of(
@@ -178,8 +177,17 @@ mod tests {
         service::delete_feature(&pool, &pool, made.id)
             .await
             .unwrap();
-        let mut conn = pool.acquire().await.unwrap();
-        assert_eq!(feature_of(&mut conn, &key).await.unwrap(), None);
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM feature_launch_keys")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(rows, 0);
+        // The key makes a new conversation again, instead of a primary-key error.
+        let (again, created) = create_with_key(&pool, new_feature(project), &key)
+            .await
+            .unwrap();
+        assert!(created);
+        assert_ne!(again.id, made.id);
     }
 
     #[test]

@@ -6349,7 +6349,9 @@
             "title": "{{name}} has missed revocations",
             "count_one": "{{name}} has missed {{count, number}} revocation",
             "count_other": "{{name}} has missed {{count, number}} revocations",
-            "warning": "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway."
+            "warning": "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway.",
+            "warningCount_one": "It could not be reached to receive it, and once unpaired it never will: a phone or browser you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway.",
+            "warningCount_other": "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway."
           }
         },
         "pairErrors": {

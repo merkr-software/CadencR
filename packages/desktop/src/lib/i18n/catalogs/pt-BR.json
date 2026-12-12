@@ -6385,7 +6385,10 @@
             "count_one": "{{name}} não recebeu {{count, number}} revogação",
             "count_many": "{{name}} não recebeu {{count, number}} revogações",
             "count_other": "{{name}} não recebeu {{count, number}} revogações",
-            "warning": "Não foi possível alcançá-la para enviá-las e, depois de despareada, ela nunca as receberá: celulares e navegadores que você revogou nesse meio-tempo podem continuar aceitos por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim."
+            "warning": "Não foi possível alcançá-la para enviá-las e, depois de despareada, ela nunca as receberá: celulares e navegadores que você revogou nesse meio-tempo podem continuar aceitos por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim.",
+            "warningCount_one": "Não foi possível alcançá-la para enviá-la e, depois de despareada, ela nunca a receberá: o celular ou navegador que você revogou nesse meio-tempo pode continuar aceito por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim.",
+            "warningCount_many": "Não foi possível alcançá-la para enviá-las e, depois de despareada, ela nunca as receberá: celulares e navegadores que você revogou nesse meio-tempo podem continuar aceitos por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim.",
+            "warningCount_other": "Não foi possível alcançá-la para enviá-las e, depois de despareada, ela nunca as receberá: celulares e navegadores que você revogou nesse meio-tempo podem continuar aceitos por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim."
           }
         },
         "pairErrors": {

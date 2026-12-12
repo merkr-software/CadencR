@@ -8,27 +8,26 @@ use super::model::{NewLaunch, QueuedLaunch};
 use super::store;
 use crate::app_state::AppState;
 use crate::error::AppError;
-use crate::shared::cross_machine_id::new_uuid;
+use crate::shared::cross_machine_id::{canonical_client_uuid, new_uuid};
 
 /// The client's uuid in its canonical form, or a new one when it sent none.
 pub fn launch_uuid(requested: Option<&str>) -> Result<String, AppError> {
     match requested {
         None => Ok(new_uuid()),
-        Some(raw) => uuid::Uuid::parse_str(raw.trim())
-            .map(|uuid| uuid.to_string())
-            .map_err(|_| AppError::BadRequest("uuid must be a UUID".into())),
+        Some(raw) => canonical_client_uuid(raw, "uuid"),
     }
 }
 
 /// The launch already queued under `launch.uuid`: the same requester asking
-/// for the same machine gets it back; anyone else is refused.
+/// for the same machine and project gets it back; anything else is refused.
 pub async fn existing(state: &AppState, launch: &NewLaunch) -> Result<QueuedLaunch, AppError> {
     let row = store::get(&state.read_pool, &launch.uuid)
         .await?
         .ok_or_else(|| AppError::internal("queued launch vanished"))?;
     let same = row.requested_by_kind == launch.requester.kind()
         && row.requested_by == launch.requester.id()
-        && row.target_node_id == launch.target_node_id;
+        && row.target_node_id == launch.target_node_id
+        && row.project_id == launch.project_id;
     if !same {
         return Err(AppError::coded(
             StatusCode::CONFLICT,
@@ -87,6 +86,27 @@ mod tests {
         .await
         .unwrap_err();
         assert_eq!(other.code(), "MESH_QUEUE_UUID_TAKEN");
+
+        // Nor is the same requester's launch for another project.
+        let dir = tempfile::tempdir().unwrap().keep();
+        let second = crate::domain::projects::service::create_project(
+            &state.write_pool,
+            "second",
+            dir.to_str().unwrap(),
+        )
+        .await
+        .unwrap();
+        sqlx::query("UPDATE projects SET origin_url = ?, origin_identity = ? WHERE id = ?")
+            .bind("https://github.com/acme/other.git")
+            .bind("github.com/acme/other")
+            .bind(second.id)
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        let elsewhere = super::super::enqueue(&state, request(second.id, uuid), device())
+            .await
+            .unwrap_err();
+        assert_eq!(elsewhere.code(), "MESH_QUEUE_UUID_TAKEN");
     }
 
     #[test]

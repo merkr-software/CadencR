@@ -18,7 +18,8 @@ import { Field } from "./ScheduleTargetEditor";
  * each run) or a paired machine, offline ones marked (their runs wait for
  * them). Hidden while no other machine is paired, unless the target names one.
  * A worktree base left to this checkout's HEAD is pinned when the runs move
- * elsewhere (the launch line's branch query, shared with it).
+ * elsewhere (the launch line's branch query, shared with it), so the field
+ * waits for that branch, as the launch line does.
  */
 export function ScheduleMachineField({
   value,
@@ -33,7 +34,7 @@ export function ScheduleMachineField({
   const node = value.node ?? null;
   const shown = peerIds.length > 0 || node !== null;
   const projectId = value.project_id ?? null;
-  const { data: branch } = useGetBranch(
+  const { data: branch, isLoading } = useGetBranch(
     { project_id: projectId ?? 0 },
     { query: { enabled: shown && projectId !== null } },
   );
@@ -45,7 +46,9 @@ export function ScheduleMachineField({
       label={t("schedules.editor.machine", "Machine")}
       hint={machineHint(t, node, selected?.offline)}
     >
+      {/* Moving runs elsewhere pins the base from this branch: not before it is known. */}
       <Select
+        disabled={projectId !== null && isLoading}
         value={node ?? THIS_MACHINE}
         onValueChange={(next) =>
           onChange(

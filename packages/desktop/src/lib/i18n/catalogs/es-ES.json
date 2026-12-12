@@ -6385,7 +6385,10 @@
             "count_one": "A {{name}} le falta {{count, number}} revocación",
             "count_many": "A {{name}} le faltan {{count, number}} revocaciones",
             "count_other": "A {{name}} le faltan {{count, number}} revocaciones",
-            "warning": "No se pudo contactar con ella para enviárselas y, una vez desemparejada, nunca las recibirá: los teléfonos y navegadores que revocaste mientras tanto pueden seguir siendo aceptados por esa máquina. Cancela y vuelve a desemparejarla cuando esté en línea, o desemparéjala de todos modos."
+            "warning": "No se pudo contactar con ella para enviárselas y, una vez desemparejada, nunca las recibirá: los teléfonos y navegadores que revocaste mientras tanto pueden seguir siendo aceptados por esa máquina. Cancela y vuelve a desemparejarla cuando esté en línea, o desemparéjala de todos modos.",
+            "warningCount_one": "No se pudo contactar con ella para enviársela y, una vez desemparejada, nunca la recibirá: el teléfono o navegador que revocaste mientras tanto puede seguir siendo aceptado por esa máquina. Cancela y vuelve a desemparejarla cuando esté en línea, o desemparéjala de todos modos.",
+            "warningCount_many": "No se pudo contactar con ella para enviárselas y, una vez desemparejada, nunca las recibirá: los teléfonos y navegadores que revocaste mientras tanto pueden seguir siendo aceptados por esa máquina. Cancela y vuelve a desemparejarla cuando esté en línea, o desemparéjala de todos modos.",
+            "warningCount_other": "No se pudo contactar con ella para enviárselas y, una vez desemparejada, nunca las recibirá: los teléfonos y navegadores que revocaste mientras tanto pueden seguir siendo aceptados por esa máquina. Cancela y vuelve a desemparejarla cuando esté en línea, o desemparéjala de todos modos."
           }
         },
         "pairErrors": {
