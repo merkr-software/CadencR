@@ -67,32 +67,15 @@ function useSceneSavedHandler(
   lastSerializedVersionRef: MutableRefObject<number | null>,
   baselineVersionRef: MutableRefObject<number | null>,
   isDirtyRef: MutableRefObject<boolean>,
-  setDirty: SetEditorDirty,
-  featureId: number,
-  paneId: string,
-  filePath: string,
-): () => void {
+): () => boolean {
   return useCallback(() => {
     const savedVersion = lastSerializedVersionRef.current;
     baselineVersionRef.current = savedVersion;
     const api = apiRef.current;
-    const liveVersion = api ? getSceneVersion(api.getSceneElements()) : savedVersion;
-    if (savedVersion !== null && liveVersion !== savedVersion) {
-      isDirtyRef.current = true;
-      setDirty(featureId, paneId, filePath, true);
-    } else {
-      isDirtyRef.current = false;
-    }
-  }, [
-    apiRef,
-    baselineVersionRef,
-    featureId,
-    filePath,
-    isDirtyRef,
-    lastSerializedVersionRef,
-    paneId,
-    setDirty,
-  ]);
+    const current = api !== null && getSceneVersion(api.getSceneElements()) === savedVersion;
+    isDirtyRef.current = !current;
+    return current;
+  }, [apiRef, baselineVersionRef, isDirtyRef, lastSerializedVersionRef]);
 }
 
 function useSceneChangeHandler(
@@ -159,8 +142,10 @@ function useParsedExcalidrawScene(filePath: string, projectId: number, featureId
     },
   );
   const parsedRef = useRef<ParsedScene | null>(null);
+  const revision = useRef<string | undefined>(undefined);
   if (parsedRef.current === null && data !== undefined) {
     parsedRef.current = parseScene(data.content);
+    revision.current = data.revision;
   }
   const { initialData, error: parseError } = parsedRef.current ?? {
     initialData: null,
@@ -170,7 +155,7 @@ function useParsedExcalidrawScene(filePath: string, projectId: number, featureId
     if (parseError) toast.error(parseError, { id: `excalidraw:${filePath}` });
   }, [filePath, parseError]);
   const errorMessage = parseError ?? (readError instanceof Error ? readError.message : null);
-  return useMemo(() => ({ initialData, errorMessage }), [errorMessage, initialData]);
+  return useMemo(() => ({ initialData, errorMessage, revision }), [errorMessage, initialData]);
 }
 
 interface ExcalidrawEditorViewProps {
@@ -237,7 +222,11 @@ function ExcalidrawEditorImpl({ filePath, projectId, featureId, paneId }: Excali
   const isAutoSaveEnabledRef = useRef(false);
   isAutoSaveEnabledRef.current = (autoSaveSetting ?? "false") === "true";
 
-  const { initialData, errorMessage } = useParsedExcalidrawScene(filePath, projectId, featureId);
+  const { initialData, errorMessage, revision } = useParsedExcalidrawScene(
+    filePath,
+    projectId,
+    featureId,
+  );
 
   const serialize = useSceneSerializer(apiRef, lastSerializedVersionRef);
   const handleSaved = useSceneSavedHandler(
@@ -245,18 +234,15 @@ function ExcalidrawEditorImpl({ filePath, projectId, featureId, paneId }: Excali
     lastSerializedVersionRef,
     baselineVersionRef,
     isDirtyRef,
-    setDirty,
-    featureId,
-    paneId,
-    filePath,
   );
 
-  const { save, saveQuiet, autoSavedVisible } = useExcalidrawSave({
+  const { save, saveForClose, saveQuiet, autoSavedVisible } = useExcalidrawSave({
     projectId,
     featureId,
     paneId,
     filePath,
     serialize,
+    revision,
     onSaved: handleSaved,
   });
 
@@ -289,8 +275,8 @@ function ExcalidrawEditorImpl({ filePath, projectId, featureId, paneId }: Excali
   // Register with the save registry so "Save All" and close-tab prompts reach
   // the canvas the same way they reach CodeMirror buffers.
   useEffect(() => {
-    return registerSave({ featureId, paneId, filePath }, save);
-  }, [featureId, paneId, filePath, save]);
+    return registerSave({ featureId, paneId, filePath }, saveForClose);
+  }, [featureId, paneId, filePath, saveForClose]);
 
   useEffect(() => {
     return () => {

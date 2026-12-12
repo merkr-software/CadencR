@@ -13,11 +13,15 @@ export const DEFAULT_ARTIFACT_TYPE = "default";
 export type SplitOrientation = "horizontal" | "vertical";
 export type Direction = "left" | "right" | "up" | "down";
 
+// Git conflict results come from the diff endpoint without a revision.
+// Keep the original bytes for those until the first conditional save.
+export type EditorFileVersion = { revision: string } | { content: string };
+
 /** Stable identity across metadata changes and Save As. Persistent Text trees
  * survive view remounts without publishing the document on every keystroke. */
 export interface EditorBuffer {
   doc?: Text;
-  baseline?: Text;
+  baseline?: EditorFileVersion;
 }
 
 export interface EditorTab {

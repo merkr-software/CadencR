@@ -13,6 +13,8 @@ pub struct ReadFileParams {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ReadFileResponse {
+    /// SHA-256 of the unmodified UTF-8 bytes.
+    pub revision: String,
     pub content: String,
     pub line_count: u64,
     /// True when the file is at or above `file_size::LARGE_FILE_OPEN_BYTES`.
@@ -22,6 +24,8 @@ pub struct ReadFileResponse {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct WriteFileRequest {
+    /// Last observed revision, or "missing" for exclusive creation.
+    pub expected_revision: String,
     pub project_id: i64,
     #[serde(default)]
     pub feature_id: Option<i64>,
@@ -31,6 +35,8 @@ pub struct WriteFileRequest {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct WriteFileResponse {
+    /// Revision of the bytes this request published.
+    pub revision: String,
     pub success: bool,
 }
 

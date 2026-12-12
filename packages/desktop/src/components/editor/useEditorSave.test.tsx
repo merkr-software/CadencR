@@ -6,8 +6,11 @@ import { EditorView } from "@codemirror/view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEditorSave } from "./useEditorSave";
+import { useExcalidrawSave } from "./useExcalidrawSave";
 
-const { mutate, read, setDirty, toastError } = vi.hoisted(() => ({
+const { mutate, read, setDirty, toastError, track, drawing } = vi.hoisted(() => ({
+  track: vi.fn(),
+  drawing: { filePath: "drawing.excalidraw", buffer: {} },
   mutate: vi.fn(),
   read: vi.fn(),
   setDirty: vi.fn(),
@@ -19,8 +22,12 @@ vi.mock("@/api/generated", () => ({
   getReadFileQueryKey: (params: unknown) => ["/api/editor/read", params],
 }));
 vi.mock("@/stores/editor-store", () => ({
-  useEditorStore: (select: (state: { setDirty: typeof setDirty }) => unknown) =>
-    select({ setDirty }),
+  useEditorStore: (select: (state: Record<string, unknown>) => unknown) =>
+    select({
+      setDirty,
+      changePendingWrites: track,
+      features: { 2: { panes: { pane: { tabs: [drawing] } } } },
+    }),
 }));
 vi.mock("@/lib/api-errors", () => ({
   toastError,
@@ -29,9 +36,10 @@ vi.mock("@/lib/api-errors", () => ({
 }));
 const views: EditorView[] = [];
 beforeEach(() => {
-  mutate.mockReset().mockResolvedValue(undefined);
+  mutate.mockReset().mockResolvedValue({ revision: "saved" });
   read.mockReset();
   setDirty.mockClear();
+  track.mockClear();
   toastError.mockClear();
 });
 afterEach(() => views.splice(0).forEach((view) => view.destroy()));
@@ -46,7 +54,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function setup(beforeWrite = vi.fn(async () => {})) {
+function setup(beforeWrite = vi.fn(async () => {}), gitResult = false) {
   const view = new EditorView({ state: EditorState.create({ doc: "original" }) });
   views.push(view);
   const viewRef = { current: view };
@@ -62,6 +70,7 @@ function setup(beforeWrite = vi.fn(async () => {})) {
         paneId: "pane",
         filePath: "test.ts",
         content,
+        revision: gitResult ? undefined : "revision-" + content,
         viewRef,
         beforeWrite,
       }),
@@ -79,7 +88,7 @@ describe("save and reload ordering", () => {
   it("keeps typing after a slow save dirty and never replaces the live document", async () => {
     const h = setup();
     h.edit("save snapshot");
-    const pending = deferred<void>();
+    const pending = deferred<{ revision: string }>();
     mutate.mockReturnValue(pending.promise);
     let saving!: Promise<void>;
     await act(async () => {
@@ -88,7 +97,7 @@ describe("save and reload ordering", () => {
     expect(h.result.current.isSaving).toBe(true);
     h.edit("typing during save");
     await act(async () => {
-      pending.resolve();
+      pending.resolve({ revision: "first-save" });
       await saving;
     });
     expect(mutate).toHaveBeenCalledWith({
@@ -100,8 +109,8 @@ describe("save and reload ordering", () => {
 
   it("serializes overlapping saves and captures the newest buffer for queued writes", async () => {
     const h = setup();
-    const pending = deferred<void>();
-    mutate.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(undefined);
+    const pending = deferred<{ revision: string }>();
+    mutate.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ revision: "saved" });
     h.edit("first");
     let a!: Promise<void>, b!: Promise<void>;
     await act(async () => {
@@ -113,10 +122,14 @@ describe("save and reload ordering", () => {
     });
     expect(mutate).toHaveBeenCalledTimes(1);
     await act(async () => {
-      pending.resolve();
+      pending.resolve({ revision: "first-save" });
       await Promise.all([a, b]);
     });
     expect(mutate.mock.calls.map((call) => call[0].data.content)).toEqual(["first", "second"]);
+    expect(mutate.mock.calls.map((call) => call[0].data.expected_revision)).toEqual([
+      "revision-original",
+      "first-save",
+    ]);
     expect(setDirty).toHaveBeenLastCalledWith(2, "pane", "test.ts", false);
   });
 
@@ -224,6 +237,8 @@ describe("save and reload ordering", () => {
     await act(async () => {
       await expect(h.result.current.saveForClose()).rejects.toThrow("File changed on disk");
     });
+    expect(toastError).not.toHaveBeenCalled();
+    expect(h.result.current.errorMessage).toContain("File changed on disk");
     expect(mutate).not.toHaveBeenCalled();
     expect(h.view.state.doc.toString()).toBe("mine");
   });
@@ -231,7 +246,7 @@ describe("save and reload ordering", () => {
   it("rejects a close-guard save if newer typing remains unsaved", async () => {
     const h = setup();
     h.edit("snapshot");
-    const pending = deferred<void>();
+    const pending = deferred<{ revision: string }>();
     mutate.mockReturnValue(pending.promise);
     let saved!: Promise<void>;
     await act(async () => {
@@ -239,7 +254,7 @@ describe("save and reload ordering", () => {
     });
     h.edit("new typing");
     await act(async () => {
-      pending.resolve();
+      pending.resolve({ revision: "first-save" });
       await expect(saved).rejects.toThrow("still has unsaved changes");
     });
     expect(h.view.state.doc.toString()).toBe("new typing");
@@ -293,7 +308,12 @@ describe("save and reload ordering", () => {
       await h.result.current.save();
     });
     const key = ["/api/editor/read", { project_id: 1, feature_id: 2, file_path: "test.ts" }];
-    expect(h.client.getQueryData(key)).toEqual({ content, line_count: lineCount, large: false });
+    expect(h.client.getQueryData(key)).toEqual({
+      content,
+      revision: "saved",
+      line_count: lineCount,
+      large: false,
+    });
   });
 });
 
@@ -341,4 +361,154 @@ describe("editor save error localization", () => {
       expect(h.view.state.doc.toString()).toBe("keep these edits");
     },
   );
+});
+
+describe("conditional editor writes", () => {
+  const conflict = (revision: string) => ({
+    isAxiosError: true,
+    response: { status: 409, data: { code: "EDITOR_FILE_CONFLICT", details: { revision } } },
+  });
+
+  it("uses the original Git result bytes when the diff has no revision", async () => {
+    const h = setup(undefined, true);
+    h.edit("resolved");
+    await act(async () => {
+      await h.result.current.save();
+    });
+    expect(mutate.mock.calls[0][0].data.expected_revision).toBe(
+      "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5",
+    );
+  });
+
+  it.each(["outside", "missing"])(
+    "keeps the document on server conflict (%s) and conditions overwrite on the reported revision",
+    async (revision) => {
+      const h = setup();
+      h.edit("mine");
+      mutate.mockRejectedValueOnce(conflict(revision));
+      await act(async () => {
+        await h.result.current.saveQuiet();
+      });
+      expect(h.result.current.diskChanged).toBe(true);
+      expect(h.result.current.autoSavedVisible).toBe(false);
+      expect(h.view.state.doc.toString()).toBe("mine");
+      expect(setDirty).toHaveBeenLastCalledWith(2, "pane", "test.ts", true);
+      h.edit("more typing");
+      await act(async () => {
+        await h.result.current.saveQuiet();
+        await expect(h.result.current.saveForClose()).rejects.toThrow("File changed on disk");
+      });
+      expect(mutate).toHaveBeenCalledTimes(1);
+      mutate.mockRejectedValueOnce(conflict("second"));
+      await act(async () => {
+        await h.result.current.overwriteDisk();
+      });
+      expect(h.result.current.diskChanged).toBe(true);
+      await act(async () => {
+        await h.result.current.overwriteDisk();
+      });
+      expect(mutate.mock.calls.map(([{ data }]) => data.expected_revision)).toEqual([
+        "revision-original",
+        revision,
+        "second",
+      ]);
+      expect(h.result.current.diskChanged).toBe(false);
+      expect(setDirty).toHaveBeenLastCalledWith(2, "pane", "test.ts", false);
+    },
+  );
+
+  it("uses the reloaded revision and never publishes an edit after a failed reload", async () => {
+    const h = setup();
+    h.edit("local");
+    mutate.mockRejectedValueOnce(conflict("missing"));
+    await act(async () => {
+      await h.result.current.save();
+    });
+    read.mockRejectedValueOnce(new Error("File not found"));
+    await act(async () => {
+      await h.result.current.reloadFromDisk();
+    });
+    expect(h.result.current.diskChanged).toBe(true);
+    expect(h.view.state.doc.toString()).toBe("local");
+    read.mockResolvedValueOnce({ content: "restored", revision: "fresh" });
+    await act(async () => {
+      await h.result.current.reloadFromDisk();
+    });
+    h.edit("new");
+    await act(async () => {
+      await h.result.current.save();
+    });
+    expect(mutate.mock.calls[1][0].data.expected_revision).toBe("fresh");
+  });
+
+  it("does not extend an overwrite decision to a later revision during formatting", async () => {
+    const gate = deferred<void>();
+    const h = setup(vi.fn(() => gate.promise));
+    h.edit("local");
+    h.rerender({ content: "one" });
+    let saving!: Promise<void>;
+    await act(async () => {
+      saving = h.result.current.overwriteDisk();
+    });
+    h.rerender({ content: "two" });
+    await act(async () => {
+      gate.resolve();
+      await saving;
+    });
+    expect(mutate).not.toHaveBeenCalled();
+    expect(h.result.current.diskChanged).toBe(true);
+  });
+});
+
+it("chains drawing revisions and leaves the scene dirty on a rejected save", async () => {
+  const client = new QueryClient();
+  const revision = { current: "initial" };
+  const onSaved = vi.fn(() => true);
+  const serialize = vi.fn().mockReturnValueOnce("first").mockReturnValueOnce("second");
+  const { result } = renderHook(
+    () =>
+      useExcalidrawSave({
+        projectId: 1,
+        featureId: 2,
+        paneId: "pane",
+        filePath: "drawing.excalidraw",
+        revision,
+        serialize,
+        onSaved,
+      }),
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  mutate
+    .mockResolvedValueOnce({ revision: "published" })
+    .mockRejectedValueOnce(new Error("File changed"));
+  await act(async () => {
+    await Promise.all([result.current.save(), result.current.saveQuiet()]);
+  });
+  expect(mutate.mock.calls.map(([{ data }]) => data.expected_revision)).toEqual([
+    "initial",
+    "published",
+  ]);
+  expect(track.mock.calls).toEqual(
+    [1, 1, -1, -1].map((delta) => [2, "pane", drawing.buffer, delta]),
+  );
+  expect(revision.current).toBe("published");
+  expect(onSaved).toHaveBeenCalledTimes(1);
+  expect(setDirty).toHaveBeenCalledTimes(1);
+  expect(toastError).toHaveBeenCalledTimes(1);
+  expect(result.current.autoSavedVisible).toBe(false);
+
+  serialize.mockReturnValue("third");
+  mutate.mockRejectedValueOnce(new Error("File changed"));
+  await expect(result.current.saveForClose()).rejects.toThrow("File changed");
+  expect(setDirty).toHaveBeenCalledTimes(1);
+
+  onSaved.mockReturnValueOnce(false);
+  await expect(result.current.saveForClose()).rejects.toThrow("unsaved changes");
+  expect(setDirty).toHaveBeenLastCalledWith(2, "pane", "drawing.excalidraw", true);
+  await result.current.saveForClose();
+  expect(setDirty).toHaveBeenLastCalledWith(2, "pane", "drawing.excalidraw", false);
 });

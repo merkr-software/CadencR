@@ -110,15 +110,18 @@ export function useSaveAsDialog({
       )
         throw unsavedChangesError();
 
+      let revision: string;
       try {
-        await mutateAsync({
+        const created = await mutateAsync({
           data: {
             project_id: projectId,
             feature_id: featureId,
             file_path: relative,
+            expected_revision: "missing",
             content,
           },
         });
+        revision = created.revision;
       } catch (err) {
         toastError(
           err,
@@ -133,7 +136,7 @@ export function useSaveAsDialog({
         file_path: relative,
       });
       await client.cancelQueries({ queryKey, exact: true });
-      client.setQueryData(queryKey, readFileResponseFromContent(content));
+      client.setQueryData(queryKey, readFileResponseFromContent(content, revision));
       void client.invalidateQueries({ queryKey, exact: true });
       if (!isCurrent()) throw unsavedChangesError();
       convertUntitledToFile(featureId, paneId, untitledPath, relative);

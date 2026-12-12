@@ -1,29 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { EditorBuffer } from "@/stores/editor-store-types";
+import type { EditorBuffer, EditorFileVersion } from "@/stores/editor-store-types";
 import { Text, Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 
 interface FreshFileContentSyncOptions {
   buffer?: EditorBuffer;
   content: string | undefined;
+  revision?: string;
   viewRef: RefObject<EditorView | null>;
   onDirtyChange: (dirty: boolean) => void;
 }
 
-// Match CodeMirror's line-ending normalization without flattening live documents.
-function diskDocument(content: string): Text {
-  return Text.of(content.split(/\r\n?|\n/));
+interface Snapshot {
+  doc: Text | null; // A 409 reports the revision without reading the whole file back.
+  version: EditorFileVersion;
 }
 
-export function useFreshFileContentSync({
-  buffer,
-  content,
-  viewRef,
-  onDirtyChange,
-}: FreshFileContentSyncOptions) {
-  const baseline = useRef<Text | null>(buffer?.baseline ?? null);
-  const disk = useRef<Text | null>(null);
-  const applying = useRef(false);
+function snapshot(content: string, revision?: string): Snapshot {
+  return {
+    doc: Text.of(content.split(/\r\n?|\n/)),
+    version: revision ? { revision } : { content },
+  };
+}
+
+function sameVersion(a: EditorFileVersion, b: EditorFileVersion): boolean {
+  return "revision" in a
+    ? "revision" in b && a.revision === b.revision
+    : "content" in b && a.content === b.content;
+}
+
+function useReconcile(
+  baseline: RefObject<EditorFileVersion | null>,
+  disk: RefObject<Snapshot | null>,
+  onDirtyChange: (dirty: boolean) => void,
+  buffer?: EditorBuffer,
+) {
   const dirtyRef = useRef(Boolean(buffer?.doc));
   const conflictRef = useRef(false);
   const [diskChanged, setDiskChanged] = useState(false);
@@ -32,38 +43,72 @@ export function useFreshFileContentSync({
 
   const reconcile = useCallback(
     (doc: Text): boolean => {
-      if (!disk.current) return dirtyRef.current;
-      const dirty = !doc.eq(disk.current);
-      if (!dirty) {
-        // Reuse the live persistent tree so later edits compare only changed branches.
-        baseline.current = doc;
-        disk.current = doc;
+      const current = disk.current;
+      if (!current) {
+        // A remounted draft may precede the read, or outlive a deleted file.
+        if (buffer?.doc) buffer.doc = doc;
+        return dirtyRef.current;
       }
-      const conflict = dirty && baseline.current !== null && !baseline.current.eq(disk.current);
+      const dirty = !current.doc || !doc.eq(current.doc);
+      if (!dirty) {
+        baseline.current = current.version;
+        current.doc = doc;
+      }
+      const conflict =
+        dirty &&
+        (!current.doc || !baseline.current || !sameVersion(baseline.current, current.version));
       if (conflictRef.current !== conflict) {
         conflictRef.current = conflict;
         setDiskChanged(conflict);
       }
-      if (buffer) rememberDraft(buffer, dirty ? doc : undefined, baseline.current);
+      if (buffer) {
+        buffer.doc = dirty ? doc : undefined;
+        buffer.baseline = dirty ? (baseline.current ?? undefined) : undefined;
+      }
       if (dirtyRef.current !== dirty) {
         dirtyRef.current = dirty;
         onDirtyRef.current(dirty);
       }
       return dirty;
     },
-    [buffer],
+    [baseline, disk, buffer],
+  );
+
+  return useMemo(
+    () => ({ dirtyRef, conflictRef, diskChanged, reconcile }),
+    [diskChanged, reconcile],
+  );
+}
+
+export function useFreshFileContentSync({
+  buffer,
+  content,
+  revision,
+  viewRef,
+  onDirtyChange,
+}: FreshFileContentSyncOptions) {
+  const baseline = useRef<EditorFileVersion | null>(buffer?.baseline ?? null);
+  const disk = useRef<Snapshot | null>(null);
+  const applying = useRef(false);
+  const { dirtyRef, conflictRef, diskChanged, reconcile } = useReconcile(
+    baseline,
+    disk,
+    onDirtyChange,
+    buffer,
   );
 
   const applyDisk = useCallback(
-    (view: EditorView, next: Text) => {
-      baseline.current = next;
+    (view: EditorView, next: Snapshot) => {
+      const doc = next.doc;
+      if (!doc) return;
+      baseline.current = next.version;
       disk.current = next;
       applying.current = true;
       try {
-        if (!view.state.doc.eq(next)) {
+        if (!view.state.doc.eq(doc)) {
           view.dispatch({
-            changes: { from: 0, to: view.state.doc.length, insert: next },
-            selection: { anchor: Math.min(view.state.selection.main.head, next.length) },
+            changes: { from: 0, to: view.state.doc.length, insert: doc },
+            selection: { anchor: Math.min(view.state.selection.main.head, doc.length) },
             annotations: Transaction.addToHistory.of(false),
           });
         }
@@ -77,32 +122,41 @@ export function useFreshFileContentSync({
 
   useEffect(() => {
     if (content === undefined) return;
-    const next = diskDocument(content);
-    const previousDisk = disk.current;
+    const previous = disk.current;
+    if (previous?.doc && "revision" in previous.version && revision === previous.version.revision) {
+      // The cache echo of markSaved/reload already has a persistent document.
+      return;
+    }
+    const next = snapshot(content, revision);
     disk.current = next;
     const view = viewRef.current;
-    if (baseline.current === null) {
-      baseline.current = next;
-    } else if (view && previousDisk && view.state.doc.eq(previousDisk)) {
-      // Only a buffer that still equals the last observed disk may follow it.
+    if (!baseline.current) {
+      baseline.current = next.version;
+    } else if (view && previous?.doc && view.state.doc.eq(previous.doc)) {
       applyDisk(view, next);
       return;
     }
     if (view) reconcile(view.state.doc);
-  }, [content, viewRef, applyDisk, reconcile]);
+  }, [content, revision, viewRef, applyDisk, reconcile]);
 
   const onDocChange = useCallback(
-    (doc: Text): boolean => {
-      const dirty = reconcile(doc);
-      return dirty && !applying.current;
-    },
+    (doc: Text): boolean => reconcile(doc) && !applying.current,
     [reconcile],
   );
 
   const markSaved = useCallback(
-    (doc: Text) => {
-      baseline.current = doc;
-      disk.current = doc;
+    (doc: Text, revision: string) => {
+      baseline.current = { revision };
+      disk.current = { doc, version: baseline.current };
+      const view = viewRef.current;
+      if (view) reconcile(view.state.doc);
+    },
+    [reconcile, viewRef],
+  );
+
+  const markConflict = useCallback(
+    (revision: string) => {
+      disk.current = { doc: null, version: { revision } };
       const view = viewRef.current;
       if (view) reconcile(view.state.doc);
     },
@@ -110,20 +164,25 @@ export function useFreshFileContentSync({
   );
 
   const reload = useCallback(
-    (content: string) => {
+    (content: string, revision: string) => {
       const view = viewRef.current;
-      if (view) applyDisk(view, diskDocument(content));
+      if (view) applyDisk(view, snapshot(content, revision));
     },
     [applyDisk, viewRef],
   );
 
   return useMemo(
-    () => ({ diskChanged, conflictRef, dirtyRef, onDocChange, markSaved, reload }),
-    [diskChanged, onDocChange, markSaved, reload],
+    () => ({
+      diskChanged,
+      baseline,
+      observedVersion: () => disk.current?.version ?? null,
+      conflictRef,
+      dirtyRef,
+      onDocChange,
+      markConflict,
+      markSaved,
+      reload,
+    }),
+    [diskChanged, onDocChange, markConflict, markSaved, reload],
   );
-}
-
-function rememberDraft(buffer: EditorBuffer, doc: Text | undefined, baseline: Text | null) {
-  buffer.doc = doc;
-  buffer.baseline = doc ? (baseline ?? undefined) : undefined;
 }

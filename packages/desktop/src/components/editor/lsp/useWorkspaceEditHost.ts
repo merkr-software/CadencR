@@ -52,24 +52,24 @@ export function useWorkspaceEditHost({
   );
 
   const readFileText = useCallback(
-    async (absPath: string): Promise<string> => {
-      const res = await readFile({
+    async (absPath: string) => {
+      return readFile({
         project_id: projectId,
         feature_id: featureId,
         file_path: absPath,
       });
-      return res.content;
     },
     [projectId, featureId],
   );
 
   const writeFileText = useCallback(
-    async (absPath: string, content: string): Promise<void> => {
+    async (absPath: string, content: string, revision: string): Promise<void> => {
       await writeFile({
         project_id: projectId,
         feature_id: featureId,
         file_path: absPath,
         content,
+        expected_revision: revision,
       });
     },
     [projectId, featureId],

@@ -6098,6 +6098,8 @@ export interface ReadFileResponse {
   large: boolean;
   /** @minimum 0 */
   line_count: number;
+  /** SHA-256 of the unmodified UTF-8 bytes. */
+  revision: string;
 }
 
 export type RecurrenceKind = (typeof RecurrenceKind)[keyof typeof RecurrenceKind];
@@ -7880,6 +7882,8 @@ export interface WorktreeInfo {
 
 export interface WriteFileRequest {
   content: string;
+  /** Last observed revision, or "missing" for exclusive creation. */
+  expected_revision: string;
   /** @nullable */
   feature_id?: number | null;
   file_path: string;
@@ -7887,6 +7891,8 @@ export interface WriteFileRequest {
 }
 
 export interface WriteFileResponse {
+  /** Revision of the bytes this request published. */
+  revision: string;
   success: boolean;
 }
 
@@ -9072,6 +9078,8 @@ export type TreeCountParams = {
    */
   exclude_gitignored?: boolean;
 };
+
+export type WriteFile409 = { [key: string]: unknown };
 
 export type ListFeaturesParams = {
   project_id: number;
@@ -15897,7 +15905,7 @@ export const writeFile = (writeFileRequest: WriteFileRequest, signal?: AbortSign
 export const getWriteFileMutationKey = () => ["writeFile"] as const;
 
 export const getWriteFileMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<WriteFile409>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -15933,10 +15941,10 @@ export const getWriteFileMutationOptions = <
 
 export type WriteFileMutationResult = NonNullable<Awaited<ReturnType<typeof writeFile>>>;
 export type WriteFileMutationBody = WriteFileRequest;
-export type WriteFileMutationError = ErrorType<unknown>;
+export type WriteFileMutationError = ErrorType<WriteFile409>;
 export type WriteFileMutationVariables = { data: WriteFileRequest };
 
-export const useWriteFile = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useWriteFile = <TError = ErrorType<WriteFile409>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof writeFile>>,

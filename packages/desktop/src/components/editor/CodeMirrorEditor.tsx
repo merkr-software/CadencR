@@ -29,7 +29,9 @@ function CodeMirrorEditor(props: CodeMirrorEditorProps) {
   const { t } = useUiTranslation();
   const controller = useCodeMirrorEditorController(props);
   useLspSuggestion(props.projectId, controller.data.lsp.resolution);
-  if (controller.data.fileQuery.error && !controller.data.fileQuery.data) {
+  // A restored draft stays editable even if the backing file has disappeared.
+  const hasDocument = controller.data.fileQuery.data || controller.buffer.saveState.draft;
+  if (controller.data.fileQuery.error && !hasDocument) {
     return (
       <div className="h-full flex items-center justify-center bg-background text-destructive text-sm px-6 text-center">
         {apiErrorMessage(
@@ -39,7 +41,7 @@ function CodeMirrorEditor(props: CodeMirrorEditorProps) {
       </div>
     );
   }
-  if (!controller.data.fileQuery.data) {
+  if (!hasDocument) {
     return (
       <div className="h-full flex items-center justify-center bg-background">
         <Loader2Icon className="size-6 animate-spin text-muted-foreground" />

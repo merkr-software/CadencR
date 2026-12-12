@@ -6,7 +6,7 @@ import { toastError } from "@/lib/api-errors";
 import { useEditorStore } from "@/stores/editor-store";
 import { EditorOperationError, editorErrorMessage, editorSyncFailed } from "./editor-error-message";
 import { unsavedChangesError } from "./editorSaveRegistry";
-import { useEditorWrite } from "./useEditorWrite";
+import { useEditorWrite, useSaveQueue } from "./useEditorWrite";
 import { useFreshFileContentSync } from "./useFreshFileContentSync";
 
 interface UseEditorSaveArgs {
@@ -16,6 +16,7 @@ interface UseEditorSaveArgs {
   filePath: string;
   /** Loaded file content, forwarded to the fresh-content sync hook. */
   content: string | undefined;
+  revision?: string;
   viewRef: RefObject<EditorView | null>;
   /**
    * Optional pre-save step (format-on-save). Runs and is awaited BEFORE the
@@ -51,8 +52,14 @@ interface UseEditorSaveResult {
  * `CodeMirrorEditor` to keep that component under the file-size cap.
  */
 export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
-  const { projectId, featureId, filePath, viewRef, beforeWrite } = args;
-  const { buffer, sync, track } = useTabSync(args);
+  const { projectId, featureId, paneId, filePath, content, revision, viewRef, beforeWrite } = args;
+  const { buffer, enqueue } = useSaveQueue(featureId, paneId, filePath);
+  const setDirty = useEditorStore((s) => s.setDirty);
+  const onDirtyChange = useCallback(
+    (dirty: boolean) => setDirty(featureId, paneId, filePath, dirty),
+    [featureId, paneId, filePath, setDirty],
+  );
+  const sync = useFreshFileContentSync({ buffer, content, revision, viewRef, onDirtyChange });
   const [autoSavedVisible, setAutoSavedVisible] = useState(false);
   const [pendingSaveCount, setPendingSaveCount] = useState(0);
   const autoSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,25 +71,24 @@ export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
     viewRef,
     beforeWrite,
     sync,
+    enqueue,
   });
 
   const { clear, report, errorMessage } = useEditorSyncError();
   const run = useCallback(
     async (operation: () => Promise<unknown>, propagate = false) => {
-      track(1);
       setPendingSaveCount((count) => count + 1);
       clear();
       try {
         await operation();
       } catch (err) {
-        report(err);
+        report(err, propagate);
         if (propagate) throw err;
       } finally {
-        track(-1);
         setPendingSaveCount((count) => Math.max(0, count - 1));
       }
     },
-    [track, clear, report],
+    [clear, report],
   );
   const save = useCallback(() => run(() => write(false)), [run, write]);
   const saveForClose = useCallback(
@@ -115,7 +121,7 @@ export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
       save,
       saveQuiet,
       saveForClose,
-      autoSavedVisible,
+      autoSavedVisible: autoSavedVisible && !sync.diskChanged && !errorMessage,
       isSaving: pendingSaveCount > 0,
       errorMessage,
       diskChanged: sync.diskChanged,
@@ -139,29 +145,6 @@ export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
   );
 }
 
-function useTabSync({ featureId, paneId, filePath, content, viewRef }: UseEditorSaveArgs) {
-  const buffer = useEditorStore(
-    (s) =>
-      s.features?.[featureId]?.panes[paneId]?.tabs.find((tab) => tab.filePath === filePath)?.buffer,
-  );
-  const changePendingWrites = useEditorStore((s) => s.changePendingWrites);
-  const setDirty = useEditorStore((s) => s.setDirty);
-  const onDirtyChange = useCallback(
-    (dirty: boolean) => {
-      setDirty(featureId, paneId, filePath, dirty);
-    },
-    [featureId, paneId, filePath, setDirty],
-  );
-  const sync = useFreshFileContentSync({ buffer, content, viewRef, onDirtyChange });
-  const track = useCallback(
-    (delta: 1 | -1) => {
-      if (buffer) changePendingWrites(featureId, paneId, buffer, delta);
-    },
-    [buffer, changePendingWrites, featureId, paneId],
-  );
-  return useMemo(() => ({ buffer, sync, track }), [buffer, sync, track]);
-}
-
 async function writeAndCheckDirty(
   write: ReturnType<typeof useEditorWrite>["write"],
   dirtyRef: RefObject<boolean>,
@@ -175,8 +158,10 @@ function useEditorSyncError() {
   const { t } = useUiTranslation();
   const [failure, setFailure] = useState<{ reason: unknown } | null>(null);
   const clear = useCallback(() => setFailure(null), []);
-  const report = useCallback((reason: unknown) => {
+  const report = useCallback((reason: unknown, handledByCaller: boolean) => {
     setFailure({ reason });
+    // Close, leave and LSP callers already show the propagated error.
+    if (handledByCaller) return;
     const fallback =
       reason instanceof EditorOperationError
         ? reason.localize(translateUi)

@@ -449,7 +449,7 @@ mod tests {
         let content = "large buffer with spacing  \n".repeat(120_000);
         assert!(content.len() > 2 * 1024 * 1024);
         let payload = serde_json::json!({
-            "project_id": 1, "file_path": "large.txt", "content": content,
+            "project_id": 1, "file_path": "large.txt", "content": content, "expected_revision": "missing",
             "formatter": "unknown-formatter",
         })
         .to_string();

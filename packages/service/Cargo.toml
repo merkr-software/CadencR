@@ -91,6 +91,9 @@ chrono-tz = { version = "0.10.4", features = ["serde"] }
 nvim-rs = { version = "0.10", features = ["use_tokio"] }
 rmpv = "1"
 
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",

@@ -5,10 +5,10 @@ use axum::routing::{get, post};
 use axum::Router;
 use tokio_util::sync::CancellationToken;
 
-use super::file_size;
 use super::service;
 use super::tree_all;
 use super::tree_count;
+use super::{file_size, save};
 use crate::app_state::AppState;
 use crate::domain::projects::service::resolve_feature_editor_root;
 use crate::error::AppError;
@@ -36,41 +36,13 @@ pub async fn read_file_handler(
 
     let resp = tokio::task::spawn_blocking(move || -> Result<ReadFileResponse, AppError> {
         let path = service::validate_path(&project_root, &file_path)?;
-        if service::is_binary(&path).map_err(|e| AppError::internal(e.to_string()))? {
-            return Err(AppError::BadRequest(
-                "Binary files cannot be opened".to_string(),
-            ));
-        }
-
-        // High OOM guard only — text files of any reasonable size open; very
-        // large ones open read-only on the frontend via the `large` flag.
-        const MAX_FILE_SIZE: u64 = 100 * 1024 * 1024;
-        let metadata = std::fs::metadata(&path).map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => {
-                AppError::NotFound(format!("File not found: {}", path.display()))
-            }
-            _ => AppError::internal(e.to_string()),
-        })?;
-        if metadata.len() > MAX_FILE_SIZE {
-            return Err(AppError::BadRequest(
-                "File exceeds 100MB size limit".to_string(),
-            ));
-        }
-
-        let content = std::fs::read_to_string(&path).map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => {
-                AppError::NotFound(format!("File not found: {}", path.display()))
-            }
-            std::io::ErrorKind::PermissionDenied => {
-                AppError::BadRequest(format!("Permission denied: {}", path.display()))
-            }
-            _ => AppError::internal(e.to_string()),
-        })?;
-
+        let content = service::read_text(&path)?;
+        let revision = crate::shared::file_digest::sha256_hex(content.as_bytes());
         let line_count = content.lines().count() as u64;
-        let large = file_size::is_large_file(metadata.len());
+        let large = file_size::is_large_file(content.len() as u64);
 
         Ok(ReadFileResponse {
+            revision,
             content,
             line_count,
             large,
@@ -84,7 +56,8 @@ pub async fn read_file_handler(
 
 #[utoipa::path(post, path = "/api/editor/write",
     request_body = WriteFileRequest,
-    responses((status = 200, body = WriteFileResponse)))]
+    responses((status = 200, body = WriteFileResponse),
+        (status = 409, body = Object, description = "EDITOR_FILE_CONFLICT: changed or deleted. details.revision is the current revision, or missing.")))]
 pub async fn write_file_handler(
     State(state): State<AppState>,
     Json(body): Json<WriteFileRequest>,
@@ -94,26 +67,21 @@ pub async fn write_file_handler(
     let file_path = body.file_path;
     let content = body.content;
 
-    tokio::task::spawn_blocking(move || -> Result<(), AppError> {
+    let revision = tokio::task::spawn_blocking(move || {
         let path = service::validate_path_for_write(&project_root, &file_path)?;
-        service::write_file_no_follow(&path, content.as_bytes(), service::FileWriteMode::Replace)
-            .map_err(|e| match e.kind() {
-                std::io::ErrorKind::PermissionDenied => {
-                    AppError::BadRequest(format!("Permission denied: {}", path.display()))
-                }
-                std::io::ErrorKind::AlreadyExists => {
-                    AppError::BadRequest("Refusing to write through a symbolic link".into())
-                }
-                _ if e.raw_os_error() == Some(libc::ELOOP) => {
-                    AppError::BadRequest("Refusing to write through a symbolic link".into())
-                }
-                _ => AppError::internal(e.to_string()),
-            })
+        save::write_file_no_follow(
+            &path,
+            content.as_bytes(),
+            save::WriteMode::Save(&body.expected_revision),
+        )
     })
     .await
     .map_err(|e| AppError::internal(format!("Blocking task failed: {e}")))??;
 
-    Ok(axum::Json(WriteFileResponse { success: true }))
+    Ok(axum::Json(WriteFileResponse {
+        success: true,
+        revision,
+    }))
 }
 
 #[utoipa::path(get, path = "/api/editor/tree",
