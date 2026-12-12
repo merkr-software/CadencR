@@ -438,14 +438,29 @@ identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
   `GET /api/mesh/nodes` from the local service with the launch token and
   trusts exactly the paired machines' `https` origins with their
   fingerprints; the renderer only asks for a refresh
-  (`mesh:refresh-peer-pins`) when its bundle changes. A TLS connection from
-  the app window goes only to such an origin. Electron's verify hook sees the
-  host, not the port: two machines on one host share their pins there, the
-  origin allowlist stays exact. A change resets Chromium's cached verdicts;
-  a fingerprint no longer trusted for a host also closes the session's
-  connections (a machine only changing address or port keeps them). A
-  malformed fingerprint leaves that machine alone untrusted. A machine's
-  redirect to another origin is refused before its headers leave.
+  (`mesh:refresh-peer-pins`) when its bundle changes. The app window opens no
+  TLS connection itself (its CSP `connect-src` names the local service only,
+  and main cancels any https/wss request from it): every call to another
+  machine goes through main, HTTP over `mesh:peer-fetch` (aborted with
+  `mesh:peer-fetch-abort`), WebSocket over a message port
+  (`mesh:peer-socket`). Main refuses a URL that is not a pinned origin, opens
+  the TLS connection to exactly that host and port, and writes nothing before
+  the certificate's SHA-256 fingerprint matches one pinned for that very
+  origin: two machines on one host (different ports) each pass only with
+  their own certificate. A DNS name (a tunnel) whose certificate is not the
+  pinned one passes when the web PKI vouches for that name (Node's bundled
+  and the system's roots); an IP address never does. Main sends the
+  renderer's device token to that origin only, never the launch credential
+  (as a header or a socket subprotocol), the page's `Origin` or a custom
+  tab's token, follows no redirect (the renderer gets the 3xx as is), asks
+  for a compressed answer and decodes it (up to 128 MiB decoded). It keeps up
+  to 6 connections per origin, idle ones for 30 s; an abort settles at once,
+  even mid-handshake (10 s limit). When the pins narrow (a machine unpaired, its certificate or address changed), main
+  closes that origin's pooled connections and open sockets, and only that
+  origin's; the renderer reconnects to what is still pinned. A malformed
+  fingerprint leaves that machine alone untrusted. A browser (phone, web
+  client) calls the machines itself and trusts their certificates as the user
+  accepted them.
 - Addresses: a client calls a machine at one of its URLs and keeps it while
   advertised. When nothing answers there, it reads `GET /api/mesh/nodes` at
   the machine's other URLs (one search at a time, at most every 15 s, then
@@ -837,12 +852,6 @@ stores `null`.
 
 ## Known limits
 
-- Desktop certificate pins are per host, not per port: Electron's verify hook
-  (`session.setCertificateVerifyProc`) is given the host only, so two paired
-  machines on one host (different ports) each pass with the other's
-  certificate in the app window. The origin allowlist stays exact, so no
-  unpaired origin is reached; separating such machines needs a check that
-  sees the port.
 - A paired machine is trusted by the whole mesh: it can introduce others and
   call every machine with the scopes of its node tokens. Pair only machines
   you control.

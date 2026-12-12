@@ -57,13 +57,10 @@ export function rendererCsp(
       ...connectSources(developmentEndpoints.rendererUrl),
     );
   }
-  // The other machines of the mesh are reached directly over TLS (their
-  // origins change at runtime, after this policy is fixed): any https/wss
-  // origin, while plain http/ws stays limited to the local service. Main
-  // narrows it back to the pinned machines (`blocksUnpinnedConnection`) and
-  // decides which certificates are trusted and where a device token may go
-  // (`mesh-peer-pins.ts`, `service-transport.ts`).
-  const connectSrc = `connect-src 'self' data: ${[...new Set(connectUrls)].join(" ")} https: wss:`;
+  // The other machines of the mesh are reached through main, which checks
+  // each one's certificate for its exact origin (`mesh-peer-tls.ts`): the
+  // renderer connects to the local service only.
+  const connectSrc = `connect-src 'self' data: ${[...new Set(connectUrls)].join(" ")}`;
   // The service's sandboxed visual shell (`/visual-frame`) is the only frame
   // the renderer embeds; its own CSP sandboxes whatever it renders, and this
   // directive also refuses any navigation of the frame to another origin.

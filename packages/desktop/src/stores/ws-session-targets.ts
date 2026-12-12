@@ -6,6 +6,7 @@ import {
 } from "@/api/generated";
 import { getMachineFeatureAgentState } from "@/lib/mesh/machine-api";
 import { getMachineClient, requireMachineClient } from "@/lib/mesh/machine-registry";
+import type { WebSocketFactory } from "@/lib/ws-connection";
 import { getWsProtocols, getWsUrl } from "@/lib/ws-url";
 
 /**
@@ -32,6 +33,8 @@ export function isRemoteSessionId(sessionId: string): boolean {
 export interface SessionSocketTarget {
   url: string;
   protocols: string[];
+  /** Another machine's socket, as the desktop shell opens it; a browser's own otherwise. */
+  createSocket?: WebSocketFactory;
   /**
    * Only this machine's sockets report to the connection banner: a peer going
    * offline is shown on its rows and its conversation, not as this client offline.

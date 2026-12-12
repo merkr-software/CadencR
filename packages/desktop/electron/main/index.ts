@@ -2,14 +2,13 @@ import { translateUi as t } from "../../src/shared/ui-i18n";
 import path from "node:path";
 import { installMainTelemetry } from "./main-telemetry";
 import { closeAllWindowsForQuit, reportShutdownFailure } from "./window-shutdown";
-import { app, BrowserWindow, dialog, protocol, session } from "electron";
+import { app, BrowserWindow, dialog, protocol } from "electron";
 import { loadDevEnv } from "./env";
 import { clearRegisteredFilePaths, registerIpc, registerThemeEvents } from "./ipc";
 import { startApplicationMenu } from "./menu";
 import { registerPower, shutdownPower } from "./power";
 import { refreshBrowserOriginPolicy, setRuntimeConfig, setRuntimeReady } from "./runtime-config";
 import { installServiceTransport } from "./service-transport";
-import { installMeshPeerPinning } from "./mesh-peer-pins";
 import { registerMeshPeerPinsIpc } from "./mesh-peer-pins-ipc";
 import { initAutoUpdater, registerAutoUpdaterIpc, shutdownAutoUpdater } from "./updater";
 import {
@@ -274,7 +273,6 @@ async function bootstrap(): Promise<void> {
     console.info(`Loaded env from ${devProfile?.envPath}`);
   }
   installCsp();
-  installMeshPeerPinning(session.defaultSession);
   // The window loads first, then the service starts beside it: its renderer
   // waits for the runtime config (`ipc.ts`), and the window shows once the app
   // has painted (`startup-reveal.ts`). The menu and the splash's timer come after.

@@ -137,6 +137,7 @@ function createSessionConnection(
     key: reconnectKey,
     url: target.url,
     protocols: target.protocols,
+    createSocket: target.createSocket,
     statusChannel: target.statusChannel,
     peer: target.statusChannel === undefined,
     // A replaced mobile socket can remain registered while its close is in

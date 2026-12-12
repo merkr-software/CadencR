@@ -6,6 +6,8 @@ import Axios, {
 } from "axios";
 import { decodeBlobErrorBody } from "@/api/client";
 import { trackInFlightApiRequest } from "@/api/in-flight";
+import type { WebSocketFactory } from "@/lib/ws-connection";
+import { desktopPeerTransport, type PeerTransport } from "./peer-transport";
 
 const AUTH_HEADER = "X-Cadencr-Token";
 const REDACTED = "[redacted]";
@@ -30,8 +32,11 @@ export interface MachineClient {
   patch<T>(url: string, body: unknown, request?: MachineRequest): Promise<T>;
   put<T>(url: string, body: unknown, request?: MachineRequest): Promise<T>;
   delete<T>(url: string, request?: MachineRequest): Promise<T>;
-  /** The machine's WebSocket endpoint and the subprotocols that carry this device's token. */
-  socket(): { url: string; protocols: string[] };
+  /**
+   * The machine's WebSocket endpoint, the subprotocols that carry this
+   * device's token, and the desktop shell's socket when it opens it.
+   */
+  socket(): { url: string; protocols: string[]; createSocket?: WebSocketFactory };
 }
 
 export interface MachineClientOptions {
@@ -41,6 +46,8 @@ export interface MachineClientOptions {
   token: string;
   /** The machine refused the token (401) or this device (403): the registry asks for a new one. */
   onAuthRejected: (error: AxiosError) => void;
+  /** How TLS calls go out; defaults to the desktop shell's, none in a browser. */
+  transport?: PeerTransport | null;
 }
 
 /**
@@ -50,9 +57,14 @@ export interface MachineClientOptions {
  * the registry instead of clearing the paired device token.
  */
 export function createMachineClient(options: MachineClientOptions): MachineClient {
+  const transport = options.transport === undefined ? desktopPeerTransport() : options.transport;
+  // The desktop window opens no TLS connection itself: its shell does, and
+  // checks the certificate pinned for that exact origin.
+  const shell = transport !== null && options.baseUrl.startsWith("https:") ? transport : null;
   const instance: AxiosInstance = Axios.create({
     baseURL: options.baseUrl,
     timeout: MACHINE_REQUEST_TIMEOUT_MS,
+    ...(shell ? { adapter: "fetch" as const, env: { fetch: shell.fetch } } : {}),
   });
   instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     config.headers.set(AUTH_HEADER, options.token);
@@ -92,6 +104,7 @@ export function createMachineClient(options: MachineClientOptions): MachineClien
     socket: () => ({
       url: `${options.baseUrl.replace(/^http/, "ws")}/ws`,
       protocols: [`cadencr-token.${options.token}`],
+      createSocket: shell?.createSocket,
     }),
   };
 }

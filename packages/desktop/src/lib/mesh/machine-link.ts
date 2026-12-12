@@ -138,11 +138,12 @@ export class MachineLink {
   }
 
   private openSocket(): void {
-    const { url, protocols } = this.client.socket();
+    const { url, protocols, createSocket } = this.client.socket();
     this.socket = openLifecycleSocket({
       key: this.socketKey,
       url,
       protocols,
+      createSocket,
       peer: true,
       isCurrent: (connection) => this.socket === connection,
       onConnected: () => {

@@ -1,13 +1,12 @@
-import type { Session } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import {
   boundedPins,
   currentPeerPins,
-  installMeshPeerPinning,
-  isPinnedPeerUrl,
+  onPeerTrustRetired,
   parsePeerPin,
+  pinnedPeerOrigin,
   replacePeerPins,
-  trustChange,
+  retiredOrigins,
   verifyPeerCertificate,
 } from "./mesh-peer-pins";
 
@@ -46,93 +45,97 @@ describe("parsePeerPin", () => {
   });
 });
 
-describe("trustChange", () => {
+describe("retiredOrigins", () => {
   const a = pin("https://10.0.0.5:5004");
   const b = pin("https://10.0.0.5:5005", OTHER);
 
-  it("tells an addition from a retirement", () => {
-    expect(trustChange([a], [a])).toBe("none");
-    expect(trustChange([a], [a, b])).toBe("added");
-    expect(trustChange([a, b], [a])).toBe("retired");
-    // Same origin, new certificate: the old one is no longer trusted.
-    expect(trustChange([a], [pin("https://10.0.0.5:5004", OTHER)])).toBe("retired");
+  it("retires an origin that loses a certificate, and only that origin", () => {
+    expect(retiredOrigins([a], [a])).toEqual(new Set());
+    expect(retiredOrigins([a], [a, b])).toEqual(new Set());
+    expect(retiredOrigins([a, b], [a])).toEqual(new Set(["https://10.0.0.5:5005"]));
+    // Same origin, new certificate: the old one is no longer trusted there.
+    expect(retiredOrigins([a, b], [pin("https://10.0.0.5:5004", OTHER), b])).toEqual(
+      new Set(["https://10.0.0.5:5004"]),
+    );
   });
 
-  it("retires nothing when a machine only moves address or port with its certificate", () => {
-    // Every other connection of the session (the local service's sockets) stays up.
-    expect(trustChange([a], [pin("https://10.0.0.5:6004")])).toBe("none");
-    expect(trustChange([a, pin("https://10.0.0.7:5004")], [a])).toBe("retired");
+  it("retires the old port of a machine that moved, not its host's other machine", () => {
+    expect(retiredOrigins([a, b], [pin("https://10.0.0.5:6004"), b])).toEqual(
+      new Set(["https://10.0.0.5:5004"]),
+    );
   });
 });
 
 describe("replacePeerPins", () => {
-  function fakeSession() {
-    return {
-      setCertificateVerifyProc: vi.fn(),
-      closeAllConnections: vi.fn(() => Promise.resolve()),
-    };
-  }
+  it("tells the listeners which origins it retired, and nothing when trust only grows", () => {
+    const retired = vi.fn();
+    const stop = onPeerTrustRetired(retired);
+    replacePeerPins([pin("https://10.0.0.5:5004")]);
+    replacePeerPins([pin("https://10.0.0.5:5004"), pin("https://10.0.0.5:5005", OTHER)]);
+    expect(retired).not.toHaveBeenCalled();
 
-  it("resets cached verdicts on a change and closes connections when trust is taken away", async () => {
-    const session = fakeSession();
-    installMeshPeerPinning(session as unknown as Session);
-    expect(session.setCertificateVerifyProc).toHaveBeenCalledTimes(1);
-
-    await replacePeerPins([pin("https://10.0.0.5:5004")]);
-    expect(session.setCertificateVerifyProc).toHaveBeenCalledTimes(2);
-    expect(session.closeAllConnections).not.toHaveBeenCalled();
-
-    await replacePeerPins([pin("https://10.0.0.5:5004")]);
-    expect(session.setCertificateVerifyProc).toHaveBeenCalledTimes(2);
-
-    await replacePeerPins([]);
-    expect(session.setCertificateVerifyProc).toHaveBeenCalledTimes(3);
-    expect(session.closeAllConnections).toHaveBeenCalledTimes(1);
+    replacePeerPins([pin("https://10.0.0.5:5005", OTHER)]);
+    expect(retired).toHaveBeenCalledWith(new Set(["https://10.0.0.5:5004"]));
+    replacePeerPins([]);
+    expect(retired).toHaveBeenLastCalledWith(new Set(["https://10.0.0.5:5005"]));
     expect(currentPeerPins()).toEqual([]);
+    stop();
   });
 });
 
 describe("verifyPeerCertificate", () => {
-  const pins = [pin("https://10.0.0.5:5004"), pin("https://box.tail.ts.net:5004")];
+  const pins = [
+    pin("https://10.0.0.5:5004"),
+    pin("https://10.0.0.5:5005", OTHER),
+    pin("https://box.tail.ts.net:5004"),
+  ];
+  const noWebPki = () => false;
 
-  it("leaves every host no machine advertises to Chromium", () => {
-    expect(verifyPeerCertificate(pins, "github.com", OTHER)).toBe("default");
-    expect(verifyPeerCertificate([], "10.0.0.5", BOX)).toBe("default");
+  it("accepts each machine's certificate only at its own origin, port included", () => {
+    expect(verifyPeerCertificate(pins, "https://10.0.0.5:5004", BOX, noWebPki)).toBe("accept");
+    expect(verifyPeerCertificate(pins, "https://10.0.0.5:5005", OTHER, noWebPki)).toBe("accept");
+    // Two machines behind one host: neither passes with the other's certificate.
+    expect(verifyPeerCertificate(pins, "https://10.0.0.5:5004", OTHER, noWebPki)).toBe("reject");
+    expect(verifyPeerCertificate(pins, "https://10.0.0.5:5005", BOX, noWebPki)).toBe("reject");
   });
 
-  it("accepts a machine's own pinned certificate", () => {
-    expect(verifyPeerCertificate(pins, "10.0.0.5", BOX)).toBe("accept");
-    expect(verifyPeerCertificate(pins, "BOX.tail.ts.net", BOX)).toBe("accept");
+  it("refuses an origin no machine advertises or no certificate; reads any case", () => {
+    expect(verifyPeerCertificate(pins, "https://10.0.0.5:6000", BOX, () => true)).toBe("reject");
+    expect(verifyPeerCertificate(pins, "https://10.0.0.5:5004", null, () => true)).toBe("reject");
+    expect(verifyPeerCertificate(pins, "https://10.0.0.5:5004", BOX.toLowerCase(), noWebPki)).toBe(
+      "accept",
+    );
   });
 
-  it("refuses another certificate at a machine's IP address", () => {
-    expect(verifyPeerCertificate(pins, "10.0.0.5", OTHER)).toBe("reject");
-    expect(verifyPeerCertificate(pins, "10.0.0.5", null)).toBe("reject");
+  it("lets a tunnel's DNS name pass on the web PKI, never an IP address", () => {
+    const origin = "https://box.tail.ts.net:5004";
+    expect(verifyPeerCertificate(pins, origin, OTHER, () => true)).toBe("accept");
+    expect(verifyPeerCertificate(pins, origin, OTHER, noWebPki)).toBe("reject");
+    expect(verifyPeerCertificate(pins, "https://10.0.0.5:5004", OTHER, () => true)).toBe("reject");
   });
 
-  it("lets a tunnel's DNS name fall back to the web PKI", () => {
-    expect(verifyPeerCertificate(pins, "box.tail.ts.net", OTHER)).toBe("default");
-  });
-
-  it("matches IPv6 literals with or without brackets", () => {
+  it("matches IPv6 origins", () => {
     const v6 = [pin("https://[fd00::5]:5004")];
-    expect(verifyPeerCertificate(v6, "[fd00::5]", BOX)).toBe("accept");
-    expect(verifyPeerCertificate(v6, "fd00::5", OTHER)).toBe("reject");
+    expect(verifyPeerCertificate(v6, "https://[fd00::5]:5004", BOX, noWebPki)).toBe("accept");
+    expect(verifyPeerCertificate(v6, "https://[fd00::5]:5004", OTHER, () => true)).toBe("reject");
   });
 });
 
-describe("isPinnedPeerUrl", () => {
+describe("pinnedPeerOrigin", () => {
   const pins = [pin("https://10.0.0.5:5004")];
 
-  it("recognizes the pinned origin over https and wss", () => {
-    expect(isPinnedPeerUrl(pins, "https://10.0.0.5:5004/api/projects")).toBe(true);
-    expect(isPinnedPeerUrl(pins, "wss://10.0.0.5:5004/ws")).toBe(true);
+  it("names the pinned origin of an https call or a wss socket", () => {
+    expect(pinnedPeerOrigin(pins, "https://10.0.0.5:5004/api/projects", "https:")).toBe(
+      "https://10.0.0.5:5004",
+    );
+    expect(pinnedPeerOrigin(pins, "wss://10.0.0.5:5004/ws", "wss:")).toBe("https://10.0.0.5:5004");
   });
 
-  it("refuses other ports, plain http, credentials and garbage", () => {
-    expect(isPinnedPeerUrl(pins, "https://10.0.0.5:5005/api/projects")).toBe(false);
-    expect(isPinnedPeerUrl(pins, "http://10.0.0.5:5004/api/projects")).toBe(false);
-    expect(isPinnedPeerUrl(pins, "https://u:p@10.0.0.5:5004/api")).toBe(false);
-    expect(isPinnedPeerUrl(pins, "::nonsense")).toBe(false);
+  it("refuses other ports, other schemes, credentials and garbage", () => {
+    expect(pinnedPeerOrigin(pins, "https://10.0.0.5:5005/api/projects", "https:")).toBeNull();
+    expect(pinnedPeerOrigin(pins, "wss://10.0.0.5:5004/ws", "https:")).toBeNull();
+    expect(pinnedPeerOrigin(pins, "http://10.0.0.5:5004/api/projects", "https:")).toBeNull();
+    expect(pinnedPeerOrigin(pins, "https://u:p@10.0.0.5:5004/api", "https:")).toBeNull();
+    expect(pinnedPeerOrigin(pins, "::nonsense", "https:")).toBeNull();
   });
 });

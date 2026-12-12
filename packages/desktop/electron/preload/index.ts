@@ -37,6 +37,7 @@ import { applyDocumentAppZoom, setAppZoom } from "./app-zoom";
 import { cliHostBridge } from "./cli-host-bridge";
 import { notchHostBridge } from "./notch-host-bridge";
 import { installPluginTabPortRelay, pluginTabsHostBridge } from "./plugin-tabs-host-bridge";
+import { meshPeerBridge } from "./mesh-peer";
 
 applyDocumentAppZoom();
 
@@ -166,7 +167,7 @@ contextBridge.exposeInMainWorld("cadencr", {
   },
   setInterfaceLanguage: (language: string): Promise<void> =>
     ipcRenderer.invoke("app:set-interface-language", language),
-  refreshMeshPeerPins: (): Promise<void> => ipcRenderer.invoke("mesh:refresh-peer-pins"),
+  ...meshPeerBridge,
   readFileBase64: (handle: string): Promise<string> =>
     ipcRenderer.invoke("fs:read-file-base64", handle),
   suppressNextNativeContextMenu: (): void => {

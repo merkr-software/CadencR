@@ -1,14 +1,91 @@
 import { ipcMain, type BrowserWindow } from "electron";
+import {
+  MESH_PEER_FETCH_ABORT_CHANNEL,
+  MESH_PEER_FETCH_CHANNEL,
+  MESH_PEER_REFRESH_CHANNEL,
+  MESH_PEER_SOCKET_CHANNEL,
+  type MeshPeerFetchResponse,
+} from "../../src/shared/mesh-peer-wire";
+import {
+  meshPeerFetchRequestSchema,
+  meshPeerRequestIdSchema,
+  meshPeerSocketRequestSchema,
+} from "../../src/shared/mesh-peer-wire-schemas";
 import { assertTrustedSender } from "./ipc";
+import { sendPeerRequest } from "./mesh-peer-http";
+import { onPeerTrustRetired } from "./mesh-peer-pins";
+import { refusePeerSocket, relayPeerSocket } from "./mesh-peer-socket";
+import { PeerConnections } from "./mesh-peer-tls";
 import { refreshPeerPins } from "./mesh-peer-trust";
+import { getRuntimeConfig } from "./runtime-config";
 
 /**
- * The renderer's device bundle changed: main reads the paired machines from
- * the local service again. The renderer names no origin and no certificate.
+ * The renderer's calls to the other machines of the mesh. It names a URL;
+ * main decides whether that origin is a paired machine's, opens the
+ * connection and checks the certificate pinned for that exact origin. The
+ * paired machines come from the local service (`mesh:refresh-peer-pins`): the
+ * renderer names no origin to trust and no certificate.
  */
 export function registerMeshPeerPinsIpc(getMainWindow: () => BrowserWindow | null): void {
-  ipcMain.handle("mesh:refresh-peer-pins", async (event) => {
+  const connections = new PeerConnections();
+  onPeerTrustRetired((origins) => connections.retire(origins));
+  const inFlight = new Map<string, AbortController>();
+
+  ipcMain.handle(MESH_PEER_REFRESH_CHANNEL, async (event) => {
     assertTrustedSender(event, getMainWindow);
     await refreshPeerPins();
+  });
+  ipcMain.handle(
+    MESH_PEER_FETCH_CHANNEL,
+    async (event, rawId: unknown, rawRequest: unknown): Promise<MeshPeerFetchResponse> => {
+      assertTrustedSender(event, getMainWindow);
+      const key = `${event.sender.id}:${meshPeerRequestIdSchema.parse(rawId)}`;
+      const request = meshPeerFetchRequestSchema.parse(rawRequest);
+      const controller = new AbortController();
+      inFlight.set(key, controller);
+      try {
+        return await sendPeerRequest(request, {
+          connections,
+          launchToken: getRuntimeConfig().authToken,
+          signal: controller.signal,
+        });
+      } finally {
+        // A reloaded page may reuse the id meanwhile: its request stays abortable.
+        if (inFlight.get(key) === controller) inFlight.delete(key);
+      }
+    },
+  );
+  // Listeners of `send`/`postMessage` report a refusal in the log, never by
+  // throwing: an exception there would reach main's uncaught handler.
+  ipcMain.on(MESH_PEER_FETCH_ABORT_CHANNEL, (event, rawId: unknown) => {
+    const id = meshPeerRequestIdSchema.safeParse(rawId);
+    try {
+      assertTrustedSender(event, getMainWindow);
+    } catch (error) {
+      console.error("[mesh] refused a machine request abort", { error });
+      return;
+    }
+    if (!id.success) {
+      console.error("[mesh] a machine request abort named no request", { error: id.error });
+      return;
+    }
+    inFlight.get(`${event.sender.id}:${id.data}`)?.abort();
+  });
+  ipcMain.on(MESH_PEER_SOCKET_CHANNEL, (event, rawRequest: unknown) => {
+    const [port] = event.ports;
+    if (port === undefined) {
+      console.error("[mesh] a machine socket request came without its message port");
+      return;
+    }
+    try {
+      assertTrustedSender(event, getMainWindow);
+      relayPeerSocket(port, meshPeerSocketRequestSchema.parse(rawRequest), {
+        connections,
+        launchToken: getRuntimeConfig().authToken,
+      });
+    } catch (error) {
+      console.error("[mesh] refused a machine socket", { error });
+      refusePeerSocket(port, String(error));
+    }
   });
 }

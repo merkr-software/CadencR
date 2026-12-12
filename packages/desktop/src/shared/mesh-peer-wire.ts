@@ -1,0 +1,51 @@
+/**
+ * The desktop shell's transport to the other machines of the mesh: the
+ * renderer hands main each call to a paired machine, main opens the TLS
+ * connection itself and checks the certificate pinned for that exact origin
+ * (`electron/main/mesh-peer-*.ts`). These are the messages they exchange;
+ * main validates what the renderer sends with `mesh-peer-wire-schemas.ts`.
+ */
+import type { z } from "zod";
+import type {
+  meshPeerFetchRequestSchema,
+  meshPeerSocketCommandSchema,
+  meshPeerSocketRequestSchema,
+} from "./mesh-peer-wire-schemas";
+
+/** IPC channels: the pin refresh and a request (invoke), its abort (send), a socket (port). */
+export const MESH_PEER_REFRESH_CHANNEL = "mesh:refresh-peer-pins";
+export const MESH_PEER_FETCH_CHANNEL = "mesh:peer-fetch";
+export const MESH_PEER_FETCH_ABORT_CHANNEL = "mesh:peer-fetch-abort";
+export const MESH_PEER_SOCKET_CHANNEL = "mesh:peer-socket";
+
+/** Closed on purpose. */
+export const PEER_SOCKET_CLOSE_NORMAL = 1000;
+/** No close frame: the transport failed, or the upgrade was refused. */
+export const PEER_SOCKET_CLOSE_ABNORMAL = 1006;
+
+export type MeshPeerFetchRequest = z.infer<typeof meshPeerFetchRequestSchema>;
+
+export interface MeshPeerFetchResponse {
+  status: number;
+  statusText: string;
+  headers: Array<[string, string]>;
+  body: Uint8Array<ArrayBuffer>;
+}
+
+export type MeshPeerSocketRequest = z.infer<typeof meshPeerSocketRequestSchema>;
+
+/** Main to renderer, on the socket's port. */
+export type MeshPeerSocketEvent =
+  | { type: "open"; protocol: string }
+  | { type: "message"; data: string | ArrayBuffer }
+  | { type: "error"; message: string }
+  | { type: "close"; code: number; reason: string; wasClean: boolean };
+
+/** Renderer to main, on the socket's port. */
+export type MeshPeerSocketCommand = z.infer<typeof meshPeerSocketCommandSchema>;
+
+/** What the renderer holds of a socket main opened for it. */
+export interface MeshPeerSocketHandle {
+  send(data: string): void;
+  close(code: number, reason: string): void;
+}

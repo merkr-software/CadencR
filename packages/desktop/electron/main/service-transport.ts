@@ -1,6 +1,4 @@
 import type { BrowserWindow, OnBeforeSendHeadersListenerDetails, Session } from "electron";
-import { blocksUnpinnedConnection } from "./mesh-peer-cors";
-import { currentPeerPins, isPinnedPeerUrl } from "./mesh-peer-pins";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config";
 import { isMainRendererFrame, type RendererFrame, type RendererTarget } from "./renderer-trust";
 import { rendererLoadTarget } from "./renderer-window-security";
@@ -20,29 +18,20 @@ interface ServiceRenderer {
 
 /**
  * The browser owns bytes, uploads and sockets; only main can add the launch
- * credential. The one token the renderer may send itself is its device token
- * for another machine of the mesh, to that machine's pinned origin only, and
- * never the launch credential.
+ * credential, and only to the local service. A token the renderer set itself
+ * never leaves: calls to the other machines of the mesh go through main
+ * (`mesh-peer-http.ts`), not through this window's network stack.
  */
 export function serviceRequestHeaders(
   request: ServiceRequest,
   renderer: ServiceRenderer | null,
   target: RendererTarget,
   config: RuntimeConfig,
-  isPeerUrl: (url: string) => boolean = () => false,
 ): Record<string, string> {
   const headers = { ...request.requestHeaders };
-  const peer = isPeerUrl(request.url);
   // Redirects re-enter this hook: never forward an injected bearer to another origin.
   for (const key of Object.keys(headers)) {
-    const name = key.toLowerCase();
-    if (name === "x-cadencr-token" && (headers[key] === config.authToken || !peer)) {
-      delete headers[key];
-    }
-    // A machine checks a WebSocket's Origin against the pages it trusts, which
-    // this app's renderer is not; it then admits it, as any client without a
-    // page, on the device token alone.
-    if (name === "origin" && peer && request.resourceType === "webSocket") delete headers[key];
+    if (key.toLowerCase() === "x-cadencr-token") delete headers[key];
   }
   if (
     !renderer ||
@@ -81,40 +70,22 @@ function isServiceRequestUrl(rawUrl: string, baseUrl: string): boolean {
   }
 }
 
+/** What the renderer's code can open (fetch, XHR, sockets, beacons), as Electron names it. */
+const CONNECT_TYPES: ReadonlySet<string> = new Set(["xhr", "webSocket", "ping", "other"]);
+
 /**
- * Requests a machine redirected to another origin, by Chromium request id. A
- * redirect keeps the request's custom headers, so it would carry this
- * device's token for that machine (or reach the local service with the launch
- * credential main adds): main refuses it before its headers leave.
+ * The app window opens no TLS connection of its own: the local service is
+ * plain loopback HTTP, and the other machines of the mesh are reached through
+ * main, which checks each one's certificate for its exact origin.
  */
-export class PeerRedirectGuard {
-  private readonly refused = new Set<number>();
-
-  /** At `onBeforeRedirect`: remember a pinned machine's redirect to another origin. */
-  noteRedirect(id: number, url: string, redirectUrl: string, isPeerUrl: (url: string) => boolean) {
-    if (!isPeerUrl(url) || sameOrigin(url, redirectUrl)) return;
-    // Bounded: a redirect whose next hop never comes (aborted) is forgotten in time.
-    if (this.refused.size >= 256) this.refused.clear();
-    this.refused.add(id);
-  }
-
-  /** At the next hop's `onBeforeRequest` / `onBeforeSendHeaders`: true, once, to cancel it. */
-  takeRefusal(id: number): boolean {
-    return this.refused.delete(id);
-  }
-}
-
-function sameOrigin(a: string, b: string): boolean {
-  if (!URL.canParse(a) || !URL.canParse(b)) return false;
-  return asHttpUrl(a).origin === asHttpUrl(b).origin;
+export function blocksTlsConnection(url: string, resourceType: string): boolean {
+  return CONNECT_TYPES.has(resourceType) && (url.startsWith("https:") || url.startsWith("wss:"));
 }
 
 export function installServiceTransport(
   session: Session,
   getMainWindow: () => BrowserWindow | null,
 ): void {
-  const isPeerUrl = (url: string): boolean => isPinnedPeerUrl(currentPeerPins(), url);
-  const redirects = new PeerRedirectGuard();
   const fromApp = (webContentsId: number | undefined): boolean => {
     const win = getMainWindow();
     return win !== null && webContentsId === win.webContents.id;
@@ -124,29 +95,17 @@ export function installServiceTransport(
   session.webRequest.onBeforeRequest(
     { urls: ["https://*/*", "wss://*/*"] },
     (details, callback) => {
-      const app = fromApp(details.webContentsId);
       callback({
         cancel:
-          (app && redirects.takeRefusal(details.id)) ||
-          (app && blocksUnpinnedConnection(details.url, details.resourceType, isPeerUrl)),
+          fromApp(details.webContentsId) && blocksTlsConnection(details.url, details.resourceType),
       });
     },
   );
-  session.webRequest.onBeforeRedirect({ urls: ["https://*/*"] }, (details) => {
-    if (fromApp(details.webContentsId)) {
-      redirects.noteRedirect(details.id, details.url, details.redirectURL, isPeerUrl);
-    }
-  });
   session.webRequest.onBeforeSendHeaders(
     (details: OnBeforeSendHeadersListenerDetails, callback) => {
       const win = getMainWindow();
       if (!win || details.webContentsId !== win.webContents.id) {
         callback({});
-        return;
-      }
-      // A machine's redirect to plain http (the local service) skips the TLS-only hook above.
-      if (redirects.takeRefusal(details.id)) {
-        callback({ cancel: true });
         return;
       }
       callback({
@@ -155,7 +114,6 @@ export function installServiceTransport(
           win.webContents,
           rendererLoadTarget(),
           getRuntimeConfig(),
-          isPeerUrl,
         ),
       });
     },
