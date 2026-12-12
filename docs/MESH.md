@@ -6,6 +6,21 @@ keep each other current, and let a device paired with one machine use every
 other machine directly. There is no central machine. Code:
 `packages/service/src/domain/mesh/`.
 
+User guide: `packages/landing/src/pages/docs/machines.mdx`.
+
+## Flow at a glance
+
+| Step            | What happens                                                                                                                                                             | Section                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| Pair            | A one-time code from one machine, pasted on the other, links both; sync then makes every machine known to all and gives devices a bundle to reach each one.              | Pairing, Sync, Devices       |
+| Pick a machine  | The composer's launch picker (or a skill wizard's) lists this machine, Auto and the paired machines, with whether each has the project.                                  | Delegation, Placement        |
+| Start there     | The desktop talks to that machine with its device token: find or clone the project by origin, create the conversation under a launch key, hand it the first prompt once. | Delegation                   |
+| Machine offline | The launch waits in the queue of the machine the client talks to and is delivered once when the target is back.                                                          | Offline queue                |
+| Pilot           | The remote conversation binds to that machine's socket: prompts, queue, settings, gates and notifications work as for a local one.                                       | Delegation                   |
+| Hand off        | A skill with `--machine` pushes the branch and spawns the successor there through the project MCP; the caller follows its gates and final reply.                         | Sessions on another machine  |
+| Schedule        | A schedule targets a machine or Auto; each run becomes a queued launch keyed by its occurrence.                                                                          | Schedules on another machine |
+| Revoke          | Revoking a device or unpairing a machine is pushed to every machine and enforced again at startup.                                                                       | Revocation                   |
+
 ## Pairing
 
 1. On machine B (remote access on): `POST /api/mesh/pairing-code` (loopback)
@@ -757,3 +772,18 @@ stores `null`.
   certificate in the app window. The origin allowlist stays exact, so no
   unpaired origin is reached; separating such machines needs a check that
   sees the port.
+- A paired machine is trusted by the whole mesh: it can introduce others and
+  call every machine with the scopes of its node tokens. Pair only machines
+  you control.
+- Pairing proves the code's secret and the pinned certificate, not a
+  per-machine identity key: a machine is not asked to prove later that it
+  holds the key behind its id.
+- A project's preferred machine (`preferred_machine`) is a setting of the
+  project on each machine, not synchronized: Auto on another machine uses
+  that machine's own setting for the project.
+- The launch queue lives on the machine the client talks to: while that
+  machine is off, its queued launches wait with it.
+- A remote conversation mounts no editor, terminal, Git or browser pane:
+  those act on the machine that runs it.
+- A phone or browser gets Web Push only from the machine it subscribed to,
+  not for other machines' conversations.

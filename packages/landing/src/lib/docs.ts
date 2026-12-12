@@ -133,6 +133,14 @@ const DOC_PAGES: DocPage[] = [
     section: "Features",
   },
   {
+    slug: "machines",
+    title: "Work across machines",
+    navLabel: "Machines",
+    description:
+      "Pair your computers and servers, then start, follow and hand off agent work on any of them.",
+    section: "Features",
+  },
+  {
     slug: "rewind-and-fork",
     title: "Rewind & Fork",
     navLabel: "Rewind & Fork",

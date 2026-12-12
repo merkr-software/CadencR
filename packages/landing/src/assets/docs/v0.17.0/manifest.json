@@ -1,0 +1,57 @@
+{
+  "version": "0.17.0",
+  "capturedOn": "2026-12-12",
+  "sourceCommit": "c65ebbc40bc394a9607165c18264d37486e5aa2c",
+  "environment": "Two isolated CadencR dev apps (Electron) on one Mac acting as two paired machines, named MacBook and Studio Linux, each with its own database and data directory; a demo Git repository served over git://.",
+  "data": "The paired machines, clone, remote conversation, queued launch and Auto placement were produced live by the real app; the agent turn ran on Claude Haiku. Local absolute paths and network addresses were removed from the captures.",
+  "assets": [
+    {
+      "file": "machines-auto.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "c7bb712d712e7c230c473e8cfe5da7150a8d42a360172546bcff956e33ac5a4d"
+    },
+    {
+      "file": "machines-handoff.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "bd7ea1e6f00d801894fae637b19814a1ce95bcf06dba0e46699827d8a2ed13aa"
+    },
+    {
+      "file": "machines-offline-queue.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "c828715cff3fa16ea89475bab54a9417c6103ea104dbaa551e24d59098d59f4a"
+    },
+    {
+      "file": "machines-paired.png",
+      "width": 2400,
+      "height": 470,
+      "sha256": "945d9ad6e3ed7d1636ebbade93655a8623bdec71c1e536bdc07ed300a2eccf93"
+    },
+    {
+      "file": "machines-picker.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "cc5edc3918f703f4419b6e583039f0af97769fdff5dca2c4b7743da71a47c810"
+    },
+    {
+      "file": "machines-preferred.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "24c3c9c655fc178e0cccc4bad2e5527124c62348fd6acbba7a78ee78d529f791"
+    },
+    {
+      "file": "machines-remote-conversation.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "dcb7d9194593ebe7cff566547e100cdf48ff1221b5446a3923ec28ae6db46547"
+    },
+    {
+      "file": "machines-schedule.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "8478e7885c049445023de1e29dc8b103dc64aab46d3cf20e283828f7c0242ea0"
+    }
+  ]
+}
