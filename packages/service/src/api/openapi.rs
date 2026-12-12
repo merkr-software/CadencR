@@ -367,6 +367,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::ui_asks::UiAskDto,
         crate::domain::ui_asks::UiAskAnswerRequest,
         crate::domain::ui_asks::UiAskOutcome,
+        prompt_queue_routes::EnqueuePromptRequest,
         prompt_queue_routes::QueuePromptRequest,
         prompt_queue_routes::PromptQueueOkResponse,
         HealthResponse,

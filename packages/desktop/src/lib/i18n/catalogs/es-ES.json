@@ -978,10 +978,10 @@
           "unknownError": "Error desconocido"
         },
         "usePromptQueue": {
-          "notQueued": "El mensaje no se ha puesto en cola",
           "queueFailed": "No se ha podido poner el mensaje en cola",
           "removeFailed": "No se ha podido quitar el mensaje de la cola",
           "sendFailed": "No se ha podido enviar el mensaje en cola",
+          "unconfirmed": "No se confirmó la puesta en cola. Reintenta sin modificar el borrador para evitar un envío duplicado.",
           "updateFailed": "No se ha podido actualizar el mensaje en cola"
         },
         "useQueueSend": {

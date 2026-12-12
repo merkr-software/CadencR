@@ -3,9 +3,10 @@
 
 use crate::error::AppError;
 
-mod identity;
 mod row;
-pub(crate) use identity::{enqueue_agent_message, enqueue_deferred, has_source, EnqueuedMessage};
+pub(crate) use identity::{
+    enqueue_agent_message, enqueue_deferred, enqueue_user, has_source, EnqueuedMessage,
+};
 pub(crate) use row::{QueueOrigin, QueueRow, AGENT_MESSAGE_NOTE};
 pub use row::{QueuedPrompt, QueuedPromptStatus};
 
@@ -17,6 +18,8 @@ macro_rules! columns {
          source_session_id, attempt_count"
     };
 }
+
+mod identity;
 
 /// Which queued message to claim.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,27 +64,23 @@ pub(crate) async fn get_open(
         .find(|prompt| prompt.id == id))
 }
 
+#[cfg(test)]
 pub(crate) async fn enqueue(
     pool: &sqlx::SqlitePool,
     session_id: i64,
     content: &str,
 ) -> Result<QueueRow, AppError> {
-    Ok(sqlx::query_as(concat!(
-        "INSERT INTO agent_session_prompt_queue (session_id, content, message_uuid)
-         VALUES (?, ?, ?) RETURNING ",
-        columns!(),
-        ""
-    ))
-    .bind(session_id)
-    .bind(content)
-    .bind(uuid::Uuid::new_v4().to_string())
-    .fetch_one(pool)
-    .await?)
+    Ok(
+        enqueue_user(pool, session_id, content, uuid::Uuid::new_v4())
+            .await?
+            .0,
+    )
 }
 
 /// Edit a prompt that has not been claimed for delivery yet, whoever queued
 /// it. A failed prompt becomes pending again, so editing is also how the user
-/// retries it. A message an agent queued stays its sender's message.
+/// retries it. Save the original on first edit so unchanged user prompts
+/// need only one copy. A message an agent queued stays its sender's message.
 pub(crate) async fn update_content(
     pool: &sqlx::SqlitePool,
     session_id: i64,
@@ -91,6 +90,7 @@ pub(crate) async fn update_content(
     sqlx::query_as(concat!(
         "UPDATE agent_session_prompt_queue
          SET message_uuid = CASE WHEN content = ? THEN message_uuid ELSE ? END,
+             original_content = COALESCE(original_content, content),
              content = ?, status = 'pending', error = NULL, updated_at = datetime('now')
          WHERE id = ? AND session_id = ? AND status IN ('pending', 'error')
          RETURNING ",

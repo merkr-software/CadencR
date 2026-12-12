@@ -32,7 +32,7 @@ import { useAgentPromptSend } from "./agent-prompt-send";
 import { shouldFocusPromptFromSurfaceClick } from "./agent-prompt-focus";
 import type { PromptEditorHandle } from "./prompt-editor/PromptEditor";
 import { useDeferredAgentPrompts } from "./useDeferredAgentPrompts";
-import { useQueueSend } from "./composer/useQueueSend";
+import { discardEditedQueueIntent, useQueueSend } from "./composer/useQueueSend";
 import { useContextualSend } from "./composer/useContextualSend";
 import { useVirtualSkillWizard } from "./composer/useVirtualSkillWizard";
 
@@ -209,6 +209,8 @@ function usePromptSending(
   const queue = useQueueSend({
     sessionId: props.sessionId,
     isRunning: props.status === "agent",
+    steeringAcknowledged: props.steeringAcknowledged,
+    draft: state.text,
     canSend,
     isShellCommandMode,
     attachmentCount: state.attachments.attachments.length,
@@ -217,46 +219,15 @@ function usePromptSending(
     withContext: contextual.withContext,
     handleEnterSend,
   });
-  const enter = useEnterOrQueue(props, state, queue, handleEnterSend);
   return {
     canSend,
-    canQueue: queue.canQueue,
-    queuesOnEnter: enter.queuesOnEnter,
-    handleQueue: queue.handleQueue,
-    handleModEnterSend: queue.handleModEnterSend,
-    handleEnterSend: enter.handleEnterOrQueue,
+    ...queue,
     handleSend,
     handleSplitAction,
     scheduleControl,
     sending: send.sending,
     skillWizard: skillWizard.state,
   };
-}
-
-/**
- * A provider that can't take a prompt mid-turn gets it after the turn: Enter
- * queues rather than promising a steer nobody will acknowledge. Images can't
- * wait in the queue, so a prompt carrying them is sent.
- */
-function useEnterOrQueue(
-  props: AgentPromptBarProps,
-  state: PromptState,
-  queue: { canQueue: boolean; handleQueue: () => void },
-  handleEnterSend: () => boolean,
-) {
-  const queuesOnEnter =
-    props.status === "agent" &&
-    props.steeringAcknowledged === false &&
-    state.attachments.attachments.length === 0;
-  const { canQueue, handleQueue } = queue;
-  const handleEnterOrQueue = useCallback((): boolean => {
-    if (queuesOnEnter && canQueue) {
-      handleQueue();
-      return true;
-    }
-    return handleEnterSend();
-  }, [canQueue, handleEnterSend, handleQueue, queuesOnEnter]);
-  return { queuesOnEnter, handleEnterOrQueue };
 }
 
 function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) {
@@ -269,6 +240,7 @@ function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) 
       // The send-time clear must not wipe the persisted draft: it stays until
       // the prompt is delivered, so an app closed mid-send can restore it.
       if (state.restoringDraftRef.current || state.sendInFlightRef.current) return;
+      discardEditedQueueIntent(props.sessionId, newText);
       state.interactedRef.current = true;
       if (state.navigatingHistoryRef.current) {
         state.navigatingHistoryRef.current = false;
@@ -278,6 +250,7 @@ function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) 
       state.history.resetNavigation();
     },
     [
+      props.sessionId,
       state.draft.saveDraft,
       state.history.resetNavigation,
       state.interactedRef,

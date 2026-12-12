@@ -10,6 +10,13 @@ use super::store::{self, QueuedPrompt};
 use super::{acceptance, delivery};
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct EnqueuePromptRequest {
+    pub content: String,
+    /// Stable across retries of one user intent. Omit for a new legacy request.
+    pub message_uuid: Option<String>,
+}
+
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct QueuePromptRequest {
     pub content: String,
 }
@@ -31,14 +38,20 @@ pub async fn list_session_prompt_queue(
 
 #[utoipa::path(post, path = "/api/sessions/{session_id}/prompt-queue",
     params(("session_id" = i64, Path,)),
-    request_body = QueuePromptRequest,
+    request_body = EnqueuePromptRequest,
     responses((status = 200, body = QueuedPrompt)))]
 pub async fn enqueue_session_prompt(
     State(state): State<AppState>,
     Path(session_id): Path<i64>,
-    Json(body): Json<QueuePromptRequest>,
+    Json(body): Json<EnqueuePromptRequest>,
 ) -> Result<Json<QueuedPrompt>, AppError> {
-    let prompt = acceptance::enqueue(&state, session_id, &body.content).await?;
+    let prompt = acceptance::enqueue(
+        &state,
+        session_id,
+        &body.content,
+        body.message_uuid.as_deref(),
+    )
+    .await?;
     Ok(Json(prompt))
 }
 

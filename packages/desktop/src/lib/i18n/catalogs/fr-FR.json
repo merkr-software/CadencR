@@ -978,10 +978,10 @@
           "unknownError": "Erreur inconnue"
         },
         "usePromptQueue": {
-          "notQueued": "Le message n’a pas été mis en file d’attente",
           "queueFailed": "Impossible de mettre le message en file d’attente",
           "removeFailed": "Impossible de supprimer le message en attente",
           "sendFailed": "Impossible d'envoyer le message en attente",
+          "unconfirmed": "Mise en file non confirmée. Réessayez sans modifier le brouillon pour éviter un double envoi.",
           "updateFailed": "Impossible de mettre à jour le message en attente"
         },
         "useQueueSend": {

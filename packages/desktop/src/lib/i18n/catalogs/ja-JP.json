@@ -920,10 +920,10 @@
           "unknownError": "不明なエラー"
         },
         "usePromptQueue": {
-          "notQueued": "メッセージをキューに追加できませんでした",
           "queueFailed": "メッセージをキューに入れない",
           "removeFailed": "キューされたメッセージを削除できませんでした",
           "sendFailed": "キューされたメッセージを送信できませんでした",
+          "unconfirmed": "キューへの追加を確認できませんでした。二重送信を防ぐため、下書きを変更せずに再試行してください。",
           "updateFailed": "キューされたメッセージを更新できませんでした"
         },
         "useQueueSend": {

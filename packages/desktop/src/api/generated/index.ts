@@ -2187,6 +2187,15 @@ export interface EffortSetPayload {
   thinking_effort?: string | null;
 }
 
+export interface EnqueuePromptRequest {
+  content: string;
+  /**
+   * Stable across retries of one user intent. Omit for a new legacy request.
+   * @nullable
+   */
+  message_uuid?: string | null;
+}
+
 /**
  * A CLI that could not report its extensions; the others still answer.
  */
@@ -6062,6 +6071,8 @@ export const QueuedPromptStatus = {
   pending: "pending",
   delivering: "delivering",
   error: "error",
+  delivered: "delivered",
+  cancelled: "cancelled",
 } as const;
 
 /**
@@ -35557,14 +35568,14 @@ export function useListSessionPromptQueue<
 
 export const enqueueSessionPrompt = (
   sessionId: number,
-  queuePromptRequest: QueuePromptRequest,
+  enqueuePromptRequest: EnqueuePromptRequest,
   signal?: AbortSignal,
 ) => {
   return customInstance<QueuedPrompt>({
     url: `/api/sessions/${sessionId}/prompt-queue`,
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    data: queuePromptRequest,
+    data: enqueuePromptRequest,
     signal,
   });
 };
@@ -35609,9 +35620,12 @@ export const getEnqueueSessionPromptMutationOptions = <
 export type EnqueueSessionPromptMutationResult = NonNullable<
   Awaited<ReturnType<typeof enqueueSessionPrompt>>
 >;
-export type EnqueueSessionPromptMutationBody = QueuePromptRequest;
+export type EnqueueSessionPromptMutationBody = EnqueuePromptRequest;
 export type EnqueueSessionPromptMutationError = ErrorType<unknown>;
-export type EnqueueSessionPromptMutationVariables = { sessionId: number; data: QueuePromptRequest };
+export type EnqueueSessionPromptMutationVariables = {
+  sessionId: number;
+  data: EnqueuePromptRequest;
+};
 
 export const useEnqueueSessionPrompt = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
