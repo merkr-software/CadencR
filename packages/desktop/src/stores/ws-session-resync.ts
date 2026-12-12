@@ -23,23 +23,34 @@ import {
   withoutReconnectNotices,
 } from "./ws-session-history-recovery";
 import { getFeatureAgentState } from "@/api/generated";
-import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState";
-import { applyToolCallUpdates } from "@/hooks/useFeatureAgentState-merge";
+import { drainResyncPages, type DrainedResyncPages } from "./ws-history-pages";
+import {
+  serverBlocksToAgentBlocks,
+  applyToolCallUpdates,
+} from "@/hooks/useFeatureAgentState-merge";
 import type { AgentBlockData } from "@/types/agent-block";
 import { blocksPatchWithDerived, type StreamingState } from "./ws-message-processing";
-import { updateSession, type ResyncTarget } from "./ws-session-types";
-import type { StoreAccessors } from "./ws-envelope-handler";
+import {
+  sameTranscript,
+  updateSession,
+  type ResyncTarget,
+  type SessionEntry,
+} from "./ws-session-types";
+import type { StoreAccessors } from "./ws-envelope-types";
 import { pendingPromptFetchCursor } from "./ws-pending-prompts";
 import { mergeCanonicalBlocks } from "./ws-user-message-reconciliation";
 import { isServiceStopMarker } from "@/lib/agent-message-origin";
 import { invalidateFeatureSubagents } from "@/hooks/useFeatureSubagents";
 import {
+  type PersistenceRepairPlan,
   capturePersistenceRepair,
   removeRepairedSyntheticTail,
 } from "./ws-persistence-repair-plan";
 
-const reconnectResyncs = new Map<
-  string,
+// Streaming state survives socket changes, but is fresh on clear or release,
+// even when another viewer uses the same store key and database id.
+const reconnectResyncs = new WeakMap<
+  StreamingState,
   { connection: WsConnection | null; dbId: number; pending: Promise<void> }
 >();
 
@@ -48,11 +59,15 @@ export async function resyncRecoveredPersistence(
   ctx: StoreAccessors,
   sessionId: string,
 ): Promise<void> {
-  await reconnectResyncs.get(sessionId)?.pending;
+  const owner = ctx.get().sessions[sessionId];
+  if (!owner) return;
+  await reconnectResyncs.get(owner.streamingState)?.pending;
   const session = ctx.get().sessions[sessionId];
-  if (session && capturePersistenceRepair(session)) {
+  if (!sameTranscript(session, owner)) return;
+  const repair = capturePersistenceRepair(session);
+  if (repair) {
     if (session.featureId) invalidateFeatureSubagents(session.featureId);
-    await performMessageResync(ctx, sessionId, undefined, true);
+    await performMessageResync(ctx, sessionId, undefined, repair);
   }
 }
 
@@ -72,15 +87,15 @@ export function resyncMessagesOnReconnect(
   }
   const session = ctx.get().sessions[sessionId];
   if (!session?.featureId || !session.sessionDbId) return Promise.resolve();
-  const { featureId, sessionDbId: dbId } = session;
-  const existing = reconnectResyncs.get(sessionId);
+  const { featureId, sessionDbId: dbId, streamingState } = session;
+  const existing = reconnectResyncs.get(streamingState);
   const connection = ctx.transport.get(sessionId)?.conn ?? null;
   if (existing?.connection === connection && existing.dbId === dbId) return existing.pending;
   // A read started on a previous socket can predate this disconnect's missed rows.
   // Finish it first so the new read uses the last confirmed cursor, even if the old read failed.
   const read = async () => {
     if ((ctx.transport.get(sessionId)?.conn ?? null) !== connection) return;
-    if (ctx.get().sessions[sessionId]?.sessionDbId !== dbId) return;
+    if (!sameTranscript(ctx.get().sessions[sessionId], session, dbId)) return;
     invalidateFeatureSubagents(featureId);
     const fetchHistory = () => performMessageResync(ctx, sessionId);
     // Checked when the read runs: it may have waited for the previous socket's read.
@@ -91,35 +106,55 @@ export function resyncMessagesOnReconnect(
     }
   };
   const pending = (existing ? existing.pending.then(read, read) : read()).finally(() => {
-    if (reconnectResyncs.get(sessionId)?.pending === pending) reconnectResyncs.delete(sessionId);
+    if (reconnectResyncs.get(streamingState)?.pending === pending)
+      reconnectResyncs.delete(streamingState);
   });
-  reconnectResyncs.set(sessionId, { connection, dbId, pending });
+  reconnectResyncs.set(streamingState, { connection, dbId, pending });
   return pending;
+}
+
+/** Overlap pending prompts and unsaved content without moving the confirmed cursor back. */
+function planResync(
+  session: SessionEntry,
+  target: ResyncTarget | undefined,
+  persistenceRepair: PersistenceRepairPlan | null,
+) {
+  const featureId = target?.featureId ?? session.featureId;
+  const sessionDbId = target?.sessionDbId ?? session.sessionDbId;
+  if (!featureId || !sessionDbId) return null;
+  const cursor = target?.cursor ?? session.lastAppliedMessageId ?? 0;
+  const fetchCursor = target ? cursor : pendingPromptFetchCursor(session.blocks, cursor);
+  const revisionCursor = session.lastAppliedContentRevision ?? 0;
+  return {
+    initialDbId: session.sessionDbId,
+    cursor,
+    target,
+    persistenceRepair,
+    request: {
+      featureId,
+      sessionDbId,
+      fetchCursor: persistenceRepair
+        ? Math.min(fetchCursor, persistenceRepair.cursor)
+        : fetchCursor,
+      revisionCursor,
+      fullSnapshot: !persistenceRepair && !target && fetchCursor === 0,
+    },
+  };
 }
 
 async function performMessageResync(
   ctx: StoreAccessors,
   sessionId: string,
   target?: ResyncTarget,
-  repairPersistence = false,
+  persistenceRepair: PersistenceRepairPlan | null = null,
 ): Promise<void> {
   const session = ctx.get().sessions[sessionId];
   if (!session) return;
-  const featureId = target?.featureId ?? session.featureId;
-  const sessionDbId = target?.sessionDbId ?? session.sessionDbId;
-  if (!featureId || !sessionDbId) return;
-  const cursor = target?.cursor ?? session.lastAppliedMessageId ?? 0;
-  const fetchCursor = target ? cursor : pendingPromptFetchCursor(session.blocks, cursor);
-  const revisionCursor = session.lastAppliedContentRevision ?? 0;
-  const persistenceRepair = repairPersistence ? capturePersistenceRepair(session) : null;
-  const connection = !target && !repairPersistence ? ctx.transport.get(sessionId)?.conn : null;
-  const pages = await drainResyncPages({
-    featureId,
-    sessionDbId,
-    fetchCursor: persistenceRepair ? Math.min(fetchCursor, persistenceRepair.cursor) : fetchCursor,
-    revisionCursor,
-    fullSnapshot: !persistenceRepair && !target && fetchCursor === 0,
-  });
+  const plan = planResync(session, target, persistenceRepair);
+  if (!plan) return;
+  const { initialDbId, request } = plan;
+  const connection = !target && !persistenceRepair ? ctx.transport.get(sessionId)?.conn : null;
+  const pages = await drainResyncPages(request);
   if (!pages) {
     if (connection?.isOpen()) throw new HistoryReadError("notFound");
     return;
@@ -129,7 +164,29 @@ async function performMessageResync(
     throw new HistoryReadError("stalled");
   }
   const current = ctx.get().sessions[sessionId];
-  if (!current || (!target && current.sessionDbId !== sessionDbId)) return;
+  // A targeted import may have bound an initially unbound session while reading.
+  if (
+    !sameTranscript(current, session, initialDbId) &&
+    !sameTranscript(current, session, request.sessionDbId)
+  )
+    return;
+  const caughtUp = !!connection && isLiveSocket(ctx, sessionId, connection);
+  ctx.set(updateSession(ctx.get(), sessionId, resyncPatch(current, plan, pages, caughtUp)));
+}
+
+/** Reconcile against the live entry at completion, including deltas received during the read. */
+function resyncPatch(
+  current: SessionEntry,
+  plan: NonNullable<ReturnType<typeof planResync>>,
+  pages: DrainedResyncPages,
+  caughtUp: boolean,
+): Partial<SessionEntry> {
+  const {
+    cursor,
+    target,
+    persistenceRepair,
+    request: { sessionDbId },
+  } = plan;
   const idPatch = current.sessionDbId === sessionDbId ? {} : { sessionDbId };
   const currentWithUpdates = applyToolCallUpdates(
     removeRepairedSyntheticTail(
@@ -151,116 +208,21 @@ async function performMessageResync(
     incomingWithUpdates,
     current.promptReceiptsAtSubmission,
   );
-  const caughtUp = !!connection && isLiveSocket(ctx, sessionId, connection);
   const merged =
     caughtUp || incomingWithUpdates.some(isServiceStopMarker)
       ? withoutReconnectNotices(blocks)
       : blocks;
-  ctx.set(
-    updateSession(ctx.get(), sessionId, {
-      ...idPatch,
-      ...(merged === current.blocks ? {} : blocksPatchWithDerived(current.streamingState, merged)),
-      lastAppliedMessageId:
-        target &&
-        current.sessionDbId === sessionDbId &&
-        cursor > (current.lastAppliedMessageId ?? 0)
-          ? current.lastAppliedMessageId
-          : Math.max(current.lastAppliedMessageId ?? 0, cursor, pages.messageCursor),
-      lastAppliedContentRevision: Math.max(
-        current.lastAppliedContentRevision ?? 0,
-        pages.revisionCursor,
-      ),
-    }),
-  );
-}
-
-interface ResyncPageRequest {
-  featureId: number;
-  sessionDbId: number;
-  fetchCursor: number;
-  revisionCursor: number;
-  fullSnapshot: boolean;
-}
-
-interface DrainedResyncPages {
-  blocks: AgentBlockData[];
-  toolCallUpdates: Record<string, string | null>;
-  truncatedToolCallUpdateIds: Set<string>;
-  messageCursor: number;
-  revisionCursor: number;
-  complete: boolean;
-  stalled: boolean;
-  settled: boolean;
-}
-
-async function drainResyncPages(request: ResyncPageRequest): Promise<DrainedResyncPages | null> {
-  let messageCursor = request.fetchCursor;
-  let revisionCursor = request.revisionCursor;
-  let blocks: AgentBlockData[] = [];
-  const toolCallUpdates: Record<string, string | null> = {};
-  const truncatedToolCallUpdateIds = new Set<string>();
-  let firstPage = true;
-  let settled = true;
-  let stalled = false;
-  let incremental = true;
-
-  while (true) {
-    const data =
-      firstPage && request.fullSnapshot
-        ? await getFeatureAgentState(request.featureId, { session: request.sessionDbId })
-        : await getFeatureAgentState(request.featureId, {
-            session: request.sessionDbId,
-            after: JSON.stringify({ [request.sessionDbId]: messageCursor }),
-            after_revisions: JSON.stringify({ [request.sessionDbId]: revisionCursor }),
-          });
-    const serverSession = data?.sessions?.find(
-      (candidate) => candidate.sessionDbId === request.sessionDbId,
-    );
-    if (!serverSession) return null;
-    settled &&= ["idle", "completed", "error"].includes(serverSession.status);
-    incremental &&= serverSession.isIncremental === true;
-    firstPage = false;
-
-    blocks = mergeCanonicalBlocks(
-      blocks,
-      serverBlocksToAgentBlocks(serverSession.blocks as never[]),
-      true, // Database pages are merged in submission order before applying the live policy.
-    );
-    const pageTruncatedIds = new Set(serverSession.truncatedToolCallUpdateIds ?? []);
-    for (const [id, content] of Object.entries(serverSession.toolCallUpdates ?? {})) {
-      toolCallUpdates[id] = content;
-      if (pageTruncatedIds.has(id)) truncatedToolCallUpdateIds.add(id);
-      else truncatedToolCallUpdateIds.delete(id);
-    }
-
-    const nextMessageCursor = Math.max(messageCursor, serverSession.maxMessageId ?? messageCursor);
-    const nextRevisionCursor = Math.max(
-      revisionCursor,
-      serverSession.maxContentRevision ?? revisionCursor,
-    );
-    const continueMessages =
-      serverSession.hasMoreIncrementalMessages && nextMessageCursor > messageCursor;
-    const continueRevisions =
-      serverSession.hasMoreContentRevisions && nextRevisionCursor > revisionCursor;
-    messageCursor = nextMessageCursor;
-    revisionCursor = nextRevisionCursor;
-    if (!continueMessages && !continueRevisions) {
-      stalled = !!(
-        serverSession.hasMoreIncrementalMessages || serverSession.hasMoreContentRevisions
-      );
-      break;
-    }
-  }
-
   return {
-    blocks,
-    toolCallUpdates,
-    truncatedToolCallUpdateIds,
-    messageCursor,
-    revisionCursor,
-    complete: incremental && !stalled,
-    stalled,
-    settled,
+    ...idPatch,
+    ...(merged === current.blocks ? {} : blocksPatchWithDerived(current.streamingState, merged)),
+    lastAppliedMessageId:
+      target && current.sessionDbId === sessionDbId && cursor > (current.lastAppliedMessageId ?? 0)
+        ? current.lastAppliedMessageId
+        : Math.max(current.lastAppliedMessageId ?? 0, cursor, pages.messageCursor),
+    lastAppliedContentRevision: Math.max(
+      current.lastAppliedContentRevision ?? 0,
+      pages.revisionCursor,
+    ),
   };
 }
 
@@ -305,13 +267,14 @@ export async function repairPersistedBlocksAfterTurn(
   const session = ctx.get().sessions[sessionId];
   if (!session?.featureId || !session.sessionDbId) return;
 
-  const data = await getFeatureAgentState(session.featureId, { session: session.sessionDbId });
-  const serverSession = data.sessions.find((s) => s.sessionDbId === session.sessionDbId);
+  const { sessionDbId } = session;
+  const data = await getFeatureAgentState(session.featureId, { session: sessionDbId });
+  const serverSession = data.sessions.find((s) => s.sessionDbId === sessionDbId);
   if (!serverSession) return;
 
-  const fetched = serverBlocksToAgentBlocks(serverSession.blocks as never[]);
   const current = ctx.get().sessions[sessionId];
-  if (!current) return;
+  if (!sameTranscript(current, session, sessionDbId)) return;
+  const fetched = serverBlocksToAgentBlocks(serverSession.blocks);
 
   const serverById = new Map<string, AgentBlockData>();
   collectBlockTree(fetched, serverById);

@@ -6,10 +6,9 @@ import {
   GIT_HISTORY_INVALIDATION_PREFIXES,
   GIT_STATUS_INVALIDATION_PREFIXES,
   gitQueryFilter,
-  notifyGitStatusHealth,
   queryParamsMatchFeature,
-  statusHealthSchema,
-} from "./git-status-health";
+} from "./git-status-queries";
+import { notifyGitStatusHealth, statusHealthSchema } from "./git-status-health";
 import {
   CiState,
   PrState,

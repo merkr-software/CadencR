@@ -5,9 +5,7 @@ import {
   type WsEnvelope,
 } from "@/lib/ws-envelope";
 import { retireSocket } from "@/lib/ws-lifecycle";
-import { discardStreamDeltas } from "./ws-delta-coalescer";
-import type { StoreAccessors } from "./ws-envelope-handler";
-import { WS_REPLY_TIMEOUT_MS } from "./ws-session-transport";
+import type { StoreAccessors } from "./ws-envelope-types";
 import type { SessionEntry, WsSessionStore } from "./ws-session-types";
 import { updateSession } from "./ws-session-types";
 
@@ -28,7 +26,6 @@ export function createWsSessionTransportActions(deps: TransportActionDeps): Tran
 
   function closeSession(sessionId: string, stopRuntime: boolean): void {
     retireSocket(sourceKey(sessionId));
-    discardStreamDeltas(ctx, sessionId);
     const session = get().sessions[sessionId];
     const transport = ctx.transport.get(sessionId);
     if (stopRuntime && session?.serverSessionId) {
@@ -46,37 +43,10 @@ export function createWsSessionTransportActions(deps: TransportActionDeps): Tran
 
     send: sendRaw,
 
-    sendRequest(
-      sessionId: string,
-      envelope: WsEnvelope,
-      timeoutMs = WS_REPLY_TIMEOUT_MS,
-    ): Promise<unknown> {
-      return new Promise((resolve) => {
-        const session = get().sessions[sessionId];
-        if (!session) {
-          resolve(null);
-          return;
-        }
-        const transport = ctx.transport.ensure(sessionId);
-        // A non-OPEN socket is not an instant failure: sendRaw queues the
-        // envelope and the reconnect flush usually lands well inside the
-        // timeout window. The timer (and the close handler's pending-request
-        // sweep) still bound the wait.
-        const timer = setTimeout(() => {
-          transport.pendingWsRequests.delete(envelope.id);
-          // Drop the still-queued envelope too. Otherwise a reconnect after the
-          // timeout flushes a request the caller already gave up on — e.g. a
-          // permission response the user was told "timed out" would silently
-          // reach the backend on the next onOpen.
-          ctx.transport.unqueue(sessionId, envelope.id);
-          resolve(null);
-        }, timeoutMs);
-        transport.pendingWsRequests.set(envelope.id, (payload) => {
-          clearTimeout(timer);
-          resolve(payload);
-        });
-        sendRaw(sessionId, envelope);
-      });
+    sendRequest(sessionId, envelope, timeoutMs) {
+      return get().sessions[sessionId]
+        ? ctx.transport.request(sessionId, envelope, timeoutMs)
+        : Promise.resolve(null);
     },
 
     initSession(sessionId: string, config: SessionConfig) {

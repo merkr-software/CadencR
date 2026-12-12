@@ -385,3 +385,12 @@ export function markLastPlanBlock(
 
 /** Error code of the "Connection lost while streaming. Reconnecting…" notice. */
 export const WS_RECONNECTING_CODE = "WS_RECONNECTING";
+
+/** A late history read belongs to one transcript, across reconnects but not clear/release. */
+export function sameTranscript(
+  current: SessionEntry | undefined,
+  owner: SessionEntry,
+  dbId = owner.sessionDbId,
+): boolean {
+  return current?.streamingState === owner.streamingState && current.sessionDbId === dbId;
+}

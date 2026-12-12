@@ -1,3 +1,4 @@
+import { forceReconnectAll } from "@/lib/ws-reconnect";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createWsSessionStore, useWsSessionStore } from "./ws-session-store";
@@ -112,9 +113,46 @@ describe("stream-delta coalescing", () => {
     second.getState().release("same-session");
   });
 
+  it.each(["ended", "turn_complete", "release"])(
+    "does not let a frame scheduled before %s drain a later burst",
+    async (boundary) => {
+      const scheduled: Array<() => void> = [];
+      setDeltaFlushScheduler((flush) => scheduled.push(flush));
+      let ws = await connected();
+      ws.simulateMessage(textDelta("old"));
+      if (boundary === "release") {
+        useWsSessionStore.getState().release("s1");
+        ws = await connected();
+      } else {
+        ws.simulateMessage({ domain: "session", action: boundary, payload: {} });
+        expect(useWsSessionStore.getState().sessions.s1.lifecycle.phase).toBe("terminal");
+      }
+      const before = useWsSessionStore.getState().sessions.s1;
+      ws.simulateMessage(textDelta("new"));
+      scheduled[0]();
+      expect(useWsSessionStore.getState().sessions.s1).toBe(before);
+      scheduled[1]();
+      expect(useWsSessionStore.getState().sessions.s1.blocks.map((b) => b.content)).toEqual(
+        boundary === "release" ? ["new"] : ["old", "new"],
+      );
+    },
+  );
+
+  it("drains the last tokens before a forced reconnect, even without a close event", async () => {
+    const ws = await connected();
+    ws.simulateMessage(textDelta("before wake"));
+    forceReconnectAll();
+    const session = useWsSessionStore.getState().sessions.s1;
+    expect(session.blocks.map((block) => block.content)).toEqual(["before wake"]);
+    expect(MockWebSocket.instances).toHaveLength(2);
+    manualFlush?.();
+    expect(useWsSessionStore.getState().sessions.s1).toBe(session);
+  });
+
   it("a burst of N deltas produces exactly one store commit", async () => {
     const ws = await connected();
 
+    const before = useWsSessionStore.getState().sessions.s1;
     let commits = 0;
     const unsub = useWsSessionStore.subscribe(() => {
       commits += 1;
@@ -130,6 +168,7 @@ describe("stream-delta coalescing", () => {
 
     // One commit for the whole burst; every delta applied.
     expect(commits).toBe(1);
+    expect(useWsSessionStore.getState().sessions.s1.toolResultMap).toBe(before.toolResultMap);
     const blocks = useWsSessionStore.getState().sessions["s1"].blocks;
     expect(blocks).toHaveLength(6);
     expect(blocks.map((b) => b.content).join("")).toBe(

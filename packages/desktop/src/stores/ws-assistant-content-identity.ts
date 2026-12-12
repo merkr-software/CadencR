@@ -1,6 +1,6 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import type { BlockMutation, StreamingState } from "./ws-message-processing-core";
-import { getStreamSessionId } from "./ws-message-processing-core";
+import { getStreamSessionId } from "./ws-message-processing-utils";
 import { blockMessageDbId, messageDbId } from "./ws-message-identity";
 
 export function trackAssistantContentBlocks(

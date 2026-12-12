@@ -1,6 +1,7 @@
+import { sameTranscript } from "./ws-session-types";
 import { translateUi } from "@/lib/i18n/ui";
 import type { DisplayRowMode } from "@/types/agent-stream";
-import type { StoreAccessors } from "./ws-envelope-handler";
+import type { StoreAccessors } from "./ws-envelope-types";
 import { type HistoryGapFillDirection, markPageLoaded } from "./ws-history-gaps";
 import { fetchNewerPage, fetchOlderPage } from "./ws-history-pages";
 import { mergeHistoryBlocks } from "./ws-session-prepend";
@@ -57,7 +58,13 @@ async function fillGapPage(
   // overlap rows now loaded and repeat their text, so it is dropped.
   const current = ctx.get().sessions[sessionId];
   const now = current?.historyGaps.find((candidate) => candidate.id === gapId);
-  if (!current || !now || now.afterId !== gap.afterId || now.beforeId !== gap.beforeId) return null;
+  if (
+    !sameTranscript(current, session) ||
+    !now ||
+    now.afterId !== gap.afterId ||
+    now.beforeId !== gap.beforeId
+  )
+    return null;
   if (shouldContinue && !shouldContinue()) return null;
   const historyGaps = markPageLoaded(current.historyGaps, page.blocks, page.from, page.to);
   const added = mergeHistoryBlocks(ctx, sessionId, page.blocks, displayMode, {

@@ -1,4 +1,5 @@
 /** Application composition between backend status, conversations, and presentation. */
+import { scopedToastDescription } from "@/components/ToastScope";
 import { noteUserPrompt } from "@/lib/auto-layout/auto-layout-controller";
 import { revealAgentDocument } from "@/lib/auto-layout/agent-document-activity";
 import { acknowledgeForMe } from "@/stores/for-me-ack";
@@ -6,44 +7,12 @@ import { handleAppSocketError } from "@/stores/app-socket-errors";
 import { resyncPushMaintainedQueries } from "@/stores/app-socket-resync";
 import { reconcileQuestionDrafts } from "@/stores/question-drafts";
 import { handleAppEnvelope, notifyTransition } from "@/stores/session-status-handlers";
-import { statusSyncPatch, type StatusSyncEntry } from "@/stores/session-status-patch";
 import {
   installSessionStatusEffects,
   useSessionStatusStore,
   type SessionStatusEffects,
-  type SessionStatusEntry,
 } from "@/stores/session-status-store";
 import { installSessionPresentationEffects, useWsSessionStore } from "@/stores/ws-session-store";
-import { updateSession, type WsSessionStore } from "@/stores/ws-session-types";
-
-const IDLE_ENTRY: StatusSyncEntry = { status: "idle", kind: null };
-
-function syncConversations(
-  previous: Record<number, SessionStatusEntry>,
-  next: Record<number, SessionStatusEntry>,
-  onlySessionId?: number,
-): void {
-  const store = useWsSessionStore.getState();
-  let updated: WsSessionStore = store;
-  const stopped: string[] = [];
-  for (const [sessionId, session] of Object.entries(store.sessions)) {
-    const dbId = session.sessionDbId;
-    if (dbId == null || (onlySessionId != null && dbId !== onlySessionId)) continue;
-    if (next[dbId]?.status !== "agent" && session.pendingCommandActions.includes("interrupt")) {
-      stopped.push(sessionId);
-    }
-    // Snapshots omit idle sessions. End only a turn the status book knew was busy.
-    const wasBusy = (previous[dbId]?.status ?? "idle") !== "idle";
-    const entry = next[dbId] ?? (wasBusy ? IDLE_ENTRY : null);
-    const current = updated.sessions[sessionId];
-    if (!entry || !current) continue;
-    const patch = statusSyncPatch(current, entry, previous[dbId]);
-    if (patch) updated = { ...updated, ...updateSession(updated, sessionId, patch) };
-  }
-  if (updated !== store) useWsSessionStore.setState(updated);
-  // A Stop gets no reply when it works; its proof is the session no longer working.
-  for (const sessionId of stopped) useWsSessionStore.getState().settleInterrupt(sessionId);
-}
 
 const statusEffects: SessionStatusEffects = {
   handleEnvelope(domain, action, payload) {
@@ -63,7 +32,7 @@ const statusEffects: SessionStatusEffects = {
       }
     }
     reconcileQuestionDrafts(previous, next);
-    syncConversations(previous, next);
+    useWsSessionStore.getState().syncSessionStatuses(previous, next);
   },
   updateApplied(previous, result) {
     if (result.next) reconcileQuestionDrafts(previous, result.next);
@@ -72,7 +41,9 @@ const statusEffects: SessionStatusEffects = {
       result.sessionId != null &&
       (result.next || result.entry.status !== "idle")
     ) {
-      syncConversations(previous, result.next ?? previous, result.sessionId);
+      useWsSessionStore
+        .getState()
+        .syncSessionStatuses(previous, result.next ?? previous, result.sessionId);
     }
     if (result.featureId != null && result.nextStatus) {
       notifyTransition(result.featureId, result.prevStatus, result.nextStatus, result.failed);
@@ -101,6 +72,7 @@ export function installSessionIntegration(): () => void {
   let removePresentationEffects: () => void;
   try {
     removePresentationEffects = installSessionPresentationEffects({
+      describeError: (featureId, detail) => scopedToastDescription({ featureId }, detail),
       onUserPromptDispatched(featureId) {
         noteUserPrompt(featureId);
         acknowledgeForMe(featureId);

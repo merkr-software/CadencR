@@ -12,9 +12,6 @@ vi.mock("@/api/generated", () => ({
   getFeatureAgentState: api.getFeatureAgentState,
   getListFeatureSubagentsQueryKey: (featureId: number) => [`/api/features/${featureId}/subagents`],
 }));
-vi.mock("@/hooks/useFeatureAgentState", () => ({
-  serverBlocksToAgentBlocks: (blocks: AgentBlockData[]) => blocks,
-}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 function setup(texts = ["repaired output"]) {
@@ -183,6 +180,22 @@ describe("reconnect after a repaired assistant frame was lost", () => {
       expect(ctx.getSession("s1").blocks).toContain(synthetic);
     },
   );
+
+  it("repairs same-key transcripts independently while each coalesces repeated requests", async () => {
+    const first = setup().ctx;
+    const second = setup().ctx;
+    api.getFeatureAgentState.mockResolvedValue(page([text(11, "repaired output")]));
+    for (const ctx of [first, second]) {
+      repairRecoveredPersistence(ctx, "s1");
+      repairRecoveredPersistence(ctx, "s1");
+    }
+    await vi.waitFor(() => {
+      for (const ctx of [first, second]) {
+        expect(ctx.getSession("s1").blocks.at(-1)?.id).toBe("msg-11");
+      }
+    });
+    expect(api.getFeatureAgentState).toHaveBeenCalledTimes(2);
+  });
 
   it("defers recovery during an active turn without polling", async () => {
     const { ctx } = setup();

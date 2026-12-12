@@ -16,10 +16,6 @@ vi.mock("@/api/generated", () => ({
   getListFeatureSubagentsQueryKey: (featureId: number) => [`/api/features/${featureId}/subagents`],
 }));
 
-vi.mock("@/hooks/useFeatureAgentState", () => ({
-  serverBlocksToAgentBlocks: (blocks: AgentBlockData[]) => blocks,
-}));
-
 function makeBlock(
   id: string,
   content: string,

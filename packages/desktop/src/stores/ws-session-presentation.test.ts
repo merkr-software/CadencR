@@ -11,6 +11,21 @@ describe("session presentation composition", () => {
     );
   });
 
+  it("uses the mounted conversation scope for repair failures only while installed", () => {
+    const describeError = vi.fn(() => "Scoped error");
+    const dispose = installSessionPresentationEffects({
+      onUserPromptDispatched: vi.fn(),
+      describeError,
+    });
+    try {
+      expect(sessionPresentationEffects.describeError?.(7, "detail")).toBe("Scoped error");
+      expect(describeError).toHaveBeenCalledExactlyOnceWith(7, "detail");
+    } finally {
+      dispose();
+    }
+    expect(sessionPresentationEffects.describeError?.(7, "detail")).toBe("detail");
+  });
+
   it("rejects a second installation and delivers a dispatch exactly once", () => {
     const onUserPromptDispatched = vi.fn();
     const dispose = installSessionPresentationEffects({ onUserPromptDispatched });

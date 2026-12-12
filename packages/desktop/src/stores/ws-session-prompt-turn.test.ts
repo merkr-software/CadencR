@@ -8,10 +8,6 @@ import { loadSessionPromptTurn } from "./ws-session-prompt-turn";
 const apiMocks = vi.hoisted(() => ({ getFeatureAgentState: vi.fn() }));
 
 vi.mock("@/api/generated", () => ({ getFeatureAgentState: apiMocks.getFeatureAgentState }));
-vi.mock("@/hooks/useFeatureAgentState", () => ({
-  serverBlocksToAgentBlocks: (blocks: AgentBlockData[]) => blocks,
-}));
-
 function block(id: string, type: AgentBlockData["type"] = "text"): AgentBlockData {
   return { id, type, content: id };
 }

@@ -38,7 +38,6 @@
       "packages/desktop/src/stores/ws-message-envelope-handler.ts::processMessageBlocks": 26,
       "packages/desktop/src/stores/ws-session-persisted-actions.ts::applyPersistedState": 22,
       "packages/desktop/src/stores/ws-session-persisted-actions.ts::buildSessionMetaPatch": 23,
-      "packages/desktop/src/stores/ws-session-resync.ts::performMessageResync": 36,
       "packages/desktop/src/stores/ws-turn-lifecycle.ts::transitionTurn": 27,
       "packages/plugin-core/src/raster.rs::png": 28,
       "packages/plugin-core/src/raster.rs::webp": 21,
@@ -115,7 +114,7 @@
       "packages/desktop/src/lib": 63,
       "packages/desktop/src/routes": 11,
       "packages/desktop/src/shared": 8,
-      "packages/desktop/src/stores": 25,
+      "packages/desktop/src/stores": 23,
       "packages/service/src/domain/themes": 6,
       "packages/service/src/shared": 8,
       "packages/tab-sdk/src": 6

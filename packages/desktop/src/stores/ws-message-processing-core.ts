@@ -4,7 +4,13 @@ import { createToolUseBlock } from "./ws-message-processing-tool-blocks";
 import { processStreamEvent } from "./ws-message-processing-stream";
 import { processSystemMessage } from "./ws-message-processing-system";
 import { processUserMessage } from "./ws-message-processing-user";
-import { nextSyntheticBlockId } from "./ws-message-processing-utils";
+import {
+  nextSyntheticBlockId,
+  getOrCreateStreamContext,
+  getStreamSessionId,
+  type StreamContext,
+  type StreamSessionId,
+} from "./ws-message-processing-utils";
 import type { StructuredToolStream } from "./ws-structured-tool-stream";
 import {
   identifyAssistantContent,
@@ -13,16 +19,6 @@ import {
 import { blockIdFromAgentMessage } from "./ws-message-identity";
 
 export { isRecord } from "./ws-message-processing-utils";
-
-export interface StreamContext {
-  model: string | null;
-  contentBlockIds: Map<number, string>;
-  parentToolUseId: string | null;
-}
-
-type StreamSessionId = string | symbol;
-
-const DEFAULT_STREAM_SESSION_ID: StreamSessionId = Symbol("default-stream-session");
 
 export interface StreamingState {
   /** Increments for every parsed runtime message, including a content-free message_start. */
@@ -156,8 +152,6 @@ export function processSdkMessage(
   }
 }
 
-export { blockIdFromAgentMessage } from "./ws-message-identity";
-
 function processAssistantMessage(
   msg: Record<string, unknown>,
   state: StreamingState,
@@ -282,26 +276,4 @@ function createAssistantMutation(
     default:
       return null;
   }
-}
-
-export function getStreamSessionId(msg: Record<string, unknown>): StreamSessionId {
-  return typeof msg.session_id === "string" ? msg.session_id : DEFAULT_STREAM_SESSION_ID;
-}
-
-export function getOrCreateStreamContext(
-  state: StreamingState,
-  streamSessionId: StreamSessionId,
-): StreamContext {
-  const existing = state.streams.get(streamSessionId);
-  if (existing) {
-    return existing;
-  }
-
-  const created: StreamContext = {
-    model: null,
-    contentBlockIds: new Map(),
-    parentToolUseId: null,
-  };
-  state.streams.set(streamSessionId, created);
-  return created;
 }

@@ -21,10 +21,6 @@ vi.mock("@/api/generated", () => ({
   getListFeatureSubagentsQueryKey: (featureId: number) => [`/api/features/${featureId}/subagents`],
 }));
 
-vi.mock("@/hooks/useFeatureAgentState", () => ({
-  serverBlocksToAgentBlocks: (blocks: AgentBlockData[]) => blocks,
-}));
-
 function makeBlock(id: string, content: string): AgentBlockData {
   return { id, type: "text", content };
 }
@@ -82,6 +78,43 @@ describe("resyncMessagesOnReconnect", () => {
   beforeEach(() => {
     apiMocks.getFeatureAgentState.mockReset();
   });
+
+  it("isolates simultaneous offline reads for the same key in independent stores", async () => {
+    const first = createCtx(createSession([], 10));
+    const second = createCtx(createSession([], 10));
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        { sessionDbId: 2586, blocks: [makeBlock("msg-11", "caught up")], maxMessageId: 11 },
+      ],
+    });
+    await Promise.all([
+      resyncMessagesOnReconnect(first, "s1"),
+      resyncMessagesOnReconnect(second, "s1"),
+    ]);
+    expect(apiMocks.getFeatureAgentState).toHaveBeenCalledTimes(2);
+    expect(first.getSession("s1").lastAppliedMessageId).toBe(11);
+    expect(second.getSession("s1").lastAppliedMessageId).toBe(11);
+  });
+
+  it.each([
+    ["reconnect", resyncMessagesOnReconnect],
+    ["turn repair", repairPersistedBlocksAfterTurn],
+  ] as const)(
+    "ignores %s after release and reuse of the same session key and DB id",
+    async (_, read) => {
+      const ctx = createCtx(createSession([], 10));
+      const stale = Promise.withResolvers<unknown>();
+      apiMocks.getFeatureAgentState.mockReturnValueOnce(stale.promise);
+      const pending = read(ctx, "s1");
+      const replacement = createSession([], 10);
+      ctx.set({ sessions: { s1: replacement } });
+      stale.resolve({
+        sessions: [{ sessionDbId: 2586, blocks: [makeBlock("msg-11", "stale")], maxMessageId: 11 }],
+      });
+      await pending;
+      expect(ctx.getSession("s1")).toBe(replacement);
+    },
+  );
 
   it("appends messages that streamed while the socket was disconnected", async () => {
     const ctx = createCtx(createSession([makeBlock("msg-10", "before sleep")], 10));

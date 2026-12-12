@@ -1,6 +1,7 @@
+import { sameTranscript } from "./ws-session-types";
 import { translateUi } from "@/shared/ui-i18n";
 import type { DisplayRowMode } from "@/types/agent-stream";
-import type { StoreAccessors } from "./ws-envelope-handler";
+import type { StoreAccessors } from "./ws-envelope-types";
 import { blockMessageDbId } from "./ws-message-identity";
 import { type HistoryGap, markPageLoaded } from "./ws-history-gaps";
 import { fetchNewerPage } from "./ws-history-pages";
@@ -58,7 +59,7 @@ export async function loadSessionPromptTurn(
     if (!page.blocks.some((block) => blockMessageDbId(block) === messageDbId)) return false;
 
     const current = ctx.get().sessions[sessionId];
-    if (!current) return false;
+    if (!sameTranscript(current, session)) return false;
     const now = gapHolding(current.historyGaps, messageDbId);
     if (now && (now.afterId !== gap.afterId || now.beforeId !== gap.beforeId)) continue;
     if (!now) return holdsPrompt(ctx, sessionId, messageDbId);
