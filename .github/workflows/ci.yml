@@ -263,6 +263,65 @@ jobs:
         timeout-minutes: 5
         run: pnpm run test:release-scripts
 
+  electron:
+    name: Electron and service (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Install Linux display and process tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth dbus-x11 lsof libgtk-3-0t64 libasound2t64 libgbm1 libnss3
+      - name: Build the development service and install Electron
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm setup:dev
+          pnpm qa:build
+      - name: Check macOS process inspection
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          pnpm rust -- test -p cadencr-service --lib shared::process_table::tests -- --color never | tee "$RUNNER_TEMP/process-table.txt"
+          grep -F 'a_failed_group_listing_is_an_error_not_an_empty_group ... ok' "$RUNNER_TEMP/process-table.txt"
+      - name: Run conversation regressions
+        timeout-minutes: 12
+        env:
+          CADENCR_QA_ROOT: ${{ runner.temp }}/electron-qa
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            NO_SANDBOX=1 xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- pnpm qa:electron --skip-build
+          else
+            pnpm qa:electron --skip-build
+          fi
+      - name: Collect failure evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: electron-${{ matrix.os }}
+          retention-days: 5
+          path: |
+            ${{ runner.temp }}/electron-qa/*/screenshots/failure.png
+            ${{ runner.temp }}/electron-qa/*/evidence.md
+
   plugins:
     name: Official plugins (isolated checks and build)
     runs-on: ubuntu-latest
@@ -349,7 +408,7 @@ jobs:
   precommit-checks:
     name: Pre-commit checks
     if: always()
-    needs: [rust, web, vitest, scripts, plugins, artifacts, tab-template]
+    needs: [rust, web, vitest, scripts, electron, plugins, artifacts, tab-template]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

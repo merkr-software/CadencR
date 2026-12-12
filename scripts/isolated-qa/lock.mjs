@@ -84,7 +84,7 @@ function ownStart() {
 }
 
 /** Run `task` while holding the lock; waits (without a deadline) for a live owner. */
-export async function withLock(lock, label, task) {
+export async function withLock(lock, label, task, signal) {
   mkdirSync(join(lock, ".."), { recursive: true, mode: 0o700 });
   const owner = { pid: process.pid, startedAt: ownStart(), label };
   let announced = false;
@@ -99,7 +99,7 @@ export async function withLock(lock, label, task) {
     }
     if (holder && !announced) console.log(`Waiting for ${holder.label}…`);
     announced = announced || holder !== null;
-    await delay(1_000);
+    await delay(1_000, undefined, { signal });
   }
   try {
     return await task();

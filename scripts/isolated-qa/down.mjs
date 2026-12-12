@@ -106,11 +106,9 @@ function printLeftovers(state) {
     for (const [name, port] of rest.ports) {
       console.log(`  port ${port} (${name}) is listening again, not by this run`);
     }
+    return rest;
   } catch (error) {
-    console.error(
-      `  could not check for leftovers: ${error instanceof Error ? error.message : error}`,
-    );
-    process.exitCode = 1;
+    throw new Error(`could not check for leftovers: ${error.message}`, { cause: error });
   }
 }
 
@@ -154,5 +152,5 @@ export async function down({ target, purge }) {
     console.log(`Kept for the report: ${layout.evidence}, ${layout.screenshots}/, ${layout.logs}/`);
     console.log(`Remove them with: pnpm qa:down ${shellQuote(runDir)} --purge`);
   }
-  printLeftovers(state);
+  return printLeftovers(state);
 }

@@ -55,6 +55,36 @@ resolves those paths exactly as before. `pnpm qa:build --marketplace` compiles a
 service with the repository's public catalog pins into `target/qa-marketplace`
 to test marketplace installs.
 
+### Electron conversation regressions
+
+Run `pnpm qa:electron` from a configured checkout on macOS or Linux with
+Python 3.9+ and a display. After `pnpm qa:build`, use
+`pnpm qa:electron --skip-build` for repeated runs. On a headless Linux machine:
+
+```bash
+xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- pnpm qa:electron
+```
+
+The runner uses the same startup and cleanup as `qa:up` and `qa:down`.
+It seeds two Git projects via HTTP, drives the development Electron window
+over CDP and uses the real Rust service. The service runs with a throwaway
+home and local provider executables. Claude supplies a model catalog and Codex
+emits controlled deltas and launches real child processes. No provider account
+is required. To inspect these fixtures manually, use
+`pnpm qa:up --fixture-providers` and stop the run yourself with `pnpm qa:down`.
+
+The suite checks provider and model selection, streaming across navigation,
+recovery after closing the service WebSockets while offline, and Stop while
+another project streams. It chooses **Stop agents and quit** and restarts the
+external dev service and Electron with the same database and profile. Fixture
+runs disable Chromium's HTTP cache to avoid exhausting resources loading
+Vite modules on relaunch. The packaged Linux launch smoke test remains separate.
+
+Each run keeps an evidence summary, logs and a failure screenshot when the
+renderer is reachable. If the harness itself is killed, use `pnpm -s qa list`
+and `pnpm qa:down "<run>"` for that run only. Treat local state and logs as
+private. CI uploads only the summary and failure screenshot.
+
 ### Packaged local builds
 
 Run:

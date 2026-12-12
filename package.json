@@ -11,6 +11,7 @@
     "dev:precompile": "env -u BASH_ENV scripts/precompile-dev.sh",
     "qa": "node scripts/qa.mjs",
     "qa:build": "node scripts/qa.mjs build",
+    "qa:electron": "node scripts/qa.mjs electron",
     "qa:up": "node scripts/qa.mjs up",
     "qa:down": "node scripts/qa.mjs down",
     "build:agents-md": "node scripts/build-agents-md.mjs",

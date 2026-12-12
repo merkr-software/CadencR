@@ -73,7 +73,7 @@ export function gitFacts(repoRoot) {
  * A throwaway Git project for agent turns: its worktrees land in the run's data
  * dir. The user's signing and hook settings must not block or touch its commit.
  */
-function createScratchProject(path) {
+export function createScratchProject(path) {
   mkdirSync(path, { mode: 0o700 });
   writeFileSync(join(path, "README.md"), "# QA scratch project\n");
   const config = [
@@ -126,10 +126,34 @@ async function startUi({ repoRoot, layout, state, options, record }) {
     // builds): serialize their starts so one build never empties the directory
     // while another Electron loads from it.
     const lock = lockPath(repoRoot, "electron-start");
-    await withLock(lock, `run ${runId} to finish starting Electron`, async () => {
-      const electron = record(startDesktop({ repoRoot, layout, ports, token, runId, surface }));
-      await waitForApp({ ports, rendererUrl, owner: electron, watch: [electron], timeoutMs, logs });
-    });
+    const { signal } = options;
+    await withLock(
+      lock,
+      `run ${runId} to finish starting Electron`,
+      async () => {
+        const electron = record(
+          startDesktop({
+            repoRoot,
+            layout,
+            ports,
+            token,
+            runId,
+            surface,
+            disableHttpCache: options.fixtureProviders,
+          }),
+        );
+        await waitForApp({
+          ports,
+          rendererUrl,
+          owner: electron,
+          watch: [electron],
+          timeoutMs,
+          logs,
+          signal,
+        });
+      },
+      signal,
+    );
     return;
   }
   const renderer = record(startDesktop({ repoRoot, layout, ports, token, runId, surface }));
@@ -146,22 +170,37 @@ async function startUi({ repoRoot, layout, state, options, record }) {
   });
 }
 
-async function start({ repoRoot, layout, state, options }) {
+export async function startStack(state, options) {
+  const { repoRoot, paths: layout } = state;
   const record = (entry) => {
     state.processes.push(entry);
     writeState(layout, state);
     return entry;
   };
-  copyServiceBinary(state.binary, join(layout.bin, "cadencr-service"));
-  createScratchProject(layout.project);
+
   const { ports, token, urls } = state;
-  const service = record(spawnService({ layout, ports, token }));
+  const env = options.fixtureProviders
+    ? {
+        HOME: layout.app,
+        PATH: [layout.bin, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":"),
+        LANG: "en_US.UTF-8",
+      }
+    : process.env;
+  const service = record(spawnService({ layout, ports, token, env }));
   const timeoutMs = options.startTimeoutSec * 1000;
-  await verifyService({ record: service, ports, token, serviceUrl: urls.service, timeoutMs });
+  await verifyService({
+    record: service,
+    ports,
+    token,
+    serviceUrl: urls.service,
+    timeoutMs,
+    signal: options.signal,
+  });
   if (options.seed) {
     const projectPath = layout.project;
     state.project = await seedWorkspace({ serviceUrl: urls.service, token, projectPath });
   }
+  await options.beforeUi?.(state);
   if (state.surface !== "service") await startUi({ repoRoot, layout, state, options, record });
 }
 
@@ -208,7 +247,13 @@ export async function up({ repoRoot, options }) {
     mode: 0o600,
   });
   try {
-    await start({ repoRoot, layout, state, options });
+    copyServiceBinary(state.binary, join(layout.bin, "cadencr-service"));
+    createScratchProject(layout.project);
+    if (options.fixtureProviders) {
+      const { installProviders } = await import("../electron-qa/fixtures.mjs");
+      installProviders(layout);
+    }
+    await startStack(state, options);
   } catch (error) {
     throw await abandon(layout, state, error);
   }

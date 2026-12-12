@@ -12,6 +12,7 @@ import json
 import pathlib
 import runpy
 import sys
+import threading
 
 if "--version" in sys.argv:
     print("codex-cli 0.167.1")
@@ -23,10 +24,12 @@ root = "root-thread"
 running = None
 generation = 0
 broken_interrupt = False
+output_lock = threading.Lock()
 
 
 def emit(value):
-    print(json.dumps(value), flush=True)
+    with output_lock:
+        print(json.dumps(value), flush=True)
 
 
 def notify(method, **params):
@@ -63,6 +66,12 @@ def start_turn(prompt):
     return turn_id
 
 
+def interrupt_error(active_turn, params):
+    if active_turn is None or params.get("turnId") != active_turn:
+        return {"code": -32600, "message": "no active turn to interrupt"}
+    return None
+
+
 def handle(method, params):
     global running
     if method == "initialize":
@@ -81,8 +90,8 @@ def handle(method, params):
     if method == "turn/interrupt":
         if broken_interrupt:
             return {"code": -32603, "message": "interrupt failed"}
-        if running is None or params.get("turnId") != running:
-            return {"code": -32600, "message": "no active turn to interrupt"}
+        if error := interrupt_error(running, params):
+            return error
         notify("turn/completed", threadId=root, turn=turn(running, "interrupted"))
         running = None
         return {}
@@ -91,10 +100,10 @@ def handle(method, params):
     return {}
 
 
-for line in sys.stdin:
-    msg = json.loads(line)
+def dispatch(msg):
+    global broken_interrupt
     if "id" not in msg:
-        continue
+        return
     method, params = msg["method"], msg.get("params", {})
     with log.open("a") as out:
         out.write(json.dumps({"method": method, "params": params}) + "\n")
@@ -105,9 +114,14 @@ for line in sys.stdin:
         turn_id = f"turn-{generation + 1}"
         emit({"id": msg["id"], "result": {"turn": {"id": turn_id}}})
         start_turn(prompt)
-        continue
+        return
     result = handle(method, params)
     if isinstance(result, dict) and "code" in result:
         emit({"id": msg["id"], "error": result})
     else:
         emit({"id": msg["id"], "result": result})
+
+
+if __name__ == "__main__":
+    for line in sys.stdin:
+        dispatch(json.loads(line))
