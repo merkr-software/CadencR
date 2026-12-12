@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -30,6 +31,7 @@ thread = str(uuid.uuid4())
 worker = None
 generation = 0
 running = None
+pending = None
 
 # Only named probes may use filesystem checkpoints. Other prompts can be
 # background naming requests, even when they quote a probe.
@@ -38,6 +40,7 @@ STREAM_PROBES = {
     "queue-hold", "queue-retry", "queue-repeat", "queue-late",
 }
 WORKER_PROBES = {"stop", "quit"}
+INTERACTION_PROBES = {"approve", "deny", "questions"}
 
 
 def record(**fields):
@@ -51,9 +54,10 @@ def delta(item, text):
 
 
 def finish(status):
-    global running
+    global running, pending
     notify("turn/completed", threadId=thread, turn=turn(running, status))
     running = None
+    pending = None
     notify("thread/status/changed", threadId=thread, status={"type": "idle"})
 
 
@@ -74,6 +78,39 @@ def stream(name, item):
     finish("completed")
 
 
+def request_input(name):
+    global pending
+    request_id = "request-" + running
+    pending = (request_id, name)
+    params = {"threadId": thread, "turnId": running, "itemId": "item-" + running}
+    if name == "questions":
+        method = "item/tool/requestUserInput"
+        params["questions"] = [
+            {"id": "palette", "header": "Palette", "question": "Which QA palette?",
+             "options": [{"label": "Amber", "description": "Warm"},
+                         {"label": "Indigo", "description": "Cool"}]},
+            {"id": "caption", "header": "Caption", "question": "What QA caption?",
+             "options": None},
+        ]
+    else:
+        method = "item/commandExecution/requestApproval"
+        params.update(command="echo qa-" + name, cwd=os.getcwd(), commandActions=[],
+                      availableDecisions=["accept", "decline"])
+    record(event="request", thread=thread, request=request_id, method=method)
+    emit({"id": request_id, "method": method, "params": params})
+
+
+def receive_input(message):
+    record(event="response", thread=thread, request=message["id"],
+           result=message.get("result"), error=message.get("error"))
+    if not pending or pending[0] != message["id"] or not running:
+        raise ValueError("Unexpected response to a fixture request")
+    request_id, name = pending
+    notify("serverRequest/resolved", threadId=thread, requestId=request_id)
+    delta("note-" + running, " end-" + name)
+    finish("completed")
+
+
 def start(params):
     global worker
     prompt = " ".join(i.get("text", "") for i in params.get("input", []))
@@ -86,6 +123,14 @@ def start(params):
     notify("item/started", threadId=thread, turnId=running,
            item={"type": "agentMessage", "id": item, "text": ""})
     name = prompt.removeprefix("probe-")
+    if re.fullmatch(r"probe-history-[0-9]{2}", prompt):
+        delta(item, "answer-" + name)
+        finish("completed")
+        return
+    if prompt.startswith("probe-") and name in INTERACTION_PROBES:
+        delta(item, "begin-" + name)
+        request_input(name)
+        return
     if not prompt.startswith("probe-") or name not in STREAM_PROBES | WORKER_PROBES:
         delta(item, "__FEATURE_NAME_START__QA session__FEATURE_NAME_END__")
         finish("completed")
@@ -108,6 +153,9 @@ def start(params):
 for line in sys.stdin:
     msg = json.loads(line)
     if "id" not in msg:
+        continue
+    if "method" not in msg:
+        receive_input(msg)
         continue
     method, params = msg["method"], msg.get("params", {})
     if method == "turn/start":
