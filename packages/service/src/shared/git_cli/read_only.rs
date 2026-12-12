@@ -15,6 +15,12 @@ pub async fn run_git_readonly_bounded(args: &[&str], cwd: &Path) -> Result<Strin
     run_with_timeout(args, cwd, TIMEOUT).await
 }
 
+/// [`run_git_readonly_bounded`]'s output as Git wrote it: nothing trimmed,
+/// no UTF-8 required, for NUL-separated paths whose bytes matter.
+pub async fn run_git_readonly_bytes(args: &[&str], cwd: &Path) -> Result<Vec<u8>, AppError> {
+    run_with_input().args(args).cwd(cwd).call().await
+}
+
 async fn run_with_timeout(
     args: &[&str],
     cwd: &Path,

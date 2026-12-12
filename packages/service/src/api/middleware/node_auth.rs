@@ -3,7 +3,8 @@
 //! A request carrying `X-Cadencr-Node-Token` is a peer machine: it reaches
 //! only the routes whose scope its token holds (`mesh::scopes`), never the
 //! device API. While the mesh gate is closed (a restart, before peers'
-//! revocations are in), only `mesh.sync` passes.
+//! revocations are in), only the sync exchange itself passes: nothing that
+//! issues a credential (an introduction) runs before revocations are in.
 
 use axum::extract::Request;
 use axum::http::StatusCode;
@@ -12,7 +13,8 @@ use axum::response::{IntoResponse, Response};
 
 use super::response::unauthorized;
 use crate::app_state::AppState;
-use crate::domain::mesh::scopes::{required_scope, scope_denied, NodeScope};
+use crate::domain::mesh::remote_routes::SYNC_PATH;
+use crate::domain::mesh::scopes::{required_scope, scope_denied};
 use crate::domain::mesh::wire::RevocationKind;
 use crate::domain::mesh::{node_tokens, revocations};
 use crate::error::AppError;
@@ -42,11 +44,15 @@ pub(super) async fn authenticate_node(
     if !auth.allows(scope) {
         return scope_denied().into_response();
     }
-    if scope != NodeScope::MeshSync && !state.mesh.net().gate.is_open() {
+    if !state.mesh.net().gate.is_open() && !is_sync_exchange(&request) {
         return gate_closed();
     }
     request.extensions_mut().insert(auth);
     next.run(request).await
+}
+
+fn is_sync_exchange(request: &Request) -> bool {
+    request.method() == axum::http::Method::POST && request.uri().path() == SYNC_PATH
 }
 
 /// The mesh gate is closed: this machine is still learning its peers'

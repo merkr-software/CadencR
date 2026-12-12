@@ -48,6 +48,16 @@ pub async fn put(
     Ok(())
 }
 
+/// Forget the grant of one device on one machine (it is being replaced).
+pub async fn forget(pool: &SqlitePool, device_uuid: &str, node_id: &str) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM mesh_device_grants WHERE device_uuid = ? AND node_id = ?")
+        .bind(device_uuid)
+        .bind(node_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 pub async fn delete_device(pool: &SqlitePool, device_uuid: &str) -> Result<(), AppError> {
     sqlx::query("DELETE FROM mesh_device_grants WHERE device_uuid = ?")
         .bind(device_uuid)

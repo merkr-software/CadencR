@@ -44,6 +44,8 @@ pub struct MeshNet {
     pub(super) rounds: tokio::sync::Mutex<()>,
     /// One revocation merge at a time: inbound and outbound syncs both merge.
     pub(super) merges: tokio::sync::Mutex<()>,
+    /// One device provisioning per (device uuid, machine) at a time.
+    pub(super) provisioning: crate::shared::keyed_locks::KeyedLocks<(String, String)>,
 }
 
 impl Default for MeshNet {
@@ -64,11 +66,20 @@ impl Default for MeshNet {
             wake: Notify::new(),
             rounds: tokio::sync::Mutex::new(()),
             merges: tokio::sync::Mutex::new(()),
+            provisioning: crate::shared::keyed_locks::KeyedLocks::default(),
         }
     }
 }
 
 impl MeshNet {
+    /// Peer calls under `policy` (see [`super::address`]).
+    pub fn with_policy(policy: super::address::AddressPolicy) -> Self {
+        Self {
+            http: PeerHttp::new(policy),
+            ..Self::default()
+        }
+    }
+
     pub fn subscribe(&self) -> broadcast::Receiver<MeshNodesChanged> {
         self.events.subscribe()
     }
@@ -263,17 +274,6 @@ impl PeerOrigins {
     }
 }
 
-/// `https://host[:port]` of a URL, or `None` for anything but a plain HTTPS
-/// URL.
-pub fn origin_of(url: &str) -> Option<String> {
-    let parsed = reqwest::Url::parse(url).ok()?;
-    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
-        return None;
-    }
-    let origin = parsed.origin().ascii_serialization();
-    (origin != "null").then_some(origin)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,21 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn origins_are_exact_https_origins() {
-        assert_eq!(
-            origin_of("https://10.0.0.2:5006/").as_deref(),
-            Some("https://10.0.0.2:5006")
-        );
-        assert_eq!(
-            origin_of("https://Box.ts.net").as_deref(),
-            Some("https://box.ts.net")
-        );
-        assert_eq!(
-            origin_of("https://box.ts.net:443/x").as_deref(),
-            Some("https://box.ts.net")
-        );
-        assert_eq!(origin_of("http://10.0.0.2:5006"), None);
-        assert_eq!(origin_of("https://u:p@box.ts.net"), None);
+    fn peer_origins_match_exactly() {
         let origins = PeerOrigins::default();
         origins.replace(vec!["https://10.0.0.2:5006".into()]);
         assert!(origins.contains("https://10.0.0.2:5006"));

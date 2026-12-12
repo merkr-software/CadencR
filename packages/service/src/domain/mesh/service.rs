@@ -63,7 +63,16 @@ impl MeshSelf {
         headless: bool,
         cadencr_version: String,
         #[builder(default)] extra_urls: Vec<String>,
+        /// Accept peers on loopback addresses: several machines on one host
+        /// (tests). The service startup never sets it.
+        #[builder(default)]
+        allow_loopback_peers: bool,
     ) -> Self {
+        let policy = if allow_loopback_peers {
+            super::address::AddressPolicy::LOOPBACK_ALLOWED
+        } else {
+            super::address::AddressPolicy::STRICT
+        };
         Self {
             node_file,
             headless,
@@ -71,7 +80,7 @@ impl MeshSelf {
             local: OnceCell::new(),
             probes: Singleflight::default(),
             renames: Mutex::new(()),
-            net: super::runtime::MeshNet::default(),
+            net: super::runtime::MeshNet::with_policy(policy),
             extra_urls,
         }
     }

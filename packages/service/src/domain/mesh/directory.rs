@@ -114,7 +114,8 @@ mod tests {
             "CREATE TABLE mesh_nodes (id TEXT PRIMARY KEY, name TEXT NOT NULL, os TEXT NOT NULL,
                  arch TEXT NOT NULL, cadencr_version TEXT NOT NULL, headless INTEGER NOT NULL,
                  is_self INTEGER NOT NULL, capabilities TEXT, urls TEXT, base_url TEXT,
-                 fingerprint TEXT, outbound_token TEXT, advert_version TEXT,
+                 fingerprint TEXT, endpoint_from_self INTEGER NOT NULL DEFAULT 0,
+                 outbound_token TEXT, advert_version TEXT,
                  last_seen_at TEXT, last_error TEXT);
              CREATE TABLE mesh_revocations (kind TEXT, subject TEXT, revoked_at TEXT,
                  lifted_at TEXT);",

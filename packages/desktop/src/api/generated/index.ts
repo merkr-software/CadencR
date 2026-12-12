@@ -10241,6 +10241,15 @@ export type GetDeviceBundleParams = {
   refresh?: string | null;
 };
 
+export type UnpairMachineParams = {
+  /**
+   * Unpair even though the machine could not be told of revocations it
+   * has not received yet.
+   * @nullable
+   */
+  force?: boolean | null;
+};
+
 export type PluginTabListParams = {
   project_id?: number;
   /** Fill each summary's `project_overrides`. */
@@ -29507,10 +29516,16 @@ export function useListMeshNodes<
 }
 
 /**
- * @summary Unpair a machine here and, through sync, on every machine.
+ * @summary Unpair a machine here and, through sync, on every machine. Revocations
+it has not received are pushed to it first.
  */
-export const unpairMachine = (id: string, signal?: AbortSignal) => {
-  return customInstance<MeshNode[]>({ url: `/api/mesh/nodes/${id}`, method: "DELETE", signal });
+export const unpairMachine = (id: string, params?: UnpairMachineParams, signal?: AbortSignal) => {
+  return customInstance<MeshNode[]>({
+    url: `/api/mesh/nodes/${id}`,
+    method: "DELETE",
+    params,
+    signal,
+  });
 };
 
 export const getUnpairMachineMutationKey = () => ["unpairMachine"] as const;
@@ -29542,9 +29557,9 @@ export const getUnpairMachineMutationOptions = <
     Awaited<ReturnType<typeof unpairMachine>>,
     UnpairMachineMutationVariables
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, params } = props ?? {};
 
-    return unpairMachine(id);
+    return unpairMachine(id, params);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -29553,9 +29568,12 @@ export const getUnpairMachineMutationOptions = <
 export type UnpairMachineMutationResult = NonNullable<Awaited<ReturnType<typeof unpairMachine>>>;
 
 export type UnpairMachineMutationError = ErrorType<void>;
-export type UnpairMachineMutationVariables = { id: string };
+export type UnpairMachineMutationVariables = { id: string; params?: UnpairMachineParams };
 
-/** @summary Unpair a machine here and, through sync, on every machine. */
+/**
+ * @summary Unpair a machine here and, through sync, on every machine. Revocations
+it has not received are pushed to it first.
+ */
 export const useUnpairMachine = <TError = ErrorType<void>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<

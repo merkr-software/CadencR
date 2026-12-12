@@ -10,6 +10,7 @@
 //! revocations and introductions. A device paired with any machine gets a
 //! token on every other one (`devices`). See `docs/MESH.md`.
 
+pub mod address;
 pub mod capabilities;
 pub mod client;
 pub mod code;

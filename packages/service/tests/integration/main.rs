@@ -23,6 +23,7 @@ mod mcp_control_runtime;
 mod mcp_service_writes;
 mod mcp_spawn;
 mod mesh;
+mod mesh_security;
 mod message_content_revision_migration;
 mod migration_versions;
 mod project_mcp_ask_ui;

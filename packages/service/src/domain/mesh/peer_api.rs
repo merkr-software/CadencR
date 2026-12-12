@@ -140,6 +140,7 @@ impl<'a> PeerApi<'a> {
             urls,
             fingerprint,
             token: Some(&self.token),
+            system_trust: self.peer.endpoint_from_self,
         }
     }
 
@@ -241,6 +242,7 @@ mod tests {
             urls: vec![],
             base_url: None,
             fingerprint: None,
+            endpoint_from_self: false,
             outbound_token: None,
             advert_version: None,
             last_seen_at: None,

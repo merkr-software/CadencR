@@ -18,10 +18,10 @@ use reqwest::StatusCode;
 use serde_json::Value;
 use sqlx::sqlite::SqlitePoolOptions;
 
-struct Machine {
-    state: AppState,
-    port: Option<u16>,
-    root: Arc<tempfile::TempDir>,
+pub(super) struct Machine {
+    pub(super) state: AppState,
+    pub(super) port: Option<u16>,
+    pub(super) root: Arc<tempfile::TempDir>,
 }
 
 fn free_port() -> u16 {
@@ -35,7 +35,11 @@ fn free_port() -> u16 {
 /// A machine over `root` (database, node file, remote secrets) whose remote
 /// listener, when `port` is set, advertises `https://127.0.0.1:<port>`; it is
 /// started unless `start` is false (a restart closes the gate first).
-async fn machine_at(root: Arc<tempfile::TempDir>, port: Option<u16>, start: bool) -> Machine {
+pub(super) async fn machine_at(
+    root: Arc<tempfile::TempDir>,
+    port: Option<u16>,
+    start: bool,
+) -> Machine {
     let db = root.path().join("cadencr.db");
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
@@ -63,6 +67,7 @@ async fn machine_at(root: Arc<tempfile::TempDir>, port: Option<u16>, start: bool
             .node_file(root.path().join("node.json"))
             .headless(port.is_some())
             .cadencr_version("9.9.9".to_string())
+            .allow_loopback_peers(true)
             .extra_urls(
                 port.map(|port| vec![format!("https://127.0.0.1:{port}")])
                     .unwrap_or_default(),
@@ -75,7 +80,7 @@ async fn machine_at(root: Arc<tempfile::TempDir>, port: Option<u16>, start: bool
     Machine { state, port, root }
 }
 
-async fn machine(remote: bool) -> Machine {
+pub(super) async fn machine(remote: bool) -> Machine {
     machine_at(
         Arc::new(tempfile::tempdir().unwrap()),
         remote.then(free_port),
@@ -85,11 +90,11 @@ async fn machine(remote: bool) -> Machine {
 }
 
 impl Machine {
-    async fn id(&self) -> String {
+    pub(super) async fn id(&self) -> String {
         view::nodes(&self.state).await.unwrap()[0].id.clone()
     }
 
-    async fn peer_ids(&self) -> Vec<String> {
+    pub(super) async fn peer_ids(&self) -> Vec<String> {
         let mut ids: Vec<String> = view::nodes(&self.state)
             .await
             .unwrap()
@@ -101,11 +106,11 @@ impl Machine {
         ids
     }
 
-    async fn sync(&self) {
+    pub(super) async fn sync(&self) {
         sync_runner::run_round(&self.state, true).await.unwrap();
     }
 
-    fn url(&self, path: &str) -> String {
+    pub(super) fn url(&self, path: &str) -> String {
         format!(
             "https://127.0.0.1:{}{path}",
             self.port.expect("a remote machine")
@@ -113,7 +118,7 @@ impl Machine {
     }
 
     /// Pair a device over HTTPS, as the phone does with the QR code.
-    async fn pair_device(&self) -> String {
+    pub(super) async fn pair_device(&self) -> String {
         let code = self.state.remote.pairing().mint().code;
         let response: Value = device_client()
             .post(self.url("/api/remote/pair"))
@@ -127,7 +132,7 @@ impl Machine {
         response["device_token"].as_str().unwrap().to_string()
     }
 
-    async fn get(&self, path: &str, token: &str) -> (StatusCode, Value) {
+    pub(super) async fn get(&self, path: &str, token: &str) -> (StatusCode, Value) {
         let response = device_client()
             .get(self.url(path))
             .header("x-cadencr-token", token)
@@ -139,7 +144,7 @@ impl Machine {
     }
 }
 
-fn device_client() -> reqwest::Client {
+pub(super) fn device_client() -> reqwest::Client {
     reqwest::Client::builder()
         .use_rustls_tls()
         .danger_accept_invalid_certs(true)
@@ -148,7 +153,7 @@ fn device_client() -> reqwest::Client {
         .unwrap()
 }
 
-async fn pair(joining: &Machine, code_machine: &Machine) {
+pub(super) async fn pair(joining: &Machine, code_machine: &Machine) {
     let code = pairing::mint_code(&code_machine.state).await.unwrap();
     let joined = pairing::join(&joining.state, &code.code).await.unwrap();
     assert_eq!(joined.id, code_machine.id().await);
@@ -306,7 +311,7 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
     // are no longer admitted cross-origin.
     let c_origin = format!("https://127.0.0.1:{}", c.port.unwrap());
     assert!(b.state.mesh.net().origins.contains(&c_origin));
-    revoke::unpair(&b.state, &c_id).await.unwrap();
+    revoke::unpair(&b.state, &c_id, false).await.unwrap();
     assert!(!b.state.mesh.net().origins.contains(&c_origin));
     assert_eq!(b.peer_ids().await, std::slice::from_ref(&a_id));
     a.sync().await;
@@ -472,7 +477,7 @@ async fn a_restart_enforces_stored_revocations_and_an_unpairing_peer_does_not_ho
     // While B is down, C unpairs it; and B's database holds a revocation it
     // never enforced (it stopped between storing and enforcing one).
     b.state.remote.stop().await;
-    revoke::unpair(&c.state, &b_id).await.unwrap();
+    revoke::unpair(&c.state, &b_id, false).await.unwrap();
     sqlx::query(
         "INSERT INTO mesh_revocations (kind, subject, revoked_at, origin_node_id) \
          VALUES ('device', ?, ?, ?)",

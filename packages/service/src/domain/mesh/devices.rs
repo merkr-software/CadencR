@@ -143,6 +143,11 @@ async fn peer_token(
         message: error.to_string(),
     };
     let pepper = pepper(state).map_err(internal)?;
+    // One provisioning per device and machine at a time: each one replaces
+    // the token there, so two crossing could leave the older one cached.
+    let key = (device_uuid.to_string(), peer.id.clone());
+    let lock = state.mesh.net().provisioning.lock_for(&key).await;
+    let _provisioning = lock.lock().await;
     if !fresh {
         if let Some(token) = grants::get(&state.read_pool, &pepper, device_uuid, &peer.id)
             .await
@@ -165,6 +170,11 @@ async fn peer_token(
             message: format!("{} did not answer the last sync", peer.name),
         });
     }
+    // The call replaces the token held there: a call cut short must leave no
+    // grant rather than one that no longer works.
+    grants::forget(&state.write_pool, device_uuid, &peer.id)
+        .await
+        .map_err(internal)?;
     let request = ProvisionRequest {
         device_uuid: device_uuid.to_string(),
         label: label.to_string(),
@@ -229,8 +239,17 @@ pub async fn provision(
         return Err(AppError::BadRequest("device_uuid must be a UUID".into()));
     }
     // Check and insert while no revocation is being merged: a device
-    // revoked in between would otherwise get a live row.
+    // revoked in between would otherwise get a live row, and a machine
+    // unpaired after the middleware let its request in would provision one
+    // its unpairing never revokes.
     let _merging = state.mesh.net().merges.lock().await;
+    if revocations::is_revoked(&state.read_pool, RevocationKind::Node, node_id).await? {
+        return Err(AppError::coded(
+            StatusCode::FORBIDDEN,
+            "MESH_NODE_REVOKED",
+            "This machine was unpaired from the mesh",
+        ));
+    }
     if revocations::is_revoked(
         &state.read_pool,
         RevocationKind::Device,

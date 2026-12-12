@@ -210,12 +210,15 @@ pub async fn store(pool: &SqlitePool, records: &[RevocationRecord]) -> Result<()
     if records.is_empty() {
         return Ok(());
     }
+    let changed_at = now_stamp();
     let mut tx = pool.begin().await?;
     for record in records {
         sqlx::query(
-            "INSERT INTO mesh_revocations (kind, subject, revoked_at, lifted_at, origin_node_id) \
-             VALUES (?, ?, ?, ?, ?) \
+            "INSERT INTO mesh_revocations \
+                 (kind, subject, revoked_at, lifted_at, origin_node_id, changed_at) \
+             VALUES (?, ?, ?, ?, ?, ?) \
              ON CONFLICT(kind, subject) DO UPDATE SET \
+                 changed_at = excluded.changed_at, \
                  origin_node_id = CASE WHEN excluded.revoked_at > revoked_at \
                      THEN excluded.origin_node_id ELSE origin_node_id END, \
                  revoked_at = max(revoked_at, excluded.revoked_at), \
@@ -231,11 +234,29 @@ pub async fn store(pool: &SqlitePool, records: &[RevocationRecord]) -> Result<()
         .bind(&record.revoked_at)
         .bind(&record.lifted_at)
         .bind(&record.origin_node_id)
+        .bind(&changed_at)
         .execute(&mut *tx)
         .await?;
     }
     tx.commit().await?;
     Ok(())
+}
+
+/// How many revocations `peer` must still be told about: in force, about
+/// another subject than itself, and changed here since the last sync it
+/// acknowledged (`mesh_nodes.revocations_sent_at`). Records from before this
+/// bookkeeping (`changed_at` NULL) are not counted.
+pub async fn pending_for(pool: &SqlitePool, peer: &str) -> Result<i64, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT count(*) FROM mesh_revocations r JOIN mesh_nodes n ON n.id = ?1 \
+         WHERE NOT (r.kind = 'node' AND r.subject = ?1) \
+           AND (r.lifted_at IS NULL OR r.revoked_at >= r.lifted_at) \
+           AND r.changed_at IS NOT NULL \
+           AND (n.revocations_sent_at IS NULL OR r.changed_at >= n.revocations_sent_at)",
+    )
+    .bind(peer)
+    .fetch_one(pool)
+    .await?)
 }
 
 /// The record for a revocation made on this machine now. It outranks any
@@ -270,11 +291,12 @@ pub async fn lift_node(pool: &SqlitePool, node_id: &str, self_id: &str) -> Resul
         + TimeDelta::milliseconds(1);
     let lifted = stamp(Utc::now().max(after_revocation));
     sqlx::query(
-        "UPDATE mesh_revocations SET lifted_at = ?, origin_node_id = ? \
+        "UPDATE mesh_revocations SET lifted_at = ?, origin_node_id = ?, changed_at = ? \
          WHERE kind = 'node' AND subject = ?",
     )
-    .bind(lifted)
+    .bind(&lifted)
     .bind(self_id)
+    .bind(&lifted)
     .bind(node_id)
     .execute(pool)
     .await?;

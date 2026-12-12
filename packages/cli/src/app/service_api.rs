@@ -66,6 +66,11 @@ pub(super) struct MachineNode {
     pub(super) name: String,
 }
 
+/// The service gives a join 45 s end to end (`mesh::pairing::PAIR_DEADLINE`),
+/// every address of the code included: wait longer, so the CLI reports its
+/// outcome rather than its own timeout.
+const JOIN_TIMEOUT: Duration = Duration::from_secs(60);
+
 /// The service's error body (`AppError`).
 #[derive(Deserialize)]
 struct ServiceError {
@@ -141,6 +146,7 @@ impl ServiceApi {
         let request = self
             .client
             .post(self.url("/api/mesh/pair"))
+            .timeout(JOIN_TIMEOUT)
             .json(&serde_json::json!({ "code": code }));
         self.call(request).await
     }
@@ -209,6 +215,13 @@ fn service_error(status: reqwest::StatusCode, body: &[u8]) -> Diagnostic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The service ends a join within 45 s (`PAIR_DEADLINE`); the CLI waits
+    /// longer, so a slow join reports its outcome, not the CLI's timeout.
+    #[test]
+    fn a_join_outlasts_the_service_pairing_deadline() {
+        assert!(JOIN_TIMEOUT >= Duration::from_secs(45 + 10));
+    }
 
     #[test]
     fn service_errors_keep_the_message_and_code() {

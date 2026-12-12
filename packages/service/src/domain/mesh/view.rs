@@ -8,7 +8,6 @@ use utoipa::ToSchema;
 use super::load::{self, NodeLoad};
 use super::models::NodeCapabilities;
 use super::peers::{self, PeerRow};
-use super::runtime::origin_of;
 use super::wire::NodeAdvert;
 use super::MeshPools;
 use crate::app_state::AppState;
@@ -70,11 +69,14 @@ pub async fn self_advert(state: &AppState) -> Result<NodeAdvert, AppError> {
     let pools = MeshPools::from(state);
     let info = state.mesh.info(&pools).await?;
     let remote = state.remote.status().await;
+    let policy = state.mesh.net().http.policy();
     let urls = match &remote {
         Some(info) => {
             let mut urls = advertised_urls(info);
             urls.extend(state.mesh.extra_urls().iter().cloned());
-            urls
+            // Peers refuse a link-local or loopback address (a Thunderbolt
+            // bridge, a self-assigned interface): never offer one.
+            policy.sort_urls(&urls).callable
         }
         None => Vec::new(),
     };
@@ -166,12 +168,19 @@ pub async fn online_peer_ids(state: &AppState) -> Result<HashSet<String>, AppErr
         .collect())
 }
 
-/// Recompute the origins the remote listener accepts from paired peers' URLs.
+/// Recompute the origins the remote listener accepts from paired peers' URLs,
+/// only those the machine stated itself: a relay's word admits no origin.
 pub async fn refresh_origins(state: &AppState) -> Result<(), AppError> {
+    let policy = state.mesh.net().http.policy();
     let mut origins: Vec<String> = peers::list(&state.read_pool)
         .await?
         .iter()
-        .flat_map(|peer| peer.urls.iter().filter_map(|url| origin_of(url)))
+        .filter(|peer| peer.endpoint_from_self)
+        .flat_map(|peer| {
+            peer.urls
+                .iter()
+                .filter_map(|url| policy.peer_origin(url).ok())
+        })
         .collect();
     origins.sort();
     origins.dedup();

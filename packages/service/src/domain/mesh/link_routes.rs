@@ -85,15 +85,26 @@ pub async fn pair_machine(
     Ok(Json(pairing::join(&state, &request.code).await?))
 }
 
-/// Unpair a machine here and, through sync, on every machine.
+/// `DELETE /api/mesh/nodes/{id}` query.
+#[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
+pub struct UnpairQuery {
+    /// Unpair even though the machine could not be told of revocations it
+    /// has not received yet.
+    pub force: Option<bool>,
+}
+
+/// Unpair a machine here and, through sync, on every machine. Revocations
+/// it has not received are pushed to it first.
 #[utoipa::path(delete, path = "/api/mesh/nodes/{id}", tag = "mesh",
-    params(("id" = String, Path, description = "Machine id")),
-    responses((status = 200, body = Vec<MeshNode>), (status = 404, description = "Unknown machine")))]
+    params(("id" = String, Path, description = "Machine id"), UnpairQuery),
+    responses((status = 200, body = Vec<MeshNode>), (status = 404, description = "Unknown machine"),
+        (status = 409, description = "MESH_UNPAIR_REVOCATIONS_PENDING: it could not be told of revocations it lacks; retry, or pass force=true")))]
 pub async fn unpair_machine(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    Query(query): Query<UnpairQuery>,
 ) -> Result<Json<Vec<MeshNode>>, AppError> {
-    revoke::unpair(&state, &id).await?;
+    revoke::unpair(&state, &id, query.force.unwrap_or(false)).await?;
     Ok(Json(view::nodes(&state).await?))
 }
 

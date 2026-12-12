@@ -20,9 +20,13 @@ use crate::domain::git::workflow_service::local_branch_exists;
 use crate::domain::projects::clone::batch_ssh_command;
 use crate::error::AppError;
 use crate::shared::git_cli::{
-    git_command, run_git_output_with_env, run_git_readonly_bounded, run_git_safe_refs,
+    git_command, run_git_output_with_env, run_git_readonly_bounded, run_git_readonly_bytes,
+    run_git_safe_refs,
 };
 use crate::shared::path_rebase::same_folder;
+
+/// How a clean worktree follows its branch: never over an ignored file.
+const FAST_FORWARD: [&str; 3] = ["merge", "--ff-only", "--no-overwrite-ignore"];
 
 /// Well under the caller's wait for the whole hand-over.
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
@@ -60,8 +64,10 @@ pub async fn bring_here(repo: &Path, branch: &str) -> Result<(), AppError> {
     {
         return Err(checked_out(branch, worktree));
     }
-    // A clean worktree: move its files with the branch, or not at all.
-    run_git_safe_refs(&["merge", "--ff-only"], &[], &[&new], worktree)
+    // A clean worktree: move its files with the branch, or not at all. The
+    // check above names the files in the way; the merge itself refuses an
+    // ignored file that appeared since (`--no-overwrite-ignore`).
+    run_git_safe_refs(&FAST_FORWARD, &[], &[&new], worktree)
         .await
         .map(drop)
         .map_err(|_| checked_out(branch, worktree))
@@ -157,7 +163,7 @@ async fn ahead_behind(repo: &Path, old: &str, new: &str) -> Result<(u64, u64), A
 /// A file the pushed commits add already sits in the worktree, untracked or
 /// ignored (a local `.env`): a fast-forward would replace it.
 async fn overwrites_untracked(worktree: &Path, old: &str, new: &str) -> Result<bool, AppError> {
-    let added = run_git_readonly_bounded(
+    let added = run_git_readonly_bytes(
         &[
             "diff",
             "--name-only",
@@ -171,9 +177,24 @@ async fn overwrites_untracked(worktree: &Path, old: &str, new: &str) -> Result<b
     )
     .await?;
     Ok(added
-        .split('\0')
+        .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())
-        .any(|path| worktree.join(path).symlink_metadata().is_ok()))
+        .any(|path| occupied(worktree, path)))
+}
+
+/// Something sits at the repository path `path` (bytes as Git wrote them).
+#[cfg(unix)]
+fn occupied(worktree: &Path, path: &[u8]) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let path = Path::new(std::ffi::OsStr::from_bytes(path));
+    worktree.join(path).symlink_metadata().is_ok()
+}
+
+/// Elsewhere a path that is not UTF-8 cannot be checked: count it as in the
+/// way rather than move files around it.
+#[cfg(not(unix))]
+fn occupied(worktree: &Path, path: &[u8]) -> bool {
+    std::str::from_utf8(path).map_or(true, |path| worktree.join(path).symlink_metadata().is_ok())
 }
 
 /// Tracked files differ from `HEAD`.
@@ -248,6 +269,10 @@ mod tests {
                 "user.email=t@t",
                 "-c",
                 "init.defaultBranch=main",
+                "-c",
+                "commit.gpgSign=false",
+                "-c",
+                "tag.gpgSign=false",
             ])
             .args(args)
             .current_dir(dir)
@@ -401,6 +426,59 @@ mod tests {
         let kept = std::fs::read_to_string(worktree.join(".env")).unwrap();
         assert_eq!(kept, "SECRET=local");
         assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), before);
+    }
+
+    /// A path that starts with a space is checked as is (a trimmed read
+    /// probed another name), and so is one that is not UTF-8.
+    #[tokio::test]
+    async fn untracked_paths_are_checked_byte_for_byte() {
+        let (root, source, target) = machines();
+        git(&source, &["switch", "-q", "-c", "feat/x"]);
+        push_commit(&source, "one");
+        bring_here(&target, "feat/x").await.unwrap();
+        let worktree = root.path().join("wt");
+        let worktree_arg = worktree.to_str().unwrap();
+        git(&target, &["worktree", "add", "-q", worktree_arg, "feat/x"]);
+        std::fs::write(target.join(".git/info/exclude"), "* env\n").unwrap();
+        std::fs::write(worktree.join(" env"), "SECRET=local").unwrap();
+        std::fs::write(source.join(" env"), "SECRET=pushed").unwrap();
+        git(&source, &["add", "-f", " env"]);
+        git(&source, &["commit", "-q", "-m", "track env"]);
+        git(&source, &["push", "-q", "origin", "HEAD:feat/x"]);
+        git(&target, &["fetch", "-q", "origin", "feat/x"]);
+        let old = git(&worktree, &["rev-parse", "HEAD"]);
+        let new = git(&source, &["rev-parse", "HEAD"]);
+        assert!(overwrites_untracked(&worktree, &old, &new).await.unwrap());
+        let error = bring_here(&target, "feat/x").await.unwrap_err();
+        assert_eq!(error.code(), "MESH_BRANCH_CHECKED_OUT");
+        let kept = std::fs::read_to_string(worktree.join(" env")).unwrap();
+        assert_eq!(kept, "SECRET=local");
+    }
+
+    /// An ignored file that appears after the check is still not replaced:
+    /// the merge refuses it itself.
+    #[tokio::test]
+    async fn the_fast_forward_never_overwrites_an_ignored_file() {
+        let (root, source, target) = machines();
+        git(&source, &["switch", "-q", "-c", "feat/x"]);
+        push_commit(&source, "one");
+        bring_here(&target, "feat/x").await.unwrap();
+        let worktree = root.path().join("wt");
+        let worktree_arg = worktree.to_str().unwrap();
+        git(&target, &["worktree", "add", "-q", worktree_arg, "feat/x"]);
+        std::fs::write(target.join(".git/info/exclude"), ".env\n").unwrap();
+        std::fs::write(source.join(".env"), "SECRET=pushed").unwrap();
+        git(&source, &["add", "-f", ".env"]);
+        git(&source, &["commit", "-q", "-m", "track env"]);
+        let new = git(&source, &["rev-parse", "HEAD"]);
+        git(&source, &["push", "-q", "origin", "HEAD:feat/x"]);
+        git(&target, &["fetch", "-q", "origin", "feat/x"]);
+        // As if created between the check and the merge.
+        std::fs::write(worktree.join(".env"), "SECRET=local").unwrap();
+        let merged = run_git_safe_refs(&FAST_FORWARD, &[], &[&new], &worktree).await;
+        assert!(merged.is_err());
+        let kept = std::fs::read_to_string(worktree.join(".env")).unwrap();
+        assert_eq!(kept, "SECRET=local");
     }
 
     /// A new worktree only forks from the push: the local branch, checked

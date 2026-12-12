@@ -50,15 +50,44 @@ pub async fn mint_pending(
     node_id: &str,
     scopes: &[NodeScope],
 ) -> Result<String, AppError> {
+    insert(pool, pepper, node_id, scopes, None).await
+}
+
+/// [`mint`] for a machine another one introduced (`POST /api/mesh/introduce`):
+/// the introducer saw the token, so it is revoked with the introducer's
+/// unpairing ([`revoke_introduced_by`]).
+pub async fn mint_introduced(
+    pool: &SqlitePool,
+    pepper: &[u8],
+    node_id: &str,
+    scopes: &[NodeScope],
+    introducer: &str,
+) -> Result<String, AppError> {
+    let raw = insert(pool, pepper, node_id, scopes, Some(introducer)).await?;
+    trim(pool, node_id).await?;
+    Ok(raw)
+}
+
+async fn insert(
+    pool: &SqlitePool,
+    pepper: &[u8],
+    node_id: &str,
+    scopes: &[NodeScope],
+    introduced_by: Option<&str>,
+) -> Result<String, AppError> {
     let raw = mint_raw_token();
     let scopes = serde_json::to_string(scopes)
         .map_err(|error| AppError::internal(format!("cannot serialize scopes: {error}")))?;
-    sqlx::query("INSERT INTO mesh_node_tokens (node_id, token_hash, scopes) VALUES (?, ?, ?)")
-        .bind(node_id)
-        .bind(hash_token(pepper, &raw))
-        .bind(scopes)
-        .execute(pool)
-        .await?;
+    sqlx::query(
+        "INSERT INTO mesh_node_tokens (node_id, token_hash, scopes, introduced_by) \
+         VALUES (?, ?, ?, ?)",
+    )
+    .bind(node_id)
+    .bind(hash_token(pepper, &raw))
+    .bind(scopes)
+    .bind(introduced_by)
+    .execute(pool)
+    .await?;
     Ok(raw)
 }
 
@@ -97,6 +126,19 @@ pub async fn revoke_for_node(pool: &SqlitePool, node_id: &str) -> Result<u64, Ap
          WHERE node_id = ? AND revoked_at IS NULL",
     )
     .bind(node_id)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+/// Revoke every token `introducer` obtained for other machines (it was
+/// unpaired: what it was handed must not outlive it).
+pub async fn revoke_introduced_by(pool: &SqlitePool, introducer: &str) -> Result<u64, AppError> {
+    let result = sqlx::query(
+        "UPDATE mesh_node_tokens SET revoked_at = datetime('now') \
+         WHERE introduced_by = ? AND revoked_at IS NULL",
+    )
+    .bind(introducer)
     .execute(pool)
     .await?;
     Ok(result.rows_affected())
@@ -192,6 +234,30 @@ mod tests {
             .unwrap();
         assert_eq!(revoke_for_node(&pool, "node-a").await.unwrap(), 2);
         assert!(verify(&pool, PEPPER, &other).await.unwrap().is_some());
+    }
+
+    /// A token an introducer obtained for another machine dies with the
+    /// introducer's unpairing; the machine's own tokens do not.
+    #[tokio::test]
+    async fn introduced_tokens_are_revoked_with_their_introducer() {
+        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        let own = mint(&pool, PEPPER, "node-c", &MACHINE_SCOPES)
+            .await
+            .unwrap();
+        let introduced = mint_introduced(&pool, PEPPER, "node-c", &MACHINE_SCOPES, "node-x")
+            .await
+            .unwrap();
+        assert_eq!(
+            verify(&pool, PEPPER, &introduced)
+                .await
+                .unwrap()
+                .unwrap()
+                .node_id,
+            "node-c"
+        );
+        assert_eq!(revoke_introduced_by(&pool, "node-x").await.unwrap(), 1);
+        assert!(verify(&pool, PEPPER, &introduced).await.unwrap().is_none());
+        assert!(verify(&pool, PEPPER, &own).await.unwrap().is_some());
     }
 
     #[tokio::test]

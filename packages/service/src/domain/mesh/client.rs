@@ -4,7 +4,12 @@
 //! (learned from the pairing code or an introduction) instead of trusting a
 //! CA. A tunnel host (e.g. Tailscale Serve) may terminate TLS with a CA
 //! certificate instead; for a DNS name whose pinned handshake fails, the call
-//! retries with the system trust store.
+//! retries with the system trust store, only for a name the machine
+//! advertised itself.
+//!
+//! Every call is HTTPS, to an address [`AddressPolicy`] allows: a URL a
+//! relay or a code slipped in never carries a node token in clear, nor to a
+//! service of this host.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
@@ -13,6 +18,7 @@ use std::time::Duration;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+use super::address::{AddressPolicy, PolicyResolver};
 use crate::shared::http_relay::{read_capped, ReadError};
 
 mod pinning;
@@ -31,6 +37,10 @@ pub struct PeerTarget<'a> {
     pub urls: &'a [String],
     pub fingerprint: &'a str,
     pub token: Option<&'a str>,
+    /// A DNS name whose pinned handshake fails may be retried with the
+    /// system trust store: only for addresses the machine stated itself (a
+    /// pairing code, its own sync), never ones a relay supplied.
+    pub system_trust: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -74,11 +84,23 @@ impl PeerError {
 /// tunnels; reused across calls (connection pooling).
 #[derive(Default)]
 pub struct PeerHttp {
+    policy: AddressPolicy,
     pinned: Mutex<HashMap<String, reqwest::Client>>,
     system: Mutex<Option<reqwest::Client>>,
 }
 
 impl PeerHttp {
+    pub fn new(policy: AddressPolicy) -> Self {
+        Self {
+            policy,
+            ..Self::default()
+        }
+    }
+
+    pub fn policy(&self) -> AddressPolicy {
+        self.policy
+    }
+
     /// `POST url + path` with a JSON body; the answer and the URL that worked.
     pub async fn post<B: Serialize, R: DeserializeOwned>(
         &self,
@@ -128,6 +150,10 @@ impl PeerHttp {
     ) -> Result<(R, String), Failed> {
         let mut last = PeerError::Offline("the machine has no address".into());
         for base in target.urls {
+            if let Err(why) = self.policy.peer_origin(base) {
+                last = PeerError::Offline(format!("refused address {why}"));
+                continue;
+            }
             let url = format!("{}{}", base.trim_end_matches('/'), call.path);
             let pinned = self
                 .pinned_client(target.fingerprint)
@@ -143,7 +169,7 @@ impl PeerHttp {
                 Ok(answer) => return Ok((answer, base.clone())),
                 Err(failed) => failed.next_address(call.once)?,
             };
-            let detail = if is_dns_host(base) {
+            let detail = if target.system_trust && is_dns_host(base) {
                 let system = self.system_client().map_err(Failed::unreached)?;
                 match send(&system, &request).await {
                     Ok(answer) => return Ok((answer, base.clone())),
@@ -171,6 +197,7 @@ impl PeerHttp {
             urls: &urls,
             fingerprint: &fingerprint,
             token: Some(token),
+            system_trust: peer.endpoint_from_self,
         };
         self.post(&target, path, body).await
     }
@@ -180,7 +207,7 @@ impl PeerHttp {
         if let Some(client) = clients.get(fingerprint) {
             return Ok(client.clone());
         }
-        let client = pinned_client(fingerprint).map_err(PeerError::Invalid)?;
+        let client = pinned_client(fingerprint, self.policy).map_err(PeerError::Invalid)?;
         clients.insert(fingerprint.to_string(), client.clone());
         Ok(client)
     }
@@ -190,7 +217,7 @@ impl PeerHttp {
         if let Some(client) = slot.as_ref() {
             return Ok(client.clone());
         }
-        let client = base_builder()
+        let client = base_builder(self.policy)
             .build()
             .map_err(|error| PeerError::Invalid(error.to_string()))?;
         *slot = Some(client.clone());
@@ -198,8 +225,10 @@ impl PeerHttp {
     }
 }
 
-fn base_builder() -> reqwest::ClientBuilder {
+fn base_builder(policy: AddressPolicy) -> reqwest::ClientBuilder {
     reqwest::Client::builder()
+        .https_only(true)
+        .dns_resolver(std::sync::Arc::new(PolicyResolver(policy)))
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(REQUEST_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
@@ -399,8 +428,9 @@ mod tests {
             urls: &urls,
             fingerprint: "00",
             token: None,
+            system_trust: false,
         };
-        let failed = PeerHttp::default()
+        let failed = PeerHttp::new(AddressPolicy::LOOPBACK_ALLOWED)
             .post_once::<_, serde_json::Value>(
                 &target,
                 "/spawn",
@@ -413,6 +443,41 @@ mod tests {
         assert!(matches!(failed.error, PeerError::Offline(_)), "{failed:?}");
         assert_eq!(silent_accepted.load(Ordering::SeqCst), 1);
         assert_eq!(next_accepted.load(Ordering::SeqCst), 0);
+    }
+
+    /// A plain-HTTP or loopback address never gets a connection, let alone
+    /// the node token, unless the local policy allows loopback.
+    #[tokio::test]
+    async fn refused_addresses_are_never_called() {
+        use std::sync::atomic::Ordering;
+        let (silent, accepted) = silent_listener().await;
+        let plain = silent.replace("https://", "http://");
+        let urls = [plain.clone(), silent.clone()];
+        let target = PeerTarget {
+            urls: &urls,
+            fingerprint: "00",
+            token: Some("secret"),
+            system_trust: true,
+        };
+        let error = PeerHttp::default()
+            .post::<_, serde_json::Value>(&target, "/sync", &serde_json::json!({}))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, PeerError::Offline(detail) if detail.contains("refused address")),
+            "{error}"
+        );
+        assert_eq!(accepted.load(Ordering::SeqCst), 0);
+        let only_plain = [plain];
+        let target = PeerTarget {
+            urls: &only_plain,
+            ..target
+        };
+        PeerHttp::new(AddressPolicy::LOOPBACK_ALLOWED)
+            .post::<_, serde_json::Value>(&target, "/sync", &serde_json::json!({}))
+            .await
+            .unwrap_err();
+        assert_eq!(accepted.load(Ordering::SeqCst), 0, "http:// is never sent");
     }
 
     /// A listener whose certificate is not the pinned one is unreachable,
@@ -437,13 +502,14 @@ mod tests {
         tokio::spawn(server.handle(handle.clone()).serve(app.into_make_service()));
         handle.listening().await.unwrap();
 
-        let http = PeerHttp::default();
+        let http = PeerHttp::new(AddressPolicy::LOOPBACK_ALLOWED);
         let urls = [format!("https://127.0.0.1:{port}")];
         let body = serde_json::json!({ "hello": "mesh" });
         let wrong = PeerTarget {
             urls: &urls,
             fingerprint: "00:11",
             token: None,
+            system_trust: false,
         };
         let error = http
             .post::<_, serde_json::Value>(&wrong, "/echo", &body)
@@ -454,6 +520,7 @@ mod tests {
             urls: &urls,
             fingerprint: &tls.fingerprint,
             token: Some("t"),
+            system_trust: false,
         };
         let (answer, used) = http
             .post::<_, serde_json::Value>(&right, "/echo", &body)

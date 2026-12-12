@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use utoipa::ToSchema;
 
+use super::address::AddressPolicy;
 use super::client::{PeerError, PeerTarget};
 use super::code::MachineCode;
 use super::scopes::MACHINE_SCOPES;
@@ -21,6 +22,11 @@ use crate::app_state::AppState;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::is_canonical_uuid;
+
+/// The whole join, every address of the code included: one deadline, so the
+/// caller (the desktop, `cadencr pair --join` with a longer budget) always
+/// gets the outcome. A join cut short keeps its token, as any unanswered one.
+pub const PAIR_DEADLINE: std::time::Duration = std::time::Duration::from_secs(45);
 
 /// `POST /api/mesh/pairing-code`.
 #[derive(Debug, Serialize, ToSchema)]
@@ -65,7 +71,8 @@ pub async fn mint_code(state: &AppState) -> Result<MachinePairingCode, AppError>
 
 /// A: join the machine whose code the user pasted. Returns that machine.
 pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
-    let code = MachineCode::decode(code)?;
+    let mut code = MachineCode::decode(code)?;
+    code.urls = callable_urls(state.mesh.net().http.policy(), &code.urls)?;
     let pools = MeshPools::from(state);
     let self_id = state.mesh.self_id(&pools).await?;
     if code.node_id == self_id {
@@ -85,13 +92,10 @@ pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
         urls: &code.urls,
         fingerprint: &code.fingerprint,
         token: None,
+        // The code came from the user's own hands: its names may be tunnels.
+        system_trust: true,
     };
-    let answer = state
-        .mesh
-        .net()
-        .http
-        .post::<_, PairAcceptResponse>(&target, "/api/mesh/pair/accept", &request)
-        .await;
+    let answer = ask_accept(&state.mesh.net().http, &target, &request, PAIR_DEADLINE).await;
     // A refusal withdraws the token minted for the peer; with no answer the
     // peer may have linked this machine anyway, so the token stays.
     let (failure, withdraw) = match answer {
@@ -124,6 +128,24 @@ pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
     Err(failure)
 }
 
+/// `pair/accept` at the code's addresses, all of them within `deadline`.
+async fn ask_accept(
+    http: &super::client::PeerHttp,
+    target: &PeerTarget<'_>,
+    request: &PairAcceptRequest,
+    deadline: std::time::Duration,
+) -> Result<(PairAcceptResponse, String), PeerError> {
+    let call = http.post::<_, PairAcceptResponse>(target, "/api/mesh/pair/accept", request);
+    tokio::time::timeout(deadline, call)
+        .await
+        .unwrap_or_else(|_| {
+            Err(PeerError::Offline(format!(
+                "no answer within {} s",
+                deadline.as_secs_f32()
+            )))
+        })
+}
+
 async fn paired_node(state: &AppState, node_id: &str) -> Result<MeshNode, AppError> {
     view::nodes(state)
         .await?
@@ -138,6 +160,24 @@ fn pair_self() -> AppError {
         "MESH_PAIR_SELF",
         "This code belongs to this machine: paste it on the other one",
     )
+}
+
+/// The code's addresses this machine may call. An older machine also lists
+/// its link-local ones: those are left out, and only a code with no address
+/// left is refused.
+fn callable_urls(policy: AddressPolicy, urls: &[String]) -> Result<Vec<String>, AppError> {
+    let sorted = policy.sort_urls(urls);
+    if sorted.callable.is_empty() {
+        return Err(AppError::coded(
+            StatusCode::BAD_REQUEST,
+            "MESH_PAIRING_CODE_MALFORMED",
+            format!(
+                "This pairing code names no address a machine may have: {}",
+                sorted.refused.join("; ")
+            ),
+        ));
+    }
+    Ok(sorted.callable)
 }
 
 fn join_error(code: &MachineCode, error: PeerError) -> AppError {
@@ -215,11 +255,86 @@ async fn link(
 ) -> Result<(), AppError> {
     let _merging = state.mesh.net().merges.lock().await;
     revocations::lift_node(&state.write_pool, &node.id, self_id).await?;
-    peers::merge_advert(&state.write_pool, node, true).await?;
+    peers::merge_advert_checked(state, node, true).await?;
     peers::touch_seen(&state.write_pool, &node.id).await?;
     peers::mark_paired(&state.write_pool, &node.id).await?;
     store_outbound_token(state, &node.id, token).await?;
     view::refresh_origins(state).await?;
     state.mesh.net().changed("paired");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::mesh::client::PeerHttp;
+    use crate::domain::mesh::wire::NodeAdvert;
+
+    /// An older machine lists its link-local addresses in its code: the code
+    /// still pairs over the others, and only a code with none left is refused.
+    #[test]
+    fn a_code_pairs_over_its_callable_addresses() {
+        let urls = |list: &[&str]| list.iter().map(|url| url.to_string()).collect::<Vec<_>>();
+        let mixed = urls(&["https://169.254.3.4:5006", "https://192.168.1.20:5006"]);
+        assert_eq!(
+            callable_urls(AddressPolicy::STRICT, &mixed).unwrap(),
+            ["https://192.168.1.20:5006"]
+        );
+        let none = urls(&["https://169.254.3.4:5006", "https://127.0.0.1:5006"]);
+        let refused = callable_urls(AddressPolicy::STRICT, &none).unwrap_err();
+        assert!(refused
+            .to_string()
+            .contains("no address a machine may have"));
+    }
+
+    /// Two addresses that take the connection and never answer: the join
+    /// still ends at its one deadline, not after a timeout per address.
+    #[tokio::test]
+    async fn a_join_ends_at_one_deadline_whatever_the_addresses() {
+        let mut urls = Vec::new();
+        let mut held = Vec::new();
+        for _ in 0..2 {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            urls.push(format!("https://{}", listener.local_addr().unwrap()));
+            held.push(tokio::spawn(async move {
+                let mut streams = Vec::new();
+                while let Ok((stream, _)) = listener.accept().await {
+                    streams.push(stream);
+                }
+            }));
+        }
+        let target = PeerTarget {
+            urls: &urls,
+            fingerprint: "00",
+            token: None,
+            system_trust: false,
+        };
+        let request = PairAcceptRequest {
+            secret: "s".into(),
+            node: NodeAdvert {
+                id: "0b7d5c2e-6f1a-4c3b-9d8e-1a2b3c4d5e6f".into(),
+                name: "a".into(),
+                os: "linux".into(),
+                arch: "x86_64".into(),
+                cadencr_version: "1".into(),
+                headless: true,
+                capabilities: None,
+                urls: Vec::new(),
+                fingerprint: None,
+                version: "v".into(),
+            },
+            token: "t".into(),
+        };
+        let started = std::time::Instant::now();
+        let deadline = std::time::Duration::from_millis(400);
+        let http = PeerHttp::new(AddressPolicy::LOOPBACK_ALLOWED);
+        let error = ask_accept(&http, &target, &request, deadline)
+            .await
+            .unwrap_err();
+        assert!(matches!(error, PeerError::Offline(ref detail) if detail.contains("no answer")));
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+        for task in held {
+            task.abort();
+        }
+    }
 }

@@ -378,6 +378,42 @@ mod tests {
         assert_eq!(decision.ranked[0].score_reasons, vec![R::NameOrder]);
     }
 
+    /// A(80 %) beats B(unknown) by name, B beats C(10 %) by name, and C
+    /// beats A by load: a cycle, unless the unknown load stops the load rule
+    /// for the whole group. Every input order then gives one order.
+    #[test]
+    fn an_unknown_load_keeps_the_order_total_in_every_input_order() {
+        let mut b = loaded("b", "b", 0, None);
+        b.load_known = false;
+        let machines = [
+            loaded("a", "a", 8, Some(10)),
+            b,
+            loaded("c", "c", 1, Some(10)),
+        ];
+        let orders = [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ];
+        for indices in orders {
+            let mut placement = request(indices.iter().map(|&i| machines[i].clone()).collect());
+            placement.requesting_node_id = None;
+            let decision = place(&placement);
+            assert_eq!(order(&decision), vec!["a", "b", "c"], "{indices:?}");
+            assert_eq!(
+                entry(&decision, "a").score_reasons,
+                vec![R::HasProject, R::NameOrder]
+            );
+        }
+        // Without the unknown machine, load decides between the other two.
+        let mut placement = request(vec![machines[0].clone(), machines[2].clone()]);
+        placement.requesting_node_id = None;
+        assert_eq!(order(&place(&placement)), vec!["c", "a"]);
+    }
+
     #[test]
     fn an_unknown_load_never_ranks_as_less_busy() {
         let mut silent = loaded("silent", "a", 0, None);

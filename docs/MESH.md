@@ -19,7 +19,9 @@ other machine directly. There is no central machine. Code:
    call B. Both store the other and sync at once. Pairing again with an
    unpaired machine lifts the unpairing. `pair/accept` shares the phone
    pairing's rate limit. A refused attempt withdraws the token A minted; one
-   with no answer keeps it (B may have linked A). Every attempt is audited
+   with no answer keeps it (B may have linked A). The whole join, every
+   address of the code included, has one 45 s deadline (`cadencr pair
+   --join` waits 60 s for it). Every attempt is audited
    (`mesh_pair`, `mesh_pair_failed` on A; `mesh_pair`, `mesh_pair_rejected`
    on B).
 
@@ -33,13 +35,28 @@ is refused, since ids compare as text.
 
 ## Peer calls
 
-Calls go to the peer's URLs in order (its last working URL first) with a
-4 s connect and 20 s request timeout, no proxy, no redirect, and answers read
-up to 4 MiB. The TLS certificate must match the pinned fingerprint (from the
-code, then from the peer's advert). A URL with a DNS name (a tunnel) that
-fails the pin is tried once more with the system trust store: a tunnel
-terminates TLS with its own certificate, so that call trusts the web PKI for
-the name the peer advertised. IP URLs are pinned only.
+Calls go to the peer's URLs in order (its last working URL first, while it
+still advertises it) with a 4 s connect and 20 s request timeout, no proxy,
+no redirect, HTTPS only, and answers read up to 4 MiB. The TLS certificate
+must match the pinned fingerprint (from the code, then from the peer's
+advert). A URL with a DNS name (a tunnel) that fails the pin is tried once
+more with the system trust store, only when the machine stated that URL
+itself (a pairing code, its own sync; not a relay): a tunnel terminates TLS
+with its own certificate, so that call trusts the web PKI for the name the
+peer advertised. IP URLs are pinned only.
+
+Addresses (`domain::mesh::address`): a peer URL must be an `https://host[:port]`
+origin (no credentials, path, query or fragment) and is stored in that form.
+Loopback, unspecified, link-local (`169.254.0.0/16`, `fe80::/10`: cloud
+metadata), multicast and broadcast addresses and `localhost` names are
+refused: a machine leaves them out of its own advert and pairing code (a
+Thunderbolt bridge or self-assigned interface has a link-local address),
+adverts drop them before anything is stored, a pairing code is used over
+the others (`MESH_PAIRING_CODE_MALFORMED` only when none is left), and calls
+skip them, a DNS name being resolved through the same filter. Machines on one host reach each other over its LAN
+addresses. Local policy: only a `MeshSelf` built with `allow_loopback_peers`
+(several machines in one process: the integration tests) accepts loopback
+peers; the service startup never sets it.
 
 ## Node tokens and scopes
 
@@ -47,7 +64,9 @@ A machine mints node tokens for each peer, stored hashed in
 `mesh_node_tokens`. A peer keeps its two latest: a new one (re-pairing, an
 introduction) replaces the oldest, so a pairing whose answer was lost, or two
 introductions crossing, never cut a link that works. Unpairing revokes them
-all, and a token of an unpaired machine is refused even before that. A peer sends it as
+all, and a token of an unpaired machine is refused even before that. A token
+minted through `POST /api/mesh/introduce` records the machine that asked
+(`introduced_by`): it saw the token, so unpairing it revokes them too. A peer sends it as
 `X-Cadencr-Node-Token`, on the remote listener only. The token reaches only
 the routes listed in `domain::mesh::scopes::NODE_ROUTES`, and only with the
 route's scope; everything else answers `403 MESH_SCOPE_DENIED`, an unknown
@@ -223,6 +242,19 @@ Merge order on receipt: an unpaired sender is refused first
 sender's own advert (authoritative), then relayed adverts (applied only when
 their `version` is newer; an unknown machine is added), then introductions.
 
+The endpoint (`urls`, `fingerprint`) is what node tokens are sent to, so a
+relay is held to more (`peers::merge`): it never replaces a fingerprint this
+machine holds, and an advert naming another fingerprint leaves the URLs too
+(a new certificate comes from the machine itself, or pairing again). A relay
+may move the URLs of a known fingerprint (calls stay pinned to it, so a
+machine whose address changed stays reachable), but the endpoint then counts
+as relayed (`mesh_nodes.endpoint_from_self = 0`) until the machine states it
+again: no browser origin, no system-trust fallback. A last working URL the
+advert no longer lists is forgotten. So a machine reachable only through a
+tunnel cannot be reached from a machine that only heard of it by relay (its
+pinned call meets the tunnel's certificate): it links once one of the two
+reaches the other directly, or by pairing them.
+
 Each machine syncs with every peer it holds a token for and that has URLs,
 every 30 s and at once after pairing, a revocation or `POST /api/mesh/sync-now`
 (loopback). An unreachable peer backs off (30 s doubling to 5 min). A peer
@@ -234,7 +266,14 @@ machine can call, this machine asks Y (`POST /api/mesh/introduce {node: X}`)
 to mint a token for X and relays it. So A paired with B, and B paired with
 C, end up linked A↔C, including when only B accepts connections. Those asks
 run in parallel, 5 s at most, and skip a peer whose last call failed; a
-refused or late one is recorded as that peer's `last_error`.
+refused or late one is recorded as that peer's `last_error`. Y answers
+`409 MESH_INTRODUCTION_NOT_NEEDED` (not an error) when it holds a working
+token to call X: it hands X a token itself on its next sync, so no third
+machine ever holds a token in the name of a machine Y reaches. An older
+introducer records that answer as Y's `last_error` (`introduction refused`)
+until X reports itself linked to Y, one sync later. No
+introduction is issued, in either direction, while this machine's gate is
+closed.
 
 A peer is `online` when it was heard from (by this machine or, relayed, by a
 machine this one syncs with) within 90 s, unless this machine's own last call
@@ -262,16 +301,29 @@ revocation is enforced again before the gate opens.
   existing path), then its uuid on every machine: each revokes all its rows with that uuid (cache and sockets
   included) and forgets the grants for it.
 - `DELETE /api/mesh/nodes/{id}` (loopback) unpairs a machine: every machine
-  revokes its node tokens, drops its token to call it and its grants, and
-  revokes the device rows it provisioned.
+  revokes its node tokens (and those it obtained by introducing others),
+  drops its token to call it and its grants, and revokes the device rows it
+  provisioned. Unpairing cuts the only route revocations take to it, so the
+  revocations it has not received yet are pushed to it first with one sync,
+  30 s at most: `mesh_revocations.changed_at` against
+  `mesh_nodes.revocations_sent_at`, the start of the last sync this machine
+  made with it that it acknowledged (stamped under `MeshNet::merges`, which
+  every revocation write holds, before the payload is read). An answer to its
+  own sync does not count: nothing says the answer reached it. Records from
+  before this bookkeeping (`changed_at` NULL) are not counted. When it cannot
+  be reached, or this machine holds no token or address to call it, the
+  unpairing is refused with `409 MESH_UNPAIR_REVOCATIONS_PENDING` (`details:
+  {pending, outcome, error}`); `?force=true` unpairs it anyway (it keeps
+  accepting what those revocations revoke).
 - Every application writes a `remote_audit` row (`mesh_revocation`,
   `mesh_unpair`, `mesh_pair`, `mesh_pair_failed`, `mesh_pair_rejected`,
   `mesh_introduce`, `mesh_introduced`, `mesh_device_provisioned`).
 
 Gate: at service startup, before the remote listener is restored, the mesh
 gate closes. Until every linked peer has synced or proved unreachable, the
-remote listener answers device requests, device WebSockets and node tokens
-other than `mesh.sync` with `503 MESH_GATE_CLOSED`. A peer that answered but
+remote listener answers device requests, device WebSockets and every node
+call but the sync exchange itself (`POST /api/mesh/sync`; an introduction
+issues a credential, so it waits) with `503 MESH_GATE_CLOSED`. A peer that answered but
 whose state could not be applied keeps it closed until a later round
 succeeds; a peer that can no longer be called (it refused this machine's
 token, was unpaired, lost its URLs) stops holding it. Inbound syncs are
@@ -298,7 +350,11 @@ failed is reported unreachable without being called, unless `refresh` names
 it). Tokens are provisioned on
 demand (`POST /api/mesh/devices/provision {device_uuid, label}`,
 `devices.provision`) and handed out again on later calls; `refresh` asks for a
-new one when a machine refused the held token. A provisioned device appears in
+new one when a machine refused the held token. Provisioning one device on one
+machine runs one call at a time (a concurrent bundle waits and takes its
+token), and the held grant is dropped before the call replaces it there. The
+receiver checks, under the revocation merge lock, that neither the device nor
+the machine asking was revoked (`403 MESH_NODE_REVOKED`). A provisioned device appears in
 that machine's device list with `provisioned_by` set. The desktop app's
 identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
 `403 MESH_DEVICE_REVOKED` for a revoked device.
@@ -319,7 +375,8 @@ identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
   `introduction …`), so keep those prefixes when changing `PeerError`.
 - Cross-origin: the remote listener admits, for CORS, WebSocket `Origin` and
   the SPA's CSP `connect-src`, exactly the `https://host[:port]` origins of
-  paired machines' URLs.
+  paired machines' URLs that the machine stated itself (not ones a relay
+  supplied).
 
 ## Delegation
 
@@ -413,9 +470,11 @@ says where a new task should run:
   eligible, reasons, exclusions, detail}], pinned_node_id}`. Ranking rules and
   codes: `domain/placement/ranking.rs` (pin, project present then cloneable,
   requesting machine, load, AC power over battery, name). A request from a
-  device has no requesting machine. A machine whose load is unknown (an older
-  peer) ties on load, never ranks as less busy; an offline peer is not asked
-  about the project, so its entry carries no project fact.
+  device, or from a schedule, has no requesting machine. A machine whose load
+  is unknown (an older peer) never ranks as less busy: the load rule ties for
+  every machine the earlier rules tie with it, so the order stays total; an
+  offline peer is not asked about the project, so its entry carries no
+  project fact.
 - The desktop's "Auto" (composer launch picker and skill wizard) resolves it
   when the picker opens and again right before sending, then starts the task
   through the regular path (here, or `startOnMachine`). The chosen machine

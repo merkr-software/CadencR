@@ -8,8 +8,10 @@
 //! 4. the machine the user is on;
 //! 5. lower load: `running / max_parallel`, compared exactly; a machine with
 //!    no limit counts as having `u32::MAX` slots (so nearly unloaded next to
-//!    any limit), and equal ratios go to fewer running agents; a machine
-//!    whose load is unknown ties with every other on this rule;
+//!    any limit), and equal ratios go to fewer running agents. A machine
+//!    whose load is unknown makes this rule tie for every machine that rules
+//!    1 to 4 tie with it (its group), never ranking as less busy: one rule
+//!    per group keeps the order a total order;
 //! 6. AC power before battery (an unknown power source counts as AC);
 //! 7. name, ignoring ASCII case, then node id: the order of the machine list
 //!    (`name COLLATE NOCASE, id`).
@@ -34,6 +36,8 @@ struct Assessed<'a> {
     project: Option<ProjectAvailability>,
     requesting: bool,
     auth_unknown: bool,
+    /// Every machine of its group (rules 1 to 4) reports its load.
+    load_comparable: bool,
 }
 
 impl Assessed<'_> {
@@ -61,6 +65,14 @@ pub(super) fn rank(request: &PlacementRequest) -> Vec<RankedCandidate> {
         .iter()
         .map(|candidate| assess(request, candidate))
         .collect();
+    let unknown_groups: Vec<GroupKey> = assessed
+        .iter()
+        .filter(|entry| !entry.candidate.load_known)
+        .map(group_key)
+        .collect();
+    for entry in &mut assessed {
+        entry.load_comparable = !unknown_groups.contains(&group_key(entry));
+    }
     assessed.sort_by(|a, b| compare(a, b).0);
     let pin_unavailable = pinned_node_id(request).is_some()
         && !assessed
@@ -89,7 +101,21 @@ fn assess<'a>(request: &PlacementRequest, candidate: &'a PlacementCandidate) -> 
         project: request.task.project.as_ref().map(|_| candidate.project),
         requesting: request.requesting_node_id.as_deref() == Some(id),
         auth_unknown: provider_auth_unknown(&request.task, candidate),
+        load_comparable: true,
     }
+}
+
+/// What rules 1 to 4 read: machines with the same key reach the load rule
+/// against each other.
+type GroupKey = (bool, bool, u8, bool);
+
+fn group_key(entry: &Assessed<'_>) -> GroupKey {
+    (
+        entry.eligible(),
+        entry.pinned,
+        project_rank(entry.project),
+        entry.requesting,
+    )
 }
 
 /// The pin, an empty one (the raw "no preference" setting) counting as none.
@@ -110,7 +136,7 @@ fn compare(a: &Assessed<'_>, b: &Assessed<'_>) -> (Ordering, Rule) {
             project_rank(a.project).cmp(&project_rank(b.project)),
         ),
         (Rule::Requesting, b.requesting.cmp(&a.requesting)),
-        (Rule::Load, compare_load(a.candidate, b.candidate)),
+        (Rule::Load, compare_load(a, b)),
         (
             Rule::Power,
             on_battery(a.candidate).cmp(&on_battery(b.candidate)),
@@ -133,11 +159,13 @@ fn project_rank(project: Option<ProjectAvailability>) -> u8 {
 }
 
 /// `running / max` compared by cross-multiplication, so no float rounding
-/// decides a rank. No limit reads as `u32::MAX` slots.
-fn compare_load(a: &PlacementCandidate, b: &PlacementCandidate) -> Ordering {
-    if !(a.load_known && b.load_known) {
+/// decides a rank. No limit reads as `u32::MAX` slots. Reached only within
+/// one group, which compares loads only when all of them are known.
+fn compare_load(a: &Assessed<'_>, b: &Assessed<'_>) -> Ordering {
+    if !(a.load_comparable && b.load_comparable) {
         return Ordering::Equal;
     }
+    let (a, b) = (a.candidate, b.candidate);
     let capacity = |candidate: &PlacementCandidate| {
         u64::from(candidate.max_parallel.unwrap_or(u32::MAX).max(1))
     };

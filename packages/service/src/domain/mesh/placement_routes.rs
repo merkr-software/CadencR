@@ -8,7 +8,7 @@ use axum::routing::post;
 use axum::{Extension, Json, Router};
 
 use super::peer_api::{by_origin_path, PeerApi};
-use super::placement_query::{self, PeerProject, PlacementAnswer, PlacementQuery};
+use super::placement_query::{self, PeerProject, PlacementAnswer, PlacementQuery, Requester};
 use super::view::MeshNode;
 use crate::app_state::AppState;
 use crate::error::AppError;
@@ -32,28 +32,35 @@ pub async fn place_task(
     remote: Option<Extension<RemoteContext>>,
     Json(query): Json<PlacementQuery>,
 ) -> Result<Json<PlacementAnswer>, AppError> {
-    Ok(Json(answer(&state, &query, remote.is_some()).await?))
+    // A device asks for itself; the loopback caller is this machine's desktop.
+    let requester = if remote.is_some() {
+        Requester::Nobody
+    } else {
+        Requester::ThisMachine
+    };
+    Ok(Json(answer(&state, &query, requester).await?))
 }
 
-/// Where a task this machine starts by itself (a schedule) should run: the
-/// route's answer, with this machine as the requesting one.
+/// Where a task this machine starts on nobody's behalf (a schedule) should
+/// run: the route's answer with no requesting machine, so this one gets no
+/// preference over a less busy one.
 pub(crate) async fn place(
     state: &AppState,
     query: &PlacementQuery,
 ) -> Result<PlacementAnswer, AppError> {
-    answer(state, query, false).await
+    answer(state, query, Requester::Nobody).await
 }
 
 async fn answer(
     state: &AppState,
     query: &PlacementQuery,
-    from_device: bool,
+    requester: Requester,
 ) -> Result<PlacementAnswer, AppError> {
     let lookup = |node: MeshNode, identity: String| {
         let state = state.clone();
         async move { ask_peer(&state, &node, &identity).await }
     };
-    placement_query::decide(state, query, from_device, lookup).await
+    placement_query::decide(state, query, requester, lookup).await
 }
 
 /// Whether `node` holds the project `identity`, asked with this machine's
@@ -74,5 +81,33 @@ async fn ask_peer(state: &AppState, node: &MeshNode, identity: &str) -> PeerProj
             node.name,
             LOOKUP_TIMEOUT.as_secs()
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::placement::ReasonCode;
+
+    /// A schedule asks on nobody's behalf: this machine is not "the
+    /// requesting machine", so it never outranks a less busy one for that.
+    #[tokio::test]
+    async fn a_schedule_placement_has_no_requesting_machine() {
+        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
+        let query = PlacementQuery {
+            project_id: None,
+            origin_identity: Some("github.com/acme/app".into()),
+            provider_id: "claude_code".into(),
+            model_id: None,
+            exclude_unreachable: Vec::new(),
+        };
+        let scheduled = place(&state, &query).await.unwrap();
+        let me = scheduled.ranked.iter().find(|entry| entry.is_self).unwrap();
+        assert!(!me.reasons.contains(&ReasonCode::RequestingMachine));
+        let desktop = answer(&state, &query, Requester::ThisMachine)
+            .await
+            .unwrap();
+        let me = desktop.ranked.iter().find(|entry| entry.is_self).unwrap();
+        assert!(me.reasons.contains(&ReasonCode::RequestingMachine));
     }
 }

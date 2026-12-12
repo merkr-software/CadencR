@@ -9,9 +9,13 @@ use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{DigitallySignedStruct, SignatureScheme};
 
 use super::base_builder;
+use crate::domain::mesh::address::AddressPolicy;
 use crate::remote::tls::{ensure_crypto_provider, fingerprint_of_der};
 
-pub(super) fn pinned_client(fingerprint: &str) -> Result<reqwest::Client, String> {
+pub(super) fn pinned_client(
+    fingerprint: &str,
+    policy: AddressPolicy,
+) -> Result<reqwest::Client, String> {
     ensure_crypto_provider();
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut config = rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
@@ -24,7 +28,7 @@ pub(super) fn pinned_client(fingerprint: &str) -> Result<reqwest::Client, String
         }))
         .with_no_client_auth();
     config.alpn_protocols = vec![b"http/1.1".to_vec()];
-    base_builder()
+    base_builder(policy)
         .use_preconfigured_tls(config)
         .build()
         .map_err(|error| error.to_string())

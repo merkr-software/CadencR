@@ -49,6 +49,7 @@ pub async fn machine(dir: &Path, port: Option<u16>) -> AppState {
             .node_file(dir.join("node.json"))
             .headless(port.is_some())
             .cadencr_version("9.9.9".to_string())
+            .allow_loopback_peers(true)
             .extra_urls(
                 port.map(|port| vec![format!("https://127.0.0.1:{port}")])
                     .unwrap_or_default(),

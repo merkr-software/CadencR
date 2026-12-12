@@ -9,7 +9,9 @@
 
 use std::collections::HashSet;
 
+use super::client::PeerError;
 use super::peers::{self, PeerRow};
+use super::remote_routes::INTRODUCTION_NOT_NEEDED;
 use super::revocations::{self};
 use super::scopes::MACHINE_SCOPES;
 use super::wire::{
@@ -96,7 +98,7 @@ pub async fn apply_payload(
         return Err(node_revoked());
     }
     let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
-    changed |= peers::merge_advert(&state.write_pool, &payload.node, true).await?;
+    changed |= peers::merge_advert_checked(state, &payload.node, true).await?;
     peers::touch_seen(&state.write_pool, from).await?;
     state.mesh.net().loads.record(from, payload.load.as_ref());
     let mut linked = HashSet::new();
@@ -108,7 +110,7 @@ pub async fn apply_payload(
         if *id == self_id || !is_canonical_uuid(id) || is_unpaired(state, id).await? {
             continue;
         }
-        changed |= peers::merge_advert(&state.write_pool, &report.node, false).await?;
+        changed |= peers::merge_advert_checked(state, &report.node, false).await?;
         if let Some(seen) = &report.last_seen_at {
             peers::merge_seen(&state.write_pool, id, seen).await?;
         }
@@ -145,7 +147,7 @@ async fn accept_introduction(
     }
     // Only the machine itself may hand out a description that overrides
     // what this machine holds; a relayed one follows the version rule.
-    peers::merge_advert(&state.write_pool, node, node.id == from).await?;
+    peers::merge_advert_checked(state, node, node.id == from).await?;
     store_outbound_token(state, &node.id, &introduction.token).await?;
     let detail = format!("{} via {from}", node.id);
     remote_repo::record_audit(&state.write_pool, "mesh_introduced", None, Some(&detail)).await?;
@@ -163,6 +165,10 @@ pub async fn introductions_for(
     let Some(links) = state.mesh.net().links_of(&target.id) else {
         return Ok(Vec::new());
     };
+    // No credential leaves before this machine's revocations are in.
+    if !state.mesh.net().gate.is_open() {
+        return Ok(Vec::new());
+    }
     let pepper = pepper(state)?;
     let mut introductions = Vec::new();
     let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
@@ -200,6 +206,10 @@ pub async fn introductions_for(
                 node: peer.advert(),
                 token: minted,
             }),
+            // That peer links with the target by itself.
+            Ok(Err(PeerError::Rejected {
+                code: Some(code), ..
+            })) if code == INTRODUCTION_NOT_NEEDED => {}
             // Recorded on the peer: the next rounds skip it until it answers
             // a sync again, and clients see why.
             Ok(Err(error)) => {
@@ -220,7 +230,7 @@ async fn introduce(
     peer: &PeerRow,
     token: &str,
     target: &PeerRow,
-) -> Result<String, super::client::PeerError> {
+) -> Result<String, PeerError> {
     let request = IntroduceRequest {
         node: target.advert(),
     };
@@ -326,6 +336,42 @@ mod tests {
             peers::get(&state.read_pool, C).await.unwrap().unwrap().name,
             "renamed"
         );
+    }
+
+    /// Only a machine's own word admits its origins: B's URLs do, the C
+    /// that B relays does not.
+    #[tokio::test]
+    async fn only_origins_a_machine_stated_itself_are_admitted() {
+        let state = state().await;
+        let report = PeerReport {
+            node: advert(C, "c", "v"),
+            last_seen_at: None,
+            linked: true,
+        };
+        let sent = payload(advert(B, "b", "v"), vec![report], Vec::new());
+        apply_payload(&state, B, &sent).await.unwrap();
+        let origins = &state.mesh.net().origins;
+        assert!(origins.contains("https://b.example:5006"));
+        assert!(!origins.contains("https://c.example:5006"));
+    }
+
+    /// While the gate is closed nothing hands out a credential: a peer that
+    /// lacks a token for this machine gets none until revocations are in.
+    #[tokio::test]
+    async fn no_introduction_leaves_while_the_gate_is_closed() {
+        let state = state().await;
+        apply_payload(
+            &state,
+            B,
+            &payload(advert(B, "b", "v"), Vec::new(), Vec::new()),
+        )
+        .await
+        .unwrap();
+        let b = peers::get(&state.read_pool, B).await.unwrap().unwrap();
+        state.mesh.net().gate.close_for_startup();
+        assert!(introductions_for(&state, &b).await.unwrap().is_empty());
+        state.mesh.net().gate.wait_for(HashSet::new());
+        assert_eq!(introductions_for(&state, &b).await.unwrap().len(), 1);
     }
 
     #[tokio::test]

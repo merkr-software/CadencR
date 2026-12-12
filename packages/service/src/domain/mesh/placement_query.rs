@@ -86,13 +86,22 @@ struct Target {
     identity: Option<String>,
 }
 
-/// Decide where the task runs. `from_device`: a paired device asks, not this
-/// machine's own desktop (no machine is then "the requesting machine").
-/// `lookup` asks one online peer whether it holds the project.
+/// Which machine asks, for the "requesting machine" rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Requester {
+    /// This machine's own desktop: it ranks first among equals.
+    ThisMachine,
+    /// A paired device, or this machine on nobody's behalf (a schedule): no
+    /// machine is preferred for asking.
+    Nobody,
+}
+
+/// Decide where the task runs for `requester`. `lookup` asks one online
+/// peer whether it holds the project.
 pub async fn decide<F, Fut>(
     state: &AppState,
     query: &PlacementQuery,
-    from_device: bool,
+    requester: Requester,
     lookup: F,
 ) -> Result<PlacementAnswer, AppError>
 where
@@ -138,7 +147,10 @@ where
         .build();
     let request = PlacementRequest::builder()
         .task(task)
-        .maybe_requesting_node_id(if from_device { None } else { self_id })
+        .maybe_requesting_node_id(match requester {
+            Requester::ThisMachine => self_id,
+            Requester::Nobody => None,
+        })
         .maybe_pinned_node_id(pinned.clone())
         .candidates(candidates)
         .build();
@@ -413,9 +425,14 @@ mod tests {
     async fn the_peer_holding_the_project_beats_a_clone_here() {
         let state = mesh().await;
         let (asked, lookup) = lookup(PeerProject::Present);
-        let answer = decide(&state, &query(None, Some(ORIGIN)), true, lookup)
-            .await
-            .unwrap();
+        let answer = decide(
+            &state,
+            &query(None, Some(ORIGIN)),
+            Requester::Nobody,
+            lookup,
+        )
+        .await
+        .unwrap();
         assert_eq!(
             asked.lock().unwrap().as_slice(),
             [B],
@@ -448,9 +465,14 @@ mod tests {
         .await
         .unwrap();
         let (_, present) = lookup(PeerProject::Present);
-        let answer = decide(&state, &query(Some(project), None), false, present)
-            .await
-            .unwrap();
+        let answer = decide(
+            &state,
+            &query(Some(project), None),
+            Requester::ThisMachine,
+            present,
+        )
+        .await
+        .unwrap();
         assert_eq!(answer.pinned_node_id.as_deref(), Some(B));
         assert_eq!(answer.chosen.as_ref().unwrap().node_id, B);
         assert_eq!(entry(&answer, B).reasons, vec![R::Pinned, R::HasProject]);
@@ -458,7 +480,9 @@ mod tests {
         let mut hidden = query(Some(project), None);
         hidden.exclude_unreachable = vec![B.into()];
         let (_, present) = lookup(PeerProject::Present);
-        let answer = decide(&state, &hidden, false, present).await.unwrap();
+        let answer = decide(&state, &hidden, Requester::ThisMachine, present)
+            .await
+            .unwrap();
         let me = answer.ranked.iter().find(|entry| entry.is_self).unwrap();
         assert_eq!(answer.chosen.as_ref().unwrap().node_id, me.node_id);
         assert_eq!(
@@ -473,9 +497,14 @@ mod tests {
         let state = mesh().await;
         let project = local_project(&state, Some(ORIGIN)).await;
         let (_, failing) = lookup(PeerProject::Failed("devbox: connection refused".into()));
-        let answer = decide(&state, &query(Some(project), None), true, failing)
-            .await
-            .unwrap();
+        let answer = decide(
+            &state,
+            &query(Some(project), None),
+            Requester::Nobody,
+            failing,
+        )
+        .await
+        .unwrap();
         let b = entry(&answer, B);
         assert!(!b.eligible);
         assert_eq!(b.exclusions, vec![X::ProjectUnavailable]);
@@ -488,9 +517,14 @@ mod tests {
         let state = mesh().await;
         let project = local_project(&state, None).await;
         let (asked, lookup) = lookup(PeerProject::Present);
-        let answer = decide(&state, &query(Some(project), None), false, lookup)
-            .await
-            .unwrap();
+        let answer = decide(
+            &state,
+            &query(Some(project), None),
+            Requester::ThisMachine,
+            lookup,
+        )
+        .await
+        .unwrap();
         assert!(asked.lock().unwrap().is_empty());
         assert!(answer.ranked[0].is_self);
         assert_eq!(entry(&answer, B).exclusions, vec![X::ProjectUnavailable]);
@@ -505,7 +539,9 @@ mod tests {
             no_provider
         }] {
             let (_, lookup) = lookup(PeerProject::Absent);
-            let error = decide(&state, &bad, false, lookup).await.unwrap_err();
+            let error = decide(&state, &bad, Requester::ThisMachine, lookup)
+                .await
+                .unwrap_err();
             assert_eq!(error.code(), "BAD_REQUEST");
         }
     }

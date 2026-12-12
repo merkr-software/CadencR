@@ -7,6 +7,11 @@ use super::models::NodeCapabilities;
 use super::wire::NodeAdvert;
 use crate::error::AppError;
 
+mod merge;
+#[cfg(test)]
+pub use merge::merge_advert;
+pub use merge::merge_advert_checked;
+
 /// A peer as this machine stores it. Unpaired (revoked) machines are left
 /// out of every list.
 #[derive(Debug, Clone)]
@@ -21,6 +26,10 @@ pub struct PeerRow {
     pub urls: Vec<String>,
     pub base_url: Option<String>,
     pub fingerprint: Option<String>,
+    /// `urls` and `fingerprint` were stated by the machine itself, not a
+    /// relay: its origins are admitted, its DNS names may fall back to the
+    /// system trust store.
+    pub endpoint_from_self: bool,
     /// Sealed (`seal::seal`) node token to call the peer.
     pub outbound_token: Option<String>,
     pub advert_version: Option<String>,
@@ -33,9 +42,15 @@ impl PeerRow {
         self.outbound_token.is_some()
     }
 
-    /// The URLs to try, the last one that worked first.
+    /// The URLs to try, the last one that worked first (while the machine
+    /// still advertises it).
     pub fn candidate_urls(&self) -> Vec<String> {
-        let mut urls: Vec<String> = self.base_url.iter().cloned().collect();
+        let mut urls: Vec<String> = self
+            .base_url
+            .iter()
+            .filter(|base| self.urls.contains(base))
+            .cloned()
+            .collect();
         urls.extend(
             self.urls
                 .iter()
@@ -73,6 +88,7 @@ struct Row {
     urls: Option<String>,
     base_url: Option<String>,
     fingerprint: Option<String>,
+    endpoint_from_self: bool,
     outbound_token: Option<String>,
     advert_version: Option<String>,
     last_seen_at: Option<String>,
@@ -84,7 +100,8 @@ const NOT_REVOKED: &str = "NOT EXISTS (SELECT 1 FROM mesh_revocations r \
      AND (r.lifted_at IS NULL OR r.revoked_at >= r.lifted_at))";
 
 const COLUMNS: &str = "id, name, os, arch, cadencr_version, headless, capabilities, urls, \
-     base_url, fingerprint, outbound_token, advert_version, last_seen_at, last_error";
+     base_url, fingerprint, endpoint_from_self, outbound_token, advert_version, last_seen_at, \
+     last_error";
 
 impl TryFrom<Row> for PeerRow {
     type Error = AppError;
@@ -110,6 +127,7 @@ impl TryFrom<Row> for PeerRow {
             headless: row.headless,
             base_url: row.base_url,
             fingerprint: row.fingerprint,
+            endpoint_from_self: row.endpoint_from_self,
             outbound_token: row.outbound_token,
             advert_version: row.advert_version,
             last_seen_at: row.last_seen_at,
@@ -141,56 +159,6 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<Option<PeerRow>, AppErro
         .await?
         .map(PeerRow::try_from)
         .transpose()
-}
-
-/// Store what `advert` says about a peer. A description from the peer itself
-/// (`direct`) always applies; one relayed by a third machine applies only if
-/// it is newer than the one held. Never touches this machine's own row.
-/// Returns whether the stored description changed.
-pub async fn merge_advert(
-    pool: &SqlitePool,
-    advert: &NodeAdvert,
-    direct: bool,
-) -> Result<bool, AppError> {
-    let capabilities = advert
-        .capabilities
-        .as_ref()
-        .map(serde_json::to_string)
-        .transpose()
-        .map_err(|error| AppError::internal(format!("cannot serialize capabilities: {error}")))?;
-    let urls = serde_json::to_string(&advert.urls)
-        .map_err(|error| AppError::internal(format!("cannot serialize URLs: {error}")))?;
-    let result = sqlx::query(
-        "INSERT INTO mesh_nodes (id, name, os, arch, cadencr_version, headless, is_self, \
-             capabilities, urls, fingerprint, advert_version) \
-         VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?) \
-         ON CONFLICT(id) DO UPDATE SET \
-             name = excluded.name, os = excluded.os, arch = excluded.arch, \
-             cadencr_version = excluded.cadencr_version, headless = excluded.headless, \
-             capabilities = excluded.capabilities, urls = excluded.urls, \
-             fingerprint = coalesce(excluded.fingerprint, fingerprint), \
-             advert_version = excluded.advert_version, updated_at = datetime('now') \
-         WHERE is_self = 0 AND (? OR advert_version IS NULL OR excluded.advert_version > advert_version) \
-             AND (name, os, arch, cadencr_version, headless, coalesce(capabilities, ''), \
-                  coalesce(urls, ''), coalesce(fingerprint, ''), coalesce(advert_version, '')) \
-             IS NOT (excluded.name, excluded.os, excluded.arch, excluded.cadencr_version, \
-                  excluded.headless, coalesce(excluded.capabilities, ''), excluded.urls, \
-                  coalesce(excluded.fingerprint, fingerprint, ''), excluded.advert_version)",
-    )
-    .bind(&advert.id)
-    .bind(&advert.name)
-    .bind(&advert.os)
-    .bind(&advert.arch)
-    .bind(&advert.cadencr_version)
-    .bind(advert.headless)
-    .bind(capabilities)
-    .bind(urls)
-    .bind(advert.fingerprint.as_deref())
-    .bind(&advert.version)
-    .bind(direct)
-    .execute(pool)
-    .await?;
-    Ok(result.rows_affected() > 0)
 }
 
 /// The peer was heard from now (it answered, or it called).
@@ -232,6 +200,24 @@ pub async fn set_outbound_token(
         .bind(id)
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+/// A sync with the peer completed: every revocation changed here before
+/// `stamp` (taken before the payload was built) reached it.
+pub async fn mark_revocations_sent(
+    pool: &SqlitePool,
+    id: &str,
+    stamp: &str,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE mesh_nodes SET revocations_sent_at = ?1 WHERE id = ?2 AND is_self = 0 \
+           AND (revocations_sent_at IS NULL OR revocations_sent_at < ?1)",
+    )
+    .bind(stamp)
+    .bind(id)
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
@@ -328,51 +314,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn relayed_descriptions_only_replace_older_ones() {
+    async fn seen_times_only_move_forward() {
         let pool = crate::shared::test_query_plan::migrated_pool().await;
-        assert!(
-            merge_advert(&pool, &advert("p", "Box", "2026-12-11 10:00:00"), false)
-                .await
-                .unwrap()
-        );
-        assert!(
-            !merge_advert(&pool, &advert("p", "Box", "2026-12-11 10:00:00"), false)
-                .await
-                .unwrap(),
-            "no change"
-        );
-        assert!(
-            merge_advert(&pool, &advert("p", "Renamed", "2026-12-11 11:00:00"), false)
-                .await
-                .unwrap()
-        );
-        assert!(
-            !merge_advert(&pool, &advert("p", "Stale", "2026-12-11 10:30:00"), false)
-                .await
-                .unwrap()
-        );
-        assert_eq!(get(&pool, "p").await.unwrap().unwrap().name, "Renamed");
-        // The machine itself is authoritative, whatever the version says.
-        assert!(
-            merge_advert(&pool, &advert("p", "Own word", "2026-12-11 09:00:00"), true)
-                .await
-                .unwrap()
-        );
-        assert_eq!(get(&pool, "p").await.unwrap().unwrap().name, "Own word");
-    }
-
-    #[tokio::test]
-    async fn an_advert_never_rewrites_this_machine_and_seen_times_only_move_forward() {
-        let pool = crate::shared::test_query_plan::migrated_pool().await;
-        sqlx::query("INSERT INTO mesh_nodes (id, name, os, arch, cadencr_version, is_self) VALUES ('me', 'Me', 'macos', 'aarch64', '1', 1)")
-            .execute(&pool)
-            .await
-            .unwrap();
-        assert!(
-            !merge_advert(&pool, &advert("me", "Hijack", "2999-01-01 00:00:00"), true)
-                .await
-                .unwrap()
-        );
         merge_advert(&pool, &advert("p", "Box", "v"), false)
             .await
             .unwrap();

@@ -12,7 +12,7 @@ use super::peers::{self, PeerRow};
 use super::pepper;
 use super::sync::{apply_payload, build_payload, introductions_for, outbound_token};
 use super::wire::SyncPayload;
-use super::{revoke, view};
+use super::{revocations, revoke, view};
 use crate::app_state::AppState;
 use crate::error::AppError;
 
@@ -162,6 +162,12 @@ async fn exchange(state: &AppState, peer: &PeerRow) -> Result<(bool, String), Sy
     let token = outbound_token(&pepper, peer)?
         .ok_or_else(|| AppError::internal(format!("no token to call {}", peer.id)))?;
     let introductions = introductions_for(state, peer).await?;
+    // Stamped under the lock every revocation write holds: a record stamped
+    // before is committed, so the payload read next carries it.
+    let sent = {
+        let _merging = state.mesh.net().merges.lock().await;
+        revocations::now_stamp()
+    };
     let payload = build_payload(state, introductions).await?;
     let (answer, used): (SyncPayload, String) = state
         .mesh
@@ -170,6 +176,8 @@ async fn exchange(state: &AppState, peer: &PeerRow) -> Result<(bool, String), Sy
         .post_to_peer(peer, &token, "/api/mesh/sync", &payload)
         .await
         .map_err(SyncError::Peer)?;
+    // The peer answers once it applied the payload: delivered.
+    peers::mark_revocations_sent(&state.write_pool, &peer.id, &sent).await?;
     let changed = apply_payload(state, &peer.id, &answer).await?;
     Ok((changed, used))
 }
@@ -191,5 +199,8 @@ pub async fn answer_sync(
         Some(peer) => introductions_for(state, &peer).await?,
         None => Vec::new(),
     };
+    // Not counted as delivered: nothing says the answer reaches the peer.
+    // Only an exchange this machine starts, which the peer acknowledges,
+    // marks revocations sent.
     build_payload(state, introductions).await
 }
