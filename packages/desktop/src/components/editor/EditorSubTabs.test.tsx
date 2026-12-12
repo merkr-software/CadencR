@@ -2,14 +2,17 @@
 import { act, fireEvent, render, screen } from "@/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditorStore } from "@/stores/editor-store";
+import { rejectApiRequests } from "@/test/reject-api-requests";
 import EditorSubTabs from "./EditorSubTabs";
 
+// Reveal in Finder reads /api/editor/root on mount, even without a menu click.
 vi.mock("@/hooks/useFileTreeMutations", () => ({ useFileTreeMutations: () => ({}) }));
 
 const FEATURE = 41;
 const PANE = "main";
 
 describe("EditorSubTabs names", () => {
+  beforeEach(rejectApiRequests);
   beforeEach(() => {
     act(() => {
       useEditorStore.setState({ features: {} });
