@@ -3997,7 +3997,10 @@
         "updateError": "Não foi possível atualizar notificações push"
       },
       "sendError": "Não foi possível enviar a notificação.",
-      "systemBlocked": "A notificação do sistema foi bloqueada"
+      "systemBlocked": "A notificação do sistema foi bloqueada",
+      "gate": {
+        "planWithTitle": "Plano pronto para revisão: {{title}}"
+      }
     },
     "onboarding": {
       "actions": {

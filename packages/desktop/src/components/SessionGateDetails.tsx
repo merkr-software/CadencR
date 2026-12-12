@@ -3,6 +3,7 @@ import { CheckSquareIcon, CircleHelpIcon, ListChecksIcon, SquareTerminalIcon } f
 import { memo, useMemo, type ReactElement } from "react";
 import { parseAskUserQuestions } from "@/lib/agent-question-parser";
 import { getPermissionPreview } from "@/components/permission-preview";
+import { planText } from "@/components/sidebar-pending-gate";
 import type { SessionGateEnvelope, SessionGateKind } from "@/lib/session-gate";
 import { parsePermissionPayload } from "@/stores/ws-envelope-payload";
 
@@ -22,7 +23,7 @@ export const SessionGateDetails = memo(function SessionGateDetails({
     return (
       <PlanDetails
         description={permission.description}
-        preview={planPreview(permission.tool_input, permission.preview)}
+        preview={planText(permission.tool_input, permission.preview)}
       />
     );
   }
@@ -216,12 +217,4 @@ export function sessionGateKindLabel(t: UiTranslator, kind: SessionGateKind): st
     case "plan":
       return t("conversation.composer.sessionGateDetails.kindPlan", "plan");
   }
-}
-
-function planPreview(input: Record<string, unknown>, preview?: string): string | null {
-  if (preview?.trim()) return preview;
-  const plan = input.plan;
-  if (typeof plan === "string" && plan.trim()) return plan;
-  const content = input.content;
-  return typeof content === "string" && content.trim() ? content : null;
 }

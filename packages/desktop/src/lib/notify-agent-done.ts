@@ -5,7 +5,7 @@ import {
   getGetWorkspaceSettingQueryKey,
   getListProjectsQueryKey,
   getMessagePreview,
-  type MessagePreviewResponse,
+  getPendingGate,
   type Project,
   type SettingValueResponse,
 } from "@/api/generated";
@@ -18,6 +18,7 @@ import {
 import { apiErrorMessage } from "@/lib/api-errors";
 import { scopedToastDescription } from "@/components/ToastScope";
 import { NOTIFICATION_MODE_KEY, parseNotificationMode } from "@/lib/notification-mode";
+import { readNotificationBody } from "@/lib/notification-body";
 import { plainPreview } from "@/lib/notch/notch-action";
 import { notchSupportedHere } from "@/lib/notch/notch-capabilities";
 import { queryClient } from "@/lib/queryClient";
@@ -133,25 +134,18 @@ export function statusEmoji(status: NotifyOptions["status"]): string {
 }
 
 /**
- * Start of the agent's latest reply, for the notification's second line.
- * Best-effort: on failure we fall back to the feature title, so a cosmetic
- * fetch error never blocks the (still user-visible) notification.
+ * A notification's second line, read on this machine: the open gate's ask,
+ * or the latest reply. `plainReply` strips the reply's markdown; a gate's
+ * command or path stays as the agent asked it.
  */
-export async function readMessagePreview(
-  read: () => Promise<MessagePreviewResponse>,
-): Promise<string | null> {
-  try {
-    const { preview } = await read();
-    return preview && preview.length > 0 ? preview : null;
-  } catch (e) {
-    // The message only: a request error carries its config, and another machine's its token.
-    console.warn("[notify] message preview fetch failed:", apiErrorMessage(e, String(e)));
-    return null;
-  }
-}
-
-function fetchMessagePreview(featureId: number): Promise<string | null> {
-  return readMessagePreview(() => getMessagePreview(featureId));
+function fetchNotificationBody(opts: NotifyOptions, plainReply = false): Promise<string | null> {
+  return readNotificationBody(opts.status, {
+    gate: () => getPendingGate(opts.featureId),
+    preview: async () => {
+      const reply = await getMessagePreview(opts.featureId);
+      return plainReply && reply.preview ? { preview: plainPreview(reply.preview) } : reply;
+    },
+  });
 }
 
 /** Hand a notification to the OS (or the in-app fallback); a failure is toasted. */
@@ -177,8 +171,8 @@ function isWatchingFeature(featureId: number): boolean {
 /**
  * Send a native desktop notification for agent events (completion, error,
  * or waiting for user input), unless the user is already watching that feature.
- * Title is `<emoji> | <feature title>`; the body is the start of the agent's
- * latest reply (falling back to the feature title). Clicking navigates to the
+ * Title is `<emoji> | <feature title>`; the body is what an open gate asks,
+ * or the start of the agent's latest reply (falling back to the feature title). Clicking navigates to the
  * route and focuses the prompt.
  *
  * Fire-and-forget: the preview fetch is gated behind the same guards so we
@@ -198,7 +192,7 @@ export function notifyAgentDone(opts: NotifyOptions): void {
   if (!permissionCache) return;
 
   void (async () => {
-    const preview = await fetchMessagePreview(opts.featureId);
+    const preview = await fetchNotificationBody(opts);
     await sendDesktopNotification({
       title: `${statusEmoji(opts.status)} | ${opts.featureTitle}`,
       body: preview ?? opts.featureTitle,
@@ -215,7 +209,7 @@ export function notifyAgentDone(opts: NotifyOptions): void {
  * The island fills in the provider and project from its own snapshot.
  */
 async function notifyThroughNotch(opts: NotifyOptions): Promise<void> {
-  const preview = await fetchMessagePreview(opts.featureId);
+  const body = await fetchNotificationBody(opts, true);
   try {
     await desktopBridge.notchNotify({
       id: crypto.randomUUID(),
@@ -223,7 +217,7 @@ async function notifyThroughNotch(opts: NotifyOptions): Promise<void> {
       projectId: opts.projectId,
       status: opts.status,
       title: opts.featureTitle.trim().slice(0, 200) || null,
-      body: plainPreview(preview ?? "").slice(0, 600),
+      body: (body ?? "").slice(0, 600),
     });
   } catch (e: unknown) {
     toast.error(translateUi("notifications.notchError", "Couldn't show the notch notification"), {

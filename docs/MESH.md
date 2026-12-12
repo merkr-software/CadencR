@@ -481,7 +481,15 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   like its own (`lib/mesh/remote-notify.ts`): the same setting, nothing while
   the conversation is focused on screen, the notch mode falls back to the
   system banner. A click opens the remote route (`routeType: "machine"`,
-  `machineId`, `conversationUuid` in `notify:send`). The same gate (request id)
+  `machineId`, `conversationUuid` in `notify:send`). The body is read on that
+  machine with its client, as for a local session (`lib/notification-body.ts`):
+  a gate says what it asks from `GET /api/features/{id}/pending-gate` (tool
+  and target, first question, or the plan's title), when the open gate is the
+  one notified (same request id); a finished turn, a gate no longer open
+  (`404`) or one that cannot be read (logged) shows the start of the latest
+  reply from `GET /api/features/{id}/message-preview`, and a machine that does
+  not answer at all leaves the conversation's title. Both endpoints predate
+  the mesh, so a peer on an older build answers them unchanged. The same gate (request id)
   or turn end (turn start) notifies once across reconnects and snapshots. A
   browser (phone) gets no notification for another machine's conversations:
   it keeps the Web Push of the machine it subscribed to.

@@ -63,6 +63,20 @@ function transition(overrides: Partial<RemoteStatusTransition>): RemoteStatusTra
   };
 }
 
+/** The machine's answers: its open gate (none by default, a 404), its latest reply. */
+const served = { gate: null as Record<string, unknown> | null, gateError: null as Error | null };
+
+function notFound(): Error {
+  return Object.assign(new Error("404"), { isAxiosError: true, response: { status: 404 } });
+}
+
+function serve(path: string): Promise<unknown> {
+  if (!path.endsWith("/pending-gate"))
+    return Promise.resolve({ preview: "Need approval to run tests" });
+  if (served.gateError) return Promise.reject(served.gateError);
+  return served.gate ? Promise.resolve(served.gate) : Promise.reject(notFound());
+}
+
 function setHash(hash: string): void {
   window.location.hash = hash;
 }
@@ -76,7 +90,9 @@ describe("notifyRemoteTransitions", () => {
   beforeEach(() => {
     resetRemoteNotificationsForTest();
     bridge.notify.mockReset().mockResolvedValue(undefined);
-    machine.get.mockReset().mockResolvedValue({ preview: "Need approval to run tests" });
+    served.gate = null;
+    served.gateError = null;
+    machine.get.mockReset().mockImplementation(serve);
     toasts.error.mockReset();
     settings.mode = "native";
     settings.permitted = true;
@@ -191,6 +207,102 @@ describe("notifyRemoteTransitions", () => {
     bridge.notify.mockRejectedValue(new Error("denied"));
     notifyRemoteTransitions(NODE, [transition({})]);
     await vi.waitFor(() => expect(toasts.error).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("notifyRemoteTransitions with an open gate", () => {
+  beforeEach(() => {
+    resetRemoteNotificationsForTest();
+    bridge.notify.mockReset().mockResolvedValue(undefined);
+    served.gate = null;
+    served.gateError = null;
+    machine.get.mockReset().mockImplementation(serve);
+    settings.mode = "native";
+    settings.permitted = true;
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    setHash("");
+    listFeatures([feature(11, UUID, "Fix login")]);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function notifiedBody(payload: Record<string, unknown>, kind: string): Promise<unknown> {
+    served.gate = { session_id: 1, request_id: "req-1", kind, payload };
+    notifyRemoteTransitions(NODE, [transition({})]);
+    await vi.waitFor(() => expect(bridge.notify).toHaveBeenCalledTimes(1));
+    // Read on that machine, with its client, under its own feature id.
+    expect(machine.get).toHaveBeenCalledWith("/api/features/11/pending-gate", {
+      signal: undefined,
+    });
+    return bridge.notify.mock.calls[0]?.[0]?.body;
+  }
+
+  it("tells the permission's tool and target, read on its machine", async () => {
+    const body = await notifiedBody(
+      { tool_name: "Bash", tool_input: { command: "echo smoke > qa-smoke.txt" } },
+      "permission",
+    );
+    expect(body).toBe("Bash: echo smoke > qa-smoke.txt");
+    expect(machine.get).not.toHaveBeenCalledWith("/api/features/11/message-preview");
+  });
+
+  it("tells the first question", async () => {
+    const body = await notifiedBody(
+      {
+        tool_name: "AskUserQuestion",
+        tool_input: { questions: [{ question: "Deploy where?", options: [{ label: "Staging" }] }] },
+      },
+      "question",
+    );
+    expect(body).toBe("Deploy where?");
+  });
+
+  it("tells a plan is ready, with its title", async () => {
+    const body = await notifiedBody(
+      { tool_name: "ExitPlanMode", tool_input: { plan: "## Cart refactor\n\n1. Split" } },
+      "plan",
+    );
+    expect(body).toBe("Plan ready for review: Cart refactor");
+  });
+
+  it("does not describe a gate that replaced the notified one", async () => {
+    served.gate = {
+      session_id: 1,
+      request_id: "req-2",
+      kind: "permission",
+      payload: { tool_name: "Bash", tool_input: { command: "rm -rf build" } },
+    };
+    notifyRemoteTransitions(NODE, [transition({ requestId: "req-1" })]);
+    await vi.waitFor(() => expect(bridge.notify).toHaveBeenCalledTimes(1));
+    expect(bridge.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "Need approval to run tests" }),
+    );
+  });
+
+  it("falls back to the reply preview when the gate can't be read, and reports it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    served.gateError = new Error("machine offline");
+    notifyRemoteTransitions(NODE, [transition({})]);
+    await vi.waitFor(() => expect(bridge.notify).toHaveBeenCalledTimes(1));
+    expect(bridge.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "Need approval to run tests" }),
+    );
+    expect(warn).toHaveBeenCalledWith("[notify] pending gate fetch failed:", "machine offline");
+  });
+
+  it("keeps the reply preview for a finished turn", async () => {
+    served.gate = { session_id: 1, request_id: "req-1", kind: "permission", payload: {} };
+    notifyRemoteTransitions(NODE, [transition({ nextStatus: "idle", requestId: null })]);
+    await vi.waitFor(() => expect(bridge.notify).toHaveBeenCalledTimes(1));
+    expect(bridge.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "Need approval to run tests" }),
+    );
+    expect(machine.get).not.toHaveBeenCalledWith(
+      "/api/features/11/pending-gate",
+      expect.anything(),
+    );
   });
 });
 

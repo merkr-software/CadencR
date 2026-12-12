@@ -3915,7 +3915,10 @@
         "updateError": "Push-Benachrichtigungen konnten nicht aktualisiert werden"
       },
       "sendError": "Benachrichtigung konnte nicht gesendet werden.",
-      "systemBlocked": "Systembenachrichtigung wurde blockiert"
+      "systemBlocked": "Systembenachrichtigung wurde blockiert",
+      "gate": {
+        "planWithTitle": "Plan bereit für die Überprüfung: {{title}}"
+      }
     },
     "onboarding": {
       "actions": {

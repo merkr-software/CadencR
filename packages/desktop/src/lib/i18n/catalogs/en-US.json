@@ -3992,7 +3992,10 @@
         "updateError": "Couldn't update push notifications"
       },
       "sendError": "Couldn't send notification",
-      "systemBlocked": "System notification was blocked"
+      "systemBlocked": "System notification was blocked",
+      "gate": {
+        "planWithTitle": "Plan ready for review: {{title}}"
+      }
     },
     "onboarding": {
       "actions": {

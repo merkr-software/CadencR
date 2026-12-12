@@ -1,8 +1,8 @@
 import type { Feature, MessagePreviewResponse } from "@/api/generated";
+import { readNotificationBody } from "@/lib/notification-body";
 import { translateUi } from "@/lib/i18n/ui";
 import {
   currentHashPath,
-  readMessagePreview,
   readNotificationMode,
   sendDesktopNotification,
   statusEmoji,
@@ -11,6 +11,7 @@ import {
   type NotifyStatus,
 } from "@/lib/notify-agent-done";
 import { parseRemoteConversationPath } from "@/lib/mesh/remote-conversation-route";
+import { getMachinePendingGate } from "@/lib/mesh/machine-api";
 import { getMachineClient } from "@/lib/mesh/machine-registry";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 import type { RemoteStatusTransition } from "@/stores/remote-status-store";
@@ -38,7 +39,7 @@ export function notifyRemoteTransitions(
     const key = eventKey(nodeId, transition, status);
     if (notified.has(key)) continue;
     remember(key);
-    void notifyWhenListed(nodeId, transition.featureId, status);
+    void notifyWhenListed(nodeId, transition, status);
   }
 }
 
@@ -97,9 +98,14 @@ function listedFeature(nodeId: string, featureId: number): Feature | undefined {
  * conversation started there a moment ago may not be listed yet, so wait
  * for the list that names it (a feature event refetches it).
  */
-function notifyWhenListed(nodeId: string, featureId: number, status: NotifyStatus): Promise<void> {
+function notifyWhenListed(
+  nodeId: string,
+  transition: RemoteStatusTransition,
+  status: NotifyStatus,
+): Promise<void> {
+  const { featureId, requestId } = transition;
   const listed = listedFeature(nodeId, featureId);
-  if (listed) return notifyRemote(nodeId, listed, status);
+  if (listed) return notifyRemote(nodeId, listed, status, requestId);
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       unsubscribe();
@@ -110,7 +116,7 @@ function notifyWhenListed(nodeId: string, featureId: number, status: NotifyStatu
       if (!feature) return;
       clearTimeout(timer);
       unsubscribe();
-      void notifyRemote(nodeId, feature, status).then(resolve);
+      void notifyRemote(nodeId, feature, status, requestId).then(resolve);
     });
   });
 }
@@ -122,7 +128,12 @@ export function isWatchingRemoteConversation(nodeId: string, uuid: string): bool
   return open?.nodeId === nodeId && open.uuid === uuid;
 }
 
-async function notifyRemote(nodeId: string, feature: Feature, status: NotifyStatus): Promise<void> {
+async function notifyRemote(
+  nodeId: string,
+  feature: Feature,
+  status: NotifyStatus,
+  requestId: string | null,
+): Promise<void> {
   const chosen = readNotificationMode();
   if (chosen === "off") return;
   if (isWatchingRemoteConversation(nodeId, feature.uuid)) return;
@@ -135,12 +146,16 @@ async function notifyRemote(nodeId: string, feature: Feature, status: NotifyStat
     conversation: feature.title,
     machine,
   });
-  // Start of the agent's latest reply, read on its machine (best-effort, like this machine's).
+  // What its gate asks, or its latest reply: read on its machine (best-effort, like this machine's).
   const client = getMachineClient(nodeId);
   const preview = client
-    ? await readMessagePreview(() =>
-        client.get<MessagePreviewResponse>(`/api/features/${feature.id}/message-preview`),
-      )
+    ? await readNotificationBody(status, {
+        gate: () => getMachinePendingGate(client, feature.id),
+        // A gate replaced since (or a later one of the same snapshot) is not this one.
+        requestId,
+        preview: () =>
+          client.get<MessagePreviewResponse>(`/api/features/${feature.id}/message-preview`),
+      })
     : null;
   await sendDesktopNotification({
     title: `${statusEmoji(status)} | ${title}`.slice(0, 120),

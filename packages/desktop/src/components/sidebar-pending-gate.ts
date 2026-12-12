@@ -79,6 +79,15 @@ export function planReadyLabel(): string {
   return translateUi("sidebar.gate.planReady", "Plan ready for review");
 }
 
+/** A plan request's text: its preview, else the plan the tool was given. */
+export function planText(input: Record<string, unknown>, preview?: unknown): string | null {
+  return nonEmptyText(preview) ?? nonEmptyText(input.plan) ?? nonEmptyText(input.content);
+}
+
+function nonEmptyText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
 /** The questions an `AskUserQuestion` request carries; empty for any other request. */
 export function gateQuestions(gate: FeaturePendingGateResponse): AgentQuestion[] {
   const toolInput = asRecord(asRecord(gate.payload)?.tool_input);

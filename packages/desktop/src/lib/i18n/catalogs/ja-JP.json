@@ -3833,7 +3833,10 @@
         "updateError": "プッシュ通知を更新できませんでした"
       },
       "sendError": "通知を送信できませんでした",
-      "systemBlocked": "システム通知がブロックされた"
+      "systemBlocked": "システム通知がブロックされた",
+      "gate": {
+        "planWithTitle": "プランのレビュー待ち: {{title}}"
+      }
     },
     "onboarding": {
       "actions": {
@@ -7148,7 +7151,7 @@
         "loadFailed": "保留リクエストをロードできません",
         "noGate": "答える終わりのゲート無し",
         "noPendingRequest": "申請書が見つかりません。",
-        "planReady": "レビューの準備を計画する"
+        "planReady": "プランのレビュー待ち"
       },
       "gatePopoverFrame": {
         "donTOpenAutomatically": "自動で開かない"
