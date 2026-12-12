@@ -1,5 +1,5 @@
 import type { EditorLeaf, EditorSet, EditorStore } from "./editor-store-types";
-import { defaultPaneState, nextPaneId, updateFeature } from "./editor-helpers";
+import { needsProtection, defaultPaneState, nextPaneId, updateFeature } from "./editor-helpers";
 import { findAdjacentEditorLeaf, getEditorLeaves, removeLeaf, splitLeaf } from "./editor-tree";
 
 type EditorPaneActions = Pick<
@@ -56,6 +56,7 @@ export function createEditorPaneActions(set: EditorSet): EditorPaneActions {
         const feature = state.features[featureId];
         if (!feature) return state;
 
+        if (feature.panes[paneId]?.tabs.some(needsProtection)) return state;
         // Don't remove the last pane
         const leaves = getEditorLeaves(feature.splitTree);
         if (leaves.length <= 1) return state;

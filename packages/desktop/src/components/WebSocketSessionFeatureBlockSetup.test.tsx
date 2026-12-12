@@ -47,6 +47,7 @@ function frames(count: number): void {
 
 function openEditorTab(tab: Partial<EditorTab>): void {
   const editorTab: EditorTab = {
+    buffer: {},
     filePath: "/repo/a.ts",
     fileName: "a.ts",
     disambiguatedName: "a.ts",

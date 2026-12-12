@@ -40,6 +40,7 @@ function setEditorBuffers(hasBuffers: boolean): void {
             tabs: hasBuffers
               ? [
                   {
+                    buffer: {},
                     filePath: "/tmp/a.ts",
                     fileName: "a.ts",
                     disambiguatedName: "a.ts",

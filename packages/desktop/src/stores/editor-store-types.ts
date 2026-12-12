@@ -1,3 +1,4 @@
+import type { Text } from "@codemirror/state";
 import type { StoreApi } from "zustand";
 
 // Sentinel artifact-type for tabs that point at a working-tree file rather than
@@ -12,7 +13,16 @@ export const DEFAULT_ARTIFACT_TYPE = "default";
 export type SplitOrientation = "horizontal" | "vertical";
 export type Direction = "left" | "right" | "up" | "down";
 
+/** Stable identity across metadata changes and Save As. Persistent Text trees
+ * survive view remounts without publishing the document on every keystroke. */
+export interface EditorBuffer {
+  doc?: Text;
+  baseline?: Text;
+}
+
 export interface EditorTab {
+  buffer: EditorBuffer;
+  pendingWrites?: number;
   filePath: string;
   fileName: string;
   disambiguatedName: string;
@@ -95,7 +105,7 @@ export interface EditorStore {
    * position, same paneId — after the user picks a path in the native
    * save dialog and the backend confirms the write. If a tab for
    * `newFilePath` already exists in this pane, drop the untitled and
-   * activate the existing one instead.
+   * keep the existing one instead.
    */
   convertUntitledToFile: (
     featureId: number,
@@ -103,7 +113,7 @@ export interface EditorStore {
     untitledPath: string,
     newFilePath: string,
   ) => void;
-  closeTab: (featureId: number, paneId: string, filePath: string) => void;
+  closeTab: (featureId: number, paneId: string, paths: string | string[]) => void;
   /**
    * Update every tab across every pane whose path equals `oldPath` or
    * lives under `oldPath/` (folder rename) so the tab points at the new
@@ -112,6 +122,12 @@ export interface EditorStore {
    */
   renameFilePath: (featureId: number, oldPath: string, newPath: string) => void;
   setActiveFile: (featureId: number, paneId: string, filePath: string) => void;
+  changePendingWrites: (
+    featureId: number,
+    paneId: string,
+    buffer: EditorBuffer,
+    delta: 1 | -1,
+  ) => void;
   setDirty: (featureId: number, paneId: string, filePath: string, isDirty: boolean) => void;
   setCursorPosition: (
     featureId: number,
