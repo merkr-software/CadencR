@@ -4,7 +4,7 @@ use chrono::Utc;
 use super::fire::{self, FireOutcome};
 use super::machine_target;
 use super::models::{ScheduleRanEvent, ScheduleRunResult};
-use super::repository;
+use super::repository::{self, RunBy};
 use crate::app_state::AppState;
 use crate::error::AppError;
 
@@ -16,14 +16,20 @@ use crate::error::AppError;
 /// tomorrow's 9am run. The failure is reported in the response *and* recorded
 /// on the row, so it shows up in the list like any other run.
 pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, AppError> {
+    let not_found = || AppError::NotFound(format!("schedule {id} not found"));
+    // Read first: an edit committed after it fences out the run built from
+    // the schedule read below.
+    let revision = repository::revision(&state.read_pool, id)
+        .await?
+        .ok_or_else(not_found)?;
     let schedule = repository::get(&state.read_pool, id)
         .await?
-        .ok_or_else(|| AppError::NotFound(format!("schedule {id} not found")))?;
+        .ok_or_else(not_found)?;
 
     // Distinct per invocation: a manual run is a genuinely new message, not a
     // redelivery of the occurrence the timer owns.
     let occurrence = format!("manual:{}", Utc::now().to_rfc3339());
-    let result = match fire::fire(state, &schedule, &occurrence, false).await {
+    let result = match fire::fire(state, &schedule, &occurrence, RunBy::Manual { revision }).await {
         FireOutcome::Delivered { feature_id } => {
             // Logged, not propagated: the prompt has already been delivered, so
             // failing the request would invite a retry that sends the user's
@@ -87,6 +93,13 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
                 error: paused.and_then(|schedule| schedule.paused_reason),
             }
         }
+        // Edited, paused or deleted while it ran: nothing was queued.
+        FireOutcome::Superseded => ScheduleRunResult {
+            ran: false,
+            condition_passed: false,
+            feature_id: None,
+            error: Some("The schedule changed while it ran: nothing was sent.".into()),
+        },
         // Not a run: nothing reached the agent. (A manual run never skips for
         // a busy agent, so `Busy` doesn't occur here.)
         outcome @ (FireOutcome::Passed | FireOutcome::Busy) => ScheduleRunResult {

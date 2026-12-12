@@ -1,8 +1,14 @@
 //! `mesh_launch_queue` rows. Every state change is one conditional UPDATE,
 //! so a delivery, a cancel and a retry racing each other never both win.
 
+mod delivery;
+
 use sqlx::SqlitePool;
 
+pub use self::delivery::{
+    attempt_failed, claim, delivered, mark_sent, outcome_known, outcome_pending, reclaim_expired,
+    release_lease, requeue_interrupted, DeliveredTo, Lease,
+};
 use super::attachments;
 use super::model::{LaunchError, LaunchState, NewLaunch, QueuedLaunch};
 use crate::domain::mesh::session_wire::PeerBranch;
@@ -104,7 +110,7 @@ impl LaunchRow {
     }
 }
 
-fn to_json<T: serde::Serialize>(value: &T) -> Result<String, AppError> {
+pub(super) fn to_json<T: serde::Serialize>(value: &T) -> Result<String, AppError> {
     serde_json::to_string(value).map_err(|error| AppError::internal(error.to_string()))
 }
 
@@ -201,95 +207,6 @@ pub async fn due(pool: &SqlitePool) -> Result<Vec<(String, String)>, AppError> {
         .await?)
 }
 
-/// Take a waiting launch for delivery; `false` when it is not waiting.
-pub async fn claim(pool: &SqlitePool, uuid: &str) -> Result<bool, AppError> {
-    let sql = format!(
-        "UPDATE mesh_launch_queue SET state = 'delivering', attempts = attempts + 1,
-            updated_at = {NOW} WHERE uuid = ? AND state = 'waiting'"
-    );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(uuid)
-        .execute(pool)
-        .await?
-        .rows_affected();
-    Ok(rows == 1)
-}
-
-/// The spawn request is about to leave: from now on it cannot be
-/// cancelled. `false` when the launch was cancelled meanwhile.
-pub async fn mark_sent(pool: &SqlitePool, uuid: &str) -> Result<bool, AppError> {
-    let sql = format!(
-        "UPDATE mesh_launch_queue SET sent_at = COALESCE(sent_at, {NOW}), updated_at = {NOW}
-         WHERE uuid = ? AND state = 'delivering'"
-    );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(uuid)
-        .execute(pool)
-        .await?
-        .rows_affected();
-    Ok(rows == 1)
-}
-
-/// Delivered; `warning` when its first prompt did not start there.
-pub async fn delivered(
-    pool: &SqlitePool,
-    uuid: &str,
-    session_uuid: &str,
-    conversation_uuid: Option<&str>,
-    warning: Option<&LaunchError>,
-) -> Result<bool, AppError> {
-    let sql = format!(
-        "UPDATE mesh_launch_queue SET state = 'delivered', delivered_session_uuid = ?,
-            delivered_conversation_uuid = ?, next_attempt_at = NULL, last_error_code = ?,
-            last_error = ?, last_error_details = NULL, updated_at = {NOW}
-         WHERE uuid = ? AND state = 'delivering'"
-    );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(session_uuid)
-        .bind(conversation_uuid)
-        .bind(warning.map(|warning| &warning.code))
-        .bind(warning.map(|warning| &warning.message))
-        .bind(uuid)
-        .execute(pool)
-        .await?
-        .rows_affected();
-    Ok(rows == 1)
-}
-
-/// The attempt failed: `Some(retry_at)` puts it back to waiting until then,
-/// `None` fails it for good. A final failure is the machine's own answer
-/// (nothing more will come of that request), so a retry starts unsent.
-pub async fn attempt_failed(
-    pool: &SqlitePool,
-    uuid: &str,
-    error: &LaunchError,
-    retry_at: Option<&str>,
-) -> Result<bool, AppError> {
-    let state = if retry_at.is_some() {
-        LaunchState::Waiting
-    } else {
-        LaunchState::Failed
-    };
-    let details = error.details.as_ref().map(to_json).transpose()?;
-    let sql = format!(
-        "UPDATE mesh_launch_queue SET state = ?1, next_attempt_at = ?2, last_error_code = ?3,
-            last_error = ?4, last_error_details = ?5, updated_at = {NOW},
-            sent_at = CASE WHEN ?2 IS NULL THEN NULL ELSE sent_at END
-         WHERE uuid = ?6 AND state = 'delivering'"
-    );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(state)
-        .bind(retry_at)
-        .bind(&error.code)
-        .bind(&error.message)
-        .bind(details)
-        .bind(uuid)
-        .execute(pool)
-        .await?
-        .rows_affected();
-    Ok(rows == 1)
-}
-
 /// Cancel a launch not yet sent, or dismiss one that failed (what its
 /// machine may have kept of it stays there). `false` when it may be reaching
 /// its machine, or settled.
@@ -337,31 +254,6 @@ pub async fn clear_backoff(pool: &SqlitePool, node_ids: &[String]) -> Result<(),
     .execute(pool)
     .await?;
     Ok(())
-}
-
-/// Forget launches settled for good more than a week ago. A failed one
-/// stays until it is retried or dismissed.
-pub async fn purge_settled(pool: &SqlitePool) -> Result<u64, AppError> {
-    Ok(sqlx::query(
-        "DELETE FROM mesh_launch_queue
-         WHERE state IN ('delivered', 'cancelled', 'skipped')
-           AND updated_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-7 days')",
-    )
-    .execute(pool)
-    .await?
-    .rows_affected())
-}
-
-/// Launches a stopped service left mid-delivery wait again (their key keeps
-/// a sent one from being created twice).
-pub async fn requeue_interrupted(pool: &SqlitePool) -> Result<Vec<String>, AppError> {
-    let sql = format!(
-        "UPDATE mesh_launch_queue SET state = 'waiting', next_attempt_at = NULL,
-            updated_at = {NOW} WHERE state = 'delivering' RETURNING uuid"
-    );
-    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .fetch_all(pool)
-        .await?)
 }
 
 /// Fail every launch waiting for `node_id`: it was unpaired.

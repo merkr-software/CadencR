@@ -31,6 +31,8 @@ mod mesh_links_migration_tests;
 #[cfg(test)]
 mod mesh_nodes_and_uuids_migration_tests;
 #[cfg(test)]
+mod mesh_queue_fences_migration_tests;
+#[cfg(test)]
 mod message_uuid_migration_tests;
 #[cfg(test)]
 mod narrow_fts_migration_tests;

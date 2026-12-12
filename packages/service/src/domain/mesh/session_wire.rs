@@ -65,12 +65,42 @@ pub struct PeerSpawnRequest {
     /// Why Auto chose the receiver: kept on the conversation there.
     #[serde(default)]
     pub placement: Option<PlacementSummary>,
+    /// Only ask what became of the launch `idempotency_key`: its answer
+    /// (the first prompt's final outcome included), `409
+    /// MESH_SPAWN_IN_PROGRESS`, `409 MESH_SPAWN_FAILED`, or `404
+    /// MESH_SPAWN_KEY_UNKNOWN`; nothing is ever created. A CadencR that
+    /// predates it refuses the request otherwise (it carries no project), so
+    /// the caller learns it cannot take queued launches.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lookup: bool,
 }
 
 impl PeerSpawnRequest {
     /// A launch a machine queued for this one, not a session handing over.
     pub fn is_launch(&self) -> bool {
         self.idempotency_key.is_some()
+    }
+
+    /// Ask what became of the launch `key` ([`Self::lookup`]). It names no
+    /// project here and has no message, so a machine that predates the
+    /// question refuses it before creating anything.
+    pub fn lookup(key: &str) -> Self {
+        Self {
+            project_id: 0,
+            title: None,
+            initial_message: String::new(),
+            branch: PeerBranch::None,
+            provider: None,
+            model: None,
+            thinking_level: None,
+            permission_mode: None,
+            codex_permission_mode: None,
+            source_session_uuid: None,
+            idempotency_key: Some(key.to_string()),
+            attachments: Vec::new(),
+            placement: None,
+            lookup: true,
+        }
     }
 }
 
@@ -141,5 +171,12 @@ mod tests {
         .unwrap();
         assert!(!request.is_launch());
         assert!(request.attachments.is_empty());
+        assert!(!request.lookup);
+        // A spawn never sends the flag; a question always does.
+        let sent = serde_json::to_value(&request).unwrap();
+        assert!(sent.get("lookup").is_none());
+        let asked = serde_json::to_value(PeerSpawnRequest::lookup("k")).unwrap();
+        assert_eq!(asked["lookup"], true);
+        assert_eq!(asked["project_id"], 0);
     }
 }

@@ -2,8 +2,10 @@ use chrono::Utc;
 use sqlx::{Row, SqlitePool};
 
 use super::archive::refuse_arming_into_archived;
+use super::lifecycle::Saved;
 use super::reads::get;
 use crate::domain::features::worktree_validation::{validate_reuse_branch, validate_worktree_mode};
+use crate::domain::mesh::launch_queue::settle_for_schedule;
 use crate::domain::schedules::condition;
 use crate::domain::schedules::machine_target;
 use crate::domain::schedules::models::{
@@ -259,7 +261,7 @@ pub async fn update(
     pool: &SqlitePool,
     id: i64,
     body: SaveScheduleRequest,
-) -> Result<Schedule, AppError> {
+) -> Result<Saved, AppError> {
     let enabled = body.enabled;
     write_update(pool, id, enabled, &ScheduleWrite::from_request(body)?).await
 }
@@ -273,7 +275,7 @@ pub async fn update_in_place(
     pool: &SqlitePool,
     current: &Schedule,
     body: SaveScheduleRequest,
-) -> Result<Schedule, AppError> {
+) -> Result<Saved, AppError> {
     let enabled = body.enabled;
     let next_run_at = if enabled == Some(true) && !current.enabled {
         planner::next_run_on_resume(
@@ -294,12 +296,14 @@ pub async fn update_in_place(
     write_update(pool, current.id, enabled, &write).await
 }
 
+/// The rule rewritten, its revision moved, and its launches not yet sent
+/// cancelled, in one transaction: a run claimed before queues nothing.
 async fn write_update(
     pool: &SqlitePool,
     id: i64,
     enabled: Option<bool>,
     write: &ScheduleWrite,
-) -> Result<Schedule, AppError> {
+) -> Result<Saved, AppError> {
     require_available_action(pool, &write.target).await?;
     let node = machine_target::normalize(pool, &write.target, write.condition.is_some()).await?;
     let mut tx = pool.begin().await?;
@@ -324,7 +328,7 @@ async fn write_update(
                 condition_command = ?, condition_timeout_seconds = ?,
                 enabled = COALESCE(?, enabled), next_run_at = ?, target_node_id = ?,
                 paused_reason = CASE WHEN ? THEN NULL ELSE paused_reason END,
-                updated_at = datetime('now')
+                revision = revision + 1, updated_at = datetime('now')
              WHERE id = ?",
         ),
         write,
@@ -340,57 +344,22 @@ async fn write_update(
     if rows == 0 {
         return Err(AppError::NotFound(format!("schedule {id} not found")));
     }
+    let launches = settle_for_schedule(&mut tx, id).await?;
     tx.commit().await?;
-    require_row(get(pool, id).await?, id)
+    Ok(Saved {
+        schedule: require_row(get(pool, id).await?, id)?,
+        launches,
+    })
 }
 
-/// Pause or resume. Pausing keeps `next_run_at` so the rule reads the same when
-/// it comes back; resuming re-derives it (see [`planner::next_run_on_resume`]).
-pub async fn set_enabled(pool: &SqlitePool, id: i64, enabled: bool) -> Result<Schedule, AppError> {
-    let current = require_row(get(pool, id).await?, id)?;
-    let mut tx = pool.begin().await?;
-    refuse_arming_into_archived(&mut tx, &current.target, enabled).await?;
-    let next_run_at = if enabled {
-        planner::next_run_on_resume(
-            &current.recurrence,
-            current.next_run_at.as_deref(),
-            Utc::now(),
-        )
-    } else {
-        current.next_run_at.clone()
-    };
-    sqlx::query(
-        "UPDATE schedules SET enabled = ?, next_run_at = datetime(?),
-            paused_reason = CASE WHEN ? THEN NULL ELSE paused_reason END,
-            updated_at = datetime('now')
-         WHERE id = ?",
-    )
-    .bind(enabled)
-    .bind(&next_run_at)
-    .bind(enabled)
-    .bind(id)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    require_row(get(pool, id).await?, id)
-}
-
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool, AppError> {
-    let rows = sqlx::query("DELETE FROM schedules WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?
-        .rows_affected();
-    Ok(rows > 0)
-}
-
-fn require_row(schedule: Option<Schedule>, id: i64) -> Result<Schedule, AppError> {
+pub(super) fn require_row(schedule: Option<Schedule>, id: i64) -> Result<Schedule, AppError> {
     schedule.ok_or_else(|| AppError::NotFound(format!("schedule {id} not found")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{daily_new_conversation, fixture, once_into_conversation};
+    use super::super::{delete, set_enabled};
     use super::*;
     use crate::domain::schedules::models::RecurrenceInput;
     use crate::domain::schedules::recurrence::RecurrenceKind;
@@ -513,7 +482,7 @@ mod tests {
             day_of_month: None,
             timezone: Some("UTC".into()),
         };
-        let updated = update(&pool, created.id, body).await.unwrap();
+        let updated = update(&pool, created.id, body).await.unwrap().schedule;
 
         assert_eq!(updated.recurrence.kind, RecurrenceKind::Interval);
         assert_eq!(updated.recurrence.interval_seconds, Some(1_800));
@@ -534,11 +503,14 @@ mod tests {
         .await
         .unwrap();
 
-        let paused = set_enabled(&pool, created.id, false).await.unwrap();
+        let paused = set_enabled(&pool, created.id, false)
+            .await
+            .unwrap()
+            .schedule;
         assert!(!paused.enabled);
         assert_eq!(paused.next_run_at.as_deref(), Some("2099-01-01T09:00:00Z"));
 
-        let resumed = set_enabled(&pool, created.id, true).await.unwrap();
+        let resumed = set_enabled(&pool, created.id, true).await.unwrap().schedule;
         assert!(resumed.enabled);
         assert_eq!(resumed.next_run_at.as_deref(), Some("2099-01-01T09:00:00Z"));
     }
@@ -558,7 +530,7 @@ mod tests {
         .await
         .unwrap();
 
-        let resumed = set_enabled(&pool, created.id, true).await.unwrap();
+        let resumed = set_enabled(&pool, created.id, true).await.unwrap().schedule;
         let next = resumed.next_run_at.unwrap();
         assert!(
             next > Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string(),
@@ -583,12 +555,18 @@ mod tests {
         let mut body = daily_new_conversation(project_id, "09:00");
         body.enabled = None;
 
-        let edited = update_in_place(&pool, &paused, body).await.unwrap();
+        let edited = update_in_place(&pool, &paused, body)
+            .await
+            .unwrap()
+            .schedule;
         assert_eq!(edited.next_run_at.as_deref(), Some("2000-01-01T09:00:00Z"));
 
         let mut body = daily_new_conversation(project_id, "09:00");
         body.enabled = Some(true);
-        let resumed = update_in_place(&pool, &edited, body).await.unwrap();
+        let resumed = update_in_place(&pool, &edited, body)
+            .await
+            .unwrap()
+            .schedule;
         assert!(resumed.enabled);
         let next = resumed.next_run_at.unwrap();
         assert!(
@@ -640,7 +618,8 @@ mod tests {
             once_into_conversation(feature_id, "2099-02-01T09:00:00Z"),
         )
         .await
-        .unwrap();
+        .unwrap()
+        .schedule;
         assert!(!edited.enabled);
         let mut paused = once_into_conversation(feature_id, "2099-01-01T09:00:00Z");
         paused.enabled = Some(false);
@@ -667,8 +646,8 @@ mod tests {
         )
         .await
         .unwrap();
-        assert!(delete(&pool, created.id).await.unwrap());
-        assert!(!delete(&pool, created.id).await.unwrap());
+        assert!(delete(&pool, created.id).await.unwrap().deleted);
+        assert!(!delete(&pool, created.id).await.unwrap().deleted);
     }
 
     #[tokio::test]
@@ -740,7 +719,8 @@ mod tests {
             once_into_conversation(feature_id, "2099-01-01T09:00:00Z"),
         )
         .await
-        .unwrap();
+        .unwrap()
+        .schedule;
         assert_eq!(updated.target.kind, TargetKind::Conversation);
         assert_eq!(updated.target.action_id, None);
     }

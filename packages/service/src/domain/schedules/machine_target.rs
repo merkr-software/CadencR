@@ -8,13 +8,15 @@
 
 mod auto_skill;
 mod fire;
+mod run_target;
 
 pub(super) use auto_skill::resolve as resolve_auto_skill;
 
 use axum::http::StatusCode;
 use sqlx::SqlitePool;
 
-pub(super) use fire::fire_elsewhere;
+pub(super) use fire::{fire_elsewhere, Run};
+pub use run_target::RunFence;
 
 use super::models::{ScheduleTarget, TargetKind};
 use super::pins::trimmed;

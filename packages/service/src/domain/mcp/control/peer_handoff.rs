@@ -129,6 +129,7 @@ pub(super) async fn spawn_on_peer(
         idempotency_key: None,
         attachments: Vec::new(),
         placement: None,
+        lookup: false,
     };
     let answer: PeerSpawnResponse = peer.post(SPAWN_PATH, &request, Some(SPAWN_TIMEOUT)).await?;
     let target = RemoteTarget {

@@ -6,12 +6,14 @@
 //! session) is created once whatever the retries, its first prompt goes out
 //! as the user's own message, and nothing follows it.
 
+mod first_prompt;
+
 use std::path::Path;
-use std::time::Duration;
 
 use axum::http::StatusCode;
 
-use super::mesh_follow::{self, dispatch_peer_prompt, persist_peer_prompt};
+use self::first_prompt::{dispatch, first_prompt, Target};
+pub(super) use self::first_prompt::{settle, PendingPrompt};
 use super::spawn_permissions::{SpawnPermissions, INHERIT};
 use super::spawn_persist::insert_spawned_session;
 use super::spawn_placement::reserve_placement;
@@ -22,21 +24,16 @@ use super::spawn_resolve::{
 use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
-use crate::domain::features::service::create_feature_with_worktree;
+use crate::domain::features::service::{insert_feature_with_worktree, NewFeature};
 use crate::domain::git::workflow_service::checkout_project_branch;
 use crate::domain::mesh::pushed_branch;
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest, PeerSpawnResponse};
+use crate::domain::mesh::spawn_requests::{self, Owned};
 use crate::domain::placement::{keep_summary, PlacementSummary};
 use crate::domain::remote::repo as remote_repo;
-use crate::domain::ws_session::protocol::NewProjectBranchPayload;
-use crate::domain::ws_session::runtime::application::{dispatch_launch_prompt, LaunchPrompt};
 use crate::domain::ws_session::runtime::prompt::McpSettings;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{feature_uuid, require_canonical_uuid, session_uuid};
-
-/// How long the answer waits for a queued launch's first prompt to be
-/// delivered (worktree setup, agent start) before reporting it still running.
-const LAUNCH_DISPATCH_WAIT: Duration = Duration::from_secs(10);
 
 /// Create the conversation the paired machine `from_node` asked for.
 /// A queued launch's `idempotency_key` makes it happen once
@@ -47,10 +44,17 @@ pub(crate) async fn accept_peer_spawn(
     request: PeerSpawnRequest,
 ) -> Result<PeerSpawnResponse, AppError> {
     match request.idempotency_key.clone() {
+        Some(key) if request.lookup => {
+            super::peer_spawn_once::look_up(state, from_node, &key).await
+        }
         Some(key) => super::peer_spawn_once::accept_once(state, from_node, &key, request).await,
+        // A lookup only reads a key: without one it never creates anything.
+        None if request.lookup => Err(AppError::BadRequest(
+            "a lookup names the launch's idempotency_key".into(),
+        )),
         None => {
-            let prepared = prepare(state, &request).await?;
-            create(state, from_node, request, prepared).await
+            let prepared = prepare(state, &request, None).await?;
+            Ok(create(state, from_node, request, prepared).await?.response)
         }
     }
 }
@@ -67,10 +71,12 @@ pub(super) struct Prepared {
 }
 
 /// Everything that can refuse the spawn, then the feature row (one
-/// transaction): an error here leaves no conversation behind.
+/// transaction, with the launch's key recording it under `owned`): an error
+/// here leaves no conversation behind.
 pub(super) async fn prepare(
     state: &AppState,
     request: &PeerSpawnRequest,
+    owned: Option<&Owned>,
 ) -> Result<Prepared, AppError> {
     let project = fetch_project_by_id(&state.read_pool, request.project_id)
         .await?
@@ -90,16 +96,20 @@ pub(super) async fn prepare(
             .bypass_permission_opt_in(&state.read_pool, None, Some(project.id))
             .await?;
     }
-    let created = create_feature_with_worktree(
-        &state.write_pool,
-        project.id,
-        trimmed_optional(request.title.as_deref()),
-        Some("ws-session".to_string()),
-        Some(worktree_mode.to_string()),
-        reuse_branch.clone(),
+    let feature = NewFeature {
+        project_id: project.id,
+        title: trimmed_optional(request.title.as_deref()),
+        type_: Some("ws-session".to_string()),
+        worktree_mode: Some(worktree_mode.to_string()),
+        reuse_branch: reuse_branch.clone(),
         base_branch,
-    )
-    .await?;
+    };
+    let mut tx = state.write_pool.begin().await?;
+    let created = insert_feature_with_worktree(&mut tx, feature).await?;
+    if let Some(owned) = owned {
+        spawn_requests::created_in(&mut tx, owned, created.id).await?;
+    }
+    tx.commit().await?;
     Ok(Prepared {
         project,
         brief,
@@ -111,6 +121,12 @@ pub(super) async fn prepare(
     })
 }
 
+/// The conversation created, and its first prompt if it is still starting.
+pub(super) struct Created {
+    pub(super) response: PeerSpawnResponse,
+    pub(super) pending: Option<PendingPrompt>,
+}
+
 /// Complete the conversation whose feature [`prepare`] created, and send its
 /// first prompt.
 pub(super) async fn create(
@@ -118,7 +134,7 @@ pub(super) async fn create(
     from_node: &str,
     request: PeerSpawnRequest,
     prepared: Prepared,
-) -> Result<PeerSpawnResponse, AppError> {
+) -> Result<Created, AppError> {
     let Prepared {
         project,
         brief,
@@ -141,14 +157,19 @@ pub(super) async fn create(
     let session_uuid = session_uuid(&state.write_pool, session_id).await?;
     let feature_uuid = feature_uuid(&state.write_pool, feature_id).await?;
     keep_placement(state, feature_id, request.placement.as_ref()).await?;
-    let first = first_prompt(state, from_node, &request, feature_id, session_id, brief).await?;
+    let target = Target {
+        from_node,
+        feature_id,
+        session_id,
+    };
+    let first = first_prompt(state, &target, &request, brief).await?;
     state
         .feature_events_tx
         .emit(feature_id, Some(project.id), FeatureEventAction::Created);
     audit(state, from_node, &request, &session_uuid).await?;
     let reply_wait_id = first.reply_wait_id();
-    let (dispatch_error, dispatch_pending) = dispatch(state, feature_id, session_id, first).await;
-    Ok(PeerSpawnResponse {
+    let dispatched = dispatch(state, &target, first).await;
+    let response = PeerSpawnResponse {
         feature_id,
         feature_uuid: Some(feature_uuid),
         session_id,
@@ -157,9 +178,13 @@ pub(super) async fn create(
         project_name: project.name,
         branch: placement.branch,
         worktree_path: placement.worktree_path,
-        dispatch_error,
-        dispatch_pending,
+        dispatch_error: dispatched.error,
+        dispatch_pending: dispatched.brief_pending || dispatched.pending.is_some(),
         reply_wait_id,
+    };
+    Ok(Created {
+        response,
+        pending: dispatched.pending,
     })
 }
 
@@ -225,111 +250,6 @@ async fn keep_placement(
     match placement {
         Some(placement) => keep_summary(&state.write_pool, feature_id, placement).await,
         None => Ok(()),
-    }
-}
-
-/// The conversation's first prompt: a handed-over session's brief, already
-/// persisted with the caller's wait for its turn, or a queued launch's
-/// message, persisted by the prompt path.
-enum FirstPrompt {
-    Brief {
-        message: crate::domain::sessions::user_messages::PersistedUserMessage,
-        reply_wait_id: i64,
-    },
-    Launch(LaunchPrompt),
-}
-
-impl FirstPrompt {
-    fn reply_wait_id(&self) -> Option<i64> {
-        match self {
-            Self::Brief { reply_wait_id, .. } => Some(*reply_wait_id),
-            Self::Launch(_) => None,
-        }
-    }
-}
-
-async fn first_prompt(
-    state: &AppState,
-    from_node: &str,
-    request: &PeerSpawnRequest,
-    feature_id: i64,
-    session_id: i64,
-    brief: String,
-) -> Result<FirstPrompt, AppError> {
-    let Some(source) = request.source_session_uuid.as_deref() else {
-        return Ok(FirstPrompt::Launch(launch_prompt(request, brief)));
-    };
-    let message =
-        persist_peer_prompt(state, feature_id, session_id, &brief, uuid::Uuid::new_v4()).await?;
-    // Always armed: the brief's turn keeps the session followed (running)
-    // until it ends, whether or not its end is delivered there.
-    let waiter = mesh_follow::Waiter {
-        node_id: from_node,
-        source_session_uuid: source,
-    };
-    let reply_wait_id = mesh_follow::arm(&state.write_pool, waiter, session_id, message.id).await?;
-    Ok(FirstPrompt::Brief {
-        message,
-        reply_wait_id,
-    })
-}
-
-/// A queued launch's first prompt: the user's own message, as the composer
-/// would have sent it. Its uuid follows from the launch's, so a second
-/// delivery of the same launch reconciles with the first.
-fn launch_prompt(request: &PeerSpawnRequest, text: String) -> LaunchPrompt {
-    let key = request.idempotency_key.as_deref().unwrap_or_default();
-    LaunchPrompt {
-        text,
-        attachments: request.attachments.clone(),
-        new_project_branch: match &request.branch {
-            PeerBranch::ProjectBranch { base } => {
-                Some(NewProjectBranchPayload { base: base.clone() })
-            }
-            _ => None,
-        },
-        message_uuid: uuid::Uuid::new_v5(
-            &uuid::Uuid::NAMESPACE_URL,
-            format!("cadencr:mesh-launch:{key}").as_bytes(),
-        ),
-    }
-}
-
-/// Deliver the first prompt; report its outcome when it settles in time,
-/// else that it is still running.
-async fn dispatch(
-    state: &AppState,
-    feature_id: i64,
-    session_id: i64,
-    first: FirstPrompt,
-) -> (Option<String>, bool) {
-    let launch = match first {
-        FirstPrompt::Brief {
-            message,
-            reply_wait_id,
-        } => {
-            return dispatch_peer_prompt(
-                state,
-                feature_id,
-                session_id,
-                message,
-                Some(reply_wait_id),
-            )
-            .await
-        }
-        FirstPrompt::Launch(launch) => launch,
-    };
-    let state = state.clone();
-    let task = tokio::spawn(async move {
-        dispatch_launch_prompt(&state, feature_id, session_id, launch)
-            .await
-            .map(|outcome| outcome.delivery_confirmed())
-    });
-    match tokio::time::timeout(LAUNCH_DISPATCH_WAIT, task).await {
-        Ok(Ok(Ok(()))) => (None, false),
-        Ok(Ok(Err(error))) => (Some(error.to_string()), false),
-        Ok(Err(error)) => (Some(format!("delivery task failed: {error}")), false),
-        Err(_) => (None, true),
     }
 }
 

@@ -8,7 +8,7 @@ use std::time::Duration;
 use chrono::Utc;
 
 use super::model::{LaunchError, LaunchState};
-use super::store::{self, LaunchRow};
+use super::store::{self, LaunchRow, Lease};
 use super::{attachments, notify, schedule_link};
 use crate::app_state::AppState;
 use crate::domain::mcp::control::{find_or_clone_origin, ProjectOrigin};
@@ -19,13 +19,16 @@ use crate::error::AppError;
 
 /// The other machine may fetch a branch and set up a worktree first.
 const SPAWN_TIMEOUT: Duration = Duration::from_secs(120);
+/// Asking what became of a launch is a read there.
+const LOOKUP_TIMEOUT: Duration = Duration::from_secs(30);
 const BASE_BACKOFF_SECS: i64 = 30;
 const MAX_BACKOFF_SECS: i64 = 5 * 60;
 
 /// How a delivery ended.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Delivery {
-    /// Not waiting (another delivery took it, or it settled).
+    /// Not waiting (another delivery took it, or it settled), or this
+    /// delivery's lease ran out: what it learnt is left to the next one.
     NotClaimed,
     Delivered {
         conversation_uuid: Option<String>,
@@ -41,6 +44,8 @@ pub enum Delivery {
 
 /// The other machine, as a delivery talks to it.
 pub(crate) trait PeerSide {
+    /// What it already made of the launch ([`PeerSpawnRequest::lookup`]).
+    async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError>;
     /// The project's id there, found by origin or cloned.
     async fn project(&self, row: &LaunchRow) -> Result<i64, AppError>;
     async fn spawn(
@@ -54,6 +59,12 @@ pub(crate) trait PeerSide {
 pub(crate) struct LivePeer<'a>(pub(crate) &'a AppState);
 
 impl PeerSide for LivePeer<'_> {
+    async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError> {
+        let peer = PeerApi::connect(self.0, &row.target_node_id).await?;
+        let request = PeerSpawnRequest::lookup(&row.uuid);
+        peer.post(SPAWN_PATH, &request, Some(LOOKUP_TIMEOUT)).await
+    }
+
     async fn project(&self, row: &LaunchRow) -> Result<i64, AppError> {
         let peer = PeerApi::connect(self.0, &row.target_node_id).await?;
         let origin = ProjectOrigin {
@@ -75,8 +86,8 @@ impl PeerSide for LivePeer<'_> {
 }
 
 /// Deliver the launch `uuid` if it is waiting. Only a failure to read or
-/// write the queue itself is an error; the attempt's own failure is kept on
-/// the launch.
+/// write the queue itself is an error (the launch then waits again); the
+/// attempt's own failure is kept on the launch.
 pub async fn deliver(state: &AppState, uuid: &str) -> Result<Delivery, AppError> {
     deliver_through(state, uuid, &LivePeer(state)).await
 }
@@ -86,38 +97,50 @@ pub(crate) async fn deliver_through(
     uuid: &str,
     peer: &impl PeerSide,
 ) -> Result<Delivery, AppError> {
-    if !store::claim(&state.write_pool, uuid).await? {
+    let Some(lease) = store::claim(&state.write_pool, uuid).await? else {
         return Ok(Delivery::NotClaimed);
-    }
+    };
     notify(state, uuid, LaunchState::Delivering);
+    match deliver_claimed(state, uuid, &lease, peer).await {
+        Ok(delivery) => Ok(delivery),
+        Err(error) => {
+            // Hand it back now rather than when its lease runs out.
+            let released =
+                store::release_lease(&state.write_pool, uuid, &lease, &retry_at(1)).await;
+            match released {
+                Ok(true) => notify(state, uuid, LaunchState::Waiting),
+                Ok(false) => {}
+                Err(release_error) => {
+                    return Err(AppError::internal(format!(
+                        "{error}; the launch waits for its lease to run out: {release_error}"
+                    )))
+                }
+            }
+            Err(error)
+        }
+    }
+}
+
+async fn deliver_claimed(
+    state: &AppState,
+    uuid: &str,
+    lease: &Lease,
+    peer: &impl PeerSide,
+) -> Result<Delivery, AppError> {
     let row = store::get(&state.read_pool, uuid)
         .await?
         .ok_or_else(|| AppError::internal(format!("queued launch {uuid} vanished")))?;
-    let delivery = match attempt(state, &row, peer).await {
-        Ok(None) => Delivery::Cancelled,
-        Ok(Some(answer)) => {
-            let warning = answer.dispatch_error.as_deref().map(prompt_not_started);
-            store::delivered(
-                &state.write_pool,
-                uuid,
-                &answer.session_uuid,
-                answer.feature_uuid.as_deref(),
-                warning.as_ref(),
-            )
-            .await?;
-            Delivery::Delivered {
-                conversation_uuid: answer.feature_uuid,
-                warning,
-            }
-        }
-        Err(error) => record_failure(state, &row, &error).await?,
+    let delivery = match attempt(state, &row, lease, peer).await {
+        Ok(Sent::Unsent) => unsent(state, uuid).await?,
+        Ok(Sent::Answered(answer)) => record_delivered(state, &row, lease, answer).await?,
+        Err(error) => record_failure(state, &row, lease, &error).await?,
     };
     let settled = match &delivery {
         Delivery::Delivered { .. } => LaunchState::Delivered,
         Delivery::Retrying(_) => LaunchState::Waiting,
         Delivery::Failed(_) => LaunchState::Failed,
         Delivery::Cancelled => LaunchState::Cancelled,
-        // Returned before the claim above.
+        // Its lease ran out: the next delivery owns it.
         Delivery::NotClaimed => return Ok(delivery),
     };
     notify(state, uuid, settled);
@@ -125,12 +148,36 @@ pub(crate) async fn deliver_through(
     Ok(delivery)
 }
 
-/// The spawn there; `None` when the launch was cancelled before it left.
+/// What an attempt got to.
+enum Sent {
+    /// Nothing left: cancelled meanwhile, or the lease ran out.
+    Unsent,
+    Answered(PeerSpawnResponse),
+}
+
+/// The spawn there. First what the machine already made of the launch: an
+/// earlier attempt whose answer was lost may have created it, and a
+/// machine that predates queued launches refuses the question before
+/// anything is cloned for it.
 async fn attempt(
     state: &AppState,
     row: &LaunchRow,
+    lease: &Lease,
     peer: &impl PeerSide,
-) -> Result<Option<PeerSpawnResponse>, AppError> {
+) -> Result<Sent, AppError> {
+    match peer.lookup(row).await {
+        Ok(answer) => {
+            return Ok(
+                match store::mark_sent(&state.write_pool, &row.uuid, lease).await? {
+                    true => Sent::Answered(answer),
+                    false => Sent::Unsent,
+                },
+            )
+        }
+        Err(error) if refused_with(&error, "MESH_SPAWN_KEY_UNKNOWN") => {}
+        Err(error) if predates_launches(&error) => return Err(upgrade_required(row)),
+        Err(error) => return Err(error),
+    }
     let project_id = peer.project(row).await?;
     let request = PeerSpawnRequest {
         project_id,
@@ -146,16 +193,54 @@ async fn attempt(
         idempotency_key: Some(row.uuid.clone()),
         attachments: attachments::restore(row.attachments.as_deref()).await?,
         placement: row.placement()?,
+        lookup: false,
     };
-    if !store::mark_sent(&state.write_pool, &row.uuid).await? {
-        return Ok(None);
+    if !store::mark_sent(&state.write_pool, &row.uuid, lease).await? {
+        return Ok(Sent::Unsent);
     }
-    peer.spawn(row, &request).await.map(Some)
+    peer.spawn(row, &request).await.map(Sent::Answered)
+}
+
+/// Nothing was sent: cancelled meanwhile, or the lease ran out.
+async fn unsent(state: &AppState, uuid: &str) -> Result<Delivery, AppError> {
+    let cancelled = store::get(&state.read_pool, uuid)
+        .await?
+        .is_some_and(|row| row.state == LaunchState::Cancelled);
+    Ok(if cancelled {
+        Delivery::Cancelled
+    } else {
+        Delivery::NotClaimed
+    })
+}
+
+async fn record_delivered(
+    state: &AppState,
+    row: &LaunchRow,
+    lease: &Lease,
+    answer: PeerSpawnResponse,
+) -> Result<Delivery, AppError> {
+    let warning = answer.dispatch_error.as_deref().map(prompt_not_started);
+    let to = store::DeliveredTo {
+        session_uuid: &answer.session_uuid,
+        conversation_uuid: answer.feature_uuid.as_deref(),
+        warning: warning.as_ref(),
+        outcome_pending: answer.dispatch_pending,
+    };
+    if !store::delivered(&state.write_pool, &row.uuid, lease, &to).await? {
+        // A sent launch is never cancelled: its lease ran out, and the
+        // next delivery gets the same answer under its key.
+        return Ok(Delivery::NotClaimed);
+    }
+    Ok(Delivery::Delivered {
+        conversation_uuid: answer.feature_uuid,
+        warning,
+    })
 }
 
 async fn record_failure(
     state: &AppState,
     row: &LaunchRow,
+    lease: &Lease,
     error: &AppError,
 ) -> Result<Delivery, AppError> {
     let launch_error = launch_error(error);
@@ -167,13 +252,14 @@ async fn record_failure(
     if !store::attempt_failed(
         &state.write_pool,
         &row.uuid,
+        lease,
         &launch_error,
         retry_at.as_deref(),
     )
     .await?
     {
-        // Cancelled while the attempt ran.
-        return Ok(Delivery::Cancelled);
+        // Cancelled while the attempt ran, or its lease ran out.
+        return unsent(state, &row.uuid).await;
     }
     Ok(match retry_at {
         Some(_) => Delivery::Retrying(launch_error),
@@ -181,7 +267,7 @@ async fn record_failure(
     })
 }
 
-fn prompt_not_started(message: &str) -> LaunchError {
+pub(super) fn prompt_not_started(message: &str) -> LaunchError {
     LaunchError {
         code: "MESH_LAUNCH_PROMPT_NOT_STARTED".into(),
         message: format!(
@@ -211,6 +297,7 @@ pub(super) fn is_transient(error: &AppError) -> bool {
         "MESH_PEER_UNREACHABLE"
         | "MESH_PEER_OUTCOME_UNKNOWN"
         | "MESH_PEER_CLONE_TIMEOUT"
+        | "MESH_PEER_CLONE_INTERRUPTED"
         | "MESH_PEER_NOT_LINKED" => true,
         "MESH_PEER_REFUSED" => {
             let AppError::WithPublicDetails { details, .. } = error else {
@@ -226,13 +313,47 @@ pub(super) fn is_transient(error: &AppError) -> bool {
     }
 }
 
+/// The machine refused with `code` as its own error code.
+pub(super) fn refused_with(error: &AppError, code: &str) -> bool {
+    error.code() == "MESH_PEER_REFUSED"
+        && error
+            .public_details()
+            .is_some_and(|details| details["code"].as_str() == Some(code))
+}
+
+/// The machine refused the launch question as a CadencR that predates
+/// queued launches does: as a spawn of no project, without a brief.
+fn predates_launches(error: &AppError) -> bool {
+    if error.code() != "MESH_PEER_REFUSED" {
+        return false;
+    }
+    let Some(details) = error.public_details() else {
+        return false;
+    };
+    let code = details["code"].as_str().unwrap_or_default();
+    matches!(details["status"].as_u64(), Some(400 | 404 | 405 | 422)) && !code.starts_with("MESH_")
+}
+
+fn upgrade_required(row: &LaunchRow) -> AppError {
+    let machine = row.target_name.as_deref().unwrap_or(&row.target_node_id);
+    AppError::coded(
+        axum::http::StatusCode::CONFLICT,
+        "MESH_PEER_UPGRADE_REQUIRED",
+        format!(
+            "{machine} runs a CadencR too old to take queued launches. Update it, then retry \
+             the launch."
+        ),
+    )
+    .with_public_details(serde_json::json!({ "node_id": row.target_node_id }))
+}
+
 /// 30 s doubling per attempt, 5 min at most.
 pub(super) fn backoff_secs(attempts: i64) -> i64 {
     let doublings = u32::try_from(attempts.saturating_sub(1).clamp(0, 10)).unwrap_or(10);
     (BASE_BACKOFF_SECS << doublings).min(MAX_BACKOFF_SECS)
 }
 
-fn retry_at(attempts: i64) -> String {
+pub(super) fn retry_at(attempts: i64) -> String {
     (Utc::now() + chrono::Duration::seconds(backoff_secs(attempts)))
         .format("%Y-%m-%dT%H:%M:%SZ")
         .to_string()
@@ -260,6 +381,11 @@ mod tests {
                 "x",
             ),
             AppError::coded(StatusCode::GATEWAY_TIMEOUT, "MESH_PEER_CLONE_TIMEOUT", "x"),
+            AppError::coded(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "MESH_PEER_CLONE_INTERRUPTED",
+                "x",
+            ),
             refused(503, "MESH_GATE_CLOSED"),
             refused(409, "MESH_SPAWN_IN_PROGRESS"),
             refused(500, "INTERNAL"),
@@ -303,7 +429,7 @@ mod tests {
     }
 
     use super::super::test_support::{launch, mesh, queued, FakePeer, Next, OFFLINE, ONLINE};
-    use super::super::{routes, store};
+    use super::super::{outcome, routes, store};
 
     async fn state_of(state: &AppState, uuid: &str) -> (LaunchState, i64, bool) {
         let row = store::get(&state.read_pool, uuid).await.unwrap().unwrap();
@@ -341,11 +467,15 @@ mod tests {
             panic!("expected delivery, got {second:?}");
         };
         assert_eq!(peer.conversations(), 1);
+        // The retry asked first and got the conversation back: nothing was
+        // cloned or sent again.
         let requests = peer.requests.lock().unwrap().clone();
-        assert_eq!(requests.len(), 2);
-        assert!(requests
-            .iter()
-            .all(|r| r.idempotency_key.as_deref() == Some(item.uuid.as_str())));
+        assert_eq!(requests.len(), 1);
+        assert_eq!(*peer.projects.lock().unwrap(), 1);
+        assert_eq!(
+            requests[0].idempotency_key.as_deref(),
+            Some(item.uuid.as_str())
+        );
         assert!(requests[0].source_session_uuid.is_none());
         let row = store::get(&state.read_pool, &item.uuid)
             .await
@@ -520,5 +650,157 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(again.status(), StatusCode::CONFLICT);
+    }
+
+    /// S23: a machine that predates queued launches is found out before
+    /// anything is cloned there, with a typed error.
+    #[tokio::test]
+    async fn an_older_machine_fails_the_launch_before_any_clone() {
+        let (state, project) = mesh().await;
+        let item = launch(ONLINE, project);
+        queued(&state, &item).await;
+        let peer = FakePeer::new(vec![]);
+        *peer.predates.lock().unwrap() = true;
+
+        let outcome = deliver_through(&state, &item.uuid, &peer).await.unwrap();
+        assert!(
+            matches!(outcome, Delivery::Failed(ref e) if e.code == "MESH_PEER_UPGRADE_REQUIRED"),
+            "{outcome:?}"
+        );
+        assert_eq!(*peer.projects.lock().unwrap(), 0, "nothing cloned there");
+        assert!(peer.requests.lock().unwrap().is_empty());
+        assert_eq!(
+            state_of(&state, &item.uuid).await,
+            (LaunchState::Failed, 1, false)
+        );
+    }
+
+    async fn expire_lease(state: &AppState, uuid: &str) {
+        sqlx::query(
+            "UPDATE mesh_launch_queue SET lease_until = '2000-01-01T00:00:00Z' WHERE uuid = ?",
+        )
+        .bind(uuid)
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+    }
+
+    /// S11: a delivery stuck past its lease is taken back to waiting by the
+    /// queue's pass, and its late writes no longer move the launch.
+    #[tokio::test]
+    async fn an_expired_delivery_waits_again_and_its_late_writes_are_refused() {
+        let (state, project) = mesh().await;
+        let item = launch(ONLINE, project);
+        queued(&state, &item).await;
+        let stuck = store::claim(&state.write_pool, &item.uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        // Still within its lease: left alone.
+        assert!(store::reclaim_expired(&state.write_pool)
+            .await
+            .unwrap()
+            .is_empty());
+        expire_lease(&state, &item.uuid).await;
+        assert_eq!(
+            store::reclaim_expired(&state.write_pool).await.unwrap(),
+            vec![item.uuid.clone()]
+        );
+        assert_eq!(state_of(&state, &item.uuid).await.0, LaunchState::Waiting);
+
+        let next = store::claim(&state.write_pool, &item.uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_ne!(next, stuck);
+        assert!(!store::mark_sent(&state.write_pool, &item.uuid, &stuck)
+            .await
+            .unwrap());
+        let error = LaunchError {
+            code: "MESH_PEER_UNREACHABLE".into(),
+            message: "late".into(),
+            details: None,
+        };
+        assert!(
+            !store::attempt_failed(&state.write_pool, &item.uuid, &stuck, &error, None)
+                .await
+                .unwrap()
+        );
+        assert!(!store::release_lease(
+            &state.write_pool,
+            &item.uuid,
+            &stuck,
+            "2999-01-01T00:00:00Z"
+        )
+        .await
+        .unwrap());
+        assert_eq!(
+            state_of(&state, &item.uuid).await,
+            (LaunchState::Delivering, 2, false)
+        );
+        // The delivery holding the lease now completes it.
+        assert!(store::mark_sent(&state.write_pool, &item.uuid, &next)
+            .await
+            .unwrap());
+    }
+
+    /// S21: a launch delivered while its first prompt was starting learns
+    /// later that the prompt did not start, and shows it.
+    #[tokio::test]
+    async fn a_first_prompt_that_fails_after_delivery_is_reported_later() {
+        let (state, project) = mesh().await;
+        let item = launch(ONLINE, project);
+        queued(&state, &item).await;
+        let peer = FakePeer::new(vec![Next::Pending]);
+        let outcome = deliver_through(&state, &item.uuid, &peer).await.unwrap();
+        assert!(matches!(outcome, Delivery::Delivered { warning: None, .. }));
+        let pending = store::outcome_pending(&state.read_pool).await.unwrap();
+        assert_eq!(pending.len(), 1);
+        let since = pending[0].2.clone();
+
+        // Still starting there: asked again later.
+        outcome::check_through(&state, &item.uuid, &since, &peer)
+            .await
+            .unwrap();
+        let row = store::get(&state.read_pool, &item.uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(row.last_error_code.is_none());
+        assert!(row.next_attempt_at.is_some());
+        assert!(store::outcome_pending(&state.read_pool)
+            .await
+            .unwrap()
+            .is_empty());
+
+        peer.outcomes
+            .lock()
+            .unwrap()
+            .insert(item.uuid.clone(), Some("the agent could not start".into()));
+        outcome::check_through(&state, &item.uuid, &since, &peer)
+            .await
+            .unwrap();
+        let row = store::get(&state.read_pool, &item.uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.state, LaunchState::Delivered);
+        assert_eq!(
+            row.last_error_code.as_deref(),
+            Some("MESH_LAUNCH_PROMPT_NOT_STARTED")
+        );
+        assert!(row
+            .last_error
+            .unwrap()
+            .contains("the agent could not start"));
+        // Known now: never asked for again.
+        let since: Option<String> = sqlx::query_scalar(
+            "SELECT outcome_pending_since FROM mesh_launch_queue WHERE uuid = ?",
+        )
+        .bind(&item.uuid)
+        .fetch_one(&state.read_pool)
+        .await
+        .unwrap();
+        assert_eq!(since, None);
     }
 }

@@ -9,6 +9,7 @@
 pub mod attachments;
 pub mod deliver;
 pub mod model;
+mod outcome;
 pub mod routes;
 mod schedule_link;
 pub mod store;
@@ -19,9 +20,11 @@ use axum::http::StatusCode;
 use self::model::{
     EnqueueLaunchRequest, LaunchState, MeshQueueChanged, NewLaunch, QueuedLaunch, Requester,
 };
+pub(crate) use self::schedule_link::{settle_for_schedule, ScheduleLaunches};
 use super::{directory, peers, MeshPools};
 use crate::app_state::AppState;
 use crate::domain::projects::repository::get_project;
+use crate::domain::schedules::machine_target::RunFence;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::new_uuid;
 
@@ -80,6 +83,12 @@ pub async fn enqueue(
     if prompt.is_empty() {
         return Err(AppError::BadRequest("prompt is required".into()));
     }
+    // Held from the blobs written to the row committed (see `attachments`).
+    let blobs = if request.attachments.is_empty() {
+        None
+    } else {
+        Some(attachments::guard().await)
+    };
     let launch = NewLaunch {
         uuid: new_uuid(),
         target_node_id: request.target_node_id,
@@ -99,9 +108,13 @@ pub async fn enqueue(
         requester,
         schedule_id: None,
     };
-    let mut conn = state.write_pool.acquire().await?;
-    store::insert(&mut conn, &launch).await?;
-    drop(conn);
+    if let Err(error) = insert(state, &launch).await {
+        drop(blobs);
+        let written = attachments::blobs(launch.attachments.as_deref())?;
+        attachments::reclaim_later(&state.read_pool, written);
+        return Err(error);
+    }
+    drop(blobs);
     notify(state, &launch.uuid, LaunchState::Waiting);
     state.mesh.net().wake_queue();
     store::get(&state.read_pool, &launch.uuid)
@@ -110,16 +123,28 @@ pub async fn enqueue(
         .into_view()
 }
 
+async fn insert(state: &AppState, launch: &NewLaunch) -> Result<(), AppError> {
+    let mut conn = state.write_pool.acquire().await?;
+    store::insert(&mut conn, launch).await?;
+    Ok(())
+}
+
 /// Hold a schedule's run: an earlier run still waiting and not yet sent is
 /// recorded as skipped. A run already queued (same uuid) is left as it is.
+/// `false` when `fence` no longer holds (the schedule was edited, paused or
+/// deleted since the run was claimed): nothing is queued.
 pub(crate) async fn enqueue_for_schedule(
     state: &AppState,
     launch: &NewLaunch,
-) -> Result<(), AppError> {
+    fence: &RunFence<'_>,
+) -> Result<bool, AppError> {
     let schedule_id = launch
         .schedule_id
         .ok_or_else(|| AppError::internal("a schedule's launch without its schedule"))?;
     let mut tx = state.write_pool.begin().await?;
+    if !fence.holds(&mut tx).await? {
+        return Ok(false);
+    }
     let skipped = store::skip_waiting_of_schedule(&mut tx, schedule_id, &launch.uuid).await?;
     store::insert(&mut tx, launch).await?;
     tx.commit().await?;
@@ -127,7 +152,7 @@ pub(crate) async fn enqueue_for_schedule(
         notify(state, &skipped, LaunchState::Skipped);
     }
     notify(state, &launch.uuid, LaunchState::Waiting);
-    Ok(())
+    Ok(true)
 }
 
 /// Apply the launch `uuid`'s outcome to its schedule's last run, when it
@@ -139,19 +164,19 @@ pub(crate) async fn sync_schedule_run(state: &AppState, uuid: &str) -> Result<()
     schedule_link::resync(state, &row).await
 }
 
-/// The schedule was edited, paused or is being deleted: its run not yet
-/// sent is cancelled (it was built from the schedule as it was), and a
-/// failed one dismissed without touching the error its run shows.
-pub(crate) async fn cancel_for_schedule(
+/// Announce what a schedule's change did to its launches
+/// ([`schedule_link::settle_for_schedule`], committed with the change); a
+/// cancelled run is recorded skipped on the schedule.
+pub(crate) async fn announce_schedule_launches(
     state: &AppState,
-    schedule_id: i64,
+    launches: &ScheduleLaunches,
 ) -> Result<(), AppError> {
-    for uuid in schedule_link::cancel_unsent_of_schedule(&state.write_pool, schedule_id).await? {
-        notify(state, &uuid, LaunchState::Cancelled);
-        sync_schedule_run(state, &uuid).await?;
+    for uuid in &launches.cancelled {
+        notify(state, uuid, LaunchState::Cancelled);
+        sync_schedule_run(state, uuid).await?;
     }
-    for uuid in schedule_link::dismiss_failed_of_schedule(&state.write_pool, schedule_id).await? {
-        notify(state, &uuid, LaunchState::Cancelled);
+    for uuid in &launches.dismissed {
+        notify(state, uuid, LaunchState::Cancelled);
     }
     Ok(())
 }
@@ -287,7 +312,18 @@ pub(crate) mod test_support {
         Answer,
         /// It creates the conversation but the answer never comes back.
         LoseAnswer,
+        /// It answers while the first prompt is still starting.
+        Pending,
         Refuse(AppError),
+    }
+
+    pub(crate) fn refused(status: u16, code: &str) -> AppError {
+        AppError::coded(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "MESH_PEER_REFUSED",
+            "refused",
+        )
+        .with_public_details(serde_json::json!({ "status": status, "code": code }))
     }
 
     /// A machine that creates one conversation per idempotency key.
@@ -298,6 +334,12 @@ pub(crate) mod test_support {
         pub(crate) requests: Mutex<Vec<PeerSpawnRequest>>,
         /// Cancel this launch while the project is being found.
         pub(crate) cancel_during: Mutex<Option<(AppState, String)>>,
+        /// A CadencR that predates queued launches.
+        pub(crate) predates: Mutex<bool>,
+        /// Projects found or cloned for a launch.
+        pub(crate) projects: Mutex<usize>,
+        /// A pending first prompt's final outcome, by key (`Some` error).
+        pub(crate) outcomes: Mutex<HashMap<String, Option<String>>>,
     }
 
     impl FakePeer {
@@ -308,6 +350,9 @@ pub(crate) mod test_support {
                 created: Mutex::default(),
                 requests: Mutex::default(),
                 cancel_during: Mutex::new(None),
+                predates: Mutex::new(false),
+                projects: Mutex::new(0),
+                outcomes: Mutex::default(),
             }
         }
 
@@ -317,7 +362,22 @@ pub(crate) mod test_support {
     }
 
     impl PeerSide for FakePeer {
+        async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError> {
+            if *self.predates.lock().unwrap() {
+                return Err(refused(404, "NOT_FOUND"));
+            }
+            let Some(mut answer) = self.created.lock().unwrap().get(&row.uuid).cloned() else {
+                return Err(refused(404, "MESH_SPAWN_KEY_UNKNOWN"));
+            };
+            if let Some(outcome) = self.outcomes.lock().unwrap().get(&row.uuid) {
+                answer.dispatch_pending = false;
+                answer.dispatch_error = outcome.clone();
+            }
+            Ok(answer)
+        }
+
         async fn project(&self, _row: &LaunchRow) -> Result<i64, AppError> {
+            *self.projects.lock().unwrap() += 1;
             let cancel = self.cancel_during.lock().unwrap().take();
             if let Some((state, uuid)) = cancel {
                 assert!(super::store::cancel(&state.write_pool, &uuid)
@@ -363,7 +423,7 @@ pub(crate) mod test_support {
                     branch: None,
                     worktree_path: None,
                     dispatch_error: None,
-                    dispatch_pending: false,
+                    dispatch_pending: matches!(next, Next::Pending),
                 })
                 .clone();
             match next {

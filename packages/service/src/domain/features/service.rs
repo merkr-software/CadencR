@@ -120,6 +120,46 @@ pub async fn create_feature_with_worktree(
     reuse_branch: Option<String>,
     base_branch: Option<String>,
 ) -> Result<CreateFeatureResponse, AppError> {
+    let mut tx = pool.begin().await?;
+    let feature = NewFeature {
+        project_id,
+        title,
+        type_,
+        worktree_mode,
+        reuse_branch,
+        base_branch,
+    };
+    let created = insert_feature_with_worktree(&mut tx, feature).await?;
+    tx.commit().await?;
+    Ok(created)
+}
+
+/// A conversation about to be created, as [`create_feature_with_worktree`]
+/// takes it.
+pub struct NewFeature {
+    pub project_id: i64,
+    pub title: Option<String>,
+    pub type_: Option<String>,
+    pub worktree_mode: Option<String>,
+    pub reuse_branch: Option<String>,
+    pub base_branch: Option<String>,
+}
+
+/// Insert the conversation in `tx`, so a caller can commit it together with
+/// what refers to it. An untitled one is numbered in `tx` too, so the
+/// caller's write connection is the only one it needs.
+pub async fn insert_feature_with_worktree(
+    tx: &mut sqlx::SqliteConnection,
+    feature: NewFeature,
+) -> Result<CreateFeatureResponse, AppError> {
+    let NewFeature {
+        project_id,
+        title,
+        type_,
+        worktree_mode,
+        reuse_branch,
+        base_branch,
+    } = feature;
     // After the ws-feature removal the only valid feature type is ws-session.
     // Reject any other value defensively in case an old client tries to
     // create one.
@@ -132,11 +172,10 @@ pub async fn create_feature_with_worktree(
     let title = match title {
         Some(t) if !t.trim().is_empty() => t,
         _ => {
-            let max_num = repository::get_max_session_num(pool, project_id).await?;
+            let max_num = repository::get_max_session_num(&mut *tx, project_id).await?;
             format!("Session {}", max_num + 1)
         }
     };
-    let mut tx = pool.begin().await?;
     let result = sqlx::query(
         "INSERT INTO features (project_id, title, status, type, uuid) VALUES (?, ?, 'active', ?, ?)",
     )
@@ -156,7 +195,6 @@ pub async fn create_feature_with_worktree(
     if let Some(branch) = base_branch.as_deref() {
         repository::upsert_feature_setting(&mut *tx, id, "worktree_base_branch", branch).await?;
     }
-    tx.commit().await?;
     Ok(CreateFeatureResponse { id })
 }
 

@@ -438,35 +438,69 @@ too, the queue waits with it.
   (`device` with the device uuid, or `node`), `schedule_id`, `state`,
   `attempts`, `next_attempt_at`, `sent_at`, `last_error_code`, `last_error`,
   `last_error_details`, `delivered_session_uuid`,
-  `delivered_conversation_uuid`.
+  `delivered_conversation_uuid`, `lease_token`, `lease_until`,
+  `outcome_pending_since`.
 - States: `waiting` → `delivering` → `delivered`; `failed` (a typed refusal,
   retried only on request), `cancelled`, `skipped` (replaced by a newer run of
   the same schedule before it was sent, code `MESH_QUEUE_REPLACED`).
 - Delivery runs when a machine becomes reachable or syncs
   (`app/mesh_nodes_changed`), when a launch is queued or a delivery ends, and
-  every 30 s, three launches at a time. It
+  every 30 s, three launches at a time; a schedule's run takes the same path.
+  A delivery holds the row under a lease (`lease_token`, 20 min): every write
+  of that delivery names its token, so one that outlived its lease writes
+  nothing, and each pass returns expired leases to `waiting`. It first asks
+  the machine whether the launch's key already made a conversation there
+  (`POST /api/mesh/sessions {lookup: true, idempotency_key}`): if so it is
+  delivered without sending anything again. A machine that refuses the
+  lookup itself predates queued launches: the launch fails with `409
+  MESH_PEER_UPGRADE_REQUIRED` before any clone there. Otherwise it
   finds or clones the project there (as `project_spawn_session` does), then
   `POST /api/mesh/sessions` with `idempotency_key` = the launch uuid. A
   transient failure (`MESH_PEER_UNREACHABLE`, `MESH_PEER_OUTCOME_UNKNOWN`,
-  `MESH_PEER_CLONE_TIMEOUT`, `MESH_PEER_NOT_LINKED`, or a refusal with status
+  `MESH_PEER_CLONE_TIMEOUT`, `MESH_PEER_CLONE_INTERRUPTED`,
+  `MESH_PEER_NOT_LINKED`, or a refusal with status
   429 or ≥ 500, `MESH_GATE_CLOSED`, `MESH_SPAWN_IN_PROGRESS`) waits 30 s,
   doubled up to 5 min; a machine that comes back lifts its launches' wait.
   Any other error fails the launch with its code, message and details. A
-  launch interrupted by a restart goes back to `waiting`. A conversation
+  launch interrupted by a restart goes back to `waiting` (retried at each
+  pass until that succeeds). A clone job the machine lost (it restarted, so
+  its job poll answers `404 NOT_FOUND`) is looked up by origin again and
+  started again, twice at most and within one 15 min clone budget, then `503
+  MESH_PEER_CLONE_INTERRUPTED`. A conversation
   created there whose first prompt did not start is still `delivered`, with
-  `MESH_LAUNCH_PROMPT_NOT_STARTED` as its error. Launches delivered,
-  cancelled or skipped are forgotten after 7 days; failed ones stay until
-  retried or dismissed.
+  `MESH_LAUNCH_PROMPT_NOT_STARTED` as its error. One answered while its
+  first prompt was still starting (`dispatch_pending`) keeps
+  `outcome_pending_since`: the key's outcome is looked up again (every
+  minute or so while the machine is online) until the prompt's end is known,
+  then a failure becomes that warning, on the schedule's last run too; after
+  an hour without an answer the warning is `MESH_LAUNCH_PROMPT_UNCONFIRMED`.
+  Launches delivered, cancelled or skipped are forgotten after 7 days;
+  failed ones stay until retried or dismissed. A forgotten launch's
+  attachment blobs are deleted unless another launch or a transcript still
+  refers to them and none was stored again within the last minute (a
+  transcript message writes its blob before its row; storing a blob that
+  exists refreshes its time). Writing a launch's blobs and its row, and the
+  check before a delete, are serialized.
 - The receiver keeps `mesh_spawn_requests(idempotency_key, from_node_id,
-  response, failure)`: the same key answers the conversation it already
-  created, a key still being handled answers `409 MESH_SPAWN_IN_PROGRESS`, a
-  key used by another machine `409 MESH_SPAWN_KEY_TAKEN`. A refusal before
-  the conversation's row exists frees the key; a failure once it exists is
-  kept as the key's outcome, `409 MESH_SPAWN_FAILED`, which fails the
-  launch. The key records the conversation (`feature_id`) as soon as its row
-  exists, so a claim left by a service that stopped mid-creation turns into
-  that failure instead of creating it again. Keys are never forgotten, so a retried delivery never creates a
-  second conversation, however late.
+  claim_token, feature_id, response, failure)`: the same key answers the
+  conversation it already created, a key still being handled answers `409
+  MESH_SPAWN_IN_PROGRESS`, a key used by another machine `409
+  MESH_SPAWN_KEY_TAKEN`. The service handling a key holds it in memory and
+  writes it only under its `claim_token`; a key no running work holds (its
+  service stopped) is taken over at once with a new token, and the old
+  work's writes then change nothing. The conversation's row and the key's
+  `feature_id` commit together, so a key that has one never creates another:
+  taken over, it turns into `409 MESH_SPAWN_FAILED`, which fails the launch.
+  A refusal before that commit frees the key; a failure after it is kept as
+  the key's outcome. The work runs to its end even if the request is
+  dropped. An answer given while the first prompt was still starting is
+  rewritten with how that prompt ended; one whose work stopped first reads
+  as `dispatch_error` "interrupted". `lookup: true` (with `project_id` 0 and
+  an empty message) only reads a key: its answer, `409
+  MESH_SPAWN_IN_PROGRESS`, `409 MESH_SPAWN_FAILED`, or `404
+  MESH_SPAWN_KEY_UNKNOWN`; a lookup without a key is `400`. Keys are never
+  forgotten, so a retried delivery
+  never creates a second conversation, however late.
 - `GET /api/mesh/queue` lists open launches and those settled within a day
   (`QueuedLaunch`, with `target_name` and `sent`). `POST /api/mesh/queue`
   queues one (`EnqueueLaunchRequest {target_node_id, project_id, title?,
@@ -508,17 +542,28 @@ target another machine (`SCHEDULE_NODE_NEEDS_NEW_CONVERSATION`,
 `SCHEDULE_NODE_CONDITION`, `SCHEDULE_NODE_PROFILE`); naming this machine
 stores `null`.
 
-- At fire time the run becomes a launch (uuid derived from the schedule and
-  the occurrence, so a run fired twice is one launch): delivered at once when
-  the machine is online, queued otherwise. A newer run marks the previous
-  one `skipped` while it is not yet sent; one already sent keeps waiting for
-  its answer. Editing, pausing or deleting the schedule cancels its run not
-  yet sent and dismisses a failed one, whose error the run keeps. The run is
+- At fire time the run becomes a queued launch, delivered by the queue
+  (at once when the machine is online). Its uuid derives from this machine,
+  the schedule and the occurrence
+  (`cadencr:schedule-launch:{node}:{schedule}:{occurrence}`), so a run fired
+  twice is one launch and two machines' schedules never share a key; a run
+  queued under the earlier key (without the machine) is still found. A
+  newer run marks the previous one `skipped` while it is not yet sent; one
+  already sent keeps waiting for its answer. Editing, pausing or deleting
+  the schedule bumps `schedules.revision` and, in the same commit, cancels
+  its run not yet sent and dismisses a failed one, whose error the run
+  keeps. A run queues only while the revision it started from (and, for a
+  timer run, the scheduler's claim) still holds, checked in the queueing
+  commit; otherwise it is dropped. The schedule's next run is then left as
+  the edit set it, also when the run had queued before the edit. The run is
   recorded `sent` with `last_node_id` and `last_queue_uuid`; delivery fills
   `last_conversation_uuid`, a failure turns it `failed` with the error, a
   cancel `skipped`.
 - `auto` asks placement at each run (no requesting machine) and writes the
-  placement summary on the conversation. When no machine is eligible the run
+  placement summary on the conversation. The machine chosen for an
+  occurrence is kept (`run_occurrence`, `run_revision`, `run_node_id`)
+  before anything is sent, this machine included: a run retried after a
+  restart goes where it first went, to its queued launch if there is one. When no machine is eligible the run
   fails with "No eligible machine for this run" and the exclusions; it never
   falls back to this machine. A prompt that asks `/cadencr:* --machine=auto`
   is resolved the same way at fire time.

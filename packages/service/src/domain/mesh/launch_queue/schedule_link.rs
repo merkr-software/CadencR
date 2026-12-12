@@ -105,35 +105,42 @@ fn announce(state: &AppState, schedule_id: i64, rows: u64) {
     }
 }
 
-/// Cancel the schedule's launches not yet sent: their uuids.
-pub(super) async fn cancel_unsent_of_schedule(
-    pool: &sqlx::SqlitePool,
+/// What a schedule's edit, pause or deletion did to its launches.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct ScheduleLaunches {
+    /// Not yet sent: cancelled (they were built from the schedule as it was).
+    pub cancelled: Vec<String>,
+    /// Failed: dismissed; their run keeps its error.
+    pub dismissed: Vec<String>,
+}
+
+/// Cancel the schedule's launches not yet sent and dismiss its failed ones,
+/// in the transaction that changes the schedule: no run of the schedule as
+/// it was can be sent once the change is committed.
+pub async fn settle_for_schedule(
+    conn: &mut sqlx::SqliteConnection,
     schedule_id: i64,
-) -> Result<Vec<String>, AppError> {
-    let sql = format!(
+) -> Result<ScheduleLaunches, AppError> {
+    let cancel = format!(
         "UPDATE mesh_launch_queue SET state = 'cancelled', next_attempt_at = NULL,
             updated_at = {NOW}
          WHERE schedule_id = ? AND sent_at IS NULL AND state IN ('waiting', 'delivering')
          RETURNING uuid"
     );
-    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+    let cancelled = sqlx::query_scalar(sqlx::AssertSqlSafe(cancel))
         .bind(schedule_id)
-        .fetch_all(pool)
-        .await?)
-}
-
-/// Dismiss the schedule's failed launches (their run keeps its error): their
-/// uuids.
-pub(super) async fn dismiss_failed_of_schedule(
-    pool: &sqlx::SqlitePool,
-    schedule_id: i64,
-) -> Result<Vec<String>, AppError> {
-    let sql = format!(
+        .fetch_all(&mut *conn)
+        .await?;
+    let dismiss = format!(
         "UPDATE mesh_launch_queue SET state = 'cancelled', updated_at = {NOW}
          WHERE schedule_id = ? AND state = 'failed' RETURNING uuid"
     );
-    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+    let dismissed = sqlx::query_scalar(sqlx::AssertSqlSafe(dismiss))
         .bind(schedule_id)
-        .fetch_all(pool)
-        .await?)
+        .fetch_all(&mut *conn)
+        .await?;
+    Ok(ScheduleLaunches {
+        cancelled,
+        dismissed,
+    })
 }

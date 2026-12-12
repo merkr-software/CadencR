@@ -16,7 +16,52 @@ const STALE_CLAIM_MINUTES: i64 = 25;
 
 pub struct ClaimedSchedule {
     pub schedule: Schedule,
-    pub claim_token: String,
+    pub claim: RunClaim,
+}
+
+/// A timer run's hold on its schedule: the claim token, and the revision
+/// the schedule had when it was claimed. An edit, a pause or a resume moves
+/// the revision: what the run then writes is refused (`RunFence`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunClaim {
+    pub token: String,
+    pub revision: i64,
+}
+
+/// What runs a schedule now: the timer under its claim, or the user (Run
+/// now) with the revision it read before reading the schedule.
+#[derive(Debug, Clone, Copy)]
+pub enum RunBy<'a> {
+    Timer(&'a RunClaim),
+    Manual { revision: i64 },
+}
+
+impl<'a> RunBy<'a> {
+    pub fn claim(self) -> Option<&'a RunClaim> {
+        match self {
+            Self::Timer(claim) => Some(claim),
+            Self::Manual { .. } => None,
+        }
+    }
+
+    /// The revision the run was built from.
+    pub fn revision(self) -> i64 {
+        match self {
+            Self::Timer(claim) => claim.revision,
+            Self::Manual { revision } => revision,
+        }
+    }
+}
+
+/// The schedule's revision, `None` once it is gone. Read before the schedule
+/// itself, so a run built from what follows is fenced by it.
+pub async fn revision(pool: &SqlitePool, id: i64) -> Result<Option<i64>, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT revision FROM schedules WHERE id = ?")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?,
+    )
 }
 
 /// Take ownership of the next due schedule, or `None` when nothing is due.
@@ -26,7 +71,7 @@ pub struct ClaimedSchedule {
 /// process) skips it instead of double-sending.
 pub async fn claim_due(pool: &SqlitePool) -> Result<Option<ClaimedSchedule>, AppError> {
     let token = uuid::Uuid::new_v4().to_string();
-    let claimed_id: Option<i64> = sqlx::query_scalar(
+    let claimed: Option<(i64, i64)> = sqlx::query_as(
         "UPDATE schedules
          SET claim_token = ?, claimed_at = datetime('now'), updated_at = datetime('now')
          WHERE id = (
@@ -42,24 +87,25 @@ pub async fn claim_due(pool: &SqlitePool) -> Result<Option<ClaimedSchedule>, App
              ORDER BY next_run_at ASC
              LIMIT 1
          )
-         RETURNING id",
+         RETURNING id, revision",
     )
     .bind(&token)
     .bind(format!("-{STALE_CLAIM_MINUTES} minutes"))
     .fetch_optional(pool)
     .await?;
 
-    let Some(id) = claimed_id else {
+    let Some((id, revision)) = claimed else {
         return Ok(None);
     };
     // The projection joins conversation/project context, which RETURNING can't
-    // produce, so the claimed row is read back through the shared query.
+    // produce, so the claimed row is read back through the shared query. An
+    // edit in between moved the revision: the run then queues nothing.
     let Some(schedule) = get(pool, id).await? else {
         return Ok(None);
     };
     Ok(Some(ClaimedSchedule {
         schedule,
-        claim_token: token,
+        claim: RunClaim { token, revision },
     }))
 }
 
@@ -79,11 +125,12 @@ pub struct RunOutcome {
 ///
 /// Guarded on the claim token: if the claim was stolen (a stale-claim takeover
 /// after this process stalled), the newer owner is authoritative and this write
-/// must not clobber it.
+/// must not clobber it. An edit, pause or resume committed since the claim
+/// (its revision moved) set `next_run_at` itself: it is kept.
 pub async fn finish_run(
     pool: &SqlitePool,
     id: i64,
-    token: &str,
+    claim: &RunClaim,
     outcome: RunOutcome,
 ) -> Result<(), AppError> {
     // A skipped run never reached the agent, so it must not inflate the count
@@ -97,7 +144,7 @@ pub async fn finish_run(
             last_error = ?,
             last_feature_id = COALESCE(?, last_feature_id),
             run_count = run_count + ?,
-            next_run_at = datetime(?),
+            next_run_at = CASE WHEN revision = ? THEN datetime(?) ELSE next_run_at END,
             claim_token = NULL,
             claimed_at = NULL,
             updated_at = datetime('now')
@@ -107,9 +154,10 @@ pub async fn finish_run(
     .bind(&outcome.error)
     .bind(outcome.feature_id)
     .bind(i64::from(counted))
+    .bind(claim.revision)
     .bind(&outcome.next_run_at)
     .bind(id)
-    .bind(token)
+    .bind(&claim.token)
     .execute(pool)
     .await?
     .rows_affected();
@@ -124,21 +172,24 @@ pub async fn finish_run(
 /// Release a claim without recording a delivery: the condition passed, or the
 /// agent was busy. The rule still rolls forward — that is what makes the next
 /// evaluation happen at the next slot rather than on the next tick.
+/// As [`finish_run`], an edit committed since the claim keeps its own
+/// `next_run_at`.
 pub async fn release_claim(
     pool: &SqlitePool,
     id: i64,
-    token: &str,
+    claim: &RunClaim,
     next_run_at: Option<&str>,
 ) -> Result<(), AppError> {
     let rows = sqlx::query(
         "UPDATE schedules SET
-            next_run_at = datetime(?), claim_token = NULL, claimed_at = NULL,
-            updated_at = datetime('now')
+            next_run_at = CASE WHEN revision = ? THEN datetime(?) ELSE next_run_at END,
+            claim_token = NULL, claimed_at = NULL, updated_at = datetime('now')
          WHERE id = ? AND claim_token = ?",
     )
+    .bind(claim.revision)
     .bind(next_run_at)
     .bind(id)
-    .bind(token)
+    .bind(&claim.token)
     .execute(pool)
     .await?
     .rows_affected();
@@ -147,6 +198,21 @@ pub async fn release_claim(
             "schedule {id} dispatch claim is no longer current"
         )));
     }
+    Ok(())
+}
+
+/// Let go of a claim whose run the schedule's own change superseded (an
+/// edit, a pause, a deletion): that change owns `next_run_at` now, so it is
+/// left alone. A deleted schedule has nothing to release.
+pub async fn drop_claim(pool: &SqlitePool, id: i64, token: &str) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE schedules SET claim_token = NULL, claimed_at = NULL
+         WHERE id = ? AND claim_token = ?",
+    )
+    .bind(id)
+    .bind(token)
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
@@ -252,7 +318,7 @@ mod tests {
         finish_run(
             &pool,
             created.id,
-            &claim.claim_token,
+            &claim.claim,
             RunOutcome {
                 status: "sent",
                 error: None,
@@ -280,7 +346,7 @@ mod tests {
         finish_run(
             &pool,
             created.id,
-            &claim.claim_token,
+            &claim.claim,
             RunOutcome {
                 status: "skipped",
                 error: Some("missed by more than 24 hours".into()),
@@ -296,18 +362,73 @@ mod tests {
         assert_eq!(after.last_run.as_ref().unwrap().status, "skipped");
     }
 
+    /// An edit committed while the run was out set the next run itself.
+    #[tokio::test]
+    async fn a_run_finished_after_an_edit_keeps_the_edits_next_run() {
+        let (pool, _, feature_id) = fixture().await;
+        let created = due_schedule(&pool, feature_id).await;
+        let claim = claim_due(&pool).await.unwrap().unwrap();
+        let edit = once_into_conversation(feature_id, "2099-01-01T09:00:00Z");
+        let edited = super::super::update(&pool, created.id, edit)
+            .await
+            .unwrap()
+            .schedule;
+
+        finish_run(
+            &pool,
+            created.id,
+            &claim.claim,
+            RunOutcome {
+                status: "sent",
+                error: None,
+                feature_id: None,
+                next_run_at: Some("2098-01-01T00:00:00Z".into()),
+            },
+        )
+        .await
+        .unwrap();
+
+        let after = super::get(&pool, created.id).await.unwrap().unwrap();
+        assert_eq!(after.next_run_at, edited.next_run_at);
+        assert_eq!(after.last_run.unwrap().status, "sent");
+    }
+
+    /// As for a finished run, a released one keeps the edit's next run.
+    #[tokio::test]
+    async fn a_claim_released_after_an_edit_keeps_the_edits_next_run() {
+        let (pool, _, feature_id) = fixture().await;
+        let created = due_schedule(&pool, feature_id).await;
+        let claim = claim_due(&pool).await.unwrap().unwrap();
+        let edit = once_into_conversation(feature_id, "2099-01-01T09:00:00Z");
+        let edited = super::super::update(&pool, created.id, edit)
+            .await
+            .unwrap()
+            .schedule;
+
+        release_claim(&pool, created.id, &claim.claim, Some("2098-01-01 00:00:00"))
+            .await
+            .unwrap();
+
+        let after = super::get(&pool, created.id).await.unwrap().unwrap();
+        assert_eq!(after.next_run_at, edited.next_run_at);
+    }
+
     // A stolen claim means another pass owns the row; writing anyway would
     // resurrect a run the new owner already rolled forward.
     #[tokio::test]
     async fn finishing_with_a_stale_token_is_rejected() {
         let (pool, _, feature_id) = fixture().await;
         let created = due_schedule(&pool, feature_id).await;
-        claim_due(&pool).await.unwrap().unwrap();
+        let claim = claim_due(&pool).await.unwrap().unwrap();
+        let stale = RunClaim {
+            token: "not-the-current-token".into(),
+            revision: claim.claim.revision,
+        };
 
         let result = finish_run(
             &pool,
             created.id,
-            "not-the-current-token",
+            &stale,
             RunOutcome {
                 status: "sent",
                 error: None,
@@ -376,14 +497,9 @@ mod tests {
         )
         .await
         .unwrap();
-        release_claim(
-            &pool,
-            created.id,
-            &claim.claim_token,
-            Some("2099-02-01 09:00:00"),
-        )
-        .await
-        .unwrap();
+        release_claim(&pool, created.id, &claim.claim, Some("2099-02-01 09:00:00"))
+            .await
+            .unwrap();
 
         let after = super::get(&pool, created.id).await.unwrap().unwrap();
         assert_eq!(after.run_count, 0);
@@ -393,7 +509,7 @@ mod tests {
         assert_eq!(check.exit_code, Some(0));
         assert_eq!(after.next_run_at.as_deref(), Some("2099-02-01T09:00:00Z"));
         // Released: a second release with the old token is refused.
-        assert!(release_claim(&pool, created.id, &claim.claim_token, None)
+        assert!(release_claim(&pool, created.id, &claim.claim, None)
             .await
             .is_err());
     }

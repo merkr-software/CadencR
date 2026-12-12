@@ -214,12 +214,15 @@ pub async fn create_feature(
     Ok(result.last_insert_rowid())
 }
 
-pub async fn get_max_session_num(pool: &SqlitePool, project_id: i64) -> Result<i64, AppError> {
+pub async fn get_max_session_num(
+    conn: &mut sqlx::SqliteConnection,
+    project_id: i64,
+) -> Result<i64, AppError> {
     let row: Option<(Option<i64>,)> = sqlx::query_as(
         "SELECT MAX(CAST(REPLACE(title, 'Session ', '') AS INTEGER)) FROM features WHERE project_id = ? AND title LIKE 'Session %'",
     )
     .bind(project_id)
-    .fetch_optional(pool)
+    .fetch_optional(conn)
     .await?;
     Ok(row.and_then(|r| r.0).unwrap_or(0))
 }

@@ -1,10 +1,22 @@
 //! A queued launch's files and images wait in the blob store, as message
 //! images do, rather than as base64 in the queue row; they are read back
-//! when the launch is delivered.
+//! when the launch is delivered. A blob is deleted once no launch row and
+//! no transcript refers to it any more (blobs are shared by content): when
+//! its launches are forgotten, or when the launch that wrote it could not
+//! be queued. Writing a launch's blobs and its row, and the check before a
+//! delete, each happen under [`BlobGuard`]. A transcript message writes its
+//! blob before its row outside that guard: storing a blob again refreshes
+//! its time, and a blob stored within [`RECLAIM_GRACE`] is kept.
+
+use std::sync::LazyLock;
+use std::time::Duration;
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
+use tokio::sync::{Mutex, MutexGuard};
 
+use crate::domain::blobs::extract::BLOB_REF_SCHEME;
 use crate::domain::blobs::store;
 use crate::domain::ws_session::protocol::PromptAttachmentPayload;
 use crate::error::AppError;
@@ -19,15 +31,31 @@ pub struct StoredAttachment {
     pub kind: Option<String>,
 }
 
+static BLOBS: LazyLock<Mutex<()>> = LazyLock::new(Mutex::default);
+
+/// How long an unreferenced blob must go unwritten before it is deleted:
+/// longer than a transcript message takes from its blob to its row.
+pub const RECLAIM_GRACE: Duration = Duration::from_secs(60);
+
+/// Held from a launch's blobs written to its row committed, and while
+/// unreferenced blobs are found and deleted.
+pub type BlobGuard = MutexGuard<'static, ()>;
+
+pub async fn guard() -> BlobGuard {
+    BLOBS.lock().await
+}
+
 /// Store each attachment's bytes; the JSON to keep on the row, `None`
-/// without attachments.
+/// without attachments. Hold [`guard`] until the row is committed.
 pub async fn offload(
     attachments: Vec<PromptAttachmentPayload>,
 ) -> Result<Option<String>, AppError> {
     if attachments.is_empty() {
         return Ok(None);
     }
-    let mut stored = Vec::with_capacity(attachments.len());
+    // Every payload is checked before any is written: a refused launch
+    // leaves no blob behind.
+    let mut decoded = Vec::with_capacity(attachments.len());
     for attachment in attachments {
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(attachment.base64.trim())
@@ -37,6 +65,10 @@ pub async fn offload(
                     attachment.file_name
                 ))
             })?;
+        decoded.push((attachment, bytes));
+    }
+    let mut stored = Vec::with_capacity(decoded.len());
+    for (attachment, bytes) in decoded {
         stored.push(StoredAttachment {
             blob: store::put_async(bytes).await?,
             mime_type: attachment.mime_type,
@@ -49,6 +81,14 @@ pub async fn offload(
         .map_err(|error| AppError::internal(error.to_string()))
 }
 
+fn parse(stored: Option<&str>) -> Result<Vec<StoredAttachment>, AppError> {
+    let Some(json) = stored else {
+        return Ok(Vec::new());
+    };
+    serde_json::from_str(json)
+        .map_err(|error| AppError::internal(format!("queued attachments unreadable: {error}")))
+}
+
 /// How many attachments a row's JSON holds.
 pub fn count(stored: Option<&str>) -> i64 {
     stored
@@ -56,13 +96,91 @@ pub fn count(stored: Option<&str>) -> i64 {
         .map_or(0, |list| i64::try_from(list.len()).unwrap_or(i64::MAX))
 }
 
+/// The blobs a row's JSON refers to.
+pub fn blobs(stored: Option<&str>) -> Result<Vec<String>, AppError> {
+    Ok(parse(stored)?
+        .into_iter()
+        .map(|attachment| attachment.blob)
+        .collect())
+}
+
+/// After `grace`, delete those of `hashes` no launch row and no transcript
+/// refers to and nothing stored again for `grace` (each checked under
+/// [`guard`] right before it goes).
+pub async fn reclaim(
+    read_pool: &SqlitePool,
+    mut hashes: Vec<String>,
+    grace: Duration,
+) -> Result<(), AppError> {
+    hashes.sort();
+    hashes.dedup();
+    tokio::time::sleep(grace).await;
+    let _guard = guard().await;
+    for hash in hashes {
+        if !referenced(read_pool, &hash).await? {
+            store::remove_if_idle(&hash, grace).await?;
+        }
+    }
+    Ok(())
+}
+
+/// [`reclaim`] on its own task, after [`RECLAIM_GRACE`]. A failure leaves
+/// the blobs on disk (nothing refers to them) and is logged.
+pub fn reclaim_later(read_pool: &SqlitePool, hashes: Vec<String>) {
+    if hashes.is_empty() {
+        return;
+    }
+    let read_pool = read_pool.clone();
+    tokio::spawn(async move {
+        if let Err(error) = reclaim(&read_pool, hashes, RECLAIM_GRACE).await {
+            tracing::warn!(%error, "could not delete queued attachments no longer used");
+        }
+    });
+}
+
+async fn referenced(pool: &SqlitePool, hash: &str) -> Result<bool, AppError> {
+    let reference = format!("\"blob\":\"{hash}\"");
+    let in_queue: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM mesh_launch_queue WHERE instr(attachments, ?) > 0)",
+    )
+    .bind(&reference)
+    .fetch_one(pool)
+    .await?;
+    if in_queue {
+        return Ok(true);
+    }
+    // Message images are kept as `cadencr-blob://<hash>` in user messages.
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM agent_messages
+                        WHERE message_type = 'user_message' AND instr(content, ?) > 0)",
+    )
+    .bind(format!("{BLOB_REF_SCHEME}{hash}"))
+    .fetch_one(pool)
+    .await?)
+}
+
+/// Forget launches settled for good more than a week ago; the blobs they
+/// held, for [`reclaim`]. A failed one stays until it is retried or
+/// dismissed.
+pub async fn purge_settled(pool: &SqlitePool) -> Result<Vec<String>, AppError> {
+    let purged: Vec<Option<String>> = sqlx::query_scalar(
+        "DELETE FROM mesh_launch_queue
+         WHERE state IN ('delivered', 'cancelled', 'skipped')
+           AND updated_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-7 days')
+         RETURNING attachments",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut hashes = Vec::new();
+    for stored in &purged {
+        hashes.extend(blobs(stored.as_deref())?);
+    }
+    Ok(hashes)
+}
+
 /// The attachments as the prompt carries them, bytes read back.
 pub async fn restore(stored: Option<&str>) -> Result<Vec<PromptAttachmentPayload>, AppError> {
-    let Some(json) = stored else {
-        return Ok(Vec::new());
-    };
-    let stored: Vec<StoredAttachment> = serde_json::from_str(json)
-        .map_err(|error| AppError::internal(format!("queued attachments unreadable: {error}")))?;
+    let stored = parse(stored)?;
     let mut restored = Vec::with_capacity(stored.len());
     for attachment in stored {
         let bytes = store::get_async(&attachment.blob).await?;
@@ -79,6 +197,7 @@ pub async fn restore(stored: Option<&str>) -> Result<Vec<PromptAttachmentPayload
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::mesh::launch_queue::test_support;
 
     #[tokio::test]
     async fn attachments_round_trip_through_the_blob_store() {
@@ -97,6 +216,119 @@ mod tests {
         assert_eq!(back[0].file_name, "shot.png");
         assert_eq!(offload(Vec::new()).await.unwrap(), None);
         assert!(restore(None).await.unwrap().is_empty());
+    }
+
+    fn payload(text: &str) -> PromptAttachmentPayload {
+        PromptAttachmentPayload {
+            base64: base64::engine::general_purpose::STANDARD.encode(text),
+            mime_type: "text/plain".into(),
+            file_name: "a.txt".into(),
+            kind: None,
+        }
+    }
+
+    async fn queued_with(state: &crate::app_state::AppState, project: i64, text: &str) -> String {
+        let _guard = guard().await;
+        let stored = offload(vec![payload(text)]).await.unwrap();
+        let mut launch = test_support::launch(test_support::OFFLINE, project);
+        launch.attachments = stored.clone();
+        test_support::queued(state, &launch).await;
+        launch.uuid
+    }
+
+    fn exists(hash: &str) -> bool {
+        store::get(hash).is_ok()
+    }
+
+    /// A conversation `id` whose user message shows the blob `hash`.
+    async fn in_transcript_of(
+        state: &crate::app_state::AppState,
+        project: i64,
+        id: i64,
+        hash: &str,
+    ) {
+        sqlx::query(
+            "INSERT INTO features (id, project_id, title, status, uuid) VALUES (?, ?, 'f', 'active', ?)",
+        )
+        .bind(id)
+        .bind(project)
+        .bind(crate::shared::cross_machine_id::new_uuid())
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO agent_sessions (id, feature_id, agent_type) VALUES (?, ?, 'session')",
+        )
+        .bind(id)
+        .bind(id)
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO agent_messages (session_id, role, content, message_type)
+             VALUES (?, 'user', ?, 'user_message')",
+        )
+        .bind(id)
+        .bind(format!("![a]({BLOB_REF_SCHEME}{hash})"))
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+    }
+
+    /// A transcript message writes its blob before its row: a blob stored
+    /// again while it waited out its grace is kept, row or not yet.
+    #[tokio::test]
+    async fn a_blob_stored_again_during_the_grace_is_kept() {
+        let (state, _) = test_support::mesh().await;
+        let text = format!("pasted {}", crate::shared::cross_machine_id::new_uuid());
+        let hash = store::put_async(text.clone().into_bytes()).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let pool = state.read_pool.clone();
+        let held = vec![hash.clone()];
+        let reclaiming =
+            tokio::spawn(async move { reclaim(&pool, held, Duration::from_millis(300)).await });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        store::put_async(text.into_bytes()).await.unwrap();
+        reclaiming.await.unwrap().unwrap();
+        assert!(exists(&hash));
+    }
+
+    /// S25: forgetting launches deletes the blobs only they held, and keeps
+    /// those a waiting launch or a transcript still refers to.
+    #[tokio::test]
+    async fn forgotten_launches_take_only_their_own_blobs_with_them() {
+        let (state, project) = test_support::mesh().await;
+        let unique = crate::shared::cross_machine_id::new_uuid();
+        let shared = format!("shared {unique}");
+        let alone = format!("alone {unique}");
+        let in_transcript = format!("transcript {unique}");
+        let old = [
+            queued_with(&state, project, &shared).await,
+            queued_with(&state, project, &alone).await,
+            queued_with(&state, project, &in_transcript).await,
+        ];
+        queued_with(&state, project, &shared).await;
+        let hash = |text: &str| store::hash_bytes(text.as_bytes());
+        in_transcript_of(&state, project, 900, &hash(&in_transcript)).await;
+        for uuid in &old {
+            sqlx::query(
+                "UPDATE mesh_launch_queue SET state = 'delivered', updated_at = '2000-01-01T00:00:00Z'
+                 WHERE uuid = ?",
+            )
+            .bind(uuid)
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        }
+
+        let held = purge_settled(&state.write_pool).await.unwrap();
+        assert_eq!(held.len(), 3);
+        reclaim(&state.read_pool, held, Duration::ZERO)
+            .await
+            .unwrap();
+        assert!(exists(&hash(&shared)), "a waiting launch still holds it");
+        assert!(exists(&hash(&in_transcript)), "a transcript still shows it");
+        assert!(!exists(&hash(&alone)), "nothing holds it any more");
     }
 
     #[tokio::test]

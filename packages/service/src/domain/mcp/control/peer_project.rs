@@ -22,9 +22,12 @@ const POLL_EVERY: Duration = Duration::from_secs(1);
 /// Polls in a row the peer may miss (a network blip) before the wait gives
 /// up; the clone itself goes on there either way.
 const MISSED_POLLS: u32 = 5;
-/// A clone still running after this is left to finish there; the agent
-/// retries the spawn later.
+/// A clone still running after this (restarts included) is left to finish
+/// there; the agent retries the spawn later.
 const CLONE_BUDGET: Duration = Duration::from_secs(15 * 60);
+/// Times a clone whose job the peer lost (it restarted) is looked up and
+/// started again before the caller is told to retry later.
+const MAX_RESTARTS: u32 = 2;
 
 /// The project on the peer, and whether it was cloned for this call.
 #[derive(Debug, Clone, Serialize)]
@@ -73,58 +76,76 @@ pub(crate) struct ProjectOrigin<'a> {
 }
 
 /// The project on `peer`, found by its origin or cloned there (the clone
-/// polled to its end; a failure keeps its typed `CloneError`).
+/// polled to its end; a failure keeps its typed `CloneError`). Clone jobs
+/// live in the peer's memory: one lost to a restart there is looked up by
+/// origin again (it may have finished), then started again.
 pub(crate) async fn find_or_clone_origin(
     state: &AppState,
     peer: &PeerApi<'_>,
     origin: &ProjectOrigin<'_>,
 ) -> Result<PeerProject, AppError> {
-    let found: Option<ProjectRef> = peer
-        .get_unless(&by_origin_path(origin.identity), "PROJECT_ORIGIN_NOT_FOUND")
-        .await?;
-    if let Some(project) = found {
-        return Ok(PeerProject {
-            id: project.id,
-            name: project.name,
-            cloned: false,
-        });
+    let deadline = Instant::now() + CLONE_BUDGET;
+    for _ in 0..=MAX_RESTARTS {
+        let found: Option<ProjectRef> = peer
+            .get_unless(&by_origin_path(origin.identity), "PROJECT_ORIGIN_NOT_FOUND")
+            .await?;
+        if let Some(project) = found {
+            return Ok(PeerProject {
+                id: project.id,
+                name: project.name,
+                cloned: false,
+            });
+        }
+        let settings = match origin.settings_from {
+            Some(id) => Some(portable_settings::export(&state.read_pool, id).await?),
+            None => None,
+        };
+        let job: CloneJobView = peer
+            .post(
+                "/api/projects/clone",
+                &json!({ "remote_url": origin.url, "settings": settings }),
+                None,
+            )
+            .await?;
+        if let Some(project) = wait_for_clone(peer, job, origin.url, deadline).await? {
+            return Ok(PeerProject {
+                id: project.id,
+                name: project.name,
+                cloned: true,
+            });
+        }
     }
-    let settings = match origin.settings_from {
-        Some(id) => Some(portable_settings::export(&state.read_pool, id).await?),
-        None => None,
-    };
-    let job: CloneJobView = peer
-        .post(
-            "/api/projects/clone",
-            &json!({ "remote_url": origin.url, "settings": settings }),
-            None,
-        )
-        .await?;
-    let project = wait_for_clone(peer, job, origin.url).await?;
-    Ok(PeerProject {
-        id: project.id,
-        name: project.name,
-        cloned: true,
-    })
+    Err(AppError::coded(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "MESH_PEER_CLONE_INTERRUPTED",
+        format!(
+            "{} kept losing its clone of {} (it restarted). Retry the spawn later.",
+            peer.name(),
+            origin.url
+        ),
+    ))
 }
 
+/// The cloned project, or `None` when the peer no longer knows the job
+/// (its clone-job route answers `NOT_FOUND`).
 async fn wait_for_clone(
     peer: &PeerApi<'_>,
     mut job: CloneJobView,
     origin_url: &str,
-) -> Result<ProjectRef, AppError> {
-    let started = Instant::now();
+    deadline: Instant,
+) -> Result<Option<ProjectRef>, AppError> {
     let mut missed = 0;
     loop {
         match job.status {
-            CloneJobStatus::Running if started.elapsed() < CLONE_BUDGET => {
+            CloneJobStatus::Running if Instant::now() < deadline => {
                 tokio::time::sleep(POLL_EVERY).await;
                 let path = format!("/api/projects/clone-jobs/{}", job.job_id);
-                match peer.get(&path).await {
-                    Ok(next) => {
+                match peer.get_unless(&path, "NOT_FOUND").await {
+                    Ok(Some(next)) => {
                         job = next;
                         missed = 0;
                     }
+                    Ok(None) => return Ok(None),
                     Err(error) if is_unreachable(&error) && missed < MISSED_POLLS => missed += 1,
                     Err(error) => return Err(error),
                 }
@@ -142,7 +163,7 @@ async fn wait_for_clone(
                 ))
             }
             CloneJobStatus::Succeeded => {
-                return job.project.ok_or_else(|| {
+                return job.project.map(Some).ok_or_else(|| {
                     AppError::internal(format!(
                         "clone job {} succeeded without a project",
                         job.job_id
