@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { screenshot } from "../isolated-qa/cdp.mjs";
 import { up } from "../isolated-qa/up.mjs";
 import { down } from "../isolated-qa/down.mjs";
+import { archiveScenarios } from "./archive.mjs";
 import { bufferScenarios } from "./buffers.mjs";
 import { cancellation, connect, seed, events, until } from "./driver.mjs";
 import { firstStream, reconnect, stop, quit } from "./scenarios.mjs";
@@ -15,6 +16,7 @@ const scenarios = [
   ["Stop a live command while a second project continues", stop],
   ["Stop agents and quit, restart both processes and verify history", quit],
   ...bufferScenarios,
+  ...archiveScenarios,
 ];
 
 async function logSummary(state) {
