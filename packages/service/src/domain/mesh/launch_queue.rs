@@ -428,6 +428,7 @@ pub(crate) mod test_support {
                     worktree_path: None,
                     dispatch_error: None,
                     dispatch_pending: matches!(next, Next::Pending),
+                    reply_wait_id: None,
                 })
                 .clone();
             match next {

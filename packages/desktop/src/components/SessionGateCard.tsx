@@ -12,8 +12,8 @@ export interface SessionGateCardLink {
   /** The child conversation's name, and where it runs. */
   label: ReactNode;
   title: string;
-  onOpen: () => void;
-  disabled?: boolean;
+  /** Null when the conversation can't be opened from here. */
+  onOpen: (() => void) | null;
 }
 
 /**
@@ -66,8 +66,8 @@ export const SessionGateCard = memo(function SessionGateCard({
         </span>
         <button
           type="button"
-          onClick={link.onOpen}
-          disabled={link.disabled}
+          onClick={link.onOpen ?? undefined}
+          disabled={link.onOpen === null}
           className="group flex min-w-0 items-center gap-1 text-[11px] font-medium text-foreground hover:text-primary disabled:pointer-events-none"
           title={link.title}
         >

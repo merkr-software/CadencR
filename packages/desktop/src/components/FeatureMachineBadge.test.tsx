@@ -44,7 +44,7 @@ describe("FeatureMachineBadge", () => {
 });
 
 function feature(id: number): Feature {
-  return { id, project_id: 1, title: `Conversation ${id}` } as Feature;
+  return { id, uuid: `feature-uuid-${id}`, project_id: 1, title: `Conversation ${id}` } as Feature;
 }
 
 function header(value: string | null, features: readonly Feature[]): LensGroup {

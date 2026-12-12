@@ -5,8 +5,8 @@ use crate::domain::schedules::recurrence::MIN_INTERVAL_SECONDS;
 
 pub(super) fn description(name: &str) -> &'static str {
     match name {
-        "project_create_schedule" => "Schedule a prompt sent back into this conversation later (or, with node, starting a new conversation on another machine): once, every N seconds, or daily/weekly/monthly at a local time. A condition sends it only when a shell command fails (non-zero exit); the command runs in this conversation's working copy at each evaluation and its output is appended to the prompt. Evaluations are skipped while this agent is working or waiting on the user. The user manages schedules in CadencR's Schedules view: tell them what you scheduled.",
-        "project_list_schedules" => "List the schedules delivering into this conversation, yours or the user's, and those you created to run on another machine: id, rule, condition, paused/completed state, next run, and last outcome.",
+        "project_create_schedule" => "Schedule a prompt sent back into this conversation later (or, with node, to a new conversation on another machine): once, every N seconds, or daily/weekly/monthly at a local time. A condition sends it only when a shell command fails (non-zero exit); the command runs in this conversation's working copy at each evaluation and its output is appended to the prompt. Evaluations are skipped while this agent is working or waiting on the user. The user manages schedules in CadencR's Schedules view: tell them what you scheduled.",
+        "project_list_schedules" => "List the schedules delivering into this conversation, yours or the user's, and those you made for another machine: id, rule, condition, paused/completed state, next run, and last outcome.",
         "project_update_schedule" => "Change a schedule of this conversation; only the fields you pass change. A new recurrence is planned from now; otherwise the next run stays. Run history is kept. Tell the user what you changed.",
         "project_delete_schedule" => "Permanently delete a schedule of this conversation, e.g. once its watched condition is fixed for good or the user asks. To pause, prefer project_update_schedule with enabled=false. Tell the user what you deleted.",
         _ => "Manage schedules that deliver into this conversation.",
@@ -44,7 +44,7 @@ fn create_schema() -> Value {
             "model": { "type": "string", "description": "Model of the scheduled turn; defaults to the conversation's current one." },
             "thinking_level": { "type": "string", "description": "Thinking level of the scheduled turn." },
             "permission_mode": { "type": "string", "description": "Collaboration mode of the scheduled turn, e.g. default, plan." },
-            "node": { "type": "string", "description": "Run on another machine of the mesh: its id, or \"auto\" to let placement pick at each run. Each run then starts a new conversation of this project there, with prompt as its first message (not this conversation); a machine offline at that time gets it once back online. Not with condition." }
+            "node": { "type": "string", "description": "Another machine's id, or \"auto\" (placement picks per run): each run starts a new conversation of this project there with prompt first, once the machine is online. Not with condition." }
         },
         "required": ["prompt", "recurrence"]
     })
@@ -70,7 +70,7 @@ fn update_schema() -> Value {
             "model": { "type": "string", "description": "Model of the scheduled turn; an empty string goes back to the conversation's current one." },
             "thinking_level": { "type": "string", "description": "Thinking level of the scheduled turn; an empty string clears it." },
             "permission_mode": { "type": "string", "description": "Collaboration mode of the scheduled turn, e.g. default, plan; an empty string clears it." },
-            "node": { "type": "string", "description": "Only for a schedule created with node: another machine's id, \"auto\", or an empty string to start its conversations on this machine." }
+            "node": { "type": "string", "description": "For a schedule created with node: a machine id, \"auto\", or empty for this machine." }
         },
         "required": ["schedule_id"]
     })

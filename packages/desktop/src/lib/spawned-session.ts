@@ -81,8 +81,11 @@ export function parseSpawnResult(content: string | undefined): SpawnResult | nul
 export interface RemoteSpawnResult {
   nodeId: string;
   machineName: string;
-  /** The session's cross-machine id: its follow is keyed by it. */
-  sessionUuid: string;
+  /**
+   * The session's cross-machine id: its follow is keyed by it. Null when this
+   * machine does not know it (a child spawned on the machine it is shown from).
+   */
+  sessionUuid: string | null;
   /** This conversation follows it (its gates or its end come back here). */
   followed: boolean;
   /** Opens it on that machine; absent from a machine that predates it. */

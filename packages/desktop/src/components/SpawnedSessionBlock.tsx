@@ -109,7 +109,15 @@ function MachineSpawnedCard({
       state.snapshots[nodeId]?.features.find((item) => item.id === spawned.featureId)?.uuid ?? null,
   );
   const remote = useMemo(
-    () => ({ nodeId, machineName, conversationUuid: uuid, dispatchError: null }),
+    // Its parent follows it there; this machine does not.
+    () => ({
+      nodeId,
+      machineName,
+      sessionUuid: null,
+      followed: false,
+      conversationUuid: uuid,
+      dispatchError: null,
+    }),
     [machineName, nodeId, uuid],
   );
   return <RemoteSpawnedSessionCard request={request} spawned={remote} />;

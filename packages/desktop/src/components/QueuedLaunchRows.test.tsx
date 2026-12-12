@@ -83,6 +83,41 @@ describe("QueuedLaunchRows", () => {
     );
   });
 
+  it("says in the user's words why the other machine refused to switch its folder", () => {
+    renderRows([
+      launch({
+        uuid: "launch-1",
+        state: "failed",
+        sent: true,
+        last_error: {
+          code: "MESH_PEER_REFUSED",
+          message: "Machine devbox (`n`) refused (409 CHECKOUT_UNCOMMITTED_CHANGES): dirty tree",
+          details: { node_id: "n", status: 409, code: "CHECKOUT_UNCOMMITTED_CHANGES" },
+        },
+      }),
+      launch({
+        uuid: "launch-2",
+        state: "failed",
+        sent: true,
+        last_error: {
+          code: "MESH_PEER_REFUSED",
+          message: "Machine devbox (`n`) refused (409 CHECKOUT_AGENT_WORKING): busy",
+          details: { node_id: "n", status: 409, code: "CHECKOUT_AGENT_WORKING" },
+        },
+      }),
+    ]);
+    expect(
+      screen.getByText(
+        "Not started on devbox: The project's folder on that machine has uncommitted changes",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Not started on devbox: An agent is working in the project's folder on that machine",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("gives way to the remote row once the launch is delivered", () => {
     const delivered = launch({ state: "delivered", sent: true, delivered_conversation_uuid: "c1" });
     const { unmount } = renderRows([delivered]);

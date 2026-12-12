@@ -17,7 +17,7 @@ pub const PREFERRED_MACHINE_KEY: &str = "preferred_machine";
 /// preference) or a node id as nodes write theirs, so it compares equal to
 /// `NodeInfo::id`.
 pub fn is_preferred_machine_value(value: &str) -> bool {
-    value.is_empty() || crate::shared::cross_machine_id::is_canonical(value)
+    value.is_empty() || crate::shared::cross_machine_id::is_canonical_uuid(value)
 }
 
 /// The project's preferred machine, `None` when unset or empty. A stored

@@ -333,6 +333,7 @@ mod tests {
             worktree_path: None,
             dispatch_error: None,
             dispatch_pending: pending,
+            reply_wait_id: None,
         }
     }
 

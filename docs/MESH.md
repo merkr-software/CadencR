@@ -859,7 +859,9 @@ too, the queue waits with it.
   empty local conversation goes and the project's home opens. Under the
   project the sidebar shows each open launch (`QueuedLaunchRows`): "Waiting
   for <machine>" with Cancel, the typed error with Retry and Cancel once
-  failed (Cancel only for a machine no longer paired), until that machine
+  failed (Cancel only for a machine no longer paired; a `MESH_PEER_REFUSED`
+  whose `details.code` is `CHECKOUT_UNCOMMITTED_CHANGES` or
+  `CHECKOUT_AGENT_WORKING` reads in the user's language), until that machine
   lists the delivered conversation. A delivered launch carrying
   `MESH_LAUNCH_PROMPT_NOT_STARTED` or `MESH_LAUNCH_PROMPT_UNCONFIRMED` stays
   with that warning: "Open" puts its prompt in that conversation's draft on

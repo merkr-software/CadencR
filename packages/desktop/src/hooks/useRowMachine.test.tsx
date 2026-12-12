@@ -10,7 +10,7 @@ afterEach(() => useRowMachineStore.setState({ self: null, machines: new Map() })
 const renders = new Map<number, number>();
 
 function Row({ id }: { id: number }) {
-  const machine = useRowMachine({ id } as Feature);
+  const machine = useRowMachine({ id, uuid: `feature-uuid-${id}` } as Feature);
   renders.set(id, (renders.get(id) ?? 0) + 1);
   return <span data-testid={`row-${id}`}>{machine?.name ?? "here"}</span>;
 }

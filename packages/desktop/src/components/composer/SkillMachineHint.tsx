@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { autoDetail } from "@/components/launch-machine/launch-auto-text";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { chosenEntry, exclusionsLineOf } from "@/lib/mesh/placement";
+import { cn } from "@/lib/utils";
 import { AUTO_MACHINE } from "@/lib/virtual-skill-config";
 import type {
   SkillMachineOption,
@@ -13,17 +14,14 @@ import type { SkillMachines } from "./useSkillMachines";
 /**
  * One line under the strip once a machine other than this one is chosen: with
  * Auto, the machine it chooses and why (before Send); otherwise the pinned
- * provider would not run there. A workflow that waits on the reply reads it
- * itself.
+ * provider would not run there.
  */
 export function SkillMachineHint({
   machines,
   value,
-  awaitsReply,
 }: {
   machines: SkillMachines;
   value: string | undefined;
-  awaitsReply: boolean;
 }): ReactElement | null {
   const { t } = useUiTranslation();
   if (value === undefined || machines.status !== "ready") return null;
@@ -32,46 +30,26 @@ export function SkillMachineHint({
     const chosen = placement.status === "ready" ? chosenEntry(placement.answer) : undefined;
     const blocked = placement.status === "ready" && !chosen;
     return (
-      <div className="flex flex-col gap-0.5 pl-6 text-[11px] leading-[1.5]">
-        <p
-          data-skill-auto={placement.status}
-          className={blocked ? "text-[var(--acc-yellow)]" : "text-muted-foreground"}
-          role="status"
-        >
-          {t("conversation.composer.virtualSkillMachine.autoChooses", "Auto: {{choice}}", {
-            choice: autoDetail(placement, t),
-          })}
-        </p>
-        {awaitsReply && chosen && !chosen.is_self && (
-          <ReplyStaysThere machine={chosen.name} t={t} />
+      <p
+        data-skill-auto={placement.status}
+        className={cn(
+          "pl-6 text-[11px] leading-[1.5]",
+          blocked ? "text-[var(--acc-yellow)]" : "text-muted-foreground",
         )}
-      </div>
+        role="status"
+      >
+        {t("conversation.composer.virtualSkillMachine.autoChooses", "Auto: {{choice}}", {
+          choice: autoDetail(placement, t),
+        })}
+      </p>
     );
   }
   const option = machines.options.find((entry) => entry.id === value);
-  const machine = option?.name ?? value;
-  const warning = selectedMachineWarning(t, option, machine);
-  if (!warning && !awaitsReply) return null;
+  const warning = selectedMachineWarning(t, option, option?.name ?? value);
+  if (!warning) return null;
   return (
-    <div className="flex flex-col gap-0.5 pl-6 text-[11px] leading-[1.5]">
-      {warning && (
-        <p className="text-[var(--acc-yellow)]" role="status">
-          {warning}
-        </p>
-      )}
-      {awaitsReply && <ReplyStaysThere machine={machine} t={t} />}
-    </div>
-  );
-}
-
-function ReplyStaysThere({ machine, t }: { machine: string; t: UiTranslator }): ReactElement {
-  return (
-    <p className="text-muted-foreground">
-      {t(
-        "conversation.composer.virtualSkillMachine.replyStaysThere",
-        "The reply does not come back from {{machine}} by itself: the agent reads it there before reporting.",
-        { machine },
-      )}
+    <p className="pl-6 text-[11px] leading-[1.5] text-[var(--acc-yellow)]" role="status">
+      {warning}
     </p>
   );
 }
