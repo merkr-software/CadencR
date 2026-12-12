@@ -18,6 +18,7 @@ macro_rules! busy_session {
          OR s.pending_permission IS NOT NULL)"
     };
 }
+pub(crate) use busy_session;
 
 pub async fn preview(pool: &SqlitePool, selected_id: i64) -> Result<ArchivePreview, AppError> {
     let mut connection = pool.acquire().await?;

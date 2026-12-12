@@ -18,6 +18,7 @@
 
 mod branches;
 pub mod checkout;
+mod checkout_guard;
 mod commit_push;
 mod default_branch;
 pub mod index;

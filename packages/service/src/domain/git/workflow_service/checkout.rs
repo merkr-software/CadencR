@@ -23,6 +23,7 @@ use crate::domain::git::feature_dir::resolve_feature_dir_in_project;
 use crate::domain::git::models::{CheckoutBody, CheckoutValidateBody, SuccessResponse};
 use crate::domain::git::porcelain::parse_porcelain_v2_entries;
 use crate::domain::git::repository;
+use crate::domain::workflow::worktree::only_remote_branch;
 use crate::error::AppError;
 use crate::shared::git_cli::{run_git_capture, run_git_safe, run_git_safe_refs};
 use crate::shared::git_z;
@@ -131,6 +132,9 @@ async fn checkout(state: &AppState, body: CheckoutBody) -> Result<SuccessRespons
     if let Some(dir) = &feature_dir {
         dir.validate().await?;
     }
+    if body.refuse_work_in_progress {
+        super::checkout_guard::refuse_work_in_progress(&state.read_pool, &repo, &resolved).await?;
+    }
     crate::shared::git_cli::in_linked_checkout(
         feature_dir.as_ref().and_then(|dir| dir.linked_binding()),
         &repo,
@@ -140,8 +144,9 @@ async fn checkout(state: &AppState, body: CheckoutBody) -> Result<SuccessRespons
     Ok(SuccessResponse::ok())
 }
 
-/// Switch the project's own folder (no worktree) to `branch`, as the branch
-/// picker does: a conversation another machine queued "on branch" here.
+/// Switch the project's own folder (no worktree) to `branch` for a
+/// conversation another machine queued "on branch" here: never over work in
+/// progress (`checkout_guard`).
 pub(crate) async fn checkout_project_branch(
     state: &AppState,
     project_id: i64,
@@ -153,6 +158,7 @@ pub(crate) async fn checkout_project_branch(
             project_id,
             feature_id: None,
             branch: branch.to_string(),
+            refuse_work_in_progress: true,
         },
     )
     .await
@@ -187,6 +193,11 @@ pub(crate) async fn resolve_ref(repo: &Path, branch: &str) -> Result<String, App
         if !suffix.is_empty() && remote_branch_exists(repo, branch).await? {
             return Ok(suffix.to_string());
         }
+    }
+    // Only a remote has it (a machine that never checked it out, as the
+    // destination of an "On branch" launch): Git creates it from that remote.
+    if only_remote_branch(repo, branch).await?.is_some() {
+        return Ok(branch.to_string());
     }
     Err(AppError::git_rejected(format!(
         "error: pathspec '{branch}' did not match any file(s) known to git"
@@ -313,6 +324,7 @@ mod tests {
                 feature_id: None,
                 project_id: 1,
                 branch: "other".into(),
+                refuse_work_in_progress: false,
             },
         )
         .await
@@ -325,6 +337,39 @@ mod tests {
                 .unwrap()
                 .trim(),
             "main"
+        );
+    }
+
+    /// A fresh clone has `release` only as `origin/release`: switching to it
+    /// creates the branch from there, as `git checkout release` would.
+    #[tokio::test]
+    async fn a_branch_only_a_remote_has_is_checked_out_from_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (origin, clone) = (dir.path().join("origin"), dir.path().join("clone"));
+        std::fs::create_dir(&origin).unwrap();
+        let commit = ["-c", "user.email=t@e", "-c", "user.name=T", "commit"];
+        for args in [
+            &["init", "-q", "-b", "main"][..],
+            &[&commit[..], &["-q", "--allow-empty", "-m", "seed"]].concat(),
+            &["branch", "release"],
+        ] {
+            run_git(args, &origin).await.unwrap();
+        }
+        let (from, to) = (origin.to_string_lossy(), clone.to_string_lossy());
+        run_git(&["clone", "-q", &from, &to], dir.path())
+            .await
+            .unwrap();
+
+        assert_eq!(resolve_ref(&clone, "release").await.unwrap(), "release");
+        run_git_capture(&["checkout"], &[], &["release"], &clone)
+            .await
+            .unwrap();
+        assert_eq!(
+            run_git(&["symbolic-ref", "--short", "HEAD"], &clone)
+                .await
+                .unwrap()
+                .trim(),
+            "release"
         );
     }
 

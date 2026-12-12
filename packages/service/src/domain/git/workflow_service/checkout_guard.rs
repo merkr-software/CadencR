@@ -1,0 +1,252 @@
+//! A checkout another machine asks for (a launch "on branch" there) never
+//! disturbs work in progress here: while the checkout has uncommitted changes
+//! or an agent working in it, it is refused with a stable code instead. The
+//! user's own branch picker keeps Git's behavior (see
+//! `CheckoutBody::refuse_work_in_progress`).
+
+use std::path::{Path, PathBuf};
+
+use axum::http::StatusCode;
+use sqlx::SqlitePool;
+
+use crate::domain::features::archive::busy_session;
+use crate::domain::git::commands::{canonical_dir, get_current_branch, has_uncommitted_changes};
+use crate::domain::git::feature_dir::resolve_feature_dir_in_project;
+use crate::error::AppError;
+use crate::shared::git_cli::run_git_background;
+
+pub(crate) const UNCOMMITTED_CHANGES: &str = "CHECKOUT_UNCOMMITTED_CHANGES";
+pub(crate) const AGENT_WORKING: &str = "CHECKOUT_AGENT_WORKING";
+
+/// Refuse switching `repo` to `branch` over work in progress. Already on
+/// `branch`, the checkout changes nothing, so nothing is refused.
+pub(super) async fn refuse_work_in_progress(
+    pool: &SqlitePool,
+    repo: &Path,
+    branch: &str,
+) -> Result<(), AppError> {
+    if get_current_branch(repo).await?.as_deref() == Some(branch) {
+        return Ok(());
+    }
+    if has_uncommitted_changes(repo).await? {
+        return Err(refused(
+            UNCOMMITTED_CHANGES,
+            "The project's folder on this machine has uncommitted changes: commit or stash \
+             them there first, or start the conversation in a new worktree.",
+        ));
+    }
+    if agent_works_in(pool, repo).await? {
+        return Err(refused(
+            AGENT_WORKING,
+            "An agent is working in the project's folder on this machine: wait until it is \
+             done, or start the conversation in a new worktree.",
+        ));
+    }
+    Ok(())
+}
+
+fn refused(code: &'static str, message: &str) -> AppError {
+    AppError::Coded {
+        status: StatusCode::CONFLICT,
+        code,
+        message: message.to_string(),
+    }
+}
+
+/// Whether a conversation whose agent is working (or waiting at a gate, mid
+/// turn) runs in the checkout `repo` belongs to, whichever project names it.
+async fn agent_works_in(pool: &SqlitePool, repo: &Path) -> Result<bool, AppError> {
+    let busy: Vec<(i64, String)> = sqlx::query_as(concat!(
+        "SELECT DISTINCT s.feature_id, p.path FROM agent_sessions s \
+         JOIN features f ON f.id = s.feature_id \
+         JOIN projects p ON p.id = f.project_id WHERE ",
+        busy_session!()
+    ))
+    .fetch_all(pool)
+    .await?;
+    if busy.is_empty() {
+        return Ok(false);
+    }
+    let target = checkout_root(repo).await?;
+    for (feature_id, project_path) in busy {
+        let dir = resolve_feature_dir_in_project(pool, feature_id, &project_path).await?;
+        // A recorded worktree that is gone has no agent working here.
+        if dir.cwd().is_err() {
+            continue;
+        }
+        if let Some(root) = dir.git_root().await? {
+            if canonical_dir(&root) == target {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+async fn checkout_root(repo: &Path) -> Result<PathBuf, AppError> {
+    let top = run_git_background(&["rev-parse", "--show-toplevel"], repo).await?;
+    Ok(canonical_dir(Path::new(top.trim())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app_state::AppState;
+    use crate::domain::git::workflow_service::checkout::checkout_project_branch;
+    use crate::shared::git_cli::run_git;
+
+    async fn git(repo: &Path, args: &[&str]) -> String {
+        run_git(args, repo).await.unwrap().trim().to_string()
+    }
+
+    /// A repository on `main` with a branch `other`, registered as project 1.
+    async fn project() -> (tempfile::TempDir, AppState) {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("repo");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]).await;
+        std::fs::write(repo.join("a.txt"), "a\n").unwrap();
+        git(&repo, &["add", "a.txt"]).await;
+        let commit = ["-c", "user.email=t@e", "-c", "user.name=T", "commit", "-qm"];
+        git(&repo, &[&commit[..], &["seed"]].concat()).await;
+        git(&repo, &["branch", "other"]).await;
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        crate::shared::migrate::run_migrations(
+            &crate::shared::migrate::MigrationContext::pool_only(&pool),
+        )
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'repo', ?)")
+            .bind(repo.to_string_lossy().as_ref())
+            .execute(&pool)
+            .await
+            .unwrap();
+        (dir, AppState::with_pool(pool))
+    }
+
+    /// A conversation of project 1 whose agent is running, in `worktree`
+    /// when given, else in the project's folder.
+    async fn running_agent(state: &AppState, worktree: Option<&Path>) {
+        let pool = &state.write_pool;
+        let feature: i64 = sqlx::query_scalar(
+            "INSERT INTO features (project_id, title, status) VALUES (1, 'f', 'active') RETURNING id",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if let Some(path) = worktree {
+            sqlx::query(
+                "INSERT INTO feature_settings (feature_id, key, value) VALUES (?, 'worktree_path', ?)",
+            )
+            .bind(feature)
+            .bind(path.to_string_lossy().as_ref())
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+        sqlx::query(
+            "INSERT INTO agent_sessions (feature_id, agent_type, status) VALUES (?, 'session', 'running')",
+        )
+        .bind(feature)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    fn code(error: AppError) -> &'static str {
+        match error {
+            AppError::Coded { status, code, .. } => {
+                assert_eq!(status, StatusCode::CONFLICT);
+                code
+            }
+            other => panic!("expected a coded 409, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn uncommitted_changes_refuse_the_switch_git_would_carry() {
+        let (dir, state) = project().await;
+        let repo = dir.path().join("repo");
+        // Not touched by `other`: Git alone would switch and carry it there.
+        std::fs::write(repo.join("a.txt"), "edited\n").unwrap();
+        std::fs::write(repo.join("new.txt"), "new\n").unwrap();
+
+        let error = checkout_project_branch(&state, 1, "other")
+            .await
+            .unwrap_err();
+
+        assert_eq!(code(error), UNCOMMITTED_CHANGES);
+        assert_eq!(
+            git(&repo, &["symbolic-ref", "--short", "HEAD"]).await,
+            "main"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("a.txt")).unwrap(),
+            "edited\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_agent_working_in_the_folder_refuses_the_switch() {
+        let (dir, state) = project().await;
+        let repo = dir.path().join("repo");
+        running_agent(&state, None).await;
+
+        let error = checkout_project_branch(&state, 1, "other")
+            .await
+            .unwrap_err();
+
+        assert_eq!(code(error), AGENT_WORKING);
+        assert_eq!(
+            git(&repo, &["symbolic-ref", "--short", "HEAD"]).await,
+            "main"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_agent_in_another_worktree_does_not_hold_the_folder() {
+        let (dir, state) = project().await;
+        let repo = dir.path().join("repo");
+        let worktree = dir.path().join("wt");
+        run_git(
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "side",
+                &worktree.to_string_lossy(),
+            ],
+            &repo,
+        )
+        .await
+        .unwrap();
+        running_agent(&state, Some(&worktree)).await;
+
+        checkout_project_branch(&state, 1, "other").await.unwrap();
+
+        assert_eq!(
+            git(&repo, &["symbolic-ref", "--short", "HEAD"]).await,
+            "other"
+        );
+    }
+
+    #[tokio::test]
+    async fn already_on_the_branch_nothing_is_refused() {
+        let (dir, state) = project().await;
+        let repo = dir.path().join("repo");
+        std::fs::write(repo.join("a.txt"), "edited\n").unwrap();
+        running_agent(&state, None).await;
+
+        checkout_project_branch(&state, 1, "main").await.unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(repo.join("a.txt")).unwrap(),
+            "edited\n"
+        );
+    }
+}

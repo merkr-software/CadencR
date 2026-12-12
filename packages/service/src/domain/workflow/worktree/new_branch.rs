@@ -11,7 +11,10 @@ use crate::domain::git::commands;
 use crate::domain::git::worktree_context::{
     build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
-use crate::shared::git_cli::run_git_safe_refs;
+use crate::error::AppError;
+use crate::shared::git_cli::{
+    git_ref_resolves_background, ref_exists_exactly, run_git_background, run_git_safe_refs,
+};
 
 use super::branch::{build_branch_name, provisional_branch_title};
 use super::db::{get_setting, set_setting};
@@ -114,13 +117,19 @@ pub(super) async fn add_new_worktree(
     path_str: &str,
     base: Option<&str>,
 ) -> Result<(), String> {
-    let positional: Vec<&str> = match base {
+    let base = match base {
+        Some(base) => Some(fork_point(Path::new(project_dir), base).await?),
+        None => None,
+    };
+    let positional: Vec<&str> = match base.as_deref() {
         Some(b) => vec![path_str, b],
         None => vec![path_str],
     };
     match run_git_safe_refs(
         &["worktree", "add"],
-        &["-b", branch],
+        // Forked from `<remote>/<base>`, the new branch would track it: it is
+        // the conversation's own, pushed later under its own name.
+        &["--no-track", "-b", branch],
         &positional,
         Path::new(project_dir),
     )
@@ -144,6 +153,48 @@ pub(super) async fn add_new_worktree(
             }
         }
     }
+}
+
+/// The ref a new branch forks from for `base`. A branch that exists only on a
+/// remote (a machine that never checked it out, such as the destination of a
+/// launch from another machine) is not a commit here, and
+/// `git worktree add -b <new> <path> <base>` then guesses the remote branch:
+/// it creates and checks out `<base>` itself instead of `<new>`, so the agent
+/// would work on that branch. The one remote that has it,
+/// `refs/remotes/<remote>/<base>`, is the fork point instead; none or several
+/// leave `<base>` to Git, which fails clearly.
+async fn fork_point(project_dir: &Path, base: &str) -> Result<String, String> {
+    let commit = format!("{base}^{{commit}}");
+    let resolves = git_ref_resolves_background(&commit, project_dir)
+        .await
+        .map_err(|e| format!("failed to resolve base branch {base:?}: {e}"))?;
+    if resolves {
+        return Ok(base.to_string());
+    }
+    Ok(only_remote_branch(project_dir, base)
+        .await
+        .map_err(|e| format!("failed to look for {base:?} on the remotes: {e}"))?
+        .unwrap_or_else(|| base.to_string()))
+}
+
+/// `refs/remotes/<remote>/<branch>` when exactly one remote has `branch`;
+/// `None` when none or several do.
+pub(crate) async fn only_remote_branch(
+    repo: &Path,
+    branch: &str,
+) -> Result<Option<String>, AppError> {
+    let remotes = run_git_background(&["remote"], repo).await?;
+    let mut found = Vec::new();
+    for remote in remotes.lines().filter(|line| !line.is_empty()) {
+        let candidate = format!("refs/remotes/{remote}/{branch}");
+        if ref_exists_exactly(&candidate, repo).await? {
+            found.push(candidate);
+        }
+    }
+    Ok(match found.as_slice() {
+        [only] => Some(only.clone()),
+        _ => None,
+    })
 }
 
 /// [`add_new_worktree`], adopting the worktree an earlier attempt already
@@ -180,13 +231,17 @@ pub(super) async fn create_branch_in_project(
     branch: &str,
     base: Option<&str>,
 ) -> Result<(), String> {
-    let positionals: Vec<&str> = match base {
+    let base = match base {
+        Some(base) => Some(fork_point(Path::new(project_dir), base).await?),
+        None => None,
+    };
+    let positionals: Vec<&str> = match base.as_deref() {
         Some(b) => vec![b],
         None => vec![],
     };
     match run_git_safe_refs(
         &["checkout"],
-        &["-b", branch],
+        &["--no-track", "-b", branch],
         &positionals,
         Path::new(project_dir),
     )
@@ -444,5 +499,77 @@ mod tests {
         create_branch_in_project(project_dir, "feat/from-develop", Some("develop"))
             .await
             .unwrap();
+    }
+
+    async fn git_out(dir: &Path, args: &[&str]) -> String {
+        let out = tokio::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .await
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+        String::from_utf8(out.stdout).unwrap().trim().to_string()
+    }
+
+    /// A clone where `release` exists only as `origin/release`: the state of
+    /// a machine asked to start from a branch it never checked out.
+    async fn clone_with_remote_only_release(root: &Path) -> (std::path::PathBuf, String) {
+        let source = root.join("source");
+        std::fs::create_dir(&source).unwrap();
+        init_repo(&source).await;
+        git_out(&source, &["checkout", "-q", "-b", "release"]).await;
+        git_out(&source, &["commit", "--allow-empty", "-m", "release-only"]).await;
+        let release_sha = git_out(&source, &["rev-parse", "HEAD"]).await;
+        git_out(&source, &["checkout", "-q", "-"]).await;
+        let clone = root.join("clone");
+        let clone_str = clone.to_str().unwrap();
+        git_out(root, &["clone", "-q", source.to_str().unwrap(), clone_str]).await;
+        (clone, release_sha)
+    }
+
+    #[tokio::test]
+    async fn a_remote_only_base_forks_the_new_branch_not_the_base() {
+        let root = tempfile::tempdir().unwrap();
+        let (clone, release_sha) = clone_with_remote_only_release(root.path()).await;
+        let path = root.path().join("wt");
+        let path_str = path.to_str().unwrap();
+        add_new_worktree(
+            clone.to_str().unwrap(),
+            "feature/x",
+            path_str,
+            Some("release"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            git_out(&path, &["branch", "--show-current"]).await,
+            "feature/x"
+        );
+        assert_eq!(git_out(&path, &["rev-parse", "HEAD"]).await, release_sha);
+        let upstream = [
+            "for-each-ref",
+            "--format=%(upstream)",
+            "refs/heads/feature/x",
+        ];
+        assert_eq!(
+            git_out(&path, &upstream).await,
+            "",
+            "it does not track the base"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_remote_only_base_forks_the_project_branch() {
+        let root = tempfile::tempdir().unwrap();
+        let (clone, release_sha) = clone_with_remote_only_release(root.path()).await;
+        create_branch_in_project(clone.to_str().unwrap(), "feature/y", Some("release"))
+            .await
+            .unwrap();
+        assert_eq!(
+            git_out(&clone, &["branch", "--show-current"]).await,
+            "feature/y"
+        );
+        assert_eq!(git_out(&clone, &["rev-parse", "HEAD"]).await, release_sha);
     }
 }
