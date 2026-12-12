@@ -48,6 +48,12 @@ An interrupted or failed setup shows an error and can be retried. Resolve that e
 
 The selected source branch remains the task's comparison target. It does not automatically become `main` when setup finishes.
 
+## Destroy commands
+
+Project settings can also define destroy commands: your own cleanup (stop containers, drop a database, release ports). They run inside the worktree **before** CadencR removes it, whether from the Archive dialog, Project settings → Worktrees, or an agent's archive, in the same login-shell environment as setup. In an archive, they are a step of their own, listed just before the worktree in the progress toast and the cleanup dialog.
+
+A removal that would lose uncommitted changes asks for confirmation before they run. If a destroy command fails or runs longer than 10 minutes, the worktree is kept and the error shows the last lines of its output. You then choose: fix the commands and retry, which runs them again, or remove the worktree without running them, leaving whatever they were meant to clean up as it is. The archive tool agents use cannot make that choice for you: it leaves the worktree and tells the agent to ask you. Since a retry runs the commands again, write them so a second run is harmless (`docker compose down`, `dropdb --if-exists`).
+
 ## How tools use the checkout
 
 - Editor's tree and file operations use the conversation's working folder.

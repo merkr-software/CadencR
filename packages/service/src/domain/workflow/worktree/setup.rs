@@ -136,12 +136,7 @@ async fn run_resolved_setup_commands(
     ws_sender: &WsSender,
     commands_str: &str,
 ) {
-    let commands = commands_str
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .collect::<Vec<_>>();
-
-    let script = build_setup_script(&commands);
+    let script = build_command_script(commands_str);
     let cancellation = permit.cancellation();
     let (output_tx, output_rx) = crate::shared::terminal_shell::terminal_output_channel();
     let run = crate::shared::terminal_shell::run_terminal_shell_script_cancellable(
@@ -204,9 +199,11 @@ async fn run_resolved_setup_commands(
     .await;
 }
 
-fn build_setup_script(commands: &[&str]) -> String {
+/// A `set -e` script running each non-blank line of `commands`, echoed
+/// (`$ cmd`) before it runs.
+pub(super) fn build_command_script(commands: &str) -> String {
     let mut script = String::from("set -e\n");
-    for command in commands {
+    for command in commands.lines().filter(|line| !line.trim().is_empty()) {
         script.push_str("printf '%s\\n' ");
         script.push_str(&cli_discovery::shell_quote(std::ffi::OsStr::new(&format!(
             "$ {command}"
@@ -227,10 +224,15 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
-    fn build_setup_script_prints_commands_with_shell_quoting() {
-        let script = build_setup_script(&["echo it's ok"]);
+    fn build_command_script_prints_commands_with_shell_quoting() {
+        let script = build_command_script("echo it's ok\n  \n");
         assert!(script.contains("printf '%s\\n' '$ echo it'\\''s ok'"));
         assert!(script.contains("\necho it's ok\n"));
+        assert_eq!(
+            script.matches("printf").count(),
+            1,
+            "blank lines are skipped"
+        );
     }
 
     async fn setup_pool(command: &str) -> SqlitePool {

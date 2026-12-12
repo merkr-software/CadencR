@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE } from "@/lib/worktree-removal";
 import {
   cleanupStepLabel,
   describeStep,
@@ -38,41 +39,56 @@ import {
 } from "@/lib/archive-cleanup-report";
 import { useArchiveCleanupReviewStore } from "@/stores/archive-cleanup-review-store";
 
-type ForcedStep = "worktree" | "branch";
+/** Steps the user can push past a refusal or a failure, in run order. */
+const FORCED_STEPS = ["destroy_commands", "worktree", "branch"] as const;
+type ForcedStep = (typeof FORCED_STEPS)[number];
 
-function forceConfirmations(
-  t: UiTranslator,
-): Record<
-  ForcedStep,
-  { action: string; title: string; description: string; request: RetryArchiveCleanupRequest }
-> {
+type ForceAction = {
+  action: string;
+  request: RetryArchiveCleanupRequest;
+  /** Asked first when going past the step loses work. */
+  confirm: { title: string; description: string } | null;
+};
+
+function forceActions(t: UiTranslator): Record<ForcedStep, ForceAction> {
   return {
+    // Past the project's failed destroy commands, not past local changes: the
+    // step's card says what is left behind, so the button acts at once.
+    destroy_commands: {
+      action: t("conversation.archiveCleanupDialog.removeWorktreeAnyway", "Remove worktree anyway"),
+      request: { skip_destroy_commands: true },
+      confirm: null,
+    },
     worktree: {
       action: t(
         "conversation.archiveCleanupDialog.discardChangesRemoveWorktree",
         "Discard changes & remove worktree",
       ),
-      title: t(
-        "conversation.archiveCleanupDialog.discardUncommittedChanges",
-        "Discard uncommitted changes?",
-      ),
-      description: t(
-        "conversation.archiveCleanupDialog.theWorktreeHasUncommittedOrUntrackedChanges",
-        "The worktree has uncommitted or untracked changes. Removing it anyway permanently loses them.",
-      ),
       request: { force_remove_worktree: true },
+      confirm: {
+        title: t(
+          "conversation.archiveCleanupDialog.discardUncommittedChanges",
+          "Discard uncommitted changes?",
+        ),
+        description: t(
+          "conversation.archiveCleanupDialog.theWorktreeHasUncommittedOrUntrackedChanges",
+          "The worktree has uncommitted or untracked changes. Removing it anyway permanently loses them.",
+        ),
+      },
     },
     branch: {
       action: t("conversation.archiveCleanupDialog.deleteUnmergedBranch", "Delete unmerged branch"),
-      title: t(
-        "conversation.archiveCleanupDialog.deleteAnUnmergedBranch",
-        "Delete an unmerged branch?",
-      ),
-      description: t(
-        "conversation.archiveCleanupDialog.theBranchHasCommitsThatAreNot",
-        "The branch has commits that are not merged into its target. Deleting it anyway loses them unless they exist elsewhere (for example a squash-merged pull request).",
-      ),
       request: { force_remove_branch: true },
+      confirm: {
+        title: t(
+          "conversation.archiveCleanupDialog.deleteAnUnmergedBranch",
+          "Delete an unmerged branch?",
+        ),
+        description: t(
+          "conversation.archiveCleanupDialog.theBranchHasCommitsThatAreNot",
+          "The branch has commits that are not merged into its target. Deleting it anyway loses them unless they exist elsewhere (for example a squash-merged pull request).",
+        ),
+      },
     },
   };
 }
@@ -85,7 +101,6 @@ function forceConfirmations(
  */
 export function ArchiveCleanupDialog(): ReactElement {
   const { t } = useUiTranslation();
-  const confirmations = forceConfirmations(t);
   const featureId = useArchiveCleanupReviewStore((state) => state.featureId);
   const close = useArchiveCleanupReviewStore((state) => state.close);
   const [confirming, setConfirming] = useState<ForcedStep | null>(null);
@@ -104,6 +119,8 @@ export function ArchiveCleanupDialog(): ReactElement {
     },
   });
   const status = query.data;
+  const actions = forceActions(t);
+  const confirm = confirming ? actions[confirming].confirm : null;
   const busy = retry.isPending || status?.running === true;
   const run = (request: RetryArchiveCleanupRequest): Promise<void> =>
     featureId == null
@@ -142,13 +159,16 @@ export function ArchiveCleanupDialog(): ReactElement {
               )}
             </p>
           )}
-          <DialogFooter>
+          {/* Wraps: a force action beside Resume and Close overflows sm:max-w-md. */}
+          <DialogFooter className="sm:flex-wrap">
             {status && !status.settled && (
               <CleanupActions
                 status={status}
                 busy={busy}
                 onResume={() => void run({})}
-                onForce={setConfirming}
+                onForce={(step) =>
+                  actions[step].confirm ? setConfirming(step) : void run(actions[step].request)
+                }
               />
             )}
             <Button variant="outline" onClick={close}>
@@ -158,18 +178,18 @@ export function ArchiveCleanupDialog(): ReactElement {
         </DialogContent>
       </Dialog>
       <ConfirmDialog
-        open={confirming != null}
+        open={confirm != null}
         onOpenChange={(open) => !open && setConfirming(null)}
-        title={confirming ? confirmations[confirming].title : ""}
-        description={confirming ? confirmations[confirming].description : undefined}
+        title={confirm?.title ?? ""}
+        description={confirm?.description}
         confirmText={
           confirming
-            ? confirmations[confirming].action
+            ? actions[confirming].action
             : t("conversation.archiveCleanupDialog.confirm", "Confirm")
         }
         variant="destructive"
         busy={retry.isPending}
-        onConfirm={() => (confirming ? run(confirmations[confirming].request) : undefined)}
+        onConfirm={() => (confirming ? run(actions[confirming].request) : undefined)}
       />
     </>
   );
@@ -221,9 +241,17 @@ function CleanupStepRow({ entry }: { entry: ReportedStep }): ReactElement {
       <span className="mt-0.5">{statusIcon(entry.step.status, t)}</span>
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{cleanupStepLabel(entry.name, t)}</span>
-        <span className="block break-words text-xs text-muted-foreground">
+        <span className="block whitespace-pre-line break-words text-xs text-muted-foreground">
           {describeStep(entry, t)}
         </span>
+        {entry.name === "destroy_commands" && isForceable(entry.name, entry.step) && (
+          <span className="mt-2 block text-xs">
+            {t(
+              "conversation.archiveCleanupDialog.destroyCommandsFailedDescription",
+              "One of the project's destroy commands failed, so the worktree was kept. Removing it anyway deletes it without running them again: what they were meant to clean up (containers, databases) is left as it is.",
+            )}
+          </span>
+        )}
       </span>
     </li>
   );
@@ -290,8 +318,9 @@ function CleanupActions(props: {
   onForce: (step: ForcedStep) => void;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const blocked = (["worktree", "branch"] as const).filter(
-    (name) => props.status.cleanup[name]?.status === "blocked",
+  const actions = forceActions(t);
+  const blocked = FORCED_STEPS.filter((name) =>
+    isForceable(name, props.status.cleanup[name] ?? undefined),
   );
   return (
     <>
@@ -302,7 +331,8 @@ function CleanupActions(props: {
           disabled={props.busy}
           onClick={() => props.onForce(name)}
         >
-          {forceConfirmations(t)[name].action}…
+          {actions[name].action}
+          {actions[name].confirm ? "…" : null}
         </Button>
       ))}
       <Button disabled={props.busy} aria-busy={props.busy} onClick={props.onResume}>
@@ -313,4 +343,19 @@ function CleanupActions(props: {
       </Button>
     </>
   );
+}
+
+/** What each step's force goes past: the destroy commands' own failure
+ * (not a removal already under way, nor an unreadable setting, which Resume
+ * retries), the worktree's local changes, the branch's unmerged commits. */
+function isForceable(name: ForcedStep, step: StepOutcome | undefined): boolean {
+  if (step?.status !== "blocked") return false;
+  switch (name) {
+    case "destroy_commands":
+      return step.reason === DESTROY_SCRIPT_FAILED;
+    case "worktree":
+      return step.reason === DIRTY_WORKTREE;
+    case "branch":
+      return true;
+  }
 }

@@ -1,12 +1,15 @@
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import type { CleanupReport, StepOutcome } from "@/api/generated";
 
-export type CleanupStepName = "terminals" | "browser_tabs" | "worktree" | "branch";
+/** The service's steps: a new one must get a label here before this builds. */
+export type CleanupStepName = keyof CleanupReport;
 
-/** The service's run order. */
+/** The service's run order: the project's destroy commands, when it has any,
+ * run inside the worktree just before it is removed. */
 export const CLEANUP_STEPS: readonly CleanupStepName[] = [
   "terminals",
   "browser_tabs",
+  "destroy_commands",
   "worktree",
   "branch",
 ];
@@ -14,6 +17,8 @@ export const CLEANUP_STEPS: readonly CleanupStepName[] = [
 const CLEANUP_STEP_LABELS: Record<CleanupStepName, (t: UiTranslator) => string> = {
   terminals: (t) => t("conversation.archive-cleanup-report.terminals", "Terminals"),
   browser_tabs: (t) => t("conversation.archive-cleanup-report.browserTabs", "Browser tabs"),
+  destroy_commands: (t) =>
+    t("conversation.archive-cleanup-report.destroyCommands", "Destroy commands"),
   worktree: (t) => t("conversation.archive-cleanup-report.worktree", "Worktree"),
   branch: (t) => t("conversation.archive-cleanup-report.branch", "Branch"),
 };
@@ -44,9 +49,16 @@ export function isSettledReport(report: CleanupReport): boolean {
   );
 }
 
-/** What the user reads for a step: its outcome, then why. */
-export function describeStep({ step }: ReportedStep, t: UiTranslator = translateUi): string {
-  const why = step.message ?? step.reason ?? step.detail;
+/** What the user reads for a step: its outcome, then why. `headline` keeps
+ * the first line of why: the destroy commands' output follows it, and a toast
+ * has no room for it (the cleanup dialog shows it). */
+export function describeStep(
+  { step }: ReportedStep,
+  t: UiTranslator = translateUi,
+  { headline = false }: { headline?: boolean } = {},
+): string {
+  const detail = step.message ?? step.reason ?? step.detail;
+  const why = headline ? detail?.split("\n", 1)[0] : detail;
   const status = cleanupStatusLabel(step.status, t);
   return why
     ? t("conversation.archive-cleanup-report.statusWithDetail", "{{status}}: {{detail}}", {
@@ -77,13 +89,13 @@ export function cleanupStatusLabel(
   return STATUS_LABELS[status](t);
 }
 
-/** One line per step for a toast description. */
+/** One line per step for a toast description: why each stopped, in brief. */
 export function reportDescription(steps: readonly ReportedStep[]): string {
   return steps
     .map((entry) =>
       translateUi("conversation.archive-cleanup-report.stepWithStatus", "{{step}}: {{status}}", {
         step: cleanupStepLabel(entry.name),
-        status: describeStep(entry),
+        status: describeStep(entry, translateUi, { headline: true }),
       }),
     )
     .join("\n");

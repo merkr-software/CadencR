@@ -5,6 +5,7 @@ import { Trash2, GitBranch, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
+  type GitSuccessResponse,
   type ProjectWorktreeInfo,
   useListProjectWorktrees,
   useDeleteWorktree,
@@ -14,8 +15,43 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE } from "@/lib/worktree-removal";
 
 type Worktree = ProjectWorktreeInfo;
+
+/** What the user agreed to lose: changes, and the cleanup of failed destroy commands. */
+interface RemovalConsent {
+  force: boolean;
+  skip_destroy_commands: boolean;
+}
+
+const NO_CONSENT: RemovalConsent = { force: false, skip_destroy_commands: false };
+
+/** Why the service kept a worktree the user asked to remove; both can be forced. */
+interface RemovalBlock {
+  path: string;
+  reason: typeof DIRTY_WORKTREE | typeof DESTROY_SCRIPT_FAILED;
+  error: string | null;
+  /** What the blocked attempt already had. */
+  consent: RemovalConsent;
+}
+
+function removalBlock(
+  path: string,
+  result: GitSuccessResponse,
+  consent: RemovalConsent,
+): RemovalBlock | null {
+  const reason = result.blocked_reason;
+  if (reason !== DIRTY_WORKTREE && reason !== DESTROY_SCRIPT_FAILED) return null;
+  return { path, reason, error: result.error ?? null, consent };
+}
+
+/** The attempt after `block`, past only the refusal the user just confirmed. */
+function consentPast(block: RemovalBlock): RemovalConsent {
+  return block.reason === DESTROY_SCRIPT_FAILED
+    ? { ...block.consent, skip_destroy_commands: true }
+    : { ...block.consent, force: true };
+}
 
 function createMutationCallbacks(queryClient: QueryClient, projectId: number) {
   return {
@@ -39,7 +75,7 @@ interface WorktreeRowProps {
   worktree: Worktree;
   deleting: boolean;
   confirming: boolean;
-  blocked: boolean;
+  blocked: RemovalBlock | null;
   onDelete: (worktree: Worktree) => void;
   onForceDelete: (worktree: Worktree) => void;
   onBlockedChange: (blocked: boolean) => void;
@@ -92,7 +128,7 @@ function WorktreeRow({
           <span className="size-3 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
         </div>
       ) : (
-        <Popover open={blocked} onOpenChange={onBlockedChange}>
+        <Popover open={blocked != null} onOpenChange={onBlockedChange}>
           <PopoverTrigger asChild>
             <Button
               variant={confirming ? "destructive" : "ghost"}
@@ -109,15 +145,11 @@ function WorktreeRow({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 space-y-3 text-xs">
-            <div className="font-medium text-foreground">
-              {t("project.worktreeList.worktreeHasLocalChanges", "Worktree has local changes")}
-            </div>
-            <p className="text-muted-foreground">
-              {t(
-                "project.worktreeList.dirtyWorktreeDescription",
-                "Git refused to remove this worktree because it has uncommitted or untracked files. You can force removal if you are sure those files can be discarded.",
-              )}
-            </p>
+            {blocked?.reason === DESTROY_SCRIPT_FAILED ? (
+              <DestroyScriptFailedNotice error={blocked.error} />
+            ) : (
+              <DirtyWorktreeNotice />
+            )}
             <Button variant="destructive" size="sm" onClick={() => onForceDelete(worktree)}>
               {t("project.worktreeList.forceRemoveWorktree", "Force remove worktree")}
             </Button>
@@ -125,6 +157,45 @@ function WorktreeRow({
         </Popover>
       )}
     </div>
+  );
+}
+
+function DirtyWorktreeNotice() {
+  const { t } = useUiTranslation();
+  return (
+    <>
+      <div className="font-medium text-foreground">
+        {t("project.worktreeList.worktreeHasLocalChanges", "Worktree has local changes")}
+      </div>
+      <p className="text-muted-foreground">
+        {t(
+          "project.worktreeList.dirtyWorktreeDescription",
+          "Git refused to remove this worktree because it has uncommitted or untracked files. You can force removal if you are sure those files can be discarded.",
+        )}
+      </p>
+    </>
+  );
+}
+
+function DestroyScriptFailedNotice({ error }: { error: string | null }) {
+  const { t } = useUiTranslation();
+  return (
+    <>
+      <div className="font-medium text-foreground">
+        {t("project.worktreeList.destroyScriptFailed", "Destroy commands failed")}
+      </div>
+      <p className="text-muted-foreground">
+        {t(
+          "project.worktreeList.destroyScriptFailedDescription",
+          "The project's destroy commands run before the worktree is removed. One of them failed, so the worktree was kept. Fix them in Git & Automation and retry, or remove the worktree without running them.",
+        )}
+      </p>
+      {error ? (
+        <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2 font-mono text-[11px] text-foreground">
+          {error}
+        </pre>
+      ) : null}
+    </>
   );
 }
 
@@ -138,7 +209,7 @@ export function WorktreeList({ projectId }: { projectId: number }) {
 
   const [confirmPath, setConfirmPath] = useState<string | null>(null);
   const [deletingPaths, setDeletingPaths] = useState<Set<string>>(new Set());
-  const [blockedPath, setBlockedPath] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<RemovalBlock | null>(null);
 
   if (isLoading) {
     return (
@@ -157,7 +228,10 @@ export function WorktreeList({ projectId }: { projectId: number }) {
     );
   }
 
-  function removeWorktree(wt: NonNullable<typeof worktrees>[number], force: boolean): void {
+  function removeWorktree(
+    wt: NonNullable<typeof worktrees>[number],
+    consent: RemovalConsent,
+  ): void {
     setDeletingPaths((prev) => new Set(prev).add(wt.path));
     const onSettled = () =>
       setDeletingPaths((prev) => {
@@ -165,14 +239,11 @@ export function WorktreeList({ projectId }: { projectId: number }) {
         next.delete(wt.path);
         return next;
       });
-    const onSuccess = (result: {
-      success: boolean;
-      error?: string | null;
-      blocked_reason?: string | null;
-    }) => {
+    const onSuccess = (result: GitSuccessResponse) => {
       if (result.success) return;
-      if (result.blocked_reason === "dirty_worktree") {
-        setBlockedPath(wt.path);
+      const block = removalBlock(wt.path, result, consent);
+      if (block) {
+        setBlocked(block);
       } else {
         toast.error(
           result.error ??
@@ -182,12 +253,12 @@ export function WorktreeList({ projectId }: { projectId: number }) {
     };
     if (wt.feature_id) {
       deleteWorktree.mutate(
-        { params: { project_id: projectId, feature_id: wt.feature_id, force } },
+        { params: { project_id: projectId, feature_id: wt.feature_id, ...consent } },
         { onSuccess, onSettled },
       );
     } else {
       removeOrphan.mutate(
-        { data: { project_id: projectId, worktree_path: wt.path, force } },
+        { data: { project_id: projectId, worktree_path: wt.path, ...consent } },
         { onSuccess, onSettled },
       );
     }
@@ -199,12 +270,13 @@ export function WorktreeList({ projectId }: { projectId: number }) {
       return;
     }
     setConfirmPath(null);
-    removeWorktree(wt, false);
+    removeWorktree(wt, NO_CONSENT);
   }
 
   function forceDelete(wt: NonNullable<typeof worktrees>[number]): void {
-    setBlockedPath(null);
-    removeWorktree(wt, true);
+    if (blocked?.path !== wt.path) return;
+    setBlocked(null);
+    removeWorktree(wt, consentPast(blocked));
   }
 
   return (
@@ -216,10 +288,10 @@ export function WorktreeList({ projectId }: { projectId: number }) {
           worktree={wt}
           deleting={deletingPaths.has(wt.path)}
           confirming={confirmPath === wt.path}
-          blocked={blockedPath === wt.path}
+          blocked={blocked?.path === wt.path ? blocked : null}
           onDelete={handleDelete}
           onForceDelete={forceDelete}
-          onBlockedChange={(nextBlocked) => !nextBlocked && setBlockedPath(null)}
+          onBlockedChange={(nextBlocked) => !nextBlocked && setBlocked(null)}
         />
       ))}
     </div>

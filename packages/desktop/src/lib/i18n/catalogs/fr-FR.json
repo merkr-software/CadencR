@@ -445,7 +445,8 @@
         "statusWithDetail": "{{status}}: {{detail}}",
         "stepWithStatus": "{{step}}: {{status}}",
         "terminals": "Terminaux",
-        "worktree": "Arbre de travail"
+        "worktree": "Arbre de travail",
+        "destroyCommands": "Commandes de destruction"
       },
       "archive-progress-toast": {
         "cleanupReportMissing": "Le service n'a pas répondu avant la fin du nettoyage. Toute étape restant inachevée sera répertoriée aux fins d'examen."
@@ -473,7 +474,9 @@
         "skipped": "Ignoré",
         "theBranchHasCommitsThatAreNot": "Certains commits de cette branche n’ont pas été fusionnés dans sa branche cible. Si vous supprimez la branche, vous perdrez les changements correspondants, sauf s’ils existent ailleurs, par exemple dans une pull request fusionnée par squash.",
         "theWorktreeHasUncommittedOrUntrackedChanges": "L’arbre de travail contient des modifications hors commit ou des fichiers non suivis. Si vous le supprimez, vous les perdrez définitivement.",
-        "thisSessionHasNoArchiveCleanup": "Aucun nettoyage après archivage pour cette session"
+        "thisSessionHasNoArchiveCleanup": "Aucun nettoyage après archivage pour cette session",
+        "removeWorktreeAnyway": "Supprimer quand même l’arbre de travail",
+        "destroyCommandsFailedDescription": "L’une des commandes de destruction du projet a échoué : l’arbre de travail a été conservé. Le supprimer quand même le supprime sans les relancer : ce qu’elles devaient nettoyer (conteneurs, bases de données) reste en l’état."
       },
       "archiveCleanupEvents": {
         "couldNotLeaveTheArchivedSession": "Impossible de quitter la session archivée",
@@ -500,7 +503,8 @@
         "gitNoLongerRecognizesThisWorktreeBut": "Git ne reconnaît plus cet arbre de travail, mais son dossier contient encore des fichiers. Si vous confirmez, ces fichiers seront définitivement supprimés.",
         "removeBranch": "Supprimer la branche",
         "removeWorktree": "Supprimer l'arbre de travail",
-        "thisWorktreeHasUncommittedOrUntrackedFiles": "Cet arbre de travail contient des fichiers modifiés hors commit ou non suivis. Confirmer forcera sa suppression et entraînera la perte définitive des modifications locales."
+        "thisWorktreeHasUncommittedOrUntrackedFiles": "Cet arbre de travail contient des fichiers modifiés hors commit ou non suivis. Confirmer forcera sa suppression et entraînera la perte définitive des modifications locales.",
+        "runDestroyCommandsThenDeleteWorktree": "Exécute d’abord les commandes de destruction du projet dans l’arbre de travail, puis supprime son dossier sans supprimer la branche."
       },
       "archiveCleanupReport": {
         "cleanupFinished": "Nettoyage terminé: {{steps}}."
@@ -4712,7 +4716,9 @@
         "noLinkedFeature": "Aucune tâche associée",
         "noWorktrees": "Aucun arbre de travail",
         "removeWorktree": "Supprimer l'arbre de travail",
-        "worktreeHasLocalChanges": "L’arbre de travail contient des modifications locales"
+        "worktreeHasLocalChanges": "L’arbre de travail contient des modifications locales",
+        "destroyScriptFailed": "Les commandes de destruction ont échoué",
+        "destroyScriptFailedDescription": "Les commandes de destruction du projet s’exécutent avant la suppression de l’arbre de travail. L’une d’elles a échoué : l’arbre de travail a été conservé. Corrigez-les dans Git et automatisation puis réessayez, ou supprimez l’arbre de travail sans les exécuter."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Préfixe de la branche",
@@ -4720,7 +4726,10 @@
         "branchPrefixExample": "p. ex. feature/",
         "commandsDescription": "Commandes shell à exécuter après la création d’un arbre de travail (une par ligne).",
         "oneCommandPerLine": "une commande par ligne",
-        "worktreeSetupCommands": "Commandes d’initialisation de l’arbre de travail"
+        "worktreeSetupCommands": "Commandes d’initialisation de l’arbre de travail",
+        "worktreeDestroyCommands": "Commandes de destruction de l’arbre de travail",
+        "destroyCommandsDescription": "Votre propre nettoyage, exécuté dans l’arbre de travail <strong>avant</strong> que CadencR ne le supprime (une par ligne). Si une commande échoue, l’arbre de travail est conservé.",
+        "runsBeforeRemoval": "s’exécute avant la suppression de l’arbre de travail · une commande par ligne"
       }
     },
     "projects": {

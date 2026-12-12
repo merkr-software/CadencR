@@ -177,4 +177,13 @@ describe("handleArchiveCleanupEvent", () => {
     handleArchiveCleanupEvent(event(cleanup));
     expect(updateArchiveProgress).toHaveBeenCalledExactlyOnceWith(2, cleanup);
   });
+
+  it("keeps the destroy commands step for the progress toast", () => {
+    const cleanup = {
+      destroy_commands: { status: "running" },
+      worktree: { status: "pending", reason: "waiting for the destroy commands" },
+    };
+    handleArchiveCleanupEvent(event(cleanup));
+    expect(updateArchiveProgress).toHaveBeenCalledExactlyOnceWith(2, cleanup);
+  });
 });

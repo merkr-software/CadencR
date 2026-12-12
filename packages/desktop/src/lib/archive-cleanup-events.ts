@@ -18,6 +18,7 @@ import {
 import { readLoadedIdList } from "@/hooks/usePersistedIdSet";
 import { useTerminalStore } from "@/hooks/useTerminalState";
 import { apiErrorMessage } from "@/lib/api-errors";
+import type { CleanupStepName } from "@/lib/archive-cleanup-report";
 import { updateArchiveProgress } from "@/lib/archive-progress-toast";
 import { isViewingFeature } from "@/lib/notify-agent-done";
 import { invalidateByUrlPrefix, queryClient } from "@/lib/queryClient";
@@ -32,12 +33,14 @@ const stepSchema = z.object({
   message: z.string().nullish(),
 });
 
+// Every step, or zod strips the missing one and the toasts never show it.
 export const cleanupReportSchema = z.object({
   terminals: stepSchema.nullish(),
   browser_tabs: stepSchema.nullish(),
+  destroy_commands: stepSchema.nullish(),
   worktree: stepSchema.nullish(),
   branch: stepSchema.nullish(),
-});
+} satisfies Record<CleanupStepName, z.ZodType>);
 
 /** `app/archive_cleanup`: an archive committed, or one of its cleanup steps moved. */
 const archiveCleanupEventSchema = z.object({

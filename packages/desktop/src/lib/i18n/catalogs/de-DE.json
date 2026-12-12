@@ -435,7 +435,8 @@
         "statusWithDetail": "{{status}}: {{detail}}",
         "stepWithStatus": "{{step}}: {{status}}",
         "terminals": "Terminals",
-        "worktree": "Worktree"
+        "worktree": "Worktree",
+        "destroyCommands": "Abbaubefehle"
       },
       "archive-progress-toast": {
         "cleanupReportMissing": "Der Dienst antwortete nicht, bevor die Bereinigung abgeschlossen war. Jeder Schritt, der unvollendet blieb, wird zur Überprüfung aufgelistet."
@@ -463,7 +464,9 @@
         "skipped": "Übersprungen",
         "theBranchHasCommitsThatAreNot": "Dieser Branch enthält Commits, die nicht in den Ziel-Branch übernommen wurden. Beim Löschen gehen sie verloren, wenn sie nicht an anderer Stelle erhalten sind, etwa in einem per Squash-Merge übernommenen Pull-Request.",
         "theWorktreeHasUncommittedOrUntrackedChanges": "Dieser Worktree enthält nicht committete Änderungen oder nicht verfolgte Dateien. Wenn du den Worktree trotzdem entfernst, gehen diese Änderungen dauerhaft verloren.",
-        "thisSessionHasNoArchiveCleanup": "Diese Sitzung hat keine Archivbereinigung"
+        "thisSessionHasNoArchiveCleanup": "Diese Sitzung hat keine Archivbereinigung",
+        "removeWorktreeAnyway": "Worktree trotzdem entfernen",
+        "destroyCommandsFailedDescription": "Einer der Abbaubefehle des Projekts ist fehlgeschlagen, daher wurde der Worktree behalten. Trotzdem entfernen löscht ihn, ohne sie erneut auszuführen: Was sie bereinigen sollten (Container, Datenbanken), bleibt bestehen."
       },
       "archiveCleanupEvents": {
         "couldNotLeaveTheArchivedSession": "Die archivierte Sitzung konnte nicht verlassen werden",
@@ -490,7 +493,8 @@
         "gitNoLongerRecognizesThisWorktreeBut": "Git erkennt diesen Worktree nicht mehr, aber in seinem Ordner liegen noch Dateien. Wenn du bestätigst, werden diese Dateien endgültig gelöscht.",
         "removeBranch": "Branch löschen",
         "removeWorktree": "Worktree entfernen",
-        "thisWorktreeHasUncommittedOrUntrackedFiles": "Dieser Worktree enthält nicht committete Änderungen oder nicht verfolgte Dateien. Wenn du bestätigst, wird er zwangsweise entfernt. Seine lokalen Änderungen gehen dauerhaft verloren."
+        "thisWorktreeHasUncommittedOrUntrackedFiles": "Dieser Worktree enthält nicht committete Änderungen oder nicht verfolgte Dateien. Wenn du bestätigst, wird er zwangsweise entfernt. Seine lokalen Änderungen gehen dauerhaft verloren.",
+        "runDestroyCommandsThenDeleteWorktree": "Führt zuerst die Abbaubefehle des Projekts im Worktree aus und löscht dann seinen Ordner, ohne den Branch zu löschen."
       },
       "archiveCleanupReport": {
         "cleanupFinished": "Bereinigung beendet: {{steps}}."
@@ -4623,7 +4627,9 @@
         "noLinkedFeature": "Kein Linked Feature",
         "noWorktrees": "Keine Worktrees",
         "removeWorktree": "Worktree entfernen",
-        "worktreeHasLocalChanges": "Worktree hat lokale Änderungen"
+        "worktreeHasLocalChanges": "Worktree hat lokale Änderungen",
+        "destroyScriptFailed": "Abbaubefehle fehlgeschlagen",
+        "destroyScriptFailedDescription": "Die Abbaubefehle des Projekts laufen, bevor der Worktree entfernt wird. Einer davon ist fehlgeschlagen, daher wurde der Worktree behalten. Korrigiere sie unter Git und Automatisierung und versuche es erneut, oder entferne den Worktree, ohne sie auszuführen."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Branch-Präfix",
@@ -4631,7 +4637,10 @@
         "branchPrefixExample": "z. B. feature/",
         "commandsDescription": "Shell-Befehle, die nach dem Erstellen eines Worktrees ausgeführt werden (einer pro Zeile).",
         "oneCommandPerLine": "ein Kommando pro Zeile",
-        "worktreeSetupCommands": "Worktree-Einrichtungsbefehle"
+        "worktreeSetupCommands": "Worktree-Einrichtungsbefehle",
+        "worktreeDestroyCommands": "Worktree-Abbaubefehle",
+        "destroyCommandsDescription": "Deine eigene Bereinigung, ausgeführt im Worktree, <strong>bevor</strong> CadencR ihn löscht (ein Befehl pro Zeile). Schlägt ein Befehl fehl, bleibt der Worktree erhalten.",
+        "runsBeforeRemoval": "läuft vor dem Entfernen des Worktrees · ein Befehl pro Zeile"
       }
     },
     "projects": {

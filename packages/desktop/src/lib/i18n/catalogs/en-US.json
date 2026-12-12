@@ -512,7 +512,8 @@
         "statusWithDetail": "{{status}}: {{detail}}",
         "stepWithStatus": "{{step}}: {{status}}",
         "terminals": "Terminals",
-        "worktree": "Worktree"
+        "worktree": "Worktree",
+        "destroyCommands": "Destroy commands"
       },
       "archive-progress-toast": {
         "cleanupReportMissing": "The service did not answer before the cleanup finished. Any step left unfinished will be listed for review."
@@ -540,7 +541,9 @@
         "skipped": "Skipped",
         "theBranchHasCommitsThatAreNot": "The branch has commits that are not merged into its target. Deleting it anyway loses them unless they exist elsewhere (for example a squash-merged pull request).",
         "theWorktreeHasUncommittedOrUntrackedChanges": "The worktree has uncommitted or untracked changes. Removing it anyway permanently loses them.",
-        "thisSessionHasNoArchiveCleanup": "This session has no archive cleanup"
+        "thisSessionHasNoArchiveCleanup": "This session has no archive cleanup",
+        "removeWorktreeAnyway": "Remove worktree anyway",
+        "destroyCommandsFailedDescription": "One of the project's destroy commands failed, so the worktree was kept. Removing it anyway deletes it without running them again: what they were meant to clean up (containers, databases) is left as it is."
       },
       "archiveCleanupEvents": {
         "couldNotLeaveTheArchivedSession": "Could not leave the archived session",
@@ -567,7 +570,8 @@
         "gitNoLongerRecognizesThisWorktreeBut": "Git no longer recognizes this worktree, but files remain in its folder. Confirming will permanently delete those residual files.",
         "removeBranch": "Remove branch",
         "removeWorktree": "Remove worktree",
-        "thisWorktreeHasUncommittedOrUntrackedFiles": "This worktree has uncommitted or untracked files. Confirming will force-remove it, so you will permanently lose local changes in that worktree."
+        "thisWorktreeHasUncommittedOrUntrackedFiles": "This worktree has uncommitted or untracked files. Confirming will force-remove it, so you will permanently lose local changes in that worktree.",
+        "runDestroyCommandsThenDeleteWorktree": "Run the project's destroy commands inside the worktree first, then delete its folder without deleting the branch."
       },
       "archiveCleanupReport": {
         "cleanupFinished": "Cleanup finished: {{steps}}."
@@ -4700,7 +4704,9 @@
         "noLinkedFeature": "No linked feature",
         "noWorktrees": "No worktrees",
         "removeWorktree": "Remove worktree",
-        "worktreeHasLocalChanges": "Worktree has local changes"
+        "worktreeHasLocalChanges": "Worktree has local changes",
+        "destroyScriptFailed": "Destroy commands failed",
+        "destroyScriptFailedDescription": "The project's destroy commands run before the worktree is removed. One of them failed, so the worktree was kept. Fix them in Git & Automation and retry, or remove the worktree without running them."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Branch prefix",
@@ -4708,7 +4714,10 @@
         "branchPrefixExample": "e.g. feature/",
         "commandsDescription": "Shell commands to run after creating a worktree (one per line).",
         "oneCommandPerLine": "one command per line",
-        "worktreeSetupCommands": "Worktree setup commands"
+        "worktreeSetupCommands": "Worktree setup commands",
+        "worktreeDestroyCommands": "Worktree destroy commands",
+        "destroyCommandsDescription": "Your own cleanup, run inside the worktree <strong>before</strong> CadencR deletes it (one per line). If a command fails, the worktree is kept.",
+        "runsBeforeRemoval": "runs before the worktree is removed · one command per line"
       }
     },
     "projects": {

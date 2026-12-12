@@ -33,6 +33,11 @@ mod spawn;
 pub(crate) use spawn::detach_from_terminal;
 
 const OUTPUT_CHANNEL_CAPACITY: usize = 256;
+/// How long output may keep coming once the shell has exited. A background
+/// process the script started keeps the terminal open, so its end-of-file
+/// may never come: past this, the run ends and leaves that process running.
+#[cfg(unix)]
+const OUTPUT_DRAIN_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Shells that understand `exec >>path 2>&1`. Others (fish, nushell, csh)
 /// keep stdout/stderr on the pipe: no color terminal, but no hang either.
@@ -146,9 +151,15 @@ async fn run_shell(
     };
     drop(spawned.terminal_slave);
     drop(lifeline);
-    forward
-        .await
-        .map_err(|error| format!("Terminal output reader task panicked: {error}"))?;
+    let mut forward = forward;
+    let drained = match tokio::time::timeout(OUTPUT_DRAIN_GRACE, &mut forward).await {
+        Ok(drained) => drained,
+        Err(_) => {
+            abandoned.0.store(true, Ordering::Release);
+            forward.await
+        }
+    };
+    drained.map_err(|error| format!("Terminal output reader task panicked: {error}"))?;
     let status = wait_result.map_err(|error| format!("Failed to wait on shell: {error}"))?;
 
     if interrupted {
@@ -531,6 +542,35 @@ exec /bin/sh -c "$1"
 
             assert_eq!(result.unwrap_err(), "Shell command interrupted by user.");
             assert_process_dies(pid).await;
+        }
+
+        #[tokio::test]
+        async fn a_background_process_left_behind_does_not_hold_the_run() {
+            let temp = tempfile::tempdir().expect("tempdir");
+            let pid_file = temp.path().join("pid");
+            let (output_tx, _output_rx) = terminal_output_channel();
+            let script = format!(
+                "sleep 30 & echo $! > {}; echo done",
+                cli_discovery::shell_quote(pid_file.as_os_str())
+            );
+            let started = std::time::Instant::now();
+
+            let result = run_shell(
+                invocation("/bin/sh"),
+                &script,
+                temp.path(),
+                output_tx,
+                CancellationToken::new(),
+            )
+            .await;
+
+            assert_eq!(result.unwrap().exit_code, 0);
+            assert!(started.elapsed() < Duration::from_secs(10));
+            // Left running on purpose (a server the script started); stop
+            // this test's own.
+            let pid = wait_for_pid(&pid_file).await;
+            // SAFETY: kills only the `sleep` this test started.
+            unsafe { libc::kill(pid, libc::SIGKILL) };
         }
 
         /// What happens when the service exits or dies mid-run: the run's

@@ -445,7 +445,8 @@
         "statusWithDetail": "{{status}}: {{detail}}",
         "stepWithStatus": "{{step}}: {{status}}",
         "terminals": "Terminales",
-        "worktree": "Árbol de trabajo"
+        "worktree": "Árbol de trabajo",
+        "destroyCommands": "Comandos de destrucción"
       },
       "archive-progress-toast": {
         "cleanupReportMissing": "El servicio no respondió antes de que terminara la limpieza. Los pasos pendientes aparecerán en la lista para que puedas revisarlos."
@@ -473,7 +474,9 @@
         "skipped": "Omitido",
         "theBranchHasCommitsThatAreNot": "Hay commits de esta rama que aún no se han integrado en la rama de destino. Si la eliminas, perderás esos commits salvo que estén en otro sitio, por ejemplo en una solicitud de integración que se haya integrado con squash.",
         "theWorktreeHasUncommittedOrUntrackedChanges": "El árbol de trabajo tiene cambios sin commit o sin seguimiento. Si lo eliminas, perderás esos cambios de forma permanente.",
-        "thisSessionHasNoArchiveCleanup": "Esta sesión no tiene limpieza posterior al archivado"
+        "thisSessionHasNoArchiveCleanup": "Esta sesión no tiene limpieza posterior al archivado",
+        "removeWorktreeAnyway": "Eliminar el árbol de trabajo de todos modos",
+        "destroyCommandsFailedDescription": "Uno de los comandos de destrucción del proyecto falló, así que el árbol de trabajo se conservó. Eliminarlo de todos modos lo elimina sin volver a ejecutarlos: lo que debían limpiar (contenedores, bases de datos) queda tal cual."
       },
       "archiveCleanupEvents": {
         "couldNotLeaveTheArchivedSession": "No se ha podido salir de la sesión archivada",
@@ -500,7 +503,8 @@
         "gitNoLongerRecognizesThisWorktreeBut": "Git ya no reconoce este árbol de trabajo, pero aún quedan archivos en su carpeta. Si confirmas, esos archivos se eliminarán de forma permanente.",
         "removeBranch": "Eliminar rama",
         "removeWorktree": "Quitar el árbol de trabajo",
-        "thisWorktreeHasUncommittedOrUntrackedFiles": "Este árbol de trabajo contiene cambios sin commit o archivos sin seguimiento. Si confirmas, se forzará su eliminación y perderás de forma permanente los cambios locales."
+        "thisWorktreeHasUncommittedOrUntrackedFiles": "Este árbol de trabajo contiene cambios sin commit o archivos sin seguimiento. Si confirmas, se forzará su eliminación y perderás de forma permanente los cambios locales.",
+        "runDestroyCommandsThenDeleteWorktree": "Ejecuta primero los comandos de destrucción del proyecto dentro del árbol de trabajo y luego elimina su carpeta sin eliminar la rama."
       },
       "archiveCleanupReport": {
         "cleanupFinished": "Limpieza terminada: {{steps}}."
@@ -4712,7 +4716,9 @@
         "noLinkedFeature": "No hay ninguna característica vinculada",
         "noWorktrees": "No hay árboles de trabajo",
         "removeWorktree": "Quitar el árbol de trabajo",
-        "worktreeHasLocalChanges": "El árbol de trabajo tiene cambios locales"
+        "worktreeHasLocalChanges": "El árbol de trabajo tiene cambios locales",
+        "destroyScriptFailed": "Los comandos de destrucción fallaron",
+        "destroyScriptFailedDescription": "Los comandos de destrucción del proyecto se ejecutan antes de eliminar el árbol de trabajo. Uno de ellos falló, así que el árbol de trabajo se conservó. Corrígelos en Git y automatización y vuelve a intentarlo, o elimina el árbol de trabajo sin ejecutarlos."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Prefijo de la rama",
@@ -4720,7 +4726,10 @@
         "branchPrefixExample": "por ejemplo, función/",
         "commandsDescription": "Comandos de shell que se ejecutan al crear un árbol de trabajo, uno por línea.",
         "oneCommandPerLine": "un comando por línea",
-        "worktreeSetupCommands": "Comandos de preparación del árbol de trabajo"
+        "worktreeSetupCommands": "Comandos de preparación del árbol de trabajo",
+        "worktreeDestroyCommands": "Comandos de destrucción del árbol de trabajo",
+        "destroyCommandsDescription": "Tu propia limpieza, que se ejecuta dentro del árbol de trabajo <strong>antes</strong> de que CadencR lo elimine (uno por línea). Si un comando falla, el árbol de trabajo se conserva.",
+        "runsBeforeRemoval": "se ejecuta antes de eliminar el árbol de trabajo · un comando por línea"
       }
     },
     "projects": {

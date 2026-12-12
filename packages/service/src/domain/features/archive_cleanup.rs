@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 pub mod journal;
+mod order;
 pub mod routes;
 pub mod runner;
 mod steps;
@@ -27,6 +28,8 @@ pub struct CleanupSelection {
     pub remove_branch: bool,
     pub force_remove_worktree: bool,
     pub force_remove_branch: bool,
+    /// The project has destroy commands, run before the worktree is removed.
+    pub run_destroy_commands: bool,
 }
 
 /// The cleanup steps, in run order.
@@ -34,14 +37,17 @@ pub struct CleanupSelection {
 pub enum StepName {
     Terminals,
     BrowserTabs,
+    /// The project's destroy commands, run inside the worktree before it goes.
+    DestroyCommands,
     Worktree,
     Branch,
 }
 
 impl StepName {
-    pub const ALL: [StepName; 4] = [
+    pub const ALL: [StepName; 5] = [
         StepName::Terminals,
         StepName::BrowserTabs,
+        StepName::DestroyCommands,
         StepName::Worktree,
         StepName::Branch,
     ];
@@ -50,6 +56,7 @@ impl StepName {
         match self {
             Self::Terminals => "terminals",
             Self::BrowserTabs => "browser_tabs",
+            Self::DestroyCommands => "destroy_commands",
             Self::Worktree => "worktree",
             Self::Branch => "branch",
         }
@@ -185,6 +192,8 @@ pub struct CleanupReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub browser_tabs: Option<StepOutcome>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub destroy_commands: Option<StepOutcome>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub worktree: Option<StepOutcome>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<StepOutcome>,
@@ -195,6 +204,7 @@ impl CleanupReport {
         match step {
             StepName::Terminals => self.terminals.as_ref(),
             StepName::BrowserTabs => self.browser_tabs.as_ref(),
+            StepName::DestroyCommands => self.destroy_commands.as_ref(),
             StepName::Worktree => self.worktree.as_ref(),
             StepName::Branch => self.branch.as_ref(),
         }
@@ -204,6 +214,7 @@ impl CleanupReport {
         match step {
             StepName::Terminals => &mut self.terminals,
             StepName::BrowserTabs => &mut self.browser_tabs,
+            StepName::DestroyCommands => &mut self.destroy_commands,
             StepName::Worktree => &mut self.worktree,
             StepName::Branch => &mut self.branch,
         }

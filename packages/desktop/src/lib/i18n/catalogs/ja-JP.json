@@ -425,7 +425,8 @@
         "statusWithDetail": "{{status}}: {{detail}}",
         "stepWithStatus": "{{step}}: {{status}}",
         "terminals": "ターミナル",
-        "worktree": "ワークツリー"
+        "worktree": "ワークツリー",
+        "destroyCommands": "破棄コマンド"
       },
       "archive-progress-toast": {
         "cleanupReportMissing": "クリーンアップが終わるまでにサービスから応答がありませんでした。未完了の手順は一覧から確認できます。"
@@ -453,7 +454,9 @@
         "skipped": "スキップ済み",
         "theBranchHasCommitsThatAreNot": "このブランチにはマージ先に取り込まれていないコミットがあります。ブランチを削除すると、別の場所に残っているコミット（例：スカッシュマージ済みのプルリクエスト）を除き、変更が失われます。",
         "theWorktreeHasUncommittedOrUntrackedChanges": "ワークツリーに未コミットまたは未追跡の変更があります。ワークツリーを削除すると、これらの変更は完全に失われます。",
-        "thisSessionHasNoArchiveCleanup": "このセッションにはアーカイブのクリーンアップがありません"
+        "thisSessionHasNoArchiveCleanup": "このセッションにはアーカイブのクリーンアップがありません",
+        "removeWorktreeAnyway": "それでもワークツリーを削除",
+        "destroyCommandsFailedDescription": "プロジェクトの破棄コマンドの 1 つが失敗したため、ワークツリーは残されました。それでも削除すると、コマンドを再実行せずにワークツリーを削除します。コマンドで片付ける予定だったもの（コンテナ、データベース）はそのまま残ります。"
       },
       "archiveCleanupEvents": {
         "couldNotLeaveTheArchivedSession": "アーカイブ済みのセッションを閉じられませんでした",
@@ -480,7 +483,8 @@
         "gitNoLongerRecognizesThisWorktreeBut": "Git はこのワークツリーを認識できませんが、フォルダーにファイルが残っています。続行すると、残っているファイルを完全に削除します。",
         "removeBranch": "ブランチを削除",
         "removeWorktree": "ワークツリーを削除",
-        "thisWorktreeHasUncommittedOrUntrackedFiles": "このワークツリーには未コミットまたは未追跡のファイルがあります。続行するとワークツリーが強制的に削除され、ローカルでの変更は完全に失われます。"
+        "thisWorktreeHasUncommittedOrUntrackedFiles": "このワークツリーには未コミットまたは未追跡のファイルがあります。続行するとワークツリーが強制的に削除され、ローカルでの変更は完全に失われます。",
+        "runDestroyCommandsThenDeleteWorktree": "まずワークツリー内でプロジェクトの破棄コマンドを実行し、その後ブランチを削除せずにフォルダーを削除します。"
       },
       "archiveCleanupReport": {
         "cleanupFinished": "終了: {{steps}}."
@@ -4534,7 +4538,9 @@
         "noLinkedFeature": "リンクされていない機能",
         "noWorktrees": "ワークツリーなし",
         "removeWorktree": "ワークツリーを削除",
-        "worktreeHasLocalChanges": "ワークツリーはローカルな変化をもたらします"
+        "worktreeHasLocalChanges": "ワークツリーはローカルな変化をもたらします",
+        "destroyScriptFailed": "破棄コマンドが失敗しました",
+        "destroyScriptFailedDescription": "プロジェクトの破棄コマンドはワークツリーを削除する前に実行されます。そのうち 1 つが失敗したため、ワークツリーは残されました。Git と自動化で修正して再試行するか、コマンドを実行せずにワークツリーを削除してください。"
       },
       "worktreeSetupFields": {
         "branchPrefix": "ブランチプレフィックス",
@@ -4542,7 +4548,10 @@
         "branchPrefixExample": "e.g. 機能/",
         "commandsDescription": "シェルコマンドは、ワークツリー(1行)を作成した後に実行します。",
         "oneCommandPerLine": "1行あたりのコマンド",
-        "worktreeSetupCommands": "ワークツリーのセットアップコマンド"
+        "worktreeSetupCommands": "ワークツリーのセットアップコマンド",
+        "worktreeDestroyCommands": "ワークツリーの破棄コマンド",
+        "destroyCommandsDescription": "CadencR がワークツリーを削除する<strong>前に</strong>、そのワークツリー内で実行する独自のクリーンアップ（1 行に 1 コマンド）。コマンドが失敗した場合、ワークツリーは残ります。",
+        "runsBeforeRemoval": "ワークツリーの削除前に実行 · 1 行に 1 コマンド"
       }
     },
     "projects": {

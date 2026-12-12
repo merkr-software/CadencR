@@ -118,6 +118,7 @@ export function NewProjectOnboardingDialog({
               setupWorktree={settings.setup_worktree}
               onSave={saveProjectSetting}
               includeBranchPrefix={false}
+              includeDestroyCommands={false}
             />
           </section>
         </div>

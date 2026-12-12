@@ -39,6 +39,8 @@ pub const PROJECT_ALLOWED_KEYS: &[&str] = &[
     // Empty string clears it and restores the color dot.
     "icon_path",
     "setup_worktree",
+    // Shell commands run inside a worktree just before Cadencr removes it.
+    "destroy_worktree",
     // Per-project editor tooling selection (Phase 4). Each falls back to the
     // workspace-scoped default when unset on the project (see the matching
     // entries in WORKSPACE_ALLOWED_KEYS). `editor_typescript_server` picks the

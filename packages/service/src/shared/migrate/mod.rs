@@ -7,6 +7,8 @@ use tracing::{info, warn};
 mod agent_session_profiles_migration_tests;
 #[cfg(test)]
 mod agent_sessions_feature_index_migration_tests;
+#[cfg(test)]
+mod archive_cleanup_destroy_step_migration_tests;
 mod backup_rotation;
 mod checksum_repair;
 mod checksum_repair_data;

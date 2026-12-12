@@ -9,6 +9,10 @@
 use std::time::Duration;
 
 use super::journal::{self, PlannedStep};
+use super::order::{
+    consent_of, destroy_commands_stopped, dirty_refusal, position, waiting_on, Waiting,
+    WAITING_FOR_DISCARD,
+};
 use super::steps;
 use super::{CleanupReport, StepName, StepOutcome, StepStatus};
 use crate::app_state::AppState;
@@ -19,7 +23,7 @@ use crate::domain::features::run_registry::FeatureRunPermit;
 use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
 use crate::error::AppError;
 
-const WAITING_FOR_WORKTREE: &str = "waiting for the worktree removal";
+const STALE_SKIP: &str = "The destroy commands are no longer stopped on a failure";
 /// How long unarchiving waits for a step in progress to finish.
 const CANCEL_TIMEOUT: Duration = Duration::from_millis(if cfg!(test) { 100 } else { 30_000 });
 const BRIDGE_ATTEMPTS: u32 = 5;
@@ -41,7 +45,20 @@ pub async fn archive_with_cleanup(
 ) -> Result<ArchiveOutcome, AppError> {
     let permit = acquire(state, feature_id)?;
     let project_id = project_of(state, feature_id).await?;
-    let planned = journal::steps_for(&request.cleanup());
+    let mut selection = request.cleanup();
+    // Read only for an archive that removes the worktree, so a plain archive
+    // does not depend on the setting.
+    if selection.remove_worktree || selection.remove_branch {
+        selection.run_destroy_commands =
+            crate::domain::workflow::worktree::resolve_destroy_commands(
+                &state.read_pool,
+                project_id,
+            )
+            .await
+            .map_err(AppError::internal)?
+            .is_some();
+    }
+    let planned = journal::steps_for(&selection);
     let mut tx = state.write_pool.begin().await?;
     let archived = archive_in(&mut tx, feature_id, request, archiver).await?;
     journal::plan(&mut tx, feature_id, &planned).await?;
@@ -80,8 +97,13 @@ pub async fn archive_with_cleanup(
 /// What the user confirmed forcing when resuming.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct ResumeForce {
+    /// Lose the worktree's uncommitted changes.
     pub worktree: bool,
     pub branch: bool,
+    /// Go past destroy commands that failed and remove the worktree without
+    /// them: a consent of its own, apart from losing changes, that counts
+    /// only while the destroy step is stopped on a failure.
+    pub skip_destroy_commands: bool,
 }
 
 /// Run again every step that is not done or skipped — interrupted, failed,
@@ -93,13 +115,18 @@ pub async fn resume(
 ) -> Result<CleanupReport, AppError> {
     let permit = acquire(state, feature_id)?;
     let project_id = archived_project_of(state, feature_id).await?;
-    if journal::load(&state.write_pool, feature_id)
-        .await?
-        .is_empty()
-    {
+    let planned = journal::load(&state.write_pool, feature_id).await?;
+    if planned.is_empty() {
         return Err(AppError::NotFound(
             "This session has no archive cleanup".into(),
         ));
+    }
+    if force.skip_destroy_commands {
+        // Asked from a dialog that is out of date: say so, don't run them.
+        if !destroy_commands_stopped(&planned) {
+            return Err(AppError::Conflict(STALE_SKIP.into()));
+        }
+        journal::record_destroy_commands_skipped(&state.write_pool, feature_id).await?;
     }
     for (forced, step) in [
         (force.worktree, StepName::Worktree),
@@ -263,20 +290,41 @@ async fn run(
         if cancelled.is_cancelled() || !is_archived(state, feature_id).await? {
             break;
         }
-        let outcome = if step == StepName::Branch && worktree_unsettled(&planned) {
-            StepOutcome::pending(Some(WAITING_FOR_WORKTREE.into()))
-        } else {
-            settle(
-                state,
-                project_id,
-                feature_id,
-                &mut planned,
-                index,
-                StepOutcome::running(),
-            )
-            .await?;
-            steps::run(state, project_id, feature_id, step, planned[index].force).await
+        let outcome = match waiting_on(&planned, step) {
+            Waiting::No => {
+                settle(
+                    state,
+                    project_id,
+                    feature_id,
+                    &mut planned,
+                    index,
+                    StepOutcome::running(),
+                )
+                .await?;
+                let consent = consent_of(&planned, step);
+                steps::run(state, project_id, feature_id, step, consent, &cancelled).await
+            }
+            Waiting::On(reason) => StepOutcome::pending(Some(reason.into())),
+            Waiting::KeepsItsBlock => continue,
         };
+        if let Some(refusal) = dirty_refusal(step, &outcome) {
+            // The worktree's own refusal, shown on it: the destroy commands
+            // wait for the user to confirm losing its changes.
+            if let Some(worktree) = position(&planned, StepName::Worktree) {
+                settle(
+                    state,
+                    project_id,
+                    feature_id,
+                    &mut planned,
+                    worktree,
+                    refusal,
+                )
+                .await?;
+            }
+            let waiting = StepOutcome::pending(Some(WAITING_FOR_DISCARD.into()));
+            settle(state, project_id, feature_id, &mut planned, index, waiting).await?;
+            continue;
+        }
         settle(state, project_id, feature_id, &mut planned, index, outcome).await?;
     }
     drop(permit);
@@ -301,13 +349,6 @@ async fn settle(
         journal::report(planned),
     );
     Ok(())
-}
-
-/// git refuses to delete a branch still checked out in its worktree.
-fn worktree_unsettled(planned: &[PlannedStep]) -> bool {
-    planned
-        .iter()
-        .any(|step| step.step == StepName::Worktree && !step.outcome.status.is_settled())
 }
 
 fn emit(
@@ -356,6 +397,10 @@ async fn archived_project_of(state: &AppState, feature_id: i64) -> Result<i64, A
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    use super::super::journal::SKIPPED_AFTER_FAILURE;
+    use super::super::order::WAITING_FOR_WORKTREE;
+    use crate::domain::git::service as git_service;
 
     use serde_json::{json, Value};
     use sqlx::SqlitePool;
@@ -514,6 +559,104 @@ mod tests {
             .await
             .unwrap()
             .is_empty());
+    }
+
+    #[tokio::test]
+    async fn destroy_commands_run_in_their_own_step_and_a_failure_waits_for_the_user() {
+        let fx = fixture().await;
+        let project_id = project_of(&fx.state, fx.feature_id).await.unwrap();
+        let runs = fx.worktree.parent().unwrap().join("destroy-runs");
+        let script = format!(
+            "echo ran >> {}\necho cleanup failed; exit 3",
+            cli_discovery::shell_quote(runs.as_os_str())
+        );
+        crate::domain::settings_store::project_set(
+            &fx.state.write_pool,
+            project_id,
+            "destroy_worktree",
+            &script,
+        )
+        .await
+        .unwrap();
+        let run_count = || {
+            std::fs::read_to_string(&runs)
+                .map(|text| text.lines().count())
+                .unwrap_or(0)
+        };
+        let status = |report: &CleanupReport, step| {
+            let outcome = report.get(step).cloned().unwrap();
+            (outcome.status, outcome.reason)
+        };
+        let blocked = |reason: &str| (StepStatus::Blocked, Some(reason.to_string()));
+
+        // The worktree has changes: refused before any cleanup runs.
+        let outcome =
+            archive_with_cleanup(&fx.state, fx.feature_id, &remove_both(), Archiver::User)
+                .await
+                .unwrap();
+        let report = outcome.cleanup;
+        assert_eq!(
+            status(&report, StepName::Worktree),
+            blocked(git_service::DIRTY_WORKTREE)
+        );
+        assert_eq!(
+            status(&report, StepName::DestroyCommands),
+            (StepStatus::Pending, Some(WAITING_FOR_DISCARD.into()))
+        );
+        assert_eq!(run_count(), 0);
+        // Nothing failed yet: a skip from a stale dialog is refused, not ignored.
+        let stale_skip = ResumeForce {
+            skip_destroy_commands: true,
+            ..ResumeForce::default()
+        };
+        let refused = resume(&fx.state, fx.feature_id, stale_skip).await;
+        assert!(matches!(refused, Err(AppError::Conflict(_))), "{refused:?}");
+        assert_eq!(run_count(), 0);
+
+        // Losing the changes confirmed: the commands run, fail, and the
+        // worktree waits for them.
+        let force = |worktree, branch| ResumeForce {
+            worktree,
+            branch,
+            skip_destroy_commands: false,
+        };
+        let report = resume(&fx.state, fx.feature_id, force(true, false))
+            .await
+            .unwrap();
+        assert_eq!(
+            status(&report, StepName::DestroyCommands),
+            blocked(git_service::DESTROY_SCRIPT_FAILED)
+        );
+        let failure = report.destroy_commands.clone().unwrap().message.unwrap();
+        assert!(failure.contains("cleanup failed"), "{failure}");
+        assert_eq!(report.worktree.clone().unwrap().status, StepStatus::Pending);
+        assert_eq!(run_count(), 1);
+
+        // Resuming runs them again; no other consent goes past them.
+        let report = resume(&fx.state, fx.feature_id, force(true, true))
+            .await
+            .unwrap();
+        assert_eq!(
+            status(&report, StepName::DestroyCommands),
+            blocked(git_service::DESTROY_SCRIPT_FAILED)
+        );
+        assert_eq!(run_count(), 2);
+        assert!(fx.worktree.exists());
+
+        // The user's choice: remove the worktree without them.
+        let skip = ResumeForce {
+            skip_destroy_commands: true,
+            ..ResumeForce::default()
+        };
+        let report = resume(&fx.state, fx.feature_id, skip).await.unwrap();
+        assert_eq!(
+            status(&report, StepName::DestroyCommands),
+            (StepStatus::Skipped, Some(SKIPPED_AFTER_FAILURE.into()))
+        );
+        assert_eq!(report.worktree.clone().unwrap().status, StepStatus::Done);
+        assert_eq!(report.branch.clone().unwrap().status, StepStatus::Done);
+        assert_eq!(run_count(), 2, "skipped commands ran again");
+        assert!(!fx.worktree.exists());
     }
 
     #[tokio::test]
@@ -677,6 +820,7 @@ mod tests {
         let forced = ResumeForce {
             worktree: true,
             branch: true,
+            ..ResumeForce::default()
         };
         assert!(matches!(
             resume(&fx.state, fx.feature_id, forced).await,

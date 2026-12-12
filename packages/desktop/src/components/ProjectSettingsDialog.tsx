@@ -21,17 +21,19 @@ import { ProjectIconField } from "@/components/settings/ProjectIconField";
 import { PROJECT_ICON_SETTING_KEY } from "@/lib/project-icon";
 import { ProjectJsonSettings } from "@/components/settings/SettingsJsonControls";
 import { ProjectEditorToolingSettings } from "@/components/settings/ProjectEditorToolingSettings";
-import { WorktreeSetupFields } from "@/components/settings/WorktreeSetupFields";
+import {
+  WORKTREE_SETUP_KEYS,
+  WorktreeSetupFields,
+} from "@/components/settings/WorktreeSetupFields";
 import { settingsArrayToMap } from "@/api/settings";
 import { ProviderPublicationPreparation } from "./ProviderPublicationPreparation";
 import { ProviderPublicationPackagePreparation } from "./ProviderPublicationPackagePreparation";
 import { ThemePublicationPackagePreparation } from "./ThemePublicationPackagePreparation";
 
 const PROJECT_SETTING_KEYS = {
-  branchPrefix: "branch_prefix",
+  ...WORKTREE_SETUP_KEYS,
   color: "color",
   iconPath: PROJECT_ICON_SETTING_KEY,
-  setupWorktree: "setup_worktree",
 } as const;
 
 type ProjectSettingKey = (typeof PROJECT_SETTING_KEYS)[keyof typeof PROJECT_SETTING_KEYS];
@@ -110,6 +112,7 @@ export function ProjectSettingsDialog({
             projectId={projectId}
             branchPrefix={settings[PROJECT_SETTING_KEYS.branchPrefix]}
             setupWorktree={settings[PROJECT_SETTING_KEYS.setupWorktree]}
+            destroyWorktree={settings[PROJECT_SETTING_KEYS.destroyWorktree]}
             saveProjectSetting={saveProjectSetting}
           />
           <WorktreesSection projectId={projectId} />
@@ -265,11 +268,13 @@ function GitAutomationSection({
   projectId,
   branchPrefix,
   setupWorktree,
+  destroyWorktree,
   saveProjectSetting,
 }: {
   projectId: number;
   branchPrefix: string | undefined;
   setupWorktree: string | undefined;
+  destroyWorktree: string | undefined;
   saveProjectSetting: (key: ProjectSettingKey, value: string) => void;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
@@ -288,6 +293,7 @@ function GitAutomationSection({
           resetKeyPrefix={String(projectId)}
           branchPrefix={branchPrefix}
           setupWorktree={setupWorktree}
+          destroyWorktree={destroyWorktree}
           onSave={saveProjectSetting}
         />
       </SettingsCard>
