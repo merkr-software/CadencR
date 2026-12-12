@@ -12,7 +12,7 @@ use super::support::*;
 use crate::domain::agents::adapter::{RuntimeEventMetadata, ScheduledWakeup};
 use crate::domain::agents::runtime::DEFAULT_PROVIDER;
 
-fn background_snapshot(live: usize) -> RuntimeEvent {
+pub(super) fn background_snapshot(live: usize) -> RuntimeEvent {
     RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)
         .with_background_task_count(Some(live))
 }
@@ -115,6 +115,7 @@ async fn orphaned_runtime_stays_alive_until_a_scheduled_wakeup_fires() {
     let wakeup = RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)
         .with_scheduled_wakeup(Some(ScheduledWakeup::Scheduled {
             tool_use_id: "toolu_wake".into(),
+            earliest_in: Duration::from_secs(60),
             due_in: Duration::from_secs(120),
         }));
     let _msg_tx = orphaned_turn(

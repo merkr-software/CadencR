@@ -16,6 +16,24 @@ vi.mock("@/api/generated", async (importOriginal) => ({
 }));
 
 describe("SessionReplyBlock", () => {
+  it("does not mark a partial update as completed", () => {
+    render(
+      <SessionReplyBlock
+        reply={{
+          responderSessionId: 3291,
+          responderFeatureId: 1780,
+          status: "waiting",
+          link: "spawned",
+          body: "Still waiting for the hook",
+        }}
+      />,
+    );
+
+    expect(screen.getByLabelText("Spawned session replied")).toBeInTheDocument();
+    expect(screen.getByText("Still waiting for the hook")).toBeInTheDocument();
+    expect(screen.queryByText("completed")).toBeNull();
+  });
+
   it("renders a linked feature title without protocol metadata", async () => {
     const user = userEvent.setup();
     render(

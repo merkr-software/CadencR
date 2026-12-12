@@ -54,6 +54,7 @@ fn wakeup_from_input(tool_use_id: &str, input: &Value) -> ScheduledWakeup {
         .clamp(MIN_DELAY_SECS, MAX_DELAY_SECS);
     ScheduledWakeup::Scheduled {
         tool_use_id: tool_use_id.to_string(),
+        earliest_in: Duration::from_secs(delay),
         due_in: Duration::from_secs(delay) + MINUTE_ALIGNMENT,
     }
 }
@@ -91,6 +92,7 @@ mod tests {
     fn due_in(secs: u64) -> ScheduledWakeup {
         ScheduledWakeup::Scheduled {
             tool_use_id: "toolu_wake".into(),
+            earliest_in: Duration::from_secs(secs) - MINUTE_ALIGNMENT,
             due_in: Duration::from_secs(secs),
         }
     }

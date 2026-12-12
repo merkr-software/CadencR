@@ -28,9 +28,10 @@ const RESUME_GRACE: Duration = Duration::from_secs(10);
 #[derive(Debug)]
 struct PendingWakeup {
     tool_use_id: String,
+    earliest: Instant,
     due: Instant,
-    /// A turn started once it was due: the wake-up turn.
-    fired: bool,
+    /// The provider does not identify which fresh turn consumed the timer.
+    resumed_at: Option<Instant>,
 }
 
 #[derive(Debug, Default)]
@@ -52,6 +53,9 @@ pub(in crate::domain::ws_session) struct RuntimeHold {
     stop_pending: bool,
     /// The agent's pending wake-up. A newer one replaces it, like the timer.
     wakeup: Option<PendingWakeup>,
+    /// Keep a reader awaiting a result safe from teardown and prompt-time
+    /// respawn even when the provider is slower than the teardown grace.
+    pub(super) deferred_reply: Option<super::stream_reader_replies::DeferredReply>,
 }
 
 impl RuntimeHold {
@@ -90,12 +94,14 @@ impl RuntimeHold {
         match event.scheduled_wakeup() {
             Some(ScheduledWakeup::Scheduled {
                 tool_use_id,
+                earliest_in,
                 due_in,
             }) => {
                 self.wakeup = Some(PendingWakeup {
                     tool_use_id: tool_use_id.clone(),
+                    earliest: now + *earliest_in,
                     due: now + *due_in,
-                    fired: false,
+                    resumed_at: None,
                 });
             }
             Some(ScheduledWakeup::Cancelled) => self.wakeup = None,
@@ -117,8 +123,8 @@ impl RuntimeHold {
         if !turn_in_progress && event_starts_fresh_turn(event) {
             self.awaiting_resume_turn = false;
             self.stopped_by_user = false;
-            if let Some(wakeup) = self.wakeup.as_mut().filter(|wakeup| now >= wakeup.due) {
-                wakeup.fired = true;
+            if let Some(wakeup) = self.wakeup.as_mut().filter(|wakeup| now >= wakeup.earliest) {
+                wakeup.resumed_at = Some(now);
             }
         }
         if event.is_result() {
@@ -131,6 +137,7 @@ impl RuntimeHold {
     pub(in crate::domain::ws_session) fn stop_by_user(&mut self) {
         self.stop_pending = false;
         self.stopped_by_user = true;
+        self.deferred_reply = None;
     }
 
     pub(super) fn set_stop_pending(&mut self, pending: bool) {
@@ -139,6 +146,18 @@ impl RuntimeHold {
 
     pub(super) fn stop_pending(&self) -> bool {
         self.stop_pending
+    }
+
+    /// Called only on a result. A timer may already be overdue when the
+    /// launching turn ends. Expiry alone cannot stand in for its next turn.
+    pub(super) fn awaits_reply_turn(&self) -> bool {
+        !self.stopped_by_user
+            && (self.live_tasks > 0
+                || self.awaiting_resume_turn
+                || self
+                    .wakeup
+                    .as_ref()
+                    .is_some_and(|timer| timer.resumed_at.is_none()))
     }
 
     /// Whether a restart now would cut off a resume the runtime owes the
@@ -155,10 +174,10 @@ impl RuntimeHold {
         !self.stopped_by_user
             && (self.live_tasks > 0
                 || (self.awaiting_resume_turn && self.drained_at.is_some_and(within_grace))
-                || self
-                    .wakeup
-                    .as_ref()
-                    .is_some_and(|wakeup| !wakeup.fired && within_grace(wakeup.due)))
+                || self.wakeup.as_ref().is_some_and(|wakeup| {
+                    // Keep the conservative upper bound for restart recovery.
+                    wakeup.resumed_at.is_none_or(|at| at < wakeup.due) && within_grace(wakeup.due)
+                }))
     }
 
     /// A wake-up whose scheduling call failed was never armed.
@@ -183,7 +202,8 @@ impl RuntimeHold {
 
     fn holds_runtime_at(&self, now: Instant) -> bool {
         let within_grace = |since: Instant| now < since + RESUME_GRACE;
-        self.live_tasks > 0
+        self.deferred_reply.is_some()
+            || self.live_tasks > 0
             || self.drained_at.is_some_and(within_grace)
             || self
                 .wakeup
@@ -312,6 +332,7 @@ mod tests {
     fn wakeup(due_in: Duration) -> RuntimeEvent {
         other().with_scheduled_wakeup(Some(ScheduledWakeup::Scheduled {
             tool_use_id: "toolu_wake".into(),
+            earliest_in: due_in,
             due_in,
         }))
     }
@@ -330,6 +351,19 @@ mod tests {
                 parent_tool_use_id: None,
             },
         )
+    }
+
+    #[test]
+    fn an_overdue_timer_needs_a_fresh_turn_before_a_reply_can_settle() {
+        let start = Instant::now();
+        let late = start + Duration::from_secs(90);
+        let mut hold = RuntimeHold::default();
+        hold.observe_at(&wakeup(Duration::from_secs(60)), true, start);
+        hold.observe_at(&result(), true, late);
+        assert!(hold.awaits_reply_turn());
+        hold.observe_at(&turn_started(), false, late);
+        hold.observe_at(&result(), true, late);
+        assert!(!hold.awaits_reply_turn());
     }
 
     #[test]

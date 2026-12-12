@@ -194,34 +194,6 @@ impl Harness {
     }
 }
 
-/// The frozen clock disables tokio timeouts, so waits are bounded in real
-/// time: a reader that stalls fails the test instead of hanging it.
-struct RealDeadline(std::time::Instant);
-
-impl RealDeadline {
-    fn new() -> Self {
-        Self(std::time::Instant::now() + std::time::Duration::from_secs(30))
-    }
-
-    fn check(&self, what: &str) {
-        assert!(std::time::Instant::now() < self.0, "{what}");
-    }
-}
-
-async fn recv_bounded(rx: &mut mpsc::UnboundedReceiver<Message>) -> Option<Message> {
-    let deadline = RealDeadline::new();
-    loop {
-        match rx.try_recv() {
-            Ok(message) => return Some(message),
-            Err(mpsc::error::TryRecvError::Disconnected) => return None,
-            Err(mpsc::error::TryRecvError::Empty) => {
-                deadline.check("the reader stalled");
-                tokio::task::yield_now().await;
-            }
-        }
-    }
-}
-
 fn reported_failure(actions: &[(String, Value)]) -> bool {
     actions
         .iter()

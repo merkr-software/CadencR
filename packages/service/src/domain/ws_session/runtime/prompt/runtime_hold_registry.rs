@@ -22,7 +22,7 @@ use super::runtime_hold::RuntimeHold;
 pub(in crate::domain::ws_session) struct SharedRuntimeHold(Arc<Mutex<RuntimeHold>>);
 
 impl SharedRuntimeHold {
-    fn lock(&self) -> MutexGuard<'_, RuntimeHold> {
+    pub(super) fn lock(&self) -> MutexGuard<'_, RuntimeHold> {
         self.0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())

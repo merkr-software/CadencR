@@ -152,6 +152,7 @@ impl StreamReaderTask {
         state: &mut StreamReaderState,
         settles_prompt: bool,
     ) -> WsEnvelope {
+        state.runtime_hold.lock().deferred_reply = None;
         self.record_completed().await;
         if settles_prompt {
             self.record_turn_outcome(state, TurnOutcome::Interrupted)
@@ -235,7 +236,7 @@ impl StreamReaderTask {
         )
         .await
         {
-            error!(self.db_session_id, error = %error, "failed to deliver MCP failure reply");
+            self.report_reply_error(error).await;
         }
     }
 

@@ -7,7 +7,7 @@ import {
   positiveInteger,
 } from "@/lib/session-envelope";
 
-export type SessionReplyStatus = "completed" | "failed";
+export type SessionReplyStatus = "completed" | "waiting" | "failed";
 export type SessionReplyLink = "spawned" | "messaged";
 
 export interface SessionReplyEnvelope {
@@ -35,7 +35,7 @@ export function parseSessionReplyEnvelope(content: string): SessionReplyEnvelope
   if (
     responderSessionId === null ||
     responderFeatureId === null ||
-    (status !== "completed" && status !== "failed") ||
+    (status !== "completed" && status !== "waiting" && status !== "failed") ||
     (link !== "spawned" && link !== "messaged")
   ) {
     return null;

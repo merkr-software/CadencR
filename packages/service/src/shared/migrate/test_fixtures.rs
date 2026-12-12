@@ -134,6 +134,7 @@ pub(crate) async fn ensure_subagent_runs_prerequisites(pool: &SqlitePool) {
         ensure_column(pool, "features", column, ddl_type).await;
     }
     ensure_feature_compaction_column(pool).await;
+    ensure_reply_wait_index_prerequisites(pool).await;
     ensure_column(
         pool,
         "agent_sessions",
@@ -174,6 +175,24 @@ pub(crate) async fn ensure_subagent_runs_prerequisites(pool: &SqlitePool) {
         )
         .await;
         ensure_column(pool, "agent_message_origins", "note", "TEXT").await;
+    }
+}
+
+/// The active-requester index needs three columns that some historical
+/// fixtures omit. Leave pending migrations to create their own columns.
+async fn ensure_reply_wait_index_prerequisites(pool: &SqlitePool) {
+    if !migration_applied(pool, 20260711120000).await {
+        return;
+    }
+    sqlx::raw_sql("CREATE TABLE IF NOT EXISTS agent_session_reply_waits (id INTEGER PRIMARY KEY)")
+        .execute(pool)
+        .await
+        .unwrap();
+    let table = "agent_session_reply_waits";
+    ensure_column(pool, table, "requester_session_id", "INTEGER").await;
+    ensure_column(pool, table, "status", "TEXT NOT NULL DEFAULT 'pending'").await;
+    if migration_applied(pool, 20260716120000).await {
+        ensure_column(pool, table, "delivery_claim_token", "TEXT").await;
     }
 }
 

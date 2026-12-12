@@ -19,6 +19,15 @@ describe("parseSessionReplyEnvelope", () => {
     });
   });
 
+  it("recognizes partial replies with matching provenance", () => {
+    expect(
+      parseGeneratedSessionReply(
+        '<cadencr-reply from-session="12" from-feature="34" status="waiting" link="messaged">Still waiting</cadencr-reply>',
+        { originKind: "session_generated", sourceSessionId: 12, sourceFeatureId: 34 },
+      ),
+    ).toMatchObject({ status: "waiting", body: "Still waiting" });
+  });
+
   it("rejects malformed or incomplete envelopes", () => {
     expect(parseSessionReplyEnvelope("ordinary user message")).toBeNull();
     expect(

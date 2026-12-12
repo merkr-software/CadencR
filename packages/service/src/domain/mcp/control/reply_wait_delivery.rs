@@ -12,7 +12,7 @@ pub(super) async fn claim_and_deliver(
     outcome: ReplyOutcome,
     body: &str,
 ) -> Result<(), AppError> {
-    let Some(claim) = claim(&state.write_pool, wait.id).await? else {
+    let Some(claim) = claim(&state.write_pool, wait.id, outcome).await? else {
         return Ok(());
     };
     let started_at = std::time::Instant::now();
@@ -79,7 +79,11 @@ struct DeliveryClaim {
     message_uuid: uuid::Uuid,
 }
 
-async fn claim(pool: &sqlx::SqlitePool, wait_id: i64) -> Result<Option<DeliveryClaim>, AppError> {
+async fn claim(
+    pool: &sqlx::SqlitePool,
+    wait_id: i64,
+    outcome: ReplyOutcome,
+) -> Result<Option<DeliveryClaim>, AppError> {
     let token = uuid::Uuid::new_v4().to_string();
     let candidate_message_uuid = uuid::Uuid::new_v4().to_string();
     let claimed: Option<(String, String)> = sqlx::query_as(
@@ -88,11 +92,15 @@ async fn claim(pool: &sqlx::SqlitePool, wait_id: i64) -> Result<Option<DeliveryC
              delivery_message_uuid = COALESCE(delivery_message_uuid, ?),
              delivered_at = NULL, error = NULL
          WHERE id = ? AND status = 'armed' AND delivery_claim_token IS NULL
+           AND (? OR NOT EXISTS (
+               SELECT 1 FROM agent_sessions s JOIN features f ON f.id = s.feature_id
+               WHERE s.id = responder_session_id AND f.status = 'archived'))
          RETURNING delivery_claim_token, delivery_message_uuid",
     )
     .bind(&token)
     .bind(candidate_message_uuid)
     .bind(wait_id)
+    .bind(outcome == ReplyOutcome::Failed)
     .fetch_optional(pool)
     .await?;
     claimed

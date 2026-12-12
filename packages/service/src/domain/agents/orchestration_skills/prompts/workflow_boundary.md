@@ -10,7 +10,9 @@ This virtual skill is self-contained. Follow the workflow below using the attach
 - A spawned session with `follow.gates: true` automatically steers permission,
   plan, and question `<cadencr-gate>` events to the parent.
 - `follow.completion: true` and `reply: "on_turn_end"` automatically steer the
-  resulting `<cadencr-reply>` to the requester.
+  resulting `<cadencr-reply>` to the requester after background work and scheduled
+  wake-ups settle. A reply with `status="waiting"` closes that request with a
+  partial update. Ask for a new reply if you still need the final result.
 - An intentional user stop is not a child failure. It emits no failed reply;
   the completion follow stays armed for the result of later steered guidance.
 - After enabling follow or requesting a reply, wait for those pushed events. Do **not** poll

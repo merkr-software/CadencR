@@ -1,5 +1,5 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { CircleAlertIcon, CircleCheckIcon, MessageSquareReplyIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon, ClockIcon, MessageSquareReplyIcon } from "lucide-react";
 import { memo, useCallback, type ReactElement } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Markdown } from "@/components/Markdown";
@@ -22,6 +22,7 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
     query: { enabled: needsFeatureLookup },
   });
   const isFailed = reply.status === "failed";
+  const isWaiting = reply.status === "waiting";
   const subject =
     reply.link === "spawned"
       ? t("conversation.stream.sessionReplyBlock.spawnedSession", "Spawned session")
@@ -39,10 +40,10 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
         );
   const outcome = isFailed
     ? t("conversation.stream.sessionReplyBlock.failed", "failed")
-    : reply.link === "spawned"
+    : reply.link === "spawned" && !isWaiting
       ? t("conversation.stream.sessionReplyBlock.completed", "completed")
       : t("conversation.stream.sessionReplyBlock.replied", "replied");
-  const StatusIcon = isFailed ? CircleAlertIcon : CircleCheckIcon;
+  const StatusIcon = isFailed ? CircleAlertIcon : isWaiting ? ClockIcon : CircleCheckIcon;
   const openConversation = useCallback((): void => {
     if (projectId === undefined) return;
     navigateToFeatureIdOrHome(navigate, projectId, reply.responderFeatureId);
@@ -90,7 +91,11 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
           )}
           <span>{outcome}</span>
           <StatusIcon
-            className={cn("size-3", isFailed ? "text-destructive/80" : "text-emerald-500/80")}
+            className={cn(
+              "size-3",
+              isFailed && "text-destructive/80",
+              reply.status === "completed" && "text-emerald-500/80",
+            )}
             aria-hidden="true"
           />
         </div>

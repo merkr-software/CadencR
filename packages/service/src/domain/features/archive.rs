@@ -194,6 +194,7 @@ async fn archive_ids(tx: &mut Transaction<'_, Sqlite>, ids: &[i64]) -> Result<Ve
             ));
         }
     }
+    crate::domain::mcp::control::reply_wait::cancel_archived(tx, ids).await?;
     crate::domain::schedules::repository::pause_for_features(tx, ids).await
 }
 
@@ -283,9 +284,14 @@ mod tests {
     #[tokio::test]
     async fn single_archive_does_not_read_the_relationship_graph() {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        // Archiving pauses schedules, so their table is the one other it needs.
+        // Include only archival side effects. Traversing the relationship
+        // graph would require agent_session_links, deliberately absent here.
         sqlx::raw_sql(
             "CREATE TABLE features (id INTEGER PRIMARY KEY, status TEXT, archived_at TEXT);
+             CREATE TABLE agent_sessions (id INTEGER PRIMARY KEY, feature_id INTEGER);
+             CREATE TABLE agent_session_reply_waits (
+                 requester_session_id INTEGER, responder_session_id INTEGER,
+                 status TEXT, delivery_claim_token TEXT);
              CREATE TABLE schedules (id INTEGER PRIMARY KEY, feature_id INTEGER,
                  enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT);",
         )

@@ -305,7 +305,13 @@ async fn dispatch_immediate_message(
     .await
     {
         if reply == ReplyMode::OnTurnEnd {
-            super::reply_wait::deliver_failed(state, target.session_id, &error.to_string()).await?;
+            super::reply_wait::dispatch_failed(
+                state,
+                target.session_id,
+                message_id,
+                &error.to_string(),
+            )
+            .await?;
         }
         return Err(error);
     }

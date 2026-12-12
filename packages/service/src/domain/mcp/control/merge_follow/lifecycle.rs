@@ -50,7 +50,12 @@ pub(crate) async fn settle_gone_workers(
 ) -> Result<(), AppError> {
     let (leads, settled) = settle_gone(state, feature_ids, gone).await;
     match gone {
-        Gone::Archived => spawn_reports(state, leads.into_iter().collect()),
+        Gone::Archived => {
+            spawn_reports(state, leads.into_iter().collect());
+            // The grouped report consumed its own waits. Settle any individual
+            // replies owed by the same conversations as well.
+            super::super::reply_wait::settle_archived(state, feature_ids).await?;
+        }
         Gone::Deleted => {
             for lead in leads {
                 report(state, lead).await;
