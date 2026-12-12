@@ -1,3 +1,4 @@
+import { requestTabChange } from "../editor/editor-leave";
 import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { ROOT_LEAF_ID, type LayoutLeaf, type TabKind } from "@/stores/feature-layout-schema";
 import { useFeatureLayoutStore, useFocusedPaneId } from "@/stores/feature-layout-store";
@@ -95,19 +96,26 @@ export function TabPane({
 
   const activateTab = useCallback(
     (tab: TabKind): void => {
-      markPaneFocused();
       if (activatedTabRef.current === tab) return;
       activatedTabRef.current = tab;
       queueMicrotask(() => {
         if (activatedTabRef.current === tab) activatedTabRef.current = null;
       });
-      // Re-clicking the tab already showing isn't arranging anything, so it
-      // must not hold off the agent's next reveal.
-      if (leaf.activeTabId !== tab) {
-        noteUserLayoutChange(featureId);
-        showTab(featureId, leaf.id, tab, splitsEnabled);
-      }
-      notifyTabActivation(tab);
+      requestTabChange(
+        featureId,
+        tab,
+        () => {
+          markPaneFocused();
+          // Re-clicking the tab already showing isn't arranging anything, so it
+          // must not hold off the agent's next reveal.
+          if (leaf.activeTabId !== tab) {
+            noteUserLayoutChange(featureId);
+            showTab(featureId, leaf.id, tab, splitsEnabled);
+          }
+          notifyTabActivation(tab);
+        },
+        !splitsEnabled,
+      );
     },
     [featureId, leaf.activeTabId, leaf.id, markPaneFocused, notifyTabActivation, splitsEnabled],
   );

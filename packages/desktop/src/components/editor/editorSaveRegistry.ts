@@ -1,27 +1,47 @@
-/**
- * A module-level registry for editor save functions.
- * CodeMirrorEditor registers its save function here so it can be called
- * from outside (e.g. "Save All" before switching tabs).
- */
-const registry = new Map<string, () => Promise<void>>();
+import { EditorOperationError } from "./editor-error-message";
 
-function makeKey(paneId: string, filePath: string): string {
-  return `${paneId}::${filePath}`;
+interface SaveTarget {
+  featureId: number;
+  paneId: string;
+  filePath: string;
 }
 
-export function registerSave(paneId: string, filePath: string, save: () => Promise<void>): void {
-  registry.set(makeKey(paneId, filePath), save);
+// A cancelled Save As never authorizes a close. Other failures reject.
+type SaveHandler = () => Promise<void | boolean>;
+const registry = new Map<string, SaveHandler>();
+
+function key({ featureId, paneId, filePath }: SaveTarget): string {
+  return JSON.stringify([featureId, paneId, filePath]);
 }
 
-export function unregisterSave(paneId: string, filePath: string): void {
-  registry.delete(makeKey(paneId, filePath));
+export function registerSave(target: SaveTarget, save: SaveHandler): () => void {
+  const id = key(target);
+  registry.set(id, save);
+  return () => {
+    if (registry.get(id) === save) registry.delete(id);
+  };
 }
 
-export async function saveFile(paneId: string, filePath: string): Promise<void> {
-  const fn = registry.get(makeKey(paneId, filePath));
-  if (fn) await fn();
+export function unsavedChangesError(): EditorOperationError {
+  const message = "The buffer still has unsaved changes. Please save again before closing.";
+  return new EditorOperationError(message, (t) =>
+    t(
+      "workspace.editor.save.stillUnsaved",
+      "The buffer still has unsaved changes. Please save again before closing.",
+    ),
+  );
 }
 
-export async function saveAll(targets: Array<{ paneId: string; filePath: string }>): Promise<void> {
-  await Promise.all(targets.map((t) => saveFile(t.paneId, t.filePath)));
+export async function saveFile(target: SaveTarget): Promise<boolean> {
+  const save = registry.get(key(target));
+  if (!save) throw unsavedChangesError();
+  return (await save()) !== false;
+}
+
+export async function saveAll(targets: SaveTarget[]): Promise<boolean> {
+  // Native save dialogs must not stack or continue after cancellation.
+  for (const target of targets) {
+    if (!(await saveFile(target))) return false;
+  }
+  return true;
 }

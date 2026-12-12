@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from "@/test-utils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditorStore } from "@/stores/editor-store";
 import EditorSubTabs from "./EditorSubTabs";
+
+vi.mock("@/hooks/useFileTreeMutations", () => ({ useFileTreeMutations: () => ({}) }));
 
 const FEATURE = 41;
 const PANE = "main";
@@ -27,6 +29,16 @@ describe("EditorSubTabs names", () => {
     render(<EditorSubTabs featureId={FEATURE} paneId={PANE} projectId={1} />);
     expect(screen.getByText('dir/"a\\nb.txt"')).toBeInTheDocument();
     expect(screen.getByText('other/"a\\nb.txt"')).toBeInTheDocument();
+  });
+
+  it("identifies which of two identically named files is closing", () => {
+    const store = useEditorStore.getState();
+    store.openFile(FEATURE, PANE, "one/file.ts");
+    store.setDirty(FEATURE, PANE, "one/file.ts", true);
+    store.openFile(FEATURE, PANE, "two/file.ts");
+    render(<EditorSubTabs featureId={FEATURE} paneId={PANE} projectId={1} />);
+    fireEvent.click(screen.getByLabelText("Close one/file.ts"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("one/file.ts");
   });
 
   it("names the escaped file in the unsaved-changes dialog", () => {

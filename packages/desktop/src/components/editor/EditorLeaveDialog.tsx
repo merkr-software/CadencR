@@ -24,7 +24,7 @@ export function EditorLeaveDialog({ leave }: { leave: EditorLeaveDialogState }) 
     <Dialog
       open={leave.open}
       onOpenChange={(open) => {
-        if (!open) leave.cancel();
+        if (!open && !leave.isSaving) leave.cancel();
       }}
     >
       <DialogContent showCloseButton={false}>
@@ -43,10 +43,10 @@ export function EditorLeaveDialog({ leave }: { leave: EditorLeaveDialogState }) 
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={leave.cancel}>
+          <Button variant="outline" disabled={leave.isSaving} onClick={leave.cancel}>
             {t("workspace.editor.editorLeaveDialog.cancel", "Cancel")}
           </Button>
-          <Button variant="outline" onClick={leave.switchWithoutSaving}>
+          <Button variant="outline" disabled={leave.isSaving} onClick={leave.switchWithoutSaving}>
             {t("workspace.editor.editorLeaveDialog.switchWithoutSaving", "Switch Without Saving")}
           </Button>
           <Button onClick={() => void leave.saveAndSwitch()} disabled={leave.isSaving}>

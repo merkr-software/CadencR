@@ -9,10 +9,14 @@ import { translateUi } from "@/lib/i18n/ui";
  * project root, so we mirror that check on the client and surface a
  * toast instead of waiting for the round-trip error.
  */
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { needsProtection } from "@/stores/editor-helpers";
+import { readFileResponseFromContent } from "./editor-file-cache";
+import { unsavedChangesError } from "./editorSaveRegistry";
 import { toast } from "sonner";
 import { relativeToProject } from "@/lib/relative-path";
-import { useWriteFile, useGetFeatureWorkingDir } from "@/api/generated";
+import { getReadFileQueryKey, useWriteFile, useGetFeatureWorkingDir } from "@/api/generated";
 import { useEditorStore } from "@/stores/editor-store";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { toastError } from "@/lib/api-errors";
@@ -25,8 +29,13 @@ interface SaveAsDialogOptions {
 
 interface SaveAsDialogResult {
   /** Opens the dialog, writes the chosen file, and converts the tab.
-   *  Resolves silently on cancel or after surfacing a toast on error. */
-  saveAs: (untitledPath: string, suggestedName: string, content: string) => Promise<void>;
+   *  Returns false when cancelled or after reporting an error. */
+  saveAs: (
+    untitledPath: string,
+    suggestedName: string,
+    content: string,
+    isCurrent: () => boolean,
+  ) => Promise<boolean>;
   /** Loading state for the write API call — surface in the status bar. */
   isSaving: boolean;
 }
@@ -36,7 +45,8 @@ export function useSaveAsDialog({
   featureId,
   paneId,
 }: SaveAsDialogOptions): SaveAsDialogResult {
-  const writeFile = useWriteFile();
+  const { mutateAsync, isPending } = useWriteFile();
+  const client = useQueryClient();
   const convertUntitledToFile = useEditorStore((s) => s.convertUntitledToFile);
 
   const cwdQuery = useGetFeatureWorkingDir(
@@ -47,7 +57,12 @@ export function useSaveAsDialog({
   const projectRoot = cwdQuery.data?.path ?? null;
 
   const saveAs = useCallback(
-    async (untitledPath: string, suggestedName: string, content: string): Promise<void> => {
+    async (
+      untitledPath: string,
+      suggestedName: string,
+      content: string,
+      isCurrent: () => boolean,
+    ): Promise<boolean> => {
       if (!projectRoot) {
         toast.error(
           translateUi(
@@ -55,7 +70,7 @@ export function useSaveAsDialog({
             "Project working directory not loaded yet — try again.",
           ),
         );
-        return;
+        return false;
       }
       let chosenPath: string | null;
       try {
@@ -71,9 +86,9 @@ export function useSaveAsDialog({
             "Failed to open save dialog",
           ),
         );
-        return;
+        return false;
       }
-      if (!chosenPath) return; // user canceled
+      if (!chosenPath) return false; // user canceled
 
       const relative = relativeToProject(chosenPath, projectRoot);
       if (relative === null || relative.length === 0) {
@@ -83,11 +98,20 @@ export function useSaveAsDialog({
             "File must be saved inside the project folder.",
           ),
         );
-        return;
+        return false;
       }
 
+      const panes = useEditorStore.getState().features[featureId]?.panes ?? {};
+      if (
+        !isCurrent() ||
+        Object.values(panes).some((pane) =>
+          pane.tabs.some((tab) => tab.filePath === relative && needsProtection(tab)),
+        )
+      )
+        throw unsavedChangesError();
+
       try {
-        await writeFile.mutateAsync({
+        await mutateAsync({
           data: {
             project_id: projectId,
             feature_id: featureId,
@@ -100,13 +124,23 @@ export function useSaveAsDialog({
           err,
           translateUi("workspace.editor.useSaveAsDialog.saveFailed", "Failed to save file"),
         );
-        return;
+        return false;
       }
 
+      const queryKey = getReadFileQueryKey({
+        project_id: projectId,
+        feature_id: featureId,
+        file_path: relative,
+      });
+      await client.cancelQueries({ queryKey, exact: true });
+      client.setQueryData(queryKey, readFileResponseFromContent(content));
+      void client.invalidateQueries({ queryKey, exact: true });
+      if (!isCurrent()) throw unsavedChangesError();
       convertUntitledToFile(featureId, paneId, untitledPath, relative);
+      return true;
     },
-    [projectRoot, projectId, featureId, paneId, writeFile, convertUntitledToFile],
+    [projectRoot, projectId, featureId, paneId, mutateAsync, client, convertUntitledToFile],
   );
 
-  return { saveAs, isSaving: writeFile.isPending };
+  return useMemo(() => ({ saveAs, isSaving: isPending }), [saveAs, isPending]);
 }

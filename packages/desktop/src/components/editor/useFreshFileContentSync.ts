@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { EditorBuffer } from "@/stores/editor-store-types";
 import { Text, Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 
 interface FreshFileContentSyncOptions {
+  buffer?: EditorBuffer;
   content: string | undefined;
   viewRef: RefObject<EditorView | null>;
   onDirtyChange: (dirty: boolean) => void;
@@ -14,41 +16,43 @@ function diskDocument(content: string): Text {
 }
 
 export function useFreshFileContentSync({
+  buffer,
   content,
   viewRef,
   onDirtyChange,
 }: FreshFileContentSyncOptions) {
-  const baseline = useRef<Text | null>(null);
+  const baseline = useRef<Text | null>(buffer?.baseline ?? null);
   const disk = useRef<Text | null>(null);
   const applying = useRef(false);
-  const dirtyRef = useRef(false);
+  const dirtyRef = useRef(Boolean(buffer?.doc));
   const conflictRef = useRef(false);
   const [diskChanged, setDiskChanged] = useState(false);
   const onDirtyRef = useRef(onDirtyChange);
   onDirtyRef.current = onDirtyChange;
 
-  const reconcile = useCallback((doc: Text): boolean => {
-    const dirty = disk.current !== null && !doc.eq(disk.current);
-    if (!dirty && disk.current) {
-      // Reuse the live persistent tree so later edits compare only changed branches.
-      baseline.current = doc;
-      disk.current = doc;
-    }
-    const conflict =
-      dirty &&
-      baseline.current !== null &&
-      disk.current !== null &&
-      !baseline.current.eq(disk.current);
-    if (conflictRef.current !== conflict) {
-      conflictRef.current = conflict;
-      setDiskChanged(conflict);
-    }
-    if (dirtyRef.current !== dirty) {
-      dirtyRef.current = dirty;
-      onDirtyRef.current(dirty);
-    }
-    return dirty;
-  }, []);
+  const reconcile = useCallback(
+    (doc: Text): boolean => {
+      if (!disk.current) return dirtyRef.current;
+      const dirty = !doc.eq(disk.current);
+      if (!dirty) {
+        // Reuse the live persistent tree so later edits compare only changed branches.
+        baseline.current = doc;
+        disk.current = doc;
+      }
+      const conflict = dirty && baseline.current !== null && !baseline.current.eq(disk.current);
+      if (conflictRef.current !== conflict) {
+        conflictRef.current = conflict;
+        setDiskChanged(conflict);
+      }
+      if (buffer) rememberDraft(buffer, dirty ? doc : undefined, baseline.current);
+      if (dirtyRef.current !== dirty) {
+        dirtyRef.current = dirty;
+        onDirtyRef.current(dirty);
+      }
+      return dirty;
+    },
+    [buffer],
+  );
 
   const applyDisk = useCallback(
     (view: EditorView, next: Text) => {
@@ -117,4 +121,9 @@ export function useFreshFileContentSync({
     () => ({ diskChanged, conflictRef, dirtyRef, onDocChange, markSaved, reload }),
     [diskChanged, onDocChange, markSaved, reload],
   );
+}
+
+function rememberDraft(buffer: EditorBuffer, doc: Text | undefined, baseline: Text | null) {
+  buffer.doc = doc;
+  buffer.baseline = doc ? (baseline ?? undefined) : undefined;
 }
