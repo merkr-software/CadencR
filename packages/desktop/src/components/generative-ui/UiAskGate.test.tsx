@@ -1,27 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
+import { rejectApiRequests } from "@/test/reject-api-requests";
 import {
   ConversationUiActionsContext,
   type ConversationUiActions,
 } from "@/components/generative-ui/ConversationUiActionsContext";
 import { UiAskGate } from "@/components/generative-ui/UiAskGate";
 import { useGenerativeUiStore } from "@/lib/generative-ui/ui-state-store";
+import { useSessionStatusStore } from "@/stores/session-status-store";
+// Load the real widget during collection. Its cold module graph can outlast
+// the whole interaction test under load. The gate still renders via Suspense.
+import "./GenerativeUiFence";
 
 const api = vi.hoisted(() => ({
   listUiAsks: vi.fn(),
   answerUiAsk: vi.fn(),
-  status: { status: "question", kind: "question" } as { status: string; kind: string | null },
 }));
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   listFeatureUiAsks: api.listUiAsks,
   answerFeatureUiAsk: api.answerUiAsk,
-}));
-vi.mock("@/stores/session-status-selectors", () => ({
-  useFeatureStatus: () => api.status,
-}));
-vi.mock("@/stores/pending-gate-popover-selectors", () => ({
-  useFeaturePendingRequestId: () => "req-1",
 }));
 
 const ASK = {
@@ -49,13 +47,13 @@ const ASK = {
   },
 };
 
-const ACTIONS: ConversationUiActions = {
+const ACTIONS = {
   scope: "ws-feature-3",
   workspaceRoot: "/repo",
   submitForm: vi.fn(() => Promise.resolve()),
   openFile: vi.fn(),
   runInTerminal: vi.fn(),
-};
+} satisfies ConversationUiActions;
 
 function renderGate() {
   return render(
@@ -65,23 +63,42 @@ function renderGate() {
   );
 }
 
+function resumeAgent() {
+  useSessionStatusStore.setState({
+    bySession: { [ASK.session_id]: { featureId: 3, seq: 2, status: "agent", kind: null } },
+  });
+}
+
+beforeEach(rejectApiRequests);
 beforeEach(() => {
-  api.status = { status: "question", kind: "question" };
-  api.listUiAsks.mockResolvedValue([ASK]);
-  api.answerUiAsk.mockResolvedValue(undefined);
+  useSessionStatusStore.setState({
+    bySession: {
+      [ASK.session_id]: {
+        featureId: 3,
+        seq: 1,
+        status: "question",
+        kind: "question",
+        requestId: ASK.request_id,
+      },
+    },
+  });
+  api.listUiAsks.mockReset().mockResolvedValue([ASK]);
+  api.answerUiAsk.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
-  vi.clearAllMocks();
+  ACTIONS.submitForm.mockClear();
+  act(() => useSessionStatusStore.setState({ bySession: {} }));
   useGenerativeUiStore.setState({ widgets: {}, submissions: {} });
 });
 
 describe("UiAskGate", () => {
-  it("returns the button and the widget's state to the waiting agent at once", async () => {
+  it("sends the button and state once and stays locked until the agent resumes", async () => {
+    const answer = Promise.withResolvers<void>();
+    api.answerUiAsk.mockReturnValueOnce(answer.promise);
     renderGate();
     expect(await screen.findByText("Pick the storage engine")).toBeInTheDocument();
-    // The widget is a lazy chunk: under a loaded test run it can take a while.
-    fireEvent.click(await screen.findByRole("button", { name: /Postgres/ }, { timeout: 5_000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /Postgres/ }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
       expect(api.answerUiAsk).toHaveBeenCalledWith(3, "req-1", {
@@ -90,32 +107,34 @@ describe("UiAskGate", () => {
         values: { engine: "postgres" },
       }),
     );
-    // The list is read again: the answered card leaves even when another ask keeps the gate.
+    expect(screen.getByRole("status")).toHaveTextContent("Sending");
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(api.listUiAsks).toHaveBeenCalledOnce();
+    await act(async () => answer.resolve());
+    // The refetch still lists this ask until the session status catches up.
     await waitFor(() => expect(api.listUiAsks).toHaveBeenCalledTimes(2));
-    // Locked until the gate closes; never a new conversation message.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    act(resumeAgent);
+    expect(screen.queryByText(ASK.title)).not.toBeInTheDocument();
+    expect(api.answerUiAsk).toHaveBeenCalledOnce();
     expect(ACTIONS.submitForm).not.toHaveBeenCalled();
   });
 
-  it("answers cancelled when dismissed", async () => {
-    renderGate();
-    fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
-    await waitFor(() =>
-      expect(api.answerUiAsk).toHaveBeenCalledWith(3, "req-1", { outcome: "cancelled" }),
-    );
-  });
-
-  it("drops an ask another device answered first", async () => {
+  it.each([
+    { scenario: "answers cancelled when dismissed", answeredElsewhere: false },
+    { scenario: "drops an ask another device answered first", answeredElsewhere: true },
+  ])("$scenario", async ({ answeredElsewhere }) => {
     api.listUiAsks.mockResolvedValueOnce([ASK]).mockResolvedValue([]);
-    api.answerUiAsk.mockRejectedValue(new Error("UI_ASK_NOT_FOUND"));
+    if (answeredElsewhere) api.answerUiAsk.mockRejectedValue(new Error("UI_ASK_NOT_FOUND"));
     renderGate();
     fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
-    await waitFor(() => expect(screen.queryByText("Pick the storage engine")).toBeNull());
+    await waitFor(() => expect(screen.queryByText(ASK.title)).not.toBeInTheDocument());
+    expect(api.answerUiAsk).toHaveBeenCalledExactlyOnceWith(3, "req-1", { outcome: "cancelled" });
     expect(api.listUiAsks).toHaveBeenCalledTimes(2);
   });
 
   it("stays out of the way unless the session awaits the user", () => {
-    api.status = { status: "agent", kind: null };
+    resumeAgent();
     const { container } = renderGate();
     expect(container).toBeEmptyDOMElement();
     expect(api.listUiAsks).not.toHaveBeenCalled();
