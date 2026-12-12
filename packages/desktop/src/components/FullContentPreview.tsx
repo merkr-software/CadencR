@@ -39,9 +39,8 @@ const FULL_CONTENT_GC_MS = 5 * 60_000;
  * fetches afresh, so a later revision never shows a stale payload; "Show less"
  * frees it at once.
  */
-function useFullContentRequest(messageId: number | undefined) {
+function useFullContentRequest(machine: string | null, messageId: number | undefined) {
   const queryClient = useQueryClient();
-  const machine = useMachineScope();
   return useMemo(() => {
     const drop = (id: number): void =>
       queryClient.removeQueries({ queryKey: messageFullContentQuery(machine, id).queryKey });
@@ -50,12 +49,12 @@ function useFullContentRequest(messageId: number | undefined) {
         if (messageId === undefined) return;
         suppressAutoScrollPin();
         drop(messageId);
-        useFullContentRequestsStore.getState().request(messageId, preview);
+        useFullContentRequestsStore.getState().request(machine, messageId, preview);
       },
       release: (): void => {
         if (messageId === undefined) return;
         suppressAutoScrollPin();
-        useFullContentRequestsStore.getState().release(messageId);
+        useFullContentRequestsStore.getState().release(machine, messageId);
         drop(messageId);
       },
     };
@@ -75,8 +74,9 @@ export function FullContentPreview({
   hideLine = false,
   children,
 }: FullContentPreviewProps): ReactElement {
-  const requestedPreview = useRequestedPreview(messageId);
-  const { request, release } = useFullContentRequest(messageId);
+  const machine = useMachineScope();
+  const requestedPreview = useRequestedPreview(machine, messageId);
+  const { request, release } = useFullContentRequest(machine, messageId);
   // A revision replaced the preview the request was made against: that payload
   // is another message's now, so let it go instead of holding it unreachable.
   const outdated = requestedPreview !== undefined && requestedPreview !== preview;

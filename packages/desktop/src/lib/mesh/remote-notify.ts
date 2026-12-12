@@ -42,9 +42,23 @@ export function notifyRemoteTransitions(
   }
 }
 
-/** What the transition tells the user, or null when it tells nothing. */
+/**
+ * What the transition tells the user, or null when it tells nothing. A gate
+ * that replaces another one while the session keeps waiting is a new gate:
+ * the status alone does not change.
+ */
 export function notifyStatus(transition: RemoteStatusTransition): NotifyStatus | null {
+  if (replacedGate(transition)) return "needs_input";
   return transitionNotifyStatus(transition.prevStatus, transition.nextStatus, transition.failed);
+}
+
+function replacedGate(transition: RemoteStatusTransition): boolean {
+  return (
+    transition.prevStatus === "question" &&
+    transition.nextStatus === "question" &&
+    transition.requestId !== null &&
+    transition.requestId !== transition.prevRequestId
+  );
 }
 
 /** One event, however many times it arrives: a gate by its request, a turn by its start. */

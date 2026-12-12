@@ -5,6 +5,13 @@ import { INITIAL_MACHINE_REGISTRY, useMachineRegistryStore } from "@/stores/mach
 import { scheduleMachineName, scheduleMachineOptions } from "./schedule-machine";
 import { ScheduleMachineField } from "./ScheduleMachineField";
 
+const { mockUseGetBranch } = vi.hoisted(() => ({ mockUseGetBranch: vi.fn() }));
+
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetBranch: (...args: unknown[]) => mockUseGetBranch(...args),
+}));
+
 const MACHINES = {
   "node-b": { nodeId: "node-b", name: "devbox", connection: "online", baseUrl: "https://b" },
   "node-c": { nodeId: "node-c", name: "nas", connection: "offline", baseUrl: null },
@@ -14,6 +21,8 @@ const TARGET: ScheduleTarget = { kind: "new_conversation", project_id: 1 };
 
 beforeEach(() => {
   useMachineRegistryStore.setState({ ...INITIAL_MACHINE_REGISTRY });
+  mockUseGetBranch.mockReset();
+  mockUseGetBranch.mockReturnValue({ data: { branch: "main" }, isLoading: false });
 });
 
 describe("scheduleMachineOptions", () => {
@@ -47,5 +56,28 @@ describe("ScheduleMachineField", () => {
     render(<ScheduleMachineField value={{ ...TARGET, node: "auto" }} onChange={vi.fn()} />);
     expect(screen.getByRole("combobox", { name: "Machine" })).toHaveTextContent("Auto");
     expect(screen.getByText(/the run fails rather than running here/)).toBeInTheDocument();
+  });
+
+  // "New worktree from main" here leaves the base to this checkout's HEAD; the
+  // other machine's repository may be on another branch, so the move pins it.
+  it("pins the worktree base when the runs move to another machine", async () => {
+    useMachineRegistryStore.setState({ peerIds: ["node-b"], machines: MACHINES });
+    const onChange = vi.fn();
+    const { user } = render(
+      <ScheduleMachineField
+        value={{ ...TARGET, worktree_mode: "new", profile: "work" }}
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByRole("combobox", { name: "Machine" }));
+    await user.click(screen.getByRole("option", { name: "devbox" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      ...TARGET,
+      node: "node-b",
+      profile: null,
+      worktree_mode: "new",
+      reuse_branch: undefined,
+      base_branch: "main",
+    });
   });
 });

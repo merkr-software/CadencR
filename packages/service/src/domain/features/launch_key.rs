@@ -1,0 +1,189 @@
+//! A client's key for a conversation it asks this machine to create: another
+//! machine's desktop starting a conversation here over the network, whose
+//! answer can be lost after the conversation was made. The same key never
+//! makes a second conversation, and can be looked up to know whether the
+//! first request made one (docs/MESH.md, "Remote conversations").
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::Json;
+use sqlx::SqlitePool;
+
+use super::models::{CreateFeatureResponse, Feature};
+use super::service::{self, insert_feature_with_worktree, NewFeature};
+use crate::app_state::AppState;
+use crate::error::AppError;
+
+/// A launch key, as a client sends it: a UUID, kept in its canonical form.
+pub fn parse(raw: &str) -> Result<String, AppError> {
+    uuid::Uuid::parse_str(raw.trim())
+        .map(|key| key.to_string())
+        .map_err(|_| AppError::BadRequest("launch_key must be a UUID".into()))
+}
+
+async fn feature_of(
+    conn: &mut sqlx::SqliteConnection,
+    key: &str,
+) -> Result<Option<(i64, i64)>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT f.id, f.project_id FROM feature_launch_keys k
+         JOIN features f ON f.id = k.feature_id WHERE k.launch_key = ?",
+    )
+    .bind(key)
+    .fetch_optional(conn)
+    .await?)
+}
+
+/// Create the conversation under `key`, or answer the one the key already
+/// made. `true` when this call created it.
+pub async fn create_with_key(
+    pool: &SqlitePool,
+    feature: NewFeature,
+    key: &str,
+) -> Result<(CreateFeatureResponse, bool), AppError> {
+    let project_id = feature.project_id;
+    // The write pool runs one transaction at a time: a repeat waits for the
+    // first request's commit, then finds its conversation.
+    let mut tx = pool.begin().await?;
+    if let Some((id, existing_project)) = feature_of(&mut tx, key).await? {
+        if existing_project != project_id {
+            return Err(AppError::coded(
+                StatusCode::CONFLICT,
+                "FEATURE_LAUNCH_KEY_TAKEN",
+                "This launch key already made a conversation in another project.",
+            ));
+        }
+        return Ok((CreateFeatureResponse { id }, false));
+    }
+    let created = insert_feature_with_worktree(&mut tx, feature).await?;
+    sqlx::query("INSERT INTO feature_launch_keys (launch_key, feature_id) VALUES (?, ?)")
+        .bind(key)
+        .bind(created.id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok((created, true))
+}
+
+/// The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+/// when it made none (or it was deleted since).
+#[utoipa::path(get, path = "/api/features/by-launch-key/{key}",
+    params(("key" = String, Path, description = "The launch key the client sent")),
+    responses(
+        (status = 200, body = Feature),
+        (status = 400, description = "Not a UUID"),
+        (status = 404, description = "FEATURE_LAUNCH_KEY_UNKNOWN"),
+    ))]
+pub async fn get_feature_by_launch_key_handler(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<Feature>, AppError> {
+    let key = parse(&key)?;
+    let mut conn = state.read_pool.acquire().await?;
+    let found = feature_of(&mut conn, &key).await?;
+    drop(conn);
+    let unknown = || {
+        AppError::coded(
+            StatusCode::NOT_FOUND,
+            "FEATURE_LAUNCH_KEY_UNKNOWN",
+            "No conversation was created with this launch key.",
+        )
+    };
+    let (id, _) = found.ok_or_else(unknown)?;
+    service::get_by_id(&state.read_pool, id)
+        .await?
+        .map(Json)
+        .ok_or_else(unknown)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn pool_with_project() -> (SqlitePool, i64, i64) {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        crate::shared::migrate::run_migrations(
+            &crate::shared::migrate::MigrationContext::pool_only(&pool),
+        )
+        .await
+        .unwrap();
+        let mut ids = Vec::new();
+        for name in ["p", "q"] {
+            let id: i64 =
+                sqlx::query_scalar("INSERT INTO projects (name, path) VALUES (?, ?) RETURNING id")
+                    .bind(name)
+                    .bind(format!("/tmp/{name}"))
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            ids.push(id);
+        }
+        (pool, ids[0], ids[1])
+    }
+
+    fn new_feature(project_id: i64) -> NewFeature {
+        NewFeature {
+            project_id,
+            title: None,
+            type_: Some("ws-session".into()),
+            worktree_mode: Some("skip".into()),
+            reuse_branch: None,
+            base_branch: None,
+        }
+    }
+
+    async fn feature_count(pool: &SqlitePool) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM features")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_repeated_request_finds_the_conversation_its_key_made() {
+        let (pool, project, _) = pool_with_project().await;
+        let key = parse("6F1C2B9E-1A2B-4C3D-8E9F-0A1B2C3D4E5F").unwrap();
+        let (first, created) = create_with_key(&pool, new_feature(project), &key)
+            .await
+            .unwrap();
+        assert!(created);
+        let (again, created) = create_with_key(&pool, new_feature(project), &key)
+            .await
+            .unwrap();
+        assert!(!created);
+        assert_eq!(again.id, first.id);
+        assert_eq!(feature_count(&pool).await, 1);
+    }
+
+    #[tokio::test]
+    async fn a_key_made_in_one_project_is_refused_in_another() {
+        let (pool, project, other) = pool_with_project().await;
+        let key = parse(&uuid::Uuid::new_v4().to_string()).unwrap();
+        create_with_key(&pool, new_feature(project), &key)
+            .await
+            .unwrap();
+        let error = create_with_key(&pool, new_feature(other), &key)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "FEATURE_LAUNCH_KEY_TAKEN");
+    }
+
+    #[tokio::test]
+    async fn a_deleted_conversation_frees_its_key() {
+        let (pool, project, _) = pool_with_project().await;
+        let key = parse(&uuid::Uuid::new_v4().to_string()).unwrap();
+        let (made, _) = create_with_key(&pool, new_feature(project), &key)
+            .await
+            .unwrap();
+        service::delete_feature(&pool, &pool, made.id)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        assert_eq!(feature_of(&mut conn, &key).await.unwrap(), None);
+    }
+
+    #[test]
+    fn a_key_that_is_not_a_uuid_is_refused() {
+        assert!(parse("not-a-uuid").is_err());
+    }
+}

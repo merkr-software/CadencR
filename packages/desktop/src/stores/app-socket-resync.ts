@@ -4,7 +4,7 @@
  * reconnect refetches each push-maintained family instead of trusting what
  * the cache last heard.
  */
-import { getAlacrittyConfigRouteQueryKey } from "@/api/generated";
+import { getAlacrittyConfigRouteQueryKey, getListLaunchesQueryKey } from "@/api/generated";
 import { createLeadingSettleCoalescer } from "@/lib/coalesceInvalidation";
 import { queryClient, urlPrefixPredicate } from "@/lib/queryClient";
 import { invalidatePromptQueue } from "@/lib/prompt-queue";
@@ -45,6 +45,8 @@ function resync(): Promise<void> {
     }),
     refreshPluginTabReads(),
     queryClient.invalidateQueries({ queryKey: getAlacrittyConfigRouteQueryKey() }),
+    // `app/mesh_queue_changed` events missed while down: a launch settled meanwhile.
+    queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() }),
   ]).then(() => undefined);
 }
 

@@ -15,6 +15,9 @@ const LOCAL_PROJECT = {
   origin_identity: "127.0.0.1/app",
 };
 const REMOTE_PROJECT = { id: 42, name: "app", path: "/data/projects/app" } as Project;
+const KEY = "6f1c2b9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
+/** No answer at all: the connection dropped or the request timed out. */
+const LOST = (): Promise<never> => Promise.reject(new AxiosError("Network Error", "ERR_NETWORK"));
 const NEW_WORKTREE = remoteLaunchSetup({ backendMode: "new", baseBranch: null });
 
 function httpError(status: number, data: unknown = {}): AxiosError {
@@ -52,7 +55,12 @@ function fakeMachine(routes: {
   clone?: () => Promise<unknown>;
   polls?: (() => Promise<unknown>)[];
   checkout?: () => Promise<unknown>;
+  /** `POST /api/features`, one answer per call. */
+  creates?: (() => Promise<unknown>)[];
+  /** `GET /api/features/by-launch-key/{key}`. */
+  lookup?: () => Promise<unknown>;
 }): FakeMachine {
+  const creates = [...(routes.creates ?? [])];
   const polls = [...(routes.polls ?? [])];
   const get = vi.fn((url: string) => {
     if (url === "/api/projects/by-origin") return routes.byOrigin();
@@ -61,11 +69,13 @@ function fakeMachine(routes: {
       return next ? next() : Promise.reject(new Error("no more polls"));
     }
     if (url === "/api/features/99") return Promise.resolve({ id: 99, uuid: "uuid-99" });
+    if (url === `/api/features/by-launch-key/${KEY}`)
+      return routes.lookup?.() ?? Promise.reject(new Error("no lookup"));
     return Promise.reject(new Error(`unexpected GET ${url}`));
   });
   const post = vi.fn((url: string) => {
     if (url === "/api/projects/clone") return routes.clone?.() ?? Promise.reject(new Error("no"));
-    if (url === "/api/features") return Promise.resolve({ id: 99 });
+    if (url === "/api/features") return creates.shift()?.() ?? Promise.resolve({ id: 99 });
     if (url === "/api/git/checkout") return routes.checkout?.() ?? Promise.resolve({});
     return Promise.reject(new Error(`unexpected POST ${url}`));
   });
@@ -81,13 +91,13 @@ function fakeMachine(routes: {
   return { client, get, post, del };
 }
 
-function run(machine: FakeMachine, setup = NEW_WORKTREE) {
+function run(machine: FakeMachine, setup = NEW_WORKTREE, signal = new AbortController().signal) {
   const phases: StartPhase["kind"][] = [];
   const reports: StartPhase[] = [];
   const waits: number[] = [];
   const exportSettings = vi.fn(async () => ({ settings: { branch_prefix: "rle/" } }));
   const promise = startOnMachine(
-    { project: LOCAL_PROJECT, setup },
+    { project: LOCAL_PROJECT, setup, launchKey: KEY },
     {
       client: machine.client,
       exportSettings,
@@ -99,7 +109,7 @@ function run(machine: FakeMachine, setup = NEW_WORKTREE) {
       phases.push(phase.kind);
       reports.push(phase);
     },
-    new AbortController().signal,
+    signal,
   );
   return { promise, phases, reports, waits, exportSettings };
 }
@@ -120,7 +130,13 @@ describe("startOnMachine", () => {
     });
     expect(machine.post).toHaveBeenCalledWith(
       "/api/features",
-      { project_id: 42, type: "ws-session", worktree_mode: null, reuse_branch: null },
+      {
+        project_id: 42,
+        type: "ws-session",
+        worktree_mode: null,
+        reuse_branch: null,
+        launch_key: KEY,
+      },
       expect.anything(),
     );
     expect(exportSettings).not.toHaveBeenCalled();
@@ -227,6 +243,7 @@ describe("startOnMachine", () => {
       {
         project: { ...LOCAL_PROJECT, origin_url: null, origin_identity: null },
         setup: NEW_WORKTREE,
+        launchKey: KEY,
       },
       { client: machine.client, exportSettings: vi.fn(), wait: async () => undefined },
       () => undefined,
@@ -282,5 +299,64 @@ describe("remoteLaunchSetup", () => {
       checkout: null,
       branchSetup: undefined,
     });
+  });
+});
+
+describe("startOnMachine, when the machine's answer is lost", () => {
+  const featurePosts = (machine: FakeMachine) =>
+    machine.post.mock.calls.filter(([url]) => url === "/api/features");
+
+  it("takes the conversation the launch key made instead of making another", async () => {
+    const machine = fakeMachine({
+      byOrigin: async () => REMOTE_PROJECT,
+      creates: [LOST],
+      lookup: async () => ({ id: 99, uuid: "uuid-99" }),
+    });
+    await expect(run(machine).promise).resolves.toMatchObject({ featureId: 99 });
+    expect(featurePosts(machine)).toHaveLength(1);
+  });
+
+  it("sends it again under the same key only when the key made none", async () => {
+    const machine = fakeMachine({
+      byOrigin: async () => REMOTE_PROJECT,
+      creates: [LOST],
+      lookup: () => Promise.reject(httpError(404, { code: "FEATURE_LAUNCH_KEY_UNKNOWN" })),
+    });
+    await expect(run(machine).promise).resolves.toMatchObject({ featureId: 99 });
+    const posts = featurePosts(machine);
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.[1]).toMatchObject({ launch_key: KEY });
+  });
+
+  it("says so, and sends nothing again, when the machine cannot tell (an older build)", async () => {
+    const machine = fakeMachine({
+      byOrigin: async () => REMOTE_PROJECT,
+      creates: [LOST],
+      lookup: () => Promise.reject(httpError(404)),
+    });
+    const failure = (await run(machine).promise.catch(
+      (caught: unknown) => caught,
+    )) as StartOnMachineError;
+    expect(failure).toBeInstanceOf(StartOnMachineError);
+    expect(failure.text?.title).toBe(
+      "The other machine did not say whether it created the conversation",
+    );
+    expect(featurePosts(machine)).toHaveLength(1);
+  });
+
+  it("deletes what a request cancelled mid-way made there", async () => {
+    const controller = new AbortController();
+    const machine = fakeMachine({
+      byOrigin: async () => REMOTE_PROJECT,
+      creates: [
+        () => {
+          controller.abort();
+          return Promise.reject(new AxiosError("canceled", "ERR_CANCELED"));
+        },
+      ],
+      lookup: async () => ({ id: 77, uuid: "uuid-77" }),
+    });
+    await expect(run(machine, NEW_WORKTREE, controller.signal).promise).rejects.toBeDefined();
+    expect(machine.del).toHaveBeenCalledWith("/api/features/77");
   });
 });

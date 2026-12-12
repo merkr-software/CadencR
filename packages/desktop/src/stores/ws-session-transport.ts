@@ -16,7 +16,16 @@ export interface PendingSessionCommand {
   /** Still in the outbound queue, waiting for the socket to reopen. */
   queued: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
+  /** Told how the command ended (`awaitPendingCommands`). */
+  waiters: Array<(outcome: CommandOutcome) => void>;
 }
+
+/**
+ * How a tracked command ended: the backend took it (a reply, or silence
+ * through its window), a newer one of its kind replaced it while it waited,
+ * the backend refused it, or the socket dropped before it was answered.
+ */
+export type CommandOutcome = "confirmed" | "superseded" | "refused" | "unconfirmed";
 
 interface FlushHooks {
   onSent: (envelopeId: string) => void;

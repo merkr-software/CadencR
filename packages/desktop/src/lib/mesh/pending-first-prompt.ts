@@ -20,6 +20,13 @@ export interface FirstPromptSettings {
 
 /** A conversation started on another machine: its first prompt, sent once its view binds. */
 export interface PendingFirstPrompt {
+  /**
+   * The prompt's identity on that machine, chosen before the first attempt and
+   * sent with every one: the machine stores a message once per uuid, so a
+   * retry after a lost answer or a reload never runs it twice, and its
+   * history tells whether it arrived.
+   */
+  messageUuid: string;
   text: string;
   options: Pick<PromptDispatchOptions, "attachments" | "branchSetup">;
   /** The provider and model picked in the composer, applied before the prompt. */
@@ -47,6 +54,8 @@ const permissionModeSchema = z.string().transform((value, context): PermissionMo
 const STORED_SCHEMA = z.object({
   savedAt: z.number(),
   prompt: z.object({
+    // Absent from a prompt kept by an earlier build: given one when read.
+    messageUuid: z.string().optional(),
     text: z.string(),
     options: z.object({
       attachments: z
@@ -103,11 +112,13 @@ export function stashFirstPrompt(
   pending.set(sessionId, prompt);
   claimed.delete(sessionId);
   sweepExpiredFirstPrompts(now);
-  writeLocalJson(storageKey(sessionId), { savedAt: now, prompt }, () =>
-    translateUi(
-      "mesh.start.firstPromptNotKept",
-      "Couldn't keep the first prompt for after a reload: keep this window open until it is sent",
-    ),
+  writeLocalJson(storageKey(sessionId), { savedAt: now, prompt }, notKept);
+}
+
+function notKept(): string {
+  return translateUi(
+    "mesh.start.firstPromptNotKept",
+    "Couldn't keep the first prompt for after a reload: keep this window open until it is sent",
   );
 }
 
@@ -138,8 +149,34 @@ export function takeFirstPrompt(sessionId: string, now = Date.now()): PendingFir
   }
   claimed.add(sessionId);
   // JSON drops `undefined`: an absent effort reads back as none picked.
-  const { settings } = stored.prompt;
-  return { ...stored.prompt, settings: { ...settings, thinkingEffort: settings.thinkingEffort } };
+  const { settings, messageUuid } = stored.prompt;
+  const prompt: PendingFirstPrompt = {
+    ...stored.prompt,
+    messageUuid: messageUuid ?? crypto.randomUUID(),
+    settings: { ...settings, thinkingEffort: settings.thinkingEffort },
+  };
+  // An identity given now is kept before the first attempt uses it.
+  if (!messageUuid)
+    writeLocalJson(storageKey(sessionId), { savedAt: stored.savedAt, prompt }, notKept);
+  return prompt;
+}
+
+/**
+ * Run `send` while this window holds the session's first prompt: another
+ * window of this device (same storage) reading the same saved prompt waits
+ * its turn instead of sending it too. Without Web Locks (an insecure remote
+ * origin) only this window's claim applies.
+ */
+export async function withFirstPromptLock(
+  sessionId: string,
+  send: () => Promise<void>,
+): Promise<void> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  if (!locks) return send();
+  await locks.request(storageKey(sessionId), { ifAvailable: true }, async (lock) => {
+    // Another window is sending it: its outcome settles or keeps the saved copy.
+    if (lock) await send();
+  });
 }
 
 /** A claimed first prompt that could not be sent nor given back: the next view sends it again. */

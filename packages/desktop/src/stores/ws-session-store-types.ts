@@ -121,9 +121,10 @@ export interface WsSessionStore {
   /** Clear `forkNavigation` once the source session has navigated to the fork. */
   consumeForkNavigation: (sessionId: string) => void;
   compactSession: (sessionId: string) => void;
-  setProvider: (sessionId: string, providerId: string, modelId?: string) => void;
-  setModel: (sessionId: string, modelId: string, providerId: string) => void;
-  setThinkingEffort: (sessionId: string, thinkingEffort?: string) => void;
+  /** The settings below return false when refused locally (not connected, already toasted). */
+  setProvider: (sessionId: string, providerId: string, modelId?: string) => boolean;
+  setModel: (sessionId: string, modelId: string, providerId: string) => boolean;
+  setThinkingEffort: (sessionId: string, thinkingEffort?: string) => boolean;
   setFastMode: (sessionId: string, enabled: boolean) => Promise<void>;
   setProfile: (sessionId: string, profile: string) => void;
   /** A request: resolves once the backend answers (fast mode waits on it). */
@@ -136,8 +137,12 @@ export interface WsSessionStore {
     sessionId: string,
     setting: import("@/lib/ws-envelope").RuntimeSettingOverride,
   ) => void;
-  setPermissionMode: (sessionId: string, mode: PermissionMode) => void;
-  setAccessMode: (sessionId: string, mode: AccessMode) => void;
+  setPermissionMode: (sessionId: string, mode: PermissionMode) => boolean;
+  setAccessMode: (sessionId: string, mode: AccessMode) => boolean;
+  /** How every command still pending on the session ends (`ws-session-commands`). */
+  awaitPendingCommands: (
+    sessionId: string,
+  ) => Promise<import("./ws-session-transport").CommandOutcome[]>;
   approvePlan: (sessionId: string) => void;
   requestPlanChanges: (sessionId: string, feedback: string) => void;
   closeGate: (sessionId: string, reason: GateCloseReason) => void;

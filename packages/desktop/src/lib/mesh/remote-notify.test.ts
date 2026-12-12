@@ -57,6 +57,7 @@ function transition(overrides: Partial<RemoteStatusTransition>): RemoteStatusTra
     nextStatus: "question",
     failed: false,
     requestId: "req-1",
+    prevRequestId: null,
     turnStartedAtMs: 1_000,
     ...overrides,
   };
@@ -122,6 +123,20 @@ describe("notifyRemoteTransitions", () => {
     expect(bridge.notify).toHaveBeenCalledTimes(1);
   });
 
+  it("notifies a gate that replaces another while the session keeps waiting", async () => {
+    notifyRemoteTransitions(NODE, [transition({})]);
+    const replaced = transition({
+      prevStatus: "question",
+      requestId: "req-2",
+      prevRequestId: "req-1",
+    });
+    notifyRemoteTransitions(NODE, [replaced]);
+    // The same replacement again (a snapshot after a reconnect) is not new.
+    notifyRemoteTransitions(NODE, [replaced]);
+    await settle();
+    expect(bridge.notify).toHaveBeenCalledTimes(2);
+  });
+
   it("notifies a finished turn as completed and a failed one as an error", async () => {
     notifyRemoteTransitions(NODE, [transition({ nextStatus: "idle", requestId: null })]);
     await vi.waitFor(() => expect(bridge.notify).toHaveBeenCalledTimes(1));
@@ -182,7 +197,11 @@ describe("notifyRemoteTransitions", () => {
 describe("notifyStatus and eventKey", () => {
   it("tells nothing for a turn that starts or keeps working", () => {
     expect(notifyStatus(transition({ prevStatus: "idle", nextStatus: "agent" }))).toBeNull();
-    expect(notifyStatus(transition({ prevStatus: "question", nextStatus: "question" }))).toBeNull();
+    expect(
+      notifyStatus(
+        transition({ prevStatus: "question", nextStatus: "question", prevRequestId: "req-1" }),
+      ),
+    ).toBeNull();
     expect(notifyStatus(transition({ prevStatus: undefined, nextStatus: "idle" }))).toBeNull();
   });
 

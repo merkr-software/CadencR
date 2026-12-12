@@ -1,11 +1,21 @@
 // @vitest-environment happy-dom
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { stashFirstPrompt, takeFirstPrompt } from "@/lib/mesh/pending-first-prompt";
+import {
+  stashFirstPrompt,
+  takeFirstPrompt,
+  type PendingFirstPrompt,
+} from "@/lib/mesh/pending-first-prompt";
 import { queryClient } from "@/lib/queryClient";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import type { CommandOutcome } from "@/stores/ws-session-transport";
+import type { AgentBlockData } from "@/types/agent-block";
 
 const SESSION = "ws-remote-node-b-99";
+const OTHER = "ws-remote-node-c-7";
+const UUID = "6f1c2b9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
+const KEY = `cadencr:remote-first-prompt:${SESSION}`;
+/** The store's actions the first prompt drives, each called with the session id first. */
 const ws = vi.hoisted(() => ({
   deliverPrompt: vi.fn(),
   setModel: vi.fn(),
@@ -15,7 +25,7 @@ const ws = vi.hoisted(() => ({
   setThinkingEffort: vi.fn(),
   setFastMode: vi.fn(),
   queueRuntimeOverride: vi.fn(),
-  initSession: vi.fn(),
+  awaitPendingCommands: vi.fn(),
 }));
 const machine = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/mesh/machine-registry", () => ({
@@ -24,6 +34,15 @@ vi.mock("@/lib/mesh/machine-registry", () => ({
 }));
 const toasts = vi.hoisted(() => ({ info: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { info: toasts.info, error: vi.fn() } }));
+vi.mock("@/hooks/useWebSocketSession", () => ({
+  useWebSocketSessionControls: () => ({
+    initSession: vi.fn(),
+    isConnected: true,
+    currentSelection: null,
+  }),
+}));
+
+const { useRemoteSessionBinding } = await import("./useRemoteSessionBinding");
 
 /** That machine's catalog and profiles, for the profile and Fast mode checks. */
 function machineOffers(profiles: string[], fastModels: string[]): void {
@@ -50,25 +69,29 @@ const SAME_SETTINGS = {
   accessMode: "default",
   thinkingEffort: undefined,
 } as const;
-vi.mock("@/hooks/useWebSocketSession", () => ({
-  useWebSocketSessionControls: () => ({
-    ...ws,
-    isConnected: true,
-    currentSelection: null,
-  }),
-}));
 
-const { useRemoteSessionBinding } = await import("./useRemoteSessionBinding");
+function firstPrompt(overrides: Partial<PendingFirstPrompt>): PendingFirstPrompt {
+  return {
+    messageUuid: UUID,
+    text: "fix the bug",
+    options: {},
+    selection: null,
+    settings: SAME_SETTINGS,
+    ...overrides,
+  };
+}
 
-function seedSession(serverSessionId: string, providerId = "claude_code"): void {
+function seedSession(serverSessionId: string, providerId = "claude_code", id = SESSION): void {
   const store = useWsSessionStore.getState();
   useWsSessionStore.setState({
     sessions: {
       ...store.sessions,
-      [SESSION]: {
-        ...(store.sessions[SESSION] ?? {}),
+      [id]: {
+        ...(store.sessions[id] ?? {}),
         serverSessionId,
+        isConnected: true,
         persistedLoaded: true,
+        blocks: store.sessions[id]?.blocks ?? [],
         currentSelection: { providerId, modelId: "sonnet" },
         permissionMode: "default",
         accessMode: "default",
@@ -77,26 +100,65 @@ function seedSession(serverSessionId: string, providerId = "claude_code"): void 
   });
 }
 
+/** The machine stored the prompt: its copy, with a database id, reaches the history. */
+function machineStores(sessionId: string, messageUuid: string): void {
+  const block: AgentBlockData = {
+    id: "msg-1",
+    type: "user_message",
+    content: "stored",
+    isError: false,
+    messageDbId: 1,
+    messageUuid,
+  };
+  const store = useWsSessionStore.getState();
+  const session = store.sessions[sessionId];
+  useWsSessionStore.setState({
+    sessions: { ...store.sessions, [sessionId]: { ...session, blocks: [block] } as never },
+  });
+}
+
+/** A machine that answers: the prompt it is sent shows up in its history. */
+function deliverStores(): void {
+  ws.deliverPrompt.mockImplementation(
+    async (sessionId: string, _text: string, options: { messageUuid: string }) => {
+      machineStores(sessionId, options.messageUuid);
+    },
+  );
+}
+
 beforeEach(() => {
+  localStorage.clear();
   for (const mock of Object.values(ws)) mock.mockReset();
+  for (const setter of [
+    ws.setModel,
+    ws.setProvider,
+    ws.setPermissionMode,
+    ws.setAccessMode,
+    ws.setThinkingEffort,
+  ])
+    setter.mockReturnValue(true);
+  ws.awaitPendingCommands.mockResolvedValue([]);
   machine.get.mockReset();
   queryClient.clear();
   toasts.info.mockReset();
-  vi.spyOn(useWsSessionStore.getState(), "connect").mockImplementation(() => undefined);
-  vi.spyOn(useWsSessionStore.getState(), "requestSlashCommands").mockImplementation(
-    () => undefined,
-  );
+  useWsSessionStore.setState({ sessions: {} });
+  const store = useWsSessionStore.getState();
+  for (const [name, mock] of Object.entries(ws))
+    vi.spyOn(store, name as keyof typeof ws).mockImplementation(mock as never);
+  vi.spyOn(store, "connect").mockImplementation(() => undefined);
+  vi.spyOn(store, "requestSlashCommands").mockImplementation(() => undefined);
 });
 
 describe("useRemoteSessionBinding", () => {
-  it("sends the first prompt of a conversation started from here once the session is bound", async () => {
-    ws.deliverPrompt.mockResolvedValue(undefined);
-    stashFirstPrompt(SESSION, {
-      text: "fix the bug",
-      options: { branchSetup: { kind: "new_worktree", baseBranch: null } },
-      selection: { providerId: "claude_code", modelId: "haiku" },
-      settings: SAME_SETTINGS,
-    });
+  it("sends the first prompt once bound, and drops the saved copy once the machine stored it", async () => {
+    deliverStores();
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({
+        options: { branchSetup: { kind: "new_worktree", baseBranch: null } },
+        selection: { providerId: "claude_code", modelId: "haiku" },
+      }),
+    );
     seedSession("");
     const onFailed = vi.fn();
     const { rerender } = renderHook(() =>
@@ -106,60 +168,138 @@ describe("useRemoteSessionBinding", () => {
     seedSession("server-1");
     rerender();
     await waitFor(() =>
-      expect(ws.deliverPrompt).toHaveBeenCalledWith("fix the bug", {
+      expect(ws.deliverPrompt).toHaveBeenCalledWith(SESSION, "fix the bug", {
         branchSetup: { kind: "new_worktree", baseBranch: null },
+        messageUuid: UUID,
       }),
     );
-    expect(ws.setModel).toHaveBeenCalledWith("haiku", "claude_code");
+    expect(ws.setModel).toHaveBeenCalledWith(SESSION, "haiku", "claude_code");
     expect(ws.setProvider).not.toHaveBeenCalled();
     expect(takeFirstPrompt(SESSION)).toBeNull();
-    // Delivered: the copy kept for a reload goes too.
-    await waitFor(() =>
-      expect(localStorage.getItem(`cadencr:remote-first-prompt:${SESSION}`)).toBeNull(),
-    );
+    await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
     // A model switch resets the modes there: the composer's go again, even unchanged.
-    expect(ws.setPermissionMode).toHaveBeenCalledWith("default");
+    expect(ws.setPermissionMode).toHaveBeenCalledWith(SESSION, "default");
     // Claude has no access axis: none is sent (it would be refused).
     expect(ws.setAccessMode).not.toHaveBeenCalled();
     expect(onFailed).not.toHaveBeenCalled();
   });
 
-  it("switches provider first when the machine's default differs, and gives a failed prompt back", async () => {
-    ws.deliverPrompt.mockRejectedValue(new Error("closed"));
-    stashFirstPrompt(SESSION, {
-      text: "hello",
-      options: {},
-      selection: { providerId: "codex", modelId: "gpt-5" },
-      settings: SAME_SETTINGS,
+  it("keeps the saved copy while the machine has not shown the prompt", async () => {
+    ws.deliverPrompt.mockResolvedValue(undefined);
+    stashFirstPrompt(SESSION, firstPrompt({}));
+    seedSession("server-1");
+    renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, vi.fn()));
+    await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalled());
+    // On the wire is not stored: a connection lost now must not lose it.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    machineStores(SESSION, UUID);
+    await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+  });
+
+  it("sends nothing again when the machine already stored it (a reload after a lost answer)", async () => {
+    stashFirstPrompt(SESSION, firstPrompt({}));
+    seedSession("server-1");
+    machineStores(SESSION, UUID.toUpperCase());
+    renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, vi.fn()));
+    await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+    expect(ws.deliverPrompt).not.toHaveBeenCalled();
+  });
+
+  it("retries a prompt whose arrival is unknown under the same uuid after a reconnect", async () => {
+    ws.deliverPrompt.mockImplementationOnce(async () => {
+      // The socket drops before the machine shows it.
+      const store = useWsSessionStore.getState();
+      useWsSessionStore.setState({
+        sessions: {
+          ...store.sessions,
+          [SESSION]: { ...store.sessions[SESSION], isConnected: false } as never,
+        },
+      });
     });
+    stashFirstPrompt(SESSION, firstPrompt({}));
+    seedSession("server-1");
+    const { rerender } = renderHook(() =>
+      useRemoteSessionBinding(SESSION, 99, "/data/app", true, vi.fn()),
+    );
+    await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    deliverStores();
+    seedSession("server-1");
+    rerender();
+    await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalledTimes(2));
+    expect(ws.deliverPrompt.mock.calls[1]?.[2]).toMatchObject({ messageUuid: UUID });
+    await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+  });
+
+  it("switches provider first, and gives a failed prompt back whole to its composer", async () => {
+    ws.deliverPrompt.mockRejectedValue(new Error("closed"));
+    const attachments = [
+      { base64: "AAAA", fileName: "shot.png", kind: "image" as const, mimeType: "image/png" },
+    ];
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({
+        text: "",
+        options: { attachments },
+        selection: { providerId: "codex", modelId: "gpt-5" },
+      }),
+    );
     seedSession("server-1");
     const onFailed = vi.fn(() => true);
     renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, onFailed));
-    await waitFor(() => expect(onFailed).toHaveBeenCalledWith("hello"));
-    expect(ws.setProvider).toHaveBeenCalledWith("codex", "gpt-5");
+    await waitFor(() =>
+      expect(onFailed).toHaveBeenCalledWith(
+        expect.objectContaining({ text: "", options: { attachments } }),
+      ),
+    );
+    expect(ws.setProvider).toHaveBeenCalledWith(SESSION, "codex", "gpt-5");
     expect(ws.setProvider.mock.invocationCallOrder[0]).toBeLessThan(
       ws.setPermissionMode.mock.invocationCallOrder[0],
     );
     // Back in the composer: nothing is kept to send again.
-    expect(localStorage.getItem(`cadencr:remote-first-prompt:${SESSION}`)).toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("holds the prompt when the machine refuses a picked setting", async () => {
+    ws.awaitPendingCommands.mockResolvedValue(["confirmed", "refused"] satisfies CommandOutcome[]);
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({ settings: { ...SAME_SETTINGS, permissionMode: "plan" } }),
+    );
+    seedSession("server-1");
+    const onFailed = vi.fn(() => true);
+    renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, onFailed));
+    await waitFor(() => expect(onFailed).toHaveBeenCalled());
+    expect(ws.setPermissionMode).toHaveBeenCalledWith(SESSION, "plan");
+    expect(ws.deliverPrompt).not.toHaveBeenCalled();
+  });
+
+  it("holds the prompt when a picked setting cannot even leave", async () => {
+    ws.setPermissionMode.mockReturnValue(false);
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({ settings: { ...SAME_SETTINGS, permissionMode: "plan" } }),
+    );
+    seedSession("server-1");
+    const onFailed = vi.fn(() => true);
+    renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, onFailed));
+    await waitFor(() => expect(onFailed).toHaveBeenCalled());
+    expect(ws.deliverPrompt).not.toHaveBeenCalled();
   });
 
   it("keeps a failed prompt no composer took back, to send when the conversation reopens", async () => {
-    ws.deliverPrompt.mockRejectedValueOnce(new Error("closed")).mockResolvedValue(undefined);
-    stashFirstPrompt(SESSION, {
-      text: "still here",
-      options: {},
-      selection: null,
-      settings: SAME_SETTINGS,
-    });
+    ws.deliverPrompt.mockRejectedValueOnce(new Error("closed"));
+    stashFirstPrompt(SESSION, firstPrompt({ text: "still here" }));
     seedSession("server-1");
     const onFailed = vi.fn(() => false);
     const first = renderHook(() =>
       useRemoteSessionBinding(SESSION, 99, "/data/app", true, onFailed),
     );
-    await waitFor(() => expect(onFailed).toHaveBeenCalledWith("still here"));
+    await waitFor(() => expect(onFailed).toHaveBeenCalled());
     first.unmount();
 
+    deliverStores();
     renderHook(() =>
       useRemoteSessionBinding(
         SESSION,
@@ -170,59 +310,111 @@ describe("useRemoteSessionBinding", () => {
       ),
     );
     await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalledTimes(2));
-    expect(ws.deliverPrompt).toHaveBeenLastCalledWith("still here", {});
+    expect(ws.deliverPrompt).toHaveBeenLastCalledWith(SESSION, "still here", {
+      messageUuid: UUID,
+    });
+  });
+
+  it("sends the prompt to the conversation it was started in, even when the view moves on meanwhile", async () => {
+    deliverStores();
+    let answerCatalog = (): void => undefined;
+    machine.get.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerCatalog = () =>
+            resolve({
+              providers: [
+                {
+                  id: "claude_code",
+                  profile_capability: null,
+                  models: [{ id: "sonnet", supports_fast_mode: true }],
+                },
+              ],
+            });
+        }),
+    );
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({
+        selection: { providerId: "claude_code", modelId: "sonnet" },
+        settings: { ...SAME_SETTINGS, fastMode: true },
+      }),
+    );
+    seedSession("server-1");
+    seedSession("server-2", "claude_code", OTHER);
+    const { rerender } = renderHook(
+      ({ id }: { id: string }) => useRemoteSessionBinding(id, 99, "/data/app", true, vi.fn()),
+      { initialProps: { id: SESSION } },
+    );
+    await waitFor(() => expect(machine.get).toHaveBeenCalled());
+    // The user opens another conversation while that machine's catalog is read.
+    rerender({ id: OTHER });
+    answerCatalog();
+    await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalled());
+    expect(ws.deliverPrompt.mock.calls[0]?.[0]).toBe(SESSION);
+    expect(ws.setFastMode).toHaveBeenCalledWith(SESSION, true);
   });
 
   it("sends nothing but the prompt when the session already has every pick", async () => {
-    ws.deliverPrompt.mockResolvedValue(undefined);
-    stashFirstPrompt(SESSION, {
-      text: "as is",
-      options: {},
-      selection: { providerId: "claude_code", modelId: "sonnet" },
-      settings: SAME_SETTINGS,
-    });
+    deliverStores();
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({ text: "as is", selection: { providerId: "claude_code", modelId: "sonnet" } }),
+    );
     seedSession("server-1");
     renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, vi.fn()));
-    await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalledWith("as is", {}));
+    await waitFor(() =>
+      expect(ws.deliverPrompt).toHaveBeenCalledWith(SESSION, "as is", { messageUuid: UUID }),
+    );
     for (const setter of [ws.setModel, ws.setProvider, ws.setPermissionMode, ws.setAccessMode])
       expect(setter).not.toHaveBeenCalled();
   });
 
   it("applies the composer's modes before the prompt when they differ from the machine's", async () => {
-    ws.deliverPrompt.mockResolvedValue(undefined);
-    stashFirstPrompt(SESSION, {
-      text: "plan it",
-      options: {},
-      // Codex has an access axis; same provider and model: only what differs is sent.
-      selection: { providerId: "codex_cli", modelId: "sonnet" },
-      settings: { permissionMode: "plan", accessMode: "fullAccess", thinkingEffort: "high" },
-    });
+    deliverStores();
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({
+        text: "plan it",
+        // Codex has an access axis; same provider and model: only what differs is sent.
+        selection: { providerId: "codex_cli", modelId: "sonnet" },
+        settings: { permissionMode: "plan", accessMode: "fullAccess", thinkingEffort: "high" },
+      }),
+    );
     seedSession("server-1", "codex_cli");
     renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, vi.fn()));
-    await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalledWith("plan it", {}));
-    expect(ws.setPermissionMode).toHaveBeenCalledWith("plan");
-    expect(ws.setAccessMode).toHaveBeenCalledWith("fullAccess");
-    expect(ws.setThinkingEffort).toHaveBeenCalledWith("high");
+    await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalled());
+    expect(ws.setPermissionMode).toHaveBeenCalledWith(SESSION, "plan");
+    expect(ws.setAccessMode).toHaveBeenCalledWith(SESSION, "fullAccess");
+    expect(ws.setThinkingEffort).toHaveBeenCalledWith(SESSION, "high");
     const modesSent = ws.setPermissionMode.mock.invocationCallOrder[0];
-    expect(modesSent).toBeLessThan(ws.deliverPrompt.mock.invocationCallOrder[0]);
+    expect(modesSent).toBeLessThan(ws.awaitPendingCommands.mock.invocationCallOrder[0]);
+    expect(ws.awaitPendingCommands.mock.invocationCallOrder[0]).toBeLessThan(
+      ws.deliverPrompt.mock.invocationCallOrder[0],
+    );
   });
 
   it("sends the profile and Fast mode picked here when that machine has them", async () => {
-    ws.deliverPrompt.mockResolvedValue(undefined);
+    deliverStores();
     ws.setFastMode.mockResolvedValue(undefined);
     machineOffers(["work"], ["sonnet"]);
-    stashFirstPrompt(SESSION, {
-      text: "go",
-      options: {},
-      selection: { providerId: "claude_code", modelId: "sonnet" },
-      settings: { ...SAME_SETTINGS, claudeProfile: "work", fastMode: true },
-    });
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({
+        text: "go",
+        selection: { providerId: "claude_code", modelId: "sonnet" },
+        settings: { ...SAME_SETTINGS, claudeProfile: "work", fastMode: true },
+      }),
+    );
     seedSession("server-1");
     renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, vi.fn()));
     await waitFor(() =>
-      expect(ws.deliverPrompt).toHaveBeenCalledWith("go", { claudeProfile: "work" }),
+      expect(ws.deliverPrompt).toHaveBeenCalledWith(SESSION, "go", {
+        claudeProfile: "work",
+        messageUuid: UUID,
+      }),
     );
-    expect(ws.setFastMode).toHaveBeenCalledWith(true);
+    expect(ws.setFastMode).toHaveBeenCalledWith(SESSION, true);
     expect(ws.setFastMode.mock.invocationCallOrder[0]).toBeLessThan(
       ws.deliverPrompt.mock.invocationCallOrder[0],
     );
@@ -230,18 +422,20 @@ describe("useRemoteSessionBinding", () => {
   });
 
   it("says why the profile and Fast mode stay behind when that machine lacks them", async () => {
-    ws.deliverPrompt.mockResolvedValue(undefined);
+    deliverStores();
     machineOffers(["home"], []);
-    stashFirstPrompt(SESSION, {
-      text: "go",
-      options: {},
-      selection: { providerId: "claude_code", modelId: "sonnet" },
-      settings: { ...SAME_SETTINGS, claudeProfile: "work", fastMode: true },
-    });
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({
+        text: "go",
+        selection: { providerId: "claude_code", modelId: "sonnet" },
+        settings: { ...SAME_SETTINGS, claudeProfile: "work", fastMode: true },
+      }),
+    );
     seedSession("server-1");
     renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, vi.fn()));
     await waitFor(() => expect(ws.deliverPrompt).toHaveBeenCalled());
-    expect(ws.deliverPrompt.mock.calls[0]?.[1]?.claudeProfile).toBeUndefined();
+    expect(ws.deliverPrompt.mock.calls[0]?.[2]?.claudeProfile).toBeUndefined();
     expect(ws.setFastMode).not.toHaveBeenCalled();
     expect(toasts.info).toHaveBeenCalledTimes(2);
   });

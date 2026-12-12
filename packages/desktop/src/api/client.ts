@@ -16,6 +16,7 @@ import {
   autoNameOperationTimeout,
   isNoTimeoutPath,
   managedProviderOperationTimeout,
+  meshOperationTimeout,
   neovimOperationTimeout,
   projectUpdateOperationTimeout,
   publicationOperationTimeout,
@@ -190,7 +191,8 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
       archiveOperationTimeout(config) ??
       autoNameOperationTimeout(config) ??
       projectUpdateOperationTimeout(config) ??
-      worktreeRemovalOperationTimeout(config);
+      worktreeRemovalOperationTimeout(config) ??
+      meshOperationTimeout(config);
     finalConfig =
       operationTimeout === undefined ? config : { ...config, timeout: operationTimeout };
   }

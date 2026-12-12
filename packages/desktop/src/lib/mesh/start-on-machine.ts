@@ -22,7 +22,6 @@ import { firstPromptBranchSetupFor, type ResolvedWorktreeChoice } from "@/lib/wo
 import { translateUi } from "@/lib/i18n/ui";
 import {
   checkoutMachineBranch,
-  createMachineFeature,
   deleteMachineFeature,
   findMachineProjectByOrigin,
   getMachineCloneJob,
@@ -30,6 +29,7 @@ import {
   startMachineClone,
 } from "./machine-api";
 import type { MachineClient } from "./machine-client";
+import { createUnderLaunchKey, LaunchOutcomeUnknownError } from "./remote-create";
 
 /** The longest wait between two polls while the clone's machine does not answer. */
 const LOST_POLL_MAX_MS = 5_000;
@@ -92,6 +92,8 @@ export interface StartOnMachineRequest {
   /** The project on the machine that has it (this one, or the one serving the page). */
   project: Pick<Project, "id" | "origin_url" | "origin_identity">;
   setup: RemoteLaunchSetup;
+  /** The launch's identity there (`launch-keys`): a repeat never makes a second conversation. */
+  launchKey: string;
 }
 
 export interface StartOnMachineDeps {
@@ -133,9 +135,7 @@ export async function startOnMachine(
   }
   report({ kind: "creating" });
   const { id: projectId, path: projectPath } = project;
-  const featureId = await step(() =>
-    createConversation(deps.client, projectId, request.setup, signal),
-  );
+  const featureId = await step(() => createConversation(deps.client, projectId, request, signal));
   try {
     return await step(async () => {
       if (request.setup.checkout !== null) {
@@ -182,7 +182,7 @@ export async function discardRemoteConversation(
 async function createConversation(
   client: MachineClient,
   projectId: number,
-  setup: RemoteLaunchSetup,
+  { setup, launchKey }: StartOnMachineRequest,
   signal: AbortSignal,
 ): Promise<number> {
   const body: CreateFeatureRequest = {
@@ -191,8 +191,11 @@ async function createConversation(
     worktree_mode: setup.worktreeMode,
     reuse_branch: setup.reuseBranch,
   };
-  const created = await createMachineFeature(client, body, signal);
-  return created.id;
+  return createUnderLaunchKey(client, body, {
+    launchKey,
+    signal,
+    discard: (featureId) => discardRemoteConversation(client, featureId),
+  });
 }
 
 /**
@@ -249,8 +252,20 @@ async function step<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (error) {
     if (error instanceof StartOnMachineError || isAbort(error)) throw error;
+    if (error instanceof LaunchOutcomeUnknownError) throw outcomeUnknownError(error);
     throw requestFailedError(error);
   }
+}
+
+/** The machine may have created the conversation: sending again reuses it if it did. */
+function outcomeUnknownError(error: LaunchOutcomeUnknownError): StartOnMachineError {
+  return new StartOnMachineError(genericCloneError(error.cause), {
+    title: error.message,
+    hint: translateUi(
+      "mesh.start.hint.outcomeUnknown",
+      "Send again once the machine answers: the conversation it may have made is reused, not made twice.",
+    ),
+  });
 }
 
 /** A failed request of the start (or a step around it), with its details kept. */

@@ -7,6 +7,7 @@
 //! Every change is pushed as `app/mesh_queue_changed`.
 
 pub mod attachments;
+mod client_key;
 pub mod deliver;
 pub mod model;
 mod outcome;
@@ -26,7 +27,6 @@ use crate::app_state::AppState;
 use crate::domain::projects::repository::get_project;
 use crate::domain::schedules::machine_target::RunFence;
 use crate::error::AppError;
-use crate::shared::cross_machine_id::new_uuid;
 
 pub(crate) fn notify(state: &AppState, uuid: &str, launch_state: LaunchState) {
     state.mesh.net().queue_changed(MeshQueueChanged {
@@ -90,7 +90,7 @@ pub async fn enqueue(
         Some(attachments::guard().await)
     };
     let launch = NewLaunch {
-        uuid: new_uuid(),
+        uuid: client_key::launch_uuid(request.uuid.as_deref())?,
         target_node_id: request.target_node_id,
         project_id: Some(request.project_id),
         origin_identity,
@@ -108,13 +108,17 @@ pub async fn enqueue(
         requester,
         schedule_id: None,
     };
-    if let Err(error) = insert(state, &launch).await {
-        drop(blobs);
+    let inserted = insert(state, &launch).await;
+    drop(blobs);
+    if !matches!(inserted, Ok(true)) {
+        // Not queued now: what this request stored is reclaimed unless in use.
         let written = attachments::blobs(launch.attachments.as_deref())?;
         attachments::reclaim_later(&state.read_pool, written);
-        return Err(error);
     }
-    drop(blobs);
+    // A repeat of a request whose answer was lost: the launch it queued.
+    if !inserted? {
+        return client_key::existing(state, &launch).await;
+    }
     notify(state, &launch.uuid, LaunchState::Waiting);
     state.mesh.net().wake_queue();
     store::get(&state.read_pool, &launch.uuid)
@@ -123,10 +127,9 @@ pub async fn enqueue(
         .into_view()
 }
 
-async fn insert(state: &AppState, launch: &NewLaunch) -> Result<(), AppError> {
+async fn insert(state: &AppState, launch: &NewLaunch) -> Result<bool, AppError> {
     let mut conn = state.write_pool.acquire().await?;
-    store::insert(&mut conn, launch).await?;
-    Ok(())
+    store::insert(&mut conn, launch).await
 }
 
 /// Hold a schedule's run: an earlier run still waiting and not yet sent is

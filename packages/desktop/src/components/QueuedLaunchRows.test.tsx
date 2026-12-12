@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { QueuedLaunch } from "@/api/generated";
 import { createTestQueryClient, render, screen } from "@/test-utils";
 import { INITIAL_MACHINE_REGISTRY, useMachineRegistryStore } from "@/stores/machine-registry-store";
+import { useDismissedLaunchesStore } from "@/lib/mesh/dismissed-launches";
 import { QueuedLaunchRows } from "./QueuedLaunchRows";
 
 const customInstance = vi.hoisted(() => vi.fn());
@@ -9,6 +10,10 @@ vi.mock("@/api/client", () => ({ customInstance }));
 const remote = vi.hoisted(() => ({ all: [] as { uuid: string }[] }));
 vi.mock("@/hooks/useRemoteSidebar", () => ({ useRemoteSidebar: () => remote }));
 vi.mock("@/lib/mesh/machine-registry", () => ({ refreshMachineSnapshot: vi.fn() }));
+const openRemote = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/mesh/remote-conversation-route", () => ({
+  useOpenRemoteConversation: () => openRemote,
+}));
 
 function launch(overrides: Partial<QueuedLaunch>): QueuedLaunch {
   return {
@@ -38,6 +43,9 @@ function renderRows(launches: QueuedLaunch[]) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
+  useDismissedLaunchesStore.setState({ dismissed: new Set() });
+  openRemote.mockReset();
   customInstance.mockReset();
   customInstance.mockResolvedValue({});
   remote.all = [];
@@ -83,6 +91,60 @@ describe("QueuedLaunchRows", () => {
     unmount();
     remote.all = [{ uuid: "c1" }];
     renderRows([delivered]);
+    expect(document.querySelector("[data-queued-launches]")).toBeNull();
+  });
+
+  it("still lists launches the last unpair failed, with nothing but Cancel", async () => {
+    useMachineRegistryStore.setState({ ...INITIAL_MACHINE_REGISTRY, peerIds: [] });
+    const queryClient = createTestQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    customInstance.mockResolvedValue([
+      launch({
+        state: "failed",
+        last_error: { code: "MESH_NODE_UNPAIRED", message: "devbox was unpaired" },
+      }),
+    ]);
+    render(<QueuedLaunchRows projectId={1} />, { queryClient });
+    expect(
+      await screen.findByText("Not started on devbox: devbox was unpaired"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel the launch on devbox" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Retry on devbox" })).not.toBeInTheDocument();
+  });
+
+  it("says when the queue cannot be read, and reads it again on Retry", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    customInstance.mockRejectedValueOnce(new Error("boom")).mockResolvedValue([launch({})]);
+    const { user } = render(<QueuedLaunchRows projectId={1} />, { queryClient });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't read the launches waiting for other machines",
+    );
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Waiting for devbox")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps a delivered launch whose prompt did not run, to open with that prompt or dismiss", async () => {
+    remote.all = [{ uuid: "c1" }];
+    const delivered = launch({
+      state: "delivered",
+      sent: true,
+      delivered_conversation_uuid: "c1",
+      last_error: { code: "MESH_LAUNCH_PROMPT_NOT_STARTED", message: "the agent did not start" },
+    });
+    const { user } = renderRows([delivered]);
+    expect(
+      screen.getByText("Started on devbox, but its prompt did not run: the agent did not start"),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Open on devbox with its prompt to send" }),
+    );
+    expect(openRemote).toHaveBeenCalledWith({ nodeId: "node-b", uuid: "c1" });
+    expect(JSON.parse(localStorage.getItem("cadencr:remote-draft:node-b:c1") ?? "null")).toBe(
+      "Fix the flaky test\nthen ship",
+    );
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(document.querySelector("[data-queued-launches]")).toBeNull();
   });
 });

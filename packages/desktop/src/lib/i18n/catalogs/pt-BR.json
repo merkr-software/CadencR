@@ -5121,7 +5121,9 @@
         "newConversationHelp": "Em cada horário agendado, o Cadencr executa o comando na pasta raiz do projeto. O código de saída 0 não envia nada. Com qualquer outro código, o prompt é enviado junto com a saída do comando.",
         "passed": "Verificação bem-sucedida {{at}} — nada foi enviado",
         "timeoutAria": "Tempo limite do comando em segundos",
-        "timeoutRange": "O tempo limite deve ser de 1 a {{max, number}} segundos."
+        "timeoutRange": "O tempo limite deve ser de 1 a {{max, number}} segundos.",
+        "elsewhereHelp": "Um comando roda nesta máquina, então um agendamento que roda em outra máquina não pode depender de um. Escolha Esta máquina para adicionar uma condição.",
+        "elsewhereError": "Este agendamento roda em outra máquina, e um comando só pode rodar nesta. Desative a condição ou escolha Esta máquina."
       },
       "date": {
         "dayAt": "{{day}} às {{time}}",
@@ -5164,12 +5166,16 @@
         "machineAutoHint": "Cada execução vai para a máquina que o Auto escolher na hora. Se nenhuma for elegível, a execução falha em vez de rodar aqui.",
         "machineElsewhereHint": "Cada execução inicia uma conversa lá. Execuções em outra máquina não podem depender de um comando.",
         "machineOffline": "{{machine}} (offline)",
-        "machineOfflineHint": "Offline agora: uma execução espera por ela aqui, e uma mais recente substitui a que ainda espera."
+        "machineOfflineHint": "Offline agora: uma execução espera por ela aqui, e uma mais recente substitui a que ainda espera.",
+        "machineNeedsNewConversation": "Só um agendamento que inicia uma nova conversa pode rodar em outra máquina.",
+        "machineProfile": "Um perfil pertence a esta máquina. Escolha Esta máquina para usá-lo."
       },
       "instruments": {
         "accessDescription": "Cada execução usa o modo escolhido aqui. Ele só vale para este agendamento. Conversas que você inicia manualmente mantêm o próprio modo.",
         "currentSchedule": "Este agendamento",
-        "loading": "Carregando configurações do agendamento…"
+        "loading": "Carregando configurações do agendamento…",
+        "profileElsewhere": "Perfil daquela máquina",
+        "profileElsewhereHint": "Um perfil pertence a esta máquina. Execuções em outra máquina usam o perfil definido lá. Escolha Esta máquina para selecionar um."
       },
       "launch": {
         "loadingBranchOptions": "Carregando opções de branch"
@@ -6310,8 +6316,8 @@
             "instructions": "Na outra máquina, abra Configurações › Máquinas › Adicionar uma máquina › Adicionar esta máquina a outra, copie o código e cole aqui.",
             "pairing": "Pareando…",
             "submit": "Parear",
-            "progress": "Conectando à outra máquina. Pode levar até 20 segundos.",
-            "headless": "A outra máquina é um servidor cadencr serve? Execute isto nela e cole o código exibido:"
+            "headless": "A outra máquina é um servidor cadencr serve? Execute isto nela e cole o código exibido:",
+            "progressMinute": "Conectando à outra máquina. Pode levar até um minuto."
           },
           "commandCopied": "Comando copiado",
           "retry": "Tentar de novo"
@@ -6371,7 +6377,16 @@
           "title": "Desparear {{name}}?",
           "description": "Todas as suas máquinas a esquecem, não só esta: elas param de sincronizar com ela, e os celulares e navegadores que ela adicionou são desconectados de todas. Para usá-la de novo, pareie com um novo código.",
           "confirm": "Desparear em todas",
-          "error": "Não foi possível desparear: {{error}}"
+          "error": "Não foi possível desparear: {{error}}",
+          "force": "Desparear mesmo assim",
+          "pending": "Enviando a {{name}} o que foi revogado desde a sua última sincronização. Pode levar até 30 segundos.",
+          "refused": {
+            "title": "{{name}} não recebeu revogações",
+            "count_one": "{{name}} não recebeu {{count, number}} revogação",
+            "count_many": "{{name}} não recebeu {{count, number}} revogações",
+            "count_other": "{{name}} não recebeu {{count, number}} revogações",
+            "warning": "Não foi possível alcançá-la para enviá-las e, depois de despareada, ela nunca as receberá: celulares e navegadores que você revogou nesse meio-tempo podem continuar aceitos por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim."
+          }
         },
         "pairErrors": {
           "malformed": {
@@ -11022,7 +11037,8 @@
         "draftNotSaved": "Não foi possível salvar o rascunho neste dispositivo",
         "linkNotListed": "Não foi possível abrir esta conversa: {{machine}} não a lista (arquivada, ou ainda não carregada)",
         "fileOnMachine": "Este arquivo está em {{machine}}",
-        "bypassSettingUnread": "Não foi possível ler as configurações de permissão dessa máquina, então o modo bypass não é oferecido"
+        "bypassSettingUnread": "Não foi possível ler as configurações de permissão dessa máquina, então o modo bypass não é oferecido",
+        "firstPromptSending": "Enviando o primeiro prompt para {{machine}}…"
       },
       "registry": {
         "bundleFailed": "Não foi possível carregar suas outras máquinas"
@@ -11064,7 +11080,8 @@
         "hint": {
           "unreachable": "Aguarde até ela voltar a ficar online ou escolha outra máquina.",
           "requestFailed": "Verifique se a máquina está online e tente de novo. Os detalhes dizem o que deu errado.",
-          "openTimeout": "Ela foi removida para que nada fique lá. Tente de novo quando a máquina voltar a responder."
+          "openTimeout": "Ela foi removida para que nada fique lá. Tente de novo quando a máquina voltar a responder.",
+          "outcomeUnknown": "Envie de novo quando a máquina responder: a conversa que ela talvez tenha criado é reutilizada, não criada duas vezes."
         },
         "placeholderDeleteFailed": "A conversa começou na outra máquina, mas a cópia vazia aqui não pôde ser removida",
         "noOrigin": "Este projeto não tem remoto git, então outra máquina não pode obtê-lo.",
@@ -11078,7 +11095,11 @@
         "profileMissing": "{{machine}} não tem o perfil “{{profile}}”: a conversa usa lá o perfil padrão",
         "profilesUnsupported": "Este agente não tem perfis em {{machine}}: a conversa começa sem “{{profile}}”",
         "fastModeUnsupported": "O Fast mode não está disponível para este modelo em {{machine}}: a conversa começa sem ele",
-        "firstPromptExpired": "O primeiro prompt guardado para esta conversa tinha mais de um dia, então não foi enviado"
+        "firstPromptExpired": "O primeiro prompt guardado para esta conversa tinha mais de um dia, então não foi enviado",
+        "firstPromptSettingsRefused": "{{machine}} não aceitou uma configuração escolhida para esta conversa, então o primeiro prompt não foi enviado",
+        "launchKeyNotKept": "Não foi possível guardar a identidade deste lançamento neste dispositivo: após recarregar, enviar de novo pode iniciá-lo duas vezes",
+        "launchKeyUnreadable": "Não foi possível ler a identidade deste lançamento; uma nova é usada",
+        "outcomeUnknown": "A outra máquina não disse se criou a conversa"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"
@@ -11138,7 +11159,13 @@
         "retry": "Tentar novamente em {{machine}}",
         "retryFailed": "Não foi possível tentar novamente",
         "waiting": "Aguardando {{machine}}",
-        "waitingScheduled": "Execução agendada aguardando {{machine}}"
+        "waitingScheduled": "Execução agendada aguardando {{machine}}",
+        "dismissedUnreadable": "Não foi possível ler os lançamentos dispensados neste dispositivo; eles aparecem de novo",
+        "dismissedNotKept": "Não foi possível guardar esta dispensa neste dispositivo: o lançamento pode aparecer de novo após recarregar",
+        "unreadable": "Não foi possível ler os lançamentos aguardando outras máquinas",
+        "deliveredWithoutPrompt": "Iniciada em {{machine}}, mas o prompt não foi executado: {{error}}",
+        "openWithPrompt": "Abrir em {{machine}} com o prompt para enviar",
+        "dismiss": "Dispensar"
       }
     }
   }

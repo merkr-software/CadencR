@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useFullContentRequestsStore } from "@/stores/full-content-requests-store";
+import {
+  fullContentRequestKey,
+  useFullContentRequestsStore,
+} from "@/stores/full-content-requests-store";
+import { MachineScope } from "@/lib/mesh/machine-scope";
 import userEvent from "@testing-library/user-event";
 import { cleanup, render, screen } from "@/test-utils";
 import { getMessageFullContent } from "@/api/generated";
@@ -268,7 +272,34 @@ describe("FullContentPreview", () => {
       </FullContentPreview>,
     );
     expect(screen.getByTestId("preview")).toHaveTextContent("revised preview");
-    expect(useFullContentRequestsStore.getState().requests.has(46)).toBe(false);
+    expect(
+      useFullContentRequestsStore.getState().requests.has(fullContentRequestKey(null, 46)),
+    ).toBe(false);
+  });
+
+  it("keeps another machine's message with the same id apart from this one's", async () => {
+    const user = userEvent.setup();
+    fetchFull.mockResolvedValue({ content: "local message in full" });
+    render(
+      <>
+        <FullContentPreview preview="local preview" messageId={47}>
+          {(content, mode) => <div data-testid={`local-${mode}`}>{content}</div>}
+        </FullContentPreview>
+        <MachineScope nodeId="node-b" featureId={3}>
+          <FullContentPreview preview="remote preview" messageId={47}>
+            {(content, mode) => <div data-testid={`remote-${mode}`}>{content}</div>}
+          </FullContentPreview>
+        </MachineScope>
+      </>,
+    );
+
+    await user.click(screen.getAllByRole("button", { name: "Show all" })[0]!);
+    expect(await screen.findByTestId("local-full")).toHaveTextContent("local message in full");
+    // Node B's message 47 is another message: neither expanded nor releasing this one.
+    expect(screen.getByTestId("remote-preview")).toHaveTextContent("remote preview");
+    expect(
+      useFullContentRequestsStore.getState().requests.has(fullContentRequestKey(null, 47)),
+    ).toBe(true);
   });
 
   it("goes back to the preview when a pending load is cancelled", async () => {

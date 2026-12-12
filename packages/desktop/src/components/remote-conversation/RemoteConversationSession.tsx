@@ -6,7 +6,7 @@ import { MachineScope } from "@/lib/mesh/machine-scope";
 import { turnClockFromStatus } from "@/lib/turn-clock";
 import { selectRemoteSessionStatus, useRemoteStatusStore } from "@/stores/remote-status-store";
 import { remoteSessionId } from "@/stores/ws-session-targets";
-import { RemoteComposer, useRestoreDraft } from "./RemoteComposer";
+import { RemoteComposer, useRestorePrompt } from "./RemoteComposer";
 import { RemoteTranscript } from "./RemoteTranscript";
 import { useRemoteSessionBinding } from "./useRemoteSessionBinding";
 import { useRemoteSessionRuntime } from "./useRemoteSessionRuntime";
@@ -54,13 +54,13 @@ export const RemoteConversationSession = memo(function RemoteConversationSession
 }: RemoteConversationSessionProps): ReactElement {
   const sessionId = remoteSessionId(nodeId, featureId);
   const promptBarRef = useRef<AgentPromptBarHandle>(null);
-  const restoreDraft = useRestoreDraft(promptBarRef);
+  const restorePrompt = useRestorePrompt(promptBarRef);
   const controls = useRemoteSessionBinding(
     sessionId,
     featureId,
     projectPath,
     reachable,
-    restoreDraft,
+    restorePrompt,
   );
   const runtime = useRemoteSessionRuntime(nodeId, projectPath, sessionId, controls, reachable);
   const statusEntry = useRemoteStatusStore((state) =>

@@ -100,6 +100,9 @@ export function RemoteConversationView({
       />
       {state.kind === "ready" ? (
         <RemoteConversationSession
+          // One instance per conversation: switching to another one never
+          // hands it this one's composer, refs or in-flight first prompt.
+          key={`${nodeId}:${state.feature.id}`}
           nodeId={nodeId}
           machineName={state.machine.name}
           featureId={state.feature.id}

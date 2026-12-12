@@ -5121,7 +5121,9 @@
         "newConversationHelp": "À chaque échéance, Cadencr exécute la commande à la racine du projet. Un code de sortie de 0 ne déclenche aucun envoi. Tout autre code envoie la demande accompagnée de la sortie de la commande.",
         "passed": "Vérification réussie à {{at}}. Rien n’a été envoyé.",
         "timeoutAria": "Délai maximal d’exécution de la commande, en secondes",
-        "timeoutRange": "Le délai maximal doit être compris entre 1 et {{max, number}} secondes."
+        "timeoutRange": "Le délai maximal doit être compris entre 1 et {{max, number}} secondes.",
+        "elsewhereHelp": "Une commande s’exécute sur cette machine : une tâche planifiée qui s’exécute sur une autre machine ne peut donc pas en dépendre. Choisissez Cette machine pour ajouter une condition.",
+        "elsewhereError": "Cette tâche planifiée s’exécute sur une autre machine, et une commande ne peut s’exécuter que sur celle-ci. Désactivez la condition ou choisissez Cette machine."
       },
       "date": {
         "dayAt": "{{day}} à {{time}}",
@@ -5164,12 +5166,16 @@
         "machineAutoHint": "Chaque exécution part sur la machine qu’Auto choisit à ce moment-là. Si aucune n’est éligible, l’exécution échoue au lieu de tourner ici.",
         "machineElsewhereHint": "Chaque exécution y démarre une conversation. Une exécution sur une autre machine ne peut pas dépendre d’une commande.",
         "machineOffline": "{{machine}} (hors ligne)",
-        "machineOfflineHint": "Hors ligne pour l’instant : une exécution l’attend ici, et une exécution plus récente remplace celle qui attend encore."
+        "machineOfflineHint": "Hors ligne pour l’instant : une exécution l’attend ici, et une exécution plus récente remplace celle qui attend encore.",
+        "machineNeedsNewConversation": "Seule une tâche planifiée qui démarre une nouvelle conversation peut s’exécuter sur une autre machine.",
+        "machineProfile": "Un profil appartient à cette machine. Choisissez Cette machine pour l’utiliser."
       },
       "instruments": {
         "accessDescription": "Chaque exécution utilise le mode choisi ici. Ce réglage s’applique uniquement à cette tâche planifiée. Les conversations que vous lancez vous-même conservent leur propre mode.",
         "currentSchedule": "Cette tâche planifiée",
-        "loading": "Chargement des réglages de la tâche planifiée"
+        "loading": "Chargement des réglages de la tâche planifiée",
+        "profileElsewhere": "Profil de cette machine-là",
+        "profileElsewhereHint": "Un profil appartient à cette machine. Les exécutions sur une autre machine utilisent le profil défini là-bas. Choisissez Cette machine pour en sélectionner un."
       },
       "launch": {
         "loadingBranchOptions": "Chargement des options de branche"
@@ -6310,8 +6316,8 @@
             "instructions": "Sur l’autre machine, ouvrez Réglages › Machines › Ajouter une machine › Ajouter cette machine à une autre, copiez son code et collez-le ici.",
             "pairing": "Appairage…",
             "submit": "Appairer",
-            "progress": "Connexion à l’autre machine. Cela peut prendre jusqu’à 20 secondes.",
-            "headless": "L’autre machine est un serveur cadencr serve ? Lancez ceci dessus, puis collez le code affiché :"
+            "headless": "L’autre machine est un serveur cadencr serve ? Lancez ceci dessus, puis collez le code affiché :",
+            "progressMinute": "Connexion à l’autre machine. Cela peut prendre jusqu’à une minute."
           },
           "commandCopied": "Commande copiée",
           "retry": "Réessayer"
@@ -6371,7 +6377,16 @@
           "title": "Désappairer {{name}} ?",
           "description": "Toutes vos machines l’oublient, pas seulement celle-ci : elles cessent de se synchroniser avec elle, et les téléphones et navigateurs qu’elle a ajoutés sont déconnectés de toutes. Pour l’utiliser à nouveau, appairez-la avec un nouveau code.",
           "confirm": "Désappairer partout",
-          "error": "Impossible de la désappairer : {{error}}"
+          "error": "Impossible de la désappairer : {{error}}",
+          "force": "Désappairer quand même",
+          "pending": "Envoi à {{name}} de ce qui a été révoqué depuis votre dernière synchronisation. Cela peut prendre jusqu’à 30 secondes.",
+          "refused": {
+            "title": "{{name}} n’a pas reçu des révocations",
+            "count_one": "{{name}} n’a pas reçu {{count, number}} révocation",
+            "count_many": "{{name}} n’a pas reçu {{count, number}} révocations",
+            "count_other": "{{name}} n’a pas reçu {{count, number}} révocations",
+            "warning": "Elle n’a pas pu être jointe pour les recevoir, et une fois désappairée elle ne les recevra jamais : les téléphones et navigateurs que vous avez révoqués entre-temps peuvent rester acceptés par cette machine. Annulez et désappairez-la à nouveau quand elle est en ligne, ou désappairez-la quand même."
+          }
         },
         "pairErrors": {
           "malformed": {
@@ -11022,7 +11037,8 @@
         "draftNotSaved": "Impossible d'enregistrer le brouillon sur cet appareil",
         "linkNotListed": "Impossible d'ouvrir cette conversation : {{machine}} ne la liste pas (archivée, ou pas encore chargée)",
         "fileOnMachine": "Ce fichier est sur {{machine}}",
-        "bypassSettingUnread": "Impossible de lire les réglages de permissions de cette machine : son mode bypass n'est pas proposé"
+        "bypassSettingUnread": "Impossible de lire les réglages de permissions de cette machine : son mode bypass n'est pas proposé",
+        "firstPromptSending": "Envoi du premier prompt à {{machine}}…"
       },
       "registry": {
         "bundleFailed": "Impossible de charger vos autres machines"
@@ -11064,7 +11080,8 @@
         "hint": {
           "unreachable": "Attendez qu’elle soit de nouveau en ligne, ou choisissez une autre machine.",
           "requestFailed": "Vérifiez que la machine est en ligne, puis réessayez. Les détails indiquent ce qui a échoué.",
-          "openTimeout": "Elle a été retirée pour ne rien laisser là-bas. Réessayez quand la machine répondra de nouveau."
+          "openTimeout": "Elle a été retirée pour ne rien laisser là-bas. Réessayez quand la machine répondra de nouveau.",
+          "outcomeUnknown": "Renvoyez quand la machine répond : la conversation qu'elle a peut-être créée est réutilisée, pas créée deux fois."
         },
         "placeholderDeleteFailed": "La conversation a démarré sur l’autre machine, mais sa copie vide ici n’a pas pu être supprimée",
         "noOrigin": "Ce projet n’a pas de remote git, une autre machine ne peut donc pas le récupérer.",
@@ -11078,7 +11095,11 @@
         "profileMissing": "{{machine}} n'a pas de profil « {{profile}} » : la conversation y utilise son profil par défaut",
         "profilesUnsupported": "Cet agent n'a pas de profils sur {{machine}} : la conversation démarre sans « {{profile}} »",
         "fastModeUnsupported": "Le Fast mode n'est pas disponible pour ce modèle sur {{machine}} : la conversation démarre sans",
-        "firstPromptExpired": "Le premier prompt gardé pour cette conversation datait de plus d'un jour : il n'a pas été envoyé"
+        "firstPromptExpired": "Le premier prompt gardé pour cette conversation datait de plus d'un jour : il n'a pas été envoyé",
+        "firstPromptSettingsRefused": "{{machine}} n'a pas accepté un réglage choisi pour cette conversation : son premier prompt n'a pas été envoyé",
+        "launchKeyNotKept": "Impossible de conserver l'identité de ce lancement sur cet appareil : après un rechargement, un nouvel envoi pourrait le lancer deux fois",
+        "launchKeyUnreadable": "L'identité de ce lancement n'a pas pu être lue ; une nouvelle est utilisée",
+        "outcomeUnknown": "L'autre machine n'a pas indiqué si elle avait créé la conversation"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"
@@ -11138,7 +11159,13 @@
         "retry": "Réessayer sur {{machine}}",
         "retryFailed": "Impossible de réessayer",
         "waiting": "En attente de {{machine}}",
-        "waitingScheduled": "Exécution planifiée en attente de {{machine}}"
+        "waitingScheduled": "Exécution planifiée en attente de {{machine}}",
+        "dismissedUnreadable": "Les lancements ignorés sur cet appareil n'ont pas pu être lus ; ils réapparaissent",
+        "dismissedNotKept": "Impossible de conserver ce choix sur cet appareil : le lancement pourrait réapparaître après un rechargement",
+        "unreadable": "Impossible de lire les lancements en attente d'autres machines",
+        "deliveredWithoutPrompt": "Démarrée sur {{machine}}, mais son prompt ne s'est pas exécuté : {{error}}",
+        "openWithPrompt": "Ouvrir sur {{machine}} avec son prompt à envoyer",
+        "dismiss": "Ignorer"
       }
     }
   }

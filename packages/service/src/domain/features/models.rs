@@ -83,6 +83,11 @@ pub struct CreateFeatureRequest {
     /// Branch name to attach to when `worktree_mode == "reuse"`. Validated as
     /// non-empty and non-flag-prefixed in the handler.
     pub reuse_branch: Option<String>,
+    /// A UUID the client chose for this launch: a repeat with the same key
+    /// answers the conversation the first request made instead of creating
+    /// another (`launch_key`). A machine whose build predates it ignores it.
+    #[serde(default)]
+    pub launch_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

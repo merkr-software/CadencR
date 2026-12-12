@@ -6,28 +6,50 @@ export const DELIVERED_GRACE_MS = 10 * 60_000;
 /**
  * The launches a project's sidebar shows, oldest first: those waiting, being
  * sent or failed, and a delivered one until its conversation shows up among
- * the other machines' rows (`remoteUuids`), for a while at most. Cancelled
- * and replaced ones are gone.
+ * the other machines' rows (`remoteUuids`), for a while at most. A delivered
+ * one whose first prompt did not start (or is not known to have) stays until
+ * dismissed here (`dismissed`): its conversation is empty, its prompt only
+ * on this row. Cancelled and replaced ones are gone.
  */
 export function pendingLaunchRows(
   launches: readonly QueuedLaunch[] | undefined,
   projectId: number,
   remoteUuids: ReadonlySet<string>,
   now: number,
+  dismissed: ReadonlySet<string> = new Set(),
 ): QueuedLaunch[] {
   if (!launches) return [];
   return launches
-    .filter((launch) => launch.project_id === projectId && isShown(launch, remoteUuids, now))
+    .filter(
+      (launch) => launch.project_id === projectId && isShown(launch, remoteUuids, now, dismissed),
+    )
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
-function isShown(launch: QueuedLaunch, remoteUuids: ReadonlySet<string>, now: number): boolean {
+/**
+ * Delivered, but its first prompt did not start there
+ * (`MESH_LAUNCH_PROMPT_NOT_STARTED`) or never said it did
+ * (`MESH_LAUNCH_PROMPT_UNCONFIRMED`): the conversation exists without it.
+ */
+export function deliveredWithoutPrompt(
+  launch: Pick<QueuedLaunch, "state" | "last_error">,
+): boolean {
+  return launch.state === "delivered" && launch.last_error != null;
+}
+
+function isShown(
+  launch: QueuedLaunch,
+  remoteUuids: ReadonlySet<string>,
+  now: number,
+  dismissed: ReadonlySet<string>,
+): boolean {
   switch (launch.state) {
     case "waiting":
     case "delivering":
     case "failed":
       return true;
     case "delivered": {
+      if (deliveredWithoutPrompt(launch)) return !dismissed.has(launch.uuid);
       const uuid = launch.delivered_conversation_uuid;
       if (uuid && remoteUuids.has(uuid)) return false;
       return now - Date.parse(launch.updated_at) < DELIVERED_GRACE_MS;
@@ -48,7 +70,7 @@ export function nextDeliveredExpiry(
 ): number | null {
   let next: number | null = null;
   for (const launch of launches ?? []) {
-    if (launch.state !== "delivered") continue;
+    if (launch.state !== "delivered" || deliveredWithoutPrompt(launch)) continue;
     const expiry = Date.parse(launch.updated_at) + DELIVERED_GRACE_MS;
     if (expiry > now && (next === null || expiry < next)) next = expiry;
   }

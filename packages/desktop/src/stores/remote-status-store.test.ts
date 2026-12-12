@@ -51,6 +51,7 @@ describe("applyRemoteStatusEnvelope", () => {
         nextStatus: "question",
         failed: false,
         requestId: "req-1",
+        prevRequestId: null,
         turnStartedAtMs: 1_000,
       },
     ]);
@@ -92,8 +93,56 @@ describe("applyRemoteStatusEnvelope", () => {
         nextStatus: "question",
         failed: false,
         requestId: "req-2",
+        prevRequestId: null,
         turnStartedAtMs: 500,
       },
+    ]);
+  });
+
+  it("reports a gate a live update opens in place of another, with both requests", () => {
+    applyRemoteStatusEnvelope(
+      NODE,
+      "session_status.update",
+      update({ seq: 1, status: "question", kind: "permission", request_id: "req-1" }),
+    );
+
+    const transitions = applyRemoteStatusEnvelope(
+      NODE,
+      "session_status.update",
+      update({ seq: 2, status: "question", kind: "permission", request_id: "req-2" }),
+    );
+
+    expect(transitions).toEqual([
+      expect.objectContaining({
+        prevStatus: "question",
+        nextStatus: "question",
+        requestId: "req-2",
+        prevRequestId: "req-1",
+      }),
+    ]);
+  });
+
+  it("reports a gate a snapshot shows in place of the one the book saw", () => {
+    applyRemoteStatusEnvelope(
+      NODE,
+      "session_status.snapshot",
+      snapshot(5, 3, { "1": gate(11, "req-1") }),
+    );
+
+    const transitions = applyRemoteStatusEnvelope(
+      NODE,
+      "session_status.snapshot",
+      snapshot(5, 10, { "1": gate(11, "req-2") }),
+    );
+
+    expect(transitions).toEqual([
+      expect.objectContaining({
+        sessionId: 1,
+        prevStatus: "question",
+        nextStatus: "question",
+        requestId: "req-2",
+        prevRequestId: "req-1",
+      }),
     ]);
   });
 

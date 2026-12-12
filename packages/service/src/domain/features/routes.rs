@@ -100,16 +100,32 @@ pub async fn create_feature_handler(
     if let Some(branch) = reuse_branch.as_deref() {
         validate_reuse_branch_for_project(&state.read_pool, body.project_id, branch).await?;
     }
-    let created = service::create_feature_with_worktree(
-        &state.write_pool,
-        body.project_id,
-        body.title,
-        body.type_,
+    let feature = service::NewFeature {
+        project_id: body.project_id,
+        title: body.title,
+        type_: body.type_,
         worktree_mode,
         reuse_branch,
-        None,
-    )
-    .await?;
+        base_branch: None,
+    };
+    let created = match body.launch_key.as_deref() {
+        Some(raw) => {
+            let key = super::launch_key::parse(raw)?;
+            let (created, new) =
+                super::launch_key::create_with_key(&state.write_pool, feature, &key).await?;
+            // A repeat: the conversation, and its announcement, already exist.
+            if !new {
+                return Ok(Json(created));
+            }
+            created
+        }
+        None => {
+            let mut tx = state.write_pool.begin().await?;
+            let created = service::insert_feature_with_worktree(&mut tx, feature).await?;
+            tx.commit().await?;
+            created
+        }
+    };
     // Tell every connected client (including remote devices) to refresh their
     // sidebar feature lists so the new conversation appears without a manual
     // refresh.
@@ -343,6 +359,10 @@ pub fn features_router() -> Router<AppState> {
         )
         .route("/api/features/labels", get(list_feature_labels_handler))
         .route("/api/features/pinned", get(list_pinned_features_handler))
+        .route(
+            "/api/features/by-launch-key/{key}",
+            get(super::launch_key::get_feature_by_launch_key_handler),
+        )
         .route(
             "/api/features/{id}",
             get(get_feature_handler).delete(delete_feature_handler),

@@ -74,6 +74,10 @@ pub struct QueuedLaunch {
 /// Body of `POST /api/mesh/queue`: what the composer would have started.
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct EnqueueLaunchRequest {
+    /// The launch's uuid, chosen by the client: a repeat with the same one
+    /// (its answer was lost) answers the launch already queued.
+    #[serde(default)]
+    pub uuid: Option<String>,
     pub target_node_id: String,
     /// A project of this machine with a git remote.
     pub project_id: i64,

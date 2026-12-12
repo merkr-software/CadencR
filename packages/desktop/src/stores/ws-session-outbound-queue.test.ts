@@ -712,6 +712,47 @@ describe("ws-session outbound queue", () => {
     expect(toastWarning).toHaveBeenCalledWith("Couldn't switch model", expect.anything());
   });
 
+  it("tells a waiting step how each pending setting ended: confirmed, refused or unconfirmed", async () => {
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    const ws = getWs();
+    ws.simulateMessage({ domain: "session", action: "initialized", payload: { session_id: "7" } });
+
+    expect(store.setThinkingEffort("s1", "high")).toBe(true);
+    const effort = JSON.parse(ws.sent.at(-1) ?? "{}") as { id: string };
+    expect(store.setPermissionMode("s1", "plan")).toBe(true);
+    const mode = JSON.parse(ws.sent.at(-1) ?? "{}") as { id: string };
+    const outcomes = store.awaitPendingCommands("s1");
+    ws.simulateMessage({
+      domain: "session",
+      action: SESSION_ACTION.effortsetok,
+      ref: effort.id,
+      payload: { thinking_effort: "high" },
+    });
+    ws.simulateMessage({
+      domain: "session",
+      action: "error",
+      ref: mode.id,
+      payload: { code: "MODE_NOT_SUPPORTED", message: "no plan mode here" },
+    });
+    await expect(outcomes).resolves.toEqual(["confirmed", "refused"]);
+
+    store.setModel("s1", "opus", "claude-code");
+    const dropped = store.awaitPendingCommands("s1");
+    ws.readyState = MockWebSocket.CLOSED;
+    ws.fireEvent("close");
+    await expect(dropped).resolves.toEqual(["unconfirmed"]);
+  });
+
+  it("reports a setting refused before it could leave", async () => {
+    await connectInitializedThenDrop();
+    const store = useWsSessionStore.getState();
+    // Closed: no socket will ever carry it.
+    store.disconnect("s1");
+    expect(store.setModel("s1", "opus", "claude-code")).toBe(false);
+  });
+
   it("settles a command on its correlated success reply and still applies it", async () => {
     const store = useWsSessionStore.getState();
     store.connect("s1");

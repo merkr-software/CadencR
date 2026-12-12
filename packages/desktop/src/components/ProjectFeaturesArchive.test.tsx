@@ -63,6 +63,8 @@ let currentMockFeatures = defaultMockFeatures;
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  // The mesh launch queue (QueuedLaunchRows) is read under every project.
+  useListLaunches: vi.fn(() => ({ data: [], error: null, refetch: vi.fn(), isFetching: false })),
   FeatureStatus: { active: "active", archived: "archived" },
   useArchiveFeature: vi.fn(
     (opts?: {

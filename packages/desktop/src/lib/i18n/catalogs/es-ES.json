@@ -5121,7 +5121,9 @@
         "newConversationHelp": "A la hora programada, Cadencr ejecuta el comando en la carpeta raíz del proyecto. Si devuelve el código 0, no se envía nada. Si devuelve otro código, se envía la instrucción con la salida del comando.",
         "passed": "La comprobación se ha superado a las {{at}}. No se ha enviado nada.",
         "timeoutAria": "Tiempo máximo de ejecución del comando en segundos",
-        "timeoutRange": "El tiempo máximo debe estar entre 1 y {{max, number}} segundos."
+        "timeoutRange": "El tiempo máximo debe estar entre 1 y {{max, number}} segundos.",
+        "elsewhereHelp": "Un comando se ejecuta en esta máquina, así que una tarea programada que se ejecuta en otra máquina no puede depender de uno. Elige Esta máquina para añadir una condición.",
+        "elsewhereError": "Esta tarea programada se ejecuta en otra máquina, y un comando solo puede ejecutarse en esta. Desactiva la condición o elige Esta máquina."
       },
       "date": {
         "dayAt": "{{day}} a {{time}}",
@@ -5164,12 +5166,16 @@
         "machineAutoHint": "Cada ejecución va a la máquina que Auto elija en ese momento. Si ninguna es apta, la ejecución falla en lugar de ejecutarse aquí.",
         "machineElsewhereHint": "Cada ejecución inicia allí una conversación. Las ejecuciones en otra máquina no pueden depender de un comando.",
         "machineOffline": "{{machine}} (sin conexión)",
-        "machineOfflineHint": "Sin conexión ahora: una ejecución la espera aquí, y una más reciente reemplaza a la que aún espera."
+        "machineOfflineHint": "Sin conexión ahora: una ejecución la espera aquí, y una más reciente reemplaza a la que aún espera.",
+        "machineNeedsNewConversation": "Solo una tarea programada que inicia una conversación nueva puede ejecutarse en otra máquina.",
+        "machineProfile": "Un perfil pertenece a esta máquina. Elige Esta máquina para usarlo."
       },
       "instruments": {
         "accessDescription": "Todas las ejecuciones de esta programación usan el modo que elijas aquí. Solo se aplica a esta programación. Las conversaciones que inicies tú conservan su propio modo.",
         "currentSchedule": "Este horario",
-        "loading": "Carga de configuración del horario"
+        "loading": "Carga de configuración del horario",
+        "profileElsewhere": "Perfil de esa máquina",
+        "profileElsewhereHint": "Un perfil pertenece a esta máquina. Las ejecuciones en otra máquina usan el perfil configurado allí. Elige Esta máquina para seleccionar uno."
       },
       "launch": {
         "loadingBranchOptions": "Cargando las opciones de ramas"
@@ -6310,8 +6316,8 @@
             "instructions": "En la otra máquina, abre Ajustes › Máquinas › Añadir una máquina › Añadir esta máquina a otra, copia su código y pégalo aquí.",
             "pairing": "Emparejando…",
             "submit": "Emparejar",
-            "progress": "Conectando con la otra máquina. Puede tardar hasta 20 segundos.",
-            "headless": "¿La otra máquina es un servidor cadencr serve? Ejecuta esto en ella y pega el código que muestre:"
+            "headless": "¿La otra máquina es un servidor cadencr serve? Ejecuta esto en ella y pega el código que muestre:",
+            "progressMinute": "Conectando con la otra máquina. Puede tardar hasta un minuto."
           },
           "commandCopied": "Comando copiado",
           "retry": "Reintentar"
@@ -6371,7 +6377,16 @@
           "title": "¿Desemparejar {{name}}?",
           "description": "Todas tus máquinas la olvidan, no solo esta: dejan de sincronizarse con ella, y los teléfonos y navegadores que añadió se desconectan de todas. Para volver a usarla, emparéjala con un código nuevo.",
           "confirm": "Desemparejar en todas partes",
-          "error": "No se pudo desemparejar: {{error}}"
+          "error": "No se pudo desemparejar: {{error}}",
+          "force": "Desemparejar de todos modos",
+          "pending": "Enviando a {{name}} lo revocado desde tu última sincronización. Puede tardar hasta 30 segundos.",
+          "refused": {
+            "title": "A {{name}} le faltan revocaciones",
+            "count_one": "A {{name}} le falta {{count, number}} revocación",
+            "count_many": "A {{name}} le faltan {{count, number}} revocaciones",
+            "count_other": "A {{name}} le faltan {{count, number}} revocaciones",
+            "warning": "No se pudo contactar con ella para enviárselas y, una vez desemparejada, nunca las recibirá: los teléfonos y navegadores que revocaste mientras tanto pueden seguir siendo aceptados por esa máquina. Cancela y vuelve a desemparejarla cuando esté en línea, o desemparéjala de todos modos."
+          }
         },
         "pairErrors": {
           "malformed": {
@@ -11022,7 +11037,8 @@
         "draftNotSaved": "No se pudo guardar el borrador en este dispositivo",
         "linkNotListed": "No se pudo abrir esta conversación: {{machine}} no la incluye en su lista (archivada o aún sin cargar)",
         "fileOnMachine": "Este archivo está en {{machine}}",
-        "bypassSettingUnread": "No se pudieron leer los ajustes de permisos de esa máquina, así que su modo bypass no se ofrece"
+        "bypassSettingUnread": "No se pudieron leer los ajustes de permisos de esa máquina, así que su modo bypass no se ofrece",
+        "firstPromptSending": "Enviando el primer prompt a {{machine}}…"
       },
       "registry": {
         "bundleFailed": "No se pudieron cargar tus otras máquinas"
@@ -11064,7 +11080,8 @@
         "hint": {
           "unreachable": "Espera a que vuelva a estar en línea o elige otra máquina.",
           "requestFailed": "Comprueba que la máquina está en línea y vuelve a intentarlo. Los detalles indican qué falló.",
-          "openTimeout": "Se quitó para que no quede nada allí. Vuelve a intentarlo cuando la máquina responda de nuevo."
+          "openTimeout": "Se quitó para que no quede nada allí. Vuelve a intentarlo cuando la máquina responda de nuevo.",
+          "outcomeUnknown": "Vuelve a enviarlo cuando la máquina responda: la conversación que quizá creó se reutiliza, no se crea dos veces."
         },
         "placeholderDeleteFailed": "La conversación se inició en la otra máquina, pero no se pudo eliminar su copia vacía aquí",
         "noOrigin": "Este proyecto no tiene remoto git, así que otra máquina no puede obtenerlo.",
@@ -11078,7 +11095,11 @@
         "profileMissing": "{{machine}} no tiene el perfil «{{profile}}»: la conversación usa allí su perfil predeterminado",
         "profilesUnsupported": "Este agente no tiene perfiles en {{machine}}: la conversación empieza sin «{{profile}}»",
         "fastModeUnsupported": "El Fast mode no está disponible para este modelo en {{machine}}: la conversación empieza sin él",
-        "firstPromptExpired": "El primer prompt guardado para esta conversación tenía más de un día, así que no se envió"
+        "firstPromptExpired": "El primer prompt guardado para esta conversación tenía más de un día, así que no se envió",
+        "firstPromptSettingsRefused": "{{machine}} no aceptó un ajuste elegido para esta conversación, así que su primer prompt no se envió",
+        "launchKeyNotKept": "No se pudo guardar la identidad de este lanzamiento en este dispositivo: tras recargar, enviarlo de nuevo podría iniciarlo dos veces",
+        "launchKeyUnreadable": "No se pudo leer la identidad de este lanzamiento; se usa una nueva",
+        "outcomeUnknown": "La otra máquina no indicó si creó la conversación"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"
@@ -11138,7 +11159,13 @@
         "retry": "Reintentar en {{machine}}",
         "retryFailed": "No se pudo reintentar",
         "waiting": "Esperando a {{machine}}",
-        "waitingScheduled": "Ejecución programada esperando a {{machine}}"
+        "waitingScheduled": "Ejecución programada esperando a {{machine}}",
+        "dismissedUnreadable": "No se pudieron leer los lanzamientos descartados en este dispositivo; vuelven a mostrarse",
+        "dismissedNotKept": "No se pudo guardar este descarte en este dispositivo: el lanzamiento puede volver a aparecer tras recargar",
+        "unreadable": "No se pudieron leer los lanzamientos que esperan a otras máquinas",
+        "deliveredWithoutPrompt": "Iniciada en {{machine}}, pero su prompt no se ejecutó: {{error}}",
+        "openWithPrompt": "Abrir en {{machine}} con su prompt para enviar",
+        "dismiss": "Descartar"
       }
     }
   }

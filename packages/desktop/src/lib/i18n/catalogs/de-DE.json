@@ -5027,7 +5027,9 @@
         "newConversationHelp": "Zu jeder geplanten Zeit führt Cadencr den Befehl im Stammordner des Projekts aus. Exit 0 sendet nichts; jeder andere Exit sendet die Eingabeaufforderung mit der Ausgabe des Befehls.",
         "passed": "Prüfung erfolgreich ({{at}}). Es wurde nichts gesendet.",
         "timeoutAria": "Timeout in Sekunden",
-        "timeoutRange": "Der Timeout muss zwischen 1 und {{max, number}} Sekunden liegen."
+        "timeoutRange": "Der Timeout muss zwischen 1 und {{max, number}} Sekunden liegen.",
+        "elsewhereHelp": "Ein Befehl läuft auf diesem Rechner, daher kann ein Zeitplan, der auf einem anderen Rechner läuft, nicht an einen gebunden werden. Wählen Sie Dieser Rechner, um eine Bedingung hinzuzufügen.",
+        "elsewhereError": "Dieser Zeitplan läuft auf einem anderen Rechner, und ein Befehl kann nur auf diesem laufen. Schalten Sie die Bedingung aus oder wählen Sie Dieser Rechner."
       },
       "date": {
         "dayAt": "{{day}} bei {{time}}",
@@ -5070,12 +5072,16 @@
         "machineAutoHint": "Jeder Lauf geht an den Rechner, den Auto dann wählt. Ist keiner geeignet, schlägt der Lauf fehl, statt hier zu laufen.",
         "machineElsewhereHint": "Jeder Lauf startet dort eine Unterhaltung. Läufe auf einem anderen Rechner können nicht an einen Befehl gebunden werden.",
         "machineOffline": "{{machine}} (offline)",
-        "machineOfflineHint": "Gerade offline: Ein Lauf wartet hier auf ihn, und ein neuerer Lauf ersetzt einen noch wartenden."
+        "machineOfflineHint": "Gerade offline: Ein Lauf wartet hier auf ihn, und ein neuerer Lauf ersetzt einen noch wartenden.",
+        "machineNeedsNewConversation": "Nur ein Zeitplan, der eine neue Unterhaltung startet, kann auf einem anderen Rechner laufen.",
+        "machineProfile": "Ein Profil gehört zu diesem Rechner. Wählen Sie Dieser Rechner, um damit zu laufen."
       },
       "instruments": {
         "accessDescription": "Jeder Durchlauf verwendet den hier gewählten Modus. Er gilt nur für diesen Zeitplan. Manuell gestartete Unterhaltungen behalten ihren eigenen Modus.",
         "currentSchedule": "Dieser Zeitplan",
-        "loading": "Einstellung des Ladeplans"
+        "loading": "Einstellung des Ladeplans",
+        "profileElsewhere": "Profil des anderen Rechners",
+        "profileElsewhereHint": "Ein Profil gehört zu diesem Rechner. Läufe auf einem anderen Rechner verwenden das dort eingestellte Profil. Wählen Sie Dieser Rechner, um eines auszuwählen."
       },
       "launch": {
         "loadingBranchOptions": "Branch-Optionen werden geladen"
@@ -6201,8 +6207,8 @@
             "instructions": "Öffnen Sie auf dem anderen Rechner Einstellungen › Rechner › Rechner hinzufügen › Diesen Rechner einem anderen hinzufügen, kopieren Sie den Code und fügen Sie ihn hier ein.",
             "pairing": "Wird gekoppelt…",
             "submit": "Koppeln",
-            "progress": "Der andere Rechner wird erreicht. Das kann bis zu 20 Sekunden dauern.",
-            "headless": "Der andere Rechner ist ein cadencr serve-Server? Führen Sie dies dort aus und fügen Sie den ausgegebenen Code ein:"
+            "headless": "Der andere Rechner ist ein cadencr serve-Server? Führen Sie dies dort aus und fügen Sie den ausgegebenen Code ein:",
+            "progressMinute": "Der andere Rechner wird erreicht. Das kann bis zu einer Minute dauern."
           },
           "commandCopied": "Befehl kopiert",
           "retry": "Erneut versuchen"
@@ -6259,7 +6265,15 @@
           "title": "{{name}} entkoppeln?",
           "description": "Alle Ihre Rechner vergessen ihn, nicht nur dieser: Sie synchronisieren sich nicht mehr mit ihm, und die Telefone und Browser, die er hinzugefügt hat, werden von allen abgemeldet. Um ihn wieder zu verwenden, koppeln Sie ihn mit einem neuen Code.",
           "confirm": "Überall entkoppeln",
-          "error": "Entkoppeln fehlgeschlagen: {{error}}"
+          "error": "Entkoppeln fehlgeschlagen: {{error}}",
+          "force": "Trotzdem entkoppeln",
+          "pending": "{{name}} erhält, was seit Ihrer letzten Synchronisierung widerrufen wurde. Das kann bis zu 30 Sekunden dauern.",
+          "refused": {
+            "title": "{{name}} fehlen Widerrufe",
+            "count_one": "{{name}} fehlt {{count, number}} Widerruf",
+            "count_other": "{{name}} fehlen {{count, number}} Widerrufe",
+            "warning": "Der Rechner war nicht erreichbar, um sie zu empfangen, und nach dem Entkoppeln erhält er sie nie: Telefone und Browser, die Sie inzwischen widerrufen haben, können von diesem Rechner weiter akzeptiert werden. Brechen Sie ab und entkoppeln Sie ihn erneut, wenn er online ist, oder entkoppeln Sie ihn trotzdem."
+          }
         },
         "pairErrors": {
           "malformed": {
@@ -10790,7 +10804,8 @@
         "draftNotSaved": "Der Entwurf konnte auf diesem Gerät nicht gespeichert werden",
         "linkNotListed": "Diese Unterhaltung konnte nicht geöffnet werden: {{machine}} führt sie nicht (archiviert oder noch nicht geladen)",
         "fileOnMachine": "Diese Datei liegt auf {{machine}}",
-        "bypassSettingUnread": "Die Berechtigungseinstellungen dieser Maschine konnten nicht gelesen werden, daher wird ihr Bypass-Modus nicht angeboten"
+        "bypassSettingUnread": "Die Berechtigungseinstellungen dieser Maschine konnten nicht gelesen werden, daher wird ihr Bypass-Modus nicht angeboten",
+        "firstPromptSending": "Erster Prompt wird an {{machine}} gesendet…"
       },
       "registry": {
         "bundleFailed": "Ihre anderen Rechner konnten nicht geladen werden"
@@ -10832,7 +10847,8 @@
         "hint": {
           "unreachable": "Warten Sie, bis er wieder online ist, oder wählen Sie einen anderen Rechner.",
           "requestFailed": "Prüfen Sie, ob der Rechner online ist, und versuchen Sie es erneut. Die Details nennen den Fehler.",
-          "openTimeout": "Sie wurde entfernt, damit dort nichts zurückbleibt. Versuche es erneut, sobald der Rechner wieder antwortet."
+          "openTimeout": "Sie wurde entfernt, damit dort nichts zurückbleibt. Versuche es erneut, sobald der Rechner wieder antwortet.",
+          "outcomeUnknown": "Senden Sie erneut, sobald die Maschine antwortet: Eine dort eventuell erstellte Unterhaltung wird wiederverwendet, nicht doppelt erstellt."
         },
         "placeholderDeleteFailed": "Die Unterhaltung wurde auf dem anderen Rechner gestartet, aber ihre leere Kopie hier konnte nicht entfernt werden",
         "noOrigin": "Dieses Projekt hat kein Git-Remote, daher kann ein anderer Rechner es nicht abrufen.",
@@ -10846,7 +10862,11 @@
         "profileMissing": "{{machine}} hat kein Profil „{{profile}}“: Die Unterhaltung nutzt dort das Standardprofil",
         "profilesUnsupported": "Dieser Agent hat auf {{machine}} keine Profile: Die Unterhaltung startet ohne „{{profile}}“",
         "fastModeUnsupported": "Fast mode ist für dieses Modell auf {{machine}} nicht verfügbar: Die Unterhaltung startet ohne",
-        "firstPromptExpired": "Der für diese Unterhaltung aufbewahrte erste Prompt war älter als einen Tag und wurde daher nicht gesendet"
+        "firstPromptExpired": "Der für diese Unterhaltung aufbewahrte erste Prompt war älter als einen Tag und wurde daher nicht gesendet",
+        "firstPromptSettingsRefused": "{{machine}} hat eine für diese Unterhaltung gewählte Einstellung nicht übernommen, daher wurde ihr erster Prompt nicht gesendet",
+        "launchKeyNotKept": "Die Kennung dieses Starts konnte auf diesem Gerät nicht gespeichert werden: Nach einem Neuladen könnte erneutes Senden ihn doppelt starten",
+        "launchKeyUnreadable": "Die Kennung dieses Starts konnte nicht gelesen werden; eine neue wird verwendet",
+        "outcomeUnknown": "Die andere Maschine hat nicht mitgeteilt, ob sie die Unterhaltung erstellt hat"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"
@@ -10906,7 +10926,13 @@
         "retry": "Auf {{machine}} erneut versuchen",
         "retryFailed": "Konnte nicht erneut versucht werden",
         "waiting": "Wartet auf {{machine}}",
-        "waitingScheduled": "Geplanter Lauf wartet auf {{machine}}"
+        "waitingScheduled": "Geplanter Lauf wartet auf {{machine}}",
+        "dismissedUnreadable": "Die auf diesem Gerät ausgeblendeten Starts konnten nicht gelesen werden; sie werden wieder angezeigt",
+        "dismissedNotKept": "Das Ausblenden konnte auf diesem Gerät nicht gespeichert werden: Der Start erscheint nach einem Neuladen eventuell wieder",
+        "unreadable": "Die auf andere Maschinen wartenden Starts konnten nicht gelesen werden",
+        "deliveredWithoutPrompt": "Auf {{machine}} gestartet, aber der Prompt wurde nicht ausgeführt: {{error}}",
+        "openWithPrompt": "Auf {{machine}} öffnen, mit dem Prompt zum Senden",
+        "dismiss": "Ausblenden"
       }
     }
   }

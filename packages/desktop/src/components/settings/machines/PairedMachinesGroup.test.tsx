@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import type { MeshNode } from "@/api/generated";
 import { act, render, screen, within } from "@/test-utils";
 import { PairedMachinesGroup } from "./PairedMachinesGroup";
@@ -12,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   },
   remote: false,
   sync: vi.fn(),
-  unpair: vi.fn(async () => [] as MeshNode[]),
+  unpair: vi.fn<(variables: unknown) => Promise<MeshNode[]>>(async () => []),
 }));
 
 vi.mock("@/api/generated", () => ({
@@ -167,6 +168,40 @@ describe("PairedMachinesGroup", () => {
     expect(mocks.unpair).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "Unpair everywhere" }));
     expect(mocks.unpair).toHaveBeenCalledExactlyOnceWith({ id: PEER_ID });
+  });
+
+  // The service refuses to unpair a machine it could not tell of revocations
+  // it lacks: the dialog said only "Could not unpair it", with no way out.
+  it("explains a refusal for pending revocations and offers to unpair anyway", async () => {
+    list(node({}));
+    const response = {
+      status: 409,
+      statusText: "",
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: {
+        code: "MESH_UNPAIR_REVOCATIONS_PENDING",
+        error: "devbox-01 has not received 2 revocation(s)",
+        details: { pending: 2, outcome: "Offline", error: "no answer within 30 s" },
+      },
+    } satisfies AxiosResponse;
+    mocks.unpair.mockRejectedValueOnce(
+      new AxiosError("refused", "ERR_BAD_REQUEST", undefined, undefined, response),
+    );
+    const { user } = render(<PairedMachinesGroup />);
+    await user.click(screen.getByRole("button", { name: "Unpair devbox-01" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Unpair everywhere" }));
+
+    const notice = await within(dialog).findByRole("alert");
+    expect(notice).toHaveTextContent("devbox-01 has missed 2 revocations");
+    expect(notice).toHaveTextContent(/may stay accepted by that machine/);
+    expect(notice).toHaveTextContent("no answer within 30 s");
+    expect(within(dialog).queryByText(/Could not unpair it/)).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Unpair anyway" }));
+    expect(mocks.unpair).toHaveBeenLastCalledWith({ id: PEER_ID, params: { force: true } });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("is read-only in a paired phone or browser, and says where to manage it", () => {

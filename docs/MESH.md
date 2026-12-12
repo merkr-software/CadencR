@@ -369,7 +369,11 @@ identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
 - WebSocket: `subscribe.mesh_events` on the `app` domain, then
   `app/mesh_nodes_changed {reason}`: refetch the list.
 - The desktop shows them in Settings › Machines (`components/settings/machines/`):
-  paired machines, the add flow (both directions), unpairing, devices with
+  paired machines, the add flow (both directions; the join request waits up
+  to 60 s, beyond pairing's 45 s deadline), unpairing (a `409
+  MESH_UNPAIR_REVOCATIONS_PENDING` says how many revocations it missed and
+  offers "Unpair anyway", `?force=true`, warning that devices revoked
+  meanwhile may stay accepted there), devices with
   `provisioned_by` and `connected`, and reads `last_error` by its prefix
   (`unreachable:`, `refused (<status> [<CODE>]):`, `unreadable answer:`,
   `introduction …`), so keep those prefixes when changing `PeerError`.
@@ -432,8 +436,19 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   runs `startOnMachine`: `GET /api/projects/by-origin?identity=`; when the
   project is missing, `GET /api/projects/{id}/portable-settings` here, then
   `POST /api/projects/clone` there and poll `GET /api/projects/clone-jobs/{id}`
-  (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice,
-  an optional `POST /api/git/checkout`, and `GET /api/features/{id}`. The first
+  (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice
+  and a `launch_key` (a UUID kept per composer in localStorage,
+  `cadencr:launch-key:<featureId>`, until a launch from it succeeds), an
+  optional `POST /api/git/checkout`, and `GET /api/features/{id}`. The machine
+  records the key with the conversation (`feature_launch_keys`, deleted with
+  it): the same key answers the conversation it already made (`409
+  FEATURE_LAUNCH_KEY_TAKEN` from another project). When the create's answer is
+  lost (no response, or a 5xx), the desktop asks `GET
+  /api/features/by-launch-key/{key}`: that conversation is the one; `404
+  FEATURE_LAUNCH_KEY_UNKNOWN` means none was made and the create is sent again
+  under the same key; any other answer (an older build without the route)
+  stops the start with "did not say whether it created the conversation". A
+  Cancel during the create looks the key up and deletes what it made. The first
   prompt is handed to the remote session, the app opens the remote route and
   removes the empty local conversation (nothing writes to it afterwards, its
   draft included: `lib/deleted-features.ts`). Before that prompt, the session
@@ -441,10 +456,18 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   thinking effort and Fast mode (when that machine's model offers it), and the
   prompt carries a Claude profile picked here (not merely this machine's
   active one) when that machine has one by that name; a toast says what was
-  left out. The pending first prompt is kept in localStorage
-  (`cadencr:remote-first-prompt:<sessionId>`) until it is delivered, so a
-  reload before or while it is sent still sends it; one not sent within a day
-  is dropped. A conversation created there that fails to open
+  left out. Each setting is a tracked session command: the prompt waits for
+  the machine's answer to every one, and a refused or unanswered one holds it
+  (back in the composer, with its attachments, before what was typed since).
+  The composer takes no other prompt meanwhile. The pending first prompt
+  carries a `messageUuid` chosen when it is kept, sent with every attempt (the
+  machine stores a user message once per uuid), and stays in localStorage
+  (`cadencr:remote-first-prompt:<sessionId>`) until that machine's history
+  shows the message under that uuid; a reload or a reconnect first checks the
+  history, then sends it again under the same uuid. One window of the device
+  sends it at a time (Web Lock named after the storage key). Everything is
+  bound to the session it was started for, whatever the view shows meanwhile.
+  One not sent within a day is dropped. A conversation created there that fails to open
   (a later step fails, Cancel, or it is not listed within 10 s) is deleted
   there. A project without a git remote cannot be started elsewhere.
 - Stop all agents, OS suspend and the local status book ignore remote
@@ -562,10 +585,14 @@ too, the queue waits with it.
   never creates a second conversation, however late.
 - `GET /api/mesh/queue` lists open launches and those settled within a day
   (`QueuedLaunch`, with `target_name` and `sent`). `POST /api/mesh/queue`
-  queues one (`EnqueueLaunchRequest {target_node_id, project_id, title?,
+  queues one (`EnqueueLaunchRequest {uuid?, target_node_id, project_id, title?,
   prompt, attachments, branch, provider?, model?, thinking_level?,
   permission_mode?, access_mode?, placement?}`; `400
-  MESH_QUEUE_TARGET_IS_SELF`, `409 PROJECT_NO_ORIGIN`). `DELETE
+  MESH_QUEUE_TARGET_IS_SELF`, `409 PROJECT_NO_ORIGIN`). `uuid` is the
+  client's launch key: a repeat from the same requester for the same machine
+  answers the launch already queued (`409 MESH_QUEUE_UUID_TAKEN` otherwise).
+  The desktop sends its composer's launch key and repeats a request whose
+  answer was lost once. `DELETE
   /api/mesh/queue/{uuid}` cancels a launch not yet sent, or dismisses a
   failed one (`409 MESH_QUEUE_ALREADY_SENT`); `POST /api/mesh/queue/{uuid}/retry` sends
   a failed one again (`409 MESH_QUEUE_NOT_FAILED`): the machine's refusal
@@ -581,8 +608,15 @@ too, the queue waits with it.
   empty local conversation goes and the project's home opens. Under the
   project the sidebar shows each open launch (`QueuedLaunchRows`): "Waiting
   for <machine>" with Cancel, the typed error with Retry and Cancel once
-  failed, until that machine lists the delivered conversation. Auto never
-  queues: it only picks machines online now.
+  failed (Cancel only for a machine no longer paired), until that machine
+  lists the delivered conversation. A delivered launch carrying
+  `MESH_LAUNCH_PROMPT_NOT_STARTED` or `MESH_LAUNCH_PROMPT_UNCONFIRMED` stays
+  with that warning: "Open" puts its prompt in that conversation's draft on
+  this device and opens it, "Dismiss" hides it on this device
+  (`cadencr:dismissed-launches`). The queue is read whatever the machines
+  paired (a launch the last unpair failed still shows), again on every app
+  socket reconnect, and a failed read shows under the projects with Retry.
+  Auto never queues: it only picks machines online now.
 
 A queued launch carries its first prompt in `PeerSpawnRequest`: without
 `source_session_uuid`, the receiver sends `initial_message` and

@@ -143,6 +143,7 @@ describe("launchOnMachine", () => {
     await launchOnMachine("node-b", PAYLOAD, ctx);
     expect(ctx.open).toHaveBeenCalledWith("node-b", "uuid-99");
     expect(takeFirstPrompt("ws-remote-node-b-99")).toEqual({
+      messageUuid: expect.stringMatching(/^[0-9a-f-]{36}$/),
       text: "fix the bug",
       options: {
         attachments: PAYLOAD.attachments,

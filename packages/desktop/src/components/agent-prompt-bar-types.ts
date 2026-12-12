@@ -145,4 +145,12 @@ export interface AgentPromptBarHandle {
    * restored as an editable draft) and persist it, without sending.
    */
   setDraft: (text: string) => void;
+  /**
+   * Give back a prompt that was not sent: its text before what was typed
+   * since, its attachments after the ones already there.
+   */
+  restorePrompt: (prompt: {
+    text: string;
+    attachments: readonly PromptAttachmentPayload[];
+  }) => void;
 }

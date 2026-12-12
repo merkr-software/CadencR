@@ -28,7 +28,8 @@ export function JoinMachineForm({
   const queryClient = useQueryClient();
   const fieldId = useId();
   const [code, setCode] = useState("");
-  // Pairing can take 20 s: the dialog may be closed meanwhile.
+  // Pairing can take up to 45 s (the service's deadline; the request waits
+  // 60 s for its answer): the dialog may be closed meanwhile.
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -93,8 +94,8 @@ export function JoinMachineForm({
         {pair.isPending ? (
           <span role="status" className="text-xs text-muted-foreground">
             {t(
-              "settings.machines.add.join.progress",
-              "Reaching the other machine. It can take up to 20 seconds.",
+              "settings.machines.add.join.progressMinute",
+              "Reaching the other machine. This can take up to a minute.",
             )}
           </span>
         ) : null}

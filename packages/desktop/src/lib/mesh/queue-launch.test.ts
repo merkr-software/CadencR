@@ -32,14 +32,20 @@ describe("enqueueRequest", () => {
       kind: "image" as const,
     };
     expect(
-      enqueueRequest("node-b", 4, {
-        text: "Fix it",
-        attachments: [attachment],
-        choice: { backendMode: "new", baseBranch: "main" },
-        selection: { providerId: "claude_code", modelId: "haiku" },
-        settings: { permissionMode: "plan", accessMode: "default", thinkingEffort: "high" },
-      }),
+      enqueueRequest(
+        "node-b",
+        4,
+        {
+          text: "Fix it",
+          attachments: [attachment],
+          choice: { backendMode: "new", baseBranch: "main" },
+          selection: { providerId: "claude_code", modelId: "haiku" },
+          settings: { permissionMode: "plan", accessMode: "default", thinkingEffort: "high" },
+        },
+        "6f1c2b9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+      ),
     ).toEqual({
+      uuid: "6f1c2b9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
       target_node_id: "node-b",
       project_id: 4,
       prompt: "Fix it",

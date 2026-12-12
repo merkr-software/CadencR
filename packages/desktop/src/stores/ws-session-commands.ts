@@ -28,7 +28,11 @@ import { handleCommandError } from "./ws-envelope-error-handler";
 import { parseErrorPayload } from "./ws-envelope-payload";
 import { asRecord } from "./ws-envelope-payload-primitives";
 import { buildClearedGatePatch } from "./ws-gate-state";
-import { WS_REPLY_TIMEOUT_MS, type PendingSessionCommand } from "./ws-session-transport";
+import {
+  WS_REPLY_TIMEOUT_MS,
+  type CommandOutcome,
+  type PendingSessionCommand,
+} from "./ws-session-transport";
 import { updateSession } from "./ws-session-types";
 import { SESSION_ACTION } from "./ws-session-action-names";
 
@@ -188,14 +192,36 @@ function setPendingActions(ctx: StoreAccessors, sessionId: string): void {
   );
 }
 
-function settle(ctx: StoreAccessors, sessionId: string, envelopeId: string) {
+function settle(
+  ctx: StoreAccessors,
+  sessionId: string,
+  envelopeId: string,
+  outcome: CommandOutcome,
+) {
   const commands = ctx.transport.get(sessionId)?.pendingCommands;
   const command = commands?.get(envelopeId);
   if (!command) return null;
   clearTimeout(command.timer);
   commands?.delete(envelopeId);
   setPendingActions(ctx, sessionId);
+  for (const waiter of command.waiters) waiter(outcome);
   return command;
+}
+
+/**
+ * How every command still pending on the session ends: what a step that must
+ * not run on a refused setting (a remote conversation's first prompt) waits on.
+ */
+export function awaitPendingCommands(
+  ctx: StoreAccessors,
+  sessionId: string,
+): Promise<CommandOutcome[]> {
+  const commands = [...(ctx.transport.get(sessionId)?.pendingCommands.values() ?? [])];
+  return Promise.all(
+    commands.map(
+      (command) => new Promise<CommandOutcome>((resolve) => command.waiters.push(resolve)),
+    ),
+  );
 }
 
 function reportUnsent(failure: string, envelopeId: string): void {
@@ -212,7 +238,7 @@ function reportUnsent(failure: string, envelopeId: string): void {
 function armAckTimer(ctx: StoreAccessors, sessionId: string, command: PendingSessionCommand): void {
   clearTimeout(command.timer);
   command.timer = setTimeout(
-    () => settle(ctx, sessionId, command.envelope.id),
+    () => settle(ctx, sessionId, command.envelope.id, "confirmed"),
     command.spec.ackWindowMs ?? WS_REPLY_TIMEOUT_MS,
   );
 }
@@ -238,7 +264,7 @@ function supersedeQueued(ctx: StoreAccessors, sessionId: string, kind: string): 
   for (const command of [...(commands?.values() ?? [])]) {
     if (!command.queued || commandKind(command.envelope) !== kind) continue;
     ctx.transport.unqueue(sessionId, command.envelope.id);
-    settle(ctx, sessionId, command.envelope.id);
+    settle(ctx, sessionId, command.envelope.id, "superseded");
   }
 }
 
@@ -266,7 +292,13 @@ export function sendSessionCommand(
     supersedeQueued(ctx, sessionId, commandKind(envelope));
     transport.outboundQueue.push(envelope);
   }
-  const command: PendingSessionCommand = { envelope, spec, queued: !sent, timer: undefined };
+  const command: PendingSessionCommand = {
+    envelope,
+    spec,
+    queued: !sent,
+    timer: undefined,
+    waiters: [],
+  };
   transport.pendingCommands.set(envelope.id, command);
   if (sent) armAckTimer(ctx, sessionId, command);
   setPendingActions(ctx, sessionId);
@@ -297,7 +329,7 @@ export function expireQueuedCommands(ctx: StoreAccessors, sessionId: string): vo
   for (const command of [...transport.pendingCommands.values()]) {
     if (!command.queued) continue;
     ctx.transport.unqueue(sessionId, command.envelope.id);
-    settle(ctx, sessionId, command.envelope.id);
+    settle(ctx, sessionId, command.envelope.id, "unconfirmed");
     reportUnsent(command.spec.failure, command.envelope.id);
   }
 }
@@ -313,7 +345,7 @@ export function abandonInFlight(ctx: StoreAccessors, sessionId: string): void {
   if (!transport?.pendingCommands.size) return;
   for (const command of [...transport.pendingCommands.values()]) {
     if (command.queued) continue;
-    settle(ctx, sessionId, command.envelope.id);
+    settle(ctx, sessionId, command.envelope.id, "unconfirmed");
     toast.warning(command.spec.failure, {
       id: `ws-command:${command.envelope.id}`,
       description: translateUi(
@@ -332,7 +364,8 @@ export function settleInterrupt(ctx: StoreAccessors, sessionId: string): void {
   const commands = ctx.transport.get(sessionId)?.pendingCommands;
   if (!commands) return;
   for (const [envelopeId, command] of commands) {
-    if (command.spec === SESSION_COMMANDS.interrupt) settle(ctx, sessionId, envelopeId);
+    if (command.spec === SESSION_COMMANDS.interrupt)
+      settle(ctx, sessionId, envelopeId, "confirmed");
   }
 }
 
@@ -347,11 +380,18 @@ export function settleCommandReply(
   envelope: { domain: string; action: string; ref?: string; payload: unknown },
 ): boolean {
   if (!envelope.ref) return false;
-  const command = settle(ctx, sessionId, envelope.ref);
-  if (!command) return false;
-  if (envelope.domain !== "session" || envelope.action !== SESSION_ACTION.error) return false;
-  const code = parseErrorPayload(envelope.payload)?.code;
-  if (code && command.spec.satisfiedBy?.has(code)) {
+  const failed = envelope.domain === "session" && envelope.action === SESSION_ACTION.error;
+  const code = failed ? parseErrorPayload(envelope.payload)?.code : undefined;
+  const spec = ctx.transport.get(sessionId)?.pendingCommands.get(envelope.ref)?.spec;
+  const satisfied = code !== undefined && (spec?.satisfiedBy?.has(code) ?? false);
+  const command = settle(
+    ctx,
+    sessionId,
+    envelope.ref,
+    failed && !satisfied ? "refused" : "confirmed",
+  );
+  if (!command || !failed) return false;
+  if (satisfied) {
     command.spec.onSatisfied?.(ctx, sessionId, command.envelope);
     return true;
   }

@@ -42,6 +42,11 @@ export interface RemoteStatusTransition {
   failed: boolean;
   /** The open gate's request, while `nextStatus` is `question`. */
   requestId: string | null;
+  /**
+   * The request the session waited on before, while `prevStatus` is
+   * `question`: a different one means another gate replaced it.
+   */
+  prevRequestId: string | null;
   /** The turn's server-stamped start: the turn that ended, or the one the gate pauses. */
   turnStartedAtMs: number | null;
 }
@@ -115,6 +120,7 @@ function nextBook(
         nextStatus: result.nextStatus,
         failed: result.failed,
         requestId: result.entry.requestId ?? null,
+        prevRequestId: previous?.requestId ?? null,
         turnStartedAtMs: result.entry.turnStartedAtMs ?? previous?.turnStartedAtMs ?? null,
       });
     }
@@ -125,7 +131,10 @@ function nextBook(
   return null;
 }
 
-/** Gates a snapshot shows that the book did not: opened while the socket was down. */
+/**
+ * Gates a snapshot shows that the book did not: opened while the socket was
+ * down, including one that replaced the request the book last saw.
+ */
 function openedGates(
   before: Readonly<Record<number, SessionStatusEntry>>,
   after: Readonly<Record<number, SessionStatusEntry>>,
@@ -133,14 +142,18 @@ function openedGates(
   const transitions: RemoteStatusTransition[] = [];
   for (const [id, entry] of Object.entries(after)) {
     const previous = before[Number(id)];
-    if (entry.status !== "question" || previous?.status === "question") continue;
+    if (entry.status !== "question") continue;
+    const requestId = entry.requestId ?? null;
+    const prevRequestId = previous?.requestId ?? null;
+    if (previous?.status === "question" && requestId === prevRequestId) continue;
     transitions.push({
       sessionId: Number(id),
       featureId: entry.featureId,
       prevStatus: previous?.status,
       nextStatus: "question",
       failed: false,
-      requestId: entry.requestId ?? null,
+      requestId,
+      prevRequestId,
       turnStartedAtMs: entry.turnStartedAtMs ?? null,
     });
   }

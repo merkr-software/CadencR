@@ -147,6 +147,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::search::routes::search_messages_handler,
         features_routes::create_feature_handler,
         features_routes::get_feature_handler,
+        crate::domain::features::launch_key::get_feature_by_launch_key_handler,
         features_routes::delete_feature_handler,
         features_routes::update_feature_title_handler,
         features_routes::update_feature_status_handler,

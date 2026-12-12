@@ -1,18 +1,10 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type ForwardedRef,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ForwardedRef } from "react";
 import { useAgentPromptShortcuts } from "@/hooks/useAgentPromptShortcuts";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { stopArmKeyFor } from "@/stores/stop-arm-store";
 import { lineCountLabel } from "@/lib/add-to-prompt";
-import { setComposerDraft } from "./agent-prompt-draft-restore";
+import { usePromptBarHandle } from "./agent-prompt-bar-handle";
 import { useComposerContextStore } from "@/stores/composer-context-store";
 import { usePromptAttachments } from "@/hooks/usePromptAttachments";
 import { usePromptHistory } from "@/hooks/usePromptHistory";
@@ -354,21 +346,12 @@ export function useAgentPromptBarController(
   const special = useSpecialPromptState(props, state);
   const sending = usePromptSending(props, state, special, isShellCommandMode);
   const editorActions = usePromptEditorActions(props, state);
-  useImperativeHandle(
-    ref,
-    () => ({
-      focusInput: () => state.editorRef.current?.focus(),
-      setDraft: (value: string): void =>
-        setComposerDraft({ ...state, saveDraft: state.draft.saveDraft }, value),
-    }),
-    [
-      state.draft.saveDraft,
-      state.editorRef,
-      state.interactedRef,
-      state.restoringDraftRef,
-      state.setText,
-    ],
-  );
+  usePromptBarHandle(ref, {
+    ...state,
+    saveDraft: state.draft.saveDraft,
+    attachments: state.attachments.attachments,
+    restoreAttachments: state.attachments.restoreAttachments,
+  });
   useAgentPromptShortcuts({
     agentTabActive: props.agentTabActive ?? true,
     isRunning: props.status === "agent",

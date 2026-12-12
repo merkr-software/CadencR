@@ -19,6 +19,7 @@ const T0 = 1_700_000_000_000;
 const DAY = 24 * 60 * 60 * 1000;
 
 const PROMPT: PendingFirstPrompt = {
+  messageUuid: "6f1c2b9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
   text: "Fix the login form",
   options: { branchSetup: { kind: "new_worktree", baseBranch: "main" } },
   selection: { providerId: "claude_code", modelId: "sonnet" },
@@ -123,5 +124,51 @@ describe("pending first prompt", () => {
     const { takeFirstPrompt } = await reloaded();
     expect(takeFirstPrompt(SESSION, T0)).toBeNull();
     expect(toasts.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the prompt's identity across a reload, and gives one to a prompt saved without", async () => {
+    (await reloaded()).stashFirstPrompt(SESSION, PROMPT, T0);
+    expect((await reloaded()).takeFirstPrompt(SESSION, T0 + 1)?.messageUuid).toBe(
+      PROMPT.messageUuid,
+    );
+
+    // An earlier build saved no uuid: the one given now is stored before any attempt.
+    const { messageUuid: _dropped, ...legacy } = PROMPT;
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: T0, prompt: legacy }));
+    const given = (await reloaded()).takeFirstPrompt(SESSION, T0 + 1)?.messageUuid;
+    expect(given).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await reloaded()).takeFirstPrompt(SESSION, T0 + 2)?.messageUuid).toBe(given);
+  });
+
+  it("lets only the window holding the session's lock send its first prompt", async () => {
+    const { withFirstPromptLock } = await reloaded();
+    const held = new Set<string>();
+    const locks = {
+      request: async (
+        name: string,
+        _options: { ifAvailable: boolean },
+        callback: (lock: { name: string } | null) => Promise<void>,
+      ): Promise<void> => {
+        if (held.has(name)) return callback(null);
+        held.add(name);
+        try {
+          await callback({ name });
+        } finally {
+          held.delete(name);
+        }
+      },
+    };
+    vi.stubGlobal("navigator", { ...navigator, locks });
+    let release = (): void => undefined;
+    const first = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    const second = vi.fn(async () => undefined);
+
+    const sending = withFirstPromptLock(SESSION, first);
+    await withFirstPromptLock(SESSION, second);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+    release();
+    await sending;
+    vi.unstubAllGlobals();
   });
 });

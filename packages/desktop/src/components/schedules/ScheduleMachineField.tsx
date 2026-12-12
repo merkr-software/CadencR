@@ -1,5 +1,5 @@
 import { type ReactElement } from "react";
-import type { ScheduleTarget } from "@/api/generated";
+import { useGetBranch, type ScheduleTarget } from "@/api/generated";
 import {
   Select,
   SelectContent,
@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import { retargetScheduleWorktree } from "@/lib/schedules/worktree";
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { AUTO_NODE, scheduleMachineOptions, THIS_MACHINE } from "./schedule-machine";
 import { Field } from "./ScheduleTargetEditor";
@@ -16,6 +17,8 @@ import { Field } from "./ScheduleTargetEditor";
  * Where a new-conversation schedule runs: this machine, Auto (placement at
  * each run) or a paired machine, offline ones marked (their runs wait for
  * them). Hidden while no other machine is paired, unless the target names one.
+ * A worktree base left to this checkout's HEAD is pinned when the runs move
+ * elsewhere (the launch line's branch query, shared with it).
  */
 export function ScheduleMachineField({
   value,
@@ -28,7 +31,13 @@ export function ScheduleMachineField({
   const peerIds = useMachineRegistryStore((state) => state.peerIds);
   const machines = useMachineRegistryStore((state) => state.machines);
   const node = value.node ?? null;
-  if (peerIds.length === 0 && node === null) return null;
+  const shown = peerIds.length > 0 || node !== null;
+  const projectId = value.project_id ?? null;
+  const { data: branch } = useGetBranch(
+    { project_id: projectId ?? 0 },
+    { query: { enabled: shown && projectId !== null } },
+  );
+  if (!shown) return null;
   const options = scheduleMachineOptions(peerIds, machines, node);
   const selected = options.find((option) => option.value === node);
   return (
@@ -39,12 +48,17 @@ export function ScheduleMachineField({
       <Select
         value={node ?? THIS_MACHINE}
         onValueChange={(next) =>
-          onChange({
-            ...value,
-            node: next === THIS_MACHINE ? null : next,
-            // A profile names one of this machine's: another machine runs without it.
-            profile: next === THIS_MACHINE ? value.profile : null,
-          })
+          onChange(
+            retargetScheduleWorktree(
+              {
+                ...value,
+                node: next === THIS_MACHINE ? null : next,
+                // A profile names one of this machine's: another machine runs without it.
+                profile: next === THIS_MACHINE ? value.profile : null,
+              },
+              branch?.branch ?? undefined,
+            ),
+          )
         }
       >
         <SelectTrigger

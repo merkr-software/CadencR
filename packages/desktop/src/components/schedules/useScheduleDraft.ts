@@ -14,6 +14,7 @@ import {
   toConditionDraft,
   type ConditionDraft,
 } from "@/lib/schedules/condition";
+import { scheduleMachineConflict } from "@/lib/schedules/machine";
 
 export interface ScheduleDraftParams {
   open: boolean;
@@ -60,6 +61,9 @@ export interface ScheduleDraft {
   runsAction: boolean;
   busy: boolean;
   worktreeError: string | null;
+  /** What the target's machine refuses besides a condition, which the
+   *  condition editor explains in place. */
+  machineError: string | null;
   canSave: boolean;
   save: () => Promise<void>;
   remove: () => Promise<void>;
@@ -210,7 +214,7 @@ export function useScheduleDraft({
     );
   }, [open, firstProjectId, setTarget]);
 
-  const { worktreeError, canSave } = validate(t, fields, busy);
+  const { worktreeError, machineError, canSave } = validate(t, fields, busy);
 
   const save = useCallback(async (): Promise<void> => {
     if (!canSave) return;
@@ -258,8 +262,8 @@ export function useScheduleDraft({
   }, [onDelete, onOpenChange, schedule]);
 
   return useMemo(
-    () => ({ ...fields, busy, worktreeError, canSave, save, remove }),
-    [busy, canSave, fields, remove, save, worktreeError],
+    () => ({ ...fields, busy, worktreeError, machineError, canSave, save, remove }),
+    [busy, canSave, fields, machineError, remove, save, worktreeError],
   );
 }
 
@@ -268,7 +272,7 @@ function validate(
   t: UiTranslator,
   { target, prompt, recurrence, condition, now, runsAction }: ReturnType<typeof useDraftFields>,
   busy: boolean,
-): { worktreeError: string | null; canSave: boolean } {
+): { worktreeError: string | null; machineError: string | null; canSave: boolean } {
   const missingTarget =
     target.kind === "new_conversation"
       ? !target.project_id
@@ -282,11 +286,34 @@ function validate(
           "Pick the branch whose worktree the run should use.",
         )
       : null;
+  // The service refuses these on another machine; block them here too.
+  const machineConflict = scheduleMachineConflict(target, !runsAction && condition.enabled);
   const canSave =
     !busy &&
     !draftError(recurrence, now) &&
     !worktreeError &&
+    machineConflict === null &&
     !missingTarget &&
     (runsAction || (!conditionDraftError(condition) && prompt.trim().length > 0));
-  return { worktreeError, canSave };
+  return { worktreeError, machineError: machineConflictMessage(t, machineConflict), canSave };
+}
+
+function machineConflictMessage(
+  t: UiTranslator,
+  conflict: ReturnType<typeof scheduleMachineConflict>,
+): string | null {
+  switch (conflict) {
+    case "kind":
+      return t(
+        "schedules.editor.machineNeedsNewConversation",
+        "Only a schedule that starts a new conversation can run on another machine.",
+      );
+    case "profile":
+      return t(
+        "schedules.editor.machineProfile",
+        "A profile is one of this machine's. Choose This machine to run with it.",
+      );
+    default:
+      return null;
+  }
 }

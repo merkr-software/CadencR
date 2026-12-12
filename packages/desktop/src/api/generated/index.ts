@@ -1802,6 +1802,13 @@ export interface CreateFeatureLayoutRequest {
 }
 
 export interface CreateFeatureRequest {
+  /**
+   * A UUID the client chose for this launch: a repeat with the same key
+   * answers the conversation the first request made instead of creating
+   * another (`launch_key`). A machine whose build predates it ignores it.
+   * @nullable
+   */
+  launch_key?: string | null;
   project_id: number;
   /**
    * Branch name to attach to when `worktree_mode == "reuse"`. Validated as
@@ -2648,6 +2655,12 @@ export interface EnqueueLaunchRequest {
   thinking_level?: string | null;
   /** @nullable */
   title?: string | null;
+  /**
+   * The launch's uuid, chosen by the client: a repeat with the same one
+   * (its answer was lost) answers the launch already queued.
+   * @nullable
+   */
+  uuid?: string | null;
 }
 
 /**
@@ -17725,6 +17738,144 @@ export function useGetArchivedFeatureCount<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getGetArchivedFeatureCountQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export const getFeatureByLaunchKey = (key: string, signal?: AbortSignal) => {
+  return customInstance<Feature>({
+    url: `/api/features/by-launch-key/${key}`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetFeatureByLaunchKeyQueryKey = (key: string) => {
+  return [`/api/features/by-launch-key/${key}`] as const;
+};
+
+export const getGetFeatureByLaunchKeyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFeatureByLaunchKeyQueryKey(key);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeatureByLaunchKey>>> = ({ signal }) =>
+    getFeatureByLaunchKey(key, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: key !== null && key !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetFeatureByLaunchKeyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFeatureByLaunchKey>>
+>;
+export type GetFeatureByLaunchKeyQueryError = ErrorType<void>;
+
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export function useGetFeatureByLaunchKey<
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureByLaunchKey>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export function useGetFeatureByLaunchKey<
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureByLaunchKey>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export function useGetFeatureByLaunchKey<
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export function useGetFeatureByLaunchKey<
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetFeatureByLaunchKeyQueryOptions(key, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

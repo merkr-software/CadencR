@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PopoverModality } from "@/components/ui/popover";
+import { runsOnAnotherMachine } from "@/lib/schedules/machine";
 import { ConditionEditor } from "./ConditionEditor";
 import { RecurrenceEditor } from "./RecurrenceEditor";
 import {
@@ -132,6 +133,7 @@ export function ScheduleEditorDialog(props: ScheduleEditorDialogProps): ReactEle
                   value={draft.condition}
                   onChange={draft.setCondition}
                   targetsExistingConversation={draft.target.kind === "conversation"}
+                  runsElsewhere={runsOnAnotherMachine(draft.target)}
                 />
               </Section>
             )}
@@ -203,6 +205,11 @@ function PromptSections({
           {draft.worktreeError && (
             <p className="text-xs text-destructive" role="alert">
               {draft.worktreeError}
+            </p>
+          )}
+          {draft.machineError && (
+            <p className="text-xs text-destructive" role="alert">
+              {draft.machineError}
             </p>
           )}
         </div>

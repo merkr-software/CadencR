@@ -28,6 +28,7 @@ describe("resyncPushMaintainedQueries", () => {
       ["/api/schedules"],
       ["/api/custom-actions"],
       ["/api/themes"],
+      ["/api/mesh/queue"],
     ] as const;
     for (const key of pushed) seed(key);
     seed(["/api/features/9/agent-state", { limit: 50 }]);

@@ -5104,7 +5104,9 @@
         "newConversationHelp": "At each scheduled time, Cadencr runs the command in the project's root folder. Exit 0 sends nothing; any other exit sends the prompt with the command's output.",
         "passed": "Check passed {{at}} — nothing sent",
         "timeoutAria": "Command timeout in seconds",
-        "timeoutRange": "The timeout must be between 1 and {{max, number}} seconds."
+        "timeoutRange": "The timeout must be between 1 and {{max, number}} seconds.",
+        "elsewhereHelp": "A command runs on this machine, so a schedule that runs on another machine can't wait on one. Choose This machine to add a condition.",
+        "elsewhereError": "This schedule runs on another machine, and a command can only run on this one. Turn the condition off, or choose This machine."
       },
       "date": {
         "dayAt": "{{day}} at {{time}}",
@@ -5147,12 +5149,16 @@
         "machineAutoHint": "Each run goes to the machine Auto picks then. With none eligible, the run fails rather than running here.",
         "machineElsewhereHint": "Each run starts a conversation there. Runs on another machine can't wait on a command.",
         "machineOffline": "{{machine}} (offline)",
-        "machineOfflineHint": "Offline now: a run waits for it here, and a newer run replaces one still waiting."
+        "machineOfflineHint": "Offline now: a run waits for it here, and a newer run replaces one still waiting.",
+        "machineNeedsNewConversation": "Only a schedule that starts a new conversation can run on another machine.",
+        "machineProfile": "A profile is one of this machine's. Choose This machine to run with it."
       },
       "instruments": {
         "accessDescription": "Every run of this schedule uses the mode you pick here. It applies to this schedule only — conversations you start yourself keep their own.",
         "currentSchedule": "This schedule",
-        "loading": "Loading schedule settings"
+        "loading": "Loading schedule settings",
+        "profileElsewhere": "That machine's profile",
+        "profileElsewhereHint": "A profile is one of this machine's. Runs on another machine use the profile set there. Choose This machine to pick one."
       },
       "launch": {
         "loadingBranchOptions": "Loading branch options"
@@ -6278,8 +6284,8 @@
             "instructions": "On the other machine, open Settings › Machines › Add a machine › Add this machine to another, copy its code and paste it here.",
             "pairing": "Pairing…",
             "submit": "Pair",
-            "progress": "Reaching the other machine. It can take up to 20 seconds.",
-            "headless": "The other machine is a cadencr serve server? Run this on it, then paste the code it prints:"
+            "headless": "The other machine is a cadencr serve server? Run this on it, then paste the code it prints:",
+            "progressMinute": "Reaching the other machine. This can take up to a minute."
           },
           "commandCopied": "Command copied",
           "retry": "Try again"
@@ -6336,7 +6342,15 @@
           "title": "Unpair {{name}}?",
           "description": "Every one of your machines forgets it, not only this one: they stop syncing with it, and the phones and browsers it added are signed out of all of them. To use it again, pair it with a new code.",
           "confirm": "Unpair everywhere",
-          "error": "Could not unpair it: {{error}}"
+          "error": "Could not unpair it: {{error}}",
+          "force": "Unpair anyway",
+          "pending": "Telling {{name}} what was revoked since your last sync. This can take up to 30 seconds.",
+          "refused": {
+            "title": "{{name}} has missed revocations",
+            "count_one": "{{name}} has missed {{count, number}} revocation",
+            "count_other": "{{name}} has missed {{count, number}} revocations",
+            "warning": "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway."
+          }
         },
         "pairErrors": {
           "malformed": {
@@ -10790,7 +10804,8 @@
         "draftNotSaved": "Couldn't save the draft on this device",
         "linkNotListed": "Couldn't open this conversation: {{machine}} doesn't list it (archived, or not loaded yet)",
         "fileOnMachine": "This file is on {{machine}}",
-        "bypassSettingUnread": "Couldn't read that machine's permission settings, so its bypass mode is not offered"
+        "bypassSettingUnread": "Couldn't read that machine's permission settings, so its bypass mode is not offered",
+        "firstPromptSending": "Sending the first prompt to {{machine}}…"
       },
       "registry": {
         "bundleFailed": "Couldn't load your other machines"
@@ -10832,7 +10847,8 @@
         "hint": {
           "unreachable": "Wait until it is online again, or pick another machine.",
           "requestFailed": "Check that the machine is online, then retry. The details say what went wrong.",
-          "openTimeout": "It was removed so that nothing is left over there. Retry when the machine answers again."
+          "openTimeout": "It was removed so that nothing is left over there. Retry when the machine answers again.",
+          "outcomeUnknown": "Send again once the machine answers: the conversation it may have made is reused, not made twice."
         },
         "placeholderDeleteFailed": "The conversation started on the other machine, but its empty copy here could not be removed",
         "noOrigin": "This project has no git remote, so another machine cannot get it.",
@@ -10846,7 +10862,11 @@
         "profileMissing": "{{machine}} has no profile “{{profile}}”: the conversation uses its default profile there",
         "profilesUnsupported": "This agent has no profiles on {{machine}}: the conversation starts without “{{profile}}”",
         "fastModeUnsupported": "Fast mode isn't available for this model on {{machine}}: the conversation starts without it",
-        "firstPromptExpired": "The first prompt kept for this conversation was more than a day old, so it was not sent"
+        "firstPromptExpired": "The first prompt kept for this conversation was more than a day old, so it was not sent",
+        "firstPromptSettingsRefused": "{{machine}} did not take a setting picked for this conversation, so its first prompt was not sent",
+        "launchKeyNotKept": "Couldn't keep this launch's identity on this device: after a reload, sending again may start it twice",
+        "launchKeyUnreadable": "This launch's identity could not be read; a new one is used",
+        "outcomeUnknown": "The other machine did not say whether it created the conversation"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"
@@ -10906,7 +10926,13 @@
         "retry": "Retry on {{machine}}",
         "retryFailed": "Couldn't retry it",
         "waiting": "Waiting for {{machine}}",
-        "waitingScheduled": "Scheduled run waiting for {{machine}}"
+        "waitingScheduled": "Scheduled run waiting for {{machine}}",
+        "dismissedUnreadable": "The launches dismissed on this device could not be read; they show again",
+        "dismissedNotKept": "Couldn't keep this dismissal on this device: the launch may show again after a reload",
+        "unreadable": "Couldn't read the launches waiting for other machines",
+        "deliveredWithoutPrompt": "Started on {{machine}}, but its prompt did not run: {{error}}",
+        "openWithPrompt": "Open on {{machine}} with its prompt to send",
+        "dismiss": "Dismiss"
       }
     }
   }

@@ -9,7 +9,12 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useInPhoneSheet } from "@/components/PhoneSheet";
+import {
+  AdaptivePopover,
+  AdaptivePopoverContent,
+  AdaptivePopoverTrigger,
+} from "@/components/PhoneSheetMenu";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { autoDetail, autoLabel } from "@/components/launch-machine/launch-auto-text";
@@ -89,7 +94,6 @@ function MachinePicker({
 }): ReactElement {
   const { t } = useUiTranslation();
   const [open, setOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
   const isAuto = value === AUTO_MACHINE;
   const selected = value === undefined ? options.find((option) => option.isSelf) : undefined;
   const label =
@@ -99,14 +103,14 @@ function MachinePicker({
         ? thisMachine(t)
         : machineName(options, value);
   return (
-    <Popover
+    <AdaptivePopover
       open={open}
       onOpenChange={(next) => {
         if (next) onOpen();
         setOpen(next);
       }}
     >
-      <PopoverTrigger asChild>
+      <AdaptivePopoverTrigger asChild>
         <button
           type="button"
           role="combobox"
@@ -129,42 +133,28 @@ function MachinePicker({
           <span className="truncate">{label}</span>
           <ChevronDownIcon className="size-3 shrink-0 opacity-50" aria-hidden />
         </button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="start"
-        className="w-72 max-w-[calc(100vw-1rem)] overflow-hidden p-0"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          window.setTimeout(() => inputRef.current?.focus(), 0);
+      </AdaptivePopoverTrigger>
+      <MachinePickerContent
+        options={options}
+        auto={auto}
+        value={value}
+        onPick={(machine) => {
+          onChange(machine);
+          setOpen(false);
         }}
-      >
-        <Command label={t("conversation.composer.virtualSkillMachine.search", "Search machines")}>
-          <CommandInput
-            ref={inputRef}
-            aria-label={t("conversation.composer.virtualSkillMachine.search", "Search machines")}
-            placeholder={t(
-              "conversation.composer.virtualSkillMachine.searchPlaceholder",
-              "Search machines…",
-            )}
-            className="h-9 text-xs"
-          />
-          <MachineList
-            options={options}
-            auto={auto}
-            value={value}
-            onPick={(machine) => {
-              onChange(machine);
-              setOpen(false);
-            }}
-          />
-        </Command>
-      </PopoverContent>
-    </Popover>
+      />
+    </AdaptivePopover>
   );
 }
 
-function MachineList({
+/** The phone sheet: the list takes the sheet's height, its rows 44px touch targets. */
+const SHEET_LIST_CLASS = "max-h-none min-h-0 flex-1 [&_[cmdk-item]]:min-h-11";
+
+/**
+ * The search and the list: a popover on desktop, whose search takes the focus,
+ * a bottom sheet on phone, which focuses nothing so the keyboard stays down.
+ */
+function MachinePickerContent({
   options,
   auto,
   value,
@@ -176,8 +166,59 @@ function MachineList({
   onPick: (machine: string | undefined) => void;
 }): ReactElement {
   const { t } = useUiTranslation();
+  const inSheet = useInPhoneSheet();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const search = t("conversation.composer.virtualSkillMachine.search", "Search machines");
   return (
-    <CommandList className="max-h-64">
+    <AdaptivePopoverContent
+      sheetTitle={t("conversation.composer.virtualSkillMachine.runsOnHeading", "Runs on")}
+      sheetClassName="min-h-0"
+      side="top"
+      align="start"
+      className="w-72 max-w-[calc(100vw-1rem)] overflow-hidden p-0"
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        window.setTimeout(() => inputRef.current?.focus(), 0);
+      }}
+    >
+      <Command label={search} className={inSheet ? "min-h-0 bg-transparent" : undefined}>
+        <CommandInput
+          ref={inputRef}
+          aria-label={search}
+          placeholder={t(
+            "conversation.composer.virtualSkillMachine.searchPlaceholder",
+            "Search machines…",
+          )}
+          className={inSheet ? "h-11" : "h-9 text-xs"}
+        />
+        <MachineList
+          options={options}
+          auto={auto}
+          value={value}
+          listClassName={inSheet ? SHEET_LIST_CLASS : "max-h-64"}
+          onPick={onPick}
+        />
+      </Command>
+    </AdaptivePopoverContent>
+  );
+}
+
+function MachineList({
+  options,
+  auto,
+  value,
+  listClassName,
+  onPick,
+}: {
+  options: SkillMachineOption[];
+  auto: PlacementState | null;
+  value: string | undefined;
+  listClassName: string;
+  onPick: (machine: string | undefined) => void;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <CommandList className={listClassName}>
       <CommandEmpty className="py-3 text-center text-xs">
         {t("conversation.composer.virtualSkillMachine.noMatch", "No matching machine.")}
       </CommandEmpty>

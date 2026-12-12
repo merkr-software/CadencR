@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, type ReactElement, type RefObject } from "react";
-import { ServerOff } from "lucide-react";
+import { Loader2, ServerOff } from "lucide-react";
 import { AgentPromptBar, type AgentPromptBarHandle } from "@/components/AgentPromptBar";
 import type { AgentPromptBarProps } from "@/components/agent-prompt-bar-types";
 import type { MetaBarHandle } from "@/components/agent-session/MetaBar";
@@ -17,7 +17,9 @@ import type { LiveAgentStatus } from "@/types/agent";
 import type { PermissionDecisionValue } from "@/types/agent-permission";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
 import { RemoteSessionInstruments, useRemoteSessionInfo } from "./RemoteSessionInstruments";
+import { useFirstPromptSending } from "./first-prompt-progress";
 import type { RemoteSessionRuntime } from "./useRemoteSessionRuntime";
+import type { RestoreFirstPrompt } from "./useRemoteFirstPrompt";
 
 interface RemoteComposerProps {
   sessionId: string;
@@ -139,6 +141,8 @@ export const RemoteComposer = memo(function RemoteComposer({
   promptBarRef,
 }: RemoteComposerProps): ReactElement {
   const actions = useRemoteComposerActions(controls, runtime);
+  // Nothing overtakes the first prompt while its settings are confirmed and it is sent.
+  const firstPromptSending = useFirstPromptSending(sessionId);
   const slash = useRemoteSlashCommands(sessionId);
   const { instruments, sessionInfo, openModelPicker } = useRemoteInstruments(
     controls,
@@ -149,7 +153,7 @@ export const RemoteComposer = memo(function RemoteComposer({
     onSend: actions.onSend,
     onStop: actions.onStop,
     status,
-    disabled: !reachable,
+    disabled: !reachable || firstPromptSending,
     wsSessionId: sessionId,
     machineSessionId: controls.sessionDbId ?? undefined,
     machineConversation: conversation,
@@ -183,10 +187,30 @@ export const RemoteComposer = memo(function RemoteComposer({
       className="flex min-h-0 shrink-0 flex-col pb-[var(--app-inset-bottom)]"
     >
       {reachable ? null : <OfflineNotice machineName={machineName} />}
+      {reachable && firstPromptSending ? <FirstPromptNotice machineName={machineName} /> : null}
       <AgentPromptBar ref={promptBarRef} {...props} />
     </div>
   );
 });
+
+/** Progress, not a warning: the first prompt is on its way, the composer waits for it. */
+function FirstPromptNotice({ machineName }: { machineName: string }): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <div
+      role="status"
+      data-first-prompt-sending
+      className="mx-4 mt-2 flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
+    >
+      <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+      <span className="min-w-0 truncate">
+        {t("mesh.conversation.firstPromptSending", "Sending the first prompt to {{machine}}…", {
+          machine: machineName,
+        })}
+      </span>
+    </div>
+  );
+}
 
 function OfflineNotice({ machineName }: { machineName: string }): ReactElement {
   const { t } = useUiTranslation();
@@ -205,17 +229,18 @@ function OfflineNotice({ machineName }: { machineName: string }): ReactElement {
 }
 
 /**
- * Give a prompt that could not be sent back to the composer, as a draft.
- * False when no composer is on screen to take it.
+ * Give a first prompt that could not be sent back to this conversation's
+ * composer, text and attachments, before what was typed since. False when
+ * no composer is on screen to take it (the view was left meanwhile).
  */
-export function useRestoreDraft(
+export function useRestorePrompt(
   promptBarRef: RefObject<AgentPromptBarHandle | null>,
-): (text: string) => boolean {
+): RestoreFirstPrompt {
   return useCallback(
-    (text: string) => {
+    (prompt) => {
       const bar = promptBarRef.current;
       if (!bar) return false;
-      bar.setDraft(text);
+      bar.restorePrompt({ text: prompt.text, attachments: prompt.options.attachments ?? [] });
       return true;
     },
     [promptBarRef],

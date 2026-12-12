@@ -93,3 +93,55 @@ it("retranslates branch validation without resetting a draft or a pending save",
   });
   expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 });
+
+// The service refuses a condition or a profile on a schedule that runs on
+// another machine (`SCHEDULE_NODE_CONDITION`, `SCHEDULE_NODE_PROFILE`): the
+// draft must not offer to save one, whichever order they were picked in.
+it.each(["node-b", "auto"])(
+  "refuses a condition or a profile on a schedule that runs on %s",
+  (node) => {
+    const { result } = renderHook(() =>
+      useScheduleDraft({
+        open: true,
+        initialPrompt: "Run the nightly checks",
+        projects: [],
+        onSave: vi.fn(),
+        onOpenChange: vi.fn(),
+      }),
+    );
+    const target = {
+      kind: "new_conversation" as const,
+      project_id: 2,
+      worktree_mode: "skip" as const,
+    };
+    act(() => {
+      result.current.setTarget({ ...target, node });
+      result.current.setRecurrence({
+        ...result.current.recurrence,
+        runAt: new Date("2099-05-11T18:30:00Z"),
+      });
+    });
+    expect(result.current.canSave).toBe(true);
+
+    act(() =>
+      result.current.setCondition({ enabled: true, command: "pnpm test", timeoutSeconds: 120 }),
+    );
+    expect(result.current.canSave).toBe(false);
+    act(() => result.current.setCondition({ ...result.current.condition, enabled: false }));
+    expect(result.current.canSave).toBe(true);
+
+    act(() => result.current.setTarget({ ...target, node, profile: "work" }));
+    expect(result.current.canSave).toBe(false);
+    expect(result.current.machineError).toBe(
+      "A profile is one of this machine's. Choose This machine to run with it.",
+    );
+
+    // This machine takes both.
+    act(() => {
+      result.current.setTarget({ ...target, node: null, profile: "work" });
+      result.current.setCondition({ ...result.current.condition, enabled: true });
+    });
+    expect(result.current.machineError).toBeNull();
+    expect(result.current.canSave).toBe(true);
+  },
+);

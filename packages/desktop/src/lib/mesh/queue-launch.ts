@@ -9,6 +9,7 @@ import {
 import type { ResolvedWorktreeChoice } from "@/lib/worktree-mode";
 import { clearLaunch } from "@/stores/launch-machine-store";
 import { dropLocalPlaceholder, type FirstPromptPayload } from "./launch-on-machine";
+import { forgetLaunchKey, isAmbiguousFailure, launchKeyFor } from "./launch-keys";
 
 /** The composer's worktree choice, as the machine that gets the launch applies it. */
 export function queuedBranch(choice: ResolvedWorktreeChoice): PeerBranch {
@@ -29,8 +30,10 @@ export function enqueueRequest(
   nodeId: string,
   projectId: number,
   payload: FirstPromptPayload,
+  launchKey: string,
 ): EnqueueLaunchRequest {
   return {
+    uuid: launchKey,
     target_node_id: nodeId,
     project_id: projectId,
     prompt: payload.text,
@@ -62,9 +65,30 @@ export async function queueOnMachine(
   payload: FirstPromptPayload,
   context: QueueContext,
 ): Promise<QueuedLaunch> {
-  const queued = await enqueueLaunch(enqueueRequest(nodeId, context.projectId, payload));
+  const request = enqueueRequest(
+    nodeId,
+    context.projectId,
+    payload,
+    launchKeyFor(context.featureId),
+  );
+  const queued = await enqueueOnce(request);
   clearLaunch(context.featureId);
+  forgetLaunchKey(context.featureId);
   void context.queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() });
   await dropLocalPlaceholder(context);
   return queued;
+}
+
+/**
+ * Queue the launch under its uuid. When the answer is lost, the same request
+ * goes once more: the queue answers the launch the first one queued, if any,
+ * instead of queuing it twice.
+ */
+async function enqueueOnce(request: EnqueueLaunchRequest): Promise<QueuedLaunch> {
+  try {
+    return await enqueueLaunch(request);
+  } catch (error) {
+    if (!isAmbiguousFailure(error)) throw error;
+    return enqueueLaunch(request);
+  }
 }

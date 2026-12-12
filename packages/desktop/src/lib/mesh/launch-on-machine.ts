@@ -19,6 +19,7 @@ import { cloneErrorHint, cloneErrorTitle, genericCloneError } from "@/lib/projec
 import type { ResolvedWorktreeChoice } from "@/lib/worktree-mode";
 import type { RuntimeSelection } from "@/shared/models";
 import { clearLaunch, setLaunchStart, useLaunchMachineStore } from "@/stores/launch-machine-store";
+import { forgetLaunchKey, launchKeyFor } from "./launch-keys";
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { remoteSessionId } from "@/stores/ws-session-targets";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
@@ -95,7 +96,13 @@ export async function launchOnMachine(
     if (!client) throw unreachableError();
     const setup = remoteLaunchSetup(payload.choice);
     const deps = { client, exportSettings: getPortableSettings, wait: abortableWait };
-    const started = await startOnMachine({ project, setup }, deps, report, controller.signal);
+    const launchKey = launchKeyFor(featureId);
+    const started = await startOnMachine(
+      { project, setup, launchKey },
+      deps,
+      report,
+      controller.signal,
+    );
     if (context.placement) {
       // Beside the wait below: opening the conversation never waits on it.
       void keepPlacementSummary(
@@ -108,6 +115,7 @@ export async function launchOnMachine(
     }
     const sessionId = remoteSessionId(nodeId, started.featureId);
     stashFirstPrompt(sessionId, {
+      messageUuid: crypto.randomUUID(),
       text: payload.text,
       options: { attachments: payload.attachments, branchSetup: setup.branchSetup },
       selection: payload.selection,
@@ -123,6 +131,7 @@ export async function launchOnMachine(
       throw error;
     }
     clearLaunch(featureId);
+    forgetLaunchKey(featureId);
     await context.open(nodeId, started.uuid);
     await dropLocalPlaceholder(context);
   } catch (error) {

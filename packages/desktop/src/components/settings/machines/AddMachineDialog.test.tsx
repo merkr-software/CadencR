@@ -167,6 +167,22 @@ describe("AddMachineDialog", () => {
     expect(mocks.pair).toHaveBeenCalledWith({ data: { code: CODE } });
   });
 
+  // The service gives pairing 45 s end to end: the wait must say so.
+  it("says a join can take up to a minute while it waits", async () => {
+    let finish: (node: MeshNode) => void = () => undefined;
+    mocks.pair.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { user } = render(<Opened />);
+    await user.click(screen.getByRole("tab", { name: "Join a machine" }));
+    await user.type(screen.getByRole("textbox"), CODE);
+    await user.click(screen.getByRole("button", { name: "Pair" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Reaching the other machine. This can take up to a minute.",
+    );
+    expect(screen.getByRole("button", { name: "Pairing…" })).toBeDisabled();
+    await act(async () => finish(devbox));
+    expect(await screen.findByText("Paired with devbox-01")).toBeInTheDocument();
+  });
+
   it("shows the machine it joined", async () => {
     mocks.pair.mockResolvedValueOnce(devbox);
     const onOpenChange = vi.fn();
