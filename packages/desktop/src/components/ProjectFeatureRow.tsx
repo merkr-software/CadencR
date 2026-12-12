@@ -11,7 +11,7 @@ import {
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { AllocatedPort, Feature, FeatureWorktreeInfo } from "@/api/generated";
 import { ProjectFeatureContextMenu } from "@/components/ProjectFeatureContextMenu";
-import { FeatureRowActions } from "@/components/ProjectFeatureRowParts";
+import { FeatureRowActions, type FeatureLabelEditing } from "@/components/ProjectFeatureRowParts";
 import { FeatureHierarchyGutter } from "@/components/FeatureHierarchyGutter";
 import { FeatureRowBody } from "@/components/FeatureRowBody";
 import { useNavShortcutHint } from "@/hooks/useNavShortcutHints";
@@ -53,14 +53,9 @@ interface ProjectFeatureRowProps {
   downloadCount: number;
   /** Ports this conversation's own terminal/agent processes are listening on. */
   ports: readonly AllocatedPort[];
-  isEditingLabel: boolean;
-  labelDraft: string;
-  isSavingLabel: boolean;
+  labelEditor: FeatureLabelEditing | undefined;
   onNavigate: FeatureNavigate;
   onStartLabelEdit: (feature: Feature) => void;
-  onLabelDraftChange: (value: string) => void;
-  onSaveLabel: (featureId: number, override?: string) => void;
-  onCancelLabelEdit: () => void;
   onArchiveOrDelete: (featureId: number) => void;
   onUnarchive: (featureId: number) => void;
   onTogglePin: (featureId: number, pinned: boolean) => void;
@@ -108,12 +103,7 @@ function FeatureRowDetails({
     browserCount,
     downloadCount,
     ports,
-    isEditingLabel,
-    labelDraft,
-    isSavingLabel,
-    onLabelDraftChange,
-    onSaveLabel,
-    onCancelLabelEdit,
+    labelEditor,
     onTogglePin,
     onArchiveOrDelete,
   } = props;
@@ -147,17 +137,7 @@ function FeatureRowDetails({
       browserCount={browserCount}
       downloadCount={downloadCount}
       ports={ports}
-      labelEditor={
-        isEditingLabel
-          ? {
-              draft: labelDraft,
-              isSaving: isSavingLabel,
-              onDraftChange: onLabelDraftChange,
-              onSave: (override) => onSaveLabel(feature.id, override),
-              onCancel: onCancelLabelEdit,
-            }
-          : undefined
-      }
+      labelEditor={labelEditor}
       onOpenPort={onOpenPort}
       onOpenPr={onOpenPr}
     />
@@ -260,7 +240,7 @@ export const ProjectFeatureRow = memo(function ProjectFeatureRow(
     archive: () => props.onArchiveOrDelete(feature.id),
     pin: state.isArchived ? undefined : () => props.onTogglePin(feature.id, !state.isPinned),
   });
-  const reorder = useRowReorder(navRef, feature.id, props.isEditingLabel);
+  const reorder = useRowReorder(navRef, feature.id, props.labelEditor !== undefined);
   const swipe = useProjectRowSwipe(navRef, props, state);
 
   return (

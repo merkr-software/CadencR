@@ -87,7 +87,7 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
   const handleOpenPort = useOpenFeaturePort(feature, onNavigate);
   const handleOpenPr = useOpenFeaturePr(feature, onNavigate);
   const actions = useSidebarRowActions();
-  const label = useRowLabelEditor(feature);
+  const label = useRowLabelEditor();
   const reorder = useCrossProjectRowControls(navRef, actions, feature, state, label);
   const handleOpenConversation = useCallback(() => onNavigate(feature), [feature, onNavigate]);
   const swipe = useCrossProjectRowSwipe(navRef, actions, feature, nextAction, liveTitle);
@@ -103,7 +103,7 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
       browserCount={browserCount}
       downloadCount={downloadCount}
       onNavigate={onNavigate}
-      onStartLabelEdit={label.start}
+      onStartLabelEdit={() => label.start(feature)}
     >
       <div
         ref={navRef}
@@ -158,7 +158,7 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
           browserCount={browserCount}
           downloadCount={downloadCount}
           ports={ports}
-          labelEditor={label.editor}
+          labelEditor={label.editorFor(feature)}
           onOpenPort={handleOpenPort}
           onOpenPr={handleOpenPr}
         />
@@ -194,14 +194,14 @@ function useCrossProjectRowControls(
   label: ReturnType<typeof useRowLabelEditor>,
 ): RowReorderProps {
   useSidebarRowActionListener(rowRef, {
-    label: actions ? label.start : undefined,
+    label: actions ? () => label.start(feature) : undefined,
     archive: actions ? () => actions.archiveOrDelete(feature) : undefined,
     pin:
       actions && !state.isArchived
         ? () => actions.togglePin(feature.id, !state.isPinned)
         : undefined,
   });
-  return useRowReorder(rowRef, feature.id, label.editor !== undefined);
+  return useRowReorder(rowRef, feature.id, label.editingFeatureId === feature.id);
 }
 
 interface CrossProjectRowMenuProps {

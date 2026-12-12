@@ -167,10 +167,10 @@ vi.mock("@/api/generated", async (importOriginal) => ({
     error: null,
   })),
   useUpdateFeatureLabel: vi.fn(
-    (opts?: { onSuccess?: (data: unknown, variables: unknown) => void }) => ({
+    (opts?: { mutation?: { onSuccess?: (data: unknown, variables: unknown) => void } }) => ({
       mutate: (data: unknown) => {
         mockUpdateLabel(data);
-        opts?.onSuccess?.({}, data);
+        opts?.mutation?.onSuccess?.({}, data);
       },
       isPending: false,
     }),
@@ -721,6 +721,7 @@ describe("ProjectFeatures", () => {
     await user.type(input, "QA{Enter}");
 
     expect(mockUpdateLabel).toHaveBeenCalledWith({ id: 1, data: { label: "QA" } });
+    expect(screen.queryByText("Set feature label")).not.toBeInTheDocument();
   });
 
   it("suggests labels that only archived conversations use, without listing those", async () => {

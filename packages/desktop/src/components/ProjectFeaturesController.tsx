@@ -1,24 +1,18 @@
-import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import {
   useListFeatures,
   useListFeatureWorktrees,
-  useUpdateFeatureLabel,
   type Feature,
   type FeatureStatus,
   type FeatureWorktreeInfo,
 } from "@/api/generated";
 import { FeatureSubtree, type RenderFeature } from "@/components/FeatureSubtree";
 import { ProjectFeatureRow } from "@/components/ProjectFeatureRow";
-import { apiErrorMessage } from "@/lib/api-errors";
 import { navigateToConversation } from "@/lib/conversation-route";
 import { getFocusedTabForFeature, type FeatureNavigateOptions } from "@/lib/feature-focus-handoff";
 import { partitionActiveFeatures } from "@/lib/feature-grouping";
-import { invalidateFeatureQueries } from "@/lib/featureUpdated";
 import { buildFeatureForest } from "@/lib/feature-hierarchy";
-import { normalizeLabel } from "@/lib/feature-labels";
 import { sortConversations } from "@/lib/sidebar-lens";
 import { flattenForestIds, projectReorderGroups } from "@/lib/sidebar-manual-order";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
@@ -32,6 +26,7 @@ import { NO_PORTS, useFeaturePorts } from "@/hooks/useFeaturePorts";
 import { useGlobalShortcutById } from "@/hooks/useShortcut";
 import { useLiveFeatureMeta } from "@/hooks/useLiveFeatureMeta";
 import { useArchiveFeatureAction } from "@/hooks/useArchiveFeatureAction";
+import { useRowLabelEditor } from "@/hooks/useRowLabelEditor";
 import { useFeatureRowMutations } from "@/hooks/useFeatureRowMutations";
 import { useProjectArchivedFeatures } from "@/hooks/useProjectArchivedFeatures";
 import { SIDEBAR_COLLAPSED_SUBTREES_KEY, usePersistedIdSet } from "@/hooks/usePersistedIdSet";
@@ -195,60 +190,20 @@ function useSortedActiveFeatures(
   );
 }
 
-function useProjectFeatureLabels(data: ProjectFeaturesData) {
-  const [editingFeatureId, setEditingFeatureId] = useState<number | null>(null);
-  const [draft, setDraft] = useState("");
-  const { mutate: updateLabel, isPending: isSaving } = useUpdateFeatureLabel({
-    mutation: {
-      onSuccess: (_data, variables) => {
-        setEditingFeatureId(null);
-        setDraft("");
-        invalidateFeatureQueries(variables.id, ["label"]);
-      },
-      onError: (error) =>
-        toast.error(
-          apiErrorMessage(
-            error,
-            translateUi(
-              "project.featuresController.labelUpdateFailed",
-              "Failed to update feature label",
-            ),
-          ),
-        ),
-    },
-  });
-  const start = useCallback((feature: Feature): void => {
-    setEditingFeatureId(feature.id);
-    setDraft(feature.label ?? "");
-  }, []);
-  const cancel = useCallback((): void => setEditingFeatureId(null), []);
-  const save = useCallback(
-    (featureId: number, override?: string): void => {
-      const normalized = normalizeLabel(override ?? draft);
-      const current = data.features.find((feature) => feature.id === featureId);
-      if (current && normalizeLabel(current.label ?? "") === normalized) {
-        setEditingFeatureId(null);
-        setDraft("");
-        return;
-      }
-      updateLabel({ id: featureId, data: { label: normalized } });
-    },
-    [data.features, draft, updateLabel],
-  );
+function useProjectFeatureLabels(activeFeature: Feature | undefined) {
+  const labels = useRowLabelEditor();
+  const { start } = labels;
   const shortcut = useCallback(
     (event: KeyboardEvent): void => {
-      if (!data.activeFeature || isInCodeMirrorEditor(event.target)) return;
+      if (!activeFeature || isInCodeMirrorEditor(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
-      start(data.activeFeature);
+      start(activeFeature);
     },
-    [data.activeFeature, start],
+    [activeFeature, start],
   );
-  useGlobalShortcutById("edit-label", shortcut, { enabled: data.activeFeature != null });
-  return useMemo(
-    () => ({ cancel, draft, editingFeatureId, isSaving, save, setDraft, start }),
-    [cancel, draft, editingFeatureId, isSaving, save, start],
-  );
+  useGlobalShortcutById("edit-label", shortcut, { enabled: activeFeature != null });
+  return labels;
 }
 
 function useProjectFeatureActions(props: ProjectFeaturesProps, data: ProjectFeaturesData) {
@@ -315,14 +270,9 @@ function createFeatureRenderer(
       browserCount={data.browserCountsByFeatureId[feature.id] ?? 0}
       downloadCount={data.downloadCountsByFeatureId[feature.id] ?? 0}
       ports={data.portsByFeatureId.get(feature.id) ?? NO_PORTS}
-      isEditingLabel={labels.editingFeatureId === feature.id}
-      labelDraft={labels.editingFeatureId === feature.id ? labels.draft : ""}
-      isSavingLabel={labels.isSaving && labels.editingFeatureId === feature.id}
+      labelEditor={labels.editorFor(feature)}
       onNavigate={actions.navigateToFeature}
       onStartLabelEdit={labels.start}
-      onLabelDraftChange={labels.setDraft}
-      onSaveLabel={labels.save}
-      onCancelLabelEdit={labels.cancel}
       onArchiveOrDelete={setConfirmFeatureId}
       onUnarchive={actions.unarchive}
       onTogglePin={actions.togglePin}
@@ -338,7 +288,7 @@ export function useProjectFeaturesController(props: ProjectFeaturesProps) {
   const [confirmFeatureId, setConfirmFeatureId] = useState<number | null>(null);
   const data = useProjectFeaturesData(props);
   const collapsedSubtrees = usePersistedIdSet(SIDEBAR_COLLAPSED_SUBTREES_KEY);
-  const labels = useProjectFeatureLabels(data);
+  const labels = useProjectFeatureLabels(data.activeFeature);
   const actions = useProjectFeatureActions(props, data);
   const confirmation = useFeatureArchiveConfirmation(
     confirmFeatureId,

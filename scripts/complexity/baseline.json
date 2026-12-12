@@ -69,7 +69,6 @@
       "packages/service/src/domain/marketplace/catalog.rs::ingest_trusted": 25,
       "packages/service/src/domain/mcp/control/send_message.rs::send_message": 22,
       "packages/service/src/domain/mcp/control/spawn_session.rs::spawn_into_target": 27,
-      "packages/service/src/domain/mcp/servers/project_schema_descriptions.rs::property_description": 31,
       "packages/service/src/domain/mcp/tools/project.rs::run_project_tool": 26,
       "packages/service/src/domain/plugin_tabs/managed/storage/retention/proof.rs::recognized": 23,
       "packages/service/src/domain/projects/publication_operations/journal.rs::load": 31,
@@ -106,7 +105,7 @@
     },
     "tiny_files": {
       "packages/desktop/electron/main": 23,
-      "packages/desktop/src/components": 25,
+      "packages/desktop/src/components": 24,
       "packages/desktop/src/components/agent-session": 8,
       "packages/desktop/src/components/editor": 10,
       "packages/desktop/src/components/settings": 6,
