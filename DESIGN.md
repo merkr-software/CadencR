@@ -412,7 +412,7 @@ one-dark      → One Dark
 **Terminal chrome.** The Terminal pair shares the CadencR Dark and Light palettes in `theme-cadencr.css`, including editor, syntax and diff colors. Both use CadencR Dark for the live terminal. The independent settings below are available to any theme through `theme-terminal.css`. Every color is optional and falls back to a semantic palette token.
 
 - `chrome.chassis: "terminal"` uses the selected `--font-mono` for the whole UI except the brand wordmark. Section labels use brackets and `--section-ink`. The composer takes `--prompt-surface`, `--prompt-border` on focus and `--prompt-marker` for the native block caret. The `$` button appears only in shell command mode and exits that mode without changing the command text. Delivered prompts use `--message-stripe` along the leading edge.
-- `chrome.tabs: "block"` uses `--tab-track-bg` and `--pane-border`. The focused pane uses `--tab-block-bg` and `--tab-block-fg` for the selected tab. Other panes keep a neutral selection. Segmented tabs keep their own `--tab-active-bg`, so changing tab styles in a duplicate preserves contrast.
+- `chrome.tabs: "block"` uses `--tab-track-bg` and `--pane-border`. A root strip lowered beside a card on the top edge keeps its track on the tab row, so the page shows above its tabs, like the gutter above the card. The focused pane uses `--tab-block-bg` and `--tab-block-fg` for the selected tab. Other panes keep a neutral selection. Segmented tabs keep their own `--tab-active-bg`, so changing tab styles in a duplicate preserves contrast.
 
 Floating overlays above an opaque texture base share backdrop blur, including
 user and managed themes. Dialogs also blur the interface behind their scrim and

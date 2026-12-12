@@ -35,7 +35,10 @@
  * the card's top gutter and border, so the two strips are the same strip with
  * and without a card around it. Their tabs and bottom hairlines line up. A
  * segmented strip keeps its own 4px top padding (theme-chrome.css) on top of
- * the drop: change one, change the other. */
+ * the drop: change one, change the other. A block strip paints its track on
+ * the whole strip (theme-terminal.css), so it clips the track and the drag
+ * wash to its content box: the band above its tabs shows the page, like the
+ * gutter above the card. Pad the top only, or the clip leaves a gap. */
 [data-feature-layout-shell][data-root-beside-top-card]
   [data-pane-frame="root"]
   > [data-pane-root]
@@ -48,6 +51,13 @@
   > [data-pane-root]
   > [data-pane-tab-strip] {
   padding-top: calc(0.75rem + 2px + 4px);
+}
+:root[data-tabs="block"]
+  [data-feature-layout-shell][data-root-beside-top-card]
+  [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  background-clip: content-box;
 }
 /* The segmented track starts a gutter into the root pane, where the composer
  * and a card above or beside it start, instead of the strip's own 8px. (With
