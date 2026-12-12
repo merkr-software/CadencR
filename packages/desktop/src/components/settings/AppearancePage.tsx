@@ -9,11 +9,13 @@ import { AgentSummaryModeToggle } from "./AgentSummaryModeToggle";
 import { AgentVerbositySettings } from "./AgentVerbositySettings";
 import { AnimationsToggle } from "./AnimationsToggle";
 import { FontSelector } from "./FontSelector";
+import { FullscreenKeepSetting } from "./FullscreenKeepSetting";
 import { SeasonModeToggle } from "./SeasonModeToggle";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsPageSection } from "./SettingsPageSection";
 import { SettingsSubsection } from "./SettingsSubsection";
 import { ThemeSelector } from "./ThemeSelector";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { SETTINGS_ANCHORS } from "./settings-anchor-ids";
 
 /**
@@ -22,6 +24,7 @@ import { SETTINGS_ANCHORS } from "./settings-anchor-ids";
  */
 export function AppearancePage(): React.JSX.Element {
   const { t } = useUiTranslation();
+  const isMobile = useIsMobile();
   return (
     <SettingsPageSection pageId="appearance">
       <SettingsGroup
@@ -32,6 +35,12 @@ export function AppearancePage(): React.JSX.Element {
         <AnimationsToggle divided />
         <SeasonModeToggle divided />
       </SettingsGroup>
+      {/* Fullscreen folds the desktop sidebar and splits: phones have neither. */}
+      {!isMobile ? (
+        <SettingsGroup id={SETTINGS_ANCHORS.layout} title={t("appearance.layout.title", "Layout")}>
+          <FullscreenKeepSetting />
+        </SettingsGroup>
+      ) : null}
       <SettingsGroup
         id={SETTINGS_ANCHORS.font}
         title={t("appearance.font.title", "Monospace font")}

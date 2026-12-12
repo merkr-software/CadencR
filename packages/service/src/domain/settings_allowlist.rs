@@ -408,6 +408,15 @@ mod tests {
     }
 
     #[test]
+    fn layout_shortcuts_are_workspace_wide() {
+        // Saved layouts are workspace-wide, and so are the keys bound to them.
+        assert!(is_workspace_key_allowed("layout_shortcuts"));
+        assert!(!is_feature_key_allowed("layout_shortcuts"));
+        assert!(is_workspace_key_allowed("layout_fullscreen_keep_on_switch"));
+        assert!(!is_feature_key_allowed("layout_fullscreen_keep_on_switch"));
+    }
+
+    #[test]
     fn workspace_accepts_animations_enabled() {
         // Master switch for fluid UI animations, persisted from the Welcome
         // onboarding step and the Settings → Appearance toggle.

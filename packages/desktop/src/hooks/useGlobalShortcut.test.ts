@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { renderHook } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { beginShortcutRecording } from "@/lib/shortcuts/recording";
 import { useGlobalShortcut } from "./useGlobalShortcut";
 
 function fireKey(key: string, opts: Partial<KeyboardEventInit> = {}) {
@@ -28,6 +29,17 @@ describe("useGlobalShortcut", () => {
 
   it("fires callback on matching meta+key shortcut", () => {
     renderHook(() => useGlobalShortcut("meta+p", callback));
+    fireKey("p", { metaKey: true, code: "KeyP" });
+    expect(callback).toHaveBeenCalledOnce();
+  });
+
+  it("stands down while a shortcut recorder listens", () => {
+    renderHook(() => useGlobalShortcut("meta+p", callback));
+    const endRecording = beginShortcutRecording();
+    fireKey("p", { metaKey: true, code: "KeyP" });
+    expect(callback).not.toHaveBeenCalled();
+    endRecording();
+    endRecording();
     fireKey("p", { metaKey: true, code: "KeyP" });
     expect(callback).toHaveBeenCalledOnce();
   });

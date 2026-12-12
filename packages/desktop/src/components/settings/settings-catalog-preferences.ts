@@ -204,6 +204,20 @@ function appearancePage(t: SettingsTranslator): SettingsPageMeta {
       {
         ...settingsLabel(
           t,
+          "settings.nav.appearance.entries.fullscreen.label",
+          "Keep fullscreen across conversations",
+        ),
+        anchor: A.layout,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.appearance.entries.fullscreen.keywords",
+          "fullscreen, zen, focus, sidebar, layout",
+        ),
+        requires: "wide-screen",
+      },
+      {
+        ...settingsLabel(
+          t,
           "settings.nav.appearance.entries.monospace-font.label",
           "Monospace font",
         ),

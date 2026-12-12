@@ -13,6 +13,7 @@ export const SETTINGS_ANCHORS = {
   theme: "theme",
   font: "monospace-font",
   themeLibrary: "theme-library",
+  layout: "layout",
   sidebarViews: SIDEBAR_VIEWS_SETTINGS_ANCHOR,
   notificationDestination: "notification-destination",
   push: "push-notifications",

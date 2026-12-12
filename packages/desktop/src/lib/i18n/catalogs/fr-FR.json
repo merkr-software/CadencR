@@ -326,6 +326,13 @@
         "messageNavigatorRangeDescription": "Ombrer, dans le navigateur de messages, les repères des messages dont les réponses sont à l’écran, pour voir où vous en êtes dans la conversation.",
         "stickyPrompt": "Rappel du message",
         "stickyPromptDescription": "Pendant la lecture d’une longue réponse, rappeler en haut du fil le message auquel elle répond. Cliquez ou touchez-le pour revenir au message."
+      },
+      "layout": {
+        "title": "Disposition",
+        "fullscreenKeep": {
+          "label": "Garder le plein écran entre les conversations",
+          "description": "Le plein écran ({{shortcut}}) replie la barre latérale et n’affiche que l’onglet courant. Désactivé, ouvrir une autre conversation quitte le plein écran."
+        }
       }
     },
     "cli": {
@@ -4302,7 +4309,8 @@
         "toggle-sidebar": "cache, montre, panneau",
         "zoom-in": "plus grand, police, échelle",
         "zoom-out": "plus petite, police, échelle",
-        "zoom-reset": "taille réelle, 100%"
+        "zoom-reset": "taille réelle, 100%",
+        "layout-fullscreen": "zen, focus, agrandir, zoom, distraction"
       },
       "shortcuts": {
         "agent-model-picker": "Changer de modèle…",
@@ -4332,7 +4340,8 @@
         "unavailable": "{{command}} n’est plus disponible ici",
         "zoom-in": "Agrandir",
         "zoom-out": "Réduire",
-        "zoom-reset": "Rétablir le zoom par défaut"
+        "zoom-reset": "Rétablir le zoom par défaut",
+        "layout-fullscreen": "Basculer le plein écran"
       },
       "status": {
         "archived": "Archivé",
@@ -5412,6 +5421,10 @@
             "sticky-prompt": {
               "keywords": "épinglé, rappel, message, en-tête",
               "label": "Rappel du message"
+            },
+            "fullscreen": {
+              "label": "Garder le plein écran entre les conversations",
+              "keywords": "plein écran, zen, focus, barre latérale, disposition"
             }
           },
           "label": "Apparence"
@@ -6304,7 +6317,8 @@
         "toggle-sidebar": "Afficher ou masquer la barre latérale",
         "zoom-in": "Agrandir",
         "zoom-out": "Réduire",
-        "zoom-reset": "Rétablir le zoom par défaut"
+        "zoom-reset": "Rétablir le zoom par défaut",
+        "layout-fullscreen": "Basculer le plein écran (onglet courant uniquement)"
       },
       "keyCap": {
         "alt": "Alt",
@@ -6388,7 +6402,15 @@
         }
       },
       "searchLabel": "Raccourcis de recherche",
-      "searchPlaceholder": "Raccourcis de recherche — essayez -Zoom, -git, ou -{{combo}}--"
+      "searchPlaceholder": "Raccourcis de recherche — essayez -Zoom, -git, ou -{{combo}}--",
+      "recorder": {
+        "needsModifier": "Maintenez {{modifiers}} avec la touche.",
+        "pressKeys": "Appuyez sur les touches…",
+        "record": "Enregistrer un raccourci",
+        "usedByAction": "Déjà utilisé par « {{action}} ».",
+        "clear": "Supprimer le raccourci",
+        "unsupportedKey": "Cette touche ne peut pas servir de raccourci."
+      }
     },
     "sidebar": {
       "activity": {
@@ -10337,7 +10359,9 @@
           "saveLayoutAs": "Enregistrer la disposition sous…",
           "setDefault": "Définir par défaut",
           "undoAutoLayout": "Annuler la disposition automatique",
-          "updateNamed": "Mettre à jour « {{name}} »"
+          "updateNamed": "Mettre à jour « {{name}} »",
+          "keyboardShortcuts": "Raccourcis clavier…",
+          "shortcutsUnreadable": "Raccourcis illisibles"
         },
         "mobileTerminalKeyBar": {
           "ctrl": "Ctrl",
@@ -10489,6 +10513,20 @@
           "dismiss": "Fermer l’avis sur le terminal de compatibilité",
           "hiddenUntilReload": "Masqué jusqu’au prochain rechargement",
           "dismissNotRemembered": "Ce navigateur ne permet pas à Cadencr de mémoriser que vous l’avez fermé."
+        },
+        "fullscreenToggle": {
+          "exit": "Quitter le plein écran",
+          "enter": "Plein écran : masquer la barre latérale et n’afficher que cet onglet",
+          "fullscreen": "Plein écran"
+        },
+        "layoutShortcuts": {
+          "title": "Raccourcis des dispositions",
+          "description": "Appuyez sur un raccourci pour appliquer une disposition enregistrée depuis n’importe où dans une conversation.",
+          "unreadable": "Les raccourcis enregistrés sont illisibles ({{reason}}). En enregistrer un les remplace.",
+          "loading": "Chargement des raccourcis…",
+          "usedByLayout": "Applique déjà la disposition « {{name}} ».",
+          "recordFor": "Raccourci pour « {{name}} »",
+          "invalidSetting": "chaque identifiant de disposition enregistrée doit être associé à une liste de touches"
         }
       }
     },

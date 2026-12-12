@@ -131,6 +131,7 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
         | "claude_bypass_permissions_enabled"
         | "codex_full_access_enabled"
         | "onboarding_intro_shown"
+        | "layout_fullscreen_keep_on_switch"
         | "ui_language_initialized" => SettingSpec::new(BOOL, Some("false")),
         // These default on.
         "editor_auto_save"
@@ -258,6 +259,12 @@ mod tests {
             workspace_spec("layout_auto_mode_default").unwrap().default,
             Some("true")
         );
+    }
+
+    #[test]
+    fn fullscreen_ends_on_conversation_switch_by_default() {
+        let spec = workspace_spec("layout_fullscreen_keep_on_switch").unwrap();
+        assert_eq!(spec.default, Some("false"));
     }
 
     #[test]

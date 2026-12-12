@@ -12,6 +12,7 @@ import {
   useUpdateLayout,
   type FeatureLayout,
 } from "@/api/generated";
+import { useForgetLayoutShortcut } from "@/hooks/useLayoutShortcuts";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { noteUserLayoutChange } from "@/lib/auto-layout/auto-layout-controller";
 import {
@@ -20,6 +21,7 @@ import {
   type FeatureLayoutState,
 } from "@/stores/feature-layout-schema";
 import { selectFeatureLayout, useFeatureLayoutStore } from "@/stores/feature-layout-store";
+import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
 
 function useLayoutMutationRunner() {
   const queryClient = useQueryClient();
@@ -47,13 +49,43 @@ function useLayoutMutationRunner() {
   );
 }
 
+/** Deletes a saved layout, then forgets its shortcut and, if applied here, its mark. */
+function useDeleteNamedLayout(
+  featureId: number,
+  setAppliedLayoutId: (featureId: number, layoutId: number | null) => void,
+  runMutation: ReturnType<typeof useLayoutMutationRunner>,
+): (id: number) => Promise<void> {
+  const deleteMutation = useDeleteLayout();
+  const forgetShortcut = useForgetLayoutShortcut();
+  return useCallback(
+    async (id: number): Promise<void> => {
+      const result = await runMutation(
+        () => deleteMutation.mutateAsync({ id }),
+        (message) =>
+          translateUi(
+            "workspace.tools.useSavedLayouts.deleteFailed",
+            "Could not delete layout: {{message}}",
+            { message },
+          ),
+        () => translateUi("workspace.tools.useSavedLayouts.deleted", "Layout deleted"),
+      );
+      if (result === null) return;
+      void forgetShortcut(id);
+      const applied = selectFeatureLayout(featureId)(
+        useFeatureLayoutStore.getState(),
+      ).appliedLayoutId;
+      if (applied === id) setAppliedLayoutId(featureId, null);
+    },
+    [deleteMutation, featureId, forgetShortcut, runMutation, setAppliedLayoutId],
+  );
+}
+
 function useNamedLayoutMutations(
   featureId: number,
   setAppliedLayoutId: (featureId: number, layoutId: number | null) => void,
 ) {
   const createMutation = useCreateLayout();
   const updateMutation = useUpdateLayout();
-  const deleteMutation = useDeleteLayout();
   const setDefaultMutation = useSetDefaultLayout();
   const runMutation = useLayoutMutationRunner();
   const saveAsNew = useCallback(
@@ -121,26 +153,7 @@ function useNamedLayoutMutations(
     },
     [runMutation, setDefaultMutation],
   );
-  const deleteLayout = useCallback(
-    async (id: number): Promise<void> => {
-      const result = await runMutation(
-        () => deleteMutation.mutateAsync({ id }),
-        (message) =>
-          translateUi(
-            "workspace.tools.useSavedLayouts.deleteFailed",
-            "Could not delete layout: {{message}}",
-            { message },
-          ),
-        () => translateUi("workspace.tools.useSavedLayouts.deleted", "Layout deleted"),
-      );
-      if (result === null) return;
-      const applied = selectFeatureLayout(featureId)(
-        useFeatureLayoutStore.getState(),
-      ).appliedLayoutId;
-      if (applied === id) setAppliedLayoutId(featureId, null);
-    },
-    [deleteMutation, featureId, runMutation, setAppliedLayoutId],
-  );
+  const deleteLayout = useDeleteNamedLayout(featureId, setAppliedLayoutId, runMutation);
   return useMemo(
     () => ({ saveAsNew, updateExisting, setDefault, deleteLayout }),
     [deleteLayout, saveAsNew, setDefault, updateExisting],
@@ -157,7 +170,6 @@ function useNamedLayoutMutations(
  */
 export function useSavedLayouts(featureId: number) {
   const layoutsQuery = useListLayouts();
-  const setStoreState = useFeatureLayoutStore((s) => s.setState);
   const setAppliedLayoutId = useFeatureLayoutStore((s) => s.setAppliedLayoutId);
   const layouts = useMemo(() => layoutsQuery.data ?? [], [layoutsQuery.data]);
   const defaultLayout = useMemo(() => layouts.find((l) => l.is_default) ?? null, [layouts]);
@@ -166,35 +178,7 @@ export function useSavedLayouts(featureId: number) {
     setAppliedLayoutId,
   );
 
-  /**
-   * Apply a saved layout to the current feature: copy its config into the
-   * in-memory store. Nothing is persisted per-feature — the store is the
-   * single source of truth for the current session.
-   */
-  const apply = useCallback(
-    (layout: FeatureLayout): void => {
-      const parsed = parseLayoutState(layout.config);
-      if (!parsed) {
-        toast.error(
-          translateUi(
-            "workspace.tools.useSavedLayouts.malformed",
-            'Layout "{{name}}" is malformed.',
-            { name: layout.name },
-          ),
-        );
-        return;
-      }
-      // A template carries no size memory; keep what auto layout learned here.
-      const next: FeatureLayoutState = {
-        ...parsed,
-        appliedLayoutId: layout.id,
-        autoShares: useFeatureLayoutStore.getState().features[featureId]?.autoShares,
-      };
-      noteUserLayoutChange(featureId, { structural: true });
-      setStoreState(featureId, next);
-    },
-    [featureId, setStoreState],
-  );
+  const apply = useApplySavedLayout(featureId);
 
   return useMemo(
     () => ({
@@ -217,5 +201,40 @@ export function useSavedLayouts(featureId: number) {
       deleteLayout,
       apply,
     ],
+  );
+}
+
+/**
+ * Applies a saved layout to a feature: copies its config into the in-memory
+ * store (the feature's current layout then persists as any edit does). A
+ * layout picked while in fullscreen is one the user wants to see, so it ends
+ * fullscreen mode.
+ */
+export function useApplySavedLayout(featureId: number): (layout: FeatureLayout) => void {
+  const setStoreState = useFeatureLayoutStore((s) => s.setState);
+  return useCallback(
+    (layout: FeatureLayout): void => {
+      const parsed = parseLayoutState(layout.config);
+      if (!parsed) {
+        toast.error(
+          translateUi(
+            "workspace.tools.useSavedLayouts.malformed",
+            'Layout "{{name}}" is malformed.',
+            { name: layout.name },
+          ),
+        );
+        return;
+      }
+      // A template carries no size memory; keep what auto layout learned here.
+      const next: FeatureLayoutState = {
+        ...parsed,
+        appliedLayoutId: layout.id,
+        autoShares: useFeatureLayoutStore.getState().features[featureId]?.autoShares,
+      };
+      noteUserLayoutChange(featureId, { structural: true });
+      setStoreState(featureId, next);
+      useLayoutFullscreenStore.getState().exit();
+    },
+    [featureId, setStoreState],
   );
 }

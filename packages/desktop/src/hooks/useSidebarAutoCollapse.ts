@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { mediaQueryStore } from "@/lib/media-query";
+import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 
 /** Below this window width the sidebar folds itself away when "Auto-collapse" is on. */
@@ -16,10 +17,12 @@ function getFalse(): boolean {
 }
 
 /**
- * A8: whether a narrow window is folding the sidebar away right now, and the
- * hook for the user's own toggles. Never persisted: widening the window brings
+ * A8: whether a narrow window — or fullscreen mode (`layout-fullscreen-store`)
+ * — is folding the sidebar away right now, and the hook for the user's own
+ * toggles. Never persisted: widening the window or leaving fullscreen brings
  * the sidebar back as it was. Expanding it while narrow wins until the window
  * widens again; collapsing it then just hands it back to the auto fold.
+ * Expanding it in fullscreen leaves fullscreen.
  */
 export function useSidebarAutoCollapse(isMobile: boolean): {
   autoCollapsed: boolean;
@@ -35,10 +38,12 @@ export function useSidebarAutoCollapse(isMobile: boolean): {
   const [expandedWhileNarrow, setExpandedWhileNarrow] = useState(false);
   // Widening ends the user's override; reset while rendering, not in an effect.
   if (!narrow && expandedWhileNarrow) setExpandedWhileNarrow(false);
-  const autoCollapsed = narrow && !expandedWhileNarrow;
+  const fullscreen = useLayoutFullscreenStore((s) => s.active) && !isMobile;
+  const autoCollapsed = (narrow && !expandedWhileNarrow) || fullscreen;
 
   const onUserToggle = useCallback(
     (nextCollapsed: boolean): boolean => {
+      if (!nextCollapsed) useLayoutFullscreenStore.getState().exit();
       if (!narrow) return false;
       setExpandedWhileNarrow(!nextCollapsed);
       // Expanding still clears a stored collapse; collapsing stays unstored.
