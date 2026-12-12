@@ -93,7 +93,7 @@
     "@tanstack/react-query-persist-client": "^5.108.1",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/router-vite-plugin": "1.167.49",
-    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/mdast": "4.0.4",
