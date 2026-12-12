@@ -7,7 +7,7 @@ use super::types::{
     RenamePathResponse, TrashPathRequest, TrashPathResponse,
 };
 use crate::app_state::AppState;
-use crate::domain::editor::service;
+use crate::domain::editor::{save, service};
 use crate::domain::projects::service::resolve_feature_editor_root;
 use crate::error::AppError;
 
@@ -28,20 +28,7 @@ pub async fn create_editor_file_handler(
 
     let relative = tokio::task::spawn_blocking(move || -> Result<String, AppError> {
         let path = service::validate_path_for_write(&project_root, &file_path)?;
-        service::write_file_no_follow(&path, b"", service::FileWriteMode::CreateNew).map_err(
-            |e| match e.kind() {
-                std::io::ErrorKind::AlreadyExists => {
-                    AppError::BadRequest(format!("File already exists: {}", path.display()))
-                }
-                _ if e.raw_os_error() == Some(libc::ELOOP) => {
-                    AppError::BadRequest("Refusing to create through a symbolic link".into())
-                }
-                std::io::ErrorKind::PermissionDenied => {
-                    AppError::BadRequest(format!("Permission denied: {}", path.display()))
-                }
-                _ => AppError::internal(e.to_string()),
-            },
-        )?;
+        save::write_file_no_follow(&path, b"", save::WriteMode::CreateNew)?;
         Ok(path
             .strip_prefix(&project_root)
             .unwrap_or(path.as_path())
@@ -115,6 +102,7 @@ pub async fn rename_editor_path_handler(
             ));
         }
 
+        let _guard = save::MUTATIONS.blocking_lock();
         rename_no_replace(&old_abs, &new_abs).map_err(|e| match e.kind() {
             std::io::ErrorKind::AlreadyExists => {
                 AppError::BadRequest(format!("Destination already exists: {}", new_abs.display()))
@@ -194,6 +182,7 @@ pub async fn move_editor_path_handler(
                 .to_string());
         }
 
+        let _guard = save::MUTATIONS.blocking_lock();
         rename_no_replace(&old_abs, &new_abs).map_err(|e| match e.kind() {
             std::io::ErrorKind::AlreadyExists => {
                 AppError::BadRequest(format!("Destination already exists: {}", new_abs.display()))
@@ -231,6 +220,7 @@ pub async fn trash_editor_path_handler(
             .await
             .map_err(|e| AppError::internal(format!("Blocking task failed: {e}")))??;
 
+    let _guard = save::MUTATIONS.lock().await;
     crate::shared::trash::move_to_trash(&abs_path).await?;
 
     Ok(axum::Json(TrashPathResponse { success: true }))

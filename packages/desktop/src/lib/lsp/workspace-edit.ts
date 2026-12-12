@@ -46,9 +46,9 @@ export interface WorkspaceEditHost {
   /** Save an open file by URI through the editor's normal save path. */
   saveOpenFile: (uri: string) => Promise<void>;
   /** Read a closed file's full text by absolute path. */
-  readFileText: (absPath: string) => Promise<string>;
+  readFileText: (absPath: string) => Promise<{ content: string; revision: string }>;
   /** Write a closed file's full text by absolute path. */
-  writeFileText: (absPath: string, content: string) => Promise<void>;
+  writeFileText: (absPath: string, content: string, revision: string) => Promise<void>;
 }
 
 /** Result of applying a workspace edit. */
@@ -137,11 +137,11 @@ export async function applyWorkspaceEdit(
           { uri },
         ),
       );
-    const original = await host.readFileText(absPath);
+    const { content: original, revision } = await host.readFileText(absPath);
     const docLike = textFromString(view, original);
     const next = applyEditsToText(docLike, edits);
     if (next !== original) {
-      await host.writeFileText(absPath, next);
+      await host.writeFileText(absPath, next, revision);
     }
     fileCount += 1;
   }

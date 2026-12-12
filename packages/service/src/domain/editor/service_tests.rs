@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
     use super::super::routes::ContentSearchParams;
-    use super::super::service;
+    use super::super::{save, service};
     use std::fs;
     use std::path::PathBuf;
     use tempfile::TempDir;
@@ -217,24 +217,20 @@ mod tests {
         symlink(&victim, dir.path().join("linked.txt")).unwrap();
 
         let target = service::validate_path_for_write(&root, "linked.txt").unwrap();
-        service::write_file_no_follow(&target, b"replacement", service::FileWriteMode::Replace)
+        save::write_file_no_follow(&target, b"replacement", save::WriteMode::Save("missing"))
             .unwrap_err();
         assert_eq!(fs::read_to_string(victim).unwrap(), "outside");
     }
 
     #[test]
     fn create_new_write_is_atomic_and_preserves_existing_content() {
-        let (dir, _root) = create_test_project();
-        let target = dir.path().join("existing.txt");
+        let (_dir, root) = create_test_project();
+        let target = root.join("existing.txt");
         fs::write(&target, "original").unwrap();
 
-        let error = service::write_file_no_follow(
-            &target,
-            b"replacement",
-            service::FileWriteMode::CreateNew,
-        )
-        .unwrap_err();
-        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        let error = save::write_file_no_follow(&target, b"replacement", save::WriteMode::CreateNew)
+            .unwrap_err();
+        assert!(error.to_string().contains("already exists"));
         assert_eq!(fs::read_to_string(target).unwrap(), "original");
     }
 }

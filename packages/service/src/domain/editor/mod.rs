@@ -7,6 +7,7 @@ pub mod format_catalog;
 pub mod image_routes;
 pub mod mutation_routes;
 pub mod routes;
+mod save;
 pub mod service;
 #[cfg(test)]
 mod service_tests;

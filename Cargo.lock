@@ -986,6 +986,7 @@ dependencies = [
  "rmcp",
  "rmpv",
  "roxmltree",
+ "rustix",
  "rustls",
  "semver",
  "serde",

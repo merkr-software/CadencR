@@ -223,6 +223,7 @@ function useEditorBuffer(props: CodeMirrorEditorProps, data: EditorFileData) {
     paneId: props.paneId,
     filePath: props.filePath,
     content: data.fileQuery.data?.content,
+    revision: data.fileQuery.data?.revision,
     viewRef,
     beforeWrite,
   });

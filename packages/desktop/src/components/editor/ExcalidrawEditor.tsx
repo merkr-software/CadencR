@@ -159,8 +159,10 @@ function useParsedExcalidrawScene(filePath: string, projectId: number, featureId
     },
   );
   const parsedRef = useRef<ParsedScene | null>(null);
+  const revision = useRef<string | undefined>(undefined);
   if (parsedRef.current === null && data !== undefined) {
     parsedRef.current = parseScene(data.content);
+    revision.current = data.revision;
   }
   const { initialData, error: parseError } = parsedRef.current ?? {
     initialData: null,
@@ -170,7 +172,7 @@ function useParsedExcalidrawScene(filePath: string, projectId: number, featureId
     if (parseError) toast.error(parseError, { id: `excalidraw:${filePath}` });
   }, [filePath, parseError]);
   const errorMessage = parseError ?? (readError instanceof Error ? readError.message : null);
-  return useMemo(() => ({ initialData, errorMessage }), [errorMessage, initialData]);
+  return useMemo(() => ({ initialData, errorMessage, revision }), [errorMessage, initialData]);
 }
 
 interface ExcalidrawEditorViewProps {
@@ -233,7 +235,11 @@ function ExcalidrawEditorImpl({ filePath, projectId, featureId, paneId }: Excali
   const isAutoSaveEnabledRef = useRef(false);
   isAutoSaveEnabledRef.current = (autoSaveSetting ?? "false") === "true";
 
-  const { initialData, errorMessage } = useParsedExcalidrawScene(filePath, projectId, featureId);
+  const { initialData, errorMessage, revision } = useParsedExcalidrawScene(
+    filePath,
+    projectId,
+    featureId,
+  );
 
   const serialize = useSceneSerializer(apiRef, lastSerializedVersionRef);
   const handleSaved = useSceneSavedHandler(
@@ -253,6 +259,7 @@ function ExcalidrawEditorImpl({ filePath, projectId, featureId, paneId }: Excali
     paneId,
     filePath,
     serialize,
+    revision,
     onSaved: handleSaved,
   });
 

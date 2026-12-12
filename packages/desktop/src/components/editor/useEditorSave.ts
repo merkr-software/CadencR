@@ -14,6 +14,7 @@ interface UseEditorSaveArgs {
   filePath: string;
   /** Loaded file content, forwarded to the fresh-content sync hook. */
   content: string | undefined;
+  revision?: string;
   viewRef: RefObject<EditorView | null>;
   /**
    * Optional pre-save step (format-on-save). Runs and is awaited BEFORE the
@@ -53,6 +54,7 @@ export function useEditorSave({
   paneId,
   filePath,
   content,
+  revision,
   viewRef,
   beforeWrite,
 }: UseEditorSaveArgs): UseEditorSaveResult {
@@ -67,7 +69,7 @@ export function useEditorSave({
     },
     [featureId, paneId, filePath, setDirty],
   );
-  const sync = useFreshFileContentSync({ content, viewRef, onDirtyChange });
+  const sync = useFreshFileContentSync({ content, revision, viewRef, onDirtyChange });
   const { write, reload } = useEditorWrite({
     projectId,
     featureId,
@@ -123,7 +125,7 @@ export function useEditorSave({
       save,
       saveQuiet,
       saveForClose,
-      autoSavedVisible,
+      autoSavedVisible: autoSavedVisible && !sync.diskChanged && !errorMessage,
       isSaving: pendingSaveCount > 0,
       errorMessage,
       diskChanged: sync.diskChanged,

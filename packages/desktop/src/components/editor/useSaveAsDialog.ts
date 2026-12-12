@@ -92,6 +92,7 @@ export function useSaveAsDialog({
             project_id: projectId,
             feature_id: featureId,
             file_path: relative,
+            expected_revision: "missing",
             content,
           },
         });

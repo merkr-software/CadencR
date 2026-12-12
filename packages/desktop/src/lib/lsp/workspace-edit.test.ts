@@ -69,8 +69,9 @@ describe("applyWorkspaceEdit", () => {
       saveOpenFile: async (uri) => {
         saved.push(uri);
       },
-      readFileText: async () => "let foo = 2;\n",
-      writeFileText: async (path, content) => {
+      readFileText: async () => ({ content: "let foo = 2;\n", revision: "before" }),
+      writeFileText: async (path, content, revision) => {
+        expect(revision).toBe("before");
         written.push({ path, content });
       },
     };
@@ -106,8 +107,9 @@ describe("applyWorkspaceEdit", () => {
     const written: Array<{ path: string; content: string }> = [];
     const host: WorkspaceEditHost = {
       saveOpenFile: async () => {},
-      readFileText: async () => "foo\n",
-      writeFileText: async (path, content) => {
+      readFileText: async () => ({ content: "foo\n", revision: "before" }),
+      writeFileText: async (path, content, revision) => {
+        expect(revision).toBe("before");
         written.push({ path, content });
       },
     };

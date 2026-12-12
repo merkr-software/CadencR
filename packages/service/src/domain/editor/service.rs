@@ -42,6 +42,16 @@ pub fn validate_path_for_write(
 ) -> Result<PathBuf, AppError> {
     let target = project_root.join(relative_path);
 
+    if matches!(relative_path, "" | ".")
+        || relative_path.ends_with('/')
+        || relative_path.ends_with("/.")
+        || relative_path.contains('\0')
+        || Path::new(relative_path)
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(AppError::BadRequest("Invalid file path".into()));
+    }
     let parent = target
         .parent()
         .ok_or_else(|| AppError::BadRequest("Invalid file path".to_string()))?;
@@ -54,6 +64,9 @@ pub fn validate_path_for_write(
         }
     })?;
 
+    if !canonical_parent.is_dir() {
+        return Err(AppError::BadRequest("Parent is not a directory".into()));
+    }
     if !canonical_parent.starts_with(project_root) {
         return Err(AppError::BadRequest(
             "Path is outside the project directory".to_string(),
@@ -64,67 +77,34 @@ pub fn validate_path_for_write(
         .file_name()
         .ok_or_else(|| AppError::BadRequest("Invalid file name".to_string()))?;
 
-    let candidate = canonical_parent.join(file_name);
-    #[cfg(unix)]
-    {
-        Ok(candidate)
-    }
-    #[cfg(not(unix))]
-    {
-        match std::fs::symlink_metadata(&candidate) {
-            Ok(metadata) if metadata.file_type().is_symlink() => Err(AppError::BadRequest(
-                "Refusing to write through a symbolic link".to_string(),
-            )),
-            Ok(_) => Ok(candidate),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(candidate),
-            Err(error) => Err(AppError::BadRequest(format!(
-                "Cannot inspect write target: {error}"
-            ))),
-        }
-    }
+    Ok(canonical_parent.join(file_name))
 }
 
-#[derive(Clone, Copy)]
-pub enum FileWriteMode {
-    CreateNew,
-    Replace,
-}
-
-/// Open and write a file without ever following a final-component symlink.
-/// `CreateNew` makes create-file's non-existence check atomic.
-pub fn write_file_no_follow(
-    path: &Path,
-    contents: &[u8],
-    mode: FileWriteMode,
-) -> Result<(), std::io::Error> {
-    use std::io::Write;
-
-    let mut options = std::fs::OpenOptions::new();
-    let create_new = matches!(mode, FileWriteMode::CreateNew);
-    options
-        .write(true)
-        .truncate(!create_new)
-        .create(!create_new);
-    if create_new {
-        options.create_new(true);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW);
-    }
-    let mut file = options.open(path)?;
-    file.write_all(contents)?;
-    file.flush()
-}
-
-/// Check if a file appears to be binary by looking for null bytes in the first 8KB.
-pub fn is_binary(path: &Path) -> Result<bool, std::io::Error> {
+/// Sniff and decode from the same bounded descriptor, even if a watcher
+/// replaces the path during the read.
+pub(super) fn read_text(path: &Path) -> Result<String, AppError> {
     use std::io::Read;
-    let mut file = std::fs::File::open(path)?;
-    let mut buf = [0u8; 8192];
-    let n = file.read(&mut buf)?;
-    Ok(buf[..n].contains(&0))
+    let failure = |error: std::io::Error| match error.kind() {
+        std::io::ErrorKind::NotFound => AppError::NotFound("File not found".into()),
+        _ => AppError::BadRequest(format!("Cannot read file: {error}")),
+    };
+    let (file, _) =
+        cadencr_plugin_core::open_regular_bounded(path, super::save::MAX_BYTES).map_err(failure)?;
+    let mut reader = file.take(super::save::MAX_BYTES + 1);
+    let mut bytes = Vec::new();
+    reader
+        .by_ref()
+        .take(8192)
+        .read_to_end(&mut bytes)
+        .map_err(failure)?;
+    if bytes.contains(&0) {
+        return Err(AppError::BadRequest("Binary files cannot be opened".into()));
+    }
+    reader.read_to_end(&mut bytes).map_err(failure)?;
+    if reader.limit() == 0 {
+        return Err(AppError::BadRequest("File exceeds 100MB size limit".into()));
+    }
+    String::from_utf8(bytes).map_err(|_| AppError::BadRequest("File is not valid UTF-8".into()))
 }
 
 /// Git's ignore rules for an editor root, shared by the file tree and the
@@ -166,6 +146,59 @@ fn lock_ignore_rules() -> MutexGuard<'static, HashMap<PathBuf, Arc<GitIgnoreRule
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_preserves_exact_bytes_and_rejects_binary_invalid_or_non_file_inputs() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("input");
+        let text = "é\r\n".repeat(3000);
+        std::fs::write(&path, text.as_bytes()).unwrap();
+        assert_eq!(read_text(&path).unwrap(), text);
+        for bytes in [b"abc\0".as_slice(), &[255]] {
+            std::fs::write(&path, bytes).unwrap();
+            assert!(read_text(&path).is_err());
+        }
+        assert!(read_text(temp.path()).is_err());
+    }
+
+    #[test]
+    fn writes_require_a_file_name_and_an_existing_in_project_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        std::fs::write(root.join("file"), b"content").unwrap();
+        for path in [
+            "",
+            ".",
+            "..",
+            "file/.",
+            "file/",
+            "file/nested",
+            "../file",
+            "missing/new",
+            "foo/../file",
+            "file\0",
+        ] {
+            assert!(validate_path_for_write(&root, path).is_err(), "{path:?}");
+        }
+        let absolute = root.join("file");
+        assert_eq!(
+            validate_path_for_write(&root, absolute.to_str().unwrap()).unwrap(),
+            absolute
+        );
+        assert_eq!(
+            validate_path_for_write(&root, "./new").unwrap(),
+            root.join("new")
+        );
+        let outside = tempfile::tempdir().unwrap();
+        assert!(
+            validate_path_for_write(&root, outside.path().join("file").to_str().unwrap()).is_err()
+        );
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(outside.path(), root.join("escape")).unwrap();
+            assert!(validate_path_for_write(&root, "escape/file").is_err());
+        }
+    }
 
     #[test]
     fn nothing_is_ignored_without_a_repository() {

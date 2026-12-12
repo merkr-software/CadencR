@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getReadFileQueryKey, useWriteFile } from "@/api/generated";
 import { toastError } from "@/lib/api-errors";
 import { useEditorStore } from "@/stores/editor-store";
+import { useSaveQueue } from "./useEditorWrite";
 import { readFileResponseFromContent } from "./editor-file-cache";
 
 interface UseExcalidrawSaveArgs {
@@ -17,6 +18,7 @@ interface UseExcalidrawSaveArgs {
    * so the returned `save` stays stable across canvas edits.
    */
   serialize: () => string | null;
+  revision: React.RefObject<string | undefined>;
   /** Called after a write succeeds — lets the editor reset its dirty baseline. */
   onSaved?: () => void;
 }
@@ -42,6 +44,7 @@ export function useExcalidrawSave({
   paneId,
   filePath,
   serialize,
+  revision,
   onSaved,
 }: UseExcalidrawSaveArgs): UseExcalidrawSaveResult {
   const queryClient = useQueryClient();
@@ -65,34 +68,43 @@ export function useExcalidrawSave({
     [projectId, featureId, filePath],
   );
 
+  const enqueue = useSaveQueue();
   const write = useCallback(async (): Promise<string | null> => {
     const next = serializeRef.current();
     if (next === null) return null;
-    await mutateAsyncRef.current({
-      data: { project_id: projectId, feature_id: featureId, file_path: filePath, content: next },
+    if (!revision.current) throw new Error("Drawing revision unavailable. Reload before saving.");
+    const saved = await mutateAsyncRef.current({
+      data: {
+        project_id: projectId,
+        feature_id: featureId,
+        file_path: filePath,
+        content: next,
+        expected_revision: revision.current,
+      },
     });
     // Keep the read-file cache in sync so remounting the tab shows the saved
     // scene, and clear the dirty flag now the backend has confirmed the write.
-    queryClient.setQueryData(readFileQueryKey, readFileResponseFromContent(next));
+    revision.current = saved.revision;
+    queryClient.setQueryData(readFileQueryKey, readFileResponseFromContent(next, saved.revision));
     setDirty(featureId, paneId, filePath, false);
     onSavedRef.current?.();
     return next;
-  }, [projectId, featureId, paneId, filePath, queryClient, readFileQueryKey, setDirty]);
+  }, [projectId, featureId, paneId, filePath, queryClient, readFileQueryKey, setDirty, revision]);
 
   const save = useCallback(async () => {
     try {
-      await write();
+      await enqueue(write);
     } catch (err) {
       toastError(
         err,
         translateUi("workspace.editor.useExcalidrawSave.saveFailed", "Failed to save drawing"),
       );
     }
-  }, [write]);
+  }, [enqueue, write]);
 
   const saveQuiet = useCallback(async () => {
     try {
-      const saved = await write();
+      const saved = await enqueue(write);
       if (saved === null) return;
       setAutoSavedVisible(true);
       if (autoSavedTimerRef.current) clearTimeout(autoSavedTimerRef.current);
@@ -106,7 +118,7 @@ export function useExcalidrawSave({
         ),
       );
     }
-  }, [write]);
+  }, [enqueue, write]);
 
   useEffect(() => {
     return () => {

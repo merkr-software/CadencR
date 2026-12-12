@@ -16,7 +16,8 @@ function setup(content = "original") {
   views.push(view);
   const viewRef = { current: view };
   const hook = renderHook(
-    ({ content }) => useFreshFileContentSync({ content, viewRef, onDirtyChange }),
+    ({ content }) =>
+      useFreshFileContentSync({ content, revision: "revision-" + content, viewRef, onDirtyChange }),
     { initialProps: { content } },
   );
   const edit = (insert: string) =>
@@ -73,7 +74,7 @@ describe("client-owned file buffer", () => {
     h.edit("snapshot saved");
     const snapshot = h.view.state.doc;
     h.edit("newer typing");
-    act(() => h.result.current.markSaved(snapshot));
+    act(() => h.result.current.markSaved(snapshot, "revision-snapshot saved"));
     h.rerender({ content: "snapshot saved" });
     expect(h.view.state.doc.toString()).toBe("newer typing");
     expect(h.result.current.dirtyRef.current).toBe(true);
@@ -93,10 +94,18 @@ describe("client-owned file buffer", () => {
     const h = setup();
     h.edit("local");
     h.rerender({ content: "external" });
-    act(() => h.result.current.reload("latest external"));
+    act(() => h.result.current.reload("latest external", "latest"));
     expect(h.view.state.doc.toString()).toBe("latest external");
     expect(h.result.current.diskChanged).toBe(false);
     expect(h.onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("detects raw line ending changes even when normalized disk documents match", () => {
+    const h = setup("one\r\n");
+    h.edit("mine");
+    h.rerender({ content: "one\n" });
+    expect(h.result.current.diskChanged).toBe(true);
+    expect(h.view.state.doc.toString()).toBe("mine");
   });
 
   it("normalizes CRLF disk snapshots like CodeMirror", () => {
