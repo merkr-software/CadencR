@@ -17,8 +17,8 @@ export interface PromptQueueApi {
   /** False when the conversation has no DB session yet (nothing to queue on). */
   available: boolean;
   items: QueuedPrompt[];
-  /** Resolves on success; rejects (after a toast) so the send runner keeps the text. */
-  enqueue: (content: string) => Promise<void>;
+  /** The composer owns the intent and handles an unconfirmed response. */
+  enqueue: (content: string, messageUuid: string) => Promise<QueuedPrompt>;
   /** The rest resolve to whether the server accepted the change (a refusal is toasted). */
   update: (id: number, content: string) => Promise<boolean>;
   remove: (id: number) => Promise<boolean>;
@@ -63,23 +63,9 @@ export function usePromptQueue(sessionId: number | undefined): PromptQueueApi {
   );
 
   const enqueue = useCallback(
-    async (content: string) => {
-      const queued = await run(
-        () => enqueueAsync({ sessionId: id, data: { content } }),
-        translateUi(
-          "conversation.composer.usePromptQueue.queueFailed",
-          "Couldn't queue the message",
-        ),
-      );
-      if (!queued)
-        throw new Error(
-          translateUi(
-            "conversation.composer.usePromptQueue.notQueued",
-            "The message was not queued",
-          ),
-        );
-    },
-    [enqueueAsync, id, run],
+    (content: string, messageUuid: string) =>
+      enqueueAsync({ sessionId: id, data: { content, message_uuid: messageUuid } }),
+    [enqueueAsync, id],
   );
   const update = useCallback(
     (promptId: number, content: string) =>

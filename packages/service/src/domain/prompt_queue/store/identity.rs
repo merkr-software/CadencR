@@ -1,4 +1,4 @@
-use super::QueueOrigin;
+use super::{QueueOrigin, QueueRow};
 use crate::error::AppError;
 
 pub(crate) async fn has_source(
@@ -25,7 +25,54 @@ pub(crate) async fn enqueue_deferred(
     content: &str,
     message_uuid: &str,
 ) -> Result<bool, AppError> {
-    Ok(sqlx::query(
+    Ok(insert_user(pool, session_id, content, message_uuid)
+        .await?
+        .is_some())
+}
+
+/// Insert first so SQLite serializes competing writers before the lookup.
+/// Replays acknowledge the original intent, even after an edit or removal.
+pub(crate) async fn enqueue_user(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+    content: &str,
+    uuid: uuid::Uuid,
+) -> Result<(QueueRow, bool), AppError> {
+    let uuid = uuid.to_string();
+    let mut tx = pool.begin().await?;
+    let inserted = insert_user(&mut *tx, session_id, content, &uuid).await?;
+    let result = match inserted {
+        Some(row) => (row, true),
+        None => {
+            let row = sqlx::query_as(concat!(
+                "SELECT ",
+                columns!(),
+                " FROM agent_session_prompt_queue
+                 WHERE session_id = ? AND origin_kind = 'user' AND source_message_uuid = ?
+                   AND COALESCE(original_content, content) = ?",
+            ))
+            .bind(session_id)
+            .bind(uuid)
+            .bind(content)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| {
+                AppError::Conflict("Message UUID already used for a different request.".into())
+            })?;
+            (row, false)
+        }
+    };
+    tx.commit().await?;
+    Ok(result)
+}
+
+async fn insert_user<'a>(
+    executor: impl sqlx::Executor<'a, Database = sqlx::Sqlite>,
+    session_id: i64,
+    content: &str,
+    message_uuid: &str,
+) -> Result<Option<QueueRow>, AppError> {
+    Ok(sqlx::query_as(concat!(
         "INSERT INTO agent_session_prompt_queue
             (session_id, content, source_message_uuid, message_uuid)
          SELECT ?1, ?2, ?3, CASE WHEN EXISTS (
@@ -34,16 +81,16 @@ pub(crate) async fn enqueue_deferred(
          ) THEN ?4 ELSE ?3 END
          WHERE NOT EXISTS (
              SELECT 1 FROM agent_messages WHERE session_id = ?1 AND message_uuid = ?3
-         ) ON CONFLICT(session_id, origin_kind, source_message_uuid) DO NOTHING",
-    )
+         ) ON CONFLICT(session_id, origin_kind, source_message_uuid) DO NOTHING RETURNING ",
+        columns!(),
+        ""
+    ))
     .bind(session_id)
     .bind(content)
     .bind(message_uuid)
     .bind(uuid::Uuid::new_v4().to_string())
-    .execute(pool)
-    .await?
-    .rows_affected()
-        != 0)
+    .fetch_optional(executor)
+    .await?)
 }
 
 /// Outcome of queuing an agent message: its row, and whether this request
@@ -154,12 +201,101 @@ impl ExistingRow {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{claim, mark_error, update_content, Pick};
+    use super::super::{
+        cancel, claim, mark_delivered, mark_error, recover_interrupted_deliveries,
+        tests::pool_with_session, update_content, Pick, QueuedPromptStatus,
+    };
     use super::*;
 
     #[tokio::test]
+    async fn concurrent_enqueues_share_one_row_but_distinct_intents_do_not() {
+        let (pool, session) = pool_with_session().await;
+        let uuid = uuid::Uuid::new_v4();
+        let submit = || enqueue_user(&pool, session, "same", uuid);
+        let (a, b) = tokio::join!(submit(), submit());
+        let (first, inserted) = a.unwrap();
+        let (retry, other_inserted) = b.unwrap();
+        assert_ne!(inserted, other_inserted);
+        assert_eq!(first.id, retry.id);
+        let (second, inserted) = enqueue_user(&pool, session, "same", uuid::Uuid::new_v4())
+            .await
+            .unwrap();
+        assert!(inserted);
+        assert_ne!(second.id, first.id);
+        assert!(enqueue_user(&pool, 2, "same", uuid).await.unwrap().1);
+        assert_eq!(
+            claim(&pool, session, Pick::Next).await.unwrap().unwrap().id,
+            first.id
+        );
+        mark_delivered(&pool, first.id).await.unwrap();
+        let (delivered, inserted) = submit().await.unwrap();
+        assert!(!inserted);
+        assert_eq!(delivered.status, QueuedPromptStatus::Delivered);
+        assert_eq!(
+            claim(&pool, session, Pick::Next).await.unwrap().unwrap().id,
+            second.id
+        );
+    }
+
+    #[tokio::test]
+    async fn replay_preserves_edits_cancellation_and_the_other_origin() {
+        let (pool, session) = pool_with_session().await;
+        let uuid = uuid::Uuid::new_v4();
+        let agent = agent_message(&pool, "agent", uuid).await;
+        let submit = || enqueue_user(&pool, session, "first", uuid);
+        let (first, inserted) = submit().await.unwrap();
+        assert!(inserted);
+        assert_ne!(first.message_uuid, Some(uuid.to_string()));
+        assert_ne!(first.id, agent.id);
+        let edit = update_content(&pool, session, first.id, "edited")
+            .await
+            .unwrap();
+        let (replay, inserted) = submit().await.unwrap();
+        assert!(!inserted);
+        assert_eq!(replay.id, first.id);
+        assert_eq!(replay.content, "edited");
+        assert_eq!(replay.message_uuid, edit.message_uuid);
+        assert!(matches!(
+            enqueue_user(&pool, session, "edited", uuid).await,
+            Err(AppError::Conflict(_))
+        ));
+        cancel(&pool, session, first.id).await.unwrap();
+        let (cancelled, inserted) = submit().await.unwrap();
+        assert!(!inserted);
+        assert_eq!(cancelled.status, QueuedPromptStatus::Cancelled);
+        assert_eq!(
+            claim(&pool, session, Pick::Next).await.unwrap().unwrap().id,
+            agent.id
+        );
+    }
+
+    #[tokio::test]
+    async fn replay_after_interruption_never_rearms_unknown_delivery() {
+        let (pool, session) = pool_with_session().await;
+        let uuid = uuid::Uuid::new_v4();
+        let submit = || enqueue_user(&pool, session, "pending", uuid);
+        let (first, _) = submit().await.unwrap();
+        claim(&pool, session, Pick::Next).await.unwrap().unwrap();
+        sqlx::query("INSERT INTO agent_messages (session_id, role, content, message_type, message_uuid, delivery_state)
+                     VALUES (?, 'user', 'pending', 'user_message', ?, 'pending_agent')")
+            .bind(session).bind(uuid.to_string()).execute(&pool).await.unwrap();
+        assert_eq!(recover_interrupted_deliveries(&pool).await.unwrap(), 1);
+        let (replay, inserted) = submit().await.unwrap();
+        assert!(!inserted);
+        assert_eq!(replay.id, first.id);
+        assert_eq!(replay.status, QueuedPromptStatus::Error);
+        assert_eq!(replay.attempt_count, 1);
+        assert!(claim(&pool, session, Pick::Next).await.unwrap().is_none());
+        let state: String = sqlx::query_scalar("SELECT delivery_state FROM agent_messages")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(state, "delivery_unknown");
+    }
+
+    #[tokio::test]
     async fn deferred_identity_survives_retries_and_edits() {
-        let (pool, session) = super::super::tests::pool_with_session().await;
+        let (pool, session) = pool_with_session().await;
         let original = uuid::Uuid::new_v4().to_string();
         assert!(enqueue_deferred(&pool, session, "first", &original)
             .await
@@ -205,7 +341,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_user_and_agent_can_retransmit_their_own_request_with_the_same_uuid() {
-        let (pool, session) = super::super::tests::pool_with_session().await;
+        let (pool, session) = pool_with_session().await;
         let uuid = uuid::Uuid::new_v4();
         let original = uuid.to_string();
 
@@ -247,7 +383,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_retransmitted_agent_message_finds_its_row_and_retries_a_failure() {
-        let (pool, session) = super::super::tests::pool_with_session().await;
+        let (pool, session) = pool_with_session().await;
         let uuid = uuid::Uuid::new_v4();
         let first = agent_message(&pool, "review it", uuid).await;
         let retry = agent_message(&pool, "review it", uuid).await;
@@ -276,7 +412,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_retransmission_after_the_user_edited_it_returns_the_edited_version() {
-        let (pool, session) = super::super::tests::pool_with_session().await;
+        let (pool, session) = pool_with_session().await;
         let uuid = uuid::Uuid::new_v4();
         let queued = agent_message(&pool, "review it", uuid).await;
         update_content(&pool, session, queued.id, "review it, then merge")
@@ -291,7 +427,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_reused_identity_or_a_cancelled_message_is_refused() {
-        let (pool, session) = super::super::tests::pool_with_session().await;
+        let (pool, session) = pool_with_session().await;
         let uuid = uuid::Uuid::new_v4();
         let queued = agent_message(&pool, "review it", uuid).await;
 
@@ -300,9 +436,7 @@ mod tests {
         assert!(other_content.contains("different content or provenance"));
         assert!(other_sender.contains("different content or provenance"));
 
-        super::super::cancel(&pool, session, queued.id)
-            .await
-            .unwrap();
+        cancel(&pool, session, queued.id).await.unwrap();
         let cancelled = conflict(enqueue_agent_message(&pool, 1, 2, "review it", uuid).await);
         assert!(cancelled.contains("was cancelled"), "{cancelled}");
     }

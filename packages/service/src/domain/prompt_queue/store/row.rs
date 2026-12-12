@@ -18,6 +18,9 @@ pub enum QueuedPromptStatus {
     Delivering,
     /// The last delivery attempt failed (see `error`); editing retries it.
     Error,
+    /// Terminal states returned only by a replay of an enqueue request.
+    Delivered,
+    Cancelled,
 }
 
 /// Who queued a message.

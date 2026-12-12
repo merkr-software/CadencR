@@ -1026,10 +1026,10 @@
           "unknownError": "Unknown error"
         },
         "usePromptQueue": {
-          "notQueued": "The message was not queued",
           "queueFailed": "Couldn't queue the message",
           "removeFailed": "Couldn't remove the queued message",
           "sendFailed": "Couldn't send the queued message",
+          "unconfirmed": "Queue request unconfirmed. Retry the unchanged draft to avoid sending it twice.",
           "updateFailed": "Couldn't update the queued message"
         },
         "useQueueSend": {

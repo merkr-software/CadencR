@@ -293,3 +293,64 @@ pub(super) async fn completed_compaction_with_late_ack_drains_queue(h: &Harness)
     assert_eq!(h.state(queued).await, "delivered");
     socket.close(None).await.unwrap();
 }
+
+pub(super) async fn lost_enqueue_response_does_not_repeat_delivery(h: &Harness) {
+    let (mut socket, session) = h.session(false).await;
+    let completion = ProviderGate::arm(&h.repo, "held-turn-completion");
+    prompt(&mut socket, session, "hold").await;
+    completion.wait().await;
+    let url = format!("{}/api/sessions/{session}/prompt-queue", h.base);
+    let uuid = uuid::Uuid::new_v4().to_string();
+    let text = "one HTTP intent";
+    let post = || {
+        h.client
+            .post(&url)
+            .json(&json!({"content":text, "message_uuid":uuid}))
+    };
+    let retry = || async {
+        post()
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap()
+    };
+
+    // Discard the first successful response without consuming the queue id.
+    drop(post().send().await.unwrap().error_for_status().unwrap());
+    let accepted = h.queue(session).await;
+    assert_eq!(accepted.len(), 1);
+    let (a, b) = tokio::join!(retry(), retry());
+    assert_eq!(a, accepted[0]);
+    assert_eq!(b, a);
+    for (identity, expected) in [("invalid", 400), (uuid.as_str(), 409)] {
+        let refusal = h
+            .client
+            .post(&url)
+            .json(&json!({"content":"other", "message_uuid":identity}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(refusal.status().as_u16(), expected);
+    }
+    assert_eq!(h.queue(session).await, accepted);
+    completion.release();
+    h.wait_empty(session).await;
+    h.wait_idle(session).await;
+    let delivered = retry().await;
+    assert_eq!(delivered["id"], a["id"]);
+    assert_eq!(delivered["status"], "delivered");
+    assert!(h.queue(session).await.is_empty());
+    assert_eq!(h.user_messages(session).await, ["hold", text]);
+    assert_eq!(
+        requests(h)
+            .iter()
+            .filter(|r| r["params"]["input"][0]["text"] == text)
+            .count(),
+        1
+    );
+    socket.close(None).await.unwrap();
+}

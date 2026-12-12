@@ -978,10 +978,10 @@
           "unknownError": "Erro desconhecido"
         },
         "usePromptQueue": {
-          "notQueued": "A mensagem não foi adicionada à fila",
           "queueFailed": "Não foi possível fazer fila na mensagem.",
           "removeFailed": "Não foi possível remover a mensagem na fila",
           "sendFailed": "Não foi possível enviar a mensagem na fila.",
+          "unconfirmed": "A inclusão na fila não foi confirmada. Tente novamente sem alterar o rascunho para evitar o envio em duplicidade.",
           "updateFailed": "Não foi possível atualizar a mensagem na fila"
         },
         "useQueueSend": {

@@ -408,6 +408,7 @@ async fn codex_queue_and_steering_survive_compaction_and_normal_turns() {
     assert_eq!(h.state(last).await, "delivered");
 
     scenarios::completed_turn_with_late_ack_drains_queue(&h).await;
+    scenarios::lost_enqueue_response_does_not_repeat_delivery(&h).await;
     scenarios::deferred_retransmissions_run_once(&h).await;
     scenarios::queue_waits_for_compaction_initialization(&h).await;
     scenarios::completed_compaction_with_late_ack_drains_queue(&h).await;

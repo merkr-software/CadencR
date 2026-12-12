@@ -949,10 +949,10 @@
           "unknownError": "Unbekannter Fehler"
         },
         "usePromptQueue": {
-          "notQueued": "Die Nachricht wurde nicht in die Warteschlange gestellt",
           "queueFailed": "Die Nachricht konnte nicht in die Warteschlange gestellt werden",
           "removeFailed": "Die Nachricht konnte nicht aus der Warteschlange entfernt werden",
           "sendFailed": "Die Nachricht in der Warteschlange konnte nicht gesendet werden",
+          "unconfirmed": "Einreihen nicht bestätigt. Versuche es mit dem unveränderten Entwurf erneut, um doppeltes Senden zu vermeiden.",
           "updateFailed": "Die Nachricht in der Warteschlange konnte nicht aktualisiert werden"
         },
         "useQueueSend": {

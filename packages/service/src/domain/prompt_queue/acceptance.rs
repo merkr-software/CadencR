@@ -1,6 +1,7 @@
 use axum::http::StatusCode;
 
 use crate::app_state::AppState;
+use crate::domain::sessions::user_messages::canonical_user_message_uuid;
 use crate::domain::ws_session::protocol::PromptSendPayload;
 use crate::domain::ws_session::runtime::prompt::McpSettings;
 use crate::error::AppError;
@@ -30,11 +31,18 @@ pub(super) async fn enqueue(
     state: &AppState,
     session_id: i64,
     content: &str,
+    message_uuid: Option<&str>,
 ) -> Result<store::QueuedPrompt, AppError> {
     let content = validated(content)?;
+    let uuid = canonical_user_message_uuid(message_uuid)
+        .map_err(|_| AppError::BadRequest("message_uuid must be a valid UUID".into()))?;
     McpSettings::read()?;
-    let prompt = store::enqueue(&state.write_pool, session_id, content).await?;
-    accepted(state, session_id).await;
+    let (prompt, inserted) =
+        store::enqueue_user(&state.write_pool, session_id, content, uuid).await?;
+    // A replay must not wake a queue held by Stop or retry an uncertain delivery.
+    if inserted {
+        accepted(state, session_id).await;
+    }
     Ok(prompt.into())
 }
 
