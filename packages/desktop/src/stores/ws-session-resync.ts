@@ -23,20 +23,26 @@ import {
   withoutReconnectNotices,
 } from "./ws-session-history-recovery";
 import { getFeatureAgentState } from "@/api/generated";
-import { drainResyncPages } from "./ws-history-pages";
+import { drainResyncPages, type DrainedResyncPages } from "./ws-history-pages";
 import {
   serverBlocksToAgentBlocks,
   applyToolCallUpdates,
 } from "@/hooks/useFeatureAgentState-merge";
 import type { AgentBlockData } from "@/types/agent-block";
 import { blocksPatchWithDerived, type StreamingState } from "./ws-message-processing";
-import { sameTranscript, updateSession, type ResyncTarget } from "./ws-session-types";
+import {
+  sameTranscript,
+  updateSession,
+  type ResyncTarget,
+  type SessionEntry,
+} from "./ws-session-types";
 import type { StoreAccessors } from "./ws-envelope-types";
 import { pendingPromptFetchCursor } from "./ws-pending-prompts";
 import { mergeCanonicalBlocks } from "./ws-user-message-reconciliation";
 import { isServiceStopMarker } from "@/lib/agent-message-origin";
 import { invalidateFeatureSubagents } from "@/hooks/useFeatureSubagents";
 import {
+  type PersistenceRepairPlan,
   capturePersistenceRepair,
   removeRepairedSyntheticTail,
 } from "./ws-persistence-repair-plan";
@@ -57,9 +63,11 @@ export async function resyncRecoveredPersistence(
   if (!owner) return;
   await reconnectResyncs.get(owner.streamingState)?.pending;
   const session = ctx.get().sessions[sessionId];
-  if (sameTranscript(session, owner) && capturePersistenceRepair(session)) {
+  if (!sameTranscript(session, owner)) return;
+  const repair = capturePersistenceRepair(session);
+  if (repair) {
     if (session.featureId) invalidateFeatureSubagents(session.featureId);
-    await performMessageResync(ctx, sessionId, undefined, true);
+    await performMessageResync(ctx, sessionId, undefined, repair);
   }
 }
 
@@ -105,30 +113,48 @@ export function resyncMessagesOnReconnect(
   return pending;
 }
 
+/** Overlap pending prompts and unsaved content without moving the confirmed cursor back. */
+function planResync(
+  session: SessionEntry,
+  target: ResyncTarget | undefined,
+  persistenceRepair: PersistenceRepairPlan | null,
+) {
+  const featureId = target?.featureId ?? session.featureId;
+  const sessionDbId = target?.sessionDbId ?? session.sessionDbId;
+  if (!featureId || !sessionDbId) return null;
+  const cursor = target?.cursor ?? session.lastAppliedMessageId ?? 0;
+  const fetchCursor = target ? cursor : pendingPromptFetchCursor(session.blocks, cursor);
+  const revisionCursor = session.lastAppliedContentRevision ?? 0;
+  return {
+    initialDbId: session.sessionDbId,
+    cursor,
+    target,
+    persistenceRepair,
+    request: {
+      featureId,
+      sessionDbId,
+      fetchCursor: persistenceRepair
+        ? Math.min(fetchCursor, persistenceRepair.cursor)
+        : fetchCursor,
+      revisionCursor,
+      fullSnapshot: !persistenceRepair && !target && fetchCursor === 0,
+    },
+  };
+}
+
 async function performMessageResync(
   ctx: StoreAccessors,
   sessionId: string,
   target?: ResyncTarget,
-  repairPersistence = false,
+  persistenceRepair: PersistenceRepairPlan | null = null,
 ): Promise<void> {
   const session = ctx.get().sessions[sessionId];
   if (!session) return;
-  const initialDbId = session.sessionDbId;
-  const featureId = target?.featureId ?? session.featureId;
-  const sessionDbId = target?.sessionDbId ?? session.sessionDbId;
-  if (!featureId || !sessionDbId) return;
-  const cursor = target?.cursor ?? session.lastAppliedMessageId ?? 0;
-  const fetchCursor = target ? cursor : pendingPromptFetchCursor(session.blocks, cursor);
-  const revisionCursor = session.lastAppliedContentRevision ?? 0;
-  const persistenceRepair = repairPersistence ? capturePersistenceRepair(session) : null;
-  const connection = !target && !repairPersistence ? ctx.transport.get(sessionId)?.conn : null;
-  const pages = await drainResyncPages({
-    featureId,
-    sessionDbId,
-    fetchCursor: persistenceRepair ? Math.min(fetchCursor, persistenceRepair.cursor) : fetchCursor,
-    revisionCursor,
-    fullSnapshot: !persistenceRepair && !target && fetchCursor === 0,
-  });
+  const plan = planResync(session, target, persistenceRepair);
+  if (!plan) return;
+  const { initialDbId, request } = plan;
+  const connection = !target && !persistenceRepair ? ctx.transport.get(sessionId)?.conn : null;
+  const pages = await drainResyncPages(request);
   if (!pages) {
     if (connection?.isOpen()) throw new HistoryReadError("notFound");
     return;
@@ -141,9 +167,26 @@ async function performMessageResync(
   // A targeted import may have bound an initially unbound session while reading.
   if (
     !sameTranscript(current, session, initialDbId) &&
-    !sameTranscript(current, session, sessionDbId)
+    !sameTranscript(current, session, request.sessionDbId)
   )
     return;
+  const caughtUp = !!connection && isLiveSocket(ctx, sessionId, connection);
+  ctx.set(updateSession(ctx.get(), sessionId, resyncPatch(current, plan, pages, caughtUp)));
+}
+
+/** Reconcile against the live entry at completion, including deltas received during the read. */
+function resyncPatch(
+  current: SessionEntry,
+  plan: NonNullable<ReturnType<typeof planResync>>,
+  pages: DrainedResyncPages,
+  caughtUp: boolean,
+): Partial<SessionEntry> {
+  const {
+    cursor,
+    target,
+    persistenceRepair,
+    request: { sessionDbId },
+  } = plan;
   const idPatch = current.sessionDbId === sessionDbId ? {} : { sessionDbId };
   const currentWithUpdates = applyToolCallUpdates(
     removeRepairedSyntheticTail(
@@ -165,27 +208,22 @@ async function performMessageResync(
     incomingWithUpdates,
     current.promptReceiptsAtSubmission,
   );
-  const caughtUp = !!connection && isLiveSocket(ctx, sessionId, connection);
   const merged =
     caughtUp || incomingWithUpdates.some(isServiceStopMarker)
       ? withoutReconnectNotices(blocks)
       : blocks;
-  ctx.set(
-    updateSession(ctx.get(), sessionId, {
-      ...idPatch,
-      ...(merged === current.blocks ? {} : blocksPatchWithDerived(current.streamingState, merged)),
-      lastAppliedMessageId:
-        target &&
-        current.sessionDbId === sessionDbId &&
-        cursor > (current.lastAppliedMessageId ?? 0)
-          ? current.lastAppliedMessageId
-          : Math.max(current.lastAppliedMessageId ?? 0, cursor, pages.messageCursor),
-      lastAppliedContentRevision: Math.max(
-        current.lastAppliedContentRevision ?? 0,
-        pages.revisionCursor,
-      ),
-    }),
-  );
+  return {
+    ...idPatch,
+    ...(merged === current.blocks ? {} : blocksPatchWithDerived(current.streamingState, merged)),
+    lastAppliedMessageId:
+      target && current.sessionDbId === sessionDbId && cursor > (current.lastAppliedMessageId ?? 0)
+        ? current.lastAppliedMessageId
+        : Math.max(current.lastAppliedMessageId ?? 0, cursor, pages.messageCursor),
+    lastAppliedContentRevision: Math.max(
+      current.lastAppliedContentRevision ?? 0,
+      pages.revisionCursor,
+    ),
+  };
 }
 
 /**

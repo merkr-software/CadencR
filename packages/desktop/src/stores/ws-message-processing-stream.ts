@@ -13,15 +13,14 @@
  */
 
 import { createToolUseBlock } from "./ws-message-processing-tool-blocks";
-import { nextSyntheticBlockId } from "./ws-message-processing-utils";
 import {
-  blockIdFromAgentMessage,
+  nextSyntheticBlockId,
   getOrCreateStreamContext,
   getStreamSessionId,
-  type BlockMutation,
   type StreamContext,
-  type StreamingState,
-} from "./ws-message-processing-core";
+} from "./ws-message-processing-utils";
+import { blockIdFromAgentMessage } from "./ws-message-identity";
+import type { BlockMutation, StreamingState } from "./ws-message-processing-core";
 
 export function processStreamEvent(
   msg: Record<string, unknown>,

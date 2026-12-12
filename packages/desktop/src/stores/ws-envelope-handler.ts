@@ -28,7 +28,7 @@ import {
   handleCompactStopped,
 } from "./ws-envelope-compact-handlers";
 import { handleWorktreeEvent } from "./ws-worktree-handler";
-import { clearGitCheckoutQueries } from "./git-status-health";
+import { clearGitCheckoutQueries } from "./git-status-queries";
 import { queryClient } from "@/lib/queryClient";
 import { useGitStatusStore } from "./useGitStatusStore";
 import { isRecord } from "./ws-message-processing";

@@ -8,7 +8,8 @@ import {
 } from "@/components/workspace-pool/workspace-activity";
 import { apiErrorCode, apiErrorMessage, WORKTREE_UNAVAILABLE } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
-import { clearGitCheckoutQueries, notifyGitStatusHealth } from "@/stores/git-status-health";
+import { clearGitCheckoutQueries } from "@/stores/git-status-queries";
+import { notifyGitStatusHealth } from "@/stores/git-status-health";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 

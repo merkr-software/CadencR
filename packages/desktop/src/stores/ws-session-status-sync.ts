@@ -6,6 +6,15 @@ import { patchSessionEntry } from "./ws-session-update";
 
 const IDLE_ENTRY: StatusSyncEntry = { status: "idle", kind: null };
 
+/** Snapshots omit idle sessions. Only infer an end for a previously busy one. */
+function confirmedStatus(
+  previous?: StatusSyncEntry,
+  next?: StatusSyncEntry,
+): StatusSyncEntry | null {
+  if (next) return next;
+  return previous && previous.status !== "idle" ? IDLE_ENTRY : null;
+}
+
 /** The app socket can settle a turn before the conversation socket sends its end. */
 export function createStatusSync(ctx: StoreAccessors): WsSessionStore["syncSessionStatuses"] {
   return (previous, next, onlySessionId) => {
@@ -13,9 +22,7 @@ export function createStatusSync(ctx: StoreAccessors): WsSessionStore["syncSessi
     for (const [id, session] of Object.entries(ctx.get().sessions)) {
       const dbId = session.sessionDbId;
       if (dbId == null || (onlySessionId != null && dbId !== onlySessionId)) continue;
-      // Snapshots omit idle sessions. Only infer an end for a previously busy one.
-      const wasBusy = (previous[dbId]?.status ?? "idle") !== "idle";
-      const entry = next[dbId] ?? (wasBusy ? IDLE_ENTRY : null);
+      const entry = confirmedStatus(previous[dbId], next[dbId]);
       const stopped =
         entry?.status !== "agent" && session.pendingCommandActions.includes("interrupt");
       if (!entry && !stopped) continue;

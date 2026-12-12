@@ -82,7 +82,7 @@ interface ResyncPageRequest {
   fullSnapshot: boolean;
 }
 
-interface DrainedResyncPages {
+export interface DrainedResyncPages {
   blocks: AgentBlockData[];
   toolCallUpdates: Record<string, string | null>;
   truncatedToolCallUpdateIds: Set<string>;
