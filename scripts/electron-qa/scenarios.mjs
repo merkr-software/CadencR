@@ -11,18 +11,46 @@ import {
 import { startStack } from "../isolated-qa/up.mjs";
 
 const active = (state) => api(state, "restart-continuations/active-work");
-async function history(state, feature) {
-  return (await api(state, `features/${feature.id}/agent-state`)).sessions[0];
+async function sessions(state, feature) {
+  return (await api(state, `features/${feature.id}/agent-state`)).sessions;
 }
+const history = async (state, feature) => (await sessions(state, feature))[0];
 
 export function transcript(text, name) {
-  const parts = ["probe", "begin", "middle", "end"].map((part) => part + "-" + name);
+  onceInOrder(
+    text,
+    ["probe", "begin", "middle", "end"].map((part) => part + "-" + name),
+  );
+}
+
+function onceInOrder(text, parts) {
   let index = -1;
   for (const part of parts) {
     assert.equal(text.split(part).length, 2, "expected one " + part);
     assert(text.indexOf(part) > index, "wrong order at " + part);
     index = text.indexOf(part);
   }
+}
+
+const quitMarker = "Stopped when you quit Cadencr";
+const historyFailure =
+  /Couldn't load this conversation's history|Could not refresh conversation history/;
+
+export function quitHistory(text, savedSessions) {
+  assert.doesNotMatch(text, historyFailure);
+  onceInOrder(text, ["probe-quit", "begin-quit", quitMarker]);
+  assert.equal(savedSessions.length, 1, "expected one quit session");
+  const [saved] = savedSessions;
+  assert.equal(saved.status, "paused");
+  assert.deepEqual(
+    saved.blocks.map(({ type, content }) => (type === "turn_summary" ? [type] : [type, content])),
+    [
+      ["user_message", "probe-quit"],
+      ["text", "begin-quit"],
+      ["turn_interrupted", "quit"],
+      ["turn_summary"],
+    ],
+  );
 }
 
 async function completed({ state, ui }, feature, name) {
@@ -164,7 +192,9 @@ export async function quit(ctx) {
   await ui.send("quit");
   const { provider, child } = worker(state, "quit");
   const baseline = events(state);
-  const thread = baseline.find((e) => e.prompt === "probe-quit").thread;
+  const starts = baseline.filter((e) => e.event === "start" && e.prompt === "probe-quit");
+  assert.equal(starts.length, 1, "expected one quit turn");
+  const [{ thread }] = starts;
   await pressKey(ui.session, "q", process.platform === "darwin" ? 4 : 2);
   await ui.press("text=Stop agents and quit");
   const electron = state.processes.find((p) => p.role === "electron");
@@ -188,16 +218,13 @@ export async function quit(ctx) {
   });
   ctx.ui = await connect(state);
   await ctx.ui.select(quit);
-  await ctx.ui.see("probe-quit");
-  await ctx.ui.see("begin-quit");
-  await ctx.ui.see("Stopped when you quit Cadencr");
-  const saved = await history(state, quit);
-  assert.equal(saved.status, "paused");
-  assert.equal(saved.blocks.filter((b) => b.content === "begin-quit").length, 1);
-  assert.equal(
-    saved.blocks.filter((b) => b.type === "turn_interrupted" && b.content === "quit").length,
-    1,
-  );
+  const text = await until("quit history", async () => {
+    const body = await ctx.ui.body();
+    return (body.includes(quitMarker) || historyFailure.test(body)) && body;
+  });
+  const [saved, work] = await Promise.all([sessions(state, quit), active(state)]);
+  quitHistory(text, saved);
+  assert.deepEqual(work, []);
   await ctx.ui.select(first);
   await ctx.ui.see("end-first");
   transcript(await ctx.ui.body(), "first");

@@ -4,10 +4,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { waitFor } from "./isolated-qa/stack.mjs";
+import { electronFixtureArgs, waitFor } from "./isolated-qa/stack.mjs";
 import { createRunDir, newRunId } from "./isolated-qa/run.mjs";
 import { installProviders } from "./electron-qa/fixtures.mjs";
-import { transcript } from "./electron-qa/scenarios.mjs";
+import { quitHistory, transcript } from "./electron-qa/scenarios.mjs";
+
+test("only Linux fixture launches move Chromium shared memory off /dev/shm", () => {
+  assert.deepEqual(electronFixtureArgs(false, "linux"), []);
+  assert.deepEqual(electronFixtureArgs(false, "darwin"), []);
+  assert.deepEqual(electronFixtureArgs(true, "darwin"), ["--", "--disable-http-cache"]);
+  assert.deepEqual(electronFixtureArgs(true, "linux"), [
+    "--",
+    "--disable-http-cache",
+    "--disable-dev-shm-usage",
+  ]);
+});
 
 test("both test CLIs work in a private run with no provider credentials", (t) => {
   const root = mkdtempSync(join(tmpdir(), "qa fixture "));
@@ -52,6 +63,33 @@ test("recovery rejects lost, duplicated and reordered transcript fragments", () 
     () => transcript("probe-network middle-network begin-network end-network", "network"),
     /wrong order/,
   );
+});
+
+test("quit recovery needs one stopped turn in both the renderer and the service", () => {
+  const marker = "Stopped when you quit Cadencr";
+  const text = `probe-quit\nbegin-quit\n${marker}`;
+  const blocks = [
+    { type: "user_message", content: "probe-quit" },
+    { type: "text", content: "begin-quit" },
+    { type: "turn_interrupted", content: "quit" },
+    { type: "turn_summary", content: "{}" },
+  ];
+  const session = { status: "paused", blocks };
+  quitHistory(text, [session]);
+  for (const part of text.split("\n")) {
+    assert.throws(() => quitHistory(text.replace(part, ""), [session]), /expected one/);
+    assert.throws(() => quitHistory(text + "\n" + part, [session]), /expected one/);
+  }
+  assert.throws(() => quitHistory(`begin-quit probe-quit ${marker}`, [session]), /wrong order/);
+  const failure = "Couldn't load this conversation's history\nNetwork Error\nRetry";
+  assert.throws(() => quitHistory(text + "\n" + failure, [session]), /Network Error/);
+  assert.throws(() => quitHistory(text, [session, session]));
+  assert.throws(() => quitHistory(text, [{ ...session, status: "running" }]));
+  for (const block of blocks) {
+    const missing = blocks.filter((other) => other !== block);
+    assert.throws(() => quitHistory(text, [{ ...session, blocks: missing }]));
+    assert.throws(() => quitHistory(text, [{ ...session, blocks: [...blocks, block] }]));
+  }
 });
 
 test("cancellation prevents another probe while the run is shutting down", async () => {
