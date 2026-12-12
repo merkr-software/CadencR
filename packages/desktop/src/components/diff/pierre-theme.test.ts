@@ -37,6 +37,21 @@ describe("pierre-theme", () => {
     }
   });
 
+  it.each(["dark", "light"] as const)(
+    "uses the CadencR %s palette for Terminal diffs",
+    async (appearance) => {
+      const { ensurePierreThemesRegistered, getPierreThemeName } = await import("./pierre-theme");
+      ensurePierreThemesRegistered();
+      const loaders = new Map(registerCustomTheme.mock.calls.map(([name, load]) => [name, load]));
+      const base = getPierreThemeName(`cadencr-${appearance}`);
+      const terminal = getPierreThemeName(`cadencr-terminal-${appearance}`);
+      expect(await loaders.get(terminal)()).toEqual({
+        ...(await loaders.get(base)()),
+        name: terminal,
+      });
+    },
+  );
+
   it("each registered theme exposes editor + syntax token colors", async () => {
     const { ensurePierreThemesRegistered } = await import("./pierre-theme");
     ensurePierreThemesRegistered();

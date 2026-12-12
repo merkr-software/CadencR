@@ -50,7 +50,7 @@ export function ThemeCard({
     >
       <ThemeSwatch theme={theme} />
       <div className="min-w-0 w-full">
-        <div className="truncate text-[11px] font-medium leading-tight">
+        <div className="line-clamp-2 text-[11px] font-medium leading-tight wrap-anywhere">
           {themeDisplayLabel(theme, t)}
         </div>
         <div className="text-[10px] text-muted-foreground capitalize leading-tight">

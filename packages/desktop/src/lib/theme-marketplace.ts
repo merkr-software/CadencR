@@ -37,8 +37,8 @@ const image = z
 const drift = z.number().min(0).max(600).nullish();
 const chrome = z
   .object({
-    chassis: z.enum(["flat", "rail"]).optional(),
-    tabs: z.enum(["underline", "segmented"]).optional(),
+    chassis: z.enum(["flat", "rail", "terminal"]).optional(),
+    tabs: z.enum(["underline", "segmented", "block"]).optional(),
     texture: z
       .object({
         base: color.nullable().optional(),

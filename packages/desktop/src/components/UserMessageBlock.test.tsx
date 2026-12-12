@@ -1,9 +1,36 @@
+// @vitest-environment jsdom
+// happy-dom does not compute the terminal stripe's logical border shorthand.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { buildUserMessageContent } from "@/types/agent-types";
 import { UserMessageBlock } from "./UserMessageBlock";
 
 describe("UserMessageBlock", () => {
+  it.each([
+    [undefined, true],
+    ["received_agent", true],
+    ["pending_agent", false],
+    ["delivery_unknown", false],
+    ["delivery_failed", false],
+  ] as const)("preserves the delivery tone for %s in Terminal", (deliveryState, striped) => {
+    const sheet = document.createElement("style");
+    sheet.textContent = readFileSync(join(process.cwd(), "src/theme-terminal.css"), "utf8");
+    document.head.append(sheet);
+    document.documentElement.dataset.chassis = "terminal";
+    try {
+      render(<UserMessageBlock content="hello" deliveryState={deliveryState} />);
+      const style = getComputedStyle(screen.getByTestId("user-message-bubble"));
+      expect(style.getPropertyValue("border-inline-start").includes("--message-stripe")).toBe(
+        striped,
+      );
+    } finally {
+      delete document.documentElement.dataset.chassis;
+      sheet.remove();
+    }
+  });
+
   it("uses provider-neutral copy for pending receipt state", () => {
     render(<UserMessageBlock content="steer now" deliveryState="pending_agent" />);
 

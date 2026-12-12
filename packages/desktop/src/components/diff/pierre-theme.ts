@@ -1,5 +1,6 @@
 import { registerCustomTheme } from "@pierre/diffs";
-import { getTheme, type ThemeId } from "@/lib/themes";
+import { isBuiltInThemeId } from "@/lib/themes/registry";
+import { getTheme, type BuiltInThemeId, type ThemeId } from "@/lib/themes";
 import { buildPierreTheme } from "./pierre-theme-builder";
 import {
   CADENCR_AURORA_DIFF_THEME,
@@ -16,6 +17,8 @@ import {
   CADENCR_ONE_DARK_DIFF_THEME,
   CADENCR_ONE_LIGHT_DIFF_THEME,
   CADENCR_PAPER_OWL_DIFF_THEME,
+  TERMINAL_DARK_DIFF_THEME,
+  TERMINAL_LIGHT_DIFF_THEME,
   type PierreThemeName,
 } from "./pierre-theme-names";
 
@@ -330,69 +333,42 @@ const CATPPUCCIN_LATTE_THEME = buildPierreTheme(
   },
 );
 
+// Pierre caches by name. The Terminal pair shares the brand syntax colors
+// while keeping separate cache keys.
+const builtInThemes = {
+  "cadencr-dark": CADENCR_DARK_THEME,
+  "cadencr-light": CADENCR_LIGHT_THEME,
+  "cadencr-terminal-dark": { ...CADENCR_DARK_THEME, name: TERMINAL_DARK_DIFF_THEME },
+  "cadencr-terminal-light": { ...CADENCR_LIGHT_THEME, name: TERMINAL_LIGHT_DIFF_THEME },
+  aurora: AURORA_THEME,
+  "one-dark": ONE_DARK_THEME,
+  "one-light": ONE_LIGHT_THEME,
+  dracula: DRACULA_THEME,
+  monokai: MONOKAI_THEME,
+  "monokai-light": MONOKAI_LIGHT_THEME,
+  "frost-dark": FROST_DARK_THEME,
+  "frost-light": FROST_LIGHT_THEME,
+  "carbon-owl": CARBON_OWL_THEME,
+  "paper-owl": PAPER_OWL_THEME,
+  "catppuccin-mocha": CATPPUCCIN_MOCHA_THEME,
+  "catppuccin-latte": CATPPUCCIN_LATTE_THEME,
+} satisfies Record<BuiltInThemeId, ReturnType<typeof buildPierreTheme>>;
+
 let registered = false;
 
 export function ensurePierreThemesRegistered(): void {
   if (registered) return;
-  registerCustomTheme(CADENCR_DARK_DIFF_THEME, () => Promise.resolve(CADENCR_DARK_THEME));
-  registerCustomTheme(CADENCR_LIGHT_DIFF_THEME, () => Promise.resolve(CADENCR_LIGHT_THEME));
-  registerCustomTheme(CADENCR_DRACULA_DIFF_THEME, () => Promise.resolve(DRACULA_THEME));
-  registerCustomTheme(CADENCR_AURORA_DIFF_THEME, () => Promise.resolve(AURORA_THEME));
-  registerCustomTheme(CADENCR_ONE_DARK_DIFF_THEME, () => Promise.resolve(ONE_DARK_THEME));
-  registerCustomTheme(CADENCR_ONE_LIGHT_DIFF_THEME, () => Promise.resolve(ONE_LIGHT_THEME));
-  registerCustomTheme(CADENCR_MONOKAI_DIFF_THEME, () => Promise.resolve(MONOKAI_THEME));
-  registerCustomTheme(CADENCR_MONOKAI_LIGHT_DIFF_THEME, () => Promise.resolve(MONOKAI_LIGHT_THEME));
-  registerCustomTheme(CADENCR_FROST_DARK_DIFF_THEME, () => Promise.resolve(FROST_DARK_THEME));
-  registerCustomTheme(CADENCR_FROST_LIGHT_DIFF_THEME, () => Promise.resolve(FROST_LIGHT_THEME));
-  registerCustomTheme(CADENCR_CARBON_OWL_DIFF_THEME, () => Promise.resolve(CARBON_OWL_THEME));
-  registerCustomTheme(CADENCR_PAPER_OWL_DIFF_THEME, () => Promise.resolve(PAPER_OWL_THEME));
-  registerCustomTheme(CADENCR_CATPPUCCIN_MOCHA_DIFF_THEME, () =>
-    Promise.resolve(CATPPUCCIN_MOCHA_THEME),
-  );
-  registerCustomTheme(CADENCR_CATPPUCCIN_LATTE_DIFF_THEME, () =>
-    Promise.resolve(CATPPUCCIN_LATTE_THEME),
-  );
+  for (const theme of Object.values(builtInThemes)) {
+    registerCustomTheme(theme.name, () => Promise.resolve(theme));
+  }
   registered = true;
 }
 
 export function getPierreThemeName(themeId: ThemeId): PierreThemeName {
-  switch (themeId) {
-    case "cadencr-dark":
-      return CADENCR_DARK_DIFF_THEME;
-    case "cadencr-light":
-      return CADENCR_LIGHT_DIFF_THEME;
-    case "aurora":
-      return CADENCR_AURORA_DIFF_THEME;
-    case "one-dark":
-      return CADENCR_ONE_DARK_DIFF_THEME;
-    case "one-light":
-      return CADENCR_ONE_LIGHT_DIFF_THEME;
-    case "dracula":
-      return CADENCR_DRACULA_DIFF_THEME;
-    case "monokai":
-      return CADENCR_MONOKAI_DIFF_THEME;
-    case "monokai-light":
-      return CADENCR_MONOKAI_LIGHT_DIFF_THEME;
-    case "frost-dark":
-      return CADENCR_FROST_DARK_DIFF_THEME;
-    case "frost-light":
-      return CADENCR_FROST_LIGHT_DIFF_THEME;
-    case "carbon-owl":
-      return CADENCR_CARBON_OWL_DIFF_THEME;
-    case "paper-owl":
-      return CADENCR_PAPER_OWL_DIFF_THEME;
-    case "catppuccin-mocha":
-      return CADENCR_CATPPUCCIN_MOCHA_DIFF_THEME;
-    case "catppuccin-latte":
-      return CADENCR_CATPPUCCIN_LATTE_DIFF_THEME;
-    default:
-      // User-authored themes. The diff surface itself is painted from CSS
-      // tokens and so already follows the theme; only Pierre's syntax palette
-      // is a registered JS object, and a user theme has no entry. Fall back to
-      // the CadencR palette for the matching appearance rather than leaving
-      // dark syntax colors on a light diff.
-      return getTheme(themeId).appearance === "light"
-        ? CADENCR_LIGHT_DIFF_THEME
-        : CADENCR_DARK_DIFF_THEME;
-  }
+  if (isBuiltInThemeId(themeId)) return builtInThemes[themeId].name;
+  // User themes paint the diff surface through CSS. Pierre syntax requires a
+  // registered palette, so fall back to the matching CadencR appearance.
+  return getTheme(themeId).appearance === "light"
+    ? CADENCR_LIGHT_DIFF_THEME
+    : CADENCR_DARK_DIFF_THEME;
 }

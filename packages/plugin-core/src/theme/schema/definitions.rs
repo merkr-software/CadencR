@@ -15,13 +15,14 @@ pub(super) fn defs() -> Value {
                                     raised card with a rounded top-left corner, \
                                     sharing one continuous header band. `flat` \
                                     sits full-bleed under its own header. \
-                                    Desktop only — narrow windows are always flat.",
+                                    Only desktop uses the rail. `terminal` adds a \
+                                    monospace UI, compact frames and a block caret.",
                 },
                 "tabs": {
                     "enum": names(ThemeTabs::ALL),
                     "default": "underline",
                     "description": "How the active pane tab is drawn: a hairline \
-                                    indicator, or a raised pill in a recessed track.",
+                                    indicator, a raised pill or an inverse block.",
                 },
                 "texture": { "$ref": "#/$defs/texture" },
             },

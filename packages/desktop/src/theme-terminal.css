@@ -1,0 +1,138 @@
+/* Independent theme.json options. The selected code font is already resolved
+ * by MonoFontProvider, including local fallbacks and Japanese glyphs. */
+:root[data-chassis="terminal"] {
+  --font-sans: var(--font-mono);
+  --radius: 4px;
+  --radius-pill: var(--radius);
+  --composer-radius: var(--radius);
+  --composer-focus-border: var(--prompt-border, var(--primary));
+}
+
+/* Tailwind inlines the default sans stack into both of these utilities. */
+:root[data-chassis="terminal"] :is(body, .font-sans) {
+  font-family: var(--font-mono);
+}
+
+:root[data-chassis="terminal"] :is(.rounded-2xl, [class~="rounded-[10px]"]) {
+  border-radius: var(--radius);
+}
+
+:root[data-chassis="terminal"] [data-sidebar-section-label] {
+  color: var(--section-ink, var(--sidebar-primary));
+}
+
+:root[data-chassis="terminal"] [data-sidebar-section-label]::before {
+  content: "[" / "";
+}
+:root[data-chassis="terminal"] [data-sidebar-section-label]::after {
+  content: "]" / "";
+}
+
+:root[data-chassis="terminal"] .sidebar-row.bg-sidebar-accent {
+  box-shadow: inset 3px 0 var(--sidebar-primary);
+}
+
+:root[data-chassis="terminal"] [data-pane-frame="floating"] > [data-pane-id] {
+  border-color: var(--pane-border, var(--border));
+  box-shadow: none;
+}
+
+:root[data-chassis="terminal"] [data-composer-card] {
+  background-color: var(--prompt-surface, var(--card));
+  box-shadow: none;
+}
+
+/* Let the editor own the insertion point, including wrapping, selection and
+ * composition. Other engines retain their native caret with the same color. */
+:root[data-chassis="terminal"] [data-prompt-editor-anchor] [contenteditable="true"] {
+  caret-color: var(--prompt-marker, var(--primary));
+  caret-shape: block;
+  caret-animation: manual;
+}
+
+@supports (caret-shape: block) {
+  /* The placeholder is an overlay. Leave the first cell for the block. */
+  :root[data-chassis="terminal"] [data-prompt-placeholder] {
+    padding-inline-start: 1.5ch;
+  }
+}
+
+:root[data-chassis="terminal"] [data-shell-command-marker] > span {
+  display: none;
+}
+
+:root[data-chassis="terminal"] [data-shell-command-marker]::before {
+  content: "$" / "";
+}
+
+:root[data-chassis="terminal"] [data-composer-instruments="bottom"] {
+  padding-block: 6px;
+  border-top: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+/* Leave failed, uncertain and pending delivery tones intact. */
+:root[data-chassis="terminal"]
+  [data-season-surface="user-bubble"]:is(
+    :not([data-prompt-delivery-state]),
+    [data-prompt-delivery-state="received_agent"]
+  ) {
+  border-inline-start: 3px solid var(--message-stripe, var(--primary));
+}
+
+/* Inverse tabs use the existing strip dimensions, hit targets and close slot.
+ * The strip keeps its own drop feedback when a tab is dragged over it. */
+:root[data-tabs="block"] [data-pane-tab-strip] {
+  --block-tab-bg: var(--tab-block-bg, var(--primary));
+  --block-tab-fg: var(--tab-block-fg, var(--primary-foreground));
+  border-color: var(--pane-border, var(--border));
+}
+:root[data-tabs="block"] [data-pane-tab-strip]:not([data-drop-over]) {
+  background-color: var(--tab-track-bg, var(--surface-sunken));
+}
+/* Keep the selected tab visible in each pane, with a single strong fill
+ * identifying the pane that owns the keyboard. */
+:root[data-tabs="block"] [data-pane-focused="false"] > [data-pane-tab-strip] {
+  --block-tab-bg: var(--accent);
+  --block-tab-fg: var(--accent-foreground);
+}
+:root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-list"] {
+  gap: 0;
+}
+:root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-trigger"] {
+  border-radius: 0;
+  box-shadow: inset -1px 0 var(--border);
+}
+:root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-trigger"]::after {
+  content: none;
+}
+:root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-trigger"]:hover {
+  background-color: var(--accent);
+}
+:root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-state="active"] {
+  background-color: var(--block-tab-bg);
+  color: var(--block-tab-fg);
+  box-shadow: none;
+  font-weight: 700;
+}
+:root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-trigger"]:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: -4px;
+}
+/* Reserve the indicator's inset even when inactive to keep the strip stable. */
+:root[data-tabs="block"] [data-pane-tab-strip] [data-tab-git-indicator] {
+  padding-inline: 4px;
+  border-radius: 2px;
+}
+:root[data-tabs="block"]
+  [data-feature-tab-kind="git"][data-state="active"]
+  [data-tab-git-indicator] {
+  background: var(--tab-track-bg, var(--surface-sunken));
+}
+
+/* Dock and close are drawn over the selected tab. */
+:root[data-tabs="block"]
+  [data-pane-tab]:has([data-tab-closable][data-state="active"])
+  [data-tab-close]:not(:hover) {
+  color: var(--block-tab-fg);
+}

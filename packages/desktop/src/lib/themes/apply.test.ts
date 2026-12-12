@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyThemeToDocument, readPersistedTheme, writePersistedThemeSettings } from "./apply";
 import { setUserThemes } from "./user-registry";
+import { TERMINAL_DARK_THEME, TERMINAL_LIGHT_THEME } from "./cadencr-terminal";
+import { readThemeCssVars, toThemeDefinition } from "./user-theme";
 import { chromeOf } from "./chrome";
 import { FROST_DARK_THEME } from "./frost-dark";
 
@@ -45,6 +49,67 @@ describe("theme paint hint", () => {
     expect(document.documentElement.dataset.chassis).toBe("flat");
     expect(document.documentElement.dataset.tabs).toBe("underline");
   });
+
+  it.each([TERMINAL_DARK_THEME, TERMINAL_LIGHT_THEME])(
+    "copies the CadencR palette with Terminal chrome for $id and clears it on exit",
+    ({ id, label, appearance, swatch, chrome, xterm }) => {
+      const sheet = document.createElement("style");
+      sheet.textContent = ["theme-cadencr.css", "theme-chrome.css", "theme-terminal.css"]
+        .map((file) => readFileSync(join(process.cwd(), "src", file), "utf8"))
+        .join("\n");
+      document.head.append(sheet);
+      const strip = document.createElement("div");
+      strip.dataset.paneTabStrip = "";
+      const tab = document.createElement("button");
+      tab.dataset.slot = "tabs-trigger";
+      tab.dataset.state = "active";
+      strip.append(tab);
+      document.body.append(strip);
+      try {
+        const cssVars = readThemeCssVars(id);
+        const brand = readThemeCssVars(`cadencr-${appearance}`);
+        expect(cssVars["--background"]).toBe(swatch.background);
+        expect(cssVars["--prompt-marker"]).toBe(swatch.primary);
+        expect(cssVars["--tab-active-bg"]).toBeUndefined();
+        expect(cssVars["--terminal-bg"]).toBe(xterm.background);
+        for (const token of [
+          "--foreground",
+          "--sidebar",
+          "--primary",
+          "--editor-bg",
+          "--editor-green",
+          "--diff-add-bg",
+        ] as const) {
+          expect(cssVars[token], token).toBe(brand[token]);
+        }
+        const copy = toThemeDefinition("shell", { label, appearance, cssVars, chrome, xterm });
+        setUserThemes([copy]);
+        applyThemeToDocument(copy.id);
+        const root = document.documentElement;
+        const style = document.getElementById("cadencr-theme-vars");
+        expect(root.dataset.chassis).toBe("terminal");
+        expect(root.dataset.tabs).toBe("block");
+        expect(style?.textContent).toContain(`color-scheme: ${appearance}`);
+        expect(style?.textContent).toContain(`--prompt-marker: ${cssVars["--prompt-marker"]}`);
+        expect(getComputedStyle(tab).backgroundColor).toBe(swatch.primary);
+        expect(getComputedStyle(tab).color).toBe(cssVars["--primary-foreground"]);
+        applyThemeToDocument(`cadencr-${appearance}`);
+        expect(root.dataset.chassis).toBe("rail");
+        expect(root.dataset.tabs).toBe("segmented");
+        expect(style?.textContent).toBe("");
+        // Changing just the tab style must ignore the segmented highlight,
+        // which would leave white text on a white fill in CadencR Light.
+        root.dataset.tabs = "block";
+        expect(getComputedStyle(tab).backgroundColor).toBe(swatch.primary);
+        expect(getComputedStyle(tab).color).toBe(brand["--primary-foreground"]);
+      } finally {
+        strip.remove();
+        applyThemeToDocument("cadencr-dark");
+        sheet.remove();
+        setUserThemes([]);
+      }
+    },
+  );
 
   it("hands the backdrop root to a texture that declares an opaque base", () => {
     // Frost's base is what makes `backdrop-filter` paint: the backdrop root has

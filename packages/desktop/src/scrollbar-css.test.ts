@@ -13,6 +13,7 @@ describe("scrollbar CSS", () => {
     "utf8",
   );
   const chromeCss = readFileSync(join(process.cwd(), "src/theme-chrome.css"), "utf8");
+  const terminalCss = readFileSync(join(process.cwd(), "src/theme-terminal.css"), "utf8");
   const panesCss = readFileSync(join(process.cwd(), "src/feature-panes.css"), "utf8");
   // Comments in this file explain the fallbacks at length, naming the tokens
   // they deliberately avoid — so any assertion about the *rules* reads them out.
@@ -79,9 +80,17 @@ describe("scrollbar CSS", () => {
     // whatever theme asks for them. A `data-theme` selector creeping back in
     // here is the regression that made a duplicated theme lose its shape.
     expect(indexCss).toContain('@import "./theme-chrome.css";');
+    expect(indexCss).toContain('@import "./theme-terminal.css";');
+    expect(terminalCss).not.toMatch(/\[data-theme=/);
+    expect(terminalCss).toContain('[data-chassis="terminal"]');
+    expect(terminalCss).toContain('[data-tabs="block"]');
     expect(chromeCss).not.toMatch(/\[data-theme=/);
     expect(chromeCss).toContain('[data-chassis="rail"]');
     expect(chromeCss).toContain('[data-tabs="segmented"]');
+  });
+
+  it("keeps the terminal prompt free of a chevron prefix", () => {
+    expect(terminalCss).not.toContain("❯");
   });
 
   it("gives every rail-chassis theme the root-pane lamplight derived from --primary", () => {
@@ -119,7 +128,7 @@ describe("scrollbar CSS", () => {
   });
 
   it("derives the segmented-tab fallbacks from --foreground, so a quiet theme is untinted", () => {
-    // These four tokens are the theme's to set (`THEME_OPTIONAL_TOKEN_KEYS`);
+    // These chrome tokens are the theme's to set (`THEME_OPTIONAL_TOKEN_KEYS`);
     // what is asserted here is what a theme that sets *none* of them gets.
     //
     // Mixing `--foreground` into `--background` is the only pair guaranteed to
@@ -130,7 +139,7 @@ describe("scrollbar CSS", () => {
     // change to every theme at once and one no installed Cadencr can receive.
     // `--chart-6` is the optional palette slot, not chrome: the marketplace reads it.
     for (const key of THEME_OPTIONAL_TOKEN_KEYS.filter((token) => token !== "--chart-6")) {
-      expect(chromeCss, `${key} must be a token a theme can set`).toMatch(
+      expect(chromeCss + terminalCss, `${key} must be a token a theme can set`).toMatch(
         new RegExp(`var\\(\\s*${key}\\s*,`),
       );
     }

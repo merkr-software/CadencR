@@ -3,8 +3,8 @@
 //!
 //! `css_vars` answers "what color is this"; chrome answers the three questions
 //! that used to be answered by hardcoding a theme id in a stylesheet — whether
-//! the page tucks into the sidebar rail, whether pane tabs are a segmented
-//! control or an underline, and what (if anything) drifts behind the app. A
+//! the page tucks into the sidebar rail, how the selected tab is marked,
+//! and what (if anything) drifts behind the app. A
 //! theme duplicated from CadencR Dark or Frost now carries those traits with it
 //! instead of losing them at the door.
 //!
@@ -40,13 +40,14 @@ pub enum ThemeChassis {
     /// Sidebar and page header share one continuous rail; the content below
     /// tucks into it as a raised page with a rounded top-left corner.
     Rail,
+    /// A full-bleed monospace workspace with compact frames and a block caret.
+    Terminal,
 }
 
 impl ThemeChassis {
-    /// Every value. The JSON Schema and `THEME.md` are both generated from these
-    /// lists, so a new variant reaches whoever is editing a theme file without a
-    /// second edit — extend the list when you add one.
-    pub const ALL: &'static [Self] = &[Self::Flat, Self::Rail];
+    /// The JSON Schema uses these values. The scaffold tests check that
+    /// `THEME.md` documents every one.
+    pub const ALL: &'static [Self] = &[Self::Flat, Self::Rail, Self::Terminal];
 }
 
 /// How the active pane tab is drawn.
@@ -58,11 +59,13 @@ pub enum ThemeTabs {
     Underline,
     /// A recessed track holding a raised pill for the active tab.
     Segmented,
+    /// A solid rectangular tab with inverse text.
+    Block,
 }
 
 impl ThemeTabs {
     /// See [`ThemeChassis::ALL`].
-    pub const ALL: &'static [Self] = &[Self::Underline, Self::Segmented];
+    pub const ALL: &'static [Self] = &[Self::Underline, Self::Segmented, Self::Block];
 }
 
 /// How a texture layer composites over what is behind it. The CSS

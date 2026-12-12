@@ -74,7 +74,7 @@ export function SidebarBlock({
   const content = (
     <>
       <Icon className="size-3 shrink-0" />
-      <span>{label}</span>
+      <span data-sidebar-section-label>{label}</span>
       {count !== undefined && <BlockCounter count={count} strongCount={strongCount} />}
       {fold &&
         (open ? (

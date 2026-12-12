@@ -5,6 +5,10 @@ import type { BuiltInThemeId, ThemeAppearance, ThemeDefinition } from "./types";
 const builtInLabels: Record<BuiltInThemeId, (t: UiTranslator) => string> = {
   "cadencr-dark": (t) => t("appearance.themes.cadencrDark", "CadencR Dark"),
   "cadencr-light": (t) => t("appearance.themes.cadencrLight", "CadencR Light"),
+  "cadencr-terminal-dark": (t) =>
+    t("appearance.themes.cadencrTerminalDark", "CadencR Terminal Dark"),
+  "cadencr-terminal-light": (t) =>
+    t("appearance.themes.cadencrTerminalLight", "CadencR Terminal Light"),
   dracula: (t) => t("appearance.themes.dracula", "Dracula"),
   aurora: (t) => t("appearance.themes.aurora", "Aurora"),
   "one-dark": (t) => t("appearance.themes.oneDark", "One Dark"),

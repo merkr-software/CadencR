@@ -143,7 +143,7 @@ export function ThemePicker({
               disabled={disabled}
               tabIndex={theme.id === selectedThemeId ? 0 : -1}
               onSelect={() => onSelect(theme.id)}
-              className="w-24 shrink-0 snap-start p-1.5"
+              className="w-28 shrink-0 snap-start p-1.5"
             />
           ))}
         </div>

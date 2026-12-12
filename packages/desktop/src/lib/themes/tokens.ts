@@ -132,11 +132,9 @@ export type ThemeTokenKey = (typeof THEME_TOKEN_KEYS)[number];
 /**
  * Tokens a theme *may* set. Mirrors `OPTIONAL_TOKENS` in the service.
  *
- * These color the shapes a theme opts into through `chrome` — the segmented tab
- * control and the rail's page edge — and `theme-chrome.css` derives a fallback
- * from the palette for any a theme leaves out. They are optional because most
- * themes draw neither shape and shouldn't have to name colors for chrome they
- * never paint.
+ * Optional chrome colors cover segmented and block tabs, the rail edge and
+ * the terminal chassis. The chrome stylesheets derive fallbacks from the
+ * required palette for themes that omit them.
  *
  * `--chart-6` is the categorical palette's sixth slot. It came after themes
  * were already published, so it is optional too and its readers fall back to
@@ -149,6 +147,13 @@ export const THEME_OPTIONAL_TOKEN_KEYS = [
   "--tab-track-bg",
   "--tab-track-border",
   "--tab-active-bg",
+  "--tab-block-bg",
+  "--tab-block-fg",
+  "--prompt-marker",
+  "--prompt-surface",
+  "--prompt-border",
+  "--section-ink",
+  "--message-stripe",
   "--pane-border",
   "--chart-6",
 ] as const;

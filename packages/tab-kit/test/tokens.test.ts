@@ -34,6 +34,18 @@ describe("tokens.css", () => {
     expect(tokensCss).toBe(renderTokensCss());
   });
 
+  it("adds terminal chrome defaults without replacing the light terminal surface", () => {
+    const dark = block(":root,");
+    const light = block(':root[data-appearance="light"]');
+    for (const palette of [dark, light]) {
+      expect(palette).toContain("--cadencr-tab-block-bg: var(--cadencr-primary);");
+      expect(palette).toContain("--cadencr-prompt-marker: var(--cadencr-primary);");
+      expect(palette).not.toContain("--cadencr-tab-track-bg: var(--cadencr-sidebar);");
+    }
+    const surface = (palette: string) => palette.match(/--cadencr-terminal-bg: ([^;]+);/)?.[1];
+    expect(surface(light)).not.toBe(surface(dark));
+  });
+
   it("only references tokens it defines", () => {
     const preset = readFileSync(new URL("../preset.css", import.meta.url), "utf8");
     const defined = new Set(

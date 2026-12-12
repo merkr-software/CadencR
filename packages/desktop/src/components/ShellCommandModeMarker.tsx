@@ -4,7 +4,7 @@ interface ShellCommandModeMarkerProps {
 }
 
 /**
- * Leading terminal-prompt caret (`❯`) rendered in the input's gutter in place of
+ * Shell mode indicator (`❯`, or `$` on the terminal chassis) in place of
  * the serialized, zero-width leading `!`. It is monospace text sharing the
  * command's exact font metrics and responsive size (`text-sm`, bumped to `1rem`
  * in the phone layout and on touch pointers like the editable), so caret and
@@ -18,6 +18,7 @@ export function ShellCommandModeMarker({ onClear }: ShellCommandModeMarkerProps)
   const { t } = useUiTranslation();
   return (
     <button
+      data-shell-command-marker
       type="button"
       onClick={onClear}
       aria-label={t(
@@ -30,7 +31,7 @@ export function ShellCommandModeMarker({ onClear }: ShellCommandModeMarkerProps)
       )}
       className="mr-1.5 shrink-0 rounded-sm px-1 font-mono text-sm leading-[22px] text-primary transition-colors phone:text-base pointer-coarse:text-base hover:bg-foreground/10 focus-visible:bg-foreground/10"
     >
-      ❯
+      <span aria-hidden="true">❯</span>
     </button>
   );
 }
