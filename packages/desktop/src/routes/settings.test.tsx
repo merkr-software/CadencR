@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@/test-utils";
+import type { BinaryDiscoveryResponse, ProviderUpdatesResponse } from "@/api/generated";
 import React from "react";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { FORGE_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
@@ -53,6 +54,8 @@ vi.mock("@tanstack/react-hotkeys", () => ({ useHotkeys: vi.fn() }));
 vi.mock("../api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/generated")>()),
   useGetWorkspaceSetting: mocks.mockGetWorkspaceSetting,
+  useGetProviderUpdates: () => ({ data: { providers: [] } satisfies ProviderUpdatesResponse }),
+  useBinaryDiscovery: () => ({ data: { providers: {} } satisfies BinaryDiscoveryResponse }),
   useSetWorkspaceSetting: mocks.mockSetWorkspaceSetting,
   getGetWorkspaceSettingQueryKey: vi.fn((key: string) => ["workspace", "setting", key]),
 }));

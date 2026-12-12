@@ -1,3 +1,4 @@
+import { mockSidebarSectionLists } from "@/test/sidebar-section";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@/test-utils";
 import { afterEach } from "vitest";
@@ -62,6 +63,8 @@ function renderSection(client = seededClient()) {
     { queryClient: client },
   );
 }
+
+beforeEach(mockSidebarSectionLists);
 
 beforeEach(() => {
   useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, workingBlock: true } });
