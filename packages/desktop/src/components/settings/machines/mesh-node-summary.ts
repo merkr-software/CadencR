@@ -32,7 +32,8 @@ export function hasVersionMismatch(node: MeshNode, self: MeshNode | undefined): 
 /**
  * What the last failed call to a machine means, read from the service's
  * `last_error` text (`PeerError`'s display in `domain/mesh/client.rs`, and the
- * sync runner's introduction messages). Anything else is `other`.
+ * sync runner's introduction and `key refused` messages). Anything else is
+ * `other`.
  */
 export type LastErrorKind =
   | "unreachable"
@@ -41,15 +42,19 @@ export type LastErrorKind =
   | "starting"
   | "unreadable"
   | "introduction"
+  | "keyChanged"
+  | "keyRefused"
   | "other";
 
 export function classifyLastError(raw: string): LastErrorKind {
   if (raw.startsWith("unreachable")) return "unreachable";
   if (raw.startsWith("introduction")) return "introduction";
+  if (raw.startsWith("key refused")) return "keyChanged";
   if (raw.startsWith("unreadable answer")) return "unreadable";
   if (raw.startsWith("refused")) {
     if (raw.includes("MESH_NODE_REVOKED")) return "unpaired";
     if (raw.includes("MESH_GATE_CLOSED")) return "starting";
+    if (raw.includes("MESH_IDENTITY_KEY_CHANGED")) return "keyRefused";
     if (raw.startsWith("refused (401")) return "forgotten";
   }
   return "other";
@@ -87,6 +92,16 @@ export function lastErrorMessage(raw: string, t: UiTranslator): string {
       return t(
         "settings.machines.peers.lastError.introduction",
         "It could not introduce this machine to another one. CadencR tries again on the next sync.",
+      );
+    case "keyChanged":
+      return t(
+        "settings.machines.peers.lastError.keyChanged",
+        "It presents another key than the one it was paired with, so this machine refuses it. If it lost its key, unpair it, then pair them again.",
+      );
+    case "keyRefused":
+      return t(
+        "settings.machines.peers.lastError.keyRefused",
+        "It knows this machine by another key and refuses it. Unpair this machine on it, then pair them again.",
       );
     case "other":
       return t(

@@ -2,9 +2,11 @@
 //! machine needs to reach the code's machine and trust it.
 //!
 //! `cadencr-machine:` + base64url(JSON {v, node_id, name, urls, fingerprint,
-//! secret}). The fingerprint travels with the code, so the joining machine
-//! pins the certificate without a separate trust step: the code is the trust
-//! channel (copied by the user from one screen to the other), like the QR.
+//! secret, key?}). The fingerprint and the machine key travel with the code,
+//! so the joining machine pins the certificate and binds the key without a
+//! separate trust step: the code is the trust channel (copied by the user
+//! from one screen to the other), like the QR. A code from a CadencR that
+//! predates machine keys has no `key`.
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -26,6 +28,8 @@ pub struct MachineCode {
     pub urls: Vec<String>,
     pub fingerprint: String,
     pub secret: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 impl MachineCode {
@@ -73,20 +77,16 @@ impl MachineCode {
         Ok(parsed)
     }
 
-    pub fn new(
-        node_id: &str,
-        name: &str,
-        urls: Vec<String>,
-        fingerprint: &str,
-        secret: String,
-    ) -> Self {
+    /// The code for `advert` (this machine) with the one-time `secret`.
+    pub fn new(advert: &super::wire::NodeAdvert, secret: String) -> Self {
         Self {
             v: VERSION,
-            node_id: node_id.to_string(),
-            name: name.to_string(),
-            urls,
-            fingerprint: fingerprint.to_string(),
+            node_id: advert.id.clone(),
+            name: advert.name.clone(),
+            urls: advert.urls.clone(),
+            fingerprint: advert.fingerprint.clone().unwrap_or_default(),
             secret,
+            key: advert.key.clone(),
         }
     }
 }
@@ -96,16 +96,31 @@ mod tests {
     use super::*;
 
     fn sample() -> MachineCode {
-        MachineCode::new(
-            "0b7d5c2e-6f1a-4c3b-9d8e-1a2b3c4d5e6f",
-            "Studio",
-            vec![
+        MachineCode {
+            v: VERSION,
+            node_id: "0b7d5c2e-6f1a-4c3b-9d8e-1a2b3c4d5e6f".into(),
+            name: "Studio".into(),
+            urls: vec![
                 "https://192.168.1.20:5006".into(),
                 "https://studio.ts.net".into(),
             ],
-            "AB:CD",
-            "secret".into(),
-        )
+            fingerprint: "AB:CD".into(),
+            secret: "secret".into(),
+            key: Some("k".into()),
+        }
+    }
+
+    /// A code minted by a CadencR that predates machine keys still decodes,
+    /// with no key.
+    #[test]
+    fn a_code_without_a_key_still_decodes() {
+        let mut json = serde_json::to_value(sample()).unwrap();
+        json.as_object_mut().unwrap().remove("key");
+        let old = format!(
+            "{PREFIX}{}",
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json.to_string())
+        );
+        assert_eq!(MachineCode::decode(&old).unwrap().key, None);
     }
 
     #[test]

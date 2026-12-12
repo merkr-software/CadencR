@@ -11,6 +11,8 @@ describe("classifyLastError", () => {
     ["unreadable answer: expected value at line 1", "unreadable"],
     ["introduction refused: refused (500): boom", "introduction"],
     ["introduction timed out", "introduction"],
+    ["key refused (MESH_IDENTITY_KEY_CHANGED): another key", "keyChanged"],
+    ["refused (409 MESH_IDENTITY_KEY_CHANGED): another key", "keyRefused"],
     ["refused (500): database is locked", "other"],
     ["something new", "other"],
   ])("reads %s as %s", (raw, kind) => {

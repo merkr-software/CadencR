@@ -22,7 +22,8 @@ use crate::error::AppError;
 /// Make `record` hold here: a device loses every token it has on this
 /// machine (and its open sockets); an unpaired machine loses its node
 /// tokens and those it obtained for others by introducing them, this
-/// machine's token to call it, and the devices it provisioned here.
+/// machine's token to call it, its pinned key, and the devices it
+/// provisioned here.
 /// Idempotent.
 async fn enforce(state: &AppState, record: &RevocationRecord) -> Result<(), AppError> {
     if !is_effective(&record.revoked_at, record.lifted_at.as_deref()) {
@@ -39,6 +40,7 @@ async fn enforce(state: &AppState, record: &RevocationRecord) -> Result<(), AppE
             node_tokens::revoke_for_node(&state.write_pool, &record.subject).await?;
             node_tokens::revoke_introduced_by(&state.write_pool, &record.subject).await?;
             peers::set_outbound_token(&state.write_pool, &record.subject, None).await?;
+            super::identity_keys::forget(&state.write_pool, &record.subject).await?;
             grants::delete_node(&state.write_pool, &record.subject).await?;
             for id in
                 remote_repo::active_ids_provisioned_by(&state.read_pool, &record.subject).await?

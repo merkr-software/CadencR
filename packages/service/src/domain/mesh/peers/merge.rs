@@ -13,7 +13,11 @@
 //! - a relay may move the URLs of a known fingerprint (calls stay pinned to
 //!   it), but the endpoint then counts as relayed until the machine states it
 //!   again: no browser origin, no system-trust fallback for its names;
-//! - the last working URL is forgotten once the advert no longer lists it.
+//! - the last working URL is forgotten once the advert no longer lists it;
+//! - the machine key is pinned when none is (`identity_keys::learn`), by a
+//!   relay only for a machine this one has no link of its own with; nothing
+//!   replaces one, and a machine presenting another one is refused before
+//!   its advert is merged (`identity_keys::check`).
 
 use sqlx::SqlitePool;
 
@@ -51,6 +55,21 @@ async fn merge_advert_with(
     advert: &NodeAdvert,
     direct: bool,
 ) -> Result<bool, AppError> {
+    let (changed, key_pinned) = upsert_advert(pool, policy, advert, direct).await?;
+    if !key_pinned && advert.key.is_some() {
+        super::super::identity_keys::learn(pool, &advert.id, advert.key.as_deref(), direct).await?;
+    }
+    Ok(changed)
+}
+
+/// The upsert; also whether a key is already pinned for the machine (or it
+/// is this machine), so nothing is left to learn.
+async fn upsert_advert(
+    pool: &SqlitePool,
+    policy: AddressPolicy,
+    advert: &NodeAdvert,
+    direct: bool,
+) -> Result<(bool, bool), AppError> {
     let urls = checked_urls(policy, advert);
     let capabilities = advert
         .capabilities
@@ -60,6 +79,9 @@ async fn merge_advert_with(
         .map_err(|error| AppError::internal(format!("cannot serialize capabilities: {error}")))?;
     let mut tx = pool.begin().await?;
     let held = held(&mut tx, &advert.id).await?;
+    let key_pinned = held
+        .as_ref()
+        .is_some_and(|held| held.is_self || held.identity_key.is_some());
     let endpoint = match &held {
         None => Endpoint {
             urls,
@@ -67,8 +89,10 @@ async fn merge_advert_with(
             from_self: direct,
             base_url: None,
         },
-        Some(held) if held.is_self => return Ok(false),
-        Some(held) if !direct && !is_newer(held, &advert.version) => return Ok(false),
+        Some(held) if held.is_self => return Ok((false, key_pinned)),
+        Some(held) if !direct && !is_newer(held, &advert.version) => {
+            return Ok((false, key_pinned))
+        }
         Some(held) => endpoint(held, urls, advert.fingerprint.as_deref(), direct),
     };
     let urls_json = serde_json::to_string(&endpoint.urls)
@@ -108,7 +132,7 @@ async fn merge_advert_with(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(result.rows_affected() > 0)
+    Ok((result.rows_affected() > 0, key_pinned))
 }
 
 /// The advert's URLs this machine accepts, as origins, without duplicates.
@@ -130,6 +154,7 @@ struct Held {
     advert_version: Option<String>,
     from_self: bool,
     base_url: Option<String>,
+    identity_key: Option<String>,
 }
 
 struct Endpoint {
@@ -146,17 +171,19 @@ type HeldRow = (
     Option<String>,
     bool,
     Option<String>,
+    Option<String>,
 );
 
 async fn held(tx: &mut sqlx::SqliteConnection, id: &str) -> Result<Option<Held>, AppError> {
     let row: Option<HeldRow> = sqlx::query_as(
-        "SELECT is_self, urls, fingerprint, advert_version, endpoint_from_self, base_url \
-         FROM mesh_nodes WHERE id = ?",
+        "SELECT is_self, urls, fingerprint, advert_version, endpoint_from_self, base_url, \
+         identity_key FROM mesh_nodes WHERE id = ?",
     )
     .bind(id)
     .fetch_optional(tx)
     .await?;
-    let Some((is_self, urls, fingerprint, advert_version, from_self, base_url)) = row else {
+    let Some((is_self, urls, fingerprint, advert_version, from_self, base_url, identity_key)) = row
+    else {
         return Ok(None);
     };
     let urls = match urls.as_deref() {
@@ -172,6 +199,7 @@ async fn held(tx: &mut sqlx::SqliteConnection, id: &str) -> Result<Option<Held>,
         advert_version,
         from_self,
         base_url,
+        identity_key,
     }))
 }
 
@@ -218,6 +246,7 @@ mod tests {
             urls: vec!["https://10.0.0.2:5006".into()],
             fingerprint: Some("AB".into()),
             version: version.into(),
+            key: None,
         }
     }
 

@@ -6335,6 +6335,8 @@
             "starting": "It is starting up. It will answer in a moment.",
             "unreadable": "Its answer could not be read. Update CadencR on both machines to the same version.",
             "introduction": "It could not introduce this machine to another one. CadencR tries again on the next sync.",
+            "keyChanged": "It presents another key than the one it was paired with, so this machine refuses it. If it lost its key, unpair it, then pair them again.",
+            "keyRefused": "It knows this machine by another key and refuses it. Unpair this machine on it, then pair them again.",
             "other": "The last sync with it failed. CadencR tries again on its own."
           }
         },

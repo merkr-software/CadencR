@@ -35,7 +35,7 @@ Pairing needs remote access on the machine that makes the code (**Settings › M
   elevated
 />
 
-Every paired machine knows the others: pairing a third machine with any of them makes it known to all. A phone or browser paired with one machine reaches every machine directly. **Unpair** removes a machine everywhere; revoking a device signs it out of every machine, and a machine that was offline at the time receives the revocation when it comes back (CadencR warns you before unpairing a machine that still has revocations to receive).
+Every paired machine knows the others: pairing a third machine with any of them makes it known to all. Machines vouched for this way prove their identity with their own machine key; a machine running a CadencR from before machine keys links only with the machines it is paired with directly, until it is updated. A phone or browser paired with one machine reaches every machine directly. **Unpair** removes a machine everywhere; revoking a device signs it out of every machine, and a machine that was offline at the time receives the revocation when it comes back (CadencR warns you before unpairing a machine that still has revocations to receive).
 
 ## Start a conversation on another machine
 
@@ -153,6 +153,7 @@ The conversation that started it follows the session on the other machine as it 
 ## If something does not work
 
 - **The machine shows Offline.** Check that CadencR runs there with remote access on and that one of its addresses (under **Addresses**) is reachable from here. **Sync now** retries at once.
+- **A machine is refused because it presents "another key".** It lost its machine key (`node.key` in its data folder) but kept its identity, so the other machines no longer recognize it. Unpair it on another machine, then pair it again.
 - **"Will clone the project" fails.** The other machine clones from the project's Git remote with its own credentials: check it can `git clone` that URL itself.
 - **A start is refused over uncommitted changes or a working agent.** Commit or stash on the other machine, wait for its agent, or pick a new worktree.
 - **Auto does not pick the machine you expect.** Open the menu: each machine lists why it was ranked or left out (offline, provider signed out, project missing).

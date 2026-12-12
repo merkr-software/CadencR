@@ -48,6 +48,9 @@ pub struct MeshNet {
     pub(super) pins: tokio::sync::Mutex<()>,
     /// One device provisioning per (device uuid, machine) at a time.
     pub(super) provisioning: crate::shared::keyed_locks::KeyedLocks<(String, String)>,
+    /// Refusals already audited: one that repeats every round is audited once
+    /// per process.
+    reported: Mutex<HashSet<String>>,
 }
 
 impl Default for MeshNet {
@@ -68,6 +71,7 @@ impl Default for MeshNet {
             wake: Notify::new(),
             rounds: tokio::sync::Mutex::new(()),
             merges: tokio::sync::Mutex::new(()),
+            reported: Mutex::default(),
             pins: tokio::sync::Mutex::new(()),
             provisioning: crate::shared::keyed_locks::KeyedLocks::default(),
         }
@@ -167,6 +171,14 @@ impl MeshNet {
             .unwrap_or_else(PoisonError::into_inner)
             .get(peer)
             == Some(&false)
+    }
+
+    /// Whether `refusal` is reported for the first time in this process.
+    pub(super) fn first_report(&self, refusal: String) -> bool {
+        self.reported
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(refusal)
     }
 
     /// Forget everything held about an unpaired machine.

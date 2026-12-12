@@ -44,29 +44,39 @@ pub fn load_or_create(path: &Path) -> Result<NodeIdentity, AppError> {
         id: crate::shared::cross_machine_id::new_uuid(),
         name: None,
     };
-    let staged = path.with_file_name(format!(".{FILE_NAME}.{}.new", uuid::Uuid::new_v4()));
-    write_atomic_private(&staged, &serialize(&fresh)?)?;
-    match rename_no_replace(&staged, path) {
-        Ok(()) => Ok(fresh),
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            cleanup(
-                std::fs::remove_file(&staged),
-                "remove the staged node identity",
-            );
-            read(path)?.ok_or_else(|| {
-                AppError::internal(format!("{} vanished while it was created", path.display()))
-            })
-        }
-        Err(error) => {
-            cleanup(
-                std::fs::remove_file(&staged),
-                "remove the staged node identity",
-            );
-            Err(AppError::internal(format!(
-                "cannot create {}: {error}",
-                path.display()
-            )))
-        }
+    create_once(path, &serialize(&fresh)?)?;
+    read(path)?.ok_or_else(|| {
+        AppError::internal(format!("{} vanished while it was created", path.display()))
+    })
+}
+
+/// The machine key file beside the identity file at `node_file`
+/// (`<data>/node.key` for `<data>/node.json`).
+pub fn key_path(node_file: &Path) -> PathBuf {
+    node_file.with_extension("key")
+}
+
+/// Write `contents` to `path` (owner-only) unless a file is already there:
+/// the first writer wins and a later one leaves it untouched, so two
+/// processes starting together keep one value. Read the file back after.
+pub(super) fn create_once(path: &Path, contents: &str) -> Result<(), AppError> {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let staged = path.with_file_name(format!(".{name}.{}.new", uuid::Uuid::new_v4()));
+    write_atomic_private(&staged, contents)?;
+    let renamed = rename_no_replace(&staged, path);
+    if renamed.is_err() {
+        cleanup(std::fs::remove_file(&staged), "remove a staged mesh file");
+    }
+    match renamed {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(AppError::internal(format!(
+            "cannot create {}: {error}",
+            path.display()
+        ))),
     }
 }
 
@@ -91,17 +101,24 @@ pub fn rename(path: &Path, id: &str, name: Option<String>) -> Result<(), AppErro
     write_atomic_private(path, &serialize(&identity)?)
 }
 
-fn read(path: &Path) -> Result<Option<NodeIdentity>, AppError> {
-    let file = match open_owner_only_read(path) {
-        Ok(file) => file,
+/// The owner-only file at `path`, or `None` when there is none.
+pub(super) fn open_existing(path: &Path) -> Result<Option<std::fs::File>, AppError> {
+    match open_owner_only_read(path) {
+        Ok(file) => Ok(Some(file)),
         Err(error)
             if error
                 .downcast_ref::<std::io::Error>()
                 .is_some_and(|io| io.kind() == std::io::ErrorKind::NotFound) =>
         {
-            return Ok(None)
+            Ok(None)
         }
-        Err(error) => return Err(AppError::internal(format!("{error:#}"))),
+        Err(error) => Err(AppError::internal(format!("{error:#}"))),
+    }
+}
+
+fn read(path: &Path) -> Result<Option<NodeIdentity>, AppError> {
+    let Some(file) = open_existing(path)? else {
+        return Ok(None);
     };
     let identity: NodeIdentity = serde_json::from_reader(std::io::BufReader::new(file))
         .map_err(|error| corrupt(path, error))?;

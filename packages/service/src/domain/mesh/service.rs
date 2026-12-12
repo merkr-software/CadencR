@@ -7,6 +7,7 @@ use std::sync::Arc;
 use sqlx::SqlitePool;
 use tokio::sync::{Mutex, OnceCell};
 
+use super::machine_key::MachineKey;
 use super::models::NodeInfo;
 use super::repository::{self, NodeUpsert};
 use super::{capabilities, host_name, identity};
@@ -53,6 +54,8 @@ struct LocalNode {
     id: String,
     /// The machine's own name, used while the user gave it none.
     own_name: String,
+    /// Its key (`node.key` beside `node.json`).
+    key: Arc<MachineKey>,
 }
 
 #[bon::bon]
@@ -93,17 +96,20 @@ impl MeshSelf {
         self.local
             .get_or_try_init(|| async {
                 let path = self.node_file.clone();
-                let identity = tokio::task::spawn_blocking(move || identity::load_or_create(&path))
-                    .await
-                    .map_err(|error| {
-                        AppError::internal(format!("identity task failed: {error}"))
-                    })??;
+                let (identity, key) = tokio::task::spawn_blocking(move || {
+                    let identity = identity::load_or_create(&path)?;
+                    let key = MachineKey::load_or_create(&identity::key_path(&path))?;
+                    Ok::<_, AppError>((identity, key))
+                })
+                .await
+                .map_err(|error| AppError::internal(format!("identity task failed: {error}")))??;
                 let own_name = host_name::detect().await;
                 let name = identity.name.clone().unwrap_or_else(|| own_name.clone());
                 repository::upsert_node(write, &self.self_row(&identity.id, name)).await?;
                 Ok(LocalNode {
                     id: identity.id,
                     own_name,
+                    key: Arc::new(key),
                 })
             })
             .await
@@ -124,6 +130,11 @@ impl MeshSelf {
     /// This machine's mesh id (recording its row on first use).
     pub async fn self_id(&self, pools: &MeshPools) -> Result<String, AppError> {
         Ok(self.local(&pools.write).await?.id.clone())
+    }
+
+    /// This machine's key, which credentials introduced to it are sealed to.
+    pub async fn machine_key(&self, pools: &MeshPools) -> Result<Arc<MachineKey>, AppError> {
+        Ok(Arc::clone(&self.local(&pools.write).await?.key))
     }
 
     pub fn net(&self) -> &super::runtime::MeshNet {

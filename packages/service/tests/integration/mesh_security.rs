@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use cadencr_service::domain::mesh::machine_key::MachineKey;
 use cadencr_service::domain::mesh::wire::{NodeAdvert, ProvisionRequest};
 use cadencr_service::domain::mesh::{devices, peers, revocations, revoke, sync};
 use cadencr_service::domain::remote::repo as remote_repo;
@@ -12,7 +13,7 @@ use serde_json::{json, Value};
 use super::mesh::{device_client, machine, machine_at, pair, Machine};
 
 /// The node token `from` holds to call `to`.
-async fn node_token(from: &Machine, to: &Machine) -> String {
+pub(super) async fn node_token(from: &Machine, to: &Machine) -> String {
     let peer = peers::get(&from.state.read_pool, &to.id().await)
         .await
         .unwrap()
@@ -21,7 +22,7 @@ async fn node_token(from: &Machine, to: &Machine) -> String {
     sync::outbound_token(&pepper, &peer).unwrap().unwrap()
 }
 
-async fn introduce(on: &Machine, token: &str, node: &NodeAdvert) -> (StatusCode, Value) {
+pub(super) async fn introduce(on: &Machine, token: &str, node: &NodeAdvert) -> (StatusCode, Value) {
     let response = device_client()
         .post(on.url("/api/mesh/introduce"))
         .header("x-cadencr-node-token", token)
@@ -33,7 +34,7 @@ async fn introduce(on: &Machine, token: &str, node: &NodeAdvert) -> (StatusCode,
     (status, response.json().await.unwrap_or(Value::Null))
 }
 
-async fn node_get(on: &Machine, token: &str, path: &str) -> StatusCode {
+pub(super) async fn node_get(on: &Machine, token: &str, path: &str) -> StatusCode {
     device_client()
         .get(on.url(path))
         .header("x-cadencr-node-token", token)
@@ -43,8 +44,11 @@ async fn node_get(on: &Machine, token: &str, path: &str) -> StatusCode {
         .status()
 }
 
-fn stranger() -> NodeAdvert {
-    NodeAdvert {
+/// A machine nobody here knows, and the key only it holds.
+pub(super) fn stranger() -> (NodeAdvert, MachineKey) {
+    let dir = tempfile::tempdir().unwrap();
+    let key = MachineKey::load_or_create(&dir.path().join("node.key")).unwrap();
+    let advert = NodeAdvert {
         id: uuid::Uuid::new_v4().to_string(),
         name: "stranger".into(),
         os: "linux".into(),
@@ -55,7 +59,9 @@ fn stranger() -> NodeAdvert {
         urls: Vec::new(),
         fingerprint: None,
         version: "2026-12-12 10:00:00".into(),
-    }
+        key: Some(key.public().to_string()),
+    };
+    (advert, key)
 }
 
 /// C cannot obtain a token in the name of a machine B reaches itself, and a
@@ -79,9 +85,13 @@ async fn an_introduction_never_mints_a_known_machine_nor_outlives_its_introducer
     assert_eq!(status, StatusCode::CONFLICT, "{body}");
     assert_eq!(body["code"], "MESH_INTRODUCTION_NOT_NEEDED");
 
-    let (status, body) = introduce(&b, &c_on_b, &stranger()).await;
+    let (stranger, stranger_key) = stranger();
+    let (status, body) = introduce(&b, &c_on_b, &stranger).await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    let introduced = body["token"].as_str().unwrap().to_string();
+    let context = sync::introduction_context(&b.id().await, &stranger.id);
+    let introduced = stranger_key
+        .open(&context, body["sealed_token"].as_str().unwrap())
+        .unwrap();
     assert_eq!(
         node_get(&b, &introduced, "/api/mesh/nodes").await,
         StatusCode::OK
@@ -118,7 +128,7 @@ async fn a_closed_gate_lets_only_the_sync_exchange_through() {
         .start(&restarted.state)
         .await
         .unwrap();
-    let (status, body) = introduce(&restarted, &c_on_b, &stranger()).await;
+    let (status, body) = introduce(&restarted, &c_on_b, &stranger().0).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(body["code"], "MESH_GATE_CLOSED");
     c.sync().await;

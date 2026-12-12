@@ -16,8 +16,8 @@ use super::code::MachineCode;
 use super::scopes::MACHINE_SCOPES;
 use super::sync::store_outbound_token;
 use super::view::{self, MeshNode};
-use super::wire::{PairAcceptRequest, PairAcceptResponse};
-use super::{node_tokens, peers, pepper, revocations, MeshPools};
+use super::wire::{PairAcceptRequest, PairAcceptResponse, RevocationKind};
+use super::{identity_keys, node_tokens, peers, pepper, revocations, MeshPools};
 use crate::app_state::AppState;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
@@ -58,7 +58,7 @@ pub async fn mint_code(state: &AppState) -> Result<MachinePairingCode, AppError>
     let me = view::self_advert(state).await?;
     let fingerprint = me.fingerprint.clone().unwrap_or_default();
     let minted = state.mesh.net().machine_codes.mint();
-    let code = MachineCode::new(&me.id, &me.name, me.urls.clone(), &fingerprint, minted.code);
+    let code = MachineCode::new(&me, minted.code);
     Ok(MachinePairingCode {
         code: code.encode(),
         expires_in_secs: minted.expires_in_secs,
@@ -78,6 +78,9 @@ pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
     if code.node_id == self_id {
         return Err(pair_self());
     }
+    // Refused before anything is sent: B would link this machine, and this
+    // one would then refuse B.
+    admit_key(state, &code.node_id, code.key.as_deref()).await?;
     let pepper = pepper(state)?;
     // Nothing is retired before the peer confirms: if the answer is lost
     // after the peer linked this machine, the token it used still works.
@@ -99,7 +102,7 @@ pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
     // A refusal withdraws the token minted for the peer; with no answer the
     // peer may have linked this machine anyway, so the token stays.
     let (failure, withdraw) = match answer {
-        Ok((answer, used)) if answer.node.id == code.node_id => {
+        Ok((answer, used)) if answer.node.id == code.node_id && same_key(&code, &answer.node) => {
             link(state, &self_id, &answer.node, &answer.token).await?;
             node_tokens::trim(&pools.write, &code.node_id).await?;
             peers::record_call(&pools.write, &code.node_id, Ok(&used)).await?;
@@ -111,7 +114,7 @@ pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
             AppError::coded(
                 StatusCode::BAD_GATEWAY,
                 "MESH_PAIR_IDENTITY_MISMATCH",
-                "The machine that answered is not the one in the code",
+                "The machine that answered is not the one in the code (machine id or key)",
             ),
             true,
         ),
@@ -152,6 +155,20 @@ async fn paired_node(state: &AppState, node_id: &str) -> Result<MeshNode, AppErr
         .into_iter()
         .find(|node| node.id == node_id)
         .ok_or_else(|| AppError::internal("the paired machine is missing from the list"))
+}
+
+/// The answer comes from the code's machine key, when the code names one.
+fn same_key(code: &MachineCode, answer: &super::wire::NodeAdvert) -> bool {
+    code.key.is_none() || code.key == answer.key
+}
+
+/// A pairing binds `key` to `node_id` unless this machine holds another key
+/// for it while it is paired: only unpairing it first lets a new key in.
+async fn admit_key(state: &AppState, node_id: &str, key: Option<&str>) -> Result<(), AppError> {
+    if revocations::is_revoked(&state.read_pool, RevocationKind::Node, node_id).await? {
+        return Ok(());
+    }
+    identity_keys::check(state, node_id, key, "pairing").await
 }
 
 fn pair_self() -> AppError {
@@ -196,6 +213,14 @@ fn join_error(code: &MachineCode, error: PeerError) -> AppError {
             "MESH_PAIRING_CODE_INVALID",
             "The pairing code was already used or has expired: create a new one",
         ),
+        rejected if rejected.is_rejected_code(identity_keys::KEY_CHANGED) => AppError::coded(
+            StatusCode::CONFLICT,
+            identity_keys::KEY_CHANGED,
+            format!(
+                "{} knows this machine by another key: unpair this machine there, then pair again",
+                code.name
+            ),
+        ),
         other => AppError::coded(
             StatusCode::BAD_GATEWAY,
             "MESH_PAIR_FAILED",
@@ -229,6 +254,7 @@ pub async fn accept(
     if request.node.id == self_id {
         return Err(pair_self());
     }
+    admit_key(state, &request.node.id, request.node.key.as_deref()).await?;
     link(state, &self_id, &request.node, &request.token).await?;
     let token = node_tokens::mint(
         &pools.write,
@@ -245,8 +271,8 @@ pub async fn accept(
     })
 }
 
-/// Record a freshly paired machine: lift an older unpairing, store its
-/// description and the token to call it.
+/// Record a freshly paired machine: lift an older unpairing (forgetting the
+/// key it had then), store its description, key and the token to call it.
 async fn link(
     state: &AppState,
     self_id: &str,
@@ -254,6 +280,9 @@ async fn link(
     token: &str,
 ) -> Result<(), AppError> {
     let _merging = state.mesh.net().merges.lock().await;
+    if revocations::is_revoked(&state.read_pool, RevocationKind::Node, &node.id).await? {
+        identity_keys::forget(&state.write_pool, &node.id).await?;
+    }
     revocations::lift_node(&state.write_pool, &node.id, self_id).await?;
     peers::merge_advert_checked(state, node, true).await?;
     peers::touch_seen(&state.write_pool, &node.id).await?;
@@ -322,6 +351,7 @@ mod tests {
                 urls: Vec::new(),
                 fingerprint: None,
                 version: "v".into(),
+                key: None,
             },
             token: "t".into(),
         };

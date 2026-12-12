@@ -26,12 +26,16 @@ User guide: `packages/landing/src/pages/docs/machines.mdx`.
 1. On machine B (remote access on): `POST /api/mesh/pairing-code` (loopback)
    or `cadencr pair --machine` returns a one-time code, valid 10 minutes:
    `cadencr-machine:` + base64url(JSON `{v: 1, node_id, name, urls,
-   fingerprint, secret}`). Minting a new code invalidates the previous one.
+   fingerprint, secret, key}`). Minting a new code invalidates the previous
+   one. `key` is B's machine key (see "Machine keys"); a code from a CadencR
+   that predates machine keys has none and still pairs.
 2. On machine A (remote access may be off): `POST /api/mesh/pair {code}`
    (loopback) or `cadencr pair --join <CODE>`. A calls
    `POST <B>/api/mesh/pair/accept {secret, node, token}` (see "Peer calls"),
    giving B a node token to call A; B answers `{node, token}` with a token to
-   call B. Both store the other and sync at once. Pairing again with an
+   call B. A refuses an answer whose `node.id`, or `node.key` when the code
+   names one, is not the code's (`MESH_PAIR_IDENTITY_MISMATCH`). Both store
+   the other, bind its machine key, and sync at once. Pairing again with an
    unpaired machine lifts the unpairing. `pair/accept` shares the phone
    pairing's rate limit. A refused attempt withdraws the token A minted; one
    with no answer keeps it (B may have linked A). The whole join, every
@@ -42,11 +46,47 @@ User guide: `packages/landing/src/pages/docs/machines.mdx`.
 
 Errors: `MESH_PAIRING_REMOTE_DISABLED` (409), `MESH_PAIRING_CODE_MALFORMED`,
 `MESH_PAIRING_CODE_VERSION`, `MESH_PAIRING_CODE_INVALID` (used or expired),
-`MESH_PAIR_SELF`, `MESH_PAIR_INVALID_MACHINE` (400), `MESH_PAIR_UNREACHABLE`,
+`MESH_PAIR_SELF`, `MESH_PAIR_INVALID_MACHINE`, `MESH_IDENTITY_KEY_INVALID`
+(400), `MESH_IDENTITY_KEY_CHANGED` (409), `MESH_PAIR_UNREACHABLE`,
 `MESH_PAIR_IDENTITY_MISMATCH`, `MESH_PAIR_FAILED` (502).
 
 Machine ids and device uuids are lowercase hyphenated UUIDs; another spelling
 is refused, since ids compare as text.
+
+### Machine keys
+
+Each machine has a long-lived X25519 key pair in `<data>/node.key`, beside
+`node.json` (`domain::mesh::machine_key`): created once (the first process
+to write it wins), owner-only (`0600`) on macOS and Linux, never replaced.
+Its public half (base64url) is `key` in the machine's pairing code and
+adverts. Peers pin it to the machine id in `mesh_nodes.identity_key`
+(`domain::mesh::identity_keys`):
+
+- Learned from the first advert that names it: the pairing (code and
+  answer) or the machine's own sync (authenticated by its node token, or by
+  the pinned certificate of the machine called). A relay (an introduction,
+  a peer list) may name it only for a machine this one knows through relays
+  alone; once this machine has a link of its own with a machine (paired, a
+  token to call it or minted for it, an endpoint it stated itself), only
+  that machine pins its key.
+- Never replaced while the machine stays paired. A machine that presents
+  another key, in its own sync, in a pairing or through an introduction, is
+  refused with `409 MESH_IDENTITY_KEY_CHANGED` before anything it sent is
+  merged, and the attempt is audited (`mesh_identity_key_refused`); a relay
+  that names another key is ignored. A refusal that repeats every round is
+  audited once per process. Such a peer holds no startup gate,
+  neither the refusing machine's nor its own. A malformed key, or one
+  nothing can be sealed to (a low-order point), is `400
+  MESH_IDENTITY_KEY_INVALID`.
+- Unpairing a machine forgets its key, so pairing it again binds the new
+  one: a machine whose `node.key` was lost keeps its id but must be unpaired
+  and paired again on every machine.
+- Upgrade: a machine of the previous mesh build sends no key and is still
+  synced with and paired; the first authenticated sync after its upgrade
+  pins its key. Credentials introduced through a third machine need keys on
+  both ends (see "Sync"). A machine downgraded to a build without machine
+  keys reads no sealed introduction (its sync then fails to parse): unpair
+  it and pair it again.
 
 ## Peer calls
 
@@ -80,8 +120,10 @@ A machine mints node tokens for each peer, stored hashed in
 introduction) replaces the oldest, so a pairing whose answer was lost, or two
 introductions crossing, never cut a link that works. Unpairing revokes them
 all, and a token of an unpaired machine is refused even before that. A token
-minted through `POST /api/mesh/introduce` records the machine that asked
-(`introduced_by`): it saw the token, so unpairing it revokes them too. A peer sends it as
+minted through `POST /api/mesh/introduce` is sealed to the introduced
+machine's key, so the machine that asked never sees it; it records that
+machine (`introduced_by`), which vouched for the introduced one, so
+unpairing it revokes them too. A peer sends it as
 `X-Cadencr-Node-Token`, on the remote listener only. The token reaches only
 the routes listed in `domain::mesh::scopes::NODE_ROUTES`, and only with the
 route's scope; everything else answers `403 MESH_SCOPE_DENIED`, an unknown
@@ -273,13 +315,22 @@ rather than `MESH_PEER_UNREACHABLE`: it may have taken effect there.
 project_pins?}`:
 
 - `node`: the sender's own `NodeAdvert {id, name, os, arch, cadencr_version,
-  headless, capabilities, urls, fingerprint, version}`; `version` is the
-  sender's `updated_at` (bumped by a rename, a capability probe, or a change
-  of its URLs or certificate).
+  headless, capabilities, urls, fingerprint, version, key?}`; `version` is
+  the sender's `updated_at` (bumped by a rename, a capability probe, or a
+  change of its URLs or certificate); `key` is its machine key (absent from
+  a CadencR that predates machine keys).
 - `peers`: every machine the sender knows, receiver included, with
   `last_seen_at` and `linked` (the sender holds a token to call it).
 - `revocations`: every `mesh_revocations` row.
-- `introductions`: `{node, token}`: a token for the receiver to call `node`.
+- `introductions`: `{node, token?, sealed_token?}`: a token `node` minted
+  for the receiver to call it. `token` (in clear) is taken only when the
+  sender is `node` itself; a token the sender relays from another machine
+  is `sealed_token`, sealed to the receiver's machine key for the context
+  `introduction:<node id>:<receiver id>` (ephemeral X25519, HKDF-SHA256,
+  ChaCha20-Poly1305). A relayed token in clear (an introducer that predates
+  machine keys), or one that does not open, is refused and audited
+  (`mesh_introduction_refused`, once per process for a refusal that
+  repeats); the rest of the sync applies.
 - `load` (optional): the sender's own `{running_agents, max_parallel,
   on_battery}`. `running_agents` counts conversations with a turn running;
   `max_parallel` is the cap advertised by `CADENCR_MAX_PARALLEL` when set,
@@ -297,7 +348,9 @@ project_pins?}`:
   fails on either side.
 
 Merge order on receipt: an unpaired sender is refused first
-(`403 MESH_NODE_REVOKED`); then revocations (enforced at once), then the
+(`403 MESH_NODE_REVOKED`), then a sender presenting another key than the
+one pinned for it (`409 MESH_IDENTITY_KEY_CHANGED`); then revocations
+(enforced at once), then the
 sender's own advert (authoritative), then relayed adverts (applied only when
 their `version` is newer; an unknown machine is added), then introductions,
 then `project_pins` (after the revocation lock is released). A pin record
@@ -326,9 +379,21 @@ that cannot be called (remote access off) stays current through its own calls.
 
 Introductions: when a peer X reports it has no token for this machine, this
 machine mints one for X and sends it. When X has no token for a peer Y this
-machine can call, this machine asks Y (`POST /api/mesh/introduce {node: X}`)
-to mint a token for X and relays it. So A paired with B, and B paired with
-C, end up linked A↔C, including when only B accepts connections. Those asks
+machine can call, this machine asks Y (`POST /api/mesh/introduce {node: X}`,
+X's advert with its key) to mint a token for X and relays it. Y answers
+`{sealed_token}`, sealed to the key Y holds for X once the request is
+merged (the request's key must match it), so the machine relaying it can
+neither read nor use it; an answer in clear is not relayed. When Y has a
+link of its own with X but no key for it yet (right after the upgrade, X
+has not synced since), Y answers `409 MESH_INTRODUCTION_KEY_REQUIRED`
+rather than take the introducer's word for it. So A paired with B, and B paired
+with C, end up linked A↔C, including when only B accepts connections.
+Introductions through a third machine need machine keys on the three
+machines: Y refuses a request whose `node` has no key with `409
+MESH_INTRODUCTION_KEY_REQUIRED` (an introducer of the previous build
+records it as Y's `last_error`), and an introducer never asks for a target,
+nor asks a peer, without a key. A machine of the previous build is linked
+to others by pairing it directly, or once it is upgraded. Those asks
 run in parallel, 5 s at most, and skip a peer whose last call failed; a
 refused or late one is recorded as that peer's `last_error`. Y answers
 `409 MESH_INTRODUCTION_NOT_NEEDED` (not an error) when it holds a working
@@ -366,7 +431,8 @@ revocation is enforced again before the gate opens.
   included) and forgets the grants for it.
 - `DELETE /api/mesh/nodes/{id}` (loopback) unpairs a machine: every machine
   revokes its node tokens (and those it obtained by introducing others),
-  drops its token to call it and its grants, and revokes the device rows it
+  drops its token to call it, its pinned machine key and its grants, and
+  revokes the device rows it
   provisioned. Unpairing cuts the only route revocations take to it, so the
   revocations it has not received yet are pushed to it first with one sync,
   30 s at most: `mesh_revocations.changed_at` against
@@ -381,7 +447,8 @@ revocation is enforced again before the gate opens.
   accepting what those revocations revoke).
 - Every application writes a `remote_audit` row (`mesh_revocation`,
   `mesh_unpair`, `mesh_pair`, `mesh_pair_failed`, `mesh_pair_rejected`,
-  `mesh_introduce`, `mesh_introduced`, `mesh_device_provisioned`).
+  `mesh_introduce`, `mesh_introduced`, `mesh_introduction_refused`,
+  `mesh_identity_key_refused`, `mesh_device_provisioned`).
 
 Gate: at service startup, before the remote listener is restored, the mesh
 gate closes. Until every linked peer has synced or proved unreachable, the
@@ -440,7 +507,8 @@ identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
   meanwhile may stay accepted there), devices with
   `provisioned_by` and `connected`, and reads `last_error` by its prefix
   (`unreachable:`, `refused (<status> [<CODE>]):`, `unreadable answer:`,
-  `introduction …`), so keep those prefixes when changing `PeerError`.
+  `introduction …`, `key refused (MESH_IDENTITY_KEY_CHANGED):` for a peer
+  presenting another key), so keep those prefixes when changing `PeerError`.
 - Cross-origin: the remote listener admits, for CORS, WebSocket `Origin` and
   the SPA's CSP `connect-src`, exactly the `https://host[:port]` origins of
   paired machines' URLs that the machine stated itself (not ones a relay
@@ -864,11 +932,12 @@ stores `null`.
 ## Known limits
 
 - A paired machine is trusted by the whole mesh: it can introduce others and
-  call every machine with the scopes of its node tokens. Pair only machines
-  you control.
-- Pairing proves the code's secret and the pinned certificate, not a
-  per-machine identity key: a machine is not asked to prove later that it
-  holds the key behind its id.
+  call every machine with the scopes of its node tokens. A machine this one
+  knows only through relays is known by the key the first relay reports
+  (that relay vouches for it); once pinned, no other machine can replace
+  that key. A sealed introduction proves who can open it, not who minted
+  it: a paired machine can relay a token that does not work, which the
+  receiver drops on its first refused call. Pair only machines you control.
 - The launch queue lives on the machine the client talks to: while that
   machine is off, its queued launches wait with it.
 - A remote conversation mounts no editor, terminal, Git or browser pane:

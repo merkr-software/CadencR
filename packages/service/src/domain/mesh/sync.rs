@@ -6,7 +6,9 @@
 //! through on what follows), then the sender's own description (it is
 //! authoritative about itself), then the peers it relays (newer description
 //! wins; an unknown machine is introduced), then introductions, then the
-//! projects' preferred machines (`project_pins`), outside the merge lock.
+//! projects' preferred machines (`project_pins`), outside the merge lock. A
+//! sender presenting another machine key than the one pinned for it is
+//! refused before anything it sent is merged.
 
 use std::collections::HashSet;
 
@@ -18,7 +20,7 @@ use super::scopes::MACHINE_SCOPES;
 use super::wire::{
     IntroduceRequest, IntroduceResponse, Introduction, PeerReport, RevocationKind, SyncPayload,
 };
-use super::{node_tokens, pepper, project_pins, revoke, seal, view, MeshPools};
+use super::{identity_keys, node_tokens, pepper, project_pins, revoke, seal, view, MeshPools};
 use crate::app_state::AppState;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
@@ -30,6 +32,12 @@ const INTRODUCE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5)
 
 pub fn outbound_context(node_id: &str) -> String {
     format!("outbound:{node_id}")
+}
+
+/// What a token `issuer` mints for `recipient` through an introduction is
+/// sealed for: it opens only as that pair.
+pub fn introduction_context(issuer: &str, recipient: &str) -> String {
+    format!("introduction:{issuer}:{recipient}")
 }
 
 /// The raw token to call `peer`, if this machine holds one.
@@ -95,6 +103,7 @@ pub async fn apply_payload(
     if is_unpaired(state, from).await? {
         return Err(node_revoked());
     }
+    identity_keys::check(state, from, payload.node.key.as_deref(), "sync").await?;
     let mut changed = revoke::merge_and_apply(state, from, &payload.revocations).await?;
     if is_unpaired(state, from).await? {
         return Err(node_revoked());
@@ -152,13 +161,60 @@ async fn accept_introduction(
     if node.id == self_id || !is_canonical_uuid(&node.id) || is_unpaired(state, &node.id).await? {
         return Ok(false);
     }
+    let token = match introduced_token(state, from, self_id, introduction).await? {
+        Ok(token) => token,
+        Err(why) => {
+            let detail = format!("{} via {from}: {why}", node.id);
+            // A relay of the previous build sends it again every round.
+            if state
+                .mesh
+                .net()
+                .first_report(format!("introduction:{detail}"))
+            {
+                tracing::warn!(machine = %node.id, via = %from, %why, "refused an introduction");
+                remote_repo::record_audit(
+                    &state.write_pool,
+                    "mesh_introduction_refused",
+                    None,
+                    Some(&detail),
+                )
+                .await?;
+            }
+            return Ok(false);
+        }
+    };
     // Only the machine itself may hand out a description that overrides
     // what this machine holds; a relayed one follows the version rule.
     peers::merge_advert_checked(state, node, node.id == from).await?;
-    store_outbound_token(state, &node.id, &introduction.token).await?;
+    store_outbound_token(state, &node.id, &token).await?;
     let detail = format!("{} via {from}", node.id);
     remote_repo::record_audit(&state.write_pool, "mesh_introduced", None, Some(&detail)).await?;
     Ok(true)
+}
+
+/// The token an introduction carries, or why it is refused: a clear token
+/// only from the machine that minted it, a relayed one only sealed to this
+/// machine's key (a CadencR that predates machine keys relays it in clear).
+async fn introduced_token(
+    state: &AppState,
+    from: &str,
+    self_id: &str,
+    introduction: &Introduction,
+) -> Result<Result<String, &'static str>, AppError> {
+    let issuer = &introduction.node.id;
+    if let Some(sealed) = &introduction.sealed_token {
+        let key = state.mesh.machine_key(&MeshPools::from(state)).await?;
+        return Ok(key
+            .open(&introduction_context(issuer, self_id), sealed)
+            .map_err(|_| "the sealed token does not open with this machine's key"));
+    }
+    match &introduction.token {
+        Some(token) if issuer == from => Ok(Ok(token.clone())),
+        Some(_) => Ok(Err(
+            "a relayed token came unsealed (a CadencR without machine keys)",
+        )),
+        None => Ok(Err("the introduction carries no token")),
+    }
 }
 
 /// Introductions for `target`: a token to call this machine when `target`
@@ -184,14 +240,22 @@ pub async fn introductions_for(
             node_tokens::mint(&state.write_pool, &pepper, &target.id, &MACHINE_SCOPES).await?;
         introductions.push(Introduction {
             node: view::self_advert(state).await?,
-            token,
+            token: Some(token),
+            sealed_token: None,
         });
+    }
+    // A token relayed through this machine is sealed to the target's key:
+    // a target or peer without one (a CadencR that predates machine keys)
+    // is linked by pairing it directly, never through this machine.
+    if target.identity_key.is_none() {
+        return Ok(introductions);
     }
     // Only peers this machine reached last time, asked at once and briefly:
     // this also runs while a peer waits for the answer to its sync.
     let mut asks = Vec::new();
     for peer in peers::list(&state.read_pool).await? {
         if peer.id == target.id
+            || peer.identity_key.is_none()
             || links.contains(&peer.id)
             || peer.fingerprint.is_none()
             || peer.last_error.is_some()
@@ -209,14 +273,13 @@ pub async fn introductions_for(
     .await;
     for ((peer, _), answer) in asks.iter().zip(answers) {
         match answer {
-            Ok(Ok(minted)) => introductions.push(Introduction {
+            Ok(Ok(sealed)) => introductions.push(Introduction {
                 node: peer.advert(),
-                token: minted,
+                token: None,
+                sealed_token: Some(sealed),
             }),
             // That peer links with the target by itself.
-            Ok(Err(PeerError::Rejected {
-                code: Some(code), ..
-            })) if code == INTRODUCTION_NOT_NEEDED => {}
+            Ok(Err(error)) if error.is_rejected_code(INTRODUCTION_NOT_NEEDED) => {}
             // Recorded on the peer: the next rounds skip it until it answers
             // a sync again, and clients see why.
             Ok(Err(error)) => {
@@ -247,7 +310,11 @@ async fn introduce(
         .http
         .post_to_peer(peer, token, "/api/mesh/introduce", &request)
         .await?;
-    Ok(answer.token)
+    // Never relayed in clear: this machine must not hold a token in the
+    // target's name.
+    answer
+        .sealed_token
+        .ok_or_else(|| PeerError::Invalid("the introduction answer is not sealed".into()))
 }
 
 #[cfg(test)]
@@ -271,6 +338,7 @@ mod tests {
             urls: vec![format!("https://{name}.example:5006")],
             fingerprint: Some("AB".into()),
             version: version.into(),
+            key: None,
         }
     }
 
@@ -452,5 +520,141 @@ mod tests {
         let relayed = payload(advert(B, "b", "v"), Vec::new(), vec![lift]);
         apply_payload(&state, B, &relayed).await.unwrap();
         assert!(is_unpaired(&state, C).await.unwrap());
+    }
+
+    use crate::domain::mesh::machine_key::test_public_key as fresh_key;
+
+    /// A peer of the previous build sends no key; upgraded, its first sync
+    /// pins it; another key is then refused before anything is merged, and
+    /// a sync without one (a downgrade) keeps the pinned key.
+    #[tokio::test]
+    async fn a_peer_key_is_pinned_on_its_first_sync_and_never_replaced() {
+        let state = state().await;
+        let held = |state: &AppState| {
+            let pool = state.read_pool.clone();
+            async move { identity_keys::held(&pool, B).await.unwrap() }
+        };
+        let mut sent = payload(advert(B, "b", "v1"), Vec::new(), Vec::new());
+        apply_payload(&state, B, &sent).await.unwrap();
+        assert_eq!(held(&state).await, None);
+        let (first, second) = (fresh_key(), fresh_key());
+        sent.node.key = Some(first.clone());
+        apply_payload(&state, B, &sent).await.unwrap();
+        assert_eq!(held(&state).await, Some(first.clone()));
+
+        let mut rotated = payload(advert(B, "renamed", "v2"), Vec::new(), Vec::new());
+        rotated.node.key = Some(second);
+        let refused = apply_payload(&state, B, &rotated).await.unwrap_err();
+        assert_eq!(refused.code(), identity_keys::KEY_CHANGED);
+        let b = peers::get(&state.read_pool, B).await.unwrap().unwrap();
+        assert_eq!(b.name, "b", "nothing the refused sync carried is merged");
+
+        let downgraded = payload(advert(B, "b", "v3"), Vec::new(), Vec::new());
+        apply_payload(&state, B, &downgraded).await.unwrap();
+        assert_eq!(held(&state).await, Some(first));
+    }
+
+    /// B relays a token C minted for this machine: taken only sealed to this
+    /// machine's key; one in clear (an introducer without machine keys) or
+    /// sealed to another key is refused and audited. A token B mints itself
+    /// comes in clear.
+    #[tokio::test]
+    async fn a_relayed_token_is_taken_only_sealed_to_this_machine() {
+        use crate::domain::mesh::machine_key::seal_to;
+        let state = state().await;
+        let pools = MeshPools::from(&state);
+        let me = state.mesh.self_id(&pools).await.unwrap();
+        let mine = state.mesh.machine_key(&pools).await.unwrap();
+        let context = introduction_context(C, &me);
+        let relayed = |token: Option<&str>, sealed: Option<String>| Introduction {
+            node: advert(C, "c", "v"),
+            token: token.map(str::to_string),
+            sealed_token: sealed,
+        };
+        let mut sent = payload(advert(B, "b", "v"), Vec::new(), Vec::new());
+        sent.introductions = vec![
+            relayed(Some("clear"), None),
+            relayed(
+                None,
+                Some(seal_to(&fresh_key(), &context, "elsewhere").unwrap()),
+            ),
+        ];
+        apply_payload(&state, B, &sent).await.unwrap();
+        let c = peers::get(&state.read_pool, C).await.unwrap();
+        assert!(c.is_none(), "a refused introduction merges nothing");
+        // Sent again every round: audited once.
+        apply_payload(&state, B, &sent).await.unwrap();
+        let audit = remote_repo::recent_audit(&state.read_pool, 10)
+            .await
+            .unwrap();
+        let refusals = audit
+            .iter()
+            .filter(|entry| entry.event == "mesh_introduction_refused")
+            .count();
+        assert_eq!(refusals, 2);
+
+        sent.introductions = vec![
+            relayed(
+                None,
+                Some(seal_to(mine.public(), &context, "from-c").unwrap()),
+            ),
+            Introduction {
+                node: advert(B, "b", "v"),
+                token: Some("from-b".into()),
+                sealed_token: None,
+            },
+        ];
+        apply_payload(&state, B, &sent).await.unwrap();
+        let pepper = pepper(&state).unwrap();
+        let token_for = |id: &str| {
+            let (pool, id, pepper) = (state.read_pool.clone(), id.to_string(), pepper.clone());
+            async move {
+                let peer = peers::get(&pool, &id).await.unwrap().unwrap();
+                outbound_token(&pepper, &peer).unwrap()
+            }
+        };
+        assert_eq!(token_for(C).await.as_deref(), Some("from-c"));
+        assert_eq!(token_for(B).await.as_deref(), Some("from-b"));
+    }
+
+    /// A target without a machine key (the previous build) gets this
+    /// machine's own token, and no peer is asked to mint one for it; a
+    /// target with one has the peer asked.
+    #[tokio::test]
+    async fn a_target_without_a_key_is_introduced_to_no_one() {
+        let state = state().await;
+        let mut c = advert(C, "c", "v");
+        c.key = Some(fresh_key());
+        let report = |node: NodeAdvert| PeerReport {
+            node,
+            last_seen_at: None,
+            linked: false,
+        };
+        let sent = payload(advert(B, "b", "v"), vec![report(c)], Vec::new());
+        apply_payload(&state, B, &sent).await.unwrap();
+        store_outbound_token(&state, C, "to-c").await.unwrap();
+        let b = peers::get(&state.read_pool, B).await.unwrap().unwrap();
+        assert_eq!(b.identity_key, None);
+        let introductions = introductions_for(&state, &b).await.unwrap();
+        assert_eq!(introductions.len(), 1);
+        assert!(introductions[0].token.is_some());
+        let c = peers::get(&state.read_pool, C).await.unwrap().unwrap();
+        assert_eq!(c.last_error, None, "C was never asked");
+
+        // The same target with a key: C is asked (unreachable here, the
+        // attempt is recorded on it).
+        let mut keyed = payload(
+            advert(B, "b", "v"),
+            vec![report(advert(C, "c", "v"))],
+            Vec::new(),
+        );
+        keyed.node.key = Some(fresh_key());
+        apply_payload(&state, B, &keyed).await.unwrap();
+        let b = peers::get(&state.read_pool, B).await.unwrap().unwrap();
+        assert!(b.identity_key.is_some());
+        introductions_for(&state, &b).await.unwrap();
+        let c = peers::get(&state.read_pool, C).await.unwrap().unwrap();
+        let error = c.last_error.unwrap_or_default();
+        assert!(error.starts_with("introduction"), "{error}");
     }
 }

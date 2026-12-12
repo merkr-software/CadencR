@@ -116,7 +116,7 @@ mod tests {
                  is_self INTEGER NOT NULL, capabilities TEXT, urls TEXT, base_url TEXT,
                  fingerprint TEXT, endpoint_from_self INTEGER NOT NULL DEFAULT 0,
                  outbound_token TEXT, advert_version TEXT,
-                 last_seen_at TEXT, last_error TEXT);
+                 last_seen_at TEXT, last_error TEXT, identity_key TEXT);
              CREATE TABLE mesh_revocations (kind TEXT, subject TEXT, revoked_at TEXT,
                  lifted_at TEXT);",
         )

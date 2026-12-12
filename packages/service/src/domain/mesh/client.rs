@@ -78,6 +78,11 @@ impl PeerError {
     pub fn is_rejected_status(&self, expected: u16) -> bool {
         matches!(self, Self::Rejected { status, .. } if *status == expected)
     }
+
+    /// The peer refused with the error code `expected`.
+    pub fn is_rejected_code(&self, expected: &str) -> bool {
+        matches!(self, Self::Rejected { code: Some(code), .. } if code == expected)
+    }
 }
 
 /// One rustls client per pinned fingerprint, plus a system-trust client for

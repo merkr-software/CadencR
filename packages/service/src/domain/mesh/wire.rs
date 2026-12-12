@@ -24,6 +24,10 @@ pub struct NodeAdvert {
     /// The machine's own `updated_at` for this description: a relayed
     /// description only replaces an older one.
     pub version: String,
+    /// Its machine key (X25519, base64url): credentials introduced to it are
+    /// sealed to it. Absent from a CadencR that predates machine keys.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 /// A peer as the sending machine knows it.
@@ -56,10 +60,16 @@ pub struct RevocationRecord {
 }
 
 /// A node token for the receiver to call `node`, minted by `node` itself.
+/// `token` comes in clear only from `node` itself (the sender); a token a
+/// third machine relays is `sealed_token`, sealed to the receiver's machine
+/// key, so the relay can neither read nor use it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Introduction {
     pub node: NodeAdvert,
-    pub token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sealed_token: Option<String>,
 }
 
 /// Body and answer of `POST /api/mesh/sync`: each side sends the same.
@@ -95,14 +105,20 @@ pub struct ProjectPinRecord {
 }
 
 /// `POST /api/mesh/introduce`: "here is `node`, mint it a token to call you".
+/// `node.key` is required: the token is sealed to it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IntroduceRequest {
     pub node: NodeAdvert,
 }
 
+/// The token for `node`, sealed to its machine key. A CadencR that predates
+/// machine keys answers a clear `token` instead, which is never relayed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IntroduceResponse {
-    pub token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sealed_token: Option<String>,
 }
 
 /// `POST /api/mesh/devices/provision`.

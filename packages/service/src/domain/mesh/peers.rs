@@ -35,6 +35,8 @@ pub struct PeerRow {
     pub advert_version: Option<String>,
     pub last_seen_at: Option<String>,
     pub last_error: Option<String>,
+    /// Its pinned machine key (`identity_keys`).
+    pub identity_key: Option<String>,
 }
 
 impl PeerRow {
@@ -72,6 +74,7 @@ impl PeerRow {
             urls: self.urls.clone(),
             fingerprint: self.fingerprint.clone(),
             version: self.advert_version.clone().unwrap_or_default(),
+            key: self.identity_key.clone(),
         }
     }
 }
@@ -93,6 +96,7 @@ struct Row {
     advert_version: Option<String>,
     last_seen_at: Option<String>,
     last_error: Option<String>,
+    identity_key: Option<String>,
 }
 
 const NOT_REVOKED: &str = "NOT EXISTS (SELECT 1 FROM mesh_revocations r \
@@ -101,7 +105,7 @@ const NOT_REVOKED: &str = "NOT EXISTS (SELECT 1 FROM mesh_revocations r \
 
 const COLUMNS: &str = "id, name, os, arch, cadencr_version, headless, capabilities, urls, \
      base_url, fingerprint, endpoint_from_self, outbound_token, advert_version, last_seen_at, \
-     last_error";
+     last_error, identity_key";
 
 impl TryFrom<Row> for PeerRow {
     type Error = AppError;
@@ -132,6 +136,7 @@ impl TryFrom<Row> for PeerRow {
             advert_version: row.advert_version,
             last_seen_at: row.last_seen_at,
             last_error: row.last_error,
+            identity_key: row.identity_key,
         })
     }
 }
@@ -310,6 +315,7 @@ mod tests {
             urls: vec!["https://10.0.0.2:5006".into()],
             fingerprint: Some("AB".into()),
             version: version.into(),
+            key: None,
         }
     }
 

@@ -6258,6 +6258,8 @@
             "starting": "Er startet gerade. Er antwortet gleich.",
             "unreadable": "Seine Antwort war nicht lesbar. Bringen Sie CadencR auf beiden Rechnern auf dieselbe Version.",
             "introduction": "Er konnte diesen Rechner keinem anderen vorstellen. CadencR versucht es bei der nächsten Synchronisierung erneut.",
+            "keyChanged": "Er legt einen anderen Schlüssel vor als beim Koppeln, daher lehnt dieser Rechner ihn ab. Hat er seinen Schlüssel verloren, entkoppeln Sie ihn und koppeln Sie beide erneut.",
+            "keyRefused": "Er kennt diesen Rechner unter einem anderen Schlüssel und lehnt ihn ab. Entkoppeln Sie diesen Rechner dort und koppeln Sie beide erneut.",
             "other": "Die letzte Synchronisierung mit ihm ist fehlgeschlagen. CadencR versucht es von selbst erneut."
           }
         },

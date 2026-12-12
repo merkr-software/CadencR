@@ -6370,6 +6370,8 @@
             "starting": "Se está iniciando. Responderá en un momento.",
             "unreadable": "No se pudo leer su respuesta. Pon CadencR en la misma versión en las dos máquinas.",
             "introduction": "No pudo presentar esta máquina a otra. CadencR lo reintenta en la próxima sincronización.",
+            "keyChanged": "Presenta una clave distinta de la de su emparejamiento, así que esta máquina la rechaza. Si perdió su clave, desemparéjala y vuelve a emparejarlas.",
+            "keyRefused": "Conoce esta máquina por otra clave y la rechaza. Desempareja esta máquina en ella y vuelve a emparejarlas.",
             "other": "La última sincronización con ella falló. CadencR lo reintenta por su cuenta."
           }
         },

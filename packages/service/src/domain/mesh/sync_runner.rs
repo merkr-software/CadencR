@@ -12,7 +12,7 @@ use super::peers::{self, PeerRow};
 use super::pepper;
 use super::sync::{apply_payload, build_payload, introductions_for, outbound_token};
 use super::wire::SyncPayload;
-use super::{project_pins, revocations, revoke, view};
+use super::{identity_keys, project_pins, revocations, revoke, view};
 use crate::app_state::AppState;
 use crate::error::AppError;
 
@@ -26,6 +26,9 @@ pub enum Outcome {
     Offline,
     /// It answered, but its state could not be applied.
     Failed,
+    /// One side refused the other's machine key: no later round changes
+    /// that until it is unpaired and paired again, so it holds no gate.
+    KeyRefused,
     /// Not attempted (backoff, no token, no address).
     Skipped,
 }
@@ -94,7 +97,7 @@ pub async fn run_round(state: &AppState, force: bool) -> Result<(), AppError> {
                 flipped |= net.record_outcome(&id, true, Instant::now());
                 net.gate.settled(&id);
             }
-            Outcome::Offline => {
+            Outcome::Offline | Outcome::KeyRefused => {
                 flipped |= net.record_outcome(&id, false, Instant::now());
                 net.gate.settled(&id);
             }
@@ -125,6 +128,7 @@ pub async fn sync_with(state: &AppState, peer: &PeerRow) -> Outcome {
         Err(SyncError::Peer(error)) => {
             let outcome = match &error {
                 PeerError::Offline(_) => Outcome::Offline,
+                _ if error.is_rejected_code(identity_keys::KEY_CHANGED) => Outcome::KeyRefused,
                 _ => Outcome::Failed,
             };
             record_failure(state, peer, &error.to_string()).await;
@@ -139,6 +143,12 @@ pub async fn sync_with(state: &AppState, peer: &PeerRow) -> Outcome {
                 }
             }
             outcome
+        }
+        // Prefixed for clients, which read `last_error` by its prefix.
+        Err(SyncError::Local(error)) if error.code() == identity_keys::KEY_CHANGED => {
+            let message = format!("key refused ({}): {error}", identity_keys::KEY_CHANGED);
+            record_failure(state, peer, &message).await;
+            Outcome::KeyRefused
         }
         Err(SyncError::Local(error)) => {
             record_failure(state, peer, &error.to_string()).await;

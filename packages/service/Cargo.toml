@@ -84,6 +84,9 @@ rustls = { version = "0.23.46", default-features = false, features = ["ring", "s
 # AEAD for mesh credentials stored on disk (`domain/mesh/seal.rs`); the same
 # ring rustls already uses.
 ring = "0.17"
+# X25519 for the mesh machine key (`domain/mesh/machine_key.rs`): credentials
+# sealed to a machine. Already in the tree through ed25519-dalek.
+curve25519-dalek = "5.0.0"
 subtle = "2.6"
 zeroize = "1.8"
 if-addrs = "0.15"

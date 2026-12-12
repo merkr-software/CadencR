@@ -94,6 +94,7 @@ pub async fn self_advert(state: &AppState) -> Result<NodeAdvert, AppError> {
         urls,
         fingerprint,
         version: info.updated_at,
+        key: Some(state.mesh.machine_key(&pools).await?.public().to_string()),
     })
 }
 

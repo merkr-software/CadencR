@@ -6370,6 +6370,8 @@
             "starting": "Elle est en train de démarrer. Elle répondra dans un instant.",
             "unreadable": "Sa réponse est illisible. Mettez CadencR à la même version sur les deux machines.",
             "introduction": "Elle n’a pas pu présenter cette machine à une autre. CadencR réessaie à la prochaine synchronisation.",
+            "keyChanged": "Elle présente une autre clé que celle de son appairage, donc cette machine la refuse. Si elle a perdu sa clé, désappairez-la, puis appairez-les à nouveau.",
+            "keyRefused": "Elle connaît cette machine sous une autre clé et la refuse. Désappairez cette machine sur elle, puis appairez-les à nouveau.",
             "other": "La dernière synchronisation avec elle a échoué. CadencR réessaie de lui-même."
           }
         },

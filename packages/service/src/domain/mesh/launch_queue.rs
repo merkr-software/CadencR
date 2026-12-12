@@ -257,6 +257,7 @@ pub(crate) mod test_support {
                 urls: vec![format!("https://{name}.example:5006")],
                 fingerprint: Some("AB".into()),
                 version: "v1".into(),
+                key: None,
             };
             peers::merge_advert(&state.write_pool, &advert, true)
                 .await

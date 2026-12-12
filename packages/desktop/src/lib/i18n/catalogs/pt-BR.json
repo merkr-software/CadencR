@@ -6370,6 +6370,8 @@
             "starting": "Ela está iniciando. Vai responder em instantes.",
             "unreadable": "Não foi possível ler a resposta dela. Coloque o CadencR na mesma versão nas duas máquinas.",
             "introduction": "Ela não conseguiu apresentar esta máquina a outra. O CadencR tenta de novo na próxima sincronização.",
+            "keyChanged": "Ela apresenta uma chave diferente da usada no pareamento, então esta máquina a recusa. Se ela perdeu a chave, despareie-a e pareie as duas de novo.",
+            "keyRefused": "Ela conhece esta máquina por outra chave e a recusa. Despareie esta máquina nela e pareie as duas de novo.",
             "other": "A última sincronização com ela falhou. O CadencR tenta de novo por conta própria."
           }
         },

@@ -11,11 +11,15 @@ use axum::{Extension, Json, Router};
 use super::node_tokens::NodeAuth;
 use super::scopes::scope_denied;
 use super::scopes::{NodeScope, MACHINE_SCOPES};
+use super::sync::introduction_context;
 use super::wire::{
     IntroduceRequest, IntroduceResponse, PairAcceptRequest, PairAcceptResponse, ProvisionRequest,
     ProvisionResponse, RevocationKind, SyncPayload,
 };
-use super::{devices, node_tokens, pairing, peers, revocations, sync_runner, view, MeshPools};
+use super::{
+    devices, identity_keys, machine_key, node_tokens, pairing, peers, revocations, sync_runner,
+    view, MeshPools,
+};
 use crate::app_state::AppState;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
@@ -65,10 +69,11 @@ async fn sync(
 }
 
 /// A peer introduces `node` (which it can reach, or which reaches it): mint
-/// `node` a token to call this machine and hand it to the introducer. The
-/// introducer sees that token, so it is minted only for a machine this one
-/// cannot link with by itself, and it is revoked with the introducer's
-/// unpairing.
+/// `node` a token to call this machine and hand it to the introducer, sealed
+/// to `node`'s machine key so the introducer can neither read nor use it.
+/// It is minted only for a machine this one cannot link with by itself, for
+/// the key pinned to that machine when one is, and it is revoked with the
+/// introducer's unpairing (the introducer vouched for that machine).
 async fn introduce(
     State(state): State<AppState>,
     Extension(ctx): Extension<RemoteContext>,
@@ -93,6 +98,16 @@ async fn introduce(
             "This machine cannot be introduced here",
         ));
     }
+    let Some(key) = node.key.as_deref() else {
+        return Err(AppError::coded(
+            StatusCode::CONFLICT,
+            INTRODUCTION_KEY_REQUIRED,
+            "The introduced machine has no machine key: a CadencR that predates them is linked \
+             by pairing it directly",
+        ));
+    };
+    let via = format!("introduction by {}", auth.node_id);
+    identity_keys::check(&state, &node.id, Some(key), &via).await?;
     if can_link_itself(&state, &node.id).await? {
         return Err(AppError::coded(
             StatusCode::CONFLICT,
@@ -101,6 +116,21 @@ async fn introduce(
         ));
     }
     peers::merge_advert_checked(&state, node, false).await?;
+    // Sealed to the key this machine holds for it: a relay names the key of
+    // a machine this one has a link of its own with only after that machine
+    // stated it itself (`identity_keys::learn`).
+    if identity_keys::held(&state.write_pool, &node.id)
+        .await?
+        .as_deref()
+        != Some(key)
+    {
+        return Err(AppError::coded(
+            StatusCode::CONFLICT,
+            INTRODUCTION_KEY_REQUIRED,
+            "This machine has not learned that machine's key from it yet",
+        ));
+    }
+    let context = introduction_context(&self_id, &node.id);
     let token = node_tokens::mint_introduced(
         &state.write_pool,
         &ctx.pepper,
@@ -109,12 +139,20 @@ async fn introduce(
         &auth.node_id,
     )
     .await?;
+    let sealed_token = machine_key::seal_to(key, &context, &token)?;
     let detail = format!("{} by {}", node.id, auth.node_id);
     remote_repo::record_audit(&state.write_pool, "mesh_introduce", None, Some(&detail)).await?;
     view::refresh_origins(&state).await?;
     state.mesh.net().changed("introduced");
-    Ok(Json(IntroduceResponse { token }))
+    Ok(Json(IntroduceResponse {
+        token: None,
+        sealed_token: Some(sealed_token),
+    }))
 }
+
+/// Answer to an introduction from a CadencR that predates machine keys (or
+/// of a machine without one): nothing is minted on the introducer's word.
+pub const INTRODUCTION_KEY_REQUIRED: &str = "MESH_INTRODUCTION_KEY_REQUIRED";
 
 /// Answer to an introduction this machine does not need: it calls the
 /// machine itself and will hand it a token on its next sync, so no third

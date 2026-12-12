@@ -247,6 +247,7 @@ mod tests {
             advert_version: None,
             last_seen_at: None,
             last_error: None,
+            identity_key: None,
         }
     }
 
