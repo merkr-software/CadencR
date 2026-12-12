@@ -233,6 +233,9 @@ jobs:
     steps:
       # actions/checkout@v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Include merge parents and history for the 200-commit change report.
+          fetch-depth: 300
 
       - name: Enable pnpm from packageManager
         run: corepack enable
@@ -252,6 +255,25 @@ jobs:
 
       - name: Provider boundaries
         run: pnpm run check:provider-boundaries
+
+      - name: Test and check code complexity
+        timeout-minutes: 3
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/complexity"
+          source "$RUNNER_TEMP/complexity/bin/activate"
+          python -m pip install --only-binary=:all: --require-hashes -r scripts/complexity/requirements.txt
+          python -m unittest discover -s scripts/complexity
+          python scripts/complexity --check --base "$BASE_SHA" --json "$RUNNER_TEMP/complexity.json"
+
+      - name: Save code complexity report
+        if: "!cancelled()"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: complexity
+          path: ${{ runner.temp }}/complexity.json
+          retention-days: 14
 
       # Includes scripts/marketplace-registry.test.mjs, which runs the
       # tooling/marketplace-registry suite.
