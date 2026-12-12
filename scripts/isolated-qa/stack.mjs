@@ -174,6 +174,15 @@ function viteBin(desktopDir) {
   return join(dirname(require.resolve("vite/package.json")), "bin", "vite.js");
 }
 
+export function electronFixtureArgs(enabled, platform = process.platform) {
+  if (!enabled) return [];
+  // Keep Vite's large dev module graph off Chromium's warm HTTP cache on relaunch.
+  const args = ["--", "--disable-http-cache"];
+  // Docker's small /dev/shm can exhaust Chromium's response buffers during startup.
+  if (platform === "linux") args.push("--disable-dev-shm-usage");
+  return args;
+}
+
 export function startDesktop({ repoRoot, layout, ports, token, runId, surface, disableHttpCache }) {
   const desktopDir = join(repoRoot, "packages", "desktop");
   const env = desktopEnv({ layout, ports, token, runId });
@@ -187,8 +196,7 @@ export function startDesktop({ repoRoot, layout, ports, token, runId, surface, d
         "dev",
         "--remoteDebuggingPort",
         String(ports.cdp),
-        // Keep Vite's large dev module graph off Chromium's warm HTTP cache on relaunch.
-        ...(disableHttpCache ? ["--", "--disable-http-cache"] : []),
+        ...electronFixtureArgs(disableHttpCache),
       ],
       cwd: desktopDir,
       env,
