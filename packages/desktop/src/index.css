@@ -33,6 +33,7 @@
 @import "./command-palette.css";
 @import "./composer.css";
 @import "./feature-panes.css";
+@import "./theme-terminal.css";
 @import "./command-palette-panels.css";
 @import "./touch-shell.css";
 @import "./touch-press.css";

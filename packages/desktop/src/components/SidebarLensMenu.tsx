@@ -67,7 +67,9 @@ function LensLabel({ icon: Icon, name }: { icon: LucideIcon; name: string }): Re
   return (
     <>
       <Icon className="size-3 shrink-0" />
-      <span className="truncate">{name}</span>
+      <span data-sidebar-section-label className="truncate">
+        {name}
+      </span>
     </>
   );
 }

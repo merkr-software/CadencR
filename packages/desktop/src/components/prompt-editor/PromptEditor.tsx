@@ -181,11 +181,16 @@ function usePromptEditorHandle(
   }));
 }
 
-function ShellCommandPlaceholder() {
-  const { t } = useUiTranslation();
+function PromptPlaceholder({ children, shell }: { children: string; shell?: boolean }) {
   return (
-    <div className="pointer-events-none absolute top-0 right-0 left-0 truncate font-mono text-sm leading-[22px] text-muted-foreground select-none phone:text-base pointer-coarse:text-base">
-      {t("conversation.composer.promptEditor.typeAShellCommand", "Type a shell command…")}
+    <div
+      data-prompt-placeholder
+      className={cn(
+        "pointer-events-none absolute top-0 right-0 left-0 truncate text-sm leading-[22px] text-muted-foreground select-none phone:text-base pointer-coarse:text-base",
+        shell && "font-mono",
+      )}
+    >
+      {children}
     </div>
   );
 }
@@ -205,30 +210,6 @@ function editableClassName(
     disabled && "pointer-events-none opacity-50",
     className,
   );
-}
-
-// NOTE: We intentionally do NOT ship a JS-driven autoresize plugin here.
-//
-// A `<div contenteditable="true">` grows to fit its content natively — unlike
-// `<textarea>`. The wrapper passes `max-h-* min-h-* overflow-y-auto` via
-// `className`, which gives the multi-line growth + cap + scroll behavior for
-// free.
-//
-// A previous version registered an update listener that did:
-//   el.style.height = "auto";
-//   el.style.height = `${el.scrollHeight}px`;
-// on every editor update. Reading `scrollHeight` forces the browser to do a
-// synchronous full-document layout pass. With one tab visible that's
-// borderline acceptable; with the splittable grid showing xterm + CodeMirror +
-// AgentStream + diff viewer simultaneously it triggered cascading
-// ResizeObserver callbacks (xterm refit, CodeMirror remeasure) on every
-// keystroke and produced visible per-character lag in the prompt. The
-// plugin's visual effect was already a no-op (max-height clamps the inline
-// height anyway), so dropping it was pure performance win.
-
-function usePromptAriaLabel(): string {
-  const { t } = useUiTranslation();
-  return t("conversation.composer.promptEditor.messageToTheAgent", "Message to the agent");
 }
 
 const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
@@ -254,7 +235,7 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
     },
     ref,
   ) {
-    const ariaLabel = usePromptAriaLabel();
+    const { t } = useUiTranslation();
     const editorRef = useRef<LexicalEditor | null>(null);
     const [shellCommandState, setShellCommandState] = useState<ShellCommandEditorState>({
       active: false,
@@ -283,20 +264,21 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
               // Shell commands are not prose. Suppress spellcheck in shell mode.
               spellCheck={!shellCommandState.active}
               aria-disabled={disabled}
-              aria-label={ariaLabel}
+              aria-label={t(
+                "conversation.composer.promptEditor.messageToTheAgent",
+                "Message to the agent",
+              )}
               aria-multiline
             />
           }
-          placeholder={
-            placeholder ? (
-              <div className="text-muted-foreground pointer-events-none absolute top-0 right-0 left-0 truncate select-none text-sm leading-[22px] phone:text-base pointer-coarse:text-base">
-                {placeholder}
-              </div>
-            ) : null
-          }
+          placeholder={placeholder ? <PromptPlaceholder>{placeholder}</PromptPlaceholder> : null}
           ErrorBoundary={LexicalErrorBoundary}
         />
-        {shellCommandState.empty && <ShellCommandPlaceholder />}
+        {shellCommandState.empty && (
+          <PromptPlaceholder shell>
+            {t("conversation.composer.promptEditor.typeAShellCommand", "Type a shell command…")}
+          </PromptPlaceholder>
+        )}
         <HistoryPlugin />
         <ShellCommandPlugin
           enabled={promptCommandPolicy.userShell}
@@ -378,7 +360,10 @@ const PromptEditorImpl = forwardRef<PromptEditorHandle, PromptEditorProps>(
 
     return (
       <LexicalComposer initialConfig={initialConfig}>
-        {/* This wrapper — not the editable — is the flex item of the prompt
+        {/* Keep sizing native. Measuring scrollHeight on each keystroke forced
+            synchronous layout and cascaded through terminal and editor resize
+            observers in split panes. The editable grows up to the CSS cap.
+            This wrapper is the flex item of the prompt
             surface, so the height budget has to land here and be handed down.
             `self-stretch` takes the surface's height (which the surface caps
             and can shrink), `flex-col` + the editable's `flex-1 min-h-0` pass

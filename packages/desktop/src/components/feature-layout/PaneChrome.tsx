@@ -336,6 +336,7 @@ function PaneTabStrip({
     <div
       ref={drop.setNodeRef}
       data-pane-tab-strip
+      data-drop-over={drop.showOver || undefined}
       className={cn(
         "flex shrink-0 items-stretch border-b border-border transition-colors",
         drop.showOver && "bg-primary/15",

@@ -11,7 +11,7 @@ check-theme.cmd        # Windows
 ```
 
 **Do this before you say the theme is done.** A theme that fails validation is
-*not applied*: the app keeps painting the last good one, so the window in front
+_not applied_: the app keeps painting the last good one, so the window in front
 of you looks fine while your change does nothing. The command is the app's own
 gate, run on the spot — the same rules, the same wording, the same verdict you
 would see in Settings → Appearance. It exits `0` when the theme is applicable
@@ -63,20 +63,20 @@ commit and `git checkout theme.json` puts back the last committed look.
 
 ## `theme.json`
 
-| Key | Required | What it is |
-|---|---|---|
-| `$schema` | no | Points at `theme.schema.json` beside it. Leave it. |
-| `label` | yes | The name in the theme library, 1–64 characters. Changing it also renames this project in the sidebar. |
-| `appearance` | yes | `light` or `dark`. Drives `color-scheme`, the logo variant and editor fallbacks. Set it to what the theme actually *is* — a dark palette declared `light` gets light scrollbars and form controls. |
-| `cssVars` | yes | Every design token, as a CSS color. |
-| `xterm` | yes | The terminal palette. |
-| `chrome` | no | The theme's shape rather than its palette. |
+| Key          | Required | What it is                                                                                                                                                                                         |
+| ------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$schema`    | no       | Points at `theme.schema.json` beside it. Leave it.                                                                                                                                                 |
+| `label`      | yes      | The name in the theme library, 1–64 characters. Changing it also renames this project in the sidebar.                                                                                              |
+| `appearance` | yes      | `light` or `dark`. Drives `color-scheme`, the logo variant and editor fallbacks. Set it to what the theme actually _is_ — a dark palette declared `light` gets light scrollbars and form controls. |
+| `cssVars`    | yes      | Every design token, as a CSS color.                                                                                                                                                                |
+| `xterm`      | yes      | The terminal palette.                                                                                                                                                                              |
+| `chrome`     | no       | The theme's shape rather than its palette.                                                                                                                                                         |
 
 ### `cssVars`
 
 A closed set: every required token must be present and no unknown key is
 allowed. `theme.schema.json` enumerates them, and the file you are editing
-already has all of them. A handful more are *optional* — see "Chrome tokens"
+already has all of them. A handful more are _optional_ — see "Chrome tokens"
 below.
 
 Values are CSS colors — `#rrggbb`, `rgb()`, `hsl()`, `oklch()`, with or without
@@ -85,7 +85,7 @@ token in this theme, which is how the shipped themes avoid repeating themselves.
 
 Two things get rejected:
 
-- **`hsl(var(--x))`** and friends. These tokens hold whole color *values*, not
+- **`hsl(var(--x))`** and friends. These tokens hold whole color _values_, not
   HSL channel triples, so wrapping one in a color function produces nothing. It
   is the single most common way to break a theme.
 - **Illegible pairs.** Body text against its surface must clear 4.5:1; buttons,
@@ -97,24 +97,38 @@ a glass `--card` is judged as it is actually seen.
 
 #### Chrome tokens
 
-Four chrome tokens are optional. They color the shapes a theme opts into through
+These chrome tokens are optional. They color the shapes a theme opts into through
 `chrome`, and each has a fallback derived from the palette, so leave them out
 unless the derived one is wrong.
 
-| Token | Paints | When it applies |
-|---|---|---|
-| `--tab-track-bg` | the recessed strip the tabs sit in | `chrome.tabs: "segmented"` |
-| `--tab-track-border` | that strip's hairline | `chrome.tabs: "segmented"` |
-| `--tab-active-bg` | the raised pill under the active tab | `chrome.tabs: "segmented"` |
-| `--pane-border` | the page's edge against the sidebar, and pane hairlines | `chrome.chassis: "rail"` |
+| Token                | Paints                                         | When it applies                      |
+| -------------------- | ---------------------------------------------- | ------------------------------------ |
+| `--tab-track-bg`     | tab strip background                           | segmented or block tabs              |
+| `--tab-track-border` | that strip's hairline                          | `chrome.tabs: "segmented"`           |
+| `--tab-active-bg`    | selected pill background                       | segmented tabs                       |
+| `--pane-border`      | the page edge or pane hairlines                | rail or terminal chassis, block tabs |
+| `--tab-block-bg`     | selected tab background in the focused pane    | block tabs                           |
+| `--tab-block-fg`     | selected tab text and icon in the focused pane | block tabs                           |
+| `--prompt-marker`    | input caret (block where supported)            | terminal chassis                     |
+| `--prompt-surface`   | composer input background                      | terminal chassis                     |
+| `--prompt-border`    | focused composer outline                       | terminal chassis                     |
+| `--section-ink`      | sidebar section headings                       | terminal chassis                     |
+| `--message-stripe`   | leading rule on user prompts                   | terminal chassis                     |
 
 This is where tab colors live. If segmented tabs read as grey and you want them
 carrying the theme's accent, set these three — not the app's stylesheet, which
 would change every theme at once. Keep `--tab-active-bg` clearly lighter or
 darker than `--tab-track-bg`, or the selected tab disappears into the track.
 
+Block tabs and the terminal chassis work independently. For a terminal-style
+workspace, set `"chassis": "terminal"` and `"tabs": "block"` in `chrome`.
+The two tab styles keep separate selection colors so you can switch styles
+without recoloring the active tab. Check `--tab-block-fg` against `--tab-block-bg` and `--prompt-marker`
+against `--prompt-surface` when overriding their defaults. Unfocused panes
+use `--accent` and `--accent-foreground` for the selected tab.
+
 The two shadows the same chrome uses, `--tab-active-shadow` and `--page-shadow`,
-are *not* theme tokens: they hold `box-shadow` values rather than colors, and a
+are _not_ theme tokens: they hold `box-shadow` values rather than colors, and a
 theme's vocabulary is colors. They stay Cadencr's.
 
 #### Sixth chart color
@@ -146,10 +160,10 @@ the app — which is the right answer for most themes.
 }
 ```
 
-| Key | Values | Effect |
-|---|---|---|
-| `chassis` | `flat`, `rail` | `rail` tucks the page into the sidebar as a raised card with a rounded top-left corner, sharing one continuous header band. `flat` sits full-bleed under its own header. Desktop only; narrow windows are always flat. |
-| `tabs` | `underline`, `segmented` | Whether the active pane tab is a hairline indicator or a raised pill in a recessed track. |
+| Key       | Values                            | Effect                                                                                                                                                                                                                                                                                                              |
+| --------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chassis` | `flat`, `rail`, `terminal`        | `rail` tucks the page into the sidebar as a raised card with a rounded top-left corner, sharing one continuous header band. `flat` sits full-bleed under its own header. Only desktop uses the rail. `terminal` uses the selected monospace font across the UI, compact corners, section markers and a block caret. |
+| `tabs`    | `underline`, `segmented`, `block` | Choose an underline, a recessed track or a solid rectangular selection. Block tabs default to `--primary` and `--primary-foreground`.                                                                                                                                                                               |
 
 `segmented` draws its track and pill from `--foreground` mixed into
 `--background`, so it works on any palette without extra tokens. Set the
@@ -169,14 +183,14 @@ texture needs a `base`.
 **`halos`** — an array of up to 8 drifting fields of blurred color. Each one is a
 full-screen layer the compositor repaints, which is why the cap is low.
 
-| Field | Range | Meaning |
-|---|---|---|
-| `color` | a CSS color | Usually carries its own alpha. |
-| `size` | `1 … 400` | Diameter, in `vw`. |
-| `x` | `-200 … 200` | Center, as a percentage of viewport width. Outside 0–100 anchors it off-screen. |
-| `y` | `-200 … 200` | Center, as a percentage of viewport height. |
-| `blur` | `0 … 400` | Blur radius in px. Large is the point — a halo should read as a field, not a circle. |
-| `opacity` | `0 … 1` | |
+| Field     | Range        | Meaning                                                                              |
+| --------- | ------------ | ------------------------------------------------------------------------------------ |
+| `color`   | a CSS color  | Usually carries its own alpha.                                                       |
+| `size`    | `1 … 400`    | Diameter, in `vw`.                                                                   |
+| `x`       | `-200 … 200` | Center, as a percentage of viewport width. Outside 0–100 anchors it off-screen.      |
+| `y`       | `-200 … 200` | Center, as a percentage of viewport height.                                          |
+| `blur`    | `0 … 400`    | Blur radius in px. Large is the point — a halo should read as a field, not a circle. |
+| `opacity` | `0 … 1`      |                                                                                      |
 
 **`motion`** — optional animation mode shared by all halos. Omit it to let
 moving halos drift near their authored anchors. Set it to `circular` to make
@@ -192,23 +206,23 @@ A legacy halo with a zero or omitted duration stays at its authored anchor.
 **`image`** — a file from this folder. Drop it in beside `theme.json` and name
 it; Cadencr reads and inlines it, so it travels with the theme.
 
-| Field | Range | Meaning |
-|---|---|---|
-| `asset` | a file name | `paper.png` — never a path, never a URL. `png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`, `avif`, up to 512 KiB. |
-| `opacity` | `0 … 1` | |
-| `blend` | see below | |
-| `fit` | `tile`, `cover`, `contain` | |
-| `scale` | `4 … 4096` | Tile size in px. Ignored unless `fit` is `tile`. |
+| Field     | Range                      | Meaning                                                                                                     |
+| --------- | -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `asset`   | a file name                | `paper.png` — never a path, never a URL. `png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`, `avif`, up to 512 KiB. |
+| `opacity` | `0 … 1`                    |                                                                                                             |
+| `blend`   | see below                  |                                                                                                             |
+| `fit`     | `tile`, `cover`, `contain` |                                                                                                             |
+| `scale`   | `4 … 4096`                 | Tile size in px. Ignored unless `fit` is `tile`.                                                            |
 
 **`grain`** — fine generated noise. The speckle is Cadencr's; the theme picks its
 color and strength, so it tints with the palette instead of being baked in.
 
-| Field | Range | Meaning |
-|---|---|---|
-| `color` | a CSS color | |
-| `opacity` | `0 … 1` | Light themes want far less than dark ones. |
-| `blend` | see below | `screen` on dark, `multiply` on light. |
-| `scale` | `4 … 2048` | Tile size in px. Smaller reads as finer grain. |
+| Field     | Range       | Meaning                                        |
+| --------- | ----------- | ---------------------------------------------- |
+| `color`   | a CSS color |                                                |
+| `opacity` | `0 … 1`     | Light themes want far less than dark ones.     |
+| `blend`   | see below   | `screen` on dark, `multiply` on light.         |
+| `scale`   | `4 … 2048`  | Tile size in px. Smaller reads as finer grain. |
 
 **`veil`** — `true` washes the finished field back down with `--background` so
 the UI above it stays legible. Worth turning on for anything lively.

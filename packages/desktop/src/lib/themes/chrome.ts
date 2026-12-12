@@ -40,7 +40,7 @@ export type {
   ThemeImageFit,
   /** How the texture's halos move: `still`, `circular`, `lava`, or `glow`. */
   ThemeMotion,
-  /** How the active pane tab is drawn: `underline` or `segmented`. */
+  /** How the active pane tab is drawn: `underline`, `segmented` or `block`. */
   ThemeTabs,
   /** An image from the theme's own folder, laid over the field. */
   ThemeImage,
@@ -85,8 +85,7 @@ export const NO_TEXTURE: ThemeTexture = {
 };
 
 /**
- * What a theme gets when it says nothing: the flat chassis and underlined tabs
- * that every theme except the CadencR pair has always had.
+ * The default for a theme that declares no chrome.
  */
 export const PLAIN_CHROME: ThemeChrome = {
   chassis: "flat",

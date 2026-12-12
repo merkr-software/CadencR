@@ -115,6 +115,13 @@
   --cadencr-tab-track-bg: #0f1012;
   --cadencr-tab-track-border: #2c2f33;
   --cadencr-tab-active-bg: #26282c;
+  --cadencr-tab-block-bg: var(--cadencr-primary);
+  --cadencr-tab-block-fg: var(--cadencr-primary-foreground);
+  --cadencr-prompt-marker: var(--cadencr-primary);
+  --cadencr-prompt-surface: var(--cadencr-card);
+  --cadencr-prompt-border: var(--cadencr-ring);
+  --cadencr-section-ink: var(--cadencr-muted-foreground);
+  --cadencr-message-stripe: var(--cadencr-primary);
   --cadencr-pane-border: #2c2f33;
   --cadencr-chart-6: #a68bf0;
 }
@@ -229,6 +236,13 @@
   --cadencr-tab-track-bg: #f4f5f7;
   --cadencr-tab-track-border: #e2e4e9;
   --cadencr-tab-active-bg: #ffffff;
+  --cadencr-tab-block-bg: var(--cadencr-primary);
+  --cadencr-tab-block-fg: var(--cadencr-primary-foreground);
+  --cadencr-prompt-marker: var(--cadencr-primary);
+  --cadencr-prompt-surface: var(--cadencr-card);
+  --cadencr-prompt-border: var(--cadencr-ring);
+  --cadencr-section-ink: var(--cadencr-muted-foreground);
+  --cadencr-message-stripe: var(--cadencr-primary);
   --cadencr-pane-border: #e2e4e9;
   --cadencr-chart-6: #6d3fd1;
 }

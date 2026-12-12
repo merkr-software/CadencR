@@ -115,6 +115,7 @@ function TabCloseButton({
           e.stopPropagation();
           onClose();
         }}
+        data-tab-close
         className="flex rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         aria-label={
           action === "close"
@@ -162,6 +163,7 @@ export function DraggableTabTrigger({
 
   return (
     <div
+      data-pane-tab
       ref={setNodeRef}
       style={{
         transform: CSS.Translate.toString(transform),
@@ -232,7 +234,7 @@ export function StaticTabTrigger({
   );
   if (!closeAction) return trigger;
   return (
-    <div className="relative inline-flex shrink-0">
+    <div data-pane-tab className="relative inline-flex shrink-0">
       {trigger}
       <TabCloseButton def={def} action={closeAction} onClose={onClose} />
     </div>

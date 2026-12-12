@@ -1646,6 +1646,7 @@ export type ThemeChassis = (typeof ThemeChassis)[keyof typeof ThemeChassis];
 export const ThemeChassis = {
   flat: "flat",
   rail: "rail",
+  terminal: "terminal",
 } as const;
 
 /**
@@ -1656,6 +1657,7 @@ export type ThemeTabs = (typeof ThemeTabs)[keyof typeof ThemeTabs];
 export const ThemeTabs = {
   underline: "underline",
   segmented: "segmented",
+  block: "block",
 } as const;
 
 /**

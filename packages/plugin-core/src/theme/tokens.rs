@@ -131,14 +131,9 @@ pub const REQUIRED_TOKENS: &[&str] = &[
 
 /// Tokens a theme *may* define, and the app has an answer for when it doesn't.
 ///
-/// These are the colors `theme-chrome.css` reads for the shapes a theme opts
-/// into — the segmented tab control and the rail's page edge. They were declared
-/// by the CadencR pair alone, in a stylesheet, which left a duplicated theme
-/// with the shape and none of its colors: segmented tabs fell back to a
-/// deliberately neutral mix, and the only way to change that was to edit the
-/// app's own stylesheet. That is not a change anyone with an installed Cadencr
-/// can make, and it would have applied to every theme at once. So the tokens
-/// belong to the theme instead.
+/// The chrome stylesheets use these for tabs, pane edges and terminal controls.
+/// The optional colors travel with a duplicated theme. A theme that omits one
+/// gets a fallback from its required palette.
 ///
 /// Optional, not required, because most themes take the underline tabs and the
 /// flat chassis and would otherwise be forced to name colors for chrome they
@@ -153,10 +148,19 @@ pub const REQUIRED_TOKENS: &[&str] = &[
 /// `box-shadow` values, not colors, and the gate here parses colors. They stay
 /// the stylesheet's business.
 pub const OPTIONAL_TOKENS: &[&str] = &[
-    // Segmented tabs — the recessed track and the raised pill on top of it.
+    // Segmented and block tabs.
     "--tab-track-bg",
     "--tab-track-border",
     "--tab-active-bg",
+    // A block needs a matching pair even when a copy keeps its segmented colors.
+    "--tab-block-bg",
+    "--tab-block-fg",
+    // Terminal chassis.
+    "--prompt-marker",
+    "--prompt-surface",
+    "--prompt-border",
+    "--section-ink",
+    "--message-stripe",
     // The rail chassis' page edge, and the hairline around raised panes.
     "--pane-border",
     // The sixth categorical color.
@@ -165,7 +169,7 @@ pub const OPTIONAL_TOKENS: &[&str] = &[
 
 /// Foreground/background pairs that must stay legible.
 ///
-/// Thresholds are **calibrated against the fourteen first-party themes**, not
+/// Thresholds are **calibrated against the original first-party themes**, not
 /// copied off the WCAG table, because a duplicate of a shipped theme has to
 /// pass: a gate strict enough to reject Frost Dark is a gate that rejects the
 /// first thing every user creates. Where the shipped themes clear AA the check

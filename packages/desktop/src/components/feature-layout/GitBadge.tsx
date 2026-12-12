@@ -221,7 +221,7 @@ function BadgeWithTooltip({
       onMouseEnter={() => setVisible(true)}
       onMouseLeave={() => setVisible(false)}
     >
-      <span className={colorClass}>
+      <span data-tab-git-indicator className={colorClass}>
         {glyph}
         {count}
       </span>

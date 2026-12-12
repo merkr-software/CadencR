@@ -28,14 +28,12 @@ export function readTokenKeys() {
   };
 }
 
-/** Every declaration of the blocks that style exactly `themeId` at the root. */
+/** A palette rule can target several themes. Match the exact root selector. */
 function readThemeDeclarations(css, themeId) {
   const own = `:root[data-theme="${themeId}"]`;
-  const allowed = new Set([":root", ":root:not([data-theme])", own]);
   const declarations = new Map();
   for (const [, selectorList, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selectors = selectorList.split(",").map((s) => s.trim());
-    if (!selectors.includes(own) || !selectors.every((s) => allowed.has(s))) continue;
+    if (!selectorList.split(",").some((selector) => selector.trim() === own)) continue;
     for (const declaration of body.split(";")) {
       const at = declaration.indexOf(":");
       if (at === -1) continue;
@@ -78,12 +76,20 @@ export function renderTokensCss() {
   );
   const dark = readThemeDeclarations(css, "cadencr-dark");
   const light = readThemeDeclarations(css, "cadencr-light");
-  for (const [name, declarations] of [
-    ["cadencr-dark", dark],
-    ["cadencr-light", light],
+  for (const [appearance, declarations] of [
+    ["dark", dark],
+    ["light", light],
   ]) {
     const missing = required.filter((key) => !declarations.has(key));
-    if (missing.length) throw new Error(`${name} does not declare ${missing.join(", ")}`);
+    if (missing.length)
+      throw new Error(`cadencr-${appearance} does not declare ${missing.join(", ")}`);
+
+    // Fill only missing chrome colors. In particular, keep the Light theme's
+    // own terminal surface and the segmented track in both default palettes.
+    const terminal = readThemeDeclarations(css, `cadencr-terminal-${appearance}`);
+    for (const key of optional) {
+      if (!declarations.has(key) && terminal.has(key)) declarations.set(key, terminal.get(key));
+    }
   }
   return [
     "/*",

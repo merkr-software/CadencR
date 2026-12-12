@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRef } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
@@ -102,6 +104,28 @@ describe("PromptEditor", () => {
     render(<PromptEditor placeholder="Type here..." />);
     expect(screen.getByText("Type here...")).toBeInTheDocument();
   });
+
+  it.each(["terminal", "rail"])(
+    "resolves the %s caret outside a conversation composer",
+    (chassis) => {
+      const sheet = document.createElement("style");
+      sheet.textContent = readFileSync(join(process.cwd(), "src/theme-terminal.css"), "utf8");
+      document.head.append(sheet);
+      const root = document.documentElement;
+      try {
+        root.dataset.chassis = chassis;
+        render(<PromptEditor placeholder="Type here..." />);
+        const input = screen.getByRole("textbox");
+        input.style.setProperty("--prompt-marker", "#2db47d");
+        const style = getComputedStyle(input);
+        expect(style.getPropertyValue("caret-shape")).toBe(chassis === "terminal" ? "block" : "");
+        expect(style.getPropertyValue("caret-color")).toBe(chassis === "terminal" ? "#2db47d" : "");
+      } finally {
+        delete root.dataset.chassis;
+        sheet.remove();
+      }
+    },
+  );
 
   it("refuses typing while disabled and accepts it again once re-enabled", () => {
     const { rerender } = render(<PromptEditor disabled />);
