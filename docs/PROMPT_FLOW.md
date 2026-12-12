@@ -129,8 +129,11 @@ The [queue UI](../packages/desktop/src/components/composer/usePromptQueue.ts)
 refetches on `prompt_queue_changed`. Delivery errors stay on the queue row.
 On enqueue and after a turn,
 [`drain_if_idle`](../packages/service/src/domain/prompt_queue/delivery.rs)
-checks for running work and open gates, then claims the oldest pending row
-under a per-session lock. Delivery runs outside the lock. A queued ACP
+checks for running work and open gates, then claims the next pending row
+under a per-session lock. For a normal drain (`Pick::Next`),
+[`claim`](../packages/service/src/domain/prompt_queue/store.rs) prioritizes
+user prompts over messages from other sessions and preserves arrival order
+within each group. Delivery runs outside the lock. A queued ACP
 follow-up waits for submission while the response can arrive later. The
 drain rechecks idle state in case the turn finished before the provider
 acknowledged submission. See the [late acknowledgement regression test](../packages/service/tests/codex_prompt_queue/scenarios.rs).
