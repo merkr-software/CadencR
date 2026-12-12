@@ -81,8 +81,6 @@ export async function paginate({ state, ui }, feature, other) {
       (await evaluate(ui.session, "performance.timeOrigin")) !== prior &&
       (await ui.visible('[data-nav-type="project"]')),
   );
-  await ui.select(feature);
-  await ui.see(markers.at(-1));
   let paused;
   const session = await openSession(state.ports.cdp, state.urls.renderer, ({ method, params }) => {
     if (method === "Fetch.requestPaused") paused = params;
@@ -94,6 +92,9 @@ export async function paginate({ state, ui }, feature, other) {
         { urlPattern: state.urls.service + "/api/" + path + "*until=*", requestStage: "Response" },
       ],
     });
+    // Arm before loading the latest page so the first scroll cannot outrun interception.
+    await ui.select(feature);
+    await ui.see(markers.at(-1));
     const page = await scrollUntil(ui, "older history request", () => paused);
     assert.equal(page.request.method, "GET");
     assert.equal(page.responseStatusCode, 200);

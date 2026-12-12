@@ -3,7 +3,22 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { checkPreserved, checkWrite } from "./electron-qa/conflicts-write.mjs";
+import { checkPreserved, checkWrite, isEditorRead } from "./electron-qa/conflicts-write.mjs";
+
+test("only the target conversation's file read proves interception is active", () => {
+  const service = "http://127.0.0.1:5000";
+  const file = { feature: { id: 8 }, name: "qa-deletion.txt" };
+  const url = service + "/api/editor/read?project_id=2&feature_id=8&file_path=qa-deletion.txt";
+  assert(isEditorRead({ method: "GET", url }, service, file));
+  for (const other of [
+    url.replace("5000", "5001"),
+    url.replace("read", "write"),
+    url.replace("id=8", "id=80"),
+    url.replace("deletion", "read-only"),
+  ])
+    assert(!isEditorRead({ method: "GET", url: other }, service, file));
+  assert(!isEditorRead({ method: "OPTIONS", url }, service, file));
+});
 
 test("the paused save must carry this draft and the exact revision the user saw", () => {
   const file = { feature: { id: 8 }, name: "sample.txt", draft: "mine" };

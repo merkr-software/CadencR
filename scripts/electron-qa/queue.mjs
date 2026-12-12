@@ -93,7 +93,6 @@ async function start({ state, ui }, name) {
   const path = `sessions/${sessionDbId}/prompt-queue`;
   const baseline = events(state).length;
   const release = gate(state, feature, hold);
-  await ui.send(hold);
   const traffic = await intercept(state, path);
   const content = "probe-queue-" + name;
 
@@ -166,6 +165,8 @@ function scenario(name, exercise) {
   return async (ctx) => {
     const queue = await start(ctx, name);
     try {
+      // Install response interception before starting the live turn.
+      await queue.ui.send(hold);
       await exercise(queue);
       assert(!(await ctx.ui.visible('[role="dialog"]')));
     } finally {

@@ -8,29 +8,37 @@ import {
   content,
   editFile,
   enterEmptyEditor,
+  focusedEditor,
   replaceText,
   returnToAgent,
 } from "./editor.mjs";
 import { checkPreserved, duringWrite } from "./conflicts-write.mjs";
 
 const indicator = workspace + ' button[title^="File changed on disk"]';
-const save = (ui) => pressKey(ui.session, "s", modifier);
+
+async function save(ui, file) {
+  await focusedEditor(ui, file.name);
+  await pressKey(ui.session, "s", modifier);
+}
 
 function buffer(ui) {
   return evaluate(ui.session, `document.querySelector('${content}')?.innerText`);
 }
 
-async function openDraft({ ui, features }, id) {
+function createFile({ features }, id) {
   const feature = features.parallel;
   const name = `qa-${id}.txt`;
   const path = join(feature.cwd, name);
   const original = "original-" + id;
   const draft = "local-" + id;
   writeFileSync(path, original, { flag: "wx", mode: 0o600 });
+  return { feature, name, path, original, draft };
+}
+
+async function openDraft(ui, { feature, name, path, original, draft }) {
   await enterEmptyEditor(ui, feature);
   await editFile(ui, [name], original, draft);
   assert.equal(readFileSync(path, "utf8"), original);
-  return { feature, name, path, original, draft };
 }
 
 async function preserved(ui, file, disk) {
@@ -63,7 +71,7 @@ async function saveAndFinish(ui, file, expected = file.draft) {
     await replaceText(ui, expected);
     await until("typed " + expected, async () => (await buffer(ui)) === expected);
   }
-  await save(ui);
+  await save(ui, file);
   await until(
     "saved " + file.name,
     async () =>
@@ -78,13 +86,10 @@ async function saveAndFinish(ui, file, expected = file.draft) {
   unlinkSync(file.path);
 }
 
-async function changed(ctx) {
-  const { ui, state } = ctx;
-  const file = await openDraft(ctx, "conflict");
-  const first = "external-one";
-  const second = "external-two";
+async function openConflict(ui, file, first) {
+  await openDraft(ui, file);
   writeFileSync(file.path, first);
-  await save(ui);
+  await save(ui, file);
   await ui.see("File changed on disk.");
   await until("disk conflict", () => ui.visible(indicator));
   await preserved(ui, file, first);
@@ -101,7 +106,15 @@ async function changed(ctx) {
   await dismiss(ui, "Cancel");
 
   await ui.press(indicator);
+}
+
+async function changed(ctx) {
+  const { ui, state } = ctx;
+  const file = createFile(ctx, "conflict");
+  const first = "external-one";
+  const second = "external-two";
   await duringWrite(state, file, {
+    prepare: () => openConflict(ui, file, first),
     baseline: first,
     trigger: () => ui.press("text=Overwrite disk"),
     changeDisk: () => writeFileSync(file.path, second),
@@ -120,9 +133,10 @@ async function changed(ctx) {
 
 async function deleted(ctx) {
   const { ui, state } = ctx;
-  const file = await openDraft(ctx, "deletion");
+  const file = createFile(ctx, "deletion");
   await duringWrite(state, file, {
-    trigger: () => save(ui),
+    prepare: () => openDraft(ui, file),
+    trigger: () => save(ui, file),
     changeDisk: () => unlinkSync(file.path),
     status: 409,
   });
@@ -136,10 +150,11 @@ async function deleted(ctx) {
 
 async function denied(ctx) {
   const { ui, state } = ctx;
-  const file = await openDraft(ctx, "read-only");
+  const file = createFile(ctx, "read-only");
   try {
     await duringWrite(state, file, {
-      trigger: () => save(ui),
+      prepare: () => openDraft(ui, file),
+      trigger: () => save(ui, file),
       changeDisk: () => chmodSync(file.path, 0o444),
       status: 400,
     });

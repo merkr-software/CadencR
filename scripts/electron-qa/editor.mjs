@@ -38,8 +38,22 @@ export async function expectEditor(ui, names, text) {
   });
 }
 
+// Away from the close target a modified tab shows a dot in place of its X.
+export async function focusedEditor(ui, modifiedFile) {
+  const visible = modifiedFile ? closeButton(modifiedFile) + " > span" : content + ":focus";
+  const label = modifiedFile ? "focused modified file " + modifiedFile : "focused CodeMirror";
+  await until(label, () =>
+    evaluate(
+      ui.session,
+      `document.hasFocus() && document.activeElement.matches('${content}') &&
+      !!document.activeElement.closest('.cm-focused') &&
+      document.querySelector(${JSON.stringify(visible)})?.checkVisibility()`,
+    ),
+  );
+}
+
 export async function typeInEditor(ui, text) {
-  await until("focused CodeMirror", () => ui.visible(content + ":focus"));
+  await focusedEditor(ui);
   await typeText(ui.session, text);
 }
 
@@ -50,12 +64,14 @@ export async function editFile(ui, names, initial, edit) {
   await typeText(ui.session, name);
   await ui.press(`${dialog} [cmdk-item][data-value="${name}"]`);
   await expectEditor(ui, names, initial);
+  await ui.press(content);
   await replaceText(ui, edit);
   await expectEditor(ui, names, edit);
+  await focusedEditor(ui, name);
 }
 
 export async function replaceText(ui, value) {
-  await until("file focus", () => ui.visible(content + ":focus"));
+  await focusedEditor(ui);
   await pressKey(ui.session, "a", modifier);
   await typeText(ui.session, value);
 }
