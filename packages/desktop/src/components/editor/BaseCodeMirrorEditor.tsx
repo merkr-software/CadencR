@@ -16,7 +16,7 @@ import { ergonomicsExtensions } from "@/lib/editor/ergonomics-extensions";
 
 interface BaseCodeMirrorEditorProps {
   /** Initial document content (only used on mount) */
-  initialContent?: string;
+  initialContent?: string | Text;
   /** CodeMirror language extension (e.g. markdown(), getLanguageExtension()) */
   language?: Extension | null;
   /** Toggle read-only mode (hot-swappable) */
@@ -206,7 +206,7 @@ export default function BaseCodeMirrorEditor({
     viewRef.current = view;
     if (editorViewRef) editorViewRef.current = view;
     onEditorViewChange?.(view);
-    view.focus();
+    if (!containerRef.current.closest("[hidden]")) view.focus();
 
     return () => {
       view.destroy();

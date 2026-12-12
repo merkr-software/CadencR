@@ -1,9 +1,11 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { toastError } from "@/lib/api-errors";
 import { useEditorStore } from "@/stores/editor-store";
 import { EditorOperationError, editorErrorMessage, editorSyncFailed } from "./editor-error-message";
+import { unsavedChangesError } from "./editorSaveRegistry";
 import { useEditorWrite } from "./useEditorWrite";
 import { useFreshFileContentSync } from "./useFreshFileContentSync";
 
@@ -25,6 +27,7 @@ interface UseEditorSaveArgs {
 }
 
 interface UseEditorSaveResult {
+  draft: Text | undefined;
   /** Save the current buffer; surfaces errors via toast. */
   save: () => Promise<void>;
   /** Rejects failures and concurrent edits so close/leave guards cannot discard them. */
@@ -47,27 +50,13 @@ interface UseEditorSaveResult {
  * the dirty flag, and the transient "Auto-saved" indicator. Extracted from
  * `CodeMirrorEditor` to keep that component under the file-size cap.
  */
-export function useEditorSave({
-  projectId,
-  featureId,
-  paneId,
-  filePath,
-  content,
-  viewRef,
-  beforeWrite,
-}: UseEditorSaveArgs): UseEditorSaveResult {
-  const setDirty = useEditorStore((s) => s.setDirty);
+export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
+  const { projectId, featureId, filePath, viewRef, beforeWrite } = args;
+  const { buffer, sync, track } = useTabSync(args);
   const [autoSavedVisible, setAutoSavedVisible] = useState(false);
   const [pendingSaveCount, setPendingSaveCount] = useState(0);
   const autoSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const onDirtyChange = useCallback(
-    (dirty: boolean) => {
-      setDirty(featureId, paneId, filePath, dirty);
-    },
-    [featureId, paneId, filePath, setDirty],
-  );
-  const sync = useFreshFileContentSync({ content, viewRef, onDirtyChange });
   const { write, reload } = useEditorWrite({
     projectId,
     featureId,
@@ -80,6 +69,7 @@ export function useEditorSave({
   const { clear, report, errorMessage } = useEditorSyncError();
   const run = useCallback(
     async (operation: () => Promise<unknown>, propagate = false) => {
+      track(1);
       setPendingSaveCount((count) => count + 1);
       clear();
       try {
@@ -88,10 +78,11 @@ export function useEditorSave({
         report(err);
         if (propagate) throw err;
       } finally {
+        track(-1);
         setPendingSaveCount((count) => Math.max(0, count - 1));
       }
     },
-    [clear, report],
+    [track, clear, report],
   );
   const save = useCallback(() => run(() => write(false)), [run, write]);
   const saveForClose = useCallback(
@@ -120,6 +111,7 @@ export function useEditorSave({
 
   return useMemo(
     () => ({
+      draft: buffer?.doc,
       save,
       saveQuiet,
       saveForClose,
@@ -132,6 +124,7 @@ export function useEditorSave({
       overwriteDisk,
     }),
     [
+      buffer,
       autoSavedVisible,
       errorMessage,
       pendingSaveCount,
@@ -146,20 +139,35 @@ export function useEditorSave({
   );
 }
 
+function useTabSync({ featureId, paneId, filePath, content, viewRef }: UseEditorSaveArgs) {
+  const buffer = useEditorStore(
+    (s) =>
+      s.features?.[featureId]?.panes[paneId]?.tabs.find((tab) => tab.filePath === filePath)?.buffer,
+  );
+  const changePendingWrites = useEditorStore((s) => s.changePendingWrites);
+  const setDirty = useEditorStore((s) => s.setDirty);
+  const onDirtyChange = useCallback(
+    (dirty: boolean) => {
+      setDirty(featureId, paneId, filePath, dirty);
+    },
+    [featureId, paneId, filePath, setDirty],
+  );
+  const sync = useFreshFileContentSync({ buffer, content, viewRef, onDirtyChange });
+  const track = useCallback(
+    (delta: 1 | -1) => {
+      if (buffer) changePendingWrites(featureId, paneId, buffer, delta);
+    },
+    [buffer, changePendingWrites, featureId, paneId],
+  );
+  return useMemo(() => ({ buffer, sync, track }), [buffer, sync, track]);
+}
+
 async function writeAndCheckDirty(
   write: ReturnType<typeof useEditorWrite>["write"],
   dirtyRef: RefObject<boolean>,
 ) {
-  await write(false);
-  if (dirtyRef.current) {
-    throw new EditorOperationError(
-      "The buffer still has unsaved changes. Please save again before closing.",
-      (t) =>
-        t(
-          "workspace.editor.save.stillUnsaved",
-          "The buffer still has unsaved changes. Please save again before closing.",
-        ),
-    );
+  if ((await write(false)) === null || dirtyRef.current) {
+    throw unsavedChangesError();
   }
 }
 

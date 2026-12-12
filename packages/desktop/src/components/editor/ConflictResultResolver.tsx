@@ -18,7 +18,7 @@ import { useEditorLanguage } from "@/hooks/useEditorLanguage";
 import BaseCodeMirrorEditor from "./BaseCodeMirrorEditor";
 import { EditorDiskSyncIndicator, type EditorDiskSyncState } from "./EditorDiskSyncIndicator";
 import { getLanguageExtension } from "./language-extensions";
-import { registerSave, unregisterSave } from "./editorSaveRegistry";
+import { registerSave } from "./editorSaveRegistry";
 import { useEditorFormat } from "./useEditorFormat";
 import { useEditorSave } from "./useEditorSave";
 import { conflictResolutionControls } from "./conflict-resolution-extension";
@@ -76,7 +76,7 @@ export default function ConflictResultResolver(props: ConflictResultResolverProp
         aria-label={t("workspace.editor.conflictResult.writableResult", "Writable Result")}
       >
         <BaseCodeMirrorEditor
-          initialContent={props.initialContent}
+          initialContent={editor.diskSync.draft ?? props.initialContent}
           language={editor.languageExtension}
           vimMode={editor.vimEnabled}
           editorViewRef={editor.viewRef}
@@ -178,7 +178,13 @@ function useConflictResultEditor({
     [filePath, language.languageId],
   );
 
-  useConflictSaveRegistration(paneId, filePath, saveState.saveForClose, autoSaveTimerRef);
+  useConflictSaveRegistration(
+    featureId,
+    paneId,
+    filePath,
+    saveState.saveForClose,
+    autoSaveTimerRef,
+  );
 
   return useMemo(
     () => ({
@@ -199,15 +205,15 @@ function useConflictResultEditor({
 }
 
 function useConflictSaveRegistration(
+  featureId: number,
   paneId: string,
   filePath: string,
   save: () => Promise<void>,
   autoSaveTimerRef: RefObject<ReturnType<typeof setTimeout> | null>,
 ): void {
   useEffect(() => {
-    registerSave(paneId, filePath, save);
-    return () => unregisterSave(paneId, filePath);
-  }, [filePath, paneId, save]);
+    return registerSave({ featureId, paneId, filePath }, save);
+  }, [featureId, filePath, paneId, save]);
   useEffect(
     () => () => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);

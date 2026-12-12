@@ -1,5 +1,5 @@
-import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
-import { memo, useState, useCallback, useMemo, forwardRef, useImperativeHandle } from "react";
+import { useUiTranslation } from "@/lib/i18n/ui";
+import { memo, useState, useCallback, useMemo, forwardRef } from "react";
 import { useAddSelectionToPrompt } from "./useAddSelectionToPrompt";
 import { useScopedGlobalShortcutById, useScopedShortcut } from "@/hooks/useShortcut";
 import { isInCodeMirrorEditor } from "@/lib/shortcuts/dom-targets";
@@ -22,9 +22,7 @@ import { EditorSidebarLayout } from "./EditorSidebarLayout";
 import EditorSplitTree from "./EditorSplitTree";
 import FileTree from "./FileTree";
 import FileSearchDialog from "./FileSearchDialog";
-import { saveAll } from "./editorSaveRegistry";
-import { toast } from "sonner";
-import { editorErrorMessage } from "./editor-error-message";
+import { useEditorLeaveGuard } from "./useEditorLeaveGuard";
 import { useFileWatcher } from "@/hooks/useFileWatcher";
 import {
   ConfirmedConflictPathsProvider,
@@ -56,75 +54,6 @@ export interface FeatureEditorTabHandle {
 const EDITOR_SIDEBAR_COLLAPSED_SETTING = "editor_sidebar_collapsed";
 
 type EditorFocusState = ReturnType<typeof useEditorFocusState>;
-
-function useEditorLeaveGuard(
-  ref: React.ForwardedRef<FeatureEditorTabHandle>,
-  panes: ReturnType<typeof useEditorState>["panes"],
-  focus: EditorFocusState,
-) {
-  const [open, setOpen] = useState(false);
-  const [pendingProceed, setPendingProceed] = useState<(() => void) | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const getDirtyTabs = useCallback(
-    () =>
-      Object.entries(panes).flatMap(([paneId, pane]) =>
-        pane.tabs.filter((tab) => tab.isDirty).map((tab) => ({ paneId, filePath: tab.filePath })),
-      ),
-    [panes],
-  );
-  useImperativeHandle(
-    ref,
-    () => ({
-      requestLeave(proceed) {
-        if (getDirtyTabs().length === 0) proceed();
-        else {
-          setPendingProceed(() => proceed);
-          setOpen(true);
-        }
-      },
-      focusActiveEditor: focus.focusActiveEditor,
-    }),
-    [focus.focusActiveEditor, getDirtyTabs],
-  );
-  const cancel = useCallback(() => {
-    setOpen(false);
-    setPendingProceed(null);
-  }, []);
-  const switchWithoutSaving = useCallback(() => {
-    setOpen(false);
-    pendingProceed?.();
-    setPendingProceed(null);
-  }, [pendingProceed]);
-  const saveAndSwitch = useCallback(async () => {
-    setIsSaving(true);
-    try {
-      await saveAll(getDirtyTabs());
-      setOpen(false);
-      pendingProceed?.();
-      setPendingProceed(null);
-    } catch (error) {
-      toast.error(
-        editorErrorMessage(
-          error,
-          translateUi("workspace.editor.sidebar.saveFailed", "Failed to save files"),
-        ),
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  }, [getDirtyTabs, pendingProceed]);
-  return useMemo(
-    () => ({
-      cancel,
-      dirtyCount: getDirtyTabs().length,
-      isSaving,
-      open,
-      saveAndSwitch,
-      switchWithoutSaving,
-    }),
-    [cancel, getDirtyTabs, isSaving, open, saveAndSwitch, switchWithoutSaving],
-  );
-}
 
 type EditorLeaveGuard = ReturnType<typeof useEditorLeaveGuard>;
 
@@ -207,7 +136,7 @@ const FeatureEditorTab = memo(
       isEditorFocused,
       target,
     );
-    const leave = useEditorLeaveGuard(ref, editor.panes, focus);
+    const leave = useEditorLeaveGuard(ref, props.featureId, layoutFeatureId, editor.panes, focus);
     const handleToggleSidebar = useCallback(() => {
       // The file tree's visibility is this view's own state; the setting only
       // remembers it for the next editor that opens, so the toggle doesn't wait.

@@ -33,7 +33,7 @@ import { useEditorStore } from "@/stores/editor-store";
 import { useSetting } from "@/hooks/useSetting";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
 import { getFileName } from "@/lib/file-language";
-import { registerSave, unregisterSave } from "./editorSaveRegistry";
+import { registerSave } from "./editorSaveRegistry";
 import { useExcalidrawSave } from "./useExcalidrawSave";
 import { parseScene, type ParsedScene } from "./excalidraw-scene";
 import { displayGitPath } from "@/lib/git-display-path";
@@ -227,7 +227,11 @@ function ExcalidrawEditorImpl({ filePath, projectId, featureId, paneId }: Excali
   const isDirtyRef = useRef(false);
 
   const setDirty = useEditorStore((s) => s.setDirty);
-  const isFocusedPane = useEditorStore((s) => s.features[featureId]?.activePaneId === paneId);
+  const isFocusedPane = useEditorStore(
+    (s) =>
+      s.features[featureId]?.activePaneId === paneId &&
+      s.features[featureId]?.panes[paneId]?.activeFilePath === filePath,
+  );
 
   const { value: autoSaveSetting } = useSetting("editor_auto_save");
   const isAutoSaveEnabledRef = useRef(false);
@@ -285,9 +289,8 @@ function ExcalidrawEditorImpl({ filePath, projectId, featureId, paneId }: Excali
   // Register with the save registry so "Save All" and close-tab prompts reach
   // the canvas the same way they reach CodeMirror buffers.
   useEffect(() => {
-    registerSave(paneId, filePath, save);
-    return () => unregisterSave(paneId, filePath);
-  }, [paneId, filePath, save]);
+    return registerSave({ featureId, paneId, filePath }, save);
+  }, [featureId, paneId, filePath, save]);
 
   useEffect(() => {
     return () => {

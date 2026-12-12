@@ -61,7 +61,7 @@ function CodeMirrorEditorContent({
     <div className="h-full flex flex-col">
       {data.largeFile.largeMode && <LargeFileBanner onEditAnyway={data.largeFile.editAnyway} />}
       <BaseCodeMirrorEditor
-        initialContent={data.fileQuery.data?.content ?? ""}
+        initialContent={buffer.saveState.draft ?? data.fileQuery.data?.content ?? ""}
         language={controller.languageExtension}
         readOnly={data.largeFile.largeMode}
         vimMode={data.isVimEnabled}
@@ -80,7 +80,7 @@ function CodeMirrorEditorContent({
         onEditorViewChange={buffer.handleEditorViewChange}
         className={cn("flex-1 overflow-auto", preview.isPreviewing && "hidden")}
       />
-      <EditorOverlays props={props} controller={controller} />
+      {!props.background && <EditorOverlays props={props} controller={controller} />}
       <EditorStatusBar
         line={buffer.cursorPosition.line}
         col={buffer.cursorPosition.col}
