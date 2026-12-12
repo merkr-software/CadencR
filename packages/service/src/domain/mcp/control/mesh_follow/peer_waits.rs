@@ -27,7 +27,9 @@ pub(crate) enum PeerTurnEnd<'a> {
 }
 
 /// Arm the wait of `waiter` on that message; the one armed already when the
-/// message is sent again.
+/// message is sent again. Outside tests a wait is armed only with its
+/// message ([`arm_in`]), so a stop never leaves one without the other.
+#[cfg(test)]
 pub(crate) async fn arm(
     pool: &sqlx::SqlitePool,
     waiter: Waiter<'_>,
@@ -38,7 +40,9 @@ pub(crate) async fn arm(
     arm_in(&mut connection, waiter, session_id, request_message_id).await
 }
 
-/// [`arm`], in the caller's transaction (with the message it waits on).
+/// Arm the wait of `waiter` on that message, in the caller's transaction
+/// (the one that records the message); the one armed already when the
+/// message is sent again.
 pub(super) async fn arm_in(
     connection: &mut SqliteConnection,
     waiter: Waiter<'_>,

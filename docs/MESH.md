@@ -183,10 +183,11 @@ about one request a minute.
   once: the same `message_uuid` sent again (a lost answer, or B stopped
   before handing it over) is handed over if it never was, and otherwise
   answers what became of the first (`dispatch_pending` while it runs, its
-  `dispatch_error` if it failed), never delivering it twice. At startup B
-  hands over a message recorded with its wait but never begun, and ends as
-  failed the wait of a prompt whose hand-over failed, was cut by the stop,
-  or was withdrawn by a Stop before the agent received it.
+  `dispatch_error` if it failed), never delivering it twice. A handed-over
+  conversation's brief is recorded with its caller's wait the same way. At
+  startup B hands over a message recorded with its wait but never begun,
+  and ends as failed the wait of a prompt whose hand-over failed, was cut
+  by the stop, or was withdrawn by a Stop before the agent received it.
 - The same turn-end hook as local reply waits ends a wait, with the final
   text (or the failure, including a prompt that could not be delivered),
   once the agent received its message (its receipt): a turn that ends while

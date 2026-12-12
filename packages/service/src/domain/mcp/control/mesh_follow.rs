@@ -30,7 +30,7 @@ pub(crate) use follows::FollowWants;
 pub use follows::RemoteFollow;
 pub(crate) use peer_dispatch::dispatch_peer_prompt;
 pub use peer_dispatch::recover_peer_deliveries;
-pub(crate) use peer_waits::{any_armed, arm, end_turn, PeerTurnEnd, Waiter};
+pub(crate) use peer_waits::{any_armed, end_turn, PeerTurnEnd, Waiter};
 pub(crate) use served::follow_session;
 
 use crate::app_state::AppState;

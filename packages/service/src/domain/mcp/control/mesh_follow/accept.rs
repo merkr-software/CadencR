@@ -94,25 +94,29 @@ pub(crate) async fn accept_peer_gate_answer(
 }
 
 /// Record a prompt another machine sent, as the conversation's own user
-/// message with its hand-over still to do, and show it to every viewer.
+/// message with its hand-over still to do, and the wait of `waiter` for its
+/// turn, in one transaction (a stop leaves both or neither: startup hands
+/// over a prompt recorded with its wait); then show it to every viewer.
+/// Returns the message and its wait.
 pub(crate) async fn persist_peer_prompt(
     state: &AppState,
     feature_id: i64,
     session_id: i64,
     content: &str,
     message_uuid: uuid::Uuid,
-) -> Result<PersistedUserMessage, AppError> {
+    waiter: Option<Waiter<'_>>,
+) -> Result<(PersistedUserMessage, Option<i64>), AppError> {
     let peer_prompt = PeerPrompt {
         session_id,
         content,
         message_uuid,
-        waiter: None,
+        waiter,
     };
-    let (message, _) = peer_prompt.record(state).await?;
+    let (message, wait) = peer_prompt.record(state).await?;
     if message.inserted {
         publish(state, feature_id, &message).await?;
     }
-    Ok(message)
+    Ok((message, wait))
 }
 
 /// A prompt another machine sent, and the wait it asks for.

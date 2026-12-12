@@ -57,22 +57,23 @@ pub(super) async fn first_prompt(
     let Some(source) = request.source_session_uuid.as_deref() else {
         return Ok(FirstPrompt::Launch(launch_prompt(request, brief)));
     };
-    let message = persist_peer_prompt(
+    // Always armed: the brief's turn keeps the session followed (running)
+    // until it ends, whether or not its end is delivered there. Armed with
+    // the brief, so a stop never leaves a brief startup cannot hand over.
+    let waiter = mesh_follow::Waiter {
+        node_id: target.from_node,
+        source_session_uuid: source,
+    };
+    let (message, wait) = persist_peer_prompt(
         state,
         target.feature_id,
         target.session_id,
         &brief,
         uuid::Uuid::new_v4(),
+        Some(waiter),
     )
     .await?;
-    // Always armed: the brief's turn keeps the session followed (running)
-    // until it ends, whether or not its end is delivered there.
-    let waiter = mesh_follow::Waiter {
-        node_id: target.from_node,
-        source_session_uuid: source,
-    };
-    let reply_wait_id =
-        mesh_follow::arm(&state.write_pool, waiter, target.session_id, message.id).await?;
+    let reply_wait_id = wait.ok_or_else(|| AppError::internal("the brief's wait was not armed"))?;
     Ok(FirstPrompt::Brief {
         message,
         reply_wait_id,
@@ -168,5 +169,97 @@ fn outcome_of(joined: Result<Result<(), AppError>, JoinError>) -> Option<String>
         Ok(Ok(())) => None,
         Ok(Err(error)) => Some(error.to_string()),
         Err(error) => Some(format!("delivery task failed: {error}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shared::migrate::{run_migrations, MigrationContext};
+
+    async fn state() -> AppState {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        run_migrations(&MigrationContext::pool_only(&pool))
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (7, 'P', '/tmp/p');
+             INSERT INTO features (id, project_id, title, status, type)
+             VALUES (43, 7, 'Handed over', 'active', 'ws-session');
+             INSERT INTO agent_sessions (id, feature_id, agent_type, status)
+             VALUES (888, 43, 'session', 'idle');",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        AppState::with_pool(pool)
+    }
+
+    async fn count(state: &AppState, sql: &'static str) -> i64 {
+        sqlx::query_scalar(sql)
+            .fetch_one(&state.read_pool)
+            .await
+            .unwrap()
+    }
+
+    /// The brief and its wait are written together. A stop between the two
+    /// writes leaves neither (the caller's retry starts over), never a brief
+    /// without its wait, which startup would not hand over; written, the
+    /// brief is one startup hands over (armed wait, hand-over not begun).
+    #[tokio::test]
+    async fn a_brief_is_recorded_with_its_wait_or_not_at_all() {
+        let state = state().await;
+        let request: PeerSpawnRequest = serde_json::from_value(serde_json::json!({
+            "project_id": 7,
+            "initial_message": "Brief",
+            "branch": { "mode": "new_worktree" },
+            "source_session_uuid": "11111111-1111-4111-8111-111111111111",
+        }))
+        .unwrap();
+        let target = Target {
+            from_node: "node-a",
+            feature_id: 43,
+            session_id: 888,
+        };
+        // The service stops as the wait is written.
+        sqlx::raw_sql(
+            "CREATE TRIGGER stop BEFORE INSERT ON mesh_peer_reply_waits
+             BEGIN SELECT RAISE(ABORT, 'service stopped'); END;",
+        )
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+        assert!(first_prompt(&state, &target, &request, "Brief".into())
+            .await
+            .is_err());
+        assert_eq!(
+            count(&state, "SELECT COUNT(*) FROM agent_messages").await,
+            0
+        );
+        assert_eq!(
+            count(&state, "SELECT COUNT(*) FROM agent_message_dispatches").await,
+            0
+        );
+
+        sqlx::raw_sql("DROP TRIGGER stop")
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        let first = first_prompt(&state, &target, &request, "Brief".into())
+            .await
+            .unwrap();
+        let wait = first.reply_wait_id().expect("a brief");
+        let startup_hands_over: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM mesh_peer_reply_waits w
+             JOIN agent_message_dispatches d ON d.message_id = w.request_message_id
+             JOIN agent_messages m ON m.id = w.request_message_id
+             WHERE w.id = ? AND w.status = 'armed' AND d.status = 'pending'
+               AND m.content = 'Brief' AND m.message_uuid IS NOT NULL",
+        )
+        .bind(wait)
+        .fetch_one(&state.read_pool)
+        .await
+        .unwrap();
+        assert_eq!(startup_hands_over, 1);
     }
 }
