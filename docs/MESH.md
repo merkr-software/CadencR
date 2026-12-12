@@ -461,10 +461,12 @@ too, the queue waits with it.
   response, failure)`: the same key answers the conversation it already
   created, a key still being handled answers `409 MESH_SPAWN_IN_PROGRESS`, a
   key used by another machine `409 MESH_SPAWN_KEY_TAKEN`. A refusal before
-  anything is created frees the key; a failure once the conversation exists
-  is kept as the key's outcome, `409 MESH_SPAWN_FAILED`, which fails the
-  launch. A retried delivery never creates a second conversation. Settled
-  keys are forgotten after 30 days.
+  the conversation's row exists frees the key; a failure once it exists is
+  kept as the key's outcome, `409 MESH_SPAWN_FAILED`, which fails the
+  launch. The key records the conversation (`feature_id`) as soon as its row
+  exists, so a claim left by a service that stopped mid-creation turns into
+  that failure instead of creating it again. Keys are never forgotten, so a retried delivery never creates a
+  second conversation, however late.
 - `GET /api/mesh/queue` lists open launches and those settled within a day
   (`QueuedLaunch`, with `target_name` and `sent`). `POST /api/mesh/queue`
   queues one (`EnqueueLaunchRequest {target_node_id, project_id, title?,
@@ -473,7 +475,9 @@ too, the queue waits with it.
   MESH_QUEUE_TARGET_IS_SELF`, `409 PROJECT_NO_ORIGIN`). `DELETE
   /api/mesh/queue/{uuid}` cancels a launch not yet sent, or dismisses a
   failed one (`409 MESH_QUEUE_ALREADY_SENT`); `POST /api/mesh/queue/{uuid}/retry` sends
-  a failed one again (`409 MESH_QUEUE_NOT_FAILED`). Loopback and device
+  a failed one again (`409 MESH_QUEUE_NOT_FAILED`): the machine's refusal
+  settled the earlier request, so it is not sent until delivered again and
+  can be cancelled meanwhile. Loopback and device
   listeners only.
 - Every change broadcasts `app/mesh_queue_changed {uuid, state}` on the
   `mesh_events` subscription.
@@ -509,7 +513,7 @@ stores `null`.
   the machine is online, queued otherwise. A newer run marks the previous
   one `skipped` while it is not yet sent; one already sent keeps waiting for
   its answer. Editing, pausing or deleting the schedule cancels its run not
-  yet sent and dismisses a failed one. The run is
+  yet sent and dismisses a failed one, whose error the run keeps. The run is
   recorded `sent` with `last_node_id` and `last_queue_uuid`; delivery fills
   `last_conversation_uuid`, a failure turns it `failed` with the error, a
   cancel `skipped`.

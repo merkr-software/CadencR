@@ -141,14 +141,17 @@ pub(crate) async fn sync_schedule_run(state: &AppState, uuid: &str) -> Result<()
 
 /// The schedule was edited, paused or is being deleted: its run not yet
 /// sent is cancelled (it was built from the schedule as it was), and a
-/// failed one dismissed.
+/// failed one dismissed without touching the error its run shows.
 pub(crate) async fn cancel_for_schedule(
     state: &AppState,
     schedule_id: i64,
 ) -> Result<(), AppError> {
-    for uuid in store::cancel_for_schedule(&state.write_pool, schedule_id).await? {
+    for uuid in schedule_link::cancel_unsent_of_schedule(&state.write_pool, schedule_id).await? {
         notify(state, &uuid, LaunchState::Cancelled);
         sync_schedule_run(state, &uuid).await?;
+    }
+    for uuid in schedule_link::dismiss_failed_of_schedule(&state.write_pool, schedule_id).await? {
+        notify(state, &uuid, LaunchState::Cancelled);
     }
     Ok(())
 }

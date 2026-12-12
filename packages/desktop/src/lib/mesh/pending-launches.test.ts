@@ -4,6 +4,7 @@ import {
   canCancelLaunch,
   DELIVERED_GRACE_MS,
   launchTitle,
+  nextDeliveredExpiry,
   pendingLaunchRows,
 } from "./pending-launches";
 
@@ -70,5 +71,24 @@ describe("launchTitle", () => {
   it("is the title, else the prompt's first non-empty line", () => {
     expect(launchTitle({ title: "Release", prompt: "x" })).toBe("Release");
     expect(launchTitle({ title: null, prompt: "\n  Fix it\nthen ship" })).toBe("Fix it");
+  });
+});
+
+describe("nextDeliveredExpiry", () => {
+  it("is the earliest delivered launch still standing in", () => {
+    const launches = [
+      launch({ uuid: "late", state: "delivered", updated_at: "2026-12-12T09:59:00Z" }),
+      launch({ uuid: "early", state: "delivered", updated_at: "2026-12-12T09:55:00Z" }),
+      launch({ uuid: "gone", state: "delivered", updated_at: "2026-12-12T09:00:00Z" }),
+      launch({ uuid: "waiting", updated_at: "2026-12-12T09:50:00Z" }),
+    ];
+    expect(nextDeliveredExpiry(launches, NOW)).toBe(
+      Date.parse("2026-12-12T09:55:00Z") + DELIVERED_GRACE_MS,
+    );
+  });
+
+  it("is null when no delivered launch stands in", () => {
+    expect(nextDeliveredExpiry([launch({})], NOW)).toBeNull();
+    expect(nextDeliveredExpiry(undefined, NOW)).toBeNull();
   });
 });

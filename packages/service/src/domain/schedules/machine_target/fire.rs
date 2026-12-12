@@ -467,6 +467,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn editing_a_schedule_dismisses_a_failed_run_but_keeps_its_error() {
+        let (state, project) = mesh().await;
+        let schedule = schedule_on(&state, project, OFFLINE).await;
+        let peer = FakePeer::new(vec![]);
+        let FireOutcome::Elsewhere(run) =
+            fire(&state, &schedule, "occ-1", &peer, &chose(None)).await
+        else {
+            panic!("expected a queued run");
+        };
+        record_run_machine(&state.write_pool, schedule.id, Some(&run))
+            .await
+            .unwrap();
+        sqlx::query("UPDATE schedules SET last_status = 'sent', last_run_at = datetime('now')")
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        *peer.project_error.lock().unwrap() = Some(AppError::coded(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "MESH_PEER_CLONE_FAILED",
+            "no access",
+        ));
+        deliver::deliver_through(&state, &run.queue_uuid, &peer)
+            .await
+            .unwrap();
+        let failed = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
+        let error = failed.last_run.unwrap().error;
+        assert!(
+            error.as_deref().is_some_and(|e| e.contains("no access")),
+            "{error:?}"
+        );
+
+        crate::domain::mesh::launch_queue::cancel_for_schedule(&state, schedule.id)
+            .await
+            .unwrap();
+        assert_eq!(queue_of(&state).await[0].1, LaunchState::Cancelled);
+        let last = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
+        assert_eq!(last.last_run.unwrap().error, error);
+    }
+
+    #[tokio::test]
     async fn a_queued_run_records_the_conversation_once_delivered() {
         let (state, project) = mesh().await;
         let schedule = schedule_on(&state, project, OFFLINE).await;

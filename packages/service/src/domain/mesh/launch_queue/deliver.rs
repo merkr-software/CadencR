@@ -408,6 +408,12 @@ mod tests {
         let peer = FakePeer::new(vec![Next::Refuse(refused)]);
         let outcome = deliver_through(&state, &item.uuid, &peer).await.unwrap();
         assert!(matches!(outcome, Delivery::Failed(_)));
+        // Retried while its machine is away, it can still be cancelled.
+        assert!(store::retry(&state.write_pool, &item.uuid).await.unwrap());
+        assert_eq!(
+            state_of(&state, &item.uuid).await,
+            (LaunchState::Waiting, 1, false)
+        );
         assert!(store::cancel(&state.write_pool, &item.uuid).await.unwrap());
         assert_eq!(state_of(&state, &item.uuid).await.0, LaunchState::Cancelled);
     }

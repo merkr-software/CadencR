@@ -18,7 +18,7 @@ const COLUMNS: &str = "q.uuid, q.target_node_id, n.name AS target_name, q.projec
 
 const FROM: &str = "FROM mesh_launch_queue q LEFT JOIN mesh_nodes n ON n.id = q.target_node_id";
 
-const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
+pub(super) const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct LaunchRow {
@@ -257,7 +257,8 @@ pub async fn delivered(
 }
 
 /// The attempt failed: `Some(retry_at)` puts it back to waiting until then,
-/// `None` fails it for good.
+/// `None` fails it for good. A final failure is the machine's own answer
+/// (nothing more will come of that request), so a retry starts unsent.
 pub async fn attempt_failed(
     pool: &SqlitePool,
     uuid: &str,
@@ -271,9 +272,10 @@ pub async fn attempt_failed(
     };
     let details = error.details.as_ref().map(to_json).transpose()?;
     let sql = format!(
-        "UPDATE mesh_launch_queue SET state = ?, next_attempt_at = ?, last_error_code = ?,
-            last_error = ?, last_error_details = ?, updated_at = {NOW}
-         WHERE uuid = ? AND state = 'delivering'"
+        "UPDATE mesh_launch_queue SET state = ?1, next_attempt_at = ?2, last_error_code = ?3,
+            last_error = ?4, last_error_details = ?5, updated_at = {NOW},
+            sent_at = CASE WHEN ?2 IS NULL THEN NULL ELSE sent_at END
+         WHERE uuid = ?6 AND state = 'delivering'"
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(state)
@@ -358,24 +360,6 @@ pub async fn requeue_interrupted(pool: &SqlitePool) -> Result<Vec<String>, AppEr
             updated_at = {NOW} WHERE state = 'delivering' RETURNING uuid"
     );
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .fetch_all(pool)
-        .await?)
-}
-
-/// Cancel the schedule's launches not yet sent, and dismiss its failed ones.
-pub async fn cancel_for_schedule(
-    pool: &SqlitePool,
-    schedule_id: i64,
-) -> Result<Vec<String>, AppError> {
-    let sql = format!(
-        "UPDATE mesh_launch_queue SET state = 'cancelled', next_attempt_at = NULL,
-            updated_at = {NOW}
-         WHERE schedule_id = ?
-           AND (state = 'failed' OR (sent_at IS NULL AND state IN ('waiting', 'delivering')))
-         RETURNING uuid"
-    );
-    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(schedule_id)
         .fetch_all(pool)
         .await?)
 }

@@ -154,12 +154,9 @@ function handleMeshEnvelope(action: string, payload: Record<string, unknown>): b
       onMeshNodesChanged();
       return true;
     case "mesh_queue_changed":
-      // A launch moved ({uuid, state}): the queue list says where it stands. A
-      // delivery sends a burst; a read already running answers it.
-      void queryClient.invalidateQueries(
-        { queryKey: getListLaunchesQueryKey() },
-        { cancelRefetch: false },
-      );
+      // A launch moved ({uuid, state}): the queue list says where it stands.
+      // A read already running is replaced, so the last state of a burst wins.
+      void queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() });
       return true;
     default:
       return false;

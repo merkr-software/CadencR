@@ -2,9 +2,10 @@
 //! machine retries the delivery: the first call claims the launch's
 //! idempotency key, and later calls get the stored outcome back.
 //!
-//! A refusal before anything exists here releases the key, so a retry
-//! starts over. A failure once the conversation exists is kept as the key's
-//! final outcome (`MESH_SPAWN_FAILED`): a retry must not create a second one.
+//! A refusal before the conversation's row exists here releases the key, so
+//! a retry starts over. A failure once it exists is kept as the key's final
+//! outcome (`MESH_SPAWN_FAILED`): a retry must not create a second one.
+//! Keys are kept for good: a launch may be retried after any absence.
 
 use axum::http::StatusCode;
 
@@ -38,10 +39,14 @@ pub(super) async fn accept_once(
             return Err(error);
         }
     };
-    match create(state, from_node, request, prepared).await {
+    let created = match spawn_requests::created(&state.write_pool, key, prepared.feature_id).await {
+        Ok(()) => create(state, from_node, request, prepared).await,
+        Err(error) => Err(error),
+    };
+    match created {
         Ok(response) => {
             // The conversation exists: answer it even if keeping the answer
-            // failed (a retry then waits out the claim instead of failing).
+            // failed (the key's `feature_id` still refuses a second one).
             if let Err(error) = spawn_requests::answer(&state.write_pool, key, &response).await {
                 tracing::warn!(%key, %error, "could not keep a launch's answer under its key");
             }

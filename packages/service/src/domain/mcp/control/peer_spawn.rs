@@ -63,10 +63,11 @@ pub(super) struct Prepared {
     reuse_branch: Option<String>,
     runtime: SpawnRuntimeSelection,
     permissions: SpawnPermissions,
-    base_branch: Option<String>,
+    pub(super) feature_id: i64,
 }
 
-/// Everything that can refuse the spawn, before any row exists here.
+/// Everything that can refuse the spawn, then the feature row (one
+/// transaction): an error here leaves no conversation behind.
 pub(super) async fn prepare(
     state: &AppState,
     request: &PeerSpawnRequest,
@@ -89,6 +90,16 @@ pub(super) async fn prepare(
             .bypass_permission_opt_in(&state.read_pool, None, Some(project.id))
             .await?;
     }
+    let created = create_feature_with_worktree(
+        &state.write_pool,
+        project.id,
+        trimmed_optional(request.title.as_deref()),
+        Some("ws-session".to_string()),
+        Some(worktree_mode.to_string()),
+        reuse_branch.clone(),
+        base_branch,
+    )
+    .await?;
     Ok(Prepared {
         project,
         brief,
@@ -96,11 +107,12 @@ pub(super) async fn prepare(
         reuse_branch,
         runtime,
         permissions,
-        base_branch,
+        feature_id: created.id,
     })
 }
 
-/// Create the conversation and send its first prompt.
+/// Complete the conversation whose feature [`prepare`] created, and send its
+/// first prompt.
 pub(super) async fn create(
     state: &AppState,
     from_node: &str,
@@ -114,40 +126,30 @@ pub(super) async fn create(
         reuse_branch,
         runtime,
         permissions,
-        base_branch,
+        feature_id,
     } = prepared;
-    let created = create_feature_with_worktree(
-        &state.write_pool,
-        project.id,
-        trimmed_optional(request.title.as_deref()),
-        Some("ws-session".to_string()),
-        Some(worktree_mode.to_string()),
-        reuse_branch.clone(),
-        base_branch,
-    )
-    .await?;
     let placement = reserve_placement(
         state,
         &project,
-        created.id,
+        feature_id,
         worktree_mode,
         reuse_branch,
         true,
     )
     .await?;
-    let session_id = insert_spawned_session(state, created.id, &runtime, &permissions).await?;
+    let session_id = insert_spawned_session(state, feature_id, &runtime, &permissions).await?;
     let session_uuid = session_uuid(&state.write_pool, session_id).await?;
-    let feature_uuid = feature_uuid(&state.write_pool, created.id).await?;
-    keep_placement(state, created.id, request.placement.as_ref()).await?;
-    let first = first_prompt(state, from_node, &request, created.id, session_id, brief).await?;
+    let feature_uuid = feature_uuid(&state.write_pool, feature_id).await?;
+    keep_placement(state, feature_id, request.placement.as_ref()).await?;
+    let first = first_prompt(state, from_node, &request, feature_id, session_id, brief).await?;
     state
         .feature_events_tx
-        .emit(created.id, Some(project.id), FeatureEventAction::Created);
+        .emit(feature_id, Some(project.id), FeatureEventAction::Created);
     audit(state, from_node, &request, &session_uuid).await?;
     let reply_wait_id = first.reply_wait_id();
-    let (dispatch_error, dispatch_pending) = dispatch(state, created.id, session_id, first).await;
+    let (dispatch_error, dispatch_pending) = dispatch(state, feature_id, session_id, first).await;
     Ok(PeerSpawnResponse {
-        feature_id: created.id,
+        feature_id,
         feature_uuid: Some(feature_uuid),
         session_id,
         session_uuid,

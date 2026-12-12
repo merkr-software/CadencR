@@ -22,7 +22,7 @@ use crate::error::AppError;
 const BACKSTOP: Duration = Duration::from_secs(30);
 /// Deliveries at once: each holds its attachments and a spawn there.
 const MAX_DELIVERIES: usize = 3;
-/// How often settled launches and spawn keys are forgotten.
+/// How often settled launches are forgotten.
 const PURGE_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Requeue what a stopped service left mid-delivery, then run the loop.
@@ -66,7 +66,6 @@ pub fn spawn(state: &AppState) {
 
 async fn purge(state: &AppState) -> Result<(), AppError> {
     store::purge_settled(&state.write_pool).await?;
-    crate::domain::mesh::spawn_requests::purge_settled(&state.write_pool).await?;
     Ok(())
 }
 
@@ -79,8 +78,8 @@ async fn pass(
 ) -> Result<(), AppError> {
     let now = view::online_peer_ids(state).await?;
     let back: Vec<String> = now.difference(online).cloned().collect();
-    *online = now;
     store::clear_backoff(&state.write_pool, &back).await?;
+    *online = now;
     run_due(state, online, deliveries).await
 }
 

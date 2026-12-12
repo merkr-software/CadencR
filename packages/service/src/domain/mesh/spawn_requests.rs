@@ -10,7 +10,7 @@ use super::session_wire::PeerSpawnResponse;
 use crate::error::AppError;
 
 /// A claim left without an answer this long (the service stopped mid-spawn)
-/// is taken over by the next call.
+/// is taken over by the next call, unless its conversation already exists.
 const STALE_CLAIM_MINUTES: i64 = 15;
 
 /// What a call under `key` does.
@@ -23,6 +23,9 @@ pub enum Claim {
     /// An earlier call created it but failed to complete it ([`fail`]).
     Failed(String),
 }
+
+/// Owner, conversation, answer, failure, and whether the claim is stale.
+type StoredClaim = (String, Option<i64>, Option<String>, Option<String>, bool);
 
 pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Claim, AppError> {
     let mut tx = pool.begin().await?;
@@ -39,16 +42,15 @@ pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Clai
         tx.commit().await?;
         return Ok(Claim::Claimed);
     }
-    let (owner, response, failure, stale): (String, Option<String>, Option<String>, bool) =
-        sqlx::query_as(
-            "SELECT from_node_id, response, failure,
+    let (owner, feature_id, response, failure, stale): StoredClaim = sqlx::query_as(
+        "SELECT from_node_id, feature_id, response, failure,
                 created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)
          FROM mesh_spawn_requests WHERE idempotency_key = ?",
-        )
-        .bind(format!("-{STALE_CLAIM_MINUTES} minutes"))
-        .bind(key)
-        .fetch_one(&mut *tx)
-        .await?;
+    )
+    .bind(format!("-{STALE_CLAIM_MINUTES} minutes"))
+    .bind(key)
+    .fetch_one(&mut *tx)
+    .await?;
     if owner != from_node {
         return Err(AppError::coded(
             StatusCode::CONFLICT,
@@ -74,6 +76,17 @@ pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Clai
             "this launch is being created here already: retry shortly",
         ));
     }
+    if let Some(feature_id) = feature_id {
+        // The service stopped after creating it: it is not created again.
+        let failure = format!("the service stopped before conversation {feature_id} was ready");
+        sqlx::query("UPDATE mesh_spawn_requests SET failure = ? WHERE idempotency_key = ?")
+            .bind(&failure)
+            .bind(key)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        return Ok(Claim::Failed(failure));
+    }
     sqlx::query(
         "UPDATE mesh_spawn_requests SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
          WHERE idempotency_key = ?",
@@ -83,6 +96,16 @@ pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Clai
     .await?;
     tx.commit().await?;
     Ok(Claim::Claimed)
+}
+
+/// The conversation's row exists: from now on `key` never creates another.
+pub async fn created(pool: &SqlitePool, key: &str, feature_id: i64) -> Result<(), AppError> {
+    sqlx::query("UPDATE mesh_spawn_requests SET feature_id = ? WHERE idempotency_key = ?")
+        .bind(feature_id)
+        .bind(key)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// Keep the answer for later calls under `key`.
@@ -112,24 +135,12 @@ pub async fn fail(pool: &SqlitePool, key: &str, message: &str) -> Result<(), App
     Ok(())
 }
 
-/// Forget keys settled more than a month ago: their machine stopped
-/// retrying long before.
-pub async fn purge_settled(pool: &SqlitePool) -> Result<u64, AppError> {
-    Ok(sqlx::query(
-        "DELETE FROM mesh_spawn_requests
-         WHERE (response IS NOT NULL OR failure IS NOT NULL)
-           AND created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-30 days')",
-    )
-    .execute(pool)
-    .await?
-    .rows_affected())
-}
-
 /// The spawn failed before creating anything kept: a retry starts over.
 pub async fn release(pool: &SqlitePool, key: &str) -> Result<(), AppError> {
     sqlx::query(
         "DELETE FROM mesh_spawn_requests
-         WHERE idempotency_key = ? AND response IS NULL AND failure IS NULL",
+         WHERE idempotency_key = ? AND feature_id IS NULL
+           AND response IS NULL AND failure IS NULL",
     )
     .bind(key)
     .execute(pool)
@@ -215,5 +226,31 @@ mod tests {
             panic!("expected the stored failure");
         };
         assert_eq!(why, "the agent could not start");
+    }
+
+    #[tokio::test]
+    async fn a_conversation_interrupted_by_a_stop_is_never_created_again() {
+        let pool = test_pool().await;
+        claim(&pool, "k", "a").await.unwrap();
+        created(&pool, "k", 12).await.unwrap();
+        release(&pool, "k").await.unwrap();
+        // Still being completed: the caller waits.
+        assert_eq!(
+            claim(&pool, "k", "a").await.unwrap_err().code(),
+            "MESH_SPAWN_IN_PROGRESS"
+        );
+        // The service stopped before answering: the old claim is not reopened.
+        sqlx::query("UPDATE mesh_spawn_requests SET created_at = '2000-01-01T00:00:00Z'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let Claim::Failed(why) = claim(&pool, "k", "a").await.unwrap() else {
+            panic!("expected a failure");
+        };
+        assert!(why.contains("conversation 12"), "{why}");
+        assert!(matches!(
+            claim(&pool, "k", "a").await.unwrap(),
+            Claim::Failed(_)
+        ));
     }
 }

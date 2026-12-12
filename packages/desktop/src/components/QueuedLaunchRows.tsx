@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, type ReactElement } from "react";
+import { memo, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Clock, Loader2, RotateCw, X } from "lucide-react";
 import {
@@ -14,14 +14,17 @@ import { useRemoteSidebar } from "@/hooks/useRemoteSidebar";
 import { toastError } from "@/lib/api-errors";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { refreshMachineSnapshot } from "@/lib/mesh/machine-registry";
-import { canCancelLaunch, launchTitle, pendingLaunchRows } from "@/lib/mesh/pending-launches";
+import {
+  canCancelLaunch,
+  launchTitle,
+  nextDeliveredExpiry,
+  pendingLaunchRows,
+} from "@/lib/mesh/pending-launches";
 import { cn } from "@/lib/utils";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 
 /** The queue changes through `app/mesh_queue_changed`; this read is the fallback. */
 const QUEUE_STALE_MS = 60_000;
-/** A delivered launch stands in for a limited time: re-read so it leaves then. */
-const DELIVERED_REFETCH_MS = 30_000;
 const NO_UUIDS: ReadonlySet<string> = new Set();
 
 function hasDelivered(launches: readonly QueuedLaunch[] | undefined): boolean {
@@ -44,9 +47,9 @@ export const QueuedLaunchRows = memo(function QueuedLaunchRows({
     query: {
       enabled: paired,
       staleTime: QUEUE_STALE_MS,
-      refetchInterval: (query) => (hasDelivered(query.state.data) ? DELIVERED_REFETCH_MS : false),
     },
   });
+  const now = useDeliveredExpiryClock(data);
   const { all } = useRemoteSidebar();
   const delivered = hasDelivered(data);
   // Only a delivered launch looks for its conversation among the remote rows.
@@ -55,8 +58,8 @@ export const QueuedLaunchRows = memo(function QueuedLaunchRows({
     [delivered, all],
   );
   const rows = useMemo(
-    () => pendingLaunchRows(data, projectId, remoteUuids, Date.now()),
-    [data, projectId, remoteUuids],
+    () => pendingLaunchRows(data, projectId, remoteUuids, now),
+    [data, projectId, remoteUuids, now],
   );
   if (rows.length === 0) return null;
   return (
@@ -67,6 +70,22 @@ export const QueuedLaunchRows = memo(function QueuedLaunchRows({
     </div>
   );
 });
+
+/**
+ * The time the rows are read at, moved forward when a delivered launch stops
+ * standing in for its conversation, so it leaves without a re-read.
+ */
+function useDeliveredExpiryClock(launches: readonly QueuedLaunch[] | undefined): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const current = Date.now();
+    const next = nextDeliveredExpiry(launches, current);
+    if (next === null) return;
+    const timer = setTimeout(() => setNow(Date.now()), next - current);
+    return () => clearTimeout(timer);
+  }, [launches, now]);
+  return now;
+}
 
 function QueuedLaunchRow({ launch }: { launch: QueuedLaunch }): ReactElement {
   const { t } = useUiTranslation();

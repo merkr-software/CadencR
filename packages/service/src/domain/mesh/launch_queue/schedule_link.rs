@@ -5,7 +5,7 @@
 
 use super::deliver::Delivery;
 use super::model::{LaunchError, LaunchState};
-use super::store::LaunchRow;
+use super::store::{LaunchRow, NOW};
 use crate::app_state::AppState;
 use crate::domain::schedules::models::ScheduleRanEvent;
 use crate::error::AppError;
@@ -103,4 +103,37 @@ fn announce(state: &AppState, schedule_id: i64, rows: u64) {
             .send(ScheduleRanEvent { schedule_id })
             .ignore_closed();
     }
+}
+
+/// Cancel the schedule's launches not yet sent: their uuids.
+pub(super) async fn cancel_unsent_of_schedule(
+    pool: &sqlx::SqlitePool,
+    schedule_id: i64,
+) -> Result<Vec<String>, AppError> {
+    let sql = format!(
+        "UPDATE mesh_launch_queue SET state = 'cancelled', next_attempt_at = NULL,
+            updated_at = {NOW}
+         WHERE schedule_id = ? AND sent_at IS NULL AND state IN ('waiting', 'delivering')
+         RETURNING uuid"
+    );
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(schedule_id)
+        .fetch_all(pool)
+        .await?)
+}
+
+/// Dismiss the schedule's failed launches (their run keeps its error): their
+/// uuids.
+pub(super) async fn dismiss_failed_of_schedule(
+    pool: &sqlx::SqlitePool,
+    schedule_id: i64,
+) -> Result<Vec<String>, AppError> {
+    let sql = format!(
+        "UPDATE mesh_launch_queue SET state = 'cancelled', updated_at = {NOW}
+         WHERE schedule_id = ? AND state = 'failed' RETURNING uuid"
+    );
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(schedule_id)
+        .fetch_all(pool)
+        .await?)
 }

@@ -56,11 +56,12 @@ CREATE INDEX IF NOT EXISTS idx_mesh_launch_queue_schedule
     ON mesh_launch_queue(schedule_id) WHERE schedule_id IS NOT NULL;
 
 -- On the receiving machine: spawns another machine asked for under an
--- idempotency key, and the answer once it exists (or why the conversation
--- created for it could not be completed).
+-- idempotency key: the conversation created for it once its row exists
+-- (feature_id), then the answer (or why it could not be completed).
 CREATE TABLE IF NOT EXISTS mesh_spawn_requests (
     idempotency_key TEXT PRIMARY KEY,
     from_node_id TEXT NOT NULL,
+    feature_id INTEGER,
     response TEXT,
     failure TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))

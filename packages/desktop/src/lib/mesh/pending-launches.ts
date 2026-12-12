@@ -38,6 +38,23 @@ function isShown(launch: QueuedLaunch, remoteUuids: ReadonlySet<string>, now: nu
   }
 }
 
+/**
+ * When the next delivered launch shown stops standing in for its
+ * conversation, if any: the sidebar re-reads its rows then.
+ */
+export function nextDeliveredExpiry(
+  launches: readonly QueuedLaunch[] | undefined,
+  now: number,
+): number | null {
+  let next: number | null = null;
+  for (const launch of launches ?? []) {
+    if (launch.state !== "delivered") continue;
+    const expiry = Date.parse(launch.updated_at) + DELIVERED_GRACE_MS;
+    if (expiry > now && (next === null || expiry < next)) next = expiry;
+  }
+  return next;
+}
+
 /** Nothing has left for the machine yet, or it failed: the launch can be cancelled. */
 export function canCancelLaunch(launch: Pick<QueuedLaunch, "state" | "sent">): boolean {
   if (launch.state === "failed") return true;
