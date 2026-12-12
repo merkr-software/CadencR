@@ -10,8 +10,7 @@
 pub(super) use super::super::dispatch::dispatch_envelope;
 pub(super) use super::super::helpers::{
     default_permission_mode, default_permission_mode_wire, parse_permission_mode, parse_session_id,
-    persist_and_close_query, post_plan_approval_mode_wire, provider_supports_mode, send_error,
-    send_runtime_session_id,
+    persist_and_close_query, post_plan_approval_mode_wire, send_error, send_runtime_session_id,
 };
 pub(super) use super::super::session_prompt;
 pub(super) use super::super::types::{QueryState, SdkHandle, SdkSessions, SessionConfig, WsSender};
@@ -542,6 +541,7 @@ pub(crate) fn make_active_handle(feature_id: i64, session_id: Option<String>) ->
         runtime_control_endpoint: None,
         resume_session_id: None,
         config: SessionConfig {
+            prompt_receipts: Default::default(),
             cwd: PathBuf::from("/tmp/test"),
             canonical_cwd: PathBuf::from("/tmp/test"),
             permission_mode: None,
@@ -586,6 +586,7 @@ pub(crate) fn make_in_place_effort_handle(feature_id: i64) -> SdkHandle {
         runtime_control_endpoint: None,
         resume_session_id: None,
         config: SessionConfig {
+            prompt_receipts: Default::default(),
             cwd: PathBuf::from("/tmp/test"),
             canonical_cwd: PathBuf::from("/tmp/test"),
             permission_mode: None,

@@ -205,9 +205,28 @@ describe("useSessionControls catalog scoping", () => {
       { id: "auto", label: "Auto" },
       { id: "plan", label: "Plan" },
     ];
-    const session = { ...ws(providerId), sessionConfig: null };
+    const session = {
+      ...ws(providerId),
+      runtimeSessionId: "native",
+      runtimeConfigReady: true,
+      sessionConfig: null,
+    };
     mocks.useAgentCatalog.mockReturnValue({
-      data: { providers: [{ id: providerId, models: [], modes }] },
+      data: {
+        providers: [
+          {
+            id: providerId,
+            origin: "installed_local",
+            status: "available",
+            models: [],
+            modes,
+            access_modes: [
+              { id: "default", label: "Sandboxed" },
+              { id: "fullAccess", label: "Extended" },
+            ],
+          },
+        ],
+      },
     });
     mocks.useWebSocketSessionControls.mockReturnValue(session);
     const { result, rerender } = renderHook(() => useSessionControls("session", 1, 1, "/work"));
@@ -240,13 +259,61 @@ describe("useSessionControls catalog scoping", () => {
         },
       ],
     };
-    mocks.useWebSocketSessionControls.mockReturnValue({ ...session, sessionConfig: config });
+    config.options.push({
+      id: "sandbox",
+      name: "Access",
+      type: "select",
+      current_value: "on",
+      _meta: { cadencr: { role: "access_mode" } },
+      choices: {
+        layout: "ungrouped",
+        options: [
+          { value: "on", name: "Restricted", _meta: { cadencr: { accessMode: "default" } } },
+          { value: "off", name: "Extended", _meta: { cadencr: { accessMode: "fullAccess" } } },
+          { value: "review", name: "Review", _meta: { cadencr: { accessMode: "autoReview" } } },
+        ],
+      },
+    });
+    mocks.useAgentCatalog.mockReturnValue({
+      data: {
+        providers: [
+          { id: providerId, label: "Acme", models: [], modes: modes.slice(0, 1), access_modes: [] },
+        ],
+      },
+    });
+    mocks.useWebSocketSessionControls.mockReturnValue({
+      ...session,
+      sessionConfig: config,
+      boundModes: {
+        id: providerId,
+        modes,
+        access_modes: [
+          { id: "default", label: "Sandboxed" },
+          { id: "fullAccess", label: "Extended" },
+        ],
+      },
+    });
     rerender();
+    expect(result.current.providerAccessModes.map(({ id }) => id)).toEqual([
+      "default",
+      "fullAccess",
+    ]);
+    expect(mocks.useAccessModeSetting).toHaveBeenLastCalledWith({
+      providerLabel: "Acme",
+      settingKey: "provider_access_mode.example-acp",
+    });
     expect(result.current.providerModes?.map(({ id }) => id)).toEqual([
       "default",
       "acceptEdits",
       "plan",
     ]);
+    mocks.useWebSocketSessionControls.mockReturnValue({
+      ...session,
+      runtimeSessionId: "replacement",
+    });
+    rerender();
+    expect(result.current.providerAccessModes).toEqual([]);
+    expect(result.current.providerModes).toEqual(modes.slice(0, 1));
   });
 
   it("deduplicates the runtime catalog with the unscoped base query when no profile is selected", () => {

@@ -22,8 +22,8 @@ async fn validate_provider_set(
     payload: &ProviderSetPayload,
     db_session_id: i64,
     app_state: &AppState,
-) -> Result<(), ProviderSetError> {
-    if runtime_adapter(&payload.provider).is_none() {
+) -> Result<crate::domain::agents::providers::ProviderAdapterHandle, ProviderSetError> {
+    let Some(adapter) = runtime_adapter(&payload.provider) else {
         return Err(ProviderSetError::new(
             "UNSUPPORTED_PROVIDER",
             format!(
@@ -31,7 +31,7 @@ async fn validate_provider_set(
                 payload.provider
             ),
         ));
-    }
+    };
     let has_messages = session_has_messages(&app_state.read_pool, db_session_id)
         .await
         .map_err(|error| {
@@ -41,7 +41,7 @@ async fn validate_provider_set(
     if has_messages {
         return Err(ProviderSetError::locked());
     }
-    Ok(())
+    Ok(adapter)
 }
 
 /// Handle session.provider.set: change the provider before the first prompt only.
@@ -90,14 +90,16 @@ async fn apply_provider_set(
     payload: &ProviderSetPayload,
     db_session_id: i64,
 ) -> Result<(), ProviderSetError> {
-    validate_provider_set(payload, db_session_id, app_state).await?;
+    let adapter = validate_provider_set(payload, db_session_id, app_state).await?;
     let snapshot = switch::snapshot(sdk_sessions, db_session_id).await?;
     if snapshot.unchanged(payload) {
+        let receipts = snapshot.config.prompt_receipts;
         let reply = WsEnvelope::session_reply(
             &envelope.id,
             &WsSessionEvent::ProviderSetOk(selection::reply(
                 &payload.provider,
                 &snapshot.into_runtime(),
+                receipts,
             )),
         )
         .expect("provider selection serializes");
@@ -106,8 +108,8 @@ async fn apply_provider_set(
             .ignore_closed();
         return Ok(());
     }
-    let selection = selection::resolve(app_state, payload, snapshot).await?;
-    let reply = selection::reply(&selection.provider, &selection.runtime);
+    let selection = selection::resolve(app_state, adapter.as_adapter(), payload, snapshot).await?;
+    let reply = selection::reply(&selection.provider, &selection.runtime, selection.receipts);
     let mode = selection
         .provider_changed
         .then(|| selection.permission_mode_wire.clone());

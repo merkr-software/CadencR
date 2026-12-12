@@ -133,10 +133,6 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         false
     }
 
-    fn supports_prompt_receipts(&self) -> bool {
-        true
-    }
-
     /// Claude Code blocks inside the `can_use_tool` callback until the
     /// user's answer for that control request id is routed to it.
     fn permission_response_route(&self) -> RuntimePermissionResponseRoute {
@@ -158,20 +154,24 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         self.discover_runtime_slash_commands(cwd, profile).await
     }
 
-    fn supports_permission_mode(&self, mode: &RuntimePermissionMode) -> bool {
-        // Claude Code accepts its SDK permission modes, but not provider-level
-        // collaboration modes such as Ask or OpenCode custom agents.
-        !matches!(
-            mode,
-            RuntimePermissionMode::Ask | RuntimePermissionMode::OpenCodeAgent(_)
-        )
-    }
-
-    /// New sessions start in the classifier-backed `auto` mode, matching the
-    /// Claude Code CLI's own default; `spawn_mode_fallback` covers models
-    /// without auto support.
-    fn default_permission_mode_wire(&self) -> Cow<'static, str> {
-        Cow::Borrowed("auto")
+    fn provider_capabilities(&self) -> crate::domain::agents::adapter::RuntimeCapabilities {
+        use crate::domain::agents::adapter::{
+            PermissionModes, PromptReceipts, RuntimeCapabilities,
+        };
+        RuntimeCapabilities {
+            permissions: PermissionModes::Fixed(|mode| {
+                // Claude Code accepts its SDK permission modes, but not provider-level
+                // collaboration modes such as Ask or OpenCode custom agents.
+                !matches!(
+                    mode,
+                    RuntimePermissionMode::Ask | RuntimePermissionMode::OpenCodeAgent(_)
+                )
+            }),
+            receipts: PromptReceipts::OnDelivery,
+            // spawn_mode_fallback handles models without classifier support.
+            default_mode: Cow::Borrowed("auto"),
+            ..Default::default()
+        }
     }
 
     /// Post-plan-approval target: prefer the classifier-backed `auto` mode
@@ -179,7 +179,11 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
     /// to `acceptEdits` otherwise. We consult the live model catalog
     /// (`supports_auto_mode`) so the gate stays in sync with whatever the
     /// CLI advertises rather than baking model-id substrings here.
-    fn post_plan_approval_mode_wire(&self, model: Option<&str>) -> Cow<'static, str> {
+    fn post_plan_approval_mode_wire(
+        &self,
+        model: Option<&str>,
+        _default: Cow<'static, str>,
+    ) -> Cow<'static, str> {
         if model
             .map(|id| self.model_supports_auto(id))
             .unwrap_or(false)
@@ -522,7 +526,7 @@ mod tests {
     #[test]
     fn adapter_advertises_prompt_receipts() {
         let adapter = new_test_adapter();
-        assert!(adapter.supports_prompt_receipts());
+        assert!(adapter.provider_capabilities().receipts.supported());
     }
 
     #[test]

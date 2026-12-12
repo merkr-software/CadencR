@@ -244,6 +244,7 @@ mod tests {
             runtime_control_endpoint: None,
             resume_session_id: None,
             config: SessionConfig {
+                prompt_receipts: Default::default(),
                 cwd: PathBuf::from("/tmp/test"),
                 canonical_cwd: PathBuf::from("/tmp/test"),
                 permission_mode: None,

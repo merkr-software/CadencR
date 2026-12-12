@@ -487,7 +487,11 @@ mod tests {
             let adapter = provider_registry()
                 .adapter(id)
                 .unwrap_or_else(|| panic!("adapter for {id}"));
-            assert_eq!(adapter.default_permission_mode_wire(), *mode_wire, "{id}");
+            assert_eq!(
+                adapter.provider_capabilities().default_mode,
+                *mode_wire,
+                "{id}"
+            );
             assert_eq!(
                 adapter.access_mode_setting_key().as_deref(),
                 *access_key,

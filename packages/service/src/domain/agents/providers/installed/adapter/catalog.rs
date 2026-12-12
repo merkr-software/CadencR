@@ -1,7 +1,7 @@
 //! Workspace model discovery and catalog projections for installed ACP providers.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 
 use crate::domain::agents::adapter::RuntimeError;
 use crate::domain::agents::catalog_cache::CachedCatalog;
@@ -9,23 +9,23 @@ use crate::domain::agents::runtime::{ProviderCatalogEntry, ProviderStatus};
 
 use super::super::installation::HostInstallation;
 use super::super::model_discovery::{discover_models, DiscoveredModels};
-use super::{DiscoveredControls, GenericAcpAdapter, InstalledCatalogCache};
+use super::{GenericAcpAdapter, InstalledCatalogCache};
 
 impl GenericAcpAdapter {
     pub(super) async fn cached_catalog_for_cwd(
         &self,
         cwd: &Path,
-    ) -> CachedCatalog<Option<DiscoveredModels>> {
-        discover_cached(&self.catalog_cache, &self.installation, &self.controls, cwd).await
+    ) -> CachedCatalog<Option<Arc<DiscoveredModels>>> {
+        discover_cached(&self.catalog_cache, &self.installation, cwd).await
     }
 
     pub(super) async fn discover_for_cwd(
         &self,
         cwd: &Path,
-    ) -> Result<DiscoveredModels, RuntimeError> {
+    ) -> Result<Arc<DiscoveredModels>, RuntimeError> {
         let entry = self.cached_catalog_for_cwd(cwd).await;
         if let Some(discovered) = entry.extra.as_ref() {
-            return Ok(discovered.clone());
+            return Ok(Arc::clone(discovered));
         }
         Err(RuntimeError::new(
             entry
@@ -82,30 +82,21 @@ fn discovered_catalog_entry(
 pub(super) async fn discover_cached(
     catalog_cache: &Arc<InstalledCatalogCache>,
     installation: &Arc<HostInstallation>,
-    controls: &Arc<RwLock<DiscoveredControls>>,
     cwd: &Path,
-) -> CachedCatalog<Option<DiscoveredModels>> {
+) -> CachedCatalog<Option<Arc<DiscoveredModels>>> {
     let cwd_owned = cwd.to_path_buf();
     let installation = Arc::clone(installation);
-    let controls = Arc::clone(controls);
     catalog_cache
         .get_or_revalidate(cwd_owned.clone(), move || {
             let installation = Arc::clone(&installation);
-            let controls = Arc::clone(&controls);
             let cwd = cwd_owned.clone();
             async move {
                 let executable = installation.launchable().map_err(RuntimeError::new)?;
                 let discovered = discover_models(executable, &cwd).await.map_err(|error| {
                     RuntimeError::new(format!("model discovery failed: {error}"))
                 })?;
-                *controls
-                    .write()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner()) = DiscoveredControls {
-                    modes: Arc::new(discovered.modes.clone()),
-                    prompt_steering: discovered.prompt_steering,
-                };
                 let entry = discovered_catalog_entry(&installation, &discovered);
-                Ok((entry, Some(discovered)))
+                Ok((entry, Some(Arc::new(discovered))))
             }
         })
         .await

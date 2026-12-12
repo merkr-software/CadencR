@@ -23,7 +23,7 @@ export function ProviderAccessModeSetting({
     entry ? { label: entry.label, accessModes: entry.access_modes ?? [] } : null,
   );
   const { globalAccessMode, handleAccessModeChange, isError, isLoading, isPending } =
-    useAccessModeSetting(providerId);
+    useAccessModeSetting(config);
   const accessModes = entry?.access_modes;
   const options = useMemo(
     () =>

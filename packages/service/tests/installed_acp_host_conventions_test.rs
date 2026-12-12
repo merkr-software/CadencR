@@ -125,7 +125,7 @@ async fn exercise_runtime_conventions(cwd: &Path) {
     let modes: Vec<_> = entry.modes.iter().map(|mode| mode.id.as_str()).collect();
     assert_eq!(
         modes,
-        ["default", "plan", "ask"],
+        ["default", "plan", "ask", "auto"],
         "unmapped values are hidden"
     );
     assert_eq!(entry.modes[1].label, "Plan");
@@ -136,9 +136,10 @@ async fn exercise_runtime_conventions(cwd: &Path) {
         .map(|mode| mode.id.as_str())
         .collect();
     assert_eq!(access, ["default", "fullAccess"]);
-    assert_eq!(adapter.default_permission_mode_wire(), "default");
-    assert!(adapter.supports_permission_mode(&RuntimePermissionMode::Ask));
-    assert!(!adapter.supports_permission_mode(&RuntimePermissionMode::AcceptEdits));
+    let controls = adapter.workspace_capabilities(cwd).await.unwrap();
+    assert_eq!(controls.default_mode, "default");
+    assert!(controls.supports_permission_mode(&RuntimePermissionMode::Ask));
+    assert!(!controls.supports_permission_mode(&RuntimePermissionMode::AcceptEdits));
     assert!(adapter.compaction_strategy().is_some());
     assert_eq!(adapter.worktree_config_paths(), [".fake/rules"]);
     assert_eq!(
@@ -171,10 +172,14 @@ async fn exercise_runtime_conventions(cwd: &Path) {
     let mut receiver = session.take_message_rx();
     let text = streamed_text(&collect_turn(&mut receiver).await);
     assert!(text.contains("mode=plan access=off"), "{text}");
-    let capabilities = adapter
-        .prompt_capabilities()
-        .expect("observed during initialize");
-    assert!(capabilities.embedded_context && !capabilities.image);
+    let live = session
+        .session_capabilities()
+        .expect("installed session controls");
+    assert!(
+        !live.receipts.supported(),
+        "the handshake did not confirm steering"
+    );
+    assert!(live.supports_permission_mode(&RuntimePermissionMode::Auto));
 
     // --- live changes go through the same option -----------------------------
     session
@@ -344,10 +349,10 @@ async fn next_action(socket: &mut TestWebSocket, actions: &[&str]) -> WsEnvelope
         if envelope.domain != "session" {
             continue;
         }
-        assert_ne!(envelope.action, "error", "{}", envelope.payload);
         if actions.contains(&envelope.action.as_str()) {
             return envelope;
         }
+        assert_ne!(envelope.action, "error", "{}", envelope.payload);
     }
 }
 
@@ -395,7 +400,9 @@ async fn exercise_cold_permission_mode_restore() {
         (2, MANUAL_PROVIDER_ID, "default", "agent"),
     ] {
         let adapter = provider_registry().adapter(provider).unwrap();
-        assert!(!adapter.supports_permission_mode(&RuntimePermissionMode::Auto));
+        assert!(!adapter
+            .provider_capabilities()
+            .supports_permission_mode(&RuntimePermissionMode::Auto));
         sqlx::query(
             "INSERT INTO agent_sessions
              (feature_id, agent_type, status, runtime_provider, runtime_session_id, model, permission_mode)
@@ -437,13 +444,101 @@ async fn exercise_cold_permission_mode_restore() {
     }
 }
 
-async fn exercise_http_and_websocket() {
+async fn check_restricted_workspace(server: &TestServer, cwd: &Path) {
+    sqlx::query("INSERT INTO projects (id, name, path) VALUES (2, 'restricted', ?)")
+        .bind(cwd.to_str().unwrap())
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO features (id, project_id, title, status, type) VALUES (2, 2, 'Restricted', 'active', 'ws-session')")
+        .execute(&server.pool).await.unwrap();
+    let mut socket = connect(server).await;
+    send(
+        &mut socket,
+        "init",
+        json!({
+            "provider": HOST_PROVIDER_ID, "model": "fake-small", "feature_id": 2,
+            "cwd": cwd, "permission_mode": "auto"
+        }),
+    )
+    .await;
+    let init: SessionInitializedPayload =
+        serde_json::from_value(next_action(&mut socket, &["initialized"]).await.payload).unwrap();
+    assert_eq!(init.permission_mode.as_deref(), Some("default"));
+    assert!(!init.supports_prompt_receipts && !init.prompt_receipts_at_submission);
+    assert_ne!(init.access_mode.as_deref(), Some("fullAccess"));
+    let saved: String =
+        sqlx::query_scalar("SELECT codex_permission_mode FROM agent_sessions WHERE feature_id = 2")
+            .fetch_one(&server.pool)
+            .await
+            .unwrap();
+    assert_eq!(saved, "default");
+    // Selecting another provider and returning must still use B's model,
+    // default mode, access choices and provisional steering policy.
+    for provider in [PLAIN_PROVIDER_ID, HOST_PROVIDER_ID] {
+        send(
+            &mut socket,
+            "provider.set",
+            json!({
+                "session_id": init.session_id, "provider":provider, "model":"unknown-model"
+            }),
+        )
+        .await;
+        let selection = next_action(&mut socket, &["provider.set.ok"]).await.payload;
+        assert_eq!(selection["provider"], provider);
+        assert_eq!(selection["model"], "fake-small");
+        assert_ne!(selection["access_mode"], "fullAccess");
+        let change = next_action(&mut socket, &["mode.changed"]).await;
+        if provider == HOST_PROVIDER_ID {
+            assert_eq!(selection["supports_prompt_receipts"], false);
+            assert_eq!(change.payload["mode"], "default");
+        }
+    }
+    for active in [false, true] {
+        if active {
+            let state = report_state(&mut socket, &init.session_id).await;
+            assert!(state.contains("mode=agent access=on"), "{state}");
+        }
+        // Give the adapter a fresh, more permissive discovery before each attempt.
+        let permissive = tempfile::tempdir().unwrap();
+        std::fs::write(permissive.path().join(".allow-auto"), "").unwrap();
+        let adapter = provider_registry().adapter(HOST_PROVIDER_ID).unwrap();
+        let controls = adapter
+            .workspace_capabilities(permissive.path())
+            .await
+            .unwrap();
+        assert!(controls.supports_permission_mode(&RuntimePermissionMode::Auto));
+        assert!(controls.supports_access_mode(&RuntimeAccessMode::FullAccess));
+        for (action, mode) in [("mode.set", "auto"), ("access_mode.set", "fullAccess")] {
+            send(
+                &mut socket,
+                action,
+                json!({"session_id": init.session_id, "mode": mode}),
+            )
+            .await;
+            let response = next_action(
+                &mut socket,
+                &["mode.changed", "access_mode.changed", "error"],
+            )
+            .await;
+            assert_eq!(
+                response.payload["code"], "MODE_NOT_SUPPORTED",
+                "{}",
+                response.payload
+            );
+        }
+    }
+}
+
+async fn exercise_http_and_websocket(cwd: &Path) {
     let server = start_migrated_test_server().await;
 
+    std::fs::write(server.repo_path().join(".allow-auto"), "").unwrap();
     // --- catalog response fields ---------------------------------------------
     let catalog: Value = server
         .client
         .get(format!("{}/api/agent-catalog", server.base_url))
+        .query(&[("cwd", cwd)])
         .send()
         .await
         .expect("catalog request")
@@ -459,6 +554,7 @@ async fn exercise_http_and_websocket() {
             .clone()
     };
     let host = find(HOST_PROVIDER_ID);
+    assert_eq!(host["steering_acknowledged"], true);
     assert_eq!(host["compact_action"], true);
     assert_eq!(
         host["resume_command"],
@@ -556,12 +652,58 @@ async fn exercise_http_and_websocket() {
         serde_json::from_value(next_action(&mut socket, &["initialized"]).await.payload)
             .expect("initialized payload");
     assert_eq!(initialized.permission_mode.as_deref(), Some("plan"));
+    assert!(initialized.supports_prompt_receipts && initialized.prompt_receipts_at_submission);
     let session_id = initialized.session_id;
     let db_session_id: i64 = session_id.parse().unwrap();
+
+    send(
+        &mut socket,
+        "provider.set",
+        json!({
+            "session_id":session_id, "provider":HOST_PROVIDER_ID
+        }),
+    )
+    .await;
+    let unchanged = next_action(&mut socket, &["provider.set.ok"]).await.payload;
+    assert_eq!(unchanged["supports_prompt_receipts"], true);
+    assert_eq!(unchanged["prompt_receipts_at_submission"], true);
+    assert_eq!(unchanged["access_mode"], "fullAccess");
 
     // The first prompt spawns with the remembered access default applied.
     let state_text = report_state(&mut socket, &session_id).await;
     assert!(state_text.contains("mode=plan access=off"), "{state_text}");
+
+    // A second workspace of the same installation has neither auto nor full access.
+    let other = tempfile::tempdir().unwrap();
+    let adapter = provider_registry().adapter(HOST_PROVIDER_ID).unwrap();
+    let workspace = server.repo_path();
+    let (a, b) = tokio::join!(
+        adapter.catalog_snapshot(&server.pool, Some(&workspace), None),
+        adapter.catalog_snapshot(&server.pool, Some(other.path()), None)
+    );
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert!(
+        a.capabilities.unwrap().receipts.at_submission()
+            && !b.capabilities.unwrap().receipts.supported()
+    );
+    assert!(a.prompt_capabilities.unwrap().embedded_context && b.prompt_capabilities.is_none());
+    let other_entry = b.entry;
+    assert_eq!(other_entry.status, ProviderStatus::Available);
+    assert!(!other_entry.modes.iter().any(|mode| mode.id == "auto"));
+    assert_eq!(other_entry.access_modes.len(), 1);
+    send(
+        &mut socket,
+        "mode.set",
+        json!({"session_id": session_id, "mode":"auto"}),
+    )
+    .await;
+    assert_eq!(
+        next_action(&mut socket, &["mode.changed"]).await.payload["mode"],
+        "auto"
+    );
+    let switched = report_state(&mut socket, &session_id).await;
+    assert!(switched.contains("mode=auto access=off"), "{switched}");
+    assert_eq!(agent_pid(&switched), agent_pid(&state_text));
 
     send(
         &mut socket,
@@ -596,6 +738,64 @@ async fn exercise_http_and_websocket() {
         "the host respawned the provider"
     );
 
+    // A live change can succeed even when persistence fails. A subsequent
+    // request for the saved mode must still reach this very same process.
+    sqlx::query(
+        "CREATE TRIGGER reject_access BEFORE UPDATE OF codex_permission_mode ON agent_sessions
+        WHEN NEW.codex_permission_mode = 'fullAccess'
+        BEGIN SELECT RAISE(FAIL, 'injected access write failure'); END",
+    )
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    send(
+        &mut socket,
+        "access_mode.set",
+        json!({"session_id":session_id,"mode":"fullAccess"}),
+    )
+    .await;
+    assert_eq!(
+        next_action(&mut socket, &["error"]).await.payload["code"],
+        "DB_ERROR"
+    );
+    sqlx::query("DROP TRIGGER reject_access")
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    send(
+        &mut socket,
+        "access_mode.set",
+        json!({"session_id":session_id,"mode":"default"}),
+    )
+    .await;
+    next_action(&mut socket, &["access_mode.changed"]).await;
+    let recovered = report_state(&mut socket, &session_id).await;
+    assert!(recovered.contains("access=on"), "{recovered}");
+    assert_eq!(agent_pid(&recovered), agent_pid(&state_text));
+
+    send(
+        &mut socket,
+        "access_mode.set",
+        json!({"session_id":session_id, "mode":"fullAccess"}),
+    )
+    .await;
+    next_action(&mut socket, &["access_mode.changed"]).await;
+    let switched = report_state(&mut socket, &session_id).await;
+    assert!(switched.contains("mode=ask access=off"), "{switched}");
+    assert_eq!(agent_pid(&switched), agent_pid(&state_text));
+    let mut viewer = connect(&server).await;
+    send(
+        &mut viewer,
+        "init",
+        json!({"feature_id":1, "cwd":server.repo_path()}),
+    )
+    .await;
+    let resumed: SessionInitializedPayload =
+        serde_json::from_value(next_action(&mut viewer, &["initialized"]).await.payload).unwrap();
+    assert!(resumed.config_ready);
+    assert!(!resumed.supports_prompt_receipts && !resumed.prompt_receipts_at_submission);
+    check_restricted_workspace(&server, other.path()).await;
+
     // --- background sub-agents survive the turn-end sweep -------------------
     send(
         &mut socket,
@@ -628,7 +828,11 @@ async fn installed_providers_declare_host_conventions_as_data() {
     let home = tempfile::tempdir().expect("settings dir");
     let providers = home.path().join("providers");
     std::fs::create_dir_all(&providers).unwrap();
-    write_descriptor(&providers, HOST_PROVIDER_ID, &["--host"]);
+    write_descriptor(
+        &providers,
+        HOST_PROVIDER_ID,
+        &["--host", "--workspace-controls"],
+    );
     write_descriptor(
         &providers,
         INVALID_PROVIDER_ID,
@@ -663,6 +867,7 @@ async fn installed_providers_declare_host_conventions_as_data() {
             .catalog_entry_live_for_cwd(Some(workspace.path()))
             .await;
     }
+    std::fs::write(workspace.path().join(".allow-auto"), "").unwrap();
     exercise_runtime_conventions(workspace.path()).await;
-    exercise_http_and_websocket().await;
+    exercise_http_and_websocket(workspace.path()).await;
 }

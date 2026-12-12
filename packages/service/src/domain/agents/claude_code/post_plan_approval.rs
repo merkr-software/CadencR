@@ -27,7 +27,7 @@ mod tests {
             vec![model_with_auto("claude-sonnet-4-6", Some(true))],
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("claude-sonnet-4-6")),
+            adapter.post_plan_approval_mode_wire(Some("claude-sonnet-4-6"), "auto".into()),
             "auto"
         );
     }
@@ -40,7 +40,7 @@ mod tests {
             vec![model_with_auto("claude-sonnet-4-5", Some(false))],
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("claude-sonnet-4-5")),
+            adapter.post_plan_approval_mode_wire(Some("claude-sonnet-4-5"), "auto".into()),
             "acceptEdits"
         );
     }
@@ -61,10 +61,16 @@ mod tests {
                 model_with_auto("haiku", None),
             ],
         );
-        assert_eq!(adapter.post_plan_approval_mode_wire(Some("sonnet")), "auto");
-        assert_eq!(adapter.post_plan_approval_mode_wire(Some("opus")), "auto");
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("default")),
+            adapter.post_plan_approval_mode_wire(Some("sonnet"), "auto".into()),
+            "auto"
+        );
+        assert_eq!(
+            adapter.post_plan_approval_mode_wire(Some("opus"), "auto".into()),
+            "auto"
+        );
+        assert_eq!(
+            adapter.post_plan_approval_mode_wire(Some("default"), "auto".into()),
             "auto"
         );
     }
@@ -124,17 +130,17 @@ mod tests {
             ],
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("sonnet")),
+            adapter.post_plan_approval_mode_wire(Some("sonnet"), "auto".into()),
             "auto",
             "sonnet alias must resolve to `auto` post-plan-approval — \
              this is the production regression"
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("default")),
+            adapter.post_plan_approval_mode_wire(Some("default"), "auto".into()),
             "auto"
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("haiku")),
+            adapter.post_plan_approval_mode_wire(Some("haiku"), "auto".into()),
             "acceptEdits",
             "haiku 4.5 doesn't support auto mode"
         );
@@ -154,7 +160,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("haiku")),
+            adapter.post_plan_approval_mode_wire(Some("haiku"), "auto".into()),
             "acceptEdits"
         );
     }
@@ -173,7 +179,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("sonnet")),
+            adapter.post_plan_approval_mode_wire(Some("sonnet"), "auto".into()),
             "acceptEdits"
         );
     }
@@ -191,7 +197,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("sonnet")),
+            adapter.post_plan_approval_mode_wire(Some("sonnet"), "auto".into()),
             "acceptEdits"
         );
     }
@@ -204,7 +210,7 @@ mod tests {
             vec![model_with_auto("claude-sonnet-4-6", Some(true))],
         );
         assert_eq!(
-            adapter.post_plan_approval_mode_wire(Some("not-a-real-model")),
+            adapter.post_plan_approval_mode_wire(Some("not-a-real-model"), "auto".into()),
             "acceptEdits"
         );
     }
@@ -216,7 +222,10 @@ mod tests {
             &adapter,
             vec![model_with_auto("claude-sonnet-4-6", Some(true))],
         );
-        assert_eq!(adapter.post_plan_approval_mode_wire(None), "acceptEdits");
+        assert_eq!(
+            adapter.post_plan_approval_mode_wire(None, "auto".into()),
+            "acceptEdits"
+        );
     }
 
     #[test]

@@ -54,8 +54,13 @@ pub async fn resolve(
         profile.as_deref(),
     )
     .await?;
-    let permission_mode = permission_mode_for(&provider, target.permission_mode.as_deref())?;
-    let codex_permission_mode = access_mode(state, &provider, target).await?;
+    let capabilities = adapter
+        .workspace_capabilities(std::path::Path::new(project_path))
+        .await
+        .map_err(|error| AppError::BadRequest(error.to_string()))?;
+    let permission_mode =
+        permission_mode_for(&provider, &capabilities, target.permission_mode.as_deref())?;
+    let codex_permission_mode = access_mode(state, &*adapter, &capabilities, target).await?;
     Ok(ScheduleRuntime {
         provider,
         model,
@@ -109,17 +114,20 @@ async fn resolve_provider(
 /// the column keeps its `'default'` literal.
 async fn access_mode(
     state: &AppState,
-    provider: &str,
+    adapter: &dyn crate::domain::agents::adapter::AgentRuntimeAdapter,
+    capabilities: &crate::domain::agents::adapter::RuntimeCapabilities,
     target: &ScheduleTarget,
 ) -> Result<Option<String>, AppError> {
-    if let Some(pinned) = access_mode_for(provider, target.access_mode.as_deref())? {
+    if let Some(pinned) = access_mode_for(capabilities, target.access_mode.as_deref())? {
         return Ok(Some(pinned));
     }
-    let Some(adapter) = runtime_adapter(provider) else {
+    if capabilities.access.is_none() {
         return Ok(None);
-    };
-    Ok(adapter
-        .configured_access_mode(&state.read_pool)
-        .await?
+    }
+    Ok(capabilities
+        .access_mode(
+            None,
+            adapter.configured_access_mode(&state.read_pool).await?,
+        )
         .map(|mode| crate::domain::agents::adapter::access_mode_wire(&mode).to_string()))
 }

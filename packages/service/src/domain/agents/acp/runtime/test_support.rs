@@ -52,8 +52,15 @@ pub(crate) fn assembled_prompt_session(
             None
         }
 
-        fn uses_negotiated_prompt_receipts(&self) -> bool {
-            true
+        fn session_capabilities(
+            &self,
+            steering: bool,
+        ) -> Option<crate::domain::agents::adapter::RuntimeCapabilities> {
+            use crate::domain::agents::adapter::{PromptReceipts, RuntimeCapabilities};
+            Some(RuntimeCapabilities {
+                receipts: PromptReceipts::steering(steering),
+                ..Default::default()
+            })
         }
     }
 

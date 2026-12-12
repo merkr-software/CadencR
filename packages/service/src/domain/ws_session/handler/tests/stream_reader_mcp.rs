@@ -286,6 +286,7 @@ fn make_refreshing_mcp_handle(feature_id: i64, observed: bool) -> SdkHandle {
         runtime_control_endpoint: None,
         resume_session_id: None,
         config: SessionConfig {
+            prompt_receipts: Default::default(),
             cwd: PathBuf::from("/tmp/test"),
             canonical_cwd: PathBuf::from("/tmp/test"),
             permission_mode: None,

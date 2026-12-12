@@ -71,9 +71,13 @@ _model = "fake-small"
 _mode = "agent"
 _sandbox = "on"
 HOST_MODES = [("agent", "Agent", "default"), ("plan", "Plan", "plan"), ("ask", "Ask", "ask")]
-if "--host-auto" in sys.argv:
+_workspace_controls = "--workspace-controls" in sys.argv
+_extended = _workspace_controls and os.path.isfile(".allow-auto")
+if "--host-auto" in sys.argv or _extended:
     HOST_MODES.append(("auto", "Auto", "auto"))
 HOST_ACCESS = [("on", "Sandboxed", "default"), ("off", "Full access", "fullAccess")]
+if _workspace_controls and not _extended:
+    HOST_ACCESS = HOST_ACCESS[:1]
 HOST_INTEGRATION = {
     "compactCommand": "compress",
     "worktreeConfigPaths": [".fake/rules"],
@@ -158,6 +162,8 @@ def config_options():
                 {"value": "fake-large", "name": "Fake Large"},
             ],
         })
+    if _extended:
+        options[-1]["_meta"] = {"cadencr": {"promptSteering": True}}
     if _host_enabled:
         options.extend(host_options())
     return options

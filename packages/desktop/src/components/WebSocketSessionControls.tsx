@@ -22,7 +22,8 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { restrictPermissionModesToSession } from "@/lib/host-rendered-config-options";
+import { providerAccessModeConfig } from "@/lib/provider-access-modes";
+import { useSessionModes } from "@/hooks/useSessionModes";
 import { useResolvedModelContext } from "@/contexts/ResolvedModelContext";
 import { useWebSocketSessionControls } from "@/hooks/useWebSocketSession";
 import { useSessionConfigLoader } from "@/hooks/useSessionConfigLoader";
@@ -49,8 +50,6 @@ import type { ClaudeProfileSelection } from "@/components/agent-session/useClaud
 import { useAgentProfileSelection } from "@/components/agent-session/useAgentProfileSelection";
 
 type WsSession = ReturnType<typeof useWebSocketSessionControls>;
-const EMPTY_PROVIDER_ACCESS_MODES: readonly RuntimeProviderAccessModeOption[] = [];
-
 interface WorktreePreferenceControls {
   worktreeMode: WorktreeMode;
   setWorktreeMode: (mode: WorktreeMode) => void;
@@ -188,11 +187,11 @@ function useRuntimeSelection(
     : undefined;
   const supportedThinkingEfforts = supportedThinkingEffortLevels(activeSessionModel);
   const enabledOptInModes = useEnabledOptInModes(activeProviderId);
-  const providerModes = useMemo(
-    () => restrictPermissionModesToSession(activeProvider?.modes, ws.sessionConfig),
-    [activeProvider?.modes, ws.sessionConfig],
+  const { providerModes, providerAccessModes } = useSessionModes(
+    ws,
+    activeProviderId,
+    activeProvider,
   );
-  const providerAccessModes = activeProvider?.access_modes ?? EMPTY_PROVIDER_ACCESS_MODES;
   const modelSupportsAutoMode = activeSessionModel?.supports_auto_mode ?? undefined;
   // Unknown (catalog still loading) keeps today's behavior: Enter steers.
   const steeringAcknowledged =
@@ -229,7 +228,13 @@ function useRuntimeSelection(
   );
 }
 
-function useAccessControls(ws: WsSession, providerId: string): AccessControls {
+function useAccessControls(ws: WsSession, runtime: RuntimeSelectionControls): AccessControls {
+  const { activeProviderId, providerAccessModes } = runtime;
+  const provider = runtime.agentCatalog.data?.providers.find(({ id }) => id === activeProviderId);
+  const config = providerAccessModeConfig(activeProviderId, {
+    label: provider?.label ?? activeProviderId,
+    accessModes: providerAccessModes,
+  });
   const {
     globalAccessMode,
     isPending,
@@ -237,10 +242,12 @@ function useAccessControls(ws: WsSession, providerId: string): AccessControls {
     isError,
     providerLabel,
     handleAccessModeChange: handleGlobalAccessModeChange,
-  } = useAccessModeSetting(providerId);
+  } = useAccessModeSetting(config);
   const hasStartedConversation = ws.hasBlocks || ws.runtimeSessionId !== "";
   const followsDefault = !!providerLabel && !hasStartedConversation;
-  const defaultReady = followsDefault && !isError && !isLoading && !isPending;
+  const supported =
+    !providerAccessModes.length || providerAccessModes.some(({ id }) => id === globalAccessMode);
+  const defaultReady = followsDefault && supported && !isError && !isLoading && !isPending;
   const { accessMode: sessionAccessMode, setAccessMode } = ws;
   const accessMode = defaultReady ? globalAccessMode : sessionAccessMode;
   const isAccessModePending = isPending || (followsDefault && isLoading);
@@ -326,7 +333,7 @@ export function useSessionControls(
     resolvedProviderId,
   );
   useSessionConfigLoader(ws);
-  const access = useAccessControls(ws, runtime.activeProviderId);
+  const access = useAccessControls(ws, runtime);
   const handlePermissionModeToggle = usePermissionModeToggle(
     sessionId,
     runtime.activeProviderId,

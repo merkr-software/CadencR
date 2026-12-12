@@ -12,6 +12,7 @@ pub(crate) mod turns;
 pub(crate) use registry::SessionRuntimeRegistry;
 
 pub(crate) mod access;
+pub(crate) mod capabilities;
 pub(crate) mod control_policy;
 pub(crate) mod desktop_quit;
 pub(crate) mod detached_closes;

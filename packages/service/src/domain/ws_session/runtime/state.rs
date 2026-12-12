@@ -33,6 +33,9 @@ pub(in crate::domain::ws_session) enum QueryState {
 /// Serializable session config for respawning with --resume after model change.
 #[derive(Clone)]
 pub(in crate::domain::ws_session) struct SessionConfig {
+    /// Provisional workspace policy until the runtime publishes its handshake.
+    pub(in crate::domain::ws_session) prompt_receipts:
+        crate::domain::agents::adapter::PromptReceipts,
     pub(in crate::domain::ws_session) cwd: PathBuf,
     /// Pre-canonicalized worktree path for permission checks (avoids repeated syscalls).
     pub(in crate::domain::ws_session) canonical_cwd: PathBuf,
@@ -59,8 +62,10 @@ impl SessionConfig {
     pub(in crate::domain::ws_session) fn from_runtime(
         runtime: &RuntimeSpawnConfig,
         claude_profile: Option<String>,
+        prompt_receipts: crate::domain::agents::adapter::PromptReceipts,
     ) -> Self {
         Self {
+            prompt_receipts,
             cwd: runtime.cwd.clone(),
             canonical_cwd: crate::domain::ws_session::permissions::canonicalize_worktree(
                 &runtime.cwd,

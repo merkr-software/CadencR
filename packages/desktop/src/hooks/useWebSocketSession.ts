@@ -91,6 +91,7 @@ export interface UseWebSocketSessionReturn extends SessionTranscriptState {
   runtimeOverridesPending: boolean;
   runtimeSessionId: string;
   runtimeConfigReady: boolean;
+  boundModes?: import("@/lib/workspace-provider").BoundModes | null;
   sessionConfig: RuntimeSessionConfigSnapshot | null;
   sessionConfigLoading: boolean;
   sessionConfigSupported: boolean | null;

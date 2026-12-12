@@ -12,7 +12,11 @@ use crate::domain::agents::adapter::{
     default_prompt_attachment_block, RuntimeCompactionStrategy, RuntimeError,
     RuntimePromptAttachment,
 };
-use crate::domain::settings_allowlist::provider_access_mode_setting_key;
+use crate::domain::agents::adapter::{
+    parse_access_mode_wire, AccessModes, PermissionModes, PromptReceipts, RuntimeAccessModeChange,
+    RuntimeCapabilities,
+};
+use crate::domain::agents::permission_modes::parse_permission_mode;
 
 use super::super::host_integration::HostIntegration;
 use super::super::model_discovery::ProviderModeMap;
@@ -61,12 +65,31 @@ pub(super) fn default_permission_mode_wire(modes: &ProviderModeMap) -> Cow<'stat
         .unwrap_or(Cow::Borrowed(FALLBACK_PERMISSION_MODE_WIRE))
 }
 
-pub(super) fn access_mode_setting_key(
-    provider_id: &str,
-    modes: &ProviderModeMap,
-) -> Option<Cow<'static, str>> {
-    (!modes.access_modes.is_empty())
-        .then(|| Cow::Owned(provider_access_mode_setting_key(provider_id)))
+impl ProviderModeMap {
+    pub(in crate::domain::agents::providers::installed) fn controls(
+        &self,
+        steering: bool,
+    ) -> RuntimeCapabilities {
+        RuntimeCapabilities {
+            permissions: PermissionModes::Mapped(
+                self.modes
+                    .iter()
+                    .map(|m| parse_permission_mode(&m.host_id))
+                    .collect(),
+            ),
+            default_mode: default_permission_mode_wire(self),
+            access: (!self.access_modes.is_empty()).then(|| AccessModes {
+                supported: Cow::Owned(
+                    self.access_modes
+                        .iter()
+                        .filter_map(|m| parse_access_mode_wire(&m.host_id))
+                        .collect(),
+                ),
+                change: RuntimeAccessModeChange::Live,
+            }),
+            receipts: PromptReceipts::steering(steering),
+        }
+    }
 }
 
 /// Documents (PDFs) become a standard ACP embedded `resource` with a base64
@@ -88,7 +111,7 @@ pub(super) fn prompt_attachment_block(attachment: &RuntimePromptAttachment<'_>) 
 
 #[cfg(test)]
 mod tests {
-    use super::{access_mode_setting_key, default_permission_mode_wire, prompt_attachment_block};
+    use super::{default_permission_mode_wire, prompt_attachment_block};
     use crate::domain::agents::adapter::RuntimePromptAttachment;
     use crate::domain::agents::providers::installed::model_discovery::ProviderModeMap;
 
@@ -119,6 +142,6 @@ mod tests {
     fn providers_without_mapped_modes_keep_the_host_defaults() {
         let modes = ProviderModeMap::default();
         assert_eq!(default_permission_mode_wire(&modes), "acceptEdits");
-        assert!(access_mode_setting_key("acme", &modes).is_none());
+        assert!(modes.controls(false).access.is_none());
     }
 }

@@ -43,20 +43,29 @@ impl GenericAcpAdapter {
             RuntimeError::new("installed providers require an explicit model before session start")
         })?;
         let discovered = self.discover_for_cwd(&config.cwd).await?;
-        if config.validate_restored_permission_mode {
-            if discovered.modes.primary_mode().is_none() {
-                // Older hosts persisted seeds even for providers without a
-                // mapped mode. In that case the native session owns its mode.
-                config.permission_mode = None;
-            } else if config
-                .permission_mode
-                .as_ref()
-                .is_none_or(|mode| discovered.modes.mode_for(mode).is_none())
-            {
-                return Err(RuntimeError::new(
-                    "saved permission mode is unavailable in this workspace; choose an available mode and resend",
-                ));
-            }
+        // An offline restore can carry a legacy seed for a provider that has
+        // never mapped modes. All other selections must still exist at spawn.
+        if config.validate_restored_permission_mode && discovered.modes.primary_mode().is_none() {
+            config.permission_mode = None;
+        } else if config
+            .permission_mode
+            .as_ref()
+            .map_or(config.validate_restored_permission_mode, |mode| {
+                discovered.modes.mode_for(mode).is_none()
+            })
+        {
+            return Err(RuntimeError::new(
+                "saved permission mode is unavailable in this workspace; choose an available mode and resend",
+            ));
+        }
+        if config
+            .access_mode
+            .as_ref()
+            .is_some_and(|mode| discovered.modes.access_mode_for(mode).is_none())
+        {
+            return Err(RuntimeError::new(
+                "selected access mode is unavailable in this workspace; choose an available mode and resend",
+            ));
         }
         if !discovered
             .models
@@ -72,11 +81,11 @@ impl GenericAcpAdapter {
             .ensure_loaded(&self.installation)
             .await;
         let hooks = InstalledAcpHooks::builder()
-            .model_config_id(discovered.config_id)
-            .modes(Arc::new(discovered.modes))
+            .model_config_id(discovered.config_id.clone())
+            .modes(Arc::new(discovered.modes.clone()))
             .maybe_compact_command(integration.compact_command.clone())
             .exclude_launcher_ports(integration.exclude_launcher_ports)
-            .prompt_capabilities(self.prompt_capabilities.clone())
+            .prompt_capabilities(discovered.prompt_capabilities.clone())
             .slash_commands(self.slash_commands())
             .subagent_tool_names(self.installation.agent().subagent_tool_names.clone())
             .build();

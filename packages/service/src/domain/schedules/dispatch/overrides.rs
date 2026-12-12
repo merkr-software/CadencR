@@ -81,12 +81,9 @@ async fn validate_profile_state_transition(
     let Some(next_profile) = pins.profile.as_deref() else {
         return Ok(());
     };
-    let row: (Option<String>, Option<String>, Option<String>, String) = sqlx::query_as(
-        "SELECT s.runtime_provider, s.profile, s.runtime_session_id, p.path
-         FROM agent_sessions s
-         JOIN features f ON f.id = s.feature_id
-         JOIN projects p ON p.id = f.project_id
-         WHERE s.id = ?",
+    let row: (Option<String>, Option<String>, Option<String>, i64) = sqlx::query_as(
+        "SELECT runtime_provider, profile, runtime_session_id, feature_id
+         FROM agent_sessions WHERE id = ?",
     )
     .bind(session_id)
     .fetch_one(&state.read_pool)
@@ -99,7 +96,10 @@ async fn validate_profile_state_transition(
         .ok_or_else(|| AppError::BadRequest("profile pin requires a resolved provider".into()))?;
     let adapter = crate::domain::agents::providers::runtime_adapter(&provider)
         .ok_or_else(|| AppError::BadRequest(format!("provider '{provider}' is unavailable")))?;
-    let cwd = std::path::Path::new(&row.3);
+    let path = crate::domain::workflow::worktree::resolve_feature_cwd(&state.read_pool, row.3)
+        .await
+        .map_err(AppError::BadRequest)?;
+    let cwd = std::path::Path::new(&path);
     let previous_selection = match row.1 {
         Some(profile) => Some(profile),
         None => adapter.default_profile_id().map(str::to_string),
@@ -197,15 +197,15 @@ async fn resolve(
         pins.access_mode = trimmed(target.access_mode.as_deref());
         return Ok(pins);
     };
+    let adapter = crate::domain::agents::providers::runtime_adapter(&provider)
+        .ok_or_else(|| AppError::BadRequest(format!("provider '{provider}' is unavailable")))?;
     if profile.is_some() {
         let cwd = project
             .as_ref()
-            .map(|project| std::path::Path::new(&project.path))
+            .map(|project| std::path::Path::new(&project.cwd))
             .ok_or_else(|| {
                 AppError::BadRequest("scheduled profile requires a project path".into())
             })?;
-        let adapter = crate::domain::agents::providers::runtime_adapter(&provider)
-            .ok_or_else(|| AppError::BadRequest(format!("provider '{provider}' is unavailable")))?;
         pins.profile = adapter
             .resolve_profile(profile.as_deref(), cwd)
             .await
@@ -214,14 +214,25 @@ async fn resolve(
     }
     pins.model = model_for(
         &state.read_pool,
-        project.as_ref().map(|project| project.path.as_str()),
+        project.as_ref().map(|project| project.cwd.as_str()),
         &provider,
         pins.model.as_deref(),
         pins.profile.as_deref(),
     )
     .await?;
-    pins.permission_mode = permission_mode_for(&provider, target.permission_mode.as_deref())?;
-    pins.access_mode = access_mode_for(&provider, target.access_mode.as_deref())?;
+    if target.permission_mode.is_none() && target.access_mode.is_none() {
+        return Ok(pins);
+    }
+    let capabilities = match project.as_ref() {
+        Some(project) => adapter
+            .workspace_capabilities(std::path::Path::new(&project.cwd))
+            .await
+            .map_err(|error| AppError::BadRequest(error.to_string()))?,
+        None => adapter.provider_capabilities(),
+    };
+    pins.permission_mode =
+        permission_mode_for(&provider, &capabilities, target.permission_mode.as_deref())?;
+    pins.access_mode = access_mode_for(&capabilities, target.access_mode.as_deref())?;
     Ok(pins)
 }
 
@@ -268,7 +279,7 @@ async fn conversation_provider(
     Ok(Some(
         resolve_effective_provider(
             &state.read_pool,
-            Some(std::path::Path::new(&project.path)),
+            Some(std::path::Path::new(&project.cwd)),
             configured,
             model,
         )
@@ -278,17 +289,23 @@ async fn conversation_provider(
 
 struct Project {
     id: i64,
-    path: String,
+    cwd: String,
 }
 
 async fn project_of(state: &AppState, feature_id: i64) -> Result<Option<Project>, AppError> {
-    Ok(sqlx::query_as::<_, (i64, String)>(
-        "SELECT p.id, p.path FROM features f JOIN projects p ON p.id = f.project_id WHERE f.id = ?",
+    let Some(id) = sqlx::query_scalar(
+        "SELECT p.id FROM features f JOIN projects p ON p.id = f.project_id WHERE f.id = ?",
     )
     .bind(feature_id)
     .fetch_optional(&state.read_pool)
     .await?
-    .map(|(id, path)| Project { id, path }))
+    else {
+        return Ok(None);
+    };
+    let cwd = crate::domain::workflow::worktree::resolve_feature_cwd(&state.read_pool, feature_id)
+        .await
+        .map_err(AppError::BadRequest)?;
+    Ok(Some(Project { id, cwd }))
 }
 
 #[cfg(test)]

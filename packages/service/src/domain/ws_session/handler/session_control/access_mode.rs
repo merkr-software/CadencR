@@ -10,43 +10,9 @@ use super::super::types::{QueryState, SdkSessions, WsSender};
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     access_mode_wire, parse_access_mode_wire, RuntimeAccessMode, RuntimeAccessModeChange,
-    RuntimeError, RuntimeSessionHandle,
+    RuntimeSessionHandle,
 };
-use crate::domain::agents::runtime_adapter;
-
-/// Apply the change to the live runtime when its adapter takes it in place;
-/// returns the runtime it was applied to.
-async fn apply_active_access_mode(
-    sdk_sessions: &SdkSessions,
-    db_session_id: i64,
-    access_mode: &RuntimeAccessMode,
-) -> Result<Option<RuntimeSessionHandle>, RuntimeError> {
-    let query = {
-        let sessions = sdk_sessions.lock().await;
-        let Some(handle) = sessions.get(&db_session_id) else {
-            return Ok(None);
-        };
-        let applies_in_place = runtime_adapter(&handle.runtime_provider).is_some_and(|adapter| {
-            adapter.access_mode_change() != RuntimeAccessModeChange::Respawn
-        });
-        match (&handle.state, applies_in_place) {
-            (QueryState::Active { query, .. }, true)
-                if handle.desired_access_mode.as_ref() != Some(access_mode) =>
-            {
-                Some(query.clone())
-            }
-            _ => None,
-        }
-    };
-    if let Some(query) = &query {
-        query
-            .read()
-            .await
-            .set_access_mode(access_mode.clone())
-            .await?;
-    }
-    Ok(query)
-}
+use crate::domain::ws_session::runtime::capabilities::lock_with_capabilities;
 
 pub(crate) async fn handle_access_mode_set(
     envelope: WsEnvelope,
@@ -60,19 +26,22 @@ pub(crate) async fn handle_access_mode_set(
     let Some(access_mode) = parse_access_mode(sender, &envelope.id, &payload.mode) else {
         return;
     };
-    let Some((sdk_sessions, db_session_id, feature_id)) = resolve_target(
-        sender,
-        sdk_sessions,
-        app_state,
-        &envelope.id,
-        &payload,
-        &access_mode,
-    )
-    .await
-    else {
+    let Some(db_session_id) = parse_session_id(&payload.session_id) else {
+        send_error(
+            sender,
+            &envelope.id,
+            "INVALID_SESSION_ID",
+            "Invalid session_id",
+        );
         return;
     };
-    let Some(applied_to) = apply_access_mode(
+    let _control = app_state
+        .session_runtimes
+        .claim_control(db_session_id)
+        .await;
+    let sdk_sessions =
+        super::resolve_owner_sessions(sdk_sessions, &app_state.active_turns, db_session_id).await;
+    let Some((feature_id, applied_to)) = apply_access_mode(
         sender,
         &envelope.id,
         &sdk_sessions,
@@ -84,10 +53,12 @@ pub(crate) async fn handle_access_mode_set(
         return;
     };
     let mode_wire = access_mode_wire(&access_mode);
-    if !persist_access_mode(sender, &envelope.id, app_state, db_session_id, mode_wire).await {
+    let saved =
+        persist_access_mode(sender, &envelope.id, app_state, db_session_id, mode_wire).await;
+    update_cached_access_mode(&sdk_sessions, db_session_id, access_mode, applied_to, saved).await;
+    if !saved {
         return;
     }
-    update_cached_access_mode(&sdk_sessions, db_session_id, access_mode, applied_to).await;
     super::reply_and_broadcast(
         app_state,
         sender,
@@ -110,58 +81,6 @@ fn parse_payload(envelope: &WsEnvelope, sender: &WsSender) -> Option<AccessModeS
     }
 }
 
-async fn resolve_target(
-    sender: &WsSender,
-    sdk_sessions: &SdkSessions,
-    app_state: &AppState,
-    ref_id: &str,
-    payload: &AccessModeSetPayload,
-    access_mode: &RuntimeAccessMode,
-) -> Option<(SdkSessions, i64, i64)> {
-    let db_session_id = parse_session_id(&payload.session_id).or_else(|| {
-        send_error(sender, ref_id, "INVALID_SESSION_ID", "Invalid session_id");
-        None
-    })?;
-    let effective_sessions =
-        super::resolve_owner_sessions(sdk_sessions, &app_state.active_turns, db_session_id).await;
-    let feature_id = validate_session(
-        sender,
-        &effective_sessions,
-        ref_id,
-        db_session_id,
-        access_mode,
-    )
-    .await?;
-    Some((effective_sessions, db_session_id, feature_id))
-}
-
-async fn validate_session(
-    sender: &WsSender,
-    sdk_sessions: &SdkSessions,
-    ref_id: &str,
-    db_session_id: i64,
-    access_mode: &RuntimeAccessMode,
-) -> Option<i64> {
-    let sessions = sdk_sessions.lock().await;
-    let Some(handle) = sessions.get(&db_session_id) else {
-        send_error(sender, ref_id, "SESSION_NOT_FOUND", "Session not found");
-        return None;
-    };
-    // The requested mode itself: an installed provider maps only some of them.
-    let supports_access = runtime_adapter(&handle.runtime_provider)
-        .is_some_and(|adapter| adapter.supports_access_mode(access_mode));
-    if !supports_access {
-        send_error(
-            sender,
-            ref_id,
-            "MODE_NOT_SUPPORTED",
-            "Access mode is not supported by this provider",
-        );
-        return None;
-    }
-    Some(handle.feature_id)
-}
-
 fn parse_access_mode(sender: &WsSender, ref_id: &str, raw_mode: &str) -> Option<RuntimeAccessMode> {
     parse_access_mode_wire(raw_mode).or_else(|| {
         send_error(sender, ref_id, "INVALID_PAYLOAD", "Invalid access mode");
@@ -175,15 +94,49 @@ async fn apply_access_mode(
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
     access_mode: &RuntimeAccessMode,
-) -> Option<Option<RuntimeSessionHandle>> {
-    match apply_active_access_mode(sdk_sessions, db_session_id, access_mode).await {
-        Ok(applied_to) => Some(applied_to),
-        Err(error) => {
+) -> Option<(i64, Option<RuntimeSessionHandle>)> {
+    let (feature_id, query, change) = {
+        let (handle, capabilities) = match lock_with_capabilities(sdk_sessions, db_session_id).await
+        {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                super::mode::send_mode_set_error(sender, ref_id, error);
+                return None;
+            }
+        };
+        let Some(change) = capabilities.access_change(access_mode) else {
+            send_error(
+                sender,
+                ref_id,
+                "MODE_NOT_SUPPORTED",
+                "Access mode is not supported by this provider",
+            );
+            return None;
+        };
+        // A previous live change may have succeeded before persistence failed.
+        // The runtime alone knows whether this request is redundant.
+        let query = handle
+            .state
+            .active_query()
+            .filter(|_| change != RuntimeAccessModeChange::Respawn);
+        (handle.feature_id, query, change)
+    };
+    if let Some(query) = &query {
+        if let Err(error) = query
+            .read()
+            .await
+            .set_access_mode(access_mode.clone())
+            .await
+        {
             error!(db_session_id, %error, "failed to apply access mode to active runtime");
             send_error(sender, ref_id, "MODE_REJECTED_BY_CLI", &error.to_string());
-            None
+            return None;
         }
     }
+    Some((
+        feature_id,
+        query.filter(|_| change == RuntimeAccessModeChange::Live),
+    ))
 }
 
 async fn persist_access_mode(
@@ -212,6 +165,7 @@ async fn update_cached_access_mode(
     db_session_id: i64,
     access_mode: RuntimeAccessMode,
     applied_to: Option<RuntimeSessionHandle>,
+    saved: bool,
 ) {
     let mut sessions = sdk_sessions.lock().await;
     let Some(handle) = sessions.get_mut(&db_session_id) else {
@@ -226,15 +180,16 @@ async fn update_cached_access_mode(
         (QueryState::Active { query, .. }, Some(applied)) => Arc::ptr_eq(query, applied),
         _ => false,
     };
-    let adopted_live = still_live
-        && runtime_adapter(&handle.runtime_provider)
-            .is_some_and(|adapter| adapter.access_mode_change() == RuntimeAccessModeChange::Live);
-    let needs_respawn = !adopted_live;
-    handle.desired_access_mode = Some(access_mode.clone());
-    handle.config.access_mode = Some(access_mode.clone());
-    if !needs_respawn {
+    if still_live {
         handle.spawned_access_mode = Some(access_mode.clone());
     }
+    // A failed write leaves the desired value unchanged. The next dispatch
+    // must see any divergence with the live process, even without a retry.
+    if !saved {
+        return;
+    }
+    handle.desired_access_mode = Some(access_mode.clone());
+    handle.config.access_mode = Some(access_mode.clone());
     if let QueryState::Pending(options) = &mut handle.state {
         options.access_mode = Some(access_mode);
     }

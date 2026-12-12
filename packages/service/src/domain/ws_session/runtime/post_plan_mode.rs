@@ -8,12 +8,12 @@ use super::helpers::{
     report_session_write_failure,
 };
 use super::state::{QueryState, SdkHandle, SdkSessions};
+use crate::domain::agents::adapter::RuntimeCapabilities;
 use crate::domain::agents::adapter::{
     RuntimeError, RuntimePermissionDecision, RuntimePermissionMode, RuntimePermissionResponseKind,
     RuntimeSessionHandle,
 };
 use crate::domain::agents::permission_modes::permission_mode_wire;
-use crate::domain::agents::runtime_adapter;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{ModeChangedPayload, WsEnvelope};
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
@@ -37,16 +37,14 @@ pub(in crate::domain::ws_session) async fn transition_session_to_post_plan_mode(
     feature_senders: &WsFeatureSenderRegistry,
 ) -> Result<Option<String>, RuntimeError> {
     let (transition, runtime_provider, feature_id) = {
-        let mut sessions = sdk_sessions.lock().await;
-        let Some(handle) = sessions.get_mut(&db_session_id) else {
-            warn!(
-                db_session_id,
-                "post-plan-approval: session handle missing, skipping mode transition"
-            );
-            return Ok(None);
-        };
+        let (handle, capabilities) =
+            match super::capabilities::lock_with_capabilities(sdk_sessions, db_session_id).await {
+                Ok(resolved) => resolved,
+                Err(error) if error.code == "SESSION_NOT_FOUND" => return Ok(None),
+                Err(error) => return Err(RuntimeError::new(error.message)),
+            };
         (
-            plan_post_plan_mode_transition(handle),
+            plan_post_plan_mode_transition(&handle, &capabilities),
             handle.runtime_provider.clone(),
             handle.feature_id,
         )
@@ -167,20 +165,25 @@ struct PostPlanModeTransition {
     query: Option<RuntimeSessionHandle>,
 }
 
-fn plan_post_plan_mode_transition(handle: &SdkHandle) -> Option<PostPlanModeTransition> {
+fn plan_post_plan_mode_transition(
+    handle: &SdkHandle,
+    capabilities: &RuntimeCapabilities,
+) -> Option<PostPlanModeTransition> {
     let model_for_gate = handle
         .spawned_model
         .as_deref()
         .or(handle.desired_model.as_deref());
-    let target_wire = post_plan_approval_mode_wire(&handle.runtime_provider, model_for_gate);
+    let target_wire = post_plan_approval_mode_wire(
+        &handle.runtime_provider,
+        model_for_gate,
+        capabilities.default_mode.clone(),
+    );
     let target_mode = parse_permission_mode(&target_wire);
 
     // A provider without permission modes (e.g. an installed ACP plugin that
     // still raises an `ExitPlanMode` gate) keeps running as it is: switching
     // it would only fail against a mode it never advertised.
-    if !runtime_adapter(&handle.runtime_provider)
-        .is_some_and(|adapter| adapter.supports_permission_mode(&target_mode))
-    {
+    if !capabilities.supports_permission_mode(&target_mode) {
         debug!(
             provider = %handle.runtime_provider,
             target_mode = %target_wire,
@@ -334,6 +337,7 @@ mod tests {
             runtime_control_endpoint: None,
             resume_session_id: None,
             config: SessionConfig {
+                prompt_receipts: Default::default(),
                 cwd: PathBuf::from("/tmp/test"),
                 canonical_cwd: PathBuf::from("/tmp/test"),
                 permission_mode: Some(RuntimePermissionMode::Plan),
@@ -458,6 +462,7 @@ mod tests {
             runtime_control_endpoint: None,
             resume_session_id: None,
             config: SessionConfig {
+                prompt_receipts: Default::default(),
                 cwd: PathBuf::from("/tmp/test"),
                 canonical_cwd: PathBuf::from("/tmp/test"),
                 permission_mode: Some(RuntimePermissionMode::Plan),

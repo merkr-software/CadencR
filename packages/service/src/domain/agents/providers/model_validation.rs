@@ -247,6 +247,18 @@ pub async fn provider_model_catalog_entry(
         provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
             .await
             .map_err(|error| error.into_profile_error())?;
+    Ok(model_from_catalog(
+        adapter.as_adapter(),
+        &live_catalog,
+        model_id,
+    ))
+}
+
+pub(crate) fn model_from_catalog(
+    adapter: &dyn crate::domain::agents::adapter::AgentRuntimeAdapter,
+    live_catalog: &ProviderCatalogEntry,
+    model_id: Option<&str>,
+) -> Option<ModelCatalogEntry> {
     let selected_model = model_id.or(live_catalog.default_model.as_deref());
     if let Some(model) = selected_model.and_then(|selected_model| {
         live_catalog
@@ -254,18 +266,18 @@ pub async fn provider_model_catalog_entry(
             .iter()
             .find(|model| model.id == selected_model)
     }) {
-        return Ok(Some(model.clone()));
+        return Some(model.clone());
     }
 
     let static_catalog = adapter.catalog_entry();
     let selected_model = model_id
         .or(live_catalog.default_model.as_deref())
         .or(static_catalog.default_model.as_deref());
-    Ok(static_catalog
+    static_catalog
         .models
         .iter()
         .find(|model| Some(model.id.as_str()) == selected_model)
-        .cloned())
+        .cloned()
 }
 
 fn suggested_provider_id(provider_id: &str) -> Option<String> {

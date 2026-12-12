@@ -112,7 +112,8 @@ pub(super) async fn commit_switch(
     handle.desired_access_mode = config.access_mode.clone();
     handle.desired_thinking_effort = config.thinking_effort.clone();
     handle.desired_claude_profile = config.profile.clone();
-    handle.config = SessionConfig::from_runtime(&config, config.profile.clone());
+    handle.config =
+        SessionConfig::from_runtime(&config, config.profile.clone(), selection.receipts);
     handle.state = QueryState::Pending(config);
     Ok(handle.feature_id)
 }

@@ -59,11 +59,15 @@ describe("useWsSessionEffects session initialization", () => {
     const queued = loadedSession({ queuedPrompts: [{ text: "hello", messageUuid: "m-1" }] });
     hook.rerender({
       ...args,
-      data: { ...args.data, session: selectWorkspaceSessionState(queued) },
+      data: {
+        ...args.data,
+        effectiveCwd: "/worktree",
+        session: selectWorkspaceSessionState(queued),
+      },
     });
     expect(initSession).toHaveBeenCalledTimes(1);
     expect(initSession).toHaveBeenCalledWith({
-      cwd: "/repo",
+      cwd: "/worktree",
       featureId: 7,
     });
   });

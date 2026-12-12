@@ -1,6 +1,6 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useMemo, useState } from "react";
-import { displayProviderAccessMode } from "@/lib/provider-access-modes";
+import { displayProviderAccessMode, providerAccessModeConfig } from "@/lib/provider-access-modes";
 import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -8,7 +8,7 @@ import type { AccessMode } from "@/types/access-mode";
 import type { RuntimeProviderAccessModeOption } from "@/api/agentRuntime";
 import { getAccessModeDefinition } from "./meta-bar-codex-modes";
 import { META_BAR_CHIP } from "./meta-bar-chip-styles";
-import { useProviderAccessModeConfig } from "@/hooks/useAccessModeSetting";
+import { useCatalogProviderMetadata } from "@/hooks/useCatalogProviderMetadata";
 
 interface AccessModePopoverProps {
   mode: AccessMode;
@@ -40,14 +40,13 @@ export function AccessModePopover({
 }: AccessModePopoverProps): React.JSX.Element | null {
   const { t } = useUiTranslation();
   const [open, setOpen] = useState(false);
-  const providerConfig = useProviderAccessModeConfig(providerId);
+  const providerConfig = useAccessConfig(providerId, options);
   const displayedOptions = useMemo(
     () => options.map((option) => displayProviderAccessMode(providerId, option, t)),
     [options, providerId, t],
   );
   const activeMode = getAccessModeDefinition(mode);
-  const selectedAccessMode = getAccessModeDefinition(selectedMode);
-  if (!activeMode || !selectedAccessMode || !providerConfig) return null;
+  if (!activeMode || !providerConfig) return null;
   const activeCopy = displayedOptions.find((option) => option.id === mode) ?? activeMode;
   const activeDescription = activeCopy.description ?? activeMode.description;
   const triggerLabel = accessModeLabel(
@@ -114,9 +113,11 @@ export function AccessModePopover({
                     {copy.label}
                     {selected && <SelectedModeBadge hint={selectedHint} />}
                   </span>
-                  <span className="mt-0.5 block leading-relaxed text-muted-foreground">
-                    {copy.description ?? option.longDescription}
-                  </span>
+                  {copy.description && (
+                    <span className="mt-0.5 block leading-relaxed text-muted-foreground">
+                      {copy.description}
+                    </span>
+                  )}
                 </span>
               </button>
             );
@@ -125,6 +126,15 @@ export function AccessModePopover({
       </PopoverContent>
     </Popover>
   );
+}
+
+function useAccessConfig(
+  providerId: string | undefined,
+  options: AccessModePopoverProps["options"],
+) {
+  // Identity is provider-wide. Choices are scoped to this conversation.
+  const label = useCatalogProviderMetadata(providerId)?.label ?? providerId;
+  return providerAccessModeConfig(providerId, label ? { label, accessModes: options } : null);
 }
 
 function SelectedModeBadge({ hint }: { hint?: string }) {

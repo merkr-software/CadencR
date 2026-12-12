@@ -6,8 +6,7 @@ use tracing::{error, info};
 use super::super::super::persistence::WsSessionPersistence;
 use super::super::super::protocol::*;
 use super::super::helpers::{
-    parse_permission_mode, parse_session_id, provider_supports_mode, send_error,
-    send_state_not_saved,
+    parse_permission_mode, parse_session_id, send_error, send_state_not_saved,
 };
 use super::super::types::{QueryState, SdkHandle, SdkSessions, WsSender};
 use crate::app_state::AppState;
@@ -166,15 +165,17 @@ async fn plan_under_lock(
     wire_mode: &str,
     new_mode: &RuntimePermissionMode,
 ) -> Result<(i64, ModeStep), SessionErrorPayload> {
-    let mut sessions = sessions.lock().await;
-    let handle = sessions
-        .get_mut(&db_session_id)
-        .ok_or_else(|| error_payload("SESSION_NOT_FOUND", "Session not found".to_string()))?;
+    let (mut handle, capabilities) =
+        crate::domain::ws_session::runtime::capabilities::lock_with_capabilities(
+            sessions,
+            db_session_id,
+        )
+        .await?;
     // Reject modes the active provider doesn't support — guards against a
     // stale FE catalog (e.g. user just switched provider but UI hadn't
     // re-rendered) and surfaces the failure to the user via the standard
     // error envelope rather than silently dropping the request.
-    if !provider_supports_mode(&handle.runtime_provider, new_mode) {
+    if !capabilities.supports_permission_mode(new_mode) {
         return Err(error_payload(
             "MODE_NOT_SUPPORTED",
             format!(
@@ -184,7 +185,7 @@ async fn plan_under_lock(
         ));
     }
     info!(db_session_id, mode = %wire_mode, "updating permission mode");
-    let step = plan_mode_change(handle, db_session_id, new_mode.clone(), app_state).await?;
+    let step = plan_mode_change(&mut handle, db_session_id, new_mode.clone(), app_state).await?;
     Ok((handle.feature_id, step))
 }
 
@@ -348,7 +349,7 @@ fn mode_set_error_payload(
     }
 }
 
-fn send_mode_set_error(sender: &WsSender, ref_id: &str, payload: SessionErrorPayload) {
+pub(super) fn send_mode_set_error(sender: &WsSender, ref_id: &str, payload: SessionErrorPayload) {
     let err = WsEnvelope::session_reply(ref_id, &WsSessionEvent::Error(payload))
         .expect("session event payload should serialize");
     sender

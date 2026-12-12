@@ -1,3 +1,4 @@
+import { bindWorkspaceModes } from "@/lib/workspace-provider";
 import { queryClient } from "@/lib/queryClient";
 import { getWorkspaceSettingsQueryKey } from "@/api/settings";
 import { parseEffortPayload } from "./ws-envelope-payload";
@@ -9,7 +10,7 @@ import {
 } from "./ws-envelope-payload";
 import { parseAccessMode } from "@/types/access-mode";
 import { parsePermissionMode } from "@/types/permission-mode";
-import { providerAcceptsMode } from "@/lib/provider-modes";
+import { acceptsConfirmedMode } from "@/lib/provider-modes";
 import { createSessionConfigState } from "./ws-session-types";
 import { updateSession } from "./ws-session-types";
 
@@ -70,6 +71,12 @@ export function handleRuntimeSessionId(
         ...(becameReady || (runtimeChanged && session.runtimeSessionId !== "")
           ? createSessionConfigState()
           : {}),
+        boundModes: p.config_ready
+          ? bindWorkspaceModes(
+              session.worktreePath ?? session.cwd,
+              session.currentSelection?.providerId,
+            )
+          : null,
       }),
     );
   }
@@ -118,7 +125,7 @@ export function handleModeChanged(ctx: StoreAccessors, sessionId: string, payloa
   if (!parsedMode || !session) return;
   const providerId = session.currentSelection?.providerId;
   if (providerId == null) return;
-  if (providerAcceptsMode(providerId, parsedMode)) {
+  if (acceptsConfirmedMode(providerId, parsedMode)) {
     ctx.set(updateSession(ctx.get(), sessionId, { permissionMode: parsedMode }));
   }
 }

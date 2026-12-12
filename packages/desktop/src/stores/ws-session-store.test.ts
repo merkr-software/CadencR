@@ -8,6 +8,8 @@ import { BLOCK_CONTENT_MAX_CHARS, TRUNCATION_NOTICE } from "@/lib/block-content-
 import { updateSession } from "./ws-session-types";
 import { invalidateWorktreeQueries } from "@/lib/worktreeQueries";
 import { forceReconnectAll } from "@/lib/ws-reconnect";
+import { queryClient } from "@/lib/queryClient";
+import { agentCatalogKey } from "@/lib/workspace-provider";
 import { setProviderCatalogMetadata } from "@/lib/provider-catalog-registry";
 
 vi.mock("@/lib/worktreeQueries", () => ({
@@ -1107,6 +1109,49 @@ describe("ws-session-store", () => {
     }
   });
 
+  it("replays both chips from the initializing workspace after another catalog was published", async () => {
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    const ws = getWs();
+    const provider = "project-acp";
+    const cwd = "/project-a";
+    const key = agentCatalogKey(cwd);
+    queryClient.setQueryData(key, {
+      providers: [
+        {
+          id: provider,
+          label: "Agent",
+          modes: [{ id: "auto", label: "Auto" }],
+          access_modes: [
+            { id: "default", label: "Sandboxed" },
+            { id: "fullAccess", label: "Full access" },
+          ],
+        },
+      ],
+    });
+    setProviderCatalogMetadata([{ id: provider, label: "Agent", modes: [], access_modes: [] }]);
+    try {
+      useWsSessionStore.setState(updateSession(useWsSessionStore.getState(), "s1", { cwd }));
+      store.setPermissionMode("s1", "auto");
+      store.setAccessMode("s1", "fullAccess");
+      ws.simulateMessage({
+        domain: "session",
+        action: "initialized",
+        payload: {
+          session_id: "srv-1",
+          provider,
+          permission_mode: "default",
+          access_mode: "default",
+        },
+      });
+      expect(ws.sent.map((raw) => JSON.parse(raw).action)).toEqual(["mode.set", "access_mode.set"]);
+    } finally {
+      queryClient.removeQueries({ queryKey: key, exact: true });
+      setProviderCatalogMetadata([]);
+    }
+  });
+
   it("keeps a valid mode picked while session.init was in flight", async () => {
     const store = useWsSessionStore.getState();
     store.connect("s1");
@@ -1359,6 +1404,42 @@ describe("ws-session-store", () => {
     const sessionsAfterSecond = useWsSessionStore.getState().sessions;
     expect(sessionsAfterSecond).toBe(sessionsAfterFirst);
     expect(sessionsAfterSecond["s1"].runtimeSessionId).toBe("uuid-abc-123");
+  });
+
+  it("keeps the active worktree controls until a new runtime binds", async () => {
+    const { ws } = await connectInitializedSession("s1");
+    const id = "workspace-connector";
+    const key = agentCatalogKey("/tree");
+    const provider = {
+      id,
+      origin: "installed_local",
+      status: "available",
+      modes: [{ id: "auto", label: "Auto" }],
+    };
+    queryClient.setQueryData(key, { providers: [provider] });
+    try {
+      useWsSessionStore.setState(
+        updateSession(useWsSessionStore.getState(), "s1", {
+          cwd: "/project",
+          worktreePath: "/tree",
+          currentSelection: { providerId: id, modelId: "small" },
+        }),
+      );
+      const ready = (runtime_session_id: string) =>
+        ws.simulateMessage({
+          domain: "session",
+          action: "runtime_session_id",
+          payload: { runtime_session_id, config_ready: true },
+        });
+      ready("live-1");
+      queryClient.setQueryData(key, { providers: [{ ...provider, modes: [] }] });
+      ready("live-1");
+      expect(useWsSessionStore.getState().sessions.s1.boundModes?.modes).toEqual(provider.modes);
+      ready("live-2");
+      expect(useWsSessionStore.getState().sessions.s1.boundModes?.modes).toEqual([]);
+    } finally {
+      queryClient.removeQueries({ queryKey: key, exact: true });
+    }
   });
 
   it("applies mirrored runtime readiness only to its current canonical session binding", async () => {

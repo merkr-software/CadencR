@@ -41,6 +41,8 @@ pub const MESSAGE_CHANNEL_CAPACITY: usize = 1024;
 
 /// Provider-neutral ACP session.
 pub struct AcpRuntimeSession {
+    pub(in crate::domain::agents::acp::runtime) capabilities:
+        Option<crate::domain::agents::adapter::RuntimeCapabilities>,
     pub(in crate::domain::agents::acp::runtime) client: AcpClient,
     pub(in crate::domain::agents::acp::runtime) session_id: Arc<RwLock<Option<String>>>,
     pub(in crate::domain::agents::acp::runtime) current_model: Arc<RwLock<Option<String>>>,
@@ -128,10 +130,8 @@ impl AgentRuntimeSession for AcpRuntimeSession {
             .expect("AcpRuntimeSession message_rx already taken")
     }
 
-    fn negotiated_prompt_steering(&self) -> Option<bool> {
-        self.hooks
-            .uses_negotiated_prompt_receipts()
-            .then(|| self.prompt_turn_lock.supports_steering())
+    fn session_capabilities(&self) -> Option<&crate::domain::agents::adapter::RuntimeCapabilities> {
+        self.capabilities.as_ref()
     }
 
     fn context_window(&self) -> Option<u64> {
