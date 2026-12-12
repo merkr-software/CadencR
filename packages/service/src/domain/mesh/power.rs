@@ -4,10 +4,11 @@
 //! macOS: `pmset -g batt` names the power source ("Now drawing from 'AC
 //! Power'"). Linux: the `Mains` supplies of `/sys/class/power_supply` say
 //! whether an adapter is plugged in; without one (a laptop charged over
-//! USB-C only), the battery's own `status` does. `None` whenever it cannot
-//! be told: a
-//! desktop without power supply entries, an unreadable directory, a failed
-//! command.
+//! USB-C only), the battery's own `status` does. A peripheral's supply (a
+//! wireless mouse's battery, a tablet's charger: `scope` `Device`) powers
+//! that peripheral, not the machine, and is left out, as UPower does. `None`
+//! whenever it cannot be told: a desktop without power supply entries, an
+//! unreadable directory, a failed command.
 
 use std::path::Path;
 use std::time::Duration;
@@ -87,6 +88,9 @@ async fn read_supplies(dir: &Path) -> std::io::Result<Vec<PowerSupply>> {
     let mut entries = tokio::fs::read_dir(dir).await?;
     while let Some(entry) = entries.next_entry().await? {
         let path = entry.path();
+        if read_trimmed(&path.join("scope")).await?.as_deref() == Some("Device") {
+            continue;
+        }
         let Some(kind) = read_trimmed(&path.join("type")).await? else {
             continue;
         };
@@ -237,5 +241,32 @@ mod tests {
         std::fs::write(dir.path().join("BAT0/status"), "Discharging\n").unwrap();
         assert_eq!(linux_on_battery(dir.path()).await, Some(true));
         assert_eq!(linux_on_battery(&dir.path().join("missing")).await, None);
+    }
+
+    /// A desktop has no mains entry; a wireless mouse's battery discharging
+    /// says nothing about the machine's own power.
+    #[tokio::test]
+    async fn a_peripheral_battery_is_not_the_machine_on_battery() {
+        let dir = tempfile::tempdir().unwrap();
+        let mouse = dir.path().join("hidpp_battery_0");
+        std::fs::create_dir(&mouse).unwrap();
+        std::fs::write(mouse.join("type"), "Battery\n").unwrap();
+        std::fs::write(mouse.join("scope"), "Device\n").unwrap();
+        std::fs::write(mouse.join("status"), "Discharging\n").unwrap();
+        assert_eq!(linux_on_battery(dir.path()).await, None);
+        // The machine's own battery still decides.
+        let own = dir.path().join("BAT0");
+        std::fs::create_dir(&own).unwrap();
+        std::fs::write(own.join("type"), "Battery\n").unwrap();
+        std::fs::write(own.join("scope"), "System\n").unwrap();
+        std::fs::write(own.join("status"), "Charging\n").unwrap();
+        assert_eq!(linux_on_battery(dir.path()).await, Some(false));
+        // Nor does an unplugged tablet's charger (wacom_ac: a Mains supply).
+        let tablet = dir.path().join("wacom_ac");
+        std::fs::create_dir(&tablet).unwrap();
+        std::fs::write(tablet.join("type"), "Mains\n").unwrap();
+        std::fs::write(tablet.join("scope"), "Device\n").unwrap();
+        std::fs::write(tablet.join("online"), "0\n").unwrap();
+        assert_eq!(linux_on_battery(dir.path()).await, Some(false));
     }
 }
