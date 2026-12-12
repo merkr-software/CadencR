@@ -6,20 +6,18 @@ import { setFeatureSetting, type PlacementSummary } from "@/api/generated";
 import { locationFeatureId } from "@/hooks/useRouteFeatureIds";
 import { toastError } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
-import { resolveAutoForSend, resolveLaunchDestination } from "@/lib/mesh/launch-destination";
 import { launchOnMachine, type FirstPromptPayload } from "@/lib/mesh/launch-on-machine";
+import type { LaunchPlan } from "@/lib/mesh/launch-plan";
 import { keepPlacementSummary } from "@/lib/mesh/placement";
 import { queueOnMachine } from "@/lib/mesh/queue-launch";
 import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 
 /**
- * The first prompt's detour to another machine: when the composer picked one
- * (or Auto chose one), the conversation starts there (`launchOnMachine`) and
- * this resolves `true` once it is open; `false` sends it here as usual. Auto
- * asks the service again right before sending, for the provider about to be
- * used; when no machine can take it, this rejects and the composer keeps the
- * draft. A machine picked while offline gets the prompt through the launch
+ * The first prompt's detour to another machine, as its plan (`planLaunch`,
+ * resolved right before sending) says: on another machine the conversation
+ * starts there (`launchOnMachine`) and this resolves `true` once it is open;
+ * `false` sends it here as usual. A machine picked while offline gets the prompt through the launch
  * queue: the empty conversation here goes and the project's home opens, the
  * sidebar showing the waiting launch. Stable: it reads the pick at send time. The conversation opens only
  * if its composer is still the one on screen; otherwise a toast stays until
@@ -28,18 +26,20 @@ import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-re
 export function useLaunchOnMachine(
   featureId: number,
   projectId: number,
-): (payload: FirstPromptPayload) => Promise<boolean> {
+): (plan: LaunchPlan, payload: FirstPromptPayload) => Promise<boolean> {
   const queryClient = useQueryClient();
   const router = useRouter();
   const openRemote = useOpenRemoteConversation();
   return useCallback(
-    async (payload) => {
-      const destination = await resolveLaunchDestination(queryClient, featureId, projectId);
-      if (destination.kind === "here") return false;
-      if (destination.kind === "queue") {
-        const machine = machineDisplayName(useMachineRegistryStore.getState(), destination.nodeId);
+    async (plan, payload) => {
+      if (plan.kind === "here") {
+        if (plan.placement) keepLocalPlacement(featureId, plan.placement);
+        return false;
+      }
+      if (plan.kind === "queue") {
+        const machine = machineDisplayName(useMachineRegistryStore.getState(), plan.nodeId);
         try {
-          await queueOnMachine(destination.nodeId, payload, { featureId, projectId, queryClient });
+          await queueOnMachine(plan.nodeId, payload, { featureId, projectId, queryClient });
         } catch (error) {
           // The composer keeps the draft; the toast says why.
           toastError(
@@ -66,28 +66,11 @@ export function useLaunchOnMachine(
         );
         return true;
       }
-      let nodeId: string;
-      let placement: PlacementSummary | undefined;
-      if (destination.kind === "auto") {
-        const auto = await resolveAutoForSend(queryClient, {
-          projectId,
-          providerId: payload.selection?.providerId,
-          modelId: payload.selection?.modelId,
-        });
-        if (auto.nodeId === null) {
-          keepLocalPlacement(featureId, auto.summary);
-          return false;
-        }
-        nodeId = auto.nodeId;
-        placement = auto.summary;
-      } else {
-        nodeId = destination.nodeId;
-      }
-      await launchOnMachine(nodeId, payload, {
+      await launchOnMachine(plan.nodeId, payload, {
         featureId,
         projectId,
         queryClient,
-        placement,
+        placement: plan.placement,
         open: async (machineId, uuid) => {
           const conversation = { nodeId: machineId, uuid };
           if (locationFeatureId(router.state.location) === featureId) {

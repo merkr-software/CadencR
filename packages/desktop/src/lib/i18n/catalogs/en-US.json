@@ -10815,7 +10815,8 @@
         "writeFailed": "Couldn't save a machine's conversations"
       },
       "session": {
-        "machineUnavailable": "This conversation's machine is not reachable."
+        "machineUnavailable": "This conversation's machine is not reachable.",
+        "unpaired": "This machine is no longer paired with this device: nothing more is sent to it."
       },
       "launch": {
         "thisMachine": "This machine",
@@ -10830,7 +10831,11 @@
         "providerMissing": "{{provider}} is not installed there",
         "providerSignedOut": "{{provider}} is not signed in there",
         "providerHint": "{{hint}}. The first prompt may fail on {{machine}}.",
-        "offlineQueue": "Offline: your prompt waits here until it is back"
+        "offlineQueue": "Offline: your prompt waits here until it is back",
+        "targetGone": "The machine picked for this conversation is no longer paired: pick where it runs again.",
+        "registryUnavailable": "Your other machines could not be loaded, so the conversation was not started: {{why}}",
+        "registryNotLoaded": "the list of machines has not loaded yet",
+        "notStarted": "The conversation was not started"
       },
       "start": {
         "finding": "Looking for this project on {{machine}}…",
@@ -10841,14 +10846,18 @@
         "error": {
           "requestFailed": "The conversation could not start on this machine",
           "unreachable": "This machine cannot be reached now",
-          "openTimeout": "The conversation was created there but did not show up in time"
+          "openTimeout": "The conversation was created there but did not show up in time",
+          "uncommittedChanges": "The project's folder on that machine has uncommitted changes",
+          "agentWorking": "An agent is working in the project's folder on that machine"
         },
         "projectMissing": "This project is no longer here.",
         "hint": {
           "unreachable": "Wait until it is online again, or pick another machine.",
           "requestFailed": "Check that the machine is online, then retry. The details say what went wrong.",
           "openTimeout": "It was removed so that nothing is left over there. Retry when the machine answers again.",
-          "outcomeUnknown": "Send again once the machine answers: the conversation it may have made is reused, not made twice."
+          "outcomeUnknown": "Send again once the machine answers: the conversation it may have made is reused, not made twice.",
+          "uncommittedChanges": "Nothing was switched there. Commit or stash them on that machine, or start in a new worktree.",
+          "agentWorking": "Nothing was switched there. Wait until it is done, or start in a new worktree."
         },
         "placeholderDeleteFailed": "The conversation started on the other machine, but its empty copy here could not be removed",
         "noOrigin": "This project has no git remote, so another machine cannot get it.",

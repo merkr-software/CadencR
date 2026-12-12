@@ -144,7 +144,8 @@ export async function readMessagePreview(
     const { preview } = await read();
     return preview && preview.length > 0 ? preview : null;
   } catch (e) {
-    console.warn("[notify] message preview fetch failed:", e);
+    // The message only: a request error carries its config, and another machine's its token.
+    console.warn("[notify] message preview fetch failed:", apiErrorMessage(e, String(e)));
     return null;
   }
 }

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useListProjects, type Project } from "@/api/generated";
 import {
   mergeRemoteSidebar,
@@ -6,7 +6,10 @@ import {
   type RemoteConversation,
   type RemoteSidebarInput,
 } from "@/lib/mesh/sidebar-merge";
-import { useMachineRegistryStore } from "@/stores/machine-registry-store";
+import {
+  useMachineRegistryStore,
+  type MachineRegistryState,
+} from "@/stores/machine-registry-store";
 
 const NO_PROJECTS: Project[] = [];
 const NO_CONVERSATIONS: readonly RemoteConversation[] = [];
@@ -62,9 +65,27 @@ export function useRemoteSidebar(): MergedRemoteSidebar {
   );
 }
 
-/** Other machines' conversations in one of this machine's projects (same git remote). */
+/**
+ * Other machines' conversations in one of this machine's projects (same git
+ * remote). Subscribed to that project's list alone: the merge keeps an
+ * unchanged project's list, so a change elsewhere in the mesh re-renders
+ * only the projects it touches.
+ */
 export function useRemoteProjectConversations(
   localProjectId: number,
 ): readonly RemoteConversation[] {
-  return useRemoteSidebar().byLocalProject.get(localProjectId) ?? NO_CONVERSATIONS;
+  const { data: localProjects = NO_PROJECTS } = useListProjects();
+  const select = useCallback(
+    (state: MachineRegistryState): readonly RemoteConversation[] =>
+      state.peerIds.length === 0
+        ? NO_CONVERSATIONS
+        : (mergeOnce({
+            localProjects,
+            peerIds: state.peerIds,
+            machines: state.machines,
+            snapshots: state.snapshots,
+          }).byLocalProject.get(localProjectId) ?? NO_CONVERSATIONS),
+    [localProjectId, localProjects],
+  );
+  return useMachineRegistryStore(select);
 }

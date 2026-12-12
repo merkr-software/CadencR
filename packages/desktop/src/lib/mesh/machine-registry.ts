@@ -6,7 +6,13 @@ import { fetchDeviceBundle, type DeviceBundleData } from "@/lib/mesh/device-bund
 import { MachineLink } from "@/lib/mesh/machine-link";
 import type { MachineClient } from "@/lib/mesh/machine-client";
 import { dispatchMachineEvent } from "@/lib/mesh/machine-registry-actions";
-import { buildRegistryMachines, peerPins } from "@/lib/mesh/machine-registry-bundle";
+import { emitMachineTransportChange } from "@/lib/mesh/machine-transport-events";
+import { alternateBaseUrls, findReachableAddress } from "@/lib/mesh/machine-address-probe";
+import {
+  buildRegistryMachines,
+  keepIfSame,
+  usableBaseUrls,
+} from "@/lib/mesh/machine-registry-bundle";
 import {
   cachedSnapshotNodeIds,
   dropCachedSnapshot,
@@ -23,9 +29,21 @@ import { dropRemoteStatus } from "@/stores/remote-status-store";
 const BUNDLE_RELOAD_DEBOUNCE_MS = 500;
 /** A machine that keeps refusing its token is asked for a new one at most this often. */
 const TOKEN_REFRESH_MIN_INTERVAL_MS = 30_000;
+/** A machine out of reach has its other addresses tried at most this often… */
+const ADDRESS_PROBE_MIN_INTERVAL_MS = 15_000;
+/** …and less often while none answers (it is off, not moved), down to this. */
+const ADDRESS_PROBE_MAX_INTERVAL_MS = 5 * 60_000;
+
+/** One machine's address search: one at a time, spaced out while nothing answers. */
+interface AddressProbe {
+  running: boolean;
+  notBefore: number;
+  wait: number;
+}
 
 const links = new Map<string, MachineLink>();
 const lastTokenRefreshAt = new Map<string, number>();
+const addressProbes = new Map<string, AddressProbe>();
 let started = false;
 let reloadTimer: ReturnType<typeof setTimeout> | null = null;
 let loading: Promise<void> | null = null;
@@ -138,6 +156,18 @@ export async function reloadDeviceBundle(refresh?: string): Promise<void> {
   }
 }
 
+/**
+ * The machines as the latest bundle read describes them: waits for a read in
+ * flight (or starts one when none ran yet). Never rejects: the store's
+ * `bundle` says whether it loaded.
+ */
+export async function settleDeviceBundle(): Promise<void> {
+  // A read overtaken by a newer one hands over to it: wait for the last.
+  while (loading) await loading;
+  // A read that failed earlier is tried again: the send is what asks now.
+  if (useMachineRegistryStore.getState().bundle !== "ready") await reloadDeviceBundle();
+}
+
 function requestTokenRefresh(nodeId: string): void {
   const now = Date.now();
   if (now - (lastTokenRefreshAt.get(nodeId) ?? 0) < TOKEN_REFRESH_MIN_INTERVAL_MS) return;
@@ -145,29 +175,74 @@ function requestTokenRefresh(nodeId: string): void {
   void reloadDeviceBundle(nodeId);
 }
 
+/**
+ * Nothing answered at the address in use: try the machine's other approved
+ * addresses (its advertised URLs, all pinned) and move its link to the first
+ * that answers as that machine. Reads only: a failed action is never replayed
+ * here. Once it moves, the bundle keeps that address while it lists it.
+ */
+function probeOtherAddresses(nodeId: string): void {
+  const link = links.get(nodeId);
+  const machine = useMachineRegistryStore.getState().machines[nodeId];
+  const probe = addressProbes.get(nodeId) ?? {
+    running: false,
+    notBefore: 0,
+    wait: ADDRESS_PROBE_MIN_INTERVAL_MS,
+  };
+  if (!link || !machine || probe.running || Date.now() < probe.notBefore) return;
+  const candidates = alternateBaseUrls(machine.urls, link.baseUrl);
+  if (candidates.length === 0) return;
+  const started: AddressProbe = { ...probe, running: true };
+  addressProbes.set(nodeId, started);
+  void findReachableAddress(nodeId, candidates, link.token).then((baseUrl) => {
+    // Unpaired, or answered at its address, meanwhile: this search is not the current one.
+    if (addressProbes.get(nodeId) !== started) return;
+    // Found: the next search may come as soon as ever. Nothing: spaced out further.
+    const wait =
+      baseUrl === null
+        ? Math.min(probe.wait * 2, ADDRESS_PROBE_MAX_INTERVAL_MS)
+        : ADDRESS_PROBE_MIN_INTERVAL_MS;
+    const notBefore = Date.now() + (baseUrl === null ? probe.wait : ADDRESS_PROBE_MIN_INTERVAL_MS);
+    addressProbes.set(nodeId, { running: false, notBefore, wait });
+    // Replaced meanwhile (a new bundle, a new token): that link decides for itself.
+    if (baseUrl !== null && links.get(nodeId) === link) moveLink(nodeId, baseUrl, link.token);
+  });
+}
+
+/** Call the machine at `baseUrl` from now on, unless the bundle stopped listing it meanwhile. */
+function moveLink(nodeId: string, baseUrl: string, token: string): void {
+  const current = useMachineRegistryStore.getState().machines[nodeId];
+  if (!current || !usableBaseUrls(current.urls).includes(baseUrl)) return;
+  const moved = { ...current, baseUrl };
+  useMachineRegistryStore.setState((state) => ({
+    machines: { ...state.machines, [nodeId]: moved },
+  }));
+  syncLink(moved, token, isBrowserRemote());
+}
+
 async function applyBundle(bundle: DeviceBundleData, isLatest: () => boolean): Promise<void> {
   const browser = isBrowserRemote();
-  if (!browser) {
-    // The desktop app pins each machine's certificate before calling it.
-    const pinned = buildRegistryMachines(bundle, useMachineRegistryStore.getState().machines);
-    await desktopBridge.setMeshPeerPins(peerPins(pinned.machines, pinned.peerIds));
-  }
+  // The desktop app pins each paired machine's certificate (main reads them
+  // from the local service) before this client calls it.
+  if (!browser) await desktopBridge.refreshMeshPeerPins();
   // Stopped meanwhile (nothing may open links any more), or a newer read applies instead.
   if (!started || !isLatest()) return;
   // Read the store after the await: a machine may have answered meanwhile.
   const previous = useMachineRegistryStore.getState();
   const { machines, peerIds, selfId } = buildRegistryMachines(bundle, previous.machines);
+  const departed = previous.peerIds.filter((nodeId) => !peerIds.includes(nodeId));
   const snapshots = keptSnapshots(previous.snapshots, peerIds);
+  // A reload that changed nothing publishes nothing new: no sidebar reader wakes.
   useMachineRegistryStore.setState({
     bundle: "ready",
     bundleProblem: null,
     deviceUuid: bundle.device_uuid,
-    machines,
-    peerIds,
+    machines: keepIfSame(previous.machines, machines),
+    peerIds: keepIfSame(previous.peerIds, peerIds),
     selfId,
-    snapshots,
+    snapshots: keepIfSame(previous.snapshots, snapshots),
   });
-  forgetDepartedMachines(new Set(peerIds));
+  forgetDepartedMachines(new Set(peerIds), departed);
   for (const nodeId of peerIds) {
     const entry = bundle.machines.find((machine) => machine.node_id === nodeId);
     syncLink(machines[nodeId], entry?.device_token ?? null, browser);
@@ -187,12 +262,19 @@ function keptSnapshots(
   return kept;
 }
 
-function forgetDepartedMachines(paired: ReadonlySet<string>): void {
+function forgetDepartedMachines(paired: ReadonlySet<string>, departed: readonly string[]): void {
+  const gone = new Set(departed);
   for (const [nodeId, link] of links) {
     if (paired.has(nodeId)) continue;
     link.close();
     links.delete(nodeId);
     dropRemoteStatus(nodeId);
+    gone.add(nodeId);
+  }
+  // Its conversations' sockets too: they use their own transport, not the link.
+  for (const nodeId of gone) {
+    addressProbes.delete(nodeId);
+    emitMachineTransportChange(nodeId, "unpaired");
   }
   for (const nodeId of cachedSnapshotNodeIds()) {
     if (!paired.has(nodeId)) dropCachedSnapshot(nodeId);
@@ -204,11 +286,17 @@ function syncLink(machine: RegistryMachine, token: string | null, browser: boole
   const existing = links.get(machine.nodeId);
   const baseUrl = machine.baseUrl;
   const usable = baseUrl !== null && token !== null && machine.connection !== "error";
-  if (existing && (!usable || existing.baseUrl !== baseUrl || existing.token !== token)) {
+  const replaced =
+    existing !== undefined && (!usable || existing.baseUrl !== baseUrl || existing.token !== token);
+  if (replaced) {
     existing.close();
     links.delete(machine.nodeId);
   }
-  if (!usable) return;
+  if (!usable) {
+    // Open conversations drop the old address and credential; they wait for a new client.
+    if (replaced) emitMachineTransportChange(machine.nodeId, "rebound");
+    return;
+  }
   const current = links.get(machine.nodeId);
   if (current) {
     // The mesh hears it again while this client gave up: try now.
@@ -223,8 +311,13 @@ function syncLink(machine: RegistryMachine, token: string | null, browser: boole
     token,
     browser,
     onAuthRejected: requestTokenRefresh,
+    onUnreachable: probeOtherAddresses,
+    onReachable: (nodeId) => addressProbes.delete(nodeId),
   });
   links.set(machine.nodeId, link);
   // Even a machine the mesh calls offline is tried: its socket backs off on its own.
   link.start();
+  // Open conversations of it (on an old address, or left without one when its
+  // link dropped) reconnect through this one.
+  emitMachineTransportChange(machine.nodeId, "rebound");
 }

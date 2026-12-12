@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Feature, Project } from "@/api/generated";
 import { translateUi } from "@/lib/i18n/ui";
 import { readLocalJson, writeLocalJson } from "@/lib/local-json";
 import { machineFeaturesSchema, machineProjectsSchema } from "@/lib/mesh/machine-api";
@@ -27,9 +26,8 @@ export function readCachedSnapshot(nodeId: string): MachineSnapshot | null {
   if (!cached) return null;
   return {
     fetchedAt: cached.fetchedAt,
-    // Written by `writeCachedSnapshot` from service answers, checked above.
-    projects: cached.projects as unknown as Project[],
-    features: cached.features as unknown as Feature[],
+    projects: cached.projects,
+    features: cached.features,
     cached: true,
   };
 }

@@ -200,6 +200,27 @@ describe("startOnMachine", () => {
     expect(machine.del).toHaveBeenCalledWith("/api/features/99");
   });
 
+  it.each([
+    [
+      "CHECKOUT_UNCOMMITTED_CHANGES",
+      "The project's folder on that machine has uncommitted changes",
+    ],
+    ["CHECKOUT_AGENT_WORKING", "An agent is working in the project's folder on that machine"],
+  ])("says why the machine refused to switch its folder (%s)", async (code, title) => {
+    const machine = fakeMachine({
+      byOrigin: async () => REMOTE_PROJECT,
+      checkout: () => Promise.reject(httpError(409, { error: "refused there", code })),
+    });
+    const failure = await run(
+      machine,
+      remoteLaunchSetup({ backendMode: "skip", checkout: "dev" }),
+    ).promise.catch((caught: unknown) => caught);
+    if (!(failure instanceof StartOnMachineError)) throw failure;
+    expect(failure.text?.title).toBe(title);
+    expect(failure.text?.hint).toContain("Nothing was switched there");
+    expect(machine.del).toHaveBeenCalledWith("/api/features/99");
+  });
+
   it("keeps a clone's typed error, and creates nothing", async () => {
     const error = {
       code: "host_unreachable",
@@ -272,7 +293,7 @@ describe("startOnMachine", () => {
     );
     expect(machine.post).toHaveBeenCalledWith(
       "/api/git/checkout",
-      { project_id: 42, feature_id: 99, branch: "dev" },
+      { project_id: 42, feature_id: 99, branch: "dev", refuse_work_in_progress: true },
       expect.anything(),
     );
   });

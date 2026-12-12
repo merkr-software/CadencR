@@ -8,7 +8,9 @@ const mocks = vi.hoisted(() => ({
   placeTask: vi.fn(),
   toastError: vi.fn(),
   projectSettings: vi.fn(),
+  settleDeviceBundle: vi.fn(),
 }));
+vi.mock("./machine-registry", () => ({ settleDeviceBundle: mocks.settleDeviceBundle }));
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   placeTask: mocks.placeTask,
@@ -21,6 +23,7 @@ vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 
 const {
   launchDestination,
+  LaunchTargetGoneError,
   PlacementBlockedError,
   resolveAutoForSend,
   resolveAutoPlacement,
@@ -57,9 +60,11 @@ beforeEach(() => {
   mocks.placeTask.mockReset();
   mocks.toastError.mockReset();
   mocks.projectSettings.mockReset();
+  mocks.settleDeviceBundle.mockReset().mockResolvedValue(undefined);
   useLaunchMachineStore.setState({ targets: {}, starts: {} });
   useMachineRegistryStore.setState({
     ...INITIAL_MACHINE_REGISTRY,
+    bundle: "ready",
     selfId: "node-a",
     peerIds: ["node-b", "node-c"],
     machines: {
@@ -80,7 +85,7 @@ describe("launchDestination", () => {
     expect(launchDestination(5, true)).toEqual({ kind: "auto" });
   });
 
-  it("follows the pick, this machine and an unpaired machine meaning here", () => {
+  it("follows the pick, this machine meaning here", () => {
     setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
     expect(launchDestination(5, true)).toEqual({ kind: "machine", nodeId: "node-b" });
     setLaunchTarget(5, { kind: "machine", nodeId: "node-a" });
@@ -89,6 +94,15 @@ describe("launchDestination", () => {
     expect(launchDestination(5, false)).toEqual({ kind: "auto" });
     useMachineRegistryStore.setState({ peerIds: [] });
     expect(launchDestination(5, true)).toEqual({ kind: "here" });
+  });
+
+  it("never runs here in place of a picked machine unpaired since", () => {
+    setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
+    useMachineRegistryStore.setState({ peerIds: ["node-c"] });
+    expect(() => launchDestination(5, false)).toThrow(LaunchTargetGoneError);
+    // Even when it was the last other machine.
+    useMachineRegistryStore.setState({ peerIds: [] });
+    expect(() => launchDestination(5, false)).toThrow(LaunchTargetGoneError);
   });
 
   it("queues for a picked machine that is offline at send time", () => {
@@ -118,6 +132,44 @@ describe("resolveLaunchDestination", () => {
     queryClient.setQueryData(["project-settings", 3], [{ key: "preferred_machine", value: "b" }]);
     await expect(resolveLaunchDestination(queryClient, 5, 3)).resolves.toEqual({ kind: "auto" });
     expect(mocks.projectSettings).not.toHaveBeenCalled();
+  });
+
+  it("refuses, saying why, when the picked machine was unpaired", async () => {
+    setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
+    useMachineRegistryStore.setState({ peerIds: [] });
+    await expect(resolveLaunchDestination(new QueryClient(), 5, 3)).rejects.toBeInstanceOf(
+      LaunchTargetGoneError,
+    );
+    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringMatching(/no longer paired/));
+  });
+
+  it("waits for the bundle before deciding a pick or a preferred machine", async () => {
+    useMachineRegistryStore.setState({ bundle: "loading", peerIds: [] });
+    mocks.settleDeviceBundle.mockImplementation(() => {
+      useMachineRegistryStore.setState({ bundle: "ready", peerIds: ["node-b"] });
+      return Promise.resolve();
+    });
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["project-settings", 3], [{ key: "preferred_machine", value: "b" }]);
+    await expect(resolveLaunchDestination(queryClient, 5, 3)).resolves.toEqual({ kind: "auto" });
+    expect(mocks.settleDeviceBundle).toHaveBeenCalled();
+  });
+
+  it("does not wait for the bundle when nothing points elsewhere", async () => {
+    useMachineRegistryStore.setState({ bundle: "loading", peerIds: [] });
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["project-settings", 3], []);
+    await expect(resolveLaunchDestination(queryClient, 5, 3)).resolves.toEqual({ kind: "here" });
+    expect(mocks.settleDeviceBundle).not.toHaveBeenCalled();
+  });
+
+  it("refuses a pick while the machines cannot be loaded", async () => {
+    setLaunchTarget(5, { kind: "machine", nodeId: "node-b" });
+    useMachineRegistryStore.setState({ bundle: "failed", bundleProblem: "service down" });
+    await expect(resolveLaunchDestination(new QueryClient(), 5, 3)).rejects.toThrow(
+      /could not be loaded.*service down/,
+    );
+    expect(mocks.toastError).toHaveBeenCalled();
   });
 
   it("says so and keeps the draft when the pin cannot be read", async () => {

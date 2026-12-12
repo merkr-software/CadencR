@@ -1,3 +1,4 @@
+import type { MachineTransportChange } from "@/lib/mesh/machine-transport-events";
 import type { SessionStatusEntry } from "./session-status-store";
 import type { HistoryReadDetail } from "@/lib/history-read-error";
 import type { AgentQuestionAnswers } from "@/types/agent-question";
@@ -79,8 +80,15 @@ export interface WsSessionStore {
    * Close the session's socket but leave its agent runtime to the backend,
    * which stops it once it is idle with no background task still running
    * (a stopped runtime kills the task and the agent never resumes).
+   * `reason`: why prompts and commands still waiting to be sent fail.
    */
-  release: (sessionId: string) => void;
+  release: (sessionId: string, reason?: string) => void;
+  /**
+   * Another machine's line changed (`MachineTransportChange`): unpaired, its
+   * conversations close and what waits to be sent there fails with a reason;
+   * rebound, they reconnect through its new client and reload history that failed.
+   */
+  followMachineTransport: (nodeId: string, change: MachineTransportChange) => void;
 
   send: (sessionId: string, envelope: WsEnvelope) => void;
   initSession: (sessionId: string, config: SessionConfig) => void;

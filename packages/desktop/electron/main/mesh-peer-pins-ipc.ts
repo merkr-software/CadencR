@@ -1,11 +1,14 @@
 import { ipcMain, type BrowserWindow } from "electron";
 import { assertTrustedSender } from "./ipc";
-import { setPeerPins } from "./mesh-peer-pins";
+import { refreshPeerPins } from "./mesh-peer-trust";
 
-/** The renderer hands over the mesh machines' certificates each time its device bundle changes. */
+/**
+ * The renderer's device bundle changed: main reads the paired machines from
+ * the local service again. The renderer names no origin and no certificate.
+ */
 export function registerMeshPeerPinsIpc(getMainWindow: () => BrowserWindow | null): void {
-  ipcMain.handle("mesh:set-peer-pins", (event, pins: unknown) => {
+  ipcMain.handle("mesh:refresh-peer-pins", async (event) => {
     assertTrustedSender(event, getMainWindow);
-    setPeerPins(pins);
+    await refreshPeerPins();
   });
 }

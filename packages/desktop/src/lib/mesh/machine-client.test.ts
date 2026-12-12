@@ -47,6 +47,34 @@ describe("createMachineClient", () => {
     expect(onAuthRejected).toHaveBeenCalledTimes(1);
   });
 
+  it.each([401, 500])("never lets the token out with a %i error", async (status) => {
+    Axios.defaults.adapter = answer(status);
+    const error: unknown = await client()
+      .get("/api/projects")
+      .catch((caught: unknown) => caught);
+    expect(Axios.isAxiosError(error)).toBe(true);
+    expect(JSON.stringify(Axios.isAxiosError(error) ? error.toJSON() : null)).not.toContain(
+      "device-token",
+    );
+    if (Axios.isAxiosError(error)) {
+      expect(AxiosHeaders.from(error.config?.headers).get("X-Cadencr-Token")).toBe("[redacted]");
+      expect(AxiosHeaders.from(error.response?.config.headers).get("X-Cadencr-Token")).toBe(
+        "[redacted]",
+      );
+    }
+  });
+
+  it("never lets the token out with a network error", async () => {
+    Axios.defaults.adapter = (config) =>
+      Promise.reject(new Axios.AxiosError("Network Error", "ERR_NETWORK", config));
+    const error: unknown = await client()
+      .get("/api/projects")
+      .catch((caught: unknown) => caught);
+    expect(Axios.isAxiosError(error) && JSON.stringify(error.toJSON())).not.toContain(
+      "device-token",
+    );
+  });
+
   it("does not ask for a new token on other failures", async () => {
     Axios.defaults.adapter = answer(500);
     const onAuthRejected = vi.fn();

@@ -48,6 +48,10 @@ export interface MachineLinkOptions {
   browser: boolean;
   /** The machine refused this device's token: ask the bundle for a new one. */
   onAuthRejected: (nodeId: string) => void;
+  /** Nothing answered at this address: the registry may try the machine's others. */
+  onUnreachable?: (nodeId: string) => void;
+  /** Its socket opened at this address: an address search starts afresh next time. */
+  onReachable?: (nodeId: string) => void;
 }
 
 /**
@@ -64,6 +68,8 @@ export class MachineLink {
   private readonly nodeId: string;
   private readonly browser: boolean;
   private readonly socketKey: string;
+  private readonly onUnreachable: (nodeId: string) => void;
+  private readonly onReachable: (nodeId: string) => void;
   private socket: WsConnection | null = null;
   private closed = false;
   private fetchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -78,6 +84,8 @@ export class MachineLink {
     this.token = options.token;
     this.browser = options.browser;
     this.socketKey = `mesh-machine:${options.nodeId}`;
+    this.onUnreachable = options.onUnreachable ?? (() => undefined);
+    this.onReachable = options.onReachable ?? (() => undefined);
     this.client = createMachineClient({
       nodeId: options.nodeId,
       baseUrl: options.baseUrl,
@@ -137,7 +145,10 @@ export class MachineLink {
       protocols,
       peer: true,
       isCurrent: (connection) => this.socket === connection,
-      onConnected: () => dispatchMachineEvent(this.nodeId, { type: "answered" }),
+      onConnected: () => {
+        dispatchMachineEvent(this.nodeId, { type: "answered" });
+        this.onReachable(this.nodeId);
+      },
       replay: (connection) => {
         connection.sendJson(createEnvelope("app", "subscribe.session_status", {}));
         connection.sendJson(createEnvelope("app", "subscribe.feature_events", {}));
@@ -163,6 +174,7 @@ export class MachineLink {
           browser: this.browser,
           bundleOnline: readMachine(this.nodeId)?.bundleOnline ?? false,
         });
+        if (!drop.opened && !this.closed) this.onUnreachable(this.nodeId);
       },
       reconnect: () => {
         if (!this.closed) this.openSocket();
@@ -216,6 +228,9 @@ export class MachineLink {
         bundleOnline: readMachine(this.nodeId)?.bundleOnline ?? false,
       });
       dispatchMachineEvent(this.nodeId, { type: "failed", failure });
+      if (failure.connection === "offline" || failure.connection === "cert_untrusted") {
+        this.onUnreachable(this.nodeId);
+      }
     } finally {
       if (this.fetching === abort) this.fetching = null;
       if (this.dirty && !this.closed) {

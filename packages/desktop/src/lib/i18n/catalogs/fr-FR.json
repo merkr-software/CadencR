@@ -11048,7 +11048,8 @@
         "writeFailed": "Impossible d’enregistrer les conversations d’une machine"
       },
       "session": {
-        "machineUnavailable": "La machine de cette conversation est injoignable."
+        "machineUnavailable": "La machine de cette conversation est injoignable.",
+        "unpaired": "Cette machine n’est plus appairée à cet appareil : plus rien ne lui est envoyé."
       },
       "launch": {
         "thisMachine": "Cette machine",
@@ -11063,7 +11064,11 @@
         "providerMissing": "{{provider}} n’y est pas installé",
         "providerSignedOut": "{{provider}} n’y est pas connecté",
         "providerHint": "{{hint}}. Le premier prompt risque d’échouer sur {{machine}}.",
-        "offlineQueue": "Hors ligne : votre prompt attend ici son retour"
+        "offlineQueue": "Hors ligne : votre prompt attend ici son retour",
+        "targetGone": "La machine choisie pour cette conversation n’est plus appairée : choisissez de nouveau où l’exécuter.",
+        "registryUnavailable": "Vos autres machines n’ont pas pu être chargées, la conversation n’a donc pas démarré : {{why}}",
+        "registryNotLoaded": "la liste des machines n’est pas encore chargée",
+        "notStarted": "La conversation n’a pas démarré"
       },
       "start": {
         "finding": "Recherche de ce projet sur {{machine}}…",
@@ -11074,14 +11079,18 @@
         "error": {
           "requestFailed": "La conversation n’a pas pu démarrer sur cette machine",
           "unreachable": "Cette machine est injoignable pour le moment",
-          "openTimeout": "La conversation a été créée là-bas mais n’est pas apparue à temps"
+          "openTimeout": "La conversation a été créée là-bas mais n’est pas apparue à temps",
+          "uncommittedChanges": "Le dossier du projet sur cette machine a des modifications non commitées",
+          "agentWorking": "Un agent travaille dans le dossier du projet sur cette machine"
         },
         "projectMissing": "Ce projet n’est plus ici.",
         "hint": {
           "unreachable": "Attendez qu’elle soit de nouveau en ligne, ou choisissez une autre machine.",
           "requestFailed": "Vérifiez que la machine est en ligne, puis réessayez. Les détails indiquent ce qui a échoué.",
           "openTimeout": "Elle a été retirée pour ne rien laisser là-bas. Réessayez quand la machine répondra de nouveau.",
-          "outcomeUnknown": "Renvoyez quand la machine répond : la conversation qu'elle a peut-être créée est réutilisée, pas créée deux fois."
+          "outcomeUnknown": "Renvoyez quand la machine répond : la conversation qu'elle a peut-être créée est réutilisée, pas créée deux fois.",
+          "uncommittedChanges": "Rien n’a été basculé là-bas. Commitez-les ou mettez-les de côté sur cette machine, ou démarrez dans un nouveau worktree.",
+          "agentWorking": "Rien n’a été basculé là-bas. Attendez qu’il ait fini, ou démarrez dans un nouveau worktree."
         },
         "placeholderDeleteFailed": "La conversation a démarré sur l’autre machine, mais sa copie vide ici n’a pas pu être supprimée",
         "noOrigin": "Ce projet n’a pas de remote git, une autre machine ne peut donc pas le récupérer.",

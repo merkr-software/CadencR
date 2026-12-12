@@ -12,7 +12,7 @@ function bridge(overrides: Partial<CadencrDesktopBridge>): CadencrDesktopBridge 
     isElectron: true,
     runtimeConfig: vi.fn(),
     setInterfaceLanguage: vi.fn().mockResolvedValue(undefined),
-    setMeshPeerPins: vi.fn().mockResolvedValue(undefined),
+    refreshMeshPeerPins: vi.fn().mockResolvedValue(undefined),
     readFileBase64: vi.fn(),
     onFileDrop: vi.fn(() => () => undefined),
     revealInFinder: vi.fn(),

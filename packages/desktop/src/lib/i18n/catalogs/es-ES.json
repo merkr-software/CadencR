@@ -11048,7 +11048,8 @@
         "writeFailed": "No se pudieron guardar las conversaciones de una máquina"
       },
       "session": {
-        "machineUnavailable": "No se puede contactar con la máquina de esta conversación."
+        "machineUnavailable": "No se puede contactar con la máquina de esta conversación.",
+        "unpaired": "Esta máquina ya no está emparejada con este dispositivo: no se le envía nada más."
       },
       "launch": {
         "thisMachine": "Esta máquina",
@@ -11063,7 +11064,11 @@
         "providerMissing": "{{provider}} no está instalado allí",
         "providerSignedOut": "{{provider}} no tiene sesión iniciada allí",
         "providerHint": "{{hint}}. El primer prompt podría fallar en {{machine}}.",
-        "offlineQueue": "Sin conexión: tu prompt espera aquí hasta que vuelva"
+        "offlineQueue": "Sin conexión: tu prompt espera aquí hasta que vuelva",
+        "targetGone": "La máquina elegida para esta conversación ya no está emparejada: elige de nuevo dónde se ejecuta.",
+        "registryUnavailable": "No se pudieron cargar tus otras máquinas, así que la conversación no se inició: {{why}}",
+        "registryNotLoaded": "la lista de máquinas aún no se ha cargado",
+        "notStarted": "La conversación no se inició"
       },
       "start": {
         "finding": "Buscando este proyecto en {{machine}}…",
@@ -11074,14 +11079,18 @@
         "error": {
           "requestFailed": "La conversación no pudo iniciarse en esta máquina",
           "unreachable": "No se puede alcanzar esta máquina ahora",
-          "openTimeout": "La conversación se creó allí, pero no apareció a tiempo"
+          "openTimeout": "La conversación se creó allí, pero no apareció a tiempo",
+          "uncommittedChanges": "La carpeta del proyecto en esa máquina tiene cambios sin confirmar",
+          "agentWorking": "Un agente está trabajando en la carpeta del proyecto en esa máquina"
         },
         "projectMissing": "Este proyecto ya no está aquí.",
         "hint": {
           "unreachable": "Espera a que vuelva a estar en línea o elige otra máquina.",
           "requestFailed": "Comprueba que la máquina está en línea y vuelve a intentarlo. Los detalles indican qué falló.",
           "openTimeout": "Se quitó para que no quede nada allí. Vuelve a intentarlo cuando la máquina responda de nuevo.",
-          "outcomeUnknown": "Vuelve a enviarlo cuando la máquina responda: la conversación que quizá creó se reutiliza, no se crea dos veces."
+          "outcomeUnknown": "Vuelve a enviarlo cuando la máquina responda: la conversación que quizá creó se reutiliza, no se crea dos veces.",
+          "uncommittedChanges": "No se cambió nada allí. Confírmalos o guárdalos en esa máquina, o empieza en un nuevo worktree.",
+          "agentWorking": "No se cambió nada allí. Espera a que termine o empieza en un nuevo worktree."
         },
         "placeholderDeleteFailed": "La conversación se inició en la otra máquina, pero no se pudo eliminar su copia vacía aquí",
         "noOrigin": "Este proyecto no tiene remoto git, así que otra máquina no puede obtenerlo.",

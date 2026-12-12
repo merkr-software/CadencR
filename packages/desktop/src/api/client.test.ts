@@ -65,7 +65,7 @@ function bridgeWithRuntime(
     isElectron: true,
     runtimeConfig,
     setInterfaceLanguage: vi.fn().mockResolvedValue(undefined),
-    setMeshPeerPins: vi.fn().mockResolvedValue(undefined),
+    refreshMeshPeerPins: vi.fn().mockResolvedValue(undefined),
     readFileBase64: vi.fn(),
     onFileDrop: vi.fn(() => () => undefined),
     revealInFinder: vi.fn(),

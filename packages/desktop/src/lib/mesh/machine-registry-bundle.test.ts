@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceBundleData } from "./device-bundle";
-import { buildRegistryMachines, peerPins, pickBaseUrl } from "./machine-registry-bundle";
+import { buildRegistryMachines, pickBaseUrl } from "./machine-registry-bundle";
 
 const FINGERPRINT = "AA:BB:CC";
 
@@ -69,15 +69,5 @@ describe("buildRegistryMachines", () => {
     const { machines } = buildRegistryMachines(bundle(), previous);
     expect(machines.box.connection).toBe("online");
     expect(machines.box.baseUrl).toBe("https://box.tail.ts.net:5004");
-  });
-});
-
-describe("peerPins", () => {
-  it("pins every https origin of each peer that has a fingerprint, never this machine", () => {
-    const { machines, peerIds } = buildRegistryMachines(bundle(), {});
-    expect(peerPins(machines, peerIds)).toEqual([
-      { url: "https://10.0.0.5:5004", fingerprint: FINGERPRINT },
-      { url: "https://box.tail.ts.net:5004", fingerprint: FINGERPRINT },
-    ]);
   });
 });

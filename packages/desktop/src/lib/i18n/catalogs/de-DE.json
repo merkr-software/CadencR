@@ -10815,7 +10815,8 @@
         "writeFailed": "Die Unterhaltungen eines Rechners konnten nicht gespeichert werden"
       },
       "session": {
-        "machineUnavailable": "Der Rechner dieser Unterhaltung ist nicht erreichbar."
+        "machineUnavailable": "Der Rechner dieser Unterhaltung ist nicht erreichbar.",
+        "unpaired": "Dieser Rechner ist nicht mehr mit diesem Gerät gekoppelt: Es wird nichts mehr an ihn gesendet."
       },
       "launch": {
         "thisMachine": "Dieser Rechner",
@@ -10830,7 +10831,11 @@
         "providerMissing": "{{provider}} ist dort nicht installiert",
         "providerSignedOut": "{{provider}} ist dort nicht angemeldet",
         "providerHint": "{{hint}}. Der erste Prompt könnte auf {{machine}} fehlschlagen.",
-        "offlineQueue": "Offline: Dein Prompt wartet hier, bis er zurück ist"
+        "offlineQueue": "Offline: Dein Prompt wartet hier, bis er zurück ist",
+        "targetGone": "Der für diese Unterhaltung gewählte Rechner ist nicht mehr gekoppelt: Wähle erneut, wo sie läuft.",
+        "registryUnavailable": "Deine anderen Rechner konnten nicht geladen werden, daher wurde die Unterhaltung nicht gestartet: {{why}}",
+        "registryNotLoaded": "die Liste der Maschinen ist noch nicht geladen",
+        "notStarted": "Die Unterhaltung wurde nicht gestartet"
       },
       "start": {
         "finding": "Dieses Projekt wird auf {{machine}} gesucht…",
@@ -10841,14 +10846,18 @@
         "error": {
           "requestFailed": "Die Unterhaltung konnte auf diesem Rechner nicht starten",
           "unreachable": "Dieser Rechner ist gerade nicht erreichbar",
-          "openTimeout": "Die Unterhaltung wurde dort erstellt, erschien aber nicht rechtzeitig"
+          "openTimeout": "Die Unterhaltung wurde dort erstellt, erschien aber nicht rechtzeitig",
+          "uncommittedChanges": "Der Projektordner auf dieser Maschine hat nicht committete Änderungen",
+          "agentWorking": "In dem Projektordner auf dieser Maschine arbeitet ein Agent"
         },
         "projectMissing": "Dieses Projekt ist nicht mehr vorhanden.",
         "hint": {
           "unreachable": "Warten Sie, bis er wieder online ist, oder wählen Sie einen anderen Rechner.",
           "requestFailed": "Prüfen Sie, ob der Rechner online ist, und versuchen Sie es erneut. Die Details nennen den Fehler.",
           "openTimeout": "Sie wurde entfernt, damit dort nichts zurückbleibt. Versuche es erneut, sobald der Rechner wieder antwortet.",
-          "outcomeUnknown": "Senden Sie erneut, sobald die Maschine antwortet: Eine dort eventuell erstellte Unterhaltung wird wiederverwendet, nicht doppelt erstellt."
+          "outcomeUnknown": "Senden Sie erneut, sobald die Maschine antwortet: Eine dort eventuell erstellte Unterhaltung wird wiederverwendet, nicht doppelt erstellt.",
+          "uncommittedChanges": "Dort wurde nichts umgeschaltet. Committe oder stashe sie auf dieser Maschine, oder starte in einem neuen Worktree.",
+          "agentWorking": "Dort wurde nichts umgeschaltet. Warte, bis er fertig ist, oder starte in einem neuen Worktree."
         },
         "placeholderDeleteFailed": "Die Unterhaltung wurde auf dem anderen Rechner gestartet, aber ihre leere Kopie hier konnte nicht entfernt werden",
         "noOrigin": "Dieses Projekt hat kein Git-Remote, daher kann ein anderer Rechner es nicht abrufen.",

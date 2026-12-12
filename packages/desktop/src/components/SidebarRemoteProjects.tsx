@@ -3,7 +3,7 @@ import { MonitorIcon, RotateCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { retryMachine } from "@/lib/mesh/machine-registry";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { RemoteConversationRow } from "@/components/RemoteConversationRow";
+import { RemoteConversationRows } from "@/components/RemoteConversationRows";
 import { PROJECT_ROW_CLASS } from "@/components/SidebarLensGroupHeader";
 import { ProjectRowLabel } from "@/components/ProjectRowButton";
 import { useRemoteProjectConversations, useRemoteSidebar } from "@/hooks/useRemoteSidebar";
@@ -56,9 +56,7 @@ export const RemoteProjectRows = memo(function RemoteProjectRows({
   if (conversations.length === 0) return null;
   return (
     <div data-remote-project-rows className="flex flex-col gap-0.5">
-      {conversations.map((conversation) => (
-        <RemoteConversationRow key={conversation.uuid} conversation={conversation} variant="tree" />
-      ))}
+      <RemoteConversationRows conversations={conversations} />
     </div>
   );
 });
@@ -113,13 +111,9 @@ const RemoteProjectEntry = memo(function RemoteProjectEntry({
       </button>
       {expanded && (
         <div className="sidebar-project-children flex flex-col gap-0.5">
-          {(nameMatches ? group.conversations : conversations).map((conversation) => (
-            <RemoteConversationRow
-              key={conversation.uuid}
-              conversation={conversation}
-              variant="tree"
-            />
-          ))}
+          <RemoteConversationRows
+            conversations={nameMatches ? group.conversations : conversations}
+          />
         </div>
       )}
     </div>

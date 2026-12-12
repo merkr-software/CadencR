@@ -1,9 +1,11 @@
 import { useState, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { screen } from "@/test-utils";
 import type { MeshNode, PlacementEntry, VirtualSkillPayload } from "@/api/generated";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
+import { endLaunchPlan, registerLaunchPlanner } from "@/lib/mesh/launch-plan";
+import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { focusInSkillWizard } from "./skill-wizard-focus";
 import { useVirtualSkillWizard } from "./useVirtualSkillWizard";
 import { VirtualSkillWizard } from "./VirtualSkillWizard";
@@ -78,8 +80,16 @@ const MESH: MeshNode[] = [
 const focusPrompt = vi.fn();
 const editorRef = { current: { focus: focusPrompt } as unknown as PromptEditorHandle };
 
-function Harness({ text, projectId }: { text: string; projectId?: number }): ReactElement {
-  const wizard = useVirtualSkillWizard(text, { projectId, providerId: "claude_code" });
+function Harness({
+  text,
+  projectId,
+  wsSessionId,
+}: {
+  text: string;
+  projectId?: number;
+  wsSessionId?: string;
+}): ReactElement {
+  const wizard = useVirtualSkillWizard(text, { projectId, providerId: "claude_code", wsSessionId });
   const [sent, setSent] = useState("");
   return (
     <>
@@ -298,6 +308,76 @@ describe("VirtualSkillWizard", () => {
     );
     // Resolved this machine: no flag, the worktree stays here.
     mockPlaceTask.mockResolvedValue(STUDIO_FIRST);
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(/^\/cadencr:review branch$/),
+    );
+  });
+});
+
+describe("VirtualSkillWizard inside a conversation that starts on another machine", () => {
+  let unregister: () => void = () => undefined;
+  afterEach(() => {
+    unregister();
+    endLaunchPlan("ws-feature-9");
+    useMachineRegistryStore.setState({ selfId: null });
+  });
+
+  async function sendWithAuto(placed: typeof LINUX_FIRST): Promise<void> {
+    mockPlaceTask.mockResolvedValue(placed);
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" projectId={3} wsSessionId="ws-feature-9" />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await user.click(await screen.findByRole("option", { name: /^Auto/ }));
+    await user.click(screen.getByRole("button", { name: "send" }));
+  }
+
+  beforeEach(() => {
+    useMachineRegistryStore.setState({ selfId: "node-a" });
+    // The conversation itself runs on the Linux box.
+    unregister = registerLaunchPlanner("ws-feature-9", () =>
+      Promise.resolve({ kind: "machine", nodeId: "node-b" }),
+    );
+  });
+
+  it("names this client's machine when Auto picks it: there, no flag means the Linux box", async () => {
+    await sendWithAuto(STUDIO_FIRST);
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(
+        "/cadencr:review --machine=node-a branch",
+      ),
+    );
+  });
+
+  it("writes no flag when Auto picks the machine that runs the conversation", async () => {
+    await sendWithAuto(LINUX_FIRST);
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(/^\/cadencr:review branch$/),
+    );
+  });
+});
+
+describe("VirtualSkillWizard inside a conversation of another machine", () => {
+  const REMOTE = "ws-remote-node-b-7";
+  beforeEach(() => useMachineRegistryStore.setState({ selfId: "node-a" }));
+  afterEach(() => useMachineRegistryStore.setState({ selfId: null }));
+
+  it("names this client's machine: the conversation's machine reads a missing flag as itself", async () => {
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" wsSessionId={REMOTE} />);
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(
+        "/cadencr:review --machine=node-a branch",
+      ),
+    );
+  });
+
+  it("writes no flag for the conversation's own machine", async () => {
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" wsSessionId={REMOTE} />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await user.click(await screen.findByRole("option", { name: /Linux box/ }));
     await user.click(screen.getByRole("button", { name: "send" }));
     await vi.waitFor(() =>
       expect(screen.getByTestId("sent")).toHaveTextContent(/^\/cadencr:review branch$/),

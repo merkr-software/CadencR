@@ -170,12 +170,7 @@ function usePromptSending(
     interactedRef: state.interactedRef,
     sendInFlightRef: state.sendInFlightRef,
   });
-  const contextual = useContextualSend(
-    state.composerKey,
-    props.featureId,
-    props.sessionId,
-    skillWizard.decorate,
-  );
+  const contextual = useContextualSend(state.composerKey, props, skillWizard.decorate);
   const canSend =
     hasSendableContent(state, isShellCommandMode, contextual.contextItemCount) &&
     !props.disabled &&

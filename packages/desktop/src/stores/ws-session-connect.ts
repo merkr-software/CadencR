@@ -22,7 +22,7 @@ import { resyncMessagesOnReconnect } from "./ws-session-resync";
 import { sessionSocketTarget, type SessionSocketTarget } from "./ws-session-targets";
 import { handleSocketMessage } from "./ws-session-socket-handler";
 
-function forceReconnectSession(ctx: StoreAccessors, sessionId: string): void {
+export function forceReconnectSession(ctx: StoreAccessors, sessionId: string): void {
   const { set, get, transport } = ctx;
   const resources = transport.get(sessionId);
   if (resources?.conn) {

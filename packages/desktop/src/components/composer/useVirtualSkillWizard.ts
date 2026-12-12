@@ -6,9 +6,13 @@ import {
   applyVirtualSkillConfig,
   EMPTY_VIRTUAL_SKILL_CONFIG,
   hasVirtualSkillParameters,
+  offersVirtualSkillMachine,
   virtualSkillCommandOf,
   type VirtualSkillConfig,
 } from "@/lib/virtual-skill-config";
+import { executingMachine, sharedLaunchPlan } from "@/lib/mesh/launch-plan";
+import { remoteSessionNode } from "@/stores/ws-session-targets";
+import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { resolveSkillMachine, type SkillPlacementContext } from "./resolve-skill-machine";
 
 export type VirtualSkillWizardState =
@@ -47,7 +51,7 @@ export interface VirtualSkillWizard {
  */
 export function useVirtualSkillWizard(
   text: string,
-  placement: SkillPlacementContext = {},
+  placement: SkillPlacementContext & { wsSessionId?: string } = {},
 ): VirtualSkillWizard {
   const queryClient = useQueryClient();
   const command = virtualSkillCommandOf(text);
@@ -72,11 +76,26 @@ export function useVirtualSkillWizard(
     (outgoing: string): string | Promise<string> => {
       const { skill: current, config: pinned, placement: context } = latest.current;
       if (!current || virtualSkillCommandOf(outgoing) !== current.command) return outgoing;
-      if (pinned.machine !== AUTO_MACHINE)
+      // The conversation itself may start on another machine (its plan, shared
+      // with the send) or live there (a remote conversation): that machine
+      // reads the flags.
+      const offersMachine = offersVirtualSkillMachine(current);
+      const plan =
+        offersMachine && context.wsSessionId ? sharedLaunchPlan(context.wsSessionId) : null;
+      const host =
+        offersMachine && context.wsSessionId ? remoteSessionNode(context.wsSessionId) : null;
+      if (!plan && host === null && pinned.machine !== AUTO_MACHINE)
         return applyVirtualSkillConfig(outgoing, current, pinned);
-      return resolveSkillMachine(queryClient, current, pinned, context).then((resolved) =>
-        applyVirtualSkillConfig(outgoing, current, resolved),
-      );
+      return (async () => {
+        const executing = (plan ? executingMachine(await plan) : null) ?? host;
+        const { selfId } = useMachineRegistryStore.getState();
+        const resolved = await resolveSkillMachine(queryClient, current, pinned, {
+          ...context,
+          executing,
+          selfId,
+        });
+        return applyVirtualSkillConfig(outgoing, current, resolved);
+      })();
     },
     [queryClient],
   );

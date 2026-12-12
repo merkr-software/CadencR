@@ -294,6 +294,29 @@ export function resolveWorktreeChoice(args: {
 }
 
 /**
+ * [`resolveWorktreeChoice`] for a conversation that starts on another
+ * machine. The local resolver drops a pick equal to this checkout's current
+ * branch (nothing to switch here), but the destination may be on another
+ * branch: the branch the composer shows, picked or this checkout's current
+ * one, travels as the checkout or fork base, and the destination decides
+ * whether it has anything to switch. Only an unknown current branch leaves
+ * the destination's HEAD.
+ */
+export function resolveLaunchWorktreeChoice(args: {
+  mode: WorktreeMode;
+  selectedBranch: string | null;
+  defaultBranch: string | undefined;
+}): ResolvedWorktreeChoice {
+  if (args.mode === "branch_worktree") return resolveWorktreeChoice(args);
+  const shown = args.selectedBranch ?? args.defaultBranch ?? null;
+  return resolveWorktreeChoice({
+    mode: args.mode,
+    selectedBranch: shown,
+    defaultBranch: undefined,
+  });
+}
+
+/**
  * What the first prompt asks the service to provision for a choice: a new
  * worktree, a project-path branch, or the reused branch's worktree. "On
  * branch" provisions nothing (any checkout happens before the send).

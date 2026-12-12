@@ -381,6 +381,27 @@ identity on peers is the `mesh_local_device_uuid` setting, replaced if revoked.
   the SPA's CSP `connect-src`, exactly the `https://host[:port]` origins of
   paired machines' URLs that the machine stated itself (not ones a relay
   supplied).
+- Desktop trust (Electron main, `electron/main/mesh-peer-*.ts`): main reads
+  `GET /api/mesh/nodes` from the local service with the launch token and
+  trusts exactly the paired machines' `https` origins with their
+  fingerprints; the renderer only asks for a refresh
+  (`mesh:refresh-peer-pins`) when its bundle changes. A TLS connection from
+  the app window goes only to such an origin. Electron's verify hook sees the
+  host, not the port: two machines on one host share their pins there, the
+  origin allowlist stays exact. A change resets Chromium's cached verdicts;
+  a fingerprint no longer trusted for a host also closes the session's
+  connections (a machine only changing address or port keeps them). A
+  malformed fingerprint leaves that machine alone untrusted. A machine's
+  redirect to another origin is refused before its headers leave.
+- Addresses: a client calls a machine at one of its URLs and keeps it while
+  advertised. When nothing answers there, it reads `GET /api/mesh/nodes` at
+  the machine's other URLs (one search at a time, at most every 15 s, then
+  less often up to every 5 min while none answers) and moves to the first
+  whose `is_self` entry is that machine, if the bundle still lists it.
+- Unpairing closes the machine's link and every open conversation socket of
+  it here; a prompt or command still waiting for it fails with a message. A
+  new address or device token reconnects them, and history that failed to
+  load through the old address loads again.
 
 ## Delegation
 
@@ -432,7 +453,26 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   cleared there so shortcuts acting on the selected conversation do nothing.
   A file link says which machine holds the file.
 - **Starting elsewhere.** Before the first prompt, the launch manifest picks
-  the machine (`stores/launch-machine-store.ts`). Sending on another machine
+  the machine (`stores/launch-machine-store.ts`). A pick, or a project's
+  preferred machine, waits for the device bundle; a picked machine unpaired
+  since, or a bundle that failed to load, refuses the send (the draft stays)
+  instead of running it here. The destination is resolved once per send
+  (`lib/mesh/launch-plan.ts`) and shared with the skill wizard, which writes
+  `--machine` relative to the machine that runs the prompt (no flag: that
+  machine). The branch the composer shows travels as the checkout or fork
+  base, picked or this checkout's current branch, even when the destination
+  sits on another one; only an unknown current branch leaves the destination's
+  HEAD. A base the destination has only as a remote-tracking branch forks
+  from that `<remote>/<base>` (the new branch, not the base, is checked out).
+  Checking a branch out there never disturbs work in progress: the launch
+  sends `refuse_work_in_progress` with `POST /api/git/checkout`, and the
+  destination answers 409 `CHECKOUT_UNCOMMITTED_CHANGES` (its project folder
+  has uncommitted or untracked changes) or `CHECKOUT_AGENT_WORKING` (a
+  conversation of any project in that checkout has an agent working or
+  waiting at a gate) instead of switching; already on that branch, nothing is
+  refused. The start fails with that reason and the draft stays. A
+  destination older than the flag ignores it and lets Git decide, as the
+  branch picker does. Sending on another machine
   runs `startOnMachine`: `GET /api/projects/by-origin?identity=`; when the
   project is missing, `GET /api/projects/{id}/portable-settings` here, then
   `POST /api/projects/clone` there and poll `GET /api/projects/clone-jobs/{id}`
@@ -624,7 +664,9 @@ A queued launch carries its first prompt in `PeerSpawnRequest`: without
 key) instead of a brief, and keeps `placement` as the conversation's
 `placement` setting. `PeerBranch` also takes `project_branch {base?}` (a new
 branch in the project's checkout) and `on_branch {branch}` (check out that
-branch there); `new_worktree` takes an optional `base`.
+branch there, refused over work in progress as an "On branch" start is: the
+launch fails with `MESH_PEER_REFUSED` carrying the `CHECKOUT_*` code, and
+can be retried); `new_worktree` takes an optional `base`.
 
 ## Schedules on another machine
 
@@ -673,3 +715,12 @@ stores `null`.
   through `schedules.created_by_feature_id`, so `project_update_schedule`
   (which also takes `node`), `project_delete_schedule` and
   `project_list_schedules` reach it.
+
+## Known limits
+
+- Desktop certificate pins are per host, not per port: Electron's verify hook
+  (`session.setCertificateVerifyProc`) is given the host only, so two paired
+  machines on one host (different ports) each pass with the other's
+  certificate in the app window. The origin allowlist stays exact, so no
+  unpaired origin is reached; separating such machines needs a check that
+  sees the port.

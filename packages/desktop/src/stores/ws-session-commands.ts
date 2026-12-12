@@ -224,14 +224,15 @@ export function awaitPendingCommands(
   );
 }
 
-function reportUnsent(failure: string, envelopeId: string): void {
-  toast.error(failure, {
-    id: `ws-command:${envelopeId}`,
-    description: translateUi(
-      "conversation.commands.notConnected",
-      "Not connected to the backend. Try again once it reconnects.",
-    ),
-  });
+function notConnected(): string {
+  return translateUi(
+    "conversation.commands.notConnected",
+    "Not connected to the backend. Try again once it reconnects.",
+  );
+}
+
+function reportUnsent(failure: string, envelopeId: string, why: string = notConnected()): void {
+  toast.error(failure, { id: `ws-command:${envelopeId}`, description: why });
 }
 
 /** On the wire: once its window closes, silence means success. */
@@ -319,19 +320,36 @@ export function queuedCommandHooks(ctx: StoreAccessors, sessionId: string) {
 }
 
 /**
+ * Fail and report the session's pending commands (`all`, or only those still
+ * queued), saying `why`.
+ */
+function failPendingCommands(ctx: StoreAccessors, sessionId: string, all: boolean, why?: string) {
+  const transport = ctx.transport.get(sessionId);
+  if (!transport) return;
+  for (const command of [...transport.pendingCommands.values()]) {
+    if (!all && !command.queued) continue;
+    ctx.transport.unqueue(sessionId, command.envelope.id);
+    settle(ctx, sessionId, command.envelope.id, "unconfirmed");
+    reportUnsent(command.spec.failure, command.envelope.id, why);
+  }
+}
+
+/**
  * Automatic reconnects gave up: the settings still waiting are dropped and
  * reported, never sent by a manual retry minutes later. New ones are refused
  * while the reconnect registry keeps the socket paused (until "Retry now").
  */
 export function expireQueuedCommands(ctx: StoreAccessors, sessionId: string): void {
-  const transport = ctx.transport.get(sessionId);
-  if (!transport) return;
-  for (const command of [...transport.pendingCommands.values()]) {
-    if (!command.queued) continue;
-    ctx.transport.unqueue(sessionId, command.envelope.id);
-    settle(ctx, sessionId, command.envelope.id, "unconfirmed");
-    reportUnsent(command.spec.failure, command.envelope.id);
-  }
+  failPendingCommands(ctx, sessionId, false);
+}
+
+/**
+ * The session is closing for `reason` (its machine was unpaired): every
+ * command still pending fails, the user told why, whether it was queued or
+ * already on the wire (its answer can no longer arrive).
+ */
+export function reportUnsentCommands(ctx: StoreAccessors, sessionId: string, reason: string): void {
+  failPendingCommands(ctx, sessionId, true, reason);
 }
 
 /**

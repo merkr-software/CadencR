@@ -139,14 +139,15 @@ export class SessionTransportRegistry {
     for (const envelopeId of flushed) hooks?.onSent(envelopeId);
   }
 
-  remove(sessionId: string): void {
+  /** `reason`: why prompts still waiting to be sent fail (default: the session closed). */
+  remove(sessionId: string, reason: string = sessionClosedBeforeDelivery()): void {
     const transport = this.get(sessionId);
     if (!transport) return;
     this.rejectPendingRequests(sessionId);
     transport.outboundQueue.splice(0);
     for (const command of transport.pendingCommands.values()) clearTimeout(command.timer);
     transport.pendingCommands.clear();
-    transport.delivery.fail(sessionClosedBeforeDelivery());
+    transport.delivery.fail(reason);
     // Remove ownership before closing: synchronous or late callbacks are stale.
     this.sessions.delete(sessionId);
     transport.conn?.close();

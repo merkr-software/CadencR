@@ -7,7 +7,7 @@ import type {
   PortableProjectSettings,
   Project,
 } from "@/api/generated";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
 import {
   CLONE_POLL_MS,
   cloneErrorFromResponse,
@@ -143,8 +143,12 @@ export async function startOnMachine(
           project_id: projectId,
           feature_id: featureId,
           branch: request.setup.checkout,
+          // Never over work in progress there: refused instead (`checkoutRefusal`).
+          refuse_work_in_progress: true,
         };
-        await checkoutMachineBranch(deps.client, body, signal);
+        await checkoutMachineBranch(deps.client, body, signal).catch((error: unknown) => {
+          throw checkoutRefusal(error) ?? error;
+        });
       }
       const feature = await getMachineFeature(deps.client, featureId, signal);
       return { featureId, uuid: feature.uuid, projectId, projectPath };
@@ -266,6 +270,39 @@ function outcomeUnknownError(error: LaunchOutcomeUnknownError): StartOnMachineEr
       "Send again once the machine answers: the conversation it may have made is reused, not made twice.",
     ),
   });
+}
+
+/**
+ * The other machine refused to switch its project folder ("On branch") over
+ * work in progress there: uncommitted changes, or an agent working in it.
+ */
+function checkoutRefusal(error: unknown): StartOnMachineError | null {
+  const code = apiErrorCode(error);
+  const text =
+    code === "CHECKOUT_UNCOMMITTED_CHANGES"
+      ? {
+          title: translateUi(
+            "mesh.start.error.uncommittedChanges",
+            "The project's folder on that machine has uncommitted changes",
+          ),
+          hint: translateUi(
+            "mesh.start.hint.uncommittedChanges",
+            "Nothing was switched there. Commit or stash them on that machine, or start in a new worktree.",
+          ),
+        }
+      : code === "CHECKOUT_AGENT_WORKING"
+        ? {
+            title: translateUi(
+              "mesh.start.error.agentWorking",
+              "An agent is working in the project's folder on that machine",
+            ),
+            hint: translateUi(
+              "mesh.start.hint.agentWorking",
+              "Nothing was switched there. Wait until it is done, or start in a new worktree.",
+            ),
+          }
+        : null;
+  return text ? new StartOnMachineError(genericCloneError(error), text) : null;
 }
 
 /** A failed request of the start (or a step around it), with its details kept. */

@@ -1,8 +1,14 @@
-import Axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
+import Axios, {
+  AxiosHeaders,
+  type AxiosError,
+  type AxiosInstance,
+  type InternalAxiosRequestConfig,
+} from "axios";
 import { decodeBlobErrorBody } from "@/api/client";
 import { trackInFlightApiRequest } from "@/api/in-flight";
 
 const AUTH_HEADER = "X-Cadencr-Token";
+const REDACTED = "[redacted]";
 /** A machine across the network answers slower than the local service: still bounded. */
 const MACHINE_REQUEST_TIMEOUT_MS = 20_000;
 
@@ -55,6 +61,7 @@ export function createMachineClient(options: MachineClientOptions): MachineClien
   instance.interceptors.response.use(
     (response) => response,
     async (error: AxiosError) => {
+      redactCredential(error);
       const status = error.response?.status;
       if (status === 401 || status === 403) options.onAuthRejected(error);
       await decodeBlobErrorBody(error);
@@ -87,6 +94,18 @@ export function createMachineClient(options: MachineClientOptions): MachineClien
       protocols: [`cadencr-token.${options.token}`],
     }),
   };
+}
+
+/**
+ * An error leaves the client without this device's token: whatever logs it,
+ * reports it or keeps it (the console, a toast's cause, diagnostics) sees the
+ * request it was, not the credential it carried.
+ */
+function redactCredential(error: AxiosError): void {
+  for (const config of [error.config, error.response?.config]) {
+    if (config?.headers)
+      config.headers = AxiosHeaders.from(config.headers).set(AUTH_HEADER, REDACTED);
+  }
 }
 
 /** A machine URL as an origin the client can call: `https://host[:port]`, nothing after it. */

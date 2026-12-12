@@ -41,16 +41,6 @@ export interface RuntimeConfig {
   preferredLanguages?: readonly string[];
 }
 
-/**
- * A certificate the desktop app accepts for another machine of the mesh: its
- * origin (`https://host[:port]`) and its SHA-256 fingerprint (`AB:CD:…`), as
- * the device bundle gives them.
- */
-export interface MeshPeerPin {
-  url: string;
-  fingerprint: string;
-}
-
 export type RouteType = "session";
 export type DesktopTheme = "light" | "dark";
 
@@ -108,11 +98,11 @@ export interface CadencrDesktopBridge {
   reportFirstFrame?: (background: string | null) => void;
   setInterfaceLanguage: (locale: string) => Promise<void>;
   /**
-   * The certificates of the other machines, replacing the previous list: the
-   * desktop shell accepts a self-signed certificate only for these origins and
-   * only with this fingerprint. A browser has nothing to pin (no-op).
+   * The paired machines changed: the desktop shell reads them from the local
+   * service again and accepts a self-signed certificate only for their origins
+   * and fingerprints. A browser has nothing to pin (no-op).
    */
-  setMeshPeerPins: (pins: readonly MeshPeerPin[]) => Promise<void>;
+  refreshMeshPeerPins: () => Promise<void>;
   readFileBase64: (handle: string) => Promise<string>;
   suppressNextNativeContextMenu?: () => void;
   onFileDrop: (cb: (payload: FileDropPayload) => void) => () => void;

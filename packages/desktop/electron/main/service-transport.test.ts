@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("./renderer-window-security", () => ({ rendererLoadTarget: vi.fn() }));
-import { serviceRequestHeaders } from "./service-transport";
+import { PeerRedirectGuard, serviceRequestHeaders } from "./service-transport";
 
 const config = { baseUrl: "http://127.0.0.1:5106", authToken: "main-process-secret" };
 const target = { kind: "url", value: "http://127.0.0.1:1427/" } as const;
@@ -166,5 +166,27 @@ describe("main-process sidecar credential broker", () => {
         ),
       ).toHaveProperty("Origin", "null");
     });
+  });
+});
+
+describe("PeerRedirectGuard", () => {
+  const isPeer = (url: string): boolean =>
+    url.startsWith("https://10.0.0.5:5004") || url.startsWith("https://10.0.0.6:5004");
+
+  it("refuses, once, the next hop of a machine's redirect to another origin", () => {
+    const guard = new PeerRedirectGuard();
+    guard.noteRedirect(7, "https://10.0.0.5:5004/api/projects", "https://10.0.0.6:5004/x", isPeer);
+    guard.noteRedirect(8, "https://10.0.0.5:5004/api/a", "http://127.0.0.1:5005/api/b", isPeer);
+    expect(guard.takeRefusal(7)).toBe(true);
+    expect(guard.takeRefusal(7)).toBe(false);
+    expect(guard.takeRefusal(8)).toBe(true);
+  });
+
+  it("lets a same-origin redirect and any redirect not from a machine through", () => {
+    const guard = new PeerRedirectGuard();
+    guard.noteRedirect(1, "https://10.0.0.5:5004/api/a", "https://10.0.0.5:5004/api/a/", isPeer);
+    guard.noteRedirect(2, "https://example.com/a", "https://10.0.0.6:5004/a", isPeer);
+    expect(guard.takeRefusal(1)).toBe(false);
+    expect(guard.takeRefusal(2)).toBe(false);
   });
 });

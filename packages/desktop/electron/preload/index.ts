@@ -32,7 +32,7 @@ import {
   WINDOW_STATE_NOTICE_CHANNEL,
   WINDOW_STATE_NOTICES_CHANNEL,
 } from "../../src/shared/window-state-notice";
-import type { MeshPeerPin, RuntimeConfig } from "../../src/lib/desktop-bridge-types";
+import type { RuntimeConfig } from "../../src/lib/desktop-bridge-types";
 import { applyDocumentAppZoom, setAppZoom } from "./app-zoom";
 import { cliHostBridge } from "./cli-host-bridge";
 import { notchHostBridge } from "./notch-host-bridge";
@@ -166,8 +166,7 @@ contextBridge.exposeInMainWorld("cadencr", {
   },
   setInterfaceLanguage: (language: string): Promise<void> =>
     ipcRenderer.invoke("app:set-interface-language", language),
-  setMeshPeerPins: (pins: readonly MeshPeerPin[]): Promise<void> =>
-    ipcRenderer.invoke("mesh:set-peer-pins", pins),
+  refreshMeshPeerPins: (): Promise<void> => ipcRenderer.invoke("mesh:refresh-peer-pins"),
   readFileBase64: (handle: string): Promise<string> =>
     ipcRenderer.invoke("fs:read-file-base64", handle),
   suppressNextNativeContextMenu: (): void => {

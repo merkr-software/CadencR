@@ -1,33 +1,17 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { compactionSendRefusal } from "@/lib/compaction-send-guard";
-import { useCallback, useLayoutEffect, useMemo, useRef, type ReactElement } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect, useMemo, useRef, type ReactElement } from "react";
 import { AgentIcon } from "@/components/AgentIcon";
 import { LazyAgentSession } from "@/components/lazy/agent-session-chunk";
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { SessionInfoMcpServersProvider } from "@/components/agent-session/McpServersRow";
-import { isNewConversation } from "@/components/agent-session/AgentSessionHistoryFailure";
-import { resolveWorktreeChoice } from "@/lib/worktree-mode";
-import { toastError } from "@/lib/api-errors";
-import { firstPromptBranchSetup } from "@/components/worktree-send-helpers";
-import type { PromptDispatchOptions } from "@/lib/ws-envelope";
 import type { FeatureTabDef } from "@/components/feature-layout/types";
-import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
-import type { PromptAttachmentPayload } from "@/types/agent-types";
-import {
-  claudeProfileForPrompt,
-  launchProfileForPrompt,
-  type useSessionControls,
-  type useSessionFeatureData,
-} from "@/components/WebSocketSessionFeatureBlockHooks";
-import { isCompactActionPrompt } from "@/lib/provider-host-capabilities";
+import { type useSessionControls } from "@/components/WebSocketSessionFeatureBlockHooks";
 import type { UseSessionTabsArgs } from "./WebSocketSessionFeatureBlockTabs";
 
 import type { AgentSessionProps, SessionConfigControls } from "./agent-session/types";
 import { useSessionTranscript } from "@/hooks/useWebSocketSession";
-import { useWsSessionStore } from "@/stores/ws-session-store";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
-import { useLaunchOnMachine } from "@/hooks/useLaunchOnMachine";
+import { useAgentSendHandler } from "./useAgentSendHandler";
 
 type SessionControls = ReturnType<typeof useSessionControls>;
 
@@ -252,114 +236,6 @@ export function useAgentTab(args: UseSessionTabsArgs): FeatureTabDef {
       projectId,
       refs.agent,
       sessionId,
-      t,
-    ],
-  );
-}
-
-function useAgentSendHandler(args: {
-  sessionId: string;
-  featureId: number;
-  projectId: number;
-  data: ReturnType<typeof useSessionFeatureData>;
-  controls: ReturnType<typeof useSessionControls>;
-}): (
-  text: string,
-  attachments?: PromptAttachmentPayload[],
-  claudeProfile?: string,
-  options?: Pick<PromptDispatchOptions, "source" | "messageUuid">,
-) => Promise<void> {
-  const { t } = useUiTranslation();
-  const { featureId, projectId } = args;
-  const queryClient = useQueryClient();
-  const setFeatureSetting = useSetFeatureSetting();
-  const checkoutMutateAsync = useCheckoutBranch().mutateAsync;
-  const launchElsewhere = useLaunchOnMachine(featureId, projectId);
-  // Read at send time: depending on `controls.ws` would rebuild this handler,
-  // and so the composer's context, whenever a session setting changes.
-  const latest = useLatestRef(args);
-  return useCallback(
-    async (text, attachments, claudeProfile, options) => {
-      const { data, controls } = latest.current;
-      if (text.trim() === "/clear") {
-        controls.ws.clearSession();
-        return;
-      }
-      if (isCompactActionPrompt(text, controls.compactAction)) {
-        controls.ws.compactSession();
-        return;
-      }
-      // Read at send time: the workspace does not subscribe to the transcript.
-      const entry = useWsSessionStore.getState().sessions[latest.current.sessionId];
-      const isFirstPrompt = isNewConversation(
-        entry?.blocks.length ?? 0,
-        entry?.historyLoadFailure != null,
-      );
-      const choice = resolveWorktreeChoice({
-        mode: controls.worktreeMode,
-        selectedBranch: controls.selectedBranch,
-        defaultBranch: data.defaultBranch,
-      });
-      // The composer picked another machine: the conversation starts there.
-      const { currentSelection: selection, permissionMode, accessMode } = controls.ws;
-      const settings = {
-        permissionMode,
-        accessMode,
-        thinkingEffort: controls.ws.currentThinkingEffort,
-        claudeProfile: launchProfileForPrompt(controls, claudeProfile),
-        fastMode: controls.ws.fastMode,
-      };
-      if (
-        isFirstPrompt &&
-        (await launchElsewhere({ text, attachments, choice, selection, settings }))
-      )
-        return;
-      // First-prompt branch provisioning, done by the backend. `null`: the checkout failed.
-      const branchSetup = isFirstPrompt
-        ? await firstPromptBranchSetup({
-            choice,
-            projectId,
-            featureId,
-            queryClient,
-            checkoutMutateAsync,
-            setFeatureSetting,
-          })
-        : undefined;
-      if (branchSetup === null) return;
-      // Awaiting delivery keeps the composer pending while the session
-      // initializes; a rejection hands the text back to the composer.
-      try {
-        const refusal = compactionSendRefusal(controls.ws.isCompacting, {
-          attachments,
-          source: options?.source,
-        });
-        if (refusal) throw refusal;
-        await controls.ws.deliverPrompt(text, {
-          attachments,
-          branchSetup,
-          claudeProfile: claudeProfile ?? claudeProfileForPrompt(controls),
-          source: options?.source,
-          messageUuid: options?.messageUuid,
-        });
-      } catch (error) {
-        // A widget's answer says it under the widget instead.
-        if (!options?.source) {
-          toastError(
-            error,
-            t("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
-          );
-        }
-        throw error;
-      }
-    },
-    [
-      checkoutMutateAsync,
-      featureId,
-      latest,
-      launchElsewhere,
-      projectId,
-      queryClient,
-      setFeatureSetting,
       t,
     ],
   );

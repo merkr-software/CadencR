@@ -20,24 +20,49 @@ import { z } from "zod";
 import { isNotFound } from "@/lib/api-errors";
 import type { MachineClient } from "./machine-client";
 
+const optionalText = z.string().nullish();
+
 /**
- * The fields the sidebar reads of another machine's lists, which may come
- * from another Cadencr version; the rest of each record rides along unchecked.
+ * Another machine's project, which may come from another Cadencr version:
+ * every field this client reads is checked, with its type, and nothing else
+ * is kept. The result is a `Project` without a cast.
  */
-export const machineProjectsSchema = z.array(
-  z.object({ id: z.number(), name: z.string(), path: z.string() }).passthrough(),
-);
-export const machineFeaturesSchema = z.array(
-  z
-    .object({
-      id: z.number(),
-      uuid: z.string(),
-      project_id: z.number(),
-      title: z.string(),
-      status: z.string(),
-    })
-    .passthrough(),
-);
+const machineProjectSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  path: z.string(),
+  created_at: z.string(),
+  path_missing: z.boolean().default(false),
+  origin_identity: optionalText,
+  origin_url: optionalText,
+  branch_prefix: optionalText,
+}) satisfies z.ZodType<Project>;
+
+/** Another machine's conversation, as [`machineProjectSchema`]: checked field by field. */
+const machineFeatureSchema = z.object({
+  id: z.number().int(),
+  uuid: z.string().min(1),
+  project_id: z.number().int(),
+  title: z.string(),
+  status: z.enum(["active", "archived"]),
+  type: z.string(),
+  created_at: z.string(),
+  is_pinned: z.boolean().default(false),
+  label: optionalText,
+  last_activity_at: optionalText,
+  runtime_provider: optionalText,
+  model_session: optionalText,
+  permission_mode: optionalText,
+  access_mode: optionalText,
+  thinking_effort: optionalText,
+  profile: optionalText,
+  spawn_link_type: optionalText,
+  spawned_by_feature_id: z.number().int().nullish(),
+  content_compacted_at: optionalText,
+}) satisfies z.ZodType<Feature>;
+
+export const machineProjectsSchema = z.array(machineProjectSchema);
+export const machineFeaturesSchema = z.array(machineFeatureSchema);
 
 /**
  * The reads this client makes on another machine, with the generated
@@ -48,8 +73,7 @@ export async function listMachineProjects(
   signal?: AbortSignal,
 ): Promise<Project[]> {
   const data = await client.get<unknown>("/api/projects", { signal });
-  // The fields the sidebar keys and shows are checked; the record is the generated type.
-  return machineProjectsSchema.parse(data) as unknown as Project[];
+  return machineProjectsSchema.parse(data);
 }
 
 /** Every active conversation of the machine, all projects, in one request. */
@@ -58,7 +82,7 @@ export async function listMachineActiveFeatures(
   signal?: AbortSignal,
 ): Promise<Feature[]> {
   const data = await client.get<unknown>("/api/features/active", { signal });
-  return machineFeaturesSchema.parse(data) as unknown as Feature[];
+  return machineFeaturesSchema.parse(data);
 }
 
 export function getMachineFeatureRowSummary(
