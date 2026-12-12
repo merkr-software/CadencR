@@ -29,6 +29,7 @@ mod peer_handoff;
 mod peer_project;
 mod peer_read;
 mod peer_spawn;
+mod peer_spawn_once;
 mod read_audit;
 mod remote_links;
 mod reply_audit;

@@ -34,6 +34,22 @@ pub fn normalize_summary(value: &str) -> Result<String, AppError> {
     serde_json::to_string(&summary).map_err(|error| AppError::internal(error.to_string()))
 }
 
+/// Keep why `feature_id` runs where it does, as its `placement` setting.
+pub async fn keep_summary(
+    pool: &sqlx::SqlitePool,
+    feature_id: i64,
+    summary: &PlacementSummary,
+) -> Result<(), AppError> {
+    let value = serde_json::to_string(summary).map_err(|e| AppError::internal(e.to_string()))?;
+    crate::domain::features::service::set_feature_setting(
+        pool,
+        feature_id,
+        PLACEMENT_SETTING_KEY,
+        &normalize_summary(&value)?,
+    )
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

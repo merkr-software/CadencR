@@ -6,11 +6,11 @@ use utoipa::ToSchema;
 use crate::domain::mesh::session_wire::PeerBranch;
 use crate::domain::placement::PlacementSummary;
 use crate::domain::ws_session::protocol::PromptAttachmentPayload;
-use crate::error::AppError;
 
 /// Where a queued launch is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
+#[sqlx(rename_all = "snake_case")]
 pub enum LaunchState {
     /// Waiting for its machine to be reachable (or for its retry).
     Waiting,
@@ -23,35 +23,6 @@ pub enum LaunchState {
     Cancelled,
     /// A newer run of its schedule replaced it before delivery.
     Skipped,
-}
-
-impl LaunchState {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Waiting => "waiting",
-            Self::Delivering => "delivering",
-            Self::Delivered => "delivered",
-            Self::Failed => "failed",
-            Self::Cancelled => "cancelled",
-            Self::Skipped => "skipped",
-        }
-    }
-
-    pub fn parse(raw: &str) -> Result<Self, AppError> {
-        Ok(match raw {
-            "waiting" => Self::Waiting,
-            "delivering" => Self::Delivering,
-            "delivered" => Self::Delivered,
-            "failed" => Self::Failed,
-            "cancelled" => Self::Cancelled,
-            "skipped" => Self::Skipped,
-            other => {
-                return Err(AppError::internal(format!(
-                    "launch queue row has an unknown state '{other}'"
-                )))
-            }
-        })
-    }
 }
 
 /// Why a launch failed, or why its last attempt did.

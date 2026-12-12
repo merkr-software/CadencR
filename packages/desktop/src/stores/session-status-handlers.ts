@@ -143,6 +143,29 @@ export function resetEditorInvalidationSchedulingForTest(): void {
   editorInvalidationCoalescer.reset();
 }
 
+/** The mesh's app events: machines, follows of their conversations, the launch queue. */
+function handleMeshEnvelope(action: string, payload: Record<string, unknown>): boolean {
+  switch (action) {
+    case "mesh_follow_changed":
+      invalidateRemoteFollows(queryClient, optionalNumber(payload, "feature_id"));
+      return true;
+    case "mesh_nodes_changed":
+      void queryClient.invalidateQueries({ queryKey: getListMeshNodesQueryKey() });
+      onMeshNodesChanged();
+      return true;
+    case "mesh_queue_changed":
+      // A launch moved ({uuid, state}): the queue list says where it stands. A
+      // delivery sends a burst; a read already running answers it.
+      void queryClient.invalidateQueries(
+        { queryKey: getListLaunchesQueryKey() },
+        { cancelRefetch: false },
+      );
+      return true;
+    default:
+      return false;
+  }
+}
+
 /**
  * Route a non-status app envelope (file-tree invalidation, git events).
  * The session-status reducers are dispatched separately by the store.
@@ -253,20 +276,7 @@ export function handleAppEnvelope(
     void queryClient.invalidateQueries({ queryKey: getAlacrittyConfigRouteQueryKey() });
     return true;
   }
-  if (domain === "app" && action === "mesh_follow_changed") {
-    invalidateRemoteFollows(queryClient, optionalNumber(payload, "feature_id"));
-    return true;
-  }
-  if (domain === "app" && action === "mesh_nodes_changed") {
-    void queryClient.invalidateQueries({ queryKey: getListMeshNodesQueryKey() });
-    onMeshNodesChanged();
-    return true;
-  }
-  if (domain === "app" && action === "mesh_queue_changed") {
-    // A launch moved ({uuid, state}): the queue list says where it stands.
-    void queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() });
-    return true;
-  }
+  if (domain === "app" && handleMeshEnvelope(action, payload)) return true;
   if (domain === "app" && action === "feature_event") {
     // A feature changed (possibly on another device). An "updated" event (e.g.
     // auto-name) also changed a title, so refresh the individual feature — an

@@ -19,6 +19,7 @@ use crate::domain::schedules::models::{
 };
 use crate::domain::schedules::{machine_target, repository};
 use crate::error::AppError;
+use crate::shared::discard::cleanup;
 
 const TOOL_NAME: &str = "project_create_schedule";
 
@@ -51,7 +52,16 @@ pub(super) async fn create_schedule_handler(
         if !elsewhere {
             return Ok(created);
         }
-        machine_target::mark_created_by(&state.write_pool, created.id, source.feature_id).await?;
+        let owned =
+            machine_target::mark_created_by(&state.write_pool, created.id, source.feature_id).await;
+        if let Err(error) = owned {
+            // Unowned, the agent could neither see nor change it.
+            cleanup(
+                repository::delete(&state.write_pool, created.id).await,
+                "drop a schedule its agent could not own",
+            );
+            return Err(error);
+        }
         repository::get(&state.write_pool, created.id)
             .await?
             .ok_or_else(|| AppError::internal("created schedule vanished"))

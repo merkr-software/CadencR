@@ -2,15 +2,17 @@ import { type ReactElement } from "react";
 import { MonitorCogIcon, MonitorIcon } from "lucide-react";
 import type { Schedule } from "@/api/generated";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { useMachineRegistryStore } from "@/stores/machine-registry-store";
+import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { AUTO_NODE, scheduleMachineName } from "./schedule-machine";
 
 /** The machine a schedule's runs start on, beside its target; nothing for this machine. */
 export function ScheduleMachineChip({ schedule }: { schedule: Schedule }): ReactElement | null {
   const { t } = useUiTranslation();
-  const machines = useMachineRegistryStore((state) => state.machines);
   const node = schedule.target.node;
-  const name = scheduleMachineName(node, machines, t("mesh.placement.auto", "Auto"));
+  const autoLabel = t("mesh.placement.auto", "Auto");
+  const name = useMachineRegistryStore((state) =>
+    scheduleMachineName(node, state.machines, autoLabel),
+  );
   if (name === null) return null;
   const Icon = node === AUTO_NODE ? MonitorCogIcon : MonitorIcon;
   return (
@@ -29,7 +31,11 @@ export function ScheduleMachineChip({ schedule }: { schedule: Schedule }): React
  */
 export function ScheduleMachineRunLine({ schedule }: { schedule: Schedule }): ReactElement | null {
   const { t } = useUiTranslation();
-  const machines = useMachineRegistryStore((state) => state.machines);
+  const run = schedule.last_run;
+  const runNode = run?.node_id;
+  const machine = useMachineRegistryStore((state) =>
+    runNode ? machineDisplayName(state, runNode) : null,
+  );
   if (!schedule.enabled && schedule.paused_reason) {
     return (
       <p data-schedule-paused-reason className="mt-0.5 text-xs text-(--acc-orange)">
@@ -37,9 +43,7 @@ export function ScheduleMachineRunLine({ schedule }: { schedule: Schedule }): Re
       </p>
     );
   }
-  const run = schedule.last_run;
-  if (!run?.node_id || run.status !== "sent") return null;
-  const machine = machines[run.node_id]?.name ?? run.node_id;
+  if (!run || machine === null || run.status !== "sent") return null;
   return (
     <p data-schedule-remote-run className="mt-0.5 text-xs text-muted-foreground/80">
       {run.conversation_uuid

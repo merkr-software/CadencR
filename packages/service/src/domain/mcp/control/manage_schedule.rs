@@ -15,6 +15,7 @@ use super::schedule_scope::{
 };
 use super::scope::resolve_session_scope;
 use crate::app_state::AppState;
+use crate::domain::mesh::launch_queue::cancel_for_schedule;
 use crate::domain::schedules::models::{
     RecurrenceInput, SaveScheduleRequest, Schedule, ScheduleCondition, ScheduleDeleted, TargetKind,
 };
@@ -85,6 +86,7 @@ pub(super) async fn delete_schedule_handler(
     let result = async {
         require_conversation(&source, body.source_feature_id)?;
         owned_schedule(&state, &source, body.schedule_id).await?;
+        cancel_for_schedule(&state, body.schedule_id).await?;
         let deleted = repository::delete(&state.write_pool, body.schedule_id).await?;
         Ok(ScheduleDeleted { deleted })
     }
@@ -123,12 +125,15 @@ async fn apply_update(
         ));
     }
     let replans = body.recurrence.is_some();
+    let id = current.id;
     let request = merged_request(&current, body);
-    if replans {
-        repository::update(&state.write_pool, current.id, request).await
+    let schedule = if replans {
+        repository::update(&state.write_pool, id, request).await?
     } else {
-        repository::update_in_place(&state.write_pool, &current, request).await
-    }
+        repository::update_in_place(&state.write_pool, &current, request).await?
+    };
+    cancel_for_schedule(state, id).await?;
+    Ok(schedule)
 }
 
 /// The stored schedule with the patch laid over it, in the shape the

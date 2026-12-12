@@ -11,11 +11,11 @@ use serde_json::json;
 
 use super::spawn_resolve::TargetProject;
 use crate::app_state::AppState;
+use crate::domain::mesh::launch_queue::project_origin;
 use crate::domain::mesh::peer_api::{by_origin_path, PeerApi};
 use crate::domain::projects::clone::error::CloneError;
 use crate::domain::projects::clone::jobs::CloneJobStatus;
 use crate::domain::projects::portable_settings;
-use crate::domain::projects::repository::get_project;
 use crate::error::AppError;
 
 const POLL_EVERY: Duration = Duration::from_secs(1);
@@ -53,7 +53,7 @@ pub(super) async fn find_or_clone(
     peer: &PeerApi<'_>,
     local: &TargetProject,
 ) -> Result<PeerProject, AppError> {
-    let (origin_url, identity) = origin_of(state, local).await?;
+    let (origin_url, identity) = project_origin(state, local.id).await?;
     let origin = ProjectOrigin {
         url: &origin_url,
         identity: &identity,
@@ -106,22 +106,6 @@ pub(crate) async fn find_or_clone_origin(
         name: project.name,
         cloned: true,
     })
-}
-
-async fn origin_of(state: &AppState, local: &TargetProject) -> Result<(String, String), AppError> {
-    let project = get_project(&state.read_pool, local.id).await?;
-    match (project.origin_url, project.origin_identity) {
-        (Some(url), Some(identity)) => Ok((url, identity)),
-        _ => Err(AppError::coded(
-            StatusCode::CONFLICT,
-            "PROJECT_NO_ORIGIN",
-            format!(
-                "Project {} has no git remote `origin`, so no other machine can get it. Add \
-                 one and push the branch, then retry.",
-                local.name
-            ),
-        )),
-    }
 }
 
 async fn wait_for_clone(

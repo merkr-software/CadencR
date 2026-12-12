@@ -11,7 +11,7 @@ import { launchOnMachine, type FirstPromptPayload } from "@/lib/mesh/launch-on-m
 import { keepPlacementSummary } from "@/lib/mesh/placement";
 import { queueOnMachine } from "@/lib/mesh/queue-launch";
 import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
-import { useMachineRegistryStore } from "@/stores/machine-registry-store";
+import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 
 /**
  * The first prompt's detour to another machine: when the composer picked one
@@ -37,9 +37,7 @@ export function useLaunchOnMachine(
       const destination = await resolveLaunchDestination(queryClient, featureId, projectId);
       if (destination.kind === "here") return false;
       if (destination.kind === "queue") {
-        const machine =
-          useMachineRegistryStore.getState().machines[destination.nodeId]?.name ??
-          destination.nodeId;
+        const machine = machineDisplayName(useMachineRegistryStore.getState(), destination.nodeId);
         try {
           await queueOnMachine(destination.nodeId, payload, { featureId, projectId, queryClient });
         } catch (error) {

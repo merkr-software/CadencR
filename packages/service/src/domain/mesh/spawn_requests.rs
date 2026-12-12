@@ -20,6 +20,8 @@ pub enum Claim {
     Claimed,
     /// An earlier call created it: answer the same.
     Answered(Box<PeerSpawnResponse>),
+    /// An earlier call created it but failed to complete it ([`fail`]).
+    Failed(String),
 }
 
 pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Claim, AppError> {
@@ -37,21 +39,26 @@ pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Clai
         tx.commit().await?;
         return Ok(Claim::Claimed);
     }
-    let (owner, response, stale): (String, Option<String>, bool) = sqlx::query_as(
-        "SELECT from_node_id, response,
+    let (owner, response, failure, stale): (String, Option<String>, Option<String>, bool) =
+        sqlx::query_as(
+            "SELECT from_node_id, response, failure,
                 created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)
          FROM mesh_spawn_requests WHERE idempotency_key = ?",
-    )
-    .bind(format!("-{STALE_CLAIM_MINUTES} minutes"))
-    .bind(key)
-    .fetch_one(&mut *tx)
-    .await?;
+        )
+        .bind(format!("-{STALE_CLAIM_MINUTES} minutes"))
+        .bind(key)
+        .fetch_one(&mut *tx)
+        .await?;
     if owner != from_node {
         return Err(AppError::coded(
             StatusCode::CONFLICT,
             "MESH_SPAWN_KEY_TAKEN",
             "another machine already used this idempotency key",
         ));
+    }
+    if let Some(failure) = failure {
+        tx.commit().await?;
+        return Ok(Claim::Failed(failure));
     }
     if let Some(response) = response {
         tx.commit().await?;
@@ -94,12 +101,39 @@ pub async fn answer(
     Ok(())
 }
 
-/// The spawn failed before creating anything kept: a retry starts over.
-pub async fn release(pool: &SqlitePool, key: &str) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM mesh_spawn_requests WHERE idempotency_key = ? AND response IS NULL")
+/// The spawn failed after creating its conversation: later calls under
+/// `key` get this failure instead of creating another one.
+pub async fn fail(pool: &SqlitePool, key: &str, message: &str) -> Result<(), AppError> {
+    sqlx::query("UPDATE mesh_spawn_requests SET failure = ? WHERE idempotency_key = ?")
+        .bind(message)
         .bind(key)
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+/// Forget keys settled more than a month ago: their machine stopped
+/// retrying long before.
+pub async fn purge_settled(pool: &SqlitePool) -> Result<u64, AppError> {
+    Ok(sqlx::query(
+        "DELETE FROM mesh_spawn_requests
+         WHERE (response IS NOT NULL OR failure IS NOT NULL)
+           AND created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-30 days')",
+    )
+    .execute(pool)
+    .await?
+    .rows_affected())
+}
+
+/// The spawn failed before creating anything kept: a retry starts over.
+pub async fn release(pool: &SqlitePool, key: &str) -> Result<(), AppError> {
+    sqlx::query(
+        "DELETE FROM mesh_spawn_requests
+         WHERE idempotency_key = ? AND response IS NULL AND failure IS NULL",
+    )
+    .bind(key)
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
@@ -164,5 +198,22 @@ mod tests {
             claim(&pool, "k", "a").await.unwrap(),
             Claim::Claimed
         ));
+    }
+
+    #[tokio::test]
+    async fn a_conversation_left_incomplete_is_never_created_again() {
+        let pool = test_pool().await;
+        claim(&pool, "k", "a").await.unwrap();
+        fail(&pool, "k", "the agent could not start").await.unwrap();
+        // Neither a release nor an old claim reopens it.
+        release(&pool, "k").await.unwrap();
+        sqlx::query("UPDATE mesh_spawn_requests SET created_at = '2000-01-01T00:00:00Z'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let Claim::Failed(why) = claim(&pool, "k", "a").await.unwrap() else {
+            panic!("expected the stored failure");
+        };
+        assert_eq!(why, "the agent could not start");
     }
 }

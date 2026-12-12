@@ -20,11 +20,15 @@ pub(super) async fn launch_settled(
         return Ok(());
     };
     let rows = match delivery {
-        Delivery::Delivered { conversation_uuid } => sqlx::query(
-            "UPDATE schedules SET last_conversation_uuid = ?, last_error = NULL
+        Delivery::Delivered {
+            conversation_uuid,
+            warning,
+        } => sqlx::query(
+            "UPDATE schedules SET last_conversation_uuid = ?, last_error = ?
              WHERE id = ? AND last_queue_uuid = ?",
         )
         .bind(conversation_uuid)
+        .bind(warning.as_ref().map(|warning| &warning.message))
         .bind(schedule_id)
         .bind(&row.uuid)
         .execute(&state.write_pool)
@@ -41,9 +45,14 @@ pub(super) async fn launch_settled(
 
 /// Apply a settled launch's outcome again (see `sync_schedule_run`).
 pub(super) async fn resync(state: &AppState, row: &LaunchRow) -> Result<(), AppError> {
-    let delivery = match row.state()? {
+    let delivery = match row.state {
         LaunchState::Delivered => Delivery::Delivered {
             conversation_uuid: row.delivered_conversation_uuid.clone(),
+            warning: row.last_error_code.clone().map(|code| LaunchError {
+                code,
+                message: row.last_error.clone().unwrap_or_default(),
+                details: None,
+            }),
         },
         LaunchState::Failed => Delivery::Failed(LaunchError {
             code: row.last_error_code.clone().unwrap_or_default(),

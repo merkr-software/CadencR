@@ -65,10 +65,11 @@ async fn existing_schedules_stay_on_this_machine() {
     assert_eq!(violations(&pool).await, 0);
 }
 
-/// One waiting launch per schedule; settled ones pile up; a deleted
-/// schedule or project leaves its launches behind.
+/// A schedule's launches (a sent one may still wait for its answer beside a
+/// newer one); states are checked; a deleted schedule or project leaves its
+/// launches behind.
 #[tokio::test]
-async fn a_schedule_waits_with_one_launch_at_a_time() {
+async fn a_schedule_launches_outlive_it() {
     let (pool, migrator) = pool_before_queue().await;
     migrator.run(&pool).await.unwrap();
     sqlx::raw_sql(
@@ -85,7 +86,13 @@ async fn a_schedule_waits_with_one_launch_at_a_time() {
          requested_by_kind, requested_by, schedule_id, state)
         VALUES (?, 'node-b', 1, 'github.com/a/b', 'https://github.com/a/b.git', 'go', '{}',
          'node', 'node-a', 50, ?)";
-    for (uuid, state) in [("u1", "skipped"), ("u2", "delivered"), ("u3", "waiting")] {
+    let launches = [
+        ("u1", "skipped"),
+        ("u2", "delivered"),
+        ("u3", "waiting"),
+        ("u4", "waiting"),
+    ];
+    for (uuid, state) in launches {
         sqlx::query(insert)
             .bind(uuid)
             .bind(state)
@@ -93,12 +100,6 @@ async fn a_schedule_waits_with_one_launch_at_a_time() {
             .await
             .unwrap();
     }
-    let second = sqlx::query(insert)
-        .bind("u4")
-        .bind("waiting")
-        .execute(&pool)
-        .await;
-    assert!(second.unwrap_err().to_string().contains("UNIQUE"));
     let unknown = sqlx::query(insert)
         .bind("u5")
         .bind("queued")
@@ -115,7 +116,7 @@ async fn a_schedule_waits_with_one_launch_at_a_time() {
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert_eq!(left.len(), 3);
+    assert_eq!(left.len(), 4);
     assert!(left
         .iter()
         .all(|(_, schedule, project)| schedule.is_none() && project.is_none()));

@@ -5,7 +5,6 @@ use uuid::Uuid;
 
 use super::{pause_with_reason, unpaired_reason, RemoteRun, AUTO_TARGET};
 use crate::app_state::AppState;
-use crate::domain::features::service::set_feature_setting;
 use crate::domain::mesh::launch_queue::deliver::{self, Delivery, LivePeer, PeerSide};
 use crate::domain::mesh::launch_queue::model::{NewLaunch, Requester};
 use crate::domain::mesh::launch_queue::{enqueue_for_schedule, project_origin};
@@ -13,7 +12,7 @@ use crate::domain::mesh::placement_query::{PlacementAnswer, PlacementQuery};
 use crate::domain::mesh::placement_routes::place;
 use crate::domain::mesh::session_wire::PeerBranch;
 use crate::domain::mesh::{peers, view, MeshPools};
-use crate::domain::placement::{PlacementSummary, PLACEMENT_SETTING_KEY};
+use crate::domain::placement::{keep_summary, PlacementSummary};
 use crate::domain::projects::service::resolve_project_root;
 use crate::domain::schedules::dispatch;
 use crate::domain::schedules::fire::FireOutcome;
@@ -22,7 +21,7 @@ use crate::domain::schedules::runtime::resolve_provider;
 use crate::error::AppError;
 
 /// Where Auto sends a run.
-enum Placed {
+pub(super) enum Placed {
     Here(PlacementSummary),
     There(String, PlacementSummary),
 }
@@ -37,7 +36,7 @@ pub(super) trait Placer {
 }
 
 /// The placement endpoint's own answer.
-struct LivePlacer;
+pub(super) struct LivePlacer;
 
 impl Placer for LivePlacer {
     async fn place(
@@ -117,7 +116,9 @@ pub(super) async fn fire_through(
         return Ok(FireOutcome::Elsewhere(remote));
     }
     match deliver::deliver_through(state, &launch.uuid, mesh.peer).await? {
-        Delivery::Delivered { conversation_uuid } => {
+        Delivery::Delivered {
+            conversation_uuid, ..
+        } => {
             remote.conversation_uuid = conversation_uuid;
             Ok(FireOutcome::Elsewhere(remote))
         }
@@ -130,7 +131,7 @@ pub(super) async fn fire_through(
     }
 }
 
-async fn effective_provider(
+pub(super) async fn effective_provider(
     state: &AppState,
     project_id: i64,
     target: &ScheduleTarget,
@@ -141,7 +142,7 @@ async fn effective_provider(
 
 /// Ask placement where this run goes; `Err` text when no machine can take
 /// it, recorded on the run instead of running here.
-async fn place_auto(
+pub(super) async fn place_auto(
     state: &AppState,
     placer: &impl Placer,
     project_id: i64,
@@ -178,7 +179,7 @@ async fn place_auto(
 }
 
 /// "No eligible machine: Studio (offline), Laptop (provider_missing)".
-pub(in crate::domain::schedules) fn no_eligible_machine(answer: &PlacementAnswer) -> String {
+fn no_eligible_machine(answer: &PlacementAnswer) -> String {
     let machines = answer
         .ranked
         .iter()
@@ -216,16 +217,12 @@ async fn run_here(
             })
         }
     };
-    let value = serde_json::to_string(summary).map_err(|e| AppError::internal(e.to_string()))?;
-    set_feature_setting(&state.write_pool, feature_id, PLACEMENT_SETTING_KEY, &value).await?;
+    keep_summary(&state.write_pool, feature_id, summary).await?;
     Ok(FireOutcome::Delivered { feature_id })
 }
 
 async fn is_online(state: &AppState, node_id: &str) -> Result<bool, AppError> {
-    Ok(view::nodes(state)
-        .await?
-        .iter()
-        .any(|node| node.id == node_id && node.online))
+    Ok(view::online_peer_ids(state).await?.contains(node_id))
 }
 
 /// The run as a launch for `node_id`. Its uuid follows from the schedule and
@@ -372,7 +369,7 @@ mod tests {
             .await
             .unwrap()
             .into_iter()
-            .map(|row| (row.uuid.clone(), row.state().unwrap(), row.schedule_id))
+            .map(|row| (row.uuid.clone(), row.state, row.schedule_id))
             .collect()
     }
 
@@ -416,7 +413,7 @@ mod tests {
         assert!(matches!(second, FireOutcome::Elsewhere(_)));
         assert!(peer.requests.lock().unwrap().is_empty());
         let mut queue = queue_of(&state).await;
-        queue.sort_by_key(|(_, state, _)| state.as_str());
+        queue.sort_by_key(|(_, state, _)| *state == LaunchState::Waiting);
         assert_eq!(
             queue,
             vec![
@@ -435,6 +432,38 @@ mod tests {
         // The same occurrence again (a crash mid-run) keeps its launch.
         fire(&state, &schedule, "occ-2", &peer, &chose(None)).await;
         assert_eq!(queue_of(&state).await.len(), 2);
+        // A run already sent may exist there: a newer one waits beside it.
+        sqlx::query("UPDATE mesh_launch_queue SET sent_at = 'x' WHERE uuid = ?")
+            .bind(launch_uuid(schedule.id, "occ-2"))
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        fire(&state, &schedule, "occ-3", &peer, &chose(None)).await;
+        let waiting = queue_of(&state)
+            .await
+            .into_iter()
+            .filter(|(_, state, _)| *state == LaunchState::Waiting)
+            .count();
+        assert_eq!(waiting, 2);
+    }
+
+    #[tokio::test]
+    async fn editing_a_schedule_cancels_its_run_not_yet_sent() {
+        let (state, project) = mesh().await;
+        let schedule = schedule_on(&state, project, OFFLINE).await;
+        let peer = FakePeer::new(vec![]);
+        fire(&state, &schedule, "occ-1", &peer, &chose(None)).await;
+        crate::domain::mesh::launch_queue::cancel_for_schedule(&state, schedule.id)
+            .await
+            .unwrap();
+        assert_eq!(
+            queue_of(&state).await,
+            vec![(
+                launch_uuid(schedule.id, "occ-1"),
+                LaunchState::Cancelled,
+                Some(schedule.id)
+            )]
+        );
     }
 
     #[tokio::test]

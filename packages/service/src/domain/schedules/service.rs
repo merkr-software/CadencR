@@ -77,17 +77,24 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
                 error: None,
             }
         }
-        // Not a run: nothing reached the agent. (A manual run never skips for
-        // a busy agent or re-checks the pause, so `Busy` and `Paused` don't
-        // occur here.)
-        outcome @ (FireOutcome::Passed | FireOutcome::Busy | FireOutcome::Paused) => {
+        // Its machine was unpaired: the schedule paused, say why.
+        FireOutcome::Paused => {
+            let paused = repository::get(&state.read_pool, id).await?;
             ScheduleRunResult {
                 ran: false,
-                condition_passed: matches!(outcome, FireOutcome::Passed),
+                condition_passed: false,
                 feature_id: None,
-                error: None,
+                error: paused.and_then(|schedule| schedule.paused_reason),
             }
         }
+        // Not a run: nothing reached the agent. (A manual run never skips for
+        // a busy agent, so `Busy` doesn't occur here.)
+        outcome @ (FireOutcome::Passed | FireOutcome::Busy) => ScheduleRunResult {
+            ran: false,
+            condition_passed: matches!(outcome, FireOutcome::Passed),
+            feature_id: None,
+            error: None,
+        },
     };
 
     // A manual run leaves `next_run_at` alone but still writes a history row,

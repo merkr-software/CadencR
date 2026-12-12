@@ -8,7 +8,10 @@ import {
 import { toastError } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
 import { useLaunchMachineStore } from "@/stores/launch-machine-store";
-import { useMachineRegistryStore } from "@/stores/machine-registry-store";
+import {
+  useMachineRegistryStore,
+  type MachineRegistryState,
+} from "@/stores/machine-registry-store";
 import {
   chosenEntry,
   exclusionsLine,
@@ -32,15 +35,25 @@ export type LaunchDestination =
  * all, is this machine; one offline at send time is queued for.
  */
 export function launchDestination(featureId: number, pinned: boolean): LaunchDestination {
-  const { selfId, peerIds } = useMachineRegistryStore.getState();
-  if (peerIds.length === 0) return { kind: "here" };
+  const registry = useMachineRegistryStore.getState();
+  if (registry.peerIds.length === 0) return { kind: "here" };
   const target = useLaunchMachineStore.getState().targets[featureId];
   if (!target) return pinned ? { kind: "auto" } : { kind: "here" };
   if (target.kind === "auto") return target;
-  if (target.nodeId === selfId || !peerIds.includes(target.nodeId)) return { kind: "here" };
-  const machine = useMachineRegistryStore.getState().machines[target.nodeId];
-  if (machine?.connection === "offline") return { kind: "queue", nodeId: target.nodeId };
+  if (!isPairedPeer(registry, target.nodeId)) return { kind: "here" };
+  if (isQueueTarget(registry, target.nodeId)) return { kind: "queue", nodeId: target.nodeId };
   return { kind: "machine", nodeId: target.nodeId };
+}
+
+type RegistryView = Pick<MachineRegistryState, "selfId" | "peerIds" | "machines">;
+
+function isPairedPeer(registry: RegistryView, nodeId: string): boolean {
+  return nodeId !== registry.selfId && registry.peerIds.includes(nodeId);
+}
+
+/** A paired machine, picked while offline: its prompt goes to the launch queue. */
+export function isQueueTarget(registry: RegistryView, nodeId: string): boolean {
+  return isPairedPeer(registry, nodeId) && registry.machines[nodeId]?.connection === "offline";
 }
 
 /**

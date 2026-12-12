@@ -60,7 +60,8 @@ pub(crate) async fn project_origin(
             StatusCode::CONFLICT,
             "PROJECT_NO_ORIGIN",
             format!(
-                "Project {} has no git remote `origin`, so no other machine can get it",
+                "Project {} has no git remote `origin`, so no other machine can get it. Add \
+                 one and push the branch, then retry.",
                 project.name
             ),
         )),
@@ -109,9 +110,8 @@ pub async fn enqueue(
         .into_view()
 }
 
-/// Hold a schedule's run: at most one waits per schedule, so a launch of an
-/// earlier run still waiting is recorded as skipped. A run already queued
-/// (same uuid) is left as it is.
+/// Hold a schedule's run: an earlier run still waiting and not yet sent is
+/// recorded as skipped. A run already queued (same uuid) is left as it is.
 pub(crate) async fn enqueue_for_schedule(
     state: &AppState,
     launch: &NewLaunch,
@@ -139,11 +139,26 @@ pub(crate) async fn sync_schedule_run(state: &AppState, uuid: &str) -> Result<()
     schedule_link::resync(state, &row).await
 }
 
+/// The schedule was edited, paused or is being deleted: its run not yet
+/// sent is cancelled (it was built from the schedule as it was), and a
+/// failed one dismissed.
+pub(crate) async fn cancel_for_schedule(
+    state: &AppState,
+    schedule_id: i64,
+) -> Result<(), AppError> {
+    for uuid in store::cancel_for_schedule(&state.write_pool, schedule_id).await? {
+        notify(state, &uuid, LaunchState::Cancelled);
+        sync_schedule_run(state, &uuid).await?;
+    }
+    Ok(())
+}
+
 /// `node_id` was unpaired: what waits for it fails, and the schedules
 /// targeting it pause with a visible reason instead of running elsewhere.
 pub(crate) async fn on_node_unpaired(state: &AppState, node_id: &str) -> Result<(), AppError> {
-    for (uuid, _) in store::fail_for_unpaired(&state.write_pool, node_id).await? {
+    for uuid in store::fail_for_unpaired(&state.write_pool, node_id).await? {
         notify(state, &uuid, LaunchState::Failed);
+        sync_schedule_run(state, &uuid).await?;
     }
     crate::domain::schedules::machine_target::pause_for_unpaired(state, node_id).await
 }

@@ -41,7 +41,7 @@ pub struct LaunchRow {
     pub requested_by_kind: String,
     pub requested_by: String,
     pub schedule_id: Option<i64>,
-    pub state: String,
+    pub state: LaunchState,
     pub attempts: i64,
     pub next_attempt_at: Option<String>,
     pub sent_at: Option<String>,
@@ -68,10 +68,6 @@ impl LaunchRow {
             .map_err(|error| AppError::internal(format!("queued placement unreadable: {error}")))
     }
 
-    pub fn state(&self) -> Result<LaunchState, AppError> {
-        LaunchState::parse(&self.state)
-    }
-
     pub fn into_view(self) -> Result<QueuedLaunch, AppError> {
         let last_error = self.last_error_code.map(|code| LaunchError {
             code,
@@ -82,7 +78,7 @@ impl LaunchRow {
                 .and_then(|json| serde_json::from_str(json).ok()),
         });
         Ok(QueuedLaunch {
-            state: LaunchState::parse(&self.state)?,
+            state: self.state,
             attachment_count: attachments::count(self.attachments.as_deref()),
             uuid: self.uuid,
             target_node_id: self.target_node_id,
@@ -147,8 +143,9 @@ pub async fn insert(tx: &mut sqlx::SqliteConnection, launch: &NewLaunch) -> Resu
     Ok(inserted == 1)
 }
 
-/// The schedule's launch still waiting, recorded as skipped: a newer run
-/// replaces it. Its uuid, if one was waiting.
+/// The schedule's launch still waiting and not yet sent, recorded as
+/// skipped: a newer run replaces it. One already sent may exist there, so it
+/// keeps waiting for its answer. Its uuid, if one was replaced.
 pub async fn skip_waiting_of_schedule(
     tx: &mut sqlx::SqliteConnection,
     schedule_id: i64,
@@ -157,7 +154,8 @@ pub async fn skip_waiting_of_schedule(
     let sql = format!(
         "UPDATE mesh_launch_queue SET state = 'skipped', last_error_code = 'MESH_QUEUE_REPLACED',
             last_error = ?, updated_at = {NOW}
-         WHERE schedule_id = ? AND state = 'waiting' AND uuid <> ? RETURNING uuid"
+         WHERE schedule_id = ? AND state = 'waiting' AND sent_at IS NULL AND uuid <> ?
+         RETURNING uuid"
     );
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(format!(
@@ -232,21 +230,25 @@ pub async fn mark_sent(pool: &SqlitePool, uuid: &str) -> Result<bool, AppError> 
     Ok(rows == 1)
 }
 
+/// Delivered; `warning` when its first prompt did not start there.
 pub async fn delivered(
     pool: &SqlitePool,
     uuid: &str,
     session_uuid: &str,
     conversation_uuid: Option<&str>,
+    warning: Option<&LaunchError>,
 ) -> Result<bool, AppError> {
     let sql = format!(
         "UPDATE mesh_launch_queue SET state = 'delivered', delivered_session_uuid = ?,
-            delivered_conversation_uuid = ?, next_attempt_at = NULL, last_error_code = NULL,
-            last_error = NULL, last_error_details = NULL, updated_at = {NOW}
+            delivered_conversation_uuid = ?, next_attempt_at = NULL, last_error_code = ?,
+            last_error = ?, last_error_details = NULL, updated_at = {NOW}
          WHERE uuid = ? AND state = 'delivering'"
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(session_uuid)
         .bind(conversation_uuid)
+        .bind(warning.map(|warning| &warning.code))
+        .bind(warning.map(|warning| &warning.message))
         .bind(uuid)
         .execute(pool)
         .await?
@@ -274,7 +276,7 @@ pub async fn attempt_failed(
          WHERE uuid = ? AND state = 'delivering'"
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(state.as_str())
+        .bind(state)
         .bind(retry_at)
         .bind(&error.code)
         .bind(&error.message)
@@ -286,8 +288,9 @@ pub async fn attempt_failed(
     Ok(rows == 1)
 }
 
-/// Cancel a launch not yet sent, or one that failed (nothing was kept
-/// there). `false` when it may have reached its machine, or settled.
+/// Cancel a launch not yet sent, or dismiss one that failed (what its
+/// machine may have kept of it stays there). `false` when it may be reaching
+/// its machine, or settled.
 pub async fn cancel(pool: &SqlitePool, uuid: &str) -> Result<bool, AppError> {
     let sql = format!(
         "UPDATE mesh_launch_queue SET state = 'cancelled', next_attempt_at = NULL,
@@ -320,16 +323,31 @@ pub async fn retry(pool: &SqlitePool, uuid: &str) -> Result<bool, AppError> {
 /// A machine came back: its waiting launches are tried now, not at their
 /// backoff time.
 pub async fn clear_backoff(pool: &SqlitePool, node_ids: &[String]) -> Result<(), AppError> {
-    for node_id in node_ids {
-        sqlx::query(
-            "UPDATE mesh_launch_queue SET next_attempt_at = NULL
-             WHERE target_node_id = ? AND state = 'waiting' AND next_attempt_at IS NOT NULL",
-        )
-        .bind(node_id)
-        .execute(pool)
-        .await?;
+    if node_ids.is_empty() {
+        return Ok(());
     }
+    sqlx::query(
+        "UPDATE mesh_launch_queue SET next_attempt_at = NULL
+         WHERE state = 'waiting' AND next_attempt_at IS NOT NULL
+           AND target_node_id IN (SELECT value FROM json_each(?))",
+    )
+    .bind(to_json(&node_ids)?)
+    .execute(pool)
+    .await?;
     Ok(())
+}
+
+/// Forget launches settled for good more than a week ago. A failed one
+/// stays until it is retried or dismissed.
+pub async fn purge_settled(pool: &SqlitePool) -> Result<u64, AppError> {
+    Ok(sqlx::query(
+        "DELETE FROM mesh_launch_queue
+         WHERE state IN ('delivered', 'cancelled', 'skipped')
+           AND updated_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-7 days')",
+    )
+    .execute(pool)
+    .await?
+    .rows_affected())
 }
 
 /// Launches a stopped service left mid-delivery wait again (their key keeps
@@ -344,20 +362,35 @@ pub async fn requeue_interrupted(pool: &SqlitePool) -> Result<Vec<String>, AppEr
         .await?)
 }
 
-/// Fail every launch waiting for `node_id`: it was unpaired.
-pub async fn fail_for_unpaired(
+/// Cancel the schedule's launches not yet sent, and dismiss its failed ones.
+pub async fn cancel_for_schedule(
     pool: &SqlitePool,
-    node_id: &str,
-) -> Result<Vec<(String, Option<i64>)>, AppError> {
+    schedule_id: i64,
+) -> Result<Vec<String>, AppError> {
+    let sql = format!(
+        "UPDATE mesh_launch_queue SET state = 'cancelled', next_attempt_at = NULL,
+            updated_at = {NOW}
+         WHERE schedule_id = ?
+           AND (state = 'failed' OR (sent_at IS NULL AND state IN ('waiting', 'delivering')))
+         RETURNING uuid"
+    );
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(schedule_id)
+        .fetch_all(pool)
+        .await?)
+}
+
+/// Fail every launch waiting for `node_id`: it was unpaired.
+pub async fn fail_for_unpaired(pool: &SqlitePool, node_id: &str) -> Result<Vec<String>, AppError> {
     let sql = format!(
         "UPDATE mesh_launch_queue SET state = 'failed', next_attempt_at = NULL,
             last_error_code = 'MESH_NODE_UNPAIRED',
             last_error = 'This machine was unpaired: the launch can no longer reach it',
             last_error_details = NULL, updated_at = {NOW}
          WHERE target_node_id = ? AND state IN ('waiting', 'failed')
-         RETURNING uuid, schedule_id"
+         RETURNING uuid"
     );
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(node_id)
         .fetch_all(pool)
         .await?)

@@ -51,16 +51,18 @@ CREATE TABLE IF NOT EXISTS mesh_launch_queue (
 CREATE INDEX IF NOT EXISTS idx_mesh_launch_queue_state
     ON mesh_launch_queue(state, target_node_id);
 
--- A schedule keeps at most one launch waiting: a newer fire replaces it.
-CREATE UNIQUE INDEX IF NOT EXISTS idx_mesh_launch_queue_schedule_waiting
-    ON mesh_launch_queue(schedule_id) WHERE state = 'waiting' AND schedule_id IS NOT NULL;
+-- A schedule's launches: a newer fire replaces the one not yet sent.
+CREATE INDEX IF NOT EXISTS idx_mesh_launch_queue_schedule
+    ON mesh_launch_queue(schedule_id) WHERE schedule_id IS NOT NULL;
 
 -- On the receiving machine: spawns another machine asked for under an
--- idempotency key, and the answer once it exists.
+-- idempotency key, and the answer once it exists (or why the conversation
+-- created for it could not be completed).
 CREATE TABLE IF NOT EXISTS mesh_spawn_requests (
     idempotency_key TEXT PRIMARY KEY,
     from_node_id TEXT NOT NULL,
     response TEXT,
+    failure TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 

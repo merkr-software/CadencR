@@ -1,5 +1,7 @@
 //! This machine's advert and the node list clients read.
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -150,6 +152,18 @@ pub async fn nodes(state: &AppState) -> Result<Vec<MeshNode>, AppError> {
         peer_node(row, failed, load)
     }));
     Ok(nodes)
+}
+
+/// The paired machines [`nodes`] reports online, without building this
+/// machine's own advert.
+pub async fn online_peer_ids(state: &AppState) -> Result<HashSet<String>, AppError> {
+    let net = state.mesh.net();
+    Ok(peers::list(&state.read_pool)
+        .await?
+        .into_iter()
+        .filter(|row| !net.last_call_failed(&row.id) && is_recent(row.last_seen_at.as_deref()))
+        .map(|row| row.id)
+        .collect())
 }
 
 /// Recompute the origins the remote listener accepts from paired peers' URLs.

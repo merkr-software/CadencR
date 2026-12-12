@@ -1,4 +1,4 @@
-import type { RegistryMachine } from "@/stores/machine-registry-store";
+import { machineDisplayName, type RegistryMachine } from "@/stores/machine-registry-store";
 
 /** `target.node` letting placement choose at each run. */
 export const AUTO_NODE = "auto";
@@ -20,7 +20,7 @@ export function scheduleMachineOptions(
 ): ScheduleMachineOption[] {
   const options = peerIds.map((nodeId) => ({
     value: nodeId,
-    name: machines[nodeId]?.name ?? nodeId,
+    name: machineDisplayName({ machines }, nodeId),
     offline: machines[nodeId]?.connection === "offline",
   }));
   if (current && current !== AUTO_NODE && !peerIds.includes(current)) {
@@ -37,5 +37,5 @@ export function scheduleMachineName(
 ): string | null {
   if (!node) return null;
   if (node === AUTO_NODE) return autoLabel;
-  return machines[node]?.name ?? node;
+  return machineDisplayName({ machines }, node);
 }

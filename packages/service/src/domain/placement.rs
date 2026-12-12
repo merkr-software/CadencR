@@ -19,7 +19,7 @@ pub use model::{
     ProjectAvailability, RankedCandidate, ReasonCode,
 };
 pub use pin::{is_preferred_machine_value, preferred_machine, PREFERRED_MACHINE_KEY};
-pub use summary::{normalize_summary, PlacementSummary, PLACEMENT_SETTING_KEY};
+pub use summary::{keep_summary, normalize_summary, PlacementSummary, PLACEMENT_SETTING_KEY};
 
 /// Rank every candidate and choose the best eligible one, if any.
 pub fn place(request: &PlacementRequest) -> PlacementDecision {

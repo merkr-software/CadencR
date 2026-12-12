@@ -441,30 +441,38 @@ too, the queue waits with it.
   `delivered_conversation_uuid`.
 - States: `waiting` → `delivering` → `delivered`; `failed` (a typed refusal,
   retried only on request), `cancelled`, `skipped` (replaced by a newer run of
-  the same schedule, code `MESH_QUEUE_REPLACED`).
+  the same schedule before it was sent, code `MESH_QUEUE_REPLACED`).
 - Delivery runs when a machine becomes reachable or syncs
-  (`app/mesh_nodes_changed`), when a launch is queued, and every 30 s. It
+  (`app/mesh_nodes_changed`), when a launch is queued or a delivery ends, and
+  every 30 s, three launches at a time. It
   finds or clones the project there (as `project_spawn_session` does), then
   `POST /api/mesh/sessions` with `idempotency_key` = the launch uuid. A
   transient failure (`MESH_PEER_UNREACHABLE`, `MESH_PEER_OUTCOME_UNKNOWN`,
   `MESH_PEER_CLONE_TIMEOUT`, `MESH_PEER_NOT_LINKED`, or a refusal with status
   429 or ≥ 500, `MESH_GATE_CLOSED`, `MESH_SPAWN_IN_PROGRESS`) waits 30 s,
-  doubled up to 5 min; a reachability change lifts the wait. Any other error
-  fails the launch with its code, message and details. A launch interrupted
-  by a restart goes back to `waiting`.
+  doubled up to 5 min; a machine that comes back lifts its launches' wait.
+  Any other error fails the launch with its code, message and details. A
+  launch interrupted by a restart goes back to `waiting`. A conversation
+  created there whose first prompt did not start is still `delivered`, with
+  `MESH_LAUNCH_PROMPT_NOT_STARTED` as its error. Launches delivered,
+  cancelled or skipped are forgotten after 7 days; failed ones stay until
+  retried or dismissed.
 - The receiver keeps `mesh_spawn_requests(idempotency_key, from_node_id,
-  response)`: the same key answers the conversation it already created, a
-  key still being handled answers `409 MESH_SPAWN_IN_PROGRESS`, a key used by
-  another machine `409 MESH_SPAWN_KEY_TAKEN`. A retried delivery never
-  creates a second conversation.
+  response, failure)`: the same key answers the conversation it already
+  created, a key still being handled answers `409 MESH_SPAWN_IN_PROGRESS`, a
+  key used by another machine `409 MESH_SPAWN_KEY_TAKEN`. A refusal before
+  anything is created frees the key; a failure once the conversation exists
+  is kept as the key's outcome, `409 MESH_SPAWN_FAILED`, which fails the
+  launch. A retried delivery never creates a second conversation. Settled
+  keys are forgotten after 30 days.
 - `GET /api/mesh/queue` lists open launches and those settled within a day
   (`QueuedLaunch`, with `target_name` and `sent`). `POST /api/mesh/queue`
   queues one (`EnqueueLaunchRequest {target_node_id, project_id, title?,
   prompt, attachments, branch, provider?, model?, thinking_level?,
   permission_mode?, access_mode?, placement?}`; `400
   MESH_QUEUE_TARGET_IS_SELF`, `409 PROJECT_NO_ORIGIN`). `DELETE
-  /api/mesh/queue/{uuid}` cancels a launch not yet sent, or a failed one
-  (`409 MESH_QUEUE_ALREADY_SENT`); `POST /api/mesh/queue/{uuid}/retry` sends
+  /api/mesh/queue/{uuid}` cancels a launch not yet sent, or dismisses a
+  failed one (`409 MESH_QUEUE_ALREADY_SENT`); `POST /api/mesh/queue/{uuid}/retry` sends
   a failed one again (`409 MESH_QUEUE_NOT_FAILED`). Loopback and device
   listeners only.
 - Every change broadcasts `app/mesh_queue_changed {uuid, state}` on the
@@ -498,8 +506,10 @@ stores `null`.
 
 - At fire time the run becomes a launch (uuid derived from the schedule and
   the occurrence, so a run fired twice is one launch): delivered at once when
-  the machine is online, queued otherwise. A schedule has at most one
-  waiting launch: a newer run marks the previous one `skipped`. The run is
+  the machine is online, queued otherwise. A newer run marks the previous
+  one `skipped` while it is not yet sent; one already sent keeps waiting for
+  its answer. Editing, pausing or deleting the schedule cancels its run not
+  yet sent and dismisses a failed one. The run is
   recorded `sent` with `last_node_id` and `last_queue_uuid`; delivery fills
   `last_conversation_uuid`, a failure turns it `failed` with the error, a
   cancel `skipped`.
@@ -509,8 +519,8 @@ stores `null`.
   falls back to this machine. A prompt that asks `/cadencr:* --machine=auto`
   is resolved the same way at fire time.
 - A target that is unpaired, or unknown at fire time, pauses the schedule
-  with `paused_reason`; resuming clears it. The schedule never runs here
-  instead.
+  with `paused_reason` (Run now answers it as its error); resuming clears it.
+  The schedule never runs here instead.
 - The schedule editor's Machine select (this machine, Auto, the paired
   machines, offline ones marked) shows for a new-conversation schedule; the
   list names the machine, the pause reason and where the last run went. A

@@ -9,16 +9,24 @@ import {
   type QueuedLaunch,
 } from "@/api/generated";
 import { FeatureHierarchyGutter } from "@/components/FeatureHierarchyGutter";
+import { Button } from "@/components/ui/button";
 import { useRemoteSidebar } from "@/hooks/useRemoteSidebar";
 import { toastError } from "@/lib/api-errors";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { refreshMachineSnapshot } from "@/lib/mesh/machine-registry";
 import { canCancelLaunch, launchTitle, pendingLaunchRows } from "@/lib/mesh/pending-launches";
 import { cn } from "@/lib/utils";
-import { useMachineRegistryStore } from "@/stores/machine-registry-store";
+import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 
 /** The queue changes through `app/mesh_queue_changed`; this read is the fallback. */
 const QUEUE_STALE_MS = 60_000;
+/** A delivered launch stands in for a limited time: re-read so it leaves then. */
+const DELIVERED_REFETCH_MS = 30_000;
+const NO_UUIDS: ReadonlySet<string> = new Set();
+
+function hasDelivered(launches: readonly QueuedLaunch[] | undefined): boolean {
+  return launches?.some((launch) => launch.state === "delivered") ?? false;
+}
 
 /**
  * Under a project, the conversations waiting for another machine of the mesh
@@ -32,9 +40,20 @@ export const QueuedLaunchRows = memo(function QueuedLaunchRows({
   projectId: number;
 }): ReactElement | null {
   const paired = useMachineRegistryStore((state) => state.peerIds.length > 0);
-  const { data } = useListLaunches({ query: { enabled: paired, staleTime: QUEUE_STALE_MS } });
+  const { data } = useListLaunches({
+    query: {
+      enabled: paired,
+      staleTime: QUEUE_STALE_MS,
+      refetchInterval: (query) => (hasDelivered(query.state.data) ? DELIVERED_REFETCH_MS : false),
+    },
+  });
   const { all } = useRemoteSidebar();
-  const remoteUuids = useMemo(() => new Set(all.map((row) => row.uuid)), [all]);
+  const delivered = hasDelivered(data);
+  // Only a delivered launch looks for its conversation among the remote rows.
+  const remoteUuids = useMemo(
+    () => (delivered ? new Set(all.map((row) => row.uuid)) : NO_UUIDS),
+    [delivered, all],
+  );
   const rows = useMemo(
     () => pendingLaunchRows(data, projectId, remoteUuids, Date.now()),
     [data, projectId, remoteUuids],
@@ -51,10 +70,10 @@ export const QueuedLaunchRows = memo(function QueuedLaunchRows({
 
 function QueuedLaunchRow({ launch }: { launch: QueuedLaunch }): ReactElement {
   const { t } = useUiTranslation();
-  const registryName = useMachineRegistryStore(
-    (state) => state.machines[launch.target_node_id]?.name,
+  const registryName = useMachineRegistryStore((state) =>
+    machineDisplayName(state, launch.target_node_id),
   );
-  const machine = launch.target_name ?? registryName ?? launch.target_node_id;
+  const machine = launch.target_name ?? registryName;
   const delivered = launch.state === "delivered";
   useEffect(() => {
     // Its conversation exists there: read that machine's rows so it replaces this one.
@@ -120,8 +139,7 @@ function launchLine(launch: QueuedLaunch, machine: string, t: UiTranslator): str
   }
 }
 
-const ACTION =
-  "flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground disabled:opacity-40 phone:hit-area";
+const ACTION = "shrink-0 text-muted-foreground hover:text-foreground phone:hit-area";
 
 function LaunchActions({ launch, machine }: { launch: QueuedLaunch; machine: string }) {
   const { t } = useUiTranslation();
@@ -145,8 +163,9 @@ function LaunchActions({ launch, machine }: { launch: QueuedLaunch; machine: str
   return (
     <span className="flex h-6 shrink-0 items-center gap-0.5">
       {launch.state === "failed" ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           className={ACTION}
           disabled={busy}
           onClick={() => retry.mutate({ uuid: launch.uuid })}
@@ -158,11 +177,12 @@ function LaunchActions({ launch, machine }: { launch: QueuedLaunch; machine: str
           ) : (
             <RotateCw className="size-3" aria-hidden />
           )}
-        </button>
+        </Button>
       ) : null}
       {canCancelLaunch(launch) ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           className={ACTION}
           disabled={busy}
           onClick={() => cancel.mutate({ uuid: launch.uuid })}
@@ -174,7 +194,7 @@ function LaunchActions({ launch, machine }: { launch: QueuedLaunch; machine: str
           ) : (
             <X className="size-3" aria-hidden />
           )}
-        </button>
+        </Button>
       ) : null}
     </span>
   );

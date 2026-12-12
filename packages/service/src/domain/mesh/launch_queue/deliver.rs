@@ -29,6 +29,8 @@ pub enum Delivery {
     NotClaimed,
     Delivered {
         conversation_uuid: Option<String>,
+        /// The conversation exists there but its first prompt did not start.
+        warning: Option<LaunchError>,
     },
     /// It waits again: the machine could not take it now.
     Retrying(LaunchError),
@@ -94,15 +96,18 @@ pub(crate) async fn deliver_through(
     let delivery = match attempt(state, &row, peer).await {
         Ok(None) => Delivery::Cancelled,
         Ok(Some(answer)) => {
+            let warning = answer.dispatch_error.as_deref().map(prompt_not_started);
             store::delivered(
                 &state.write_pool,
                 uuid,
                 &answer.session_uuid,
                 answer.feature_uuid.as_deref(),
+                warning.as_ref(),
             )
             .await?;
             Delivery::Delivered {
                 conversation_uuid: answer.feature_uuid,
+                warning,
             }
         }
         Err(error) => record_failure(state, &row, &error).await?,
@@ -111,7 +116,9 @@ pub(crate) async fn deliver_through(
         Delivery::Delivered { .. } => LaunchState::Delivered,
         Delivery::Retrying(_) => LaunchState::Waiting,
         Delivery::Failed(_) => LaunchState::Failed,
-        Delivery::Cancelled | Delivery::NotClaimed => LaunchState::Cancelled,
+        Delivery::Cancelled => LaunchState::Cancelled,
+        // Returned before the claim above.
+        Delivery::NotClaimed => return Ok(delivery),
     };
     notify(state, uuid, settled);
     schedule_link::launch_settled(state, &row, &delivery).await?;
@@ -172,6 +179,16 @@ async fn record_failure(
         Some(_) => Delivery::Retrying(launch_error),
         None => Delivery::Failed(launch_error),
     })
+}
+
+fn prompt_not_started(message: &str) -> LaunchError {
+    LaunchError {
+        code: "MESH_LAUNCH_PROMPT_NOT_STARTED".into(),
+        message: format!(
+            "The conversation exists there, but its first prompt did not start: {message}"
+        ),
+        details: None,
+    }
 }
 
 pub(super) fn launch_error(error: &AppError) -> LaunchError {
@@ -290,7 +307,7 @@ mod tests {
 
     async fn state_of(state: &AppState, uuid: &str) -> (LaunchState, i64, bool) {
         let row = store::get(&state.read_pool, uuid).await.unwrap().unwrap();
-        (row.state().unwrap(), row.attempts, row.sent_at.is_some())
+        (row.state, row.attempts, row.sent_at.is_some())
     }
 
     #[tokio::test]
@@ -317,7 +334,10 @@ mod tests {
         assert!(row.next_attempt_at.is_some(), "backs off");
 
         let second = deliver_through(&state, &item.uuid, &peer).await.unwrap();
-        let Delivery::Delivered { conversation_uuid } = second else {
+        let Delivery::Delivered {
+            conversation_uuid, ..
+        } = second
+        else {
             panic!("expected delivery, got {second:?}");
         };
         assert_eq!(peer.conversations(), 1);
@@ -331,7 +351,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(row.state().unwrap(), LaunchState::Delivered);
+        assert_eq!(row.state, LaunchState::Delivered);
         assert_eq!(row.delivered_conversation_uuid, conversation_uuid);
         assert!(row.delivered_session_uuid.is_some());
         // Settled: nothing more to deliver, cancel or retry.
@@ -423,7 +443,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(row.state().unwrap(), LaunchState::Failed);
+        assert_eq!(row.state, LaunchState::Failed);
         assert_eq!(row.last_error_code.as_deref(), Some("MESH_NODE_UNPAIRED"));
         assert_eq!(state_of(&state, &other.uuid).await.0, LaunchState::Waiting);
     }

@@ -9,6 +9,7 @@ use super::models::{
 use super::repository::{self, ScheduleFilter};
 use super::service;
 use crate::app_state::AppState;
+use crate::domain::mesh::launch_queue::cancel_for_schedule;
 use crate::error::AppError;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -85,7 +86,9 @@ pub async fn update_schedule_handler(
     Path(id): Path<i64>,
     Json(body): Json<SaveScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
-    Ok(Json(repository::update(&state.write_pool, id, body).await?))
+    let schedule = repository::update(&state.write_pool, id, body).await?;
+    cancel_for_schedule(&state, id).await?;
+    Ok(Json(schedule))
 }
 
 #[utoipa::path(
@@ -98,6 +101,7 @@ pub async fn delete_schedule_handler(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<ScheduleDeleted>, AppError> {
+    cancel_for_schedule(&state, id).await?;
     let deleted = repository::delete(&state.write_pool, id).await?;
     Ok(Json(ScheduleDeleted { deleted }))
 }
@@ -115,9 +119,11 @@ pub async fn set_schedule_enabled_handler(
     Path(id): Path<i64>,
     Json(body): Json<SetScheduleEnabledRequest>,
 ) -> Result<Json<Schedule>, AppError> {
-    Ok(Json(
-        repository::set_enabled(&state.write_pool, id, body.enabled).await?,
-    ))
+    let schedule = repository::set_enabled(&state.write_pool, id, body.enabled).await?;
+    if !body.enabled {
+        cancel_for_schedule(&state, id).await?;
+    }
+    Ok(Json(schedule))
 }
 
 /// Fire a schedule immediately, without disturbing when it next fires.

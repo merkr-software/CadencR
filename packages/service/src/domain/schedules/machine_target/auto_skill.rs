@@ -5,16 +5,12 @@
 
 use std::borrow::Cow;
 
-use super::fire::no_eligible_machine;
+use super::fire::{effective_provider, place_auto, LivePlacer, Placed};
 use crate::app_state::AppState;
 use crate::domain::agents::orchestration_skills::auto_machine::{
     asks_auto_machine, requested_provider, with_machine,
 };
-use crate::domain::mesh::placement_query::PlacementQuery;
-use crate::domain::mesh::placement_routes::place;
-use crate::domain::projects::service::resolve_project_root;
 use crate::domain::schedules::models::Schedule;
-use crate::domain::schedules::runtime::resolve_provider;
 use crate::error::AppError;
 
 /// `schedule` with its prompt's Auto machine resolved; borrowed when it asks
@@ -59,28 +55,11 @@ async fn choose(state: &AppState, schedule: &Schedule) -> Result<Option<String>,
     };
     let provider = match requested_provider(&schedule.prompt) {
         Some(provider) => provider,
-        None => {
-            let path = resolve_project_root(&state.read_pool, project_id).await?;
-            resolve_provider(state, project_id, &path.to_string_lossy(), &schedule.target).await?
-        }
+        None => effective_provider(state, project_id, &schedule.target).await?,
     };
-    let answer = place(
-        state,
-        &PlacementQuery {
-            project_id: Some(project_id),
-            origin_identity: None,
-            provider_id: provider,
-            model_id: None,
-            exclude_unreachable: Vec::new(),
-        },
-    )
-    .await?;
-    let Some(chosen) = &answer.chosen else {
-        return Err(Choice::NoMachine(no_eligible_machine(&answer)));
-    };
-    let here = answer
-        .ranked
-        .iter()
-        .any(|entry| entry.node_id == chosen.node_id && entry.is_self);
-    Ok((!here).then(|| chosen.node_id.clone()))
+    match place_auto(state, &LivePlacer, project_id, &provider, &schedule.target).await? {
+        Ok(Placed::Here(_)) => Ok(None),
+        Ok(Placed::There(node_id, _)) => Ok(Some(node_id)),
+        Err(no_machine) => Err(Choice::NoMachine(no_machine)),
+    }
 }

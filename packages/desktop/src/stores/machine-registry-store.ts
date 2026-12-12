@@ -30,7 +30,7 @@ export interface MachineSnapshot {
 
 export type BundleLoad = "idle" | "loading" | "ready" | "failed";
 
-interface MachineRegistryState {
+export interface MachineRegistryState {
   bundle: BundleLoad;
   bundleProblem: string | null;
   /** This device's identity on every machine. */
