@@ -164,16 +164,64 @@ export function keyDescriptor(key) {
   return { code: key, keyCode: 0 };
 }
 
-export async function pressKey(session, key, modifiers = 0) {
+/** CDP `modifiers` bits, with the left-hand key each modifier is pressed with. */
+const MODIFIER_KEYS = {
+  Alt: { bit: 1, code: "AltLeft", keyCode: 18 },
+  Control: { bit: 2, code: "ControlLeft", keyCode: 17 },
+  Meta: { bit: 4, code: "MetaLeft", keyCode: 91 },
+  Shift: { bit: 8, code: "ShiftLeft", keyCode: 16 },
+};
+
+/**
+ * `Meta+Shift+K` → its modifiers, in pressing order, and the key itself. A
+ * single key stays as is (`Enter`, `+`); `Meta++` presses the plus key.
+ */
+export function parseKeyCombo(combo) {
+  const [, prefix, key] = /^((?:(?:Meta|Control|Alt|Shift)\+)*)(.+)$/.exec(combo) ?? [];
+  if (!key) throw new Error(`no key in "${combo}"`);
+  if (key.length > 1 && key.includes("+")) {
+    throw new Error(`unknown modifier in "${combo}": use Meta+, Control+, Alt+ or Shift+`);
+  }
+  const modifiers = prefix.split("+").filter(Boolean);
+  return { modifiers: [...new Set(modifiers)], key };
+}
+
+/**
+ * The `Input.dispatchKeyEvent` calls a real keyboard makes for a combination:
+ * each modifier goes down (its own bit set once it is held), the key goes down
+ * and up with every modifier held, then the modifiers come up in reverse.
+ * `extra`: CDP modifier bits set on every event without pressing their keys.
+ */
+export function keyEvents(combo, extra = 0) {
+  const { modifiers, key } = parseKeyCombo(combo);
+  const events = [];
+  let held = extra;
+  const modifierEvent = (type, name) => {
+    const { code, keyCode } = MODIFIER_KEYS[name];
+    return { type, key: name, code, windowsVirtualKeyCode: keyCode, modifiers: held };
+  };
+  for (const name of modifiers) {
+    held |= MODIFIER_KEYS[name].bit;
+    events.push(modifierEvent("keyDown", name));
+  }
   const { code, keyCode } = keyDescriptor(key);
   for (const type of ["keyDown", "keyUp"]) {
-    await session.send("Input.dispatchKeyEvent", {
-      type,
-      key,
-      code,
-      windowsVirtualKeyCode: keyCode,
-      modifiers,
-    });
+    events.push({ type, key, code, windowsVirtualKeyCode: keyCode, modifiers: held });
+  }
+  for (const name of [...modifiers].reverse()) {
+    held &= ~MODIFIER_KEYS[name].bit;
+    events.push(modifierEvent("keyUp", name));
+  }
+  return events;
+}
+
+/**
+ * A key or a combination (`Enter`, `Meta+Enter`, `Control+Shift+K`), pressed
+ * like a real keyboard. `modifiers`: extra CDP bits held without key events.
+ */
+export async function pressKey(session, combo, modifiers = 0) {
+  for (const event of keyEvents(combo, modifiers)) {
+    await session.send("Input.dispatchKeyEvent", event);
   }
 }
 

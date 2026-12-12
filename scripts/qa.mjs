@@ -5,7 +5,7 @@
 //   pnpm qa:electron [--skip-build]     run isolated Electron regressions and clean up
 //   pnpm qa:down <run> [--purge]        stop and remove exactly that run
 //   pnpm qa -- status <run> | list | env <run>
-//   pnpm qa -- cdp <run> eval <js> | click <selector|text=…> | type <text> | key <key>
+//   pnpm qa -- cdp <run> eval <js> | click <selector|text=…> | type <text> | key <key|Meta+Enter>
 //                         | screenshot [name] | targets
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
