@@ -11,8 +11,23 @@ fn required_text(args: &serde_json::Value, key: &str) -> Result<String, String> 
         .ok_or_else(|| format!("{key} is required with node: the session's cross-machine id"))
 }
 
+/// A session tool given `node`: `project_get_session_status`,
+/// `project_list_pending_gates`, `project_respond_gate` or
+/// `project_send_session_message`.
+pub(crate) async fn run_peer_tool(
+    tool: &str,
+    args: &serde_json::Value,
+    ctx: &McpContext,
+) -> Result<serde_json::Value, String> {
+    match tool {
+        "project_respond_gate" => respond_peer_gate(args, ctx).await,
+        "project_send_session_message" => send_peer_session_message(args, ctx).await,
+        _ => peer_session_status(tool, args, ctx).await,
+    }
+}
+
 /// `project_get_session_status` / `project_list_pending_gates` with `node`.
-pub(crate) async fn peer_session_status(
+async fn peer_session_status(
     tool: &str,
     args: &serde_json::Value,
     ctx: &McpContext,
@@ -36,7 +51,7 @@ pub(crate) async fn peer_session_status(
 }
 
 /// `project_respond_gate` with `node`.
-pub(crate) async fn respond_peer_gate(
+async fn respond_peer_gate(
     args: &serde_json::Value,
     ctx: &McpContext,
 ) -> Result<serde_json::Value, String> {
@@ -61,7 +76,7 @@ pub(crate) async fn respond_peer_gate(
 }
 
 /// `project_send_session_message` with `node`.
-pub(crate) async fn send_peer_session_message(
+async fn send_peer_session_message(
     args: &serde_json::Value,
     ctx: &McpContext,
 ) -> Result<serde_json::Value, String> {

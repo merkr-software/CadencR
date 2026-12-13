@@ -23,7 +23,7 @@ pub(crate) use create_schedule::create_schedule;
 pub(crate) use link_sessions::link_sessions;
 pub(crate) use manage_schedule::{delete_schedule, update_schedule};
 pub(crate) use merge_session::merge_session;
-pub(crate) use peer_session::{peer_session_status, respond_peer_gate, send_peer_session_message};
+pub(crate) use peer_session::run_peer_tool;
 pub(crate) use send_message::{send_session_message, send_workspace_session_message};
 pub(crate) use settings::{get_settings, update_settings};
 pub(crate) use visuals::{visual_create, visual_edit, visual_read};
