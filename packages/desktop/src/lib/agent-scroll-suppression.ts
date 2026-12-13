@@ -1,3 +1,5 @@
+import { isResizing } from "./resize-coordinator";
+
 /**
  * Brief, global "don't auto-pin to the bottom" window.
  *
@@ -25,4 +27,14 @@ export function suppressAutoScrollPin(durationMs = 320): void {
 /** Whether an auto-scroll-to-bottom pin should be skipped right now. */
 export function isAutoScrollPinSuppressed(): boolean {
   return Date.now() < suppressUntil;
+}
+
+/**
+ * Whether the agent stream's bottom pins stand down right now: inside the
+ * window above, or while a split-pane drag owns scroll (`resize-coordinator`).
+ * Whatever reads the stream's layout changes alongside those pins stands down
+ * with them.
+ */
+export function bottomPinsStandDown(): boolean {
+  return isAutoScrollPinSuppressed() || isResizing();
 }

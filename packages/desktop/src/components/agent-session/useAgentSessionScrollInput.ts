@@ -3,9 +3,9 @@ import {
   useWorkspaceActivity,
   type WorkspaceActivity,
 } from "@/components/workspace-pool/workspace-activity";
-import { isAutoScrollPinSuppressed } from "@/lib/agent-scroll-suppression";
+import { bottomPinsStandDown } from "@/lib/agent-scroll-suppression";
 import { isIos } from "@/lib/is-ios";
-import { isResizing } from "@/lib/resize-coordinator";
+import { isPinnedToBottom } from "@/lib/scroll-pin";
 import {
   canScrollStream,
   findStreamItemList,
@@ -178,7 +178,9 @@ function observeStreamViewport(
  * before the browser repaints, so a streaming-token re-anchor in the same
  * commit can't undo the user's scroll. We only disengage when the viewport
  * can actually scroll — wheel-up on a short session is idle intent, not a
- * request to leave the bottom.
+ * request to leave the bottom. A scroll up whose input never reached this
+ * document (inside a visual's frame) disengages at its `scroll` event
+ * instead (`leftBottomUnseen`).
  */
 export function useAgentSessionScrollInput({
   scrollerElRef,
@@ -239,26 +241,16 @@ export function useAgentSessionScrollInput({
     },
     [scrollerElRef, armUserScrollIntent, setAutoScrollEnabled],
   );
-  const onScroll = useCallback((): void => {
-    const el = scrollerElRef.current;
-    if (!el) return;
-    onScrollActivity();
-    const currentScrollTop = el.scrollTop;
-    const previousScrollTop = lastScrollTopRef.current;
-    lastScrollTopRef.current = currentScrollTop;
-
-    if (suppressScrollIntentRef.current || !canScrollStream(el)) return;
-    if (!userScrollIntentRef.current) return;
-    const isScrollingUp = currentScrollTop < previousScrollTop - 1;
-    if (isScrollingUp) setAutoScrollEnabled(false);
-  }, [
+  const onScroll = useScrollHandler({
     scrollerElRef,
+    stickRef,
+    writer,
     lastScrollTopRef,
-    onScrollActivity,
-    suppressScrollIntentRef,
     userScrollIntentRef,
+    suppressScrollIntentRef,
     setAutoScrollEnabled,
-  ]);
+    onScrollActivity,
+  });
 
   return useScrollContainerRef({
     scrollerElRef,
@@ -277,6 +269,95 @@ export function useAgentSessionScrollInput({
     onTouchStart,
     onTouchMove,
   });
+}
+
+type ScrollHandlerParams = Pick<
+  ScrollInputParams,
+  | "scrollerElRef"
+  | "stickRef"
+  | "writer"
+  | "lastScrollTopRef"
+  | "userScrollIntentRef"
+  | "suppressScrollIntentRef"
+  | "setAutoScrollEnabled"
+  | "onScrollActivity"
+>;
+
+/**
+ * The scroller's `scroll` listener: wakes the history gap filler, and lets go
+ * of the bottom once the reader scrolls up — after their own input here, or
+ * from input this document never received (`leftBottomUnseen`).
+ */
+function useScrollHandler({
+  scrollerElRef,
+  stickRef,
+  writer,
+  lastScrollTopRef,
+  userScrollIntentRef,
+  suppressScrollIntentRef,
+  setAutoScrollEnabled,
+  onScrollActivity,
+}: ScrollHandlerParams): () => void {
+  return useCallback((): void => {
+    const el = scrollerElRef.current;
+    if (!el) return;
+    onScrollActivity();
+    const currentScrollTop = el.scrollTop;
+    const previousScrollTop = lastScrollTopRef.current;
+    // Taken on every event, so the stream's last move never explains a later scroll.
+    const expectedTop = writer.takeExpectedTop();
+    // While following, an unexplained creep up of a pixel or less (a slow
+    // trackpad inside a frame) keeps the offset it left from, so the creep adds
+    // up past `leftBottomUnseen`'s slack instead of slipping under it each event.
+    const creeping =
+      stickRef.current &&
+      expectedTop === null &&
+      currentScrollTop < previousScrollTop &&
+      currentScrollTop >= previousScrollTop - 1;
+    lastScrollTopRef.current = creeping ? previousScrollTop : currentScrollTop;
+
+    if (suppressScrollIntentRef.current || !canScrollStream(el)) return;
+    const isScrollingUp = currentScrollTop < previousScrollTop - 1;
+    if (
+      (isScrollingUp && userScrollIntentRef.current) ||
+      (stickRef.current && leftBottomUnseen(el, currentScrollTop, expectedTop ?? previousScrollTop))
+    ) {
+      setAutoScrollEnabled(false);
+    }
+  }, [
+    scrollerElRef,
+    lastScrollTopRef,
+    onScrollActivity,
+    suppressScrollIntentRef,
+    userScrollIntentRef,
+    setAutoScrollEnabled,
+    stickRef,
+    writer,
+  ]);
+}
+
+/**
+ * Whether a scroll up to `top` while bottom-stick holds came from input this
+ * document never received. A wheel or a key inside an HTML visual's frame
+ * goes to the frame's own document, and the browser chains the scroll on to
+ * the transcript: no `wheel` or `keydown` reaches the listeners above. Left
+ * engaged, bottom-stick then pins the reader back to the bottom at the next
+ * growth anywhere in the transcript: a visual resizing or reloading (a theme
+ * switch remounts them), a streamed line.
+ *
+ * Every scroll the stream makes goes through the writer — the pins, the
+ * anchor guard's compensation, Virtuoso's own `scrollTo` and `scrollBy` — and
+ * the writer also notes the browser clamping the offset to a shorter range
+ * (`observeClamps`). `from` is where the stream left the offset since the
+ * previous scroll event, else where that event found it: a scroll up from
+ * there that leaves the bottom was not the stream's. Off iOS only: Virtuoso's
+ * `scrollBy` corrections reach the scroller directly there (see the writer).
+ * Stands down with the bottom pins (`bottomPinsStandDown`), whose layout
+ * changes it would otherwise have to tell apart.
+ */
+function leftBottomUnseen(scroller: HTMLElement, top: number, from: number): boolean {
+  if (top >= from - 1 || isIos() || bottomPinsStandDown()) return false;
+  return !isPinnedToBottom(scroller);
 }
 
 /**
@@ -318,17 +399,21 @@ export function useAgentSessionScrollInput({
 function observeListGrowth(
   scroller: HTMLElement,
   stickRef: React.MutableRefObject<boolean>,
-  writer: Pick<StreamScrollWriter, "followBottom" | "pinToBottom">,
+  writer: Pick<StreamScrollWriter, "followBottom" | "pinToBottom" | "noteClamp">,
 ): Disconnectable {
-  const mayPin = (): boolean => stickRef.current && !isAutoScrollPinSuppressed() && !isResizing();
-  const viewportObserver = observeViewportShrink(scroller, mayPin, writer);
+  const mayPin = (): boolean => stickRef.current && !bottomPinsStandDown();
   const list = findStreamItemList(scroller);
-  if (!list) return viewportObserver;
-  let lastScrollHeight = scroller.scrollHeight;
   // Virtuoso's footer wrapper, holding the working cursor and its timer. It
   // sits beside the list, so it is observed too: the cursor appearing at turn
   // start grows the transcript without touching a row.
-  const footer = list.nextElementSibling instanceof HTMLElement ? list.nextElementSibling : null;
+  const footer = list?.nextElementSibling instanceof HTMLElement ? list.nextElementSibling : null;
+  const layoutObservers = [
+    observeViewportShrink(scroller, mayPin, writer),
+    observeClamps(scroller, [list, footer], mayPin, writer),
+  ];
+  const disconnectLayout = (): void => layoutObservers.forEach((each) => each.disconnect());
+  if (!list) return { disconnect: disconnectLayout };
+  let lastScrollHeight = scroller.scrollHeight;
   let lastFooterHeight = footer?.offsetHeight ?? 0;
   const observer = new MutationObserver(() => {
     // Cheap guards before any geometry: this fires on every mutation batch, and
@@ -342,6 +427,8 @@ function observeListGrowth(
     // instead would fight a scroll that has not disengaged bottom-stick yet —
     // Virtuoso re-renders on scroll, and that re-render is itself a mutation.
     const scrollHeight = scroller.scrollHeight;
+    // Reading it laid the transcript out: a shorter one clamped the offset.
+    if (scrollHeight < lastScrollHeight) writer.noteClamp();
     const grew = scrollHeight > lastScrollHeight;
     lastScrollHeight = scrollHeight;
     const footerHeight = footer?.offsetHeight ?? 0;
@@ -359,7 +446,7 @@ function observeListGrowth(
   return {
     disconnect: () => {
       observer.disconnect();
-      viewportObserver.disconnect();
+      disconnectLayout();
     },
   };
 }
@@ -387,5 +474,33 @@ function observeViewportShrink(
     writer.pinToBottom();
   });
   observer.observe(scroller);
+  return observer;
+}
+
+/**
+ * Notes where layout left the offset each time the stream's content or
+ * viewport changes size (`StreamScrollWriter.noteClamp`). A scroll range that
+ * shrinks moves a view at the end up with it, and the `scroll` event that
+ * reports it carries no input; noted here, after layout and before that event,
+ * content growing back first (a visual reporting a smaller height, then its
+ * own again) cannot pass the clamp off as the reader's scroll. These callbacks
+ * run after the frame's `scroll` events, so a note can only take in a clamp or
+ * a move those events already reported: noting every change needs no height
+ * read. Border boxes, as Virtuoso sizes its list through padding. Only while
+ * the pins may run, as the release it guards (`leftBottomUnseen`) stands down
+ * with them.
+ */
+function observeClamps(
+  scroller: HTMLElement,
+  content: readonly (HTMLElement | null)[],
+  mayPin: () => boolean,
+  writer: Pick<StreamScrollWriter, "noteClamp">,
+): Disconnectable {
+  const observer = new ResizeObserver(() => {
+    if (mayPin()) writer.noteClamp();
+  });
+  for (const element of [scroller, ...content]) {
+    if (element) observer.observe(element, { box: "border-box" });
+  }
   return observer;
 }

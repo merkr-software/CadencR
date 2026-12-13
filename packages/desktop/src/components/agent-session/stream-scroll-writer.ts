@@ -1,8 +1,7 @@
 import type { FlatIndexLocationWithAlign, VirtuosoHandle } from "react-virtuoso";
-import { isAutoScrollPinSuppressed } from "@/lib/agent-scroll-suppression";
+import { bottomPinsStandDown } from "@/lib/agent-scroll-suppression";
 import { animationsDisabled } from "@/lib/animations/animations-disabled";
 import { isIos } from "@/lib/is-ios";
-import { isResizing } from "@/lib/resize-coordinator";
 import { pinToBottom } from "@/lib/scroll-pin";
 import { StreamFollowGlide } from "./stream-follow-glide";
 
@@ -109,6 +108,12 @@ export class StreamScrollWriter {
   private lastJumpAt = Number.NEGATIVE_INFINITY;
   /** Non-iOS only, like every raw follow write. */
   private glide: StreamFollowGlide | null = null;
+  /**
+   * Where the stream last left the scroll offset — a write, or the browser
+   * clamping it to a shorter range (`noteClamp`) — until a `scroll` event
+   * takes it.
+   */
+  private expectedTop: number | null = null;
 
   constructor(
     private readonly owner: StreamScrollOwner = DETACHED_OWNER,
@@ -128,6 +133,7 @@ export class StreamScrollWriter {
       value: (...args: unknown[]): void => {
         this.lastIndexScrollAt = performance.now();
         Reflect.apply(HTMLElement.prototype.scrollTo, scroller, args);
+        this.noteWrite(scroller);
       },
     });
     // Virtuoso compensates resizes and prepends through `scrollBy` only; an
@@ -156,6 +162,7 @@ export class StreamScrollWriter {
     }
     this.scroller = null;
     this.arbiter = null;
+    this.expectedTop = null;
   }
 
   /** Routes Virtuoso's `scrollBy` compensation through the anchor guard. */
@@ -173,8 +180,9 @@ export class StreamScrollWriter {
   /** Scroll to the bottom while bottom-stick holds; idempotent (see `pinToBottom`). */
   pinToBottom(): boolean {
     const scroller = this.scroller;
-    if (!scroller || !this.canWrite("follow-bottom")) return false;
-    return pinToBottom(scroller);
+    if (!scroller || !this.canWrite("follow-bottom") || !pinToBottom(scroller)) return false;
+    this.noteWrite(scroller);
+    return true;
   }
 
   /**
@@ -189,8 +197,9 @@ export class StreamScrollWriter {
     if (!scroller || !this.canWrite("follow-bottom")) return false;
     const before = scroller.scrollTop;
     if (!pinToBottom(scroller)) return false;
+    const after = this.noteWrite(scroller);
     if (animationsDisabled()) this.glide?.stop();
-    else if (this.owner.isLiveOutput()) this.glide?.absorb(scroller.scrollTop - before);
+    else if (this.owner.isLiveOutput()) this.glide?.absorb(after - before);
     return true;
   }
 
@@ -215,6 +224,7 @@ export class StreamScrollWriter {
     if (!scroller || delta === 0 || !this.canWrite(intent)) return false;
     this.takeViewport(intent);
     scroller.scrollTop += delta;
+    this.noteWrite(scroller);
     return true;
   }
 
@@ -250,6 +260,34 @@ export class StreamScrollWriter {
     return Math.max(0, this.lastIndexScrollAt + INDEX_SCROLL_RETRY_MS - performance.now());
   }
 
+  /**
+   * Where the stream left the scroll offset since the previous call, or null
+   * if it did not move it. The stream's `scroll` listener takes it on every
+   * event: every scroll the stream makes goes through this writer, Virtuoso's
+   * own `scrollTo` and `scrollBy` included (off iOS for `scrollBy`), so an
+   * event landing anywhere else was not the stream's. Smooth scrolls are the
+   * exception: they land over later frames, and only run once bottom-stick
+   * let go (`glideTo`).
+   */
+  takeExpectedTop(): number | null {
+    const top = this.expectedTop;
+    this.expectedTop = null;
+    return top;
+  }
+
+  /**
+   * The stream's layout changed: if its scroll range shrank, the browser
+   * clamped the offset to the new end, a scroll the stream caused without
+   * writing it. Noted like a write, so the `scroll` event reporting the clamp
+   * is not taken for the reader's, even once the content grew back before the
+   * event arrived. Call once layout is up to date: from a `ResizeObserver`
+   * callback, which runs after the frame's `scroll` events (any size change
+   * will do), or right after reading a shorter height.
+   */
+  noteClamp(): void {
+    if (this.scroller) this.noteWrite(this.scroller);
+  }
+
   /** Whether a jump or reveal took the viewport at or after `since` (`performance.now()`). */
   jumpedSince(since: number): boolean {
     return this.lastJumpAt >= since;
@@ -271,11 +309,21 @@ export class StreamScrollWriter {
     // The bottom is the only correct place while following — except where
     // every bottom pin stands down: a recap toggle animating its height, and
     // a split-pane drag (the resize coordinator owns scroll then).
-    if (this.owner.isFollowing() && !isAutoScrollPinSuppressed() && !isResizing()) {
+    if (this.owner.isFollowing() && !bottomPinsStandDown()) {
       this.followBottom();
       return;
     }
     Reflect.apply(Element.prototype.scrollBy, scroller, args);
+    this.noteWrite(scroller);
+  }
+
+  /**
+   * Read right after the write, which already laid the scroller out (a smooth
+   * scroll has not moved yet: see `takeExpectedTop`).
+   */
+  private noteWrite(scroller: HTMLElement): number {
+    this.expectedTop = scroller.scrollTop;
+    return this.expectedTop;
   }
 }
 
