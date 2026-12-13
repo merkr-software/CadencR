@@ -48,6 +48,7 @@ impl RuntimeEvent {
             kind,
             background_agent: None,
             background_tasks: None,
+            background_notices_taken: 0,
             scheduled_wakeup: None,
             result_error: None,
             token_usage: None,
@@ -105,6 +106,20 @@ impl RuntimeEvent {
 
     pub fn background_task_count(&self) -> Option<usize> {
         self.background_tasks
+    }
+
+    /// The running turn took in `notices` notices that background work
+    /// settled, with no transcript block of its own.
+    pub fn background_notice_signal(notices: usize) -> Self {
+        let mut event = Self::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other);
+        event.background_notices_taken = notices;
+        event
+    }
+
+    /// How many notices of settled background work the running turn took
+    /// in: the runtime opens no turn of its own to deliver those.
+    pub fn background_notices_taken(&self) -> usize {
+        self.background_notices_taken
     }
 
     /// Attach an agent-scheduled wake-up. Used by adapters whose runtime can

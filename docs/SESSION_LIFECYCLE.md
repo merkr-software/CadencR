@@ -85,6 +85,14 @@ can flag failure on the idle event. A diagnostic alone does not end a turn.
   [`RuntimeHold`](../packages/service/src/domain/ws_session/runtime/prompt/runtime_hold.rs)
   protects it. The reader [records the expected follow-up](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_background_work.rs)
   in `agent_background_work` so a restart can find it between turns.
+- Work that settles while a turn is still running owes a resume turn only if
+  that turn did not take its notice in. Claude Code feeds each settled task's
+  notice to the running turn at its next step and then opens no turn of its
+  own, so the Claude adapter reports how many such notices a turn took in. A
+  monitor's event lines reach the turn as notices too, without a status, and
+  do not count. A reply waiting on a resume turn that the provider has not
+  opened five minutes after the work settled is sent as `completed`; once a
+  notice has opened that turn, the reply waits for it.
 
 ## Prompt queue
 

@@ -11,7 +11,8 @@
 use claude_agent_sdk_rs::messages::TaskLifecycleKind;
 use serde_json::Value;
 
-use crate::domain::agents::adapter::BackgroundAgentSignal;
+use super::prompt_receipts::text_block;
+use crate::domain::agents::adapter::{BackgroundAgentSignal, RuntimeEvent};
 
 /// Terminal task statuses reported on `system/task_notification` (`completed`,
 /// `failed`, `stopped`) and `system/task_updated` (`completed`, `failed`,
@@ -106,11 +107,66 @@ pub(super) fn starts_shell_command(msg: &claude_agent_sdk_rs::SdkMessage) -> boo
         && event.raw().get("task_type").and_then(Value::as_str) == Some("local_bash")
 }
 
+/// The notices of settled background tasks the running turn took in. Claude
+/// Code queues one `<task-notification>` per task that ends and feeds the
+/// queue to the turn still running at its next step, replaying it as a
+/// top-level user message (`--replay-user-messages`, CLI 2.1.345; its
+/// `isReplay` flag is not the `is_replay` the SDK reads). Only a notice no
+/// turn took in makes the CLI open a turn of its own once the current one
+/// ends.
+pub(super) fn task_notice_signal(msg: &claude_agent_sdk_rs::SdkMessage) -> Option<RuntimeEvent> {
+    let claude_agent_sdk_rs::SdkMessage::User {
+        message,
+        parent_tool_use_id: None,
+        tool_use_result: None,
+        ..
+    } = msg
+    else {
+        return None;
+    };
+    let count = match message.get("content") {
+        Some(Value::String(text)) => settled_notices(text),
+        Some(Value::Array(blocks)) => blocks
+            .iter()
+            .filter_map(text_block)
+            .map(settled_notices)
+            .sum(),
+        _ => 0,
+    };
+    (count > 0).then(|| RuntimeEvent::background_notice_signal(count))
+}
+
+/// How many notices in a block of queued notices report a task that ended.
+/// A monitor's event lines reach the turn the same way, as notices without
+/// a status, while the monitor still runs. The status heads the notice,
+/// before the summary and any output it quotes.
+fn settled_notices(text: &str) -> usize {
+    const NOTICE: &str = "<task-notification>";
+    if !text.trim_start().starts_with(NOTICE) {
+        return 0;
+    }
+    text.split(NOTICE)
+        .filter(|notice| is_terminal_task_status(notice_status(notice)))
+        .count()
+}
+
+fn notice_status(notice: &str) -> Option<&str> {
+    let head = notice
+        .split_once("<summary>")
+        .map_or(notice, |(head, _)| head);
+    let (_, status) = head.split_once("<status>")?;
+    status
+        .split_once("</status>")
+        .map(|(status, _)| status.trim())
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
-    use super::{background_agent_signal, background_task_count, starts_shell_command};
+    use super::{
+        background_agent_signal, background_task_count, starts_shell_command, task_notice_signal,
+    };
     use crate::domain::agents::adapter::BackgroundAgentSignal;
 
     #[test]
@@ -299,5 +355,61 @@ mod tests {
             })),
             None
         );
+    }
+
+    #[test]
+    fn replayed_task_notifications_count_the_notices_the_turn_took_in() {
+        let taken = |value: serde_json::Value| {
+            task_notice_signal(&serde_json::from_value(value).expect("valid sdk message"))
+                .map_or(0, |event| event.background_notices_taken())
+        };
+        // CLI 2.1.345 wire shape, fed to the running turn.
+        let notice = "<task-notification>\n<task-id>bggzghj5g</task-id>\n<status>completed</status>\n</task-notification>";
+        let replay = |content: serde_json::Value, parent: Option<&str>| {
+            json!({
+                "type": "user", "session_id": "s", "uuid": "u", "isReplay": true,
+                "parent_tool_use_id": parent,
+                "message": { "role": "user", "content": content },
+                "origin": { "kind": "task-notification" }
+            })
+        };
+        assert_eq!(taken(replay(json!(notice), None)), 1);
+        assert_eq!(taken(replay(json!(format!("{notice}\n{notice}")), None)), 2);
+        assert_eq!(
+            taken(replay(
+                json!([{ "type": "text", "text": "<agent-message>done</agent-message>" },
+                       { "type": "text", "text": notice },
+                       { "type": "tool_result", "tool_use_id": "t", "content": notice }]),
+                None
+            )),
+            1
+        );
+        assert_eq!(taken(replay(json!(notice), Some("toolu_agent"))), 0);
+        assert_eq!(taken(replay(json!("Continue the task"), None)), 0);
+        assert_eq!(taken(replay(json!(format!("Quote: {notice}")), None)), 0);
+    }
+
+    /// C1 (4674) and R4 (4673) watched each hook with a Monitor: its output
+    /// lines reach the turn as notices too, while it still runs. Counting
+    /// them would cancel a settled task whose own notice is still queued.
+    #[test]
+    fn a_monitor_event_line_is_no_settled_task() {
+        let taken = |text: &str| {
+            let value = json!({
+                "type": "user", "session_id": "s", "uuid": "u", "isReplay": true,
+                "parent_tool_use_id": null,
+                "message": { "role": "user", "content": text }
+            });
+            task_notice_signal(&serde_json::from_value(value).expect("valid sdk message"))
+                .map_or(0, |event| event.background_notices_taken())
+        };
+        // CLI 2.1.345 wire shapes. The CLI escapes an event's output, so the
+        // tag quoted in this one cannot occur: the head rule is a backstop.
+        let event = "<task-notification>\n<task-id>bs1o7efub</task-id>\n<summary>Monitor event: \"hook\"</summary>\n<event>step 3 <status>completed</status></event>\n</task-notification>";
+        let ended = "<task-notification>\n<task-id>bs1o7efub</task-id>\n<tool-use-id>toolu_1</tool-use-id>\n<status>completed</status>\n<summary>Monitor \"hook\" stream ended</summary>\n</task-notification>";
+        let killed = "<task-notification>\n<task-id>b757vlfqe</task-id>\n<status>killed</status>\n<summary>Background command \"Commit 3\" was stopped</summary>\n</task-notification>";
+        assert_eq!(taken(event), 0);
+        assert_eq!(taken(&format!("{event}\n{ended}")), 1);
+        assert_eq!(taken(&format!("{killed}\n{event}\n{ended}")), 2);
     }
 }

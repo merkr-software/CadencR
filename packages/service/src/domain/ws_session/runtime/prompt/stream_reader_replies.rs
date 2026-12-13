@@ -88,41 +88,53 @@ impl StreamReaderTask {
                 }
             });
         if changed {
-            self.release_deferred(state, Waiting::NewPrompt).await;
+            self.release_deferred(state, Some(Waiting::NewPrompt)).await;
         }
     }
 
     /// A count change or timer expiry cannot prove another result arrived.
-    /// Check the ceiling between events too, even on a noisy runtime.
+    /// Check the ceiling between events too, even on a noisy runtime, and
+    /// complete a reply whose resume turn never came (nothing runs any more:
+    /// the reply is complete as it stands).
     pub(super) async fn check_deferred_reply(&self, state: &StreamReaderState) {
         if !state.turn_state.has_completed_turn() || !state.live_background_agents.is_empty() {
             return;
         }
-        let expired = {
+        let (expired, settled) = {
             let hold = state.runtime_hold.lock();
-            !hold.stop_pending()
-                && hold
-                    .deferred_reply
-                    .as_ref()
-                    .is_some_and(|d| Instant::now() >= d.deadline)
+            match hold.deferred_reply.as_ref() {
+                Some(deferred) if !hold.stop_pending() => (
+                    Instant::now() >= deferred.deadline,
+                    hold.resume_turn_overdue(),
+                ),
+                _ => (false, false),
+            }
         };
-        if expired && self.runtime_is_current().await {
-            self.release_deferred(state, Waiting::Timeout).await;
+        if !(expired || settled) || !self.runtime_is_current().await {
+            return;
         }
+        let waiting = (!settled).then_some(Waiting::Timeout);
+        self.release_deferred(state, waiting).await;
     }
 
     pub(super) async fn finish_deferred_reply_on_close(&self, state: &StreamReaderState) {
-        self.release_deferred(state, Waiting::Closed).await;
+        self.release_deferred(state, Some(Waiting::Closed)).await;
     }
 
-    async fn release_deferred(&self, state: &StreamReaderState, reason: Waiting) {
+    /// Answer the deferred reply: complete, or a partial update when
+    /// `waiting` says why. A service shutting down leaves its wait armed.
+    async fn release_deferred(&self, state: &StreamReaderState, waiting: Option<Waiting>) {
         let Some(pending) = state.runtime_hold.lock().deferred_reply.take() else {
             return;
         };
         if is_shutting_down() {
             return;
         }
-        if let Err(error) = pending.replies.waiting(&self.app_state, reason).await {
+        let result = match waiting {
+            Some(reason) => pending.replies.waiting(&self.app_state, reason).await,
+            None => pending.replies.complete(&self.app_state).await,
+        };
+        if let Err(error) = result {
             self.report_reply_error(error).await;
         }
     }

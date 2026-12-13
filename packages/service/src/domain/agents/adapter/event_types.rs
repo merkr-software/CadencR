@@ -24,6 +24,12 @@ pub struct RuntimeEvent {
     /// settles), so the runtime must stay alive until then even though the
     /// session is idle. `None` when the event carries no snapshot.
     pub(super) background_tasks: Option<usize>,
+    /// How many of the runtime's notices that background work settled the
+    /// running turn took in: the runtime opens no turn of its own to deliver
+    /// those. Claude Code queues one notice per task that ends and either
+    /// feeds it to the turn still running or, when none is, resumes the
+    /// agent with it. A monitor's event lines are no such notice.
+    pub(super) background_notices_taken: usize,
     /// The agent asked the runtime to wake it up later (Claude Code's
     /// `ScheduleWakeup`). The timer lives inside the runtime process, so the
     /// runtime must outlive the delay for the agent to resume on its own.

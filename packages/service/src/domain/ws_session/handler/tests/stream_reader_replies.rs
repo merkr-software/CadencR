@@ -132,6 +132,21 @@ impl Pair {
         self.events.send(Ok(event)).await.unwrap();
     }
 
+    /// Wait until the reader handled every event sent so far: it takes the
+    /// next one only once it is done with the last.
+    async fn handled(&self) {
+        self.send(RuntimeEvent::new(
+            RuntimeEventMetadata::default(),
+            RuntimeEventKind::Other,
+        ))
+        .await;
+        let deadline = RealDeadline::new();
+        while self.events.capacity() < self.events.max_capacity() {
+            deadline.check("the reader stalled");
+            tokio::task::yield_now().await;
+        }
+    }
+
     async fn frame(&mut self, action: &str) -> Value {
         while let Some(frame) = recv_bounded(&mut self.frames).await {
             if let Message::Text(text) = frame {
@@ -532,16 +547,98 @@ async fn a_deferred_answer_keeps_its_text_and_adds_the_wake_turn_text() {
 /// the background settles while a foreground step of the same turn runs, and
 /// the turn takes its notice in. No turn follows, so the answer goes as soon
 /// as the turn ends.
+#[tokio::test]
+async fn a_notice_the_turn_took_in_replies_when_the_turn_ends() {
+    let mut pair = Pair::new("message").await;
+    pair.send(message_start("sonnet")).await;
+    pair.send(tasks(1)).await;
+    pair.send(tasks(0)).await;
+    pair.send(RuntimeEvent::background_notice_signal(1)).await;
+    pair.finish("hook passed, committed").await;
+    let reply = pair.reply();
+    assert!(reply.contains(r#"status="completed""#));
+    assert!(reply.contains("hook passed, committed"));
+}
+
 /// C1 (4674) and R4 (4673): a hook and the `Monitor` watching it, both in
 /// the background. The hook's notice opens a wake turn and the monitor
 /// settles during it, so that turn takes the monitor's notice in. No turn
 /// follows: the report goes when the wake turn ends.
+#[tokio::test]
+async fn a_wake_turn_that_takes_in_the_last_notice_replies_when_it_ends() {
+    let mut pair = Pair::new("message").await;
+    pair.send(message_start("sonnet")).await;
+    pair.send(tasks(2)).await;
+    pair.finish("hook running").await;
+    assert_eq!(pair.wait_status().await, "armed");
+    pair.send(tasks(1)).await;
+    pair.send(RuntimeEvent::background_notice_signal(1)).await;
+    pair.send(message_start("sonnet")).await;
+    pair.send(tasks(0)).await;
+    pair.send(RuntimeEvent::background_notice_signal(1)).await;
+    pair.finish("REPORT: 5 commits").await;
+    let reply = pair.reply();
+    assert!(reply.contains(r#"status="completed""#), "{reply}");
+    assert!(
+        reply.contains("\nhook running\n\n---\n\nREPORT: 5 commits\n"),
+        "{reply}"
+    );
+}
+
 /// The reader missed how a settled task's notice reached the agent: the
 /// answer still goes once the resume turn is overdue, long before the
 /// two-hour ceiling, and as a complete answer.
+#[tokio::test(start_paused = true)]
+async fn a_resume_turn_that_never_comes_settles_the_reply_complete() {
+    let _clock = freeze_paused_clock();
+    let mut pair = Pair::new("message").await;
+    pair.send(message_start("sonnet")).await;
+    pair.send(tasks(1)).await;
+    pair.send(tasks(0)).await;
+    pair.finish("report before the notice").await;
+    advance(Duration::from_secs(60)).await;
+    pair.send(tasks(0)).await;
+    pair.handled().await;
+    assert!(
+        pair.replies.try_recv().is_err(),
+        "still within the deadline"
+    );
+    advance(Duration::from_secs(5 * 60)).await;
+    pair.send(tasks(0)).await;
+    let reply = recv_bounded(&mut pair.replies).await.unwrap();
+    let reply = reply.as_str().unwrap();
+    assert!(reply.contains(r#"status="completed""#), "{reply}");
+    assert!(reply.contains("report before the notice"));
+}
+
 /// The notice opened the resume turn, but the model takes minutes to answer
 /// (an overloaded API retrying): the reply waits for that turn's report
 /// instead of settling for the texts so far.
+#[tokio::test(start_paused = true)]
+async fn a_resume_turn_its_notice_opened_is_awaited_however_slow() {
+    let _clock = freeze_paused_clock();
+    let mut pair = Pair::new("message").await;
+    pair.launch().await;
+    pair.send(tasks(0)).await;
+    pair.send(RuntimeEvent::background_notice_signal(1)).await;
+    pair.handled().await;
+    advance(Duration::from_secs(6 * 60)).await;
+    pair.send(tasks(0)).await;
+    pair.handled().await;
+    assert!(
+        pair.replies.try_recv().is_err(),
+        "the resume turn is under way"
+    );
+    pair.send(message_start("sonnet")).await;
+    pair.finish("REPORT: hook passed").await;
+    let reply = pair.reply();
+    assert!(reply.contains(r#"status="completed""#), "{reply}");
+    assert!(
+        reply.contains("\nwaiting for hook\n\n---\n\nREPORT: hook passed\n"),
+        "{reply}"
+    );
+}
+
 /// A message steered into a running turn is answered by what the agent wrote
 /// once it took the message in, not by the text it was still writing for its
 /// earlier work.
