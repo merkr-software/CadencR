@@ -51,7 +51,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
             ValueKind::Enum(&["auto", "name", "icon", "hidden"]),
             Some("auto"),
         ),
-        "sidebar_project_badges" => {
+        "sidebar_project_badges" | "sidebar_block_counts" => {
             SettingSpec::new(ValueKind::Enum(&["count", "dot", "none"]), Some("count"))
         }
         "sidebar_dormant_after" => {
@@ -70,9 +70,6 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
             SettingSpec::new(ValueKind::Enum(&["open", "manual"]), Some("open"))
         }
         "sidebar_recent_count" => SettingSpec::new(ValueKind::Enum(&["3", "5", "10"]), Some("5")),
-        "sidebar_block_counts" => {
-            SettingSpec::new(ValueKind::Enum(&["count", "dot", "none"]), Some("count"))
-        }
         "sidebar_lens" => SettingSpec::new(
             ValueKind::Enum(&[
                 "project", "status", "worktree", "provider", "machine", "label", "date", "flat",
