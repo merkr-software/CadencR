@@ -24,12 +24,14 @@ beforeEach(rejectApiRequests);
 
 const {
   mockAgentCatalog,
+  mockNewSessionSelection,
   mockUseGetBranch,
   mockUseGetFeature,
   mockUseListBranches,
   mockUseGetPromptCommands,
 } = vi.hoisted(() => ({
   mockAgentCatalog: vi.fn(),
+  mockNewSessionSelection: vi.fn(),
   mockUseGetBranch: vi.fn(),
   mockUseGetFeature: vi.fn(),
   mockUseListBranches: vi.fn(),
@@ -61,7 +63,7 @@ vi.mock("@/hooks/useFavoriteModels", () => ({
 // The project's own default resolution has its own settings cascade; here we
 // only care that the chip shows what it resolves to.
 vi.mock("@/hooks/useNewSessionSelection", () => ({
-  useNewSessionSelection: () => ({ providerId: "claude_code", modelId: "sonnet" }),
+  useNewSessionSelection: () => mockNewSessionSelection(),
 }));
 
 vi.mock("@/api/agentRuntime", async (importOriginal) => ({
@@ -129,6 +131,7 @@ function currentTarget(): ScheduleTarget {
 describe("ScheduleComposer", () => {
   beforeEach(() => {
     mockAgentCatalog.mockReturnValue({ data: CATALOG });
+    mockNewSessionSelection.mockReturnValue({ providerId: "claude_code", modelId: "sonnet" });
     mockUseGetBranch.mockReturnValue({ data: { branch: "main" } });
     mockUseGetPromptCommands.mockReturnValue({
       data: {
@@ -218,6 +221,25 @@ describe("ScheduleComposer", () => {
     const target = currentTarget();
     expect(target.provider).toBe("claude_code");
     expect(target.model).toBe("haiku");
+  });
+
+  it("shows a pinned agent's own default rather than another agent's model", () => {
+    render(<Harness initial={{ kind: "new_conversation", project_id: 1, provider: "codex" }} />);
+
+    // "New session" would start on Claude's Sonnet; a run pinned to Codex
+    // can't, and starts on Codex's default instead.
+    expect(screen.getByText("GPT-5")).toBeInTheDocument();
+    expect(screen.queryByText("Sonnet")).not.toBeInTheDocument();
+  });
+
+  it("shows the agent's default when its catalog lacks the new-session model", () => {
+    // Say the last prompt ran on a model only another profile's gateway serves:
+    // the run falls back to the default, so the chip must not name the other.
+    mockNewSessionSelection.mockReturnValue({ providerId: "claude_code", modelId: "gateway-only" });
+    render(<Harness initial={{ kind: "new_conversation", project_id: 1 }} />);
+
+    expect(screen.getByText("Sonnet")).toBeInTheDocument();
+    expect(screen.queryByText(/gateway-only/)).not.toBeInTheDocument();
   });
 
   it("stores the working copy the run should use", async () => {
