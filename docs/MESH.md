@@ -1017,6 +1017,8 @@ stores `null`.
   is resolved the same way at fire time.
 - A target that is unpaired, or unknown at fire time, pauses the schedule
   with `paused_reason` (Run now answers it as its error); resuming clears it.
+  The reason names the machine as this machine knew it (its record outlives
+  the pairing), by id only when it never had a name.
   The schedule never runs here instead.
 - The schedule editor's Machine select (this machine, Auto, the paired
   machines, offline ones marked) shows for a new-conversation schedule; the

@@ -126,7 +126,8 @@ pub(super) async fn fire_through(
             Chosen::Superseded => return Ok(FireOutcome::Superseded),
         };
     if peers::get(&state.read_pool, &node_id).await?.is_none() {
-        pause_with_reason(&state.write_pool, schedule.id, &unpaired_reason(&node_id)).await?;
+        let reason = unpaired_reason(&state.read_pool, &node_id).await?;
+        pause_with_reason(&state.write_pool, schedule.id, &reason).await?;
         return Ok(FireOutcome::Paused);
     }
     let at = LaunchAt {
@@ -924,7 +925,12 @@ mod tests {
         assert!(matches!(outcome, FireOutcome::Paused));
         let paused = get(&state.read_pool, at_fire.id).await.unwrap().unwrap();
         assert!(!paused.enabled);
-        assert!(paused.paused_reason.unwrap().contains("unpaired"));
+        // Its record is gone: only its id is left to name it.
+        let reason = paused.paused_reason.unwrap();
+        assert!(
+            reason.contains("unpaired") && reason.contains(OFFLINE),
+            "{reason}"
+        );
         assert!(
             queue_of(&state).await.is_empty(),
             "never queued nor run here"
@@ -932,7 +938,13 @@ mod tests {
 
         pause_for_unpaired(&state, ONLINE).await.unwrap();
         let paused = get(&state.read_pool, other.id).await.unwrap().unwrap();
-        assert!(!paused.enabled && paused.paused_reason.is_some());
+        assert!(!paused.enabled);
+        // Named as the user knew it, not by its id.
+        let reason = paused.paused_reason.unwrap();
+        assert!(
+            reason.contains("devbox") && !reason.contains(ONLINE),
+            "{reason}"
+        );
         // Resuming clears the reason.
         let resumed = repository::set_enabled(&state.write_pool, other.id, true)
             .await

@@ -137,8 +137,22 @@ pub(super) async fn pause_with_reason(
     Ok(())
 }
 
-pub(super) fn unpaired_reason(node_id: &str) -> String {
-    format!("Paused: its machine ({node_id}) was unpaired. Pick another machine, then resume it.")
+/// Why a schedule paused for its unpaired machine, naming that machine as
+/// it was known here (its record outlives the pairing; the reason is
+/// stored, so the name stays once it is gone), by id only without a name.
+/// Only the name is read: unpairing must not hinge on the rest of the row.
+pub(super) async fn unpaired_reason(pool: &SqlitePool, node_id: &str) -> Result<String, AppError> {
+    let name: Option<String> = sqlx::query_scalar("SELECT name FROM mesh_nodes WHERE id = ?")
+        .bind(node_id)
+        .fetch_optional(pool)
+        .await?;
+    let machine = name
+        .as_deref()
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or(node_id);
+    Ok(format!(
+        "Paused: its machine, {machine}, was unpaired. Pick another machine, then resume it."
+    ))
 }
 
 /// `node_id` was unpaired: every armed schedule targeting it pauses.
@@ -147,7 +161,7 @@ pub async fn pause_for_unpaired(state: &AppState, node_id: &str) -> Result<(), A
         "UPDATE schedules SET enabled = 0, paused_reason = ?, updated_at = datetime('now')
          WHERE target_node_id = ? AND enabled = 1 RETURNING id",
     )
-    .bind(unpaired_reason(node_id))
+    .bind(unpaired_reason(&state.read_pool, node_id).await?)
     .bind(node_id)
     .fetch_all(&state.write_pool)
     .await?;
