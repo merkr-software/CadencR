@@ -97,7 +97,17 @@ pub async fn delivered(
     Ok(rows == 1)
 }
 
-/// The attempt failed: `Some(retry_at)` puts it back to waiting until then,
+/// When a launch whose attempt failed is tried again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Retry {
+    /// RFC 3339.
+    pub at: String,
+    /// The attempt counts in `attempts` (and the backoff after it). A
+    /// machine still syncing after its restart never took the launch up.
+    pub counted: bool,
+}
+
+/// The attempt failed: `Some(retry)` puts it back to waiting until then,
 /// `None` fails it for good. A final failure is the machine's own answer
 /// (nothing more will come of that request), so a retry starts unsent.
 pub async fn attempt_failed(
@@ -105,29 +115,32 @@ pub async fn attempt_failed(
     uuid: &str,
     lease: &Lease,
     error: &LaunchError,
-    retry_at: Option<&str>,
+    retry: Option<&Retry>,
 ) -> Result<bool, AppError> {
-    let state = if retry_at.is_some() {
+    let state = if retry.is_some() {
         LaunchState::Waiting
     } else {
         LaunchState::Failed
     };
+    let uncounted = retry.is_some_and(|retry| !retry.counted);
     let details = error.details.as_ref().map(to_json).transpose()?;
     let sql = format!(
         "UPDATE mesh_launch_queue SET state = ?1, next_attempt_at = ?2, last_error_code = ?3,
             last_error = ?4, last_error_details = ?5, updated_at = {NOW},
             lease_token = NULL, lease_until = NULL,
+            attempts = attempts - CASE WHEN ?8 THEN 1 ELSE 0 END,
             sent_at = CASE WHEN ?2 IS NULL THEN NULL ELSE sent_at END
          WHERE uuid = ?6 AND state = 'delivering' AND lease_token = ?7"
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(state)
-        .bind(retry_at)
+        .bind(retry.map(|retry| &retry.at))
         .bind(&error.code)
         .bind(&error.message)
         .bind(details)
         .bind(uuid)
         .bind(&lease.token)
+        .bind(uncounted)
         .execute(pool)
         .await?
         .rows_affected();

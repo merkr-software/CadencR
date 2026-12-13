@@ -6841,6 +6841,11 @@ export type QueuedLaunchLastError = null | LaunchError;
  */
 export interface QueuedLaunch {
   attachment_count: number;
+  /**
+   * Deliveries tried. A refusal from a machine still syncing after its
+   * restart (`MESH_GATE_CLOSED`) is retried within seconds and does not
+   * count.
+   */
   attempts: number;
   created_at: string;
   /**

@@ -67,7 +67,7 @@ pub async fn remote_auth_middleware(
         return next.run(request).await;
     }
     if !state.mesh.net().gate.is_open() {
-        return super::node_auth::gate_closed();
+        return super::node_auth::gate_closed(&state.mesh.net().gate);
     }
 
     let presented = request

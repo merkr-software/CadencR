@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 
 pub use self::delivery::{
     attempt_failed, claim, delivered, mark_sent, outcome_known, outcome_pending, reclaim_expired,
-    release_lease, requeue_interrupted, DeliveredTo, Lease,
+    release_lease, requeue_interrupted, DeliveredTo, Lease, Retry,
 };
 use self::sql::to_json;
 pub(super) use self::sql::NOW;
@@ -189,6 +189,17 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<LaunchRow>, AppError> {
     );
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .fetch_all(pool)
+        .await?)
+}
+
+/// The nearest retry time still to come of a waiting launch (RFC 3339).
+pub async fn next_retry_at(pool: &SqlitePool) -> Result<Option<String>, AppError> {
+    let sql = format!(
+        "SELECT MIN(next_attempt_at) FROM mesh_launch_queue
+         WHERE state = 'waiting' AND next_attempt_at > {NOW}"
+    );
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_one(pool)
         .await?)
 }
 

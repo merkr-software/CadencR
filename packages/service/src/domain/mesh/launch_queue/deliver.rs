@@ -5,9 +5,8 @@
 
 use std::time::Duration;
 
-use chrono::Utc;
-
 use super::model::{Delivery, LaunchError, LaunchState};
+use super::retry::{self, refused_with, retry_at};
 use super::store::{self, LaunchRow, Lease};
 use super::{attachments, notify, schedule_link};
 use crate::app_state::AppState;
@@ -21,8 +20,6 @@ use crate::error::AppError;
 const SPAWN_TIMEOUT: Duration = Duration::from_secs(120);
 /// Asking what became of a launch is a read there.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(30);
-const BASE_BACKOFF_SECS: i64 = 30;
-const MAX_BACKOFF_SECS: i64 = 5 * 60;
 
 /// The other machine, as a delivery talks to it.
 pub(crate) trait PeerSide {
@@ -225,25 +222,33 @@ async fn record_failure(
     lease: &Lease,
     error: &AppError,
 ) -> Result<Delivery, AppError> {
-    let launch_error = launch_error(error);
-    let retry_at = is_transient(error).then(|| retry_at(row.attempts));
-    tracing::warn!(
-        uuid = %row.uuid, target = %row.target_node_id, code = %launch_error.code,
-        retrying = retry_at.is_some(), "queued launch delivery failed: {error}"
-    );
+    let mut launch_error = launch_error(error);
+    let retry = retry::after_failure(row, error, &mut launch_error);
+    let counted = retry.as_ref().is_none_or(|retry| retry.counted);
+    if counted {
+        tracing::warn!(
+            uuid = %row.uuid, target = %row.target_node_id, code = %launch_error.code,
+            retrying = retry.is_some(), "queued launch delivery failed: {error}"
+        );
+    } else {
+        tracing::info!(
+            uuid = %row.uuid, target = %row.target_node_id,
+            "queued launch waits for its machine to finish syncing: {error}"
+        );
+    }
     if !store::attempt_failed(
         &state.write_pool,
         &row.uuid,
         lease,
         &launch_error,
-        retry_at.as_deref(),
+        retry.as_ref(),
     )
     .await?
     {
         // Cancelled while the attempt ran, or its lease ran out.
         return unsent(state, &row.uuid).await;
     }
-    Ok(match retry_at {
+    Ok(match retry {
         Some(_) => Delivery::Retrying(launch_error),
         None => Delivery::Failed(launch_error),
     })
@@ -269,38 +274,6 @@ pub(super) fn launch_error(error: &AppError) -> LaunchError {
         message: error.to_string(),
         details,
     }
-}
-
-/// Worth trying again later: the machine was out of reach, busy starting,
-/// or answered with a server error; anything it refused for a reason (a
-/// clone error, a signed-out provider, an older CadencR) is final.
-pub(super) fn is_transient(error: &AppError) -> bool {
-    match error.code() {
-        "MESH_PEER_UNREACHABLE"
-        | "MESH_PEER_OUTCOME_UNKNOWN"
-        | "MESH_PEER_CLONE_TIMEOUT"
-        | "MESH_PEER_CLONE_INTERRUPTED"
-        | "MESH_PEER_NOT_LINKED" => true,
-        "MESH_PEER_REFUSED" => {
-            let AppError::WithPublicDetails { details, .. } = error else {
-                return false;
-            };
-            let status = details["status"].as_u64().unwrap_or_default();
-            let code = details["code"].as_str().unwrap_or_default();
-            status >= 500
-                || status == 429
-                || matches!(code, "MESH_GATE_CLOSED" | "MESH_SPAWN_IN_PROGRESS")
-        }
-        _ => false,
-    }
-}
-
-/// The machine refused with `code` as its own error code.
-pub(super) fn refused_with(error: &AppError, code: &str) -> bool {
-    error.code() == "MESH_PEER_REFUSED"
-        && error
-            .public_details()
-            .is_some_and(|details| details["code"].as_str() == Some(code))
 }
 
 /// The machine refused the launch question as a CadencR that predates
@@ -329,62 +302,12 @@ fn upgrade_required(row: &LaunchRow) -> AppError {
     .with_public_details(serde_json::json!({ "node_id": row.target_node_id }))
 }
 
-/// 30 s doubling per attempt, 5 min at most.
-pub(super) fn backoff_secs(attempts: i64) -> i64 {
-    let doublings = u32::try_from(attempts.saturating_sub(1).clamp(0, 10)).unwrap_or(10);
-    (BASE_BACKOFF_SECS << doublings).min(MAX_BACKOFF_SECS)
-}
-
-pub(super) fn retry_at(attempts: i64) -> String {
-    (Utc::now() + chrono::Duration::seconds(backoff_secs(attempts)))
-        .format("%Y-%m-%dT%H:%M:%SZ")
-        .to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use axum::http::StatusCode;
     use serde_json::json;
 
     use super::*;
-
-    fn refused(status: u64, code: &str) -> AppError {
-        AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_REFUSED", "refused")
-            .with_public_details(json!({ "node_id": "b", "status": status, "code": code }))
-    }
-
-    #[test]
-    fn reach_and_server_trouble_retry_while_refusals_fail() {
-        for transient in [
-            AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_UNREACHABLE", "x"),
-            AppError::coded(
-                StatusCode::GATEWAY_TIMEOUT,
-                "MESH_PEER_OUTCOME_UNKNOWN",
-                "x",
-            ),
-            AppError::coded(StatusCode::GATEWAY_TIMEOUT, "MESH_PEER_CLONE_TIMEOUT", "x"),
-            AppError::coded(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "MESH_PEER_CLONE_INTERRUPTED",
-                "x",
-            ),
-            refused(503, "MESH_GATE_CLOSED"),
-            refused(409, "MESH_SPAWN_IN_PROGRESS"),
-            refused(500, "INTERNAL"),
-        ] {
-            assert!(is_transient(&transient), "{transient}");
-        }
-        for typed in [
-            AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_CLONE_FAILED", "x")
-                .with_public_details(json!({ "clone_error": { "code": "auth_failed" } })),
-            refused(400, "PROVIDER_NOT_AUTHENTICATED"),
-            refused(404, "NOT_FOUND"),
-            AppError::coded(StatusCode::NOT_FOUND, "MESH_UNKNOWN_MACHINE", "x"),
-            AppError::BadRequest("bad".into()),
-        ] {
-            assert!(!is_transient(&typed), "{typed}");
-        }
-    }
 
     #[test]
     fn a_typed_error_keeps_its_code_and_details() {
@@ -400,17 +323,9 @@ mod tests {
         assert_eq!(error.details.unwrap()["clone_error"]["code"], "auth_failed");
     }
 
-    #[test]
-    fn backoff_doubles_from_thirty_seconds_to_five_minutes() {
-        assert_eq!(
-            (1..=6).map(backoff_secs).collect::<Vec<_>>(),
-            vec![30, 60, 120, 240, 300, 300]
-        );
-        assert_eq!(backoff_secs(0), 30);
-        assert_eq!(backoff_secs(10_000), 300);
-    }
-
-    use super::super::test_support::{launch, mesh, queued, FakePeer, Next, OFFLINE, ONLINE};
+    use super::super::test_support::{
+        launch, mesh, queued, refused, FakePeer, Next, OFFLINE, ONLINE,
+    };
     use super::super::{outcome, routes, store};
 
     async fn state_of(state: &AppState, uuid: &str) -> (LaunchState, i64, bool) {
@@ -472,6 +387,57 @@ mod tests {
             Delivery::NotClaimed
         );
         assert!(!store::retry(&state.write_pool, &item.uuid).await.unwrap());
+    }
+
+    /// A machine back from a restart refuses while it syncs with its peers
+    /// (`MESH_GATE_CLOSED`): asked again within seconds, without counting
+    /// an attempt; a gate that stays closed past the quick window counts.
+    #[tokio::test]
+    async fn a_machine_still_syncing_is_asked_again_soon_without_counting() {
+        let (state, project) = mesh().await;
+        let item = launch(ONLINE, project);
+        queued(&state, &item).await;
+        let peer = FakePeer::new(vec![]);
+        let next_attempt_in = |row: &LaunchRow| {
+            let at = row.next_attempt_at.as_deref().unwrap();
+            let at = chrono::DateTime::parse_from_rfc3339(at).unwrap();
+            (at.with_timezone(&chrono::Utc) - chrono::Utc::now()).num_seconds()
+        };
+
+        for _ in 0..2 {
+            *peer.lookup_error.lock().unwrap() = Some(refused(503, "MESH_GATE_CLOSED"));
+            let outcome = deliver_through(&state, &item.uuid, &peer).await.unwrap();
+            assert!(matches!(outcome, Delivery::Retrying(_)), "{outcome:?}");
+            let row = store::get(&state.read_pool, &item.uuid)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(row.attempts, 0, "a closed gate is not an attempt");
+            assert!(next_attempt_in(&row) <= 5, "{:?}", row.next_attempt_at);
+        }
+
+        // Still closed two minutes later: it counts, and backs off.
+        sqlx::query(
+            "UPDATE mesh_launch_queue SET last_error_details = json_set(last_error_details,
+                '$.gate_closed_since', '2000-01-01T00:00:00Z') WHERE uuid = ?",
+        )
+        .bind(&item.uuid)
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+        *peer.lookup_error.lock().unwrap() = Some(refused(503, "MESH_GATE_CLOSED"));
+        deliver_through(&state, &item.uuid, &peer).await.unwrap();
+        let row = store::get(&state.read_pool, &item.uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.attempts, 1);
+        assert!(next_attempt_in(&row) > 20, "{:?}", row.next_attempt_at);
+
+        // The gate opened: delivered on the next attempt.
+        let outcome = deliver_through(&state, &item.uuid, &peer).await.unwrap();
+        assert!(matches!(outcome, Delivery::Delivered { .. }), "{outcome:?}");
+        assert_eq!(state_of(&state, &item.uuid).await.1, 2);
     }
 
     #[tokio::test]

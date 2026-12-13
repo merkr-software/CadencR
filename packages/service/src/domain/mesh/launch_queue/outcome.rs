@@ -9,8 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{DateTime, Utc};
 
-use super::deliver::{is_transient, prompt_not_started, retry_at, LivePeer, PeerSide};
+use super::deliver::{prompt_not_started, LivePeer, PeerSide};
 use super::model::{Delivery, LaunchError, LaunchState};
+use super::retry::{is_transient, retry_at};
 use super::{notify, schedule_link, store};
 use crate::app_state::AppState;
 use crate::error::AppError;

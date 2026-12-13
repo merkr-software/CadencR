@@ -11,6 +11,7 @@ mod client_key;
 pub mod deliver;
 pub mod model;
 mod outcome;
+mod retry;
 pub mod routes;
 mod schedule_link;
 pub mod store;
@@ -333,6 +334,8 @@ pub(crate) mod test_support {
     /// A machine that creates one conversation per idempotency key.
     pub(crate) struct FakePeer {
         pub(crate) next: Mutex<Vec<Next>>,
+        /// The next lookup fails with this.
+        pub(crate) lookup_error: Mutex<Option<AppError>>,
         pub(crate) project_error: Mutex<Option<AppError>>,
         pub(crate) created: Mutex<HashMap<String, PeerSpawnResponse>>,
         pub(crate) requests: Mutex<Vec<PeerSpawnRequest>>,
@@ -350,6 +353,7 @@ pub(crate) mod test_support {
         pub(crate) fn new(next: Vec<Next>) -> Self {
             Self {
                 next: Mutex::new(next),
+                lookup_error: Mutex::new(None),
                 project_error: Mutex::new(None),
                 created: Mutex::default(),
                 requests: Mutex::default(),
@@ -369,6 +373,9 @@ pub(crate) mod test_support {
         async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError> {
             if *self.predates.lock().unwrap() {
                 return Err(refused(404, "NOT_FOUND"));
+            }
+            if let Some(error) = self.lookup_error.lock().unwrap().take() {
+                return Err(error);
             }
             let Some(mut answer) = self.created.lock().unwrap().get(&row.uuid).cloned() else {
                 return Err(refused(404, "MESH_SPAWN_KEY_UNKNOWN"));

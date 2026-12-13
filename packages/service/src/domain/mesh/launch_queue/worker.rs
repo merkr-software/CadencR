@@ -1,6 +1,7 @@
-//! The delivery loop: every [`BACKSTOP`], at once when woken (a launch was
-//! queued or retried, a delivery ended), and on `app/mesh_nodes_changed`
-//! (`reachability` or `synced`). Each waiting launch whose machine is online
+//! The delivery loop: every [`BACKSTOP`], at the next retry time of a
+//! waiting launch, at once when woken (a launch was queued or retried, a
+//! delivery ended), and on `app/mesh_nodes_changed` (`reachability` or
+//! `synced`). Each waiting launch whose machine is online
 //! and whose retry time has come is delivered on its own task, at most
 //! [`MAX_DELIVERIES`] at a time. A machine that comes back has its launches'
 //! backoff lifted. Each pass also takes back the launches whose delivery
@@ -11,6 +12,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use chrono::{DateTime, Utc};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::Semaphore;
 
@@ -20,8 +22,10 @@ use crate::app_state::AppState;
 use crate::domain::mesh::view;
 use crate::error::AppError;
 
-/// The periodic pass, for what no event announces (a retry time passing).
+/// The periodic pass, for what no event announces.
 const BACKSTOP: Duration = Duration::from_secs(30);
+/// Past a retry time: its launch is due at the pass that follows.
+const RETRY_SLACK: Duration = Duration::from_millis(200);
 /// Deliveries at once: each holds its attachments and a spawn there.
 const MAX_DELIVERIES: usize = 3;
 /// How often settled launches are forgotten.
@@ -58,9 +62,10 @@ pub fn spawn(state: &AppState) {
                     tracing::warn!(%error, "launch queue pass failed");
                 }
             }
+            let pause = pause(&state).await;
             let net = state.mesh.net();
             tokio::select! {
-                _ = tokio::time::sleep(BACKSTOP) => {}
+                _ = tokio::time::sleep(pause) => {}
                 _ = net.queue_wake.notified() => {}
                 event = events.recv() => match event {
                     Ok(_) | Err(RecvError::Lagged(_)) => {}
@@ -69,6 +74,27 @@ pub fn spawn(state: &AppState) {
             }
         }
     });
+}
+
+/// Until the next retry time of a waiting launch (a machine still syncing
+/// is asked again within seconds), [`BACKSTOP`] at most.
+async fn pause(state: &AppState) -> Duration {
+    match store::next_retry_at(&state.read_pool).await {
+        Ok(next) => pause_until(next.as_deref(), Utc::now()),
+        Err(error) => {
+            tracing::warn!(%error, "could not read the next launch retry time");
+            BACKSTOP
+        }
+    }
+}
+
+fn pause_until(next: Option<&str>, now: DateTime<Utc>) -> Duration {
+    let Some(at) = next.and_then(|at| DateTime::parse_from_rfc3339(at).ok()) else {
+        return BACKSTOP;
+    };
+    (at.with_timezone(&Utc) - now)
+        .to_std()
+        .map_or(RETRY_SLACK, |until| (until + RETRY_SLACK).min(BACKSTOP))
 }
 
 /// Forget settled launches, and the attachments only they still held.
@@ -126,4 +152,51 @@ async fn run_due(
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_loop_wakes_at_the_next_retry_time_within_its_backstop() {
+        let now = DateTime::parse_from_rfc3339("2026-12-13T20:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        assert_eq!(
+            pause_until(Some("2026-12-13T20:00:05Z"), now),
+            Duration::from_secs(5) + RETRY_SLACK
+        );
+        assert_eq!(pause_until(Some("2026-12-13T20:10:00Z"), now), BACKSTOP);
+        assert_eq!(pause_until(None, now), BACKSTOP);
+    }
+
+    #[tokio::test]
+    async fn the_next_retry_time_is_the_nearest_one_still_to_come() {
+        use super::super::test_support::{launch, mesh, queued, OFFLINE, ONLINE};
+        let (state, project) = mesh().await;
+        assert_eq!(store::next_retry_at(&state.read_pool).await.unwrap(), None);
+        for (target, at) in [
+            (ONLINE, "2999-01-01T00:00:05Z"),
+            (OFFLINE, "2999-01-01T00:00:01Z"),
+            (OFFLINE, "2000-01-01T00:00:00Z"),
+        ] {
+            let item = launch(target, project);
+            queued(&state, &item).await;
+            sqlx::query("UPDATE mesh_launch_queue SET next_attempt_at = ? WHERE uuid = ?")
+                .bind(at)
+                .bind(&item.uuid)
+                .execute(&state.write_pool)
+                .await
+                .unwrap();
+        }
+        // An overdue one waits for its machine: no reason to wake for it.
+        assert_eq!(
+            store::next_retry_at(&state.read_pool)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("2999-01-01T00:00:01Z")
+        );
+    }
 }

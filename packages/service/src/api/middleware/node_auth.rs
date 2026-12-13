@@ -14,10 +14,11 @@ use axum::response::{IntoResponse, Response};
 use super::response::unauthorized;
 use crate::app_state::AppState;
 use crate::domain::mesh::remote_routes::SYNC_PATH;
+use crate::domain::mesh::runtime::Gate;
 use crate::domain::mesh::scopes::{required_scope, scope_denied};
 use crate::domain::mesh::wire::RevocationKind;
 use crate::domain::mesh::{node_tokens, revocations};
-use crate::error::AppError;
+use crate::error::ErrorResponse;
 use crate::remote::RemoteContext;
 
 pub(super) async fn authenticate_node(
@@ -45,7 +46,7 @@ pub(super) async fn authenticate_node(
         return scope_denied().into_response();
     }
     if !state.mesh.net().gate.is_open() && !is_sync_exchange(&request) {
-        return gate_closed();
+        return gate_closed(&state.mesh.net().gate);
     }
     request.extensions_mut().insert(auth);
     next.run(request).await
@@ -56,12 +57,41 @@ fn is_sync_exchange(request: &Request) -> bool {
 }
 
 /// The mesh gate is closed: this machine is still learning its peers'
-/// revocations after a restart.
-pub(super) fn gate_closed() -> Response {
-    AppError::coded(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "MESH_GATE_CLOSED",
-        "This machine is syncing with its peers; retry in a few seconds",
-    )
-    .into_response()
+/// revocations after a restart. An expected, short refusal that callers
+/// retry: unlike a server error, it is logged once per closed period, as a
+/// warning.
+pub(super) fn gate_closed(gate: &Gate) -> Response {
+    if gate.first_refusal() {
+        tracing::warn!("mesh gate closed: refusing requests until the startup sync settles");
+    }
+    let body = ErrorResponse {
+        error: "This machine is syncing with its peers; retry in a few seconds".into(),
+        code: "MESH_GATE_CLOSED".into(),
+        details: None,
+    };
+    (StatusCode::SERVICE_UNAVAILABLE, axum::Json(body)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_closed_gate_answers_503_and_warns_once_without_an_error() {
+        let gate = Gate::default();
+        gate.close_for_startup();
+        let (_capture, logged) = crate::shared::test_tracing::capture_warnings();
+        let responses = [gate_closed(&gate), gate_closed(&gate)];
+        let logged = logged();
+        assert!(!logged.contains("ERROR"), "{logged}");
+        assert_eq!(logged.matches("WARN").count(), 1, "{logged}");
+        for response in responses {
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["code"], "MESH_GATE_CLOSED");
+        }
+    }
 }

@@ -53,6 +53,9 @@ pub struct QueuedLaunch {
     pub provider: Option<String>,
     pub model: Option<String>,
     pub state: LaunchState,
+    /// Deliveries tried. A refusal from a machine still syncing after its
+    /// restart (`MESH_GATE_CLOSED`) is retried within seconds and does not
+    /// count.
     pub attempts: i64,
     /// When a waiting launch is tried again at the latest (RFC 3339);
     /// `null`: as soon as its machine is reachable.

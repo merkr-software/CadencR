@@ -496,7 +496,8 @@ issues a credential, so it waits) with `503 MESH_GATE_CLOSED`. A peer that answe
 whose state could not be applied keeps it closed until a later round
 succeeds; a peer that can no longer be called (it refused this machine's
 token, was unpaired, lost its URLs) stops holding it. Inbound syncs are
-accepted while it is closed and count as heard.
+accepted while it is closed and count as heard. These refusals are expected:
+the first of each closed period is logged as a warning, the rest not at all.
 
 ## Devices
 
@@ -856,8 +857,9 @@ too, the queue waits with it.
   retried only on request), `cancelled`, `skipped` (replaced by a newer run of
   the same schedule before it was sent, code `MESH_QUEUE_REPLACED`).
 - Delivery runs when a machine becomes reachable or syncs
-  (`app/mesh_nodes_changed`), when a launch is queued or a delivery ends, and
-  every 30 s, three launches at a time; a schedule's run takes the same path.
+  (`app/mesh_nodes_changed`), when a launch is queued or a delivery ends, at
+  the next retry time of a waiting launch, and every 30 s, three launches at
+  a time; a schedule's run takes the same path.
   A delivery holds the row under a lease (`lease_token`, 20 min): every write
   of that delivery names its token, so one that outlived its lease writes
   nothing, and each pass returns expired leases to `waiting`. It first asks
@@ -873,6 +875,11 @@ too, the queue waits with it.
   `MESH_PEER_NOT_LINKED`, or a refusal with status
   429 or ≥ 500, `MESH_GATE_CLOSED`, `MESH_SPAWN_IN_PROGRESS`) waits 30 s,
   doubled up to 5 min; a machine that comes back lifts its launches' wait.
+  `attempts` counts the deliveries tried and sets that backoff, except a
+  `MESH_GATE_CLOSED` refusal (the machine is still syncing after its
+  restart): it is retried 5 s later and does not count, for 2 min from the
+  first such refusal in a row (`gate_closed_since` in the error's details),
+  then counts like any other.
   Any other error fails the launch with its code, message and details: a
   machine refuses for good with a 4xx, never a 5xx, what a retry cannot
   change (a project folder gone there is `409 MESH_PROJECT_FOLDER_MISSING`,

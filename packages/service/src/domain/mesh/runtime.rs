@@ -3,6 +3,7 @@
 //! each peer last said it is linked to, and per-peer backoff.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
@@ -213,6 +214,8 @@ struct Backoff {
 #[derive(Default)]
 pub struct Gate {
     state: Mutex<GateState>,
+    /// A request was refused since the gate last closed.
+    refused: AtomicBool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -231,6 +234,14 @@ impl Gate {
 
     pub fn close_for_startup(&self) {
         *self.lock() = GateState::Starting;
+        self.refused.store(false, Ordering::Relaxed);
+    }
+
+    /// Whether this is the first request refused since the gate closed:
+    /// a refusal is expected while it is closed, so only the first is worth
+    /// a line in the log.
+    pub fn first_refusal(&self) -> bool {
+        !self.refused.swap(true, Ordering::Relaxed)
     }
 
     /// Each round names the peers it can call. The first one sets who the
@@ -322,6 +333,16 @@ mod tests {
         refused.settled("a");
         refused.wait_for(HashSet::from(["a".to_string()]));
         assert!(refused.is_open());
+    }
+
+    #[test]
+    fn only_the_first_refusal_of_a_closed_period_is_reported() {
+        let gate = Gate::default();
+        gate.close_for_startup();
+        assert!(gate.first_refusal());
+        assert!(!gate.first_refusal());
+        gate.close_for_startup();
+        assert!(gate.first_refusal(), "a new closed period");
     }
 
     #[test]

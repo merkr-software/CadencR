@@ -48,7 +48,7 @@ pub async fn authenticate_ws(
         }
         Some(ctx) => {
             if !state.mesh.net().gate.is_open() {
-                return Err(super::node_auth::gate_closed());
+                return Err(super::node_auth::gate_closed(&state.mesh.net().gate));
             }
             let peers = &state.mesh.net().origins;
             if !headers
