@@ -623,10 +623,11 @@ describe("AgentSession auto-scroll", () => {
     expect(getAutoScrollButton()).toHaveAttribute("aria-pressed", "true");
   });
 
-  // Regression: raw browser `scroll` events (whether from a programmatic
-  // re-anchor echo or async Virtuoso measurement) must NOT disengage stick.
-  // Only synchronous user input (`wheel`/`touchmove` upward) disengages.
-  // Bottom-state is owned by Virtuoso's `atBottomStateChange`.
+  // Regression: a stale `scroll` event while Virtuoso settles its
+  // measurements must NOT disengage stick. Here it lands lower than the view
+  // was: no move up, and no input of the reader's. (A scroll up that the stream
+  // did not cause does let go: useAgentSessionScroll.test.tsx.) Re-engaging is
+  // Virtuoso's `atBottomStateChange`.
   it("does not disengage stick on a raw scroll event during async measurement settles", () => {
     render(
       <AgentSession
@@ -893,9 +894,9 @@ describe("AgentSession auto-scroll", () => {
 
   // Regression: switching to a shorter conversation triggered raw `scroll`
   // events with a smaller `scrollTop` against the new `scrollHeight`. Pre-fix
-  // the direction-aware `onScroll` misread that as the user scrolling up. The
-  // current implementation routes bottom-state through Virtuoso's
-  // `atBottomStateChange`, so raw scroll events can't disengage stick at all.
+  // the direction-aware `onScroll` misread that as the user scrolling up. A
+  // conversation swap mutes scroll intent until the next frame, so the stale
+  // event cannot let go of the new conversation's bottom.
   it("does not disengage stick on a raw scroll event during a conversation swap", () => {
     const baseProps = {
       agentType: "session" as const,

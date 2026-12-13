@@ -257,6 +257,72 @@ describe("StreamScrollWriter", () => {
     expect(detached.scrollBy("jump", 10)).toBe(true);
   });
 
+  // The stream's scroll listener tells its own scrolls from the reader's by
+  // where the writes since the previous event left the offset.
+  it("reports where its writes left the offset, once", () => {
+    const { scroller } = scrollerWith({ scrollTop: 100 });
+    const { writer, owner } = ownedWriter(true);
+    writer.attach(scroller);
+    expect(writer.takeExpectedTop()).toBeNull();
+
+    writer.pinToBottom();
+    expect(writer.takeExpectedTop()).toBe(1600);
+    expect(writer.takeExpectedTop()).toBeNull();
+
+    // Already at the bottom: no write, nothing to report.
+    writer.followBottom();
+    expect(writer.takeExpectedTop()).toBeNull();
+
+    owner.following = false;
+    writer.scrollBy("keep-anchor", -300);
+    writer.scrollBy("keep-anchor", -50);
+    expect(writer.takeExpectedTop()).toBe(1250);
+    writer.detach();
+  });
+
+  it("reports where Virtuoso's own scrolls left the offset", () => {
+    const { scroller } = scrollerWith({ scrollTop: 1000 });
+    vi.spyOn(Element.prototype, "scrollBy").mockImplementation(function (
+      this: Element,
+      options?: ScrollToOptions | number,
+    ) {
+      if (typeof options === "object") this.scrollTop += options.top ?? 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "scrollTo").mockImplementation(function (
+      this: HTMLElement,
+      options?: ScrollToOptions | number,
+    ) {
+      if (typeof options === "object") this.scrollTop = options.top ?? 0;
+    });
+    const { writer } = ownedWriter(false);
+    writer.attach(scroller);
+
+    // An index scroll and its retries.
+    scroller.scrollTo({ top: 900 });
+    expect(writer.takeExpectedTop()).toBe(900);
+    // Resize compensation the arbiter (none here) leaves native.
+    scroller.scrollBy({ top: -40 });
+    expect(writer.takeExpectedTop()).toBe(860);
+    writer.detach();
+    expect(writer.takeExpectedTop()).toBeNull();
+  });
+
+  // A shorter transcript moves a view at its end up with it: no write, but
+  // the stream's doing, so the scroll event that reports it is expected.
+  it("reports where the browser clamped the offset to a shorter range", () => {
+    const { scroller } = scrollerWith({ scrollTop: 1600 });
+    const { writer } = ownedWriter(true);
+    writer.attach(scroller);
+
+    scroller.scrollTop = 1400;
+    writer.noteClamp();
+    expect(writer.takeExpectedTop()).toBe(1400);
+
+    writer.detach();
+    writer.noteClamp();
+    expect(writer.takeExpectedTop()).toBeNull();
+  });
+
   it("leaves the attached writer's scrollBy in place when a detached one lets go", () => {
     const { scroller } = scrollerWith();
     const { writer } = ownedWriter(false);

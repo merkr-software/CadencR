@@ -2,6 +2,7 @@ import { renderHook, waitFor, act } from "@/test-utils";
 import type { VirtuosoHandle } from "react-virtuoso";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { useAgentSessionScroll } from "./useAgentSessionScroll";
+import { popResize, pushResize } from "@/lib/resize-coordinator";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { HistoryGap } from "@/types/agent-stream";
 
@@ -371,7 +372,16 @@ describe("useAgentSessionScroll history gaps", () => {
     );
   });
 
+  // Virtuoso's measurement corrections reach the scroller through its own
+  // `scrollTo` and `scrollBy`, which the writer passes on and accounts for.
   it("keeps auto-scroll engaged during upward programmatic measurement corrections", () => {
+    const scrollTo = vi.spyOn(HTMLElement.prototype, "scrollTo").mockImplementation(function (
+      this: HTMLElement,
+      options?: ScrollToOptions | number,
+    ) {
+      if (typeof options === "object") this.scrollTop = options.top ?? 0;
+    });
+    onTestFinished(() => scrollTo.mockRestore());
     const { result, scroller } = renderGapScroll(
       vi.fn(async () => {}),
       undefined,
@@ -380,8 +390,12 @@ describe("useAgentSessionScroll history gaps", () => {
       },
     );
 
-    dispatchScroll(scroller, 900);
-    dispatchScroll(scroller, 850);
+    for (const top of [900, 850]) {
+      scroller.scrollTo({ top });
+      act(() => {
+        scroller.dispatchEvent(new Event("scroll", { bubbles: true }));
+      });
+    }
 
     expect(result.current.autoScrollEnabled).toBe(true);
   });
@@ -411,6 +425,141 @@ describe("useAgentSessionScroll history gaps", () => {
     await waitFor(() => expect(onFillGap).toHaveBeenCalledTimes(2));
 
     expect(result.current.scrollContainerRef).toBe(scrollContainerRef);
+  });
+});
+
+/**
+ * A scroller following the bottom of a `height` px transcript in a 500 px
+ * viewport, its offset clamped like a browser's. `setHeight` changes the
+ * content height and clamps the offset, as layout would.
+ */
+function renderFollowingScroll(initialHeight = 2_000) {
+  const hook = renderHook(() =>
+    useAgentSessionScroll({
+      blocks: [makeBlock("1"), makeBlock("2")],
+      conversationKey: "conversation-a",
+      liveOutput: false,
+    }),
+  );
+  const scroller = document.createElement("div");
+  let height = initialHeight;
+  let top = 0;
+  const clamp = (next: number): number => Math.min(Math.max(0, next), height - 500);
+  Object.defineProperty(scroller, "scrollHeight", { configurable: true, get: () => height });
+  Object.defineProperty(scroller, "clientHeight", { configurable: true, get: () => 500 });
+  Object.defineProperty(scroller, "scrollTop", {
+    configurable: true,
+    get: () => top,
+    set: (next: number) => {
+      top = clamp(next);
+    },
+  });
+  act(() => hook.result.current.scrollContainerRef(scroller));
+  onTestFinished(() => act(() => hook.result.current.scrollContainerRef(null)));
+  /** The `scroll` event the browser sends once the offset moved. */
+  const scrolled = (): void =>
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll", { bubbles: true }));
+    });
+  const setHeight = (next: number): void => {
+    height = next;
+    top = clamp(top);
+  };
+  return { ...hook, scroller, scrolled, setHeight };
+}
+
+// A wheel or a key inside an HTML visual's frame goes to the frame's own
+// document; the browser chains the scroll on to the transcript, which sees
+// the scroll and no input. Measured live: bottom-stick stayed engaged 1,500
+// px up, and the next growth anywhere (the visual resizing, a theme switch
+// remounting it, a streamed line) pinned the reader back to the bottom.
+describe("useAgentSessionScroll scrolls from input it never saw", () => {
+  it("lets go of the bottom when the reader scrolls up from inside a frame", () => {
+    const { result, scroller, scrolled, setHeight } = renderFollowingScroll();
+    act(() => result.current.onTotalListHeightChanged(2_000));
+    scrolled();
+    expect(scroller.scrollTop).toBe(1_500);
+
+    scroller.scrollTop = 1_200;
+    scrolled();
+    expect(result.current.autoScrollEnabled).toBe(false);
+
+    // The visual grows in the last reply: the reader stays on it.
+    setHeight(2_800);
+    act(() => result.current.onTotalListHeightChanged(2_800));
+    expect(scroller.scrollTop).toBe(1_200);
+  });
+
+  // A growth pin and the reader's scroll can land between two scroll events:
+  // the view moved up from where the pin left it, not from the last event.
+  it("lets go at the first scroll up from where the stream's pin left the view", () => {
+    const { result, scroller, scrolled, setHeight } = renderFollowingScroll();
+    act(() => result.current.onTotalListHeightChanged(2_000));
+    scrolled();
+
+    setHeight(2_400);
+    act(() => result.current.onTotalListHeightChanged(2_400));
+    scroller.scrollTop = 1_700;
+    scrolled();
+
+    expect(result.current.autoScrollEnabled).toBe(false);
+  });
+
+  // A slow trackpad inside a frame can move the offset a pixel or less per
+  // event: those creeps add up instead of each slipping under the slack.
+  it("lets go once a creep up of a pixel or less per event adds up", () => {
+    const { result, scroller, scrolled } = renderFollowingScroll();
+    act(() => result.current.onTotalListHeightChanged(2_000));
+    scrolled();
+
+    for (const top of [1_499.5, 1_499]) {
+      scroller.scrollTop = top;
+      scrolled();
+      expect(result.current.autoScrollEnabled).toBe(true);
+    }
+    scroller.scrollTop = 1_498.5;
+    scrolled();
+
+    expect(result.current.autoScrollEnabled).toBe(false);
+  });
+
+  it("leaves those scrolls alone while a split-pane drag owns scroll", () => {
+    const { result, scroller, scrolled } = renderFollowingScroll();
+    act(() => result.current.onTotalListHeightChanged(2_000));
+    scrolled();
+
+    pushResize();
+    try {
+      scroller.scrollTop = 1_200;
+      scrolled();
+      expect(result.current.autoScrollEnabled).toBe(true);
+    } finally {
+      popResize();
+    }
+  });
+
+  it("keeps following when the browser clamps the offset to a shorter end", () => {
+    const { result, scroller, scrolled, setHeight } = renderFollowingScroll();
+    act(() => result.current.onTotalListHeightChanged(2_000));
+    scrolled();
+
+    setHeight(1_800);
+    scrolled();
+
+    expect(scroller.scrollTop).toBe(1_300);
+    expect(result.current.autoScrollEnabled).toBe(true);
+  });
+
+  it("leaves those scrolls to Virtuoso on iOS, where its corrections reach the scroller directly", () => {
+    isIosMock.mockReturnValue(true);
+    const { result, scroller, scrolled } = renderFollowingScroll();
+    scroller.scrollTop = 1_500;
+    scrolled();
+
+    scroller.scrollTop = 1_200;
+    scrolled();
+
+    expect(result.current.autoScrollEnabled).toBe(true);
   });
 });
 
