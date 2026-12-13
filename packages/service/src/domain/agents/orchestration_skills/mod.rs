@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn visualize_carries_the_kit_reference_and_diagram_helper() {
-        let expanded = expand_prompt("/cadencr:visualize feature progress");
+        let expanded = expand_prompt("/cadencr:visualize feature progress", SESSION, None);
         assert!(expanded.contains("## Kit reference"));
         assert!(expanded.contains("<script src=\"cadencr:diagram\"></script>"));
         assert!(expanded.contains("cadencr.diagram(document.getElementById"));
