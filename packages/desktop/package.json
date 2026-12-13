@@ -80,6 +80,7 @@
     "@json-render/react": "0.23.2",
     "@lexical/react": "^0.53.0",
     "@lezer/highlight": "^1.2.5",
+    "@mswjs/interceptors": "^0.45.12",
     "@pierre/diffs": "^1.2.11",
     "@pierre/trees": "1.0.0-beta.4",
     "@react-symbols/icons": "^1.4.1",

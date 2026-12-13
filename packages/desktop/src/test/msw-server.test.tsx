@@ -1,12 +1,12 @@
 import { http, HttpResponse } from "msw";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import {
   getArchivedFeatureCount,
   getGetArchivedFeatureCountQueryKey,
   useGetArchivedFeatureCount,
 } from "@/api/generated";
 import { createTestQueryClient, render } from "@/test-utils";
-import { API_BASE_URL, reportApiFallbacks, server } from "./msw-server";
+import { API_BASE_URL, assertNoApiFallbacks, server } from "./msw-server";
 
 const endpoint = `${API_BASE_URL}/api/features/archived-count`;
 const params = { project_id: 7 };
@@ -38,15 +38,8 @@ it("preserves explicit MSW errors and reports only calls to the legacy fallback"
 
   await fetch(`${API_BASE_URL}/api/unexpected?value=private`);
   await fetch(`${API_BASE_URL}/api/unexpected?value=another`);
-  const warn = vi.spyOn(console, "warn");
-  try {
-    reportApiFallbacks();
-    reportApiFallbacks();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(
-      "[MSW] API requests without an explicit handler:\n  2 × GET /api/unexpected",
-    );
-  } finally {
-    warn.mockRestore();
-  }
+  expect(assertNoApiFallbacks).toThrow(
+    new Error("[MSW] API requests without an explicit handler:\n  2 × GET /api/unexpected"),
+  );
+  expect(assertNoApiFallbacks).not.toThrow();
 });

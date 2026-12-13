@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { render, screen, waitFor } from "@/test-utils";
+import { screen, waitFor } from "@/test-utils";
+import { renderWithQueries, seedQuery } from "@/test-fixtures/render-with-queries";
 import { RootOverlays, type ConfirmFeatureAction } from "@/components/RootOverlays";
 import { FEATURE_WORKTREES_STALE_MS } from "@/lib/sidebar-queries";
-import type { Feature, FeatureWorktreeInfo } from "@/api/generated";
+import {
+  getGetProjectSettingsQueryKey,
+  type Feature,
+  type FeatureWorktreeInfo,
+  type Setting,
+} from "@/api/generated";
 
 const features: Feature[] = [
   {
@@ -25,6 +31,12 @@ const features: Feature[] = [
     created_at: "2026-01-02T00:00:00Z",
   },
 ];
+
+const render = renderWithQueries((client) => {
+  seedQuery<Setting[]>(client, getGetProjectSettingsQueryKey(features[0].project_id), [
+    { key: "destroy_worktree", value: "docker compose down" },
+  ]);
+});
 
 const { mockListFeatureWorktrees, routeIds } = vi.hoisted(() => ({
   mockListFeatureWorktrees: vi.fn(),
@@ -190,6 +202,9 @@ describe("RootOverlays", () => {
       { project_id: 1 },
       { query: { enabled: true, staleTime: FEATURE_WORKTREES_STALE_MS } },
     );
+    expect(
+      screen.getByText(/run the project's destroy commands inside the worktree first/i),
+    ).toBeInTheDocument();
     await user.click(screen.getByText("Remove worktree"));
     await user.click(screen.getByRole("button", { name: /archive/i }));
     await waitFor(() =>

@@ -2,9 +2,8 @@
 // vitest projects (see `vitest.config.ts`). Anything that needs `window` or
 // `document` belongs in `./test-setup-dom.ts`, which is only loaded when the
 // file runs in a DOM environment.
-import { setImmediate } from "node:timers/promises";
 import { vi, afterEach, afterAll, beforeAll, beforeEach } from "vitest";
-import { reportApiFallbacks, server } from "./test/msw-server";
+import { resetApiHandlers, startApiNetwork, stopApiNetwork } from "./test/api-network";
 import { setDeltaFlushScheduler } from "./stores/ws-delta-scheduler";
 
 // ---------------------------------------------------------------------------
@@ -21,35 +20,15 @@ beforeEach(() => {
 });
 
 // ---------------------------------------------------------------------------
-// MSW — intercept HTTP so unmocked React Query hooks resolve cleanly
+// MSW — keep local requests intercepted, including during teardown
 // ---------------------------------------------------------------------------
 //
-// Explicit handlers take precedence over the legacy empty response. Report
-// API calls that reached that fallback once per file. Suites mocking above
-// the client can fail on unexpected requests with beforeEach(rejectApiRequests).
-//
-// `onUnhandledFrame: "bypass"` keeps non-API fetches (asset URLs, etc.)
-// silent — unmatched requests just fall through to the (absent) network.
-beforeAll(() => {
-  server.listen({ onUnhandledFrame: "bypass" });
-  // MSW's interceptor installs `globalThis.WebSocket` as a non-writable
-  // property. WebSocket-focused tests (`ws-connection.test.ts`,
-  // `useTerminalWebSocket.test.ts`) swap `globalThis.WebSocket` for a
-  // `MockWebSocket` class and would otherwise throw on assignment. Flip the
-  // descriptor to writable; the value is left untouched.
-  Object.defineProperty(globalThis, "WebSocket", {
-    writable: true,
-    configurable: true,
-  });
-});
-afterEach(() => server.resetHandlers());
-afterAll(async () => {
-  // Even an already cancelled XHR can have socket work queued in Node.
-  // Keep MSW installed through that turn so it cannot reach localhost.
-  if (typeof window !== "undefined" && "happyDOM" in window) await setImmediate();
-  server.close();
-  reportApiFallbacks();
-});
+// Fail the suite on unhandled API requests, even if a hook swallowed the result.
+// Suites mocking above the client can also catch requests canceled before MSW
+// sees them with beforeEach(rejectApiRequests).
+beforeAll(startApiNetwork);
+afterEach(resetApiHandlers);
+afterAll(stopApiNetwork);
 
 // ---------------------------------------------------------------------------
 // navigator.platform — pretend tests run on macOS
@@ -81,5 +60,5 @@ vi.mock("react-virtuoso", () => import("./test/react-virtuoso-mock"));
 // DOM-only setup (jest-dom, Testing Library cleanup, layout API stubs)
 // ---------------------------------------------------------------------------
 if (typeof window !== "undefined") {
-  await import("./test-setup-dom");
+  await Promise.all([import("./test/msw-server"), import("./test-setup-dom")]);
 }
