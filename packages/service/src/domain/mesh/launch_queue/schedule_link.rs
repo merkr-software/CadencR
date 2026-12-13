@@ -3,8 +3,7 @@
 //! record follows: the conversation it opened, or why it failed. A later run
 //! has replaced `last_queue_uuid` and is left alone.
 
-use super::deliver::Delivery;
-use super::model::{LaunchError, LaunchState};
+use super::model::{Delivery, LaunchError, LaunchState};
 use super::store::{LaunchRow, NOW};
 use crate::app_state::AppState;
 use crate::domain::schedules::models::ScheduleRanEvent;

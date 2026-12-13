@@ -2,6 +2,7 @@
 //! so a delivery, a cancel and a retry racing each other never both win.
 
 mod delivery;
+mod sql;
 
 use sqlx::SqlitePool;
 
@@ -9,6 +10,8 @@ pub use self::delivery::{
     attempt_failed, claim, delivered, mark_sent, outcome_known, outcome_pending, reclaim_expired,
     release_lease, requeue_interrupted, DeliveredTo, Lease,
 };
+use self::sql::to_json;
+pub(super) use self::sql::NOW;
 use super::attachments;
 use super::model::{LaunchError, LaunchState, NewLaunch, QueuedLaunch};
 use crate::domain::mesh::session_wire::PeerBranch;
@@ -23,8 +26,6 @@ const COLUMNS: &str = "q.uuid, q.target_node_id, n.name AS target_name, q.projec
     q.delivered_session_uuid, q.delivered_conversation_uuid, q.created_at, q.updated_at";
 
 const FROM: &str = "FROM mesh_launch_queue q LEFT JOIN mesh_nodes n ON n.id = q.target_node_id";
-
-pub(super) const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct LaunchRow {
@@ -108,10 +109,6 @@ impl LaunchRow {
             updated_at: self.updated_at,
         })
     }
-}
-
-pub(super) fn to_json<T: serde::Serialize>(value: &T) -> Result<String, AppError> {
-    serde_json::to_string(value).map_err(|error| AppError::internal(error.to_string()))
 }
 
 /// Write `launch` as waiting. A uuid already there is kept as it is (a

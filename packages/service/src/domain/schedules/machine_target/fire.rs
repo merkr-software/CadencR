@@ -365,8 +365,8 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
-    use crate::domain::mesh::launch_queue::deliver::{self, Delivery};
-    use crate::domain::mesh::launch_queue::model::LaunchState;
+    use crate::domain::mesh::launch_queue::deliver;
+    use crate::domain::mesh::launch_queue::model::{Delivery, LaunchState};
     use crate::domain::mesh::launch_queue::store;
     use crate::domain::mesh::launch_queue::test_support::{mesh, FakePeer, OFFLINE, ONLINE};
     use crate::domain::mesh::launch_queue::{announce_schedule_launches, test_support};

@@ -155,3 +155,21 @@ pub struct MeshQueueChanged {
     pub uuid: String,
     pub state: LaunchState,
 }
+
+/// How a delivery ended.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Delivery {
+    /// Not waiting (another delivery took it, or it settled), or this
+    /// delivery's lease ran out: what it learnt is left to the next one.
+    NotClaimed,
+    Delivered {
+        conversation_uuid: Option<String>,
+        /// The conversation exists there but its first prompt did not start.
+        warning: Option<LaunchError>,
+    },
+    /// It waits again: the machine could not take it now.
+    Retrying(LaunchError),
+    Failed(LaunchError),
+    /// Cancelled while it was being prepared: nothing was sent.
+    Cancelled,
+}

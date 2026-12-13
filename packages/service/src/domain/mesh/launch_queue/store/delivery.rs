@@ -6,7 +6,7 @@
 use sqlx::SqlitePool;
 
 use super::super::model::{LaunchError, LaunchState};
-use super::{to_json, NOW};
+use super::sql::{to_json, NOW};
 use crate::error::AppError;
 use crate::shared::cross_machine_id::new_uuid;
 

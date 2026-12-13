@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use chrono::Utc;
 
-use super::model::{LaunchError, LaunchState};
+use super::model::{Delivery, LaunchError, LaunchState};
 use super::store::{self, LaunchRow, Lease};
 use super::{attachments, notify, schedule_link};
 use crate::app_state::AppState;
@@ -23,24 +23,6 @@ const SPAWN_TIMEOUT: Duration = Duration::from_secs(120);
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(30);
 const BASE_BACKOFF_SECS: i64 = 30;
 const MAX_BACKOFF_SECS: i64 = 5 * 60;
-
-/// How a delivery ended.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Delivery {
-    /// Not waiting (another delivery took it, or it settled), or this
-    /// delivery's lease ran out: what it learnt is left to the next one.
-    NotClaimed,
-    Delivered {
-        conversation_uuid: Option<String>,
-        /// The conversation exists there but its first prompt did not start.
-        warning: Option<LaunchError>,
-    },
-    /// It waits again: the machine could not take it now.
-    Retrying(LaunchError),
-    Failed(LaunchError),
-    /// Cancelled while it was being prepared: nothing was sent.
-    Cancelled,
-}
 
 /// The other machine, as a delivery talks to it.
 pub(crate) trait PeerSide {
