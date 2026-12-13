@@ -61,7 +61,7 @@ html[data-animations="off"] .unified-agents-resort-pill {
 /* Waiting / failed words in a card header carry a soft pill, matching the
  * amber "action needed" pill elsewhere. */
 .agent-card-state-pill {
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   padding: 3px 7px;
   background: color-mix(in oklab, currentColor 14%, transparent);
 }

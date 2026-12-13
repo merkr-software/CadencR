@@ -61,7 +61,7 @@ export const GIT_DIFF_TREE_STAGE_CSS = `
   display: grid;
   place-content: center;
   border: 1px solid var(--control-border);
-  border-radius: 3.5px;
+  border-radius: min(3.5px, var(--radius, 3.5px));
   background-color: transparent;
   cursor: pointer;
 }

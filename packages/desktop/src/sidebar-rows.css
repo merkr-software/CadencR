@@ -415,7 +415,7 @@ html[data-animations="off"] :is(.sidebar-status-working, .sidebar-status-dot-wor
 [data-sidebar-highlight="rail"] [data-sidebar-sample-rail] {
   outline: 1.5px solid color-mix(in oklab, var(--primary) 75%, transparent);
   outline-offset: 1px;
-  border-radius: 4px;
+  border-radius: min(4px, var(--radius, 4px));
 }
 
 /* A conversation pointed at from elsewhere (an agent message's sender, see
