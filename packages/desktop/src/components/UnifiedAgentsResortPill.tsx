@@ -24,7 +24,7 @@ export const UnifiedAgentsResortPill = memo(function UnifiedAgentsResortPill({
         size="sm"
         variant="secondary"
         onClick={onResort}
-        className="unified-agents-resort-pill pointer-events-auto h-7 gap-1.5 rounded-full border border-border px-3 text-xs shadow-md"
+        className="unified-agents-resort-pill pointer-events-auto h-7 gap-1.5 rounded-[var(--radius-pill)] border border-border px-3 text-xs shadow-md"
       >
         <ArrowDownUpIcon className="size-3.5" />
         {t("agents.overview.sort.changedAgents", "{{count}} agents changed", {

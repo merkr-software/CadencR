@@ -194,7 +194,7 @@ function BlockCounter({
   return (
     <span
       data-sidebar-block-counter
-      className="rounded-full bg-foreground/[0.08] px-1.5 text-[10px] leading-4 tabular-nums tracking-normal"
+      className="rounded-[var(--radius-pill)] bg-foreground/[0.08] px-1.5 text-[10px] leading-4 tabular-nums tracking-normal"
     >
       {count}
       {detail && <span className="sr-only">{detail}</span>}

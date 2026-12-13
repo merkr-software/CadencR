@@ -100,6 +100,7 @@ export function PopPaneRail({
     <div
       ref={drop.setNodeRef}
       data-pop-pane-rail
+      data-drop-over={drop.showOver || undefined}
       className={cn(
         "flex h-full flex-col items-center gap-0.5 p-1 transition-colors",
         drop.showOver && "bg-primary/15",

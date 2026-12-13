@@ -222,7 +222,7 @@
   flex-shrink: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: min(4px, var(--radius, 4px));
 }
 
 .cp-theme-swatch > span {

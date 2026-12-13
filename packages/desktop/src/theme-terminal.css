@@ -2,7 +2,13 @@
  * by MonoFontProvider, including local fallbacks and Japanese glyphs. */
 :root[data-chassis="terminal"] {
   --font-sans: var(--font-mono);
-  --radius: 4px;
+  --radius: 0px;
+  --radius-xs: var(--radius);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
   --radius-pill: var(--radius);
   --composer-radius: var(--radius);
   --composer-focus-border: var(--prompt-border, var(--primary));
@@ -13,8 +19,23 @@
   font-family: var(--font-mono);
 }
 
-:root[data-chassis="terminal"] :is(.rounded-2xl, [class~="rounded-[10px]"]) {
-  border-radius: var(--radius);
+/* Terminal chrome uses square geometry. Most Tailwind utilities follow the
+ * `--radius*` tokens above; clamp the remaining static utilities (`rounded`,
+ * `@theme inline` `rounded-xl`, literal `rounded-[Npx]`) and surfaces whose
+ * own radius exceeds `--radius`, leaving `rounded-full` dots/controls and
+ * `rounded-[inherit]` untouched. */
+:root[data-chassis="terminal"] .rounded,
+:root[data-chassis="terminal"] .rounded-xl,
+:root[data-chassis="terminal"] .rounded-\[1px\],
+:root[data-chassis="terminal"] .rounded-\[2px\],
+:root[data-chassis="terminal"] .rounded-\[3px\],
+:root[data-chassis="terminal"] .rounded-\[4px\],
+:root[data-chassis="terminal"] .rounded-\[5px\],
+:root[data-chassis="terminal"] .rounded-\[10px\],
+:root[data-chassis="terminal"] [data-slot="dialog-content"].cp-dialog,
+:root[data-chassis="terminal"] [data-settings-flash],
+:root[data-chassis="terminal"] [data-phone-tab-bar][data-rail] > [role="tab"] {
+  border-radius: 0;
 }
 
 :root[data-chassis="terminal"] [data-sidebar-section-label] {
@@ -87,7 +108,8 @@
   --block-tab-fg: var(--tab-block-fg, var(--primary-foreground));
   border-color: var(--pane-border, var(--border));
 }
-:root[data-tabs="block"] [data-pane-tab-strip]:not([data-drop-over]) {
+:root[data-tabs="block"] [data-pane-tab-strip]:not([data-drop-over]),
+:root[data-tabs="block"] [data-pop-pane-rail]:not([data-drop-over]) {
   background-color: var(--tab-track-bg, var(--surface-sunken));
 }
 /* Keep the selected tab visible in each pane, with a single strong fill
@@ -122,7 +144,7 @@
 /* Reserve the indicator's inset even when inactive to keep the strip stable. */
 :root[data-tabs="block"] [data-pane-tab-strip] [data-tab-git-indicator] {
   padding-inline: 4px;
-  border-radius: 2px;
+  border-radius: min(2px, var(--radius, 2px));
 }
 :root[data-tabs="block"]
   [data-feature-tab-kind="git"][data-state="active"]

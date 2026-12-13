@@ -71,7 +71,7 @@ export const GitBarBadge = memo(function GitBarBadge({
     <span
       data-git-bar-badge
       title={indicator.tooltip}
-      className={`rounded-full bg-background px-1 text-[10px] font-semibold leading-4 tabular-nums ${indicator.colorClass}`}
+      className={`rounded-[var(--radius-pill)] bg-background px-1 text-[10px] font-semibold leading-4 tabular-nums ${indicator.colorClass}`}
     >
       <span aria-hidden>
         {indicator.glyph}

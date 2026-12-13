@@ -81,6 +81,13 @@
   padding-bottom: 0;
 }
 
+/* A folded top or bottom pop pane shows only its tab strip inside the pane's
+ * own border: drop the strip's bottom hairline so it does not double up along
+ * the card's bottom edge. */
+[data-pane-id][data-pop-folded="true"] > [data-pane-tab-strip] {
+  border-bottom-width: 0;
+}
+
 /* The agent alone on screen, every pop pane folded to its header: transcript
  * and composer get margins instead of running along the edges. An open split
  * (a pop pane included) takes them back. They switch without a transition:
