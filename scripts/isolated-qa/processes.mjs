@@ -106,17 +106,26 @@ function survivors(rows) {
   return rows.filter((row) => isSameProcess(row, table));
 }
 
-function signalRows(rows, signal) {
+/** Signal every row (one that already exited is fine), then raise the first other failure. */
+export function signalRows(rows, signal) {
+  const failures = [];
   for (const row of rows) {
     try {
       process.kill(row.pid, signal);
     } catch (error) {
-      if (error?.code !== "ESRCH") throw error;
+      if (error?.code === "ESRCH") continue;
+      const command = row.command ? ` (${row.command.slice(0, 80)})` : "";
+      failures.push(
+        new Error(`${signal} ${row.pid}${command}: ${error.message}`, { cause: error }),
+      );
     }
   }
+  if (failures.length > 0) throw failures[0];
 }
 
-async function waitForExit(rows, timeoutMs) {
+/** The rows still alive (same PID and start time) once they all exited or `timeoutMs` passed. */
+export async function waitForExit(rows, timeoutMs) {
+  if (rows.length === 0) return [];
   const deadline = Date.now() + timeoutMs;
   let remaining = survivors(rows);
   while (remaining.length > 0 && Date.now() < deadline) {

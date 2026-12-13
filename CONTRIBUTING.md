@@ -207,6 +207,10 @@ For Cadencr-managed worktrees, set the project's worktree setup commands to
 `pnpm install && pnpm dev:configure-worktree && pnpm dev:precompile`. The setup
 runs in the new worktree, so it gets its own `.env` ports and a warm local
 `target/` before the first `pnpm dev`.
+Set its destroy commands to `pnpm dev:destroy-worktree`: it runs in the
+worktree before CadencR removes it and releases what lives outside the folder
+(processes, QA runs, Electron dev profile, CodeGraph entry, Linux container
+volumes, Claude Code scratchpads).
 
 Inspect and clean storage with dry-run-first commands:
 

@@ -154,6 +154,12 @@ In a linked worktree, use `pnpm dev:configure-worktree` in place of `pnpm setup:
 pnpm install && pnpm dev:configure-worktree && pnpm dev:precompile
 ```
 
+Its counterpart, `pnpm dev:destroy-worktree`, belongs in the project's worktree destroy commands. Before CadencR removes the worktree, it stops the processes running the worktree's code, purges the QA runs started from it, and removes its Electron dev profile, CodeGraph daemon entry, Linux container volumes and Claude Code scratchpads. It refuses the main checkout, and `--dry-run` lists what it would do. A worktree created before the script existed can run the main checkout's copy: `node <main checkout>/scripts/destroy-worktree-dev.mts`.
+
+```bash
+pnpm dev:destroy-worktree
+```
+
 ## Libraries
 
 Build custom tabs and agent providers with the public libraries below. Each

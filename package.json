@@ -8,6 +8,7 @@
     "setup:dev": "node scripts/setup-dev.mjs",
     "doctor": "node scripts/doctor.mjs",
     "dev:configure-worktree": "node scripts/configure-worktree-dev.mts",
+    "dev:destroy-worktree": "node scripts/destroy-worktree-dev.mts",
     "dev:precompile": "env -u BASH_ENV scripts/precompile-dev.sh",
     "qa": "node scripts/qa.mjs",
     "qa:build": "node scripts/qa.mjs build",
