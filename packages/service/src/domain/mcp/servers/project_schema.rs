@@ -198,7 +198,7 @@ fn read_session_schema() -> Value {
             "include_tool_details": include_tool_details_property(),
             "include_metadata": include_metadata_property(),
             "query": { "type": "string", "description": "Full-text search query." },
-            "node": { "type": "string", "description": "Another machine's id, with session_uuid instead of session_id." },
+            "node": { "type": "string", "description": "Another machine's id; then give session_uuid." },
             "session_uuid": { "type": "string", "description": "Its cross-machine uuid, with node." }
         }
     })
@@ -261,7 +261,7 @@ fn link_sessions_schema() -> Value {
         "type": "object",
         "properties": {
             "target_session_id": session_id_property(),
-            "node": { "type": "string", "description": "Another machine's id, with target_session_uuid instead of target_session_id." },
+            "node": { "type": "string", "description": "Another machine's id; then give target_session_uuid." },
             "target_session_uuid": { "type": "string", "description": "Target's cross-machine uuid, with node. Spawned and handoff links only." },
             "link_type": {
                 "type": "string",
@@ -310,7 +310,7 @@ fn spawn_session_schema() -> Value {
             "initial_message": { "type": "string", "description": "First user message. Pass it as structured argument data; serialize complete arguments safely instead of interpolating this message into source code." },
             "project_id": { "type": "number", "description": "Target project id from workspace_list_projects; omit for your own project." },
             "project_path": { "type": "string", "description": "Alternative to project_id: a registered project root path exactly as workspace_list_projects shows it. If both are given they must agree." },
-            "node": { "type": "string", "description": "Another machine's id to run on; omit for this one. It gets only what origin has: push first. follow.merge, profile and permission_mode \"inherit\" are refused." },
+            "node": { "type": "string", "description": "Another machine's id to run on (omit: this one). It sees only what origin has: push first. Refuses follow.merge, profile, permission_mode \"inherit\"." },
             "provider": { "type": "string", "enum": valid_provider_ids(), "description": "Canonical provider id; common aliases are normalized." },
             "model": { "type": "string", "description": model_description() },
             "thinking_level": { "type": "string", "description": "One of the target provider/model pair's thinking_levels from project_list_agent_providers. Omitted: the last selection for that provider/model, else its default_thinking_level (a configuration profile keeps its own level)." },
