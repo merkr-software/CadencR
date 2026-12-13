@@ -3,8 +3,15 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingUpdate, SettingWrite } from "@/hooks/setting-persistence";
 import {
+  DEFAULT_SEASON_INTENSITY,
+  MAX_SEASON_INTENSITY,
+  type SeasonIntensity,
+} from "./season-intensity";
+import {
   parseSeasonMode,
+  SEASON_INTENSITY_SETTING_KEY,
   SEASON_MODE_SETTING_KEY,
+  useSeasonIntensity,
   useSeasonMode,
   useSeasonModeToggle,
 } from "./season-setting";
@@ -107,5 +114,47 @@ describe("useSeasonMode", () => {
     const first = result.current;
     rerender();
     expect(result.current).toBe(first);
+  });
+});
+
+describe("useSeasonIntensity", () => {
+  beforeEach(() => {
+    mocks.setValue.mockClear();
+    confirmed(null);
+  });
+
+  it("reads the season_intensity workspace setting", () => {
+    renderHook(() => useSeasonIntensity());
+    expect(mocks.useSetting).toHaveBeenCalledWith(SEASON_INTENSITY_SETTING_KEY);
+  });
+
+  it("falls back to the calm snowfall when nothing was ever chosen", () => {
+    const { result } = renderHook(() => useSeasonIntensity());
+    expect(result.current.intensity).toBe(DEFAULT_SEASON_INTENSITY);
+  });
+
+  it("follows a confirmed step", () => {
+    confirmed("5");
+    const { result } = renderHook(() => useSeasonIntensity());
+    expect(result.current.intensity).toBe(5);
+  });
+
+  it("writes the chosen step as text and never claims it before the backend does", () => {
+    const { result } = renderHook(() => useSeasonIntensity());
+    act(() => result.current.setIntensity(4));
+    expect(mocks.setValue).toHaveBeenLastCalledWith("4");
+    expect(result.current.intensity).toBe(DEFAULT_SEASON_INTENSITY);
+  });
+
+  it("clamps a step the reglette cannot hold", () => {
+    const { result } = renderHook(() => useSeasonIntensity());
+    act(() => result.current.setIntensity(Number("9") as SeasonIntensity));
+    expect(mocks.setValue).toHaveBeenLastCalledWith(String(MAX_SEASON_INTENSITY));
+  });
+
+  it("reports a write in flight", () => {
+    confirmed(null, { isSaving: true });
+    const { result } = renderHook(() => useSeasonIntensity());
+    expect(result.current.isSaving).toBe(true);
   });
 });

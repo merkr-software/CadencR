@@ -217,9 +217,15 @@ fn login_env_capture_script() -> String {
     format!("printf '%s' '{LOGIN_ENV_SENTINEL}'; env -0")
 }
 
+/// Cut everything the shell printed before the environment payload.
+///
+/// The split runs on the *last* marker: a login shell may echo the command it
+/// runs (dash does when it starts interactive on a runner without a tty), and
+/// that echo carries the marker too. The payload always follows the marker the
+/// shell actually printed, which is the last one.
 fn strip_shell_startup_noise(mut raw: String) -> Result<String, String> {
     let index = raw
-        .find(LOGIN_ENV_SENTINEL)
+        .rfind(LOGIN_ENV_SENTINEL)
         .ok_or_else(|| "shell env sentinel missing".to_string())?;
     Ok(raw.split_off(index + LOGIN_ENV_SENTINEL.len()))
 }
@@ -364,6 +370,19 @@ mod tests {
         let parsed = parse_env_null_separated(&clean);
         assert_eq!(parsed[0], ("PATH".to_string(), "/real/bin".to_string()));
         assert_eq!(parsed[1], ("NEXT".to_string(), "ok".to_string()));
+    }
+
+    #[test]
+    fn ignores_a_shell_echo_of_the_capture_command() {
+        // dash echoes the command it runs before running it, marker included.
+        let raw = format!(
+            "printf '%s' '{LOGIN_ENV_SENTINEL}'; env -0\n{LOGIN_ENV_SENTINEL}PATH=/real/bin\0"
+        );
+        let clean = strip_shell_startup_noise(raw).expect("sentinel");
+        assert_eq!(
+            parse_env_null_separated(&clean),
+            vec![("PATH".to_string(), "/real/bin".to_string())]
+        );
     }
 
     #[test]
