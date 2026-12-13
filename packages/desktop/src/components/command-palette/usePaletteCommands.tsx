@@ -1,7 +1,6 @@
 import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import {
   AtSignIcon,
@@ -25,13 +24,12 @@ import {
 import { settingsNavGroups } from "@/components/settings/settings-catalog";
 import { localizedSearchKeywords } from "@/lib/i18n/search-keywords";
 import { isMobileViewport } from "@/hooks/useIsMobile";
-import { PALETTE_SHORTCUT_ICONS } from "@/components/command-palette/palette-shortcut-icons";
 import {
-  isPaletteShortcut,
-  PALETTE_SHORTCUT_COMMANDS,
-  type PaletteShortcutId,
-} from "@/lib/command-palette/palette-shortcut-commands";
-import { runShortcutAction, useShortcutActionStore } from "@/lib/command-palette/shortcut-actions";
+  remoteOnlyCommands,
+  shortcutCommands,
+} from "@/components/command-palette/shortcut-commands";
+import { useShortcutActionStore } from "@/lib/command-palette/shortcut-actions";
+import { useRemoteWorkspace } from "@/lib/mesh/remote-workspace";
 import { useCustomActionPaletteStore } from "@/lib/custom-actions/palette-commands";
 import type { PaletteCommand } from "@/lib/command-palette/palette-types";
 import { isDesktopShell } from "@/lib/desktop-bridge";
@@ -330,43 +328,6 @@ function modeCommands(
   return commands;
 }
 
-/**
- * The shortcuts something can run right now, under the palette's wording.
- * Conversation commands need one open: their handlers act on it.
- */
-function shortcutCommands(
-  registered: readonly ShortcutId[],
-  inConversation: boolean,
-  t: UiTranslator,
-): PaletteCommand[] {
-  return registered.filter(isPaletteShortcut).flatMap((id) => {
-    const meta = PALETTE_SHORTCUT_COMMANDS[id];
-    if (meta.group === "Conversation" && !inConversation) return [];
-    return [shortcutCommand(id, t)];
-  });
-}
-
-function shortcutCommand(id: PaletteShortcutId, t: UiTranslator): PaletteCommand {
-  const meta = PALETTE_SHORTCUT_COMMANDS[id];
-  return {
-    id: `shortcut-${id}`,
-    title: meta.title(t),
-    group: meta.group,
-    icon: PALETTE_SHORTCUT_ICONS[id],
-    keywords: [meta.title((_key, defaultValue) => defaultValue), ...meta.keywords(t)],
-    shortcutId: id,
-    run: () => {
-      // The handler unmounted between opening the palette and picking.
-      if (!runShortcutAction(id))
-        toast.error(
-          translateUi("palette.shortcuts.unavailable", "{{command}} isn't available here anymore", {
-            command: meta.title(translateUi).replace(/…$/, ""),
-          }),
-        );
-    },
-  };
-}
-
 export interface PaletteCommandSet {
   all: readonly PaletteCommand[];
   /** The few the empty palette offers. */
@@ -381,12 +342,14 @@ export function usePaletteCommands(context: PaletteCommandContext): PaletteComma
   );
   const actionCommands = useCustomActionPaletteStore((state) => state.commands);
   const toggleSeasonMode = useSeasonModeToggle();
+  const remote = useRemoteWorkspace();
   return useMemo(() => {
     const all = [
       ...createCommands(context, t),
       ...modeCommands(context, t, toggleSeasonMode),
       ...navigationCommands(navigate, t),
-      ...shortcutCommands(ids, context.activeFeatureId != null, t),
+      ...shortcutCommands(ids, context.activeFeatureId != null, remote, t),
+      ...remoteOnlyCommands(remote, t),
       ...(context.activeFeatureId != null ? actionCommands : []),
       ...settingsCommands(navigate, t),
     ];
@@ -398,5 +361,5 @@ export function usePaletteCommands(context: PaletteCommandContext): PaletteComma
       byId.get("go-agents"),
     ].filter((command): command is PaletteCommand => command !== undefined);
     return { all, suggestions };
-  }, [actionCommands, context, ids, navigate, t, toggleSeasonMode]);
+  }, [actionCommands, context, ids, navigate, remote, t, toggleSeasonMode]);
 }

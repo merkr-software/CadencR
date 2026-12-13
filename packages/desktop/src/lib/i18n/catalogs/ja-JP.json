@@ -10715,6 +10715,11 @@
         "deliveredWithoutPrompt": "{{machine}} で開始しましたが、プロンプトは実行されませんでした: {{error}}",
         "openWithPrompt": "送信するプロンプト付きで {{machine}} で開く",
         "dismiss": "非表示"
+      },
+      "thisMachine": {
+        "otherMachine": "もう一方のマシン",
+        "reason": "この会話を実行している {{machine}} で利用できます",
+        "action": "{{action}}：この会話を実行している {{machine}} で利用できます"
       }
     }
   }

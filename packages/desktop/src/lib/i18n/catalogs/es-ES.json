@@ -11183,6 +11183,11 @@
         "deliveredWithoutPrompt": "Iniciada en {{machine}}, pero su prompt no se ejecutó: {{error}}",
         "openWithPrompt": "Abrir en {{machine}} con su prompt para enviar",
         "dismiss": "Descartar"
+      },
+      "thisMachine": {
+        "otherMachine": "la otra máquina",
+        "reason": "Disponible en {{machine}}, donde se ejecuta esta conversación",
+        "action": "{{action}}: disponible en {{machine}}, donde se ejecuta esta conversación"
       }
     }
   }

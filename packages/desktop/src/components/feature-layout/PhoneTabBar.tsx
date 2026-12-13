@@ -1,13 +1,17 @@
-import { memo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { EllipsisIcon } from "lucide-react";
 
 import type { TabKind } from "@/stores/feature-layout-schema";
 import { useTabRail } from "@/hooks/useTabRail";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { cn } from "@/lib/utils";
 
 import { FeatureTabIcon } from "./FeatureTabIcon";
-import { phoneTabLabel, rovingTabIndex, splitPhoneTabs } from "./phone-tab-bar";
+import {
+  moveFocusWithArrows,
+  PHONE_TAB_CLASS,
+  phoneTabLabel,
+  splitPhoneTabs,
+} from "./phone-tab-bar";
 import { PhoneTabMoreSheet } from "./PhoneTabMoreSheet";
 import type { FeatureTabDef, FeatureTabs } from "./types";
 
@@ -23,12 +27,6 @@ interface PhoneTabBarProps {
 
 /** The More button's place in the roving Tab stop. */
 const MORE = "more" as const;
-
-const TAB_CLASS = cn(
-  "relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1",
-  "text-muted-foreground outline-none transition-colors aria-selected:text-primary",
-  "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-);
 
 /**
  * The phone layout's conversation tabs, along the bottom edge (styles in
@@ -92,7 +90,7 @@ export const PhoneTabBar = memo(function PhoneTabBar({
           aria-selected={moreActive}
           aria-haspopup="dialog"
           tabIndex={tabStop === MORE ? 0 : -1}
-          className={TAB_CLASS}
+          className={PHONE_TAB_CLASS}
           onClick={() => setMoreOpen(true)}
         >
           <EllipsisIcon aria-hidden className="size-5 shrink-0" />
@@ -138,7 +136,7 @@ function PhoneTab({
       tabIndex={tabStop ? 0 : -1}
       data-feature-tab-kind={tab}
       data-feature-id={featureId}
-      className={TAB_CLASS}
+      className={PHONE_TAB_CLASS}
       onClick={() => onActivate(tab)}
     >
       <FeatureTabIcon def={def} className="size-5" />
@@ -153,20 +151,4 @@ function PhoneTab({
       )}
     </button>
   );
-}
-
-/** Arrow keys, Home and End move focus between the bar's tabs (ARIA tabs pattern). */
-function moveFocusWithArrows(
-  event: KeyboardEvent<HTMLDivElement>,
-  orientation: "horizontal" | "vertical",
-): void {
-  const tabsInBar = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(":scope > [role='tab']"),
-  );
-  const index = tabsInBar.findIndex((element) => element === document.activeElement);
-  if (index === -1) return;
-  const next = rovingTabIndex(event.key, index, tabsInBar.length, orientation);
-  if (next === null) return;
-  event.preventDefault();
-  tabsInBar[next]?.focus();
 }

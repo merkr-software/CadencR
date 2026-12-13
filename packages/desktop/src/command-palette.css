@@ -242,6 +242,12 @@
   color: color-mix(in oklab, var(--foreground) 58%, transparent);
 }
 
+/* Acts on this machine, on another machine's conversation: greyed, its reason in the meta slot. */
+.cp-row[data-unavailable="true"] .cp-row-title,
+.cp-row[data-unavailable="true"] .cp-row-icon {
+  opacity: 0.5;
+}
+
 .cp-row-meta {
   display: inline-flex;
   max-width: 40%;

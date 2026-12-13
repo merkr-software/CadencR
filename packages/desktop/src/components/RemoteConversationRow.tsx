@@ -2,6 +2,8 @@ import { memo, useCallback, useMemo, type ReactElement } from "react";
 import { FeatureHierarchyGutter } from "@/components/FeatureHierarchyGutter";
 import { FeatureRowBody } from "@/components/FeatureRowBody";
 import { ProjectBadge } from "@/components/ProjectBadge";
+import { RemoteConversationRowMenu } from "@/components/RemoteConversationRowMenu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { openFeatureRowOnKey } from "@/components/ProjectFeatureRow";
 import {
   useIsRemoteConversationOpen,
@@ -33,9 +35,10 @@ interface RemoteConversationRowProps {
  * A conversation that runs on another machine: the very row the sidebar
  * renders (`FeatureRowBody`), fed from that machine (status from its socket,
  * summary from its API) and keyed by uuid. It opens the conversation on its
- * machine; the actions that act on a conversation (archive, pin, rename, the
- * context menu, keyboard row actions) are this machine's and are left out.
- * Its machine offline, it shows dimmed, last known.
+ * machine. Its context menu holds the local row's entries, those acting on
+ * this machine greyed (`RemoteConversationRowMenu`); the hover and keyboard
+ * row actions (archive, pin, label) are left out. Its machine offline, it
+ * shows dimmed, last known.
  */
 export const RemoteConversationRow = memo(function RemoteConversationRow({
   conversation,
@@ -52,50 +55,57 @@ export const RemoteConversationRow = memo(function RemoteConversationRow({
   const select = useCallback(() => open(conversation), [conversation, open]);
   const noop = useCallback(() => undefined, []);
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      data-remote-conversation={conversation.uuid}
-      data-machine-id={conversation.nodeId}
-      data-offline={conversation.offline || undefined}
-      className={cn(
-        "sidebar-row relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md outline-none transition-colors hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
-        variant === "block" ? "pl-2 pr-1.5" : "px-1.5",
-        isActive && "bg-sidebar-accent",
-        conversation.offline && "opacity-60",
-      )}
-      onClick={(event) => {
-        if (isActive || event.detail > 1) return;
-        select();
-      }}
-      onKeyDown={(event) => openFeatureRowOnKey(event, select)}
-    >
-      {variant === "block" ? (
-        <span className="flex h-6 shrink-0 items-center self-start">
-          <ProjectBadge projectId={feature.project_id} />
-        </span>
-      ) : (
-        <FeatureHierarchyGutter depth={0} />
-      )}
-      <FeatureRowBody
-        feature={feature}
-        liveTitle={undefined}
-        isAutoNaming={false}
-        isArchived={false}
-        hasWorktree={false}
-        worktree={undefined}
-        attention={attention}
-        isActive={isActive}
-        onOpenConversation={select}
-        prStatus={undefined}
-        gitStats={undefined}
-        runningSubagentCount={0}
-        shellCount={0}
-        browserCount={0}
-        downloadCount={0}
-        ports={NO_PORTS}
-        onOpenPort={noop}
-      />
-    </div>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          role="button"
+          tabIndex={0}
+          data-remote-conversation={conversation.uuid}
+          data-machine-id={conversation.nodeId}
+          data-offline={conversation.offline || undefined}
+          className={cn(
+            "sidebar-row relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md outline-none transition-colors hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
+            variant === "block" ? "pl-2 pr-1.5" : "px-1.5",
+            isActive && "bg-sidebar-accent",
+            conversation.offline && "opacity-60",
+          )}
+          onClick={(event) => {
+            if (isActive || event.detail > 1) return;
+            select();
+          }}
+          onKeyDown={(event) => openFeatureRowOnKey(event, select)}
+        >
+          {variant === "block" ? (
+            <span className="flex h-6 shrink-0 items-center self-start">
+              <ProjectBadge projectId={feature.project_id} />
+            </span>
+          ) : (
+            <FeatureHierarchyGutter depth={0} />
+          )}
+          <FeatureRowBody
+            feature={feature}
+            liveTitle={undefined}
+            isAutoNaming={false}
+            isArchived={false}
+            hasWorktree={false}
+            worktree={undefined}
+            attention={attention}
+            isActive={isActive}
+            onOpenConversation={select}
+            prStatus={undefined}
+            gitStats={undefined}
+            runningSubagentCount={0}
+            shellCount={0}
+            browserCount={0}
+            downloadCount={0}
+            ports={NO_PORTS}
+            onOpenPort={noop}
+          />
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <RemoteConversationRowMenu conversation={conversation} onOpen={select} />
+      </ContextMenuContent>
+    </ContextMenu>
   );
 });

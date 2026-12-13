@@ -10949,6 +10949,11 @@
         "deliveredWithoutPrompt": "Started on {{machine}}, but its prompt did not run: {{error}}",
         "openWithPrompt": "Open on {{machine}} with its prompt to send",
         "dismiss": "Dismiss"
+      },
+      "thisMachine": {
+        "otherMachine": "the other machine",
+        "reason": "Available on {{machine}}, where this conversation runs",
+        "action": "{{action}} is available on {{machine}}, where this conversation runs"
       }
     }
   }

@@ -161,7 +161,8 @@ function PullRequestItem({ pullRequest }: { pullRequest: PrSummary }): ReactNode
   );
 }
 
-function CopyFeatureItems({
+/** The copy entries; one with an empty value is greyed (another machine's row has no branch or worktree here). */
+export function CopyFeatureItems({
   featureTitle,
   branch,
   worktreePath,

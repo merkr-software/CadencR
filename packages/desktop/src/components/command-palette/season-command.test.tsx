@@ -3,7 +3,14 @@ import { renderHook } from "@/test-utils";
 import { usePaletteCommands, type PaletteCommandContext } from "./usePaletteCommands";
 
 const season = vi.hoisted(() => ({ toggle: vi.fn() }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { pathname: string } }) => unknown;
+  }) => select({ location: { pathname: "/" } }),
+}));
 vi.mock("@/lib/season/season-setting", () => ({ useSeasonModeToggle: () => season.toggle }));
 
 const CONTEXT: PaletteCommandContext = {

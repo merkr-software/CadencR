@@ -10949,6 +10949,11 @@
         "deliveredWithoutPrompt": "Auf {{machine}} gestartet, aber der Prompt wurde nicht ausgeführt: {{error}}",
         "openWithPrompt": "Auf {{machine}} öffnen, mit dem Prompt zum Senden",
         "dismiss": "Ausblenden"
+      },
+      "thisMachine": {
+        "otherMachine": "dem anderen Rechner",
+        "reason": "Verfügbar auf {{machine}}, wo diese Unterhaltung läuft",
+        "action": "{{action}}: verfügbar auf {{machine}}, wo diese Unterhaltung läuft"
       }
     }
   }

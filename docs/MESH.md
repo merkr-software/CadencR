@@ -603,10 +603,38 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   auto-open consider other machines' rows (`stores/remote-pending-gates.ts`):
   the newest gate wins by its opening time; another machine's row opens in
   the tree, as "For me" lists only this machine's.
-- **This machine's actions.** Editor, terminal, git, Finder and the sidebar
-  row actions are not mounted on the remote route; the sidebar selection is
-  cleared there so shortcuts acting on the selected conversation do nothing.
-  A file link says which machine holds the file.
+- **This machine's actions.** The remote route mounts no pane or control
+  that acts on this machine: no editor, terminal, Git or browser pane, no Git
+  or custom action, no Finder reveal. They stay visible, greyed, so a remote
+  conversation keeps a local one's layout. One source says which machine runs
+  the conversation on screen: `useRemoteWorkspace()`
+  (`lib/mesh/remote-workspace.ts`, from the route and the machine registry);
+  every entry point reads it and words the reason the same way, "Available on
+  <machine>, where this conversation runs".
+  - The pane strip (`RemoteWorkspaceTabs.tsx`) shows Agent on screen and
+    Terminal, Git, Editor, Browser and Preview greyed (`aria-disabled`, so
+    they keep a tooltip), then Auto layout and Layouts greyed; the phone's
+    tab bar (or rail) does the same for Terminal, Git and Files. The header
+    holds Custom actions and Git actions greyed. Their tooltips give the
+    name, the reason and the live binding; a click or tap shows the reason in
+    an info toast.
+  - The shortcuts of these actions (`REMOTE_UNAVAILABLE_SHORTCUTS` in
+    `lib/mesh/remote-unavailable-actions.ts`: the four panes, auto layout, the
+    Git picker, commit, push, pull request, custom actions, search in files,
+    set label, archive) open nothing: each press shows the reason once, in
+    one info toast (`mesh-remote-only`) that a second press replaces.
+  - The palette lists the same commands greyed with the reason in the row
+    and its preview (`remoteOnlyCommands`); picking one shows the toast.
+  - A remote row's context menu (`RemoteConversationRowMenu.tsx`) holds the
+    local row's entries: Open and Copy feature title work; Pin, Rename, Mark
+    as unread, Set label, Copy branch, Copy worktree path and Archive are
+    greyed, and its last line gives the reason. The hover and keyboard row
+    actions stay left out.
+  - What works on a remote conversation stays active: the composer, queue,
+    gates, model and mode controls, the transcript and its search, Stop.
+    Archiving goes through this machine's API only, so it is greyed there.
+  The sidebar selection is cleared on the remote route, and a file link says
+  which machine holds the file.
 - **Starting elsewhere.** Before the first prompt, the launch manifest picks
   the machine (`stores/launch-machine-store.ts`). A pick, or a project's
   preferred machine, waits for the device bundle; a picked machine unpaired
@@ -943,6 +971,7 @@ stores `null`.
 - The launch queue lives on the machine the client talks to: while that
   machine is off, its queued launches wait with it.
 - A remote conversation mounts no editor, terminal, Git or browser pane:
-  those act on the machine that runs it.
+  those act on the machine that runs it. Their entries show greyed with that
+  machine's name (see Delegation, "This machine's actions").
 - A phone or browser gets Web Push only from the machine it subscribed to,
   not for other machines' conversations.

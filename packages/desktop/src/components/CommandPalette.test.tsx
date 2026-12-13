@@ -9,7 +9,14 @@ import frFR from "@/lib/i18n/catalogs/fr-FR.json";
 import { CommandPalette, preloadCommandPalette } from "./CommandPalette";
 
 const mockNavigate = vi.fn();
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mockNavigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => mockNavigate,
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { pathname: string } }) => unknown;
+  }) => select({ location: { pathname: "/" } }),
+}));
 
 const ops = vi.hoisted(() => ({
   openConversation: vi.fn(),
