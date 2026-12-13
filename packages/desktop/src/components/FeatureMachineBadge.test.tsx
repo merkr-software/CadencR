@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { render, screen } from "@/test-utils";
 import type { Feature } from "@/api/generated";
 import { SidebarLensGroupHeader } from "@/components/SidebarLensGroupHeader";
-import type { RowMachine } from "@/lib/row-machine";
+import { useRowMachineStore, type RowMachine } from "@/lib/row-machine";
 import type { LensGroup } from "@/lib/sidebar-lens";
-import { useRowMachineStore } from "@/stores/row-machine-store";
 import { FeatureMachineBadge } from "./FeatureMachineBadge";
 
 const remote: RowMachine = { id: "r", name: "build-box", isSelf: false, online: true };

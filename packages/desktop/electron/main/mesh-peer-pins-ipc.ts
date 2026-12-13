@@ -1,16 +1,14 @@
 import { ipcMain, type BrowserWindow } from "electron";
+import { z } from "zod";
 import {
   MESH_PEER_FETCH_ABORT_CHANNEL,
   MESH_PEER_FETCH_CHANNEL,
   MESH_PEER_REFRESH_CHANNEL,
   MESH_PEER_SOCKET_CHANNEL,
+  type MeshPeerFetchRequest,
   type MeshPeerFetchResponse,
+  type MeshPeerSocketRequest,
 } from "../../src/shared/mesh-peer-wire";
-import {
-  meshPeerFetchRequestSchema,
-  meshPeerRequestIdSchema,
-  meshPeerSocketRequestSchema,
-} from "../../src/shared/mesh-peer-wire-schemas";
 import { assertTrustedSender } from "./ipc";
 import { sendPeerRequest } from "./mesh-peer-http";
 import { onPeerTrustRetired } from "./mesh-peer-pins";
@@ -18,6 +16,20 @@ import { refusePeerSocket, relayPeerSocket } from "./mesh-peer-socket";
 import { PeerConnections } from "./mesh-peer-tls";
 import { refreshPeerPins } from "./mesh-peer-trust";
 import { getRuntimeConfig } from "./runtime-config";
+
+const meshPeerRequestIdSchema = z.string().min(1).max(64);
+
+const meshPeerFetchRequestSchema = z.object({
+  url: z.string(),
+  method: z.string().min(1).max(16),
+  headers: z.array(z.tuple([z.string(), z.string()])).max(128),
+  body: z.instanceof(Uint8Array).nullable(),
+}) satisfies z.ZodType<MeshPeerFetchRequest>;
+
+const meshPeerSocketRequestSchema = z.object({
+  url: z.string(),
+  protocols: z.array(z.string()).max(8),
+}) satisfies z.ZodType<MeshPeerSocketRequest>;
 
 /**
  * The renderer's calls to the other machines of the mesh. It names a URL;

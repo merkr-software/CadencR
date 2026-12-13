@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext } from "react";
 import type { Feature } from "@/api/generated";
-import type { RowMachine } from "@/lib/row-machine";
+import { rowMachineKey, useRowMachineStore, type RowMachine } from "@/lib/row-machine";
 import { useShallow } from "zustand/react/shallow";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
-import { rowMachineKey, useRowMachineStore } from "@/stores/row-machine-store";
 
 /**
  * Where conversations run, by conversation: the display options preview's

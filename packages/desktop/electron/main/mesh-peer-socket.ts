@@ -1,11 +1,12 @@
 import WebSocket from "ws";
+import { z } from "zod";
 import {
   PEER_SOCKET_CLOSE_ABNORMAL,
   PEER_SOCKET_CLOSE_NORMAL,
+  type MeshPeerSocketCommand,
   type MeshPeerSocketEvent,
   type MeshPeerSocketRequest,
 } from "../../src/shared/mesh-peer-wire";
-import { meshPeerSocketCommandSchema } from "../../src/shared/mesh-peer-wire-schemas";
 import { currentPeerPins, pinnedPeerOrigin, type PeerPin } from "./mesh-peer-pins";
 import type { PeerConnections } from "./mesh-peer-tls";
 
@@ -13,6 +14,12 @@ import type { PeerConnections } from "./mesh-peer-tls";
 const HANDSHAKE_TIMEOUT_MS = 20_000;
 /** The subprotocol that carries a token, as the service reads it. */
 const TOKEN_PROTOCOL_PREFIX = "cadencr-token.";
+
+/** What the renderer may send on a socket's port. */
+const meshPeerSocketCommandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("send"), data: z.string() }),
+  z.object({ type: z.literal("close"), code: z.number().int(), reason: z.string() }),
+]) satisfies z.ZodType<MeshPeerSocketCommand>;
 
 /** The renderer's end of a socket main relays: Electron's `MessagePortMain`, or a test's fake. */
 export interface PeerSocketPort {

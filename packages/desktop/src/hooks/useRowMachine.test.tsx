@@ -1,8 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Feature } from "@/api/generated";
-import type { RowMachine } from "@/lib/row-machine";
-import { useRowMachineStore } from "@/stores/row-machine-store";
+import { useRowMachineStore, type RowMachine } from "@/lib/row-machine";
 import { useRowMachine } from "./useRowMachine";
 
 afterEach(() => useRowMachineStore.setState({ self: null, machines: new Map() }));

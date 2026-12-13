@@ -1,7 +1,6 @@
-import type { RowMachine } from "@/lib/row-machine";
+import { rowMachineKey, useRowMachineStore, type RowMachine } from "@/lib/row-machine";
 import { isMachineReachable } from "@/lib/mesh/machine-state";
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";
-import { rowMachineKey, useRowMachineStore } from "@/stores/row-machine-store";
 
 type RegistryState = ReturnType<typeof useMachineRegistryStore.getState>;
 

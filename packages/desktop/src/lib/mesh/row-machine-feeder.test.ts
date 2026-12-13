@@ -6,7 +6,7 @@ import {
   useMachineRegistryStore,
   type RegistryMachine,
 } from "@/stores/machine-registry-store";
-import { useRowMachineStore } from "@/stores/row-machine-store";
+import { useRowMachineStore } from "@/lib/row-machine";
 import { startRowMachineFeeder } from "./row-machine-feeder";
 
 function machine(
