@@ -14,8 +14,10 @@ use std::sync::OnceLock;
 use axum::http::StatusCode;
 use cadencr_service::api::build_api_routes;
 use cadencr_service::app_state::AppState;
-use cadencr_service::domain::mesh::launch_queue::deliver::{deliver, Delivery};
-use cadencr_service::domain::mesh::launch_queue::model::{EnqueueLaunchRequest, Requester};
+use cadencr_service::domain::mesh::launch_queue::deliver::deliver;
+use cadencr_service::domain::mesh::launch_queue::model::{
+    Delivery, EnqueueLaunchRequest, Requester,
+};
 use cadencr_service::domain::mesh::launch_queue::{enqueue, store};
 use cadencr_service::domain::mesh::{pairing, view};
 use common::mesh::{exec, free_port, git, machine, post_to};
