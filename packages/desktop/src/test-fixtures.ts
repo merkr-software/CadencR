@@ -45,8 +45,10 @@ export function createMockFeature(overrides: Partial<FeatureRow> = {}): FeatureR
 }
 
 export function createMockApiFeature(overrides: Partial<Feature> = {}): Feature {
+  const feature = createMockFeature({ id: overrides.id });
   return {
-    ...createMockFeature({ id: overrides.id }),
+    ...feature,
+    uuid: `00000000-0000-4000-8000-${String(feature.id).padStart(12, "0")}`,
     status: "active",
     is_pinned: false,
     ...overrides,
