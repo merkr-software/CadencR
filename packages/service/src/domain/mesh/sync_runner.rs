@@ -125,10 +125,23 @@ pub async fn sync_with(state: &AppState, peer: &PeerRow) -> Outcome {
             }
             Outcome::Synced
         }
+        Err(SyncError::Peer(error)) if error.is_rejected_code(identity_keys::KEY_CHANGED) => {
+            let message = error.to_string();
+            // Refused at every sync until the machines pair again, and only a
+            // restart gives this machine another key: said once per process.
+            if state
+                .mesh
+                .net()
+                .first_report(format!("key-refused-by:{}", peer.id))
+            {
+                tracing::warn!(peer = %peer.id, error = %message, "the peer refuses this machine's key");
+            }
+            store_failure(state, peer, &message).await;
+            Outcome::KeyRefused
+        }
         Err(SyncError::Peer(error)) => {
             let outcome = match &error {
                 PeerError::Offline(_) => Outcome::Offline,
-                _ if error.is_rejected_code(identity_keys::KEY_CHANGED) => Outcome::KeyRefused,
                 _ => Outcome::Failed,
             };
             record_failure(state, peer, &error.to_string()).await;
@@ -144,10 +157,11 @@ pub async fn sync_with(state: &AppState, peer: &PeerRow) -> Outcome {
             }
             outcome
         }
-        // Prefixed for clients, which read `last_error` by its prefix.
+        // Prefixed for clients, which read `last_error` by its prefix;
+        // `identity_keys::check` warned once already.
         Err(SyncError::Local(error)) if error.code() == identity_keys::KEY_CHANGED => {
             let message = format!("key refused ({}): {error}", identity_keys::KEY_CHANGED);
-            record_failure(state, peer, &message).await;
+            store_failure(state, peer, &message).await;
             Outcome::KeyRefused
         }
         Err(SyncError::Local(error)) => {
@@ -159,6 +173,10 @@ pub async fn sync_with(state: &AppState, peer: &PeerRow) -> Outcome {
 
 async fn record_failure(state: &AppState, peer: &PeerRow, message: &str) {
     tracing::info!(peer = %peer.id, error = %message, "mesh sync failed");
+    store_failure(state, peer, message).await;
+}
+
+async fn store_failure(state: &AppState, peer: &PeerRow, message: &str) {
     if let Err(error) = peers::record_call(&state.write_pool, &peer.id, Err(message)).await {
         tracing::warn!(peer = %peer.id, %error, "could not record a mesh sync failure");
     }

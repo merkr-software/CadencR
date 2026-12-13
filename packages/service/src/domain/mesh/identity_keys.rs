@@ -9,7 +9,7 @@
 //! that machine pins its key. It is never replaced while the machine stays
 //! paired: a machine that presents another key (its own sync, pairing again,
 //! an introduction) is refused with `409 MESH_IDENTITY_KEY_CHANGED` and the
-//! attempt audited (once per process); a relay naming another key is
+//! attempt logged and audited (once per process); a relay naming another key is
 //! ignored. Unpairing forgets it, so pairing again binds the new one.
 
 use axum::http::StatusCode;
@@ -56,6 +56,7 @@ pub async fn check(
             let detail = format!("{node_id} via {via}");
             let refusal = format!("key:{detail}:{presented}");
             if state.mesh.net().first_report(refusal) {
+                tracing::warn!(machine = %node_id, %via, "refused a machine presenting another key");
                 remote_repo::record_audit(
                     &state.write_pool,
                     "mesh_identity_key_refused",
@@ -121,6 +122,7 @@ pub async fn forget(pool: &SqlitePool, node_id: &str) -> Result<(), AppError> {
 mod tests {
     use super::*;
     use crate::domain::mesh::machine_key::test_public_key;
+    use crate::shared::test_tracing::capture_warnings;
 
     const NODE: &str = "0b7d5c2e-6f1a-4c3b-9d8e-1a2b3c4d5e6f";
 
@@ -161,12 +163,20 @@ mod tests {
 
         check(&state, NODE, Some(&first), "sync").await.unwrap();
         check(&state, NODE, None, "sync").await.unwrap();
+        let (_guard, warnings) = capture_warnings();
         for _ in 0..3 {
             let refused = check(&state, NODE, Some(&second), "sync")
                 .await
                 .unwrap_err();
             assert_eq!(refused.code(), KEY_CHANGED);
         }
+        let warned = warnings().matches("presenting another key").count();
+        assert_eq!(
+            warned,
+            1,
+            "a refusal that repeats warns once: {}",
+            warnings()
+        );
         let malformed = check(&state, NODE, Some("x"), "sync").await.unwrap_err();
         assert_eq!(malformed.code(), "MESH_IDENTITY_KEY_INVALID");
         let audit = remote_repo::recent_audit(&state.read_pool, 10)

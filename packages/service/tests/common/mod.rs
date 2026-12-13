@@ -10,6 +10,7 @@
 
 #![allow(dead_code)]
 
+pub mod logs;
 pub mod mesh;
 pub mod mesh_follow;
 pub mod worktree;

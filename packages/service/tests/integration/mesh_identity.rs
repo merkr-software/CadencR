@@ -10,6 +10,7 @@ use reqwest::StatusCode;
 
 use super::mesh::{machine, machine_at, pair, Machine};
 use super::mesh_security::{introduce, node_get, node_token, stranger};
+use crate::common::logs::capture_logs;
 
 async fn live_tokens_for(on: &Machine, node_id: &str) -> i64 {
     sqlx::query_scalar(
@@ -153,7 +154,17 @@ async fn a_machine_presenting_another_key_is_refused_until_paired_again() {
     assert_eq!(a.id().await, a_id, "same machine id, new key");
     a.state.mesh.net().gate.close_for_startup();
     a.state.remote.start(&a.state).await.unwrap();
+    let (guard, logged) = capture_logs(tracing::Level::INFO);
     a.sync().await;
+    a.sync().await;
+    drop(guard);
+    // Each sync is refused: A warns once, and does not log it again.
+    let logged = logged();
+    let warned = logged
+        .matches("the peer refuses this machine's key")
+        .count();
+    assert_eq!(warned, 1, "{logged}");
+    assert!(!logged.contains("mesh sync failed"), "{logged}");
     let refused = last_error(&a, &b_id).await.unwrap_or_default();
     assert!(refused.contains("MESH_IDENTITY_KEY_CHANGED"), "{refused}");
     assert!(a.state.mesh.net().gate.is_open(), "B holds no gate");

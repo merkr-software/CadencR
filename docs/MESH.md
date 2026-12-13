@@ -72,9 +72,12 @@ adverts. Peers pin it to the machine id in `mesh_nodes.identity_key`
 - Never replaced while the machine stays paired. A machine that presents
   another key, in its own sync, in a pairing or through an introduction, is
   refused with `409 MESH_IDENTITY_KEY_CHANGED` before anything it sent is
-  merged, and the attempt is audited (`mesh_identity_key_refused`); a relay
-  that names another key is ignored. A refusal that repeats every round is
-  audited once per process. Such a peer holds no startup gate,
+  merged, and the attempt is logged at `WARN` and audited
+  (`mesh_identity_key_refused`); a relay that names another key is ignored.
+  A refusal that repeats every round is logged and audited once per
+  process; the machine whose sync is refused logs that once per process
+  and peer at `WARN` too ("the peer refuses this machine's key"), and keeps
+  it in the peer's `last_error`. Such a peer holds no startup gate,
   neither the refusing machine's nor its own. A malformed key, or one
   nothing can be sealed to (a low-order point), is `400
   MESH_IDENTITY_KEY_INVALID`.
