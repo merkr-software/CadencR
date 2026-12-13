@@ -11,7 +11,9 @@ const FOLLOW_THRESHOLD_PX = 24;
 /**
  * A run's captured output on the dark code surface, ANSI colors kept. stderr
  * follows stdout, as a terminal would interleave them closely enough for a
- * glance. While the run streams, the view follows the tail unless the user
+ * glance. Each stream is parsed on its own: a color left open in one does not
+ * bleed into the other, and output arriving on one does not re-parse the
+ * other. While the run streams, the view follows the tail unless the user
  * scrolled up to read.
  */
 export const CustomActionRunOutput = memo(function CustomActionRunOutput({
@@ -23,11 +25,18 @@ export const CustomActionRunOutput = memo(function CustomActionRunOutput({
   className?: string;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const text = useMemo(
-    () => [run.stdout.trimEnd(), run.stderr.replace(/^\n+/, "")].filter(Boolean).join("\n"),
-    [run],
+  const stdout = run.stdout.trimEnd();
+  const stderr = run.stderr.replace(/^\n+/, "");
+  const renderedStdout = useMemo(() => parseAnsi(stdout), [stdout]);
+  const renderedStderr = useMemo(() => parseAnsi(stderr), [stderr]);
+  const text = stdout || stderr;
+  const rendered = (
+    <>
+      {renderedStdout}
+      {stdout && stderr ? "\n" : null}
+      {renderedStderr}
+    </>
   );
-  const rendered = useMemo(() => parseAnsi(text), [text]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
 
@@ -39,7 +48,7 @@ export const CustomActionRunOutput = memo(function CustomActionRunOutput({
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (element && followRef.current) element.scrollTop = element.scrollHeight;
-  }, [rendered]);
+  }, [renderedStdout, renderedStderr]);
 
   const running = run.ended_at == null;
   return (

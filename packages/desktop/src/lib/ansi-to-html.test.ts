@@ -153,4 +153,24 @@ describe("parseAnsi", () => {
     expect(nodes.some((n) => getStyle(n).color === "#50fa7b")).toBe(true);
     expect(nodes.some((n) => getStyle(n).color === "#ff5555")).toBe(true);
   });
+
+  it("keeps a hyperlink's text but not its OSC 8 sequences", () => {
+    // rich ends OSC with ST (ESC \), others with BEL.
+    const st = "See \x1b]8;id=1;https://example.com\x1b\\the docs\x1b]8;;\x1b\\.";
+    const bel = "\x1b]8;;https://example.com\x07\x1b[36mlink\x1b[0m\x1b]8;;\x07";
+    expect(extractText(parseAnsi(st))).toBe("See the docs.");
+    const result = parseAnsi(bel);
+    expect(extractText(result)).toBe("link");
+    const nodes = Array.isArray(result) ? result : [result];
+    expect(nodes.some((n) => getStyle(n).color === "#8be9fd")).toBe(true);
+  });
+
+  it("drops a window title sequence entirely", () => {
+    expect(parseAnsi("\x1b]0;my title\x07")).toBe("");
+  });
+
+  it("hides an OSC sequence cut off at the end of streaming output", () => {
+    expect(extractText(parseAnsi("done \x1b]8;id=1;https://exa"))).toBe("done ");
+    expect(extractText(parseAnsi("done \x1b]8;;https://example.com\x1b"))).toBe("done ");
+  });
 });
