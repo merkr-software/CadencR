@@ -20,8 +20,8 @@ use crate::domain::git::workflow_service::local_branch_exists;
 use crate::domain::projects::clone::batch_ssh_command;
 use crate::error::AppError;
 use crate::shared::git_cli::{
-    git_command, run_git_output_with_env, run_git_readonly_bounded, run_git_readonly_bytes,
-    run_git_safe_refs,
+    git_command, run_git_output_with_env, run_git_probe_background, run_git_readonly_bounded,
+    run_git_readonly_bytes, run_git_safe_refs,
 };
 use crate::shared::path_rebase::same_folder;
 
@@ -87,8 +87,9 @@ pub async fn fetch_start_point(repo: &Path, branch: &str) -> Result<String, AppE
             StatusCode::CONFLICT,
             "MESH_BRANCH_AMBIGUOUS",
             format!(
-                "`{start}` also names {} on this machine, not only the pushed `{branch}`: \
-                 rename it and retry.",
+                "`{start}` also names {} on this machine (or a ref whose name differs only \
+                 in case, where the file system ignores case), not only the pushed \
+                 `{branch}`: rename it and retry.",
                 shadows.join(", ")
             ),
         ));
@@ -98,38 +99,23 @@ pub async fn fetch_start_point(repo: &Path, branch: &str) -> Result<String, AppE
 
 /// The refs git also reads `start` as, besides `refs/remotes/<start>`
 /// (`git help revisions`). With any of them `start` is ambiguous: `git
-/// worktree add` refuses it, even when they name the same commit.
+/// worktree add` refuses it, even when they name the same commit. Each is
+/// looked up as git looks `start` up, in its ref store: a loose ref differing
+/// only in case answers for it where the file system ignores case (APFS, the
+/// macOS default), whatever `core.ignorecase` says; a packed one never does.
 async fn shadowing_refs(repo: &Path, start: &str) -> Result<Vec<String>, AppError> {
-    let candidates = [
+    let mut shadows = Vec::new();
+    for candidate in [
         format!("refs/{start}"),
         format!("refs/tags/{start}"),
         format!("refs/heads/{start}"),
-    ];
-    // Where refs ignore case (APFS opens a loose ref under any case), git
-    // also reads `start` as `refs/heads/Origin/x`.
-    let config = [
-        "config",
-        "--type=bool",
-        "--default=false",
-        "core.ignorecase",
-    ];
-    let fold = run_git_readonly_bounded(&config, repo).await? == "true";
-    let mut args = vec!["for-each-ref", "--format=%(refname)"];
-    if fold {
-        args.push("--ignore-case");
+    ] {
+        let lookup = ["show-ref", "--verify", "--quiet", candidate.as_str()];
+        if run_git_probe_background(&lookup, repo).await?.is_some() {
+            shadows.push(candidate);
+        }
     }
-    args.extend(candidates.iter().map(String::as_str));
-    let listed = run_git_readonly_bounded(&args, repo).await?;
-    let same = |candidate: &str, name: &str| match fold {
-        true => candidate.eq_ignore_ascii_case(name),
-        false => candidate == name,
-    };
-    // A pattern also matches the refs below it (`refs/heads/origin/x/y`).
-    Ok(listed
-        .lines()
-        .filter(|name| candidates.iter().any(|candidate| same(candidate, name)))
-        .map(str::to_string)
-        .collect())
+    Ok(shadows)
 }
 
 /// A name git would read differently (padded, an option) is refused as is.
@@ -602,20 +588,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_shadow_differing_only_in_case_counts_where_refs_ignore_case() {
+    async fn a_shadow_differing_only_in_case_counts_only_where_git_reads_it() {
         let (_root, source, target) = machines();
         git(&source, &["switch", "-q", "-c", "feat/x"]);
         let pushed = push_commit(&source, "one");
         fetch_start_point(&target, "feat/x").await.unwrap();
         git(&target, &["branch", "Origin/feat/x", &pushed]);
-        git(&target, &["config", "core.ignorecase", "true"]);
-        let error = fetch_start_point(&target, "feat/x").await.unwrap_err();
-        assert_eq!(error.code(), "MESH_BRANCH_AMBIGUOUS");
-        git(&target, &["config", "core.ignorecase", "false"]);
-        assert_eq!(
-            fetch_start_point(&target, "feat/x").await.unwrap(),
-            "origin/feat/x"
-        );
+        // `refs/heads/origin` opens `refs/heads/Origin` where case is ignored.
+        let folds = target.join(".git/refs/heads/origin").exists();
+        for ignorecase in ["true", "false"] {
+            git(&target, &["config", "core.ignorecase", ignorecase]);
+            let start = fetch_start_point(&target, "feat/x").await;
+            if folds {
+                let refused = start.unwrap_err().code();
+                assert_eq!(refused, "MESH_BRANCH_AMBIGUOUS", "loose, {ignorecase}");
+            } else {
+                assert_eq!(start.unwrap(), "origin/feat/x", "loose, {ignorecase}");
+            }
+        }
+        git(&target, &["pack-refs", "--all"]);
+        for ignorecase in ["true", "false"] {
+            git(&target, &["config", "core.ignorecase", ignorecase]);
+            let start = fetch_start_point(&target, "feat/x").await;
+            assert_eq!(start.unwrap(), "origin/feat/x", "packed, {ignorecase}");
+        }
     }
 
     #[tokio::test]

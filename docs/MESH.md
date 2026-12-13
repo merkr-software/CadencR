@@ -187,12 +187,14 @@ The agent passes `node` to the project MCP tools:
   project's branch prefix) forked from `origin/<base>`, which is also its
   compare and merge target, so a local `base` checked out there, behind or
   diverged, does not stop it. Any other ref git also reads `origin/<base>` as
-  (a local branch or tag of that name, `refs/origin/<base>`, or one differing
-  only in case where `core.ignorecase` is set) is refused
+  (a local branch or tag of that name, or `refs/origin/<base>`) is refused
   (`MESH_BRANCH_AMBIGUOUS`), even on the pushed commit: `git worktree add`
-  refuses an ambiguous name. Without `base` the worktree forks from the
-  project's `HEAD` there, and a project without any commit is refused
-  (`MESH_PROJECT_NO_COMMIT`).
+  refuses an ambiguous name. Each is looked up as git does, in its ref
+  store (`git show-ref --verify`): a loose ref differing only in case counts
+  where the file system ignores case (APFS by default), whatever
+  `core.ignorecase` says, and a packed one never does. Without `base` the
+  worktree forks from the project's `HEAD` there, and a project without any
+  commit is refused (`MESH_PROJECT_NO_COMMIT`).
   The fetch runs SSH in batch mode: it fails rather than prompt. The peer runs its own checks (worktree, runtime, permissions)
   before fetching, and these checks refuse before the conversation exists
   there. The answer carries the peer's `session_uuid`, `conversation_uuid` (the
