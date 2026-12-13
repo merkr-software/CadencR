@@ -6,6 +6,7 @@ use tracing::debug;
 
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
+use crate::domain::features::launch_branch::check_composer_launch;
 use crate::domain::features::models::*;
 use crate::domain::features::service;
 use crate::domain::features::title::lock_title_updates;
@@ -90,13 +91,18 @@ pub async fn list_feature_labels_handler(
 
 #[utoipa::path(post, path = "/api/features",
     request_body = CreateFeatureRequest,
-    responses((status = 200, body = CreateFeatureResponse)))]
+    responses((status = 200, body = CreateFeatureResponse),
+        (status = 409, description = "`launch_branch` cannot be made here (`MESH_*` launch codes)")))]
 pub async fn create_feature_handler(
     State(state): State<AppState>,
     Json(body): Json<CreateFeatureRequest>,
 ) -> Result<Json<CreateFeatureResponse>, AppError> {
     let (worktree_mode, reuse_branch) =
         validate_worktree_mode(&body.worktree_mode, &body.reuse_branch)?;
+    let reuse = reuse_branch.as_deref();
+    if let Some(made) = check_composer_launch(&state.read_pool, &body, reuse).await? {
+        return Ok(Json(made));
+    }
     if let Some(branch) = reuse_branch.as_deref() {
         validate_reuse_branch_for_project(&state.read_pool, body.project_id, branch).await?;
     }

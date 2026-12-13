@@ -33,6 +33,20 @@ async fn feature_of(
     .await?)
 }
 
+/// The conversation `key` already made in the project `project_id`, if any.
+/// A key used in another project is left to [`create_with_key`] to refuse.
+pub async fn made_in(
+    pool: &SqlitePool,
+    key: &str,
+    project_id: i64,
+) -> Result<Option<CreateFeatureResponse>, AppError> {
+    let mut conn = pool.acquire().await?;
+    Ok(feature_of(&mut conn, key)
+        .await?
+        .filter(|(_, project)| *project == project_id)
+        .map(|(id, _)| CreateFeatureResponse { id }))
+}
+
 /// Create the conversation under `key`, or answer the one the key already
 /// made. `true` when this call created it.
 pub async fn create_with_key(
@@ -152,6 +166,27 @@ mod tests {
         assert!(!created);
         assert_eq!(again.id, first.id);
         assert_eq!(feature_count(&pool).await, 1);
+    }
+
+    #[tokio::test]
+    async fn a_key_finds_what_it_made_only_in_its_own_project() {
+        let (pool, project, other) = pool_with_project().await;
+        let key = parse(&uuid::Uuid::new_v4().to_string()).unwrap();
+        let found = |project| {
+            let (pool, key) = (pool.clone(), key.clone());
+            async move {
+                made_in(&pool, &key, project)
+                    .await
+                    .unwrap()
+                    .map(|made| made.id)
+            }
+        };
+        assert_eq!(found(project).await, None);
+        let (made, _) = create_with_key(&pool, new_feature(project), &key)
+            .await
+            .unwrap();
+        assert_eq!(found(project).await, Some(made.id));
+        assert_eq!(found(other).await, None);
     }
 
     #[tokio::test]

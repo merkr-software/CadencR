@@ -201,7 +201,9 @@ The agent passes `node` to the project MCP tools:
   commit is refused (`MESH_PROJECT_NO_COMMIT`).
   The fetch runs SSH in batch mode: it fails rather than prompt. The peer runs its own checks (worktree, runtime, permissions)
   before fetching, and these checks refuse before the conversation exists
-  there. The answer carries the peer's `session_uuid`, `conversation_uuid` (the
+  there. The worktree and branch checks are one function, `domain::workflow::worktree::launch_preflight`, shared
+  with a conversation another machine's composer starts (see "Starting
+  elsewhere"). The answer carries the peer's `session_uuid`, `conversation_uuid` (the
   client opens `/machines/<node_id>/conversations/<conversation_uuid>`),
   `node_id` and `machine_name`. The session is followed as a local child is
   (`follow.gates`, `follow.completion`, `await_result`; see "Following a
@@ -692,8 +694,8 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   runs `startOnMachine`: `GET /api/projects/by-origin?identity=`; when the
   project is missing, `GET /api/projects/{id}/portable-settings` here, then
   `POST /api/projects/clone` there and poll `GET /api/projects/clone-jobs/{id}`
-  (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice
-  and a `launch_key` (a UUID kept per composer and destination in
+  (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice,
+  `launch_branch` and a `launch_key` (a UUID kept per composer and destination in
   localStorage, `cadencr:launch-key:<featureId>:<machine|queue>:<nodeId>`,
   until a launch from it succeeds; lowercased by the machine), an
   optional `POST /api/git/checkout`, and `GET /api/features/{id}`. The machine
@@ -704,7 +706,21 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   /api/features/by-launch-key/{key}`: that conversation is the one; `404
   FEATURE_LAUNCH_KEY_UNKNOWN` means none was made and the create is sent again
   under the same key; any other answer (an older build without the route)
-  stops the start with "did not say whether it created the conversation". A
+  stops the start with "did not say whether it created the conversation".
+  `launch_branch` (`project_folder`, `project_branch {base?}`,
+  `new_worktree {base?}`, `branch_worktree` with `reuse_branch`) says what
+  the first prompt will make there; the machine runs the launch checks of
+  `POST /api/mesh/sessions` on it before creating anything (nothing is
+  fetched: a base must be a commit there or a branch of exactly one of its
+  remotes) and answers `409` `MESH_BASE_UNRESOLVED`,
+  `MESH_PROJECT_NO_COMMIT`,
+  `MESH_BRANCH_CHECKED_OUT`, `MESH_WORKTREE_PATH_TAKEN` or
+  `MESH_WORKTREE_MISSING`: no conversation, launch key or worktree is left
+  there, and the composer shows the reason in the user's language, with the
+  machine's message in the details. A repeat whose key already made the
+  conversation gets it back before these checks, even if what it made
+  changed what they would answer. A machine older than the field ignores
+  it, and its first prompt fails there as before. A
   Cancel during the create looks the key up and deletes what it made. The first
   prompt is handed to the remote session, the app opens the remote route and
   removes the empty local conversation (nothing writes to it afterwards, its

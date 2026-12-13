@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use axum::Router;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mcp::control::control_router;
 use cadencr_service::domain::mesh::MeshSelf;
@@ -92,13 +93,23 @@ pub async fn exec(state: &AppState, sql: &str, binds: &[&str]) {
 
 /// A control-plane call, as the MCP server makes it.
 pub async fn post(state: &AppState, path: &str, body: Value) -> (StatusCode, Value) {
+    post_to(control_router(), state, path, body).await
+}
+
+/// A JSON `POST` to `router` over `state`: its status and JSON answer.
+pub async fn post_to(
+    router: Router<AppState>,
+    state: &AppState,
+    path: &str,
+    body: Value,
+) -> (StatusCode, Value) {
     let request = Request::builder()
         .method("POST")
         .uri(path)
         .header("content-type", "application/json")
         .body(Body::from(body.to_string()))
         .unwrap();
-    let response = control_router()
+    let response = router
         .with_state(state.clone())
         .oneshot(request)
         .await

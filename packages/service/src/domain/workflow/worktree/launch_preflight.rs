@@ -1,46 +1,73 @@
-//! A launch from another machine whose worktree or branch cannot be created
-//! is refused here, with a typed error, before its conversation exists. Both
+//! A launch from another machine whose worktree or branch cannot be made
+//! here is refused with a typed error before its conversation exists. Both
 //! are only made at the first prompt: a failure found there leaves a
-//! conversation with a failed set-up, and a queued launch then reads as
-//! delivered.
+//! conversation with a failed set-up (and a queued launch reads as
+//! delivered). Every such launch checks here: one handed over or queued
+//! (`POST /api/mesh/sessions`) and one another machine's composer starts
+//! (`POST /api/features` with `launch_branch`).
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use axum::http::StatusCode;
 
-use super::super::spawn_resolve::TargetProject;
+use super::new_branch::known_fork_point;
 use crate::domain::git::commands::{list_worktree_branches, list_worktrees};
 use crate::domain::git::worktree_context::resolve_source_git_root;
-use crate::domain::mesh::session_wire::PeerBranch;
-use crate::domain::workflow::worktree::known_fork_point;
 use crate::error::AppError;
 use crate::shared::git_cli::head_commit_exists;
 use crate::shared::path_rebase::same_folder;
 use crate::shared::worktree_paths::worktree_path_under;
 
-/// Refuse `branch` when its worktree or branch cannot be made in `project`,
-/// worktrees living under `worktrees_root`. It reads this machine only (creating the
+/// What a launch's first prompt makes in the project here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LaunchPlacement<'a> {
+    /// Works in the project's folder, on the branch checked out there or
+    /// one switched to first (whose checkout says why it cannot).
+    ProjectFolder,
+    /// A new branch forked in the project's folder from `base` as it is
+    /// here, else from its `HEAD` (`git checkout -b` takes an unborn one).
+    ProjectBranch { base: Option<&'a str> },
+    /// A new worktree on a new branch forked from `base` as it is here,
+    /// else from the project's `HEAD`.
+    NewWorktree { base: Option<&'a str> },
+    /// A new worktree forked from a base fetched once these checks pass.
+    NewWorktreeFromFetched,
+    /// The worktree of the existing `branch`: the one it is checked out in,
+    /// else a new one under the worktrees root.
+    BranchWorktree { branch: &'a str },
+}
+
+/// The project a launch goes to, as stored here.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct LaunchProject<'a> {
+    pub name: &'a str,
+    pub path: &'a Path,
+}
+
+/// Refuse a launch whose `placement` cannot be made in `project`, worktrees
+/// living under `worktrees_root`. It reads this machine only (creating the
 /// project's folder under the root, as the first prompt would), so it runs
-/// before the pushed branch is fetched.
-pub(super) async fn refuse_unplaceable(
-    project: &TargetProject,
-    branch: &PeerBranch,
+/// before anything is fetched.
+pub(crate) async fn refuse_unplaceable(
+    project: LaunchProject<'_>,
+    placement: LaunchPlacement<'_>,
     worktrees_root: impl FnOnce() -> Result<PathBuf, String>,
 ) -> Result<(), AppError> {
-    let repo = Path::new(&project.path);
-    match branch {
-        PeerBranch::NewWorktree { base: None } => require_commit(repo).await,
-        PeerBranch::PushedBranch { branch } => {
-            let root = worktrees_root().map_err(AppError::internal)?;
-            require_attachable(repo, &project.name, branch, &root).await
+    let repo = project.path;
+    match placement {
+        LaunchPlacement::NewWorktree { base: None } => require_commit(repo).await,
+        LaunchPlacement::NewWorktree { base: Some(base) }
+        | LaunchPlacement::ProjectBranch { base: Some(base) } => {
+            require_fork_point(repo, base).await
         }
-        PeerBranch::ProjectBranch { base: Some(base) } => require_fork_point(repo, base).await,
-        // A pushed base is fetched next; `git checkout -b` takes an unborn HEAD.
-        PeerBranch::NewWorktree { base: Some(_) }
-        | PeerBranch::ProjectBranch { base: None }
-        | PeerBranch::OnBranch { .. }
-        | PeerBranch::None => Ok(()),
+        LaunchPlacement::BranchWorktree { branch } => {
+            let root = worktrees_root().map_err(AppError::internal)?;
+            require_attachable(repo, project.name, branch, &root).await
+        }
+        LaunchPlacement::ProjectBranch { base: None }
+        | LaunchPlacement::NewWorktreeFromFetched
+        | LaunchPlacement::ProjectFolder => Ok(()),
     }
 }
 
@@ -215,46 +242,43 @@ mod tests {
 
     /// A project `app` with one commit on `main` and a `feat/x` branch, and
     /// the root its worktrees go under.
-    fn project() -> (tempfile::TempDir, TargetProject, PathBuf) {
+    fn project() -> (tempfile::TempDir, PathBuf, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         let repo = dir.path().join("app");
         std::fs::create_dir(&repo).unwrap();
         git(&repo, &["init", "-q"]);
         git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
         git(&repo, &["branch", "feat/x"]);
-        let project = TargetProject {
-            id: 1,
-            name: "app".into(),
-            path: repo.to_string_lossy().into_owned(),
-        };
         let root = dir.path().join("worktrees");
-        (dir, project, root)
+        (dir, repo, root)
     }
 
-    async fn refusal(project: &TargetProject, branch: &PeerBranch, root: &Path) -> Option<String> {
+    async fn refusal(repo: &Path, placement: &LaunchPlacement<'_>, root: &Path) -> Option<String> {
         let root = root.to_path_buf();
-        refuse_unplaceable(project, branch, move || Ok(root))
+        let project = LaunchProject {
+            name: "app",
+            path: repo,
+        };
+        refuse_unplaceable(project, *placement, move || Ok(root))
             .await
             .err()
             .map(|error| error.code().to_string())
     }
 
-    fn pushed() -> PeerBranch {
-        PeerBranch::PushedBranch {
-            branch: "feat/x".into(),
-        }
+    fn pushed() -> LaunchPlacement<'static> {
+        LaunchPlacement::BranchWorktree { branch: "feat/x" }
     }
 
     #[tokio::test]
     async fn a_new_worktree_from_head_needs_a_commit() {
         let (dir, mut project, root) = project();
-        let from_head = PeerBranch::NewWorktree { base: None };
+        let from_head = LaunchPlacement::NewWorktree { base: None };
         assert_eq!(refusal(&project, &from_head, &root).await, None);
 
         let empty = dir.path().join("empty");
         std::fs::create_dir(&empty).unwrap();
         git(&empty, &["init", "-q"]);
-        project.path = empty.to_string_lossy().into_owned();
+        project = empty;
         let refused = refusal(&project, &from_head, &root).await;
         assert_eq!(refused.as_deref(), Some("MESH_PROJECT_NO_COMMIT"));
     }
@@ -262,7 +286,7 @@ mod tests {
     #[tokio::test]
     async fn a_pushed_branch_checked_out_in_the_project_folder_is_refused() {
         let (dir, project, root) = project();
-        let repo = Path::new(&project.path);
+        let repo = project.as_path();
         git(repo, &["switch", "-q", "feat/x"]);
         let refused = refusal(&project, &pushed(), &root).await;
         assert_eq!(refused.as_deref(), Some("MESH_BRANCH_CHECKED_OUT"));
@@ -313,10 +337,8 @@ mod tests {
     #[tokio::test]
     async fn a_project_branch_needs_a_base_it_can_fork_from() {
         let (_dir, project, root) = project();
-        let repo = PathBuf::from(&project.path);
-        let from_base = |base: &str| PeerBranch::ProjectBranch {
-            base: Some(base.into()),
-        };
+        let repo = project.clone();
+        let from_base = |base| LaunchPlacement::ProjectBranch { base: Some(base) };
         assert_eq!(refusal(&project, &from_base("feat/x"), &root).await, None);
         let refused = refusal(&project, &from_base("feat/gone"), &root).await;
         assert_eq!(refused.as_deref(), Some("MESH_BASE_UNRESOLVED"));
@@ -387,7 +409,7 @@ mod tests {
     #[tokio::test]
     async fn a_folder_git_keeps_for_another_worktree_is_taken() {
         let (_dir, project, root) = project();
-        let repo = Path::new(&project.path);
+        let repo = project.as_path();
         // `feat-x` maps to the folder of `feat/x` too; its folder deleted,
         // detached or not, git still holds the path.
         git(repo, &["branch", "feat-x"]);
@@ -409,5 +431,19 @@ mod tests {
             git(repo, &["worktree", "prune"]);
         }
         assert_eq!(refusal(&project, &pushed(), &root).await, None);
+    }
+
+    /// A new worktree made from a base as it is here (another machine's
+    /// composer) needs that base here; one whose base is fetched first is
+    /// left to the fetch.
+    #[tokio::test]
+    async fn a_new_worktree_needs_a_base_here_unless_it_is_fetched() {
+        let (_dir, project, root) = project();
+        let from = |base| LaunchPlacement::NewWorktree { base: Some(base) };
+        assert_eq!(refusal(&project, &from("feat/x"), &root).await, None);
+        let refused = refusal(&project, &from("feat/gone"), &root).await;
+        assert_eq!(refused.as_deref(), Some("MESH_BASE_UNRESOLVED"));
+        let fetched = LaunchPlacement::NewWorktreeFromFetched;
+        assert_eq!(refusal(&project, &fetched, &root).await, None);
     }
 }

@@ -4,6 +4,7 @@ import type {
   CloneError,
   CloneJob,
   CreateFeatureRequest,
+  LaunchBranch,
   PortableProjectSettings,
   Project,
 } from "@/api/generated";
@@ -29,6 +30,7 @@ import {
   startMachineClone,
 } from "./machine-api";
 import type { MachineClient } from "./machine-client";
+import { launchBranchFor, placementRefusalText } from "./launch-branch";
 import { createUnderLaunchKey, LaunchOutcomeUnknownError } from "./remote-create";
 
 /** The longest wait between two polls while the clone's machine does not answer. */
@@ -66,14 +68,23 @@ export interface RemoteLaunchSetup {
   checkout: string | null;
   /** What the first prompt provisions (new worktree, new branch, reused worktree). */
   branchSetup: FirstPromptBranchSetup | undefined;
+  /** The same, checked there before the conversation exists (`placementRefusalText`). */
+  launchBranch: LaunchBranch;
 }
 
 /** The same choices the composer offers locally (`useAgentSendHandler`), for another machine. */
 export function remoteLaunchSetup(choice: ResolvedWorktreeChoice): RemoteLaunchSetup {
   const branchSetup = firstPromptBranchSetupFor(choice);
+  const launchBranch = launchBranchFor(choice);
   switch (choice.backendMode) {
     case "skip":
-      return { worktreeMode: "skip", reuseBranch: null, checkout: choice.checkout, branchSetup };
+      return {
+        worktreeMode: "skip",
+        reuseBranch: null,
+        checkout: choice.checkout,
+        branchSetup,
+        launchBranch,
+      };
     case "reuse":
       // Saved with the conversation there, as `saveWorktreeChoice` does here.
       return {
@@ -81,10 +92,11 @@ export function remoteLaunchSetup(choice: ResolvedWorktreeChoice): RemoteLaunchS
         reuseBranch: choice.reuseBranch,
         checkout: null,
         branchSetup,
+        launchBranch,
       };
     case "project_branch":
     case "new":
-      return { worktreeMode: null, reuseBranch: null, checkout: null, branchSetup };
+      return { worktreeMode: null, reuseBranch: null, checkout: null, branchSetup, launchBranch };
   }
 }
 
@@ -194,12 +206,24 @@ async function createConversation(
     type: "ws-session",
     worktree_mode: setup.worktreeMode,
     reuse_branch: setup.reuseBranch,
+    launch_branch: setup.launchBranch,
   };
   return createUnderLaunchKey(client, body, {
     launchKey,
     signal,
     discard: (featureId) => discardRemoteConversation(client, featureId),
+  }).catch((error: unknown) => {
+    throw placementRefusal(error) ?? error;
   });
+}
+
+/**
+ * The machine refused what the first prompt would make there, before
+ * creating anything (`placementRefusalText`): the start's error, typed.
+ */
+function placementRefusal(error: unknown): StartOnMachineError | null {
+  const text = placementRefusalText(apiErrorCode(error));
+  return text === null ? null : new StartOnMachineError(genericCloneError(error), text);
 }
 
 /**

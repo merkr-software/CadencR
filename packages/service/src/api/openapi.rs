@@ -661,6 +661,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::search::models::ConversationIndexEntry,
         crate::domain::search::models::MessageSearchHit,
         features_models::CreateFeatureRequest,
+        crate::domain::features::launch_branch::LaunchBranch,
         features_models::CreateFeatureResponse,
         features_models::ArchivePreview,
         features_models::ArchiveRequest,

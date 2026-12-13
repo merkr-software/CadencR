@@ -1808,7 +1808,81 @@ export interface CreateFeatureLayoutRequest {
   name: string;
 }
 
+export type LaunchBranchOneOfKind =
+  (typeof LaunchBranchOneOfKind)[keyof typeof LaunchBranchOneOfKind];
+
+export const LaunchBranchOneOfKind = {
+  project_folder: "project_folder",
+} as const;
+
+export type LaunchBranchOneOfThreeKind =
+  (typeof LaunchBranchOneOfThreeKind)[keyof typeof LaunchBranchOneOfThreeKind];
+
+export const LaunchBranchOneOfThreeKind = {
+  project_branch: "project_branch",
+} as const;
+
+export type LaunchBranchOneOfFiveKind =
+  (typeof LaunchBranchOneOfFiveKind)[keyof typeof LaunchBranchOneOfFiveKind];
+
+export const LaunchBranchOneOfFiveKind = {
+  new_worktree: "new_worktree",
+} as const;
+
+export type LaunchBranchOneOfSevenKind =
+  (typeof LaunchBranchOneOfSevenKind)[keyof typeof LaunchBranchOneOfSevenKind];
+
+export const LaunchBranchOneOfSevenKind = {
+  branch_worktree: "branch_worktree",
+} as const;
+
+/**
+ * The project's folder, on its branch or one checked out there first.
+ */
+export type LaunchBranchOneOf = {
+  kind: LaunchBranchOneOfKind;
+};
+
+/**
+ * A new branch in the project's folder, forked from `base` or `HEAD`.
+ */
+export type LaunchBranchOneOfThree = {
+  /** @nullable */
+  base?: string | null;
+  kind: LaunchBranchOneOfThreeKind;
+};
+
+/**
+ * A new worktree on a new branch, forked from `base` or `HEAD`.
+ */
+export type LaunchBranchOneOfFive = {
+  /** @nullable */
+  base?: string | null;
+  kind: LaunchBranchOneOfFiveKind;
+};
+
+/**
+ * The worktree of `reuse_branch` (`worktree_mode: "reuse"`).
+ */
+export type LaunchBranchOneOfSeven = {
+  kind: LaunchBranchOneOfSevenKind;
+};
+
+/**
+ * What the first prompt of a conversation started from another machine
+ * makes here. Nothing is fetched for it: a base must already be a commit
+ * here, or a branch of exactly one of the project's remotes.
+ */
+export type LaunchBranch =
+  | LaunchBranchOneOf
+  | LaunchBranchOneOfThree
+  | LaunchBranchOneOfFive
+  | LaunchBranchOneOfSeven;
+
+export type CreateFeatureRequestLaunchBranch = null | LaunchBranch;
+
 export interface CreateFeatureRequest {
+  launch_branch?: CreateFeatureRequestLaunchBranch;
   /**
    * A UUID the client chose for this launch: a repeat with the same key
    * answers the conversation the first request made instead of creating
@@ -2500,15 +2574,6 @@ export interface EffortSetPayload {
   thinking_effort?: string | null;
 }
 
-export interface EnqueuePromptRequest {
-  content: string;
-  /**
-   * Stable across retries of one user intent. Omit for a new legacy request.
-   * @nullable
-   */
-  message_uuid?: string | null;
-}
-
 /**
  * Why a machine ranks where it does. Codes, never prose.
  */
@@ -2668,6 +2733,15 @@ export interface EnqueueLaunchRequest {
    * @nullable
    */
   uuid?: string | null;
+}
+
+export interface EnqueuePromptRequest {
+  content: string;
+  /**
+   * Stable across retries of one user intent. Omit for a new legacy request.
+   * @nullable
+   */
+  message_uuid?: string | null;
 }
 
 /**
@@ -17356,7 +17430,7 @@ export const createFeature = (createFeatureRequest: CreateFeatureRequest, signal
 export const getCreateFeatureMutationKey = () => ["createFeature"] as const;
 
 export const getCreateFeatureMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -17392,10 +17466,10 @@ export const getCreateFeatureMutationOptions = <
 
 export type CreateFeatureMutationResult = NonNullable<Awaited<ReturnType<typeof createFeature>>>;
 export type CreateFeatureMutationBody = CreateFeatureRequest;
-export type CreateFeatureMutationError = ErrorType<unknown>;
+export type CreateFeatureMutationError = ErrorType<void>;
 export type CreateFeatureMutationVariables = { data: CreateFeatureRequest };
 
-export const useCreateFeature = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useCreateFeature = <TError = ErrorType<void>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof createFeature>>,

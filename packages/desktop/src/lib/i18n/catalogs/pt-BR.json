@@ -11089,7 +11089,12 @@
           "unreachable": "Esta máquina não pode ser alcançada agora",
           "openTimeout": "A conversa foi criada lá, mas não apareceu a tempo",
           "uncommittedChanges": "A pasta do projeto naquela máquina tem alterações não confirmadas",
-          "agentWorking": "Um agente está trabalhando na pasta do projeto naquela máquina"
+          "agentWorking": "Um agente está trabalhando na pasta do projeto naquela máquina",
+          "baseUnresolved": "A branch base não está nessa máquina",
+          "projectNoCommit": "O projeto não tem nenhum commit nessa máquina",
+          "branchCheckedOut": "A branch está em uso na pasta do projeto nessa máquina",
+          "worktreePathTaken": "A pasta do worktree desta branch já está ocupada nessa máquina",
+          "worktreeMissing": "O worktree da branch foi excluído nessa máquina"
         },
         "projectMissing": "Este projeto não está mais aqui.",
         "hint": {
@@ -11098,7 +11103,12 @@
           "openTimeout": "Ela foi removida para que nada fique lá. Tente de novo quando a máquina voltar a responder.",
           "outcomeUnknown": "Envie de novo quando a máquina responder: a conversa que ela talvez tenha criado é reutilizada, não criada duas vezes.",
           "uncommittedChanges": "Nada foi trocado lá. Faça commit ou stash delas naquela máquina, ou comece em uma nova worktree.",
-          "agentWorking": "Nada foi trocado lá. Espere ele terminar ou comece em uma nova worktree."
+          "agentWorking": "Nada foi trocado lá. Espere ele terminar ou comece em uma nova worktree.",
+          "baseUnresolved": "Nada foi criado lá. Busque ou crie a branch nessa máquina, ou escolha outra base.",
+          "projectNoCommit": "Nada foi criado lá. Envie um primeiro commit, ou comece na pasta do projeto.",
+          "branchCheckedOut": "Nada foi criado lá. Mude essa pasta para outra branch, ou comece em uma branch nova.",
+          "worktreePathTaken": "Nada foi criado lá. Mova essa pasta, ou execute git worktree prune lá, e tente de novo.",
+          "worktreeMissing": "Nada foi criado lá. Execute git worktree prune no projeto lá e tente de novo."
         },
         "placeholderDeleteFailed": "A conversa começou na outra máquina, mas a cópia vazia aqui não pôde ser removida",
         "noOrigin": "Este projeto não tem remoto git, então outra máquina não pode obtê-lo.",

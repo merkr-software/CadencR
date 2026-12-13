@@ -135,6 +135,7 @@ describe("startOnMachine", () => {
         type: "ws-session",
         worktree_mode: null,
         reuse_branch: null,
+        launch_branch: { kind: "new_worktree", base: null },
         launch_key: KEY,
       },
       expect.anything(),
@@ -219,6 +220,42 @@ describe("startOnMachine", () => {
     expect(failure.text?.title).toBe(title);
     expect(failure.text?.hint).toContain("Nothing was switched there");
     expect(machine.del).toHaveBeenCalledWith("/api/features/99");
+  });
+
+  it.each([
+    ["MESH_BASE_UNRESOLVED", "The base branch is not on that machine"],
+    ["MESH_PROJECT_NO_COMMIT", "The project has no commit on that machine"],
+    [
+      "MESH_BRANCH_CHECKED_OUT",
+      "The branch is checked out in the project's folder on that machine",
+    ],
+    ["MESH_WORKTREE_PATH_TAKEN", "The folder for this branch's worktree is taken on that machine"],
+    ["MESH_WORKTREE_MISSING", "The branch's worktree was deleted on that machine"],
+  ])("says why the machine refused what the first prompt would make (%s)", async (code, title) => {
+    const machine = fakeMachine({
+      byOrigin: async () => REMOTE_PROJECT,
+      creates: [() => Promise.reject(httpError(409, { error: "refused there", code }))],
+    });
+    const failure = await run(
+      machine,
+      remoteLaunchSetup({ backendMode: "new", baseBranch: "gone" }),
+    ).promise.catch((caught: unknown) => caught);
+    if (!(failure instanceof StartOnMachineError)) throw failure;
+    expect(failure.text?.title).toBe(title);
+    expect(failure.text?.hint).toContain("Nothing was created there");
+    // The machine's own words stay in the details.
+    expect(failure.error.raw_output).toContain("refused there");
+    expect(machine.post).toHaveBeenCalledWith(
+      "/api/features",
+      expect.objectContaining({ launch_branch: { kind: "new_worktree", base: "gone" } }),
+      expect.anything(),
+    );
+    // It created nothing there: nothing to look up or delete.
+    expect(machine.get).not.toHaveBeenCalledWith(
+      `/api/features/by-launch-key/${KEY}`,
+      expect.anything(),
+    );
+    expect(machine.del).not.toHaveBeenCalled();
   });
 
   it("keeps a clone's typed error, and creates nothing", async () => {
@@ -306,19 +343,21 @@ describe("remoteLaunchSetup", () => {
       reuseBranch: "feat",
       checkout: null,
       branchSetup: { kind: "worktree" },
+      launchBranch: { kind: "branch_worktree" },
     });
-    expect(remoteLaunchSetup({ backendMode: "project_branch", base: "main" }).branchSetup).toEqual({
-      kind: "project_branch",
-      base: "main",
+    expect(remoteLaunchSetup({ backendMode: "project_branch", base: "main" })).toMatchObject({
+      branchSetup: { kind: "project_branch", base: "main" },
+      launchBranch: { kind: "project_branch", base: "main" },
     });
-    expect(remoteLaunchSetup({ backendMode: "new", baseBranch: "main" }).branchSetup).toEqual({
-      kind: "new_worktree",
-      baseBranch: "main",
+    expect(remoteLaunchSetup({ backendMode: "new", baseBranch: "main" })).toMatchObject({
+      branchSetup: { kind: "new_worktree", baseBranch: "main" },
+      launchBranch: { kind: "new_worktree", base: "main" },
     });
     expect(remoteLaunchSetup({ backendMode: "skip", checkout: null })).toMatchObject({
       worktreeMode: "skip",
       checkout: null,
       branchSetup: undefined,
+      launchBranch: { kind: "project_folder" },
     });
   });
 });

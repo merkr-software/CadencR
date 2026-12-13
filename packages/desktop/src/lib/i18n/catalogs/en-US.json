@@ -10855,7 +10855,12 @@
           "unreachable": "This machine cannot be reached now",
           "openTimeout": "The conversation was created there but did not show up in time",
           "uncommittedChanges": "The project's folder on that machine has uncommitted changes",
-          "agentWorking": "An agent is working in the project's folder on that machine"
+          "agentWorking": "An agent is working in the project's folder on that machine",
+          "baseUnresolved": "The base branch is not on that machine",
+          "projectNoCommit": "The project has no commit on that machine",
+          "branchCheckedOut": "The branch is checked out in the project's folder on that machine",
+          "worktreePathTaken": "The folder for this branch's worktree is taken on that machine",
+          "worktreeMissing": "The branch's worktree was deleted on that machine"
         },
         "projectMissing": "This project is no longer here.",
         "hint": {
@@ -10864,7 +10869,12 @@
           "openTimeout": "It was removed so that nothing is left over there. Retry when the machine answers again.",
           "outcomeUnknown": "Send again once the machine answers: the conversation it may have made is reused, not made twice.",
           "uncommittedChanges": "Nothing was switched there. Commit or stash them on that machine, or start in a new worktree.",
-          "agentWorking": "Nothing was switched there. Wait until it is done, or start in a new worktree."
+          "agentWorking": "Nothing was switched there. Wait until it is done, or start in a new worktree.",
+          "baseUnresolved": "Nothing was created there. Fetch or create the branch on that machine, or pick another base.",
+          "projectNoCommit": "Nothing was created there. Push a first commit, or start in the project's folder.",
+          "branchCheckedOut": "Nothing was created there. Switch that folder to another branch, or start on a new branch.",
+          "worktreePathTaken": "Nothing was created there. Move that folder away, or run git worktree prune there, then retry.",
+          "worktreeMissing": "Nothing was created there. Run git worktree prune in the project there, then retry."
         },
         "placeholderDeleteFailed": "The conversation started on the other machine, but its empty copy here could not be removed",
         "noOrigin": "This project has no git remote, so another machine cannot get it.",

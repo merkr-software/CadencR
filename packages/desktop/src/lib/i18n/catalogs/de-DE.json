@@ -10855,7 +10855,12 @@
           "unreachable": "Dieser Rechner ist gerade nicht erreichbar",
           "openTimeout": "Die Unterhaltung wurde dort erstellt, erschien aber nicht rechtzeitig",
           "uncommittedChanges": "Der Projektordner auf dieser Maschine hat nicht committete Änderungen",
-          "agentWorking": "In dem Projektordner auf dieser Maschine arbeitet ein Agent"
+          "agentWorking": "In dem Projektordner auf dieser Maschine arbeitet ein Agent",
+          "baseUnresolved": "Der Basis-Branch existiert auf dieser Maschine nicht",
+          "projectNoCommit": "Das Projekt hat auf dieser Maschine keinen Commit",
+          "branchCheckedOut": "Der Branch ist im Projektordner auf dieser Maschine ausgecheckt",
+          "worktreePathTaken": "Der Ordner für den Worktree dieses Branches ist auf dieser Maschine belegt",
+          "worktreeMissing": "Der Worktree des Branches wurde auf dieser Maschine gelöscht"
         },
         "projectMissing": "Dieses Projekt ist nicht mehr vorhanden.",
         "hint": {
@@ -10864,7 +10869,12 @@
           "openTimeout": "Sie wurde entfernt, damit dort nichts zurückbleibt. Versuche es erneut, sobald der Rechner wieder antwortet.",
           "outcomeUnknown": "Senden Sie erneut, sobald die Maschine antwortet: Eine dort eventuell erstellte Unterhaltung wird wiederverwendet, nicht doppelt erstellt.",
           "uncommittedChanges": "Dort wurde nichts umgeschaltet. Committe oder stashe sie auf dieser Maschine, oder starte in einem neuen Worktree.",
-          "agentWorking": "Dort wurde nichts umgeschaltet. Warte, bis er fertig ist, oder starte in einem neuen Worktree."
+          "agentWorking": "Dort wurde nichts umgeschaltet. Warte, bis er fertig ist, oder starte in einem neuen Worktree.",
+          "baseUnresolved": "Dort wurde nichts erstellt. Hole oder erstelle den Branch auf dieser Maschine oder wähle eine andere Basis.",
+          "projectNoCommit": "Dort wurde nichts erstellt. Pushe einen ersten Commit oder starte im Projektordner.",
+          "branchCheckedOut": "Dort wurde nichts erstellt. Wechsle diesen Ordner auf einen anderen Branch oder starte auf einem neuen Branch.",
+          "worktreePathTaken": "Dort wurde nichts erstellt. Verschiebe diesen Ordner oder führe dort git worktree prune aus und versuche es erneut.",
+          "worktreeMissing": "Dort wurde nichts erstellt. Führe dort im Projekt git worktree prune aus und versuche es erneut."
         },
         "placeholderDeleteFailed": "Die Unterhaltung wurde auf dem anderen Rechner gestartet, aber ihre leere Kopie hier konnte nicht entfernt werden",
         "noOrigin": "Dieses Projekt hat kein Git-Remote, daher kann ein anderer Rechner es nicht abrufen.",

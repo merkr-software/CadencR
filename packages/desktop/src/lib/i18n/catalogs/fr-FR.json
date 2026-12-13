@@ -11089,7 +11089,12 @@
           "unreachable": "Cette machine est injoignable pour le moment",
           "openTimeout": "La conversation a été créée là-bas mais n’est pas apparue à temps",
           "uncommittedChanges": "Le dossier du projet sur cette machine a des modifications non commitées",
-          "agentWorking": "Un agent travaille dans le dossier du projet sur cette machine"
+          "agentWorking": "Un agent travaille dans le dossier du projet sur cette machine",
+          "baseUnresolved": "La branche de base n’existe pas sur cette machine",
+          "projectNoCommit": "Le projet n’a aucun commit sur cette machine",
+          "branchCheckedOut": "La branche est extraite dans le dossier du projet sur cette machine",
+          "worktreePathTaken": "Le dossier du worktree de cette branche est déjà pris sur cette machine",
+          "worktreeMissing": "Le worktree de la branche a été supprimé sur cette machine"
         },
         "projectMissing": "Ce projet n’est plus ici.",
         "hint": {
@@ -11098,7 +11103,12 @@
           "openTimeout": "Elle a été retirée pour ne rien laisser là-bas. Réessayez quand la machine répondra de nouveau.",
           "outcomeUnknown": "Renvoyez quand la machine répond : la conversation qu'elle a peut-être créée est réutilisée, pas créée deux fois.",
           "uncommittedChanges": "Rien n’a été basculé là-bas. Commitez-les ou mettez-les de côté sur cette machine, ou démarrez dans un nouveau worktree.",
-          "agentWorking": "Rien n’a été basculé là-bas. Attendez qu’il ait fini, ou démarrez dans un nouveau worktree."
+          "agentWorking": "Rien n’a été basculé là-bas. Attendez qu’il ait fini, ou démarrez dans un nouveau worktree.",
+          "baseUnresolved": "Rien n’a été créé là-bas. Récupérez ou créez la branche sur cette machine, ou choisissez une autre base.",
+          "projectNoCommit": "Rien n’a été créé là-bas. Poussez un premier commit, ou démarrez dans le dossier du projet.",
+          "branchCheckedOut": "Rien n’a été créé là-bas. Basculez ce dossier sur une autre branche, ou démarrez sur une nouvelle branche.",
+          "worktreePathTaken": "Rien n’a été créé là-bas. Déplacez ce dossier, ou lancez git worktree prune là-bas, puis réessayez.",
+          "worktreeMissing": "Rien n’a été créé là-bas. Lancez git worktree prune dans le projet là-bas, puis réessayez."
         },
         "placeholderDeleteFailed": "La conversation a démarré sur l’autre machine, mais sa copie vide ici n’a pas pu être supprimée",
         "noOrigin": "Ce projet n’a pas de remote git, une autre machine ne peut donc pas le récupérer.",

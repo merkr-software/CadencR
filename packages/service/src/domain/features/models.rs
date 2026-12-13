@@ -88,6 +88,12 @@ pub struct CreateFeatureRequest {
     /// another (`launch_key`). A machine whose build predates it ignores it.
     #[serde(default)]
     pub launch_key: Option<String>,
+    /// Another machine's composer starting this conversation: what its first
+    /// prompt makes, refused before the conversation exists when it cannot
+    /// be made here (`MESH_*` codes, docs/MESH.md). A machine whose build
+    /// predates it ignores it.
+    #[serde(default)]
+    pub launch_branch: Option<super::launch_branch::LaunchBranch>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

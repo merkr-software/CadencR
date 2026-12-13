@@ -7,7 +7,6 @@
 //! as the user's own message, and nothing follows it.
 
 mod first_prompt;
-mod worktree_preflight;
 
 use std::path::Path;
 
@@ -32,6 +31,9 @@ use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest, PeerSpawnR
 use crate::domain::mesh::spawn_requests::{self, Owned};
 use crate::domain::placement::{keep_summary, PlacementSummary};
 use crate::domain::remote::repo as remote_repo;
+use crate::domain::workflow::worktree::launch_preflight::{
+    refuse_unplaceable, LaunchPlacement, LaunchProject,
+};
 use crate::domain::ws_session::runtime::prompt::McpSettings;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{feature_uuid, require_canonical_uuid, session_uuid};
@@ -90,8 +92,11 @@ pub(super) async fn prepare(
     let (worktree_mode, reuse_branch) = worktree_settings(&request.branch);
     // Everything that can refuse locally does, before any network fetch.
     preflight_spawn_worktree(&project, worktree_mode)?;
-    worktree_preflight::refuse_unplaceable(&project, &request.branch, default_worktrees_root)
-        .await?;
+    let here = LaunchProject {
+        name: &project.name,
+        path: Path::new(&project.path),
+    };
+    refuse_unplaceable(here, placement(&request.branch), default_worktrees_root).await?;
     let runtime = resolve_spawn_runtime(state, None, &project, runtime_request(request)).await?;
     let permissions = permissions(state, &runtime, request).await?;
     let base_branch = bring_branch_here(state, &project, &request.branch).await?;
@@ -212,6 +217,19 @@ fn worktree_settings(branch: &PeerBranch) -> (&'static str, Option<String>) {
         PeerBranch::ProjectBranch { .. } | PeerBranch::OnBranch { .. } | PeerBranch::None => {
             ("skip", None)
         }
+    }
+}
+
+/// What the first prompt makes here for `branch`, once it is fetched.
+fn placement(branch: &PeerBranch) -> LaunchPlacement<'_> {
+    match branch {
+        PeerBranch::PushedBranch { branch } => LaunchPlacement::BranchWorktree { branch },
+        PeerBranch::NewWorktree { base: Some(_) } => LaunchPlacement::NewWorktreeFromFetched,
+        PeerBranch::NewWorktree { base: None } => LaunchPlacement::NewWorktree { base: None },
+        PeerBranch::ProjectBranch { base } => LaunchPlacement::ProjectBranch {
+            base: base.as_deref(),
+        },
+        PeerBranch::OnBranch { .. } | PeerBranch::None => LaunchPlacement::ProjectFolder,
     }
 }
 
