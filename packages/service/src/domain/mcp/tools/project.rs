@@ -84,6 +84,9 @@ pub async fn run_project_tool(
         "project_list_pending_gates" => project_control::list_pending_gates(&args, &ctx).await,
         "project_respond_gate" => project_control::respond_gate(&args, &ctx).await,
         "project_ask_ui" => project_control::ask_ui(&args, &ctx).await,
+        "project_visual_create" => project_control::visual_create(&args, &ctx).await,
+        "project_visual_edit" => project_control::visual_edit(&args, &ctx).await,
+        "project_visual_read" => project_control::visual_read(&args, &ctx).await,
         "project_get_settings" => {
             project_control::get_settings(&args, &ctx, SettingsTool::Project).await
         }

@@ -2059,6 +2059,12 @@
         "stickyPrompt": {
           "attachmentsOnly": "添付ファイル付きのメッセージ",
           "scrollToPrompt": "自分のメッセージへスクロール: {{preview}}"
+        },
+        "visualArtifact": {
+          "couldNotLoad": "このビジュアルを読み込めませんでした",
+          "version": "v{{version}}",
+          "show": "表示",
+          "hide": "非表示"
         }
       },
       "subagent-presentation": {
@@ -7707,7 +7713,10 @@
         "takingSnapshot": "スナップショットの取得",
         "typingInBrowser": "ブラウザでタイピング",
         "updatingASchedule": "スケジュールの更新",
-        "waitingForPage": "ページを待つ"
+        "waitingForPage": "ページを待つ",
+        "creatingVisual": "ビジュアルを作成中",
+        "editingVisual": "ビジュアルを編集中",
+        "readingVisual": "ビジュアルを読み込み中"
       }
     },
     "updates": {

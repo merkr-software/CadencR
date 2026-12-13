@@ -1,5 +1,8 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
+import { renderHook } from "@testing-library/react";
 import type { AgentBlockData } from "@/types/agent-block";
+import type { DisplayRowMode } from "@/types/agent-stream";
 import {
   displayItemBlocks,
   buildDisplayItems,
@@ -10,9 +13,31 @@ import {
   liveDisplayItemKey,
   replyOpenerBlockId,
 } from "@/lib/agent-stream-display";
+import { cursorSpaceAbove } from "@/lib/stream-rhythm";
+import { useAgentStreamRows } from "@/components/useAgentStreamData";
+import { NO_HISTORY_GAPS } from "@/stores/ws-history-gaps";
+
+const VISUAL_CREATE = "mcp__cadencr-project__project_visual_create";
+const VISUAL_EDIT = "mcp__cadencr-project__project_visual_edit";
 
 function block(id: string, content: string, extra: Partial<AgentBlockData> = {}): AgentBlockData {
   return { id, type: "text", content, ...extra };
+}
+
+/** The rows `AgentStream` renders for `blocks`, through its own hook. */
+function renderedRowCount(blocks: AgentBlockData[], mode: DisplayRowMode): number {
+  const { result } = renderHook(() =>
+    useAgentStreamRows(blocks, {
+      rootBlocks: undefined,
+      toolResultMap: undefined,
+      summaryMode: !!mode.summaryMode,
+      turnActive: false,
+      isStreaming: false,
+      verbosityMode: mode.compactMode ? "compact" : "maximal",
+      historyGaps: NO_HISTORY_GAPS,
+    }),
+  );
+  return result.current.displayItems.length;
 }
 
 describe("agentStreamDisplay", () => {
@@ -249,6 +274,33 @@ describe("agentStreamDisplay", () => {
         });
       });
 
+      it("keeps a full visual ~24px from its neighbours, a folded one in the steps' rhythm", () => {
+        const v1 = block("v1", "", {
+          type: "tool_call",
+          toolName: VISUAL_CREATE,
+          toolUseId: "tu-v1",
+        });
+        const v2 = block("v2", "", {
+          type: "tool_call",
+          toolName: VISUAL_EDIT,
+          toolUseId: "tu-v2",
+        });
+        const rows = [block("t1", "here"), v1, v2, block("t2", "done")];
+        const visuals = new Map([["tu-v1", "superseded" as const]]);
+        const items = buildDisplayItems(rows, { compact: false, visuals });
+
+        // Prose (3px leading) to a visual (its 18px margin and 2px kit padding).
+        expect(Object.fromEntries(items.map((item) => [item.key, item.spaceBelow]))).toEqual({
+          t1: 17,
+          v1: 0,
+          v2: 2,
+          t2: 0,
+        });
+        expect(buildDisplayItems(rows, { compact: false })[0].spaceBelow).toBe(1);
+        expect(cursorSpaceAbove(items[2], visuals)).toBe(4);
+        expect(cursorSpaceAbove(items[1], visuals)).toBe(20);
+      });
+
       it("keeps the rows on screen as they are when an older page loads above them", () => {
         for (const compact of [false, true]) {
           const recent = spaceBelow(blocks.slice(3), compact);
@@ -340,6 +392,89 @@ describe("agentStreamDisplay", () => {
       const items = buildDisplayItems([read, spawn, read], { compact: true });
 
       expect(items.map((item) => item.key)).toEqual(["flow:read", "spawn", "flow:read#1"]);
+    });
+
+    it("keeps a visual call's card out of the compact flow, in every mode's row count", () => {
+      const read = block("read", "", { type: "tool_call", toolName: "Read" });
+      const visual = block("visual", "", { type: "tool_call", toolName: VISUAL_CREATE });
+      const items = buildDisplayItems([read, visual, read], { compact: true });
+
+      expect(items.map((item) => item.key)).toEqual(["flow:read", "visual", "flow:read#1"]);
+      expect(countRenderableDisplayRows([read, visual, read], { compactMode: true })).toBe(3);
+      const turn = [block("u", "go", { type: "user_message" }), read, visual, block("t", "done")];
+      // Summary: prompt, recap, the visual, the answer — with or without compact.
+      expect(countRenderableDisplayRows(turn, { summaryMode: true })).toBe(4);
+      expect(countRenderableDisplayRows(turn, { summaryMode: true, compactMode: true })).toBe(4);
+    });
+
+    it("keeps a truncated visual call on screen as its card", () => {
+      const visual = block("visual", '{"html":"<div>', {
+        type: "tool_call",
+        toolName: VISUAL_CREATE,
+        truncatedContent: true,
+      });
+      expect(filterRenderableBlocks([visual])).toEqual([visual]);
+      expect(buildDisplayItems([visual], { compact: true }).map((item) => item.kind)).toEqual([
+        "block",
+      ]);
+    });
+
+    it("folds a visual call that made no version like any tool; running and superseded ones stay", () => {
+      const read = (id: string): AgentBlockData =>
+        block(id, "", { type: "tool_call", toolName: "Read" });
+      const visual = (id: string): AgentBlockData =>
+        block(id, "", { type: "tool_call", toolName: VISUAL_EDIT, toolUseId: `tu-${id}` });
+      const visuals = new Map([
+        ["tu-failed", "no-visual" as const],
+        ["tu-old", "superseded" as const],
+      ]);
+      const items = buildDisplayItems(
+        [read("r1"), visual("failed"), read("r2"), visual("old"), read("r3"), visual("running")],
+        { compact: true, visuals },
+      );
+
+      expect(items.map((item) => item.key)).toEqual(["flow:r1", "old", "flow:r3", "running"]);
+      expect(displayItemBlocks(items[0]).map((item) => item.id)).toEqual(["r1", "failed", "r2"]);
+    });
+
+    it("counts a page holding a failed visual call as the stream renders it, in every mode", () => {
+      const call = (id: string, toolName: string): AgentBlockData =>
+        block(id, "", { type: "tool_call", toolName, toolUseId: `tu-${id}` });
+      const result = (of: string, content: string, isError = false): AgentBlockData =>
+        block(`${of}-result`, content, {
+          type: "tool_result",
+          toolUseId: `tu-${of}`,
+          sourceToolName: VISUAL_EDIT,
+          isError,
+        });
+      const made = (version: number): string =>
+        JSON.stringify({ visual_id: 7, version, title: "Revenue", bytes: 900, next: "" });
+      const page = [
+        block("u1", "chart it", { type: "user_message" }),
+        call("v1", VISUAL_CREATE),
+        result("v1", made(1)),
+        call("read", "Read"),
+        call("bad", VISUAL_EDIT),
+        result("bad", "old_text occurs 5 times; add context", true),
+        call("v2", VISUAL_EDIT),
+        result("v2", made(2)),
+        block("t1", "done"),
+      ];
+      const loaded = [block("u2", "next", { type: "user_message" }), block("t2", "ok")];
+      const merged = [...page, ...loaded];
+      // Compact: u1, v1's line, [read, bad], v2, t1. Summary: u1, v1, recap, v2, t1.
+      const cases: [DisplayRowMode, number][] = [
+        [{}, 6],
+        [{ compactMode: true }, 5],
+        [{ summaryMode: true }, 5],
+        [{ summaryMode: true, compactMode: true }, 5],
+      ];
+      for (const [mode, pageRows] of cases) {
+        const added =
+          countRenderableDisplayRows(merged, mode) - countRenderableDisplayRows(loaded, mode);
+        expect(added).toBe(pageRows);
+        expect(added).toBe(renderedRowCount(merged, mode) - renderedRowCount(loaded, mode));
+      }
     });
 
     it("drops a run with no step to draw instead of yielding an empty row", () => {

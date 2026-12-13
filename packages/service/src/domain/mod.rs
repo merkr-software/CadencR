@@ -37,6 +37,7 @@ pub mod terminal;
 pub mod themes;
 pub mod ui_asks;
 pub mod usage_stats;
+pub mod visual_artifacts;
 pub mod visual_frame;
 pub mod workflow;
 pub mod workspace;

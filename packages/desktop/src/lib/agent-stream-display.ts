@@ -11,8 +11,14 @@ import {
   isUiSubmissionMessage,
   isRestartInterruptionMarker,
 } from "@/lib/agent-message-origin";
-import { isAgentCardCarrier } from "@/lib/spawned-session";
+import { isOwnCardCarrier } from "@/lib/own-card-carriers";
 import { spaceRows } from "@/lib/stream-rhythm";
+import {
+  EMPTY_VISUAL_CARRIER_INDEX,
+  indexVisualCarriersIn,
+  isVisualArtifactCarrier,
+  type VisualCarrierIndex,
+} from "@/lib/visual-artifact";
 import { blockMessageDbId } from "@/stores/ws-message-identity";
 import { NO_HISTORY_GAPS } from "@/stores/ws-history-gaps";
 
@@ -20,19 +26,27 @@ interface GroupOptions {
   compact: boolean;
   /** History not loaded yet: a row of its own, which a compact run never spans. */
   gaps?: readonly HistoryGap[];
+  /**
+   * Which visual calls do not draw their visual in full: one that made no
+   * version folds like any tool call; the rest set the rows' spacing.
+   */
+  visuals?: VisualCarrierIndex;
 }
 
 /**
  * Only tool calls and thinking fold into a compact line. Prose, prompts, plans,
- * sub-agents and spawned conversations (each keeps its own status line), results the renderer shows
- * (Agent/Task output, hidden-tool errors), markers and dividers keep their
- * full row: the mode keeps the conversation itself whole. A truncated wire
- * preview still folds; its line shows the name only.
+ * sub-agents and spawned conversations (each keeps its own status line),
+ * visuals, results the renderer shows (Agent/Task output, hidden-tool errors),
+ * markers and dividers keep their full row: the mode keeps the conversation
+ * itself whole. A visual call that made no version folds like any tool call.
+ * A truncated wire preview still folds; its line shows the name only.
  */
-function isFlowEligible(block: AgentBlockData): boolean {
+function isFlowEligible(block: AgentBlockData, visuals: VisualCarrierIndex): boolean {
   if (block.type === "thinking") return true;
   return (
-    block.type === "tool_call" && block.toolName !== "ExitPlanMode" && !isAgentCardCarrier(block)
+    block.type === "tool_call" &&
+    block.toolName !== "ExitPlanMode" &&
+    !isOwnCardCarrier(block, visuals)
   );
 }
 
@@ -91,7 +105,7 @@ export function displayItemBlocks(item: DisplayItem): readonly AgentBlockData[] 
 }
 
 export function buildDisplayItems(blocks: AgentBlockData[], options: GroupOptions): DisplayItem[] {
-  return spaceRows(groupDisplayItems(blocks, options));
+  return spaceRows(groupDisplayItems(blocks, options), options.visuals);
 }
 
 /**
@@ -141,6 +155,7 @@ function groupDisplayItems(blocks: AgentBlockData[], options: GroupOptions): Dis
     return seen === 0 ? base : `${base}#${seen}`;
   };
 
+  const visuals = options.visuals ?? EMPTY_VISUAL_CARRIER_INDEX;
   const items: DisplayItem[] = [];
   let buffer: AgentBlockData[] = [];
   const flushBuffer = (): void => {
@@ -162,7 +177,7 @@ function groupDisplayItems(blocks: AgentBlockData[], options: GroupOptions): Dis
       continue;
     }
     if (block.compactFlowBreakBefore) flushBuffer();
-    if (isFlowEligible(block)) {
+    if (isFlowEligible(block, visuals)) {
       buffer.push(block);
       continue;
     }
@@ -215,7 +230,11 @@ export function compactFlowBlockFrom(
     if (block.parentToolUseId || isHiddenByRenderer(block)) continue;
     const position = historyPosition(block);
     if (position === null || position < fromDbId) continue;
-    return isFlowEligible(block) ? block : undefined;
+    // Only a visual call reads the index, so only one at the seam builds it.
+    const visuals = isVisualArtifactCarrier(block)
+      ? indexVisualCarriersIn(blocks)
+      : EMPTY_VISUAL_CARRIER_INDEX;
+    return isFlowEligible(block, visuals) ? block : undefined;
   }
   return undefined;
 }
@@ -227,13 +246,19 @@ export function compactFlowBlockFrom(
  * prepend anchoring — a mismatch shifts every row key and jumps the scroll on
  * history load. It intentionally omits `activeStreaming`: callers diff two
  * counts (merged − current), so the in-flight tail turn cancels out either way.
+ * `blocks` hold their tool results, so the visual call index is the stream's.
  */
 export function countRenderableDisplayRows(
   blocks: AgentBlockData[],
   mode?: DisplayRowMode,
   gaps: readonly HistoryGap[] = NO_HISTORY_GAPS,
 ): number {
+  // Only folding reads the index; Maximal and the collapse modes draw a row per block.
+  const visuals =
+    mode?.summaryMode || mode?.compactMode
+      ? indexVisualCarriersIn(blocks)
+      : EMPTY_VISUAL_CARRIER_INDEX;
   let display = deriveAgentStreamDisplayBlocks(blocks);
-  if (mode?.summaryMode) display = collapseTurnsToSummary(display);
-  return groupDisplayItems(display, { compact: !!mode?.compactMode, gaps }).length;
+  if (mode?.summaryMode) display = collapseTurnsToSummary(display, { visuals });
+  return groupDisplayItems(display, { compact: !!mode?.compactMode, gaps, visuals }).length;
 }

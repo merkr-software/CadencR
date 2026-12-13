@@ -16,6 +16,20 @@ function toolRow(index: number): DisplayItem {
   };
 }
 
+function visualRow(index: number): DisplayItem {
+  return {
+    kind: "block",
+    key: `row-${index}`,
+    block: {
+      id: `b-${index}`,
+      type: "tool_call",
+      content: "",
+      toolName: "mcp__cadencr-project__project_visual_edit",
+      toolUseId: `tu-${index}`,
+    },
+  };
+}
+
 describe("selectTailItems", () => {
   it("takes every row of a transcript shorter than the minimum", () => {
     expect(selectTailItems([textRow(0), textRow(1)], 600)).toBe(2);
@@ -26,6 +40,17 @@ describe("selectTailItems", () => {
     const items = Array.from({ length: 30 }, (_, index) => textRow(index, long));
     // Three long messages already overflow any viewport: no need for more.
     expect(selectTailItems(items, 600)).toBe(3);
+  });
+
+  it("counts a visual drawn in full as tall and an older, folded version as one line", () => {
+    const items = Array.from({ length: 10 }, (_, index) => visualRow(index));
+    // Every version drawn in full: the minimum already fills the viewport.
+    expect(selectTailItems(items, 600)).toBe(3);
+    // Only the last one drawn: 400px, then one-line rows of 36px until 600px.
+    const folded = new Map(
+      items.slice(0, -1).map((item) => [`tu-${item.key.slice(4)}`, "superseded" as const]),
+    );
+    expect(selectTailItems(items, 600, folded)).toBe(7);
   });
 
   it("takes more rows when they are short, up to its cap", () => {

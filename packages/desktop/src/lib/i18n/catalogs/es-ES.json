@@ -2169,6 +2169,12 @@
         "stickyPrompt": {
           "attachmentsOnly": "Mensaje con archivos adjuntos",
           "scrollToPrompt": "Ir a tu mensaje: {{preview}}"
+        },
+        "visualArtifact": {
+          "couldNotLoad": "No se pudo cargar esta visualización",
+          "version": "v{{version}}",
+          "show": "Mostrar",
+          "hide": "Ocultar"
         }
       },
       "subagent-presentation": {
@@ -8029,7 +8035,10 @@
         "takingSnapshot": "Tomando instantáneas",
         "typingInBrowser": "Tipificación en el navegador",
         "updatingASchedule": "Actualización de un calendario",
-        "waitingForPage": "Esperando a que cargue la página"
+        "waitingForPage": "Esperando a que cargue la página",
+        "creatingVisual": "Creando visualización",
+        "editingVisual": "Editando visualización",
+        "readingVisual": "Leyendo visualización"
       }
     },
     "updates": {

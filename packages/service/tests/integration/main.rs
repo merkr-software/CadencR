@@ -29,6 +29,7 @@ mod project_mcp_compare;
 mod project_mcp_links;
 mod project_mcp_tail;
 mod project_mcp_tools;
+mod project_mcp_visuals;
 mod project_mcp_worktree;
 mod remote_auth;
 mod remote_listener;

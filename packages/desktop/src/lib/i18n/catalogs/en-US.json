@@ -2191,6 +2191,12 @@
         "stickyPrompt": {
           "attachmentsOnly": "Message with attachments",
           "scrollToPrompt": "Scroll to your message: {{preview}}"
+        },
+        "visualArtifact": {
+          "couldNotLoad": "Could not load this visual",
+          "version": "v{{version}}",
+          "show": "Show",
+          "hide": "Hide"
         }
       },
       "subagent-presentation": {
@@ -7868,7 +7874,10 @@
         "takingSnapshot": "Taking snapshot",
         "typingInBrowser": "Typing in browser",
         "updatingASchedule": "Updating a schedule",
-        "waitingForPage": "Waiting for page"
+        "waitingForPage": "Waiting for page",
+        "creatingVisual": "Creating visual",
+        "editingVisual": "Editing visual",
+        "readingVisual": "Reading visual"
       }
     },
     "updates": {

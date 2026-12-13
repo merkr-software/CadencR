@@ -4,8 +4,8 @@ import {
   isSpawnedSessionCarrier,
   parseSpawnRequest,
   parseSpawnResult,
-  spawnResultText,
 } from "./spawned-session";
+import { mcpResultText } from "./mcp-result";
 
 const SPAWN_TOOL = "mcp__cadencr-project__project_spawn_session";
 const RESPONSE = JSON.stringify({
@@ -94,7 +94,7 @@ describe("parseSpawnResult", () => {
     const content = JSON.stringify([{ type: "text", text: "Unknown provider: foo" }]);
     expect(parseSpawnResult(content)).toBeNull();
     expect(parseSpawnResult("plain failure")).toBeNull();
-    expect(spawnResultText(content)).toBe("Unknown provider: foo");
-    expect(spawnResultText("plain failure")).toBe("plain failure");
+    expect(mcpResultText(content)).toBe("Unknown provider: foo");
+    expect(mcpResultText("plain failure")).toBe("plain failure");
   });
 });

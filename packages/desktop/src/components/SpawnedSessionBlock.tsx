@@ -21,10 +21,10 @@ import { usePointSidebarFeature } from "@/hooks/usePointSidebarFeature";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useProviderMetadata } from "@/lib/provider-icons";
 import { ATTENTION_LABEL } from "@/lib/sidebar-attention";
+import { mcpResultText } from "@/lib/mcp-result";
 import {
   parseSpawnRequest,
   parseSpawnResult,
-  spawnResultText,
   type SpawnRequest,
   type SpawnResult,
 } from "@/lib/spawned-session";
@@ -70,7 +70,7 @@ export const SpawnedSessionBlock = memo(function SpawnedSessionBlock({
         request={request}
         state="failed"
         error={
-          spawnResultText(result.content) ??
+          mcpResultText(result.content) ??
           t(
             "conversation.spawnedSessionBlock.theConversationCouldNotBeCreated",
             "The conversation could not be created.",

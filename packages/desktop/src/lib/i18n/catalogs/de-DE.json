@@ -2114,6 +2114,12 @@
         "stickyPrompt": {
           "attachmentsOnly": "Nachricht mit Anhängen",
           "scrollToPrompt": "Zu deiner Nachricht scrollen: {{preview}}"
+        },
+        "visualArtifact": {
+          "couldNotLoad": "Diese Visualisierung konnte nicht geladen werden",
+          "version": "v{{version}}",
+          "show": "Anzeigen",
+          "hide": "Ausblenden"
         }
       },
       "subagent-presentation": {
@@ -7868,7 +7874,10 @@
         "takingSnapshot": "Snapshot machen",
         "typingInBrowser": "Tippen im Browser",
         "updatingASchedule": "Aktualisieren eines Zeitplans",
-        "waitingForPage": "Warten auf die Seite"
+        "waitingForPage": "Warten auf die Seite",
+        "creatingVisual": "Visualisierung wird erstellt",
+        "editingVisual": "Visualisierung wird bearbeitet",
+        "readingVisual": "Visualisierung wird gelesen"
       }
     },
     "updates": {

@@ -130,6 +130,40 @@ describe("ws session history pagination", () => {
     ]);
   });
 
+  it.each([{ compactMode: true }, { summaryMode: true }])(
+    "folds a failed visual call into the prepend offset as the stream does (%o)",
+    async (displayMode) => {
+      const edit = "mcp__cadencr-project__project_visual_edit";
+      const currentBlocks = [
+        makeBlock("msg-200", "next", "user_message"),
+        makeBlock("msg-201", "Current", "text"),
+      ];
+      const olderBlocks = [
+        makeBlock("msg-100", "prompt", "user_message"),
+        makeBlock("msg-101", "read", "tool_call", { toolName: "Read" }),
+        makeBlock("msg-102", "", "tool_call", { toolName: edit, toolUseId: "tu-edit" }),
+        makeBlock("msg-103", "old_text occurs 5 times; add context", "tool_result", {
+          toolUseId: "tu-edit",
+          sourceToolName: edit,
+          isError: true,
+        }),
+        makeBlock("msg-104", "older answer", "text"),
+      ];
+      const ctx = createCtx(createPaginationSession(currentBlocks));
+      apiMocks.getFeatureAgentState.mockResolvedValue({
+        sessions: [
+          { sessionDbId: 2586, blocks: olderBlocks, hasMore: false, oldestMessageId: 100 },
+        ],
+      });
+
+      await fillSessionHistoryGap(ctx, "s1", "g1", "older", { displayMode });
+
+      // The failed edit folds with the Read (one compact run, or the recap):
+      // [prompt, steps, answer] = 3 rows where the gap's row was, 5 + 2.
+      expect(ctx.get().sessions.s1.historyPrependDisplayOffset).toBe(7);
+    },
+  );
+
   it("preserves compact runs across consecutive history prepend seams", async () => {
     const currentBlocks = Array.from({ length: 50 }, (_, index) =>
       makeBlock(`msg-${300 + index}`, "read", "tool_call", { toolName: "Read" }),

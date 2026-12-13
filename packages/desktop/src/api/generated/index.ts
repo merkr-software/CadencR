@@ -7915,6 +7915,19 @@ export interface VirtualSkillPayload {
   parameters: VirtualSkillParametersPayload;
 }
 
+/**
+ * One version of a visual, as stored.
+ */
+export interface VisualVersionDto {
+  /** When the version was saved, `YYYY-MM-DD HH:MM:SS` UTC. */
+  created_at: string;
+  /** The HTML fragment the visual frame renders. */
+  html: string;
+  title: string;
+  version: number;
+  visual_id: number;
+}
+
 export interface WorkingDirResponse {
   /** @nullable */
   path?: string | null;
@@ -38455,6 +38468,138 @@ export function useListVirtualSkills<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getListVirtualSkillsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary One version of an agent's HTML visual: the conversation renders the
+`project_visual_create` / `project_visual_edit` call that produced it.
+ */
+export const getVisualVersion = (visualId: number, version: number, signal?: AbortSignal) => {
+  return customInstance<VisualVersionDto>({
+    url: `/api/visuals/${visualId}/versions/${version}`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetVisualVersionQueryKey = (visualId: number, version: number) => {
+  return [`/api/visuals/${visualId}/versions/${version}`] as const;
+};
+
+export const getGetVisualVersionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVisualVersion>>,
+  TError = ErrorType<void>,
+>(
+  visualId: number,
+  version: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisualVersion>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetVisualVersionQueryKey(visualId, version);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVisualVersion>>> = ({ signal }) =>
+    getVisualVersion(visualId, version, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled:
+      visualId !== null && visualId !== undefined && version !== null && version !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getVisualVersion>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetVisualVersionQueryResult = NonNullable<Awaited<ReturnType<typeof getVisualVersion>>>;
+export type GetVisualVersionQueryError = ErrorType<void>;
+
+/**
+ * @summary One version of an agent's HTML visual: the conversation renders the
+`project_visual_create` / `project_visual_edit` call that produced it.
+ */
+export function useGetVisualVersion<
+  TData = Awaited<ReturnType<typeof getVisualVersion>>,
+  TError = ErrorType<void>,
+>(
+  visualId: number,
+  version: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisualVersion>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVisualVersion>>,
+          TError,
+          Awaited<ReturnType<typeof getVisualVersion>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One version of an agent's HTML visual: the conversation renders the
+`project_visual_create` / `project_visual_edit` call that produced it.
+ */
+export function useGetVisualVersion<
+  TData = Awaited<ReturnType<typeof getVisualVersion>>,
+  TError = ErrorType<void>,
+>(
+  visualId: number,
+  version: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisualVersion>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVisualVersion>>,
+          TError,
+          Awaited<ReturnType<typeof getVisualVersion>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One version of an agent's HTML visual: the conversation renders the
+`project_visual_create` / `project_visual_edit` call that produced it.
+ */
+export function useGetVisualVersion<
+  TData = Awaited<ReturnType<typeof getVisualVersion>>,
+  TError = ErrorType<void>,
+>(
+  visualId: number,
+  version: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisualVersion>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One version of an agent's HTML visual: the conversation renders the
+`project_visual_create` / `project_visual_edit` call that produced it.
+ */
+export function useGetVisualVersion<
+  TData = Awaited<ReturnType<typeof getVisualVersion>>,
+  TError = ErrorType<void>,
+>(
+  visualId: number,
+  version: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisualVersion>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetVisualVersionQueryOptions(visualId, version, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

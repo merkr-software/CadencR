@@ -3,6 +3,7 @@ import type { DisplayItem } from "@/types/agent-stream";
 import { displayItemBlocks } from "@/lib/agent-stream-display";
 import { DEFAULT_BASH_LINES } from "@/components/BashBlock";
 import { extractBashCommand, extractBashOutput, extractBashResultOutput } from "@/lib/tool-adapter";
+import { isVisualArtifactCarrier } from "@/lib/visual-artifact";
 
 /** Keep only the last `max` lines — tool output renders collapsed to its tail. */
 function lastLines(text: string, max: number): string {
@@ -59,6 +60,9 @@ export function blockSearchableText(
     case "turn_interrupted":
       return "";
     case "tool_call": {
+      // A visual call draws its visual in a sandboxed frame no search reaches,
+      // never its arguments: matching its HTML would count what isn't shown.
+      if (isVisualArtifactCarrier(block)) return "";
       const command = extractBashCommand(block.toolArgs);
       const inlineOutput = extractBashOutput(block.toolArgs);
       // Only the provider-normalized Bash tool resolves its text from the

@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use crate::domain::agents::providers::{provider_alias_metadata, valid_provider_ids};
 use crate::domain::mcp::settings_tool::SettingsTool;
 
-pub(super) const PROJECT_TOOL_NAMES: [&str; 23] = [
+pub(super) const PROJECT_TOOL_NAMES: [&str; 26] = [
     "project_list_sessions",
     "project_read_session",
     "project_read_session_tail",
@@ -28,6 +28,9 @@ pub(super) const PROJECT_TOOL_NAMES: [&str; 23] = [
     "project_update_settings",
     "project_get_ui_catalog",
     "project_ask_ui",
+    "project_visual_create",
+    "project_visual_edit",
+    "project_visual_read",
 ];
 
 pub(super) fn tools() -> Vec<Tool> {
@@ -108,6 +111,10 @@ fn project_tool(name: &'static str) -> Tool {
         "project_get_ui_catalog" | "project_ask_ui" => (
             super::project_ui_schema::description(name),
             super::project_ui_schema::schema(name),
+        ),
+        name if super::project_visual_schema::VISUAL_TOOL_NAMES.contains(&name) => (
+            super::project_visual_schema::description(name),
+            super::project_visual_schema::schema(name),
         ),
         "project_get_settings" => (
             super::settings_schema::get_description(SettingsTool::Project),

@@ -139,4 +139,17 @@ describe("AgentBlock MCP tools", () => {
     expect(screen.getByText("Opening page")).toBeInTheDocument();
     expect(screen.getByText("http://localhost:1420")).toBeInTheDocument();
   });
+
+  it("names the visual tools", () => {
+    render(
+      <AgentBlock
+        block={makeBlock({
+          toolName: "mcp__cadencr-project__project_visual_read",
+          toolArgs: JSON.stringify({ visual_id: 7 }),
+        })}
+      />,
+    );
+    expect(screen.getByText("project")).toBeInTheDocument();
+    expect(screen.getByText("Reading visual")).toBeInTheDocument();
+  });
 });

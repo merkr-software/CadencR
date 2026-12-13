@@ -253,6 +253,10 @@ mod tests {
             "CREATE TABLE session_runtime_ids (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL)"
         ).execute(&pool).await.unwrap();
 
+        sqlx::query(
+            "CREATE TABLE visual_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, feature_id INTEGER NOT NULL)"
+        ).execute(&pool).await.unwrap();
+
         pool
     }
 

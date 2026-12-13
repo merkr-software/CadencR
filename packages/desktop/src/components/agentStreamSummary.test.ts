@@ -93,6 +93,67 @@ describe("collapseTurnsToSummary", () => {
     expect(summaryOf(result)).toEqual({ Read: 1 });
   });
 
+  it("keeps a visual call as its own row around the recap", () => {
+    const visual = tool("visual", "mcp__cadencr-project__project_visual_edit");
+    const result = collapseTurnsToSummary([
+      user("u"),
+      tool("read", "Read"),
+      visual,
+      text("answer"),
+    ]);
+    expect(result.map((block) => block.id)).toEqual(["u", "tool-summary-read", "visual", "answer"]);
+    expect(summaryOf(result)).toEqual({ Read: 1 });
+    expect(result[1].childBlocks?.map((block) => block.id)).toEqual(["read"]);
+  });
+
+  it("counts a visual call that made no version in the recap; running and superseded ones stay", () => {
+    const old = {
+      ...tool("old", "mcp__cadencr-project__project_visual_create"),
+      toolUseId: "tu-old",
+    };
+    const failed = {
+      ...tool("failed", "mcp__cadencr-project__project_visual_edit"),
+      toolUseId: "tu-failed",
+    };
+    const running = {
+      ...tool("running", "mcp__cadencr-project__project_visual_edit"),
+      toolUseId: "tu-running",
+    };
+    const visuals = new Map([
+      ["tu-old", "superseded" as const],
+      ["tu-failed", "no-visual" as const],
+    ]);
+    const result = collapseTurnsToSummary(
+      [user("u"), old, tool("read", "Read"), failed, running, text("answer")],
+      { visuals },
+    );
+    expect(result.map((block) => block.id)).toEqual([
+      "u",
+      "old",
+      "tool-summary-read",
+      "running",
+      "answer",
+    ]);
+    expect(summaryOf(result)).toEqual({ Read: 1, "Editing visual": 1 });
+    expect(result[2].childBlocks?.map((block) => block.id)).toEqual(["read", "failed"]);
+  });
+
+  it("recaps a turn whose only visual call made no version", () => {
+    const failed = {
+      ...tool("failed", "mcp__cadencr-project__project_visual_edit"),
+      toolUseId: "tu-failed",
+    };
+    const visuals = new Map([["tu-failed", "no-visual" as const]]);
+    const result = collapseTurnsToSummary([user("u"), failed, text("answer")], { visuals });
+    expect(result.map((block) => block.id)).toEqual(["u", "tool-summary-failed", "answer"]);
+  });
+
+  it("keeps a turn's only visual without an empty recap", () => {
+    const visual = tool("visual", "mcp__cadencr-project__project_visual_create");
+    const result = collapseTurnsToSummary([user("u"), visual, text("answer")]);
+    expect(result.map((block) => block.id)).toEqual(["u", "visual", "answer"]);
+  });
+
   it("keeps a turn's only sub-agent without an empty recap", () => {
     const result = collapseTurnsToSummary([user("u"), tool("explore", "Agent"), text("answer")]);
     expect(result.map((block) => block.id)).toEqual(["u", "explore", "answer"]);

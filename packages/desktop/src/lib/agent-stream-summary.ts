@@ -1,7 +1,8 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import { isTaskTodoTool } from "@/lib/tool-adapter";
 import { shouldHideToolCall } from "@/lib/tool-display-policy";
-import { isAgentCardCarrier } from "@/lib/spawned-session";
+import { isOwnCardCarrier } from "@/lib/own-card-carriers";
+import { EMPTY_VISUAL_CARRIER_INDEX, type VisualCarrierIndex } from "@/lib/visual-artifact";
 
 /** Options controlling how turns collapse into recaps. */
 export interface CollapseOptions {
@@ -11,6 +12,8 @@ export interface CollapseOptions {
    * active turn normally and it folds to a recap the moment it finishes.
    */
   activeStreaming?: boolean;
+  /** Which visual calls made no version: those fold into the recap like any tool. */
+  visuals?: VisualCarrierIndex;
 }
 
 /**
@@ -133,7 +136,12 @@ function findFinalText(body: AgentBlockData[]): AgentBlockData | null {
 }
 
 /** Emit a single segment into `result` under the current collapse options. */
-function emitSegment(result: AgentBlockData[], segment: Segment, active: boolean): void {
+function emitSegment(
+  result: AgentBlockData[],
+  segment: Segment,
+  active: boolean,
+  visuals: VisualCarrierIndex,
+): void {
   if (segment.boundary) result.push(segment.boundary);
 
   // In-flight turn: render everything live; the recap appears only once it ends.
@@ -143,16 +151,18 @@ function emitSegment(result: AgentBlockData[], segment: Segment, active: boolean
   }
 
   // Sub-agents stay visible as their own cards: a recap chip would hide who
-  // ran, on what, and how it ended.
+  // ran, on what, and how it ended. A visual stays the visual it drew; a
+  // visual call that drew none is counted like any other call.
+  const ownsCard = (block: AgentBlockData): boolean => isOwnCardCarrier(block, visuals);
   const isRecapTool = (block: AgentBlockData): boolean =>
-    isCountableTool(block) && !isAgentCardCarrier(block);
+    isCountableTool(block) && !ownsCard(block);
   const tools = segment.body.filter(isRecapTool);
   const finalText = findFinalText(segment.body);
   const kept = new Set(
     segment.body.filter(
       (block) =>
         block === finalText ||
-        isAgentCardCarrier(block) ||
+        ownsCard(block) ||
         // Where the model changed is said in every verbosity mode.
         block.type === "model_switch" ||
         (block.type === "user_message" && !isDeliveredPrompt(block)),
@@ -186,10 +196,11 @@ function emitSegment(result: AgentBlockData[], segment: Segment, active: boolean
  * "Summary mode" display transform. Collapses each *finished* turn's tool calls
  * into a single `tool_summary` recap block, followed by only the turn's final
  * text — so the history reads as "user message → recap → final answer". The
- * sub-agents the turn launched keep their cards in place. The
- * recap carries the turn's detail on `childBlocks`, which the renderer reveals
- * inline via an animated collapsible (row count is unchanged by expansion). The
- * in-flight turn streams normally and folds to a recap the moment it ends (see
+ * sub-agents the turn launched and the visuals it made keep their cards in
+ * place (`visuals` says which visual calls made none). The recap carries the
+ * turn's detail on `childBlocks`, which the renderer reveals inline via an
+ * animated collapsible (row count is unchanged by expansion). The in-flight
+ * turn streams normally and folds to a recap the moment it ends (see
  * `activeStreaming`).
  *
  * Pure function of the current (already root-filtered) block list, so it
@@ -201,12 +212,12 @@ export function collapseTurnsToSummary(
   blocks: AgentBlockData[],
   options: CollapseOptions = {},
 ): AgentBlockData[] {
-  const { activeStreaming = false } = options;
+  const { activeStreaming = false, visuals = EMPTY_VISUAL_CARRIER_INDEX } = options;
   const segments = splitSegments(blocks);
   const lastIndex = segments.length - 1;
   const result: AgentBlockData[] = [];
   segments.forEach((segment, index) => {
-    emitSegment(result, segment, activeStreaming && index === lastIndex);
+    emitSegment(result, segment, activeStreaming && index === lastIndex, visuals);
   });
   return result;
 }

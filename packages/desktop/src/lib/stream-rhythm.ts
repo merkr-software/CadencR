@@ -15,9 +15,14 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import { rendersResultAsProse } from "@/lib/agent-block-content";
+import {
+  drawsVisualInFull,
+  EMPTY_VISUAL_CARRIER_INDEX,
+  type VisualCarrierIndex,
+} from "@/lib/visual-artifact";
 
 /** What a row is, as far as spacing goes. */
-type RowFamily = "prompt" | "prose" | "step" | "closing";
+type RowFamily = "prompt" | "prose" | "step" | "visual" | "closing";
 
 /** The running turn's "Working" cursor, which stands where the closing line will. */
 type RhythmRow = RowFamily | "cursor";
@@ -27,6 +32,13 @@ const ROW_GAP_PX = 24;
 /** Visible gap between two consecutive work steps. */
 const STEP_GAP_PX = 12;
 
+/**
+ * A visual's own room: `VISUAL_BLOCK_MARGIN` (18px) and its frame's 2px kit
+ * padding, which keep it ~24px from the prose around it inside a reply. A
+ * visual drawn as its own row keeps that same distance from its neighbours.
+ */
+const VISUAL_INK_INSET_PX = 20;
+
 /** Room above the transcript's first row, constant so a history load moves nothing. */
 export const STREAM_TOP_GAP_PX = ROW_GAP_PX;
 
@@ -35,21 +47,23 @@ const INK_INSET_PX: Record<RhythmRow, { top: number; bottom: number }> = {
   prompt: { top: 0, bottom: 0 },
   prose: { top: 2, bottom: 3 },
   step: { top: 4, bottom: 4 },
+  visual: { top: VISUAL_INK_INSET_PX, bottom: VISUAL_INK_INSET_PX },
   closing: { top: 0, bottom: 2 },
   cursor: { top: 0, bottom: 0 },
 };
 
-function blockFamily(block: AgentBlockData): RowFamily {
+function blockFamily(block: AgentBlockData, visuals: VisualCarrierIndex): RowFamily {
   if (block.type === "user_message") return "prompt";
   if (block.type === "turn_summary") return "closing";
   if (block.type === "text" || rendersResultAsProse(block)) return "prose";
-  return "step";
+  // A superseded or failed visual call is one line, spaced like any step.
+  return drawsVisualInFull(block, visuals) ? "visual" : "step";
 }
 
-function rowFamily(item: DisplayItem): RowFamily {
+function rowFamily(item: DisplayItem, visuals: VisualCarrierIndex): RowFamily {
   if (item.kind === "flow") return "step";
   // A gap row is one line of type with no leading to take off, like a prompt's box.
-  return item.kind === "gap" ? "prompt" : blockFamily(item.block);
+  return item.kind === "gap" ? "prompt" : blockFamily(item.block, visuals);
 }
 
 /** Padding between `upper` and `lower` that leaves one visible gap between them. */
@@ -58,12 +72,18 @@ function spaceBetween(upper: RhythmRow, lower: RhythmRow): number {
   return Math.max(0, gap - INK_INSET_PX[upper].bottom - INK_INSET_PX[lower].top);
 }
 
-/** Set each row's `spaceBelow` from the row after it; the last row has none yet. */
-export function spaceRows(items: DisplayItem[]): DisplayItem[] {
+/**
+ * Set each row's `spaceBelow` from the row after it; the last row has none
+ * yet. `visuals` says which visual calls draw their visual in full.
+ */
+export function spaceRows(
+  items: DisplayItem[],
+  visuals: VisualCarrierIndex = EMPTY_VISUAL_CARRIER_INDEX,
+): DisplayItem[] {
   let below: RowFamily | null = null;
   for (let index = items.length - 1; index >= 0; index--) {
     const item = items[index];
-    const family = rowFamily(item);
+    const family = rowFamily(item, visuals);
     item.spaceBelow = below === null ? 0 : spaceBetween(family, below);
     below = family;
   }
@@ -71,6 +91,9 @@ export function spaceRows(items: DisplayItem[]): DisplayItem[] {
 }
 
 /** Padding above the "Working" cursor, under the transcript's last row. */
-export function cursorSpaceAbove(lastRow: DisplayItem | undefined): number {
-  return lastRow ? spaceBetween(rowFamily(lastRow), "cursor") : 0;
+export function cursorSpaceAbove(
+  lastRow: DisplayItem | undefined,
+  visuals: VisualCarrierIndex = EMPTY_VISUAL_CARRIER_INDEX,
+): number {
+  return lastRow ? spaceBetween(rowFamily(lastRow, visuals), "cursor") : 0;
 }
