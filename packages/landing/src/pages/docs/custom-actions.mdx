@@ -47,6 +47,8 @@ Each action runs one of two ways:
 
 Either way the command runs through your login shell in the conversation's worktree (or the project directory when the conversation has none). There is no timeout: a command runs until it exits or you stop it.
 
+A background command writes to a pipe rather than a terminal, so CadencR sets `FORCE_COLOR=1`, `COLORTERM=truecolor` and `CARGO_TERM_COLOR=always` to keep the colors of Node tools, Python's rich and cargo on the action's page, and `TTY_INTERACTIVE=0` so rich prints its progress bars once instead of redrawing them. Tools that only color a terminal, such as git and grep, print plain text. These variables reach every process the command starts, so a tool that honors them also colors what it pipes or writes to a file: start such a command with `unset FORCE_COLOR CARGO_TERM_COLOR;`. A non-empty `NO_COLOR` exported in your shell profile, read when CadencR starts, turns this off for every action.
+
 ## Variables
 
 Anywhere in the command, write `${VAR_NAME}`: names are letters, digits and underscores, starting with a letter or an underscore. Nothing else needs declaring.

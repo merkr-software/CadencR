@@ -78,9 +78,19 @@ function buildStyle(bundle: AnserBundle): React.CSSProperties {
 }
 
 /**
- * Parse ANSI escape sequences in text and return React nodes with styled spans.
+ * Operating System Commands (ESC ] … BEL or ESC \): hyperlinks (OSC 8) and
+ * window titles. anser only parses CSI sequences and would print these raw.
+ * The last alternative is one cut off at the end of output still streaming.
  */
-export function parseAnsi(text: string): React.ReactNode {
+// eslint-disable-next-line no-control-regex
+const OSC_SEQUENCE = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\|\u001b?$)/g;
+
+/**
+ * Parse ANSI escape sequences in text and return React nodes with styled spans.
+ * OSC sequences are dropped: a hyperlink keeps its text, not its target.
+ */
+export function parseAnsi(raw: string): React.ReactNode {
+  const text = raw.replace(OSC_SEQUENCE, "");
   if (!text) return text;
 
   // Use anser to parse ANSI codes into bundles

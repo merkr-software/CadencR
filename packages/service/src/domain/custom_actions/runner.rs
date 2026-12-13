@@ -265,11 +265,44 @@ fn spawn_shell(command: &str, cwd: &str) -> std::io::Result<Child> {
     cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
+    force_color_output(&mut cmd, std::env::var_os("NO_COLOR").as_deref());
     // Run in its own process group so cancellation can signal the shell and
     // every descendant at once (see `cancel_child`).
     #[cfg(unix)]
     crate::shared::process_group::lead_new_process_group(&mut cmd);
     cmd.spawn()
+}
+
+/// What keeps a command's colors although it writes to a pipe, which the run
+/// output panel renders as the terminal would: `FORCE_COLOR` for the Node
+/// tooling (pnpm, turbo, vite, vitest…) and Python's rich, `COLORTERM` for
+/// its truecolor palette, `CARGO_TERM_COLOR` for cargo and the rustc it runs.
+/// `TTY_INTERACTIVE=0` stops rich, which takes `FORCE_COLOR` for a terminal,
+/// from redrawing progress bars into the pipe. Tools that only look at
+/// `isatty` (git, grep) still print plain text.
+///
+/// These reach every process of the command, so a tool that honors them also
+/// colors what it pipes or writes to a file inside it. `CLICOLOR_FORCE` is
+/// left out for that reason: macOS `ls` and `gh` (its `--json` too) would
+/// color their output in pipelines and `$(...)` captures. Turbo's strict env
+/// mode passes `FORCE_COLOR` and `COLORTERM` to its tasks, not the others:
+/// cargo stays plain there, and rich redraws its progress bars.
+const FORCE_COLOR_ENV: [(&str, &str); 4] = [
+    ("FORCE_COLOR", "1"),
+    ("COLORTERM", "truecolor"),
+    ("CARGO_TERM_COLOR", "always"),
+    ("TTY_INTERACTIVE", "0"),
+];
+
+/// Ask the command for colored output, unless the user opted out of colors
+/// everywhere with a non-empty `NO_COLOR`, which forcing would override. An
+/// empty `NO_COLOR` means no opt-out; it is removed, or every Node process
+/// would warn that `FORCE_COLOR` overrides it.
+fn force_color_output(cmd: &mut tokio::process::Command, no_color: Option<&std::ffi::OsStr>) {
+    if no_color.is_some_and(|value| !value.is_empty()) {
+        return;
+    }
+    cmd.envs(FORCE_COLOR_ENV).env_remove("NO_COLOR");
 }
 
 /// Drain an async reader into a shared buffer, appending chunks as they arrive.
@@ -358,10 +391,115 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use super::{run_and_finalize, Prepared, RunContext, USER_CANCEL_EXIT_CODE};
+    use super::{
+        force_color_output, run_and_finalize, Prepared, RunContext, USER_CANCEL_EXIT_CODE,
+    };
     use crate::domain::custom_actions::models::{Scope, TriggeredBy};
     use crate::domain::custom_actions::repository::{self, test_support};
     use crate::domain::custom_actions::run_registry::CustomActionRunRegistry;
+    use crate::shared::test_env::{async_env_lock, EnvVarGuard};
+
+    /// The variables `force_color_output` sets (`Some`) or removes (`None`).
+    fn color_env(no_color: Option<&str>) -> Vec<(String, Option<String>)> {
+        let mut cmd = tokio::process::Command::new("true");
+        force_color_output(&mut cmd, no_color.map(std::ffi::OsStr::new));
+        let mut env: Vec<_> = cmd
+            .as_std()
+            .get_envs()
+            .map(|(key, value)| {
+                (
+                    key.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        env.sort();
+        env
+    }
+
+    #[test]
+    fn colors_are_forced_unless_no_color_opts_out() {
+        let forced = vec![
+            ("CARGO_TERM_COLOR".to_string(), Some("always".to_string())),
+            ("COLORTERM".to_string(), Some("truecolor".to_string())),
+            ("FORCE_COLOR".to_string(), Some("1".to_string())),
+            ("NO_COLOR".to_string(), None),
+            ("TTY_INTERACTIVE".to_string(), Some("0".to_string())),
+        ];
+        assert_eq!(color_env(None), forced);
+        // An empty NO_COLOR is no opt-out (no-color.org).
+        assert_eq!(color_env(Some("")), forced);
+        assert!(color_env(Some("1")).is_empty());
+    }
+
+    /// Run `command` to completion as an action would and return its stdout.
+    async fn run_stdout(command: &str) -> String {
+        let (pool, project_id, feature_id) = test_support::pool_with_project_and_feature().await;
+        let action_id = repository::insert(
+            &pool,
+            "probe",
+            "-",
+            None,
+            Scope::Project,
+            Some(project_id),
+            false,
+        )
+        .await
+        .unwrap();
+        let run_id = repository::insert_run(&pool, action_id, feature_id, TriggeredBy::Manual)
+            .await
+            .unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let ctx = RunContext {
+            pool: pool.clone(),
+            runs: Arc::new(CustomActionRunRegistry::new()),
+            events: tokio::sync::broadcast::channel(16).0,
+            action_id,
+            feature_id,
+            run_id,
+        };
+        let prepared = Prepared {
+            command: command.to_string(),
+            cwd: directory.path().display().to_string(),
+        };
+        tokio::time::timeout(Duration::from_secs(30), run_and_finalize(ctx, prepared))
+            .await
+            .expect("the probe finishes");
+        let recorded = repository::list_runs(&pool, action_id, feature_id, 1)
+            .await
+            .unwrap();
+        recorded[0].stdout.clone()
+    }
+
+    #[tokio::test]
+    async fn a_run_writing_to_a_pipe_keeps_its_colors_unless_no_color_is_set() {
+        let _lock = async_env_lock().lock().await;
+        // The developer's own profile could export these variables.
+        let _shell = EnvVarGuard::set("SHELL", "/bin/sh");
+        // Startup files may print first: read what follows the marker.
+        let probe = r#"printf 'probe:%s|%s|%s|%s|%s' "$FORCE_COLOR" "$COLORTERM" "$CARGO_TERM_COLOR" "$TTY_INTERACTIVE" "${NO_COLOR-unset}""#;
+        let seen = |stdout: String| {
+            stdout
+                .rsplit("probe:")
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        };
+        let _cleared = [
+            "FORCE_COLOR",
+            "COLORTERM",
+            "CARGO_TERM_COLOR",
+            "TTY_INTERACTIVE",
+        ]
+        .map(EnvVarGuard::remove);
+
+        let empty = EnvVarGuard::set("NO_COLOR", "");
+        assert_eq!(seen(run_stdout(probe).await), "1|truecolor|always|0|unset");
+        drop(empty);
+
+        let _opted_out = EnvVarGuard::set("NO_COLOR", "1");
+        assert_eq!(seen(run_stdout(probe).await), "||||1");
+    }
 
     #[tokio::test]
     async fn cancelling_kills_a_background_job_and_finishes_without_waiting_for_it() {
