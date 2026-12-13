@@ -11,9 +11,9 @@ import {
   isAgentAlone,
   selectFeatureLayout,
   useFeatureLayoutStore,
+  useLayoutFullscreenStore,
 } from "@/stores/feature-layout-store";
 import { ROOT_LEAF_ID, flatLayoutState } from "@/stores/feature-layout-schema";
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
 import {
   getPluginTabs,
   getTopEdgeLeafIds,

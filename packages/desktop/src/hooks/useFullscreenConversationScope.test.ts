@@ -2,7 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
+import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 
 const setting = vi.hoisted(() => ({ value: null as string | null }));
 

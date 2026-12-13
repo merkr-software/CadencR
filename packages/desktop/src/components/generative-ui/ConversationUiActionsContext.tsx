@@ -1,5 +1,7 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { UiSubmission } from "@/lib/generative-ui/ui-submission";
+import { isVisualArtifactCarrier } from "@/lib/visual-artifact";
+import type { AgentBlockData } from "@/types/agent-block";
 
 /**
  * What a `cadencr-ui` widget may do outside its own state, provided once per
@@ -39,4 +41,27 @@ export function useConversationUiActions(
 ): ConversationUiActions | null {
   const context = useContext(ConversationUiActionsContext);
   return override === undefined ? context : override;
+}
+
+/**
+ * Only the agent's own reply runs its `cadencr-ui` widgets' actions, and only
+ * its own visuals (a fence in its reply, a visual it made) open the
+ * conversation's files: a widget drafted in thinking, pasted in a user bubble,
+ * written by a sub-agent (inside its tool card) or by another session (a reply
+ * card) keeps its local state and answers no one.
+ */
+export function WidgetActionScope({
+  block,
+  children,
+}: {
+  block: AgentBlockData;
+  children: ReactNode;
+}): ReactNode {
+  const ownsActions = block.type === "text" || isVisualArtifactCarrier(block);
+  if (ownsActions && !block.parentToolUseId) return children;
+  return (
+    <ConversationUiActionsContext.Provider value={null}>
+      {children}
+    </ConversationUiActionsContext.Provider>
+  );
 }

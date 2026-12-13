@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { AgentBlockData } from "@/types/agent-block";
 import { findMcpResponse } from "@/lib/mcp-result";
 import { mcpToolKey } from "@/lib/mcp-tool-parser";
+import { isAgentCardCarrier } from "@/lib/spawned-session";
 import type { ToolResults } from "@/lib/tool-results";
 
 const CREATE_TOOL = "project_visual_create";
@@ -161,4 +162,20 @@ export function visualCarrierIndexKey(index: VisualCarrierIndex): string {
 export function drawsVisualInFull(block: AgentBlockData, index: VisualCarrierIndex): boolean {
   if (!isVisualArtifactCarrier(block)) return false;
   return !block.toolUseId || !index.has(block.toolUseId);
+}
+
+/**
+ * A tool call the transcript draws as its own card in every verbosity mode,
+ * never folded into a compact run or counted in a Summary recap: an agent it
+ * launched (a sub-agent, a spawned conversation) or a visual it made — still
+ * being written, the latest version or a superseded one. A visual call that
+ * made no version (`visuals` says which) is an ordinary tool call.
+ */
+export function isOwnCardCarrier(
+  block: Pick<AgentBlockData, "type" | "toolName" | "toolUseId">,
+  visuals: VisualCarrierIndex,
+): boolean {
+  if (isAgentCardCarrier(block)) return true;
+  if (!isVisualArtifactCarrier(block)) return false;
+  return block.toolUseId === undefined || visuals.get(block.toolUseId) !== "no-visual";
 }

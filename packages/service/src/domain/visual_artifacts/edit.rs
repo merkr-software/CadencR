@@ -3,17 +3,8 @@
 
 use std::fmt::Display;
 
-use serde::{Deserialize, Serialize};
-
 use super::limits::{check_edits, check_html, normalize_title};
-
-/// One replacement. `old_text` must occur exactly once in the document as the
-/// edits before it left it; an empty `new_text` deletes it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-pub(crate) struct VisualEdit {
-    pub old_text: String,
-    pub new_text: String,
-}
+use super::model::VisualEdit;
 
 /// The stored version an edit starts from.
 #[derive(Debug, Clone, Copy)]

@@ -50,7 +50,7 @@ import { stopUnloadedAgents } from "@/stores/unloaded-agent-control";
 import { isMeaningfulScreenPath, useLastScreenStore } from "@/stores/last-screen-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useShortcutsHelpStore } from "@/stores/shortcuts-help-store";
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
+import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { type SidebarController, useSidebarController } from "./useSidebarController";
 

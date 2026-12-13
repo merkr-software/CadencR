@@ -6,10 +6,10 @@ import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { cn } from "@/lib/utils";
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
+import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 
 /**
- * Enters or leaves fullscreen mode (see `layout-fullscreen-store`), beside the
+ * Enters or leaves fullscreen mode (see `feature-layout-store`), beside the
  * auto layout toggle. While the mode is on it is the strip's way back, so it
  * wears the pressed look of an active mode.
  */

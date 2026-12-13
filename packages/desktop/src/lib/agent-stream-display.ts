@@ -11,11 +11,11 @@ import {
   isUiSubmissionMessage,
   isRestartInterruptionMarker,
 } from "@/lib/agent-message-origin";
-import { isOwnCardCarrier } from "@/lib/own-card-carriers";
 import { spaceRows } from "@/lib/stream-rhythm";
 import {
   EMPTY_VISUAL_CARRIER_INDEX,
   indexVisualCarriersIn,
+  isOwnCardCarrier,
   isVisualArtifactCarrier,
   type VisualCarrierIndex,
 } from "@/lib/visual-artifact";

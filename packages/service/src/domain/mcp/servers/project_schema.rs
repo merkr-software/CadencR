@@ -38,7 +38,15 @@ pub(super) fn tools() -> Vec<Tool> {
 }
 
 fn project_tool(name: &'static str) -> Tool {
-    let (description, schema) = match name {
+    let (description, schema) =
+        delegated_project_tool(name).unwrap_or_else(|| core_project_tool(name));
+    let obj: serde_json::Map<String, Value> =
+        serde_json::from_value(schema).expect("schema must be an object");
+    Tool::new(name, description, obj)
+}
+
+fn core_project_tool(name: &'static str) -> (&'static str, Value) {
+    match name {
         "project_list_sessions" => (
             "List recent sessions in this project. Check it before spawning to avoid duplicate work.",
             list_sessions_schema(),
@@ -93,6 +101,12 @@ fn project_tool(name: &'static str) -> Tool {
             "Answer a linked child's gate with the session id, request id, kind, and payload of its automatically delivered <cadencr-gate>.",
             respond_gate_schema(),
         ),
+        _ => unreachable!("unknown project tool {name}"),
+    }
+}
+
+fn delegated_project_tool(name: &'static str) -> Option<(&'static str, Value)> {
+    Some(match name {
         "project_create_schedule"
         | "project_list_schedules"
         | "project_update_schedule"
@@ -124,11 +138,8 @@ fn project_tool(name: &'static str) -> Tool {
             super::settings_schema::update_description(SettingsTool::Project),
             super::settings_schema::update_schema(SettingsTool::Project),
         ),
-        _ => unreachable!("unknown project tool {name}"),
-    };
-    let obj: serde_json::Map<String, Value> =
-        serde_json::from_value(schema).expect("schema must be an object");
-    Tool::new(name, description, obj)
+        _ => return None,
+    })
 }
 
 fn session_id_property() -> Value {

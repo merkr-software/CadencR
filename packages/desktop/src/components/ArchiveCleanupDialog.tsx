@@ -30,8 +30,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE } from "@/lib/worktree-removal";
 import {
+  DESTROY_SCRIPT_FAILED,
+  DIRTY_WORKTREE,
   cleanupStepLabel,
   describeStep,
   reportedSteps,

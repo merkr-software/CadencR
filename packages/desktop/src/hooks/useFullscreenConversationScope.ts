@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { useSetting } from "@/hooks/useSetting";
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
+import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 
 /**
  * Workspace setting: whether fullscreen mode survives a switch to another

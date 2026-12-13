@@ -63,37 +63,9 @@ pub async fn run_project_tool(
         return text_result(UI_CATALOG);
     }
     let started_at = std::time::Instant::now();
-    let result = match name {
-        "project_list_sessions" => project_list::list_sessions(&ctx, &args).await,
-        "project_read_session" => read_session(&ctx, &args).await,
-        "project_get_session_status" => project_status::get_session_status(&ctx, &args).await,
-        "project_find_related_sessions" => project_search::find_related_sessions(&ctx, &args).await,
-        "project_read_session_tail" => project_tail::read_session_tail(&ctx, &args).await,
-        "project_link_sessions" => project_control::link_sessions(&args, &ctx).await,
-        "project_get_worktree_status" => project_worktree::get_worktree_status(&ctx, &args).await,
-        "project_compare_sessions" => project_compare::compare_sessions(&ctx, &args).await,
-        "project_list_agent_providers" => project_control::list_agent_providers(&args, &ctx).await,
-        "project_send_session_message" => project_control::send_session_message(&args, &ctx).await,
-        "project_spawn_session" => project_control::spawn_session(&args, &ctx).await,
-        "project_create_schedule" => project_control::create_schedule(&args, &ctx).await,
-        "project_list_schedules" => project_schedules::list_schedules(&ctx).await,
-        "project_update_schedule" => project_control::update_schedule(&args, &ctx).await,
-        "project_delete_schedule" => project_control::delete_schedule(&args, &ctx).await,
-        "project_archive_session" => project_control::archive_session(&args, &ctx).await,
-        "project_merge_session" => project_control::merge_session(&args, &ctx).await,
-        "project_list_pending_gates" => project_control::list_pending_gates(&args, &ctx).await,
-        "project_respond_gate" => project_control::respond_gate(&args, &ctx).await,
-        "project_ask_ui" => project_control::ask_ui(&args, &ctx).await,
-        "project_visual_create" => project_control::visual_create(&args, &ctx).await,
-        "project_visual_edit" => project_control::visual_edit(&args, &ctx).await,
-        "project_visual_read" => project_control::visual_read(&args, &ctx).await,
-        "project_get_settings" => {
-            project_control::get_settings(&args, &ctx, SettingsTool::Project).await
-        }
-        "project_update_settings" => {
-            project_control::update_settings(&args, &ctx, SettingsTool::Project).await
-        }
-        _ => Err(format!("Unknown tool: {name}")),
+    let result = match dispatch_project_query_tool(name, &ctx, &args).await {
+        Some(result) => result,
+        None => dispatch_project_control_tool(name, &ctx, &args).await,
     };
     let result = if is_read_tool(McpControlServer::Project, name) {
         audited(
@@ -111,6 +83,55 @@ pub async fn run_project_tool(
     match result {
         Ok(value) => text_result(&value.to_string()),
         Err(error) => error_result(&error),
+    }
+}
+
+async fn dispatch_project_query_tool(
+    name: &str,
+    ctx: &McpContext,
+    args: &serde_json::Value,
+) -> Option<Result<serde_json::Value, String>> {
+    Some(match name {
+        "project_list_sessions" => project_list::list_sessions(ctx, args).await,
+        "project_read_session" => read_session(ctx, args).await,
+        "project_get_session_status" => project_status::get_session_status(ctx, args).await,
+        "project_find_related_sessions" => project_search::find_related_sessions(ctx, args).await,
+        "project_read_session_tail" => project_tail::read_session_tail(ctx, args).await,
+        "project_get_worktree_status" => project_worktree::get_worktree_status(ctx, args).await,
+        "project_compare_sessions" => project_compare::compare_sessions(ctx, args).await,
+        "project_list_schedules" => project_schedules::list_schedules(ctx).await,
+        _ => return None,
+    })
+}
+
+async fn dispatch_project_control_tool(
+    name: &str,
+    ctx: &McpContext,
+    args: &serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    match name {
+        "project_link_sessions" => project_control::link_sessions(args, ctx).await,
+        "project_list_agent_providers" => project_control::list_agent_providers(args, ctx).await,
+        "project_send_session_message" => project_control::send_session_message(args, ctx).await,
+        "project_spawn_session" => project_control::spawn_session(args, ctx).await,
+        "project_create_schedule" => project_control::create_schedule(args, ctx).await,
+        "project_update_schedule" => project_control::update_schedule(args, ctx).await,
+        "project_delete_schedule" => project_control::delete_schedule(args, ctx).await,
+        "project_archive_session" => project_control::archive_session(args, ctx).await,
+        "project_merge_session" => project_control::merge_session(args, ctx).await,
+        "project_list_pending_gates" => project_control::list_pending_gates(args, ctx).await,
+        "project_respond_gate" => project_control::respond_gate(args, ctx).await,
+        "project_ask_ui" => project_control::ask_ui(args, ctx).await,
+        "project_visual_create" => project_control::visual_create(args, ctx).await,
+        "project_visual_edit" => project_control::visual_edit(args, ctx).await,
+        "project_visual_read" => project_control::visual_read(args, ctx).await,
+        "project_get_settings" => {
+            project_control::get_settings(args, ctx, SettingsTool::Project).await
+        }
+        "project_update_settings" => {
+            project_control::update_settings(args, ctx, SettingsTool::Project).await
+        }
+        _ => Err(format!("Unknown tool: {name}")),
     }
 }
 

@@ -2,7 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
+import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 
 const media = vi.hoisted(() => ({ matches: false, listeners: new Set<() => void>() }));

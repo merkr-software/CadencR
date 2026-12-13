@@ -20,10 +20,11 @@ use axum::http::StatusCode;
 
 use crate::error::AppError;
 
-pub(crate) use edit::{edit_visual, BaseVersion, VisualEdit};
+pub(crate) use edit::{edit_visual, BaseVersion};
 pub(crate) use limits::{
     check_edits, check_html, normalize_title, MAX_EDITS, MAX_HTML_BYTES, MAX_TITLE_CHARS,
 };
+pub(crate) use model::VisualEdit;
 pub use model::VisualVersionDto;
 #[cfg(test)]
 pub(crate) use store::test_support;

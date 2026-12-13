@@ -15,7 +15,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE } from "@/lib/worktree-removal";
+import { DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE } from "@/lib/archive-cleanup-report";
 
 type Worktree = ProjectWorktreeInfo;
 

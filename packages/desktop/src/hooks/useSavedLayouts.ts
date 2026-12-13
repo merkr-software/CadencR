@@ -20,8 +20,11 @@ import {
   serializeLayoutForSave,
   type FeatureLayoutState,
 } from "@/stores/feature-layout-schema";
-import { selectFeatureLayout, useFeatureLayoutStore } from "@/stores/feature-layout-store";
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
+import {
+  selectFeatureLayout,
+  useFeatureLayoutStore,
+  useLayoutFullscreenStore,
+} from "@/stores/feature-layout-store";
 
 function useLayoutMutationRunner() {
   const queryClient = useQueryClient();

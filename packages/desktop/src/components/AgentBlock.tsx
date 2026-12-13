@@ -15,7 +15,7 @@ import {
 import { ToolCallBlock } from "@/components/AgentToolCallBlock";
 import { renderFileChangeBlocks } from "@/components/file-change-block";
 import { UserMessageBlock } from "@/components/UserMessageBlock";
-import { WidgetActionScope } from "@/components/WidgetActionScope";
+import { WidgetActionScope } from "@/components/generative-ui/ConversationUiActionsContext";
 import { AgentMessageSender } from "@/components/AgentMessageSender";
 import {
   interruptedToolResultText,
@@ -287,22 +287,13 @@ function ToolCallContent({
   }
   const interruption = result ? interruptedToolResultText(result, t) : undefined;
   if (block.toolName === "Bash") {
-    const outputBlock = result ?? block;
-    const resultOutput =
-      interruption ?? (result ? extractBashResultOutput(result.content) : undefined);
-    const rawCommand = extractBashCommand(block.toolArgs);
     return (
-      <BashBlock
-        command={rawCommand ? toRelativePath(rawCommand, basePath) : rawCommand}
-        content={resultOutput ?? extractBashOutput(block.toolArgs)}
-        previewContent={
-          result && resultOutput === result.content ? displayBlockPreview(result) : undefined
-        }
-        running={!result && isToolCallRunning(block.toolArgs)}
-        isError={result?.isError ?? isToolCallError(block.toolArgs)}
-        messageId={blockMessageDbId(outputBlock) ?? undefined}
-        truncatedContent={outputBlock.truncatedContent === true}
-        expanded={controlledExpanded}
+      <BashToolCallContent
+        block={block}
+        result={result}
+        interruption={interruption}
+        basePath={basePath}
+        controlledExpanded={controlledExpanded}
         onExpandedChange={onExpandedChange}
       />
     );
@@ -326,6 +317,38 @@ function ToolCallContent({
       args={block.toolArgs}
       basePath={basePath}
       error={result?.isError ? (interruption ?? displayBlockPreview(result)) : undefined}
+    />
+  );
+}
+
+function BashToolCallContent({
+  block,
+  result,
+  interruption,
+  basePath,
+  controlledExpanded,
+  onExpandedChange,
+}: Omit<ToolCallContentProps, "toolResultMap" | "compact"> & {
+  result?: AgentBlockData;
+  interruption?: string;
+}): ReactNode {
+  const outputBlock = result ?? block;
+  const resultOutput =
+    interruption ?? (result ? extractBashResultOutput(result.content) : undefined);
+  const rawCommand = extractBashCommand(block.toolArgs);
+  return (
+    <BashBlock
+      command={rawCommand ? toRelativePath(rawCommand, basePath) : rawCommand}
+      content={resultOutput ?? extractBashOutput(block.toolArgs)}
+      previewContent={
+        result && resultOutput === result.content ? displayBlockPreview(result) : undefined
+      }
+      running={!result && isToolCallRunning(block.toolArgs)}
+      isError={result?.isError ?? isToolCallError(block.toolArgs)}
+      messageId={blockMessageDbId(outputBlock) ?? undefined}
+      truncatedContent={outputBlock.truncatedContent === true}
+      expanded={controlledExpanded}
+      onExpandedChange={onExpandedChange}
     />
   );
 }

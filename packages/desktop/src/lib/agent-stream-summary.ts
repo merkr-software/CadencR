@@ -1,8 +1,11 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import { isTaskTodoTool } from "@/lib/tool-adapter";
 import { shouldHideToolCall } from "@/lib/tool-display-policy";
-import { isOwnCardCarrier } from "@/lib/own-card-carriers";
-import { EMPTY_VISUAL_CARRIER_INDEX, type VisualCarrierIndex } from "@/lib/visual-artifact";
+import {
+  EMPTY_VISUAL_CARRIER_INDEX,
+  isOwnCardCarrier,
+  type VisualCarrierIndex,
+} from "@/lib/visual-artifact";
 
 /** Options controlling how turns collapse into recaps. */
 export interface CollapseOptions {

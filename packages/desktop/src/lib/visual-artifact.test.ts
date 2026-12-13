@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { AgentBlockData } from "@/types/agent-block";
 import { buildToolResultMap } from "@/lib/tool-results";
 import { findMcpResponse } from "@/lib/mcp-result";
-import { isOwnCardCarrier } from "@/lib/own-card-carriers";
 import {
   drawsVisualInFull,
   EMPTY_VISUAL_CARRIER_INDEX,
   indexVisualCarriers,
   indexVisualCarriersIn,
+  isOwnCardCarrier,
   isVisualArtifactCarrier,
   parseVisualArtifactResult,
   visualArtifactOf,

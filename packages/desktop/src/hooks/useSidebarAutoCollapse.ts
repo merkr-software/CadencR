@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { mediaQueryStore } from "@/lib/media-query";
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
+import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 
 /** Below this window width the sidebar folds itself away when "Auto-collapse" is on. */
@@ -17,7 +17,7 @@ function getFalse(): boolean {
 }
 
 /**
- * A8: whether a narrow window — or fullscreen mode (`layout-fullscreen-store`)
+ * A8: whether a narrow window — or fullscreen mode (`feature-layout-store`)
  * — is folding the sidebar away right now, and the hook for the user's own
  * toggles. Never persisted: widening the window or leaving fullscreen brings
  * the sidebar back as it was. Expanding it while narrow wins until the window

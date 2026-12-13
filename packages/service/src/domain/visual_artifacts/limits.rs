@@ -1,7 +1,7 @@
 //! What a visual may hold, checked where the agent's call arrives (the MCP
 //! tool, before any round trip) and again where it is stored (the service).
 
-use super::edit::VisualEdit;
+use super::model::VisualEdit;
 
 /// Largest HTML document a version may hold, in bytes.
 pub(crate) const MAX_HTML_BYTES: usize = 512 * 1024;

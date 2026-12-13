@@ -15,8 +15,7 @@ import {
   flatLayoutState,
   type FeatureLayoutState,
 } from "@/stores/feature-layout-schema";
-import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
-import { useLayoutFullscreenStore } from "@/stores/layout-fullscreen-store";
+import { useFeatureLayoutStore, useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 
 import { FeatureLayoutShell } from "./FeatureLayoutShell";
 import type { FeatureTabs } from "./types";
