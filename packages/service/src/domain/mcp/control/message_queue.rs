@@ -108,15 +108,11 @@ mod tests {
     use crate::app_state::AppState;
     use crate::domain::prompt_queue::delivery::{drain_agent_messages_if_idle, drain_next_if_idle};
     use crate::domain::prompt_queue::store::{enqueue_agent_message, AGENT_MESSAGE_NOTE};
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     /// Source session 777 (feature 42) queued a message for idle session 888
     /// (feature 43), whose provider is missing: every delivery fails.
     async fn queue_fixture() -> (sqlx::SqlitePool, AppState) {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         for statement in [
             "INSERT INTO projects (id, name, path) VALUES (7, 'Proj', '/tmp/proj')",
             "INSERT INTO features (id, project_id, title, status, type)

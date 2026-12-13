@@ -167,22 +167,12 @@ async fn resolve_feature_session(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sqlx::sqlite::SqlitePoolOptions;
 
     /// Real schema (migrations) so `resolve_feature_session` can resolve the
     /// worktree-aware cwd, which reads the `features` and
     /// `feature_settings` tables. Feature 1779 lives in project '/repo'.
     async fn pool_with_sessions() -> SqlitePool {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::single_connection_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (5, 'repo', '/repo')")
             .execute(&pool)
             .await

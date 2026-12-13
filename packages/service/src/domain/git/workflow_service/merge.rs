@@ -397,7 +397,6 @@ async fn ensure_clean(repo: &Path, label: &str) -> Result<(), AppError> {
 mod tests {
     use super::*;
     use crate::shared::git_cli::run_git;
-    use sqlx::sqlite::SqlitePoolOptions;
 
     /// An output channel nobody reads: these tests assert on the result.
     fn discarded_output() -> OutputTx {
@@ -405,16 +404,7 @@ mod tests {
     }
 
     async fn setup_merge_state(project: &Path, source: &Path) -> AppState {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::single_connection_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'repo', ?)")
             .bind(project.to_string_lossy().as_ref())
             .execute(&pool)

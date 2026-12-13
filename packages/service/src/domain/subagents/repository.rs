@@ -256,7 +256,7 @@ pub(super) fn run_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<SubagentRun,
 pub(crate) mod test_support {
     use sqlx::SqlitePool;
 
-    pub(crate) use crate::shared::test_query_plan::migrated_pool;
+    pub(crate) use crate::shared::test_db::single_connection_pool as migrated_pool;
 
     /// A project, feature and session to hang runs and messages on.
     pub async fn seeded_session(pool: &SqlitePool) -> (i64, i64) {

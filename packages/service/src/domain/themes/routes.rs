@@ -136,12 +136,7 @@ mod tests {
 
     #[tokio::test]
     async fn create_response_includes_a_marked_ready_workspace() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let response = create_theme(&pool, create_request("2026 Route Theme"))
             .await
             .expect("creates complete authoring workspace");
@@ -178,12 +173,7 @@ mod tests {
             .await
             .expect("theme remains available for retry");
 
-        let healthy_pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&healthy_pool),
-        )
-        .await
-        .unwrap();
+        let healthy_pool = crate::shared::test_db::migrated_pool().await;
         let first = workspace::ensure(&healthy_pool, &retained.id)
             .await
             .expect("retained theme project setup retries successfully");

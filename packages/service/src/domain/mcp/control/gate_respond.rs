@@ -203,14 +203,10 @@ async fn audit_response(
 mod tests {
     use super::*;
     use crate::domain::mcp::control::gate_policy::PermissionAction;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     #[tokio::test]
     async fn successful_permission_response_does_not_create_a_user_message() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::raw_sql(
             "INSERT INTO projects (id, name, path) VALUES (7, 'P', '/tmp/p');
              INSERT INTO features (id, project_id, title, status, type)

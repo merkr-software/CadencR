@@ -352,12 +352,7 @@ pub(super) mod tests {
             assert!(entry.warning.unwrap().contains("current verified offline"));
             assert!(entry.error.is_none());
         }
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let copied = duplicate_trusted(&pool, "midnight", "Offline Copy", &trust)
             .await
             .unwrap();

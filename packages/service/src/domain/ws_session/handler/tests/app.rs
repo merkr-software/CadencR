@@ -14,7 +14,7 @@ async fn app_git_status_recovers_from_initial_and_later_scan_failures() {
         .unwrap();
     let index = repo.path().join(".git/index");
     std::fs::write(&index, b"corrupt index").unwrap();
-    let pool = crate::shared::test_query_plan::migrated_pool().await;
+    let pool = crate::shared::test_db::single_connection_pool().await;
     let project: i64 =
         sqlx::query_scalar("INSERT INTO projects (name, path) VALUES ('p', ?) RETURNING id")
             .bind(repo.path().to_string_lossy().as_ref())

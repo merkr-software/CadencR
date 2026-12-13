@@ -206,12 +206,7 @@ mod tests {
     };
 
     async fn setup() -> (SqlitePool, i64, i64) {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let first = add_project(&pool, "first").await;
         let second = add_project(&pool, "second").await;
         (pool, first, second)

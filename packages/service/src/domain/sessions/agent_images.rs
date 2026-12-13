@@ -248,12 +248,7 @@ mod tests {
     }
 
     async fn pool_with_message(content: &str, message_type: &str) -> (SqlitePool, i64) {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let project_id: i64 = sqlx::query_scalar(
             "INSERT INTO projects (name, path) VALUES ('p', '/tmp/p') RETURNING id",
         )

@@ -63,12 +63,7 @@ mod tests {
     use crate::shared::git_cli::run_git;
 
     async fn state_with_project(path: &str) -> (AppState, TargetProject) {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'ledger', ?)")
             .bind(path)
             .execute(&pool)

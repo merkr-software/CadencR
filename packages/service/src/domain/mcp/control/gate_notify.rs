@@ -100,18 +100,10 @@ pub(super) async fn linked_parent(
 mod tests {
     use super::*;
     use crate::domain::gate_registry::PendingGate;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     #[tokio::test]
     async fn linked_child_gate_is_steered_even_when_parent_has_its_own_gate() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext {
-            pool: &pool,
-            db_path: None,
-            app_version: None,
-        })
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         seed(&pool).await;
         let state = AppState::with_pool(pool.clone());
         let payload = serde_json::json!({

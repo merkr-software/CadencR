@@ -269,12 +269,7 @@ mod tests {
     use crate::shared::git_cli::run_git;
 
     async fn state() -> AppState {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         AppState::with_pool(pool)
     }
 

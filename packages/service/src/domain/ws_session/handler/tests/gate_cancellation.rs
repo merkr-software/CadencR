@@ -3,7 +3,6 @@
 use super::support::*;
 use crate::domain::agents::adapter::{RuntimePermissionDecision, RuntimePermissionResponse};
 use crate::domain::prompt_queue::{acceptance, sweep};
-use crate::shared::migrate::{run_migrations, MigrationContext};
 use tokio::sync::Notify;
 use tokio::time::{timeout, Duration};
 
@@ -56,10 +55,7 @@ impl AgentRuntimeSession for CancellingRuntime {
 }
 
 async fn cancel_with_waiting_reply(automatic: bool) {
-    let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-    run_migrations(&MigrationContext::pool_only(&pool))
-        .await
-        .unwrap();
+    let pool = crate::shared::test_db::migrated_pool().await;
     let app_state = AppState::with_pool(pool.clone());
     let dir = tempfile::tempdir().unwrap();
     sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'QA', ?)")

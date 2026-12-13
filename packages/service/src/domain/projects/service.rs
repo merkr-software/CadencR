@@ -202,16 +202,7 @@ pub async fn set_project_setting(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    async fn migrated_pool() -> SqlitePool {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
-        pool
-    }
+    use crate::shared::test_db::migrated_pool;
 
     #[tokio::test]
     async fn creates_tagged_author_project_as_ordinary_user_project() {
