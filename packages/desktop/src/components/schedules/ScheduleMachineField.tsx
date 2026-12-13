@@ -11,7 +11,7 @@ import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { retargetScheduleWorktree } from "@/lib/schedules/worktree";
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { AUTO_NODE, scheduleMachineOptions, THIS_MACHINE } from "./schedule-machine";
-import { Field } from "./ScheduleTargetEditor";
+import { Field } from "./ScheduleFormParts";
 
 /**
  * Where a new-conversation schedule runs: this machine, Auto (placement at

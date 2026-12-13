@@ -23,7 +23,8 @@ import {
   switchScheduleKind,
 } from "./ScheduleActionEditor";
 import { ScheduleComposer } from "./ScheduleComposer";
-import { Field, ScheduleTargetEditor } from "./ScheduleTargetEditor";
+import { Field } from "./ScheduleFormParts";
+import { ScheduleTargetEditor } from "./ScheduleTargetEditor";
 import { useScheduleDraft, type ScheduleDraft, type ScheduleDraftParams } from "./useScheduleDraft";
 
 export type ScheduleEditorDialogProps = ScheduleDraftParams;
