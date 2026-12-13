@@ -280,7 +280,10 @@ about one request a minute.
   only counted. A page that still overflows after JSON escapes keeps the
   end too, with the same marker. A new prompt first, the two-hour ceiling or a
   closed runtime end it `waiting`: the reason, then those texts (a partial
-  update; no further reply comes for that request). A Stop leaves it armed
+  update; no further reply comes for that request). A wake turn is owed
+  only for settled tasks whose notice the running turn did not take in
+  (one notice per task); one owed but not started within five minutes no
+  longer defers the answer, which ends `completed`. A Stop leaves it armed
   for the next turn, and so does a restart of B. A failed turn ends it
   `failed` with the error, and also the waits whose message was handed over
   without a receipt; any turn end ends as failed the wait of a message a
