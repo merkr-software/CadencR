@@ -1,7 +1,8 @@
-//! A launch from another machine whose worktree cannot be created is refused
-//! here, with a typed error, before its conversation exists. The worktree is
-//! only made at the first prompt: a failure found there leaves a conversation
-//! with a failed set-up, and a queued launch then reads as delivered.
+//! A launch from another machine whose worktree or branch cannot be created
+//! is refused here, with a typed error, before its conversation exists. Both
+//! are only made at the first prompt: a failure found there leaves a
+//! conversation with a failed set-up, and a queued launch then reads as
+//! delivered.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -12,13 +13,14 @@ use super::super::spawn_resolve::TargetProject;
 use crate::domain::git::commands::{list_worktree_branches, list_worktrees};
 use crate::domain::git::worktree_context::resolve_source_git_root;
 use crate::domain::mesh::session_wire::PeerBranch;
+use crate::domain::workflow::worktree::known_fork_point;
 use crate::error::AppError;
 use crate::shared::git_cli::head_commit_exists;
 use crate::shared::path_rebase::same_folder;
 use crate::shared::worktree_paths::worktree_path_under;
 
-/// Refuse `branch` when its worktree cannot be made in `project`, worktrees
-/// living under `worktrees_root`. It reads this machine only (creating the
+/// Refuse `branch` when its worktree or branch cannot be made in `project`,
+/// worktrees living under `worktrees_root`. It reads this machine only (creating the
 /// project's folder under the root, as the first prompt would), so it runs
 /// before the pushed branch is fetched.
 pub(super) async fn refuse_unplaceable(
@@ -33,11 +35,31 @@ pub(super) async fn refuse_unplaceable(
             let root = worktrees_root().map_err(AppError::internal)?;
             require_attachable(repo, &project.name, branch, &root).await
         }
+        PeerBranch::ProjectBranch { base: Some(base) } => require_fork_point(repo, base).await,
+        // A pushed base is fetched next; `git checkout -b` takes an unborn HEAD.
         PeerBranch::NewWorktree { base: Some(_) }
-        | PeerBranch::ProjectBranch { .. }
+        | PeerBranch::ProjectBranch { base: None }
         | PeerBranch::OnBranch { .. }
         | PeerBranch::None => Ok(()),
     }
+}
+
+/// A new branch in the project's folder forks from `base` as the first
+/// prompt will ([`known_fork_point`]): nothing is fetched for it, so it must
+/// already be a commit here, or a branch of exactly one remote.
+async fn require_fork_point(repo: &Path, base: &str) -> Result<(), AppError> {
+    if known_fork_point(repo, base).await?.is_some() {
+        return Ok(());
+    }
+    Err(AppError::coded(
+        StatusCode::CONFLICT,
+        "MESH_BASE_UNRESOLVED",
+        format!(
+            "`{base}` is neither a commit on this machine nor a branch of exactly one of the \
+             project's remotes there, so a new branch cannot fork from it: fetch or create \
+             `{base}` on this machine, or pick another base."
+        ),
+    ))
 }
 
 /// Without a base a new worktree forks from HEAD, which a project without
@@ -133,17 +155,7 @@ async fn require_free(branch: &str, path: &Path) -> Result<(), AppError> {
     let free = match tokio::fs::symlink_metadata(path).await {
         Err(error) if error.kind() == ErrorKind::NotFound => true,
         Err(error) => return Err(cannot_inspect(path, &error)),
-        Ok(metadata) if !metadata.is_dir() => false,
-        Ok(_) => {
-            let mut entries = tokio::fs::read_dir(path)
-                .await
-                .map_err(|error| cannot_inspect(path, &error))?;
-            let first = entries
-                .next_entry()
-                .await
-                .map_err(|error| cannot_inspect(path, &error))?;
-            first.is_none()
-        }
+        Ok(metadata) => is_empty_folder(path, metadata.is_symlink()).await?,
     };
     if free {
         return Ok(());
@@ -157,6 +169,24 @@ async fn require_free(branch: &str, path: &Path) -> Result<(), AppError> {
             path.display()
         ),
     ))
+}
+
+/// Whether `path` is an empty folder, through symbolic links as git reads
+/// it: a link to an empty folder takes the worktree. A link git cannot list
+/// a folder through (dangling, looping, to a file or an unreadable folder)
+/// is something else already there, as `git worktree add` says.
+async fn is_empty_folder(path: &Path, link: bool) -> Result<bool, AppError> {
+    let mut entries = match tokio::fs::read_dir(path).await {
+        Ok(entries) => entries,
+        Err(_) if link => return Ok(false),
+        Err(error) if error.kind() == ErrorKind::NotADirectory => return Ok(false),
+        Err(error) => return Err(cannot_inspect(path, &error)),
+    };
+    let first = entries
+        .next_entry()
+        .await
+        .map_err(|error| cannot_inspect(path, &error))?;
+    Ok(first.is_none())
 }
 
 fn cannot_inspect(path: &Path, error: &std::io::Error) -> AppError {
@@ -273,6 +303,83 @@ mod tests {
 
         std::fs::remove_dir_all(&folder).unwrap();
         std::fs::write(&folder, "a file").unwrap();
+        let refused = refusal(&project, &pushed(), &root).await;
+        assert_eq!(refused.as_deref(), Some("MESH_WORKTREE_PATH_TAKEN"));
+    }
+
+    /// A branch in the project's folder forks from what the first prompt
+    /// resolves `base` to: a commit here, or the branch of the one remote
+    /// that has it.
+    #[tokio::test]
+    async fn a_project_branch_needs_a_base_it_can_fork_from() {
+        let (_dir, project, root) = project();
+        let repo = PathBuf::from(&project.path);
+        let from_base = |base: &str| PeerBranch::ProjectBranch {
+            base: Some(base.into()),
+        };
+        assert_eq!(refusal(&project, &from_base("feat/x"), &root).await, None);
+        let refused = refusal(&project, &from_base("feat/gone"), &root).await;
+        assert_eq!(refused.as_deref(), Some("MESH_BASE_UNRESOLVED"));
+
+        // Only on a remote: its branch there is the fork point, unless two
+        // remotes have it.
+        git(
+            &repo,
+            &["remote", "add", "origin", "https://example.test/a.git"],
+        );
+        git(
+            &repo,
+            &["update-ref", "refs/remotes/origin/feat/gone", "HEAD"],
+        );
+        assert_eq!(
+            refusal(&project, &from_base("feat/gone"), &root).await,
+            None
+        );
+        git(
+            &repo,
+            &["remote", "add", "fork", "https://example.test/b.git"],
+        );
+        git(
+            &repo,
+            &["update-ref", "refs/remotes/fork/feat/gone", "HEAD"],
+        );
+        let refused = refusal(&project, &from_base("feat/gone"), &root).await;
+        assert_eq!(refused.as_deref(), Some("MESH_BASE_UNRESOLVED"));
+    }
+
+    /// `git worktree add` reads the folder through a symbolic link: a link to
+    /// an empty folder takes the worktree, a dangling one or one to a full
+    /// folder does not.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_link_to_an_empty_folder_can_take_the_worktree() {
+        let (dir, project, root) = project();
+        let folder = root.join("app").join("feat-x");
+        std::fs::create_dir_all(folder.parent().unwrap()).unwrap();
+        let target = dir.path().join("elsewhere");
+        std::os::unix::fs::symlink(&target, &folder).unwrap();
+        let refused = refusal(&project, &pushed(), &root).await;
+        assert_eq!(refused.as_deref(), Some("MESH_WORKTREE_PATH_TAKEN"));
+
+        std::fs::create_dir(&target).unwrap();
+        assert_eq!(refusal(&project, &pushed(), &root).await, None);
+
+        // A link looping on itself or to a file: git says it already exists.
+        let other = dir.path().join("other");
+        for (to, what) in [(&folder, "a loop"), (&other, "a file")] {
+            std::fs::write(&other, "a file").unwrap();
+            std::fs::remove_file(&folder).unwrap();
+            std::os::unix::fs::symlink(to, &folder).unwrap();
+            let refused = refusal(&project, &pushed(), &root).await;
+            assert_eq!(
+                refused.as_deref(),
+                Some("MESH_WORKTREE_PATH_TAKEN"),
+                "{what}"
+            );
+        }
+        std::fs::remove_file(&folder).unwrap();
+        std::os::unix::fs::symlink(&target, &folder).unwrap();
+        std::fs::write(target.join("keep.txt"), "stray").unwrap();
         let refused = refusal(&project, &pushed(), &root).await;
         assert_eq!(refused.as_deref(), Some("MESH_WORKTREE_PATH_TAKEN"));
     }

@@ -180,8 +180,9 @@ The agent passes `node` to the project MCP tools:
   Its worktree must be one it can get: a branch checked out in the project's
   folder itself, a worktree of it whose folder was deleted
   (`MESH_WORKTREE_MISSING`, until `git worktree prune`) and anything but an
-  empty folder, or a folder git still lists as another worktree, where its
-  new worktree goes (`MESH_WORKTREE_PATH_TAKEN`) are refused.
+  empty folder (or a symbolic link to one, which git follows), or a folder
+  git still lists as another worktree, where its new worktree goes
+  (`MESH_WORKTREE_PATH_TAKEN`) are refused.
   `branch.mode: "new_worktree"` (with `base`) fetches `base` the same way but
   moves no local branch: the new worktree gets a new branch (named from the
   project's branch prefix) forked from `origin/<base>`, which is also its
@@ -908,7 +909,10 @@ A queued launch carries its first prompt in `PeerSpawnRequest`: without
 `attachments` as the user's first message (message uuid derived from the
 key) instead of a brief, and keeps `placement` as the conversation's
 `placement` setting. `PeerBranch` also takes `project_branch {base?}` (a new
-branch in the project's checkout) and `on_branch {branch}` (check out that
+branch in the project's checkout, forked from `base` or its `HEAD`; nothing
+is fetched, so `base` must be a commit there or a branch of exactly one of
+its remotes, else the launch is refused before the conversation exists,
+`409 MESH_BASE_UNRESOLVED`) and `on_branch {branch}` (check out that
 branch there, refused over work in progress as an "On branch" start is: the
 launch fails with `MESH_PEER_REFUSED` carrying the `CHECKOUT_*` code, and
 can be retried); `new_worktree` takes an optional `base`.

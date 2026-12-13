@@ -12,7 +12,10 @@ use std::path::{Path, PathBuf};
 
 use axum::http::StatusCode;
 use cadencr_service::app_state::AppState;
+use cadencr_service::domain::mesh::peer_api::PeerApi;
+use cadencr_service::domain::mesh::session_routes::SPAWN_PATH;
 use cadencr_service::domain::mesh::{pairing, view};
+use cadencr_service::shared::worktree_paths::{default_worktrees_root, worktree_path_under};
 use common::mesh::{exec, free_port, git, machine, post};
 use serde_json::{json, Value};
 
@@ -140,6 +143,8 @@ async fn a_conversation_moves_to_another_machine_on_its_pushed_branch() {
 
     assert_new_worktree_from_a_checked_out_base(&a, &b_id, &a_repo, &b_repo).await;
     assert_typed_failures(&a, &b_id, &origin).await;
+    assert_launch_preflight(&a, &b, &b_id, &b_repo).await;
+    assert_launch_into_a_linked_folder(&a, &b_id, &a_repo).await;
 }
 
 /// A new worktree forked from the pushed `main`, which B has checked out in
@@ -170,13 +175,7 @@ async fn assert_new_worktree_from_a_checked_out_base(
     let new_branch = spawned["branch"].as_str().unwrap();
     assert!(new_branch.starts_with("feature/"), "{spawned}");
     let worktree = PathBuf::from(spawned["worktreePath"].as_str().unwrap());
-    // The brief's delivery provisions the worktree, maybe after the answer.
-    for _ in 0..200 {
-        if worktree.join(".git").exists() {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    }
+    wait_for_worktree(&worktree).await;
     assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), pushed_main);
     assert_eq!(
         git(&worktree, &["rev-parse", "--abbrev-ref", "HEAD"]),
@@ -257,3 +256,129 @@ async fn assert_typed_failures(a: &AppState, b_id: &str, origin: &Path) {
         "{error}"
     );
 }
+
+/// The brief's delivery provisions the worktree, maybe after the answer.
+async fn wait_for_worktree(worktree: &Path) {
+    for _ in 0..200 {
+        if worktree.join(".git").exists() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("no worktree in {} after 20 s", worktree.display());
+}
+
+/// A launch A queued for B, as A's queue delivers it.
+fn launch(key: &str, branch: Value) -> Value {
+    json!({
+        "project_id": 5, "title": "Launch on B", "initial_message": "Run the tests.",
+        "branch": branch, "provider": "claude_code", "model": "opus",
+        "permission_mode": "default", "idempotency_key": key,
+    })
+}
+
+/// Deliver `launch` to B: its answer, or the refusal A reports.
+async fn deliver(a: &AppState, b_id: &str, launch: &Value) -> Result<Value, String> {
+    let peer = PeerApi::connect(a, b_id).await.unwrap();
+    let timeout = Some(std::time::Duration::from_secs(60));
+    let answer = peer.post::<_, Value>(SPAWN_PATH, launch, timeout).await;
+    answer.map_err(|error| error.to_string())
+}
+
+async fn conversations(b: &AppState) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM features")
+        .fetch_one(&b.read_pool)
+        .await
+        .unwrap()
+}
+
+/// B's own checks run inside `prepare`, on the launch's real route: what
+/// they refuse comes back typed, creates no conversation on B and frees the
+/// launch's key; what git would take is delivered.
+async fn assert_launch_preflight(a: &AppState, b: &AppState, b_id: &str, b_repo: &Path) {
+    let before = conversations(b).await;
+    let key = "0b9f3c4e-9999-4aaa-8bbb-00000000a001";
+    let unresolved = launch(key, json!({ "mode": "project_branch", "base": "gone" }));
+    let refused = deliver(a, b_id, &unresolved).await.unwrap_err();
+    assert!(refused.contains("MESH_BASE_UNRESOLVED"), "{refused}");
+    assert_eq!(conversations(b).await, before, "no conversation on B");
+    let mut lookup = launch(key, json!({ "mode": "none" }));
+    lookup["lookup"] = json!(true);
+    let unknown = deliver(a, b_id, &lookup).await.unwrap_err();
+    assert!(unknown.contains("MESH_SPAWN_KEY_UNKNOWN"), "{unknown}");
+
+    // A packed branch differing only in case never stands for `origin/main`;
+    // a loose one does where the file system ignores case.
+    // `core.ignorecase` set, as on macOS: it decides nothing either way.
+    let new = json!({ "mode": "new_worktree", "base": "main" });
+    git(b_repo, &["config", "core.ignorecase", "true"]);
+    git(b_repo, &["branch", "Origin/main", "main"]);
+    let folds = b_repo.join(".git/refs/heads/origin").exists();
+    let loose = deliver(
+        a,
+        b_id,
+        &launch("0b9f3c4e-9999-4aaa-8bbb-00000000a002", new.clone()),
+    )
+    .await;
+    match folds {
+        true => assert!(loose.unwrap_err().contains("MESH_BRANCH_AMBIGUOUS")),
+        false => assert!(loose.is_ok(), "{loose:?}"),
+    }
+    git(b_repo, &["pack-refs", "--all"]);
+    let packed = deliver(
+        a,
+        b_id,
+        &launch("0b9f3c4e-9999-4aaa-8bbb-00000000a003", new),
+    )
+    .await;
+    assert!(packed.is_ok(), "{packed:?}");
+    git(b_repo, &["branch", "-D", "Origin/main"]);
+
+    // The control launch: a base B has is delivered.
+    let before = conversations(b).await;
+    let main = launch(
+        "0b9f3c4e-9999-4aaa-8bbb-00000000a004",
+        json!({ "mode": "project_branch", "base": "main" }),
+    );
+    let delivered = deliver(a, b_id, &main).await.unwrap();
+    assert!(delivered["session_uuid"].is_string(), "{delivered}");
+    assert_eq!(conversations(b).await, before + 1);
+    // Its first prompt forks the branch in B's project folder.
+    for _ in 0..200 {
+        if git(b_repo, &["rev-parse", "--abbrev-ref", "HEAD"]) != "main" {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("no branch forked from main in {}", b_repo.display());
+}
+
+/// `git worktree add` takes a symbolic link to an empty folder where the
+/// worktree goes: B delivers the launch and the worktree lands through it.
+#[cfg(unix)]
+async fn assert_launch_into_a_linked_folder(a: &AppState, b_id: &str, a_repo: &Path) {
+    git(a_repo, &["switch", "-q", "-c", "feat/linked"]);
+    git(a_repo, &["commit", "-q", "--allow-empty", "-m", "linked"]);
+    git(a_repo, &["push", "-q", "-u", "origin", "feat/linked"]);
+    let root = default_worktrees_root().unwrap();
+    let folder = worktree_path_under(&root, "app", "feat/linked")
+        .await
+        .unwrap();
+    std::fs::create_dir_all(folder.parent().unwrap()).unwrap();
+    let elsewhere = root.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &folder).unwrap();
+
+    let pushed = json!({ "mode": "pushed_branch", "branch": "feat/linked" });
+    let key = "0b9f3c4e-9999-4aaa-8bbb-00000000a005";
+    let delivered = deliver(a, b_id, &launch(key, pushed)).await.unwrap();
+    assert!(delivered["session_uuid"].is_string(), "{delivered}");
+    wait_for_worktree(&elsewhere).await;
+    assert_eq!(
+        git(&folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "feat/linked"
+    );
+}
+
+#[cfg(not(unix))]
+async fn assert_launch_into_a_linked_folder(_: &AppState, _: &str, _: &Path) {}

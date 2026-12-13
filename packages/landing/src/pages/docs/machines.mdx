@@ -169,6 +169,7 @@ Repeat for every machine whose conversations should notify the phone. The deskto
 - **A machine is refused because it presents "another key".** It lost its machine key (`node.key` in its data folder) but kept its identity, so the other machines no longer recognize it. Unpair it on another machine, then pair it again.
 - **"Will clone the project" fails.** The other machine clones from the project's Git remote with its own credentials: check it can `git clone` that URL itself.
 - **A start is refused over uncommitted changes or a working agent.** Commit or stash on the other machine, wait for its agent, or pick a new worktree.
+- **A new branch in the project folder is refused because its base cannot be resolved.** The other machine forks it from the base you picked without fetching anything: fetch that branch there, or pick another base.
 - **Auto does not pick the machine you expect.** Open the menu: each machine lists why it was ranked or left out (offline, provider signed out, project missing).
 
 ## Related guides

@@ -155,26 +155,32 @@ pub(super) async fn add_new_worktree(
     }
 }
 
-/// The ref a new branch forks from for `base`. A branch that exists only on a
-/// remote (a machine that never checked it out, such as the destination of a
-/// launch from another machine) is not a commit here, and
-/// `git worktree add -b <new> <path> <base>` then guesses the remote branch:
-/// it creates and checks out `<base>` itself instead of `<new>`, so the agent
-/// would work on that branch. The one remote that has it,
-/// `refs/remotes/<remote>/<base>`, is the fork point instead; none or several
-/// leave `<base>` to Git, which fails clearly.
+/// The ref a new branch forks from for `base`, or `base` itself when
+/// [`known_fork_point`] finds none: Git then fails clearly.
 async fn fork_point(project_dir: &Path, base: &str) -> Result<String, String> {
-    let commit = format!("{base}^{{commit}}");
-    let resolves = git_ref_resolves_background(&commit, project_dir)
+    Ok(known_fork_point(project_dir, base)
         .await
-        .map_err(|e| format!("failed to resolve base branch {base:?}: {e}"))?;
-    if resolves {
-        return Ok(base.to_string());
-    }
-    Ok(only_remote_branch(project_dir, base)
-        .await
-        .map_err(|e| format!("failed to look for {base:?} on the remotes: {e}"))?
+        .map_err(|e| format!("failed to resolve base branch {base:?}: {e}"))?
         .unwrap_or_else(|| base.to_string()))
+}
+
+/// The ref a new branch forks from for `base`: `base` when it names a commit
+/// here. A branch that exists only on a remote (a machine that never checked
+/// it out, such as the destination of a launch from another machine) is not
+/// a commit here, and `git worktree add -b <new> <path> <base>` then guesses
+/// the remote branch: it creates and checks out `<base>` itself instead of
+/// `<new>`, so the agent would work on that branch. The one remote that has
+/// it, `refs/remotes/<remote>/<base>`, is the fork point instead; none or
+/// several leave no fork point (`None`).
+pub(crate) async fn known_fork_point(
+    project_dir: &Path,
+    base: &str,
+) -> Result<Option<String>, AppError> {
+    let commit = format!("{base}^{{commit}}");
+    if git_ref_resolves_background(&commit, project_dir).await? {
+        return Ok(Some(base.to_string()));
+    }
+    only_remote_branch(project_dir, base).await
 }
 
 /// `refs/remotes/<remote>/<branch>` when exactly one remote has `branch`;
