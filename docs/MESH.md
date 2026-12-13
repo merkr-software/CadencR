@@ -597,8 +597,8 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   not answer at all leaves the conversation's title. Both endpoints predate
   the mesh, so a peer on an older build answers them unchanged. The same gate (request id)
   or turn end (turn start) notifies once across reconnects and snapshots. A
-  browser (phone) gets no notification for another machine's conversations:
-  it keeps the Web Push of the machine it subscribed to.
+  browser (phone) gets Web Push only from the machines it subscribed to:
+  machines relay no notification to each other (see Known limits).
 - **Gates in the sidebar.** "Answer newest request" and the quick reply's
   auto-open consider other machines' rows (`stores/remote-pending-gates.ts`):
   the newest gate wins by its opening time; another machine's row opens in
@@ -973,5 +973,9 @@ stores `null`.
 - A remote conversation mounts no editor, terminal, Git or browser pane:
   those act on the machine that runs it. Their entries show greyed with that
   machine's name (see Delegation, "This machine's actions").
-- A phone or browser gets Web Push only from the machine it subscribed to,
-  not for other machines' conversations.
+- Web Push is not relayed between machines, by choice: each machine pushes
+  only its own conversations' gates and finished turns to the browsers
+  subscribed to it. A phone or browser subscribes to each machine's
+  notifications one at a time, from that machine's own address (its pairing
+  link, then Settings › Notifications there); a subscription made through one
+  machine brings nothing from the others.

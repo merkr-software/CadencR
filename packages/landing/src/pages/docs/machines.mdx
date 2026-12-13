@@ -149,8 +149,19 @@ The conversation that started it follows the session on the other machine as it 
 | Queued tasks for an offline machine                 | The machine you sent from              |
 | Drafts of remote conversations                      | The device you typed them on           |
 | Pairing, unpairing and revocations                  | Every paired machine                   |
+| Notifications on a phone or browser                 | Each machine for its own conversations |
 
 On a conversation that runs on another machine, everything that acts on this machine is greyed out rather than hidden, so the window keeps the same layout: the Terminal, Git, Editor, Browser and Preview tabs, Auto layout and Layouts, the Git and custom actions buttons, and in the sidebar row's right-click menu Pin, Rename, Mark as unread, Set label, Copy branch, Copy worktree path and Archive. Each one names the machine that has it ("Available on Studio Linux, where this conversation runs"). The composer, requests, model and mode, the transcript and Stop work as usual.
+
+### Notifications on a phone or browser for each machine
+
+Machines do not relay notifications to each other. A phone or browser receives Web Push from each machine separately, for the conversations that run there:
+
+1. On that machine, open **Settings › Machines › Devices** and use its pairing link or QR code on the phone, even if the phone is already paired through another machine.
+2. On the phone, open CadencR from that link (on iOS, add it to the Home Screen and open it from there).
+3. In **Settings › Notifications**, turn on push notifications and allow them when the browser asks.
+
+Repeat for every machine whose conversations should notify the phone. The desktop app needs none of this: it already notifies for every paired machine's conversations.
 
 ## If something does not work
 
