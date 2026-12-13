@@ -71,8 +71,9 @@ pub fn access_mode_for(
 /// Resolved from the project's own directory and under the profile the run will
 /// use: model availability is per-project for providers that read repo-local
 /// config, and per-profile for the ones whose endpoint changes with it. An
-/// unset pin stays unset — that means "whatever the CLI defaults to", the same
-/// as a session started without touching the model picker.
+/// unset pin stays unset here: a conversation target keeps the model it runs
+/// on, and `runtime::resolve` gives a created conversation the model "New
+/// session" would start on.
 pub async fn model_for(
     read_pool: &sqlx::SqlitePool,
     project_path: Option<&str>,

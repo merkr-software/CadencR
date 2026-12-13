@@ -65,7 +65,7 @@ export function useScheduleRuntime(target: ScheduleTarget): ScheduleRuntime {
     const inherited = inheritedRuntime(target.kind, conversation.feature, newSession);
     const providerId = target.provider ?? inherited.providerId;
     const provider = catalogProviders.find((entry) => entry.id === providerId);
-    const modelId = target.model ?? inherited.modelId;
+    const modelId = target.model ?? unpinnedModelId(target, inherited, provider, providerId);
     return {
       providerId,
       provider,
@@ -123,6 +123,28 @@ function inheritedRuntime(
     accessMode: conversation?.access_mode ?? undefined,
     profile: conversation?.profile ?? undefined,
   };
+}
+
+/**
+ * The model a run that pins none starts on, as the service resolves it when the
+ * run fires (`schedules/runtime.rs`). A conversation keeps its own. A new one
+ * takes the new-session model when its agent's catalog lists it, and that
+ * agent's default otherwise, which is also what a schedule that pins its agent
+ * but no model runs on.
+ */
+function unpinnedModelId(
+  target: ScheduleTarget,
+  inherited: InheritedRuntime,
+  provider: RuntimeProviderOption | undefined,
+  providerId: string | undefined,
+): string | undefined {
+  if (target.kind === "conversation") return inherited.modelId;
+  if (target.provider == null) {
+    // Without a catalog entry to check, keep the pair the backend resolved.
+    const listed = provider == null || findModel(provider, providerId, inherited.modelId) != null;
+    if (listed) return inherited.modelId;
+  }
+  return provider?.default_model ?? undefined;
 }
 
 /**
