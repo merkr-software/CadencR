@@ -55,6 +55,7 @@ pub(crate) async fn refuse_unplaceable(
     worktrees_root: impl FnOnce() -> Result<PathBuf, String>,
 ) -> Result<(), AppError> {
     let repo = project.path;
+    require_folder(repo).await?;
     match placement {
         LaunchPlacement::NewWorktree { base: None } => require_commit(repo).await,
         LaunchPlacement::NewWorktree { base: Some(base) }
@@ -69,6 +70,29 @@ pub(crate) async fn refuse_unplaceable(
         | LaunchPlacement::NewWorktreeFromFetched
         | LaunchPlacement::ProjectFolder => Ok(()),
     }
+}
+
+/// The project is known here but its folder is gone (moved or deleted):
+/// nothing can run in it until it is back, so a retry cannot help.
+async fn require_folder(repo: &Path) -> Result<(), AppError> {
+    match tokio::fs::metadata(repo).await {
+        Ok(metadata) if metadata.is_dir() => Ok(()),
+        Ok(_) => Err(folder_missing(repo)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Err(folder_missing(repo)),
+        Err(error) => Err(cannot_inspect(repo, &error)),
+    }
+}
+
+fn folder_missing(repo: &Path) -> AppError {
+    AppError::coded(
+        StatusCode::CONFLICT,
+        "MESH_PROJECT_FOLDER_MISSING",
+        format!(
+            "The project's folder on this machine ({}) is gone: put it back, or remove the \
+             project there so the next launch clones it again.",
+            repo.display()
+        ),
+    )
 }
 
 /// A new branch in the project's folder forks from `base` as the first
@@ -445,5 +469,36 @@ mod tests {
         assert_eq!(refused.as_deref(), Some("MESH_BASE_UNRESOLVED"));
         let fetched = LaunchPlacement::NewWorktreeFromFetched;
         assert_eq!(refusal(&project, &fetched, &root).await, None);
+    }
+
+    /// A project whose folder is gone (or is no longer a folder) is refused
+    /// whatever the launch makes in it.
+    #[tokio::test]
+    async fn every_launch_into_a_missing_project_folder_is_refused() {
+        let (dir, project, root) = project();
+        let gone = dir.path().join("moved-away");
+        let file = dir.path().join("a-file");
+        std::fs::write(&file, "not a folder").unwrap();
+        let placements = [
+            LaunchPlacement::ProjectFolder,
+            LaunchPlacement::ProjectBranch { base: None },
+            LaunchPlacement::ProjectBranch { base: Some("main") },
+            LaunchPlacement::NewWorktree { base: None },
+            LaunchPlacement::NewWorktree { base: Some("main") },
+            LaunchPlacement::NewWorktreeFromFetched,
+            pushed(),
+        ];
+        for placement in placements {
+            assert_eq!(refusal(&project, &placement, &root).await, None);
+            for missing in [&gone, &file] {
+                let refused = refusal(missing, &placement, &root).await;
+                assert_eq!(
+                    refused.as_deref(),
+                    Some("MESH_PROJECT_FOLDER_MISSING"),
+                    "{placement:?} in {}",
+                    missing.display()
+                );
+            }
+        }
     }
 }

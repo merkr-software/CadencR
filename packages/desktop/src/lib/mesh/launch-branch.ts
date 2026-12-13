@@ -30,6 +30,17 @@ export function launchBranchFor(choice: ResolvedWorktreeChoice): LaunchBranch {
  */
 export function placementRefusalText(code: string | null | undefined): CloneFailureText | null {
   switch (code) {
+    case "MESH_PROJECT_FOLDER_MISSING":
+      return {
+        title: translateUi(
+          "mesh.start.error.projectFolderMissing",
+          "The project's folder is gone on that machine",
+        ),
+        hint: translateUi(
+          "mesh.start.hint.projectFolderMissing",
+          "Nothing was created there. Put the folder back, or remove the project there so it is cloned again.",
+        ),
+      };
     case "MESH_BASE_UNRESOLVED":
       return {
         title: translateUi(

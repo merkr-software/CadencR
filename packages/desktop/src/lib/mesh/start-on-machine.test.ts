@@ -231,6 +231,7 @@ describe("startOnMachine", () => {
     ],
     ["MESH_WORKTREE_PATH_TAKEN", "The folder for this branch's worktree is taken on that machine"],
     ["MESH_WORKTREE_MISSING", "The branch's worktree was deleted on that machine"],
+    ["MESH_PROJECT_FOLDER_MISSING", "The project's folder is gone on that machine"],
   ])("says why the machine refused what the first prompt would make (%s)", async (code, title) => {
     const machine = fakeMachine({
       byOrigin: async () => REMOTE_PROJECT,

@@ -99,6 +99,7 @@ pub async fn create_feature_handler(
 ) -> Result<Json<CreateFeatureResponse>, AppError> {
     let (worktree_mode, reuse_branch) =
         validate_worktree_mode(&body.worktree_mode, &body.reuse_branch)?;
+    // Before the reuse branch's own check: a folder gone here is refused typed.
     let reuse = reuse_branch.as_deref();
     if let Some(made) = check_composer_launch(&state.read_pool, &body, reuse).await? {
         return Ok(Json(made));

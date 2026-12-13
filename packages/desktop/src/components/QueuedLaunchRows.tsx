@@ -10,6 +10,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { pruneDismissedLaunches, useDismissedLaunchesStore } from "@/lib/mesh/dismissed-launches";
 import { refreshMachineSnapshot } from "@/lib/mesh/machine-registry";
+import { placementRefusalText } from "@/lib/mesh/launch-branch";
 import { checkoutRefusalTitle } from "@/lib/mesh/start-on-machine";
 import {
   deliveredWithoutPrompt,
@@ -207,7 +208,11 @@ function launchErrorText(error: LaunchError | null | undefined): string {
   if (!error) return "";
   const refused = peerRefusalSchema.safeParse(error.details);
   const peerCode = error.code === "MESH_PEER_REFUSED" && refused.success ? refused.data.code : null;
-  return checkoutRefusalTitle(peerCode) ?? (error.message || error.code);
+  return (
+    checkoutRefusalTitle(peerCode) ??
+    placementRefusalText(peerCode)?.title ??
+    (error.message || error.code)
+  );
 }
 
 function launchLine(launch: QueuedLaunch, machine: string, t: UiTranslator): string {

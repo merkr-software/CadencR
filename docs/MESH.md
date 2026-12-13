@@ -201,7 +201,10 @@ The agent passes `node` to the project MCP tools:
   commit is refused (`MESH_PROJECT_NO_COMMIT`).
   The fetch runs SSH in batch mode: it fails rather than prompt. The peer runs its own checks (worktree, runtime, permissions)
   before fetching, and these checks refuse before the conversation exists
-  there. The worktree and branch checks are one function, `domain::workflow::worktree::launch_preflight`, shared
+  there. They start with the project's folder: one the peer still lists but
+  whose folder is gone (moved or deleted) refuses every launch, whatever its
+  branch (`409 MESH_PROJECT_FOLDER_MISSING`). The worktree and branch checks
+  are one function, `domain::workflow::worktree::launch_preflight`, shared
   with a conversation another machine's composer starts (see "Starting
   elsewhere"). The answer carries the peer's `session_uuid`, `conversation_uuid` (the
   client opens `/machines/<node_id>/conversations/<conversation_uuid>`),
@@ -712,8 +715,8 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   the first prompt will make there; the machine runs the launch checks of
   `POST /api/mesh/sessions` on it before creating anything (nothing is
   fetched: a base must be a commit there or a branch of exactly one of its
-  remotes) and answers `409` `MESH_BASE_UNRESOLVED`,
-  `MESH_PROJECT_NO_COMMIT`,
+  remotes) and answers `409` `MESH_PROJECT_FOLDER_MISSING`,
+  `MESH_BASE_UNRESOLVED`, `MESH_PROJECT_NO_COMMIT`,
   `MESH_BRANCH_CHECKED_OUT`, `MESH_WORKTREE_PATH_TAKEN` or
   `MESH_WORKTREE_MISSING`: no conversation, launch key or worktree is left
   there, and the composer shows the reason in the user's language, with the
@@ -870,7 +873,10 @@ too, the queue waits with it.
   `MESH_PEER_NOT_LINKED`, or a refusal with status
   429 or ≥ 500, `MESH_GATE_CLOSED`, `MESH_SPAWN_IN_PROGRESS`) waits 30 s,
   doubled up to 5 min; a machine that comes back lifts its launches' wait.
-  Any other error fails the launch with its code, message and details. A
+  Any other error fails the launch with its code, message and details: a
+  machine refuses for good with a 4xx, never a 5xx, what a retry cannot
+  change (a project folder gone there is `409 MESH_PROJECT_FOLDER_MISSING`,
+  not a git error). A
   launch interrupted by a restart goes back to `waiting` (retried at each
   pass until that succeeds). A clone job the machine lost (it restarted, so
   its job poll answers `404 NOT_FOUND`) is looked up by origin again and
@@ -937,8 +943,10 @@ too, the queue waits with it.
   project the sidebar shows each open launch (`QueuedLaunchRows`): "Waiting
   for <machine>" with Cancel, the typed error with Retry and Cancel once
   failed (Cancel only for a machine no longer paired; a `MESH_PEER_REFUSED`
-  whose `details.code` is `CHECKOUT_UNCOMMITTED_CHANGES` or
-  `CHECKOUT_AGENT_WORKING` reads in the user's language), until that machine
+  whose `details.code` is `CHECKOUT_UNCOMMITTED_CHANGES`,
+  `CHECKOUT_AGENT_WORKING` or one of the launch checks' codes
+  (`placementRefusalText`, `lib/mesh/launch-branch.ts`) reads in the user's
+  language), until that machine
   lists the delivered conversation. A delivered launch carrying
   `MESH_LAUNCH_PROMPT_NOT_STARTED` or `MESH_LAUNCH_PROMPT_UNCONFIRMED` stays
   with that warning: "Open" puts its prompt in that conversation's draft on

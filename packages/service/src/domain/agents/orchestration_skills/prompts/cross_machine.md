@@ -31,7 +31,9 @@ pushed:
   project folder itself), `MESH_BRANCH_AMBIGUOUS` (another ref there is named
   `origin/<base>`), `MESH_WORKTREE_PATH_TAKEN` (something other than an
   empty folder is where the worktree goes), `MESH_WORKTREE_MISSING` (its worktree there was deleted),
-  `MESH_PROJECT_NO_COMMIT` (no commit to fork from).
+  `MESH_PROJECT_NO_COMMIT` (no commit to fork from),
+  `MESH_PROJECT_FOLDER_MISSING` (the project's folder there is gone: tell the
+  user; retrying cannot help).
   `MESH_PEER_OUTCOME_UNKNOWN` means the request left
   but no answer came back: the session may exist there, so never spawn again
   before the user has checked that machine.
