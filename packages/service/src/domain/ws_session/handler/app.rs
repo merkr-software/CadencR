@@ -1,6 +1,6 @@
 use crate::shared::discard::IgnoreClosed;
 use axum::extract::ws::Message;
-use tracing::{debug, warn};
+use tracing::warn;
 
 use super::super::protocol::WsEnvelope;
 use super::WsSender;
@@ -19,9 +19,6 @@ pub(super) async fn handle_app_action(
         }
         "subscribe.feature_events" => handle_subscribe_feature_events(sender, app_state),
         "subscribe.schedule_events" => handle_subscribe_schedule_events(sender, app_state),
-        "subscribe.settings_events" => {
-            super::app_notifications::subscribe_settings_events(sender, app_state)
-        }
         "subscribe.theme_events" => handle_subscribe_theme_events(sender, app_state),
         "subscribe.plugin_tab_events" => forward_app_events(
             sender,
@@ -57,27 +54,6 @@ pub(super) async fn handle_app_action(
         "forge_visibility" => {
             super::app_forge::update_forge_visibility(envelope, sender, app_state).await
         }
-        "subscribe.agent_archived_events" => {
-            super::app_notifications::subscribe_agent_archived_events(sender, app_state)
-        }
-        "subscribe.archive_cleanup_events" => {
-            super::app_notifications::subscribe_archive_cleanup_events(sender, app_state)
-        }
-        "subscribe.remote_events" => {
-            super::app_notifications::subscribe_remote_events(sender, app_state)
-        }
-        "subscribe.mesh_events" => {
-            super::app_notifications::subscribe_mesh_events(sender, app_state)
-        }
-        "subscribe.provider_update_events" => {
-            super::app_notifications::subscribe_provider_update_events(sender, app_state)
-        }
-        "subscribe.restart_continuation_events" => {
-            super::app_notifications::subscribe_restart_continuation_events(sender)
-        }
-        "subscribe.storage_maintenance_events" => {
-            super::app_notifications::subscribe_storage_maintenance(sender, app_state)
-        }
         "subscribe.file_watcher" => {
             super::app_file_watcher::subscribe_file_watcher(envelope, sender, app_state).await
         }
@@ -85,9 +61,7 @@ pub(super) async fn handle_app_action(
         "unsubscribe.git_status" => {
             handle_unsubscribe_git_status(envelope, sender, app_state).await
         }
-        unknown => {
-            debug!(action = %unknown, "unknown app action, ignoring");
-        }
+        other => super::app_notifications::subscribe_notifications(other, sender, app_state),
     }
 }
 

@@ -5,9 +5,28 @@ use super::super::protocol::WsEnvelope;
 use super::app::{forward_app_events, OnLag};
 use super::WsSender;
 use crate::app_state::AppState;
+use tracing::debug;
+
+/// The `app` actions that subscribe to a notification stream, the rest of
+/// `handle_app_action`'s; any other action is unknown and ignored.
+pub(super) fn subscribe_notifications(action: &str, sender: &WsSender, app_state: &AppState) {
+    match action {
+        "subscribe.settings_events" => subscribe_settings_events(sender, app_state),
+        "subscribe.agent_archived_events" => subscribe_agent_archived_events(sender, app_state),
+        "subscribe.archive_cleanup_events" => subscribe_archive_cleanup_events(sender, app_state),
+        "subscribe.remote_events" => subscribe_remote_events(sender, app_state),
+        "subscribe.mesh_events" => subscribe_mesh_events(sender, app_state),
+        "subscribe.provider_update_events" => subscribe_provider_update_events(sender, app_state),
+        "subscribe.restart_continuation_events" => subscribe_restart_continuation_events(sender),
+        "subscribe.storage_maintenance_events" => subscribe_storage_maintenance(sender, app_state),
+        unknown => {
+            debug!(action = %unknown, "unknown app action, ignoring");
+        }
+    }
+}
 
 /// Send the latest running progress before forwarding lifecycle updates.
-pub(super) fn subscribe_storage_maintenance(sender: &WsSender, app_state: &AppState) {
+fn subscribe_storage_maintenance(sender: &WsSender, app_state: &AppState) {
     // Subscribe first so a completion emitted while reading the snapshot stays
     // queued. A duplicate update is harmless because the frontend store replaces
     // its single maintenance status.
@@ -23,7 +42,7 @@ pub(super) fn subscribe_storage_maintenance(sender: &WsSender, app_state: &AppSt
 }
 
 /// Remote device connections are one-shot host notifications, not state.
-pub(super) fn subscribe_remote_events(sender: &WsSender, app_state: &AppState) {
+fn subscribe_remote_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
         app_state.remote_events_tx.subscribe(),
@@ -34,7 +53,7 @@ pub(super) fn subscribe_remote_events(sender: &WsSender, app_state: &AppState) {
 
 /// Mesh membership, names, capabilities or reachability changed: clients
 /// refetch `GET /api/mesh/nodes`. The next event replaces a lost one.
-pub(super) fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
+fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
         app_state.mesh.net().subscribe(),
@@ -62,7 +81,7 @@ pub(super) fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
 
 /// Conversations an agent archived (`project_archive_session`): one-shot
 /// notifications every client turns into the Archive dialog's local effects.
-pub(super) fn subscribe_agent_archived_events(sender: &WsSender, app_state: &AppState) {
+fn subscribe_agent_archived_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
         app_state.feature_events_tx.subscribe_agent_archived(),
@@ -73,7 +92,7 @@ pub(super) fn subscribe_agent_archived_events(sender: &WsSender, app_state: &App
 
 /// Archives and their cleanup steps, from any origin. A lagged client gets a
 /// bare event and refetches every cleanup it shows.
-pub(super) fn subscribe_archive_cleanup_events(sender: &WsSender, app_state: &AppState) {
+fn subscribe_archive_cleanup_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
         app_state.feature_events_tx.subscribe_archive_cleanup(),
@@ -83,7 +102,7 @@ pub(super) fn subscribe_archive_cleanup_events(sender: &WsSender, app_state: &Ap
 }
 
 /// Settings-file changes are cues for the desktop to refetch settings.
-pub(super) fn subscribe_settings_events(sender: &WsSender, app_state: &AppState) {
+fn subscribe_settings_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
         app_state.settings_events_tx.subscribe(),
@@ -95,7 +114,7 @@ pub(super) fn subscribe_settings_events(sender: &WsSender, app_state: &AppState)
 /// Provider version checks and update outcomes, starting with the current
 /// list. Each event carries the full list, so a lagged client only needs the
 /// next one; a lost outcome is reconciled from `activity` on the client.
-pub(super) fn subscribe_provider_update_events(sender: &WsSender, app_state: &AppState) {
+fn subscribe_provider_update_events(sender: &WsSender, app_state: &AppState) {
     // Subscribe first so a change made while building the snapshot stays queued.
     let rx = app_state.provider_updates.subscribe();
     let event = app_state.provider_updates.snapshot().into_event(None);
@@ -110,7 +129,7 @@ pub(super) fn subscribe_provider_update_events(sender: &WsSender, app_state: &Ap
 /// Which agents the last restart interrupted and what this start did about
 /// them: sent on subscribe while the report is fresh, then when the startup
 /// pass publishes it (a client usually connects before the pass finishes).
-pub(super) fn subscribe_restart_continuation_events(sender: &WsSender) {
+fn subscribe_restart_continuation_events(sender: &WsSender) {
     use crate::domain::restart_continuations::{fresh_report, subscribe_reports};
     let mut rx = subscribe_reports();
     let initial = fresh_report(&rx.borrow_and_update());
