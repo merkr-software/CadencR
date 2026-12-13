@@ -129,17 +129,7 @@ async fn abandoned(
 
 pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Claim, AppError> {
     let Some(live) = live::hold(key) else {
-        // Another call of this process works on it now.
-        let mut conn = pool.acquire().await?;
-        return match stored(&mut conn, key).await? {
-            Some(row) if row.from_node_id != from_node => Err(key_taken()),
-            Some(row) => match settled(&row)? {
-                Some(Lookup::Answered(response)) => Ok(Claim::Answered(response)),
-                Some(Lookup::Failed(failure)) => Ok(Claim::Failed(failure)),
-                _ => Err(in_progress()),
-            },
-            None => Err(in_progress()),
-        };
+        return held_here(pool, key, from_node).await;
     };
     let token = new_uuid();
     let mut tx = pool.begin().await?;
@@ -154,30 +144,10 @@ pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Clai
     .await?
     .rows_affected();
     if inserted == 0 {
-        let row = stored(&mut tx, key)
-            .await?
-            .ok_or_else(|| AppError::internal(format!("spawn key {key} vanished")))?;
-        if row.from_node_id != from_node {
-            return Err(key_taken());
-        }
-        match settled(&row)? {
-            Some(Lookup::Answered(response)) => return Ok(Claim::Answered(response)),
-            Some(Lookup::Failed(failure)) => return Ok(Claim::Failed(failure)),
-            _ => {}
-        }
-        if let Some(failure) = abandoned(&mut tx, key, row.feature_id).await? {
+        if let Some(outcome) = take_over(&mut tx, key, from_node, &token).await? {
             tx.commit().await?;
-            return Ok(Claim::Failed(failure));
+            return Ok(outcome);
         }
-        sqlx::query(
-            "UPDATE mesh_spawn_requests SET claim_token = ?,
-                created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-             WHERE idempotency_key = ?",
-        )
-        .bind(&token)
-        .bind(key)
-        .execute(&mut *tx)
-        .await?;
     }
     tx.commit().await?;
     Ok(Claim::Claimed(Owned {
@@ -185,6 +155,57 @@ pub async fn claim(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Clai
         token,
         live,
     }))
+}
+
+/// What a settled key answers a claim, or `None` while it has no outcome.
+fn settled_claim(row: &Stored) -> Result<Option<Claim>, AppError> {
+    Ok(match settled(row)? {
+        Some(Lookup::Answered(response)) => Some(Claim::Answered(response)),
+        Some(Lookup::Failed(failure)) => Some(Claim::Failed(failure)),
+        _ => None,
+    })
+}
+
+/// A claim while another call of this process works on `key`.
+async fn held_here(pool: &SqlitePool, key: &str, from_node: &str) -> Result<Claim, AppError> {
+    let mut conn = pool.acquire().await?;
+    match stored(&mut conn, key).await? {
+        Some(row) if row.from_node_id != from_node => Err(key_taken()),
+        Some(row) => settled_claim(&row)?.ok_or_else(in_progress),
+        None => Err(in_progress()),
+    }
+}
+
+/// Take over the claim on a key already stored: its outcome when it has
+/// one, else `None` once it carries `token`. Every write is made in `tx`.
+async fn take_over(
+    tx: &mut SqliteConnection,
+    key: &str,
+    from_node: &str,
+    token: &str,
+) -> Result<Option<Claim>, AppError> {
+    let row = stored(tx, key)
+        .await?
+        .ok_or_else(|| AppError::internal(format!("spawn key {key} vanished")))?;
+    if row.from_node_id != from_node {
+        return Err(key_taken());
+    }
+    if let Some(outcome) = settled_claim(&row)? {
+        return Ok(Some(outcome));
+    }
+    if let Some(failure) = abandoned(tx, key, row.feature_id).await? {
+        return Ok(Some(Claim::Failed(failure)));
+    }
+    sqlx::query(
+        "UPDATE mesh_spawn_requests SET claim_token = ?,
+            created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+         WHERE idempotency_key = ?",
+    )
+    .bind(token)
+    .bind(key)
+    .execute(tx)
+    .await?;
+    Ok(None)
 }
 
 /// What `from_node` may learn of `key`; never claims it.

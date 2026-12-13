@@ -97,7 +97,23 @@ pub async fn apply_payload(
             "The sync describes another machine than the one calling",
         ));
     }
-    let _merging = state.mesh.net().merges.lock().await;
+    let merging = state.mesh.net().merges.lock().await;
+    let changed = merge_locked(state, from, payload).await?;
+    drop(merging);
+    // Boxed: inline, its state would join every sync future's, which nests
+    // deep enough (an inbound sync answered while an outbound one waits) to
+    // overflow a 2 MiB thread stack in a debug build.
+    Box::pin(project_pins::merge(state, &payload.project_pins)).await?;
+    Ok(changed)
+}
+
+/// Everything a sync merges under [`super::runtime::MeshNet::merges`], in
+/// the module's merge order.
+async fn merge_locked(
+    state: &AppState,
+    from: &str,
+    payload: &SyncPayload,
+) -> Result<bool, AppError> {
     // An unpaired machine is refused before anything it sent is merged, and
     // again if what it sent says it is unpaired.
     if is_unpaired(state, from).await? {
@@ -112,13 +128,31 @@ pub async fn apply_payload(
     changed |= peers::merge_advert_checked(state, &payload.node, true).await?;
     peers::touch_seen(&state.write_pool, from).await?;
     state.mesh.net().loads.record(from, payload.load.as_ref());
+    let (relayed, linked) = merge_relayed(state, &self_id, &payload.peers).await?;
+    changed |= relayed;
+    state.mesh.net().set_links(from, linked);
+    for introduction in &payload.introductions {
+        changed |= accept_introduction(state, from, &self_id, introduction).await?;
+    }
+    view::refresh_origins(state).await?;
+    Ok(changed)
+}
+
+/// Merge the peers the sender relays. Returns whether anything changed and
+/// the machines the sender says it holds a token to call.
+async fn merge_relayed(
+    state: &AppState,
+    self_id: &str,
+    reports: &[PeerReport],
+) -> Result<(bool, HashSet<String>), AppError> {
+    let mut changed = false;
     let mut linked = HashSet::new();
-    for report in &payload.peers {
+    for report in reports {
         let id = &report.node.id;
         if report.linked {
             linked.insert(id.clone());
         }
-        if *id == self_id || !is_canonical_uuid(id) || is_unpaired(state, id).await? {
+        if id == self_id || !is_canonical_uuid(id) || is_unpaired(state, id).await? {
             continue;
         }
         changed |= peers::merge_advert_checked(state, &report.node, false).await?;
@@ -126,17 +160,7 @@ pub async fn apply_payload(
             peers::merge_seen(&state.write_pool, id, seen).await?;
         }
     }
-    state.mesh.net().set_links(from, linked);
-    for introduction in &payload.introductions {
-        changed |= accept_introduction(state, from, &self_id, introduction).await?;
-    }
-    view::refresh_origins(state).await?;
-    drop(_merging);
-    // Boxed: inline, its state would join every sync future's, which nests
-    // deep enough (an inbound sync answered while an outbound one waits) to
-    // overflow a 2 MiB thread stack in a debug build.
-    Box::pin(project_pins::merge(state, &payload.project_pins)).await?;
-    Ok(changed)
+    Ok((changed, linked))
 }
 
 fn node_revoked() -> AppError {
@@ -250,27 +274,52 @@ pub async fn introductions_for(
     if target.identity_key.is_none() {
         return Ok(introductions);
     }
-    // Only peers this machine reached last time, asked at once and briefly:
-    // this also runs while a peer waits for the answer to its sync.
+    let asks = relays_for(state, &pepper, target, &links).await?;
+    introductions.extend(ask_relays(state, target, &asks).await?);
+    Ok(introductions)
+}
+
+/// The peers to ask for a token for `target`, with the token to call each.
+/// Only peers this machine reached last time: this also runs while a peer
+/// waits for the answer to its sync.
+async fn relays_for(
+    state: &AppState,
+    pepper: &[u8],
+    target: &PeerRow,
+    links: &HashSet<String>,
+) -> Result<Vec<(PeerRow, String)>, AppError> {
     let mut asks = Vec::new();
     for peer in peers::list(&state.read_pool).await? {
-        if peer.id == target.id
-            || peer.identity_key.is_none()
-            || links.contains(&peer.id)
-            || peer.fingerprint.is_none()
-            || peer.last_error.is_some()
-            || state.mesh.net().last_call_failed(&peer.id)
-        {
+        if !can_relay(state, &peer, target, links) {
             continue;
         }
-        if let Some(token) = outbound_token(&pepper, &peer)? {
+        if let Some(token) = outbound_token(pepper, &peer)? {
             asks.push((peer, token));
         }
     }
+    Ok(asks)
+}
+
+fn can_relay(state: &AppState, peer: &PeerRow, target: &PeerRow, links: &HashSet<String>) -> bool {
+    peer.id != target.id
+        && peer.identity_key.is_some()
+        && !links.contains(&peer.id)
+        && peer.fingerprint.is_some()
+        && peer.last_error.is_none()
+        && !state.mesh.net().last_call_failed(&peer.id)
+}
+
+/// Ask every relay at once, briefly, for a token sealed to `target`.
+async fn ask_relays(
+    state: &AppState,
+    target: &PeerRow,
+    asks: &[(PeerRow, String)],
+) -> Result<Vec<Introduction>, AppError> {
     let answers = futures::future::join_all(asks.iter().map(|(peer, token)| async move {
         tokio::time::timeout(INTRODUCE_TIMEOUT, introduce(state, peer, token, target)).await
     }))
     .await;
+    let mut introductions = Vec::new();
     for ((peer, _), answer) in asks.iter().zip(answers) {
         match answer {
             Ok(Ok(sealed)) => introductions.push(Introduction {
