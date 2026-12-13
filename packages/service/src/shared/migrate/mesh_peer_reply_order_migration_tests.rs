@@ -2,7 +2,7 @@ use sqlx::migrate::Migrator;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 
-const VERSION: i64 = 20261212120000;
+const VERSION: i64 = 20261212120100;
 
 async fn pool_before_order() -> (SqlitePool, Migrator) {
     let pool = SqlitePoolOptions::new()
