@@ -2009,7 +2009,8 @@
           "preparingVisual": "Visuelle Vorbereitung...",
           "renderingVisual": "Visuelle Darstellung...",
           "theVisualSandboxDidNotLoadIs": "Die visuelle Sandbox wurde nicht geladen. Ist der Cadencr-Service erreichbar?",
-          "visualError": "Sichtfehler: {{message}}"
+          "visualError": "Sichtfehler: {{message}}",
+          "showWholeVisual": "Ganze Visualisierung anzeigen"
         },
         "visualFullscreen": {
           "copySource": "Kopierquelle",

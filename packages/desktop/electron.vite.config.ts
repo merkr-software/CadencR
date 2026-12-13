@@ -5,7 +5,7 @@ import path from "node:path";
 import { defineConfig } from "electron-vite";
 import { Features } from "lightningcss";
 import type { Plugin } from "vite";
-import { loadEnv } from "vite";
+import { build as viteBuild, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-vite-plugin";
@@ -39,12 +39,75 @@ const excalidrawFontsDir = path.join(
 
 const pdfjsDir = path.dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
 
+/** Where the `cadencr:diagram` helper lives; it is bundled on its own, never imported by the app. */
+const VISUAL_DIAGRAM_DIR = path.resolve(__dirname, "src/lib/visuals/diagram");
+
 /**
- * `visual-lib:<name>`: the prebuilt bundle of a library HTML visuals inline as
- * text (`src/lib/visuals/visual-assets.ts`), served as a virtual module whose
- * default export is the source. Not an alias with `?raw`: the packages don't
- * export these files, and Vite's dependency optimizer pre-bundles an aliased
- * `node_modules` path and breaks the `?raw` query.
+ * The browsers the renderer's code and CSS target: Vite's own baseline. The
+ * remote listener serves Safari too, and visual scripts run in the same pages.
+ */
+const BROWSER_TARGET = ["chrome111", "safari16.4"];
+
+/** A bundled visual script and the source files it was built from (to watch). */
+interface VisualScript {
+  code: string;
+  sources: string[];
+}
+
+/**
+ * `entry`'s `install(window)` as one classic script, ready to inline in a
+ * visual: an IIFE with its dependencies (dagre) bundled in, minified, for the
+ * same browsers as the renderer.
+ */
+async function bundleVisualScript(entry: string, install: string): Promise<VisualScript> {
+  const virtualEntry = "\0cadencr-visual-script";
+  const output = await viteBuild({
+    configFile: false,
+    envDir: false,
+    logLevel: "warn",
+    root: __dirname,
+    plugins: [
+      {
+        name: "cadencr-visual-script-entry",
+        resolveId: (id) => (id === virtualEntry ? id : null),
+        load: (id) =>
+          id === virtualEntry
+            ? `import { ${install} } from ${JSON.stringify(entry)};\n${install}(window);`
+            : null,
+      },
+    ],
+    build: {
+      write: false,
+      minify: "oxc",
+      target: BROWSER_TARGET,
+      copyPublicDir: false,
+      modulePreload: false,
+      reportCompressedSize: false,
+      rolldownOptions: { input: virtualEntry, output: { format: "iife" } },
+    },
+  });
+  const results = Array.isArray(output) ? output : [output];
+  for (const result of results) {
+    if (!("output" in result)) continue;
+    const chunk = result.output.find((item) => item.type === "chunk" && item.isEntry);
+    if (chunk && chunk.type === "chunk") {
+      // Our own sources only: dependencies change with an install, which restarts the server.
+      const sources = chunk.moduleIds.filter(
+        (id) => path.isAbsolute(id) && !id.split(path.sep).includes("node_modules"),
+      );
+      return { code: chunk.code, sources };
+    }
+  }
+  throw new Error(`Bundling ${entry} produced no script`);
+}
+
+/**
+ * `visual-lib:<name>`: the source of a library HTML visuals inline as text
+ * (`src/lib/visuals/visual-assets.ts`), served as a virtual module whose
+ * default export is the source. Prebuilt bundles are read from their package;
+ * not an alias with `?raw`: the packages don't export these files, and Vite's
+ * dependency optimizer pre-bundles an aliased `node_modules` path and breaks
+ * the `?raw` query. Cadencr's own helpers (`diagram`) are bundled here.
  */
 function visualLibrariesPlugin(): Plugin {
   const require = createRequire(import.meta.url);
@@ -52,15 +115,27 @@ function visualLibrariesPlugin(): Plugin {
     "visual-lib:d3": path.resolve(path.dirname(require.resolve("d3")), "../dist/d3.min.js"),
     "visual-lib:chart.js": path.join(path.dirname(require.resolve("chart.js")), "chart.umd.min.js"),
   };
+  const bundled: Record<string, () => Promise<VisualScript>> = {
+    "visual-lib:diagram": () =>
+      bundleVisualScript(path.join(VISUAL_DIAGRAM_DIR, "diagram.ts"), "installDiagram"),
+  };
   return {
     name: "cadencr-visual-libraries",
     enforce: "pre",
-    resolveId: (id) => (id in files ? `\0${id}` : null),
-    load(id) {
-      const file = id.startsWith("\0") ? files[id.slice(1)] : undefined;
-      if (!file) return null;
-      this.addWatchFile(file);
-      return `export default ${JSON.stringify(fs.readFileSync(file, "utf8"))};`;
+    resolveId: (id) => (id in files || id in bundled ? `\0${id}` : null),
+    async load(id) {
+      const name = id.startsWith("\0") ? id.slice(1) : undefined;
+      if (name === undefined) return null;
+      const file = files[name];
+      if (file) {
+        this.addWatchFile(file);
+        return `export default ${JSON.stringify(fs.readFileSync(file, "utf8"))};`;
+      }
+      const bundle = bundled[name];
+      if (!bundle) return null;
+      const script = await bundle();
+      for (const source of script.sources) this.addWatchFile(source);
+      return `export default ${JSON.stringify(script.code)};`;
     },
   };
 }
@@ -298,9 +373,8 @@ export default defineConfig(({ mode }) => {
         minify: "oxc",
         // The remote listener also serves Safari, which needs prefixed twins
         // such as -webkit-user-select. Lightning CSS minifies against this
-        // target (default: electron-vite's Chrome-only one); these are Vite's
-        // own browser baseline.
-        cssTarget: ["chrome111", "safari16.4"],
+        // target (default: electron-vite's Chrome-only one).
+        cssTarget: BROWSER_TARGET,
         // Opt-in diagnostics: retain mappings without automatic browser downloads.
         sourcemap: process.env.CADENCR_RENDERER_SOURCEMAPS === "1" ? "hidden" : false,
         rolldownOptions: {

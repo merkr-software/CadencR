@@ -2063,7 +2063,8 @@
           "preparingVisual": "Préparation du visuel…",
           "renderingVisual": "Rendu du visuel…",
           "theVisualSandboxDidNotLoadIs": "Le bac à sable visuel ne s'est pas chargé. Le service de Cadencr est-il accessible ?",
-          "visualError": "Erreur d’affichage du visuel : {{message}}"
+          "visualError": "Erreur d’affichage du visuel : {{message}}",
+          "showWholeVisual": "Afficher tout le visuel"
         },
         "visualFullscreen": {
           "copySource": "Copier la source",

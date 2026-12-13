@@ -1,3 +1,7 @@
+import { KIT_COUNT_SCRIPT, KIT_ICONS_SCRIPT, KIT_TABS_SCRIPT } from "./visual-bridge-kit";
+import { KIT_SPARK_SCRIPT } from "./visual-bridge-spark";
+import type { VisualIconTable } from "./visual-icons";
+import { VISUAL_TONES } from "./visual-kit-tones";
 import { MAX_VISUAL_ERROR_LENGTH, VISUAL_MESSAGE } from "./visual-protocol";
 
 /**
@@ -10,16 +14,24 @@ import { MAX_VISUAL_ERROR_LENGTH, VISUAL_MESSAGE } from "./visual-protocol";
  * Runs first in the visual's `<head>`: reports the content height (the frame
  * grows to fit) and every script error or blocked resource to the renderer,
  * and exposes `window.cadencr` — `color(name)` resolves a theme variable for
- * canvas libraries, `palette` holds the categorical series colors, and
+ * canvas libraries, `palette` holds the categorical series colors,
  * `openFile(path, line?)` asks the app to open a workspace file (the host
- * decides whether to: see `VISUAL_MESSAGE.action`). A visual cannot answer
- * the agent: its buttons are the agent's own drawing, so nothing proves the
- * user pressed them; answers go through a `cadencr-ui` widget.
+ * decides whether to: see `VISUAL_MESSAGE.action`), `icon(name)` draws one of
+ * the `icons` the document carries and `spark(element, values, options?)` a
+ * sparkline. Once the document is parsed it wires the kit: icons (reporting
+ * unknown names), tabs and count-ups (`visual-bridge-kit.ts`). A visual cannot answer the agent: its
+ * buttons are the agent's own drawing, so nothing proves the user pressed
+ * them; answers go through a `cadencr-ui` widget.
  */
-export function visualBridgeScript(palette: readonly string[]): string {
+export function visualBridgeScript(
+  palette: readonly string[],
+  icons: VisualIconTable = {},
+): string {
   return `(function () {
   "use strict";
   var palette = ${JSON.stringify(palette)};
+  var icons = ${JSON.stringify(icons)};
+  var tones = ${JSON.stringify(VISUAL_TONES)};
   function post(message) { window.parent.postMessage(message, "*"); }
   function fail(message) {
     post({ type: "${VISUAL_MESSAGE.error}", message: String(message).slice(0, ${MAX_VISUAL_ERROR_LENGTH}) });
@@ -32,6 +44,20 @@ export function visualBridgeScript(palette: readonly string[]): string {
   document.addEventListener("securitypolicyviolation", function (event) {
     fail("Blocked " + event.effectiveDirective + " " + (event.blockedURI || "inline") +
       ": visuals run offline, so network requests and remote resources are blocked");
+  });
+  var lastHeight = -1;
+  function report() {
+    var height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+    if (height === lastHeight) return;
+    lastHeight = height;
+    post({ type: "${VISUAL_MESSAGE.size}", height: height });
+  }
+  new ResizeObserver(report).observe(document.documentElement);
+  window.addEventListener("load", report);
+  window.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !event.defaultPrevented) {
+      post({ type: "${VISUAL_MESSAGE.escape}" });
+    }
   });
   var canvas = document.createElement("canvas");
   canvas.width = 1;
@@ -49,6 +75,15 @@ export function visualBridgeScript(palette: readonly string[]): string {
     return "rgba(" + d[0] + ", " + d[1] + ", " + d[2] + ", " + (d[3] / 255).toFixed(3) + ")";
   }
   function act(name, params) { post({ type: "${VISUAL_MESSAGE.action}", name: name, params: params }); }
+  // Shared by the kit scripts below.
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var hasOwn = Object.prototype.hasOwnProperty;
+  function setAttributes(element, attributes) {
+    for (var name in attributes) {
+      if (hasOwn.call(attributes, name)) element.setAttribute(name, attributes[name]);
+    }
+  }
+${KIT_ICONS_SCRIPT}${KIT_SPARK_SCRIPT}${KIT_TABS_SCRIPT}${KIT_COUNT_SCRIPT}
   window.cadencr = {
     color: color,
     palette: palette.slice(),
@@ -56,22 +91,18 @@ export function visualBridgeScript(palette: readonly string[]): string {
       var params = { path: String(path) };
       if (typeof line === "number") params.line = line;
       act("openFile", params);
-    }
+    },
+    icon: icon,
+    spark: spark
   };
-  var lastHeight = -1;
-  function report() {
-    var height = Math.ceil(document.documentElement.getBoundingClientRect().height);
-    if (height === lastHeight) return;
-    lastHeight = height;
-    post({ type: "${VISUAL_MESSAGE.size}", height: height });
-  }
-  new ResizeObserver(report).observe(document.documentElement);
-  window.addEventListener("load", report);
-  window.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && !event.defaultPrevented) {
-      post({ type: "${VISUAL_MESSAGE.escape}" });
+  function bootKit() {
+    var steps = [watchIcons, wireTabs, countAll];
+    for (var i = 0; i < steps.length; i++) {
+      try { steps[i](); } catch (error) { fail("Visual kit: " + ((error && error.message) || error)); }
     }
-  });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootKit);
+  else bootKit();
 })();`;
 }
 

@@ -2063,7 +2063,8 @@
           "preparingVisual": "Preparando visual…",
           "renderingVisual": "Generando la visualización…",
           "theVisualSandboxDidNotLoadIs": "No se ha podido cargar el entorno aislado de visualización. ¿Está disponible el servicio de Cadencr?",
-          "visualError": "Error visual: {{message}}"
+          "visualError": "Error visual: {{message}}",
+          "showWholeVisual": "Mostrar todo el visual"
         },
         "visualFullscreen": {
           "copySource": "Fuente de copia",

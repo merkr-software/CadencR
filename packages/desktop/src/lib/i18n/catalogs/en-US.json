@@ -2086,7 +2086,8 @@
           "preparingVisual": "Preparing visual…",
           "renderingVisual": "Rendering visual…",
           "theVisualSandboxDidNotLoadIs": "The visual sandbox did not load. Is the Cadencr service reachable?",
-          "visualError": "Visual error: {{message}}"
+          "visualError": "Visual error: {{message}}",
+          "showWholeVisual": "Show the whole visual"
         },
         "visualFullscreen": {
           "copySource": "Copy source",

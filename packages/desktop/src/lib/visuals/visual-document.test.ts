@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { VisualTheme } from "./live-theme";
+import type { VisualIconTable } from "./visual-icons";
 import { assembleVisualDocument, requestedLibraries, visualThemeCss } from "./visual-document";
 
 const THEME: VisualTheme = {
@@ -22,6 +23,10 @@ describe("requestedLibraries", () => {
     const html = `<script src="cadencr:d3"></script><script src='cadencr:Chart.js'></script>
       <script src="cadencr:d3"></script><script src="cadencr:three"></script>`;
     expect(requestedLibraries(html)).toEqual(["d3", "chart.js"]);
+  });
+
+  it("knows the diagram helper", () => {
+    expect(requestedLibraries('<script src="cadencr:diagram"></script>')).toEqual(["diagram"]);
   });
 
   it("ignores ordinary scripts", () => {
@@ -52,7 +57,7 @@ describe("assembleVisualDocument", () => {
   it("turns an unknown library into a reported script error", () => {
     const doc = assemble('<script src="cadencr:three"></script>');
     expect(doc).toContain(
-      'throw new Error("Unknown Cadencr library \\"three\\". Available: d3, chart.js.")',
+      'throw new Error("Unknown Cadencr library \\"three\\". Available: d3, chart.js, diagram.")',
     );
   });
 
@@ -102,5 +107,48 @@ describe("visualThemeCss", () => {
     expect(css).not.toContain("--border");
     expect(css).not.toContain("</style>");
     expect(css).toContain("--font-mono: monospace;");
+  });
+});
+
+describe("icon injection", () => {
+  const icons: VisualIconTable = {
+    check: [["path", { d: "M20 6 9 17l-5-5" }]],
+    database: [["ellipse", { cx: "12", cy: "5", rx: "9", ry: "3" }]],
+    x: [["path", { d: "</script><img src=x>" }]],
+  };
+  const withIcons = (html: string) =>
+    assembleVisualDocument({ html, theme: THEME, palette: [], libraries: {}, icons });
+
+  it("carries the icon shapes it is given", () => {
+    const doc = withIcons('<i data-icon="check"></i>');
+    expect(doc).toContain('var icons = {"check":[["path",{"d":"M20 6 9 17l-5-5"}]');
+    expect(doc).toContain('"database":[["ellipse"');
+  });
+
+  it("carries no icons when given none", () => {
+    expect(assemble("<p>plain</p>")).toContain("var icons = {};");
+  });
+
+  it("keeps icon data from closing the bridge's script element", () => {
+    const doc = withIcons('<i data-icon="x"></i>');
+    expect(doc).toContain("<\\/script><img src=x>");
+    expect(doc.match(/<\/script/gi)).toHaveLength(1);
+  });
+});
+
+describe("motion switch", () => {
+  it("plays entrance motion by default", () => {
+    expect(assemble("<p>hi</p>")).toContain('<html data-appearance="dark">');
+  });
+
+  it("marks the frame's root when the motion must not play", () => {
+    const doc = assembleVisualDocument({
+      html: "<p>hi</p>",
+      theme: THEME,
+      palette: [],
+      libraries: {},
+      animations: false,
+    });
+    expect(doc).toContain('<html data-appearance="dark" data-animations="off">');
   });
 });
