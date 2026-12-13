@@ -100,8 +100,6 @@ export function FeatureRowMetaItems({
   const items = rowMetaPart(all, part);
   const { branch, model, stats, todos } = items;
   const { t } = useUiTranslation();
-  const modelLabel =
-    model && (feature.model_session?.trim() || t("sidebar.provider.defaultModel", "Default"));
   // The label editor belongs with the label, never on the code line.
   const editor = part === "code" ? undefined : labelEditor;
   if (!editor && !hasCodeItems(items) && !hasActivityItems(items)) return null;
@@ -136,15 +134,7 @@ export function FeatureRowMetaItems({
         </span>
       )}
       {items.machine && <FeatureMachineBadge badge={items.machine} />}
-      {model && (
-        <span
-          data-feature-model
-          title={modelLabel ?? undefined}
-          className="min-w-0 truncate font-mono text-[10.5px] text-muted-foreground"
-        >
-          {modelLabel}
-        </span>
-      )}
+      {model && <MetaLineModel feature={feature} />}
       {stats && (
         <span data-feature-diff className="inline-flex shrink-0">
           <NumStat
@@ -170,6 +160,21 @@ export function FeatureRowMetaItems({
       )}
       {items.ports && <FeaturePortsBadge ports={ports} onOpenPort={onOpenPort} />}
     </div>
+  );
+}
+
+/** The conversation's model, or "Default" when it runs the provider's own. */
+function MetaLineModel({ feature }: { feature: Feature }): ReactElement {
+  const { t } = useUiTranslation();
+  const label = feature.model_session?.trim() || t("sidebar.provider.defaultModel", "Default");
+  return (
+    <span
+      data-feature-model
+      title={label}
+      className="min-w-0 truncate font-mono text-[10.5px] text-muted-foreground"
+    >
+      {label}
+    </span>
   );
 }
 

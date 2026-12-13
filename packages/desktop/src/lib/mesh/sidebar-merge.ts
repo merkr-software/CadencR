@@ -105,6 +105,30 @@ interface GroupDraft {
   conversations: RemoteConversation[];
 }
 
+/** The sidebar's stand-in for a machine that is out of reach with no rows cached. */
+function placeholder(nodeId: string, machine: RegistryMachine): MachinePlaceholder {
+  return {
+    nodeId,
+    name: machine.name,
+    connection: machine.connection,
+    certificateUrl: machine.connection === "cert_untrusted" ? certificateUrl(machine) : null,
+  };
+}
+
+/** Add a conversation of a project only other machines have to that project's entry. */
+function addToGroup(
+  groups: Map<string, GroupDraft>,
+  key: string,
+  projectName: string,
+  machineName: string,
+  conversation: RemoteConversation,
+): void {
+  const group = groups.get(key) ?? { key, name: projectName, machineNames: [], conversations: [] };
+  if (!group.machineNames.includes(machineName)) group.machineNames.push(machineName);
+  group.conversations.push(conversation);
+  groups.set(key, group);
+}
+
 /**
  * Merge the other machines' projects and conversations into the sidebar's: a
  * project several machines have (same `origin_identity`) is one entry with
@@ -132,13 +156,7 @@ export function mergeRemoteSidebar(
     if (!machine) continue;
     const snapshot = input.snapshots[nodeId];
     if (!snapshot) {
-      if (!isMachineReachable(machine.connection))
-        placeholders.push({
-          nodeId,
-          name: machine.name,
-          connection: machine.connection,
-          certificateUrl: machine.connection === "cert_untrusted" ? certificateUrl(machine) : null,
-        });
+      if (!isMachineReachable(machine.connection)) placeholders.push(placeholder(nodeId, machine));
       continue;
     }
     const offline = !isMachineReachable(machine.connection);
@@ -173,15 +191,7 @@ export function mergeRemoteSidebar(
         byLocalProject.set(localId, rows);
         continue;
       }
-      const group = groups.get(key) ?? {
-        key,
-        name: project.name,
-        machineNames: [],
-        conversations: [],
-      };
-      if (!group.machineNames.includes(machine.name)) group.machineNames.push(machine.name);
-      group.conversations.push(conversation);
-      groups.set(key, group);
+      addToGroup(groups, key, project.name, machine.name, conversation);
     }
   }
   const sameAll = previous !== undefined && sameRows(previous.all, all);

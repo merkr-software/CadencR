@@ -275,34 +275,39 @@ export function handleAppEnvelope(
   }
   if (domain === "app" && handleMeshEnvelope(action, payload)) return true;
   if (domain === "app" && action === "feature_event") {
-    // A feature changed (possibly on another device). An "updated" event (e.g.
-    // auto-name) also changed a title, so refresh the individual feature — an
-    // open conversation header falls back to the REST title when this device
-    // has no live WS title — via the shared invalidation helper. "reordered"
-    // (a new user message changed the most-recent-user-message sort key)
-    // reshuffles its own project's list, scoped to that project. That prompt
-    // also recorded the provider, model and effort it was sent with, which the
-    // individual record shows too (the "For me" rows read it).
-    // create/delete reshape the lists too — scoped to `project_id` when the
-    // event carries it, falling back to every project's list otherwise. The
-    // single-feature refetch (a guaranteed 404 after a delete) is skipped for
-    // all but "updated".
-    const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
-    const eventProjectId = typeof payload.project_id === "number" ? payload.project_id : null;
-    if (payload.action === "updated" && featureId != null) {
-      invalidateFeatureQueries(featureId, ["title"]);
-      return true;
-    }
-    if (payload.action === "reordered" && featureId != null) {
-      void queryClient.invalidateQueries({ queryKey: getGetFeatureQueryKey(featureId) });
-      void invalidateFeatureLists(
-        queryClient,
-        eventProjectId ?? lookupFeature(featureId)?.project_id,
-      );
-      return true;
-    }
-    void invalidateFeatureLists(queryClient, eventProjectId);
+    handleFeatureEvent(payload);
     return true;
   }
   return false;
+}
+
+/** `feature_event`: refresh what the changed feature shows, scoped as narrowly as the event allows. */
+function handleFeatureEvent(payload: Record<string, unknown>): void {
+  // A feature changed (possibly on another device). An "updated" event (e.g.
+  // auto-name) also changed a title, so refresh the individual feature — an
+  // open conversation header falls back to the REST title when this device
+  // has no live WS title — via the shared invalidation helper. "reordered"
+  // (a new user message changed the most-recent-user-message sort key)
+  // reshuffles its own project's list, scoped to that project. That prompt
+  // also recorded the provider, model and effort it was sent with, which the
+  // individual record shows too (the "For me" rows read it).
+  // create/delete reshape the lists too — scoped to `project_id` when the
+  // event carries it, falling back to every project's list otherwise. The
+  // single-feature refetch (a guaranteed 404 after a delete) is skipped for
+  // all but "updated".
+  const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
+  const eventProjectId = typeof payload.project_id === "number" ? payload.project_id : null;
+  if (payload.action === "updated" && featureId != null) {
+    invalidateFeatureQueries(featureId, ["title"]);
+    return;
+  }
+  if (payload.action === "reordered" && featureId != null) {
+    void queryClient.invalidateQueries({ queryKey: getGetFeatureQueryKey(featureId) });
+    void invalidateFeatureLists(
+      queryClient,
+      eventProjectId ?? lookupFeature(featureId)?.project_id,
+    );
+    return;
+  }
+  void invalidateFeatureLists(queryClient, eventProjectId);
 }
