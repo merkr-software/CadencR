@@ -5,7 +5,7 @@
 /// last dispatch failed: a Stop withdrew it, and until a retry dispatches it
 /// again no agent can have received it.
 pub async fn update_delivery_state(
-    pool: &sqlx::SqlitePool,
+    executor: impl sqlx::SqliteExecutor<'_>,
     session_id: i64,
     message_uuid: &str,
     state: &str,
@@ -27,9 +27,37 @@ pub async fn update_delivery_state(
     .bind(message_uuid)
     .bind(state)
     .bind(state)
-    .execute(pool)
+    .execute(executor)
     .await?;
     Ok(result.rows_affected() == 1)
+}
+
+/// The agent took the message in, as it said itself: besides its state, the
+/// message keeps how far the transcript had got (`received_through`), so
+/// the answer to it leaves out what was written before. A receipt recovered
+/// after a restart has no such point and goes through
+/// [`update_delivery_state`].
+pub async fn record_agent_receipt(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+    message_uuid: &str,
+) -> Result<bool, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let received =
+        update_delivery_state(&mut *tx, session_id, message_uuid, "received_agent").await?;
+    if received {
+        sqlx::query(
+            "UPDATE agent_messages
+             SET received_through = (SELECT MAX(id) FROM agent_messages WHERE session_id = ?1)
+             WHERE session_id = ?1 AND message_uuid = ?2 AND received_through IS NULL",
+        )
+        .bind(session_id)
+        .bind(message_uuid)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(received)
 }
 
 /// A retry dispatches a message that read as not delivered or unknown again.

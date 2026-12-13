@@ -6,6 +6,7 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 
 mod archived;
+mod text;
 mod turn;
 pub(crate) use archived::cancel_archived;
 pub(super) use archived::settle_archived;
@@ -18,6 +19,22 @@ pub(super) struct ReplyWait {
     pub(super) responder_session_id: i64,
     pub(super) request_message_id: Option<i64>,
     pub(super) kind: String,
+    /// How far the transcript had got when the agent took the request in
+    /// (see `record_agent_receipt`); read only for the turn that answers it.
+    #[sqlx(default)]
+    pub(super) received_through: Option<i64>,
+}
+
+impl ReplyWait {
+    /// The answer is what the agent wrote after this message: past the
+    /// request, and past whatever it was busy with when it took it in.
+    pub(super) fn answers_after(&self) -> Option<i64> {
+        let request = self.request_message_id?;
+        Some(
+            self.received_through
+                .map_or(request, |through| through.max(request)),
+        )
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -99,7 +116,7 @@ pub(crate) async fn deliver_completed(
 ) -> Result<(), AppError> {
     TurnReplies::capture(&state.write_pool, responder_session_id)
         .await?
-        .complete(state, 0)
+        .complete(state)
         .await
 }
 
@@ -143,7 +160,9 @@ async fn load_armed_waits(
     responder_session_id: i64,
 ) -> Result<Vec<ReplyWait>, AppError> {
     let result = sqlx::query_as(
-        "SELECT id, requester_session_id, responder_session_id, request_message_id, kind
+        "SELECT id, requester_session_id, responder_session_id, request_message_id, kind,
+                (SELECT received_through FROM agent_messages
+                 WHERE agent_messages.id = request_message_id) AS received_through
          FROM agent_session_reply_waits
          WHERE responder_session_id = ? AND status = 'armed'
            AND delivery_claim_token IS NULL

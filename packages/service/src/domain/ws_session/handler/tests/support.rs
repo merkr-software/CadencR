@@ -266,6 +266,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
                 model TEXT,
                 message_uuid TEXT,
                 delivery_state TEXT CHECK (delivery_state IS NULL OR delivery_state IN ('pending_agent', 'received_agent', 'delivery_unknown', 'delivery_failed')),
+                received_through INTEGER,
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))
             )"#,
     )

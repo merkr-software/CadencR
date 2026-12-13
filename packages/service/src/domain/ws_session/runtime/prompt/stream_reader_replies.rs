@@ -45,7 +45,7 @@ impl StreamReaderTask {
         replies: TurnReplies,
     ) {
         self.release_on_new_prompt(state).await;
-        let after = {
+        {
             let mut hold = state.runtime_hold.lock();
             let previous = hold.deferred_reply.take();
             if event.result_error().is_none() && hold.awaits_reply_turn() {
@@ -59,11 +59,12 @@ impl StreamReaderTask {
                 }
                 return;
             }
-            previous.and_then(|d| d.replies.boundary()).unwrap_or(0)
-        };
+        }
+        // The answer reads every text since its request, so the turns this
+        // one settled count too (see `TurnReplies`).
         let result = match event.result_error() {
             Some(error) => replies.failed(&self.app_state, &error.message).await,
-            None => replies.complete(&self.app_state, after).await,
+            None => replies.complete(&self.app_state).await,
         };
         if let Err(error) = result {
             self.report_reply_error(error).await;
@@ -71,7 +72,8 @@ impl StreamReaderTask {
     }
 
     /// A provider wake keeps the generation. A fresh prompt gets its own
-    /// answer, and closes the old request with only its own partial text.
+    /// answer, and closes the old request as a partial update: the texts
+    /// written for it so far.
     pub(super) async fn release_on_new_prompt(&self, state: &StreamReaderState) {
         let changed = state
             .runtime_hold

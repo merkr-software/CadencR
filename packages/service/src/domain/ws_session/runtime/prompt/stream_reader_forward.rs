@@ -127,11 +127,10 @@ async fn persist_prompt_receipt(
     state: &mut StreamReaderState,
     message_uuid: &str,
 ) -> bool {
-    match crate::domain::sessions::user_messages::update_delivery_state(
+    match crate::domain::sessions::user_messages::record_agent_receipt(
         &task.write_pool,
         task.db_session_id,
         message_uuid,
-        "received_agent",
     )
     .await
     {

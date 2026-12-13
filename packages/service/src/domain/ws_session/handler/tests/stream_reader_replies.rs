@@ -27,6 +27,12 @@ struct Pair {
 
 impl Pair {
     async fn new(kind: &str) -> Self {
+        Self::start(Some(kind)).await
+    }
+
+    /// The child's reader, and a request of the parent of `kind` when given
+    /// (its turn begun).
+    async fn start(kind: Option<&str>) -> Self {
         let child = NEXT_CHILD.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let project = tempfile::tempdir().unwrap();
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
@@ -79,7 +85,9 @@ impl Pair {
             replies,
             _project: project,
         };
-        pair.request(kind).await;
+        if let Some(kind) = kind {
+            pair.request(kind).await;
+        }
         spawn_test_stream_reader(
             &pair.app,
             child,
@@ -182,7 +190,7 @@ impl Pair {
 }
 
 #[tokio::test]
-async fn background_shell_replies_only_after_the_last_wake_turn() {
+async fn background_shell_replies_with_every_text_after_the_last_wake_turn() {
     let mut pair = Pair::new("spawn").await;
     pair.launch().await;
     pair.send(tasks(0)).await;
@@ -195,7 +203,9 @@ async fn background_shell_replies_only_after_the_last_wake_turn() {
     pair.finish("both commits landed").await;
     let reply = pair.reply();
     assert!(reply.contains(r#"status="completed" link="spawned" request-message-id="1""#));
-    assert!(reply.contains("both commits landed") && !reply.contains("waiting"));
+    assert!(reply.contains(
+        "waiting for hook\n\n---\n\nwaiting for second hook\n\n---\n\nboth commits landed\n"
+    ));
     assert_eq!(pair.wait_status().await, "delivered");
     assert!(pair.replies.try_recv().is_err());
 }
@@ -212,7 +222,7 @@ async fn ordinary_turn_immediately_steers_the_parent() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn timeout_reports_last_partial_once_without_resetting_on_wake() {
+async fn timeout_reports_the_texts_so_far_once_without_resetting_on_wake() {
     let _clock = freeze_paused_clock();
     let mut pair = Pair::new("message").await;
     pair.launch().await;
@@ -226,7 +236,11 @@ async fn timeout_reports_last_partial_once_without_resetting_on_wake() {
     let reply = recv_bounded(&mut pair.replies).await.unwrap();
     let reply = reply.as_str().unwrap();
     assert!(reply.contains(r#"status="waiting""#));
-    assert!(reply.contains("still waiting") && reply.contains("server still running"));
+    assert!(reply.contains("still waiting"));
+    assert!(
+        reply.contains("\nwaiting for hook\n\n---\n\nserver still running\n"),
+        "{reply}"
+    );
     pair.send(tasks(0)).await;
     pair.send(message_start("sonnet")).await;
     pair.finish("late response").await;
@@ -371,7 +385,7 @@ async fn failed_wake_never_reports_partial_text_as_success() {
 }
 
 #[tokio::test]
-async fn empty_wake_never_reuses_previous_turn_text() {
+async fn an_empty_wake_turn_relays_the_texts_written_before_it() {
     let mut pair = Pair::new("message").await;
     pair.launch().await;
     pair.send(tasks(0)).await;
@@ -379,8 +393,8 @@ async fn empty_wake_never_reuses_previous_turn_text() {
     pair.send(result_event()).await;
     pair.frame("mcp_servers").await;
     let reply = pair.reply();
-    assert!(reply.contains(r#"status="failed""#));
-    assert!(!reply.contains("waiting for hook"));
+    assert!(reply.contains(r#"status="completed""#));
+    assert!(reply.contains("\nwaiting for hook\n"));
 }
 
 #[tokio::test]
@@ -452,4 +466,107 @@ async fn a_clean_close_returns_only_a_partial_update() {
     let reply = response.as_str().unwrap();
     assert!(reply.contains(r#"status="waiting""#) && reply.contains("runtime closed"));
     assert!(reply.contains("waiting for hook"));
+}
+
+/// R3 (session 4668): a full report, then a short line from the wake turn
+/// its background reviews started. Both reach the parent, in order.
+#[tokio::test]
+async fn a_report_and_the_line_of_a_later_wake_turn_both_reach_the_parent() {
+    let mut pair = Pair::new("message").await;
+    pair.send(message_start("sonnet")).await;
+    pair.send(tasks(2)).await;
+    pair.finish("FULL-REPORT").await;
+    pair.send(tasks(0)).await;
+    pair.send(message_start("sonnet")).await;
+    pair.finish("Nothing new, waiting for your go").await;
+    let reply = pair.reply();
+    assert!(reply.contains(r#"status="completed""#));
+    assert!(reply.contains("\nFULL-REPORT\n\n---\n\nNothing new, waiting for your go\n"));
+}
+
+/// The reply holds every top-level text of the turn, its narration
+/// between tool calls included, not only the last one.
+#[tokio::test]
+async fn every_text_of_the_turn_reaches_the_parent() {
+    let mut pair = Pair::new("message").await;
+    pair.send(message_start("sonnet")).await;
+    pair.text("Let me read the failing test.").await;
+    pair.finish("REPORT: fixed").await;
+    let reply = pair.reply();
+    assert!(reply.contains(r#"status="completed""#));
+    assert!(
+        reply.contains("\nLet me read the failing test.\n\n---\n\nREPORT: fixed\n"),
+        "{reply}"
+    );
+}
+
+/// LATE-REPORT (QA of R3): a job of an earlier turn defers the answer to a
+/// new message; the answer and the text of the wake turn both reach the
+/// parent, and nothing written before the message does.
+#[tokio::test]
+async fn a_deferred_answer_keeps_its_text_and_adds_the_wake_turn_text() {
+    let mut pair = Pair::start(None).await;
+    pair.app
+        .active_turns
+        .begin_turn(pair.child, &pair.sessions)
+        .await;
+    pair.send(message_start("sonnet")).await;
+    pair.send(tasks(1)).await;
+    pair.finish("EARLIER-WORK").await;
+    pair.request("message").await;
+    pair.send(message_start("sonnet")).await;
+    pair.finish("SECOND-ANSWER").await;
+    assert!(pair.replies.try_recv().is_err(), "the job still runs");
+    pair.send(tasks(0)).await;
+    pair.send(message_start("sonnet")).await;
+    pair.finish("LATE-REPORT").await;
+    let reply = pair.reply();
+    assert!(
+        reply.contains("\nSECOND-ANSWER\n\n---\n\nLATE-REPORT\n"),
+        "{reply}"
+    );
+    assert!(!reply.contains("EARLIER-WORK"));
+}
+
+/// Sessions 4667, 4668, C2 (4675) and the QA child (4678): a command moved to
+/// the background settles while a foreground step of the same turn runs, and
+/// the turn takes its notice in. No turn follows, so the answer goes as soon
+/// as the turn ends.
+/// C1 (4674) and R4 (4673): a hook and the `Monitor` watching it, both in
+/// the background. The hook's notice opens a wake turn and the monitor
+/// settles during it, so that turn takes the monitor's notice in. No turn
+/// follows: the report goes when the wake turn ends.
+/// The reader missed how a settled task's notice reached the agent: the
+/// answer still goes once the resume turn is overdue, long before the
+/// two-hour ceiling, and as a complete answer.
+/// The notice opened the resume turn, but the model takes minutes to answer
+/// (an overloaded API retrying): the reply waits for that turn's report
+/// instead of settling for the texts so far.
+/// A message steered into a running turn is answered by what the agent wrote
+/// once it took the message in, not by the text it was still writing for its
+/// earlier work.
+#[tokio::test]
+async fn a_steered_message_is_answered_from_the_point_the_agent_took_it_in() {
+    let mut pair = Pair::start(None).await;
+    pair.app
+        .active_turns
+        .begin_turn(pair.child, &pair.sessions)
+        .await;
+    pair.send(message_start("sonnet")).await;
+    let request = pair.arm("message").await;
+    pair.text("STILL-ON-EARLIER-WORK").await;
+    let uuid: String = sqlx::query_scalar(
+        "UPDATE agent_messages SET message_uuid = lower(hex(randomblob(16)))
+         WHERE id = ? RETURNING message_uuid",
+    )
+    .bind(request)
+    .fetch_one(&pair.app.write_pool)
+    .await
+    .unwrap();
+    pair.send(RuntimeEvent::prompt_received_event(uuid)).await;
+    pair.finish("STEERED-ANSWER").await;
+    let reply = pair.reply();
+    assert!(reply.contains(r#"status="completed""#), "{reply}");
+    assert!(reply.contains("\nSTEERED-ANSWER\n"), "{reply}");
+    assert!(!reply.contains("STILL-ON-EARLIER-WORK"), "{reply}");
 }
