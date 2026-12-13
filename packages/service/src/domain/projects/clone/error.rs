@@ -106,6 +106,12 @@ impl CloneError {
         }
     }
 
+    /// A failure of Cadencr's own around the clone. `problem` must already
+    /// be redacted.
+    pub(super) fn service(host: &str, problem: &str, command: String) -> Self {
+        Self::new(CloneErrorCode::Unknown, None, host).with_output(problem.to_string(), command)
+    }
+
     pub fn with_output(mut self, raw_output: String, git_command: String) -> Self {
         self.raw_output = raw_output;
         self.git_command = git_command;

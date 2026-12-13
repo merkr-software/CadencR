@@ -13,7 +13,6 @@ use super::place::{self, Folder, PlaceError, Staging};
 use super::progress::{CloneProgress, CloneStage};
 use super::redact::redact;
 use super::run::{self, CloneRun, CloneRunEnd, CloneSpec};
-use super::{job_command, service_error};
 use crate::domain::projects::models::Project;
 use crate::domain::projects::portable_settings::{self, PortableProjectSettings};
 use crate::domain::projects::remote_identity::ParsedRemote;
@@ -58,7 +57,7 @@ impl CloneWork {
         let host = self.remote.identity.host().to_string();
         let secrets = self.source.secrets();
         self.registry.update(&self.job_id, |job| {
-            let command = job_command(job);
+            let command = job.command();
             match finished {
                 Ok((outcome, project)) => {
                     job.status = CloneJobStatus::Succeeded;
@@ -77,7 +76,7 @@ impl CloneWork {
                 Err(Failure::Service(error)) => {
                     job.status = CloneJobStatus::Failed;
                     let problem = redact(&error.to_string(), &secrets);
-                    job.error = Some(service_error(&host, &problem, command));
+                    job.error = Some(CloneError::service(&host, &problem, command));
                 }
             }
         });

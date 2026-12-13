@@ -38,7 +38,7 @@ use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
 use self::destination::{Destination, DestinationPlan};
-use self::error::{CloneError, CloneErrorCode};
+use self::error::CloneError;
 use self::jobs::{
     ActiveClone, Claim, Claimed, CloneJob, CloneJobRegistry, CloneJobStatus, CloneOutcome,
 };
@@ -262,7 +262,7 @@ impl ClaimGuard<'_> {
         let (job_error, response) = match failure {
             Failure::Clone(error) => (error.clone(), AppError::from(error)),
             Failure::Service(error) => (
-                service_error(self.host, &redact(&error.to_string(), &[]), String::new()),
+                CloneError::service(self.host, &redact(&error.to_string(), &[]), String::new()),
                 error,
             ),
         };
@@ -280,9 +280,9 @@ impl Drop for ClaimGuard<'_> {
             return;
         }
         self.jobs.update(self.job_id, |job| {
-            let command = job_command(job);
+            let command = job.command();
             job.status = CloneJobStatus::Failed;
-            job.error = Some(service_error(
+            job.error = Some(CloneError::service(
                 self.host,
                 "the request that started it was cancelled",
                 command,
@@ -311,7 +311,7 @@ async fn prepare(
         .await?
         .map_err(|error| {
             let output = error.raw_output.clone();
-            Failure::Clone(error.with_output(output, job_command(job)))
+            Failure::Clone(error.with_output(output, job.command()))
         })?;
     Ok(Prepared::Work(plan))
 }
@@ -328,10 +328,10 @@ fn spawn_watched(active: ActiveClone, work: CloneWork) {
     tokio::spawn(async move {
         if let Err(error) = task.await {
             registry.update(&job_id, |job| {
-                let command = job_command(job);
+                let command = job.command();
                 job.status = CloneJobStatus::Failed;
                 let problem = redact(&error.to_string(), &secrets);
-                job.error = Some(service_error(&host, &problem, command));
+                job.error = Some(CloneError::service(&host, &problem, command));
             });
         }
         drop(active);
@@ -352,22 +352,12 @@ fn new_job(public_url: &str, identity: &RemoteIdentity, destination: &Path) -> C
     }
 }
 
-fn job_command(job: &CloneJob) -> String {
-    run::display_command(&job.remote_url, &job.destination)
-}
-
-/// A failure of Cadencr's own around the clone. `problem` must already be
-/// redacted.
-fn service_error(host: &str, problem: &str, command: String) -> CloneError {
-    CloneError::new(CloneErrorCode::Unknown, None, host).with_output(problem.to_string(), command)
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
     use std::path::PathBuf;
 
-    use super::error::CloneErrorDetail;
+    use super::error::{CloneErrorCode, CloneErrorDetail};
     use super::place::STAGING_AREA;
     use super::*;
     use crate::domain::projects::test_git::{bare_repository, git};

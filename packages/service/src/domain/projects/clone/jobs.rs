@@ -15,6 +15,7 @@ use utoipa::ToSchema;
 
 use super::error::CloneError;
 use super::progress::CloneProgress;
+use super::run;
 use crate::domain::projects::models::Project;
 
 /// Finished jobs stay readable this long, for a client that polls late.
@@ -58,6 +59,13 @@ pub struct CloneJob {
     pub outcome: Option<CloneOutcome>,
     pub project: Option<Project>,
     pub error: Option<CloneError>,
+}
+
+impl CloneJob {
+    /// The clone command to paste in a terminal.
+    pub(super) fn command(&self) -> String {
+        run::display_command(&self.remote_url, &self.destination)
+    }
 }
 
 struct Entry {
