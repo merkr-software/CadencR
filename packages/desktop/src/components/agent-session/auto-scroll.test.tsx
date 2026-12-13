@@ -1,11 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { forwardRef, useImperativeHandle, useRef, useState, type ForwardedRef } from "react";
 import userEvent from "@testing-library/user-event";
-import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
+import { act, fireEvent, screen, waitFor } from "@/test-utils";
 import { AgentSession } from "./AgentSession";
 import type { AgentBlockData } from "@/types/agent-block";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry } from "@/stores/ws-session-types";
+import {
+  renderWithQueries,
+  noVirtualSkills,
+  noSessionSchedules,
+} from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(noSessionSchedules, noVirtualSkills);
+beforeEach(rejectApiRequests);
 
 // PromptEditor renders a contenteditable surface backed by CodeMirror, which
 // jsdom can't drive. Swap in a real <textarea> so the send-flow test can

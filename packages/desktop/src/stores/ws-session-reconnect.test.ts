@@ -10,6 +10,9 @@ import * as api from "@/api/generated";
 import { clearRateLimit, RECONNECT_INTERVAL_MS, WS_RATE_LIMIT_RETRY_MS } from "@/lib/ws-reconnect";
 import { installSessionPresentationEffects, useWsSessionStore } from "./ws-session-store";
 import { WS_RECONNECTING_CODE } from "./ws-session-types";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), {
@@ -309,6 +312,7 @@ describe("agent session socket lifecycle", () => {
   });
 
   it("reconnects after the retry floor, replays init, then what was queued during the gap", async () => {
+    vi.spyOn(api, "getFeatureAgentState").mockResolvedValue(recovered);
     runningSession().dropAbnormally();
     // A prompt is held for the reconnect (a setting would expire with its
     // queue TTL, which equals the retry floor, and be reported unsent).

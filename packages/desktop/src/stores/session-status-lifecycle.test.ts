@@ -1,6 +1,9 @@
+// @vitest-environment happy-dom
+// Offscreen turn completion checks the current route and persists unread marks.
 import { updateQuestionDraft, useQuestionDraftStore } from "./question-drafts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSessionStatusStore } from "@/stores/session-status-store";
+import { useUnreadStore } from "@/stores/unread-store";
 import { installSessionIntegration } from "@/lib/session-integration";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry } from "@/stores/ws-session-types";
@@ -8,7 +11,7 @@ import { queryClient } from "@/lib/queryClient";
 import { getListFeaturesQueryKey, type Feature } from "@/api/generated";
 import { handleAppEnvelope } from "@/stores/session-status-handlers";
 import { transitionTurn } from "@/stores/ws-turn-lifecycle";
-import { getInvalidatePredicate } from "@/test-utils";
+import { getInvalidatePredicate } from "@/test-fixtures/query-client";
 import { resetScheduleInvalidationForTest } from "@/lib/schedules/invalidate";
 import { resetServerClock } from "@/lib/server-clock";
 
@@ -136,9 +139,12 @@ describe("session status lifecycle sync", () => {
         });
       emit("agent", 1);
       expect(settleInterrupt).not.toHaveBeenCalled();
+      expect(useUnreadStore.getState().byFeature[7]).toBeUndefined();
       emit("idle", 2);
       expect(settleInterrupt).toHaveBeenCalledWith("s1");
+      expect(useUnreadStore.getState().byFeature[7]).toBe(true);
     } finally {
+      useUnreadStore.getState().markRead(7);
       useWsSessionStore.setState({ settleInterrupt: realSettle });
     }
   });

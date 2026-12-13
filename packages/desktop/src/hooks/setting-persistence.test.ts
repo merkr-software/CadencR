@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AxiosRequestConfig } from "axios";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
 import { getWorkspaceSettingsQueryKey } from "@/api/settings";
-import { createTestQueryClient } from "@/test-utils";
+import { createTestQueryClient } from "@/test-fixtures/query-client";
 import { isSettingSaving, readConfirmedSetting, writeSetting } from "./setting-persistence";
 
 interface PendingWrite {

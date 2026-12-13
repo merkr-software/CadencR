@@ -1,7 +1,13 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import type { ReactNode } from "react";
-import { render, screen, waitFor } from "@/test-utils";
+import { screen, waitFor } from "@/test-utils";
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
+import { renderWithQueries, emptyWorkspaceSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { emptyLspCatalog } from "@/test-fixtures/lsp-queries";
+
+const render = renderWithQueries(emptyWorkspaceSettings, emptyLspCatalog);
+beforeEach(rejectApiRequests);
 
 const generatedMocks = vi.hoisted(() => ({
   getProjectSettings: vi.fn(),
@@ -25,7 +31,13 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 
 vi.mock("../api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/generated")>()),
+  useScanProjectIcons: () => ({ data: [], isFetching: false }),
+  useGetProjectSettingsFile: () => ({
+    data: { path: "settings.json", content: "{}", warnings: [] },
+    isLoading: false,
+  }),
   useGetProjectSettings: generatedMocks.getProjectSettings,
+  listPublicationOperations: async () => ({ operations: [] }),
   useGetProjectPublicationReadiness: generatedMocks.getPublicationReadiness,
   usePreparePublicationPackage: vi.fn(() => ({
     error: null,

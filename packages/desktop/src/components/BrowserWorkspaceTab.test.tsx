@@ -3,7 +3,7 @@
 import { http, HttpResponse } from "msw";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createTestQueryClient, render, screen, waitFor } from "@/test-utils";
+import { act, createTestQueryClient, screen, waitFor } from "@/test-utils";
 import { API_BASE_URL, server } from "@/test/msw-server";
 import { BrowserWorkspaceTab } from "./BrowserWorkspaceTab";
 import { BROWSER_DEFAULT_MODE_SETTING_KEY } from "@/lib/browser-settings";
@@ -18,6 +18,12 @@ import {
   type BrowserStateSnapshot,
   type CadencrBrowserBridge,
 } from "@/lib/desktop-bridge";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+
+const render = renderWithQueries(
+  unsetSettings(BROWSER_DEFAULT_MODE_SETTING_KEY, "browser_search_engine"),
+);
+const renderWithSavedMode = renderWithQueries(unsetSettings("browser_search_engine"));
 
 function bridge(): CadencrBrowserBridge {
   const state: BrowserStateSnapshot = {
@@ -454,7 +460,7 @@ describe("BrowserWorkspaceTab", () => {
       }),
     );
     setDesktopBridgeOverrideForTests(mockBridge);
-    render(<BrowserWorkspaceTab scopeId={1} onSendContext={vi.fn()} />);
+    renderWithSavedMode(<BrowserWorkspaceTab scopeId={1} onSendContext={vi.fn()} />);
 
     await waitFor(() => {
       expect(mockBridge.createBrowserTab).toHaveBeenCalledWith(undefined, "fresh", 1);

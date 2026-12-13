@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { render } from "@/test-utils";
+import { createTestQueryClient, render } from "@/test-utils";
 import type { MarketplaceListing } from "@/lib/marketplace-listings";
 import type { ListingMedia } from "@/lib/marketplace-media";
 import { useImageLightboxStore } from "@/stores/image-lightbox-store";
@@ -69,6 +69,13 @@ function failing(slots: readonly string[], error: unknown) {
   );
 }
 
+function renderFailingGallery(images: ListingMedia = media) {
+  const queryClient = createTestQueryClient();
+  // Keep the hook's retry policy, without waiting for the default backoff.
+  queryClient.setQueryDefaults(["/api/marketplace/media"], { retryDelay: 0 });
+  render(<PluginGallery listing={listing(images)} version="0.1.0" />, { queryClient });
+}
+
 beforeEach(() => {
   mocks.customInstance.mockReset();
   mocks.customInstance.mockImplementation(({ url }: MediaRequest) =>
@@ -124,18 +131,20 @@ describe("PluginGallery", () => {
       ["gallery-1", "gallery-3", "icon"],
       serviceError(502, "MARKETPLACE_MEDIA_UNAVAILABLE", "digest mismatch"),
     );
-    render(<PluginGallery listing={listing(media)} version="0.1.0" />);
-    const alert = await screen.findByRole("alert", {}, { timeout: 4000 });
+    renderFailingGallery();
+    const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("MARKETPLACE_MEDIA_UNAVAILABLE: digest mismatch");
-    const calls = mocks.customInstance.mock.calls.length;
+    const attempts = () =>
+      mocks.customInstance.mock.calls.filter(([request]) => request.url.endsWith("/gallery-1"));
+    expect(attempts()).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(mocks.customInstance.mock.calls.length).toBeGreaterThan(calls));
+    await waitFor(() => expect(attempts()).toHaveLength(4));
   });
 
   it("names a lost connection as such, not as an unknown operation outcome", async () => {
     failing(["gallery-1"], { code: "ERR_NETWORK", message: "Network Error" });
-    render(<PluginGallery listing={listing(media)} version="0.1.0" />);
-    const alert = await screen.findByRole("alert", {}, { timeout: 4000 });
+    renderFailingGallery();
+    const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The connection to Cadencr was lost or timed out.");
     expect(alert).not.toHaveTextContent(/outcome is unknown/);
   });
@@ -145,7 +154,7 @@ describe("PluginGallery", () => {
       ["gallery-1", "icon"],
       serviceError(404, "MARKETPLACE_MEDIA_NOT_FOUND", "no verified catalog signs this image"),
     );
-    render(<PluginGallery listing={listing(media)} version="0.1.0" />);
+    renderFailingGallery();
     await waitFor(() => expect(screen.getByText("Screenshots · 1")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Screenshot 1 of 1" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Conversation view" })).toBeNull();
@@ -159,8 +168,8 @@ describe("PluginGallery", () => {
   it("reports a failed icon on its own line when there is no gallery", async () => {
     failing(["icon"], serviceError(502, "MARKETPLACE_MEDIA_UNAVAILABLE", "download failed"));
     const iconOnly = { ...media, gallery: [] };
-    render(<PluginGallery listing={listing(iconOnly)} version="0.1.0" />);
-    const alert = await screen.findByRole("alert", {}, { timeout: 4000 });
+    renderFailingGallery(iconOnly);
+    const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("MARKETPLACE_MEDIA_UNAVAILABLE: download failed");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(screen.queryByText(/Screenshots/)).toBeNull();

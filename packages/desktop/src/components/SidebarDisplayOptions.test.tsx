@@ -1,4 +1,7 @@
+import { startPendingQuery } from "@/test-fixtures/render-with-queries";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { API_BASE_URL, server } from "@/test/msw-server";
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@/test-utils";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
@@ -79,13 +82,18 @@ describe("SidebarDisplayOptionsForm", () => {
   });
 
   it("keeps the stored value when the write fails", async () => {
-    const { user } = render(<SidebarDisplayOptionsForm />, {
-      queryClient: clientWith({ sidebar_density: "compact" }),
-    });
+    const client = clientWith({ sidebar_density: "compact" });
+    const read = vi.fn(() => HttpResponse.json({ value: "compact" }));
+    server.use(http.get(`${API_BASE_URL}/api/workspace/settings/sidebar_density`, read));
+    const { user } = render(<SidebarDisplayOptionsForm />, { queryClient: client });
     const density = screen.getByRole("radiogroup", { name: "Density" });
     await user.click(within(density).getByRole("radio", { name: "Spacious" }));
     await waitFor(() => expect(mocks.confirm).toHaveLength(1));
     await act(async () => mocks.confirm[0]?.onError(new Error("disk full")));
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledOnce();
+      expect(client.isFetching()).toBe(0);
+    });
     expect(within(density).getByRole("radio", { name: "Compact" })).toBeChecked();
   });
 
@@ -127,11 +135,18 @@ describe("SidebarDisplayOptionsForm", () => {
     expect(useSidebarPreviewStore.getState().highlight).toBeNull();
   });
 
-  it("holds the controls until the stored values arrive", () => {
-    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  it("holds the controls until the stored values arrive", async () => {
+    // All but one setting have arrived. Join an in-flight read for the last one.
+    const client = clientWith({});
+    const queryKey = getGetWorkspaceSettingQueryKey("sidebar_density");
+    client.removeQueries({ queryKey, exact: true });
+    const finish = startPendingQuery<{ value: string }>(client, queryKey);
     render(<SidebarDisplayOptionsForm />, { queryClient: client });
     expect(screen.getByRole("group")).toBeDisabled();
     expect(screen.getByLabelText("Loading options")).toBeInTheDocument();
+    await act(() => finish({ value: "compact" }));
+    await waitFor(() => expect(screen.queryByLabelText("Loading options")).not.toBeInTheDocument());
+    expect(screen.getByRole("radio", { name: "Compact" })).toBeChecked();
   });
 });
 

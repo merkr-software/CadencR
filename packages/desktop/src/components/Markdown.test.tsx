@@ -1,17 +1,17 @@
+import { createMockApiFeature } from "@/test-fixtures";
 import { StrictMode } from "react";
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, createTestQueryClient } from "@/test-utils";
-import {
-  getGetFeatureQueryKey,
-  getGetProjectSettingsQueryKey,
-  type Feature,
-} from "@/api/generated";
+import { getGetFeatureQueryKey, getGetProjectSettingsQueryKey } from "@/api/generated";
 import { fragmentToMarkdown } from "@/lib/selection-to-markdown";
 import { LinkRoutingContext, type LinkRouting } from "./links/LinkRoutingContext";
 import { Markdown } from "./Markdown";
 import { MarkdownImageProvider } from "./markdown-image";
 import { useOpenDiffInEditor } from "./diff/OpenDiffInEditorContext";
 import { LARGE_CODE_LINE_THRESHOLD } from "./markdown/LargeCodeBlock";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 vi.mock("./diff/OpenDiffInEditorContext", () => ({
   useOpenDiffInEditor: vi.fn(),
@@ -52,6 +52,12 @@ describe("Markdown", () => {
   });
 
   it("opens a serialized conversation reference when its full label is clicked", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(
+      getGetFeatureQueryKey(42),
+      createMockApiFeature({ id: 42, project_id: 3 }),
+    );
+    queryClient.setQueryData(getGetProjectSettingsQueryKey(3), []);
     const activateConversation = vi.fn(async () => undefined);
     const routing: LinkRouting = {
       activate: vi.fn(),
@@ -62,6 +68,7 @@ describe("Markdown", () => {
       <LinkRoutingContext.Provider value={routing}>
         <Markdown content="Read [@@Cadencr / Prompt references](cadencr-conversation:feature/42)" />
       </LinkRoutingContext.Provider>,
+      { queryClient },
     );
 
     const link = screen.getByRole("link", { name: "@@Cadencr / Prompt references" });
@@ -72,7 +79,10 @@ describe("Markdown", () => {
 
   it("leads a conversation reference with its project's badge, outside the copied label", () => {
     const queryClient = createTestQueryClient();
-    queryClient.setQueryData(getGetFeatureQueryKey(42), { id: 42, project_id: 3 } as Feature);
+    queryClient.setQueryData(
+      getGetFeatureQueryKey(42),
+      createMockApiFeature({ id: 42, project_id: 3 }),
+    );
     queryClient.setQueryData(getGetProjectSettingsQueryKey(3), [{ key: "color", value: "e11d48" }]);
     render(<Markdown content="Read [@@Cadencr / Work](cadencr-conversation:feature/42)" />, {
       queryClient,

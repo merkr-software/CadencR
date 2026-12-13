@@ -1,9 +1,11 @@
+import { createMockGitStatus } from "@/test-fixtures";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { toast } from "sonner";
 import { act, fireEvent, render, screen } from "@/test-utils";
 import { changeUiLanguage } from "@/shared/ui-i18n";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
+import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { formatCompactCombo } from "@/lib/shortcuts/format";
 import { getRegistryShortcut } from "@/lib/shortcuts/resolve";
 import { FeatureTopBar } from "./FeatureTopBar";
@@ -77,11 +79,6 @@ vi.mock("@/api/generated", () => ({
       },
     }),
   ),
-  useGetStats: vi.fn(() => ({
-    data: { commits: 3, insertions: 10, deletions: 2 },
-    refetch: vi.fn(),
-  })),
-  useGetBranch: vi.fn(() => ({ data: { branch: "main" } })),
   useListFeatureWorktrees: vi.fn(() => ({ data: [], isLoading: false, error: null })),
   useGetFileBlobShas: vi.fn(() => ({ data: [] })),
   // GitActionButton + BranchChip dependencies — feature/git-workflow-overhaul.
@@ -157,6 +154,7 @@ describe("FeatureTopBar", () => {
     mockSidebarCollapsed = false;
     platformMock.hasMacWindowControls = false;
     useSidebarConfigStore.setState({ config: DEFAULT_SIDEBAR_CONFIG });
+    useGitStatusStore.setState(useGitStatusStore.getInitialState());
     mockFeatureData = {
       id: 1,
       title: "My Test Feature",
@@ -166,9 +164,10 @@ describe("FeatureTopBar", () => {
     };
   });
 
-  it("renders feature title", () => {
+  it("renders the feature title without the legacy status badge", () => {
     render(<FeatureTopBar featureId={1} projectId={1} />);
     expect(screen.getByText("My Test Feature")).toBeInTheDocument();
+    expect(screen.queryByText("in-progress")).not.toBeInTheDocument();
   });
 
   it("carries the worktree summary inside the header and the details below it", async () => {
@@ -295,22 +294,22 @@ describe("FeatureTopBar", () => {
     expect(await screen.findByText("Auto-rename")).toBeInTheDocument();
   });
 
-  it("never renders a feature status badge", () => {
-    // ws-feature is gone, so the legacy status badge should never appear,
-    // even in the non-session "feature" mode.
+  it("shows the live branch and offers Push when local commits are ahead", () => {
+    useGitStatusStore.getState().setStatus(
+      createMockGitStatus({
+        current_branch: "feature/live",
+        ahead_of_remote: 3,
+        ahead_of_target: 3,
+        behind_target: 0,
+        has_remote: true,
+        computed_at: 1,
+      }),
+    );
     render(<FeatureTopBar featureId={1} projectId={1} />);
-    expect(screen.queryByText("in-progress")).not.toBeInTheDocument();
-  });
-
-  it("renders without crashing", () => {
-    render(<FeatureTopBar featureId={1} projectId={1} />);
-    expect(screen.getByText("My Test Feature")).toBeInTheDocument();
-  });
-
-  it("renders git stats with branch info", () => {
-    render(<FeatureTopBar featureId={1} projectId={1} />);
-    // Git stats (3 commits) should be visible somewhere
-    expect(screen.getByText("My Test Feature")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Branch feature\/live/ })).toHaveTextContent(
+      "feature/live",
+    );
+    expect(screen.getByRole("button", { name: "Push" })).toBeEnabled();
   });
 
   it("keeps collapsed chrome mounted while toggling its accessibility state", () => {

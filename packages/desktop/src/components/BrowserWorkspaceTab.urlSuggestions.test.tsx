@@ -1,8 +1,12 @@
+import {
+  BROWSER_DEFAULT_MODE_SETTING_KEY,
+  BROWSER_SEARCH_ENGINE_SETTING_KEY,
+} from "@/lib/browser-settings";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { toast } from "sonner";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@/test-utils";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@/test-utils";
 import {
   clearDesktopBridgeOverrideForTests,
   noopPluginTabs,
@@ -11,6 +15,13 @@ import {
   type CadencrBrowserBridge,
 } from "@/lib/desktop-bridge";
 import { BrowserWorkspaceTab } from "./BrowserWorkspaceTab";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(
+  unsetSettings(BROWSER_DEFAULT_MODE_SETTING_KEY, BROWSER_SEARCH_ENGINE_SETTING_KEY),
+);
+beforeEach(rejectApiRequests);
 
 const SNAPSHOT: BrowserStateSnapshot = {
   tabs: [

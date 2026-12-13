@@ -2,6 +2,9 @@ import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@/test-utils";
 import { ProviderPublicationPackagePreparation } from "./ProviderPublicationPackagePreparation";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 const generatedMocks = vi.hoisted(() => ({
   hook: vi.fn(),
@@ -15,6 +18,7 @@ const generatedMocks = vi.hoisted(() => ({
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   usePreparePublicationPackage: generatedMocks.hook,
+  listPublicationOperations: async () => ({ operations: [] }),
   useGetProjectPublicationReadiness: generatedMocks.readiness,
   usePreviewPublicationRelease: generatedMocks.previewHook,
   usePublishPublicationRelease: generatedMocks.publishHook,

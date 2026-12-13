@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { fireEvent, render, screen, waitFor } from "@/test-utils";
+import { fireEvent, screen, waitFor } from "@/test-utils";
 import { ProjectFeatures } from "./ProjectFeatures";
 import { resetMockIds } from "@/test-fixtures";
 import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
+import { renderWithQueries, seedQuery } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { getListArchiveCleanupsQueryKey } from "@/api/generated";
+
+const render = renderWithQueries((client) =>
+  seedQuery(client, getListArchiveCleanupsQueryKey(), []),
+);
+beforeEach(rejectApiRequests);
 
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
   ...(await importOriginal<object>()),

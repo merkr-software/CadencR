@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getListSchedulesQueryKey, type Schedule } from "@/api/generated";
-import { createTestQueryClient } from "@/test-utils";
+import { createTestQueryClient } from "@/test-fixtures/query-client";
 import {
   archiveUndoCaveats,
   canUndoArchive,

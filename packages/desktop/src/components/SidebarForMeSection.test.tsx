@@ -1,7 +1,10 @@
+import { createMockApiFeature } from "@/test-fixtures";
+import { startPendingQuery } from "@/test-fixtures/render-with-queries";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@/test-utils";
 import {
   getGetFeatureQueryKey,
+  getGetStatsQueryKey,
   getGetProjectSettingsQueryKey,
   type Feature,
   type PrStatusSnapshot,
@@ -16,6 +19,9 @@ import { useUnreadStore } from "@/stores/unread-store";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 import { SidebarAttentionProvider } from "./SidebarAttentionProvider";
 import { SidebarForMeSection } from "./SidebarForMeSection";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
@@ -48,30 +54,35 @@ const FEATURES = [
   [7, "Approved"],
 ] as const;
 
+function feature(id: number, title: string) {
+  return createMockApiFeature({ id, title, project_id: 9 });
+}
+
 function seededClient() {
   const client = createTestQueryClient();
   client.setDefaultOptions({ queries: { staleTime: Infinity, retry: false } });
   client.setQueryData(["/api/projects"], []);
   client.setQueryData(getGetProjectSettingsQueryKey(9), []);
+  client.setQueryData(getGetStatsQueryKey({ feature_id: 1, mode: "worktree" }), {
+    files_changed: 0,
+    insertions: 0,
+    deletions: 0,
+  });
   // What the rows' request lines load: the verbs read the same cache.
-  for (const [featureId, kind] of [
-    [1, "permission"],
-    [5, "question"],
+  for (const [featureId, kind, requestId] of [
+    [1, "permission", "request-1"],
+    [5, "question", "request-5"],
+    [5, "question", "r-5b"],
   ] as const) {
-    client.setQueryData(["/api/features", featureId, "pending-gate", `request-${featureId}`], {
+    client.setQueryData(["/api/features", featureId, "pending-gate", requestId], {
       kind,
-      request_id: `request-${featureId}`,
+      request_id: requestId,
       session_id: featureId,
       payload: {},
     });
   }
   for (const [id, title] of FEATURES) {
-    client.setQueryData(getGetFeatureQueryKey(id), {
-      id,
-      title,
-      project_id: 9,
-      status: "active",
-    } as Feature);
+    client.setQueryData(getGetFeatureQueryKey(id), feature(id, title));
   }
   return client;
 }
@@ -301,13 +312,17 @@ describe("SidebarForMeSection", () => {
     expect(useUnreadStore.getState().prAcks).toEqual({ 6: "fix_ci:60:" });
   });
 
-  it("doesn't flash while only an agent at work is being looked up", () => {
+  it("doesn't flash while only an agent at work is being looked up", async () => {
     useUnreadStore.setState({ byFeature: {}, failedByFeature: {}, markedOrder: {} });
     usePrStatusStore.setState({ byFeature: {} });
     useSessionStatusStore.setState({
       bySession: { 20: { featureId: 99, status: "agent", kind: null, seq: 1 } },
     });
-    renderSection();
+    const client = seededClient();
+    const finish = startPendingQuery<Feature>(client, getGetFeatureQueryKey(99));
+    renderSection(client);
+    expect(screen.queryByRole("region", { name: "For me" })).not.toBeInTheDocument();
+    await act(() => finish(feature(99, "At work")));
     expect(screen.queryByRole("region", { name: "For me" })).not.toBeInTheDocument();
   });
 
@@ -325,7 +340,7 @@ describe("SidebarForMeSection", () => {
 });
 
 describe("SidebarForMeSection verbs", () => {
-  it("names the request from its payload, else from the live status, else says Respond", () => {
+  it("names the request from its payload, else from the live status, else says Respond", async () => {
     // The payload wins: a question the live status reports as a permission.
     useSessionStatusStore.setState({
       bySession: {
@@ -341,8 +356,10 @@ describe("SidebarForMeSection verbs", () => {
     });
     configure({ pendingRequest: false });
     const client = seededClient();
-    client.removeQueries({ queryKey: ["/api/features", 1, "pending-gate"] });
+    const finish = startPendingQuery<null>(client, ["/api/features", 1, "pending-gate", ""]);
     renderSection(client);
+    expect(rowLabels().slice(0, 2)).toEqual(["Answer Asked first", "Respond Asks permission"]);
+    await act(() => finish(null));
     expect(rowLabels().slice(0, 2)).toEqual(["Answer Asked first", "Respond Asks permission"]);
   });
 

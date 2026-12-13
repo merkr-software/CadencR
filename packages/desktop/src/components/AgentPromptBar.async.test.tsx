@@ -15,9 +15,18 @@
  */
 import { forwardRef, useImperativeHandle, useRef, useState, type ForwardedRef } from "react";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
+import { act, fireEvent, screen, waitFor } from "@/test-utils";
 import type { EnqueueSessionPromptMutationVariables } from "@/api/generated";
 import userEvent from "@testing-library/user-event";
+import {
+  renderWithQueries,
+  unsetSettings,
+  noVirtualSkills,
+} from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(noVirtualSkills, unsetSettings("composer_context_meter_display"));
+beforeEach(rejectApiRequests);
 
 const attachmentMocks = vi.hoisted(() => ({
   attachments: [] as Array<{

@@ -1,11 +1,26 @@
+import {
+  PROJECT_MCP_ENABLED_SETTING_KEY,
+  WORKSPACE_MCP_ENABLED_SETTING_KEY,
+} from "@/lib/mcp-settings";
 import { forwardRef, useState, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@/test-utils";
+import { act, screen } from "@/test-utils";
 import type { ScheduleTarget } from "@/api/generated";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
 import { uiI18n } from "@/lib/i18n/ui";
 import frFR from "@/lib/i18n/catalogs/fr-FR.json";
 import { ScheduleComposer } from "./ScheduleComposer";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(
+  unsetSettings(
+    WORKSPACE_MCP_ENABLED_SETTING_KEY,
+    PROJECT_MCP_ENABLED_SETTING_KEY,
+    "claude_bypass_permissions_enabled",
+  ),
+);
+beforeEach(rejectApiRequests);
 
 const {
   mockAgentCatalog,
@@ -52,10 +67,16 @@ vi.mock("@/hooks/useNewSessionSelection", () => ({
 vi.mock("@/api/agentRuntime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/agentRuntime")>()),
   useAgentCatalog: () => mockAgentCatalog(),
+  useClaudeCodeProfiles: () => ({
+    data: { active: "default", profiles: [] },
+    isLoading: false,
+    isError: false,
+  }),
 }));
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetProjectSettings: () => ({ data: [] }),
   useGetBranch: (...args: unknown[]) => mockUseGetBranch(...args),
   useGetFeature: (...args: unknown[]) => mockUseGetFeature(...args),
   useListBranches: (...args: unknown[]) => mockUseListBranches(...args),

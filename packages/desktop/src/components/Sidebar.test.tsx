@@ -203,14 +203,11 @@ describe("Sidebar", () => {
     mockLocation = { pathname: "/" };
   });
 
-  it("renders the app name", () => {
+  it("renders the app name, logo and version on the home route", () => {
     render(<Sidebar onSearch={() => {}} />);
     expect(screen.getByText("Cadencr")).toBeInTheDocument();
-  });
-
-  it("renders the logo", () => {
-    render(<Sidebar onSearch={() => {}} />);
     expect(screen.getByAltText("Cadencr")).toBeInTheDocument();
+    expect(screen.getByText("v1.2.3")).toBeInTheDocument();
   });
 
   it("keeps the full sidebar mounted but inaccessible while collapsing", () => {
@@ -239,11 +236,6 @@ describe("Sidebar", () => {
     const links = screen.getAllByRole("link");
     expect(links.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Settings")).toBeInTheDocument();
-  });
-
-  it("renders collapse sidebar button", () => {
-    render(<Sidebar onSearch={() => {}} />);
-    expect(screen.getByTitle(COLLAPSE_TITLE)).toBeInTheDocument();
   });
 
   it("calls setCollapsed when collapse button is clicked", async () => {
@@ -314,11 +306,6 @@ describe("Sidebar", () => {
     expect(screen.getByText("My Project")).toBeInTheDocument();
   });
 
-  it("renders app version", () => {
-    render(<Sidebar onSearch={() => {}} />);
-    expect(screen.getByText("v1.2.3")).toBeInTheDocument();
-  });
-
   it("pads its surface by the safe-area insets so the rail reaches the screen edges", () => {
     // The insets live on the `<aside>` (not the mobile drawer wrapper) so
     // `bg-sidebar` extends edge-to-edge in fullscreen/standalone mobile while
@@ -328,11 +315,6 @@ describe("Sidebar", () => {
     expect(aside.className).toContain("pt-[env(safe-area-inset-top)]");
     expect(aside.className).toContain("pb-[env(safe-area-inset-bottom)]");
     expect(aside.className).toContain("pl-[env(safe-area-inset-left)]");
-  });
-
-  it("renders without crashing on any route", () => {
-    render(<Sidebar onSearch={() => {}} />);
-    expect(screen.getByText("Cadencr")).toBeInTheDocument();
   });
 
   it("renders on ws-session route with search params", () => {

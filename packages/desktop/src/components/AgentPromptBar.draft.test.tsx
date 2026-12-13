@@ -4,7 +4,19 @@
  */
 import { forwardRef, useImperativeHandle, useRef, useState, type ForwardedRef } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
+import { act, fireEvent, screen, waitFor } from "@/test-utils";
+import { renderWithQueries, noVirtualSkills, seedQuery } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { getGetFeatureQueryKey, getListDiffCommentsQueryKey } from "@/api/generated";
+import { createMockApiFeature } from "@/test-fixtures";
+
+const render = renderWithQueries(noVirtualSkills, (client) => {
+  for (const id of [10, 11, 77]) {
+    seedQuery(client, getGetFeatureQueryKey(id), createMockApiFeature({ id }));
+    seedQuery(client, getListDiffCommentsQueryKey(id), []);
+  }
+});
+beforeEach(rejectApiRequests);
 
 vi.mock("@tanstack/react-hotkeys", () => ({ useHotkeys: vi.fn() }));
 

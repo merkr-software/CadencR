@@ -23,7 +23,7 @@ import { selectPushOutput, selectPushRunning, usePushOutputStore } from "./usePu
 import { mergeOutput, updateOutput } from "./gitRunOutputStores";
 import { queryClient } from "@/lib/queryClient";
 import { getGetFileBlobShasQueryKey, getListStashesQueryKey } from "@/api/generated";
-import { getInvalidatePredicate } from "@/test-utils";
+import { getInvalidatePredicate } from "@/test-fixtures/query-client";
 import { usePrStatusStore } from "./usePrStatusStore";
 
 const validSnapshot = {

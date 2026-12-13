@@ -1,12 +1,17 @@
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, screen } from "@/test-utils";
 import { setProviderCatalogMetadata } from "@/lib/provider-catalog-registry";
 import { uiI18n } from "@/lib/i18n/ui";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { formatCompactCombo } from "@/lib/shortcuts/format";
 import { parseThinkingEffort } from "@/shared/thinking-effort";
 import { MetaBar, type MetaBarProps } from "./MetaBar";
+import { renderWithQueries, emptyWorkspaceSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(emptyWorkspaceSettings);
+beforeEach(rejectApiRequests);
 
 const THINKING_LOW = parseThinkingEffort("low")!;
 const THINKING_MEDIUM = parseThinkingEffort("medium")!;
@@ -426,22 +431,7 @@ describe("MetaBar negotiated session configuration", () => {
     expect(toggle).not.toBeChecked();
   });
 
-  it("does not render a configuration chip after the runtime declines it", () => {
-    renderChip({
-      sessionConfigControls: {
-        supported: false,
-        loading: false,
-        error: null,
-        pendingId: null,
-        config: null,
-        onRefresh: vi.fn(),
-        onChange: vi.fn(),
-      },
-    });
-    expect(screen.queryByRole("button", { name: "Session configuration" })).toBeNull();
-  });
-
-  it("does not render a configuration chip for an inactive persisted runtime", () => {
+  it("hides the configuration chip when an inactive or declining runtime reports no support", () => {
     renderChip({
       sessionConfigControls: {
         supported: false,

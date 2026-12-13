@@ -6,6 +6,8 @@ import { installSessionPresentationEffects } from "./ws-session-store";
  * silently dropped.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import * as api from "@/api/generated";
+import { rejectApiRequests } from "@/test/reject-api-requests";
 import { useWsSessionStore } from "./ws-session-store";
 import { createSessionEnvelope } from "@/lib/ws-envelope";
 import { forceReconnectAll } from "@/lib/ws-reconnect";
@@ -109,7 +111,9 @@ function sentActions(ws: MockWebSocket): string[] {
 
 let disposePresentation: () => void;
 
+beforeEach(rejectApiRequests);
 beforeEach(() => {
+  vi.spyOn(api, "getFeatureAgentState").mockResolvedValue({ sessions: [] });
   disposePresentation = installSessionPresentationEffects({ onUserPromptDispatched: vi.fn() });
   MockWebSocket.reset();
   useWsSessionStore.setState({ sessions: {} });

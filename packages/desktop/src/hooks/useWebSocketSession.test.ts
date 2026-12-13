@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  getPrStatuses: async () => [],
   useGetFeatureAgentState: vi.fn(() => ({ data: undefined, isLoading: false })),
   getGetFeatureQueryKey: (id: number) => ["features", "detail", id],
   getGetFeatureSettingsQueryKey: (id: number) => ["features", "settings", id],
@@ -19,6 +23,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
 import { useWebSocketSession } from "./useWebSocketSession";
 import { AGENT_STATE_INITIAL_MESSAGE_LIMIT } from "@/lib/agent-state-limits";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import { useUnreadStore } from "@/stores/unread-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { installSessionIntegration } from "@/lib/session-integration";
 
@@ -80,7 +85,6 @@ beforeEach(() => {
   useWsSessionStore.setState({ sessions: {} });
   useSessionStatusStore.setState({ bySession: {}, connectionEpoch: 0, isConnected: false });
   vi.stubGlobal("WebSocket", MockWebSocket);
-  vi.stubGlobal("window", { ...globalThis.window });
 });
 
 afterEach(() => {
@@ -135,6 +139,9 @@ describe("useWebSocketSession", () => {
   });
 
   it("reads the turn clock and compaction from backend status, on every device alike", async () => {
+    const markUnread = vi
+      .spyOn(useUnreadStore.getState(), "markUnread")
+      .mockImplementation(() => undefined);
     const { result } = renderHook(() => useWebSocketSession("test-id"));
     await act(async () => {
       await Promise.resolve();
@@ -191,6 +198,7 @@ describe("useWebSocketSession", () => {
     });
 
     expect(result.current.turnClock).toBeNull();
+    expect(markUnread).toHaveBeenCalledWith(7);
     // A device that missed the compaction's end is corrected by the idle event.
     expect(result.current.isCompacting).toBe(false);
     // The closing line is a persisted row the backend sends, never synthesized here.

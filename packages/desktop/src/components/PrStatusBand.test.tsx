@@ -1,8 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { http, HttpResponse } from "msw";
 import { fireEvent, render, screen } from "@/test-utils";
+import { API_BASE_URL, server } from "@/test/msw-server";
+import { STRICT_MODE_STABLE_RESULT_TTL_MS } from "@/api/stable-read-requests";
 import type { CiCheck, CiState, PrStatusSnapshot, ReviewState } from "@/api/generated";
 import { PrStatusBand } from "./PrStatusBand";
 import { reviewStateLabel } from "./PrStatusBandChecks";
+import { renderWithQueries } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { mergeStatus, readyToMerge } from "@/test-fixtures/pr-merge-status";
 
 describe("reviewStateLabel", () => {
   it("hides the provider's absence-of-review sentinel", () => {
@@ -64,7 +70,36 @@ function checksFact(): HTMLElement {
   return fact;
 }
 
+it("loads merge readiness for the displayed proposal and checks again on a new head", async () => {
+  const reads: Record<string, string>[] = [];
+  let response = mergeStatus({ pr_number: 128, head_sha: "abc" });
+  server.use(
+    http.get(`${API_BASE_URL}/api/git/pr/merge-status`, ({ request }) => {
+      reads.push(Object.fromEntries(new URL(request.url).searchParams));
+      return HttpResponse.json(response);
+    }),
+  );
+  const status = snapshot(null);
+  const view = render(band({ status }));
+  expect(screen.getByText("Checking merge status…")).toBeInTheDocument();
+  expect(await screen.findByText("Ready to merge")).toBeInTheDocument();
+
+  // The next push arrives after the development client's StrictMode cache expires.
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockReturnValue(Date.now() + STRICT_MODE_STABLE_RESULT_TTL_MS + 1);
+  onTestFinished(() => clock.mockRestore());
+  response = mergeStatus({ pr_number: 128, head_sha: "def", readiness: "blocked", actions: [] });
+  view.rerender(band({ status: { ...status, pr: { ...status.pr!, head_sha: "def" } } }));
+  expect(await screen.findByText("Not ready to merge")).toBeInTheDocument();
+  const proposal = { feature_id: "3", pr_number: "128" };
+  expect(reads).toEqual([proposal, proposal]);
+});
+
 describe("PrStatusBand", () => {
+  const render = renderWithQueries(readyToMerge(3, 128));
+  beforeEach(rejectApiRequests);
+
   it("answers 'is it green?' without opening anything", () => {
     render(band());
 

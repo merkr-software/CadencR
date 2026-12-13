@@ -7,7 +7,7 @@ import {
   resetEditorInvalidationSchedulingForTest,
 } from "./session-status-handlers";
 import { queryClient } from "@/lib/queryClient";
-import { getInvalidatePredicate } from "@/test-utils";
+import { getInvalidatePredicate } from "@/test-fixtures/query-client";
 
 function fireFileTreeChanged(): void {
   handleAppEnvelope("editor", "file_tree.changed", {});

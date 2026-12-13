@@ -1,6 +1,17 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, act } from "@/test-utils";
+import {
+  PROJECT_MCP_ENABLED_SETTING_KEY,
+  WORKSPACE_MCP_ENABLED_SETTING_KEY,
+} from "@/lib/mcp-settings";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { screen, act } from "@/test-utils";
 import { PromptEditor } from "../PromptEditor";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(
+  unsetSettings(WORKSPACE_MCP_ENABLED_SETTING_KEY, PROJECT_MCP_ENABLED_SETTING_KEY),
+);
+beforeEach(rejectApiRequests);
 
 function createImageFile(name: string, type = "image/png"): File {
   return new File([new Blob(["x"], { type })], name, { type });

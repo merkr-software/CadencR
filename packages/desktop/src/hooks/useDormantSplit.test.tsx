@@ -1,27 +1,35 @@
+import { createMockApiFeature } from "@/test-fixtures";
+import { startPendingQuery } from "@/test-fixtures/render-with-queries";
 import type { ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Feature } from "@/api/generated";
+import { getGetFeatureQueryKey, type Feature } from "@/api/generated";
 import { buildFeatureForest } from "@/lib/feature-hierarchy";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
-import { SidebarAttentionProvider } from "@/components/SidebarAttentionProvider";
+import {
+  SidebarAttentionProvider,
+  useSidebarAttention,
+} from "@/components/SidebarAttentionProvider";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { createTestQueryClient } from "@/test-utils";
 import { useDormantSplit } from "./useDormantSplit";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 const NOW = Date.parse("2026-10-11T12:00:00Z");
 const daysAgo = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
 
 function feature(id: number, lastActivityDays: number, spawnedBy?: number): Feature {
-  return {
+  return createMockApiFeature({
     id,
     title: `F${id}`,
     created_at: daysAgo(lastActivityDays),
     last_activity_at: daysAgo(lastActivityDays),
     spawned_by_feature_id: spawnedBy ?? null,
-  } as Feature;
+  });
 }
 
 beforeEach(() => {
@@ -29,14 +37,6 @@ beforeEach(() => {
   useSidebarConfigStore.setState({ config: DEFAULT_SIDEBAR_CONFIG });
   useUnreadStore.setState({ byFeature: {}, failedByFeature: {}, markedOrder: {} });
 });
-
-function withAttention({ children }: { children: ReactNode }) {
-  return (
-    <QueryClientProvider client={createTestQueryClient()}>
-      <SidebarAttentionProvider>{children}</SidebarAttentionProvider>
-    </QueryClientProvider>
-  );
-}
 
 describe("useDormantSplit", () => {
   const forest = buildFeatureForest([
@@ -61,11 +61,24 @@ describe("useDormantSplit", () => {
     expect(filtering.result.current.dormant).toEqual([]);
   });
 
-  it("keeps a conversation with something unseen awake, before its record loads", () => {
+  it("keeps a conversation with something unseen awake, before its record loads", async () => {
+    const client = createTestQueryClient();
+    const finish = startPendingQuery<Feature>(client, getGetFeatureQueryKey(2));
     useUnreadStore.getState().markUnread(2);
-    const { result } = renderHook(() => useDormantSplit(forest, null, false), {
-      wrapper: withAttention,
-    });
+    const { result } = renderHook(
+      () => ({ ...useDormantSplit(forest, null, false), items: useSidebarAttention().items }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>
+            <SidebarAttentionProvider>{children}</SidebarAttentionProvider>
+          </QueryClientProvider>
+        ),
+      },
+    );
+    expect(ids(result.current.dormant)).toEqual([5]);
+    expect(result.current.items).toHaveLength(0);
+    await act(() => finish(feature(2, 10)));
+    expect(result.current.items.map((item) => item.feature.id)).toEqual([2]);
     expect(ids(result.current.dormant)).toEqual([5]);
   });
 

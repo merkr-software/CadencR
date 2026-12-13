@@ -6,6 +6,9 @@ import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
 import { dispatchSidebarRowAction, type SidebarRowAction } from "@/lib/sidebar-row-actions";
 import { useSidebarPointedFeatureStore } from "@/stores/sidebar-pointed-feature-store";
 import { PinnedConversationRow } from "./PinnedConversationRow";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 const mocks = vi.hoisted(() => ({
   updateLabel: vi.fn(),
@@ -33,6 +36,7 @@ vi.mock("@/hooks/useFeatureTitle", () => ({
 }));
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetStats: () => ({ data: undefined }),
   useUpdateFeatureLabel: () => ({ mutate: mocks.updateLabel, isPending: false }),
   useListFeatureLabels: () => ({ data: ["design"], isLoading: false, error: null }),
 }));

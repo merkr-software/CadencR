@@ -2,10 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { render } from "@/test-utils";
 import { ThemePublicationPackagePreparation } from "./ThemePublicationPackagePreparation";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 const mocks = vi.hoisted(() => ({ prepare: vi.fn(), readiness: vi.fn() }));
 vi.mock("@/api/generated", async (original) => ({
   ...(await original<typeof import("@/api/generated")>()),
+  listPublicationOperations: async () => ({ operations: [] }),
   useGetProjectPublicationReadiness: mocks.readiness,
   usePreparePublicationPackage: () => ({
     mutate: mocks.prepare,
