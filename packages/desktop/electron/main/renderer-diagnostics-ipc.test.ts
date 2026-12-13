@@ -146,3 +146,38 @@ it("omits legacy locationless ResizeObserver notifications from export without c
   expect(readFileSync(textLog, "utf8")).toBe(raw);
   expect(raw).toContain("ResizeObserver loop limit exceeded.");
 });
+
+it("keeps stream error details and burst bounds through persistence and export", async () => {
+  // Shape produced by the renderer recorder after a long burst (see renderer-diagnostic-history).
+  const breadcrumbs: DiagnosticContext["breadcrumbs"] = [
+    { at: 1_000, kind: "navigation", detail: { route: "/settings" }, count: 1 },
+    {
+      at: 1_200,
+      kind: "stream",
+      detail: {
+        domain: "session",
+        action: "error",
+        code: "SDK_ERROR",
+        message: "Bearer <secret> at <path>",
+      },
+      count: 1,
+    },
+    {
+      at: 290_000,
+      lastAt: 299_950,
+      kind: "stream",
+      detail: { domain: "session", action: "message" },
+      count: 200,
+    },
+  ];
+  const diagnostics = { ...context, breadcrumbs };
+  invoke("app:renderer-error", { source: "react-boundary", message: "crash", diagnostics });
+  registerRendererDiagnosticsIpc(() => window, trusted);
+  const target = path.join(state.directory, "export-stream.json");
+  state.save.mockResolvedValue({ canceled: false, filePath: target });
+  await invoke("app:export-renderer-diagnostics", diagnostics);
+
+  const exported = JSON.parse(readFileSync(target, "utf8"));
+  expect(exported.current.breadcrumbs).toEqual(breadcrumbs);
+  expect(exported.reports[0].error.diagnostics.breadcrumbs).toEqual(breadcrumbs);
+});

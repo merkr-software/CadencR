@@ -9,6 +9,7 @@ import type {
 } from "@/api/generated";
 export type { GateCloseReason } from "@/api/generated";
 import { recordDiagnosticEvent } from "./renderer-diagnostics";
+import { streamDiagnosticDetail } from "./renderer-diagnostic-stream";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
 import type { SlashCommandKind } from "@/lib/slash-command";
 import type { PromptCommandPolicyPayload } from "@/lib/prompt-command-policy";
@@ -42,10 +43,7 @@ export function createEnvelope(
 export function parseEnvelope(raw: string): WsEnvelope {
   const parsed: unknown = JSON.parse(raw);
   const envelope = decodeEnvelope(parsed);
-  recordDiagnosticEvent("stream", {
-    domain: /^[a-z_]{1,40}$/.test(envelope.domain) ? envelope.domain : "other",
-    action: /^[a-z_.]{1,80}$/.test(envelope.action) ? envelope.action : "other",
-  });
+  recordDiagnosticEvent("stream", streamDiagnosticDetail(envelope));
   return envelope;
 }
 
