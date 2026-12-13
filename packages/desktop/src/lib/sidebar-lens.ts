@@ -1,4 +1,4 @@
-import { differenceInCalendarDays } from "date-fns";
+import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
 import type { Feature, FeatureWorktreeInfo } from "@/api/generated";
 import { parseUTCDateTime } from "@/lib/date-utils";
 import { normalizeLabel } from "@/lib/feature-labels";

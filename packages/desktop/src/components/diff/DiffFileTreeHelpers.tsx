@@ -1,7 +1,7 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import type { ReactNode } from "react";
 import { ArrowUp, Check } from "lucide-react";
-import { HoverCard } from "radix-ui";
+import * as HoverCard from "radix-ui/hover-card";
 
 export interface CommitEntry {
   sha: string;

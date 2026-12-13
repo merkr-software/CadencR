@@ -5,7 +5,8 @@
  * weekday at 9:00 AM" rather than a row of fields to reassemble mentally. All
  * absolute times render in the viewer's local timezone; the wire is UTC.
  */
-import { isToday, isTomorrow } from "date-fns";
+import { isToday } from "date-fns/isToday";
+import { isTomorrow } from "date-fns/isTomorrow";
 import type { Recurrence, Schedule } from "@/api/generated";
 import { formatRelativeDistance } from "@/lib/date-utils";
 import { formatExactNumber } from "@/lib/format-number";

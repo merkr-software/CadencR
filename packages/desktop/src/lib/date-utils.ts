@@ -3,7 +3,9 @@ import { dateLocale } from "@/lib/i18n/date-locale";
 import { formattingLocale } from "@/lib/i18n/formatting-locale";
 import type { UiTranslator } from "@/lib/i18n/ui";
 import { translateUi, uiI18n } from "@/shared/ui-i18n";
-import { format, formatDistanceToNowStrict, isToday } from "date-fns";
+import { format } from "date-fns/format";
+import { formatDistanceToNowStrict } from "date-fns/formatDistanceToNowStrict";
+import { isToday } from "date-fns/isToday";
 
 /**
  * Parse a UTC datetime string from SQLite.

@@ -6,10 +6,21 @@ import { describe, expect, it } from "vitest";
 const kitRoot = new URL("../", import.meta.url);
 const desktopSrc = new URL("../../desktop/src/", import.meta.url);
 
-/** Third-party modules a re-exported component may import (bundled or peer). */
-const ALLOWED_PACKAGES = new Set([
+/** Keep Radix imports granular and reject new dependencies on app-only modules. */
+const ALLOWED_IMPORTS = new Set([
   "react",
-  "radix-ui",
+  "radix-ui/checkbox",
+  "radix-ui/context-menu",
+  "radix-ui/dropdown-menu",
+  "radix-ui/popover",
+  "radix-ui/progress",
+  "radix-ui/scroll-area",
+  "radix-ui/select",
+  "radix-ui/separator",
+  "radix-ui/slot",
+  "radix-ui/switch",
+  "radix-ui/tabs",
+  "radix-ui/tooltip",
   "class-variance-authority",
   "lucide-react",
   "clsx",
@@ -46,7 +57,7 @@ describe("re-exported desktop modules", () => {
     const offending = imports.filter((s) =>
       s.startsWith("@/")
         ? s !== "@/lib/utils" && !desktopModules.includes(s)
-        : !ALLOWED_PACKAGES.has(s),
+        : !ALLOWED_IMPORTS.has(s),
     );
     expect(offending).toEqual([]);
   });

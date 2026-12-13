@@ -1,5 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { isThisYear, isToday } from "date-fns";
+import { isThisYear } from "date-fns/isThisYear";
+import { isToday } from "date-fns/isToday";
 import { ImageIcon, Loader2Icon, MessageSquareTextIcon, PaperclipIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
