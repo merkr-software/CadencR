@@ -40,6 +40,11 @@ pub struct FollowRequest {
     /// ends it waits for come back, and only its waits keep the state
     /// running.
     pub source_session_uuid: String,
+    /// The follower understands `waiting` turn ends (partial updates). One
+    /// that predates them leaves it out and gets them as `failed`, with the
+    /// same body: why no further reply comes, then the partial text.
+    #[serde(default)]
+    pub waiting_replies: bool,
 }
 
 /// Where the followed conversation stands.
@@ -82,7 +87,8 @@ pub struct PeerGate {
 pub struct PeerReply {
     /// Increasing per machine: the follower keeps the last one it delivered.
     pub id: i64,
-    /// `completed` or `failed`.
+    /// `completed`, `waiting` (a partial update: no further reply comes for
+    /// that request) or `failed`.
     pub status: String,
     /// The turn's final text, or why it failed.
     pub body: String,
@@ -146,6 +152,10 @@ mod tests {
         assert_eq!(request.wait_ms, 0);
         assert_eq!(request.replies_after, 0);
         assert!(request.version.is_none());
+        assert!(
+            !request.waiting_replies,
+            "an older follower gets no partial status"
+        );
         assert_eq!(
             serde_json::to_string(&FollowState::Waiting).unwrap(),
             "\"waiting\""

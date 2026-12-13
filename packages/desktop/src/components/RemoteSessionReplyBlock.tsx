@@ -13,6 +13,7 @@ export const RemoteSessionReplyBlock = memo(function RemoteSessionReplyBlock({
   const { t } = useUiTranslation();
   const openRemote = useOpenRemoteConversation();
   const isFailed = reply.status === "failed";
+  const isWaiting = reply.status === "waiting";
   const open = useCallback(
     (): void => openRemote({ nodeId: reply.nodeId, uuid: reply.conversationUuid }),
     [openRemote, reply.conversationUuid, reply.nodeId],
@@ -25,9 +26,12 @@ export const RemoteSessionReplyBlock = memo(function RemoteSessionReplyBlock({
       outcome={
         isFailed
           ? t("conversation.stream.sessionReplyBlock.failed", "failed")
-          : t("conversation.stream.sessionReplyBlock.completed", "completed")
+          : isWaiting
+            ? t("conversation.stream.sessionReplyBlock.replied", "replied")
+            : t("conversation.stream.sessionReplyBlock.completed", "completed")
       }
       isFailed={isFailed}
+      isWaiting={isWaiting}
       body={reply.body}
       responder={
         <SessionReplyResponderLink

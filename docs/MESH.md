@@ -232,8 +232,9 @@ calls. A conversation of A that follows one of B has a row in
 `agent_session_remote_follows` (what it follows, the state it last saw, the
 gates and turn ends it already delivered) and, while it is open, a loop that
 long-polls `POST <B>/api/mesh/sessions/{session_uuid}/follow
-{version, wait_ms, replies_after, source_session_uuid}` (`sessions.read`;
-`source_session_uuid`, the following conversation on A, is required). B
+{version, wait_ms, replies_after, source_session_uuid, waiting_replies}`
+(`sessions.read`; `source_session_uuid`, the following conversation on A,
+is required; `waiting_replies` says A understands partial updates). B
 answers at once when the session differs from `version`, else when it
 changes (a status event or a turn end) or after `wait_ms` (50 s at most,
 under the usual 60 s idle timeout of proxies and NATs): an idle follow costs
@@ -262,13 +263,28 @@ about one request a minute.
   startup B hands over a message recorded with its wait but never begun,
   and ends as failed the wait of a prompt whose hand-over failed, was cut
   by the stop, or was withdrawn by a Stop before the agent received it.
-- The same turn-end hook as local reply waits ends a wait, with the final
-  text (or the failure, including a prompt that could not be delivered),
-  once the agent received its message (its receipt): a turn that ends while
-  the message is still on its way does not answer it. A failed turn also
-  ends the waits whose message was handed over without a receipt, and any
-  turn end ends as failed the wait of a message a Stop withdrew before the
-  agent took it in.
+- A wait ends with the turn that answers it, as local reply waits do
+  (`reply_wait::TurnReplies`): when a turn ends, the armed waits whose
+  message the agent received (its receipt) are frozen with the local ones,
+  with the transcript boundary; a turn that ends while the message is still
+  on its way does not answer it, nor does a later prompt's wait. A turn that
+  leaves background work running or a wake-up pending defers the answer
+  (even when only another machine waits): each wake turn moves the
+  boundary, and the last one ends the wait `completed` with its own text. A
+  new prompt first, the two-hour ceiling or a closed runtime end it
+  `waiting`: the reason, then the latest text up to the boundary (a partial
+  update; no further reply comes for that request). A Stop leaves it armed
+  for the next turn, and so does a restart of B. A failed turn ends it
+  `failed` with the error, and also the waits whose message was handed over
+  without a receipt; any turn end ends as failed the wait of a message a
+  Stop withdrew before the agent took it in. Machines are told before the
+  local requesters, so a local delivery that fails does not hold them back
+  (a transcript that cannot be read leaves both armed).
+- Replies are `completed`, `waiting` or `failed`. A follower that does not
+  send `waiting_replies` (an older CadencR) gets a `waiting` end as
+  `failed`, with the same body and a `failed` state, as it got before
+  partial updates existed; A delivers a status it does not know as
+  `failed`.
 - `replies` lists that conversation's ended waits after `replies_after`, and
   only its armed waits keep `state` running: two conversations of A
   following the same session never see each other's replies. A reply's `id`
@@ -283,6 +299,7 @@ about one request a minute.
 - A delivers each new gate as `<cadencr-gate from-node from-machine
   from-session-uuid from-conversation-uuid from-feature-title kind
   request-id>` and each turn end as `<cadencr-reply … status link="followed">`
+  (the card marks a `waiting` one as a partial update, not as completed)
   (origin `system_generated`, notes `mesh_follow_gate` / `mesh_follow_reply`).
   Each delivery has a fixed message uuid (v5 of machine, session and gate or
   reply id), and the row records what was delivered: a restart of either

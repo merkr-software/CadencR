@@ -1,7 +1,7 @@
 import type { AgentMessageOrigin } from "@/api/generated";
 import { decodeXmlAttribute, parseSessionEnvelope } from "@/lib/session-envelope";
 import { normalizeGateKind, type SessionGateKind } from "@/lib/session-gate";
-import type { SessionReplyStatus } from "@/lib/session-reply";
+import { isSessionReplyStatus, type SessionReplyStatus } from "@/lib/session-reply";
 
 /** `agent_message_origins.note` of a gate relayed from another machine. */
 const GATE_NOTE = "mesh_follow_gate";
@@ -82,6 +82,6 @@ export function parseRemoteSessionReply(
   if (!envelope) return null;
   const from = remoteOrigin(envelope.attributes);
   const status = envelope.attributes.status;
-  if (!from || (status !== "completed" && status !== "failed")) return null;
+  if (!from || !isSessionReplyStatus(status)) return null;
   return { ...from, status, body: envelope.body };
 }

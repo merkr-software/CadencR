@@ -1,13 +1,14 @@
 //! A result can outlive its turn. Freeze the recipients and transcript boundary
 //! before advertising idle, but only claim a wait when actually delivering it.
 //! Machines following the conversation (`mesh_peer_reply_waits`) wait for the
-//! same settled turn as local requesters.
+//! same settled turn as local requesters: theirs are frozen with the local
+//! ones, and get the same answer, partial updates included.
 use super::text::{reply_body, REPLY_TEXT_BYTES};
 use super::{
     claim_and_deliver, load_armed_waits, take_over, unreported, ReplyOutcome, ReplyWait, TurnEnd,
 };
 use crate::app_state::AppState;
-use crate::domain::mcp::control::mesh_follow::{any_armed, end_turn, PeerTurnEnd};
+use crate::domain::mcp::control::mesh_follow::PeerWaits;
 use crate::domain::mcp::message_queries::{
     latest_assistant_text_through, recent_assistant_texts, RecentText,
 };
@@ -17,8 +18,8 @@ use crate::error::AppError;
 pub(crate) struct TurnReplies {
     responder: i64,
     waits: Vec<ReplyWait>,
-    /// Another machine waits for this turn end too.
-    peers: bool,
+    /// What other machines wait for of this turn.
+    peers: PeerWaits,
     through: Option<i64>,
 }
 
@@ -40,11 +41,15 @@ impl Waiting {
     }
 }
 
+/// The answer to one request, written after the message given when it is
+/// known (see `ReplyWait::answers_after`): its outcome and body.
+type Report<'a> = dyn Fn(Option<i64>) -> (ReplyOutcome, String) + Sync + 'a;
+
 impl TurnReplies {
     pub(crate) async fn capture(pool: &sqlx::SqlitePool, responder: i64) -> Result<Self, AppError> {
         let waits = load_armed_waits(pool, responder).await?;
-        let peers = any_armed(pool, responder).await?;
-        let through = if waits.is_empty() && !peers {
+        let peers = PeerWaits::capture(pool, responder).await?;
+        let through = if waits.is_empty() && peers.is_empty() {
             None
         } else {
             sqlx::query_scalar("SELECT MAX(id) FROM agent_messages WHERE session_id = ?")
@@ -65,20 +70,27 @@ impl TurnReplies {
     }
 
     pub(crate) async fn failed(self, state: &AppState, reason: &str) -> Result<(), AppError> {
-        let peers = self.end_peer_turn(state, PeerTurnEnd::Failed(reason)).await;
+        let report = |_: Option<i64>| (ReplyOutcome::Failed, reason.to_string());
+        let peers = self.end_peers(state, true, &report).await;
         let lead = take_over(state, self.responder, TurnEnd::Failed(reason.into())).await?;
-        self.deliver(state, lead, |_| (ReplyOutcome::Failed, reason.to_string()))
-            .await
-            .and(peers)
+        self.deliver(state, lead, &report).await.and(peers)
     }
 
-    /// Machines following this conversation hear of it even when a local
-    /// delivery fails.
-    async fn end_peer_turn(&self, state: &AppState, end: PeerTurnEnd<'_>) -> Result<(), AppError> {
-        if !self.peers {
-            return Ok(());
-        }
-        end_turn(state, self.responder, end).await
+    /// Machines following this conversation hear of it before the local
+    /// requesters: a local delivery that fails does not keep it from them.
+    /// (A transcript that cannot be read fails both: their waits stay armed.)
+    async fn end_peers(
+        &self,
+        state: &AppState,
+        failed: bool,
+        report: &Report<'_>,
+    ) -> Result<(), AppError> {
+        self.peers
+            .end(state, self.responder, failed, |request| {
+                let (outcome, body) = report(Some(request));
+                (outcome.envelope_status(), body)
+            })
+            .await
     }
 
     pub(crate) async fn complete(self, state: &AppState) -> Result<(), AppError> {
@@ -93,15 +105,25 @@ impl TurnReplies {
     /// request, through the boundary: the turns a deferred answer waited on
     /// included.
     async fn send(self, state: &AppState, waiting: Option<Waiting>) -> Result<(), AppError> {
-        let peers = match &waiting {
-            // The follower's wire has no partial status yet: it gets the
-            // reason, which says no further reply is scheduled.
-            Some(reason) => {
-                self.end_peer_turn(state, PeerTurnEnd::Failed(reason.reason()))
-                    .await
+        let texts = self.texts(&state.read_pool).await?;
+        let report = |request: Option<i64>| {
+            let body = match request {
+                Some(after) => reply_body(texts.iter().filter(|text| text.id > after)),
+                None => reply_body(texts.last().into_iter()),
+            };
+            match (&waiting, body) {
+                (Some(reason), body) => (ReplyOutcome::Waiting, format!(
+                    "{} This is a partial update. No further reply is scheduled for this request.\n{}",
+                    reason.reason(), body.unwrap_or_default()
+                )),
+                (None, Some(body)) => (ReplyOutcome::Completed, body),
+                (None, None) => (
+                    ReplyOutcome::Failed,
+                    "The responder completed without a final assistant text response.".to_string(),
+                ),
             }
-            None => self.end_peer_turn(state, PeerTurnEnd::Completed).await,
         };
+        let peers = self.end_peers(state, false, &report).await;
         // A steer continues a merge follow. Failing it here would consume
         // the lead's new request before the child has even answered it.
         let lead = match &waiting {
@@ -124,26 +146,7 @@ impl TurnReplies {
             }
             None => take_over(state, self.responder, TurnEnd::Completed).await?,
         };
-        let texts = self.texts(&state.read_pool).await?;
-        self.deliver(state, lead, |wait| {
-            let body = match wait.answers_after() {
-                Some(after) => reply_body(texts.iter().filter(|text| text.id > after)),
-                None => reply_body(texts.last().into_iter()),
-            };
-            match (&waiting, body) {
-                (Some(reason), body) => (ReplyOutcome::Waiting, format!(
-                    "{} This is a partial update. No further reply is scheduled for this request.\n{}",
-                    reason.reason(), body.unwrap_or_default()
-                )),
-                (None, Some(body)) => (ReplyOutcome::Completed, body),
-                (None, None) => (
-                    ReplyOutcome::Failed,
-                    "The responder completed without a final assistant text response.".to_string(),
-                ),
-            }
-        })
-        .await
-        .and(peers)
+        self.deliver(state, lead, &report).await.and(peers)
     }
 
     /// The texts every answer draws on, oldest first: the newest of those
@@ -153,11 +156,9 @@ impl TurnReplies {
         let Some(through) = self.through else {
             return Ok(Vec::new());
         };
-        let (known, lost): (Vec<_>, Vec<_>) = self
-            .waits
-            .iter()
-            .map(ReplyWait::answers_after)
-            .partition(Option::is_some);
+        let requests = self.waits.iter().map(ReplyWait::answers_after);
+        let requests = requests.chain(self.peers.answers_after().map(Some));
+        let (known, lost): (Vec<_>, Vec<_>) = requests.partition(Option::is_some);
         let mut after = known.into_iter().flatten().min();
         if !lost.is_empty() {
             let latest = latest_assistant_text_through(pool, self.responder, through).await?;
@@ -180,11 +181,11 @@ impl TurnReplies {
         self,
         state: &AppState,
         lead: Option<i64>,
-        report: impl Fn(&ReplyWait) -> (ReplyOutcome, String),
+        report: &Report<'_>,
     ) -> Result<(), AppError> {
         let mut first_error = None;
         for wait in unreported(self.waits, lead) {
-            let (outcome, body) = report(&wait);
+            let (outcome, body) = report(wait.answers_after());
             if let Err(error) = claim_and_deliver(state, &wait, outcome, &body).await {
                 first_error.get_or_insert(error);
             }

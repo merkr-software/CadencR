@@ -10,7 +10,7 @@ use tokio::sync::broadcast::error::RecvError;
 use super::peer_waits::{self, Waiter};
 use crate::app_state::AppState;
 use crate::domain::mesh::follow_wire::{
-    FollowRequest, FollowSnapshot, FollowState, PeerGate, FOLLOW_WAIT_MAX_MS,
+    FollowRequest, FollowSnapshot, FollowState, PeerGate, PeerReply, FOLLOW_WAIT_MAX_MS,
 };
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{require_canonical_uuid, session_by_uuid, session_not_found};
@@ -42,7 +42,7 @@ pub(crate) async fn follow_session(
     let mut statuses = state.session_status_tx.subscribe();
     let mut bumps = state.mesh.net().follow.subscribe_bumps();
     loop {
-        let snapshot = snapshot(state, waiter, session_uuid, request.replies_after).await?;
+        let snapshot = snapshot(state, waiter, session_uuid, &request).await?;
         if request.version.as_deref() != Some(snapshot.version.as_str())
             || tokio::time::Instant::now() >= deadline
         {
@@ -98,7 +98,7 @@ async fn snapshot(
     state: &AppState,
     waiter: Waiter<'_>,
     session_uuid: &str,
-    replies_after: i64,
+    request: &FollowRequest,
 ) -> Result<FollowSnapshot, AppError> {
     let followed = load(state, session_uuid).await?;
     let session_id = followed.session_id;
@@ -122,14 +122,18 @@ async fn snapshot(
     let busy = followed.status == "running" || state.session_status_tx.is_busy(session_id);
     let last_failed = last_ended
         .as_ref()
-        .is_some_and(|(_, status)| status == "failed");
+        .is_some_and(|(_, status)| understood(status, request.waiting_replies) == "failed");
     let follow_state = derive_state(
         !gates.is_empty(),
         busy || armed,
         last_failed || followed.status == "error",
     );
-    let replies =
-        peer_waits::ended_after(&state.read_pool, session_id, waiter, replies_after).await?;
+    let replies: Vec<PeerReply> =
+        peer_waits::ended_after(&state.read_pool, session_id, waiter, request.replies_after)
+            .await?
+            .into_iter()
+            .map(|reply| as_understood(reply, request.waiting_replies))
+            .collect();
     let archived = followed.feature_status == "archived";
     // A backlog comes one answer at a time: each answer's version names the
     // last turn end it carries, so the next one (asked with that version,
@@ -149,6 +153,24 @@ async fn snapshot(
         replies,
         version,
     })
+}
+
+/// A partial update (`waiting`) reaches a follower that predates it as the
+/// failure it used to get (its reply and the state it shows), with the same
+/// body: why no further reply comes, then the partial text.
+fn understood(status: &str, waiting_replies: bool) -> &str {
+    if status == "waiting" && !waiting_replies {
+        "failed"
+    } else {
+        status
+    }
+}
+
+fn as_understood(reply: PeerReply, waiting_replies: bool) -> PeerReply {
+    PeerReply {
+        status: understood(&reply.status, waiting_replies).to_string(),
+        ..reply
+    }
 }
 
 fn derive_state(gated: bool, working: bool, failed: bool) -> FollowState {
@@ -189,6 +211,18 @@ mod tests {
         assert_eq!(derive_state(false, true, true), FollowState::Running);
         assert_eq!(derive_state(false, false, true), FollowState::Failed);
         assert_eq!(derive_state(false, false, false), FollowState::Done);
+    }
+
+    #[test]
+    fn only_a_follower_that_understands_partial_updates_gets_them() {
+        let reply = |status: &str| PeerReply {
+            id: 4,
+            status: status.into(),
+            body: "Still waiting. This is a partial update.".into(),
+        };
+        assert_eq!(as_understood(reply("waiting"), true), reply("waiting"));
+        assert_eq!(as_understood(reply("waiting"), false), reply("failed"));
+        assert_eq!(as_understood(reply("completed"), false), reply("completed"));
     }
 
     #[test]

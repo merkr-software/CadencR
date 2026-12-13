@@ -63,6 +63,14 @@ describe("parseRemoteSessionReply", () => {
     expect(reply).toMatchObject({ status: "completed", body: "All green", nodeId: "node-b" });
   });
 
+  it("parses a partial update relayed from another machine", () => {
+    const reply = parseRemoteSessionReply(
+      `<cadencr-reply ${FROM} status="waiting" link="followed">Still waiting. This is a partial update.</cadencr-reply>`,
+      relayed("mesh_follow_reply"),
+    );
+    expect(reply).toMatchObject({ status: "waiting", nodeId: "node-b" });
+  });
+
   it("refuses an unknown status or another note", () => {
     const content = `<cadencr-reply ${FROM} status="maybe">x</cadencr-reply>`;
     expect(parseRemoteSessionReply(content, relayed("mesh_follow_reply"))).toBeNull();

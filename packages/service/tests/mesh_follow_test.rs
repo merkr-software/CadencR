@@ -1,9 +1,10 @@
 //! A conversation on machine A follows one it started on machine B, both in
 //! this process (A calls B's remote listener with its node token): B's gates
 //! reach A's agent as `<cadencr-gate>`, A answers them with `node`, B's turn
-//! ends come back as `<cadencr-reply>`, and nothing arrives twice across a
-//! restart of A or of B. Own test binary: the agent CLI overrides and
-//! `settings_store::init` are process-wide, and no real agent may start.
+//! ends come back as `<cadencr-reply>` (partial updates as `waiting`), and
+//! nothing arrives twice across a restart of A or of B. Own test binary: the
+//! agent CLI overrides and `settings_store::init` are process-wide, and no
+//! real agent may start.
 
 mod common;
 
@@ -15,8 +16,8 @@ use cadencr_service::domain::mcp::control::mesh_follow::resume_all;
 use cadencr_service::shared::cross_machine_id::session_uuid;
 use common::mesh::{exec, free_port, machine, post};
 use common::mesh_follow::{
-    count_in, ended_on_b, isolate, mesh, on_b, plan_gate, restart_a, spawn_on_b, until_count_in,
-    Mesh,
+    count_in, ended_on_b, ended_on_b_as, isolate, mesh, on_b, plan_gate, restart_a, spawn_on_b,
+    until_count_in, Mesh,
 };
 use serde_json::json;
 
@@ -115,6 +116,11 @@ async fn a_session_on_another_machine_is_followed_like_a_local_child() {
     ended_on_b(&b, b_session, &a_id, &other_uuid, "Not yours").await;
     ended_on_b(&b, b_session, &a_id, &lead_uuid, "All green").await;
     until_count(&a, "<cadencr-reply %status=\"completed\"%All green%", 1).await;
+    // A partial update (B still waited for background work when a new prompt
+    // came) reaches A as one, not as a failure.
+    let partial = "A new prompt started while the child was waiting for background work. This is a partial update. No further reply is scheduled for this request.\nStill running";
+    ended_on_b_as(&b, b_session, &a_id, &lead_uuid, "waiting", partial).await;
+    until_count(&a, "<cadencr-reply %status=\"waiting\"%Still running%", 1).await;
 
     // A restarts: the next A resumes the follow and gets B's next gate, once.
     let a = restart_a(a, root.path(), 1).await;
@@ -136,13 +142,13 @@ async fn a_session_on_another_machine_is_followed_like_a_local_child() {
 
     // Nothing was delivered twice across both restarts.
     assert_eq!(count(&a, "<cadencr-gate %").await, 2);
-    assert_eq!(count(&a, "<cadencr-reply %").await, 3);
+    assert_eq!(count(&a, "<cadencr-reply %").await, 4);
     assert_eq!(count(&a, "%Not yours%").await, 0);
 
     widened_while_polling(&a, &b_id, &uuid).await;
     assert_eq!(
         count(&a, "<cadencr-reply %").await,
-        3,
+        4,
         "the lead got none of it"
     );
 }

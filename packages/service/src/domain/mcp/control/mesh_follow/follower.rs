@@ -159,6 +159,7 @@ async fn step(state: &AppState, id: i64, version: Option<String>) -> Result<Step
         wait_ms: FOLLOW_WAIT_MAX_MS,
         replies_after: row.replies_through,
         source_session_uuid: row.source_session_uuid.clone(),
+        waiting_replies: true,
     };
     let path = follow_path(&row.session_uuid);
     let snapshot: FollowSnapshot = match peer.post(&path, &request, Some(POLL_TIMEOUT)).await {

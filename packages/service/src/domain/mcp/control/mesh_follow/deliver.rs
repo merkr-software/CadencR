@@ -57,11 +57,16 @@ pub(super) fn gate_envelope(origin: &Origin<'_>, gate: &PeerGate) -> Result<Stri
     ))
 }
 
+/// A status this machine does not know (from a later version of the other
+/// one) reads as `failed`: the body still says what happened.
 pub(super) fn reply_envelope(origin: &Origin<'_>, reply: &PeerReply) -> String {
+    let status = match reply.status.as_str() {
+        status @ ("completed" | "waiting") => status,
+        _ => "failed",
+    };
     format!(
-        "<cadencr-reply {} status=\"{}\" link=\"followed\">\n{}\n</cadencr-reply>",
+        "<cadencr-reply {} status=\"{status}\" link=\"followed\">\n{}\n</cadencr-reply>",
         origin.attributes(),
-        escape_attribute(&reply.status),
         reply.body,
     )
 }
@@ -229,6 +234,18 @@ mod tests {
         let text = reply_envelope(&origin(), &reply);
         assert!(text.contains("status=\"completed\" link=\"followed\""));
         assert!(text.ends_with("All green\n</cadencr-reply>"));
+        for (sent, shown) in [
+            ("waiting", "waiting"),
+            ("failed", "failed"),
+            ("later", "failed"),
+        ] {
+            let reply = PeerReply {
+                status: sent.into(),
+                ..reply.clone()
+            };
+            let text = reply_envelope(&origin(), &reply);
+            assert!(text.contains(&format!("status=\"{shown}\" link")), "{text}");
+        }
     }
 
     /// An archived conversation receives nothing: the message is not kept.

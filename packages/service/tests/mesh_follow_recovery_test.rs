@@ -2,9 +2,11 @@
 //! follows conversations of its own (sessions 102 to 105) handed to B, both
 //! in this process. A prompt B recorded but never handed over is handed over
 //! on a retry or at B's start, and its turn end reaches A once; a backlog of
-//! long turn ends reaches A across a restart of A, each once; a conversation
-//! archived on A while its poll waits gets nothing more. Own test binary:
-//! the agent CLI overrides and `settings_store::init` are process-wide.
+//! long turn ends reaches A across a restart of A, each once; a wait still
+//! armed when B restarts stays armed, and its later partial update reaches A
+//! once (a follower that predates them reads it as a failure); a conversation archived on A while
+//! its poll waits gets nothing more. Own test binary: the agent CLI
+//! overrides and `settings_store::init` are process-wide.
 
 mod common;
 
@@ -14,6 +16,8 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mcp::control::mesh_follow::{recover_peer_deliveries, resume_all};
+use cadencr_service::domain::mesh::follow_wire::{follow_path, FollowRequest, FollowSnapshot};
+use cadencr_service::domain::mesh::peer_api::PeerApi;
 use cadencr_service::domain::sessions::message_dispatch::recover_orphaned_claims;
 use cadencr_service::shared::cross_machine_id::session_uuid;
 use common::mesh::{exec, free_port, machine, post};
@@ -37,7 +41,7 @@ async fn the_follow_survives_stops_retries_and_archives() {
     isolate(root.path());
     let port = free_port();
     let Mesh { a, b, b_id, a_id } = mesh(root.path(), port).await;
-    for id in 2..=5 {
+    for id in 2..=6 {
         let sql = format!(
             "INSERT INTO features (id, project_id, title, status, type) VALUES (1{id}, 1, 'Source {id}', 'active', 'ws-session');
              INSERT INTO agent_sessions (id, feature_id, agent_type, status) VALUES (10{id}, 1{id}, 'session', 'running')"
@@ -57,6 +61,8 @@ async fn the_follow_survives_stops_retries_and_archives() {
 
     a_retry_hands_over_a_prompt_cut_before_its_hand_over(&a, &b, &followed).await;
     let b = b_start_settles_cut_hand_overs(&a, b, &followed, root.path(), port).await;
+    let b =
+        a_wait_armed_across_a_restart_of_b_ends_partial(&a, b, &followed, root.path(), port).await;
     let a = a_backlog_too_large_for_one_answer_arrives_once(a, &b, &followed, root.path()).await;
     nothing_reaches_a_conversation_archived_during_its_poll(&a, &b, &followed).await;
 }
@@ -193,6 +199,129 @@ async fn restart_b(b: AppState, root: &Path, port: u16, settled: usize) -> AppSt
     recover_orphaned_claims(&b.write_pool).await.unwrap();
     assert_eq!(recover_peer_deliveries(&b).await.unwrap(), settled);
     b
+}
+
+/// B's conversation still waits for background work when B restarts: the
+/// wait of A's session 106 stays armed (A shows the conversation running).
+/// A partial update recorded afterwards, placed as B's turn end places it
+/// (the reader tests cover B ending it), reaches A once as `waiting`. A
+/// follower that predates partial updates reads the same end as `failed`,
+/// with the same body.
+async fn a_wait_armed_across_a_restart_of_b_ends_partial(
+    a: &AppState,
+    b: AppState,
+    followed: &Followed,
+    root: &Path,
+    port: u16,
+) -> AppState {
+    follow_from(a, followed, 106, true).await;
+    let source = session_uuid(&a.read_pool, 106).await.unwrap();
+    let message: i64 = sqlx::query_scalar(
+        "INSERT INTO agent_messages (session_id, role, content, message_type, delivery_state)
+         VALUES (?, 'user', 'sleep 90 then report', 'user_message', 'received_agent')
+         RETURNING id",
+    )
+    .bind(followed.b_session)
+    .fetch_one(&b.write_pool)
+    .await
+    .unwrap();
+    let message = message.to_string();
+    exec(
+        &b,
+        "INSERT INTO agent_message_dispatches (message_id, status) VALUES (?, 'dispatched')",
+        &[&message],
+    )
+    .await;
+    let b_session = followed.b_session.to_string();
+    let arm = "INSERT INTO mesh_peer_reply_waits (node_id, source_session_uuid, session_id, request_message_id) VALUES (?, ?, ?, ?)";
+    on_b(
+        &b,
+        followed.b_session,
+        arm,
+        &[&followed.a_id, &source, &b_session, &message],
+    )
+    .await;
+    until_follow_state(a, 106, "running").await;
+
+    let b = restart_b(b, root, port, 0).await;
+    let armed: String =
+        sqlx::query_scalar("SELECT status FROM mesh_peer_reply_waits WHERE request_message_id = ?")
+            .bind(&message)
+            .fetch_one(&b.read_pool)
+            .await
+            .unwrap();
+    assert_eq!(armed, "armed", "a restart keeps the wait");
+
+    // Its runtime closes while it still waits: a partial update, placed as
+    // a turn end places it.
+    let body = "The runtime closed while the child was waiting for background work. This is a partial update. No further reply is scheduled for this request.\nPARTIAL-7";
+    let end = "UPDATE mesh_peer_reply_waits SET status = 'waiting', body = ?, ended_at = datetime('now'), reply_seq = MAX((SELECT COALESCE(MAX(reply_seq), 0) FROM mesh_peer_reply_waits), (SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'mesh_peer_reply_waits')) + 1 WHERE request_message_id = ?";
+    on_b(&b, followed.b_session, end, &[body, &message]).await;
+    until_count_in(a, 106, "<cadencr-reply %status=\"waiting\"%PARTIAL-7%", 1).await;
+    // The state follows the delivery: no longer running once nothing is armed.
+    until_follow_state_leaves(a, 106, "running").await;
+
+    let peer = PeerApi::connect(a, &followed.b_id).await.unwrap();
+    for (waiting_replies, status) in [(false, "failed"), (true, "waiting")] {
+        let request = FollowRequest {
+            source_session_uuid: source.clone(),
+            waiting_replies,
+            ..FollowRequest::default()
+        };
+        let snapshot: FollowSnapshot = peer
+            .post(&follow_path(&followed.uuid), &request, None)
+            .await
+            .unwrap();
+        let reply = snapshot
+            .replies
+            .iter()
+            .find(|r| r.body.contains("PARTIAL-7"));
+        let reply = reply.expect("the partial update");
+        assert_eq!(reply.status, status);
+        assert_eq!(reply.body, body);
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(
+        count_in(a, 106, "<cadencr-reply %").await,
+        1,
+        "delivered once"
+    );
+    b
+}
+
+async fn follow_state(a: &AppState, source_session_id: i64) -> String {
+    sqlx::query_scalar("SELECT state FROM agent_session_remote_follows WHERE source_session_id = ?")
+        .bind(source_session_id)
+        .fetch_one(&a.read_pool)
+        .await
+        .unwrap()
+}
+
+/// Wait (30 s at most) until A's follow from `source_session_id` is in `state`.
+async fn until_follow_state(a: &AppState, source_session_id: i64, state: &str) {
+    until_follow_state_is(a, source_session_id, |now| now == state).await;
+}
+
+/// Wait (30 s at most) until A's follow from `source_session_id` leaves `state`.
+async fn until_follow_state_leaves(a: &AppState, source_session_id: i64, state: &str) {
+    until_follow_state_is(a, source_session_id, |now| now != state).await;
+}
+
+async fn until_follow_state_is(
+    a: &AppState,
+    source_session_id: i64,
+    wanted: impl Fn(&str) -> bool,
+) {
+    for _ in 0..300 {
+        if wanted(&follow_state(a, source_session_id).await) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!(
+        "follow is still {}",
+        follow_state(a, source_session_id).await
+    );
 }
 
 /// Four long turn ends wait for A on B, more than one answer carries (one

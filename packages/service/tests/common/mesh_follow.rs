@@ -118,12 +118,24 @@ pub async fn spawn_on_b(a: &AppState, b: &AppState, b_id: &str) -> (String, i64)
 /// Record on B a turn end for `source_session_uuid` of A, as the turn-end
 /// hook does (its place after every end before it).
 pub async fn ended_on_b(b: &AppState, b_session: i64, a_id: &str, source: &str, body: &str) {
-    let sql = "INSERT INTO mesh_peer_reply_waits (node_id, source_session_uuid, session_id, request_message_id, status, body, ended_at, reply_seq) VALUES (?, ?, ?, (SELECT COALESCE(MIN(request_message_id), 0) - 1 FROM mesh_peer_reply_waits), 'completed', ?, datetime('now'), (SELECT COALESCE(MAX(reply_seq), 0) + 1 FROM mesh_peer_reply_waits))";
+    ended_on_b_as(b, b_session, a_id, source, "completed", body).await;
+}
+
+/// [`ended_on_b`], ended `status` (`completed`, `waiting` or `failed`).
+pub async fn ended_on_b_as(
+    b: &AppState,
+    b_session: i64,
+    a_id: &str,
+    source: &str,
+    status: &str,
+    body: &str,
+) {
+    let sql = "INSERT INTO mesh_peer_reply_waits (node_id, source_session_uuid, session_id, request_message_id, status, body, ended_at, reply_seq) VALUES (?, ?, ?, (SELECT COALESCE(MIN(request_message_id), 0) - 1 FROM mesh_peer_reply_waits), ?, ?, datetime('now'), (SELECT COALESCE(MAX(reply_seq), 0) + 1 FROM mesh_peer_reply_waits))";
     on_b(
         b,
         b_session,
         sql,
-        &[a_id, source, &b_session.to_string(), body],
+        &[a_id, source, &b_session.to_string(), status, body],
     )
     .await;
 }

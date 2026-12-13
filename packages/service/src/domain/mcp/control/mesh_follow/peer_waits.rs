@@ -1,14 +1,13 @@
 //! Turn ends another machine waits for on a conversation of this one
 //! (`mesh_peer_reply_waits`): armed with the message that machine hands over
-//! or sends awaiting a reply, ended by the same turn-end hook as local reply
-//! waits once the agent took that message in, and read back by its follow
-//! requests in the order they ended (`reply_seq`).
+//! or sends awaiting a reply, ended with the turn that answers it
+//! ([`super::peer_turn`]) or when its message never reaches the agent, and
+//! read back by its follow requests in the order they ended (`reply_seq`).
 
 use sqlx::SqliteConnection;
 
 use super::reply_page;
 use crate::app_state::AppState;
-use crate::domain::mcp::message_queries::latest_assistant_text_through;
 use crate::domain::mesh::follow_wire::PeerReply;
 use crate::error::AppError;
 
@@ -18,12 +17,6 @@ use crate::error::AppError;
 pub(crate) struct Waiter<'a> {
     pub node_id: &'a str,
     pub source_session_uuid: &'a str,
-}
-
-/// How a turn another machine waits for ended.
-pub(crate) enum PeerTurnEnd<'a> {
-    Completed,
-    Failed(&'a str),
 }
 
 /// Arm the wait of `waiter` on that message; the one armed already when the
@@ -68,80 +61,6 @@ pub(super) async fn arm_in(
 pub(super) const WITHDRAWN: &str =
     "The prompt did not reach the agent: it was withdrawn or dropped first.";
 
-/// Whether another machine waits for a turn end of `session_id`.
-pub(crate) async fn any_armed(pool: &sqlx::SqlitePool, session_id: i64) -> Result<bool, AppError> {
-    Ok(sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM mesh_peer_reply_waits WHERE session_id = ? AND status = 'armed')",
-    )
-    .bind(session_id)
-    .fetch_one(pool)
-    .await?)
-}
-
-/// Record the end of the armed waits on `session_id` that this turn
-/// answers, then wake the machines following it. A turn answers a message
-/// the agent received; a failed turn also ends the waits whose message was
-/// handed over without a receipt (the failure took it). A message withdrawn
-/// or dropped before the agent took it in (a Stop) ends failed at the next
-/// turn end. A message still on its way waits for a later turn, or for its
-/// hand-over's failure. Waits recorded before hand-overs were tracked end
-/// with any turn, as they did.
-pub(crate) async fn end_turn(
-    state: &AppState,
-    session_id: i64,
-    end: PeerTurnEnd<'_>,
-) -> Result<(), AppError> {
-    let failed = matches!(end, PeerTurnEnd::Failed(_));
-    let answered: Vec<(i64, i64, bool)> = sqlx::query_as(
-        "SELECT w.id, w.request_message_id,
-                COALESCE(m.delivery_state = 'delivery_failed', FALSE) AS withdrawn
-         FROM mesh_peer_reply_waits w
-         LEFT JOIN agent_message_dispatches d ON d.message_id = w.request_message_id
-         LEFT JOIN agent_messages m ON m.id = w.request_message_id
-         WHERE w.session_id = ? AND w.status = 'armed'
-           AND (d.message_id IS NULL
-                OR m.delivery_state IN ('received_agent', 'delivery_failed')
-                OR (? AND d.status NOT IN ('pending', 'dispatching')))
-         ORDER BY w.id",
-    )
-    .bind(session_id)
-    .bind(failed)
-    .fetch_all(&state.read_pool)
-    .await?;
-    if answered.is_empty() {
-        return Ok(());
-    }
-    for (id, request_message_id, withdrawn) in answered {
-        let (status, body) = match (&end, withdrawn) {
-            (_, true) => ("failed", WITHDRAWN.to_string()),
-            (PeerTurnEnd::Failed(reason), false) => ("failed", reason.to_string()),
-            (PeerTurnEnd::Completed, false) => {
-                completed(state, session_id, request_message_id).await?
-            }
-        };
-        settle(&state.write_pool, id, status, &body).await?;
-    }
-    state.mesh.net().follow.bump(session_id);
-    Ok(())
-}
-
-/// A completed turn's answer to the message `request_message_id`.
-async fn completed(
-    state: &AppState,
-    session_id: i64,
-    request_message_id: i64,
-) -> Result<(&'static str, String), AppError> {
-    Ok(
-        match latest_text_after(&state.read_pool, session_id, request_message_id).await? {
-            Some(text) => ("completed", text),
-            None => (
-                "failed",
-                "The session completed without a final assistant text response.".to_string(),
-            ),
-        },
-    )
-}
-
 /// End the armed wait `id` as failed (its prompt never reached the agent).
 pub(crate) async fn fail(
     state: &AppState,
@@ -160,7 +79,7 @@ pub(crate) async fn fail(
 /// also comes after every wait id ever issued (`sqlite_sequence`): cursors
 /// followers hold from before ends were placed are wait ids, and a wait the
 /// migration dropped may have been the latest one they have.
-async fn settle(
+pub(super) async fn settle(
     pool: &sqlx::SqlitePool,
     id: i64,
     status: &str,
@@ -248,20 +167,9 @@ pub(super) async fn last_outcome(
     Ok((armed, ended))
 }
 
-/// The newest top-level assistant text after `after`, as local replies read it.
-async fn latest_text_after(
-    pool: &sqlx::SqlitePool,
-    session_id: i64,
-    after: i64,
-) -> Result<Option<String>, sqlx::Error> {
-    Ok(latest_assistant_text_through(pool, session_id, i64::MAX)
-        .await?
-        .filter(|(id, _)| *id > after)
-        .map(|(_, text)| text))
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::peer_turn::PeerWaits;
     use super::*;
     use crate::shared::migrate::{run_migrations, MigrationContext};
 
@@ -285,6 +193,19 @@ mod tests {
         .await
         .unwrap();
         AppState::with_pool(pool)
+    }
+
+    /// The turn running on 888 ends: completed with its text, or failed.
+    async fn end_turn(state: &AppState, failed: Option<&str>) {
+        let waits = PeerWaits::capture(&state.read_pool, 888).await.unwrap();
+        let report = |_| match failed {
+            Some(reason) => ("failed", reason.to_string()),
+            None => ("completed", "Done: tests pass".to_string()),
+        };
+        waits
+            .end(state, 888, failed.is_some(), report)
+            .await
+            .unwrap();
     }
 
     const S1: &str = "11111111-1111-4111-8111-111111111111";
@@ -353,7 +274,7 @@ mod tests {
             (true, None)
         );
 
-        end_turn(&state, 888, PeerTurnEnd::Completed).await.unwrap();
+        end_turn(&state, None).await;
         let ended = ended_after(&state.read_pool, 888, from("node-a", S1), 0)
             .await
             .unwrap();
@@ -368,9 +289,7 @@ mod tests {
             }]
         );
         // A later failure leaves the ended wait as it was.
-        end_turn(&state, 888, PeerTurnEnd::Failed("crashed"))
-            .await
-            .unwrap();
+        end_turn(&state, Some("crashed")).await;
         assert_eq!(replies(&state, 0).await, [(3, "completed".into())]);
         assert!(replies(&state, 3).await.is_empty());
         // Another machine's waits, and another conversation's, are their own.
@@ -386,9 +305,7 @@ mod tests {
         arm(&state.write_pool, from("node-a", S1), 888, 2)
             .await
             .unwrap();
-        end_turn(&state, 888, PeerTurnEnd::Failed("crashed"))
-            .await
-            .unwrap();
+        end_turn(&state, Some("crashed")).await;
         assert_eq!(
             last_outcome(&state.read_pool, 888, from("node-a", S1))
                 .await
@@ -411,7 +328,7 @@ mod tests {
         fail(&state, 888, second, "not delivered").await.unwrap();
         assert_eq!(replies(&state, 0).await, [(3, "failed".into())]);
 
-        end_turn(&state, 888, PeerTurnEnd::Completed).await.unwrap();
+        end_turn(&state, None).await;
         assert_eq!(replies(&state, 3).await, [(4, "completed".into())]);
     }
 
@@ -430,13 +347,13 @@ mod tests {
         handed_over(&state, 2, "dispatched", false).await;
 
         // The turn running when they arrived ends: neither reached the agent.
-        end_turn(&state, 888, PeerTurnEnd::Completed).await.unwrap();
+        end_turn(&state, None).await;
         assert_eq!(status(&state, on_its_way).await, "armed");
         assert_eq!(status(&state, unconfirmed).await, "armed");
 
         // The agent takes the first in; the turn that answers it ends.
         handed_over(&state, 1, "dispatched", true).await;
-        end_turn(&state, 888, PeerTurnEnd::Completed).await.unwrap();
+        end_turn(&state, None).await;
         assert_eq!(status(&state, on_its_way).await, "completed");
         assert_eq!(status(&state, unconfirmed).await, "armed");
 
@@ -445,9 +362,7 @@ mod tests {
             .await
             .unwrap();
         handed_over(&state, 3, "pending", false).await;
-        end_turn(&state, 888, PeerTurnEnd::Failed("crashed"))
-            .await
-            .unwrap();
+        end_turn(&state, Some("crashed")).await;
         assert_eq!(status(&state, unconfirmed).await, "failed");
         assert_eq!(status(&state, later).await, "armed");
     }
@@ -467,7 +382,7 @@ mod tests {
             .await
             .unwrap();
 
-        end_turn(&state, 888, PeerTurnEnd::Completed).await.unwrap();
+        end_turn(&state, None).await;
         let ended = ended_after(&state.read_pool, 888, from("node-a", S1), 0)
             .await
             .unwrap();
