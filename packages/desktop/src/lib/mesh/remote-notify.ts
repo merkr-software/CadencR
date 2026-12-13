@@ -11,7 +11,9 @@ import {
   type NotifyStatus,
 } from "@/lib/notify-agent-done";
 import { parseRemoteConversationPath } from "@/lib/mesh/remote-conversation-route";
-import { getMachinePendingGate } from "@/lib/mesh/machine-api";
+import { apiErrorMessage } from "@/lib/api-errors";
+import { getMachineFeature, getMachinePendingGate } from "@/lib/mesh/machine-api";
+import type { MachineClient } from "@/lib/mesh/machine-client";
 import { getMachineClient } from "@/lib/mesh/machine-registry";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 import type { RemoteStatusTransition } from "@/stores/remote-status-store";
@@ -142,27 +144,47 @@ async function notifyRemote(
   // machine's falls back to the system banner, as on a device without a notch.
   const mode = chosen === "in_app" ? "in_app" : "native";
   const machine = machineDisplayName(useMachineRegistryStore.getState(), nodeId);
-  const title = translateUi("mesh.notifications.title", "{{conversation}} · {{machine}}", {
-    conversation: feature.title,
-    machine,
-  });
   // What its gate asks, or its latest reply: read on its machine (best-effort, like this machine's).
   const client = getMachineClient(nodeId);
-  const preview = client
-    ? await readNotificationBody(status, {
-        gate: () => getMachinePendingGate(client, feature.id),
-        // A gate replaced since (or a later one of the same snapshot) is not this one.
-        requestId,
-        preview: () =>
-          client.get<MessagePreviewResponse>(`/api/features/${feature.id}/message-preview`),
-      })
-    : null;
+  const [conversation, preview] = await Promise.all([
+    currentTitle(client, feature),
+    client
+      ? readNotificationBody(status, {
+          gate: () => getMachinePendingGate(client, feature.id),
+          // A gate replaced since (or a later one of the same snapshot) is not this one.
+          requestId,
+          preview: () =>
+            client.get<MessagePreviewResponse>(`/api/features/${feature.id}/message-preview`),
+        })
+      : null,
+  ]);
+  const title = translateUi("mesh.notifications.title", "{{conversation}} · {{machine}}", {
+    conversation,
+    machine,
+  });
   await sendDesktopNotification({
     title: `${statusEmoji(status)} | ${title}`.slice(0, 120),
-    body: (preview ?? feature.title).slice(0, 500) || machine,
+    body: (preview ?? conversation).slice(0, 500) || machine,
     routeType: "machine",
     machineId: nodeId,
     conversationUuid: feature.uuid,
     mode,
   });
+}
+
+/**
+ * The conversation's title now: the machine's list read earlier can predate
+ * a rename (its refetch after the rename event is debounced). Best-effort,
+ * like the preview: on failure the listed title still names it.
+ */
+async function currentTitle(client: MachineClient | null, listed: Feature): Promise<string> {
+  if (!client) return listed.title;
+  try {
+    const { title } = await getMachineFeature(client, listed.id);
+    return title.trim() !== "" ? title : listed.title;
+  } catch (e) {
+    // The message only: another machine's request error carries its token.
+    console.warn("[notify] conversation title read failed:", apiErrorMessage(e, String(e)));
+    return listed.title;
+  }
 }

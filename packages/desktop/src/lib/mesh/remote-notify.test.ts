@@ -64,13 +64,20 @@ function transition(overrides: Partial<RemoteStatusTransition>): RemoteStatusTra
 }
 
 /** The machine's answers: its open gate (none by default, a 404), its latest reply. */
-const served = { gate: null as Record<string, unknown> | null, gateError: null as Error | null };
+const served = {
+  gate: null as Record<string, unknown> | null,
+  gateError: null as Error | null,
+  /** The conversation as its machine has it now. */
+  feature: null as Feature | null,
+};
 
 function notFound(): Error {
   return Object.assign(new Error("404"), { isAxiosError: true, response: { status: 404 } });
 }
 
 function serve(path: string): Promise<unknown> {
+  if (/^\/api\/features\/\d+$/.test(path))
+    return served.feature ? Promise.resolve(served.feature) : Promise.reject(notFound());
   if (!path.endsWith("/pending-gate"))
     return Promise.resolve({ preview: "Need approval to run tests" });
   if (served.gateError) return Promise.reject(served.gateError);
@@ -92,6 +99,7 @@ describe("notifyRemoteTransitions", () => {
     bridge.notify.mockReset().mockResolvedValue(undefined);
     served.gate = null;
     served.gateError = null;
+    served.feature = feature(11, UUID, "Fix login");
     machine.get.mockReset().mockImplementation(serve);
     toasts.error.mockReset();
     settings.mode = "native";
@@ -193,6 +201,15 @@ describe("notifyRemoteTransitions", () => {
     listFeatures([feature(11, UUID, "Fix login")]);
     await vi.waitFor(() => expect(bridge.notify).toHaveBeenCalledTimes(1));
     expect(bridge.notify).toHaveBeenCalledWith(expect.objectContaining({ conversationUuid: UUID }));
+  });
+
+  it("titles it as the conversation is named now, not as the list last read it", async () => {
+    listFeatures([feature(11, UUID, "Session 1")]);
+    served.feature = feature(11, UUID, "Test de ping Bravo");
+    notifyRemoteTransitions(NODE, [transition({ prevStatus: "agent", nextStatus: "idle" })]);
+
+    await vi.waitFor(() => expect(bridge.notify).toHaveBeenCalledTimes(1));
+    expect(bridge.notify.mock.calls[0]?.[0].title).toMatch(/Test de ping Bravo.*Studio/);
   });
 
   it("falls back to the title when the preview can't be read", async () => {

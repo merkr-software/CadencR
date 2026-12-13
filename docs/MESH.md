@@ -626,7 +626,10 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   like its own (`lib/mesh/remote-notify.ts`): the same setting, nothing while
   the conversation is focused on screen, the notch mode falls back to the
   system banner. A click opens the remote route (`routeType: "machine"`,
-  `machineId`, `conversationUuid` in `notify:send`). The body is read on that
+  `machineId`, `conversationUuid` in `notify:send`). The title names the
+  conversation as `GET /api/features/{id}` on that machine has it then (the
+  machine's list read earlier can predate a rename), the listed title when
+  that read fails (logged). The body is read on that
   machine with its client, as for a local session (`lib/notification-body.ts`):
   a gate says what it asks from `GET /api/features/{id}/pending-gate` (tool
   and target, first question, or the plan's title), when the open gate is the
