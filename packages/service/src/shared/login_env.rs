@@ -218,6 +218,8 @@ fn login_env_capture_script() -> String {
 }
 
 fn strip_shell_startup_noise(mut raw: String) -> Result<String, String> {
+    // Match the first sentinel: shells like dash set `$_` to printf's last
+    // argument when `_` is already exported, so `env -0` can echo it again.
     let index = raw
         .find(LOGIN_ENV_SENTINEL)
         .ok_or_else(|| "shell env sentinel missing".to_string())?;
@@ -359,11 +361,17 @@ mod tests {
 
     #[test]
     fn strips_shell_startup_noise_before_env_payload() {
-        let raw = format!("hello from rc\n{LOGIN_ENV_SENTINEL}PATH=/real/bin\0NEXT=ok\0");
+        // Shells like dash leave `_=LOGIN_ENV_SENTINEL` in the `env -0` dump
+        // when `_` is exported; splitting on the first occurrence keeps every
+        // variable before `_`, and `is_blocked("_")` skips it on apply.
+        let raw = format!(
+            "hello from rc\n{LOGIN_ENV_SENTINEL}PATH=/real/bin\0_={LOGIN_ENV_SENTINEL}\0NEXT=ok\0"
+        );
         let clean = strip_shell_startup_noise(raw).expect("sentinel");
         let parsed = parse_env_null_separated(&clean);
         assert_eq!(parsed[0], ("PATH".to_string(), "/real/bin".to_string()));
-        assert_eq!(parsed[1], ("NEXT".to_string(), "ok".to_string()));
+        assert_eq!(parsed[1], ("_".to_string(), LOGIN_ENV_SENTINEL.to_string()));
+        assert_eq!(parsed[2], ("NEXT".to_string(), "ok".to_string()));
     }
 
     #[test]
@@ -376,12 +384,37 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn capture_keeps_the_shell_env_after_its_startup_noise() {
-        // `/bin/sh -ilc` stands in for the user's shell: the capture holds the
-        // env it printed after the sentinel, ready to be applied.
-        let raw = capture_login_shell_env("/bin/sh").await.expect("capture");
-        let parsed = parse_env_null_separated(&raw);
-        assert!(parsed.iter().any(|(key, _)| key == "PATH"));
-        assert!(!raw.contains(LOGIN_ENV_SENTINEL));
+        // `/bin/sh -ilc` (and `/bin/dash` where available, matching Ubuntu's
+        // `/bin/sh`) stands in for the user's shell: the capture holds the env
+        // printed after the sentinel, ready to be applied.
+        let shells = ["/bin/sh", "/bin/dash"];
+        for shell in shells {
+            if shell != "/bin/sh" && !std::path::Path::new(shell).exists() {
+                continue;
+            }
+            let raw = capture_login_shell_env(shell).await.expect("capture");
+            let parsed = parse_env_null_separated(&raw);
+            assert!(
+                parsed.iter().any(|(key, _)| key == "PATH"),
+                "{shell} capture omitted PATH"
+            );
+            assert!(
+                !raw.starts_with(LOGIN_ENV_SENTINEL),
+                "{shell} capture left sentinel prefix in raw output"
+            );
+            assert!(
+                !parsed
+                    .iter()
+                    .any(|(key, _)| key.contains(LOGIN_ENV_SENTINEL)),
+                "{shell} capture glued sentinel onto an env key"
+            );
+            assert!(
+                !parsed
+                    .iter()
+                    .any(|(key, value)| !is_blocked(key) && value == LOGIN_ENV_SENTINEL),
+                "{shell} capture leaked sentinel into an unblocked env entry"
+            );
+        }
     }
 
     /// Run real environment mutations in a child so parallel Git/process tests
