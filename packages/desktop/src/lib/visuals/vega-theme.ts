@@ -41,7 +41,9 @@ export const vegaThemeConfig = perTheme((theme: VisualTheme): Config => {
     },
     // Vega-Lite turns discrete x labels vertical by default; level reads better
     // and overlapping labels are still thinned out.
-    axisX: { labelAngle: 0, labelOverlap: true },
+    axisX: { labelAngle: 0, labelOverlap: true, ticks: false },
+    // The value axis is read off the grid: no baseline rule, no tick marks.
+    axisY: { domain: false, ticks: false, labelPadding: 6 },
     legend: {
       labelColor: foreground,
       titleColor: muted,
@@ -67,8 +69,19 @@ export const vegaThemeConfig = perTheme((theme: VisualTheme): Config => {
     },
     range: palette.length > 0 ? { category: palette } : undefined,
     mark: { color: palette[0] },
+    // Discrete marks answer hover with their encoded fields (themed tooltip,
+    // vega-tooltip.ts); lines and areas would show only their first datum.
+    bar: { cornerRadiusEnd: 3, tooltip: true },
+    rect: { tooltip: true },
+    arc: { stroke: color("background"), tooltip: true },
+    point: { filled: true, size: 40, tooltip: true },
+    circle: { size: 40, tooltip: true },
+    square: { size: 40, tooltip: true },
+    tick: { tooltip: true },
+    line: { strokeWidth: 2, strokeCap: "round", strokeJoin: "round" },
+    // A light fill under a full-strength line, so stacked series stay legible.
+    area: { fillOpacity: 0.18, line: { strokeWidth: 1.75, strokeJoin: "round" } },
     text: { color: foreground },
     rule: { color: muted },
-    arc: { stroke: color("background") },
   };
 });
