@@ -16,12 +16,7 @@ pub(super) mod test_support {
 
     pub(in crate::domain::custom_actions) async fn pool_with_project_and_feature(
     ) -> (SqlitePool, i64, i64) {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let project_id: i64 =
             sqlx::query_scalar("INSERT INTO projects (name, path) VALUES (?, ?) RETURNING id")
                 .bind("p")

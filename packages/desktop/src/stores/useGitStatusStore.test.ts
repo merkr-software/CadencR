@@ -1,35 +1,13 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@/test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { GitStatusSnapshot } from "@/api/generated";
+import { createMockGitStatus as snap } from "@/test-fixtures";
 import {
   selectGitCurrentBranch,
   selectGitMissingTargetBranch,
   selectGitTargetBranch,
   useGitStatusStore,
 } from "./useGitStatusStore";
-
-function snap(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapshot {
-  return {
-    feature_id: 1,
-    current_branch: "main",
-    target_branch: "main",
-    uncommitted_count: 0,
-    staged_count: 0,
-    unstaged_count: 0,
-    untracked_count: 0,
-    ahead_of_remote: 0,
-    behind_remote: 0,
-    ahead_of_target: 0,
-    has_remote: false,
-    host: null,
-    compare_url: null,
-    action_label: null,
-    shared_with: [],
-    computed_at: 1_700_000_000_000,
-    ...overrides,
-  };
-}
 
 beforeEach(() => {
   useGitStatusStore.setState(useGitStatusStore.getInitialState());

@@ -6,6 +6,11 @@ import {
   setDesktopBridgeOverrideForTests,
 } from "@/lib/desktop-bridge";
 import { RootErrorBoundary } from "./RootErrorBoundary";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { mockDiagnosticDelivery } from "@/test-fixtures/diagnostics";
+
+beforeEach(rejectApiRequests);
+beforeEach(mockDiagnosticDelivery);
 
 const SAVED_FEATURE_KEY = "cadencr:last-opened-feature";
 

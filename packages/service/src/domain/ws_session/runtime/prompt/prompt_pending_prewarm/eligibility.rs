@@ -115,13 +115,9 @@ pub(super) async fn first_prompt_placement(
 mod tests {
     use super::{placement, Placement};
     use crate::domain::workflow::worktree;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     async fn pool() -> sqlx::SqlitePool {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'P', '/tmp/p')")
             .execute(&pool)
             .await

@@ -1,6 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@/test-utils";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { screen } from "@/test-utils";
 import { SlashCommandPopover } from "./SlashCommandPopover";
+import { renderWithQueries, emptyWorkspaceSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(emptyWorkspaceSettings);
+beforeEach(rejectApiRequests);
 
 const commands = [
   {

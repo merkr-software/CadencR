@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@/test-utils";
+import { screen, within } from "@/test-utils";
 import type { BinaryDiscoveryResponse, ProviderUpdatesResponse } from "@/api/generated";
 import React from "react";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
@@ -9,6 +9,85 @@ import {
   availableSettingsGroups,
   currentSettingsPlatform,
 } from "@/components/settings/settings-availability";
+import {
+  renderWithQueries,
+  seedQuery,
+  unsetSettings,
+  emptyWorkspaceSettings,
+  noUsageStats,
+} from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { emptyLspCatalog } from "@/test-fixtures/lsp-queries";
+import { SIDEBAR_SETTING_KEYS } from "@/lib/sidebar-config";
+import { agentCatalogKey } from "@/lib/workspace-provider";
+import type {
+  AgentCatalog,
+  ClaudeCodeProfilesResponse,
+  ClaudeCodeCustomModelsResponse,
+} from "@/api/agentRuntime";
+import { TELEMETRY_QUERY_KEY, type TelemetryState } from "@/api/telemetry";
+import {
+  getGetSettingsFileQueryKey,
+  getGetAutoNamePromptQueryKey,
+  getGetForgeAuthStatusQueryKey,
+  getListProjectsQueryKey,
+  getListThemesQueryKey,
+  getListCustomActionsQueryKey,
+  getPluginTabListQueryKey,
+  getGetGitVersionQueryKey,
+  type GitVersionResponse,
+  type SettingsFileResponse,
+  type AutoNamePromptResponse,
+} from "@/api/generated";
+
+const render = renderWithQueries(
+  emptyWorkspaceSettings,
+  emptyLspCatalog,
+  noUsageStats,
+  (client) => {
+    if (mocks.mockUseSearch().section === "sidebar") unsetSettings(...SIDEBAR_SETTING_KEYS)(client);
+    seedQuery(client, getGetSettingsFileQueryKey(), {
+      path: "settings.json",
+      content: "{}",
+      warnings: [],
+    } satisfies SettingsFileResponse);
+    seedQuery(client, getGetAutoNamePromptQueryKey(), {
+      default_prompt: "Name the conversation",
+    } satisfies AutoNamePromptResponse);
+    seedQuery(client, getGetForgeAuthStatusQueryKey(), []);
+    seedQuery(client, getListProjectsQueryKey(), []);
+    seedQuery(client, getListThemesQueryKey(), []);
+    seedQuery(client, getListCustomActionsQueryKey({}), []);
+    seedQuery(client, getPluginTabListQueryKey({ project_overrides: true }), []);
+    seedQuery(client, getGetGitVersionQueryKey(), {
+      version: "2.45.0",
+      unsupported: [],
+    } satisfies GitVersionResponse);
+    seedQuery(client, agentCatalogKey(), {
+      default_provider: "claude_code",
+      providers: [],
+    } satisfies AgentCatalog);
+
+    seedQuery(client, ["claude-code", "custom-models"], {
+      models: [],
+    } satisfies ClaudeCodeCustomModelsResponse);
+    seedQuery<TelemetryState>(client, TELEMETRY_QUERY_KEY, {
+      decision_version: 1,
+      installation_id: null,
+      audience_enabled: false,
+      diagnostics_enabled: false,
+      usage_enabled: false,
+      audience_configured: false,
+      diagnostics_configured: false,
+      usage_configured: false,
+      audience_status: "disabled",
+      diagnostics_status: "disabled",
+      usage_status: "disabled",
+      service_log: { state: "off", reason: "starting" },
+    });
+  },
+);
+beforeEach(rejectApiRequests);
 
 const mocks = vi.hoisted(() => {
   const mockGetWorkspaceSetting = vi.fn(() => ({
@@ -50,6 +129,15 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 
+vi.mock("@/api/agentRuntime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/agentRuntime")>()),
+  useClaudeCodeProfiles: () => ({
+    data: { active: "default", profiles: [] } satisfies ClaudeCodeProfilesResponse,
+    isLoading: false,
+    isError: false,
+  }),
+}));
+
 vi.mock("@tanstack/react-hotkeys", () => ({ useHotkeys: vi.fn() }));
 vi.mock("../api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/generated")>()),
@@ -57,7 +145,6 @@ vi.mock("../api/generated", async (importOriginal) => ({
   useGetProviderUpdates: () => ({ data: { providers: [] } satisfies ProviderUpdatesResponse }),
   useBinaryDiscovery: () => ({ data: { providers: {} } satisfies BinaryDiscoveryResponse }),
   useSetWorkspaceSetting: mocks.mockSetWorkspaceSetting,
-  getGetWorkspaceSettingQueryKey: vi.fn((key: string) => ["workspace", "setting", key]),
 }));
 
 vi.mock("../components/ModelSelector", () => ({

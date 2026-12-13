@@ -344,7 +344,7 @@ mod tests {
     };
     use crate::domain::agents::providers::installed::descriptor::ProviderDescriptor;
     use crate::shared::git_cli::run_git;
-    use sqlx::SqlitePool;
+    use crate::shared::test_db::migrated_pool as test_pool;
     use std::path::Path;
     use tempfile::TempDir;
 
@@ -1035,15 +1035,5 @@ mod tests {
         let mut files = std::collections::BTreeMap::new();
         visit(root, root, &mut files);
         files
-    }
-
-    async fn test_pool() -> SqlitePool {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
-        pool
     }
 }

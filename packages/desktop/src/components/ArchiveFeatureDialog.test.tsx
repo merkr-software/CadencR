@@ -1,9 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useState, type ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
-import { fireEvent, render, screen, waitFor } from "@/test-utils";
+import { fireEvent, screen, waitFor } from "@/test-utils";
+import { renderWithQueries, seedQuery } from "@/test-fixtures/render-with-queries";
 import { ArchiveFeatureDialog } from "./ArchiveFeatureDialog";
-import type { Feature, GitStatusSnapshot } from "@/api/generated";
+import {
+  getGetProjectSettingsQueryKey,
+  type Feature,
+  type GitStatusSnapshot,
+} from "@/api/generated";
 import { useBrowserStore } from "@/stores/browser-store";
 
 const { mockBranchCheck, mockGitStatus, mockListFeatureActivity, mockArchivePreview } = vi.hoisted(
@@ -47,6 +52,10 @@ const feature: Feature = {
   is_pinned: false,
   created_at: "2026-01-01T00:00:00Z",
 };
+
+const render = renderWithQueries((client) => {
+  seedQuery(client, getGetProjectSettingsQueryKey(feature.project_id), []);
+});
 
 const nextFeature: Feature = {
   ...feature,
@@ -317,6 +326,9 @@ describe("ArchiveFeatureDialog", () => {
         onArchive={onArchive}
       />,
     );
+    expect(
+      screen.getByText("Delete the related worktree folder without deleting the branch."),
+    ).toBeInTheDocument();
     await user.click(screen.getByText("Remove worktree"));
     await user.click(screen.getByRole("button", { name: /archive/i }));
     expect(onArchive).toHaveBeenCalledExactlyOnceWith(1, request({ remove_worktree: true }));

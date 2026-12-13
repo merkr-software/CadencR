@@ -302,7 +302,7 @@ mod tests {
 
     #[tokio::test]
     async fn carriers_are_sought_per_feature_session_without_a_scan() {
-        let pool = test_support::migrated_pool().await;
+        let pool = crate::shared::test_query_plan::migrated_pool().await;
         let rows: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "EXPLAIN QUERY PLAN {LIST_SQL}"
         )))

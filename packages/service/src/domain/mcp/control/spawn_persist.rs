@@ -125,18 +125,10 @@ pub(super) async fn insert_spawn_link(
 mod tests {
     use super::*;
     use crate::domain::mcp::control::scope::resolve_session_scope;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     #[tokio::test]
     async fn spawn_with_await_result_creates_reply_wait() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext {
-            pool: &pool,
-            db_path: None,
-            app_version: None,
-        })
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         seed_sessions(&pool).await;
         let state = AppState::with_pool(pool.clone());
         let source = resolve_session_scope(&pool, 777).await.unwrap();
@@ -183,14 +175,7 @@ mod tests {
 
     #[tokio::test]
     async fn spawned_session_persists_effective_provider_and_profile() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext {
-            pool: &pool,
-            db_path: None,
-            app_version: None,
-        })
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         seed_sessions(&pool).await;
         let state = AppState::with_pool(pool.clone());
         let body = SpawnSessionRequest {

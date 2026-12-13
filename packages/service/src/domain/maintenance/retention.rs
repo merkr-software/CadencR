@@ -628,7 +628,7 @@ mod tests {
         use crate::domain::features::models::FeatureStatus;
         use crate::domain::features::repository::{get_by_id, update_status};
 
-        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        let pool = crate::shared::test_db::single_connection_pool().await;
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "INSERT INTO projects (id, name, path) VALUES (1, 'p', '/p');
              INSERT INTO features (id, project_id, title, status, archived_at)

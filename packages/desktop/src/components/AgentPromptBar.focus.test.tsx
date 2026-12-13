@@ -1,10 +1,26 @@
 // @vitest-environment jsdom
 // Focus assertions require jsdom's contenteditable behavior.
+import {
+  PROJECT_MCP_ENABLED_SETTING_KEY,
+  WORKSPACE_MCP_ENABLED_SETTING_KEY,
+} from "@/lib/mcp-settings";
 import { createRef } from "react";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
+import { beforeEach, afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@/test-utils";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { AgentPromptBar, type AgentPromptBarHandle } from "./AgentPromptBar";
+import {
+  renderWithQueries,
+  unsetSettings,
+  noVirtualSkills,
+} from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(
+  noVirtualSkills,
+  unsetSettings(WORKSPACE_MCP_ENABLED_SETTING_KEY, PROJECT_MCP_ENABLED_SETTING_KEY),
+);
+beforeEach(rejectApiRequests);
 
 vi.mock("@tanstack/react-hotkeys", () => ({ useHotkeys: vi.fn() }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: vi.fn() }));

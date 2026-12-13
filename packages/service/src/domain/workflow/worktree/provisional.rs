@@ -362,7 +362,6 @@ mod tests {
         read_marker, write_marker, ProvisionalWorktree,
     };
     use crate::shared::git_cli::run_git;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     async fn git(dir: &Path, args: &[&str]) -> String {
         run_git(args, dir).await.expect("git")
@@ -494,10 +493,7 @@ mod tests {
     /// mounted yet) keeps its marker: a later start removes it.
     #[tokio::test]
     async fn an_unavailable_leftover_keeps_its_marker_for_the_next_start() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let dir = tempfile::tempdir().unwrap();
         let marker = provisional(dir.path()).await.marker;
         let (volume, away) = (dir.path().join("volume"), dir.path().join("away"));
@@ -555,10 +551,7 @@ mod tests {
     /// drops the marker of one the first prompt recorded.
     #[tokio::test]
     async fn leftovers_are_discarded_unless_recorded() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::raw_sql(
             "INSERT INTO projects (id, name, path) VALUES (1, 'QA', '/tmp/qa');
              INSERT INTO features (id, project_id, title) VALUES (1, 1, 'Session 1');",

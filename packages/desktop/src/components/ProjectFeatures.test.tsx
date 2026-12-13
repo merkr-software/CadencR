@@ -12,6 +12,11 @@ import { useSessionStatusStore } from "@/stores/session-status-store";
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
+// Row focus opens menus in this suite. Conversation preloading is covered separately.
+vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
 
 const mockMoveConversation = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/hooks/useManualConversationOrder", async (importOriginal) => ({
@@ -150,6 +155,8 @@ vi.mock("@/api/generated", async (importOriginal) => ({
     isFetching: false,
     error: null,
   })),
+  // Exercise the inline archive count until the count query resolves.
+  useGetArchivedFeatureCount: () => ({ data: undefined }),
   useListFeatures: vi.fn(() => ({ data: mockFeatures })),
   useListFeatureLabels: mockListFeatureLabels,
   useListFeaturePorts: vi.fn(() => ({ data: [], error: null })),

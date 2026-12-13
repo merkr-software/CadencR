@@ -68,13 +68,9 @@ mod tests {
     use axum::extract::ws::Message;
 
     use super::*;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     async fn state_with_plan_gate() -> AppState {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let plan = serde_json::json!({
             "request_id": "plan-9",
             "tool_name": "ExitPlanMode",

@@ -233,16 +233,7 @@ mod tests {
     use super::*;
     use crate::domain::themes::test_support::{dracula_css_vars, dracula_xterm};
     use crate::shared::git_cli::run_git;
-
-    async fn pool() -> SqlitePool {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
-        pool
-    }
+    use crate::shared::test_db::migrated_pool as pool;
 
     async fn create_theme(label: &str) -> String {
         super::super::store::create()

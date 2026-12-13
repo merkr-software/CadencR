@@ -5,6 +5,9 @@ import { ProjectFeatures } from "./ProjectFeatures";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 /**
  * Opening a conversation must re-render only the two rows whose highlight
@@ -41,6 +44,7 @@ vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetArchivedFeatureCount: () => ({ data: { count: 0 } }),
   useListFeatures: () => mocks.features,
   useListFeatureWorktrees: () => mocks.empty,
   useListFeatureActivity: () => mocks.empty,

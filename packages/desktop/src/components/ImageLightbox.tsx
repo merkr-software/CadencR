@@ -1,7 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import * as DialogPrimitive from "radix-ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { useSuppressBrowserView } from "@/lib/browser-suppression";

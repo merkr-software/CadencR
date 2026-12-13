@@ -1,7 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { render, screen } from "@/test-utils";
+import { screen } from "@/test-utils";
 import { VirtualSkillAgentControls } from "./VirtualSkillAgentControls";
+import {
+  renderWithQueries,
+  unsetSettings,
+  emptyWorkspaceSettings,
+} from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(
+  emptyWorkspaceSettings,
+  unsetSettings("claude_bypass_permissions_enabled"),
+);
+beforeEach(rejectApiRequests);
 
 vi.mock("@/api/agentRuntime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/agentRuntime")>()),

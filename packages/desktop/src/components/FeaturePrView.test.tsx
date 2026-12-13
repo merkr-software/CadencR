@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@/test-utils";
+import { fireEvent, screen } from "@/test-utils";
 import type { CommentThread, PrStatusSnapshot } from "@/api/generated";
 import type { PrReviewThreads } from "@/hooks/usePrReviewThreads";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 import { useViewedPrStore } from "@/stores/viewed-pr-store";
 import { FeaturePrView } from "./FeaturePrView";
+import { renderWithQueries } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { readyToMerge } from "@/test-fixtures/pr-merge-status";
+
+const render = renderWithQueries(readyToMerge(42, 42), readyToMerge(42, 7));
+beforeEach(rejectApiRequests);
 
 const navigateMock = vi.hoisted(() => vi.fn());
 const hydrateMock = vi.hoisted(() => vi.fn(() => Promise.resolve()));

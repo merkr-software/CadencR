@@ -1,5 +1,6 @@
+import { SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY } from "@/lib/sidebar-views";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@/test-utils";
+import { act, screen, within } from "@/test-utils";
 import { DEFAULT_SIDEBAR_CONFIG, type SidebarConfig } from "@/lib/sidebar-config";
 import { buildSampleConversations } from "@/lib/sidebar-sample-data";
 import { useRef } from "react";
@@ -17,6 +18,23 @@ import {
 import { SidebarSampleRail } from "./SidebarSampleRail";
 import { SidebarSampleRow } from "./SidebarSampleRow";
 import { SidebarSampleTree } from "./SidebarSampleTree";
+import { getGetStatsQueryKey, getGetProjectSettingsQueryKey, type GitStats } from "@/api/generated";
+import { renderWithQueries, unsetSettings, seedQuery } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
+
+const render = renderWithQueries(
+  unsetSettings(SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY),
+  (client) => {
+    seedQuery(client, getGetProjectSettingsQueryKey(-2), []);
+    seedQuery<GitStats>(client, getGetStatsQueryKey({ feature_id: -21, mode: "worktree" }), {
+      files_changed: 0,
+      insertions: 0,
+      deletions: 0,
+    });
+  },
+);
 
 vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
 vi.mock("@/components/ShortcutTooltip", () => ({

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { CalendarIcon } from "lucide-react";
-import { startOfDay } from "date-fns";
+import { startOfDay } from "date-fns/startOfDay";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

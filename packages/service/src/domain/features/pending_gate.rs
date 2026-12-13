@@ -267,12 +267,7 @@ mod tests {
     }
 
     async fn migrated_state() -> AppState {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::raw_sql(
             "INSERT INTO projects (id, name, path) VALUES (7, 'P', '/tmp/p');
              INSERT INTO features (id, project_id, title, status, type)

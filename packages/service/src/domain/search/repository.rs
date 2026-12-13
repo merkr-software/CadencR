@@ -110,16 +110,7 @@ pub async fn search_messages(
 mod tests {
     use super::*;
     use crate::domain::features::models::FeatureStatus;
-
-    async fn migrated_pool() -> SqlitePool {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
-        pool
-    }
+    use crate::shared::test_db::migrated_pool;
 
     async fn insert(pool: &SqlitePool, sql: &'static str, binds: &[&str]) -> i64 {
         let mut query = sqlx::query_scalar::<_, i64>(sql);

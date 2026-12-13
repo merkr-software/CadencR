@@ -5,24 +5,9 @@
 //! (no `USING ...`), and an `AUTOMATIC` index is built by scanning the table
 //! on every run. All of these are full scans, so all fail here.
 
-use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 
-/// Single-connection in-memory pool carrying the real migrated schema, so the
-/// plan is the one production gets.
-pub(crate) async fn migrated_pool() -> SqlitePool {
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect("sqlite::memory:")
-        .await
-        .unwrap();
-    crate::shared::migrate::run_migrations(&crate::shared::migrate::MigrationContext::pool_only(
-        &pool,
-    ))
-    .await
-    .unwrap();
-    pool
-}
+pub(crate) use super::test_db::fresh_pool as migrated_pool;
 
 /// Forge `ANALYZE` statistics (`(index, stat)` pairs for `table`) so the
 /// planner sees the cost model another SQLite version or a real `ANALYZE` may

@@ -182,7 +182,6 @@ pub(super) async fn insert_message_link(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     #[tokio::test]
     async fn retry_reuses_one_message_origin_and_link() {
@@ -255,10 +254,7 @@ mod tests {
     }
 
     async fn setup() -> (sqlx::SqlitePool, AppState, SessionScope, SessionScope) {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (7, 'p', '/tmp/p')")
             .execute(&pool)
             .await

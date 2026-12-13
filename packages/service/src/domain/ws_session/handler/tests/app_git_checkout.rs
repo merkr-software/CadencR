@@ -60,7 +60,7 @@ impl CheckoutFixture {
         run_git(&["add", "staged.txt"], &parent).await.unwrap();
         std::fs::write(checkout.join(FEATURE_FILE), "checkout\n").unwrap();
 
-        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        let pool = crate::shared::test_db::single_connection_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'Project', ?)")
             .bind(parent.to_str().unwrap())
             .execute(&pool)

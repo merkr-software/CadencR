@@ -1,8 +1,14 @@
+import { TAB_REPLACEMENTS_KEY } from "@/lib/plugin-tabs/tab-replacements";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@/test-utils";
+import { screen, waitFor, within } from "@/test-utils";
 import type { PluginTabSummary, Project } from "@/api/generated";
 import { projectFixture, serviceError, tabFixture } from "./custom-tabs-fixtures";
 import { CustomTabsSection } from "./CustomTabsSection";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(unsetSettings(TAB_REPLACEMENTS_KEY));
+beforeEach(rejectApiRequests);
 
 const mocks = vi.hoisted(() => ({
   tabs: [] as PluginTabSummary[],

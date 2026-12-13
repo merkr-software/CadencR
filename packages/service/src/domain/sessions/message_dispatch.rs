@@ -193,14 +193,10 @@ pub async fn recover_orphaned_claims(pool: &sqlx::SqlitePool) -> anyhow::Result<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     #[tokio::test]
     async fn restart_recovers_every_abandoned_external_dispatch_claim() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         seed(&pool).await;
 
         assert_eq!(recover_orphaned_claims(&pool).await.unwrap(), 4);
@@ -262,10 +258,7 @@ mod tests {
     #[tokio::test]
     async fn a_withdrawn_follow_up_can_be_retried_and_ignores_a_late_receipt() {
         use crate::domain::sessions::user_messages::{reopen_delivery, update_delivery_state};
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         seed(&pool).await;
         let uuid = "00000000-0000-0000-0000-000000000001";
         mark_succeeded(&pool, 1, "a").await.unwrap();

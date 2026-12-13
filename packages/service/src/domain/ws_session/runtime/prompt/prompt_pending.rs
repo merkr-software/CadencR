@@ -394,17 +394,13 @@ mod tests {
     use crate::domain::ws_session::handler::tests::support::make_in_place_effort_handle;
     use crate::domain::ws_session::runtime::state::new_sdk_sessions;
     use crate::domain::ws_session::runtime::QueryState;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     /// A first prompt that fails before its worktree is provisioned is retried
     /// without its branch setup: the new worktree it chose is recorded first,
     /// so the retry provisions it instead of running in the project folder.
     #[tokio::test]
     async fn a_failed_first_prompt_keeps_its_new_worktree_choice() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'QA', '/tmp/qa')")
             .execute(&pool)
             .await

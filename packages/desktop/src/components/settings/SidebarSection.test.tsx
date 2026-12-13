@@ -1,9 +1,15 @@
+import { SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY } from "@/lib/sidebar-views";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@/test-utils";
+import { screen, waitFor, within } from "@/test-utils";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
 import { SIDEBAR_SETTING_KEYS } from "@/lib/sidebar-config";
 import { SidebarSection } from "./SidebarSection";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(unsetSettings(SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY));
+beforeEach(rejectApiRequests);
 
 const mocks = vi.hoisted(() => ({
   writes: [] as { key: string; value: string }[],
@@ -12,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  useListProjects: () => ({ data: [] }),
   setWorkspaceSetting: (key: string, data: { value: string }) => {
     mocks.writes.push({ key, value: data.value });
     return Promise.resolve({ value: data.value });

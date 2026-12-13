@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test-utils";
+import { screen } from "@/test-utils";
 import { createTestQueryClient } from "@/test-utils";
 import { getGetFeatureQueryKey, getListProjectsQueryKey, type Feature } from "@/api/generated";
 import { DEFAULT_SIDEBAR_CONFIG, type SidebarConfig } from "@/lib/sidebar-config";
@@ -8,6 +8,11 @@ import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { SidebarAttentionProvider } from "./SidebarAttentionProvider";
 import { SidebarRail } from "./SidebarRail";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(unsetSettings("sidebar_expanded_projects"));
+beforeEach(rejectApiRequests);
 
 const season = vi.hoisted(() => ({ toggle: vi.fn() }));
 vi.mock("@/lib/season/season-setting", () => ({

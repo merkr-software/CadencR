@@ -1,13 +1,22 @@
 import { forwardRef, useImperativeHandle, useRef, useState, type ForwardedRef } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useStopArmStore } from "@/stores/stop-arm-store";
-import { act, fireEvent, render, screen } from "@/test-utils";
+import { act, fireEvent, screen } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
 import { formatKey } from "@/lib/shortcuts/format";
 import { AgentPromptBar } from "./AgentPromptBar";
 import type { PromptCommandPolicy } from "@/lib/prompt-command-policy";
 import type { HotkeyCallback } from "@tanstack/hotkeys";
 import { invokeRegisteredHotkey } from "@/test/hotkeys";
+import {
+  renderWithQueries,
+  unsetSettings,
+  noVirtualSkills,
+} from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(noVirtualSkills, unsetSettings("composer_context_meter_display"));
+beforeEach(rejectApiRequests);
 
 const DOLLAR_SKILLS_POLICY: PromptCommandPolicy = {
   slashCommandPlacement: "prompt_start",

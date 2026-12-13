@@ -279,14 +279,10 @@ pub(crate) fn not_editable() -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     /// Migrated in-memory DB with two sessions (ids 1 and 2).
     pub(super) async fn pool_with_session() -> (sqlx::SqlitePool, i64) {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         for statement in [
             "INSERT INTO projects (id, name, path) VALUES (1, 'Proj', '/tmp/proj')",
             "INSERT INTO features (id, project_id, title, status, type)

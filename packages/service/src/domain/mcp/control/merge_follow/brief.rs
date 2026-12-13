@@ -131,12 +131,7 @@ mod tests {
 
     #[tokio::test]
     async fn latest_human_request_skips_generated_messages() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::raw_sql(
             "INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p');
              INSERT INTO features (id, project_id, title) VALUES (1, 1, 'lead');

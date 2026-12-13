@@ -205,7 +205,6 @@ pub(super) fn missing_table(error: &sqlx::Error, table: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     #[tokio::test]
     async fn arm_refreshes_already_armed_and_failed_waits() {
@@ -353,14 +352,7 @@ mod tests {
     }
 
     pub(super) async fn test_state() -> (sqlx::SqlitePool, AppState) {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext {
-            pool: &pool,
-            db_path: None,
-            app_version: None,
-        })
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         seed_fixture(&pool).await;
         let state = AppState::with_pool(pool.clone());
         (pool, state)

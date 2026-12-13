@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createTestQueryClient, fireEvent, render, screen, waitFor } from "@/test-utils";
 import type { AgentBlockData } from "@/types/agent-block";
 import { getListFeatureSubagentsQueryKey, type SubagentRun } from "@/api/generated";
 import { AgentSessionProvider } from "@/components/agent-session/agent-session-context";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { seedQuery } from "@/test-fixtures/render-with-queries";
+
+beforeEach(rejectApiRequests);
 
 vi.mock("@/components/SubagentActionRow", () => ({
   SubagentActionRow: ({ block, expanded }: { block: AgentBlockData; expanded?: boolean }) => (
@@ -154,7 +158,7 @@ describe("TaskAgentBlock", () => {
 describe("TaskAgentBlock with the sub-agent registry", () => {
   function renderWithRun(initial: SubagentRun, block = taskBlock(3)) {
     const queryClient = createTestQueryClient();
-    queryClient.setQueryData(getListFeatureSubagentsQueryKey(9), [initial]);
+    seedQuery(queryClient, getListFeatureSubagentsQueryKey(9), [initial]);
     const context = {
       wsSessionId: "ws-feature-9",
       featureId: 9,

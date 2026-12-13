@@ -1,9 +1,18 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@/test-utils";
+import { screen } from "@/test-utils";
 import { AgentSession } from "./AgentSession";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { TurnClock } from "@/lib/turn-clock";
 import type { ContextUsageState } from "@/types/agent";
+import {
+  renderWithQueries,
+  noVirtualSkills,
+  noSessionSchedules,
+} from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(noSessionSchedules, noVirtualSkills);
+beforeEach(rejectApiRequests);
 
 vi.mock("@tanstack/react-hotkeys", () => ({
   useHotkeys: vi.fn(),

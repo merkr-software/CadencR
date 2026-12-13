@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@/test-utils";
 import type { PrMergeStatus, PrSummary } from "@/api/generated";
+import { mergeStatus as status } from "@/test-fixtures/pr-merge-status";
 import { PrMergeBar } from "./PrMergeBar";
 
 const mergeMutate = vi.fn();
@@ -29,24 +30,6 @@ const pr: PrSummary = {
   updated_at: "2026-10-31T00:00:00Z",
   url: "https://example.test/pr/42",
 };
-
-function status(overrides: Partial<PrMergeStatus> = {}): PrMergeStatus {
-  return {
-    pr_number: 42,
-    head_sha: "abc123",
-    approvals: { reviewers: [], approved_count: 0, required: null, satisfied: null },
-    readiness: "ready",
-    reasons: [],
-    can_merge: true,
-    methods: ["squash", "merge"],
-    default_method: "squash",
-    actions: ["merge"],
-    cancellable: false,
-    delete_source_branch: { default: false, configurable: true, deferred: false },
-    fetched_at: 1,
-    ...overrides,
-  };
-}
 
 function bar(
   merge: PrMergeStatus | undefined,

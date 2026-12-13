@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ChevronRightIcon } from "lucide-react";
-import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
+import * as DropdownMenuPrimitive from "radix-ui/dropdown-menu";
 
 import { cn } from "@/lib/utils";
 

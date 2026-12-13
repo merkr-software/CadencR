@@ -264,7 +264,7 @@ mod tests {
         let current = tempfile::tempdir().unwrap();
         run_git_sync(old.path(), &["init", "-q", "-b", "old"]);
         run_git_sync(current.path(), &["init", "-q", "-b", "current"]);
-        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        let pool = crate::shared::test_db::single_connection_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'p', ?)")
             .bind(old.path().to_string_lossy().as_ref())
             .execute(&pool)

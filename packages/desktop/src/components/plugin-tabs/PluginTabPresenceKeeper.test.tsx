@@ -1,5 +1,11 @@
+import { TAB_REPLACEMENTS_KEY } from "@/lib/plugin-tabs/tab-replacements";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(unsetSettings(TAB_REPLACEMENTS_KEY));
+beforeEach(rejectApiRequests);
 
 import type { PluginTabSummary } from "@/api/generated";
 import {
@@ -12,7 +18,7 @@ import {
   usePluginTabFeatureProjects,
 } from "@/lib/plugin-tabs/feature-projects";
 import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
-import { createTestQueryClient, render, waitFor } from "@/test-utils";
+import { createTestQueryClient, waitFor } from "@/test-utils";
 
 import {
   createPluginTabsBridgeMock,

@@ -403,7 +403,6 @@ mod tests {
     use crate::domain::git::service as git_service;
 
     use serde_json::{json, Value};
-    use sqlx::SqlitePool;
 
     use super::*;
 
@@ -455,12 +454,7 @@ mod tests {
         git(&worktree, &["commit", "-qm", "feat"]).await;
         std::fs::write(worktree.join("scratch.txt"), "dirty").unwrap();
 
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let project_id: i64 =
             sqlx::query_scalar("INSERT INTO projects (name, path) VALUES ('p', ?) RETURNING id")
                 .bind(repo.to_str().unwrap())

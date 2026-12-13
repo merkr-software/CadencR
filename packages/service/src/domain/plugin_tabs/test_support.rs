@@ -6,6 +6,7 @@ use sqlx::SqlitePool;
 
 use super::paths;
 use crate::error::AppError;
+pub(crate) use crate::shared::test_db::migrated_pool as pool;
 
 /// The stable code of a coded error; any other error fails the test.
 pub(crate) fn error_code(error: &AppError) -> &'static str {
@@ -26,16 +27,6 @@ pub(crate) fn write_tab(id: &str, overrides: Value) -> PathBuf {
     .expect("write tab.json");
     std::fs::write(dir.join("icon.svg"), "<svg viewBox=\"0 0 24 24\"></svg>").expect("icon");
     dir
-}
-
-pub(crate) async fn pool() -> SqlitePool {
-    let pool = SqlitePool::connect("sqlite::memory:").await.expect("pool");
-    crate::shared::migrate::run_migrations(&crate::shared::migrate::MigrationContext::pool_only(
-        &pool,
-    ))
-    .await
-    .expect("migrations");
-    pool
 }
 
 pub(crate) async fn insert_project(pool: &SqlitePool, name: &str) -> i64 {

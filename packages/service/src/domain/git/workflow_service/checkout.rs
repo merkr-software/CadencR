@@ -279,16 +279,7 @@ mod tests {
         ] {
             run_git(args, repo).await.unwrap();
         }
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::single_connection_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'repo', ?)")
             .bind(repo.to_string_lossy().as_ref())
             .execute(&pool)

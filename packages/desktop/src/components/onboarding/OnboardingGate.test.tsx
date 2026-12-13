@@ -15,6 +15,9 @@ import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { invalidateSettingsDerivedQueries } from "@/lib/settingsInvalidation";
 import { OnboardingGate } from "./OnboardingGate";
 import { LanguageUpgradeSuggestion } from "./LanguageUpgradeSuggestion";
+// Compile the real lazy overlay during collection, outside the time allowed
+// for Welcome to appear after the settings change.
+import "./OnboardingOverlay";
 
 const request = vi.hoisted(() => vi.fn<(config: AxiosRequestConfig) => Promise<unknown>>());
 const languagePreference = vi.hoisted(() => ({ value: "en-US" }));
@@ -36,6 +39,16 @@ vi.mock("./steps/DiscoverCliStep", () => ({
     </label>
   ),
 }));
+
+// Neither repair flow goes beyond CLI discovery. Avoid loading the project
+// and model editors, but fail if the gate ever advances to one of these steps.
+function unexpectedStep(): never {
+  throw new Error("Onboarding advanced past CLI discovery during settings repair");
+}
+vi.mock("./steps/ChooseWorkspaceStep", () => ({ ChooseWorkspaceStep: unexpectedStep }));
+vi.mock("./steps/PickAgentStep", () => ({ PickAgentStep: unexpectedStep }));
+vi.mock("./steps/PreferencesStep", () => ({ PreferencesStep: unexpectedStep }));
+vi.mock("./steps/FirstPromptStep", () => ({ FirstPromptStep: unexpectedStep }));
 
 const SETTINGS_PATH = "/home/user/.cadencr/settings/settings.json";
 const ONBOARDING_URL = "/api/workspace/settings/onboarding_step";
@@ -130,14 +143,26 @@ function renderGate() {
   return { client, router, stop };
 }
 
+// Drive the gate's periodic reads, leaving React Query notifications, user
+// events and router navigation on real time. An early retry is a failure too.
+async function advanceToRecheck(delay: 2_000 | 5_000 = 2_000) {
+  const reads = request.mock.calls.length;
+  await act(() => vi.advanceTimersByTimeAsync(delay - 1));
+  expect(request).toHaveBeenCalledTimes(reads);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(request).toHaveBeenCalledTimes(reads + 2);
+}
+
 describe("OnboardingGate settings repair", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     request.mockReset();
     languagePreference.value = "en-US";
   });
   afterEach(() => {
     cleanup();
     history?.destroy();
+    vi.useRealTimers();
   });
 
   it.each([400, 422] as const)("opens the actual Settings route after a %i", async (status) => {
@@ -218,7 +243,8 @@ describe("OnboardingGate settings repair", () => {
       request.mockImplementation(async ({ url }) =>
         url === "/api/telemetry" ? telemetry.promise : onboarding.promise,
       );
-      await waitFor(() => expect(request).toHaveBeenCalledTimes(4), { timeout: 4_000 });
+      expect(request).toHaveBeenCalledTimes(2);
+      await advanceToRecheck();
       if (first === "onboarding") {
         await act(async () => onboarding.resolve({ value: "completed" }));
       } else {
@@ -261,9 +287,8 @@ describe("OnboardingGate settings repair", () => {
       return { value: url === ONBOARDING_URL ? "completed" : null };
     });
     // Welcome has no route or app socket. Only its own recheck can see these reads.
-    expect(
-      await screen.findByText("Checking settings…", undefined, { timeout: 4_000 }),
-    ).toBeVisible();
+    await advanceToRecheck();
+    expect(await screen.findByText("Checking settings…")).toBeVisible();
     expect(screen.queryByText("Help improve Cadencr")).not.toBeInTheDocument();
     await act(async () => beforeRestore.resolve(NO_DECISION));
     await waitFor(() =>
@@ -272,14 +297,13 @@ describe("OnboardingGate settings repair", () => {
     expect(screen.getByText("Checking settings…")).toBeVisible();
     expect(screen.queryByText("Help improve Cadencr")).not.toBeInTheDocument();
 
-    expect(
-      await screen.findByRole("heading", { name: "Project workspace" }, { timeout: 4_000 }),
-    ).toBeVisible();
+    await advanceToRecheck();
+    expect(await screen.findByRole("heading", { name: "Project workspace" })).toBeVisible();
     expect(telemetryReads).toBe(2);
     expect(router.state.resolvedLocation?.pathname).toBe(PROJECT_PATH);
     expect(client.getQueryData(TELEMETRY_QUERY_KEY)).toEqual(SAVED_DECISION);
     expect(request.mock.calls.every(([config]) => config.method === "GET")).toBe(true);
-  }, 10_000);
+  });
 
   it("keeps first-use progress and input through an in-flight Welcome recheck", async () => {
     let step: string | null = null;
@@ -303,7 +327,8 @@ describe("OnboardingGate settings repair", () => {
     await screen.findByRole("heading", { name: "Welcome to Cadencr" });
     expect(await screen.findByText("Welcome intro")).toBeVisible();
     holdWelcomeRead = true;
-    await waitFor(() => expect(recheckStarted).toHaveBeenCalledOnce(), { timeout: 7_000 });
+    await advanceToRecheck(5_000);
+    expect(recheckStarted).toHaveBeenCalledOnce();
     await user.click(screen.getByRole("button", { name: "Get started" }));
     const draft = await screen.findByRole("textbox", { name: "CLI path draft" });
     await user.type(draft, "/tmp/qa-cli");
@@ -316,7 +341,7 @@ describe("OnboardingGate settings repair", () => {
     expect(screen.getByRole("textbox", { name: "CLI path draft" })).toBe(draft);
     expect(draft).toHaveValue("/tmp/qa-cli");
     expect(step).toBe("discover_cli");
-  }, 10_000);
+  });
 
   it("shows telemetry section corruption as a repair and restores v1 without consent or activity", async () => {
     request.mockImplementation(async ({ url }) => {
@@ -329,9 +354,8 @@ describe("OnboardingGate settings repair", () => {
     expect(screen.queryByText("Project workspace")).not.toBeInTheDocument();
 
     serveSettings();
-    expect(
-      await screen.findByRole("heading", { name: "Project workspace" }, { timeout: 4_000 }),
-    ).toBeVisible();
+    await advanceToRecheck();
+    expect(await screen.findByRole("heading", { name: "Project workspace" })).toBeVisible();
     expect(client.getQueryData(TELEMETRY_QUERY_KEY)).toEqual(SAVED_DECISION);
     expect(screen.queryByText("Help improve Cadencr")).not.toBeInTheDocument();
     expect(request.mock.calls.every(([config]) => config.method === "GET")).toBe(true);

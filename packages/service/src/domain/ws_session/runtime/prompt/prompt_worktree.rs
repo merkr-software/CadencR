@@ -371,7 +371,6 @@ async fn maybe_spawn_setup_commands(
 mod tests {
     use super::*;
     use crate::domain::ws_session::handler::tests::support::make_active_handle;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     /// After a failed first prompt, the next one no longer carries
     /// `use_worktree`. It used to skip provisioning and run the agent in the
@@ -379,10 +378,7 @@ mod tests {
     /// provisioning that fails again stops the prompt.
     #[tokio::test]
     async fn a_chosen_worktree_left_unprovisioned_is_never_replaced_by_the_project_root() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let state = AppState::with_pool(pool.clone());
         // Not a git repository: attaching the reused branch fails.
         let project = tempfile::tempdir().unwrap();
@@ -427,10 +423,7 @@ mod tests {
     /// the choice before provisioning reads it, never the stale `skip`.
     #[tokio::test]
     async fn a_new_worktree_sent_with_the_prompt_replaces_the_stored_mode() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let state = AppState::with_pool(pool.clone());
         // Not a git repository: creating the worktree fails, the project
         // folder would have been used as is under `skip`.

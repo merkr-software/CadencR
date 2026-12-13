@@ -231,12 +231,7 @@ mod tests {
     /// is stale (409), not an unexplained conflict.
     #[tokio::test]
     async fn a_gate_no_longer_pending_is_stale() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let state = AppState::with_pool(pool);
         let decision = plan(PlanAction::Approve, None);
 

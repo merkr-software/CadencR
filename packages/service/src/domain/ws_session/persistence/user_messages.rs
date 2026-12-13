@@ -119,12 +119,7 @@ mod tests {
     use super::{AgentMessageOrigin, WsSessionPersistence};
 
     async fn migrated_session() -> (sqlx::SqlitePool, i64) {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p')")
             .execute(&pool)
             .await

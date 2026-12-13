@@ -9,6 +9,11 @@ import {
 } from "./desktop-bridge";
 import { reactRootErrorHandlers } from "./react-root-error-reporting";
 import { reportReactBoundaryError } from "./renderer-error-reporting";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { mockDiagnosticDelivery } from "@/test-fixtures/diagnostics";
+
+beforeEach(rejectApiRequests);
+beforeEach(mockDiagnosticDelivery);
 
 class LocalBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

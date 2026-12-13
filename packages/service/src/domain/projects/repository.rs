@@ -372,20 +372,6 @@ mod tests {
         assert_eq!(count.0, 0);
     }
 
-    async fn migrated_pool() -> SqlitePool {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
-        pool
-    }
-
     async fn count(pool: &SqlitePool, table: &str) -> i64 {
         sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
             .fetch_one(pool)
@@ -398,7 +384,7 @@ mod tests {
     /// deleting a project whose feature has either used to fail outright.
     #[tokio::test]
     async fn delete_project_removes_every_non_cascading_feature_child() {
-        let pool = migrated_pool().await;
+        let pool = crate::shared::test_db::single_connection_pool().await;
         let project = create_project(&pool, "Cascade FK", "/tmp/cascade-fk")
             .await
             .unwrap();

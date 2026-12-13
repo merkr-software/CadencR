@@ -6,6 +6,11 @@ import {
 } from "@/lib/desktop-bridge";
 import { GlobalErrorBoundary } from "./GlobalErrorBoundary";
 import { toast } from "sonner";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import { mockDiagnosticDelivery } from "@/test-fixtures/diagnostics";
+
+beforeEach(rejectApiRequests);
+beforeEach(mockDiagnosticDelivery);
 
 const reportRendererError = vi.fn<(_payload: unknown) => Promise<void>>(() => Promise.resolve());
 

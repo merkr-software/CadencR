@@ -154,7 +154,6 @@ mod tests {
     use super::{record_rename, tracks_upstream};
     use crate::domain::workflow::worktree;
     use crate::shared::git_cli::run_git;
-    use crate::shared::migrate::{run_migrations, MigrationContext};
 
     #[tokio::test]
     async fn a_pushed_branch_is_left_alone() {
@@ -202,10 +201,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_rename_moves_the_record_and_the_seen_branches_together() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        run_migrations(&MigrationContext::pool_only(&pool))
-            .await
-            .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'P', '/tmp/p')")
             .execute(&pool)
             .await

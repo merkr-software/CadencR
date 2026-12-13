@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createTestQueryClient } from "@/test-utils";
+import { createTestQueryClient } from "@/test-fixtures/query-client";
 import { getGetAgentSelectionQueryKey } from "./generated";
 import {
   useDeleteCodexProfile,

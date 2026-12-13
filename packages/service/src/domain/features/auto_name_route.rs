@@ -69,7 +69,7 @@ mod tests {
 
     use crate::domain::settings_store;
     use crate::domain::ws_session::protocol::WsEnvelope;
-    use crate::shared::test_query_plan::migrated_pool;
+    use crate::shared::test_db::single_connection_pool as migrated_pool;
 
     async fn state_with_prompt() -> AppState {
         let pool = migrated_pool().await;

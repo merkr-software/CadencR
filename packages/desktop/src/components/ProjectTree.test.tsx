@@ -1,7 +1,8 @@
+import { SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY } from "@/lib/sidebar-views";
 import type { ReactElement } from "react";
 import { ShortcutHintsProvider } from "@/hooks/useNavShortcutHints";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render as renderWithProviders, screen } from "@/test-utils";
+import { act, fireEvent, screen } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
 import { ProjectTree } from "./ProjectTree";
 import { resetMockIds } from "@/test-fixtures";
@@ -9,6 +10,13 @@ import { clearProjectAutoExpandSkip, skipProjectAutoExpand } from "@/lib/project
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const renderWithProviders = renderWithQueries(
+  unsetSettings(SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY),
+);
+beforeEach(rejectApiRequests);
 
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -86,6 +94,7 @@ vi.mock("../api/generated", async (importOriginal) => ({
     },
   })),
   getListProjectsQueryKey: vi.fn(() => ["projects"]),
+  useGetArchivedFeatureCount: () => ({ data: { count: 0 } }),
   useListFeatures: vi.fn(() => ({
     data: [
       {

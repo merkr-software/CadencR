@@ -7,15 +7,24 @@
 import "@testing-library/jest-dom/vitest";
 import { setImmediate } from "node:timers/promises";
 import { vi, afterEach } from "vitest";
-import { cleanup } from "@testing-library/react";
 import { getInFlightApiCount } from "./api/in-flight";
+
+// A DOM test may only need storage, events or layout. Capture cleanup when a
+// test or one of its helpers imports RTL, returning the real module unchanged.
+// Register afterEach here so its ordering also holds for late dynamic imports.
+let cleanup: (() => void) | undefined;
+vi.mock(import("@testing-library/react"), async (importOriginal) => {
+  const library = await importOriginal();
+  cleanup = library.cleanup;
+  return library;
+});
 
 afterEach(async () => {
   // happy-dom sends XHR through node:http. Unmounting in the same turn can
   // abort ClientRequest before MSW sees its socket. Yield to Node's check
   // phase, without waiting for delayed handlers or advancing fake timers.
   if ("happyDOM" in window && getInFlightApiCount() > 0) await setImmediate();
-  cleanup();
+  cleanup?.();
 });
 
 // ---------------------------------------------------------------------------

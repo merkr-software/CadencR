@@ -1,9 +1,13 @@
+import { startPendingQuery } from "@/test-fixtures/render-with-queries";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
 import { parseIdList, SIDEBAR_EXPANDED_PROJECTS_KEY, usePersistedIdSet } from "./usePersistedIdSet";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+beforeEach(rejectApiRequests);
 
 const mocks = vi.hoisted(() => ({ writes: [] as string[] }));
 
@@ -54,15 +58,22 @@ describe("usePersistedIdSet", () => {
     await waitFor(() => expect([...result.current.ids]).toEqual([2, 5]));
   });
 
-  it("refuses to write before the stored list has loaded", () => {
+  it("refuses to write before the stored list has loaded", async () => {
     mocks.writes = [];
-    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+    const client = new QueryClient();
+    const finish = startPendingQuery<{ value: string }>(
+      client,
+      getGetWorkspaceSettingQueryKey(SIDEBAR_EXPANDED_PROJECTS_KEY),
+    );
     const { result } = renderHook(() => usePersistedIdSet(SIDEBAR_EXPANDED_PROJECTS_KEY), {
       wrapper: ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
     act(() => result.current.setMember(3, true));
+    expect(mocks.writes).toEqual([]);
+    await act(() => finish({ value: "[5]" }));
+    await waitFor(() => expect([...result.current.ids]).toEqual([5]));
     expect(mocks.writes).toEqual([]);
   });
 });

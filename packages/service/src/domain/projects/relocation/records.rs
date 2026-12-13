@@ -135,16 +135,7 @@ pub(super) async fn features(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    async fn pool() -> SqlitePool {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
-        pool
-    }
+    use crate::shared::test_db::migrated_pool as pool;
 
     async fn insert(pool: &SqlitePool, sql: &str) -> i64 {
         sqlx::query(sqlx::AssertSqlSafe(sql.to_string()))

@@ -102,17 +102,7 @@ pub async fn set_default(pool: &SqlitePool, id: i64) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sqlx::SqlitePool;
-
-    async fn pool() -> SqlitePool {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
-        pool
-    }
+    use crate::shared::test_db::migrated_pool as pool;
 
     #[tokio::test]
     async fn insert_then_get_returns_row() {

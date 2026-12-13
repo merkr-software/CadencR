@@ -1,6 +1,7 @@
 import { formattingLocale } from "@/lib/i18n/formatting-locale";
 import { formatClock } from "@/lib/format-clock";
-import { isSameDay, isSameYear } from "date-fns";
+import { isSameDay } from "date-fns/isSameDay";
+import { isSameYear } from "date-fns/isSameYear";
 import { translateUi, uiI18n } from "@/lib/i18n/ui";
 
 const MINUTE_MS = 60_000;

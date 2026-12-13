@@ -22,12 +22,7 @@ pub(crate) mod test_support {
     /// Migrated pool plus one project and one conversation, the two anchors
     /// every schedule needs.
     pub(crate) async fn fixture() -> (SqlitePool, i64, i64) {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        crate::shared::migrate::run_migrations(
-            &crate::shared::migrate::MigrationContext::pool_only(&pool),
-        )
-        .await
-        .unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
         let project_id: i64 =
             sqlx::query_scalar("INSERT INTO projects (name, path) VALUES (?, ?) RETURNING id")
                 .bind("Proj")

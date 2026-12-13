@@ -1,12 +1,28 @@
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor } from "@/test-utils";
+import { act, screen, waitFor } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
 import { AgentSession, shallowEqualSkipFunctions } from "./agent-session";
 import type { AgentSessionProps } from "./agent-session";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { HotkeyCallback } from "@tanstack/hotkeys";
 import { invokeRegisteredHotkey } from "@/test/hotkeys";
+import {
+  renderWithQueries,
+  emptyWorkspaceSettings,
+  noVirtualSkills,
+  noSessionSchedules,
+  noUsageStats,
+} from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(
+  noSessionSchedules,
+  noVirtualSkills,
+  emptyWorkspaceSettings,
+  noUsageStats,
+);
+beforeEach(rejectApiRequests);
 
 // Mock Virtuoso so JSDOM tests render all items synchronously instead of
 // relying on layout/IntersectionObserver. We don't need true virtualization
@@ -602,23 +618,6 @@ describe("AgentSession", () => {
       <AgentSession
         agentType="session"
         blocks={[makeBlock("1", "Plan output")]}
-        status="idle"
-        onSend={onSend}
-        onStop={onStop}
-        collapsible
-        pendingPlanApproval={{ allowedPrompts: [] }}
-        onPlanApprove={vi.fn()}
-        onPlanRequestChanges={vi.fn()}
-      />,
-    );
-    expect(screen.getByRole("button", { name: /approve/i })).toBeInTheDocument();
-  });
-
-  it("shows prompt bar for completed session agent when pendingPlanApproval is set", () => {
-    render(
-      <AgentSession
-        agentType="session"
-        blocks={[makeBlock("1", "PRD output")]}
         status="idle"
         onSend={onSend}
         onStop={onStop}

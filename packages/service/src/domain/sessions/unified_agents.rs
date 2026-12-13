@@ -159,12 +159,7 @@ async fn load_candidates(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The real migrated schema: hydration reads origins and names the todo
-    /// index, so a hand-written subset would drift from production.
-    async fn setup_pool() -> SqlitePool {
-        crate::shared::test_query_plan::migrated_pool().await
-    }
+    use crate::shared::test_db::single_connection_pool as setup_pool;
 
     #[tokio::test]
     async fn recent_mode_includes_running_and_orders_by_creation() {

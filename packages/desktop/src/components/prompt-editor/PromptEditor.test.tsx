@@ -1,11 +1,16 @@
+import {
+  PROJECT_MCP_ENABLED_SETTING_KEY,
+  WORKSPACE_MCP_ENABLED_SETTING_KEY,
+} from "@/lib/mcp-settings";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRef } from "react";
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { AxiosError, AxiosHeaders } from "axios";
-import { render, screen, act, fireEvent, waitFor } from "@/test-utils";
+import { screen, act, fireEvent, waitFor } from "@/test-utils";
 import {
+  getFeature,
   getGetFeatureQueryKey,
   getGetProjectSettingsQueryKey,
   type Feature,
@@ -13,6 +18,13 @@ import {
 import { tabMovesFocus } from "../agent-prompt-focus";
 import { PromptEditor, type PromptEditorHandle } from "./PromptEditor";
 import type { PromptCommandPolicy } from "@/lib/prompt-command-policy";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(
+  unsetSettings(WORKSPACE_MCP_ENABLED_SETTING_KEY, PROJECT_MCP_ENABLED_SETTING_KEY),
+);
+beforeEach(rejectApiRequests);
 
 const SLASH_ANYWHERE_POLICY: PromptCommandPolicy = {
   slashCommandPlacement: "anywhere",
@@ -59,6 +71,7 @@ vi.mock("@/api/generated", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/generated")>();
   return {
     ...actual,
+    getFeature: vi.fn(actual.getFeature),
     useFileSearch: vi.fn(() => fileSearch.result),
     useListConversationReferences: vi.fn(() => ({
       data: [
@@ -582,9 +595,7 @@ describe("PromptEditor", () => {
     expect(ref.current!.getText()).toBe(
       "Compare [@@Cadencr / Authentication work](cadencr-conversation:feature/42) ",
     );
-    expect(
-      screen.getByRole("textbox").querySelector('[data-conversation-feature-id="42"]'),
-    ).not.toBeNull();
+    expect(referenceChip()).not.toBeNull();
   });
 
   it("opens @ on a file search failure and keeps it while the next query runs", async () => {
@@ -670,16 +681,16 @@ describe("PromptEditor", () => {
   });
 
   it("restores serialized conversation references as editor tokens", async () => {
+    // The text is still a reference when its conversation has been deleted.
+    vi.mocked(getFeature).mockRejectedValueOnce(new Error("Conversation no longer available"));
     const ref = createRef<PromptEditorHandle>();
     render(<PromptEditor ref={ref} />);
     await act(async () => {
-      ref.current!.setText(
-        "Read [@@Cadencr / Authentication work](cadencr-conversation:feature/42)",
-      );
+      ref.current!.setText(REFERENCE_PROMPT);
     });
-    expect(
-      screen.getByRole("textbox").querySelector('[data-conversation-feature-id="42"]'),
-    ).not.toBeNull();
+    expect(getFeature).toHaveBeenCalledWith(42, expect.any(AbortSignal));
+    expect(referenceChip()).not.toBeNull();
+    expect(ref.current!.getText()).toBe(REFERENCE_PROMPT);
   });
 
   it("marks a conversation reference with its project's badge", async () => {

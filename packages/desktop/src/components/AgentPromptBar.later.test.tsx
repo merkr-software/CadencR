@@ -10,11 +10,16 @@ import {
   type ForwardedRef,
 } from "react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, screen, waitFor } from "@/test-utils";
 import type { PendingPermission } from "@/types/agent-permission";
 import type { AgentQuestion } from "@/types/agent-question";
 import { AgentPromptBar, type AgentPromptBarHandle } from "./AgentPromptBar";
+import { renderWithQueries, noVirtualSkills } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(noVirtualSkills);
+beforeEach(rejectApiRequests);
 
 vi.mock("@tanstack/react-hotkeys", () => ({ useHotkeys: vi.fn() }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => true }));

@@ -1,12 +1,17 @@
 import { useState, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { render, screen } from "@/test-utils";
+import { screen } from "@/test-utils";
 import type { VirtualSkillPayload } from "@/api/generated";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
 import { focusInSkillWizard } from "./skill-wizard-focus";
 import { useVirtualSkillWizard } from "./useVirtualSkillWizard";
 import { VirtualSkillWizard } from "./VirtualSkillWizard";
+import { renderWithQueries, emptyWorkspaceSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(emptyWorkspaceSettings);
+beforeEach(rejectApiRequests);
 
 const { mockUseListVirtualSkills, mockAgentCatalog } = vi.hoisted(() => ({
   mockUseListVirtualSkills: vi.fn(),

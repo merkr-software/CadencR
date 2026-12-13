@@ -3,7 +3,7 @@
  * Each factory returns realistic data matching DB schema types.
  */
 
-import type { CustomAction } from "./api/generated";
+import type { CustomAction, Feature, GitStatusSnapshot } from "./api/generated";
 import type { ProjectRow, FeatureRow, AgentMessageRow, AgentSessionRow } from "./types/db-rows";
 
 // ---------------------------------------------------------------------------
@@ -40,6 +40,37 @@ export function createMockFeature(overrides: Partial<FeatureRow> = {}): FeatureR
     type: "ws-session",
     created_at: "2024-01-01T00:00:00.000Z",
     model_session: null,
+    ...overrides,
+  };
+}
+
+export function createMockApiFeature(overrides: Partial<Feature> = {}): Feature {
+  return {
+    ...createMockFeature({ id: overrides.id }),
+    status: "active",
+    is_pinned: false,
+    ...overrides,
+  };
+}
+
+export function createMockGitStatus(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapshot {
+  return {
+    feature_id: 1,
+    current_branch: "main",
+    target_branch: "main",
+    uncommitted_count: 0,
+    staged_count: 0,
+    unstaged_count: 0,
+    untracked_count: 0,
+    ahead_of_remote: 0,
+    behind_remote: 0,
+    ahead_of_target: 0,
+    has_remote: false,
+    host: null,
+    compare_url: null,
+    action_label: null,
+    shared_with: [],
+    computed_at: 1_700_000_000_000,
     ...overrides,
   };
 }

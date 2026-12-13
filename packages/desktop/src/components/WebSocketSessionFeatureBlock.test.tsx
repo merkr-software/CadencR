@@ -1,4 +1,6 @@
-import { act, fireEvent, render } from "@/test-utils";
+import { BROWSER_DEFAULT_MODE_SETTING_KEY } from "@/lib/browser-settings";
+import { createMockGitStatus } from "@/test-fixtures";
+import { act, fireEvent } from "@/test-utils";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,6 +10,28 @@ import {
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { WebSocketSessionFeatureBlock } from "./WebSocketSessionFeatureBlock";
+import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import { rejectApiRequests } from "@/test/reject-api-requests";
+import type { GetGitStatusParams, GitStatusSnapshot } from "@/api/generated";
+
+beforeEach(rejectApiRequests);
+
+// Keep the subscription and its initial read active as the workspace is shown.
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
+  getGitStatus: async ({ feature_id }: GetGitStatusParams): Promise<GitStatusSnapshot> =>
+    createMockGitStatus({ feature_id, current_branch: "topic", computed_at: 1 }),
+}));
+
+const render = renderWithQueries(
+  unsetSettings(
+    "browser_internal_domains",
+    BROWSER_DEFAULT_MODE_SETTING_KEY,
+    "editor_max_tabs",
+    "editor_backend",
+    "editor_vim_mode_level",
+  ),
+);
 
 const mocks = vi.hoisted(() => ({
   FeatureLayoutShell: vi.fn(() => null),

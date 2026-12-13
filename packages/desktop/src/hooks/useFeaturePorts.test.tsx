@@ -26,13 +26,14 @@ function wrapper({ children }: { children: ReactNode }) {
 beforeEach(() => {
   vi.clearAllMocks();
   client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 30_000 } },
+    defaultOptions: { queries: { retry: false, retryDelay: 10, gcTime: 0, staleTime: 30_000 } },
   });
   useConnectionStatusStore.setState({ status: "connected", lastConnectedAt: null, sources: {} });
   server.use(http.get("*/api/features/ports", () => HttpResponse.json(snapshot)));
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   client.clear();
   focusManager.setFocused(undefined);
 });
@@ -176,6 +177,7 @@ describe("useFeaturePorts live snapshots", () => {
   });
 
   it("keeps badges shown after mount once the shared snapshot turns stale", async () => {
+    vi.useFakeTimers();
     // Fetched 3.2 s ago by another section: fresh (4 s) when this one mounts.
     client.setQueryData(queryKey, snapshot, { updatedAt: Date.now() - 3_200 });
     const requests = vi.fn();
@@ -186,18 +188,18 @@ describe("useFeaturePorts live snapshots", () => {
       }),
     );
 
-    const { result } = renderHook(useFeaturePorts, { wrapper });
+    const { result, rerender } = renderHook(useFeaturePorts, { wrapper });
     expect(result.current.size).toBe(2);
-
-    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    expect(client.getQueryCache().find({ queryKey })?.isStale()).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(1_200));
+    rerender();
+    expect(client.getQueryCache().find({ queryKey })?.isStale()).toBe(true);
     expect(result.current.size).toBe(2);
+    expect(client.isFetching()).toBe(0);
     expect(requests).not.toHaveBeenCalled();
   });
 
   it("retries a transient failure once without surfacing it", async () => {
-    client = new QueryClient({
-      defaultOptions: { queries: { retryDelay: 10, gcTime: 0, staleTime: 30_000 } },
-    });
     const requests = vi.fn();
     server.use(
       http.get("*/api/features/ports", () => {
