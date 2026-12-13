@@ -1,18 +1,15 @@
-use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 
 use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::generated_message::dispatch_generated_prompt;
 use super::merge_follow;
-use super::peer_handoff::{peer_node, spawn_on_peer, SpawnOutcome};
-use super::scope::resolve_session_scope;
 use super::spawn_follow::{SpawnFollowOptions, SpawnFollowResponse};
 use super::spawn_permissions::{enforce_bypass_permission_opt_in, resolve_spawn_permissions};
 use super::spawn_persist::{insert_initial_message, insert_spawn_link, insert_spawned_session};
 use super::spawn_placement::{reserve_placement, SpawnPlacement};
 use super::spawn_resolve::{
-    branch_worktree_settings, preflight_spawn_worktree, resolve_spawn_runtime,
-    resolve_target_project, SpawnBranch, TargetProject,
+    branch_worktree_settings, preflight_spawn_worktree, resolve_spawn_runtime, SpawnBranch,
+    TargetProject,
 };
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
@@ -75,79 +72,10 @@ pub(super) struct SpawnSessionResponse {
     follow: SpawnFollowResponse,
 }
 
-pub(super) async fn spawn_session_handler(
-    State(state): State<AppState>,
-    Json(body): Json<SpawnSessionRequest>,
-) -> Result<Json<SpawnOutcome>, AppError> {
-    let started_at = std::time::Instant::now();
-    let source = resolve_session_scope(&state.write_pool, body.source_session_id).await?;
-    if source.feature_id != body.source_feature_id {
-        let message = "source_session_id does not belong to source_feature_id".to_string();
-        // Target not resolved yet; attribute to the requested id when one was supplied.
-        audit_spawn_error(
-            &state,
-            &source,
-            body.target_project_id,
-            &message,
-            started_at,
-        )
-        .await?;
-        return Err(AppError::BadRequest(message));
-    }
-
-    let target_project = match resolve_target_project(
-        &state.write_pool,
-        source.project_id,
-        body.target_project_id,
-        body.target_project_path.as_deref(),
-    )
-    .await
-    {
-        Ok(project) => project,
-        Err(error) => {
-            audit_spawn_error(
-                &state,
-                &source,
-                body.target_project_id,
-                &error.to_string(),
-                started_at,
-            )
-            .await?;
-            return Err(error);
-        }
-    };
-
-    // Everything past target resolution is audited against the resolved target, so the
-    // pipeline uses `?` and a single failure-audit site instead of repeating the dance.
-    let outcome = match peer_node(&state, body.node.as_deref()).await {
-        Ok(Some(node)) => spawn_on_peer(&state, &source, &target_project, &body, &node, started_at)
-            .await
-            .map(SpawnOutcome::Peer),
-        Ok(None) => spawn_into_target(&state, &source, &target_project, &body, started_at)
-            .await
-            .map(SpawnOutcome::Here),
-        Err(error) => Err(error),
-    };
-    match outcome {
-        Ok(outcome) => Ok(Json(outcome)),
-        Err(error) => {
-            audit_spawn_error(
-                &state,
-                &source,
-                Some(target_project.id),
-                &error.to_string(),
-                started_at,
-            )
-            .await?;
-            Err(error)
-        }
-    }
-}
-
 /// Runs the fallible spawn pipeline once a target project is resolved, recording the
 /// success audit itself. Any error bubbles to the caller, which audits it against the
 /// resolved target project.
-async fn spawn_into_target(
+pub(super) async fn spawn_into_target(
     state: &AppState,
     source: &super::scope::SessionScope,
     target_project: &TargetProject,
@@ -368,7 +296,7 @@ async fn dispatch_initial_message(
     .map(|error| error.to_string()))
 }
 
-async fn audit_spawn_error(
+pub(super) async fn audit_spawn_error(
     state: &AppState,
     source: &super::scope::SessionScope,
     target_project_id: Option<i64>,

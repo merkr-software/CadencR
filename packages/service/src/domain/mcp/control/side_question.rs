@@ -17,8 +17,9 @@ use serde::{Deserialize, Serialize};
 
 use super::scope::{resolve_session_scope, SessionScope};
 use super::spawn_follow::SpawnFollowOptions;
+use super::spawn_handler::spawn_session_handler;
 use super::spawn_resolve::SpawnBranch;
-use super::spawn_session::{spawn_session_handler, SpawnSessionRequest};
+use super::spawn_session::SpawnSessionRequest;
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::models::FeatureStatus;

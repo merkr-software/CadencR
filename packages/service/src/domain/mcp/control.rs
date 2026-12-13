@@ -45,6 +45,7 @@ mod settings;
 mod settings_policy;
 pub mod side_question;
 mod spawn_follow;
+mod spawn_handler;
 mod spawn_permissions;
 mod spawn_persist;
 mod spawn_placement;
@@ -132,7 +133,7 @@ pub fn control_router() -> Router<AppState> {
         )
         .route(
             "/internal/mcp/project/spawn-session",
-            post(spawn_session::spawn_session_handler),
+            post(spawn_handler::spawn_session_handler),
         )
         .route(
             "/internal/mcp/project/create-schedule",

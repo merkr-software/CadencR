@@ -16,7 +16,7 @@ use super::scope::SessionScope;
 use super::spawn_follow::SpawnFollowResponse;
 use super::spawn_permissions::INHERIT;
 use super::spawn_resolve::{branch_worktree_settings, SpawnBranch, TargetProject};
-use super::spawn_session::{SpawnSessionRequest, SpawnSessionResponse};
+use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::mesh::peer_api::PeerApi;
@@ -24,26 +24,6 @@ use crate::domain::mesh::session_routes::SPAWN_PATH;
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest, PeerSpawnResponse};
 use crate::error::AppError;
 use crate::shared::cross_machine_id::session_uuid;
-
-/// A session started here, or on another machine of the mesh.
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-pub(super) enum SpawnOutcome {
-    Here(SpawnSessionResponse),
-    Peer(PeerSpawnOutcome),
-}
-
-impl SpawnOutcome {
-    /// The session of a spawn that named no other machine.
-    pub(super) fn into_local(self) -> Result<SpawnSessionResponse, AppError> {
-        match self {
-            Self::Here(response) => Ok(response),
-            Self::Peer(_) => Err(AppError::internal(
-                "a local spawn started on another machine",
-            )),
-        }
-    }
-}
 
 /// The other machine `node` names, or `None` to spawn here (omitted, or
 /// this machine's own id).
