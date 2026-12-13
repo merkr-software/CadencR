@@ -3,6 +3,11 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+/// A peer counts as online when this machine, or a machine it syncs with,
+/// heard from it within three sync intervals, unless this machine's own last
+/// exchange with it failed since.
+pub const ONLINE_WINDOW_SECS: i64 = 90;
+
 /// One CadencR machine: this one (`is_self`) or a peer it knows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct NodeInfo {

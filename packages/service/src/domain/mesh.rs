@@ -50,6 +50,7 @@ pub mod session_wire;
 pub mod spawn_requests;
 pub mod sync;
 pub mod sync_runner;
+pub mod unpair;
 pub mod view;
 pub mod wire;
 

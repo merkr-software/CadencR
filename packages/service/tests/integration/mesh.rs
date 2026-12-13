@@ -9,7 +9,7 @@ use std::time::Duration;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mesh::{
     devices::{self, BundleCaller},
-    pairing, revocations, revoke, sync_runner, view, MeshPools, MeshSelf,
+    pairing, revocations, revoke, sync_runner, unpair, view, MeshPools, MeshSelf,
 };
 use cadencr_service::domain::remote::repo as remote_repo;
 use cadencr_service::remote::{RemoteConfig, RemoteController};
@@ -311,7 +311,7 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
     // are no longer admitted cross-origin.
     let c_origin = format!("https://127.0.0.1:{}", c.port.unwrap());
     assert!(b.state.mesh.net().origins.contains(&c_origin));
-    revoke::unpair(&b.state, &c_id, false).await.unwrap();
+    unpair::unpair(&b.state, &c_id, false).await.unwrap();
     assert!(!b.state.mesh.net().origins.contains(&c_origin));
     assert_eq!(b.peer_ids().await, std::slice::from_ref(&a_id));
     a.sync().await;
@@ -477,7 +477,7 @@ async fn a_restart_enforces_stored_revocations_and_an_unpairing_peer_does_not_ho
     // While B is down, C unpairs it; and B's database holds a revocation it
     // never enforced (it stopped between storing and enforcing one).
     b.state.remote.stop().await;
-    revoke::unpair(&c.state, &b_id, false).await.unwrap();
+    unpair::unpair(&c.state, &b_id, false).await.unwrap();
     sqlx::query(
         "INSERT INTO mesh_revocations (kind, subject, revoked_at, origin_node_id) \
          VALUES ('device', ?, ?, ?)",

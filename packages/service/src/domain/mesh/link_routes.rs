@@ -8,7 +8,7 @@ use axum::{Extension, Json, Router};
 use super::devices::{self, BundleCaller, BundleQuery, DeviceBundle};
 use super::pairing::{self, MachinePairingCode, PairMachineRequest};
 use super::view::{self, MeshNode};
-use super::{revoke, sync_runner};
+use super::{sync_runner, unpair};
 use crate::api::middleware::DeviceId;
 use crate::app_state::AppState;
 use crate::error::AppError;
@@ -104,7 +104,7 @@ pub async fn unpair_machine(
     Path(id): Path<String>,
     Query(query): Query<UnpairQuery>,
 ) -> Result<Json<Vec<MeshNode>>, AppError> {
-    revoke::unpair(&state, &id, query.force.unwrap_or(false)).await?;
+    unpair::unpair(&state, &id, query.force.unwrap_or(false)).await?;
     Ok(Json(view::nodes(&state).await?))
 }
 

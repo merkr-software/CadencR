@@ -3,8 +3,16 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use super::load::LoadAdvert;
 use super::models::NodeCapabilities;
+
+/// Answer to an introduction from a CadencR that predates machine keys (or
+/// of a machine without one): nothing is minted on the introducer's word.
+pub const INTRODUCTION_KEY_REQUIRED: &str = "MESH_INTRODUCTION_KEY_REQUIRED";
+
+/// Answer to an introduction this machine does not need: it calls the
+/// machine itself and will hand it a token on its next sync, so no third
+/// machine ever holds a token in that machine's name.
+pub const INTRODUCTION_NOT_NEEDED: &str = "MESH_INTRODUCTION_NOT_NEEDED";
 
 /// A machine as it describes itself to the mesh.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
@@ -70,6 +78,17 @@ pub struct Introduction {
     pub token: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sealed_token: Option<String>,
+}
+
+/// The load a machine advertises about itself in its sync payload.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct LoadAdvert {
+    /// Conversations with a turn running now.
+    pub running_agents: u32,
+    /// How many agents it runs at once; `null` when it set no limit.
+    pub max_parallel: Option<u32>,
+    /// `null` when the machine cannot tell (no battery information).
+    pub on_battery: Option<bool>,
 }
 
 /// Body and answer of `POST /api/mesh/sync`: each side sends the same.

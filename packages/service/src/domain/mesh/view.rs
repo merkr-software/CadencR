@@ -6,18 +6,13 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::load::{self, NodeLoad};
-use super::models::NodeCapabilities;
+use super::models::{NodeCapabilities, ONLINE_WINDOW_SECS};
 use super::peers::{self, PeerRow};
 use super::wire::NodeAdvert;
 use super::MeshPools;
 use crate::app_state::AppState;
 use crate::error::AppError;
 use crate::remote::RemoteInfo;
-
-/// A peer counts as online when this machine, or a machine it syncs with,
-/// heard from it within three sync intervals, unless this machine's own last
-/// exchange with it failed since.
-pub const ONLINE_WINDOW_SECS: i64 = 90;
 
 /// One machine of the mesh, as `GET /api/mesh/nodes` lists it.
 #[derive(Debug, Clone, Serialize, ToSchema)]

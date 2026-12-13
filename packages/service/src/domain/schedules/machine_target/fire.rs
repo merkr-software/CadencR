@@ -370,10 +370,10 @@ mod tests {
     use crate::domain::mesh::launch_queue::store;
     use crate::domain::mesh::launch_queue::test_support::{mesh, FakePeer, OFFLINE, ONLINE};
     use crate::domain::mesh::launch_queue::{announce_schedule_launches, test_support};
-    use crate::domain::mesh::load::LoadAdvert;
     use crate::domain::mesh::placement_query::{
         decide, PeerProject, PlacedMachine, PlacementEntry, Requester,
     };
+    use crate::domain::mesh::wire::LoadAdvert;
     use crate::domain::placement::{ExclusionCode, ReasonCode};
     use crate::domain::schedules::machine_target::{
         pause_for_unpaired, record_run_machine, sync_run,

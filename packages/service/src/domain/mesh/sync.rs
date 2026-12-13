@@ -14,11 +14,11 @@ use std::collections::HashSet;
 
 use super::client::PeerError;
 use super::peers::{self, PeerRow};
-use super::remote_routes::INTRODUCTION_NOT_NEEDED;
 use super::revocations::{self};
 use super::scopes::MACHINE_SCOPES;
 use super::wire::{
     IntroduceRequest, IntroduceResponse, Introduction, PeerReport, RevocationKind, SyncPayload,
+    INTRODUCTION_NOT_NEEDED,
 };
 use super::{identity_keys, node_tokens, pepper, project_pins, revoke, seal, view, MeshPools};
 use crate::app_state::AppState;
@@ -454,7 +454,7 @@ mod tests {
     async fn a_peer_load_round_trips_and_an_older_peer_reads_as_none() {
         let state = state().await;
         let mut sent = payload(advert(B, "b", "v"), Vec::new(), Vec::new());
-        sent.load = Some(crate::domain::mesh::load::LoadAdvert {
+        sent.load = Some(crate::domain::mesh::wire::LoadAdvert {
             running_agents: 3,
             max_parallel: Some(4),
             on_battery: Some(true),

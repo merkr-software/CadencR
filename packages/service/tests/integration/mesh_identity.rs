@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use cadencr_service::domain::mesh::{identity_keys, pairing, peers, revoke, sync, MeshPools};
+use cadencr_service::domain::mesh::{identity_keys, pairing, peers, sync, unpair, MeshPools};
 use cadencr_service::domain::remote::repo as remote_repo;
 use reqwest::StatusCode;
 
@@ -177,7 +177,7 @@ async fn a_machine_presenting_another_key_is_refused_until_paired_again() {
     let refused = pairing::join(&a.state, &code.code).await.unwrap_err();
     assert!(refused.to_string().contains("another key"), "{refused}");
 
-    revoke::unpair(&b.state, &a_id, true).await.unwrap();
+    unpair::unpair(&b.state, &a_id, true).await.unwrap();
     pair(&a, &b).await;
     a.sync().await;
     assert_eq!(last_error(&a, &b_id).await, None);

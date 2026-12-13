@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use cadencr_service::domain::mesh::machine_key::MachineKey;
 use cadencr_service::domain::mesh::wire::{NodeAdvert, ProvisionRequest};
-use cadencr_service::domain::mesh::{devices, peers, revocations, revoke, sync};
+use cadencr_service::domain::mesh::{devices, peers, revocations, revoke, sync, unpair};
 use cadencr_service::domain::remote::repo as remote_repo;
 use reqwest::StatusCode;
 use serde_json::{json, Value};
@@ -96,7 +96,7 @@ async fn an_introduction_never_mints_a_known_machine_nor_outlives_its_introducer
         node_get(&b, &introduced, "/api/mesh/nodes").await,
         StatusCode::OK
     );
-    revoke::unpair(&b.state, &c.id().await, false)
+    unpair::unpair(&b.state, &c.id().await, false)
         .await
         .unwrap();
     assert_eq!(
@@ -253,7 +253,7 @@ async fn unpairing_first_delivers_the_revocations_the_machine_lacks() {
 
     // B is offline: unpairing it would leave the phone working there.
     b.state.remote.stop().await;
-    let refused = revoke::unpair(&a.state, &b_id, false).await.unwrap_err();
+    let refused = unpair::unpair(&a.state, &b_id, false).await.unwrap_err();
     assert!(
         refused
             .to_string()
@@ -263,7 +263,7 @@ async fn unpairing_first_delivers_the_revocations_the_machine_lacks() {
     assert!(a.peer_ids().await.contains(&b_id));
     // Forced, an offline machine is unpaired anyway.
     c.state.remote.stop().await;
-    revoke::unpair(&a.state, &c_id, true).await.unwrap();
+    unpair::unpair(&a.state, &c_id, true).await.unwrap();
     assert!(!a.peer_ids().await.contains(&c_id));
 
     // Back online, B gets the revocation before it is cut off.
@@ -272,7 +272,7 @@ async fn unpairing_first_delivers_the_revocations_the_machine_lacks() {
         b.get("/api/mesh/nodes", &phone_on_b).await.0,
         StatusCode::OK
     );
-    revoke::unpair(&a.state, &b_id, false).await.unwrap();
+    unpair::unpair(&a.state, &b_id, false).await.unwrap();
     assert_eq!(
         b.get("/api/mesh/nodes", &phone_on_b).await.0,
         StatusCode::UNAUTHORIZED
@@ -326,7 +326,7 @@ async fn only_an_acknowledged_sync_counts_revocations_delivered() {
     peers::set_outbound_token(&a.state.write_pool, &b_id, None)
         .await
         .unwrap();
-    let refused = revoke::unpair(&a.state, &b_id, false).await.unwrap_err();
+    let refused = unpair::unpair(&a.state, &b_id, false).await.unwrap_err();
     assert!(
         refused
             .to_string()

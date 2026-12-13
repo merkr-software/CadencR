@@ -10,12 +10,13 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::models::ONLINE_WINDOW_SECS;
 use super::power;
 use super::revocations::now_stamp;
-use super::view::ONLINE_WINDOW_SECS;
+use super::wire::LoadAdvert;
 use crate::app_state::AppState;
 
 /// Env setting capping how many agents this machine runs at once; unset
@@ -24,17 +25,6 @@ const MAX_PARALLEL_ENV: &str = "CADENCR_MAX_PARALLEL";
 /// The power source is read at most this often (a sync round asks once per
 /// peer).
 const POWER_TTL: Duration = Duration::from_secs(30);
-
-/// The load a machine advertises about itself in its sync payload.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct LoadAdvert {
-    /// Conversations with a turn running now.
-    pub running_agents: u32,
-    /// How many agents it runs at once; `null` when it set no limit.
-    pub max_parallel: Option<u32>,
-    /// `null` when the machine cannot tell (no battery information).
-    pub on_battery: Option<bool>,
-}
 
 /// A machine's load as clients read it on `MeshNode`.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]

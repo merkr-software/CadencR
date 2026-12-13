@@ -14,7 +14,8 @@ use super::scopes::{NodeScope, MACHINE_SCOPES};
 use super::sync::introduction_context;
 use super::wire::{
     IntroduceRequest, IntroduceResponse, PairAcceptRequest, PairAcceptResponse, ProvisionRequest,
-    ProvisionResponse, RevocationKind, SyncPayload,
+    ProvisionResponse, RevocationKind, SyncPayload, INTRODUCTION_KEY_REQUIRED,
+    INTRODUCTION_NOT_NEEDED,
 };
 use super::{
     devices, identity_keys, machine_key, node_tokens, pairing, peers, revocations, sync_runner,
@@ -149,15 +150,6 @@ async fn introduce(
         sealed_token: Some(sealed_token),
     }))
 }
-
-/// Answer to an introduction from a CadencR that predates machine keys (or
-/// of a machine without one): nothing is minted on the introducer's word.
-pub const INTRODUCTION_KEY_REQUIRED: &str = "MESH_INTRODUCTION_KEY_REQUIRED";
-
-/// Answer to an introduction this machine does not need: it calls the
-/// machine itself and will hand it a token on its next sync, so no third
-/// machine ever holds a token in that machine's name.
-pub const INTRODUCTION_NOT_NEEDED: &str = "MESH_INTRODUCTION_NOT_NEEDED";
 
 /// This machine holds a token to call `node` and its last call worked.
 async fn can_link_itself(state: &AppState, node: &str) -> Result<bool, AppError> {
