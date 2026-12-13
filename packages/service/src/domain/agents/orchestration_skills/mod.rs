@@ -206,12 +206,16 @@ pub const ORCHESTRATION_SKILLS: &[OrchestrationSkill] = &[
     },
     OrchestrationSkill {
         name: "visualize",
-        description: "Draw a chart or an interactive HTML visual inline in the conversation",
-        details: "Draws a chart, diagram or interactive HTML visual from real data, rendered \
-                  inline in this conversation.",
+        description: "Draw a chart, diagram, dashboard or progress report inline",
+        details: "Draws a chart, architecture diagram, metrics dashboard or progress report \
+                  from real data, rendered inline in this conversation.",
         argument_hint: Some("What to visualize"),
         parameters: SkillParameters::NONE,
-        body: include_str!("prompts/visualize.md"),
+        body: concat!(
+            include_str!("prompts/visualize.md"),
+            "\n",
+            include_str!("prompts/visualize_kit.md")
+        ),
         preamble: Preamble::SelfContained,
     },
     OrchestrationSkill {
@@ -401,6 +405,44 @@ mod tests {
         // No orchestration preamble: drawing needs no MCP tool.
         assert!(!expanded.contains("## CadencR workflow boundary"));
         assert!(!expanded.contains("$ARGUMENTS"));
+    }
+
+    #[test]
+    fn visualize_carries_the_kit_reference_and_diagram_helper() {
+        let expanded = expand_prompt("/cadencr:visualize feature progress");
+        assert!(expanded.contains("## Kit reference"));
+        assert!(expanded.contains("<script src=\"cadencr:diagram\"></script>"));
+        assert!(expanded.contains("cadencr.diagram(document.getElementById"));
+        assert!(expanded.contains("cadencr.spark("));
+        assert!(expanded.contains("data-icon="));
+        assert!(expanded.contains("## Choose by intent"));
+        assert!(expanded.contains("Quality checklist"));
+        // The stat grid is no longer the opener agents copy: the first HTML
+        // example fence opens with something else.
+        let fence = "```cadencr-html\n<";
+        let first_html = expanded.find(fence).expect("html example fence") + fence.len() - 1;
+        let opener: String = expanded[first_html..].chars().take(200).collect();
+        assert!(opener.starts_with('<'), "{opener}");
+        assert!(!opener.contains("class=\"grid\""), "{opener}");
+        assert!(!opener.contains("stat"), "{opener}");
+    }
+
+    /// The icon names the skill lists are exactly the ones the desktop
+    /// visual kit can draw (`VISUAL_ICON_NAMES`), so an agent never asks for
+    /// an icon that renders nothing.
+    #[test]
+    fn visualize_lists_exactly_the_desktop_icon_names() {
+        let source = include_str!("../../../../../desktop/src/lib/visuals/visual-icons.ts");
+        let start = source.find("VISUAL_ICON_NAMES = [").expect("icon list");
+        let end = start + source[start..].find("] as const").expect("icon list end");
+        let desktop: Vec<&str> = source[start..end].split('"').skip(1).step_by(2).collect();
+        assert!(desktop.len() > 50, "parsed {} icon names", desktop.len());
+        let kit = skill_body("visualize");
+        let listed = kit
+            .lines()
+            .find(|line| line.starts_with("git-branch "))
+            .expect("icon name line");
+        assert_eq!(listed.split(' ').collect::<Vec<_>>(), desktop);
     }
 
     #[test]

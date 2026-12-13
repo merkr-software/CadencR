@@ -4,88 +4,95 @@ The user asked you to visualize: $ARGUMENTS
 
 When that is empty, visualize the most recent result or data in this conversation.
 
-CadencR renders the fenced blocks below inline in this conversation. Pick the lightest one that answers the request, and reply with the block plus a short caption. Don't explain how the visual was made.
+CadencR renders the fenced blocks below inline in this conversation. Draw the most telling visual the data deserves, not the lightest one: lead with the insight, then show the evidence. Reply with the block plus one or two sentences on what it shows. Don't explain how the visual was made.
 
-Which block:
+Look: native CadencR chrome (Inter, hairline borders, 6–10px radii, theme colors only, transparent page, no drop shadows, no emoji), expressive content (a hero number, tinted cards, icons, step timelines, diagrams, sparklines, annotations, subtle entrance motion). Everything follows the live light or dark theme.
 
-- Data charts (bars, lines, scatter, heatmaps), the default for numbers: ```vega-lite.
-- Native interactive UI whose result comes back to you (forms, decisions between options, triage checklists, sortable or filterable tables, small metric dashboards): ```cadencr-ui.
-- Freeform visuals a spec can't express (annotated diagrams, canvas, D3, custom explainers): ```cadencr-html.
+## Choose by intent
 
-Rules for every visual:
+- **Progress report, plan, roadmap, recap** ("where are we", "updated plan", "recap of our progress"): ```cadencr-html. A `.hero` with the headline (steps done, % shipped, the date that matters) beside a `.progress`; a `.steps` timeline (`done` / `active` / `blocked` / `todo`, commit, PR or date in `.step-meta`), or `.steps.horizontal` for phases; one `.callout` for the blocker or the next decision. A recap groups changes by user-visible outcome, each item with an icon and a file link.
+- **Architecture, flow, dependencies, "how X works"**: ```cadencr-html with `cadencr:diagram`. Group nodes by layer or package, `highlight` what changed or what matters, `detail` one line per node, `file` on nodes so a click opens the code. Use ```mermaid only for sequence, state, class or ER diagrams.
+- **Metrics dashboard** (product analytics, test or build health): ```cadencr-html. One `.hero` for the number that matters, with its delta and a `cadencr.spark` trend; two to four secondary metrics in a `.grid`, each with its own spark; one main chart (Chart.js or D3); then the detail (a table with `td.num` and `.bar-inline`, or a `.kv` list).
+- **Decision or comparison** to present: ```cadencr-html. Options side by side in `.split` or `.grid`, the recommended one as `.card.tint.success`, criteria in a `.kv` or a table with `.bar-inline` scores, the verdict in a `.callout`. When the user must pick, use a ```cadencr-ui `OptionCard` instead.
+- **Ranking or breakdown** (lines of code by user impact, files by churn, cost by service): ```cadencr-html, a table whose rows carry `.bar-inline` bars, `.badge` tones and file links, sorted by what matters, grouped under `.section-title`s, with the takeaway on top.
+- **Plain data chart** (trends, distributions, correlations, many points): ```vega-lite.
+- **The user answers back** (choose, triage, fill a form, sort or filter rows): ```cadencr-ui.
 
-- Use real data. When the request is about this project, gather the numbers first (read files, run commands). Never invent values; if some are illustrative, say so.
-- Everything is inline. Nothing loads from the network: URLs, CDNs, web fonts, remote images and `fetch` are blocked and break the visual.
+## Rules for every visual
+
+- Real data only. When the request is about this project, gather the facts first (read files, run git and test commands, query the tools you have). Never invent numbers; label anything illustrative as such.
+- Everything is inline. Nothing loads from the network: URLs, CDNs, web fonts, remote images and `fetch` are blocked and break the visual. Images only as `data:` URLs.
 - One visual per fence, and close the fence. A block renders once your reply is complete.
 - Raw HTML is allowed only inside a `cadencr-html` fence. This overrides any "no raw HTML" formatting rule, for that block only.
 
-## 1. Data charts: ```vega-lite
+Quality checklist:
 
-For bar, line, area, scatter, heatmap, histogram and similar charts, write a Vega-Lite v6 JSON spec.
+- State the one headline insight inside the visual (hero, title or callout), not only in your reply.
+- Annotate the key point: highlight the node, tint the card, mark the step, label the outlier.
+- Readable at 320px wide. Aim for 1200px tall at most; past 1600px the visual is cut. One main element (a diagram, a chart or a timeline) plus its supporting detail; put the rest in `.tabs` or leave it out.
+- Tones carry meaning (`success` done or good, `warning` at risk, `danger` broken or blocked, `info` neutral fact, `primary` focus), never decoration.
+- One color per thing: a category keeps the same color in the chart, the legend, the badges and the bars. Series colors (`--chart-*`) mark identity; don't put a tone on a category the chart already colors.
+
+Avoid:
+
+- Opening with a grid of stat cards by default. A hero number with its trend says more; secondary metrics come after.
+- A table that markdown could render. Plain rows without bars, tones, links or grouping belong in markdown.
+- Decorative walls of same-looking cards, icons without meaning, text-heavy cards that a list would say better.
+- Invented, rounded-up or placeholder numbers; hard-coded colors (hex, `rgb()`, named colors); network resources; `vh`/`vw` sizing.
+
+## Data charts: ```vega-lite
+
+Write a Vega-Lite v6 JSON spec.
 
 - Strict JSON: no comments, no trailing commas. Data goes in `data.values`, never `data.url`.
-- Leave out `width`, colors, fonts and `config`. The chart fills the conversation width, and CadencR applies its own light or dark theme. Use `color` encodings for series, never hex values. The palette has four series colors, the same as Cadencr's usage charts: show at most four series and fold the rest into an "Other" category, which gets the neutral fifth tone.
-- Give it a `title`, readable axis titles and `tooltip` encodings.
-- Prefer one view. Use `layer`, `facet` or `concat` only when the comparison needs it. The default height is about 240px.
+- Leave out `width`, colors, fonts and `config`: the chart fills the conversation width and takes CadencR's theme. Use `color` encodings for series, never hex values. At most four series; fold the rest into "Other" (it gets a neutral tone).
+- The `title` states the finding; put units and period in `title.subtitle`. Readable axis titles and `tooltip` encodings; give lines `"point": true` so every value can be hovered.
+- Annotate the key point with a `layer`: a `rule` at the event, a `text` label, a highlighted bar. Prefer one view; `facet` or `concat` only when the comparison needs it. Default height is about 240px.
 
 ```vega-lite
 {
-  "title": "Test duration by package",
+  "title": { "text": "Cold start fell 38% after lazy-loading the editor", "subtitle": "p50 startup time, ms, last 6 builds" },
   "data": { "values": [
-    { "package": "desktop", "seconds": 84 },
-    { "package": "service", "seconds": 131 }
+    { "build": "#812", "ms": 1240 }, { "build": "#813", "ms": 1215 }, { "build": "#814", "ms": 1262 },
+    { "build": "#815", "ms": 790 }, { "build": "#816", "ms": 771 }, { "build": "#817", "ms": 768 }
   ] },
-  "mark": "bar",
-  "encoding": {
-    "x": { "field": "package", "type": "nominal", "title": null },
-    "y": { "field": "seconds", "type": "quantitative", "title": "Seconds" },
-    "tooltip": [{ "field": "package" }, { "field": "seconds" }]
-  }
+  "encoding": { "x": { "field": "build", "type": "ordinal", "title": null } },
+  "layer": [
+    { "mark": { "type": "line", "point": true },
+      "encoding": { "y": { "field": "ms", "type": "quantitative", "title": "ms" },
+        "tooltip": [{ "field": "build" }, { "field": "ms", "title": "p50 ms" }] } },
+    { "mark": { "type": "rule", "strokeDash": [4, 3] }, "encoding": { "x": { "datum": "#815" } } },
+    { "mark": { "type": "text", "align": "left", "baseline": "top", "dx": 6 },
+      "encoding": { "x": { "datum": "#815" }, "y": { "datum": 1262 }, "text": { "value": "lazy editor merged" } } }
+  ]
 }
 ```
 
-Flowcharts, sequence and state diagrams can also be a ```mermaid block.
+## Diagrams: ```mermaid
 
-## 2. Interactive UI that answers back: ```cadencr-ui
+Sequence, state, class and ER diagrams render natively from a ```mermaid block. For architecture and flow graphs prefer `cadencr:diagram` (icons, groups, file links, highlights).
 
-When the user should act on what you show (pick an option, triage findings, fill a form, sort or filter rows) or when a small metric dashboard fits, write a json-render spec: `{ "root": "<key>", "state": { … }, "elements": { "<key>": { "type", "props", "children": [] } } }`. It renders as native CadencR components (`Card`, `Table`, `Metric`, `OptionCard`, `ChecklistItem`, form controls…), and a `Button` running the `submit` action sends the widget's state back to you as the user's answer, then locks the widget on it.
+## Interactive UI that answers back: ```cadencr-ui
+
+When the user should act on what you show (pick an option, triage findings, fill a form, sort or filter rows), write a json-render spec: `{ "root": "<key>", "state": { … }, "elements": { "<key>": { "type", "props", "children": [] } } }`. It renders as native CadencR components (`Card`, `Table`, `Metric`, `OptionCard`, `ChecklistItem`, form controls…), and a `Button` running the `submit` action sends the widget's state back to you as the user's answer, then locks the widget on it.
 
 Get the component list and the format from the `project_get_ui_catalog` tool (unless the catalog is already in this conversation) before writing one. After a widget that asks something, stop and wait for the user's answer.
 
-## 3. Diagrams, explainers, mockups, canvas: ```cadencr-html
+## Rich visuals: ```cadencr-html
 
-For anything neither a chart spec nor `cadencr-ui` can express (an annotated architecture sketch, an interactive explainer with sliders, a UI mockup, a D3 or canvas drawing), write an HTML fragment. You don't need `<html>`, `<head>` or `<body>`. It runs in a sandboxed frame that grows to fit its content.
+An HTML fragment (no `<html>`, `<head>` or `<body>` needed) in a sandboxed frame that grows to fit its content. The kit below is preloaded: use its classes before writing CSS, and add only the CSS the visual needs.
 
-Style it with CadencR's theme, never hard-coded colors:
+- Theme variables (follow light/dark): surfaces `--background`, `--card`, `--muted`, `--border`; text `--foreground`, `--muted-foreground`; accents `--primary`, `--destructive`; series `--chart-1`, `--chart-4`, `--chart-2`, `--chart-5` in that order; hues `--acc-green`, `--acc-red`, `--acc-yellow`, `--acc-orange`, `--acc-cyan`, `--acc-purple`, `--acc-pink`; fonts `--font-sans`, `--font-mono`. MCP Apps names (`--color-text-primary`, `--color-background-secondary`, `--color-border-primary`, `--border-radius-md`, …) map onto the same theme. Derive tints with `color-mix(in oklab, var(--acc-green) 14%, transparent)`.
+- Let the content set the height. Never size with `vh`, `vw` or a page-level `height: 100%`.
+- Color SVG through CSS (`fill: var(--foreground)`). For D3, draw at the container's measured width (`element.clientWidth`) instead of scaling a fixed `viewBox`, so text stays at 11 to 13px.
+- Event handlers, sliders, toggles and animations work. Form submission, popups, navigation, storage and network access are blocked.
+- `window.cadencr.openFile(path, line?)` opens a workspace-relative file in CadencR's editor. It only works right after a click inside the visual, so call it from a click handler; a call on load or from a timer is ignored.
+- A visual cannot send anything back to you: to collect the user's answer, use a `cadencr-ui` widget.
 
-- CSS variables (they follow the light/dark theme): surfaces `--background`, `--card`, `--muted`, `--border`; text `--foreground`, `--muted-foreground`; accents `--primary`, `--destructive`; series `--chart-1`, `--chart-4`, `--chart-2`, `--chart-5` in that order; extra hues `--acc-green`, `--acc-red`, `--acc-yellow`, `--acc-orange`, `--acc-cyan`, `--acc-purple`, `--acc-pink`; fonts `--font-sans`, `--font-mono`. The MCP Apps names (`--color-text-primary`, `--color-background-secondary`, `--color-border-primary`, `--border-radius-md`, …) map onto the same theme.
-- Ready-made classes: `.card` (bordered surface), `.grid` (responsive grid of cards), `.row` (horizontal flex with a gap), `.stat` with `.stat-label`, `.stat-value` and `.stat-delta` (plus `good` or `bad`, by meaning rather than direction), `.badge` (plus `success`, `danger`, `warning` or `info`), `.muted`, `.mono`. Plain `h1` to `h3`, `button`, `input`, `select` and `table` are already themed.
-- Keep CadencR's look: Inter at 13px, 6 to 10px radii, hairline borders, flat surfaces. No gradients, drop shadows or emoji decoration. The page background stays transparent, so don't paint one.
-- Let the content set the height. Never size with `vh`, `vw` or a page-level `height: 100%`. Stay readable down to about 320px wide.
-- Color SVG through CSS (`fill: var(--foreground)`). For D3 charts, draw at the container's measured width (`element.clientWidth`) rather than scaling a fixed `viewBox`, so text stays at 11 to 13px.
+Bundled libraries (offline), loaded with exactly these tags:
 
-Bundled libraries (offline). Load them with exactly these tags:
+- `<script src="cadencr:diagram"></script>`: `cadencr.diagram(...)` for laid-out node graphs (below).
+- `<script src="cadencr:d3"></script>`: D3 v7 (the `d3` global).
+- `<script src="cadencr:chart.js"></script>`: Chart.js v4 (the `Chart` global), already themed.
 
-- `<script src="cadencr:d3"></script>` loads D3 v7 (the `d3` global).
-- `<script src="cadencr:chart.js"></script>` loads Chart.js v4 (the `Chart` global), already themed.
-
-Canvas libraries can't read CSS variables. Use `cadencr.color("--chart-1")` to get a resolved color, and `cadencr.palette` for the four series colors in order, then the neutral "Other" tone.
-
-Event handlers, sliders, toggles and animations work. Form submission, popups, navigation, storage and network access are blocked.
-
-`window.cadencr.openFile(path, line?)` opens a workspace-relative file in CadencR's editor. It only works right after a click inside the visual, so call it from a click handler; a call made without one (on load, from a timer) is ignored. A visual cannot send anything back to you: to collect the user's answer, use a `cadencr-ui` widget.
-
-```cadencr-html
-<div class="grid">
-  <div class="card stat">
-    <div class="stat-label">Open pull requests</div>
-    <div class="stat-value">12</div>
-    <div class="stat-delta">+3 this week</div>
-  </div>
-  <div class="card stat">
-    <div class="stat-label">Median review time</div>
-    <div class="stat-value">5.2h</div>
-    <div class="stat-delta good">−1.1h</div>
-  </div>
-</div>
-```
+Canvas libraries can't read CSS variables: `cadencr.color("--chart-1")` resolves one, and `cadencr.palette` holds the four series colors in order, then the neutral "Other" tone.

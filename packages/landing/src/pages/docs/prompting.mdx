@@ -50,11 +50,11 @@ Claude slash commands can appear within a prompt. OpenCode slash commands are an
 /cadencr:visualize test duration per package over the last 10 CI runs
 ```
 
-- **Data charts** come back as a Vega-Lite spec and render as a native chart in the current theme, light or dark. They redraw when you switch themes and fit the conversation width.
-- **Diagrams, interactive explainers, mockups and dashboards** come back as HTML. Each one runs in a sandboxed frame styled with the theme, with D3 and Chart.js bundled.
+- **Data charts** come back as a Vega-Lite spec and render as a native chart in the current theme, light or dark. They redraw when you switch themes, fit the conversation width and show a themed tooltip on hover.
+- **Progress reports, plans, dashboards, comparisons and architecture diagrams** come back as HTML. Each one runs in a sandboxed frame styled with the theme. A built-in kit provides step timelines, progress bars, sparklines, tabs, callouts and icons. Laid-out architecture diagrams are included, and clicking one of their nodes opens its file. D3 and Chart.js are bundled too.
 - **Source** in a block's header shows the spec or HTML behind it, and **Copy** copies it.
 
-Visuals run offline: they can't reach the network, CadencR's API or your browser storage, and they can't navigate away. A blocked request or a script error appears as a message above the visual. Mermaid diagrams keep working as before.
+Visuals run offline: they can't reach the network, CadencR's API or your browser storage, and they can't navigate away. A blocked request or a script error appears as a message below the visual. A visual taller than the conversation's limit fades out at the bottom, and **Show the whole visual** expands it. Mermaid diagrams keep working as before.
 
 ## Run a shell command with `!`
 
