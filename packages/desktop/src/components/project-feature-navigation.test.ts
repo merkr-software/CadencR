@@ -8,7 +8,7 @@ import {
   navigateToFeatureIdOrHome,
   removeFeatureFromCachedLists,
 } from "@/components/project-feature-navigation";
-import { isFeatureDeleted } from "@/lib/deleted-features";
+import { isFeatureDeleted } from "@/lib/saved-feature";
 
 function feature(id: number, status: Feature["status"] = "active"): Feature {
   return {

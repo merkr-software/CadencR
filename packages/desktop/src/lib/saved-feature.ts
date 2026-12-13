@@ -47,3 +47,19 @@ export function writeSavedFeature(feature: SavedFeature): void {
     /* storage full/disabled — last-opened restore is best-effort, never fatal */
   }
 }
+
+/**
+ * Conversations deleted from this client. Feature ids are never reused
+ * (`AUTOINCREMENT`), so a write still aimed at one (a draft flushed as its
+ * view unmounts) would only fail on the database's foreign keys: writers
+ * check here and drop it instead.
+ */
+const deletedFeatures = new Set<number>();
+
+export function noteFeatureDeleted(featureId: number): void {
+  deletedFeatures.add(featureId);
+}
+
+export function isFeatureDeleted(featureId: number): boolean {
+  return deletedFeatures.has(featureId);
+}

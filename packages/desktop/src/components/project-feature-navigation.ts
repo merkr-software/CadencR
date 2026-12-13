@@ -2,7 +2,7 @@ import type { useNavigate } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { navigateToConversation } from "@/lib/conversation-route";
-import { noteFeatureDeleted } from "@/lib/deleted-features";
+import { noteFeatureDeleted } from "@/lib/saved-feature";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import {
   FeatureStatus,

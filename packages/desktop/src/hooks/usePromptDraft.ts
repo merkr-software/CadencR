@@ -18,7 +18,7 @@ import {
 } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { isFeatureDeleted } from "@/lib/deleted-features";
+import { isFeatureDeleted } from "@/lib/saved-feature";
 
 const FEATURE_DRAFT_KEY = "draft_prompt";
 
