@@ -23,22 +23,34 @@ never uploads these report files, error messages or activity history.
 
 ## Captured context and retention
 
-| Data                 | Behavior                                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Correlation          | Unique report/session/build IDs, app and React versions, capture time, uptime                                                                                                         |
-| Runtime              | User agent and viewport; Electron adds OS, architecture, Electron and Chrome versions                                                                                                 |
-| Failure              | Source, message, JavaScript stack, URL/line/column and React component stack when available                                                                                           |
-| Recent activity      | Up to 100 events from the preceding 60 seconds, frozen when the error occurs                                                                                                          |
-| Events               | Redacted navigation, generic button/tab clicks, visibility/viewport, editor counts, agent status counts, connection state, WebSocket event types and conversation scroll-follow state |
-| Streaming            | Repeated events aggregated into one-second buckets; no per-token persistence                                                                                                          |
-| Retained reports     | Up to 10 errors across restarts; known ResizeObserver loop notifications are evicted first, then React recoverable errors, then the oldest remaining error                            |
-| Duplicate protection | Identical failures suppressed for 10 seconds, with a bounded fingerprint cache; no lifetime report cap                                                                                |
+| Data                 | Behavior                                                                                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Correlation          | Unique report/session/build IDs, app and React versions, capture time, uptime                                                                                                                                                                                            |
+| Runtime              | User agent and viewport; Electron adds OS, architecture, Electron and Chrome versions                                                                                                                                                                                    |
+| Failure              | Source, message, JavaScript stack, URL/line/column and React component stack when available                                                                                                                                                                              |
+| Recent activity      | Up to 100 events, frozen when the error occurs: other events from the preceding 10 minutes plus at most 20 high-rate stream bursts from the preceding minute. Merged entries carry `count` and `lastAt`, the time of the last merged repeat                              |
+| Events               | Redacted navigation, generic button/tab clicks, visibility/viewport, editor counts, agent status counts, connection state, WebSocket event types and conversation scroll-follow state                                                                                    |
+| Streaming            | Repeated events aggregated into one-second buckets. Only `session.message` and `session.usage_update` are high-rate: they merge into bursts, split after a 2 s pause or 10 s, in their own buffer. Other stream frames stay in the main buffer. No per-token persistence |
+| Stream errors        | Frames whose action ends in `error` or `errored` add a string `code` (SCREAMING_SNAKE up to 64 characters, otherwise `other`) and a redacted `message` of at most 120 characters, ellipsis included                                                                      |
+| Retained reports     | Up to 10 errors across restarts; known ResizeObserver loop notifications are evicted first, then React recoverable errors, then the oldest remaining error                                                                                                               |
+| Duplicate protection | Identical failures suppressed for 10 seconds, with a bounded fingerprint cache; no lifetime report cap                                                                                                                                                                   |
 
 Breadcrumbs do not collect prompts, completions, typed values, file contents or
-filenames. Route identifiers and query strings are removed. The error payload
-itself preserves diagnostic text and is not guaranteed to be free of sensitive
-information. The recorder uses bounded plain memory; it does not write React or
-Zustand state. Editor summaries are coalesced over 100 ms and flushed before
+filenames. Route identifiers and query strings are removed. Only error frames
+have their payload read, and their message goes through an allowlist of
+whitespace-separated tokens. Prose words, identifiers in a single case style,
+numbers of at most six digits per group and a provider error type
+(`"type":"overloaded_error"`) are kept. Quoted spans (straight, curly,
+guillemet and corner quotes, backticks) become `<value>`. Other tokens become
+`<url>`, `<email>`, `<path>`, `<file>` (dotted names) or `<redacted>` (keys, hashes,
+UUIDs, IP addresses, long numbers, model IDs, non-ASCII words). The token after a
+credential key (`password:`, `DB_PASSWORD=`, `Bearer`, `Basic`) becomes
+`<secret>`; the token after a naming word (`branch`, `named`, `host`, `user`,
+`remote`, `project`, `feature`, `ENOTFOUND`...) becomes `<value>`. A single
+plain word elsewhere, such as an extensionless filename, is still kept: inspect
+a report before sharing it. The renderer error itself preserves diagnostic text
+and is not guaranteed to be free of sensitive information. The recorder uses
+bounded plain memory; it does not write React or Zustand state. Editor summaries are coalesced over 100 ms and flushed before
 capturing a crash, keeping scans off the per-keystroke path.
 
 Only `error` reports with the exact messages `ResizeObserver loop completed with

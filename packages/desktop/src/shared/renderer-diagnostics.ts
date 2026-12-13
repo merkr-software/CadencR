@@ -4,6 +4,8 @@ const short = z.string().max(160);
 const count = z.number().finite().nonnegative();
 export const diagnosticEventSchema = z.object({
   at: count,
+  /** Time of the last repeat merged into this entry; absent for single events. */
+  lastAt: count.optional(),
   kind: z.enum([
     "navigation",
     "interaction",

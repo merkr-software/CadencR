@@ -1,6 +1,7 @@
 import { version as reactVersion } from "react";
 import { APP_VERSION } from "./app-version";
-import type { DiagnosticContext, DiagnosticEvent } from "@/shared/renderer-diagnostics";
+import type { DiagnosticContext } from "@/shared/renderer-diagnostics";
+import { createDiagnosticHistory } from "./renderer-diagnostic-history";
 import { normalizeRendererError } from "@/shared/renderer-error";
 
 declare const __APP_BUILD_ID__: string;
@@ -14,43 +15,6 @@ export function onDiagnosticCapture(flush: () => void): () => void {
   beforeCapture.add(flush);
   return () => {
     beforeCapture.delete(flush);
-  };
-}
-
-/** Plain bounded memory: no React/Zustand writes, timers, or per-token storage. */
-export function createDiagnosticHistory(now: () => number = Date.now) {
-  const events: DiagnosticEvent[] = [];
-  const streamBuckets = new Map<string, DiagnosticEvent>();
-  return {
-    record(kind: DiagnosticEvent["kind"], detail: DiagnosticEvent["detail"]) {
-      const time = now();
-      const streamKey = kind === "stream" ? JSON.stringify(detail) : null;
-      const stream = streamKey ? streamBuckets.get(streamKey) : undefined;
-      if (stream && time - stream.at < 1000) {
-        stream.count += 1;
-        return;
-      }
-      const last = events.at(-1);
-      if (
-        last?.kind === kind &&
-        time - last.at < 1000 &&
-        JSON.stringify(last.detail) === JSON.stringify(detail)
-      ) {
-        last.count += 1;
-        return;
-      }
-      const entry = { at: time, kind, detail: { ...detail }, count: 1 };
-      events.push(entry);
-      if (streamKey) {
-        streamBuckets.set(streamKey, entry);
-        if (streamBuckets.size > 32) streamBuckets.delete(streamBuckets.keys().next().value!);
-      }
-      if (events.length > 100) events.shift();
-    },
-    snapshot: () =>
-      events
-        .filter((event) => now() - event.at <= 60_000)
-        .map((event) => ({ ...event, detail: { ...event.detail } })),
   };
 }
 

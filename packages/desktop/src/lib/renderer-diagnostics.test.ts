@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   captureDiagnosticContext,
-  createDiagnosticHistory,
   diagnosticRoute,
   installDiagnosticBrowserEvents,
 } from "./renderer-diagnostics";
@@ -14,28 +13,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("diagnostic history", () => {
-  it("bounds history, aggregates interleaved stream bursts and freezes crash snapshots", () => {
-    let now = 1000;
-    const history = createDiagnosticHistory(() => now);
-    history.record("navigation", { route: "/agents" });
-    for (let i = 0; i < 1000; i++) {
-      history.record("stream", { action: "text.delta" });
-      history.record("stream", { action: "tool.delta" });
-    }
-    const crash = history.snapshot();
-    expect(crash.map((item) => item.count)).toEqual([1, 1000, 1000]);
-    history.record("stream", { action: "text.delta" });
-    expect(crash[1].count).toBe(1000);
-    for (let i = 0; i < 150; i++) {
-      now += 1000;
-      history.record("viewport", { width: i });
-    }
-    expect(history.snapshot().length).toBeLessThanOrEqual(61);
-    now += 60_001;
-    expect(history.snapshot()).toEqual([]);
-  });
-
+describe("diagnostic context", () => {
   it("does not collect route secrets, button text or input values", () => {
     expect(diagnosticRoute("#/projects/12/features/43?token=secret#private")).toBe(
       "/projects/:id/features/:id",
