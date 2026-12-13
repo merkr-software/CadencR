@@ -1,5 +1,12 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { loader as vegaLoader, logger as vegaLogger, parse, View, Warn } from "vega";
+import {
+  loader as vegaLoader,
+  logger as vegaLogger,
+  parse,
+  View,
+  Warn,
+  type TooltipHandler,
+} from "vega";
 import { expressionInterpreter } from "vega-interpreter";
 import { compile, type Config, type TopLevelSpec } from "vega-lite";
 
@@ -31,11 +38,47 @@ export function parseVegaLiteSpec(code: string): SpecParseResult {
     return { ok: false, error: { kind: "expectedObject" } };
   }
   // Compilation (and its schema errors) happens at render time.
-  return { ok: true, spec: value as TopLevelSpec };
+  return { ok: true, spec: sanitizeVegaLiteSpec(value as TopLevelSpec) };
 }
 
+const FACET_CHANNELS = ["row", "column", "facet"] as const;
+
+/**
+ * A single or layered view that draws one chart. A unit spec that facets
+ * through its encoding (`row`, `column`, `facet`) is a composition: its
+ * `width` and `height` size each cell.
+ */
 function isSingleOrLayered(spec: TopLevelSpec): boolean {
-  return "mark" in spec || "layer" in spec;
+  if (!("mark" in spec) && !("layer" in spec)) return false;
+  const encoding: unknown = "encoding" in spec ? spec.encoding : undefined;
+  if (typeof encoding !== "object" || encoding === null) return true;
+  return !FACET_CHANNELS.some((channel) => channel in encoding);
+}
+
+/** A pixel width (or `"container"`) the conversation replaces; `{"step": N}` sizes bands instead. */
+function isFixedWidth(width: unknown): boolean {
+  return typeof width === "number" || width === "container";
+}
+
+/**
+ * Top-level keys a chart in the conversation decides for itself: the theme
+ * (`config`, `background`), the inset and sizing (`padding`, `autosize`), and
+ * the schema URL, which nothing reads offline.
+ */
+const APP_OWNED_KEYS = ["$schema", "config", "background", "padding", "autosize"] as const;
+
+/**
+ * `spec` without what would fight the app's theme or layout: the
+ * {@link APP_OWNED_KEYS}, and a single or layered view's pixel `width`, so
+ * the chart fills the conversation instead of keeping an arbitrary width.
+ * Compositions keep their widths (those size each sub-view), and so does a
+ * band step (`{"step": N}`).
+ */
+export function sanitizeVegaLiteSpec(spec: TopLevelSpec): TopLevelSpec {
+  const dropped = new Set<string>(APP_OWNED_KEYS);
+  if (isSingleOrLayered(spec) && "width" in spec && isFixedWidth(spec.width)) dropped.add("width");
+  const entries = Object.entries(spec).filter(([key]) => !dropped.has(key));
+  return Object.fromEntries(entries) as TopLevelSpec;
 }
 
 /**
@@ -96,7 +139,7 @@ export async function renderVegaLite(
   container: HTMLElement,
   spec: TopLevelSpec,
   config: Config,
-  options?: { fitHeight?: boolean },
+  options?: { fitHeight?: boolean; tooltip?: TooltipHandler },
 ): Promise<View> {
   const errors: string[] = [];
   const logger = vegaLogger(Warn, undefined, (method, _level, args) => {
@@ -115,6 +158,7 @@ export async function renderVegaLite(
     renderer: "svg",
     container,
     hover: true,
+    ...(options?.tooltip && { tooltip: options.tooltip }),
   });
   await view.runAsync();
   if (errors.length > 0) {

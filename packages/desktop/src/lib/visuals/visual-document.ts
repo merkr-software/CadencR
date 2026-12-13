@@ -3,10 +3,11 @@ import { isSafeTokenValue } from "@/lib/themes/inject";
 
 import type { VisualTheme } from "./live-theme";
 import { CHART_JS_THEME_SCRIPT, visualBridgeScript } from "./visual-bridge";
+import type { VisualIconTable } from "./visual-icons";
 import { VISUAL_KIT_CSS } from "./visual-kit";
 
 /** Libraries an HTML visual can load with `<script src="cadencr:<name>">`. */
-export const VISUAL_LIBRARIES = ["d3", "chart.js"] as const;
+export const VISUAL_LIBRARIES = ["d3", "chart.js", "diagram"] as const;
 export type VisualLibrary = (typeof VISUAL_LIBRARIES)[number];
 
 const LIBRARY_TAG = /<script\b[^>]*?\bsrc\s*=\s*(["'])cadencr:([\w.-]+)\1[^>]*>\s*<\/script\s*>/gi;
@@ -72,6 +73,15 @@ interface VisualDocumentInput {
   palette: readonly string[];
   libraries: Partial<Record<VisualLibrary, string>>;
   fontDataUrl?: string;
+  /** The shapes of the icons `html` names (`referencedIcons`), and no others. */
+  icons?: VisualIconTable;
+  /**
+   * Whether the kit's entrance motion plays. Off when the app's animations
+   * are, and for a visual painted before (a remount): the frame then carries
+   * `<html data-animations="off">`, which the kit, the bridge and
+   * `cadencr:diagram` read like `prefers-reduced-motion: reduce`.
+   */
+  animations?: boolean;
 }
 
 /**
@@ -87,17 +97,19 @@ export function assembleVisualDocument({
   palette,
   libraries,
   fontDataUrl,
+  icons = {},
+  animations = true,
 }: VisualDocumentInput): string {
   const body = html
     .replace(LEADING_DOCTYPE, "")
     .replace(LIBRARY_TAG, (_tag, _quote: string, name: string) => libraryScript(name, libraries));
   return [
     "<!doctype html>",
-    `<html data-appearance="${theme.snapshot.appearance === "light" ? "light" : "dark"}">`,
+    `<html data-appearance="${theme.snapshot.appearance === "light" ? "light" : "dark"}"${animations ? "" : ' data-animations="off"'}>`,
     "<head>",
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    inlineScript(visualBridgeScript(palette)),
+    inlineScript(visualBridgeScript(palette, icons)),
     `<style>${interFontFace(fontDataUrl)}\n${visualThemeCss(theme)}\n${VISUAL_KIT_CSS}</style>`,
     "</head>",
     "<body>",

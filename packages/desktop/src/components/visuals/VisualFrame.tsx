@@ -8,12 +8,21 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
+import { ChevronsDownIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { VisualError, VisualLoading } from "@/components/visuals/VisualStatus";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { rememberedHeight, rememberHeight } from "@/lib/visuals/height-cache";
+import { animationsDisabled } from "@/lib/animations/animations-disabled";
+import {
+  rememberedExpanded,
+  rememberedHeight,
+  rememberExpanded,
+  rememberHeight,
+} from "@/lib/visuals/height-cache";
 import type { VisualTheme } from "@/lib/visuals/live-theme";
 import { visualPalette } from "@/lib/visuals/theme-colors";
 import { loadVisualAssets } from "@/lib/visuals/visual-assets";
+import { referencedIcons, type VisualIconName } from "@/lib/visuals/visual-icons";
 import {
   assembleVisualDocument,
   requestedLibraries,
@@ -28,25 +37,69 @@ import {
 
 /** Placeholder height before the visual reports its own. */
 const INITIAL_HEIGHT = 96;
-/** Taller visuals scroll inside their frame instead of flooding the transcript. */
+/**
+ * Taller visuals are clipped to this height instead of flooding the
+ * transcript: the frame fades out over its bottom edge, stops scrolling (the
+ * faded part would be unreadable) and offers to show the whole visual.
+ */
 const MAX_HEIGHT = 1600;
+/**
+ * The whole visual still stops here: one sized from `100vh` grows with every
+ * frame resize, and must not grow forever. Past it the frame scrolls.
+ */
+const MAX_EXPANDED_HEIGHT = 10 * MAX_HEIGHT;
+/**
+ * A visual at most this much over MAX_HEIGHT shows whole: clipping it would
+ * hide fewer pixels than the fade covers, behind a button.
+ */
+const CLIP_TOLERANCE_PX = 120;
+/** How tall the fade at the bottom of a clipped visual is. */
+const CLIP_FADE_PX = 72;
+
+/** The inline height of a visual whose content is `height` tall, before "Show the whole visual". */
+function collapsedHeight(height: number): number {
+  return height > MAX_HEIGHT + CLIP_TOLERANCE_PX ? MAX_HEIGHT : height;
+}
+const CLIPPED_STYLE = {
+  maskImage: `linear-gradient(to bottom, #000 calc(100% - ${CLIP_FADE_PX}px), transparent)`,
+};
 /** Distinct errors kept: a visual throwing in a loop must not flood the strip. */
 const MAX_ERRORS = 3;
 /** How long the shell may take to answer before the frame counts as broken. */
 const READY_TIMEOUT_MS = 10_000;
 
-async function buildDocument(
-  html: string,
-  libraries: readonly VisualLibrary[],
-  theme: VisualTheme,
-): Promise<string> {
-  const assets = await loadVisualAssets(libraries);
+interface DocumentSource {
+  html: string;
+  libraries: readonly VisualLibrary[];
+  icons: readonly VisualIconName[];
+  theme: VisualTheme;
+  animations: boolean;
+}
+
+async function buildDocument({
+  html,
+  libraries,
+  icons,
+  theme,
+  animations,
+}: DocumentSource): Promise<string> {
+  const assets = await loadVisualAssets(libraries, icons);
   return assembleVisualDocument({
     html,
     theme,
     palette: visualPalette(theme),
+    animations,
     ...assets,
   });
+}
+
+/**
+ * Entrance motion plays on a visual's first paint only: not when the app's
+ * animations are off, not on a remount of a visual that painted before (a
+ * virtualized transcript scrolling back, a theme switch), not in fullscreen.
+ */
+function playsEntrance(html: string, fullscreen: boolean): boolean {
+  return !fullscreen && rememberedHeight(html) === undefined && !animationsDisabled();
 }
 
 type FramePhase = "preparing" | "rendering" | "painted";
@@ -105,21 +158,27 @@ export function VisualFrame({
   const onActionRef = useRef(onAction);
   onActionRef.current = onAction;
   const [src] = useState(visualFrameSrc);
+  // Read once per mount, before the first size report remembers a height.
+  const [animations] = useState(() => playsEntrance(html, fullscreen));
   const [height, setHeight] = useState(() =>
     fullscreen ? INITIAL_HEIGHT : (rememberedHeight(html) ?? INITIAL_HEIGHT),
   );
   const [phase, setPhase] = useState<FramePhase>("preparing");
   const libraries = useMemo(() => requestedLibraries(html), [html]);
+  const icons = useMemo(() => referencedIcons(html), [html]);
   const [errors, setErrors] = useState<string[]>([]);
+  const [uncapped, setUncapped] = useState(() => !fullscreen && rememberedExpanded(html));
+  const source = useMemo(
+    () => ({ html, libraries, icons, theme, animations }),
+    [html, libraries, icons, theme, animations],
+  );
 
   useVisualFrameLifecycle({
     frameRef,
     onEscapeRef,
     onActionRef,
     fullscreen,
-    html,
-    libraries,
-    theme,
+    source,
     setPhase,
     setErrors,
     setHeight,
@@ -128,6 +187,17 @@ export function VisualFrame({
   const painted = phase === "painted";
   // A visual that failed before painting anything collapses to its errors.
   const failed = !painted && errors.length > 0;
+  // `height` is the content's own; inline, it is clipped at MAX_HEIGHT until the user asks for all of it.
+  const clipped = !fullscreen && !uncapped && painted && collapsedHeight(height) < height;
+  const frameHeight = failed
+    ? 0
+    : uncapped
+      ? Math.min(height, MAX_EXPANDED_HEIGHT)
+      : collapsedHeight(height);
+  const expand = () => {
+    rememberExpanded(html, Math.min(height, MAX_EXPANDED_HEIGHT));
+    setUncapped(true);
+  };
 
   return (
     <>
@@ -141,6 +211,8 @@ export function VisualFrame({
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           title={t("conversation.stream.visualFrame.agentVisual", "Agent visual")}
+          // Chromium applies a change of `scrolling` to a loaded frame.
+          scrolling={clipped ? "no" : undefined}
           className={
             fullscreen
               ? failed
@@ -148,9 +220,19 @@ export function VisualFrame({
                 : "block h-full w-full border-0"
               : "block w-full border-0"
           }
-          style={fullscreen ? undefined : { height: failed ? 0 : height }}
+          style={
+            fullscreen
+              ? undefined
+              : { height: frameHeight, ...(clipped ? CLIPPED_STYLE : undefined) }
+          }
         />
       </div>
+      {clipped && (
+        <Button variant="ghost" size="xs" onClick={expand} className="mt-1 text-muted-foreground">
+          <ChevronsDownIcon />
+          {t("conversation.stream.visualFrame.showWholeVisual", "Show the whole visual")}
+        </Button>
+      )}
       {/* Below the visual, clear of the actions floating over its top corner. */}
       {errors.map((message) => (
         <VisualError
@@ -200,9 +282,7 @@ interface VisualFrameLifecycleOptions {
   onEscapeRef: RefObject<(() => void) | undefined>;
   onActionRef: RefObject<((action: VisualAction) => void) | undefined>;
   fullscreen: boolean;
-  html: string;
-  libraries: readonly VisualLibrary[];
-  theme: VisualTheme;
+  source: DocumentSource;
   setPhase: Dispatch<SetStateAction<FramePhase>>;
   setErrors: Dispatch<SetStateAction<string[]>>;
   setHeight: Dispatch<SetStateAction<number>>;
@@ -213,9 +293,7 @@ function useVisualFrameLifecycle({
   onEscapeRef,
   onActionRef,
   fullscreen,
-  html,
-  libraries,
-  theme,
+  source,
   setPhase,
   setErrors,
   setHeight,
@@ -226,7 +304,7 @@ function useVisualFrameLifecycle({
     if (!frame) return;
     let cancelled = false;
     let frameReady = false;
-    let source: string | null = null;
+    let assembled: string | null = null;
     const addError = (message: string) => {
       if (cancelled) return;
       setErrors((current) =>
@@ -235,13 +313,14 @@ function useVisualFrameLifecycle({
     };
     // The document is built while the shell loads; whichever finishes last sends it.
     const send = () => {
-      if (cancelled || !frameReady || source === null) return;
-      frame.contentWindow?.postMessage({ type: VISUAL_MESSAGE.render, html: source }, "*");
+      if (cancelled || !frameReady || assembled === null) return;
+      frame.contentWindow?.postMessage({ type: VISUAL_MESSAGE.render, html: assembled }, "*");
       setPhase((current) => (current === "painted" ? current : "rendering"));
     };
-    buildDocument(html, libraries, theme).then(
+    const { html } = source;
+    buildDocument(source).then(
       (built) => {
-        source = built;
+        assembled = built;
         send();
       },
       (error: unknown) =>
@@ -273,9 +352,13 @@ function useVisualFrameLifecycle({
       } else if (message.type === VISUAL_MESSAGE.size) {
         setPhase("painted");
         if (!fullscreen) {
-          const next = Math.min(Math.max(message.height, 1), MAX_HEIGHT);
+          const next = Math.max(message.height, 1);
           setHeight(next);
-          rememberHeight(html, next);
+          // A remount starts as this one shows: clipped, or expanded up to its ceiling.
+          rememberHeight(
+            html,
+            rememberedExpanded(html) ? Math.min(next, MAX_EXPANDED_HEIGHT) : collapsedHeight(next),
+          );
         }
       } else if (message.type === VISUAL_MESSAGE.escape) {
         onEscapeRef.current?.();
@@ -295,16 +378,5 @@ function useVisualFrameLifecycle({
       window.clearTimeout(timeout);
       window.removeEventListener("message", onMessage);
     };
-  }, [
-    frameRef,
-    onEscapeRef,
-    onActionRef,
-    fullscreen,
-    html,
-    libraries,
-    theme,
-    setErrors,
-    setHeight,
-    setPhase,
-  ]);
+  }, [frameRef, onEscapeRef, onActionRef, fullscreen, source, setErrors, setHeight, setPhase]);
 }

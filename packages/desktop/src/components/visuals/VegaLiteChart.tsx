@@ -6,7 +6,9 @@ import type { TopLevelSpec } from "vega-lite";
 import { VisualChrome, VisualSourceBlock } from "@/components/visuals/VisualChrome";
 import { VisualError, VisualLoading } from "@/components/visuals/VisualStatus";
 import { useElementSize } from "@/hooks/useElementSize";
+import { useLatestRef } from "@/hooks/useLatestRef";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { formattingLocale } from "@/lib/i18n/formatting-locale";
 import { rememberedHeight, rememberHeight } from "@/lib/visuals/height-cache";
 import { useVisualTheme } from "@/lib/visuals/live-theme";
 import {
@@ -18,6 +20,7 @@ import {
   type SpecParseError,
 } from "@/lib/visuals/vega-chart";
 import { vegaThemeConfig } from "@/lib/visuals/vega-theme";
+import { createVegaTooltip } from "@/lib/visuals/vega-tooltip";
 import { openVisualFullscreen } from "@/stores/visual-fullscreen-store";
 
 type ChartState =
@@ -69,6 +72,8 @@ function ChartCanvas({
 }) {
   const fullscreen = variant === "fullscreen";
   const theme = useVisualTheme();
+  // Read when a tooltip shows: a language change must not redraw the chart.
+  const localeRef = useLatestRef(formattingLocale(useUiTranslation().i18n.language));
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<{ view: View; width: number; height: number } | null>(null);
   const size = useElementSize(containerRef);
@@ -81,19 +86,17 @@ function ChartCanvas({
     if (!container) return;
     let cancelled = false;
     setState({ status: "rendering" });
+    const tooltip = createVegaTooltip(container, () => localeRef.current);
     renderVegaLite(container, spec, vegaThemeConfig(theme), {
       fitHeight: fullscreen,
+      tooltip: tooltip.handler,
     }).then(
       (view) => {
         if (cancelled) {
           view.finalize();
           return;
         }
-        viewRef.current = {
-          view,
-          width: container.clientWidth,
-          height: container.clientHeight,
-        };
+        viewRef.current = { view, width: container.clientWidth, height: container.clientHeight };
         setState({ status: "ready" });
       },
       (error: unknown) => {
@@ -104,9 +107,10 @@ function ChartCanvas({
       cancelled = true;
       viewRef.current?.view.finalize();
       viewRef.current = null;
+      tooltip.destroy();
       container.replaceChildren();
     };
-  }, [fullscreen, spec, theme]);
+  }, [fullscreen, localeRef, spec, theme]);
 
   useEffect(() => {
     const rendered = viewRef.current;

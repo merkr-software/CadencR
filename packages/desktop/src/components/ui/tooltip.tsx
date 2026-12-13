@@ -3,6 +3,14 @@ import * as TooltipPrimitive from "radix-ui/tooltip";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * The tooltip surface: `TooltipContent` and the tooltips drawn outside React
+ * (chart tooltips) share it, with `data-slot="tooltip-content"` so themes
+ * give both the same overlay material.
+ */
+const TOOLTIP_SURFACE_CLASS =
+  "pointer-events-none z-50 rounded border border-border bg-popover px-2 py-1 text-xs text-muted-foreground shadow-lg";
+
 function TooltipProvider({
   delayDuration = 0,
   ...props
@@ -31,7 +39,8 @@ function TooltipContent({
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
-          "pointer-events-none z-50 w-max max-w-[calc(100vw-1rem)] whitespace-normal rounded border border-border bg-popover px-2 py-1 text-xs text-muted-foreground shadow-lg",
+          TOOLTIP_SURFACE_CLASS,
+          "w-max max-w-[calc(100vw-1rem)] whitespace-normal",
           className,
         )}
         {...props}
@@ -40,4 +49,4 @@ function TooltipContent({
   );
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
+export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, TOOLTIP_SURFACE_CLASS };

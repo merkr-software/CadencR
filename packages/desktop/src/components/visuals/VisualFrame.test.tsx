@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@/test-utils";
 import type { VisualTheme } from "@/lib/visuals/live-theme";
+import { loadVisualAssets } from "@/lib/visuals/visual-assets";
 import { VisualFrame } from "./VisualFrame";
 
 vi.mock("@/lib/visuals/visual-assets", () => ({
   loadVisualAssets: vi.fn(async () => ({
     fontDataUrl: "data:font/woff2;base64,AA==",
     libraries: {},
+    icons: {},
   })),
 }));
 vi.mock("@/lib/visuals/visual-protocol", async (importOriginal) => ({
@@ -38,6 +40,17 @@ function stubFrameWindow(): FakeFrameWindow {
     configurable: true,
   });
   return fake;
+}
+
+/** Whether a rendered document's root turns the kit's entrance motion off. */
+const MOTION_OFF = /<html[^>]*\sdata-animations="off"/;
+
+/** The document the frame renders once the shell says it is ready. */
+async function renderedDocument(frame: FakeFrameWindow): Promise<string> {
+  postFrom(frame, { type: "cadencr-visual:ready" });
+  await waitFor(() => expect(frame.postMessage).toHaveBeenCalled());
+  const [message] = frame.postMessage.mock.calls[0] as [{ html: string }];
+  return message.html;
 }
 
 function postFrom(source: unknown, data: unknown) {
@@ -152,6 +165,111 @@ describe("VisualFrame", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     postFrom(frame, { type: "cadencr-visual:size", height: 99_999 });
     expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "1600px" });
+  });
+
+  it("shows a visual barely over the cap whole, without a fade or a button", () => {
+    render(<VisualFrame html="<p>just over</p>" theme={THEME} />);
+    const frame = stubFrameWindow();
+    postFrom(frame, { type: "cadencr-visual:size", height: 1602 });
+    expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "1602px" });
+    expect(screen.getByTitle("Agent visual").style.maskImage).toBe("");
+    expect(screen.queryByRole("button", { name: "Show the whole visual" })).not.toBeInTheDocument();
+  });
+
+  it("fades a visual cut at the cap and shows all of it on request", async () => {
+    const { user } = render(<VisualFrame html="<p>tall</p>" theme={THEME} />);
+    const frame = stubFrameWindow();
+    postFrom(frame, { type: "cadencr-visual:size", height: 1200 });
+    expect(screen.queryByRole("button", { name: "Show the whole visual" })).not.toBeInTheDocument();
+    expect(screen.getByTitle("Agent visual").style.maskImage).toBe("");
+
+    postFrom(frame, { type: "cadencr-visual:size", height: 2400 });
+    expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "1600px" });
+    expect(screen.getByTitle("Agent visual").style.maskImage).toContain("linear-gradient");
+
+    await user.click(screen.getByRole("button", { name: "Show the whole visual" }));
+    expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "2400px" });
+    expect(screen.getByTitle("Agent visual").style.maskImage).toBe("");
+    expect(screen.queryByRole("button", { name: "Show the whole visual" })).not.toBeInTheDocument();
+  });
+
+  it("stops scrolling inside a clipped visual and scrolls again once expanded", async () => {
+    const { user } = render(<VisualFrame html="<p>scroll</p>" theme={THEME} />);
+    const frame = stubFrameWindow();
+    const element = screen.getByTitle("Agent visual");
+    postFrom(frame, { type: "cadencr-visual:size", height: 1200 });
+    expect(element).not.toHaveAttribute("scrolling");
+    postFrom(frame, { type: "cadencr-visual:size", height: 2400 });
+    expect(element).toHaveAttribute("scrolling", "no");
+    await user.click(screen.getByRole("button", { name: "Show the whole visual" }));
+    expect(element).not.toHaveAttribute("scrolling");
+  });
+
+  it("keeps a visual sized from the viewport from growing forever once expanded", async () => {
+    const { user } = render(<VisualFrame html="<p>100vh</p>" theme={THEME} />);
+    const frame = stubFrameWindow();
+    postFrom(frame, { type: "cadencr-visual:size", height: 2400 });
+    await user.click(screen.getByRole("button", { name: "Show the whole visual" }));
+    postFrom(frame, { type: "cadencr-visual:size", height: 99_999 });
+    const element = screen.getByTitle("Agent visual");
+    expect(element).toHaveStyle({ height: "16000px" });
+    // Past the ceiling the frame scrolls, without a fade over content it cannot show.
+    expect(element).not.toHaveAttribute("scrolling");
+    expect(element.style.maskImage).toBe("");
+  });
+
+  it("stays expanded, at its full height, when it mounts again", async () => {
+    const html = "<p>remount</p>";
+    const first = render(<VisualFrame html={html} theme={THEME} />);
+    postFrom(stubFrameWindow(), { type: "cadencr-visual:size", height: 2400 });
+    await first.user.click(screen.getByRole("button", { name: "Show the whole visual" }));
+    first.unmount();
+
+    render(<VisualFrame html={html} theme={{ ...THEME, key: "2" }} />);
+    // Before the visual reports anything: no jump from the clipped height.
+    expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "2400px" });
+    postFrom(stubFrameWindow(), { type: "cadencr-visual:size", height: 2400 });
+    expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "2400px" });
+    expect(screen.queryByRole("button", { name: "Show the whole visual" })).not.toBeInTheDocument();
+  });
+
+  it("plays entrance motion on the first paint only", async () => {
+    const html = "<p>motion</p>";
+    const first = render(<VisualFrame html={html} theme={THEME} />);
+    const firstFrame = stubFrameWindow();
+    expect(await renderedDocument(firstFrame)).not.toMatch(MOTION_OFF);
+    postFrom(firstFrame, { type: "cadencr-visual:size", height: 200 });
+    first.unmount();
+
+    // Scrolled back into view, or a new theme: it painted before.
+    const second = render(<VisualFrame html={html} theme={THEME} />);
+    expect(await renderedDocument(stubFrameWindow())).toMatch(MOTION_OFF);
+    second.unmount();
+
+    render(<VisualFrame html="<p>fresh fullscreen</p>" theme={THEME} variant="fullscreen" />);
+    expect(await renderedDocument(stubFrameWindow())).toMatch(MOTION_OFF);
+  });
+
+  it("plays no entrance motion when the app's animations are off", async () => {
+    document.documentElement.dataset.animations = "off";
+    try {
+      render(<VisualFrame html="<p>still</p>" theme={THEME} />);
+      expect(await renderedDocument(stubFrameWindow())).toMatch(MOTION_OFF);
+    } finally {
+      delete document.documentElement.dataset.animations;
+    }
+  });
+
+  it("loads only the icons the visual names", () => {
+    render(
+      <VisualFrame
+        html={
+          '<i data-icon="check"></i><p>x marks the code</p><script>cadencr.icon("bug")</script>'
+        }
+        theme={THEME}
+      />,
+    );
+    expect(loadVisualAssets).toHaveBeenLastCalledWith([], ["bug", "check"]);
   });
 
   it("surfaces script errors once each", () => {

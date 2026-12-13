@@ -1955,7 +1955,8 @@
           "preparingVisual": "ビジュアルを準備する",
           "renderingVisual": "ビジュアルをレンダリングする...",
           "theVisualSandboxDidNotLoadIs": "視覚的なサンドボックスは読みませんでした。 Cadencrサービスは到達できますか?",
-          "visualError": "ビジュアルの表示エラー：{{message}}"
+          "visualError": "ビジュアルの表示エラー：{{message}}",
+          "showWholeVisual": "ビジュアル全体を表示"
         },
         "visualFullscreen": {
           "copySource": "コピーソース",

@@ -37,6 +37,15 @@ describe("vegaThemeConfig", () => {
     expect(config.title).toMatchObject({ color: "#eeeeee", fontSize: 13 });
   });
 
+  it("reads values off the grid: no Y baseline or ticks, rounded bar ends", () => {
+    const config = vegaThemeConfig(THEME);
+    expect(config.axisY).toMatchObject({ domain: false, ticks: false });
+    expect(config.bar).toMatchObject({ cornerRadiusEnd: 3, tooltip: true });
+    expect(config.line).toMatchObject({ strokeWidth: 2 });
+    expect(config.area).toMatchObject({ fillOpacity: 0.18, line: { strokeWidth: 1.75 } });
+    expect(config.arc).toMatchObject({ stroke: "#101010", tooltip: true });
+  });
+
   it("uses the app's series order, then the neutral Other tone, as the categorical palette", () => {
     const config = vegaThemeConfig(THEME);
     // --chart-3 stays out: too close to --chart-1 (lib/chart-series.ts).
