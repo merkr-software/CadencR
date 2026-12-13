@@ -22,6 +22,13 @@ const { controller } = vi.hoisted(() => ({
   },
 }));
 
+// The mesh rows (launch queue, other machines' projects) have their own tests.
+vi.mock("@/components/QueuedLaunchRows", () => ({ QueuedLaunchRows: () => null }));
+vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RemoteProjectRows: () => null,
+}));
+
 vi.mock("@/components/ArchiveFeatureDialog", () => ({ ArchiveFeatureDialog: () => null }));
 vi.mock("@/components/ConfirmDialog", () => ({ ConfirmDialog: () => null }));
 vi.mock("@/components/ArchivedFeatureList", () => ({

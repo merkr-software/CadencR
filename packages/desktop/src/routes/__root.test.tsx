@@ -19,6 +19,12 @@ const mocks = vi.hoisted(() => {
   };
 });
 
+// The machine registry (mesh) has its own tests.
+vi.mock("@/lib/mesh/machine-registry", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  startMachineRegistry: () => () => undefined,
+}));
+
 vi.mock("@tanstack/react-router", () => ({
   createRootRoute: (opts: { component: unknown }) => ({ options: opts }),
   Outlet: () => <div data-testid="outlet">outlet content</div>,

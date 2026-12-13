@@ -16,6 +16,13 @@ import { rejectApiRequests } from "@/test/reject-api-requests";
 
 beforeEach(rejectApiRequests);
 // Row focus opens menus in this suite. Conversation preloading is covered separately.
+// The mesh rows (launch queue, other machines' projects) have their own tests.
+vi.mock("@/components/QueuedLaunchRows", () => ({ QueuedLaunchRows: () => null }));
+vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RemoteProjectRows: () => null,
+}));
+
 vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
 
 const mockMoveConversation = vi.hoisted(() => vi.fn(() => Promise.resolve()));
@@ -147,8 +154,6 @@ const mockFeatures = [
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
-  // The mesh launch queue (QueuedLaunchRows) is read under every project.
-  useListLaunches: vi.fn(() => ({ data: [], error: null, refetch: vi.fn(), isFetching: false })),
   FeatureStatus: { active: "active", archived: "archived" },
   useArchiveFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useGetFeatureArchivePreview: vi.fn(() => ({
