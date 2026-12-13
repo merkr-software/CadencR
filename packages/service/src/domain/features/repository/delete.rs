@@ -17,9 +17,12 @@ pub(crate) async fn delete_feature_rows(
     conn: &mut sqlx::SqliteConnection,
     id: i64,
 ) -> Result<(), sqlx::Error> {
-    // Session children, then sessions; tables declared with
-    // `ON DELETE CASCADE` follow on their own.
-    const STATEMENTS: [&str; 7] = [
+    // Visuals first: deleting the sessions before them would set each
+    // version's `session_id` to NULL, rewriting its HTML just before the
+    // feature's cascade deletes it. Then session children, then sessions;
+    // tables declared with `ON DELETE CASCADE` follow on their own.
+    const STATEMENTS: [&str; 8] = [
+        "DELETE FROM visual_artifacts WHERE feature_id = ?",
         "DELETE FROM session_runtime_ids WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?)",
         "DELETE FROM agent_messages WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?)",
         "DELETE FROM agent_sessions WHERE feature_id = ?",

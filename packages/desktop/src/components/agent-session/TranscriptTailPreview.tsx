@@ -11,6 +11,12 @@ import {
 } from "react";
 import type { DisplayItem } from "@/types/agent-stream";
 import { STREAM_TOP_GAP_PX } from "@/lib/stream-rhythm";
+import {
+  drawsVisualInFull,
+  EMPTY_VISUAL_CARRIER_INDEX,
+  type VisualCarrierIndex,
+} from "@/lib/visual-artifact";
+import { useStreamVisualCarrierIndex } from "@/components/visuals/visual-carrier-index";
 import { findStreamItemList } from "./agent-session-scroll-utils";
 
 /**
@@ -45,25 +51,33 @@ const SETTLED_FRAMES = 2;
 const PREVIEW_SCROLLER_CLASS =
   "absolute inset-0 flex flex-col-reverse overflow-x-hidden overflow-y-auto";
 
+/** A visual drawn in full, which the preview must not render more of than it needs. */
+const VISUAL_ROW_ESTIMATE_PX = 400;
+
 /** A rough row height, only to decide how many rows fill a viewport. */
-function estimateRowHeight(item: DisplayItem): number {
+function estimateRowHeight(item: DisplayItem, visuals: VisualCarrierIndex): number {
   if (item.kind === "flow") return 32;
   if (item.kind === "gap") return 24;
   const { type, content } = item.block;
   if (type === "text" || type === "user_message" || type === "tool_result") {
     return Math.min(900, 48 + Math.ceil(content.length / 90) * 22);
   }
-  return 36;
+  // An older version folds to one line, like a call that made none.
+  return drawsVisualInFull(item.block, visuals) ? VISUAL_ROW_ESTIMATE_PX : 36;
 }
 
 /** The last rows of `items`, enough to cover `viewportHeight` with some margin. */
-export function selectTailItems(items: readonly DisplayItem[], viewportHeight: number): number {
+export function selectTailItems(
+  items: readonly DisplayItem[],
+  viewportHeight: number,
+  visuals: VisualCarrierIndex = EMPTY_VISUAL_CARRIER_INDEX,
+): number {
   let height = 0;
   let count = 0;
   for (let i = items.length - 1; i >= 0 && count < MAX_TAIL_ROWS; i -= 1) {
     if (count >= MIN_TAIL_ROWS && height >= viewportHeight) break;
     const item = items[i];
-    if (item) height += estimateRowHeight(item);
+    if (item) height += estimateRowHeight(item, visuals);
     count += 1;
   }
   return count;
@@ -90,8 +104,9 @@ export const TranscriptTailPreview = memo(function TranscriptTailPreview({
   // list is about to take over anyway. Never under the minimum, though: a new
   // thread mounts it on its first prompt, and the reply landing next must not
   // push that prompt out.
+  const visuals = useStreamVisualCarrierIndex();
   const [tailCount] = useState(() =>
-    Math.max(MIN_TAIL_ROWS, selectTailItems(items, window.innerHeight)),
+    Math.max(MIN_TAIL_ROWS, selectTailItems(items, window.innerHeight, visuals)),
   );
   const tail = items.slice(Math.max(0, items.length - tailCount));
   return (

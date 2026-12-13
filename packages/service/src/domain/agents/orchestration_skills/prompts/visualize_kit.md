@@ -1,4 +1,4 @@
-## Kit reference (preloaded in every `cadencr-html` visual)
+## Kit reference (preloaded in every HTML visual)
 
 Tones, one vocabulary everywhere: `success`, `warning`, `danger`, `info`, `primary`, `muted`. Step states: `done`, `active`, `blocked`, `todo`.
 
@@ -49,9 +49,9 @@ Diagrams: after `<script src="cadencr:diagram"></script>`, `cadencr.diagram(cont
 
 Keep it to the 5–15 nodes that explain the point (hard limit: 80 nodes, 150 edges); label edges with what flows (calls, events, data).
 
-### Example: progress report
+### Example: progress report (`html`)
 
-```cadencr-html
+```html
 <div class="stack reveal-stagger">
   <div class="split">
     <div class="hero">
@@ -76,9 +76,9 @@ Keep it to the 5–15 nodes that explain the point (hard limit: 80 nodes, 150 ed
 </div>
 ```
 
-### Example: architecture
+### Example: architecture (`html`)
 
-```cadencr-html
+```html
 <div id="flow"></div>
 <script src="cadencr:diagram"></script>
 <script>

@@ -13,6 +13,7 @@ mod manage_schedule;
 mod merge_session;
 mod send_message;
 mod settings;
+mod visuals;
 
 pub(crate) use agent_providers::list_agent_providers;
 pub(crate) use archive_session::archive_session;
@@ -23,6 +24,7 @@ pub(crate) use manage_schedule::{delete_schedule, update_schedule};
 pub(crate) use merge_session::merge_session;
 pub(crate) use send_message::{send_session_message, send_workspace_session_message};
 pub(crate) use settings::{get_settings, update_settings};
+pub(crate) use visuals::{visual_create, visual_edit, visual_read};
 
 pub async fn spawn_session(
     args: &serde_json::Value,

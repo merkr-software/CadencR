@@ -1,4 +1,5 @@
 import type { AgentBlockData } from "@/types/agent-block";
+import { findMcpResponse } from "@/lib/mcp-result";
 import { mcpToolKey, parseMcpTool } from "@/lib/mcp-tool-parser";
 import { isSubagentCarrier } from "@/lib/tool-display-policy";
 import { isToolArgsObject as isRecord, stringArg } from "@/lib/tool-args";
@@ -61,14 +62,9 @@ export interface SpawnResult {
   dispatchError: string | null;
 }
 
-/**
- * Reads the spawn response out of a tool result, whatever the provider wrapped
- * it in: Claude stores the MCP content array, Codex the whole MCP result
- * (`{content: [...]}`), and either holds the response as JSON text.
- */
+/** Reads the spawn response out of a tool result, whatever the provider wrapped it in. */
 export function parseSpawnResult(content: string | undefined): SpawnResult | null {
-  if (!content) return null;
-  const response = findSpawnResponse(parseJson(content), 0);
+  const response = findMcpResponse(content, (record) => numberValue(record.featureId) != null);
   if (!response) return null;
   const project = isRecord(response.project) ? response.project : undefined;
   return {
@@ -79,59 +75,6 @@ export function parseSpawnResult(content: string | undefined): SpawnResult | nul
     crossProject: response.crossProject === true,
     dispatchError: typeof response.dispatchError === "string" ? response.dispatchError : null,
   };
-}
-
-/** The text a tool result carries (an error message), unwrapped from its MCP content. */
-export function spawnResultText(content: string | undefined): string | null {
-  if (!content) return null;
-  return firstText(parseJson(content), 0) ?? (content.trim() || null);
-}
-
-function firstText(value: unknown, depth: number): string | null {
-  if (depth > MAX_UNWRAP_DEPTH) return null;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const text = firstText(item, depth + 1);
-      if (text) return text;
-    }
-    return null;
-  }
-  if (!isRecord(value)) return null;
-  const record = value;
-  if (typeof record.text === "string") return record.text.trim() || null;
-  return record.content !== undefined ? firstText(record.content, depth + 1) : null;
-}
-
-/** Nesting seen in practice is three levels; the cap only guards odd payloads. */
-const MAX_UNWRAP_DEPTH = 6;
-
-function findSpawnResponse(value: unknown, depth: number): Record<string, unknown> | null {
-  if (depth > MAX_UNWRAP_DEPTH) return null;
-  if (typeof value === "string") return findSpawnResponse(parseJson(value), depth + 1);
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findSpawnResponse(item, depth + 1);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (!isRecord(value)) return null;
-  const record = value;
-  if (numberValue(record.featureId) != null) return record;
-  if (typeof record.text === "string") return findSpawnResponse(record.text, depth + 1);
-  if (record.content !== undefined) return findSpawnResponse(record.content, depth + 1);
-  return null;
-}
-
-function parseJson(text: string): unknown {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return undefined;
-  try {
-    return JSON.parse(trimmed) as unknown;
-  } catch {
-    // Not JSON: an error message or plain text carries no response.
-    return undefined;
-  }
 }
 
 function numberValue(value: unknown): number | null {

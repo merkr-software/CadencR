@@ -15,7 +15,7 @@ import {
 import { ToolCallBlock } from "@/components/AgentToolCallBlock";
 import { renderFileChangeBlocks } from "@/components/file-change-block";
 import { UserMessageBlock } from "@/components/UserMessageBlock";
-import { ConversationUiActionsContext } from "@/components/generative-ui/ConversationUiActionsContext";
+import { WidgetActionScope } from "@/components/WidgetActionScope";
 import { AgentMessageSender } from "@/components/AgentMessageSender";
 import {
   interruptedToolResultText,
@@ -28,6 +28,8 @@ import { UserMessageActions } from "@/components/agent-session/UserMessageAction
 import { TaskAgentBlock } from "@/components/TaskAgentBlock";
 import { SpawnedSessionBlock } from "@/components/SpawnedSessionBlock";
 import { isSpawnedSessionCarrier } from "@/lib/spawned-session";
+import { VisualArtifactBlock } from "@/components/visuals/VisualArtifactBlock";
+import { isVisualArtifactCarrier } from "@/lib/visual-artifact";
 import { PlanBlock } from "@/components/PlanBlock";
 import { BashBlock } from "@/components/BashBlock";
 import { ThinkingBlock } from "@/components/ThinkingBlock";
@@ -78,27 +80,6 @@ export const AgentBlock = memo(function AgentBlock(props: AgentBlockProps) {
     </WidgetActionScope>
   );
 });
-
-/**
- * Only the agent's own reply runs its `cadencr-ui` widgets' actions: a
- * widget drafted in thinking, pasted in a user bubble, written by a
- * sub-agent (inside its tool card) or by another session (a reply card)
- * keeps its local state and answers no one.
- */
-function WidgetActionScope({
-  block,
-  children,
-}: {
-  block: AgentBlockData;
-  children: ReactNode;
-}): ReactNode {
-  if (block.type === "text" && !block.parentToolUseId) return children;
-  return (
-    <ConversationUiActionsContext.Provider value={null}>
-      {children}
-    </ConversationUiActionsContext.Provider>
-  );
-}
 
 function AgentBlockBody({
   block,
@@ -296,6 +277,8 @@ function ToolCallContent({
   const result = toolResultOf(toolResultMap, block);
   if (isSpawnedSessionCarrier(block))
     return <SpawnedSessionBlock block={block} result={result} basePath={basePath} />;
+  if (isVisualArtifactCarrier(block))
+    return <VisualArtifactBlock block={block} result={result} basePath={basePath} />;
   if (
     block.toolName === "ExitPlanMode" ||
     (isPlanPresentationTool(block.toolName) && hasAttachedPlanContent(block.toolArgs))

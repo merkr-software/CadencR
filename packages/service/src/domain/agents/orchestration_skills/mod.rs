@@ -394,7 +394,6 @@ mod tests {
         let expanded = expand_prompt("/cadencr:visualize weekly build times");
         assert!(expanded.contains("weekly build times"));
         assert!(expanded.contains("```vega-lite"));
-        assert!(expanded.contains("```cadencr-html"));
         assert!(expanded.contains("```cadencr-ui"));
         // An agent cannot run `/cadencr:ui`; the catalog tool is its way in.
         assert!(expanded.contains("project_get_ui_catalog"));
@@ -402,9 +401,31 @@ mod tests {
         assert!(!expanded.contains("window.cadencr.submit"));
         // Points at the catalog instead of inlining it.
         assert!(!expanded.contains("## Components"));
-        // No orchestration preamble: drawing needs no MCP tool.
+        // No orchestration preamble: without the visual tools, the fence
+        // below still draws.
         assert!(!expanded.contains("## CadencR workflow boundary"));
         assert!(!expanded.contains("$ARGUMENTS"));
+    }
+
+    /// Rich HTML visuals go through the visual tools, created once and then
+    /// edited with small replacements; the old fence is the fallback.
+    #[test]
+    fn visualize_creates_html_visuals_once_then_edits_them() {
+        let expanded = expand_prompt("/cadencr:visualize weekly build times");
+        for needle in [
+            "Call `project_visual_create` with a short `title`",
+            "Call `project_visual_edit`",
+            "`base_version` (the version your last create or edit returned)",
+            "smallest `old_text` / `new_text` replacements",
+            "Never create it again and never paste its HTML in a reply",
+            "After compaction, or when unsure of the exact HTML, read it first with `project_visual_read`",
+            "one or two sentences on what it shows, without its HTML",
+            "When the `project_visual_*` tools are not available, or answer that they only work inside a CadencR conversation, put the fragment in a ```cadencr-html fence",
+        ] {
+            assert!(expanded.contains(needle), "missing {needle}");
+        }
+        // The fence is only the fallback, never the way an intent is drawn.
+        assert_eq!(expanded.matches("```cadencr-html").count(), 1);
     }
 
     #[test]
@@ -419,7 +440,7 @@ mod tests {
         assert!(expanded.contains("Quality checklist"));
         // The stat grid is no longer the opener agents copy: the first HTML
         // example fence opens with something else.
-        let fence = "```cadencr-html\n<";
+        let fence = "```html\n<";
         let first_html = expanded.find(fence).expect("html example fence") + fence.len() - 1;
         let opener: String = expanded[first_html..].chars().take(200).collect();
         assert!(opener.starts_with('<'), "{opener}");

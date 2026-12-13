@@ -5,6 +5,7 @@ mod project_merge_schema;
 mod project_schedule_schema;
 mod project_schema;
 mod project_ui_schema;
+mod project_visual_schema;
 mod send_message_schema;
 mod settings_schema;
 pub mod workspace;

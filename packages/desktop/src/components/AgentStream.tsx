@@ -3,10 +3,8 @@ import {
   memo,
   useCallback,
   useMemo,
-  useRef,
   useState,
   type CSSProperties,
-  type MutableRefObject,
   type ReactNode,
   type Ref,
 } from "react";
@@ -35,15 +33,17 @@ import { AgentStreamTools } from "./agent-session/AgentStreamTools";
 import type { MessageNavigatorControls } from "./agent-session/useMessageNavigator";
 import type { DisplayItem, HistoryGap } from "@/types/agent-stream";
 import { NO_HISTORY_GAPS } from "@/stores/ws-history-gaps";
-import { useAgentDisplayItems, useRootBlocks, useToolResultMap } from "./useAgentStreamData";
+import { useAgentStreamRows } from "./useAgentStreamData";
 import type { TurnLifecycle } from "@/stores/ws-turn-lifecycle";
 import type { TurnClock } from "@/lib/turn-clock";
 import { TurnProgressCursor } from "./agent-session/TurnProgressCursor";
 import { useTailPreview } from "./agent-session/TranscriptTailPreview";
 import { MIN_OVERSCAN_ROWS, useInitialTopRow } from "./agent-session/stream-list-opening";
 import type { AgentVerbosityMode } from "@/lib/agent-verbosity";
+import { VisualCarrierIndexProvider } from "./visuals/visual-carrier-index";
+import type { VisualCarrierIndex } from "@/lib/visual-artifact";
+import { useAgentStreamRefs, type ScrollRef } from "./agent-session/useAgentStreamRefs";
 
-type ScrollRef = (el: HTMLElement | null) => void;
 const FIRST_ITEM_INDEX_BASE = 1_000_000;
 /**
  * Virtuoso's guess for a row it has not measured. It also sets how many rows
@@ -216,32 +216,33 @@ function EmptyStream({ context }: { context: AgentStreamVirtuosoContext }) {
   );
 }
 
-function useAgentStreamRefs(
-  virtuosoRef: Ref<VirtuosoHandle> | undefined,
-  scrollContainerRef: ScrollRef | undefined,
-) {
-  const localVirtuosoRef = useRef<VirtuosoHandle | null>(null);
-  const scrollerElRef = useRef<HTMLElement | null>(null);
-  const setVirtuoso = useCallback(
-    (handle: VirtuosoHandle | null): void => {
-      localVirtuosoRef.current = handle;
-      if (typeof virtuosoRef === "function") virtuosoRef(handle);
-      else if (virtuosoRef)
-        (virtuosoRef as MutableRefObject<VirtuosoHandle | null>).current = handle;
-    },
-    [virtuosoRef],
-  );
-  const onScroller = useCallback(
-    (element: HTMLElement | Window | null): void => {
-      const scroller = element instanceof HTMLElement ? element : null;
-      scrollerElRef.current = scroller;
-      scrollContainerRef?.(scroller);
-    },
-    [scrollContainerRef],
-  );
-  return useMemo(
-    () => ({ localVirtuosoRef, scrollerElRef, setVirtuoso, onScroller }),
-    [onScroller, setVirtuoso],
+/**
+ * A container as wide as the scroller: the rows measure its scrollbar gutter
+ * and their column against it (stream-column.css). With the rail on, they give
+ * it a lane beside the scrollbar's (`--stream-inline-end`). Its rows read which
+ * visual calls draw their visual from it.
+ */
+function StreamColumn({
+  visuals,
+  railLane,
+  children,
+}: {
+  visuals: VisualCarrierIndex;
+  railLane: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <VisualCarrierIndexProvider value={visuals}>
+      <div
+        className={cn(
+          "relative h-full [container-type:inline-size]",
+          railLane && "[--stream-inline-end:20px]",
+        )}
+        data-rich-copy="true"
+      >
+        {children}
+      </div>
+    </VisualCarrierIndexProvider>
   );
 }
 
@@ -424,16 +425,15 @@ export const AgentStream = memo(function AgentStream({
   openingPreview = false,
 }: AgentStreamProps) {
   const { t } = useUiTranslation();
-  const rootBlocks = useRootBlocks(blocks, rootBlocksProp);
-  const toolResultMap = useToolResultMap(blocks, toolResultMapProp);
-  const { displayBlocks, displayItems } = useAgentDisplayItems(
-    rootBlocks,
+  const { toolResultMap, visuals, displayBlocks, displayItems } = useAgentStreamRows(blocks, {
+    rootBlocks: rootBlocksProp,
+    toolResultMap: toolResultMapProp,
     summaryMode,
     turnActive,
     isStreaming,
     verbosityMode,
     historyGaps,
-  );
+  });
   const firstItemIndex = FIRST_ITEM_INDEX_BASE - historyPrependDisplayOffset;
 
   const [searchBlockId, setSearchBlockId] = useState<string | null>(null);
@@ -449,7 +449,7 @@ export const AgentStream = memo(function AgentStream({
     workingClock,
     searchBlockId,
     liveItemKey: liveDisplayItemKey(displayItems, turnActive ?? !!isStreaming),
-    cursorSpaceAbove: cursorSpaceAbove(displayItems.at(-1)),
+    cursorSpaceAbove: cursorSpaceAbove(displayItems.at(-1), visuals),
     gapStatus: historyGapStatus,
   });
   const streamRefs = useAgentStreamRefs(virtuosoRef, scrollContainerRef);
@@ -467,16 +467,7 @@ export const AgentStream = memo(function AgentStream({
   if (displayItems.length === 0) return <EmptyStream context={virtuosoContext} />;
 
   return (
-    // A container as wide as the scroller: the rows measure its scrollbar
-    // gutter and their column against it (stream-column.css). With the rail
-    // on, they give it a lane beside the scrollbar's (`--stream-inline-end`).
-    <div
-      className={cn(
-        "relative h-full [container-type:inline-size]",
-        messageNavigator?.display.rail && "[--stream-inline-end:20px]",
-      )}
-      data-rich-copy="true"
-    >
+    <StreamColumn visuals={visuals} railLane={!!messageNavigator?.display.rail}>
       <AgentStreamTools
         items={displayItems}
         toolResultMap={toolResultMap}
@@ -502,6 +493,6 @@ export const AgentStream = memo(function AgentStream({
         behindPreview={openingPreview}
       />
       {tail.preview}
-    </div>
+    </StreamColumn>
   );
 });

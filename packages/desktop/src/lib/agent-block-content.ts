@@ -2,6 +2,7 @@ import type { AgentBlockData } from "@/types/agent-block";
 import { canRenderBashPreview } from "@/lib/bash-content-preview";
 import { isSubagentToolName, shouldHideToolCall } from "@/lib/tool-display-policy";
 import { isTaskTodoTool } from "@/lib/tool-adapter";
+import { isVisualArtifactCarrier } from "@/lib/visual-artifact";
 
 /**
  * Whether a tool result draws its own row. Results are otherwise folded into
@@ -33,11 +34,14 @@ export function rendersToolCall(block: AgentBlockData): boolean {
  * Whether a bounded wire preview must stay inert until explicitly expanded.
  * Truncation never makes a block visible: a result the renderer hides (an MCP
  * screenshot's base64 payload, a large Read) stays hidden however big it is.
+ * A visual's card never reads its arguments (its result and the service say
+ * which version to draw), so cutting them changes nothing it shows.
  */
 export function shouldGateFullContent(block: AgentBlockData): boolean {
   if (block.truncatedContent !== true) return false;
   if (block.type === "tool_result" && !rendersStandaloneToolResult(block)) return false;
   if (block.type === "tool_call" && !rendersToolCall(block)) return false;
+  if (isVisualArtifactCarrier(block)) return false;
   if (block.type === "tool_call" && block.toolName === "Bash" && canRenderBashPreview(block))
     return false;
   return ["text", "code", "thinking", "error", "tool_call", "tool_result", "user_message"].includes(

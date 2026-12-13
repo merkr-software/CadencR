@@ -25,6 +25,16 @@ const RESERVED_SERVER_PREFIX: &str = "cadencr";
 /// ask twice.
 const ASKS_THE_USER_ITSELF: [&str; 2] = ["project_get_ui_catalog", "project_ask_ui"];
 
+/// Project tools also allowed in every permission mode: they store and read
+/// back the agent's own HTML visuals in CadencR's database, never reading or
+/// changing anything of the project, so a prompt before each visual or edit
+/// would only interrupt.
+const DRAWS_VISUALS: [&str; 3] = [
+    "project_visual_create",
+    "project_visual_edit",
+    "project_visual_read",
+];
+
 /// The built-in servers attached to this runtime, minus any shadowed names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CadencrMcpTrust {
@@ -77,7 +87,9 @@ impl CadencrMcpTrust {
             "cadencr-project" => {
                 self.project
                     && AgentType::Project.owns_tool(tool)
-                    && (automatic || ASKS_THE_USER_ITSELF.contains(&tool))
+                    && (automatic
+                        || ASKS_THE_USER_ITSELF.contains(&tool)
+                        || DRAWS_VISUALS.contains(&tool))
                     && tool != "project_respond_gate"
             }
             "cadencr-workspace" => {
@@ -174,6 +186,7 @@ mod tests {
     use super::test_support::injected_browser_servers;
     use super::{is_reserved_mcp_server_name, CadencrMcpTrust};
     use crate::domain::agents::adapter::RuntimeMcpServerConfig;
+    use crate::domain::mcp::servers::AgentType;
 
     fn trusted() -> CadencrMcpTrust {
         CadencrMcpTrust::injected_in(Some(&injected_browser_servers()))
@@ -304,6 +317,27 @@ mod tests {
             "project_ask_ui",
             false
         ));
+    }
+
+    #[test]
+    fn visual_tools_need_no_permission_prompt_in_any_mode() {
+        let servers = super::test_support::injected_servers(&["project"]);
+        let trust = CadencrMcpTrust::injected_in(Some(&servers));
+        for automatic in [false, true] {
+            for tool in super::DRAWS_VISUALS {
+                let name = format!("mcp__cadencr-project__{tool}");
+                assert!(trust.allows_in_mode(&name, automatic), "{name}");
+                assert!(AgentType::Project.owns_tool(tool), "{tool}");
+            }
+        }
+        // Only on the server CadencR attached, under its own name.
+        let tool = "project_visual_edit";
+        assert!(!CadencrMcpTrust::default().allows("cadencr-project", tool, false));
+        assert!(!trust
+            .shadowed_by(["cadencr_project"])
+            .allows("cadencr-project", tool, false));
+        assert!(!trust.allows("cadencr-workspace", tool, true));
+        assert!(!trust.allows_in_mode("mcp__foreign__project_visual_create", false));
     }
 
     #[test]

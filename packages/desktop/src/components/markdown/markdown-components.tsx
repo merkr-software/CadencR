@@ -7,20 +7,13 @@ import type { HastNode } from "@/components/markdown/agent-file-href-sanitize";
 import { MarkdownLink } from "@/components/markdown/markdown-link";
 import { LargeCodeBlock, isLargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
 import { MarkdownCodeBlock, MarkdownTable } from "@/components/markdown/RichBlocks";
+import { HtmlVisual, loadHtmlVisual, once } from "@/components/visuals/visual-loaders";
 import { VisualLoading } from "@/components/visuals/VisualStatus";
 
-/** `load`, started at most once: its promise is shared by every caller. */
-function once<T>(load: () => Promise<T>): () => Promise<T> {
-  let started: Promise<T> | null = null;
-  return () => (started ??= load());
-}
-
 const loadVegaLiteChart = once(() => import("@/components/visuals/VegaLiteChart"));
-const loadHtmlVisual = once(() => import("@/components/visuals/HtmlVisual"));
 const loadGenerativeUi = once(() => import("@/components/generative-ui/GenerativeUiFence"));
 const MermaidDiagram = lazy(() => import("@/components/MermaidDiagram"));
 const VegaLiteChart = lazy(loadVegaLiteChart);
-const HtmlVisual = lazy(loadHtmlVisual);
 const GenerativeUiFence = lazy(loadGenerativeUi);
 
 /**

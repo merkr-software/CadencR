@@ -51,7 +51,8 @@ Claude slash commands can appear within a prompt. OpenCode slash commands are an
 ```
 
 - **Data charts** come back as a Vega-Lite spec and render as a native chart in the current theme, light or dark. They redraw when you switch themes, fit the conversation width and show a themed tooltip on hover.
-- **Progress reports, plans, dashboards, comparisons and architecture diagrams** come back as HTML. Each one runs in a sandboxed frame styled with the theme. A built-in kit provides step timelines, progress bars, sparklines, tabs, callouts and icons. Laid-out architecture diagrams are included, and clicking one of their nodes opens its file. D3 and Chart.js are bundled too.
+- **Progress reports, plans, dashboards, comparisons and architecture diagrams** come back as HTML visuals. Each one runs in a sandboxed frame styled with the theme. A built-in kit provides step timelines, progress bars, sparklines, tabs, callouts and icons. Laid-out architecture diagrams are included, and clicking one of their nodes opens its file. D3 and Chart.js are bundled too.
+- **Changes to an HTML visual** you ask for in a follow-up message edit the same visual: the agent sends only the parts that change, and the new version appears where it made the change. Earlier versions fold to one line where they were drawn, and **Show** opens them again. This uses the [Project MCP](../mcp/#show-visuals) visual tools; without them, the agent writes the HTML in its reply and redraws it whole for each change.
 - **Source** in a block's header shows the spec or HTML behind it, and **Copy** copies it.
 
 Visuals run offline: they can't reach the network, CadencR's API or your browser storage, and they can't navigate away. A blocked request or a script error appears as a message below the visual. A visual taller than the conversation's limit fades out at the bottom, and **Show the whole visual** expands it. Mermaid diagrams keep working as before.

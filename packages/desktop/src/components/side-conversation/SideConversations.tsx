@@ -6,12 +6,14 @@ import { AgentImageScope } from "@/components/AgentMarkdownImage";
 import { AgentStreamItem } from "@/components/agent-session/AgentStreamItem";
 import { CompactFlowRow } from "@/components/agent-session/CompactFlowRow";
 import { flowStreamingBlockId, liveDisplayItemKey } from "@/lib/agent-stream-display";
-import { useAgentDisplayItems } from "@/components/useAgentStreamData";
+import { useAgentStreamRows } from "@/components/useAgentStreamData";
+import { VisualCarrierIndexProvider } from "@/components/visuals/visual-carrier-index";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import { useSessionStatus } from "@/stores/session-status-selectors";
 import { useSideConversations, type SideConversation } from "@/stores/side-conversation-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import { NO_HISTORY_GAPS } from "@/stores/ws-history-gaps";
 import type { LiveAgentStatus } from "@/types/agent";
 import { StackSection } from "@/components/composer/ComposerStack";
 import { withoutBrief } from "./side-conversation-blocks";
@@ -159,13 +161,15 @@ function SideAnswer({
   const working = status === "agent";
   const { ws, persistedLoaded } = useSideConversationSession(featureId, cwd, status !== "idle");
   const answerBlocks = useMemo(() => withoutBrief(ws.rootBlocks), [ws.rootBlocks]);
-  const { displayBlocks, displayItems } = useAgentDisplayItems(
-    answerBlocks,
-    true,
-    working,
-    working,
-    "compact",
-  );
+  const { visuals, displayBlocks, displayItems } = useAgentStreamRows(ws.blocks, {
+    rootBlocks: answerBlocks,
+    toolResultMap: ws.toolResultMap,
+    summaryMode: true,
+    turnActive: working,
+    isStreaming: working,
+    verbosityMode: "compact",
+    historyGaps: NO_HISTORY_GAPS,
+  });
   const streamingBlockId = working ? (displayBlocks.at(-1)?.id ?? null) : null;
   // A question or permission pause still holds the turn: its run stays live.
   const liveKey = liveDisplayItemKey(displayItems, status !== "idle");
@@ -178,31 +182,33 @@ function SideAnswer({
       className="max-h-[min(40vh,22rem)] min-h-0 overflow-y-auto rounded-md bg-background/60 px-2.5 py-1"
     >
       <div ref={contentRef}>
-        <AgentImageScope featureId={featureId}>
-          {displayItems.map((item) =>
-            item.kind === "gap" ? null : item.kind === "flow" ? (
-              <CompactFlowRow
-                key={item.key}
-                blocks={item.blocks}
-                basePath={cwd}
-                toolResultMap={ws.toolResultMap}
-                streamingBlockId={flowStreamingBlockId(item.blocks, streamingBlockId)}
-                live={item.key === liveKey}
-                spaceBelow={item.spaceBelow}
-              />
-            ) : (
-              <AgentStreamItem
-                key={item.key}
-                block={item.block}
-                isStreaming={streamingBlockId === item.block.id}
-                basePath={cwd}
-                toolResultMap={ws.toolResultMap}
-                verbosityMode="compact"
-                spaceBelow={item.spaceBelow}
-              />
-            ),
-          )}
-        </AgentImageScope>
+        <VisualCarrierIndexProvider value={visuals}>
+          <AgentImageScope featureId={featureId}>
+            {displayItems.map((item) =>
+              item.kind === "gap" ? null : item.kind === "flow" ? (
+                <CompactFlowRow
+                  key={item.key}
+                  blocks={item.blocks}
+                  basePath={cwd}
+                  toolResultMap={ws.toolResultMap}
+                  streamingBlockId={flowStreamingBlockId(item.blocks, streamingBlockId)}
+                  live={item.key === liveKey}
+                  spaceBelow={item.spaceBelow}
+                />
+              ) : (
+                <AgentStreamItem
+                  key={item.key}
+                  block={item.block}
+                  isStreaming={streamingBlockId === item.block.id}
+                  basePath={cwd}
+                  toolResultMap={ws.toolResultMap}
+                  verbosityMode="compact"
+                  spaceBelow={item.spaceBelow}
+                />
+              ),
+            )}
+          </AgentImageScope>
+        </VisualCarrierIndexProvider>
         <SideAnswerStatus
           status={status}
           loaded={persistedLoaded}
