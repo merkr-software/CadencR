@@ -51,6 +51,15 @@ pub fn is_effective(revoked_at: &str, lifted_at: Option<&str>) -> bool {
     lifted_at.is_none_or(|lifted| revoked_at >= lifted)
 }
 
+/// SQL: the machine whose id is in `column` is not unpaired (the same rule
+/// as [`is_effective`]).
+pub fn node_not_revoked_sql(column: &str) -> String {
+    format!(
+        "NOT EXISTS (SELECT 1 FROM mesh_revocations r WHERE r.kind = 'node' \
+         AND r.subject = {column} AND (r.lifted_at IS NULL OR r.revoked_at >= r.lifted_at))"
+    )
+}
+
 fn effective(record: &RevocationRecord) -> bool {
     is_effective(&record.revoked_at, record.lifted_at.as_deref())
 }

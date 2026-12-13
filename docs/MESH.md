@@ -942,7 +942,10 @@ too, the queue waits with it.
   listeners only.
 - Every change broadcasts `app/mesh_queue_changed {uuid, state}` on the
   `mesh_events` subscription.
-- Unpairing a machine fails its open launches (`MESH_NODE_UNPAIRED`).
+- Unpairing a machine fails its open launches (`MESH_NODE_UNPAIRED`); those
+  already delivered to it leave the list (their conversation is out of
+  reach): once the revocation is stored, as the list reads it, one
+  `app/mesh_queue_changed` tells clients to read it again.
 - Desktop: an offline machine stays selectable in the composer's launch
   picker (not without a git remote); Send then reads "Queue for <machine>"
   and posts the first prompt to the queue (`lib/mesh/queue-launch.ts`), the

@@ -327,6 +327,7 @@ mod tests {
         launch, mesh, queued, refused, FakePeer, Next, OFFLINE, ONLINE,
     };
     use super::super::{outcome, routes, store};
+    use crate::domain::mesh::wire::RevocationKind;
 
     async fn state_of(state: &AppState, uuid: &str) -> (LaunchState, i64, bool) {
         let row = store::get(&state.read_pool, uuid).await.unwrap().unwrap();
@@ -530,6 +531,49 @@ mod tests {
         assert_eq!(row.state, LaunchState::Failed);
         assert_eq!(row.last_error_code.as_deref(), Some("MESH_NODE_UNPAIRED"));
         assert_eq!(state_of(&state, &other.uuid).await.0, LaunchState::Waiting);
+    }
+
+    /// A launch delivered to a machine since unpaired leads nowhere: it
+    /// leaves the list, where it stood in for its conversation. Clients are
+    /// told only once the revocation is stored, as the list reads it: told
+    /// while it is enforced, their refetch would still find the launch.
+    #[tokio::test]
+    async fn a_launch_delivered_to_an_unpaired_machine_leaves_the_list() {
+        let (state, project) = mesh().await;
+        let item = launch(ONLINE, project);
+        queued(&state, &item).await;
+        let peer = FakePeer::new(vec![]);
+        deliver_through(&state, &item.uuid, &peer).await.unwrap();
+        let listed = |state: AppState| async move {
+            store::list(&state.read_pool)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|row| row.uuid)
+                .collect::<Vec<_>>()
+        };
+        let mut events = state.mesh.net().subscribe_queue();
+
+        super::super::on_node_unpaired(&state, ONLINE)
+            .await
+            .unwrap();
+        assert_eq!(listed(state.clone()).await, vec![item.uuid.clone()]);
+        assert!(
+            events.try_recv().is_err(),
+            "no refetch before the revocation is stored"
+        );
+
+        super::super::super::revoke::revoke_everywhere(&state, RevocationKind::Node, ONLINE)
+            .await
+            .unwrap();
+        assert!(listed(state.clone()).await.is_empty());
+        assert_eq!(
+            events.try_recv().unwrap().uuid,
+            item.uuid,
+            "clients re-read it"
+        );
+        assert!(events.try_recv().is_err(), "one event is enough");
+        assert_eq!(state_of(&state, &item.uuid).await.0, LaunchState::Delivered);
     }
 
     #[tokio::test]

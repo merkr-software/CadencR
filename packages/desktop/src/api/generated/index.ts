@@ -30058,7 +30058,8 @@ export const usePlaceTask = <TError = ErrorType<void>, TContext = unknown>(
 
 /**
  * @summary Every launch still open, and those settled within the last day, newest
-first. `app/mesh_queue_changed` tells when to refetch.
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
  */
 export const listLaunches = (signal?: AbortSignal) => {
   return customInstance<QueuedLaunch[]>({ url: `/api/mesh/queue`, method: "GET", signal });
@@ -30093,7 +30094,8 @@ export type ListLaunchesQueryError = ErrorType<unknown>;
 
 /**
  * @summary Every launch still open, and those settled within the last day, newest
-first. `app/mesh_queue_changed` tells when to refetch.
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
  */
 export function useListLaunches<
   TData = Awaited<ReturnType<typeof listLaunches>>,
@@ -30114,7 +30116,8 @@ export function useListLaunches<
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Every launch still open, and those settled within the last day, newest
-first. `app/mesh_queue_changed` tells when to refetch.
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
  */
 export function useListLaunches<
   TData = Awaited<ReturnType<typeof listLaunches>>,
@@ -30135,7 +30138,8 @@ export function useListLaunches<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Every launch still open, and those settled within the last day, newest
-first. `app/mesh_queue_changed` tells when to refetch.
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
  */
 export function useListLaunches<
   TData = Awaited<ReturnType<typeof listLaunches>>,
@@ -30148,7 +30152,8 @@ export function useListLaunches<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Every launch still open, and those settled within the last day, newest
-first. `app/mesh_queue_changed` tells when to refetch.
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
  */
 export function useListLaunches<
   TData = Awaited<ReturnType<typeof listLaunches>>,

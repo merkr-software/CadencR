@@ -195,6 +195,17 @@ pub(crate) async fn on_node_unpaired(state: &AppState, node_id: &str) -> Result<
     crate::domain::schedules::machine_target::pause_for_unpaired(state, node_id).await
 }
 
+/// `node_id`'s revocation is stored: what was delivered to it now leaves
+/// the list (its conversation is out of reach). Sent only then, so the
+/// refetch it prompts no longer finds them; one event is enough, clients
+/// read the whole list again.
+pub(crate) async fn on_unpairing_stored(state: &AppState, node_id: &str) -> Result<(), AppError> {
+    if let Some(uuid) = store::last_delivered_to(&state.read_pool, node_id).await? {
+        notify(state, &uuid, LaunchState::Delivered);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 pub(crate) mod test_support {
     //! A mesh of three machines (this one, an online peer, an offline one),

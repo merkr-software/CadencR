@@ -99,9 +99,9 @@ struct Row {
     identity_key: Option<String>,
 }
 
-const NOT_REVOKED: &str = "NOT EXISTS (SELECT 1 FROM mesh_revocations r \
-     WHERE r.kind = 'node' AND r.subject = mesh_nodes.id \
-     AND (r.lifted_at IS NULL OR r.revoked_at >= r.lifted_at))";
+fn not_revoked() -> String {
+    super::revocations::node_not_revoked_sql("mesh_nodes.id")
+}
 
 const COLUMNS: &str = "id, name, os, arch, cadencr_version, headless, capabilities, urls, \
      base_url, fingerprint, endpoint_from_self, outbound_token, advert_version, last_seen_at, \
@@ -144,8 +144,9 @@ impl TryFrom<Row> for PeerRow {
 /// Every paired peer still in the mesh, by name.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<PeerRow>, AppError> {
     let sql = format!(
-        "SELECT {COLUMNS} FROM mesh_nodes WHERE is_self = 0 AND {NOT_REVOKED} \
-         ORDER BY name COLLATE NOCASE, id"
+        "SELECT {COLUMNS} FROM mesh_nodes WHERE is_self = 0 AND {} \
+         ORDER BY name COLLATE NOCASE, id",
+        not_revoked()
     );
     sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(sql))
         .fetch_all(pool)
@@ -156,8 +157,10 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<PeerRow>, AppError> {
 }
 
 pub async fn get(pool: &SqlitePool, id: &str) -> Result<Option<PeerRow>, AppError> {
-    let sql =
-        format!("SELECT {COLUMNS} FROM mesh_nodes WHERE is_self = 0 AND id = ? AND {NOT_REVOKED}");
+    let sql = format!(
+        "SELECT {COLUMNS} FROM mesh_nodes WHERE is_self = 0 AND id = ? AND {}",
+        not_revoked()
+    );
     sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(sql))
         .bind(id)
         .fetch_optional(pool)

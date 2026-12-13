@@ -31,7 +31,8 @@ pub fn router() -> Router<AppState> {
 }
 
 /// Every launch still open, and those settled within the last day, newest
-/// first. `app/mesh_queue_changed` tells when to refetch.
+/// first; a delivered one only while its machine is paired.
+/// `app/mesh_queue_changed` tells when to refetch.
 #[utoipa::path(get, path = "/api/mesh/queue", tag = "mesh",
     responses((status = 200, body = Vec<QueuedLaunch>)))]
 pub async fn list_launches(

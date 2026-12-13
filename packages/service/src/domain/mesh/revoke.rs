@@ -53,6 +53,17 @@ async fn enforce(state: &AppState, record: &RevocationRecord) -> Result<(), AppE
     Ok(())
 }
 
+/// What follows from `record` once it is stored, since it reads it back:
+/// the queue's list leaves out what was delivered to an unpaired machine.
+async fn stored(state: &AppState, record: &RevocationRecord) -> Result<(), AppError> {
+    match record.kind {
+        RevocationKind::Node => {
+            super::launch_queue::on_unpairing_stored(state, &record.subject).await
+        }
+        RevocationKind::Device => Ok(()),
+    }
+}
+
 async fn audit(state: &AppState, record: &RevocationRecord) -> Result<(), AppError> {
     let kind = match record.kind {
         RevocationKind::Device => "device",
@@ -86,6 +97,7 @@ pub async fn merge_and_apply(
     let merged: Vec<RevocationRecord> = changes.iter().map(|c| c.record.clone()).collect();
     revocations::store(&state.write_pool, &merged).await?;
     for record in new {
+        stored(state, record).await?;
         audit(state, record).await?;
     }
     if !changes.is_empty() {
@@ -115,6 +127,7 @@ pub(super) async fn revoke_everywhere(
     let record = revocations::revocation_here(&pools.read, kind, subject, &self_id).await?;
     enforce(state, &record).await?;
     revocations::store(&pools.write, std::slice::from_ref(&record)).await?;
+    stored(state, &record).await?;
     audit(state, &record).await?;
     view::refresh_origins(state).await?;
     state.mesh.net().wake_sync();

@@ -14,6 +14,7 @@ use self::sql::to_json;
 pub(super) use self::sql::NOW;
 use super::attachments;
 use super::model::{LaunchError, LaunchState, NewLaunch, QueuedLaunch};
+use crate::domain::mesh::revocations::node_not_revoked_sql;
 use crate::domain::mesh::session_wire::PeerBranch;
 use crate::domain::placement::PlacementSummary;
 use crate::error::AppError;
@@ -179,12 +180,14 @@ pub async fn get(pool: &SqlitePool, uuid: &str) -> Result<Option<LaunchRow>, App
 }
 
 /// Every launch still open, and those settled within the last day, newest
-/// first.
+/// first; a delivered one only while its machine is paired.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<LaunchRow>, AppError> {
+    let paired = node_not_revoked_sql("q.target_node_id");
     let sql = format!(
         "SELECT {COLUMNS} {FROM}
-         WHERE q.state IN ('waiting', 'delivering', 'failed')
-            OR q.updated_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day')
+         WHERE (q.state IN ('waiting', 'delivering', 'failed')
+            OR q.updated_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day'))
+           AND (q.state <> 'delivered' OR {paired})
          ORDER BY q.created_at DESC, q.id DESC LIMIT 500"
     );
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -262,6 +265,22 @@ pub async fn clear_backoff(pool: &SqlitePool, node_ids: &[String]) -> Result<(),
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// The launch last delivered to `node_id`, if any: once it is unpaired,
+/// those launches leave the list (their conversation can no longer be
+/// opened from here).
+pub async fn last_delivered_to(
+    pool: &SqlitePool,
+    node_id: &str,
+) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT uuid FROM mesh_launch_queue WHERE target_node_id = ? AND state = 'delivered'
+         ORDER BY updated_at DESC LIMIT 1",
+    )
+    .bind(node_id)
+    .fetch_optional(pool)
+    .await?)
 }
 
 /// Fail every launch waiting for `node_id`: it was unpaired.
