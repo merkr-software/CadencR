@@ -3,7 +3,7 @@ use sqlx::{Row, SqlitePool};
 
 use super::archive::refuse_arming_into_archived;
 use super::lifecycle::Saved;
-use super::reads::get;
+use super::reads::{get, require_row};
 use crate::domain::features::worktree_validation::{validate_reuse_branch, validate_worktree_mode};
 use crate::domain::mesh::launch_queue::settle_for_schedule;
 use crate::domain::schedules::condition;
@@ -350,10 +350,6 @@ async fn write_update(
         schedule: require_row(get(pool, id).await?, id)?,
         launches,
     })
-}
-
-pub(super) fn require_row(schedule: Option<Schedule>, id: i64) -> Result<Schedule, AppError> {
-    schedule.ok_or_else(|| AppError::NotFound(format!("schedule {id} not found")))
 }
 
 #[cfg(test)]

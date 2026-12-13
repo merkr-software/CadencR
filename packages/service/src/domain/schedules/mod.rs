@@ -1,6 +1,7 @@
 pub mod condition;
 mod custom_action;
 pub mod dispatch;
+mod events;
 pub mod fire;
 pub mod local_zone;
 pub mod machine_target;

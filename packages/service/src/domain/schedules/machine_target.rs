@@ -18,9 +18,9 @@ use sqlx::SqlitePool;
 pub(super) use fire::{fire_elsewhere, Run};
 pub use run_target::RunFence;
 
+use super::events::announce_changed;
 use super::models::{ScheduleTarget, TargetKind};
 use super::pins::trimmed;
-use super::service::announce_changed;
 use crate::app_state::AppState;
 use crate::domain::mesh::directory;
 use crate::error::AppError;

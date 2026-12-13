@@ -64,6 +64,11 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Schedule>, AppErro
         .transpose()
 }
 
+/// `schedule`, or `404` when the read found none.
+pub(super) fn require_row(schedule: Option<Schedule>, id: i64) -> Result<Schedule, AppError> {
+    schedule.ok_or_else(|| AppError::NotFound(format!("schedule {id} not found")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{daily_new_conversation, fixture, once_into_conversation};

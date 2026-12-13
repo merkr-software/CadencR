@@ -1,6 +1,7 @@
 use crate::shared::discard::IgnoreClosed;
 use chrono::Utc;
 
+pub use super::events::announce_changed;
 use super::fire::{self, FireOutcome};
 use super::machine_target;
 use super::models::{ScheduleRanEvent, ScheduleRunResult};
@@ -118,19 +119,4 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
         .send(ScheduleRanEvent { schedule_id: id })
         .ignore_closed();
     Ok(result)
-}
-
-/// Cue every open Schedules page and composer banner to refetch: without it, a
-/// change made elsewhere (an agent, an archive, another device) stays invisible
-/// until the user reloads. Send it once the change is committed, so a refetch
-/// can't read back the old rows.
-pub fn announce_changed(state: &AppState, schedule_ids: &[i64]) {
-    for schedule_id in schedule_ids {
-        state
-            .schedule_events_tx
-            .send(ScheduleRanEvent {
-                schedule_id: *schedule_id,
-            })
-            .ignore_closed();
-    }
 }
