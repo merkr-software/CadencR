@@ -324,9 +324,10 @@ async fn until_follow_state_is(
     );
 }
 
-/// Four long turn ends wait for A on B, more than one answer carries (one
+/// Twenty long turn ends wait for A on B, more than one answer carries (one
 /// of them too long on its own): they arrive over several answers, across a
-/// restart of A, each once; the longest cut, saying where to read it.
+/// restart of A, each once; the longest keeps its end, saying how much of
+/// its start it left out.
 async fn a_backlog_too_large_for_one_answer_arrives_once(
     a: AppState,
     b: &AppState,
@@ -334,14 +335,14 @@ async fn a_backlog_too_large_for_one_answer_arrives_once(
     root: &Path,
 ) -> AppState {
     let source = session_uuid(&a.read_pool, 104).await.unwrap();
-    for n in 1..=3 {
-        let body = format!("backlog-{n} {}", "x".repeat(900_000));
+    for n in 1..=19 {
+        let body = format!("{} backlog-{n} end", "x".repeat(60_000));
         ended_on_b(b, followed.b_session, &followed.a_id, &source, &body).await;
     }
-    let longest = format!("backlog-4 {}", "y".repeat(5 * 1024 * 1024));
+    let longest = format!("{} backlog-20 end", "y".repeat(5 * 1024 * 1024));
     ended_on_b(b, followed.b_session, &followed.a_id, &source, &longest).await;
     follow_from(&a, followed, 104, true).await;
-    until_count_in(&a, 104, "<cadencr-reply %backlog-1 %", 1).await;
+    until_count_in(&a, 104, "<cadencr-reply %backlog-1 end%", 1).await;
 
     let open: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM agent_session_remote_follows WHERE ended_at IS NULL",
@@ -350,16 +351,16 @@ async fn a_backlog_too_large_for_one_answer_arrives_once(
     .await
     .unwrap();
     let a = restart_a(a, root, usize::try_from(open).unwrap()).await;
-    for n in 1..=4 {
-        until_count_in(&a, 104, &format!("<cadencr-reply %backlog-{n} %"), 1).await;
+    for n in 1..=20 {
+        until_count_in(&a, 104, &format!("<cadencr-reply %backlog-{n} end%"), 1).await;
     }
     tokio::time::sleep(Duration::from_secs(1)).await;
-    assert_eq!(count_in(&a, 104, "<cadencr-reply %").await, 4);
+    assert_eq!(count_in(&a, 104, "<cadencr-reply %").await, 20);
     assert_eq!(
         count_in(
             &a,
             104,
-            "%backlog-4 %Read it in full with project_read_session.]%"
+            "%… (% earlier characters omitted; read the session for the full text)%backlog-20 end%"
         )
         .await,
         1

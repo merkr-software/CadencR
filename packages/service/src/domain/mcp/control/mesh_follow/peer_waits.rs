@@ -104,8 +104,9 @@ pub(super) async fn settle(
 }
 
 /// The waits of `waiter` on `session_id` that ended after `after`, oldest
-/// first, as many as one answer carries ([`reply_page`]). A body is read no
-/// further than an answer could carry it; its full size says how long it is.
+/// first, as many as one answer carries ([`reply_page`]). Only the end of a
+/// body is read, as much as an answer could carry; its full size in
+/// characters says how much of its start was left.
 pub(super) async fn ended_after(
     pool: &sqlx::SqlitePool,
     session_id: i64,
@@ -113,7 +114,7 @@ pub(super) async fn ended_after(
     after: i64,
 ) -> Result<Vec<PeerReply>, AppError> {
     let rows: Vec<(i64, String, Option<String>, Option<i64>)> = sqlx::query_as(
-        "SELECT reply_seq, status, substr(body, 1, ?), octet_length(body)
+        "SELECT reply_seq, status, substr(body, -?), length(body)
          FROM mesh_peer_reply_waits
          WHERE session_id = ? AND node_id = ? AND source_session_uuid = ?
            AND reply_seq > ?
@@ -128,9 +129,9 @@ pub(super) async fn ended_after(
     .fetch_all(pool)
     .await?;
     Ok(reply_page::page(rows.into_iter().map(
-        |(id, status, body, bytes)| {
+        |(id, status, body, chars)| {
             let body = body.unwrap_or_default();
-            let total = bytes.map_or(body.len(), |b| usize::try_from(b).unwrap_or(usize::MAX));
+            let total = chars.map_or(0, |c| usize::try_from(c).unwrap_or(usize::MAX));
             (PeerReply { id, status, body }, total)
         },
     )))
@@ -316,6 +317,28 @@ mod tests {
 
     /// The cursor counts ends: a wait armed first and ended last comes after
     /// the one the follower already has.
+    #[tokio::test]
+    async fn a_long_body_travels_with_its_end() {
+        let state = state().await;
+        let id = arm(&state.write_pool, from("node-a", S1), 888, 1)
+            .await
+            .unwrap();
+        let body = format!("{}LATEST-WORD", "é".repeat(200_000));
+        settle(&state.write_pool, id, "completed", &body)
+            .await
+            .unwrap();
+        let ended = ended_after(&state.read_pool, 888, from("node-a", S1), 0)
+            .await
+            .unwrap();
+        let (marker, kept) = ended[0].body.split_once(")\n\n").unwrap();
+        let omitted = 200_000 + "LATEST-WORD".len() - kept.chars().count();
+        assert_eq!(
+            marker,
+            format!("… ({omitted} earlier characters omitted; read the session for the full text")
+        );
+        assert!(kept.ends_with("éLATEST-WORD"));
+    }
+
     #[tokio::test]
     async fn a_wait_ended_late_is_not_skipped() {
         let state = state().await;

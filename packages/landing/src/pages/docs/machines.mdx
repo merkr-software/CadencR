@@ -138,7 +138,7 @@ The orchestration commands (`/cadencr:handoff`, `/cadencr:review`, `/cadencr:res
   elevated
 />
 
-The conversation that started it follows the session on the other machine as it would a local one: its permission requests and questions come back to you (answer them here or there), and its final reply arrives when it finishes. When the agent there ends its turn while a background command still runs, the reply waits for its last turn; if a new prompt starts first, two hours pass or its runtime closes, you get its latest update, marked as partial. The follow survives restarts and lost connections on either side, and each request or reply is delivered once. `/cadencr:orchestrate` stays on this machine, since CadencR merges its workers here.
+The conversation that started it follows the session on the other machine as it would a local one: its permission requests and questions come back to you (answer them here or there), and its final reply arrives when it finishes. The reply carries everything the agent wrote for your request. When the agent there ends its turn while a background command still runs, the reply waits for its last turn; if a new prompt starts first, two hours pass or its runtime closes, you get what it wrote so far, marked as partial. The follow survives restarts and lost connections on either side, and each request or reply is delivered once. `/cadencr:orchestrate` stays on this machine, since CadencR merges its workers here.
 
 ## What runs where
 

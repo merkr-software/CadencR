@@ -12,7 +12,9 @@ use crate::error::AppError;
 #[derive(Debug, sqlx::FromRow)]
 struct Answerable {
     id: i64,
-    request_message_id: i64,
+    /// The answer is what the agent wrote after this message: past the
+    /// request, and past whatever it was busy with when it took it in.
+    answers_after: i64,
     /// The message was withdrawn or dropped before the agent took it in (a
     /// Stop): it has no turn of its own.
     withdrawn: bool,
@@ -33,7 +35,8 @@ impl PeerWaits {
     ) -> Result<Self, AppError> {
         Ok(Self(
             sqlx::query_as(
-                "SELECT w.id, w.request_message_id,
+                "SELECT w.id, MAX(w.request_message_id, COALESCE(m.received_through, 0))
+                            AS answers_after,
                         COALESCE(m.delivery_state = 'delivery_failed', FALSE) AS withdrawn,
                         COALESCE(d.message_id IS NULL
                                  OR m.delivery_state IN ('received_agent', 'delivery_failed'),
@@ -57,13 +60,19 @@ impl PeerWaits {
         self.0.is_empty()
     }
 
+    /// The messages after which each wait's answer starts.
+    pub(crate) fn answers_after(&self) -> impl Iterator<Item = i64> + '_ {
+        self.0.iter().map(|wait| wait.answers_after)
+    }
+
     /// End the waits this turn answers, then wake the machines following
     /// `session_id`. A turn answers a message the agent received; a failed
     /// turn also the ones handed over without a receipt (the failure took
     /// them). A withdrawn message's wait ends failed, whatever the turn did.
     /// `report` gives the status (`completed`, `waiting` or `failed`) and
-    /// body of the answer to a request message. Every wait is tried even
-    /// when one cannot be recorded; the first error is returned.
+    /// body of the answer written after a message (see `answers_after`).
+    /// Every wait is tried even when one cannot be recorded; the first error
+    /// is returned.
     pub(crate) async fn end(
         &self,
         state: &AppState,
@@ -77,7 +86,7 @@ impl PeerWaits {
             let (status, body) = if wait.withdrawn {
                 ("failed", WITHDRAWN.to_string())
             } else {
-                report(wait.request_message_id)
+                report(wait.answers_after)
             };
             match settle(&state.write_pool, wait.id, status, &body).await {
                 Ok(()) => ended = true,

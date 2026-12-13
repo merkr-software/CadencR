@@ -270,9 +270,16 @@ about one request a minute.
   on its way does not answer it, nor does a later prompt's wait. A turn that
   leaves background work running or a wake-up pending defers the answer
   (even when only another machine waits): each wake turn moves the
-  boundary, and the last one ends the wait `completed` with its own text. A
-  new prompt first, the two-hour ceiling or a closed runtime end it
-  `waiting`: the reason, then the latest text up to the boundary (a partial
+  boundary, and the last one ends the wait `completed`. Its body is every
+  top-level text written up to the boundary after the request and after
+  the point the agent took it in (`agent_messages.received_through`, kept
+  on its live receipt, so a message queued behind a turn does not get that
+  turn's texts), in order and separated by `---`. A body over 32 KiB
+  keeps its end, after `… (N earlier characters omitted; read the session
+  for the full text)`: only the newest texts are read, the older ones are
+  only counted. A page that still overflows after JSON escapes keeps the
+  end too, with the same marker. A new prompt first, the two-hour ceiling or a
+  closed runtime end it `waiting`: the reason, then those texts (a partial
   update; no further reply comes for that request). A Stop leaves it armed
   for the next turn, and so does a restart of B. A failed turn ends it
   `failed` with the error, and also the waits whose message was handed over

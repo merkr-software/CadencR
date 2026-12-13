@@ -1,6 +1,7 @@
 //! The real child reader ends what another machine waits for
 //! (`mesh_peer_reply_waits`) as it ends local reply waits: a turn that leaves
-//! background work running answers only with its last wake turn's text, a
+//! background work running answers once its last wake turn ends, with every
+//! text written since the request, a
 //! new prompt or the ceiling or a close ends it as a partial update
 //! (`waiting`), a Stop leaves it armed. No local requester waits here: the
 //! other machine's wait alone defers the answer.
@@ -76,6 +77,21 @@ impl Pair {
         .unwrap();
     }
 
+    /// The agent says it took in the message of wait `id`, through the
+    /// reader, as Claude Code's receipt does.
+    async fn receive(&mut self, id: i64) {
+        let uuid: String = sqlx::query_scalar(
+            "UPDATE agent_messages SET message_uuid = lower(hex(randomblob(16)))
+             WHERE id = (SELECT request_message_id FROM mesh_peer_reply_waits WHERE id = ?)
+             RETURNING message_uuid",
+        )
+        .bind(id)
+        .fetch_one(&self.app.write_pool)
+        .await
+        .unwrap();
+        self.send(RuntimeEvent::prompt_received_event(uuid)).await;
+    }
+
     async fn peer_wait(&self, id: i64) -> (String, String) {
         sqlx::query_as("SELECT status, COALESCE(body, '') FROM mesh_peer_reply_waits WHERE id = ?")
             .bind(id)
@@ -108,7 +124,7 @@ impl Pair {
 }
 
 #[tokio::test]
-async fn another_machine_gets_only_the_final_text_of_a_deferred_turn() {
+async fn another_machine_gets_every_text_of_a_deferred_turn() {
     let mut pair = Pair::start(None).await;
     let wait = pair.peer_request("sleep 90 then report").await;
     pair.launch_background(wait).await;
@@ -121,15 +137,17 @@ async fn another_machine_gets_only_the_final_text_of_a_deferred_turn() {
     pair.send(tasks(0)).await;
     pair.send(message_start("sonnet")).await;
     pair.finish("FINAL-REPORT-42").await;
+    let body = "waiting for the background shell\n\n---\n\nstill waiting\n\n---\n\nFINAL-REPORT-42";
     assert_eq!(
         pair.peer_wait(wait).await,
-        ("completed".into(), "FINAL-REPORT-42".into())
+        ("completed".into(), body.into())
     );
 }
 
 /// A message handed over while the deferred turn ran, but not taken in yet,
 /// is not answered by it: its wait stays armed through the last wake turn,
-/// and the turn that answers it once received ends it with its own text.
+/// and the turn that answers it once received ends it with what the agent
+/// wrote after taking it in.
 #[tokio::test]
 async fn a_message_still_on_its_way_waits_for_the_turn_that_answers_it() {
     let mut pair = Pair::start(None).await;
@@ -140,19 +158,21 @@ async fn a_message_still_on_its_way_waits_for_the_turn_that_answers_it() {
     pair.send(tasks(0)).await;
     pair.send(message_start("sonnet")).await;
     pair.finish("FINAL-REPORT-7").await;
+    let body = "waiting for the background shell\n\n---\n\nFINAL-REPORT-7";
     assert_eq!(
         pair.peer_wait(first).await,
-        ("completed".into(), "FINAL-REPORT-7".into())
+        ("completed".into(), body.into())
     );
     assert_eq!(pair.peer_wait(on_its_way).await.0, "armed");
 
-    pair.hand_over(on_its_way, true).await;
     pair.app
         .active_turns
         .begin_turn(pair.child, &pair.sessions)
         .await;
+    pair.receive(on_its_way).await;
     pair.send(message_start("sonnet")).await;
     pair.finish("and then that").await;
+    // Nothing the agent wrote before it took the message in.
     assert_eq!(
         pair.peer_wait(on_its_way).await,
         ("completed".into(), "and then that".into())
@@ -228,9 +248,10 @@ async fn a_stop_leaves_the_wait_armed_for_the_next_turn() {
         .await;
     pair.send(message_start("sonnet")).await;
     pair.finish("resumed with guidance").await;
+    let body = "waiting for the background shell\n\n---\n\nresumed with guidance";
     assert_eq!(
         pair.peer_wait(wait).await,
-        ("completed".into(), "resumed with guidance".into())
+        ("completed".into(), body.into())
     );
 }
 

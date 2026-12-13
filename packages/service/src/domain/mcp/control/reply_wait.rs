@@ -10,6 +10,7 @@ mod text;
 mod turn;
 pub(crate) use archived::cancel_archived;
 pub(super) use archived::settle_archived;
+pub(crate) use text::{omitted_marker, REPLY_TEXT_BYTES};
 pub(crate) use turn::{TurnReplies, Waiting};
 
 #[derive(Debug, Deserialize, sqlx::FromRow)]

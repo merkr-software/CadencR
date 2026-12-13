@@ -134,7 +134,7 @@ impl Pair {
 
     /// Wait until the reader handled every event sent so far: it takes the
     /// next one only once it is done with the last.
-    async fn handled(&self) {
+    pub(super) async fn handled(&self) {
         self.send(RuntimeEvent::new(
             RuntimeEventMetadata::default(),
             RuntimeEventKind::Other,
