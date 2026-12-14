@@ -78,12 +78,17 @@ function buildSessionMetaPatch(options: SessionMetaPatchOptions): Partial<Sessio
   return {
     persistedLoaded: true,
     historyLoadFailure: null,
-    historyPrependDisplayOffset: 0,
-    historyGaps: snapshotHistoryGaps({
-      blocks: payload.blocks,
-      hasMore: payload.hasMore ?? false,
-      oldestMessageId: payload.oldestMessageId ?? null,
-    }),
+    // Keep already-filled gaps when merging into an already-hydrated session so
+    // a snapshot cannot reintroduce gaps over loaded history.
+    ...(existing?.persistedLoaded && existing.blocks.length > 0
+      ? {}
+      : {
+          historyGaps: snapshotHistoryGaps({
+            blocks: payload.blocks,
+            hasMore: payload.hasMore ?? false,
+            oldestMessageId: payload.oldestMessageId ?? null,
+          }),
+        }),
     lastAppliedMessageId: payload.maxMessageId ?? null,
     lastAppliedContentRevision: payload.maxContentRevision ?? null,
     featureId: payload.featureId ?? null,
@@ -197,6 +202,9 @@ export function applyPersistedState(
   ctx.set(
     updateSession(ctx.get(), sessionId, {
       ...sessionMetaPatch,
+      // Empty sessions start fresh; the merge branch above keeps the existing
+      // prepend offset so Virtuoso's `firstItemIndex` does not jump.
+      historyPrependDisplayOffset: 0,
       ...blocksPatchWithDerived(session.streamingState, orderedBlocks),
       ...(todos ? { todos } : {}),
     }),

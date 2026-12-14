@@ -380,8 +380,13 @@ export class ScrollAnchorGuard {
   private releaseScrollRange(): void {
     cancelAnimationFrame(this.floorFrame);
     this.floorFrame = 0;
-    const list = this.attached?.list;
-    if (list?.style.minHeight) list.style.minHeight = "";
+    const attached = this.attached;
+    if (attached?.list.style.minHeight) {
+      attached.list.style.minHeight = "";
+      // Dropping the floor can clamp `scrollTop` back to the natural end; note
+      // it so the resulting `scroll` event is not mistaken for a reader scroll.
+      attached.writer.noteClamp();
+    }
   }
 
   private scheduleFallbackSettle(): void {
@@ -407,8 +412,8 @@ export class ScrollAnchorGuard {
       Math.abs(this.pending) > DRIFT_EPSILON_PX ? `translateY(${-this.pending}px)` : "";
   }
 
-  /** Drops any bridge and the anchor; the next scroll starts afresh. */
-  private reset(): void {
+  /** Drops any bridge, scroll-range floor, and anchor; the next scroll starts afresh. */
+  reset(): void {
     this.cancelFallback();
     this.releaseScrollRange();
     this.anchor = null;
