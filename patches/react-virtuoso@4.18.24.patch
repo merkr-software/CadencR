@@ -1,0 +1,55 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 8b0bcf43db301fed6faee92e9b875ca939384385..1bae22c9f5c476e0b99a36e4785ab26cf68f2b39 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -763,25 +763,30 @@ const Uo = {
+   offsetWidth: "width"
+ }, Pt = Y(
+   ([{ log: t }, { recalcInProgress: e }]) => {
+-    const n = j(), o = j(), r = pt(o, 0), s = j(), i = j(), l = y(0), u = y([]), f = y(void 0), d = y(void 0), I = y(void 0), h = y(void 0), m = y((a, p) => Lt(a, Uo[p])), T = y(void 0), b = y(0), g = wn(), x = j(), c = pt(
++    const n = j(), o = j(), r = pt(o, 0), s = j(), i = j(), l = y(0), u = y([]), f = y(void 0), d = y(void 0), I = y(void 0), h = y(void 0), m = y((a, p) => Lt(a, Uo[p])), T = y(void 0), b = y(0), g = wn(), x = j(), c = y(g);
++    // Read live `et(c)` instead of an isolated `Et` scan accumulator: `shiftWith` and
++    // `groupIndices` publish directly to `c`, so a private scan accumulator stays stale
++    // after `firstItemIndex` increases and resurrects ghost entries past `totalCount - 1`.
++    z(
+       v(
+         Re(n, x),
+         D(u, t, b),
+-        Et((a, [p, ...R]) => {
+-          if (p === null) {
+-            const [O] = R;
++        k((R) => {
++          if (R[0] === null) {
++            const O = R[1];
+             return {
+               ...wn(),
+               groupIndices: O,
+               groupOffsetTree: O.reduce((B, F, G) => xt(B, F, G), $t())
+             };
+           }
+-          return _o(a, [p, ...R]);
+-        }, g),
+-        ot()
++          return _o(et(c), R);
++        }),
++        M((a) => a !== et(c))
+       ),
+-      g
+-    ), C = pt(
++      c
++    );
++    const C = pt(
+       v(
+         u,
+         ot(),
+@@ -1516,7 +1521,9 @@ function be(t, e, n, o, r, s) {
+     const b = t[t.length - 1];
+     d = b.offset + b.size;
+   }
+-  const I = n - i, h = l + I * u + (I - 1) * o, m = f, T = h - d;
++  // Clamp to >= 0: browsers reject a negative CSS `padding-bottom`, leaving any
++  // earlier positive padding frozen on the list element.
++  const I = n - i, h = l + I * u + (I - 1) * o, m = f, T = Math.max(0, h - d);
+   return {
+     bottom: d,
+     firstItemIndex: s,

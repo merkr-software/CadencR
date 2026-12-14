@@ -17,7 +17,7 @@ function preserveCompactFlowPrependSeam(
     exactIndex >= 0
       ? exactIndex
       : merged.findIndex((block) => sameMessageIdentity(block, boundary));
-  if (index < 0) return merged;
+  if (index <= 0) return merged;
   const mergedBoundary = merged[index];
   if (mergedBoundary.compactFlowBreakBefore) return merged;
   const next = [...merged];
@@ -36,9 +36,10 @@ interface HistoryMergeOptions {
   /** The session's gaps once these blocks are in; each gap is a row of its own. */
   historyGaps: HistoryGap[];
   /**
-   * Database id of the first loaded message below the landing blocks: in
-   * compact mode, a run starting there stays its own row instead of absorbing
-   * the page's trailing steps (which would re-key a row already on screen).
+   * Database id of the first loaded message below the landing blocks (or below
+   * a gap closing empty): in compact mode, a run starting there stays its own
+   * row instead of absorbing trailing steps above it (which would re-key a row
+   * already on screen).
    */
   seamFromId: number;
 }
@@ -57,13 +58,13 @@ export function mergeHistoryBlocks(
 ): { addedBlocks: number; addedDisplayRows: number } | null {
   const current = ctx.get().sessions[sessionId];
   if (!current) return null;
-  const compactBoundary = displayMode?.compactMode
-    ? compactFlowBlockFrom(current.blocks, seamFromId)
-    : undefined;
   const merged = mergeCanonicalBlocks(current.blocks, fetched, current.promptReceiptsAtSubmission);
   const addedBlocks = merged.length - current.blocks.length;
+  const closedGap = historyGaps.length < current.historyGaps.length;
   const mergedBlocks =
-    addedBlocks > 0 ? preserveCompactFlowPrependSeam(merged, compactBoundary) : merged;
+    displayMode?.compactMode && (addedBlocks > 0 || closedGap)
+      ? preserveCompactFlowPrependSeam(merged, compactFlowBlockFrom(current.blocks, seamFromId))
+      : merged;
   // Use the actual growth in rendered rows, not the fetched chunk's rows in
   // isolation — under summary/compact mode a segment can span the chunk
   // boundary, so the net delta is what keeps `firstItemIndex` aligned. Gap

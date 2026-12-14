@@ -251,6 +251,69 @@ describe("ws session history pagination", () => {
     );
   });
 
+  it.each(["older", "newer"] as const)(
+    "preserves the compact-flow seam when a gap closes with no new blocks (%s)",
+    async (direction) => {
+      const currentBlocks = [
+        makeBlock("msg-100", "read-above", "tool_call", { toolName: "Read" }),
+        makeBlock("msg-300", "read-below", "tool_call", { toolName: "Read" }),
+      ];
+      const ctx = createCtx({
+        ...createPaginationSession(currentBlocks),
+        historyGaps: [{ id: "g1", afterId: 100, beforeId: 300 }],
+      });
+      apiMocks.getFeatureAgentState.mockResolvedValue({
+        sessions: [
+          {
+            sessionDbId: 2586,
+            // Duplicate of the already-loaded boundary block: 0 new blocks, gap closes.
+            blocks: [makeBlock("msg-100", "read-above", "tool_call", { toolName: "Read" })],
+            hasMore: false,
+            hasMoreIncrementalMessages: false,
+            oldestMessageId: 100,
+            maxMessageId: 300,
+          },
+        ],
+      });
+
+      await fillSessionHistoryGap(ctx, "s1", "g1", direction, {
+        displayMode: { compactMode: true },
+      });
+
+      const session = ctx.get().sessions.s1;
+      expect(session.historyGaps).toEqual([]);
+      const items = buildDisplayItems(session.blocks, {
+        compact: true,
+        gaps: session.historyGaps,
+      });
+      // Both compact runs stay separate rows; only the closed gap row leaves.
+      expect(items.map((item) => item.key)).toEqual(["flow:msg-100", "flow:msg-300"]);
+      expect(session.historyPrependDisplayOffset).toBe(direction === "older" ? 4 : 5);
+    },
+  );
+
+  it("does not clone blocks when closing a top gap at index 0 with no new blocks", async () => {
+    const currentBlocks = [makeBlock("msg-300", "read", "tool_call", { toolName: "Read" })];
+    const ctx = createCtx(createPaginationSession(currentBlocks));
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [makeBlock("msg-300", "read", "tool_call", { toolName: "Read" })],
+          hasMore: false,
+          oldestMessageId: 200,
+        },
+      ],
+    });
+
+    await fillSessionHistoryGap(ctx, "s1", "g1", "older", { displayMode: { compactMode: true } });
+
+    const session = ctx.get().sessions.s1;
+    expect(session.historyGaps).toEqual([]);
+    expect(session.blocks[0]?.compactFlowBreakBefore).toBeUndefined();
+    expect(session.historyPrependDisplayOffset).toBe(4);
+  });
+
   it("resets historyPrependDisplayOffset when persisted state fills an empty session", () => {
     const ctx = createCtx({ ...createPaginationSession([]), historyGaps: [] });
 
@@ -268,6 +331,26 @@ describe("ws session history pagination", () => {
       [null, 50],
       [50, 300],
     ]);
+  });
+
+  it("preserves historyPrependDisplayOffset and historyGaps when persisted state merges into an already-hydrated session", () => {
+    const ctx = createCtx({
+      ...createPaginationSession([makeBlock("msg-100", "Older"), makeBlock("msg-300", "Current")]),
+      persistedLoaded: true,
+      historyGaps: [],
+      historyPrependDisplayOffset: 18,
+    });
+
+    applyPersistedState(ctx, "s1", {
+      blocks: [makeBlock("msg-300", "Current"), makeBlock("msg-301", "Next")],
+      lifecycle: { phase: "idle" },
+      hasMore: true,
+      oldestMessageId: 300,
+    });
+
+    const session = ctx.get().sessions.s1;
+    expect(session.historyPrependDisplayOffset).toBe(18);
+    expect(session.historyGaps).toEqual([]);
   });
 
   it("drops a page whose gap another load moved while it was in flight", async () => {

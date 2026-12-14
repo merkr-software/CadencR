@@ -52,18 +52,24 @@ function useScrollState(options: UseAgentSessionScrollOptions) {
 
 export type ScrollState = ReturnType<typeof useScrollState>;
 
-function useScrollPinning(state: ScrollState, writer: StreamScrollWriter) {
+function useScrollPinning(
+  state: ScrollState,
+  writer: StreamScrollWriter,
+  anchorGuard: Pick<ScrollAnchorGuard, "reset">,
+) {
   const setAutoScrollEnabled = useCallback(
     (enabled: boolean): void => {
       if (state.stickRef.current === enabled) return;
       recordDiagnosticEvent("scroll", { following: enabled });
       state.stickRef.current = enabled;
-      // Synchronously, before the scroll this input causes reaches the anchor
-      // guard: a glide in flight must be scroll offset by then, not transform.
-      if (!enabled) writer.releaseFollow();
+      // Synchronously, before the next pin or scroll reads geometry: a glide
+      // in flight becomes scroll offset on disengage, and any anchor bridge or
+      // scroll-range floor clears before `pinToEnd` reads `scrollHeight`.
+      if (enabled) anchorGuard.reset();
+      else writer.releaseFollow();
       state.setAutoScrollEnabledState(enabled);
     },
-    [state.setAutoScrollEnabledState, state.stickRef, writer],
+    [anchorGuard, state.setAutoScrollEnabledState, state.stickRef, writer],
   );
   // The writer skips the raw pin on iOS, where Virtuoso owns bottom pinning
   // through its deviation-aware `followOutput` path, and once stick lets go.
@@ -74,10 +80,12 @@ function useScrollPinning(state: ScrollState, writer: StreamScrollWriter) {
     writer.followBottom();
   }, [writer]);
   // The scroller outlives a conversation switch (the session view is not
-  // keyed by conversation): its rows must not inherit the old glide.
-  const stopFollowGlide = useCallback((): void => {
+  // keyed by conversation): its rows must not inherit the old glide, anchor
+  // bridge, or scroll-range floor.
+  const resetForConversation = useCallback((): void => {
+    anchorGuard.reset();
     writer.stopFollowGlide();
-  }, [writer]);
+  }, [anchorGuard, writer]);
   const pinToEnd = useCallback((): void => {
     // The raw pin lands on the real bottom. An index scroll is aimed from
     // Virtuoso's size table and lands short wherever that table drifts from
@@ -112,17 +120,17 @@ function useScrollPinning(state: ScrollState, writer: StreamScrollWriter) {
     () => ({
       followBottom,
       pinToEnd,
+      resetForConversation,
       resetIntent,
       setAutoScrollEnabled,
-      stopFollowGlide,
       suppressProgrammaticScrollIntent,
     }),
     [
       followBottom,
       pinToEnd,
+      resetForConversation,
       resetIntent,
       setAutoScrollEnabled,
-      stopFollowGlide,
       suppressProgrammaticScrollIntent,
     ],
   );
@@ -132,8 +140,8 @@ type ScrollPinning = ReturnType<typeof useScrollPinning>;
 
 function useScrollCallbacks(state: ScrollState, pinning: ScrollPinning) {
   const scrollToBottom = useCallback((): void => {
-    pinning.resetIntent();
     pinning.setAutoScrollEnabled(true);
+    pinning.resetIntent();
     pinning.pinToEnd();
   }, [pinning]);
   const followOutput = useMemo<FollowOutput>(
@@ -155,8 +163,8 @@ function useScrollCallbacks(state: ScrollState, pinning: ScrollPinning) {
     (atBottom: boolean): void => {
       if (!atBottom) return;
       const wasDisengaged = !state.stickRef.current;
-      pinning.resetIntent();
       pinning.setAutoScrollEnabled(true);
+      pinning.resetIntent();
       if (wasDisengaged) pinning.pinToEnd();
     },
     [pinning, state.stickRef],
@@ -201,7 +209,7 @@ function useScrollLifecycle(
     state.setAutoScrollEnabledState(true);
     state.didFirstPaintScrollRef.current = false;
     pinning.suppressProgrammaticScrollIntent();
-    pinning.stopFollowGlide();
+    pinning.resetForConversation();
     pinning.pinToEnd();
   }, [conversationKey, pinning, state]);
   useEffect(() => {
@@ -259,8 +267,8 @@ export function useAgentSessionScroll(
         },
       }),
   );
-  const pinning = useScrollPinning(state, writer);
   const [anchorGuard] = useState(() => new ScrollAnchorGuard(() => state.stickRef.current));
+  const pinning = useScrollPinning(state, writer, anchorGuard);
   const gaps = useHistoryGapFiller({
     scrollerElRef: state.scrollerElRef,
     conversationKey: options.conversationKey,

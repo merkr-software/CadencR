@@ -473,13 +473,20 @@ mod tests {
             String::from_utf8(output.stdout).unwrap().trim().to_string()
         };
         let sh = Path::new("/bin/sh");
+        // Respect any soft CPU ceiling already set on the test runner (e.g.
+        // running inside a Cadencr-managed agent session with `ulimit -St 3600`).
+        let inherited = cpu_limit(Command::new(sh)).await;
+        let expected_one_shot = inherited
+            .parse::<u64>()
+            .ok()
+            .map_or(MANAGED_CPU_TIME_SECONDS, |current| {
+                current.min(MANAGED_CPU_TIME_SECONDS)
+            })
+            .to_string();
         let one_shot = managed_command(sh, &[], &BTreeMap::new(), directory.path()).unwrap();
-        assert_eq!(
-            cpu_limit(one_shot).await,
-            MANAGED_CPU_TIME_SECONDS.to_string()
-        );
+        assert_eq!(cpu_limit(one_shot).await, expected_one_shot);
         let long_lived = long_lived_managed_command(sh, directory.path()).unwrap();
-        assert_eq!(cpu_limit(long_lived).await, "unlimited");
+        assert_eq!(cpu_limit(long_lived).await, inherited);
     }
 
     #[cfg(unix)]
