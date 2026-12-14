@@ -93,10 +93,18 @@ pub(super) fn configure_resource_limits(
     command: &mut Command,
     cpu: bool,
 ) -> Result<(), ManagedProcessPolicyError> {
+    configure_resource_limits_with_cpu(command, cpu.then_some(MANAGED_CPU_TIME_SECONDS))
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn configure_resource_limits_with_cpu(
+    command: &mut Command,
+    cpu_seconds: Option<u64>,
+) -> Result<(), ManagedProcessPolicyError> {
     use std::os::unix::process::CommandExt;
 
-    let cpu = cpu
-        .then(|| bounded_rlimit(libc::RLIMIT_CPU, MANAGED_CPU_TIME_SECONDS))
+    let cpu = cpu_seconds
+        .map(|seconds| bounded_rlimit(libc::RLIMIT_CPU, seconds))
         .transpose()?;
     #[cfg(target_os = "linux")]
     let memory = bounded_rlimit(libc::RLIMIT_AS, MANAGED_MEMORY_BYTES)?;
@@ -178,3 +186,34 @@ fn raw_rlimit((soft, hard): (libc::rlim_t, libc::rlim_t)) -> libc::rlimit {
 type RLimitResource = libc::c_int;
 #[cfg(target_os = "linux")]
 type RLimitResource = libc::__rlimit_resource_t;
+
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn cpu_limit_lowers_soft_ceiling_only_when_requested() {
+        let cpu_limit = |mut command: Command| async move {
+            command.arg("-c").arg("ulimit -t");
+            let output = command.output().await.expect("run sh");
+            String::from_utf8(output.stdout).unwrap().trim().to_string()
+        };
+        let inherited = cpu_limit(Command::new("/bin/sh")).await;
+        // Stay strictly below both `unlimited` and an inherited 3600s Cadencr
+        // agent ceiling so the `setrlimit` path is always distinguishable.
+        let strict_ceiling: u64 = 10;
+        let expected_bounded = inherited
+            .parse::<u64>()
+            .ok()
+            .map_or(strict_ceiling, |current| current.min(strict_ceiling))
+            .to_string();
+
+        let mut bounded = Command::new("/bin/sh");
+        configure_resource_limits_with_cpu(&mut bounded, Some(strict_ceiling)).unwrap();
+        assert_eq!(cpu_limit(bounded).await, expected_bounded);
+
+        let mut unbounded = Command::new("/bin/sh");
+        configure_resource_limits_with_cpu(&mut unbounded, None).unwrap();
+        assert_eq!(cpu_limit(unbounded).await, inherited);
+    }
+}
