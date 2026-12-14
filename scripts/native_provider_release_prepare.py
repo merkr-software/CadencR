@@ -62,10 +62,21 @@ RELEASE_NOTES = {
         "Ship the official Cursor connector mark and artwork documentation, "
         "and refresh Rust dependencies to clear transitive advisories."
     ),
+    ("cursor", "0.1.3"): (
+        "Opt into host prewarming so new Cursor conversations open their ACP session ahead of the first prompt, "
+        "reuse the native MCP inventory per workspace for 60 seconds when .cursor/mcp.json is unchanged, "
+        "and skip redundant model and effort configuration calls when session/new already selects them."
+    ),
     ("antigravity", "0.1.1"): (
         "Allow empty Antigravity plugins directories, disabled plugin entries, and local file:// folder project resources "
         "during MCP inventory verification so Auto-mode one-time approval for attached CadencR MCP tools succeeds cleanly. "
         "Replace serde_yaml_ng with serde-saphyr and pick up cli-discovery probe and process-session fixes."
+    ),
+    ("antigravity", "0.1.2"): (
+        "Opt into host prewarming while deleting unused unprompted agy sessions on close, "
+        "report the installed agy version and support updates from provider settings, "
+        "fail pending host requests promptly when agy exits, "
+        "and poll journals only while background work is pending."
     ),
 }
 

@@ -16,7 +16,7 @@ path = "src/main.rs"
 [dependencies]
 agent-client-protocol = "3.4.0"
 bon.workspace = true
-cadencr-provider-sdk = { path = "../../../packages/provider-plugin-sdk-rs", version = "0.4" }
+cadencr-provider-sdk = { path = "../../../packages/provider-plugin-sdk-rs", version = "0.5" }
 regex-lite = "0.1"
 serde_json = "1"
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "process", "rt", "signal", "sync", "time"] }
