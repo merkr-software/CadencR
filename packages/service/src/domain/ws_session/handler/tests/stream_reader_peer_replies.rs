@@ -201,6 +201,31 @@ async fn a_new_prompt_ends_the_older_wait_as_a_partial_update() {
     );
 }
 
+/// The notice opened the wake turn, but the provider takes minutes to
+/// announce it: the other machine's wait outlasts the five-minute net and
+/// gets that turn's report.
+#[tokio::test(start_paused = true)]
+async fn another_machine_waits_for_a_wake_turn_its_notice_opened() {
+    let _clock = freeze_paused_clock();
+    let mut pair = Pair::start(None).await;
+    let wait = pair.peer_request("run the hook then report").await;
+    pair.launch_background(wait).await;
+    pair.send(tasks(0)).await;
+    pair.send(RuntimeEvent::background_notice_signal(1)).await;
+    pair.handled().await;
+    advance(Duration::from_secs(6 * 60)).await;
+    pair.send(tasks(0)).await;
+    pair.handled().await;
+    assert_eq!(pair.peer_wait(wait).await.0, "armed");
+    pair.send(message_start("sonnet")).await;
+    pair.finish("REPORT: hook passed").await;
+    let body = "waiting for the background shell\n\n---\n\nREPORT: hook passed";
+    assert_eq!(
+        pair.peer_wait(wait).await,
+        ("completed".into(), body.into())
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_ceiling_ends_the_wait_as_a_partial_update() {
     let _clock = freeze_paused_clock();

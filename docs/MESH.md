@@ -287,8 +287,10 @@ about one request a minute.
   closed runtime end it `waiting`: the reason, then those texts (a partial
   update; no further reply comes for that request). A wake turn is owed
   only for settled tasks whose notice the running turn did not take in
-  (one notice per task); one owed but not started within five minutes no
-  longer defers the answer, which ends `completed`. A Stop leaves it armed
+  (one notice per ended task; a monitor's event lines do not count); one
+  the provider has not opened within five minutes no longer defers the
+  answer, which ends `completed`, while one a notice has opened is awaited
+  however slow. A Stop leaves it armed
   for the next turn, and so does a restart of B. A failed turn ends it
   `failed` with the error, and also the waits whose message was handed over
   without a receipt; any turn end ends as failed the wait of a message a
