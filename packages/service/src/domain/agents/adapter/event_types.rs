@@ -24,6 +24,9 @@ pub struct RuntimeEvent {
     /// settles), so the runtime must stay alive until then even though the
     /// session is idle. `None` when the event carries no snapshot.
     pub(super) background_tasks: Option<usize>,
+    /// What the same snapshot calls each live task (its description), for
+    /// the tasks it names. A restart that stops them tells the agent which.
+    pub(super) background_task_labels: Vec<String>,
     /// How many of the runtime's notices that background work settled the
     /// running turn took in: the runtime opens no turn of its own to deliver
     /// those. Claude Code queues one notice per task that ends and either

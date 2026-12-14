@@ -262,6 +262,65 @@ async fn timeout_reports_the_texts_so_far_once_without_resetting_on_wake() {
     assert!(pair.replies.try_recv().is_err());
 }
 
+/// A wait armed before a quit is answered by the resumed child, however long
+/// Cadencr stayed closed: the two-hour ceiling counts from the first result
+/// that defers the reply in the new runtime, never from when it was armed.
+#[tokio::test(start_paused = true)]
+async fn a_wait_armed_before_a_restart_gets_a_full_ceiling_in_the_new_runtime() {
+    let _clock = freeze_paused_clock();
+    let mut pair = Pair::new("message").await;
+    sqlx::query("UPDATE agent_session_reply_waits SET armed_at = datetime('now', '-10 hours')")
+        .execute(&pair.app.write_pool)
+        .await
+        .unwrap();
+    // The continuation turn re-runs its hook in the background.
+    pair.launch().await;
+    advance(Duration::from_secs(2 * 3600 - 60)).await;
+    pair.send(tasks(1)).await;
+    pair.handled().await;
+    assert!(pair.replies.try_recv().is_err(), "still within its ceiling");
+    pair.send(tasks(0)).await;
+    pair.send(message_start("sonnet")).await;
+    pair.finish("REPORT: hook passed").await;
+    let reply = pair.reply();
+    assert!(reply.contains(r#"status="completed""#), "{reply}");
+    assert!(reply.contains("REPORT: hook passed"), "{reply}");
+}
+
+/// The child's work settled, but its resume turn has not started when the
+/// resume grace runs out. The parent's reply still waits on that turn, so a
+/// restart must find the child and resume it, or the parent never hears.
+#[tokio::test(start_paused = true)]
+async fn a_deferred_reply_keeps_the_child_owed_a_resume_past_the_grace() {
+    let _clock = freeze_paused_clock();
+    let mut pair = Pair::new("message").await;
+    pair.launch().await;
+    pair.send(tasks(0)).await;
+    pair.handled().await;
+    advance(Duration::from_secs(60)).await;
+    pair.send(tasks(0)).await;
+    pair.handled().await;
+    assert!(pair.replies.try_recv().is_err(), "the reply still waits");
+    assert_eq!(pair.wait_status().await, "armed");
+
+    let pool = &pair.app.write_pool;
+    let recorded: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM agent_background_work WHERE session_id = ?")
+            .bind(pair.child)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!(recorded, 1, "a restart must find the child");
+    assert!(crate::domain::restart_continuations::capture_cut_off_turn(pool, pair.child).await);
+    let kind: String =
+        sqlx::query_scalar("SELECT kind FROM restart_continuations WHERE session_id = ?")
+            .bind(pair.child)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!(kind, "background");
+}
+
 #[tokio::test(start_paused = true)]
 async fn scheduled_wakeup_relays_its_report() {
     let _clock = freeze_paused_clock();

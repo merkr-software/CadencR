@@ -43,6 +43,8 @@ struct PendingWakeup {
 pub(in crate::domain::ws_session) struct RuntimeHold {
     /// Live task count from the provider's latest snapshot.
     live_tasks: usize,
+    /// What that snapshot calls the live tasks it names.
+    live_task_labels: Vec<String>,
     /// When the snapshot last dropped to zero from a non-zero count, moved to
     /// the next `Result` after it (see [`Self::observe_at`]).
     drained_at: Option<Instant>,
@@ -97,6 +99,7 @@ impl RuntimeHold {
                 self.awaiting_resume_turn = !turn_in_progress;
             }
             self.live_tasks = live;
+            self.live_task_labels = event.background_task_labels().to_vec();
         }
         // The running turn took those notices in: no turn of their own
         // follows once every task that settled during it is accounted for.
@@ -185,6 +188,11 @@ impl RuntimeHold {
             && (self.live_tasks > 0 || self.awaiting_resume_turn || self.wakeup_unresumed())
     }
 
+    /// What the provider calls the background tasks still running.
+    pub(super) fn live_task_labels(&self) -> &[String] {
+        &self.live_task_labels
+    }
+
     /// A wake-up whose turn has not started.
     fn wakeup_unresumed(&self) -> bool {
         self.wakeup
@@ -210,9 +218,13 @@ impl RuntimeHold {
 
     /// Whether a restart now would cut off a resume the runtime owes the
     /// agent: background work still running, a wake-up whose turn has not
-    /// started, or settled work whose resume turn has not started yet (within
-    /// the grace). Unlike [`Self::holds_runtime`], it ends as soon as that
-    /// turn starts: from then on the turn itself is what a restart cuts off.
+    /// started, settled work whose resume turn has not started yet (within
+    /// the grace), or a reply a parent still waits for, which only a later
+    /// turn of this agent can answer, however long that turn takes to come.
+    /// Unlike [`Self::holds_runtime`], the work alone stops owing it as soon
+    /// as that turn starts: from then on the turn itself is what a restart
+    /// cuts off. A deferred reply lasts until that turn's result, but a
+    /// restart captures a running turn as the turn.
     pub(in crate::domain::ws_session) fn owes_resume(&self) -> bool {
         self.owes_resume_at(Instant::now())
     }
@@ -220,7 +232,8 @@ impl RuntimeHold {
     fn owes_resume_at(&self, now: Instant) -> bool {
         let within_grace = |since: Instant| now < since + RESUME_GRACE;
         !self.stopped_by_user
-            && (self.live_tasks > 0
+            && (self.deferred_reply.is_some()
+                || self.live_tasks > 0
                 || (self.awaiting_resume_turn && self.drained_at.is_some_and(within_grace))
                 || self.wakeup.as_ref().is_some_and(|wakeup| {
                     // Keep the conservative upper bound for restart recovery.

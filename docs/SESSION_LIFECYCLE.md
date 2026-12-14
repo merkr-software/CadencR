@@ -84,7 +84,9 @@ can flag failure on the idle event. A diagnostic alone does not end a turn.
 - A command, monitor or scheduled wake-up can keep an **idle** runtime alive.
   [`RuntimeHold`](../packages/service/src/domain/ws_session/runtime/prompt/runtime_hold.rs)
   protects it. The reader [records the expected follow-up](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_background_work.rs)
-  in `agent_background_work` so a restart can find it between turns.
+  in `agent_background_work` so a restart can find it between turns. While
+  a parent waits for the agent's reply, the record stays until that reply is
+  sent: a restart resumes the agent for it even when its resume turn is late.
 - Work that settles while a turn is still running owes a resume turn only if
   that turn did not take its notice in. Claude Code feeds each settled task's
   notice to the running turn at its next step and then opens no turn of its
@@ -146,7 +148,7 @@ If it cannot answer, main requests resume, subject to the same eligibility check
 
 | Event                             | Process handling                                                                                                                                                                                                 | At the next service start                                              |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Live Quit, resume selected        | [`stop_active_work`](../packages/service/src/domain/restart_continuations/dev_quit.rs) blocks launches, saves the decision, closes runtimes and verifies shutdown.                                               | Interrupted turns are candidates. Background work alone stays stopped. |
+| Live Quit, resume selected        | [`stop_active_work`](../packages/service/src/domain/restart_continuations/dev_quit.rs) blocks launches, saves the decision, closes runtimes and verifies shutdown.                                               | Every working agent is a candidate, background work included.          |
 | Live Quit, stop selected          | Same shutdown checks. A [failed preparation](../packages/desktop/electron/main/shutdown-intent.ts) leaves the app open for retry.                                                                                | Both kinds stay stopped.                                               |
 | Quit after packaged service death | [Electron records the quit](../packages/desktop/electron/main/sidecar-quit-cleanup.ts) for that service epoch and runs [cleanup without starting the server](../packages/service/tests/desktop_quit_cleanup.rs). | A confirmed quit vetoes pending resumes for both kinds.                |
 | Update, dev rebuild or crash      | [`begin_shutdown`](../packages/service/src/domain/restart_continuations/capture.rs) captures work before teardown. Startup captures leftovers after a crash.                                                     | Both kinds can qualify unless a recorded stop applies.                 |
@@ -179,8 +181,18 @@ after unexpected exit.
    crash recoveries. Graceful restarts do not count toward that limit.
 4. The service records the decision before dispatching a [system-generated continuation](../packages/service/src/domain/restart_continuations/message.rs)
    with a stable message UUID. It asks the agent to check interrupted work and
-   ask again for lost input. The startup report distinguishes resumed, skipped
-   and failed attempts.
+   ask again for lost input. For background work it names the tasks that were
+   stopped, as the provider described them when the work was recorded. The
+   startup report distinguishes resumed, skipped and failed attempts.
+
+An agent waiting on another agent's report (`reply: on_turn_end`,
+`follow.completion`) is not resumed for that wait: its reply wait stays armed
+in the database, and the resumed agent's turns answer it. When that agent is
+not resumed (stopped on quit, skipped or failed), the wait stays armed until
+its next turn ends. The two-hour ceiling of a reply deferred for background
+work counts only while that agent's runtime runs: it starts at the first
+result that deferred the reply in that runtime, so the time Cadencr stays
+closed never expires it.
 
 See [Desktop session WebSockets](DESKTOP_WEBSOCKETS.md) for transport ordering
 and [provider capabilities](PROVIDER_SPEC/FEATURES.md) for provider-specific restore support.

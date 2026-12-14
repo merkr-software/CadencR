@@ -2,10 +2,9 @@ use serde_json::Value;
 
 use super::config::{RuntimeTokenUsage, RuntimeUsage};
 use super::event_types::{
-    BackgroundAgentSignal, RuntimeAssistantMessage, RuntimeCompactMetadata, RuntimeEvent,
-    RuntimeEventKind, RuntimeEventMetadata, RuntimeInitEvent, RuntimeProviderError,
-    RuntimeResultError, RuntimeStreamEvent, RuntimeStreamStatus, RuntimeTurnStartedSource,
-    RuntimeUserMessage, ScheduledWakeup,
+    RuntimeAssistantMessage, RuntimeCompactMetadata, RuntimeEvent, RuntimeEventKind,
+    RuntimeEventMetadata, RuntimeInitEvent, RuntimeProviderError, RuntimeResultError,
+    RuntimeStreamEvent, RuntimeStreamStatus, RuntimeTurnStartedSource, RuntimeUserMessage,
 };
 use super::permission::RuntimeSlashCommand;
 use super::subagent::RuntimeSubagentUpdate;
@@ -48,6 +47,7 @@ impl RuntimeEvent {
             kind,
             background_agent: None,
             background_tasks: None,
+            background_task_labels: Vec::new(),
             background_notices_taken: 0,
             scheduled_wakeup: None,
             result_error: None,
@@ -76,61 +76,6 @@ impl RuntimeEvent {
     /// Carries only sub-agent facts: nothing to persist or forward as a block.
     pub fn is_subagent_signal_only(&self) -> bool {
         !self.subagent_updates.is_empty() && matches!(self.kind, RuntimeEventKind::Other)
-    }
-
-    /// Attach a [`BackgroundAgentSignal`] to this event. Used by adapters that
-    /// report work continuing across turns so the shared
-    /// stream reader can track which agents are still alive.
-    pub fn with_background_agent(mut self, signal: Option<BackgroundAgentSignal>) -> Self {
-        self.background_agent = signal;
-        self
-    }
-
-    pub fn background_agent_signal(&self) -> Option<&BackgroundAgentSignal> {
-        self.background_agent.as_ref()
-    }
-
-    /// Attach a snapshot of how many background tasks the runtime still runs.
-    /// Used by adapters whose provider reports them.
-    pub fn with_background_task_count(mut self, live: Option<usize>) -> Self {
-        self.background_tasks = live;
-        self
-    }
-
-    /// A standalone snapshot of the runtime's background tasks, with no
-    /// transcript block of its own.
-    pub fn background_work_signal(live: usize) -> Self {
-        Self::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)
-            .with_background_task_count(Some(live))
-    }
-
-    pub fn background_task_count(&self) -> Option<usize> {
-        self.background_tasks
-    }
-
-    /// The running turn took in `notices` notices that background work
-    /// settled, with no transcript block of its own.
-    pub fn background_notice_signal(notices: usize) -> Self {
-        let mut event = Self::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other);
-        event.background_notices_taken = notices;
-        event
-    }
-
-    /// How many notices of settled background work the running turn took
-    /// in: the runtime opens no turn of its own to deliver those.
-    pub fn background_notices_taken(&self) -> usize {
-        self.background_notices_taken
-    }
-
-    /// Attach an agent-scheduled wake-up. Used by adapters whose runtime can
-    /// re-invoke the agent on a timer (today only Claude Code).
-    pub fn with_scheduled_wakeup(mut self, wakeup: Option<ScheduledWakeup>) -> Self {
-        self.scheduled_wakeup = wakeup;
-        self
-    }
-
-    pub fn scheduled_wakeup(&self) -> Option<&ScheduledWakeup> {
-        self.scheduled_wakeup.as_ref()
     }
 
     /// Attach failure detail to a turn-ending `Result`. Used by adapters whose

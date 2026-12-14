@@ -382,6 +382,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
         include_str!(
             "../../../../../migrations/20261126120000_restart_work_ownership_and_stop_markers.sql"
         ),
+        include_str!("../../../../../migrations/20261214120000_restart_background_task_labels.sql"),
     ] {
         sqlx::raw_sql(migration).execute(&pool).await.unwrap();
     }

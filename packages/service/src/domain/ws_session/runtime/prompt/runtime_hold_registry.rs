@@ -44,9 +44,21 @@ impl SharedRuntimeHold {
         self.lock().owes_resume()
     }
 
-    pub(super) fn background_work_owed(&self) -> Option<bool> {
+    /// What the background work record must now say, when it no longer says
+    /// what `recorded` holds: the live tasks while the runtime owes the agent
+    /// a resume, `None` once it does not. Nothing while a Stop can still be
+    /// refused. Compared under the lock, so an unchanged record (every event
+    /// of a long-running task) copies nothing.
+    pub(super) fn background_work_change(
+        &self,
+        recorded: Option<&[String]>,
+    ) -> Option<Option<Vec<String>>> {
         let hold = self.lock();
-        (!hold.stop_pending()).then(|| hold.owes_resume())
+        if hold.stop_pending() {
+            return None;
+        }
+        let owed = hold.owes_resume().then(|| hold.live_task_labels());
+        (owed != recorded).then(|| owed.map(<[String]>::to_vec))
     }
 }
 

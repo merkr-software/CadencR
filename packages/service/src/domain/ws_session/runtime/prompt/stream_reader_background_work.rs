@@ -6,7 +6,8 @@
 //! the reader records the conversation for the restart capture
 //! ([`crate::domain::restart_continuations`]) for as long as the hold owes
 //! that resume: until the resume turn starts (it is then the turn a restart
-//! cuts off), or the user stops the agent.
+//! cuts off), or the user stops the agent. A reply a parent still waits for
+//! keeps the record until it is sent, however late the resume turn comes.
 
 use chrono::{DateTime, Utc};
 
@@ -28,15 +29,16 @@ impl StreamReaderTask {
     /// At every moment a restart must find either this record or a `running`
     /// session it captures as a turn: once the resume turn has started, the
     /// record is only dropped after `running` reached the database.
+    ///
+    /// While it is owed, the record names the live tasks a restart would stop,
+    /// and is rewritten when they change.
     pub(super) async fn sync_background_work(&self, state: &mut StreamReaderState) {
-        let Some(owed) = state.runtime_hold.background_work_owed() else {
+        let recorded = state.background_work_recorded.as_deref();
+        let Some(owed) = state.runtime_hold.background_work_change(recorded) else {
             return;
         };
-        if owed == state.background_work_recorded {
-            return;
-        }
-        if owed {
-            self.record(state, Some(chrono::Utc::now())).await;
+        if let Some(tasks) = owed {
+            self.record(state, Some((chrono::Utc::now(), tasks))).await;
             if !state.runtime_hold.owes_resume() {
                 self.record(state, None).await;
             }
@@ -82,7 +84,7 @@ impl StreamReaderTask {
         state: &mut StreamReaderState,
         shutting_down: bool,
     ) {
-        if !state.background_work_recorded {
+        if state.background_work_recorded.is_none() {
             return;
         }
         let written = end_background_work(
@@ -100,10 +102,14 @@ impl StreamReaderTask {
         .await;
     }
 
-    async fn record(&self, state: &mut StreamReaderState, owed_since: Option<DateTime<Utc>>) {
+    async fn record(
+        &self,
+        state: &mut StreamReaderState,
+        owed: Option<(DateTime<Utc>, Vec<String>)>,
+    ) {
         // The cell protects publication against a runtime replacement. A
         // retiring reader can still delete its own row without the cell.
-        let cell = if owed_since.is_some() {
+        let cell = if owed.is_some() {
             let cell = self.sdk_sessions.lock().await;
             if !self.owns_runtime(cell.get(&self.db_session_id)) {
                 return;
@@ -116,12 +122,13 @@ impl StreamReaderTask {
             &self.write_pool,
             self.db_session_id,
             &self.signals.reader_id.to_string(),
-            owed_since,
+            owed.as_ref()
+                .map(|(since, tasks)| (*since, tasks.as_slice())),
         )
         .await;
         drop(cell);
         if let Ok(recorded) = &written {
-            state.background_work_recorded = *recorded;
+            state.background_work_recorded = owed.filter(|_| *recorded).map(|(_, tasks)| tasks);
         }
         self.report_usage_write(
             &mut state.background_work_save_failed,
@@ -211,6 +218,43 @@ mod tests {
         assert!(!recorded(&task).await, "an ended reader forgets it");
     }
 
+    /// A restart's prompt names the tasks it stopped: the record follows the
+    /// provider's snapshot while the work is owed.
+    #[tokio::test]
+    async fn the_record_names_the_live_tasks_as_they_change() {
+        let (task, _runtime) = reader_task().await;
+        let mut state = fresh_state();
+        let named = |labels: &[&str]| {
+            tasks(labels.len())
+                .with_background_task_labels(labels.iter().map(|label| label.to_string()).collect())
+        };
+        let stored = || async {
+            sqlx::query_scalar::<_, Option<String>>(
+                "SELECT tasks FROM agent_background_work WHERE session_id = ?",
+            )
+            .bind(task.db_session_id)
+            .fetch_one(&task.write_pool)
+            .await
+            .unwrap()
+        };
+
+        state.runtime_hold.observe(
+            &named(&["Commit the staged changes", "Watch the logs"]),
+            false,
+        );
+        task.sync_background_work(&mut state).await;
+        assert_eq!(
+            stored().await.as_deref(),
+            Some("Commit the staged changes\nWatch the logs")
+        );
+
+        state
+            .runtime_hold
+            .observe(&named(&["Watch the logs"]), false);
+        task.sync_background_work(&mut state).await;
+        assert_eq!(stored().await.as_deref(), Some("Watch the logs"));
+    }
+
     /// Once the resume turn starts the record is no longer owed, but it stays
     /// until `running` is saved: a restart must always find one or the other.
     #[tokio::test]
@@ -256,8 +300,9 @@ mod tests {
     }
 
     /// An ACP connector ends its prompt with `backgroundWorkPending: true`.
-    /// The session stays visibly `running`, but a quit must capture the
-    /// background work, never a turn in progress: a quit resumes only turns.
+    /// The session stays visibly `running`, but a restart must capture the
+    /// background work, never a turn in progress: the agent is told its
+    /// background work was stopped, not that its turn was cut off.
     #[tokio::test]
     async fn a_result_with_pending_background_work_is_captured_as_background() {
         use crate::domain::agents::adapter::BackgroundAgentSignal;
@@ -357,7 +402,7 @@ mod tests {
             .unwrap();
 
         task.sync_background_work(&mut state).await;
-        assert!(!state.background_work_recorded);
+        assert!(state.background_work_recorded.is_none());
         assert!(state.background_work_save_failed);
 
         sqlx::query("ALTER TABLE unavailable RENAME TO agent_background_work")

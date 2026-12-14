@@ -163,7 +163,7 @@ pub(crate) async fn resume(
         Continuation {
             feature_id: turn.feature_id,
             session_id: turn.session_id,
-            prompt: turn.failure.prompt(),
+            prompt: turn.failure.prompt().into(),
             message_uuid: Uuid::new_v4(),
             origin_note: turn.failure.origin_note(),
             admission: Some(admission),

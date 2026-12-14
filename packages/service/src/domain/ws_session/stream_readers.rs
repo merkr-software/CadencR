@@ -399,9 +399,14 @@ mod tests {
             let (fail, failing) = tokio::sync::oneshot::channel();
             let pool = state.write_pool.clone();
             spawn(session_id, None, signals, pool.clone(), async move {
-                write_background_work(&pool, session_id, &reader_id, Some(chrono::Utc::now()))
-                    .await
-                    .unwrap();
+                write_background_work(
+                    &pool,
+                    session_id,
+                    &reader_id,
+                    Some((chrono::Utc::now(), &[])),
+                )
+                .await
+                .unwrap();
                 ready.send(()).unwrap();
                 failing.await.unwrap();
                 panic!("reader failed after recording background work");
@@ -412,7 +417,7 @@ mod tests {
                     &state.write_pool,
                     session_id,
                     "successor",
-                    Some(chrono::Utc::now()),
+                    Some((chrono::Utc::now(), &[])),
                 )
                 .await
                 .unwrap();

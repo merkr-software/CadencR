@@ -529,6 +529,7 @@ mod tests {
             feature_title: String::new(),
             feature_archived: false,
             has_resume_id: true,
+            stopped_tasks: None,
         };
         assert_eq!(
             previous_version(&[continuation(Some("1.0.0"))], "1.0.0"),

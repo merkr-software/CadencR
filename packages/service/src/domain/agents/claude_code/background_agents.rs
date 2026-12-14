@@ -12,7 +12,7 @@ use claude_agent_sdk_rs::messages::TaskLifecycleKind;
 use serde_json::Value;
 
 use super::prompt_receipts::text_block;
-use crate::domain::agents::adapter::{BackgroundAgentSignal, RuntimeEvent};
+use crate::domain::agents::adapter::{non_empty_str, BackgroundAgentSignal, RuntimeEvent};
 
 /// Terminal task statuses reported on `system/task_notification` (`completed`,
 /// `failed`, `stopped`) and `system/task_updated` (`completed`, `failed`,
@@ -82,17 +82,27 @@ pub(super) fn background_agent_signal(
 /// Like the task lifecycle above, the SDK yields it as a raw-preserving
 /// `SdkMessage::TaskLifecycle`.
 pub(super) fn background_task_count(msg: &claude_agent_sdk_rs::SdkMessage) -> Option<usize> {
+    snapshot_tasks(msg).map(Vec::len)
+}
+
+/// The `description` of each live task the same snapshot lists: what the
+/// agent called the command, agent or monitor when it launched it.
+pub(super) fn background_task_labels(msg: &claude_agent_sdk_rs::SdkMessage) -> Vec<String> {
+    snapshot_tasks(msg)
+        .into_iter()
+        .flatten()
+        .filter_map(|task| task.get("description").and_then(non_empty_str))
+        .collect()
+}
+
+fn snapshot_tasks(msg: &claude_agent_sdk_rs::SdkMessage) -> Option<&Vec<Value>> {
     let claude_agent_sdk_rs::SdkMessage::TaskLifecycle(event) = msg else {
         return None;
     };
     if event.kind() != TaskLifecycleKind::BackgroundTasksChanged {
         return None;
     }
-    event
-        .raw()
-        .get("tasks")
-        .and_then(Value::as_array)
-        .map(Vec::len)
+    event.raw().get("tasks").and_then(Value::as_array)
 }
 
 /// Whether Claude Code reports a running shell command, in the foreground or
@@ -165,7 +175,8 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        background_agent_signal, background_task_count, starts_shell_command, task_notice_signal,
+        background_agent_signal, background_task_count, background_task_labels,
+        starts_shell_command, task_notice_signal,
     };
     use crate::domain::agents::adapter::BackgroundAgentSignal;
 
@@ -320,6 +331,27 @@ mod tests {
                 ]
             })),
             Some(2)
+        );
+    }
+
+    #[test]
+    fn background_tasks_changed_names_the_live_tasks_it_describes() {
+        let msg: claude_agent_sdk_rs::SdkMessage = serde_json::from_value(json!({
+            "type": "system", "subtype": "background_tasks_changed",
+            "uuid": "u", "session_id": "s",
+            "tasks": [
+                { "task_id": "bwhoajb5w", "task_type": "local_bash",
+                  "description": " Commit the staged changes " },
+                { "task_id": "a9c32227", "task_type": "local_agent", "description": "" },
+                { "task_id": "m1", "task_type": "monitor" }
+            ]
+        }))
+        .expect("valid sdk message");
+
+        assert_eq!(background_task_count(&msg), Some(3));
+        assert_eq!(
+            background_task_labels(&msg),
+            ["Commit the staged changes".to_string()]
         );
     }
 

@@ -120,7 +120,7 @@ impl StreamReaderTask {
         };
         if state.runtime_hold.observe(runtime_event, in_progress) {
             // The new turn's durable handoff removed the stopped turn's row.
-            state.background_work_recorded = false;
+            state.background_work_recorded = None;
         }
         observation
     }

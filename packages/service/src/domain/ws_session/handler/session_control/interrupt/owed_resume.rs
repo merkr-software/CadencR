@@ -77,7 +77,7 @@ mod tests {
             &state.write_pool,
             id,
             "original-reader",
-            Some(chrono::Utc::now()),
+            Some((chrono::Utc::now(), &[])),
         )
         .await
         .unwrap();
