@@ -42,6 +42,10 @@ minimumReleaseAgeExclude:
   # GHSA-4qv8-2p9j-2685, GHSA-f72v-6w45-q472, GHSA-xjj6-f33q-929c.
   # Remove after 2026-10-29T15:05:34.415Z (14 days after the latest publication).
   - "undici@6.29.1 || 7.30.1 || 8.12.2"
+  # GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff: 8.1.0 is the
+  # first fixed release.
+  # Remove after 2026-12-16T01:40:01.683Z (14 days after publication).
+  - "css-what@8.1.0"
   # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f: 7.1.1 is the
   # first fixed release; 7.1.2 follows it.
   # Remove after 2026-12-13T03:57:00.653Z (14 days after publication).
@@ -130,6 +134,8 @@ overrides:
   "brace-expansion@>=5.0.0 <5.0.12": 5.0.12
   "browserslist@>=4.0.0 <4.28.7": 4.28.7
   "cross-spawn@>=7.0.0 <7.1.1": 7.1.2
+  # GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff: svgo pins ^7.
+  "css-what@>=2.0.0 <8.1.0": 8.1.0
   "devalue@>=5.0.0 <5.9.3": 5.9.3
   # GHSA-hrxw-jjj6-2g2j: 3.5.0 is the first fixed release (mermaid pins ^3).
   "dompurify@>=3.0.0 <3.5.0": 3.5.0
