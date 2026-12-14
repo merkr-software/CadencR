@@ -116,6 +116,8 @@ run_trufflehog() {
   local allowlist_file="scripts/trufflehog-allowlist.txt"
   local results_file
   results_file="$(mktemp)"
+  local current_branch
+  current_branch="$(git symbolic-ref --short -q HEAD || true)"
   local args=(
     trufflehog
     git
@@ -124,6 +126,10 @@ run_trufflehog() {
     --skip-additional-refs
     --json
   )
+
+  if [ -n "$current_branch" ]; then
+    args+=(--branch "$current_branch")
+  fi
 
   if [ -f "$exclude_paths_file" ]; then
     args+=(--exclude-paths "$exclude_paths_file")
