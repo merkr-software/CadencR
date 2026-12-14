@@ -111,7 +111,19 @@ async fn latest_version() -> Result<String, ProviderError> {
 }
 
 async fn fetch(curl: &Path, url: &str, label: &str) -> Result<String, ProviderError> {
-    let args = ["-fsSL", "--max-time", FETCH_SECONDS, url];
+    let args = [
+        "-fsSL",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--max-filesize",
+        "1048576",
+        "--max-time",
+        FETCH_SECONDS,
+        "--",
+        url,
+    ];
     let output = run(curl, &args, FETCH_TIMEOUT)
         .await
         .map_err(|error| ProviderError::new(format!("could not reach {label}: {error}")))?;

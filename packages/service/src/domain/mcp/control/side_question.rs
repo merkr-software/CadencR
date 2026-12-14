@@ -128,6 +128,7 @@ fn side_request(
         target_project_id: None,
         target_project_path: None,
         start_archived: true,
+        user_initiated: true,
     }
 }
 

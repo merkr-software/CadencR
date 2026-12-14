@@ -151,6 +151,7 @@ mod tests {
             target_project_id: Some(7),
             target_project_path: None,
             start_archived: false,
+            user_initiated: false,
         };
 
         let message_id = insert_initial_message(&state, &source, 888, &body, Some("Do the work"))
@@ -197,6 +198,7 @@ mod tests {
             target_project_id: Some(7),
             target_project_path: None,
             start_archived: false,
+            user_initiated: false,
         };
         let runtime = SpawnRuntimeSelection {
             model: body.model.clone(),

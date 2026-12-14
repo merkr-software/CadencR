@@ -72,62 +72,95 @@ function maxCursor(
   return Math.max(existing, incoming);
 }
 
-function buildSessionMetaPatch(options: SessionMetaPatchOptions): Partial<SessionEntry> {
-  const {
-    payload,
-    existing,
-    lifecycleWithPendingGate,
-    shouldPreservePromptLifecycle,
-    permissionQueuePatch,
-    decodedQuestion,
-    restoredRequestId,
-  } = options;
+function resolveSnapshotSelection(
+  existing: SessionEntry | undefined,
+  payload: PersistedStatePayload,
+): SessionEntry["currentSelection"] | undefined {
   // Race guard: a live WS `initialized` envelope can confirm the selection
   // before this REST snapshot resolves; once a serverSessionId is set, the
   // live value is always fresher, so a stale snapshot must never clobber it.
-  const canHydrateSelection = !existing?.serverSessionId;
-  const resolvedSelection = payload.currentSelection
-    ? payload.currentSelection
-    : payload.currentProviderId && payload.currentModelId
-      ? { providerId: payload.currentProviderId, modelId: payload.currentModelId }
-      : undefined;
-  const sameSession =
-    existing != null &&
-    (existing.sessionDbId == null ||
-      payload.sessionDbId == null ||
-      existing.sessionDbId === payload.sessionDbId);
-  const isHydratedMerge = sameSession && existing.persistedLoaded && existing.blocks.length > 0;
+  if (existing?.serverSessionId) return undefined;
+  if (payload.currentSelection) return payload.currentSelection;
+  if (payload.currentProviderId && payload.currentModelId) {
+    return { providerId: payload.currentProviderId, modelId: payload.currentModelId };
+  }
+  return undefined;
+}
+
+function isHydratedSessionMerge(
+  existing: SessionEntry | undefined,
+  payload: PersistedStatePayload,
+): existing is SessionEntry {
+  if (!existing || !existing.persistedLoaded || existing.blocks.length === 0) return false;
+  return (
+    existing.sessionDbId == null ||
+    payload.sessionDbId == null ||
+    existing.sessionDbId === payload.sessionDbId
+  );
+}
+
+function resolveSnapshotHistoryGaps(
+  existing: SessionEntry | undefined,
+  payload: PersistedStatePayload,
+  isHydratedMerge: boolean,
+): HistoryGap[] {
   const snapshot: HistorySnapshot = {
     blocks: payload.blocks,
     hasMore: payload.hasMore ?? false,
     oldestMessageId: payload.oldestMessageId ?? null,
     maxMessageId: payload.maxMessageId ?? null,
   };
-  let historyGaps: HistoryGap[];
-  if (!isHydratedMerge) {
-    historyGaps = snapshotHistoryGaps(snapshot);
-  } else if (!snapshot.hasMore && existing.historyGaps.length === 0) {
-    historyGaps = NO_HISTORY_GAPS;
-  } else if (
+  if (!isHydratedMerge || !existing) {
+    return snapshotHistoryGaps(snapshot);
+  }
+  if (!snapshot.hasMore && existing.historyGaps.length === 0) {
+    return NO_HISTORY_GAPS;
+  }
+  const canKeepExistingGaps =
     snapshot.hasMore &&
     existing.lastAppliedMessageId !== null &&
     existing.lastAppliedMessageId > 0 &&
     (snapshot.oldestMessageId === null ||
       (existing.historyGaps.length === 0 &&
-        snapshot.oldestMessageId <= existing.lastAppliedMessageId))
-  ) {
-    historyGaps = existing.historyGaps;
-  } else {
-    historyGaps = mergeSnapshotHistoryGaps(
-      existing.historyGaps,
-      maxLoadedMessageDbId(existing.blocks, existing.lastAppliedMessageId),
-      snapshot,
-    );
+        snapshot.oldestMessageId <= existing.lastAppliedMessageId));
+  if (canKeepExistingGaps) {
+    return existing.historyGaps;
   }
-  return {
+  return mergeSnapshotHistoryGaps(
+    existing.historyGaps,
+    maxLoadedMessageDbId(existing.blocks, existing.lastAppliedMessageId),
+    snapshot,
+  );
+}
+
+function applyOptionalSnapshotFields(
+  patch: Partial<SessionEntry>,
+  options: SessionMetaPatchOptions,
+): void {
+  const { payload, existing, permissionQueuePatch, decodedQuestion, restoredRequestId } = options;
+  const selection = resolveSnapshotSelection(existing, payload);
+  if (selection) patch.currentSelection = selection;
+  if (payload.currentProfile) patch.currentProfile = payload.currentProfile;
+  if (payload.permissionMode) patch.permissionMode = payload.permissionMode;
+  if (payload.accessMode) patch.accessMode = parseAccessMode(payload.accessMode);
+  if (payload.runtimeSessionId) patch.runtimeSessionId = payload.runtimeSessionId;
+  if (payload.contextUsage !== undefined) patch.contextUsage = payload.contextUsage;
+  if (payload.hasFileChanges !== undefined) patch.hasFileChanges = payload.hasFileChanges;
+  if (permissionQueuePatch) Object.assign(patch, permissionQueuePatch);
+  if (decodedQuestion) {
+    patch.pendingQuestions = decodedQuestion.questions;
+    patch.pendingQuestionToolInput = decodedQuestion.toolInput;
+  }
+  if (restoredRequestId !== "") patch.pendingRequestId = restoredRequestId;
+}
+
+function buildSessionMetaPatch(options: SessionMetaPatchOptions): Partial<SessionEntry> {
+  const { payload, existing, lifecycleWithPendingGate, shouldPreservePromptLifecycle } = options;
+  const isHydratedMerge = isHydratedSessionMerge(existing, payload);
+  const patch: Partial<SessionEntry> = {
     persistedLoaded: true,
     historyLoadFailure: null,
-    historyGaps,
+    historyGaps: resolveSnapshotHistoryGaps(existing, payload, isHydratedMerge),
     lastAppliedMessageId: isHydratedMerge
       ? maxCursor(existing.lastAppliedMessageId, payload.maxMessageId)
       : (payload.maxMessageId ?? null),
@@ -138,22 +171,9 @@ function buildSessionMetaPatch(options: SessionMetaPatchOptions): Partial<Sessio
     sessionDbId: payload.sessionDbId ?? null,
     lifecycle:
       shouldPreservePromptLifecycle && existing ? existing.lifecycle : lifecycleWithPendingGate,
-    ...(canHydrateSelection && resolvedSelection ? { currentSelection: resolvedSelection } : {}),
-    ...(payload.currentProfile ? { currentProfile: payload.currentProfile } : {}),
-    ...(payload.permissionMode ? { permissionMode: payload.permissionMode } : {}),
-    ...(payload.accessMode ? { accessMode: parseAccessMode(payload.accessMode) } : {}),
-    ...(payload.runtimeSessionId ? { runtimeSessionId: payload.runtimeSessionId } : {}),
-    ...(payload.contextUsage !== undefined ? { contextUsage: payload.contextUsage } : {}),
-    ...(payload.hasFileChanges !== undefined ? { hasFileChanges: payload.hasFileChanges } : {}),
-    ...(permissionQueuePatch ?? {}),
-    ...(decodedQuestion
-      ? {
-          pendingQuestions: decodedQuestion.questions,
-          pendingQuestionToolInput: decodedQuestion.toolInput,
-        }
-      : {}),
-    ...(restoredRequestId !== "" ? { pendingRequestId: restoredRequestId } : {}),
   };
+  applyOptionalSnapshotFields(patch, options);
+  return patch;
 }
 
 export function applyPersistedState(

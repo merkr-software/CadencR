@@ -90,10 +90,13 @@ impl CadencrMcpTrust {
                     && (automatic
                         || ASKS_THE_USER_ITSELF.contains(&tool)
                         || DRAWS_VISUALS.contains(&tool))
-                    && tool != "project_respond_gate"
+                    && !matches!(tool, "project_respond_gate" | "project_update_settings")
             }
             "cadencr-workspace" => {
-                automatic && self.workspace && AgentType::Workspace.owns_tool(tool)
+                automatic
+                    && self.workspace
+                    && AgentType::Workspace.owns_tool(tool)
+                    && tool != "workspace_update_settings"
             }
             _ => false,
         }
@@ -288,6 +291,8 @@ mod tests {
             "mcp__cadencr-browser__browser_evaluate",
             "mcp__cadencr-browser__browser_open_external_url",
             "mcp__cadencr-project__project_respond_gate",
+            "mcp__cadencr-project__project_update_settings",
+            "mcp__cadencr-workspace__workspace_update_settings",
             "mcp__cadencr-workspace__unknown",
             "mcp__foreign__workspace_list_projects",
         ] {

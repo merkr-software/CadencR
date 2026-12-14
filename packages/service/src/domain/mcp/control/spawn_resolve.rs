@@ -240,20 +240,44 @@ pub(super) async fn resolve_spawn_runtime(
     })
 }
 
+pub(super) struct ResolvedCodexAccessMode {
+    pub(super) mode: Option<String>,
+    /// True when the request explicitly asked for an access mode higher than
+    /// the user-configured default (currently only explicit `fullAccess` when
+    /// the configured default is not `fullAccess`).
+    pub(super) escalates_above_default: bool,
+}
+
 pub(super) async fn codex_permission_mode_for_spawn(
     state: &AppState,
     runtime: &SpawnRuntimeSelection,
     body: &SpawnSessionRequest,
-) -> Result<Option<String>, AppError> {
+) -> Result<ResolvedCodexAccessMode, AppError> {
     if runtime.effective_provider != CODEX_PROVIDER_ID {
-        return Ok(None);
+        return Ok(ResolvedCodexAccessMode {
+            mode: None,
+            escalates_above_default: false,
+        });
     }
+    let configured = configured_codex_access_mode(&state.read_pool).await?;
+    let default_mode = canonical_codex_permission_mode(&configured)?;
     if let Some(raw_mode) = trimmed_optional(body.codex_permission_mode.as_deref()) {
-        return canonical_codex_permission_mode(&raw_mode).map(Some);
+        let requested = canonical_codex_permission_mode(&raw_mode)?;
+        let escalates_above_default =
+            crate::domain::agents::adapter::parse_access_mode_wire(&requested)
+                == Some(crate::domain::agents::adapter::RuntimeAccessMode::FullAccess)
+                && crate::domain::agents::adapter::parse_access_mode_wire(&default_mode)
+                    != Some(crate::domain::agents::adapter::RuntimeAccessMode::FullAccess);
+        return Ok(ResolvedCodexAccessMode {
+            mode: Some(requested),
+            escalates_above_default,
+        });
     }
 
-    let configured = configured_codex_access_mode(&state.read_pool).await?;
-    canonical_codex_permission_mode(&configured).map(Some)
+    Ok(ResolvedCodexAccessMode {
+        mode: Some(default_mode),
+        escalates_above_default: false,
+    })
 }
 
 /// Preflight the settings that the initial dispatch can already resolve

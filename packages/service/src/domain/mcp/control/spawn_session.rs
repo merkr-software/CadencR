@@ -6,7 +6,7 @@ use super::generated_message::dispatch_generated_prompt;
 use super::merge_follow;
 use super::scope::resolve_session_scope;
 use super::spawn_follow::{SpawnFollowOptions, SpawnFollowResponse};
-use super::spawn_permissions::resolve_spawn_permissions;
+use super::spawn_permissions::{enforce_bypass_permission_opt_in, resolve_spawn_permissions};
 use super::spawn_persist::{insert_initial_message, insert_spawn_link, insert_spawned_session};
 use super::spawn_placement::{reserve_placement, SpawnPlacement};
 use super::spawn_resolve::{
@@ -44,6 +44,11 @@ pub(super) struct SpawnSessionRequest {
     /// out of the sidebar until the user keeps it. Never set over the wire.
     #[serde(skip)]
     pub(super) start_archived: bool,
+    /// Set only by user-facing HTTP handlers (e.g. side questions), never by
+    /// MCP tool calls over the wire, so explicit UI permission picks remain
+    /// allowed while agent-initiated spawns cannot escalate privileges.
+    #[serde(skip)]
+    pub(super) user_initiated: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -147,11 +152,7 @@ async fn spawn_into_target(
     let runtime = resolve_spawn_runtime(state, source, target_project, body).await?;
     let permissions = resolve_spawn_permissions(state, source, &runtime, body).await?;
     if launches {
-        if let Some(adapter) = crate::domain::agents::runtime_adapter(&runtime.effective_provider) {
-            adapter
-                .bypass_permission_opt_in(&state.read_pool, None, Some(target_project.id))
-                .await?;
-        }
+        enforce_bypass_permission_opt_in(state, target_project.id, &runtime, &permissions).await?;
     }
     let created = create_feature_with_worktree(
         &state.write_pool,

@@ -184,6 +184,46 @@ describe("auto-updater IPC", () => {
     shutdownAutoUpdater();
   });
 
+  it("configures the platform feed and listeners before a check sent prior to initAutoUpdater", async () => {
+    const realPlatform = process.platform;
+    Object.defineProperty(process, "platform", { value: "linux" });
+    try {
+      const { initAutoUpdater, registerAutoUpdaterIpc, shutdownAutoUpdater } =
+        await import("./updater");
+      registerAutoUpdaterIpc({ getMainWindow: mainWindow });
+      const check = electronState.handlers.get("app:check-for-updates");
+      expect(check).toBeDefined();
+
+      let channelAtCheck: string | null = null;
+      let allowDowngradeAtCheck = true;
+      updaterState.checkForUpdates.mockImplementationOnce(() => {
+        channelAtCheck = updaterState.channel;
+        allowDowngradeAtCheck = updaterState.allowDowngrade;
+        return Promise.resolve();
+      });
+
+      await check?.(trustedEvent());
+      await vi.dynamicImportSettled();
+      await vi.waitFor(() => expect(updaterState.checkForUpdates).toHaveBeenCalledTimes(1));
+
+      expect(channelAtCheck).toBe("linux-alpha");
+      expect(allowDowngradeAtCheck).toBe(false);
+      const listenersBeforeInit = updaterState.on.mock.calls.length;
+      expect(listenersBeforeInit).toBeGreaterThan(0);
+      expect(updaterState.on.mock.invocationCallOrder[0]).toBeLessThan(
+        updaterState.checkForUpdates.mock.invocationCallOrder[0],
+      );
+
+      // Calling initAutoUpdater afterward must not attach duplicate listeners.
+      initAutoUpdater({ getMainWindow: mainWindow });
+      await vi.dynamicImportSettled();
+      expect(updaterState.on.mock.calls.length).toBe(listenersBeforeInit);
+      shutdownAutoUpdater();
+    } finally {
+      Object.defineProperty(process, "platform", { value: realPlatform });
+    }
+  });
+
   it("runs install preparation before quitAndInstall for a Linux deb package", async () => {
     const { registerAutoUpdaterIpc } = await import("./updater");
     const calls: string[] = [];

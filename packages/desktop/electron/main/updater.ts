@@ -31,6 +31,7 @@ const LINUX_ALPHA_CHANNEL = "linux-alpha";
 const CHANGELOG_FETCH_TIMEOUT_MS = 8_000;
 
 let initialized = false;
+let configured = false;
 let registered = false;
 let firstCheckHandle: NodeJS.Timeout | null = null;
 let intervalHandle: NodeJS.Timeout | null = null;
@@ -87,7 +88,11 @@ export function registerAutoUpdaterIpc({ getMainWindow, prepareInstallUpdate }: 
     if (unsupportedInstall()) return updates.apply(UNSUPPORTED_EVENT);
     const checking = updates.apply({ kind: "checking" });
     void loadAutoUpdater()
-      .then((autoUpdater) => autoUpdater.checkForUpdates())
+      .then((autoUpdater) => {
+        if (shutDown) return;
+        configureAutoUpdater(autoUpdater, updates);
+        return autoUpdater.checkForUpdates();
+      })
       .catch((error: unknown) => {
         reportUpdateFailure(updates, error);
       });
@@ -182,7 +187,9 @@ export function initAutoUpdater({ getMainWindow }: InitOptions): void {
     });
 }
 
-function startAutoUpdater(autoUpdater: AppUpdater, updates: UpdateStateAuthority): void {
+function configureAutoUpdater(autoUpdater: AppUpdater, updates: UpdateStateAuthority): void {
+  if (configured) return;
+  configured = true;
   configurePlatformUpdateFeed(autoUpdater);
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
@@ -217,6 +224,10 @@ function startAutoUpdater(autoUpdater: AppUpdater, updates: UpdateStateAuthority
   autoUpdater.on("update-downloaded", (info) => {
     updates.apply({ kind: "downloaded", version: info.version });
   });
+}
+
+function startAutoUpdater(autoUpdater: AppUpdater, updates: UpdateStateAuthority): void {
+  configureAutoUpdater(autoUpdater, updates);
 
   firstCheckHandle = setTimeout(() => {
     firstCheckHandle = null;

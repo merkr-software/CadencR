@@ -187,12 +187,18 @@ async fn capture_login_shell_env(shell: &str) -> Result<String, String> {
     };
 
     let outcome = timeout(LOGIN_ENV_TIMEOUT, read).await;
-    group.disarm();
     let raw_with_noise = match outcome {
-        Ok(Ok(raw)) => raw,
-        Ok(Err(e)) => return Err(e),
+        Ok(Ok(raw)) => {
+            group.disarm();
+            raw
+        }
+        Ok(Err(e)) => {
+            group.kill();
+            cleanup(child.wait().await, "reap the failed login shell");
+            return Err(e);
+        }
         Err(_) => {
-            cleanup(child.kill().await, "kill the timed-out login shell");
+            group.kill();
             cleanup(child.wait().await, "reap the timed-out login shell");
             return Err(format!(
                 "shell hydration timed out after {}s",

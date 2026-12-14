@@ -399,7 +399,7 @@ async fn project_spawn_session_inherits_configured_codex_permission_without_over
 }
 
 #[tokio::test]
-async fn project_spawn_session_explicit_codex_permission_override_wins() {
+async fn project_spawn_session_explicit_codex_permission_override_respects_privilege_cap() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let _project_dir = temp_project_path(&pool).await;
@@ -408,12 +408,14 @@ async fn project_spawn_session_explicit_codex_permission_override_wins() {
         .unwrap();
     let app = control_router().with_state(AppState::with_pool(pool.clone()));
 
-    let response = app
+    // A restricted caller cannot escalate a child to fullAccess.
+    let escalated = app
+        .clone()
         .oneshot(spawn_request_from_body(serde_json::json!({
             "source_feature_id": 42,
             "source_session_id": 777,
             "target_project_id": 7,
-            "title": "Codex child",
+            "title": "Codex child escalated",
             "branch": { "mode": "none" },
             "provider": "codex_cli",
             "profile": "default",
@@ -423,8 +425,53 @@ async fn project_spawn_session_explicit_codex_permission_override_wins() {
         })))
         .await
         .unwrap();
+    assert_eq!(escalated.status(), StatusCode::FORBIDDEN);
 
-    assert_eq!(response.status(), StatusCode::OK);
+    // Non-escalating explicit override wins over the configured global default.
+    let narrowed = app
+        .clone()
+        .oneshot(spawn_request_from_body(serde_json::json!({
+            "source_feature_id": 42,
+            "source_session_id": 777,
+            "target_project_id": 7,
+            "title": "Codex child narrowed",
+            "branch": { "mode": "none" },
+            "provider": "codex_cli",
+            "profile": "default",
+            "permission_mode": "default",
+            "codex_permission_mode": "default",
+            "source_note": "delegated by project MCP"
+        })))
+        .await
+        .unwrap();
+    assert_eq!(narrowed.status(), StatusCode::OK);
+    assert_eq!(latest_codex_permission_mode(&pool).await, "default");
+
+    // A caller that already holds fullAccess may explicitly spawn in fullAccess.
+    sqlx::query(
+        "UPDATE agent_sessions
+         SET runtime_provider = 'codex_cli', codex_permission_mode = 'fullAccess'
+         WHERE id = 777",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let permitted = app
+        .oneshot(spawn_request_from_body(serde_json::json!({
+            "source_feature_id": 42,
+            "source_session_id": 777,
+            "target_project_id": 7,
+            "title": "Codex child full access",
+            "branch": { "mode": "none" },
+            "provider": "codex_cli",
+            "profile": "default",
+            "permission_mode": "default",
+            "codex_permission_mode": "fullAccess",
+            "source_note": "delegated by project MCP"
+        })))
+        .await
+        .unwrap();
+    assert_eq!(permitted.status(), StatusCode::OK);
     assert_eq!(latest_codex_permission_mode(&pool).await, "fullAccess");
 }
 
