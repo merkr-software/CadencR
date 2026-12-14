@@ -563,6 +563,75 @@ describe("useAgentSessionScroll scrolls from input it never saw", () => {
   });
 });
 
+function renderAnchoredScroll({
+  naturalHeight: initialHeight = 2_000,
+  scrollTop: initialScrollTop = 1_500,
+  rowTop: initialRowTop = 100,
+}: {
+  naturalHeight?: number;
+  scrollTop?: number;
+  rowTop?: number;
+} = {}) {
+  const hook = renderHook(
+    ({ conversationKey }: { conversationKey: string }) =>
+      useAgentSessionScroll({
+        blocks: [makeBlock("1"), makeBlock("2")],
+        conversationKey,
+        liveOutput: false,
+      }),
+    { initialProps: { conversationKey: "conversation-a" } },
+  );
+  const scroller = document.createElement("div");
+  const list = document.createElement("div");
+  list.setAttribute("data-testid", "virtuoso-item-list");
+  const row = document.createElement("div");
+  stubRow(row, 1000, initialRowTop, 200);
+  row.appendChild(document.createElement("div")).setAttribute("data-block-id", "msg-1");
+  list.appendChild(row);
+  scroller.appendChild(list);
+  let naturalHeight = initialHeight;
+  let rawScrollTop = initialScrollTop;
+  const positiveTranslateY = (): number => {
+    const match = /translateY\((-?[\d.]+)px\)/.exec(list.style.transform);
+    return match ? Math.max(0, Number(match[1])) : 0;
+  };
+  // Per CSS Transforms, a positive `translateY` expands scrollable overflow downward.
+  const contentHeight = (): number =>
+    Math.max(naturalHeight + positiveTranslateY(), Number.parseFloat(list.style.minHeight) || 0);
+  Object.defineProperty(scroller, "clientHeight", { configurable: true, get: () => 500 });
+  Object.defineProperty(scroller, "scrollHeight", { configurable: true, get: contentHeight });
+  Object.defineProperty(scroller, "scrollTop", {
+    configurable: true,
+    // Model browser layout clamping when `minHeight` or `translateY` drops below `scrollTop + clientHeight`.
+    get: () => {
+      rawScrollTop = Math.max(0, Math.min(rawScrollTop, contentHeight() - 500));
+      return rawScrollTop;
+    },
+    set: (next: number) => {
+      rawScrollTop = Math.max(0, Math.min(next, contentHeight() - 500));
+    },
+  });
+  scroller.getBoundingClientRect = () => rect(0, 500);
+  act(() => hook.result.current.scrollContainerRef(scroller));
+  onTestFinished(() => act(() => hook.result.current.scrollContainerRef(null)));
+  return {
+    ...hook,
+    scroller,
+    list,
+    row,
+    setNaturalHeight: (next: number) => {
+      naturalHeight = next;
+    },
+    setRawScrollTop: (next: number) => {
+      rawScrollTop = next;
+    },
+    scrolled: () =>
+      act(() => {
+        scroller.dispatchEvent(new Event("scroll", { bubbles: true }));
+      }),
+  };
+}
+
 describe("useAgentSessionScroll bottom pinning", () => {
   it("keeps Virtuoso's own follow off outside iOS, and pins height changes to the real bottom", () => {
     isIosMock.mockReturnValue(false);
@@ -728,31 +797,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
   });
 
   it("clears an active anchor floor and bridge synchronously before pinning back to the bottom", () => {
-    const { result } = renderHook(() =>
-      useAgentSessionScroll({
-        blocks: [makeBlock("1"), makeBlock("2")],
-        conversationKey: "conversation-a",
-        liveOutput: false,
-      }),
-    );
-    const scroller = document.createElement("div");
-    const list = document.createElement("div");
-    list.setAttribute("data-testid", "virtuoso-item-list");
-    const row = document.createElement("div");
-    stubRow(row, 1000, 100, 200);
-    row.appendChild(document.createElement("div")).setAttribute("data-block-id", "msg-1");
-    list.appendChild(row);
-    scroller.appendChild(list);
-    let naturalHeight = 2_000;
-    Object.defineProperty(scroller, "clientHeight", { configurable: true, get: () => 500 });
-    Object.defineProperty(scroller, "scrollHeight", {
-      configurable: true,
-      get: () => Math.max(naturalHeight, Number.parseFloat(list.style.minHeight) || 0),
-    });
-    scroller.getBoundingClientRect = () => rect(0, 500);
-    scroller.scrollTop = 1_500;
-    act(() => result.current.scrollContainerRef(scroller));
-    onTestFinished(() => act(() => result.current.scrollContainerRef(null)));
+    const { result, scroller, list, row, setNaturalHeight } = renderAnchoredScroll();
 
     // Scroll up, establish an anchor, then induce drift so the guard sets a floor (1_600px) and bridge.
     wheelUp(scroller);
@@ -765,7 +810,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
     // Re-engaging bottom-stick must drop both before `pinToEnd` reads `scrollHeight`
     // (1_450 - 500 = 950, not the 1_600 - 500 = 1_100 floor).
     scroller.scrollTop = 800;
-    naturalHeight = 1_450;
+    setNaturalHeight(1_450);
     act(() => result.current.onAtBottomStateChange(true));
 
     expect(list.style.minHeight).toBe("");
@@ -774,41 +819,8 @@ describe("useAgentSessionScroll bottom pinning", () => {
   });
 
   it("keeps bottom-stick engaged when dropping the anchor floor clamps scrollTop before a resize", () => {
-    const { result } = renderHook(() =>
-      useAgentSessionScroll({
-        blocks: [makeBlock("1"), makeBlock("2")],
-        conversationKey: "conversation-a",
-        liveOutput: false,
-      }),
-    );
-    const scroller = document.createElement("div");
-    const list = document.createElement("div");
-    list.setAttribute("data-testid", "virtuoso-item-list");
-    const row = document.createElement("div");
-    stubRow(row, 1000, 100, 200);
-    row.appendChild(document.createElement("div")).setAttribute("data-block-id", "msg-1");
-    list.appendChild(row);
-    scroller.appendChild(list);
-    let naturalHeight = 2_000;
-    let rawScrollTop = 1_500;
-    const contentHeight = () =>
-      Math.max(naturalHeight, Number.parseFloat(list.style.minHeight) || 0);
-    Object.defineProperty(scroller, "clientHeight", { configurable: true, get: () => 500 });
-    Object.defineProperty(scroller, "scrollHeight", { configurable: true, get: contentHeight });
-    Object.defineProperty(scroller, "scrollTop", {
-      configurable: true,
-      // Model browser layout clamping when `minHeight` drops below `scrollTop + clientHeight`.
-      get: () => {
-        rawScrollTop = Math.max(0, Math.min(rawScrollTop, contentHeight() - 500));
-        return rawScrollTop;
-      },
-      set: (next: number) => {
-        rawScrollTop = Math.max(0, Math.min(next, contentHeight() - 500));
-      },
-    });
-    scroller.getBoundingClientRect = () => rect(0, 500);
-    act(() => result.current.scrollContainerRef(scroller));
-    onTestFinished(() => act(() => result.current.scrollContainerRef(null)));
+    const { result, scroller, list, row, setNaturalHeight, setRawScrollTop, scrolled } =
+      renderAnchoredScroll();
 
     // Set a 1_600px floor while scrollTop is 1_100, then shrink natural height to 1_450
     // so scrollTop stays propped at 1_050 above natural max (950).
@@ -817,8 +829,8 @@ describe("useAgentSessionScroll bottom pinning", () => {
     stubRow(row, 1000, 180, 200);
     dispatchScroll(scroller, 1_100);
     expect(list.style.minHeight).toBe("1600px");
-    naturalHeight = 1_450;
-    rawScrollTop = 1_050;
+    setNaturalHeight(1_450);
+    setRawScrollTop(1_050);
 
     // Re-engaging via `scrollToBottom` drops the floor (clamping scrollTop 1_050 → 950).
     act(() => result.current.scrollToBottom());
@@ -827,41 +839,47 @@ describe("useAgentSessionScroll bottom pinning", () => {
 
     // Content grows slightly before the browser delivers the clamp `scroll` event at 950:
     // bottom-stick must NOT mistake the clamp from 1_050 → 950 for an unseen upward scroll.
-    naturalHeight = 1_480;
-    act(() => {
-      scroller.dispatchEvent(new Event("scroll", { bubbles: true }));
+    setNaturalHeight(1_480);
+    scrolled();
+    expect(result.current.autoScrollEnabled).toBe(true);
+  });
+
+  it("notes the clamp after clearing both minHeight and a positive translateY bridge", () => {
+    const { result, scroller, list, row, setNaturalHeight, scrolled } = renderAnchoredScroll({
+      naturalHeight: 1_500,
+      scrollTop: 1_000,
+      rowTop: 180,
     });
+
+    // Scroll up, then shrink content above so the guard applies a positive `translateY(80px)`
+    // bridge (pending = -80) alongside its `minHeight` floor (`1_500px`).
+    wheelUp(scroller);
+    dispatchScroll(scroller, 1_000);
+    stubRow(row, 1000, 100, 200);
+    dispatchScroll(scroller, 1_000);
+    expect(list.style.minHeight).toBe("1500px");
+    expect(list.style.transform).toBe("translateY(80px)");
+
+    // Programmatic scroll into the extra 80px overflow created by `translateY(80px)`
+    // (`scrollTop = 1_060`, above natural max `1_000`) records `expectedTop = 1_060`
+    // before its `scroll` event lands. Re-engaging clears both floor and transform;
+    // clearing the transform clamps `scrollTop` down to `1_000` (already at the bottom,
+    // so `pinToBottom` skips writing). `noteClamp()` must run AFTER transform removal
+    // (and must not be omitted) so `expectedTop` updates to `1_000` instead of staying `1_060`.
+    scroller.scrollTo({ top: 1_060 });
+    expect(scroller.scrollTop).toBe(1_060);
+    act(() => result.current.onAtBottomStateChange(true));
+    expect(list.style.minHeight).toBe("");
+    expect(list.style.transform).toBe("");
+    expect(scroller.scrollTop).toBe(1_000);
+
+    setNaturalHeight(1_530);
+    scrolled();
     expect(result.current.autoScrollEnabled).toBe(true);
   });
 
   it("clears an active anchor floor and bridge when switching conversations", () => {
-    const { result, rerender } = renderHook(
-      ({ conversationKey }: { conversationKey: string }) =>
-        useAgentSessionScroll({
-          blocks: [makeBlock("1"), makeBlock("2")],
-          conversationKey,
-          liveOutput: false,
-        }),
-      { initialProps: { conversationKey: "conversation-a" } },
-    );
-    const scroller = document.createElement("div");
-    const list = document.createElement("div");
-    list.setAttribute("data-testid", "virtuoso-item-list");
-    const row = document.createElement("div");
-    stubRow(row, 1000, 100, 200);
-    row.appendChild(document.createElement("div")).setAttribute("data-block-id", "msg-1");
-    list.appendChild(row);
-    scroller.appendChild(list);
-    let naturalHeight = 2_000;
-    Object.defineProperty(scroller, "clientHeight", { configurable: true, get: () => 500 });
-    Object.defineProperty(scroller, "scrollHeight", {
-      configurable: true,
-      get: () => Math.max(naturalHeight, Number.parseFloat(list.style.minHeight) || 0),
-    });
-    scroller.getBoundingClientRect = () => rect(0, 500);
-    scroller.scrollTop = 1_500;
-    act(() => result.current.scrollContainerRef(scroller));
-    onTestFinished(() => act(() => result.current.scrollContainerRef(null)));
+    const { rerender, scroller, list, row, setNaturalHeight } = renderAnchoredScroll();
 
     // Establish an active 1_600px floor and bridge in conversation A.
     wheelUp(scroller);
@@ -873,7 +891,7 @@ describe("useAgentSessionScroll bottom pinning", () => {
 
     // Switch to shorter conversation B (naturalHeight = 1_200 → real bottom = 700, not 1_100).
     scroller.scrollTop = 400;
-    naturalHeight = 1_200;
+    setNaturalHeight(1_200);
     rerender({ conversationKey: "conversation-b" });
 
     expect(list.style.minHeight).toBe("");

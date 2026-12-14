@@ -620,6 +620,49 @@ describe("ScrollAnchorGuard", () => {
     expect(Object.hasOwn(stream.scroller, "scrollBy")).toBe(false);
   });
 
+  it("notes a clamp in reset() only after clearing a floor or positive translateY bridge", async () => {
+    const stream = readingMidList();
+    const noteClamp = vi.spyOn(stream.writer, "noteClamp");
+    const observedAtClamp: Array<{ minHeight: string; transform: string }> = [];
+    noteClamp.mockImplementation(() => {
+      observedAtClamp.push({
+        minHeight: stream.list.style.minHeight,
+        transform: stream.list.style.transform,
+      });
+    });
+
+    // Shrink row above so the guard applies a positive `translateY(60px)` bridge (pending = -60).
+    (stream.state.rows[0] as RowSpec).height = 40;
+    stream.render();
+    await flush();
+    expect(stream.list.style.transform).toBe("translateY(60px)");
+
+    // Drop `minHeight` independently so only the positive `translateY` bridge remains.
+    stream.list.style.minHeight = "";
+    stream.guard.reset();
+    expect(noteClamp).toHaveBeenCalledTimes(1);
+    expect(observedAtClamp).toEqual([{ minHeight: "", transform: "" }]);
+
+    // Idle reset with an external `transform` does not clear it or call `noteClamp()`.
+    noteClamp.mockClear();
+    stream.list.style.transform = "translateY(40px)";
+    stream.guard.reset();
+    expect(stream.list.style.transform).toBe("translateY(40px)");
+    expect(noteClamp).not.toHaveBeenCalled();
+
+    // Growth above applies a negative `translateY` bridge (pending > 0), which cannot expand
+    // downward overflow; when no floor was set, `reset()` skips `noteClamp()`.
+    stream.list.style.transform = "";
+    stream.scroll();
+    mountTallRowAbove(stream);
+    await flush();
+    expect(stream.list.style.transform).toBe("translateY(-460px)");
+    stream.list.style.minHeight = "";
+    stream.guard.reset();
+    expect(stream.list.style.transform).toBe("");
+    expect(noteClamp).not.toHaveBeenCalled();
+  });
+
   it("leaves iOS to Virtuoso's deviation-based correction", () => {
     isIosMock.mockReturnValue(true);
     const stream = createStream([row(1000, 10, 100)]);
