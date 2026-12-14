@@ -6,7 +6,7 @@ import { findStreamItemList } from "./agent-session-scroll-utils";
 
 // The shared test setup mocks Virtuoso by rendering every item flat. This
 // regression exercises the real library to guard `patches/react-virtuoso@4.18.24.patch`
-// (`firstItemIndex` increases via `shiftWith` and non-negative `offsetBottom`).
+// (`firstItemIndex` increases via `shiftWith` and ignoring stale entries past `totalCount - 1`).
 vi.unmock("react-virtuoso");
 
 const { Virtuoso } = await import("react-virtuoso");
@@ -266,29 +266,51 @@ describe("react-virtuoso shiftWith regression (real Virtuoso)", () => {
     await runShiftWithScenario(257);
   });
 
-  it("clamps offsetBottom to 0 before CSS parsing when a stale measurement lands at data.length", async () => {
+  it("ignores stale 42px and 257px measurements at data.length both at the bottom and while scrolled up", async () => {
     const harness = await mountShiftHarness(42);
-
-    // Inject a stale measurement at `data.length` (42) shorter than DEFAULT_ITEM_HEIGHT (120):
-    // without the `Math.max(0, h - d)` clamp in `be()`, `I = 42 - 43 = -1` emits
-    // `offsetBottom = 42 - 120 = -78`, which browsers reject as invalid CSS.
-    harness.heightById.set("stale-tail", 42);
     const staleChild = document.createElement("div");
     staleChild.dataset.index = String(harness.items.length);
     staleChild.dataset.knownSize = "0";
     const staleInner = document.createElement("div");
     staleInner.setAttribute("data-row-id", "stale-tail");
     staleChild.appendChild(staleInner);
-    harness.list.appendChild(staleChild);
-    harness.observedPaddingBottoms.length = 0;
-    harness.flushMeasurements();
-    staleChild.remove();
 
-    expect(harness.observedPaddingBottoms.length).toBeGreaterThan(0);
-    expect(
-      harness.observedPaddingBottoms.every((value) => typeof value === "number" && value >= 0),
-    ).toBe(true);
-    expect(harness.observedPaddingBottoms.at(-1)).toBe(0);
-    expect(Number.parseFloat(harness.list.style.paddingBottom) || 0).toBe(0);
+    try {
+      // At the bottom: stale rows at `data.length` (shorter `42px` → previously -78px,
+      // taller `257px` → previously +137px empty bottom void) must keep offsetBottom at 0.
+      harness.list.appendChild(staleChild);
+      for (const staleHeight of [42, 257]) {
+        harness.heightById.set("stale-tail", staleHeight);
+        harness.observedPaddingBottoms.length = 0;
+        harness.flushMeasurements();
+
+        expect(harness.observedPaddingBottoms.length).toBeGreaterThan(0);
+        expect(
+          harness.observedPaddingBottoms.every((value) => typeof value === "number" && value >= 0),
+        ).toBe(true);
+        expect(harness.observedPaddingBottoms.at(-1)).toBe(0);
+        expect(Number.parseFloat(harness.list.style.paddingBottom) || 0).toBe(0);
+      }
+      staleChild.remove();
+
+      // While scrolled to the top (`offsetBottom > 0`): injecting stale measurements at
+      // `data.length` must not shift `offsetBottom` downward (-78px) or upward (+137px).
+      harness.scrollTo(0);
+      harness.flushMeasurements();
+      const baselineOffsetBottom = harness.observedPaddingBottoms.at(-1);
+      expect(typeof baselineOffsetBottom).toBe("number");
+      expect(baselineOffsetBottom as number).toBeGreaterThan(0);
+
+      harness.list.appendChild(staleChild);
+      for (const staleHeight of [42, 257]) {
+        harness.heightById.set("stale-tail", staleHeight);
+        harness.observedPaddingBottoms.length = 0;
+        harness.flushMeasurements();
+
+        expect(harness.observedPaddingBottoms.at(-1)).toBe(baselineOffsetBottom);
+      }
+    } finally {
+      staleChild.remove();
+    }
   });
 });

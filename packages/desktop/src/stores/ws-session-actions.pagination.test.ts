@@ -333,10 +333,11 @@ describe("ws session history pagination", () => {
     ]);
   });
 
-  it("preserves historyPrependDisplayOffset and historyGaps when persisted state merges into an already-hydrated session", () => {
+  it("preserves historyPrependDisplayOffset and historyGaps when an overlapping snapshot merges into an already-hydrated session", () => {
     const ctx = createCtx({
       ...createPaginationSession([makeBlock("msg-100", "Older"), makeBlock("msg-300", "Current")]),
       persistedLoaded: true,
+      lastAppliedMessageId: 300,
       historyGaps: [],
       historyPrependDisplayOffset: 18,
     });
@@ -346,11 +347,77 @@ describe("ws session history pagination", () => {
       lifecycle: { phase: "idle" },
       hasMore: true,
       oldestMessageId: 300,
+      maxMessageId: 301,
     });
 
     const session = ctx.get().sessions.s1;
     expect(session.historyPrependDisplayOffset).toBe(18);
     expect(session.historyGaps).toEqual([]);
+  });
+
+  it("opens an internal gap when a disjoint newer snapshot merges into an already-hydrated session", () => {
+    const earlierGap = { id: "g-old", afterId: null, beforeId: 100 };
+    const ctx = createCtx({
+      ...createPaginationSession([makeBlock("msg-100", "Older"), makeBlock("msg-300", "Tail")]),
+      persistedLoaded: true,
+      lastAppliedMessageId: 300,
+      historyGaps: [earlierGap],
+      historyPrependDisplayOffset: 18,
+    });
+
+    applyPersistedState(ctx, "s1", {
+      blocks: [makeBlock("msg-500", "Newer"), makeBlock("msg-600", "Latest")],
+      lifecycle: { phase: "idle" },
+      hasMore: true,
+      oldestMessageId: 500,
+      maxMessageId: 600,
+    });
+
+    const session = ctx.get().sessions.s1;
+    expect(session.historyPrependDisplayOffset).toBe(18);
+    expect(session.lastAppliedMessageId).toBe(600);
+    expect(session.historyGaps[0]).toEqual(earlierGap);
+    expect(session.historyGaps.map(({ afterId, beforeId }) => [afterId, beforeId])).toEqual([
+      [null, 100],
+      [300, 500],
+    ]);
+  });
+
+  it("does not regress lastAppliedMessageId or wipe gaps above maxMessageId on a stale snapshot merge", () => {
+    const ctx = createCtx({
+      ...createPaginationSession([makeBlock("msg-200", "Page"), makeBlock("msg-280", "Merged")]),
+      persistedLoaded: true,
+      lastAppliedMessageId: 350,
+      lastAppliedContentRevision: 12,
+      historyGaps: [
+        { id: "g1", afterId: null, beforeId: 1 },
+        { id: "g2", afterId: 1, beforeId: 200 },
+      ],
+    });
+
+    // Stale older snapshot with `hasMore: false` must neither wipe `[150, 200]` nor regress cursors.
+    applyPersistedState(ctx, "s1", {
+      blocks: [makeBlock("msg-1", "First"), makeBlock("msg-150", "Older")],
+      lifecycle: { phase: "idle" },
+      hasMore: false,
+      oldestMessageId: 1,
+      maxMessageId: 150,
+      maxContentRevision: 4,
+    });
+
+    const session = ctx.get().sessions.s1;
+    expect(session.lastAppliedMessageId).toBe(350);
+    expect(session.lastAppliedContentRevision).toBe(12);
+    expect(session.historyGaps).toEqual([{ id: "g2", afterId: 150, beforeId: 200 }]);
+
+    // Snapshot omitting `maxMessageId` must also preserve the existing cursor.
+    applyPersistedState(ctx, "s1", {
+      blocks: [makeBlock("msg-200", "Page")],
+      lifecycle: { phase: "idle" },
+      hasMore: true,
+      oldestMessageId: 200,
+    });
+    expect(ctx.get().sessions.s1.lastAppliedMessageId).toBe(350);
   });
 
   it("drops a page whose gap another load moved while it was in flight", async () => {

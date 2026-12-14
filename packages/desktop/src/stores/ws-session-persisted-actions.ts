@@ -1,5 +1,12 @@
 import { upsertPendingPermission } from "@/lib/pending-permission-queue";
-import { snapshotHistoryGaps } from "./ws-history-gaps";
+import {
+  NO_HISTORY_GAPS,
+  maxLoadedMessageDbId,
+  mergeSnapshotHistoryGaps,
+  snapshotHistoryGaps,
+  type HistoryGap,
+  type HistorySnapshot,
+} from "./ws-history-gaps";
 import { parseAskUserQuestions } from "@/lib/agent-question-parser";
 import type { AgentQuestion } from "@/types/agent-question";
 import type { PendingPermission } from "@/types/agent-permission";
@@ -56,6 +63,15 @@ interface SessionMetaPatchOptions {
   restoredRequestId: string;
 }
 
+function maxCursor(
+  existing: number | null | undefined,
+  incoming: number | null | undefined,
+): number | null {
+  if (existing == null) return incoming ?? null;
+  if (incoming == null) return existing;
+  return Math.max(existing, incoming);
+}
+
 function buildSessionMetaPatch(options: SessionMetaPatchOptions): Partial<SessionEntry> {
   const {
     payload,
@@ -75,22 +91,49 @@ function buildSessionMetaPatch(options: SessionMetaPatchOptions): Partial<Sessio
     : payload.currentProviderId && payload.currentModelId
       ? { providerId: payload.currentProviderId, modelId: payload.currentModelId }
       : undefined;
+  const sameSession =
+    existing != null &&
+    (existing.sessionDbId == null ||
+      payload.sessionDbId == null ||
+      existing.sessionDbId === payload.sessionDbId);
+  const isHydratedMerge = sameSession && existing.persistedLoaded && existing.blocks.length > 0;
+  const snapshot: HistorySnapshot = {
+    blocks: payload.blocks,
+    hasMore: payload.hasMore ?? false,
+    oldestMessageId: payload.oldestMessageId ?? null,
+    maxMessageId: payload.maxMessageId ?? null,
+  };
+  let historyGaps: HistoryGap[];
+  if (!isHydratedMerge) {
+    historyGaps = snapshotHistoryGaps(snapshot);
+  } else if (!snapshot.hasMore && existing.historyGaps.length === 0) {
+    historyGaps = NO_HISTORY_GAPS;
+  } else if (
+    snapshot.hasMore &&
+    existing.lastAppliedMessageId !== null &&
+    existing.lastAppliedMessageId > 0 &&
+    (snapshot.oldestMessageId === null ||
+      (existing.historyGaps.length === 0 &&
+        snapshot.oldestMessageId <= existing.lastAppliedMessageId))
+  ) {
+    historyGaps = existing.historyGaps;
+  } else {
+    historyGaps = mergeSnapshotHistoryGaps(
+      existing.historyGaps,
+      maxLoadedMessageDbId(existing.blocks, existing.lastAppliedMessageId),
+      snapshot,
+    );
+  }
   return {
     persistedLoaded: true,
     historyLoadFailure: null,
-    // Keep already-filled gaps when merging into an already-hydrated session so
-    // a snapshot cannot reintroduce gaps over loaded history.
-    ...(existing?.persistedLoaded && existing.blocks.length > 0
-      ? {}
-      : {
-          historyGaps: snapshotHistoryGaps({
-            blocks: payload.blocks,
-            hasMore: payload.hasMore ?? false,
-            oldestMessageId: payload.oldestMessageId ?? null,
-          }),
-        }),
-    lastAppliedMessageId: payload.maxMessageId ?? null,
-    lastAppliedContentRevision: payload.maxContentRevision ?? null,
+    historyGaps,
+    lastAppliedMessageId: isHydratedMerge
+      ? maxCursor(existing.lastAppliedMessageId, payload.maxMessageId)
+      : (payload.maxMessageId ?? null),
+    lastAppliedContentRevision: isHydratedMerge
+      ? maxCursor(existing.lastAppliedContentRevision, payload.maxContentRevision)
+      : (payload.maxContentRevision ?? null),
     featureId: payload.featureId ?? null,
     sessionDbId: payload.sessionDbId ?? null,
     lifecycle:

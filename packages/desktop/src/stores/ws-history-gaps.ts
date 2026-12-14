@@ -1,6 +1,6 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import type { HistoryGap } from "@/types/agent-stream";
-import { blockMessageDbId } from "./ws-message-identity";
+import { blockMessageDbId, messageDbId } from "./ws-message-identity";
 
 export type { HistoryGap };
 
@@ -34,6 +34,7 @@ function isEmptyGap(afterId: number | null, beforeId: number): boolean {
  * so an update that closes nothing re-renders nothing.
  */
 export function markHistoryLoaded(gaps: HistoryGap[], from: number, to: number): HistoryGap[] {
+  if (gaps.length === 0 || from > to) return gaps;
   let changed = false;
   const next: HistoryGap[] = [];
   for (const gap of gaps) {
@@ -51,7 +52,7 @@ export function markHistoryLoaded(gaps: HistoryGap[], from: number, to: number):
       next.push({ id: older ? newGapId() : gap.id, afterId: newer, beforeId: gap.beforeId });
     }
   }
-  return changed ? next : gaps;
+  return changed ? (next.length === 0 ? NO_HISTORY_GAPS : next) : gaps;
 }
 
 /**
@@ -67,10 +68,15 @@ export function markPageLoaded(
   from: number,
   to: number,
 ): HistoryGap[] {
+  if (gaps.length === 0) return gaps;
   let next = markHistoryLoaded(gaps, from, to);
+  if (next.length === 0) return next;
   for (const block of blocks) {
     const id = blockMessageDbId(block);
-    if (id !== null && (id < from || id > to)) next = markHistoryLoaded(next, id, id);
+    if (id !== null && (id < from || id > to)) {
+      next = markHistoryLoaded(next, id, id);
+      if (next.length === 0) return next;
+    }
   }
   return next;
 }
@@ -80,6 +86,7 @@ export interface HistorySnapshot {
   blocks: readonly AgentBlockData[];
   hasMore: boolean;
   oldestMessageId: number | null;
+  maxMessageId?: number | null;
 }
 
 /**
@@ -95,4 +102,67 @@ export function snapshotHistoryGaps({
   if (!hasMore || oldestMessageId === null) return NO_HISTORY_GAPS;
   const unloaded: HistoryGap[] = [{ id: newGapId(), afterId: null, beforeId: oldestMessageId }];
   return markPageLoaded(unloaded, blocks, oldestMessageId, Infinity);
+}
+
+function maxBlockTreeMessageDbId(
+  blocks: readonly AgentBlockData[],
+  max: number | null,
+): number | null {
+  for (const block of blocks) {
+    const id = blockMessageDbId(block);
+    if (id !== null && (max === null || id > max)) max = id;
+    if (block.childBlocks?.length) max = maxBlockTreeMessageDbId(block.childBlocks, max);
+  }
+  return max;
+}
+
+/**
+ * Highest positive persisted database message id loaded across `blocks`
+ * (including nested `childBlocks`) and `lastAppliedMessageId`.
+ */
+export function maxLoadedMessageDbId(
+  blocks: readonly AgentBlockData[],
+  lastAppliedMessageId: number | null,
+): number | null {
+  return maxBlockTreeMessageDbId(blocks, messageDbId(lastAppliedMessageId) ?? null);
+}
+
+/**
+ * Reconciles `existingGaps` (covering up through `existingTailId`) with an
+ * incoming persisted snapshot (newer, overlapping, or stale older). Preserves
+ * existing gap ids where possible, closes only ranges covered by the snapshot,
+ * and opens an internal gap when a newer page starts past the already-covered
+ * tail so unseen messages in between remain loadable.
+ */
+export function mergeSnapshotHistoryGaps(
+  existingGaps: HistoryGap[],
+  existingTailId: number | null,
+  snapshot: HistorySnapshot,
+): HistoryGap[] {
+  let coveredTail = messageDbId(existingTailId) ?? null;
+  for (const gap of existingGaps) {
+    if (coveredTail === null || gap.beforeId > coveredTail) coveredTail = gap.beforeId;
+  }
+  if (coveredTail === null) return snapshotHistoryGaps(snapshot);
+
+  const blockMax = maxLoadedMessageDbId(snapshot.blocks, snapshot.maxMessageId ?? null);
+  const effectiveMax = blockMax ?? (snapshot.maxMessageId != null ? snapshot.maxMessageId : null);
+  const pageEnd = effectiveMax !== null && effectiveMax < coveredTail ? effectiveMax : Infinity;
+
+  if (!snapshot.hasMore) {
+    if (effectiveMax === null) return existingGaps;
+    if (pageEnd === Infinity) return NO_HISTORY_GAPS;
+    return markPageLoaded(existingGaps, snapshot.blocks, -Infinity, pageEnd);
+  }
+  if (snapshot.oldestMessageId === null) return existingGaps;
+
+  const withBridge = !isEmptyGap(coveredTail, snapshot.oldestMessageId)
+    ? [
+        ...existingGaps,
+        { id: newGapId(), afterId: coveredTail, beforeId: snapshot.oldestMessageId },
+      ]
+    : existingGaps;
+  if (withBridge.length === 0) return withBridge;
+  if (effectiveMax === null) return withBridge;
+  return markPageLoaded(withBridge, snapshot.blocks, snapshot.oldestMessageId, pageEnd);
 }

@@ -209,8 +209,9 @@ patchedDependencies:
   # dismissal's two animation frames first, leaving a loading toast on screen for good.
   "sonner@2.0.8": patches/sonner@2.0.8.patch
   # Keep sizeSystem's reducer synced with shiftWith (increasing firstItemIndex) so
-  # measurements never resurrect ghost sizes past totalCount - 1, and clamp offsetBottom >= 0
-  # so CSS never rejects a negative padding-bottom and freezes stale padding at the bottom.
+  # measurements never resurrect ghost sizes past totalCount - 1, and compute list end
+  # from the range covering totalCount - 1 (clamped >= 0) so stale entries past the last
+  # valid item never leave negative/frozen or phantom positive padding at the bottom.
   # Patches the ESM bundle (`dist/index.mjs`) used by Vite and Vitest; `dist/index.cjs` is an
   # unused single-line bundle.
   "react-virtuoso@4.18.24": patches/react-virtuoso@4.18.24.patch

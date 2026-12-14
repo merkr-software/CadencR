@@ -95,8 +95,9 @@ function findAnchorRow(list: HTMLElement, anchor: Anchor): Element | null {
  * 2. **Bridge.** The drift is cancelled visually in the same frame with a
  *    `transform` on the item list. Scrolling instead would hand Virtuoso a
  *    scroll position its still-estimated size table maps to other rows, and it
- *    would render those. The footer stays put, so `scrollHeight` (and with it
- *    the scroll position) can't be clamped by the bridge.
+ *    would render those. Negative drift (`translateY(+px)`) can expand
+ *    scrollable overflow downward, so `reset()` notes any scroll clamp only
+ *    after both the floor and the bridge are cleared.
  * 3. **Settle.** The bridge is converted into a real scroll offset inside
  *    Virtuoso's measurement pass (its `itemSize` callback, see
  *    {@link ScrollAnchorGuard.measureItem}): the one moment its size table
@@ -129,6 +130,7 @@ export class ScrollAnchorGuard {
   private lostSince: number | null = null;
   /** The frames that release the scroll range floor (`holdScrollRange`). */
   private floorFrame = 0;
+  private hasFloor = false;
   private suspended = false;
   /** Bumped by each suspension: a release only ends the one it was handed for. */
   private suspension = 0;
@@ -361,32 +363,38 @@ export class ScrollAnchorGuard {
     const bottom = scroller.scrollTop + Math.max(0, ahead) + scroller.clientHeight;
     const floor = `${Math.max(0, Math.ceil(bottom - chrome))}px`;
     if (list.style.minHeight !== floor) list.style.minHeight = floor;
+    this.hasFloor = true;
     this.armScrollRangeRelease();
   }
 
   /** Releases the floor two frames from now, unless compensation is still under way then. */
   private armScrollRangeRelease(): void {
-    cancelAnimationFrame(this.floorFrame);
+    if (this.floorFrame) cancelAnimationFrame(this.floorFrame);
     this.floorFrame = requestAnimationFrame(() => {
       this.floorFrame = requestAnimationFrame(() => {
         this.floorFrame = 0;
         // Bridged drift or a queued settle still has a scroll to write.
         if (this.pending !== 0 || this.fallbackFrame !== 0) this.armScrollRangeRelease();
-        else this.releaseScrollRange();
+        else if (this.clearScrollRange()) {
+          // Dropping the floor can clamp `scrollTop` back to the natural end; note
+          // it so the resulting `scroll` event is not mistaken for a reader scroll.
+          this.attached?.writer.noteClamp();
+        }
       });
     });
   }
 
-  private releaseScrollRange(): void {
-    cancelAnimationFrame(this.floorFrame);
-    this.floorFrame = 0;
-    const attached = this.attached;
-    if (attached?.list.style.minHeight) {
-      attached.list.style.minHeight = "";
-      // Dropping the floor can clamp `scrollTop` back to the natural end; note
-      // it so the resulting `scroll` event is not mistaken for a reader scroll.
-      attached.writer.noteClamp();
+  private clearScrollRange(): boolean {
+    if (this.floorFrame) {
+      cancelAnimationFrame(this.floorFrame);
+      this.floorFrame = 0;
     }
+    if (!this.hasFloor) return false;
+    this.hasFloor = false;
+    const list = this.attached?.list;
+    if (!list?.style.minHeight) return false;
+    list.style.minHeight = "";
+    return true;
   }
 
   private scheduleFallbackSettle(): void {
@@ -415,12 +423,17 @@ export class ScrollAnchorGuard {
   /** Drops any bridge, scroll-range floor, and anchor; the next scroll starts afresh. */
   reset(): void {
     this.cancelFallback();
-    this.releaseScrollRange();
+    const hadFloor = this.clearScrollRange();
+    const hadPositiveBridge = this.pending < -DRIFT_EPSILON_PX;
     this.anchor = null;
     this.lostSince = null;
-    if (this.pending === 0) return;
-    this.pending = 0;
-    this.applyBridge();
+    if (this.pending !== 0) {
+      this.pending = 0;
+      this.applyBridge();
+    }
+    // Clearing either the floor or a positive `translateY` bridge can shrink
+    // scrollable overflow and clamp `scrollTop`; note it once both are gone.
+    if (hadFloor || hadPositiveBridge) this.attached?.writer.noteClamp();
   }
 
   /** Row top on screen, from the viewport's top: bridge and scroll offset included. */
