@@ -22,6 +22,9 @@ const commands = (result) => result.steps.map(({ command }) => formatCommand(com
 const labels = (result) => result.steps.map(({ label }) => label);
 
 const AGENTS = "node scripts/build-agents-md.mjs --check";
+const COMPLEXITY = "node scripts/check-complexity.mjs --staged --base HEAD --quiet";
+const COMPLEXITY_WITH_TESTS =
+  "node scripts/check-complexity.mjs --staged --base HEAD --quiet --with-tests";
 const ROOT_TESTS = "pnpm run test:scripts";
 const PLUGINS = [
   "pnpm run check:plugin:cursor",
@@ -65,6 +68,7 @@ test("a desktop source change runs desktop static checks and only related tests"
   assert.deepEqual(commands(result), [
     AGENTS,
     "pnpm run check:provider-boundaries",
+    COMPLEXITY,
     ROOT_TESTS,
     "pnpm turbo run format:check lint ts-check knip --filter=@cadencr/desktop --log-order=stream",
     "pnpm --filter @cadencr/desktop exec vitest related --run --passWithNoTests src/lib/foo.ts electron/main/bar.test.ts",
@@ -206,6 +210,7 @@ test("root tooling changes and CADENCR_PRECOMMIT_FULL run everything", () => {
   assert.deepEqual(commands(forced), [
     AGENTS,
     "pnpm run check:provider-boundaries",
+    COMPLEXITY_WITH_TESTS,
     ROOT_TESTS,
     "pnpm run test:release-scripts",
     PLUGINS[2],
@@ -233,8 +238,20 @@ test("official plugin changes run dedicated checks without application tasks", (
 });
 
 test("Rust connector sources reuse workspace checks without repeating Cursor checks", () => {
+  assert.deepEqual(classifyPath("plugins/providers/cursor/src/proxy/mod.rs"), [
+    "other",
+    "providerPlugins",
+    "rust",
+    "complexity",
+  ]);
+  for (const entries of [
+    ["plugins/providers/cursor/src/proxy/mod.rs"],
+    ["plugins/providers/cursor/src/proxy/mod.rs", "plugins/providers/cursor/README.md"],
+    [{ path: "plugins/providers/cursor/src/proxy/mod.rs", deleted: true }],
+  ]) {
+    assert.deepEqual(commands(plan(entries)), [AGENTS, COMPLEXITY, ROOT_TESTS, ...RUST]);
+  }
   for (const path of [
-    "plugins/providers/cursor/src/proxy/mod.rs",
     "plugins/providers/cursor/Cargo.toml",
     "plugins/providers/cursor/tests/fixtures/fake_agent.py",
   ]) {
@@ -281,7 +298,13 @@ test("mixed provider scripts and service edits share workspace Rust checks", () 
   const result = commands(
     plan(["plugins/providers/cursor/scripts/build.mjs", "packages/service/src/main.rs"]),
   );
-  assert.deepEqual(result, [AGENTS, "pnpm run check:provider-boundaries", ROOT_TESTS, ...RUST]);
+  assert.deepEqual(result, [
+    AGENTS,
+    "pnpm run check:provider-boundaries",
+    COMPLEXITY,
+    ROOT_TESTS,
+    ...RUST,
+  ]);
 });
 
 test("checks do not inherit the hook's git index variables", () => {

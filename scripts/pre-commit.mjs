@@ -4,261 +4,51 @@
 //   node scripts/pre-commit.mjs --dry-run  # print the plan, run nothing
 //   CADENCR_PRECOMMIT_FULL=1 git commit    # force the full workspace check
 //
-// `buildPrecommitPlan` is pure (staged paths in, ordered steps out) so the
-// routing rules are unit-tested in scripts/pre-commit.test.mjs.
+// `buildPrecommitPlan` (scripts/pre-commit-plan.mjs) is pure (staged paths in,
+// ordered steps out) and unit-tested in scripts/pre-commit.test.mjs and
+// scripts/pre-commit-complexity.test.mjs.
 import { spawnSync } from "node:child_process";
 import { constants as osConstants } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rustTestThreads } from "./cargo-env.mjs";
-import { workspaceMembers } from "./cargo-workspace.mjs";
 import { requireDiskSpace } from "./disk-space.mjs";
+import {
+  buildPrecommitPlan,
+  classifyPath,
+  isComplexitySource,
+  isComplexityToolFile,
+  parseNameStatus,
+} from "./pre-commit-plan.mjs";
 import { toolchainEnv } from "./toolchain-env.mjs";
+
+export {
+  buildPrecommitPlan,
+  classifyPath,
+  isComplexitySource,
+  isComplexityToolFile,
+  parseNameStatus,
+};
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = dirname(dirname(scriptPath));
 
-const JS_PACKAGES = {
-  desktop: "@cadencr/desktop",
-  landing: "@cadencr/landing",
-  brand: "@cadencr/brand",
-  "tab-sdk": "@cadencr/tab-sdk",
-  "tab-kit": "@cadencr/tab-kit",
-};
-const RUST_ROOT_FILES = new Set([
-  "Cargo.toml",
-  "Cargo.lock",
-  "rust-toolchain.toml",
-  "rustfmt.toml",
-  "clippy.toml",
-  "deny.toml",
-]);
-const RUST_PLUGIN = /^plugins\/providers\/[^/]+\/(?:Cargo\.toml$|.*\.rs$|tests\/fixtures\/)/;
-// Files that configure every package's tooling: any change re-checks everything.
-const FULL_ROOT_FILES = new Set([
-  "package.json",
-  "pnpm-lock.yaml",
-  "pnpm-workspace.yaml",
-  "turbo.json",
-  ".oxlintrc.json",
-  ".oxfmtrc.json",
-  ".npmrc",
-  ".nvmrc",
-  ".node-version",
-]);
-const FULL_PREFIXES = [".husky/", "patches/"];
-const RELEASE_INPUTS = [
-  /^scripts\/(release|update-homebrew-cask|desktop-release-workflow)[^/]*$/,
-  /^\.github\/workflows\/desktop-(linux-)?release\.yml$/,
-  /^homebrew\//,
-];
-// Desktop files outside any test's import graph that still change every test:
-// the vitest config, the setup file and what it loads, and the dependency set.
-const DESKTOP_FULL_SUITE =
-  /^packages\/desktop\/(vitest\.[^/]+|package\.json|src\/test-setup[^/]*\.tsx?|src\/test\/)/;
-// packages/landing type-checks and tests the desktop shortcut registry.
-const LANDING_READS_DESKTOP = /^packages\/desktop\/src\/(lib\/shortcuts|shared)\//;
-// packages/tab-kit compiles the desktop UI components and derives its tokens.
-const TAB_KIT_READS_DESKTOP =
-  /^packages\/desktop\/src\/(components\/ui\/|lib\/utils\.ts$|lib\/themes\/tokens\.ts$|theme-cadencr\.css$)/;
-const MODULE_FILE = /\.(c|m)?[jt]sx?$|\.css$|\.json$/;
-const PROVIDER_BOUNDARY_ROOTS = /^packages\/(service|desktop)\/src\//;
-
-const STEP = {
-  agentsMd: ["AGENTS.md matches .claude/rules", ["node", "scripts/build-agents-md.mjs", "--check"]],
-  providerBoundaries: ["provider boundaries", ["pnpm", "run", "check:provider-boundaries"]],
-  rootTests: ["root script tests", ["pnpm", "run", "test:scripts"]],
-  providerPluginChecks: ["provider plugin static checks", ["pnpm", "run", "check:plugin:cursor"]],
-  providerPluginTests: ["provider plugin tests", ["pnpm", "run", "test:plugin:cursor"]],
-  themePluginTests: ["theme plugin checks", ["pnpm", "run", "test:plugin:themes"]],
-  releaseTests: ["release script tests", ["pnpm", "run", "test:release-scripts"]],
-  rustFormat: ["Rust format", ["pnpm", "--filter", "@cadencr/service", "run", "format:check"]],
-  rustLint: ["Rust clippy", ["pnpm", "--filter", "@cadencr/service", "run", "lint"], true],
-  rustTest: ["Rust tests", ["pnpm", "--filter", "@cadencr/service", "run", "test"], true],
-};
-
-// `heavy` steps compile the Rust workspace or run every suite: the disk check guards them.
-// Every package of the Cargo workspace runs the Rust checks. Connectors under
-// plugins/providers/ keep their finer rule (RUST_PLUGIN) above.
-const RUST_PACKAGES = workspaceMembers(repoRoot)
-  .filter((member) => member.startsWith("packages/"))
-  .map((member) => `${member}/`);
-
-const step = ([label, command, heavy]) => (heavy ? { label, command, heavy } : { label, command });
-const turbo = (tasks, filters) => [
-  "pnpm",
-  "turbo",
-  "run",
-  ...tasks,
-  ...filters.map((name) => `--filter=${name}`),
-  "--log-order=stream",
-];
-
-function isDocs(path) {
-  if (path.startsWith("docs/") || path === "LICENSE") return true;
-  if (path.startsWith(".claude/") || path.startsWith(".agents/")) return /\.mdx?$/.test(path);
-  // Markdown inside a package's src/ is content (landing pages, embedded prompts).
-  return /\.mdx?$/.test(path) && !/^packages\/[^/]+\/src\//.test(path);
-}
-
-/** Map one repository-relative path to the check areas it affects. */
-export function classifyPath(path) {
-  if (path.startsWith("plugins/providers/")) {
-    // Rust connectors are Cargo workspace members: run the workspace Rust checks too.
-    return RUST_PLUGIN.test(path)
-      ? ["other", "providerPlugins", "rust"]
-      : ["other", "providerPlugins"];
-  }
-  if (path.startsWith("plugins/themes/")) return ["other", "themePlugins"];
-  if (path.startsWith("plugins/")) return ["other", "providerPlugins", "themePlugins"];
-  if (isDocs(path)) return ["docs"];
-  if (FULL_ROOT_FILES.has(path) || FULL_PREFIXES.some((prefix) => path.startsWith(prefix))) {
-    return ["full"];
-  }
-  const areas = ["other"];
-  if (RUST_ROOT_FILES.has(path) || RUST_PACKAGES.some((member) => path.startsWith(member))) {
-    areas.push("rust");
-  }
-  const jsPackage = path.match(/^packages\/(desktop|landing|brand|tab-sdk|tab-kit)\//)?.[1];
-  if (jsPackage) areas.push(jsPackage);
-  if (LANDING_READS_DESKTOP.test(path)) areas.push("landing");
-  if (TAB_KIT_READS_DESKTOP.test(path)) areas.push("tab-kit");
-  if (path.startsWith("packages/brand/src/")) areas.push("desktop", "landing");
-  if (RELEASE_INPUTS.some((pattern) => pattern.test(path))) areas.push("release");
-  if (PROVIDER_BOUNDARY_ROOTS.test(path)) areas.push("boundaries");
-  return areas;
-}
-
-/** Files `vitest related` should trace, relative to packages/desktop. */
-function desktopRelatedFiles(entries) {
-  return entries
-    .filter(({ path, deleted }) => !deleted && MODULE_FILE.test(path))
-    .flatMap(({ path }) => {
-      if (/^packages\/desktop\/(src|electron)\//.test(path)) {
-        return [path.slice("packages/desktop/".length)];
-      }
-      return path.startsWith("packages/brand/src/") ? [`../${path.slice("packages/".length)}`] : [];
-    });
-}
-
-function desktopTestSteps(entries) {
-  if (entries.some(({ path }) => DESKTOP_FULL_SUITE.test(path))) {
-    return [
-      { label: "desktop tests (full suite)", command: turbo(["test"], [JS_PACKAGES.desktop]) },
-    ];
-  }
-  const related = desktopRelatedFiles(entries);
-  if (related.length === 0) return [];
-  return [
-    {
-      label: `desktop tests related to ${related.length} staged file(s)`,
-      command: [
-        "pnpm",
-        "--filter",
-        JS_PACKAGES.desktop,
-        "exec",
-        "vitest",
-        "related",
-        "--run",
-        "--passWithNoTests",
-        ...related,
-      ],
-    },
-  ];
-}
-
-function fullPlan(reason) {
-  return {
-    mode: "full",
-    reasons: [reason],
-    steps: [
-      step(STEP.agentsMd),
-      step(STEP.providerBoundaries),
-      step(STEP.rootTests),
-      step(STEP.releaseTests),
-      step(STEP.themePluginTests),
-      {
-        label: "workspace checks",
-        command: turbo(["format:check", "lint", "ts-check", "test", "knip"], []),
-        heavy: true,
-      },
-    ],
-  };
-}
-
-function describeAreas(entries) {
-  const byArea = new Map();
-  for (const { path } of entries) {
-    for (const area of classifyPath(path)) {
-      if (!byArea.has(area)) byArea.set(area, []);
-      byArea.get(area).push(path);
-    }
-  }
-  return byArea;
-}
-
-/**
- * Build the ordered check plan for a staged change set.
- * @param {{ path: string, deleted?: boolean }[]} entries staged paths (deleted ones still route)
- * @param {{ full?: boolean }} [options]
- */
-export function buildPrecommitPlan(entries, { full = false } = {}) {
-  if (full) return fullPlan("CADENCR_PRECOMMIT_FULL=1");
-  const byArea = describeAreas(entries);
-  const reasons = [...byArea].map(([area, paths]) => {
-    const more = paths.length > 1 ? ` (+${paths.length - 1} more)` : "";
-    return `${area}: ${paths[0]}${more}`;
-  });
-  if (byArea.has("full")) return fullPlan(`root tooling changed: ${byArea.get("full")[0]}`);
-
-  const steps = [step(STEP.agentsMd)];
-  if (!byArea.has("other")) return { mode: entries.length ? "docs" : "empty", reasons, steps };
-
-  if (byArea.has("boundaries")) steps.push(step(STEP.providerBoundaries));
-  steps.push(step(STEP.rootTests));
-  // Workspace Rust checks already cover the remaining Cursor connector.
-  if (byArea.has("providerPlugins") && !byArea.has("rust")) {
-    steps.push(step(STEP.providerPluginChecks), step(STEP.providerPluginTests));
-  }
-  if (byArea.has("themePlugins")) steps.push(step(STEP.themePluginTests));
-  if (byArea.has("release")) steps.push(step(STEP.releaseTests));
-  if (byArea.has("rust")) steps.push(step(STEP.rustFormat));
-
-  const jsAreas = ["desktop", "landing", "brand", "tab-sdk", "tab-kit"].filter((area) =>
-    byArea.has(area),
-  );
-  if (jsAreas.length > 0) {
-    const packages = jsAreas.map((area) => JS_PACKAGES[area]);
-    steps.push({
-      label: `format, lint, types, knip (${jsAreas.join(", ")})`,
-      command: turbo(["format:check", "lint", "ts-check", "knip"], packages),
-    });
-    const otherTests = packages.filter((name) => name !== JS_PACKAGES.desktop);
-    if (otherTests.length > 0) {
-      steps.push({
-        label: `tests (${otherTests.join(", ")})`,
-        command: turbo(["test"], otherTests),
-      });
-    }
-    if (byArea.has("desktop")) steps.push(...desktopTestSteps(entries));
-  }
-  if (byArea.has("rust")) steps.push(step(STEP.rustLint), step(STEP.rustTest));
-  return { mode: "scoped", reasons, steps };
-}
+const HOOK_GIT_VARS = ["GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"];
 
 /** Child env for the checks: drop the variables git exports to hooks. */
 export function checkEnv(env) {
   const next = { ...env };
   // GIT_INDEX_FILE and friends point at this commit's index; a test that runs
   // git in a scratch repository would otherwise read and write the wrong one.
-  for (const key of [
-    "GIT_INDEX_FILE",
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_PREFIX",
-    "GIT_COMMON_DIR",
-  ]) {
-    delete next[key];
+  for (const key of [...HOOK_GIT_VARS, "GIT_PREFIX"]) delete next[key];
+  return next;
+}
+
+/** Re-attach the hook's git index/dir variables for checks that inspect the commit's staged index. */
+export function withHookGitEnv(env, hookEnv = {}) {
+  const next = { ...env };
+  for (const key of HOOK_GIT_VARS) {
+    if (hookEnv[key] !== undefined) next[key] = hookEnv[key];
   }
   return next;
 }
@@ -276,24 +66,21 @@ function git(args, cwd = repoRoot) {
   return result.stdout.split("\0").filter(Boolean);
 }
 
-/** Parse `git diff --name-status -z`: alternating status and path fields. */
-export function parseNameStatus(fields) {
-  const entries = [];
-  for (let index = 0; index + 1 < fields.length; index += 2) {
-    entries.push({ path: fields[index + 1], deleted: fields[index] === "D" });
-  }
-  return entries;
-}
-
 function stagedEntries() {
   return parseNameStatus(git(["diff", "--cached", "--name-status", "--no-renames", "-z"]));
 }
 
-/** The paths `commit` changed against its first parent (everything for a root commit). */
-export function commitEntries(commit, cwd = repoRoot) {
+/** First parent SHA of `commit`, or null for a root commit. */
+export function commitParent(commit, cwd = repoRoot) {
   const [, firstParent] = git(["rev-list", "--parents", "-n", "1", commit], cwd)[0]
     .trim()
     .split(" ");
+  return firstParent ?? null;
+}
+
+/** The paths `commit` changed against its first parent (everything for a root commit). */
+export function commitEntries(commit, cwd = repoRoot) {
+  const firstParent = commitParent(commit, cwd);
   const diff = firstParent
     ? ["diff", "--name-status", "--no-renames", "-z", firstParent, commit]
     : [
@@ -351,12 +138,13 @@ export function exitStatus({ status, signal }) {
   return 128 + (signal ? (osConstants.signals[signal] ?? 0) : 0) || 1;
 }
 
-export function runPlan(plan, { env = checkEnv(process.env), cwd = repoRoot } = {}) {
-  for (const [index, { label, command }] of plan.steps.entries()) {
+export function runPlan(plan, { env = checkEnv(process.env), hookEnv = {}, cwd = repoRoot } = {}) {
+  for (const [index, { label, command, preserveGitIndex }] of plan.steps.entries()) {
     console.log(`\n==> [${index + 1}/${plan.steps.length}] ${label}`);
+    const stepEnv = preserveGitIndex ? withHookGitEnv(env, hookEnv) : env;
     const result = spawnSync(command[0], command.slice(1), {
       cwd,
-      env,
+      env: stepEnv,
       stdio: "inherit",
     });
     if (result.error) throw result.error;
@@ -385,7 +173,7 @@ function main() {
   const plan = buildPrecommitPlan(stagedEntries(), { full });
   printPlan(plan);
   if (dryRun) return 0;
-  return runPlan(plan, { env: prepareChecks(plan) });
+  return runPlan(plan, { env: prepareChecks(plan), hookEnv: process.env });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === scriptPath) {

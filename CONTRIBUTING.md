@@ -476,6 +476,8 @@ output and stopping at the first failure with the exact command to rerun:
 | desktop `src/lib/shortcuts/**`, `src/shared/**`                                                                                                                       | landing checks too (it imports the shortcut registry)                                    |
 | `packages/brand/src/**`                                                                                                                                               | desktop and landing checks too, tracing desktop tests that import the brand file         |
 | `packages/service/src`, `packages/desktop/src`                                                                                                                        | provider-boundary scan                                                                   |
+| measured `.ts`, `.tsx`, `.rs` sources under `packages/*/{src,electron}`, `plugins/providers/*/src`                                                                    | staged complexity check (`scripts/check-complexity.mjs --staged --base HEAD --quiet`)    |
+| `scripts/complexity/**` (non-docs), `scripts/check-complexity.mjs`, `scripts/complexity-*.mjs`                                                                        | complexity analyzer tests and staged complexity check (`--with-tests`)                   |
 | Rust: any Cargo workspace member (`members` in the root `Cargo.toml`), `Cargo.toml`/`Cargo.lock`, `rust-toolchain.toml`                                               | `@cadencr/service` `format:check`, `lint` (clippy), `test` for the whole Cargo workspace |
 | release scripts, `homebrew/**`, `desktop-release.yml`, `desktop-linux-release.yml`                                                                                    | `pnpm run test:release-scripts`                                                          |
 | root tooling: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.oxlintrc.json`, `.oxfmtrc.json`, `.npmrc`, `.nvmrc`, `.husky/**`, `patches/**` | everything                                                                               |
@@ -488,21 +490,35 @@ node scripts/pre-commit.mjs --dry-run
 CADENCR_PRECOMMIT_FULL=1 git commit
 ```
 
-Checks run against your working tree, so unstaged edits in the same files are
-checked too. CI always runs everything, so a scoped pass locally is not a
+Most checks run against your working tree, so unstaged edits in the same files
+are checked too. The complexity check inspects the staged index (`--staged
+--base HEAD`), so unstaged edits neither mask nor falsely trigger complexity
+regressions. CI always runs everything, so a scoped pass locally is not a
 guarantee.
 
 ### Interpreters
 
-The root script tests need Python 3.11+, and the desktop tests need the Node of
-`.nvmrc` (Node ≥ 25 ships its own `localStorage`, which breaks them). The hook
-picks both itself, without changing your `PATH`:
+The root script tests need Python 3.11+, the complexity check pins CPython
+3.10–3.14 wheels (`scripts/complexity/requirements.txt`), and the desktop tests
+need the Node of `.nvmrc` (Node ≥ 25 ships its own `localStorage`, which breaks
+them). The hook picks both itself, without changing your `PATH`:
 
 - `python3` on `PATH` when it is 3.11+; otherwise the newest `python3.1x` found
   on `PATH`, then in pyenv, uv, `~/.local/bin`, Homebrew (`/opt/homebrew/bin`,
   `/usr/local/bin`) on macOS, or Linuxbrew and `/usr/bin` on Linux.
 - the running `node` when it satisfies `engines.node`; otherwise the `.nvmrc`
   version installed by fnm, nvm, volta, mise or asdf.
+
+On first use, `scripts/check-complexity.mjs` selects CPython 3.10–3.14 (checking
+`python3` on `PATH` first, then versioned installs in the same locations),
+creates a cached virtual environment with CI's hash-pinned wheels
+(`~/.cadencr/cache/complexity/` on macOS,
+`${XDG_CACHE_HOME:-~/.cache}/cadencr/complexity/` on Linux, falling back to
+`.cadencr/complexity-cache/` when that directory is not writable), and reuses it
+across worktrees and offline runs. Set `CADENCR_COMPLEXITY_VENV` to use an
+existing virtual environment or bootstrap into a custom path instead. On
+Debian/Ubuntu, install `python3.<minor>-venv` if `python3 -m venv` reports that
+`ensurepip` is unavailable.
 
 When one is replaced, the hook prints which, and the checks run with a private
 directory holding only `python3` / `node` links (under

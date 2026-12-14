@@ -30,7 +30,13 @@ import { fileURLToPath } from "node:url";
 import { requireDiskSpace } from "./disk-space.mjs";
 import { runGit } from "./git-worktrees.mts";
 import { listDirOrEmpty } from "./node-requirement.mjs";
-import { buildPrecommitPlan, commitEntries, prepareChecks, runPlan } from "./pre-commit.mjs";
+import {
+  buildPrecommitPlan,
+  commitEntries,
+  commitParent,
+  prepareChecks,
+  runPlan,
+} from "./pre-commit.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = dirname(dirname(scriptPath));
@@ -285,9 +291,31 @@ function installDependencies(checkout, commit, previous) {
   if (install.status !== 0) throw new Error(`pnpm install failed at ${commit.sha.slice(0, 10)}`);
 }
 
+/** Build the check plan for a checked-out commit (using its parent as complexity base). */
+export function planForCommit(commitSha, checkout, { full = false, log = console.log } = {}) {
+  const base = commitParent(commitSha, checkout);
+  const plan = buildPrecommitPlan(commitEntries(commitSha, checkout), {
+    full,
+    complexityBase: base,
+  });
+  if (
+    plan.steps.some(({ command }) => command[1] === "scripts/check-complexity.mjs") &&
+    !existsSync(join(checkout, "scripts/check-complexity.mjs"))
+  ) {
+    log(
+      `  note: skipping code complexity at ${commitSha.slice(0, 10)} (commit predates scripts/check-complexity.mjs)`,
+    );
+    return {
+      ...plan,
+      steps: plan.steps.filter(({ command }) => command[1] !== "scripts/check-complexity.mjs"),
+    };
+  }
+  return plan;
+}
+
 function checkCommit(full) {
   return (checkout, commit) => {
-    const plan = buildPrecommitPlan(commitEntries(commit.sha, checkout), { full });
+    const plan = planForCommit(commit.sha, checkout, { full });
     console.log(`plan (${plan.mode}): ${plan.steps.map(({ label }) => label).join(", ")}`);
     // Heavy steps write to the verification target: check the space where it lives.
     const env = prepareChecks(plan, { root: checkout, diskPath: repoRoot });
@@ -304,7 +332,10 @@ function main(argv) {
   }
   if (options.dryRun) {
     for (const commit of commits) {
-      const plan = buildPrecommitPlan(commitEntries(commit.sha), { full: options.full });
+      const plan = buildPrecommitPlan(commitEntries(commit.sha), {
+        full: options.full,
+        complexityBase: commitParent(commit.sha),
+      });
       console.log(
         `${commit.sha.slice(0, 10)} ${commit.subject}\n  ${plan.mode}: ${plan.steps.map(({ label }) => label).join(", ")}`,
       );

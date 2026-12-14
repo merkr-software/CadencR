@@ -20,24 +20,38 @@ export const PYTHON_FIX =
   "uv or pyenv); the hooks find it as python3 on PATH, a python3.1x on PATH, or in the usual " +
   "Homebrew, pyenv, uv and /usr locations, without changing your PATH";
 
-const PROBE = "import sys; print('%d.%d.%d' % sys.version_info[:3]); print(sys.executable)";
+const PROBE = [
+  "import platform, sys",
+  "print('%d.%d.%d' % sys.version_info[:3])",
+  "print(sys.executable)",
+  "print(sys.implementation.name)",
+  "print(platform.machine())",
+  "print(getattr(sys, 'abiflags', ''))",
+].join("\n");
 const VERSIONED = /^python3\.(\d+)$/;
 
-/** Version and path of `command` (default: the `python3` on PATH), or why it can't be run. */
+/** Version, path, and ABI metadata of `command` (default: `python3` on PATH), or why it can't run. */
 export function probePython(command = "python3", env = process.env) {
   const result = spawnSync(command, ["-c", PROBE], { encoding: "utf8", env, timeout: 10_000 });
   if (result.error) return { version: null, problem: result.error.message };
   if (result.status !== 0) {
     return { version: null, problem: (result.stderr || `exit ${result.status}`).trim() };
   }
-  const [version, path] = result.stdout.trim().split("\n");
-  return { version, path };
+  const [version, path, implementation, machine, abiflags] = result.stdout.trim().split("\n");
+  if (!version || !path) {
+    return { version: null, problem: `unexpected probe output: ${result.stdout.trim()}` };
+  }
+  const probed = { version, path };
+  if (implementation) probed.implementation = implementation;
+  if (machine) probed.machine = machine;
+  if (abiflags) probed.abiflags = abiflags;
+  return probed;
 }
 
-/** Whether `version` ("3.12.1") meets MIN_PYTHON. Pure. */
-export function meetsMinimum(version) {
+/** Whether `version` ("3.12.1") meets `minVersion` (default MIN_PYTHON). Pure. */
+export function meetsMinimum(version, minVersion = MIN_PYTHON) {
   const [major, minor] = version.split(".").map(Number);
-  const [minMajor, minMinor] = MIN_PYTHON.split(".").map(Number);
+  const [minMajor, minMinor] = minVersion.split(".").map(Number);
   return major > minMajor || (major === minMajor && minor >= minMinor);
 }
 
@@ -99,8 +113,9 @@ export function pythonCandidates({
   home = homedir(),
   platform = process.platform,
   listDir = listDirOrEmpty,
+  minVersion = MIN_PYTHON,
 } = {}) {
-  const [, minMinor] = MIN_PYTHON.split(".").map(Number);
+  const [, minMinor] = minVersion.split(".").map(Number);
   const versionedIn = (dir) =>
     listDir(dir)
       .filter((name) => pythonVersionOf(name) >= minMinor)
@@ -116,7 +131,10 @@ export function pythonCandidates({
     }
     // pyenv: versions/3.12.4/bin; uv: python/cpython-3.12.4-macos-aarch64-none/bin.
     const versions = listDir(dir)
-      .filter((name) => versionKey(name).length >= 2 && meetsMinimum(versionKey(name).join(".")))
+      .filter(
+        (name) =>
+          versionKey(name).length >= 2 && meetsMinimum(versionKey(name).join("."), minVersion),
+      )
       .sort(newestFirst);
     for (const version of versions) candidates.push(join(dir, version, "bin/python3"));
   }
@@ -127,11 +145,15 @@ export function pythonCandidates({
  * The first compatible interpreter among `candidates`, plus every one tried
  * (for the error message). `probe` defaults to running each candidate.
  */
-export function findPython({ candidates = pythonCandidates(), probe = probePython } = {}) {
+export function findPython({
+  candidates = pythonCandidates(),
+  probe = probePython,
+  problemOf = pythonProblem,
+} = {}) {
   const tried = [];
   for (const command of candidates) {
     const python = probe(command);
-    const problem = pythonProblem(python, command);
+    const problem = problemOf(python, command);
     if (problem === null) return { python: { ...python, command }, tried };
     // Only report candidates that exist; most well-known paths are absent.
     if (python.version !== null || command === "python3") tried.push(problem);

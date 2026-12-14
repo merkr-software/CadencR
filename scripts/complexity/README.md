@@ -1,7 +1,34 @@
 # Code complexity checks
 
 Run from the repository root with Git and CPython 3.10–3.14 on macOS or glibc
-Linux (x64 or arm64). The parsers run in a disposable virtual environment.
+Linux (x64 or arm64).
+
+```sh
+pnpm run check:complexity                        # check working tree
+pnpm run check:complexity -- --staged --base HEAD  # check staged index (what pre-commit runs)
+pnpm run check:complexity -- --tighten           # retire unused allowances
+pnpm run check:complexity -- --inventory         # print full inventory without failing
+pnpm run check:complexity -- --with-tests        # run scripts/complexity unit tests first
+```
+
+`scripts/check-complexity.mjs` installs the hash-pinned wheels from
+`scripts/complexity/requirements.txt` once into a shared cached virtual
+environment (`~/.cadencr/cache/complexity/` on macOS,
+`${XDG_CACHE_HOME:-~/.cache}/cadencr/complexity/` on Linux, falling back to
+`.cadencr/complexity-cache/` when the cache root is not writable) and reuses it
+across worktrees and offline runs. Set `CADENCR_COMPLEXITY_VENV` to use an
+existing virtual environment or bootstrap into a custom path instead.
+
+The local pre-commit hook (`.husky/pre-commit` -> `scripts/pre-commit.mjs`)
+runs `node scripts/check-complexity.mjs --staged --base HEAD --quiet` whenever
+staged changes touch measured `.ts`, `.tsx`, or `.rs` sources, and adds
+`--with-tests` for non-doc changes under `scripts/complexity/`,
+`scripts/check-complexity.mjs`, `scripts/complexity-*.mjs`, root tooling files,
+or when `CADENCR_PRECOMMIT_FULL=1` is set (`scripts/complexity/*.md` stays
+docs-only).
+
+To invoke the Python module directly in a disposable virtual environment (as CI
+does):
 
 ```sh
 python3 -m venv .cadencr/complexity
@@ -11,17 +38,23 @@ python -m unittest discover -s scripts/complexity
 python scripts/complexity --check --json .cadencr/complexity.json
 ```
 
-Omit `--check` for an inventory. The console lists the ten highest values per
-metric. The JSON includes every measured function, source locations, all cyclic
-edges, clone groups, small files by directory, code line counts and Git counts.
-The required CI scripts job saves this report as the `complexity` artifact for
-14 days, including on budget failures.
+Omit `--check` for an inventory. Pass `--quiet` for a single-line status summary
+(omitting the top-ten tables and history scan unless `--json` is also passed;
+appending a `--tighten` hint when unused allowances remain). The console lists
+the ten highest values per metric. The JSON includes every measured function,
+source locations, all cyclic edges, clone groups, small files by directory, code
+line counts and Git counts. The required CI scripts job saves this report as the
+`complexity` artifact for 14 days, including on budget failures.
 
-The scan reads the working copies of **tracked** Rust, TypeScript and TSX files
-under `packages/*/{src,electron}` and `plugins/providers/*/src`. Stage new files
-before checking. Test paths, fixtures, declarations, generated clients, route
-trees and Rust items marked with `#[cfg(test)]`, `#[test]` or `#[tokio::test]`
-are excluded. Syntax errors in analyzed code fail the scan.
+By default, the scan reads the working copies of **tracked** Rust, TypeScript
+and TSX files under `packages/*/{src,electron}` and `plugins/providers/*/src`.
+With `--staged`, it reads both the production sources and `baseline.json` /
+`cycle_edges.txt` directly from the Git index (honoring `GIT_INDEX_FILE` during
+`git commit -a` and `git commit --only`), so unstaged working-tree edits neither
+hide nor falsely trigger regressions. Stage new files before checking. Test
+paths, fixtures, declarations, generated clients, route trees and Rust items
+marked with `#[cfg(test)]`, `#[test]` or `#[tokio::test]` are excluded. Syntax
+errors in analyzed code fail the scan.
 
 ## Interpreting the measurements
 
