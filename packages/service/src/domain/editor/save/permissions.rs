@@ -92,8 +92,7 @@ fn copy_attributes(source: &File, staged: &File) -> io::Result<()> {
             }
             LinuxXattrPolicy::TryCopyOrKeepDefault => {
                 match fsetxattr(staged, name, &bytes[..count], XattrFlags::empty()) {
-                    Ok(()) | Err(Errno::PERM | Errno::ACCES | Errno::NOTSUP | Errno::OPNOTSUPP) => {
-                    }
+                    Ok(()) | Err(Errno::PERM | Errno::ACCESS | Errno::NOTSUP) => {}
                     Err(error) => return Err(error.into()),
                 }
             }
