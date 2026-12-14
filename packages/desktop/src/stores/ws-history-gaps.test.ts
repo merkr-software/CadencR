@@ -3,6 +3,8 @@ import type { AgentBlockData } from "@/types/agent-block";
 import {
   markHistoryLoaded,
   markPageLoaded,
+  maxLoadedMessageDbId,
+  mergeSnapshotHistoryGaps,
   NO_HISTORY_GAPS,
   snapshotHistoryGaps,
   type HistoryGap,
@@ -85,5 +87,138 @@ describe("markPageLoaded", () => {
       [10, 20],
       [20, 80],
     ]);
+  });
+});
+
+describe("mergeSnapshotHistoryGaps", () => {
+  it("opens an internal gap when a newer snapshot starts after the loaded tail and keeps earlier gap ids", () => {
+    const earlier: HistoryGap = { id: "g-old", afterId: null, beforeId: 100 };
+    const merged = mergeSnapshotHistoryGaps([earlier], 300, {
+      blocks: [block("msg-400", "tool_call"), block("msg-500"), block("msg-600")],
+      hasMore: true,
+      oldestMessageId: 500,
+      maxMessageId: 600,
+    });
+    expect(merged[0]).toEqual(earlier);
+    expect(bounds(merged)).toEqual([
+      [null, 100],
+      [300, 400],
+      [400, 500],
+    ]);
+  });
+
+  it("closes gaps covered by an overlapping or full snapshot without reintroducing filled history", () => {
+    const existing: HistoryGap[] = [{ id: "g-old", afterId: 100, beforeId: 300 }];
+    expect(
+      mergeSnapshotHistoryGaps(existing, 300, {
+        blocks: [block("msg-200"), block("msg-305")],
+        hasMore: true,
+        oldestMessageId: 200,
+        maxMessageId: 305,
+      }),
+    ).toEqual([{ id: "g-old", afterId: 100, beforeId: 200 }]);
+
+    expect(
+      mergeSnapshotHistoryGaps(existing, 300, {
+        blocks: [block("msg-100"), block("msg-305")],
+        hasMore: false,
+        oldestMessageId: 100,
+        maxMessageId: 305,
+      }),
+    ).toBe(NO_HISTORY_GAPS);
+  });
+
+  it("does not close ranges above maxMessageId when a stale older snapshot arrives", () => {
+    const existing: HistoryGap[] = [{ id: "g-old", afterId: null, beforeId: 300 }];
+    const merged = mergeSnapshotHistoryGaps(existing, 300, {
+      blocks: [block("msg-200"), block("msg-250")],
+      hasMore: true,
+      oldestMessageId: 200,
+      maxMessageId: 250,
+    });
+    expect(merged[0].id).toBe("g-old");
+    expect(bounds(merged)).toEqual([
+      [null, 200],
+      [250, 300],
+    ]);
+  });
+
+  it("preserves gaps above maxMessageId when a stale older snapshot has hasMore: false", () => {
+    const existing: HistoryGap[] = [
+      { id: "g1", afterId: null, beforeId: 1 },
+      { id: "g2", afterId: 1, beforeId: 200 },
+    ];
+    const merged = mergeSnapshotHistoryGaps(existing, 350, {
+      blocks: [block("msg-1"), block("msg-150")],
+      hasMore: false,
+      oldestMessageId: 1,
+      maxMessageId: 150,
+    });
+    expect(merged).toEqual([{ id: "g2", afterId: 150, beforeId: 200 }]);
+  });
+
+  it("infers stale upper bound from snapshot blocks when maxMessageId is omitted", () => {
+    const existing: HistoryGap[] = [{ id: "g-old", afterId: null, beforeId: 300 }];
+    const merged = mergeSnapshotHistoryGaps(existing, 300, {
+      blocks: [block("msg-200"), block("msg-250")],
+      hasMore: true,
+      oldestMessageId: 200,
+      maxMessageId: null,
+    });
+    expect(bounds(merged)).toEqual([
+      [null, 200],
+      [250, 300],
+    ]);
+  });
+
+  it("does not create overlapping gaps when maxMessageId < oldestMessageId or existingTailId < gap.beforeId", () => {
+    const existing: HistoryGap[] = [{ id: "g-old", afterId: null, beforeId: 300 }];
+    expect(
+      mergeSnapshotHistoryGaps(existing, 300, {
+        blocks: [],
+        hasMore: true,
+        oldestMessageId: 200,
+        maxMessageId: 0,
+      }),
+    ).toBe(existing);
+
+    const trailingGap: HistoryGap[] = [
+      { id: "g1", afterId: null, beforeId: 10 },
+      { id: "g2", afterId: 10, beforeId: 300 },
+    ];
+    expect(
+      bounds(
+        mergeSnapshotHistoryGaps(trailingGap, 10, {
+          blocks: [block("msg-500"), block("msg-600")],
+          hasMore: true,
+          oldestMessageId: 500,
+          maxMessageId: 600,
+        }),
+      ),
+    ).toEqual([
+      [null, 10],
+      [10, 300],
+      [300, 500],
+    ]);
+  });
+
+  it("treats non-positive existingTailId (0) as empty and walks nested childBlocks in maxLoadedMessageDbId", () => {
+    expect(
+      bounds(
+        mergeSnapshotHistoryGaps([], 0, {
+          blocks: [block("msg-500"), block("msg-600")],
+          hasMore: true,
+          oldestMessageId: 500,
+          maxMessageId: 600,
+        }),
+      ),
+    ).toEqual([[null, 500]]);
+
+    const taskWithChildren: AgentBlockData = {
+      ...block("msg-290", "tool_call"),
+      childBlocks: [block("msg-380")],
+    };
+    expect(maxLoadedMessageDbId([block("synthetic-1")], 0)).toBeNull();
+    expect(maxLoadedMessageDbId([taskWithChildren], 290)).toBe(380);
   });
 });
