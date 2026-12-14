@@ -91,8 +91,11 @@ can flag failure on the idle event. A diagnostic alone does not end a turn.
   own, so the Claude adapter reports how many such notices a turn took in. A
   monitor's event lines reach the turn as notices too, without a status, and
   do not count. A reply waiting on a resume turn that the provider has not
-  opened five minutes after the work settled is sent as `completed`; once a
-  notice has opened that turn, the reply waits for it.
+  opened five minutes after the work settled is sent as `completed`. Once the
+  provider has taken in the notice that opens that turn, the reply waits for
+  it, even before the turn is announced (Claude Code announces each model
+  request, which counts as the turn's start). No deferred reply waits more
+  than two hours: it is then sent as a partial update.
 
 ## Prompt queue
 

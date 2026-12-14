@@ -611,11 +611,11 @@ async fn a_resume_turn_that_never_comes_settles_the_reply_complete() {
     assert!(reply.contains("report before the notice"));
 }
 
-/// The notice opened the resume turn, but the model takes minutes to answer
-/// (an overloaded API retrying): the reply waits for that turn's report
-/// instead of settling for the texts so far.
+/// The notice opened the resume turn, which the provider has not announced
+/// when the five minutes a missing resume turn gets have run out: the reply
+/// waits for that turn's report instead of settling for the texts so far.
 #[tokio::test(start_paused = true)]
-async fn a_resume_turn_its_notice_opened_is_awaited_however_slow() {
+async fn a_resume_turn_its_notice_opened_is_awaited_before_it_is_announced() {
     let _clock = freeze_paused_clock();
     let mut pair = Pair::new("message").await;
     pair.launch().await;

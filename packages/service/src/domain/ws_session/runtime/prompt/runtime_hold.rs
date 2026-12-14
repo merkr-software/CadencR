@@ -54,9 +54,11 @@ pub(in crate::domain::ws_session) struct RuntimeHold {
     unnoticed_mid_turn: usize,
     /// The work settled and the turn that resumes the agent has not started.
     awaiting_resume_turn: bool,
-    /// The provider took the notice that opens the resume turn in, and that
-    /// turn's first response has not come yet (an overloaded model can take
-    /// minutes): the turn is under way, never overdue.
+    /// The provider took in the notice that opens the resume turn, and has
+    /// not announced that turn yet: the turn is under way, never overdue.
+    /// Claude Code announces each model request (`status: requesting`, a
+    /// `TurnStarted`), which ends the wait for the resume turn, so this only
+    /// spans the gap between the notice and that announcement.
     resume_turn_opening: bool,
     /// The user stopped the agent: until a new turn starts, the runtime owes
     /// it no resume, whatever it still runs.
@@ -482,8 +484,9 @@ mod tests {
         assert!(!hold.resume_turn_overdue_at(start + RESUME_TURN_DEADLINE));
     }
 
-    /// The notice opened the resume turn between turns, but the model is slow
-    /// to answer: that turn will report, so the reply must wait for it.
+    /// The notice opened the resume turn between turns, which the provider
+    /// has not announced yet: that turn will report, so the reply must wait
+    /// for it (within the two hours any deferred reply waits at most).
     #[test]
     fn a_resume_turn_its_notice_opened_is_never_overdue() {
         let start = Instant::now();
