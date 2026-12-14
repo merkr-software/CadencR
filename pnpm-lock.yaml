@@ -62,7 +62,7 @@ patchedDependencies:
   dir-compare@4.2.0: e7105815fed68ac9909670f4742dc1939a40e4acfa6927cb332f029ad492bd01
   http-cache-semantics@4.3.0: 2f8203ed48fc8832bc2436e3dd7a442898b5b8b620ee2fa9c8c8c9b321ac4d19
   node-gyp@12.4.0: ae74e2ac405291721c9bc2279f1a21e1b70997dbbbe92774a1c73287d32bd33b
-  react-virtuoso@4.18.24: a32f51247bf6412da5dcc080b114e35976cb804c7c5725e59caa9fb0ad3bef0f
+  react-virtuoso@4.18.24: a732dd026b2cd965d54e4b509ceca9c6238055af5ce91a9d981445c23a934eb4
   rimraf@2.6.3: e437e0bb628bf79a268497cf3e3693d1a4584562d88a4b6be7bce44dd4709637
   sonner@2.0.8: c741762ebbee7dc9868eaada3cca9232fe7bd57a7760f3e343044d6ccbffad60
 
@@ -422,7 +422,7 @@ importers:
         version: 4.24.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-virtuoso:
         specifier: ^4.18.24
-        version: 4.18.24(patch_hash=a32f51247bf6412da5dcc080b114e35976cb804c7c5725e59caa9fb0ad3bef0f)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 4.18.24(patch_hash=a732dd026b2cd965d54e4b509ceca9c6238055af5ce91a9d981445c23a934eb4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       rehype-raw:
         specifier: ^7.0.0
         version: 7.0.0
@@ -16454,7 +16454,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  react-virtuoso@4.18.24(patch_hash=a32f51247bf6412da5dcc080b114e35976cb804c7c5725e59caa9fb0ad3bef0f)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  react-virtuoso@4.18.24(patch_hash=a732dd026b2cd965d54e4b509ceca9c6238055af5ce91a9d981445c23a934eb4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
