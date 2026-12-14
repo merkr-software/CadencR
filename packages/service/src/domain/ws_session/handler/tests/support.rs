@@ -266,6 +266,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
                 model TEXT,
                 message_uuid TEXT,
                 delivery_state TEXT CHECK (delivery_state IS NULL OR delivery_state IN ('pending_agent', 'received_agent', 'delivery_unknown', 'delivery_failed')),
+                received_through INTEGER,
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))
             )"#,
     )
@@ -381,6 +382,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
         include_str!(
             "../../../../../migrations/20261126120000_restart_work_ownership_and_stop_markers.sql"
         ),
+        include_str!("../../../../../migrations/20261214120000_restart_background_task_labels.sql"),
     ] {
         sqlx::raw_sql(migration).execute(&pool).await.unwrap();
     }

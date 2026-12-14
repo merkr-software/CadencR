@@ -22,8 +22,8 @@ function quitEffect(t: UiTranslator, resumeEnabled: boolean): string {
     );
   }
   return t(
-    "shell.close.resumesTurns",
-    "Turns in progress pick up where they left off the next time Cadencr starts. Background work stops and stays stopped until you resume it from its conversation.",
+    "shell.close.resumesWork",
+    "Agents still working, including those waiting on background work, pick up where they left off the next time Cadencr starts.",
   );
 }
 
@@ -79,8 +79,8 @@ function AgentList({ agents }: { agents: readonly ActiveCloseWork[] }): ReactEle
 
 /**
  * Confirms closing while conversations are still working. Quitting resumes
- * the turns in progress on the next launch by default; the user can stop
- * them instead. Background work alone never resumes after a quit.
+ * every agent still working on the next launch by default, those waiting on
+ * background work included; the user can stop them instead.
  */
 export function AppCloseDialog({ state }: { state: AppCloseState }): ReactElement | null {
   if (!state.request) return null;

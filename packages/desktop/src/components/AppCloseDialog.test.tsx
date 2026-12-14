@@ -46,13 +46,13 @@ describe("AppCloseDialog", () => {
     resume.enabled = true;
   });
 
-  it("offers to resume the turns on the next launch, or to stop them", async () => {
+  it("offers to resume the working agents on the next launch, or to stop them", async () => {
     const quit = state(true);
     render(<AppCloseDialog state={quit} />);
 
     expect(screen.getByText("Quit Cadencr?")).toBeInTheDocument();
     expect(
-      screen.getByText(/Turns in progress pick up where they left off.*Background work stops/),
+      screen.getByText(/including those waiting on background work, pick up where they left off/),
     ).toBeInTheDocument();
     expect(screen.getByText("Fix login").closest("li")).toHaveTextContent("background work");
     expect(screen.getByText("Docs").closest("li")).toHaveTextContent("waiting on you");

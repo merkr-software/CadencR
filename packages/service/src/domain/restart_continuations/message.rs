@@ -1,6 +1,7 @@
 //! The system-generated prompt that resumes an interrupted conversation.
 use crate::domain::ws_session::runtime::prompt::publish_user_message;
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use uuid::Uuid;
@@ -31,20 +32,39 @@ interrupted if it is still needed, and ask again anything you were waiting on th
 /// What the agent is told when its turn had ended but the work it left
 /// running between turns was stopped: its runtime would have started the
 /// next turn once that work settled, and now never will.
-pub(super) const BACKGROUND_WORK_PROMPT: &str = "Cadencr restarted (an app update or \
-restart) after your previous turn ended, while work you had left running was still \
+pub(super) const BACKGROUND_WORK_PROMPT: &str = "Cadencr was quit or restarted (an app update \
+or restart) after your previous turn ended, while work you had left running was still \
 pending: every background command, agent, or monitor was stopped before it finished, and any \
 wake-up you had scheduled was cancelled, so you will not be notified about them. Check what \
-that work managed to do, re-run what is still needed, and continue where you left off.";
+that work managed to do, re-run what you still need, and finish your task.";
+
+/// The most stopped tasks a prompt lists by name.
+const LISTED_TASKS: usize = 20;
 
 /// The prompt for one captured continuation. Stable per continuation, like
-/// its message identity.
-pub(super) fn prompt_for(continuation: &PendingContinuation) -> &'static str {
-    if continuation.background_work() {
-        BACKGROUND_WORK_PROMPT
-    } else {
-        CONTINUE_PROMPT
+/// its message identity: it reads only what the capture recorded. Background
+/// work lists the tasks the record named, which were running when Cadencr
+/// began to stop them.
+pub(super) fn prompt_for(continuation: &PendingContinuation) -> Cow<'static, str> {
+    if !continuation.background_work() {
+        return CONTINUE_PROMPT.into();
     }
+    let tasks: Vec<&str> = continuation.stopped_tasks().collect();
+    if tasks.is_empty() {
+        return BACKGROUND_WORK_PROMPT.into();
+    }
+    let mut prompt = format!(
+        "{BACKGROUND_WORK_PROMPT}\n\nThe background tasks still running when Cadencr began to \
+stop them:"
+    );
+    for task in tasks.iter().take(LISTED_TASKS) {
+        prompt.push_str("\n- ");
+        prompt.push_str(task);
+    }
+    if tasks.len() > LISTED_TASKS {
+        prompt.push_str(&format!("\n- and {} more", tasks.len() - LISTED_TASKS));
+    }
+    prompt.into()
 }
 
 /// `agent_message_origins.note` of the prompt; the frontend renders a message
@@ -88,7 +108,7 @@ pub(super) async fn deliver(
 pub(super) struct Continuation {
     pub feature_id: i64,
     pub session_id: i64,
-    pub prompt: &'static str,
+    pub prompt: Cow<'static, str>,
     pub message_uuid: Uuid,
     /// `agent_message_origins.note`: how the frontend words the resume.
     pub origin_note: &'static str,
@@ -111,7 +131,7 @@ pub(super) async fn deliver_prompt(
         origin_note,
         admission,
     } = continuation;
-    let message = persist(state, session_id, message_uuid, prompt, origin_note).await?;
+    let message = persist(state, session_id, message_uuid, &prompt, origin_note).await?;
     let origin =
         crate::domain::sessions::repository::get_message_origin(&state.write_pool, message.id)
             .await?;
@@ -137,7 +157,7 @@ pub(super) async fn deliver_prompt(
                     state,
                     feature_id,
                     session_id,
-                    prompt,
+                    &prompt,
                     message_uuid,
                     admission,
                 )
@@ -148,7 +168,7 @@ pub(super) async fn deliver_prompt(
                     state,
                     feature_id,
                     session_id,
-                    prompt,
+                    &prompt,
                     true,
                     Some(message_uuid),
                 )
@@ -215,6 +235,43 @@ async fn persist(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn background(stopped_tasks: Option<String>) -> PendingContinuation {
+        PendingContinuation {
+            id: 1,
+            session_id: 1,
+            app_version: None,
+            intent: "resume".into(),
+            kind: "background".into(),
+            feature_id: 1,
+            project_id: 1,
+            feature_title: String::new(),
+            feature_archived: false,
+            has_resume_id: true,
+            stopped_tasks,
+        }
+    }
+
+    #[test]
+    fn a_background_continuation_names_the_tasks_it_stopped() {
+        let prompt = prompt_for(&background(Some(
+            "Commit the staged changes\nWatch the logs".into(),
+        )));
+        assert!(prompt.starts_with(BACKGROUND_WORK_PROMPT), "{prompt}");
+        assert!(
+            prompt.ends_with("stop them:\n- Commit the staged changes\n- Watch the logs"),
+            "{prompt}"
+        );
+        assert_eq!(prompt_for(&background(None)), BACKGROUND_WORK_PROMPT);
+
+        let many = (0..LISTED_TASKS + 3)
+            .map(|task| format!("task {task}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let prompt = prompt_for(&background(Some(many)));
+        assert!(prompt.ends_with("- task 19\n- and 3 more"), "{prompt}");
+        assert!(!prompt.contains("task 20"), "{prompt}");
+    }
 
     #[test]
     fn each_continuation_has_its_own_stable_message_uuid() {

@@ -79,7 +79,7 @@ interface QuitPreparation {
 
 /**
  * Wait for the running service to stop every agent, confirm their processes
- * are gone, and durably record whether the next launch resumes their turns.
+ * are gone, and durably record whether the next launch resumes them.
  */
 export async function stopLiveWorkForQuit(
   baseUrl: string,

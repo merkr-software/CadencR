@@ -4,7 +4,9 @@ use uuid::Uuid;
 mod delivery;
 mod models;
 
-pub use delivery::{reopen_delivery, resolve_pending_delivery_states, update_delivery_state};
+pub use delivery::{
+    record_agent_receipt, reopen_delivery, resolve_pending_delivery_states, update_delivery_state,
+};
 use models::CanonicalUserMessageRow;
 pub use models::{NewUserMessage, PersistUserMessageError, PersistedUserMessage};
 
@@ -372,5 +374,71 @@ mod tests {
         )
         .await
         .unwrap());
+    }
+    #[tokio::test]
+    async fn a_live_receipt_keeps_how_far_the_transcript_had_got() {
+        let (pool, session_id) = setup().await;
+        let mut ids = Vec::new();
+        for (content, recovered) in [("live", false), ("recovered", true)] {
+            let message_uuid = Uuid::new_v4();
+            let mut connection = pool.acquire().await.unwrap();
+            persist_user_message(
+                &mut connection,
+                NewUserMessage {
+                    session_id,
+                    content,
+                    message_uuid,
+                    delivery_state: Some("pending_agent"),
+                },
+            )
+            .await
+            .unwrap();
+            drop(connection);
+            let uuid = message_uuid.to_string();
+            ids.push((uuid, recovered));
+        }
+        sqlx::query(
+            "INSERT INTO agent_messages (session_id, role, content, message_type)
+             VALUES (?, 'assistant', 'earlier work', 'text')",
+        )
+        .bind(session_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        for (uuid, recovered) in &ids {
+            let received = if *recovered {
+                update_delivery_state(&pool, session_id, uuid, "received_agent").await
+            } else {
+                record_agent_receipt(&pool, session_id, uuid).await
+            };
+            assert!(received.unwrap());
+        }
+        let newest: i64 = sqlx::query_scalar("SELECT MAX(id) FROM agent_messages")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        // A repeated receipt keeps the first point.
+        sqlx::query(
+            "INSERT INTO agent_messages (session_id, role, content, message_type)
+             VALUES (?, 'assistant', 'the answer', 'text')",
+        )
+        .bind(session_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        record_agent_receipt(&pool, session_id, &ids[0].0)
+            .await
+            .unwrap();
+        let through: Vec<Option<i64>> = sqlx::query_scalar(
+            "SELECT received_through FROM agent_messages WHERE role = 'user' ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            through,
+            [Some(newest), None],
+            "a recovered receipt has no point"
+        );
     }
 }

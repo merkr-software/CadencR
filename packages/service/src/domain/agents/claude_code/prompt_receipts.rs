@@ -223,7 +223,7 @@ fn prompt_text(content: &Value) -> String {
 }
 
 /// A `{"type": "text", "text": …}` block (an untyped `{"text": …}` too).
-fn text_block(block: &Value) -> Option<&str> {
+pub(super) fn text_block(block: &Value) -> Option<&str> {
     let is_text = block
         .get("type")
         .and_then(Value::as_str)

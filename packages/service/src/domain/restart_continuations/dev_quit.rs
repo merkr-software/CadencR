@@ -3,10 +3,10 @@
 //! Whatever the user chose, every runtime closes and its process tree is
 //! confirmed dead before the desktop stops the service: no agent outlives the
 //! quit to run beside the turn a resume starts. The quit dialog's answer only
-//! decides what the interrupted turns become ([`quit_intents`]). Resumed (the
-//! default), they stay pending with a restart marker, and the next start's
-//! pass clears their dead gates and sends the "continue" prompt. Stopped, they
-//! are resolved now with a quit marker, like background work.
+//! decides what the interrupted work becomes ([`quit_intents`]). Resumed (the
+//! default), each continuation stays pending with a restart marker, and the
+//! next start's pass clears its dead gates and sends the "continue" prompt.
+//! Stopped, they are resolved now with a quit marker.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -28,24 +28,27 @@ use super::eligibility::SkipReason;
 use super::store::{self, CaptureScope, Cause, Intent, Intents, Resolution};
 use super::{active_work, capture::app_version, gates};
 
-/// What a voluntary quit does with the work it interrupts. A turn in progress
-/// resumes on the next launch unless the user chose to stop it. Background
-/// work alone (a dev server, a monitor, a scheduled wake-up between turns)
-/// never does: nobody was waiting on it, and resuming it on every launch
-/// spent tokens (the user's call, not a technical limit).
-fn quit_intents(resume_turns: bool) -> Intents {
-    Intents {
-        turn: if resume_turns {
-            Intent::Resume
-        } else {
-            Intent::Stop
-        },
-        background: Intent::Stop,
-    }
+/// What a voluntary quit does with the work it interrupts: every agent still
+/// working resumes on the next launch unless the user chose to stop them,
+/// as after an update or a restart. That is a turn in progress, and a turn
+/// that had ended while background work it launched (a hook, tests, a
+/// monitor, a sub-agent, a scheduled wake-up) still had to report back:
+/// whoever waits on that agent's report keeps waiting, since its reply waits
+/// stay armed, and gets it once the resumed agent finishes. One continuation
+/// per quit, whatever the work costs in tokens (the user's call).
+fn quit_intents(resume_agents: bool) -> Intents {
+    Intents::from(if resume_agents {
+        Intent::Resume
+    } else {
+        Intent::Stop
+    })
 }
 
-pub(super) async fn stop_active_work(state: &AppState, resume_turns: bool) -> Result<(), AppError> {
-    let intents = quit_intents(resume_turns);
+pub(super) async fn stop_active_work(
+    state: &AppState,
+    resume_agents: bool,
+) -> Result<(), AppError> {
+    let intents = quit_intents(resume_agents);
     // Fail before recording a quit if a startup resume cannot hand over or
     // an admitted launch cannot settle. A timed-out request cannot later
     // start stopping agents after already telling Electron the quit failed.
@@ -243,21 +246,43 @@ mod tests {
         }
     }
 
-    /// The quit dialog's default: the turn is closed now, its gate kept for
-    /// the next start, which resumes it (and tells the agent to ask again).
-    /// Background work alone stays stopped either way.
+    /// The quit dialog's default: every agent still working resumes at the
+    /// next start, its gate kept until then (the pass tells it to ask again).
+    /// An agent that only waited on background work resumes too, told which
+    /// tasks the quit stopped, and the parent waiting on its report is not
+    /// woken: its reply wait stays armed for the resumed turn to answer.
     #[tokio::test]
-    async fn a_resuming_quit_resumes_turns_but_not_background_work() {
+    async fn a_resuming_quit_resumes_turns_and_background_work() {
         let _turn = prompt::PREWARM_TEST_TURN.lock().await;
+        use crate::domain::mcp::control::reply_wait;
         use crate::domain::restart_continuations::gates::tests::seed_pending_question;
-        use crate::domain::restart_continuations::{report, startup, RESTART_MARKER_CONTENT};
+        use crate::domain::restart_continuations::{
+            report, startup, write_background_work, RESTART_BACKGROUND_MARKER_CONTENT,
+            RESTART_MARKER_CONTENT,
+        };
 
         let (pool, _, feature_id) = fixture().await;
         let state = AppState::with_pool(pool.clone());
         let running = session(&pool, feature_id, "running").await;
         seed_pending_question(&pool, running).await;
-        let background = session(&pool, feature_id, "completed").await;
-        record_background_work(&pool, background, Some(chrono::Utc::now()))
+        let parent = session(&pool, feature_id, "completed").await;
+        let child = session(&pool, feature_id, "completed").await;
+        let request: i64 = sqlx::query_scalar(
+            "INSERT INTO agent_messages (session_id, role, content, message_type)
+             VALUES (?, 'user', 'commit your work', 'user_message') RETURNING id",
+        )
+        .bind(child)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let mut tx = pool.begin().await.unwrap();
+        reply_wait::insert_pending(&mut tx, parent, child, request, "message")
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        reply_wait::arm(&pool, child, request).await.unwrap();
+        let tasks = ["Commit the staged changes".to_string()];
+        write_background_work(&pool, child, "reader", Some((chrono::Utc::now(), &tasks)))
             .await
             .unwrap();
 
@@ -270,9 +295,12 @@ mod tests {
             "paused"
         );
         let pending = store::list_pending(&pool).await.unwrap();
-        assert_eq!(pending.len(), 1);
-        assert_eq!(pending[0].session_id, running);
-        assert!(!pending[0].stop_requested());
+        let mut resumed: Vec<_> = pending
+            .iter()
+            .map(|continuation| (continuation.session_id, continuation.stop_requested()))
+            .collect();
+        resumed.sort_unstable();
+        assert_eq!(resumed, [(running, false), (child, false)]);
         let mut markers: Vec<(i64, String)> = sqlx::query_as(
             "SELECT session_id, content FROM agent_messages
              WHERE message_type = 'turn_interrupted'",
@@ -285,7 +313,7 @@ mod tests {
             markers,
             [
                 (running, RESTART_MARKER_CONTENT.into()),
-                (background, QUIT_BACKGROUND_MARKER_CONTENT.into()),
+                (child, RESTART_BACKGROUND_MARKER_CONTENT.into()),
             ]
         );
         let gate: Option<String> =
@@ -297,12 +325,13 @@ mod tests {
         assert!(gate.is_some(), "the startup pass clears it");
 
         let next_start = startup::run(&AppState::with_pool(pool.clone())).await;
-        assert_eq!(next_start.entries.len(), 1);
+        assert_eq!(next_start.entries.len(), 2);
         // No provider in tests, so sending the continue prompt itself fails:
         // what matters is that it was attempted, not skipped as a stop.
-        let entry = &next_start.entries[0];
-        assert_eq!(entry.outcome, report::RestartContinuationOutcome::Failed);
-        assert_ne!(entry.reason.as_deref(), Some("stopped_on_quit"));
+        for entry in &next_start.entries {
+            assert_eq!(entry.outcome, report::RestartContinuationOutcome::Failed);
+            assert_ne!(entry.reason.as_deref(), Some("stopped_on_quit"));
+        }
         let markers: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM agent_messages WHERE message_type = 'turn_interrupted'",
         )
@@ -310,6 +339,30 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(markers, 2, "the startup pass reuses the quit's markers");
+        let prompt: String = sqlx::query_scalar(
+            "SELECT content FROM agent_messages
+             WHERE session_id = ? AND message_type = 'user_message' AND id > ?",
+        )
+        .bind(child)
+        .bind(request)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(
+            prompt.ends_with("\n- Commit the staged changes"),
+            "{prompt}"
+        );
+        let wait: String = sqlx::query_scalar(
+            "SELECT status FROM agent_session_reply_waits WHERE request_message_id = ?",
+        )
+        .bind(request)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            wait, "armed",
+            "the quit leaves it to the resumed child's turns"
+        );
     }
 
     #[tokio::test]

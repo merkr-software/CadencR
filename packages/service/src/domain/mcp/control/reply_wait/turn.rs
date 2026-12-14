@@ -1,10 +1,13 @@
 //! A result can outlive its turn. Freeze the recipients and transcript boundary
 //! before advertising idle, but only claim a wait when actually delivering it.
+use super::text::{reply_body, REPLY_TEXT_BYTES};
 use super::{
     claim_and_deliver, load_armed_waits, take_over, unreported, ReplyOutcome, ReplyWait, TurnEnd,
 };
 use crate::app_state::AppState;
-use crate::domain::mcp::message_queries::latest_assistant_text_through;
+use crate::domain::mcp::message_queries::{
+    latest_assistant_text_through, recent_assistant_texts, RecentText,
+};
 use crate::error::AppError;
 
 #[derive(Debug)]
@@ -60,20 +63,18 @@ impl TurnReplies {
             .await
     }
 
-    pub(crate) async fn complete(self, state: &AppState, after: i64) -> Result<(), AppError> {
-        self.send(state, after, None).await
+    pub(crate) async fn complete(self, state: &AppState) -> Result<(), AppError> {
+        self.send(state, None).await
     }
 
     pub(crate) async fn waiting(self, state: &AppState, reason: Waiting) -> Result<(), AppError> {
-        self.send(state, 0, Some(reason)).await
+        self.send(state, Some(reason)).await
     }
 
-    async fn send(
-        self,
-        state: &AppState,
-        after: i64,
-        waiting: Option<Waiting>,
-    ) -> Result<(), AppError> {
+    /// Every requester's answer is each text the agent wrote for its
+    /// request, through the boundary: the turns a deferred answer waited on
+    /// included.
+    async fn send(self, state: &AppState, waiting: Option<Waiting>) -> Result<(), AppError> {
         // A steer continues a merge follow. Failing it here would consume
         // the lead's new request before the child has even answered it.
         let lead = match &waiting {
@@ -96,25 +97,55 @@ impl TurnReplies {
             }
             None => take_over(state, self.responder, TurnEnd::Completed).await?,
         };
-        let latest = match self.through {
-            Some(id) => latest_assistant_text_through(&state.read_pool, self.responder, id).await?,
-            None => None,
-        };
+        let texts = self.texts(&state.read_pool).await?;
         self.deliver(state, lead, |wait| {
-            let from = after.max(wait.request_message_id.unwrap_or(0));
-            let text = latest.as_ref().filter(|(id, _)| *id > from).map(|(_, text)| text);
-            match (&waiting, text) {
-                (Some(reason), text) => (ReplyOutcome::Waiting, format!(
+            let body = match wait.answers_after() {
+                Some(after) => reply_body(texts.iter().filter(|text| text.id > after)),
+                None => reply_body(texts.last().into_iter()),
+            };
+            match (&waiting, body) {
+                (Some(reason), body) => (ReplyOutcome::Waiting, format!(
                     "{} This is a partial update. No further reply is scheduled for this request.\n{}",
-                    reason.reason(), text.map_or("", String::as_str)
+                    reason.reason(), body.unwrap_or_default()
                 )),
-                (None, Some(text)) => (ReplyOutcome::Completed, text.clone()),
+                (None, Some(body)) => (ReplyOutcome::Completed, body),
                 (None, None) => (
                     ReplyOutcome::Failed,
                     "The responder completed without a final assistant text response.".to_string(),
                 ),
             }
-        }).await
+        })
+        .await
+    }
+
+    /// The texts every answer draws on, oldest first: the newest of those
+    /// after the earliest request, and the newest one for a request whose
+    /// message is gone (it can only be given the last word).
+    async fn texts(&self, pool: &sqlx::SqlitePool) -> Result<Vec<RecentText>, AppError> {
+        let Some(through) = self.through else {
+            return Ok(Vec::new());
+        };
+        let (known, lost): (Vec<_>, Vec<_>) = self
+            .waits
+            .iter()
+            .map(ReplyWait::answers_after)
+            .partition(Option::is_some);
+        let mut after = known.into_iter().flatten().min();
+        if !lost.is_empty() {
+            let latest = latest_assistant_text_through(pool, self.responder, through).await?;
+            if let Some((id, _)) = latest {
+                after = Some(after.map_or(id - 1, |after| after.min(id - 1)));
+            }
+        }
+        match after {
+            Some(after) => {
+                Ok(
+                    recent_assistant_texts(pool, self.responder, after, through, REPLY_TEXT_BYTES)
+                        .await?,
+                )
+            }
+            None => Ok(Vec::new()),
+        }
     }
 
     async fn deliver(

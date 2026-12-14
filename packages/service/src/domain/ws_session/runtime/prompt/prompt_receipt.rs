@@ -72,11 +72,10 @@ pub(in crate::domain::ws_session) async fn confirm_prompt_delivery(
     session_id: i64,
     message_uuid: &str,
 ) -> bool {
-    let transitioned = match crate::domain::sessions::user_messages::update_delivery_state(
+    let transitioned = match crate::domain::sessions::user_messages::record_agent_receipt(
         pool,
         session_id,
         message_uuid,
-        "received_agent",
     )
     .await
     {

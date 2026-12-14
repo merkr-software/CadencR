@@ -155,12 +155,12 @@ mod tests {
             .session_runtimes
             .bind_feature(id, feature_id, &cell)
             .await;
-        write_background_work(&pool, id, "unopened", Some(chrono::Utc::now()))
+        write_background_work(&pool, id, "unopened", Some((chrono::Utc::now(), &[])))
             .await
             .unwrap();
 
         let router = loopback_router().with_state(state);
-        // The quit dialog's default: background work alone still stays stopped.
+        // The quit dialog's default: background work resumes at the next start.
         let request = || {
             Request::post("/api/restart-continuations/prepare-desktop-quit")
                 .header("content-type", "application/json")
@@ -198,7 +198,7 @@ mod tests {
         ).bind(id).fetch_one(&pool).await.unwrap();
         assert_eq!(
             transcript,
-            crate::domain::restart_continuations::QUIT_BACKGROUND_MARKER_CONTENT
+            crate::domain::restart_continuations::RESTART_BACKGROUND_MARKER_CONTENT
         );
     }
 }

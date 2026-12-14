@@ -8,14 +8,14 @@ export interface AppCloseRequest {
   quitting: boolean;
 }
 
-/** What a quit does with the agent turns still in progress. */
+/** What a quit does with the agents still working. */
 export interface AppCloseAnswer {
   /**
-   * Resume them on the next launch (the default), or leave them stopped.
-   * Background work alone stays stopped either way.
+   * Resume them on the next launch (the default), or leave them stopped:
+   * turns in progress and agents waiting on background work alike.
    */
   resumeAgents: boolean;
 }
 
-/** A quit nobody answered (no window, no agent working) resumes its turns. */
+/** A quit nobody answered (no window, no agent working) resumes its agents. */
 export const RESUME_ON_NEXT_LAUNCH: AppCloseAnswer = { resumeAgents: true };

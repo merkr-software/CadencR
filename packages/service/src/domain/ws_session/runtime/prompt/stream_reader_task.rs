@@ -96,9 +96,9 @@ pub(super) struct StreamReaderState {
     /// [`super::runtime_hold`]). Unlike `live_background_agents` it doesn't
     /// keep the session `running`.
     pub(super) runtime_hold: runtime_hold_registry::SharedRuntimeHold,
-    /// The conversation is recorded as owed a resume for background work
-    /// (see [`super::stream_reader_background_work`]).
-    pub(super) background_work_recorded: bool,
+    /// The conversation is recorded as owed a resume for background work,
+    /// naming these live tasks (see [`super::stream_reader_background_work`]).
+    pub(super) background_work_recorded: Option<Vec<String>>,
     /// A background-work record failed and viewers were told; retries stay
     /// in the log until one succeeds.
     pub(super) background_work_save_failed: bool,

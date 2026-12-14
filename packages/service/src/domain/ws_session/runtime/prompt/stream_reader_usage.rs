@@ -32,7 +32,7 @@ impl StreamReaderState {
             subagents: Default::default(),
             reported_model: None,
             token_usage_save_failed: false,
-            background_work_recorded: false,
+            background_work_recorded: None,
             background_work_save_failed: false,
             context_window_save_failed: false,
             live_resume: None,

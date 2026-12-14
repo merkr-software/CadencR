@@ -6,7 +6,7 @@ use std::sync::{
 };
 use tokio::sync::mpsc;
 
-use super::background_agents::starts_shell_command;
+use super::background_agents::{starts_shell_command, task_notice_signal};
 use super::cli_processes::CliProcesses;
 use super::prompt_receipts::{
     acknowledge_response_start_prompt_receipts, acknowledge_user_prompt_receipt,
@@ -173,16 +173,6 @@ pub(super) fn map_permission_mode(
     }
 }
 
-pub(super) fn map_mcp_server_config(
-    config: RuntimeMcpServerConfig,
-) -> claude_agent_sdk_rs::mcp::McpServerConfig {
-    match config {
-        RuntimeMcpServerConfig::Stdio { command, args, env } => {
-            claude_agent_sdk_rs::mcp::McpServerConfig::Stdio { command, args, env }
-        }
-    }
-}
-
 #[async_trait]
 impl AgentRuntimeSession for ClaudeCodeSession {
     fn take_message_rx(&mut self) -> RuntimeMessageRx {
@@ -211,6 +201,11 @@ impl AgentRuntimeSession for ClaudeCodeSession {
                                 }
                             }
                             continue;
+                        }
+                        if let Some(notice) = task_notice_signal(&sdk_msg) {
+                            if tx.send(Ok(notice)).await.is_err() {
+                                break 'messages;
+                            }
                         }
                         if is_unmatched_replay_user_message(&sdk_msg) {
                             continue;

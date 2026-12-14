@@ -5,6 +5,7 @@ mod capabilities;
 mod config;
 mod error;
 mod event;
+mod event_background;
 mod event_mode;
 mod event_prompt;
 mod event_types;

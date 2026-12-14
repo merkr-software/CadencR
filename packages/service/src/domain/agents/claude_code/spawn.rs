@@ -9,13 +9,11 @@ use serde_json::Value;
 use super::cli_model::CliModelResolver;
 use super::cli_processes::CliProcesses;
 use super::prompt_receipts::ClaudePromptReceipts;
-use super::session::{
-    map_mcp_server_config, map_permission_mode, ClaudeCanUseToolAdapter, ClaudeCodeSession,
-};
+use super::session::{map_permission_mode, ClaudeCanUseToolAdapter, ClaudeCodeSession};
 use super::ClaudeCodeAdapter;
 use crate::domain::agents::adapter::{
-    AgentRuntimeSession, RuntimeError, RuntimePermissionMode, RuntimePurpose, RuntimeSpawnConfig,
-    RuntimeToolBarrier,
+    AgentRuntimeSession, RuntimeError, RuntimeMcpServerConfig, RuntimePermissionMode,
+    RuntimePurpose, RuntimeSpawnConfig, RuntimeToolBarrier,
 };
 use crate::domain::agents::response_style::response_style_instruction;
 
@@ -204,6 +202,16 @@ fn naming_env(env: Option<HashMap<String, String>>) -> HashMap<String, String> {
     env.insert("MAX_THINKING_TOKENS".to_string(), "0".to_string());
     env.insert("CLAUDE_CODE_EFFORT_LEVEL".to_string(), "low".to_string());
     env
+}
+
+fn map_mcp_server_config(
+    config: RuntimeMcpServerConfig,
+) -> claude_agent_sdk_rs::mcp::McpServerConfig {
+    match config {
+        RuntimeMcpServerConfig::Stdio { command, args, env } => {
+            claude_agent_sdk_rs::mcp::McpServerConfig::Stdio { command, args, env }
+        }
+    }
 }
 
 #[cfg(test)]

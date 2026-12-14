@@ -106,6 +106,9 @@ pub(super) struct PendingContinuation {
     pub feature_title: String,
     pub feature_archived: bool,
     pub has_resume_id: bool,
+    /// The background tasks a [`Kind::Background`] capture found running,
+    /// one per line, as the provider named them.
+    pub stopped_tasks: Option<String>,
 }
 
 impl PendingContinuation {
@@ -117,6 +120,14 @@ impl PendingContinuation {
     /// [`Kind::Background`]).
     pub(super) fn background_work(&self) -> bool {
         self.kind == Kind::Background.as_str()
+    }
+
+    /// What the provider called each background task the restart stopped.
+    pub(super) fn stopped_tasks(&self) -> impl Iterator<Item = &str> {
+        self.stopped_tasks
+            .as_deref()
+            .into_iter()
+            .flat_map(str::lines)
     }
 }
 
@@ -197,11 +208,14 @@ async fn capture(
     // set until the next turn starts.
     let result = sqlx::query(
         "INSERT INTO restart_continuations
-             (session_id, cause, intent, app_version, kind)
+             (session_id, cause, intent, app_version, kind, stopped_tasks)
          SELECT id, ?, CASE WHEN mid_turn THEN ? ELSE ? END, ?,
-                CASE WHEN mid_turn THEN ? ELSE ? END
+                CASE WHEN mid_turn THEN ? ELSE ? END,
+                CASE WHEN mid_turn THEN NULL ELSE tasks END
          FROM (
              SELECT id,
+                    (SELECT w.tasks FROM agent_background_work w
+                     WHERE w.session_id = s.id) AS tasks,
                     status = 'running' AND ended_at IS NULL AND NOT EXISTS (
                         SELECT 1 FROM agent_messages m
                         WHERE m.session_id = s.id
@@ -234,6 +248,7 @@ async fn capture(
          WHERE mid_turn OR owes_resume
          ON CONFLICT(session_id) WHERE state = 'pending' DO UPDATE SET
              kind = excluded.kind,
+             stopped_tasks = excluded.stopped_tasks,
              intent = CASE WHEN restart_continuations.intent = 'stop' THEN 'stop' ELSE excluded.intent END
          WHERE restart_continuations.kind = 'turn' AND excluded.kind = 'background'",
     )
@@ -273,7 +288,8 @@ pub(super) async fn pending_for_session(
 const PENDING: &str = "SELECT rc.id, rc.session_id, rc.app_version, rc.intent, rc.kind,
                 s.feature_id, f.project_id, COALESCE(f.title, '') AS feature_title,
                 (f.status = 'archived') AS feature_archived,
-                (NULLIF(s.runtime_session_id, '') IS NOT NULL) AS has_resume_id
+                (NULLIF(s.runtime_session_id, '') IS NOT NULL) AS has_resume_id,
+                rc.stopped_tasks
          FROM restart_continuations rc
          JOIN agent_sessions s ON s.id = rc.session_id
          JOIN features f ON f.id = s.feature_id
@@ -720,6 +736,58 @@ pub(super) mod tests {
         .await
         .unwrap();
         assert_eq!(marker, RESTART_BACKGROUND_MARKER_CONTENT);
+    }
+
+    /// The continuation keeps what the provider called the tasks a restart
+    /// stopped, also when the turn it first captured had ended into them.
+    #[tokio::test]
+    async fn a_background_continuation_keeps_the_stopped_tasks() {
+        let (pool, _, feature_id) = fixture().await;
+        let waiting = session(&pool, feature_id, "completed").await;
+        let mid_turn = session(&pool, feature_id, "running").await;
+        let tasks = ["Run the tests".to_string()];
+        for owed in [waiting, mid_turn] {
+            let owed_work = Some((chrono::Utc::now(), &tasks[..]));
+            super::super::write_background_work(&pool, owed, "reader", owed_work)
+                .await
+                .unwrap();
+        }
+        let stopped = || async {
+            let mut stopped: Vec<(i64, Vec<String>)> = list_pending(&pool)
+                .await
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    (
+                        row.session_id,
+                        row.stopped_tasks().map(str::to_owned).collect(),
+                    )
+                })
+                .collect();
+            stopped.sort_unstable();
+            stopped
+        };
+
+        capture_running(&pool, Cause::Shutdown, Intent::Resume, None)
+            .await
+            .unwrap();
+        assert_eq!(
+            stopped().await,
+            [(waiting, tasks.to_vec()), (mid_turn, Vec::new())]
+        );
+
+        sqlx::query("UPDATE agent_sessions SET status = 'completed' WHERE id = ?")
+            .bind(mid_turn)
+            .execute(&pool)
+            .await
+            .unwrap();
+        capture_running(&pool, Cause::Shutdown, Intent::Resume, None)
+            .await
+            .unwrap();
+        assert_eq!(
+            stopped().await,
+            [(waiting, tasks.to_vec()), (mid_turn, tasks.to_vec())]
+        );
     }
 
     #[tokio::test]

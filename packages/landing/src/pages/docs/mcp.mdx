@@ -82,10 +82,12 @@ turn. It should not tail or poll the child.
 | Messaged session result             | Push `<cadencr-reply>` using `reply: "on_turn_end"`          | Keep `reply: "none"` when no result is needed                      |
 
 A child can go idle while a background command runs or a scheduled wake-up is
-pending. The reply waits for the child's last resumed turn. If the child is
+pending. The reply waits for the child's last resumed turn. It carries every
+text the child wrote since your request, in order and separated by `---`; a
+very long reply keeps its end and says how much it left out. If the child is
 still waiting two hours after the first deferred result, a new prompt starts
-another turn, or its runtime closes before resuming, you receive the last
-available update with `status="waiting"`. This closes the original request.
+another turn, or its runtime closes before resuming, you receive what it wrote
+so far with `status="waiting"`. This closes the original request.
 Send another message with `reply: "on_turn_end"` if you need a later result.
 Archiving the child sends a failure to a requester that remains active.
 

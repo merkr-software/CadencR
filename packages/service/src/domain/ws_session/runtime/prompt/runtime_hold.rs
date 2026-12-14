@@ -25,6 +25,11 @@ use crate::domain::session_status::event_starts_fresh_turn;
 /// slip into it.
 const RESUME_GRACE: Duration = Duration::from_secs(10);
 
+/// How long a reply waits for the resume turn of settled work. The provider
+/// opens that turn at once; past this, the reader missed how the notice
+/// reached the agent, and nothing is left running to report on.
+const RESUME_TURN_DEADLINE: Duration = Duration::from_secs(5 * 60);
+
 #[derive(Debug)]
 struct PendingWakeup {
     tool_use_id: String,
@@ -38,14 +43,25 @@ struct PendingWakeup {
 pub(in crate::domain::ws_session) struct RuntimeHold {
     /// Live task count from the provider's latest snapshot.
     live_tasks: usize,
+    /// What that snapshot calls the live tasks it names.
+    live_task_labels: Vec<String>,
     /// When the snapshot last dropped to zero from a non-zero count, moved to
     /// the next `Result` after it (see [`Self::observe_at`]).
     drained_at: Option<Instant>,
     /// A drain that landed while a turn was replying, whose notice the
     /// provider delivers once that turn's `Result` is out.
     drained_mid_turn: bool,
+    /// Tasks that settled while the current turn was replying whose notice
+    /// that turn has not taken in yet.
+    unnoticed_mid_turn: usize,
     /// The work settled and the turn that resumes the agent has not started.
     awaiting_resume_turn: bool,
+    /// The provider took in the notice that opens the resume turn, and has
+    /// not announced that turn yet: the turn is under way, never overdue.
+    /// Claude Code announces each model request (`status: requesting`, a
+    /// `TurnStarted`), which ends the wait for the resume turn, so this only
+    /// spans the gap between the notice and that announcement.
+    resume_turn_opening: bool,
     /// The user stopped the agent: until a new turn starts, the runtime owes
     /// it no resume, whatever it still runs.
     stopped_by_user: bool,
@@ -74,22 +90,37 @@ impl RuntimeHold {
     fn observe_at(&mut self, event: &RuntimeEvent, turn_in_progress: bool, now: Instant) {
         self.track_turn_boundaries(event, turn_in_progress, now);
         if let Some(live) = event.background_task_count() {
+            if turn_in_progress {
+                self.unnoticed_mid_turn += self.live_tasks.saturating_sub(live);
+            }
             if live == 0 && self.live_tasks > 0 {
                 self.drained_at = Some(now);
                 self.drained_mid_turn = turn_in_progress;
                 self.awaiting_resume_turn = !turn_in_progress;
             }
             self.live_tasks = live;
+            self.live_task_labels = event.background_task_labels().to_vec();
         }
-        // A task that settles while a turn is still replying has its notice
-        // queued until that turn ends, so the resume turn starts at this
-        // `Result`, however long after the drain. Restarting the grace here
-        // also covers a notice the turn already took in, at the cost of
-        // holding the idle runtime (and deferring a respawn) a few seconds
-        // longer.
-        if event.is_result() && std::mem::take(&mut self.drained_mid_turn) {
-            self.drained_at = Some(now);
-            self.awaiting_resume_turn = true;
+        // The running turn took those notices in: no turn of their own
+        // follows once every task that settled during it is accounted for.
+        // Counts, not task ids: a notice of a task that settled just before
+        // the turn could stand in for one that settled during it.
+        let taken = event.background_notices_taken();
+        if turn_in_progress && taken > 0 {
+            self.unnoticed_mid_turn = self.unnoticed_mid_turn.saturating_sub(taken);
+            self.drained_mid_turn &= self.unnoticed_mid_turn > 0;
+        } else if taken > 0 {
+            self.resume_turn_opening |= self.awaiting_resume_turn;
+        }
+        // A notice the turn did not take in stays queued until the turn
+        // ends, so the resume turn starts at this `Result`, however long
+        // after the drain.
+        if event.is_result() {
+            self.unnoticed_mid_turn = 0;
+            if std::mem::take(&mut self.drained_mid_turn) {
+                self.drained_at = Some(now);
+                self.awaiting_resume_turn = true;
+            }
         }
         match event.scheduled_wakeup() {
             Some(ScheduledWakeup::Scheduled {
@@ -122,6 +153,7 @@ impl RuntimeHold {
     ) {
         if !turn_in_progress && event_starts_fresh_turn(event) {
             self.awaiting_resume_turn = false;
+            self.resume_turn_opening = false;
             self.stopped_by_user = false;
             if let Some(wakeup) = self.wakeup.as_mut().filter(|wakeup| now >= wakeup.earliest) {
                 wakeup.resumed_at = Some(now);
@@ -129,6 +161,7 @@ impl RuntimeHold {
         }
         if event.is_result() {
             self.awaiting_resume_turn = false;
+            self.resume_turn_opening = false;
         }
     }
 
@@ -152,19 +185,46 @@ impl RuntimeHold {
     /// launching turn ends. Expiry alone cannot stand in for its next turn.
     pub(super) fn awaits_reply_turn(&self) -> bool {
         !self.stopped_by_user
-            && (self.live_tasks > 0
-                || self.awaiting_resume_turn
-                || self
-                    .wakeup
-                    .as_ref()
-                    .is_some_and(|timer| timer.resumed_at.is_none()))
+            && (self.live_tasks > 0 || self.awaiting_resume_turn || self.wakeup_unresumed())
+    }
+
+    /// What the provider calls the background tasks still running.
+    pub(super) fn live_task_labels(&self) -> &[String] {
+        &self.live_task_labels
+    }
+
+    /// A wake-up whose turn has not started.
+    fn wakeup_unresumed(&self) -> bool {
+        self.wakeup
+            .as_ref()
+            .is_some_and(|timer| timer.resumed_at.is_none())
+    }
+
+    /// The work settled long ago, nothing else is pending, and the turn that
+    /// was to resume the agent never started (see [`RESUME_TURN_DEADLINE`]).
+    pub(super) fn resume_turn_overdue(&self) -> bool {
+        self.resume_turn_overdue_at(Instant::now())
+    }
+
+    fn resume_turn_overdue_at(&self, now: Instant) -> bool {
+        self.awaiting_resume_turn
+            && !self.resume_turn_opening
+            && self.live_tasks == 0
+            && !self.wakeup_unresumed()
+            && self
+                .drained_at
+                .is_some_and(|since| now >= since + RESUME_TURN_DEADLINE)
     }
 
     /// Whether a restart now would cut off a resume the runtime owes the
     /// agent: background work still running, a wake-up whose turn has not
-    /// started, or settled work whose resume turn has not started yet (within
-    /// the grace). Unlike [`Self::holds_runtime`], it ends as soon as that
-    /// turn starts: from then on the turn itself is what a restart cuts off.
+    /// started, settled work whose resume turn has not started yet (within
+    /// the grace), or a reply a parent still waits for, which only a later
+    /// turn of this agent can answer, however long that turn takes to come.
+    /// Unlike [`Self::holds_runtime`], the work alone stops owing it as soon
+    /// as that turn starts: from then on the turn itself is what a restart
+    /// cuts off. A deferred reply lasts until that turn's result, but a
+    /// restart captures a running turn as the turn.
     pub(in crate::domain::ws_session) fn owes_resume(&self) -> bool {
         self.owes_resume_at(Instant::now())
     }
@@ -172,7 +232,8 @@ impl RuntimeHold {
     fn owes_resume_at(&self, now: Instant) -> bool {
         let within_grace = |since: Instant| now < since + RESUME_GRACE;
         !self.stopped_by_user
-            && (self.live_tasks > 0
+            && (self.deferred_reply.is_some()
+                || self.live_tasks > 0
                 || (self.awaiting_resume_turn && self.drained_at.is_some_and(within_grace))
                 || self.wakeup.as_ref().is_some_and(|wakeup| {
                     // Keep the conservative upper bound for restart recovery.
@@ -366,6 +427,106 @@ mod tests {
         assert!(!hold.awaits_reply_turn());
     }
 
+    /// Claude Code feeds the notice of a task that settles during a
+    /// foreground step to the running turn, and opens no turn after it.
+    #[test]
+    fn a_notice_the_turn_took_in_owes_no_resume_turn() {
+        let start = Instant::now();
+        let mut hold = RuntimeHold::default();
+        hold.observe_at(&snapshot(1), true, start);
+        hold.observe_at(&snapshot(0), true, start);
+        hold.observe_at(&notices(1), true, start);
+        hold.observe_at(&result(), true, start);
+        assert!(!hold.awaits_reply_turn());
+        assert!(!hold.owes_resume_at(start));
+    }
+
+    #[test]
+    fn notices_taken_together_cover_every_task_that_settled() {
+        let start = Instant::now();
+        let mut hold = RuntimeHold::default();
+        hold.observe_at(&snapshot(2), true, start);
+        hold.observe_at(&snapshot(1), true, start);
+        hold.observe_at(&snapshot(0), true, start);
+        hold.observe_at(&notices(2), true, start);
+        hold.observe_at(&result(), true, start);
+        assert!(!hold.awaits_reply_turn());
+    }
+
+    #[test]
+    fn a_notice_still_queued_leaves_the_resume_owed() {
+        let start = Instant::now();
+        for second_notice_first in [false, true] {
+            let mut hold = RuntimeHold::default();
+            hold.observe_at(&snapshot(2), true, start);
+            hold.observe_at(&snapshot(1), true, start);
+            if second_notice_first {
+                hold.observe_at(&snapshot(0), true, start);
+                hold.observe_at(&notices(1), true, start);
+            } else {
+                hold.observe_at(&notices(1), true, start);
+                hold.observe_at(&snapshot(0), true, start);
+            }
+            hold.observe_at(&result(), true, start);
+            assert!(hold.awaits_reply_turn(), "one notice is still queued");
+        }
+    }
+
+    #[test]
+    fn a_notice_opening_a_resume_turn_covers_no_later_task() {
+        let start = Instant::now();
+        let mut hold = RuntimeHold::default();
+        hold.observe_at(&notices(1), false, start);
+        hold.observe_at(&turn_started(), false, start);
+        hold.observe_at(&snapshot(1), true, start);
+        hold.observe_at(&snapshot(0), true, start);
+        hold.observe_at(&result(), true, start);
+        assert!(hold.awaits_reply_turn());
+    }
+
+    #[test]
+    fn a_resume_turn_that_never_starts_is_overdue_after_the_deadline() {
+        let start = Instant::now();
+        let mut hold = RuntimeHold::default();
+        hold.observe_at(&snapshot(1), true, start);
+        hold.observe_at(&snapshot(0), true, start);
+        hold.observe_at(&result(), true, start);
+        assert!(!hold.resume_turn_overdue_at(start + RESUME_TURN_DEADLINE / 2));
+        assert!(hold.resume_turn_overdue_at(start + RESUME_TURN_DEADLINE));
+        hold.observe_at(&turn_started(), false, start + RESUME_TURN_DEADLINE);
+        assert!(!hold.resume_turn_overdue_at(start + RESUME_TURN_DEADLINE));
+    }
+
+    /// The notice opened the resume turn between turns, which the provider
+    /// has not announced yet: that turn will report, so the reply must wait
+    /// for it (within the two hours any deferred reply waits at most).
+    #[test]
+    fn a_resume_turn_its_notice_opened_is_never_overdue() {
+        let start = Instant::now();
+        let mut hold = RuntimeHold::default();
+        hold.observe_at(&snapshot(1), true, start);
+        hold.observe_at(&result(), true, start);
+        hold.observe_at(&snapshot(0), false, start);
+        hold.observe_at(&notices(1), false, start);
+        assert!(!hold.resume_turn_overdue_at(start + RESUME_TURN_DEADLINE * 2));
+        assert!(hold.awaits_reply_turn());
+        hold.observe_at(&turn_started(), false, start + RESUME_TURN_DEADLINE * 2);
+        hold.observe_at(&result(), true, start + RESUME_TURN_DEADLINE * 2);
+        hold.observe_at(&snapshot(1), false, start + RESUME_TURN_DEADLINE * 2);
+        hold.observe_at(&snapshot(0), false, start + RESUME_TURN_DEADLINE * 2);
+        assert!(hold.resume_turn_overdue_at(start + RESUME_TURN_DEADLINE * 3));
+    }
+
+    #[test]
+    fn a_pending_wakeup_is_never_overdue() {
+        let start = Instant::now();
+        let mut hold = RuntimeHold::default();
+        hold.observe_at(&wakeup(RESUME_TURN_DEADLINE * 2), true, start);
+        hold.observe_at(&snapshot(1), true, start);
+        hold.observe_at(&snapshot(0), false, start);
+        assert!(!hold.resume_turn_overdue_at(start + RESUME_TURN_DEADLINE));
+    }
+
     #[test]
     fn a_fresh_runtime_holds_nothing() {
         assert!(!RuntimeHold::default().holds_runtime());
@@ -398,6 +559,10 @@ mod tests {
 
         assert!(hold.holds_runtime_at(start + RESUME_GRACE - Duration::from_millis(1)));
         assert!(!hold.holds_runtime_at(start + RESUME_GRACE));
+    }
+
+    fn notices(count: usize) -> RuntimeEvent {
+        RuntimeEvent::background_notice_signal(count)
     }
 
     fn result() -> RuntimeEvent {
