@@ -4,21 +4,61 @@ import json
 from pathlib import Path
 import sys
 
-from metrics import LIMITS, budgets, collect, git, regressions
+from metrics import (
+    BASELINE,
+    CYCLES,
+    LIMITS,
+    batch_check,
+    budgets,
+    collect,
+    regressions,
+    stream_blobs,
+)
 
-DIRECTORY = Path("scripts/complexity")
-BASELINE = DIRECTORY / "baseline.json"
-CYCLES = DIRECTORY / "cycle_edges.txt"
 
-
-def read_baseline(ref=None):
-    def read(path):
-        return git("show", f"{ref}:{path}") if ref else path.read_text()
-
-    data = json.loads(read(BASELINE))
+def parse_baseline(baseline_text, cycles_text):
+    data = json.loads(baseline_text)
     if data["limits"] != LIMITS:
         raise ValueError("Thresholds differ from the reviewed baseline")
-    return {**data["exceptions"], "cycle_edges": dict.fromkeys(read(CYCLES).splitlines(), 1)}
+    return {**data["exceptions"], "cycle_edges": dict.fromkeys(cycles_text.splitlines(), 1)}
+
+
+def read_working_baseline():
+    return parse_baseline(BASELINE.read_text(), CYCLES.read_text())
+
+
+def read_staged_baseline(staged_baseline):
+    _, blobs = staged_baseline
+    base_key, cycles_key = BASELINE.as_posix(), CYCLES.as_posix()
+    for key in (base_key, cycles_key):
+        if key not in blobs:
+            raise ValueError(f"Missing staged baseline file: {key}")
+    return parse_baseline(blobs[base_key].decode(), blobs[cycles_key].decode())
+
+
+def read_base_baseline(ref, staged_oids=None):
+    """Return base ref's baseline, or None when base predates it, is unborn HEAD, or matches staged OIDs."""
+    commit_spec = f"{ref}^{{commit}}"
+    base_spec = f"{ref}:{BASELINE.as_posix()}"
+    cycles_spec = f"{ref}:{CYCLES.as_posix()}"
+    info = batch_check([commit_spec, base_spec, cycles_spec])
+    if info[commit_spec] is None:
+        if ref == "HEAD":
+            return None
+        raise ValueError(f"Base revision not found: {ref}")
+    if info[base_spec] is None:
+        return None
+    if info[cycles_spec] is None:
+        raise ValueError(f"Missing {CYCLES.as_posix()} in base revision {ref}")
+    base_oid, cycles_oid = info[base_spec][0], info[cycles_spec][0]
+    if (
+        staged_oids is not None
+        and staged_oids.get(BASELINE.as_posix()) == base_oid
+        and staged_oids.get(CYCLES.as_posix()) == cycles_oid
+    ):
+        return None
+    blobs = [data for _, data in stream_blobs([base_oid, cycles_oid])]
+    return parse_baseline(blobs[0].decode(), blobs[1].decode())
 
 
 def write_baseline(allowed):
@@ -57,32 +97,55 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="reject structural regressions")
     mode.add_argument("--tighten", action="store_true", help="retire unused exceptions")
+    parser.add_argument("--staged", action="store_true",
+                        help="measure staged index contents and baseline instead of working tree")
+    parser.add_argument("--quiet", action="store_true",
+                        help="print only a concise status line unless regressions are found")
     parser.add_argument("--base", help="also prevent relaxing the PR base's budgets")
     parser.add_argument("--json", type=Path, help="write the full machine-readable report")
     args = parser.parse_args()
     if args.base and not args.check:
         parser.error("--base requires --check")
+    if args.staged and args.tighten:
+        parser.error("--staged cannot be used with --tighten")
 
-    report = collect()
-    summary(report)
+    report, staged_baseline = collect(
+        staged=args.staged,
+        include_history=not args.quiet or bool(args.json),
+    )
+    if not args.quiet:
+        summary(report)
     if args.json:
         args.json.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
     if not (args.check or args.tighten):
+        if args.quiet:
+            print(f'complexity: {len(report["code_lines"])} files, '
+                  f'{len(report["metrics"]["cyclomatic"])} functions')
         return 0
 
-    allowed = read_baseline()
+    allowed = read_staged_baseline(staged_baseline) if args.staged else read_working_baseline()
     current = budgets(report["metrics"])
     failures = list(regressions(current, allowed))
-    # During rollout the base may predate the analyzer.
-    if args.base and git("ls-tree", "--name-only", args.base, "--", str(BASELINE)):
-        failures.extend(regressions(allowed, read_baseline(args.base)))
+    if args.base:
+        staged_oids = staged_baseline[0] if staged_baseline else None
+        base_allowed = read_base_baseline(args.base, staged_oids=staged_oids)
+        if base_allowed is not None:
+            failures.extend(regressions(allowed, base_allowed))
     for group, key, old, new in failures:
         print(f"{group} grew from {old} to {new}: {describe(report, group, key)}", file=sys.stderr)
     if failures:
         return 1
     if args.tighten:
         write_baseline(current)
-    elif current != allowed:
+    if args.quiet:
+        hint = (
+            " (run `pnpm run check:complexity -- --tighten` to retire unused allowances)"
+            if not args.tighten and current != allowed
+            else ""
+        )
+        print(f'complexity: {len(report["code_lines"])} files, '
+              f'{len(report["metrics"]["cyclomatic"])} functions ok{hint}')
+    elif not args.tighten and current != allowed:
         print("\nRun with --tighten to retire unused allowances.")
     return 0
 

@@ -97,23 +97,34 @@ class CommandTests(unittest.TestCase):
         budgets = {"cyclomatic": caps, "tiny_files": {}, "duplicate_bodies": {}}
         self.baseline.write_text(json.dumps({"limits": LIMITS, "exceptions": budgets}))
 
-    def git(self, *args):
+    GIT_CONFIG = ("-c", "user.name=Test", "-c", "user.email=test@example.com",
+                  "-c", "commit.gpgsign=false")
+
+    def clean_env(self, extra=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        if extra:
+            env.update(extra)
+        return env
+
+    def git(self, *args, env=None):
         return subprocess.check_output(
-            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
-             "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
-            cwd=self.root, text=True,
-            env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+            ["git", *self.GIT_CONFIG, "-c", "core.hooksPath=/dev/null", *args],
+            cwd=self.root, text=True, env=self.clean_env(env),
         ).strip()
 
     def commit(self):
         self.git("add", ".")
         self.git("commit", "-qm", "test")
 
+    def run_raw(self, *args, status=0, env=None):
+        proc = subprocess.run([sys.executable, self.tool, *args],
+                              cwd=self.root, text=True, capture_output=True, env=self.clean_env(env))
+        self.assertEqual(proc.returncode, status, f"stdout={proc.stdout}\nstderr={proc.stderr}")
+        return proc.stdout, proc.stderr
+
     def run_tool(self, *args, status=0):
-        proc = subprocess.run([sys.executable, self.tool, *args, "--json", "report.json"],
-                              cwd=self.root, text=True, capture_output=True)
-        self.assertEqual(proc.returncode, status, proc.stderr)
-        return proc.stderr, json.loads((self.root / "report.json").read_text())
+        _, stderr = self.run_raw(*args, "--json", "report.json", status=status)
+        return stderr, json.loads((self.root / "report.json").read_text())
 
     def test_same_score_allowed_increase_rejected_and_improvement_retired(self):
         file = self.src / "a.ts"
@@ -159,3 +170,202 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(history["changes"]["packages/demo/src/name 1.ts"], 2)
         self.assertEqual(history["co_changes"],
                          {"packages/demo/src/name 0.ts + packages/demo/src/name 1.ts": 1})
+
+    def test_staged_checks_index_not_working_tree(self):
+        a = self.src / "a.ts"
+        b = self.src / "b.ts"
+        a.write_text("function run() { return 1; }\n")
+        b.write_text("export const ok = 1;\n")
+        self.commit()
+
+        # Stage a regression, then clean up the working tree without staging:
+        # --staged must still fail on the staged version.
+        a.write_text("function run() {" + "if(x)y();" * 22 + "}\n")
+        self.git("add", "packages/demo/src/a.ts")
+        a.write_text("function run() { return 1; }\n")
+        _, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet", status=1)
+        self.assertIn("20 to 23: packages/demo/src/a.ts:1 run", stderr)
+
+        # Stage the clean version, then leave an unstaged syntax error and an
+        # unstaged deletion in the working tree: --staged must pass.
+        self.git("add", "packages/demo/src/a.ts")
+        a.write_text("function broken( {\n")
+        b.unlink()
+        stdout, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet")
+        self.assertEqual(stderr, "")
+        self.assertIn("complexity: 2 files, 1 functions ok", stdout)
+        self.assertNotIn("co_changes:", stdout)
+
+    def test_staged_baseline_relaxation_tightening_add_and_delete(self):
+        a = self.src / "a.ts"
+        name = "packages/demo/src/a.ts::run"
+        self.write_caps({name: 21})
+        a.write_text("function run() {" + "if(x)y();" * 20 + "}\n")
+        self.commit()
+
+        # Relaxing baseline.json in staging (even after reverting working tree) fails against HEAD.
+        self.write_caps({name: 22})
+        self.git("add", "scripts/complexity/baseline.json")
+        self.write_caps({name: 21})
+        _, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", status=1)
+        self.assertIn("21 to 22", stderr)
+        self.git("add", "scripts/complexity/baseline.json")
+
+        # Adding an allowed cycle edge in staging fails against HEAD.
+        cycles = self.root / "scripts/complexity/cycle_edges.txt"
+        cycles.write_text("packages/demo/src/a.ts -> packages/demo/src/b.ts\n")
+        self.git("add", "scripts/complexity/cycle_edges.txt")
+        _, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", status=1)
+        self.assertIn("cycle_edges grew from 0 to 1", stderr)
+        cycles.write_text("")
+        self.git("add", "scripts/complexity/cycle_edges.txt")
+
+        # Tightening baseline.json without staging the code reduction fails.
+        self.write_caps({})
+        self.git("add", "scripts/complexity/baseline.json")
+        _, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", status=1)
+        self.assertIn("20 to 21", stderr)
+
+        # Staging both the simplified code and tightened baseline passes.
+        a.write_text("function run() { return 0; }\n")
+        self.git("add", "packages/demo/src/a.ts")
+        self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet")
+
+        # Newly staged production file with regression fails; staging its removal passes.
+        added = self.src / "added.ts"
+        added.write_text("function bad() {" + "if(x)y();" * 21 + "}\n")
+        self.git("add", "packages/demo/src/added.ts")
+        _, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", status=1)
+        self.assertIn("packages/demo/src/added.ts:1 bad", stderr)
+        self.git("rm", "-f", "packages/demo/src/added.ts")
+        self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet")
+
+    def test_staged_unborn_head_and_custom_git_index_file(self):
+        a = self.src / "a.ts"
+        a.write_text("function clean() { return 1; }\n")
+        self.git("add", ".")
+        # Before the first commit (unborn HEAD), --base HEAD must not crash.
+        stdout, _ = self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet")
+        self.assertIn("complexity: 1 files, 1 functions ok", stdout)
+
+        a.write_text("function clean() {" + "if(x)y();" * 21 + "}\n")
+        self.git("add", "packages/demo/src/a.ts")
+        _, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet", status=1)
+        self.assertIn("20 to 22", stderr)
+
+        # Commit a clean tree, then stage a regression only in an alternate GIT_INDEX_FILE
+        # (matching how `git commit -a` and `git commit --only` invoke pre-commit hooks).
+        a.write_text("function clean() { return 1; }\n")
+        self.commit()
+        alt_index = str(self.root / ".git" / "alt-index")
+        alt_env = {"GIT_INDEX_FILE": alt_index}
+        self.git("read-tree", "HEAD", env=alt_env)
+        a.write_text("function clean() {" + "if(x)y();" * 21 + "}\n")
+        self.git("add", "packages/demo/src/a.ts", env=alt_env)
+        a.write_text("function clean() { return 1; }\n")
+
+        self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet")
+        _, stderr = self.run_raw(
+            "--check", "--staged", "--base", "HEAD", "--quiet",
+            status=1, env=alt_env,
+        )
+        self.assertIn("20 to 22: packages/demo/src/a.ts:1 clean", stderr)
+
+    def test_staged_rejects_tighten(self):
+        _, stderr = self.run_raw("--staged", "--tighten", status=2)
+        self.assertIn("--staged cannot be used with --tighten", stderr)
+
+    def test_staged_edge_cases_quiet_symlinks_conflicts_and_spaces(self):
+        # Spaces in filename + unused allowance hint under --quiet + --inventory --quiet + --quiet --json.
+        spaced = self.src / "with space.ts"
+        name = "packages/demo/src/with space.ts::run"
+        self.write_caps({name: 21})
+        spaced.write_text("function run() { return 1; }\n")
+        self.commit()
+
+        stdout, _ = self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet")
+        self.assertEqual(len(stdout.strip().splitlines()), 1)
+        self.assertIn("pnpm run check:complexity -- --tighten", stdout)
+
+        inv_out, _ = self.run_raw("--staged", "--quiet")
+        self.assertIn("complexity: 1 files, 1 functions", inv_out)
+
+        _, report = self.run_tool("--check", "--staged", "--base", "HEAD", "--quiet")
+        self.assertEqual(report["history"]["commits"], 1)
+
+        # Staged syntax error fails even when working tree is fixed without staging.
+        spaced.write_text("function broken( {\n")
+        self.git("add", "packages/demo/src/with space.ts")
+        spaced.write_text("function run() { return 1; }\n")
+        _, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", status=1)
+        self.assertIn("cannot parse", stderr)
+        self.git("add", "packages/demo/src/with space.ts")
+
+        # Staged symlink resolves to its target file instead of crashing on the link path text.
+        link = self.src / "alias.ts"
+        link.symlink_to("with space.ts")
+        self.git("add", "packages/demo/src/alias.ts")
+        self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet")
+
+        # Non-existent explicit base ref fails loudly.
+        _, stderr = self.run_raw("--check", "--staged", "--base", "does-not-exist", status=1)
+        self.assertIn("Base revision not found: does-not-exist", stderr)
+
+        # Unmerged conflict on an unrelated README.md is ignored; on a production file it fails.
+        blob = subprocess.check_output(
+            ["git", "hash-object", "-w", "--stdin"], cwd=self.root, text=True,
+            input="conflict\n", env=self.clean_env(),
+        ).strip()
+        subprocess.run(
+            ["git", "update-index", "--index-info"], cwd=self.root, text=True, check=True,
+            input=f"100644 {blob} 1\tREADME.md\n", env=self.clean_env(),
+        )
+        self.run_raw("--check", "--staged", "--base", "HEAD", "--quiet")
+        subprocess.run(
+            ["git", "update-index", "--index-info"], cwd=self.root, text=True, check=True,
+            input=f"100644 {blob} 2\tpackages/demo/src/conflict.ts\n", env=self.clean_env(),
+        )
+        _, stderr = self.run_raw("--check", "--staged", "--base", "HEAD", status=1)
+        self.assertIn("Unmerged staged path: packages/demo/src/conflict.ts", stderr)
+
+    def test_real_git_commit_hook_blocks_regressions_under_commit_a_and_only(self):
+        a = self.src / "a.ts"
+        b = self.src / "b.ts"
+        a.write_text("function run() { return 1; }\n")
+        b.write_text("export const ok = 1;\n")
+        self.commit()
+
+        hook = self.root / ".git" / "hooks" / "pre-commit"
+        hook.write_text(
+            "#!/bin/sh\n"
+            f'exec "{sys.executable}" "{self.tool}" --check --staged --base HEAD --quiet\n'
+        )
+        hook.chmod(0o755)
+
+        def run_commit(*args):
+            return subprocess.run(
+                ["git", *self.GIT_CONFIG, "commit", *args],
+                cwd=self.root, text=True, capture_output=True, env=self.clean_env(),
+            )
+
+        # `git commit -a` uses a temporary index; the hook must block the regression.
+        a.write_text("function run() {" + "if(x)y();" * 22 + "}\n")
+        b.write_text("export const ok = 2;\n")
+        blocked_all = run_commit("-am", "regression via -a")
+        self.assertEqual(blocked_all.returncode, 1, blocked_all.stderr)
+        self.assertIn("20 to 23: packages/demo/src/a.ts:1 run", blocked_all.stderr)
+
+        # `git commit --only b.ts` commits only the clean file despite the unstaged regression in a.ts.
+        allowed_only = run_commit("--only", "packages/demo/src/b.ts", "-m", "clean only")
+        self.assertEqual(allowed_only.returncode, 0, allowed_only.stderr)
+
+        # `git commit --only a.ts` commits the regressed file and must be blocked.
+        blocked_only = run_commit("--only", "packages/demo/src/a.ts", "-m", "bad only")
+        self.assertEqual(blocked_only.returncode, 1, blocked_only.stderr)
+        self.assertIn("20 to 23: packages/demo/src/a.ts:1 run", blocked_only.stderr)
+
+        # `git commit -a` with an unstaged deletion of a clean file succeeds cleanly.
+        a.write_text("function run() { return 1; }\n")
+        b.unlink()
+        deleted_all = run_commit("-am", "delete b via -a")
+        self.assertEqual(deleted_all.returncode, 0, deleted_all.stderr)
