@@ -437,6 +437,7 @@ echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","durati
         );
         let options = Options {
             path_to_cli: Some(write_mock_cli(dir.path(), &script)),
+            strict_mcp_config: true,
             ..Options::default()
         };
         let mut q = super::query_idle(options).await.unwrap();
@@ -444,7 +445,6 @@ echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","durati
             q.turn_state().await,
             crate::query::TurnState::TurnComplete { .. }
         ));
-        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         // Blank lines come from runs without stdin (the CLI version probe).
         let sent = |log: &str| {
             log.lines()
@@ -452,6 +452,17 @@ echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","durati
                 .map(str::to_owned)
                 .collect::<Vec<_>>()
         };
+        // Wait for the spawned mock CLI to process the initialize line before
+        // checking that nothing else follows while the query stays idle.
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            let current = std::fs::read_to_string(&lines).unwrap_or_default();
+            if !sent(&current).is_empty() || tokio::time::Instant::now() >= deadline {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         let before = std::fs::read_to_string(&lines).unwrap_or_default();
         assert_eq!(
             sent(&before).len(),
