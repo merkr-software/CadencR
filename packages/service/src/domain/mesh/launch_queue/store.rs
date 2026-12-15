@@ -10,8 +10,8 @@ pub use self::delivery::{
     attempt_failed, claim, delivered, mark_sent, outcome_known, outcome_pending, reclaim_expired,
     release_lease, requeue_interrupted, DeliveredTo, Lease, Retry,
 };
-use self::sql::to_json;
 pub(super) use self::sql::NOW;
+use self::sql::{to_json, unpaired, unpaired_error};
 use super::attachments;
 use super::model::{LaunchError, LaunchState, NewLaunch, QueuedLaunch};
 use crate::domain::mesh::revocations::node_not_revoked_sql;
@@ -236,11 +236,13 @@ pub async fn cancel(pool: &SqlitePool, uuid: &str) -> Result<bool, AppError> {
     Ok(rows == 1)
 }
 
-/// Put a failed launch back in line, to be tried at once.
+/// Put a failed launch back in line, to be tried at once; never one for a
+/// machine unpaired since, which could only wait for good.
 pub async fn retry(pool: &SqlitePool, uuid: &str) -> Result<bool, AppError> {
     let sql = format!(
         "UPDATE mesh_launch_queue SET state = 'waiting', next_attempt_at = NULL,
-            updated_at = {NOW} WHERE uuid = ? AND state = 'failed'"
+            updated_at = {NOW} WHERE uuid = ? AND state = 'failed' AND NOT {}",
+        unpaired()
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(uuid)
@@ -283,14 +285,16 @@ pub async fn last_delivered_to(
     .await?)
 }
 
-/// Fail every launch waiting for `node_id`: it was unpaired.
+/// Fail every launch waiting for `node_id`: it was unpaired. One being
+/// delivered fails once its attempt ends (`wait_unless_unpaired`).
 pub async fn fail_for_unpaired(pool: &SqlitePool, node_id: &str) -> Result<Vec<String>, AppError> {
+    let (code, message) = unpaired_error();
     let sql = format!(
         "UPDATE mesh_launch_queue SET state = 'failed', next_attempt_at = NULL,
-            last_error_code = 'MESH_NODE_UNPAIRED',
-            last_error = 'This machine was unpaired: the launch can no longer reach it',
+            last_error_code = {code}, last_error = {message},
             last_error_details = NULL, updated_at = {NOW}
-         WHERE target_node_id = ? AND state IN ('waiting', 'failed')
+         WHERE target_node_id = ?
+           AND (state = 'waiting' OR (state = 'failed' AND last_error_code IS NOT {code}))
          RETURNING uuid"
     );
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))

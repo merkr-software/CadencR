@@ -168,18 +168,25 @@ pub(crate) async fn announce_schedule_launches(
 /// `node_id` was unpaired: what waits for it fails, and the schedules
 /// targeting it pause with a visible reason instead of running elsewhere.
 pub(crate) async fn on_node_unpaired(state: &AppState, node_id: &str) -> Result<(), AppError> {
+    fail_unpaired_launches(state, node_id).await?;
+    crate::domain::schedules::machine_target::pause_for_unpaired(state, node_id).await
+}
+
+async fn fail_unpaired_launches(state: &AppState, node_id: &str) -> Result<(), AppError> {
     for uuid in store::fail_for_unpaired(&state.write_pool, node_id).await? {
         notify(state, &uuid, LaunchState::Failed);
         sync_schedule_run(state, &uuid).await?;
     }
-    crate::domain::schedules::machine_target::pause_for_unpaired(state, node_id).await
+    Ok(())
 }
 
 /// `node_id`'s revocation is stored: what was delivered to it now leaves
 /// the list (its conversation is out of reach). Sent only then, so the
 /// refetch it prompts no longer finds them; one event is enough, clients
-/// read the whole list again.
+/// read the whole list again. A delivery that put its launch back to
+/// waiting before the revocation was stored fails it now.
 pub(crate) async fn on_unpairing_stored(state: &AppState, node_id: &str) -> Result<(), AppError> {
+    fail_unpaired_launches(state, node_id).await?;
     if let Some(uuid) = store::last_delivered_to(&state.read_pool, node_id).await? {
         notify(state, &uuid, LaunchState::Delivered);
     }

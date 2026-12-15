@@ -923,7 +923,12 @@ too, the queue waits with it.
   change (a project folder gone there is `409 MESH_PROJECT_FOLDER_MISSING`,
   not a git error). A
   launch interrupted by a restart goes back to `waiting` (retried at each
-  pass until that succeeds). A clone job the machine lost (it restarted, so
+  pass until that succeeds). A launch whose machine was unpaired never goes
+  back to `waiting` (a transient failure, a lost lease, a restart): it fails
+  with `MESH_NODE_UNPAIRED`, or `MESH_NODE_UNPAIRED_SENT` when it was sent
+  (its conversation may exist there), and cannot be retried (`409
+  MESH_NODE_UNPAIRED`) until that machine is paired again. A clone job the
+  machine lost (it restarted, so
   its job poll answers `404 NOT_FOUND`) is looked up by origin again and
   started again, twice at most and within one 15 min clone budget, then `503
   MESH_PEER_CLONE_INTERRUPTED`. A conversation
@@ -984,7 +989,9 @@ too, the queue waits with it.
   listeners only.
 - Every change broadcasts `app/mesh_queue_changed {uuid, state}` on the
   `mesh_events` subscription.
-- Unpairing a machine fails its open launches (`MESH_NODE_UNPAIRED`); those
+- Unpairing a machine fails its open launches (`MESH_NODE_UNPAIRED`, or
+  `MESH_NODE_UNPAIRED_SENT` for one already sent), again once the revocation
+  is stored for one a delivery put back meanwhile; those
   already delivered to it leave the list (their conversation is out of
   reach): once the revocation is stored, as the list reads it, one
   `app/mesh_queue_changed` tells clients to read it again.

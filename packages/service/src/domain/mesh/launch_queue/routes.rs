@@ -10,6 +10,8 @@ use super::model::{EnqueueLaunchRequest, LaunchState, QueuedLaunch, Requester};
 use super::{notify, store};
 use crate::api::middleware::DeviceId;
 use crate::app_state::AppState;
+use crate::domain::mesh::revocations;
+use crate::domain::mesh::wire::RevocationKind;
 use crate::domain::mesh::MeshPools;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
@@ -114,13 +116,25 @@ pub async fn cancel_launch(
     params(("uuid" = String, Path, description = "Launch uuid")),
     responses((status = 200, body = QueuedLaunch),
         (status = 404, description = "No such launch"),
-        (status = 409, description = "MESH_QUEUE_NOT_FAILED")))]
+        (status = 409, description = "MESH_QUEUE_NOT_FAILED, or MESH_NODE_UNPAIRED: its machine \
+            was unpaired")))]
 pub async fn retry_launch(
     State(state): State<AppState>,
     Path(uuid): Path<String>,
 ) -> Result<Json<QueuedLaunch>, AppError> {
-    existing(&state, &uuid).await?;
+    let row = existing(&state, &uuid).await?;
     if !store::retry(&state.write_pool, &uuid).await? {
+        let node = RevocationKind::Node;
+        if revocations::is_revoked(&state.read_pool, node, &row.target_node_id).await? {
+            return Err(AppError::coded(
+                StatusCode::CONFLICT,
+                "MESH_NODE_UNPAIRED",
+                format!(
+                    "{} was unpaired: pair it again to retry the launch, or cancel it",
+                    row.target_name.as_deref().unwrap_or(&row.target_node_id)
+                ),
+            ));
+        }
         return Err(AppError::coded(
             StatusCode::CONFLICT,
             "MESH_QUEUE_NOT_FAILED",
