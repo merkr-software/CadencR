@@ -1,7 +1,8 @@
 import { createEnvelope, parseEnvelope } from "@/lib/ws-envelope";
 import type { WsConnection } from "@/lib/ws-connection";
 import { openLifecycleSocket, registerSocketRetry, retireSocket } from "@/lib/ws-lifecycle";
-import { classifyMachineFailure } from "@/lib/mesh/machine-state";
+import { isAxiosError } from "axios";
+import { classifyMachineFailure, type MachineFailure } from "@/lib/mesh/machine-state";
 import { createMachineClient, type MachineClient } from "@/lib/mesh/machine-client";
 import { listMachineActiveFeatures, listMachineProjects } from "@/lib/mesh/machine-api";
 import {
@@ -14,11 +15,24 @@ import { writeCachedSnapshot } from "@/lib/mesh/snapshot-cache";
 import type { Feature, Project } from "@/api/generated";
 import { applyRemoteStatusEnvelope } from "@/stores/remote-status-store";
 import { invalidateMachinePromptQueue } from "@/lib/mesh/machine-prompt-queue";
+import { invalidateMachineRemoteFollows } from "@/lib/mesh/remote-follow";
 
 /** Several feature events in a row (a prompt, its title) cost one refetch. */
 const SNAPSHOT_DEBOUNCE_MS = 750;
 /** Never ask one machine for its lists more often than this. */
 const SNAPSHOT_MIN_INTERVAL_MS = 2_000;
+/** A read that failed for now (no answer, busy, a server error) is tried again, backing off… */
+const SNAPSHOT_RETRY_BASE_MS = 2_000;
+const SNAPSHOT_RETRY_MAX_MS = 30_000;
+/** …this many times; after that the socket's next open reads them again. */
+const SNAPSHOT_RETRY_LIMIT = 6;
+
+/** A failed read worth trying again: the machine may answer in a moment. */
+function isTransientFailure(error: unknown, failure: MachineFailure): boolean {
+  if (failure.connection === "offline" || failure.connection === "connecting") return true;
+  const status = isAxiosError(error) ? error.response?.status : undefined;
+  return status !== undefined && status >= 500;
+}
 
 /**
  * Keep what a machine answered. Most refetches (a feature event of another
@@ -73,10 +87,14 @@ export class MachineLink {
   private socket: WsConnection | null = null;
   private closed = false;
   private fetchTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the pending read (`fetchTimer`) fires, in `Date.now()` time. */
+  private fetchDueAt = 0;
   private fetching: AbortController | null = null;
   private dirty = false;
   private lastFetchAt = 0;
   private openedOnce = false;
+  /** Failed reads of the lists in a row: transient ones are retried up to `SNAPSHOT_RETRY_LIMIT`. */
+  private failedReads = 0;
 
   constructor(options: MachineLinkOptions) {
     this.nodeId = options.nodeId;
@@ -117,9 +135,21 @@ export class MachineLink {
     return this.socket !== null && (this.socket.isOpen() || this.socket.isConnecting());
   }
 
+  /**
+   * Read the lists after `delayMs` (never sooner than the minimum interval).
+   * One read is pending at a time; a request due before it (a reconnect, a
+   * launch waiting for its conversation) moves it earlier, so a retry's long
+   * backoff never delays them.
+   */
   scheduleSnapshot(delayMs = SNAPSHOT_DEBOUNCE_MS): void {
-    if (this.closed || this.fetchTimer) return;
-    const wait = Math.max(delayMs, this.lastFetchAt + SNAPSHOT_MIN_INTERVAL_MS - Date.now());
+    if (this.closed) return;
+    const now = Date.now();
+    const wait = Math.max(delayMs, this.lastFetchAt + SNAPSHOT_MIN_INTERVAL_MS - now);
+    if (this.fetchTimer) {
+      if (this.fetchDueAt <= now + wait) return;
+      clearTimeout(this.fetchTimer);
+    }
+    this.fetchDueAt = now + wait;
     this.fetchTimer = setTimeout(() => {
       this.fetchTimer = null;
       void this.fetchSnapshot();
@@ -155,14 +185,18 @@ export class MachineLink {
         connection.sendJson(createEnvelope("app", "subscribe.feature_events", {}));
         // Queued follow-ups of its conversations (`prompt_queue_changed` pings).
         connection.sendJson(createEnvelope("app", "subscribe.prompt_queue_events", {}));
+        // Follows of its conversations (`mesh_follow_changed`), as cards in its transcripts show them.
+        connection.sendJson(createEnvelope("app", "subscribe.mesh_events", {}));
       },
       // What changed while the socket was down: the session-status snapshot
       // answers the subscription, the lists and queues are fetched again
       // (`start` fetched the lists for the first open).
       resync: () => {
-        if (this.openedOnce) {
+        // The first open follows `start`'s read, unless that one failed.
+        if (this.openedOnce || this.failedReads > 0) {
           this.scheduleSnapshot(0);
           invalidateMachinePromptQueue(this.nodeId, undefined);
+          invalidateMachineRemoteFollows(this.nodeId);
         }
         this.openedOnce = true;
       },
@@ -202,6 +236,9 @@ export class MachineLink {
     } else if (envelope.action === "prompt_queue_changed") {
       const sessionId = typeof payload.session_id === "number" ? payload.session_id : undefined;
       invalidateMachinePromptQueue(this.nodeId, sessionId);
+    } else if (envelope.action === "mesh_follow_changed") {
+      const featureId = typeof payload.feature_id === "number" ? payload.feature_id : undefined;
+      invalidateMachineRemoteFollows(this.nodeId, featureId);
     }
   }
 
@@ -220,18 +257,12 @@ export class MachineLink {
         listMachineActiveFeatures(this.client, abort.signal),
       ]);
       if (this.closed) return;
+      this.failedReads = 0;
       storeSnapshot(this.nodeId, projects, features);
       dispatchMachineEvent(this.nodeId, { type: "answered" });
     } catch (error) {
       if (this.closed || abort.signal.aborted) return;
-      const failure = classifyMachineFailure(error, {
-        browser: this.browser,
-        bundleOnline: readMachine(this.nodeId)?.bundleOnline ?? false,
-      });
-      dispatchMachineEvent(this.nodeId, { type: "failed", failure });
-      if (failure.connection === "offline" || failure.connection === "cert_untrusted") {
-        this.onUnreachable(this.nodeId);
-      }
+      this.readFailed(error);
     } finally {
       if (this.fetching === abort) this.fetching = null;
       if (this.dirty && !this.closed) {
@@ -239,5 +270,22 @@ export class MachineLink {
         this.scheduleSnapshot();
       }
     }
+  }
+
+  /** Say what the failed read means, and try again later when it may pass then. */
+  private readFailed(error: unknown): void {
+    const failure = classifyMachineFailure(error, {
+      browser: this.browser,
+      bundleOnline: readMachine(this.nodeId)?.bundleOnline ?? false,
+    });
+    dispatchMachineEvent(this.nodeId, { type: "failed", failure });
+    if (failure.connection === "offline" || failure.connection === "cert_untrusted") {
+      this.onUnreachable(this.nodeId);
+    }
+    this.failedReads += 1;
+    if (!isTransientFailure(error, failure) || this.failedReads > SNAPSHOT_RETRY_LIMIT) return;
+    const delay = SNAPSHOT_RETRY_BASE_MS * 2 ** (this.failedReads - 1);
+    // `close` cancels it with the timer it shares with every read.
+    this.scheduleSnapshot(Math.min(delay, SNAPSHOT_RETRY_MAX_MS));
   }
 }

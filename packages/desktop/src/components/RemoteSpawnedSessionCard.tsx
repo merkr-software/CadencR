@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 import { memo, useCallback } from "react";
 import { ArrowUpRightIcon } from "lucide-react";
-import { useAgentSessionContext } from "@/components/agent-session/agent-session-context";
 import {
   type RemoteCardStatus,
   remoteCardStatus,
@@ -13,6 +12,7 @@ import { ProviderMark, SpawnMetaLine } from "@/components/SpawnedSessionCardPart
 import { agentCardClassName } from "@/components/subagents/SubagentCardParts";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
+import { useFollowingConversation } from "@/lib/mesh/machine-scope";
 import { remoteFollowState, useRemoteFollow } from "@/lib/mesh/remote-follow";
 import { useProviderMetadata } from "@/lib/provider-icons";
 import type { RemoteSpawnResult, SpawnRequest } from "@/lib/spawned-session";
@@ -35,11 +35,12 @@ export const RemoteSpawnedSessionCard = memo(function RemoteSpawnedSessionCard({
   const openRemote = useOpenRemoteConversation();
   const { nodeId, machineName, conversationUuid } = spawned;
   const provider = useProviderMetadata(request.provider, null, "mono");
-  const { featureId } = useAgentSessionContext();
+  const parent = useFollowingConversation();
   const lookup = useRemoteFollow(
-    spawned.followed ? featureId : null,
+    spawned.followed ? parent.featureId : null,
     nodeId,
     spawned.followed ? spawned.sessionUuid : null,
+    parent.owner,
   );
   const status = remoteCardStatus(spawned.followed, lookup);
   const statusLabel = remoteStatusLabel(status, t);

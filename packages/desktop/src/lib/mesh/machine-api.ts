@@ -15,6 +15,7 @@ import type {
   GetFeatureAgentStateParams,
   GitSuccessResponse,
   Project,
+  RemoteFollow,
 } from "@/api/generated";
 import { z } from "zod";
 import { isNotFound } from "@/lib/api-errors";
@@ -203,6 +204,15 @@ export function setMachineFeatureSetting(
   value: string,
 ) {
   return client.put<FeaturesSuccessResponse>(`/api/features/${featureId}/settings`, { key, value });
+}
+
+/** What conversation `featureId` there follows on other machines. */
+export function listMachineRemoteFollows(
+  client: MachineClient,
+  featureId: number,
+  signal?: AbortSignal,
+) {
+  return client.get<RemoteFollow[]>(`/api/features/${featureId}/remote-follows`, { signal });
 }
 
 /** The conversation's settings there, as `{key, value}` rows. */

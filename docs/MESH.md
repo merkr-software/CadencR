@@ -628,10 +628,13 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   view reads is wrapped in `MachineScope` (`lib/mesh/machine-scope.tsx`): a
   transcript block that names a conversation or message by id reads it from
   that machine (sender, spawned card, child gate, reply, `@@` link, full
-  message content via `/api/sessions/messages/{id}/full`) and opens it there.
-  A link to a conversation that runs on this machine (`/machines/<selfId>/…`)
-  opens its local route, found with `GET /api/features/by-uuid/{uuid}`
-  (`404 FEATURE_UUID_UNKNOWN` when it is not here).
+  message content via `/api/sessions/messages/{id}/full`) and opens it there;
+  a card or gate reads its follow from the parent's machine
+  (`["mesh", nodeId, "remote-follows", featureId]`, refetched on that
+  machine's `app/mesh_follow_changed`). A link to a conversation that runs on
+  this machine (`/machines/<selfId>/…`) opens its local route, found with
+  `GET /api/features/by-uuid/{uuid}` (`404 FEATURE_UUID_UNKNOWN` when it is
+  not here).
 - **Same controls as here.** Model, thinking effort, Fast mode, permission and
   access mode, ACP session options and the Claude profile change over the
   session's socket like a local session's. The catalog, profiles and bypass

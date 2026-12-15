@@ -1,7 +1,7 @@
 import { memo, useCallback, type ReactElement } from "react";
-import { useAgentSessionContext } from "@/components/agent-session/agent-session-context";
 import { SessionGateCard, type SessionGateCardState } from "@/components/SessionGateCard";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { useFollowingConversation } from "@/lib/mesh/machine-scope";
 import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
 import { type RemoteFollowLookup, useRemoteFollow } from "@/lib/mesh/remote-follow";
 import type { RemoteSessionGate } from "@/lib/session-remote-envelope";
@@ -25,8 +25,8 @@ export const RemoteSessionGateBlock = memo(function RemoteSessionGateBlock({
 }): ReactElement {
   const { t } = useUiTranslation();
   const openRemote = useOpenRemoteConversation();
-  const { featureId } = useAgentSessionContext();
-  const lookup = useRemoteFollow(featureId, gate.nodeId, gate.sessionUuid);
+  const parent = useFollowingConversation();
+  const lookup = useRemoteFollow(parent.featureId, gate.nodeId, gate.sessionUuid, parent.owner);
   const open = useCallback(
     (): void => openRemote({ nodeId: gate.nodeId, uuid: gate.conversationUuid }),
     [gate.conversationUuid, gate.nodeId, openRemote],
