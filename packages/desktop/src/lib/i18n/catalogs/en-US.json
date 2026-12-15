@@ -4832,7 +4832,8 @@
         "alreadyPresent": "{{name}} is already a project here",
         "trackingLost": "Cadencr cannot reach this clone right now and keeps trying. The clone goes on; you can close this window.",
         "counts": "{{done, number}}/{{total, number}}",
-        "rate": "{{size}}/s"
+        "rate": "{{size}}/s",
+        "details": "Details"
       },
       "preferredMachine": {
         "label": "Preferred machine",
@@ -10865,9 +10866,10 @@
           "projectNoCommit": "The project has no commit on that machine",
           "branchCheckedOut": "The branch is checked out in the project's folder on that machine",
           "worktreePathTaken": "The folder for this branch's worktree is taken on that machine",
-          "worktreeMissing": "The branch's worktree was deleted on that machine"
+          "worktreeMissing": "The branch's worktree was deleted on that machine",
+          "localFilesBlockCheckout": "Files in the project's folder on that machine block switching it to that branch",
+          "branchSwitched": "The project's folder on that machine switched to another branch before the first prompt"
         },
-        "projectMissing": "This project is no longer here.",
         "hint": {
           "unreachable": "Wait until it is online again, or pick another machine.",
           "requestFailed": "Check that the machine is online, then retry. The details say what went wrong.",
@@ -10880,7 +10882,9 @@
           "branchCheckedOut": "Nothing was created there. Switch that folder to another branch, or start on a new branch.",
           "worktreePathTaken": "Nothing was created there. Move that folder away, or run git worktree prune there, then retry.",
           "worktreeMissing": "Nothing was created there. Run git worktree prune in the project there, then retry.",
-          "openTimeoutKept": "It stays on that machine. Send again to open it, or open it from that machine's conversations."
+          "openTimeoutKept": "It stays on that machine. Send again to open it, or open it from that machine's conversations.",
+          "localFilesBlockCheckout": "Nothing was switched there. Move those files away on that machine (the details name them), or start in a new worktree.",
+          "branchSwitched": "The first prompt was not sent. Switch the folder back on that machine, or start in a new worktree."
         },
         "placeholderDeleteFailed": "The conversation started on the other machine, but its empty copy here could not be removed",
         "noOrigin": "This project has no git remote, so another machine cannot get it.",
@@ -10966,6 +10970,7 @@
         "deliveredWithoutPrompt": "Started on {{machine}}, but its prompt did not run: {{error}}",
         "openWithPrompt": "Open on {{machine}} with its prompt to send",
         "dismiss": "Dismiss",
+        "unpairedAfterSending": "{{machine}} was unpaired after this launch was sent: it may have started there anyway",
         "dropsSettings": "A queued launch starts with {{machine}}'s default profile and without Fast mode. Pick the default profile and turn Fast mode off to queue it, or send it when {{machine}} is back online."
       },
       "thisMachine": {

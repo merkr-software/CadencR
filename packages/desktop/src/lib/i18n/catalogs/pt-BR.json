@@ -4844,7 +4844,8 @@
         "alreadyPresent": "{{name}} já é um projeto aqui",
         "trackingLost": "O Cadencr não consegue acessar este clone agora e continua tentando. O clone continua; você pode fechar esta janela.",
         "counts": "{{done, number}}/{{total, number}}",
-        "rate": "{{size}}/s"
+        "rate": "{{size}}/s",
+        "details": "Detalhes"
       },
       "preferredMachine": {
         "label": "Máquina preferida",
@@ -11099,9 +11100,10 @@
           "projectNoCommit": "O projeto não tem nenhum commit nessa máquina",
           "branchCheckedOut": "A branch está em uso na pasta do projeto nessa máquina",
           "worktreePathTaken": "A pasta do worktree desta branch já está ocupada nessa máquina",
-          "worktreeMissing": "O worktree da branch foi excluído nessa máquina"
+          "worktreeMissing": "O worktree da branch foi excluído nessa máquina",
+          "localFilesBlockCheckout": "Arquivos na pasta do projeto naquela máquina impedem trocá-la para essa branch",
+          "branchSwitched": "A pasta do projeto naquela máquina mudou para outra branch antes do primeiro prompt"
         },
-        "projectMissing": "Este projeto não está mais aqui.",
         "hint": {
           "unreachable": "Aguarde até ela voltar a ficar online ou escolha outra máquina.",
           "requestFailed": "Verifique se a máquina está online e tente de novo. Os detalhes dizem o que deu errado.",
@@ -11114,7 +11116,9 @@
           "branchCheckedOut": "Nada foi criado lá. Mude essa pasta para outra branch, ou comece em uma branch nova.",
           "worktreePathTaken": "Nada foi criado lá. Mova essa pasta, ou execute git worktree prune lá, e tente de novo.",
           "worktreeMissing": "Nada foi criado lá. Execute git worktree prune no projeto lá e tente de novo.",
-          "openTimeoutKept": "Ela continua naquela máquina. Envie de novo para abri-la, ou abra-a pelas conversas daquela máquina."
+          "openTimeoutKept": "Ela continua naquela máquina. Envie de novo para abri-la, ou abra-a pelas conversas daquela máquina.",
+          "localFilesBlockCheckout": "Nada foi trocado lá. Mova esses arquivos naquela máquina (os detalhes os nomeiam) ou comece em uma nova worktree.",
+          "branchSwitched": "O primeiro prompt não foi enviado. Troque a pasta de volta naquela máquina ou comece em uma nova worktree."
         },
         "placeholderDeleteFailed": "A conversa começou na outra máquina, mas a cópia vazia aqui não pôde ser removida",
         "noOrigin": "Este projeto não tem remoto git, então outra máquina não pode obtê-lo.",
@@ -11200,6 +11204,7 @@
         "deliveredWithoutPrompt": "Iniciada em {{machine}}, mas o prompt não foi executado: {{error}}",
         "openWithPrompt": "Abrir em {{machine}} com o prompt para enviar",
         "dismiss": "Dispensar",
+        "unpairedAfterSending": "{{machine}} foi desemparelhada depois que este início foi enviado: ele pode ter começado lá mesmo assim",
         "dropsSettings": "Um início na fila começa com o perfil padrão de {{machine}} e sem o modo Fast. Escolha o perfil padrão e desative o modo Fast para colocá-lo na fila, ou envie quando {{machine}} voltar a ficar online."
       },
       "thisMachine": {

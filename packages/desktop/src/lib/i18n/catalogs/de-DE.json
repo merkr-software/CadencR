@@ -4755,7 +4755,8 @@
         "alreadyPresent": "{{name}} ist hier bereits ein Projekt",
         "trackingLost": "Cadencr erreicht diesen Klon gerade nicht und versucht es weiter. Der Klon läuft weiter; Sie können dieses Fenster schließen.",
         "counts": "{{done, number}}/{{total, number}}",
-        "rate": "{{size}}/s"
+        "rate": "{{size}}/s",
+        "details": "Details"
       },
       "preferredMachine": {
         "label": "Bevorzugte Maschine",
@@ -10865,9 +10866,10 @@
           "projectNoCommit": "Das Projekt hat auf dieser Maschine keinen Commit",
           "branchCheckedOut": "Der Branch ist im Projektordner auf dieser Maschine ausgecheckt",
           "worktreePathTaken": "Der Ordner für den Worktree dieses Branches ist auf dieser Maschine belegt",
-          "worktreeMissing": "Der Worktree des Branches wurde auf dieser Maschine gelöscht"
+          "worktreeMissing": "Der Worktree des Branches wurde auf dieser Maschine gelöscht",
+          "localFilesBlockCheckout": "Dateien im Projektordner auf diesem Rechner verhindern den Wechsel auf diesen Branch",
+          "branchSwitched": "Der Projektordner auf diesem Rechner wurde vor dem ersten Prompt auf einen anderen Branch umgeschaltet"
         },
-        "projectMissing": "Dieses Projekt ist nicht mehr vorhanden.",
         "hint": {
           "unreachable": "Warten Sie, bis er wieder online ist, oder wählen Sie einen anderen Rechner.",
           "requestFailed": "Prüfen Sie, ob der Rechner online ist, und versuchen Sie es erneut. Die Details nennen den Fehler.",
@@ -10880,7 +10882,9 @@
           "branchCheckedOut": "Dort wurde nichts erstellt. Wechsle diesen Ordner auf einen anderen Branch oder starte auf einem neuen Branch.",
           "worktreePathTaken": "Dort wurde nichts erstellt. Verschiebe diesen Ordner oder führe dort git worktree prune aus und versuche es erneut.",
           "worktreeMissing": "Dort wurde nichts erstellt. Führe dort im Projekt git worktree prune aus und versuche es erneut.",
-          "openTimeoutKept": "Sie bleibt auf diesem Rechner. Sende erneut, um sie zu öffnen, oder öffne sie in den Unterhaltungen dieses Rechners."
+          "openTimeoutKept": "Sie bleibt auf diesem Rechner. Sende erneut, um sie zu öffnen, oder öffne sie in den Unterhaltungen dieses Rechners.",
+          "localFilesBlockCheckout": "Dort wurde nichts umgeschaltet. Verschiebe diese Dateien auf diesem Rechner (die Details nennen sie), oder starte in einem neuen Worktree.",
+          "branchSwitched": "Der erste Prompt wurde nicht gesendet. Schalte den Ordner auf diesem Rechner zurück, oder starte in einem neuen Worktree."
         },
         "placeholderDeleteFailed": "Die Unterhaltung wurde auf dem anderen Rechner gestartet, aber ihre leere Kopie hier konnte nicht entfernt werden",
         "noOrigin": "Dieses Projekt hat kein Git-Remote, daher kann ein anderer Rechner es nicht abrufen.",
@@ -10966,6 +10970,7 @@
         "deliveredWithoutPrompt": "Auf {{machine}} gestartet, aber der Prompt wurde nicht ausgeführt: {{error}}",
         "openWithPrompt": "Auf {{machine}} öffnen, mit dem Prompt zum Senden",
         "dismiss": "Ausblenden",
+        "unpairedAfterSending": "Die Kopplung mit {{machine}} wurde aufgehoben, nachdem dieser Start gesendet wurde: Er könnte dort trotzdem begonnen haben",
         "dropsSettings": "Ein eingereihter Start beginnt mit dem Standardprofil von {{machine}} und ohne Fast-Modus. Wähle das Standardprofil und schalte den Fast-Modus aus, um ihn einzureihen, oder sende ihn, wenn {{machine}} wieder online ist."
       },
       "thisMachine": {

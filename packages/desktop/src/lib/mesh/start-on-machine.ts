@@ -288,21 +288,44 @@ export function checkoutRefusalTitle(code: string | null | undefined): string | 
         "mesh.start.error.agentWorking",
         "An agent is working in the project's folder on that machine",
       );
+    case "GIT_LOCAL_CHANGES_CONFLICT":
+      return translateUi(
+        "mesh.start.error.localFilesBlockCheckout",
+        "Files in the project's folder on that machine block switching it to that branch",
+      );
+    case "CHECKOUT_BRANCH_SWITCHED":
+      return translateUi(
+        "mesh.start.error.branchSwitched",
+        "The project's folder on that machine switched to another branch before the first prompt",
+      );
     default:
       return null;
   }
 }
 
 function checkoutRefusalHint(code: string | null | undefined): string {
-  return code === "CHECKOUT_UNCOMMITTED_CHANGES"
-    ? translateUi(
+  switch (code) {
+    case "CHECKOUT_UNCOMMITTED_CHANGES":
+      return translateUi(
         "mesh.start.hint.uncommittedChanges",
         "Nothing was switched there. Commit or stash them on that machine, or start in a new worktree.",
-      )
-    : translateUi(
+      );
+    case "GIT_LOCAL_CHANGES_CONFLICT":
+      return translateUi(
+        "mesh.start.hint.localFilesBlockCheckout",
+        "Nothing was switched there. Move those files away on that machine (the details name them), or start in a new worktree.",
+      );
+    case "CHECKOUT_BRANCH_SWITCHED":
+      return translateUi(
+        "mesh.start.hint.branchSwitched",
+        "The first prompt was not sent. Switch the folder back on that machine, or start in a new worktree.",
+      );
+    default:
+      return translateUi(
         "mesh.start.hint.agentWorking",
         "Nothing was switched there. Wait until it is done, or start in a new worktree.",
       );
+  }
 }
 
 /** A checkout refusal (`checkoutRefusalTitle`) as the start's error, with its hint. */

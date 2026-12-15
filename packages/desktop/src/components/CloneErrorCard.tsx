@@ -64,7 +64,10 @@ export function CloneErrorCard({
             ) : (
               <ChevronRight className="size-3" aria-hidden />
             )}
-            {t("project.clone.gitOutput", "Git output")}
+            {/* Git's output comes with the command that printed it; anything else is the service's words. */}
+            {error.git_command
+              ? t("project.clone.gitOutput", "Git output")
+              : t("project.clone.details", "Details")}
           </button>
           {showOutput ? (
             <pre className="max-h-48 overflow-auto rounded-md bg-[var(--code-bg)] p-3 font-mono text-xs whitespace-pre-wrap break-all text-[var(--code-fg)]">

@@ -191,12 +191,15 @@ describe("launchOnMachine", () => {
       "GET /api/projects/by-origin": () => Promise.reject(new Error("boom")),
     });
     mocks.getMachineClient.mockReturnValue(client);
+    // The project list still has the origin the folder had before.
+    mocks.listProjects.mockResolvedValue([{ ...LOCAL_PROJECT, origin_identity: "old.host/app" }]);
     const ctx = context();
     await expect(launchOnMachine("node-b", PAYLOAD, ctx)).rejects.toThrow();
     expect(useLaunchMachineStore.getState().starts[5]).toMatchObject({
       status: "failed",
       nodeId: "node-b",
       machineName: "devbox",
+      // The host of the origin the launch read from the folder.
       host: "127.0.0.1",
     });
     expect(ctx.open).not.toHaveBeenCalled();

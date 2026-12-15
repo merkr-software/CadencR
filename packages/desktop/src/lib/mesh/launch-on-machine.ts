@@ -2,11 +2,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   deleteFeature,
-  getListProjectsQueryOptions,
   getLaunchOrigin,
   getPortableSettings,
+  type LaunchOrigin,
   type PlacementSummary,
-  type Project,
 } from "@/api/generated";
 import {
   closeFeatureSession,
@@ -89,23 +88,22 @@ export async function launchOnMachine(
     setLaunchStart(featureId, { status: "running", nodeId, machineName, phase, cancelling });
   };
   controllers.set(featureId, controller);
-  let project: Project | undefined;
+  // The origin as the launch read it from the folder (the project list's may be stale).
+  let origin: LaunchOrigin | undefined;
+  const readOrigin = async (projectId: number, signal: AbortSignal): Promise<LaunchOrigin> => {
+    origin = await getLaunchOrigin(projectId, signal);
+    return origin;
+  };
   try {
     report({ kind: "finding" });
-    project = await localProject(context.queryClient, context.projectId);
     const client = getMachineClient(nodeId);
     if (!client) throw unreachableError();
     const setup = remoteLaunchSetup(payload.choice);
-    const deps = {
-      client,
-      exportSettings: getPortableSettings,
-      readOrigin: getLaunchOrigin,
-      wait: abortableWait,
-    };
+    const deps = { client, exportSettings: getPortableSettings, readOrigin, wait: abortableWait };
     const destination = { via: "machine", nodeId } as const;
     const launchKey = launchKeyFor(featureId, destination, JSON.stringify(setup));
     const started = await startOnMachine(
-      { project, setup, launchKey },
+      { project: { id: context.projectId }, setup, launchKey },
       deps,
       report,
       controller.signal,
@@ -144,7 +142,7 @@ export async function launchOnMachine(
     await context.open(nodeId, started.uuid);
     await dropLocalPlaceholder(context);
   } catch (error) {
-    recordFailure(featureId, nodeId, machineName, project, error);
+    recordFailure(featureId, nodeId, machineName, origin, error);
     throw error;
   } finally {
     if (controllers.get(featureId) === controller) controllers.delete(featureId);
@@ -155,7 +153,7 @@ function recordFailure(
   featureId: number,
   nodeId: string,
   machineName: string,
-  project: Project | undefined,
+  origin: LaunchOrigin | undefined,
   error: unknown,
 ): void {
   if (isAbort(error)) {
@@ -163,7 +161,7 @@ function recordFailure(
     return;
   }
   const failure = error instanceof StartOnMachineError ? error : requestFailedError(error);
-  const host = project?.origin_identity?.split("/")[0] ?? "";
+  const host = origin?.origin_identity?.split("/")[0] ?? "";
   setLaunchStart(featureId, {
     status: "failed",
     nodeId,
@@ -214,15 +212,6 @@ export async function cancelLaunch(featureId: number): Promise<void> {
       ),
     );
   }
-}
-
-async function localProject(queryClient: QueryClient, projectId: number): Promise<Project> {
-  const projects = await queryClient.fetchQuery(getListProjectsQueryOptions());
-  const project = projects.find((candidate) => candidate.id === projectId);
-  if (!project) {
-    throw new Error(translateUi("mesh.start.projectMissing", "This project is no longer here."));
-  }
-  return project;
 }
 
 function unreachableError(): StartOnMachineError {

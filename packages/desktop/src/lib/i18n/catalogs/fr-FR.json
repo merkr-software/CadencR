@@ -4844,7 +4844,8 @@
         "alreadyPresent": "{{name}} est déjà un projet ici",
         "trackingLost": "Cadencr n’arrive plus à joindre ce clone et réessaie. Le clone continue ; vous pouvez fermer cette fenêtre.",
         "counts": "{{done, number}}/{{total, number}}",
-        "rate": "{{size}}/s"
+        "rate": "{{size}}/s",
+        "details": "Détails"
       },
       "preferredMachine": {
         "label": "Machine préférée",
@@ -11099,9 +11100,10 @@
           "projectNoCommit": "Le projet n’a aucun commit sur cette machine",
           "branchCheckedOut": "La branche est extraite dans le dossier du projet sur cette machine",
           "worktreePathTaken": "Le dossier du worktree de cette branche est déjà pris sur cette machine",
-          "worktreeMissing": "Le worktree de la branche a été supprimé sur cette machine"
+          "worktreeMissing": "Le worktree de la branche a été supprimé sur cette machine",
+          "localFilesBlockCheckout": "Des fichiers dans le dossier du projet sur cette machine empêchent de le basculer sur cette branche",
+          "branchSwitched": "Le dossier du projet sur cette machine a basculé sur une autre branche avant le premier prompt"
         },
-        "projectMissing": "Ce projet n’est plus ici.",
         "hint": {
           "unreachable": "Attendez qu’elle soit de nouveau en ligne, ou choisissez une autre machine.",
           "requestFailed": "Vérifiez que la machine est en ligne, puis réessayez. Les détails indiquent ce qui a échoué.",
@@ -11114,7 +11116,9 @@
           "branchCheckedOut": "Rien n’a été créé là-bas. Basculez ce dossier sur une autre branche, ou démarrez sur une nouvelle branche.",
           "worktreePathTaken": "Rien n’a été créé là-bas. Déplacez ce dossier, ou lancez git worktree prune là-bas, puis réessayez.",
           "worktreeMissing": "Rien n’a été créé là-bas. Lancez git worktree prune dans le projet là-bas, puis réessayez.",
-          "openTimeoutKept": "Elle reste sur cette machine. Renvoyez pour l’ouvrir, ou ouvrez-la depuis les conversations de cette machine."
+          "openTimeoutKept": "Elle reste sur cette machine. Renvoyez pour l’ouvrir, ou ouvrez-la depuis les conversations de cette machine.",
+          "localFilesBlockCheckout": "Rien n’a été basculé là-bas. Déplacez ces fichiers sur cette machine (les détails les nomment), ou démarrez dans un nouveau worktree.",
+          "branchSwitched": "Le premier prompt n’a pas été envoyé. Rebasculez le dossier sur cette machine, ou démarrez dans un nouveau worktree."
         },
         "placeholderDeleteFailed": "La conversation a démarré sur l’autre machine, mais sa copie vide ici n’a pas pu être supprimée",
         "noOrigin": "Ce projet n’a pas de remote git, une autre machine ne peut donc pas le récupérer.",
@@ -11200,6 +11204,7 @@
         "deliveredWithoutPrompt": "Démarrée sur {{machine}}, mais son prompt ne s'est pas exécuté : {{error}}",
         "openWithPrompt": "Ouvrir sur {{machine}} avec son prompt à envoyer",
         "dismiss": "Ignorer",
+        "unpairedAfterSending": "{{machine}} a été désappairée après l’envoi de ce lancement : il a pu démarrer là-bas malgré tout",
         "dropsSettings": "Un lancement en file démarre avec le profil par défaut de {{machine}} et sans le mode Fast. Choisissez le profil par défaut et désactivez le mode Fast pour le mettre en file, ou envoyez-le quand {{machine}} sera de nouveau en ligne."
       },
       "thisMachine": {

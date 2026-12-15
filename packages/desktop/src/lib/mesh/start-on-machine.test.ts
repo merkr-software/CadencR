@@ -215,6 +215,10 @@ describe("startOnMachine", () => {
       "The project's folder on that machine has uncommitted changes",
     ],
     ["CHECKOUT_AGENT_WORKING", "An agent is working in the project's folder on that machine"],
+    [
+      "GIT_LOCAL_CHANGES_CONFLICT",
+      "Files in the project's folder on that machine block switching it to that branch",
+    ],
   ])("says why the machine refused to switch its folder (%s)", async (code, title) => {
     const machine = fakeMachine({
       byOrigin: async () => REMOTE_PROJECT,

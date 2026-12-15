@@ -165,6 +165,26 @@ describe("QueuedLaunchRows", () => {
     expect(screen.queryByRole("button", { name: "Retry on devbox" })).not.toBeInTheDocument();
   });
 
+  it("says a launch sent before its machine was unpaired may have started there", async () => {
+    useMachineRegistryStore.setState({ ...INITIAL_MACHINE_REGISTRY, peerIds: [] });
+    const queryClient = createTestQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    customInstance.mockResolvedValue([
+      launch({
+        state: "failed",
+        sent: true,
+        last_error: { code: "MESH_NODE_UNPAIRED_SENT", message: "devbox was unpaired" },
+      }),
+    ]);
+    render(<QueuedLaunchRows projectId={1} />, { queryClient });
+    expect(
+      await screen.findByText(
+        "devbox was unpaired after this launch was sent: it may have started there anyway",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Not started on devbox/)).not.toBeInTheDocument();
+  });
+
   it("says when the queue cannot be read, and reads it again on Retry", async () => {
     const queryClient = createTestQueryClient();
     queryClient.setDefaultOptions({ queries: { retry: false } });

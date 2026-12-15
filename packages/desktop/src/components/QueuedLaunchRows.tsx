@@ -218,6 +218,13 @@ function launchErrorText(error: LaunchError | null | undefined): string {
 function launchLine(launch: QueuedLaunch, machine: string, t: UiTranslator): string {
   switch (launch.state) {
     case "failed":
+      // Sent before the unpairing: it may run there, out of this machine's reach.
+      if (launch.last_error?.code === "MESH_NODE_UNPAIRED_SENT")
+        return t(
+          "mesh.queue.unpairedAfterSending",
+          "{{machine}} was unpaired after this launch was sent: it may have started there anyway",
+          { machine },
+        );
       return t("mesh.queue.failed", "Not started on {{machine}}: {{error}}", {
         machine,
         error: launchErrorText(launch.last_error),

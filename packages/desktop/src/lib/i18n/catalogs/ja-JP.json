@@ -4666,7 +4666,8 @@
         "alreadyPresent": "{{name}} はすでにこのマシンのプロジェクトです",
         "trackingLost": "現在このクローンに接続できません。再試行を続けています。クローンは続行中なので、このウィンドウを閉じても問題ありません。",
         "counts": "{{done, number}}/{{total, number}}",
-        "rate": "{{size}}/s"
+        "rate": "{{size}}/s",
+        "details": "詳細"
       },
       "preferredMachine": {
         "label": "優先マシン",
@@ -10631,9 +10632,10 @@
           "projectNoCommit": "そのマシンのプロジェクトにコミットがありません",
           "branchCheckedOut": "そのマシンのプロジェクトフォルダーでブランチがチェックアウトされています",
           "worktreePathTaken": "そのマシンでこのブランチの worktree 用フォルダーがすでに使われています",
-          "worktreeMissing": "そのマシンでブランチの worktree が削除されています"
+          "worktreeMissing": "そのマシンでブランチの worktree が削除されています",
+          "localFilesBlockCheckout": "そのマシンのプロジェクトフォルダにあるファイルが、そのブランチへの切り替えを妨げています",
+          "branchSwitched": "最初のプロンプトの前に、そのマシンのプロジェクトフォルダが別のブランチに切り替わりました"
         },
-        "projectMissing": "このプロジェクトはもうここにありません。",
         "hint": {
           "unreachable": "オンラインに戻るまで待つか、別のマシンを選んでください。",
           "requestFailed": "マシンがオンラインか確認して、もう一度お試しください。詳細に失敗の内容が表示されます。",
@@ -10646,7 +10648,9 @@
           "branchCheckedOut": "そのマシンには何も作成されていません。そのフォルダーを別のブランチに切り替えるか、新しいブランチで開始してください。",
           "worktreePathTaken": "そのマシンには何も作成されていません。そのフォルダーを移動するか、そこで git worktree prune を実行してから再試行してください。",
           "worktreeMissing": "そのマシンには何も作成されていません。そこでプロジェクトの git worktree prune を実行してから再試行してください。",
-          "openTimeoutKept": "会話はそのマシンに残っています。もう一度送信して開くか、そのマシンの会話一覧から開いてください。"
+          "openTimeoutKept": "会話はそのマシンに残っています。もう一度送信して開くか、そのマシンの会話一覧から開いてください。",
+          "localFilesBlockCheckout": "向こうでは何も切り替えていません。そのマシンでそれらのファイルを移動するか（詳細にファイル名があります）、新しいワークツリーで開始してください。",
+          "branchSwitched": "最初のプロンプトは送信されていません。そのマシンでフォルダを元のブランチに戻すか、新しいワークツリーで開始してください。"
         },
         "placeholderDeleteFailed": "会話は別のマシンで開始されましたが、ここにある空のコピーを削除できませんでした",
         "noOrigin": "このプロジェクトには git リモートがないため、別のマシンは取得できません。",
@@ -10732,6 +10736,7 @@
         "deliveredWithoutPrompt": "{{machine}} で開始しましたが、プロンプトは実行されませんでした: {{error}}",
         "openWithPrompt": "送信するプロンプト付きで {{machine}} で開く",
         "dismiss": "非表示",
+        "unpairedAfterSending": "この起動を送信した後に {{machine}} のペアリングが解除されました。向こうで開始されている可能性があります",
         "dropsSettings": "キューに入れた起動は {{machine}} の既定のプロファイルで、Fast モードなしで開始されます。キューに入れるには既定のプロファイルを選び Fast モードをオフにするか、{{machine}} がオンラインに戻ってから送信してください。"
       },
       "thisMachine": {
