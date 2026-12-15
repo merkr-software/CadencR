@@ -12,6 +12,7 @@ use super::follower;
 use super::follows::FollowWants;
 use crate::app_state::AppState;
 use crate::domain::mcp::control::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
+use crate::domain::mcp::control::remote_links;
 use crate::domain::mcp::control::scope::{resolve_session_scope, SessionScope};
 use crate::domain::mcp::control::send_message_modes::{
     delivery_mode, reply_mode, DeliveryMode, ReplyMode,
@@ -46,8 +47,8 @@ pub(crate) struct PeerGateRequest {
     decision: serde_json::Value,
 }
 
-/// `project_respond_gate` with `node`: only a conversation that follows (or
-/// handed work to) that conversation may answer its gates.
+/// `project_respond_gate` with `node`: only a conversation that follows that
+/// conversation, or spawned it there, may answer its gates.
 pub(crate) async fn respond_peer_gate_handler(
     State(state): State<AppState>,
     Json(body): Json<PeerGateRequest>,
@@ -77,6 +78,10 @@ async fn respond(state: &AppState, body: &PeerGateRequest) -> Result<serde_json:
         .await
 }
 
+/// A relationship the other machine confirmed: a spawn's link, or a follow
+/// begun when it accepted a spawn or a message from this conversation (whose
+/// turn the sender then steers). A link the agent declared itself (`handoff`)
+/// names any uuid and authorizes nothing.
 async fn require_linked(
     state: &AppState,
     source_session_id: i64,
@@ -88,11 +93,12 @@ async fn require_linked(
                         WHERE source_session_id = ?1 AND node_id = ?2 AND session_uuid = ?3)
              OR EXISTS (SELECT 1 FROM agent_session_remote_links
                         WHERE source_session_id = ?1 AND target_node_id = ?2
-                          AND target_session_uuid = ?3)",
+                          AND target_session_uuid = ?3 AND link_type = ?4)",
     )
     .bind(source_session_id)
     .bind(node)
     .bind(session_uuid)
+    .bind(remote_links::SPAWNED)
     .fetch_one(&state.read_pool)
     .await?;
     if linked {

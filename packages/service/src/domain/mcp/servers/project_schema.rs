@@ -262,7 +262,7 @@ fn link_sessions_schema() -> Value {
         "properties": {
             "target_session_id": session_id_property(),
             "node": { "type": "string", "description": "Another machine's id; then give target_session_uuid." },
-            "target_session_uuid": { "type": "string", "description": "Target's cross-machine uuid, with node. Spawned and handoff links only." },
+            "target_session_uuid": { "type": "string", "description": "Target's cross-machine uuid, with node: a handoff link only (a spawn there links its session itself)." },
             "link_type": {
                 "type": "string",
                 "enum": ["spawned", "messaged", "referenced", "handoff"],

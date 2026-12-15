@@ -120,7 +120,7 @@ pub(super) async fn spawn_on_peer(
         state,
         source,
         &target,
-        "spawned",
+        remote_links::SPAWNED,
         body.source_note.as_deref(),
     )
     .await?;

@@ -2,6 +2,11 @@
 //! (`agent_session_remote_links`): recorded by a spawn there, and by
 //! `project_link_sessions` with `node` + `target_session_uuid` for a handoff.
 //! Every client is told the source conversation changed.
+//!
+//! Only a `spawned` link is a delegation: the other machine confirmed it, by
+//! creating the conversation for this one. A `handoff` link is provenance the
+//! agent declares about any uuid, so it never authorizes acting on that
+//! conversation (answering its gates); the tool cannot declare `spawned`.
 
 use axum::{extract::State, http::StatusCode, Json};
 use serde::{Deserialize, Serialize};
@@ -15,7 +20,10 @@ use crate::domain::mesh::directory;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::require_canonical_uuid;
 
-const LINK_TYPES: &[&str] = &["spawned", "handoff"];
+/// The link a spawn on another machine records: confirmed by that machine.
+pub(super) const SPAWNED: &str = "spawned";
+/// The only link the agent may declare toward another machine.
+const DECLARED: &str = "handoff";
 
 /// A conversation on another machine, as a link names it.
 #[derive(Debug, Clone, Copy)]
@@ -112,10 +120,17 @@ async fn link_remote(
     body: &LinkRemoteRequest,
 ) -> Result<LinkRemoteResponse, AppError> {
     require_conversation(source, body.source_feature_id)?;
-    let link_type = body.link_type.as_deref().unwrap_or("handoff");
-    if !LINK_TYPES.contains(&link_type) {
+    let link_type = body.link_type.as_deref().unwrap_or(DECLARED);
+    if link_type == SPAWNED {
+        return Err(AppError::BadRequest(
+            "a session spawned on another machine is linked by the spawn itself: \
+             declare a handoff link instead"
+                .into(),
+        ));
+    }
+    if link_type != DECLARED {
         return Err(AppError::BadRequest(format!(
-            "link_type '{link_type}' cannot name a session on another machine: use spawned or handoff"
+            "link_type '{link_type}' cannot name a session on another machine: use handoff"
         )));
     }
     require_canonical_uuid(&body.target_session_uuid, "target_session_uuid")?;

@@ -95,6 +95,34 @@ async fn a_session_on_another_machine_is_followed_like_a_local_child() {
         StatusCode::BAD_REQUEST,
         "an unrelated session: {refused}"
     );
+    // A link the agent declares itself names any uuid: it authorizes nothing,
+    // and it cannot pass for the link a spawn records.
+    let declare = |link_type: &str| {
+        json!({
+            "source_feature_id": 11, "source_session_id": 101, "node": b_id,
+            "target_session_uuid": uuid, "link_type": link_type,
+        })
+    };
+    let (status, linked) = post(
+        &a,
+        "/internal/mcp/project/link-remote-session",
+        declare("handoff"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{linked}");
+    let (status, refused) = post(&a, "/internal/mcp/project/respond-peer-gate", respond(101)).await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "a declared link: {refused}"
+    );
+    let (status, refused) = post(
+        &a,
+        "/internal/mcp/project/link-remote-session",
+        declare("spawned"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
     let (status, answered) =
         post(&a, "/internal/mcp/project/respond-peer-gate", respond(100)).await;
     assert_eq!(status, StatusCode::OK, "{answered}");
