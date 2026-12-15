@@ -8,6 +8,7 @@ use crate::domain::agents::orchestration_skills::UI_CATALOG;
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::control_grant::McpControlServer;
 use crate::domain::mcp::read_audit::{audited, is_read_tool};
+use crate::domain::mcp::settings_tool::SettingsTool;
 use crate::domain::mcp::tools::helpers::{error_result, require_i64, text_result};
 use crate::domain::mcp::tools::messages::{
     cap_message_content, fts_literal_query, messages_json, MessageRow,

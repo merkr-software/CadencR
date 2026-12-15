@@ -531,7 +531,7 @@ mod tests {
     /// edited with small replacements; the old fence is the fallback.
     #[test]
     fn visualize_creates_html_visuals_once_then_edits_them() {
-        let expanded = expand_prompt("/cadencr:visualize weekly build times");
+        let expanded = expand_prompt("/cadencr:visualize weekly build times", SESSION, None);
         for needle in [
             "Call `project_visual_create` with a short `title`",
             "Call `project_visual_edit`",
