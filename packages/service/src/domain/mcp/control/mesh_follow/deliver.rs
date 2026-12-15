@@ -8,7 +8,9 @@ use crate::app_state::AppState;
 use crate::domain::mcp::control::generated_message::dispatch_generated_prompt;
 use crate::domain::mcp::control::send_message::publish_generated_user_message;
 use crate::domain::mesh::follow_wire::{PeerGate, PeerReply};
-use crate::domain::sessions::user_messages::{persist_user_message, NewUserMessage};
+use crate::domain::sessions::user_messages::{
+    find_user_message, persist_user_message, NewUserMessage,
+};
 use crate::error::AppError;
 use crate::shared::markup::escape_attribute;
 
@@ -91,7 +93,9 @@ pub(super) enum Delivered {
 
 /// Record `envelope` in the target's transcript and hand it to its agent.
 /// Recorded already (a retry after a restart): handed over again only when
-/// its first hand-off never began, which a crash in between leaves behind.
+/// its first hand-off never began, which a crash in between leaves behind,
+/// and as it was recorded: the machine or conversation may have been
+/// renamed since, which changes the envelope rebuilt for the retry.
 /// A failed hand-off stays visible on the message, as for a local child.
 /// Never into an archived conversation: the archive is checked inside the
 /// transaction that writes the message (so none commits in between), and
@@ -104,6 +108,9 @@ pub(super) async fn deliver(
     message_uuid: uuid::Uuid,
 ) -> Result<Delivered, AppError> {
     let mut tx = state.write_pool.begin().await?;
+    let recorded =
+        find_user_message(&mut *tx, target.session_id, &message_uuid.to_string()).await?;
+    let envelope = recorded.as_ref().map_or(envelope, |m| m.content.as_str());
     let message = persist_user_message(
         &mut tx,
         NewUserMessage {
@@ -281,6 +288,53 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(kept, 0);
+    }
+
+    /// Recorded before a crash, then retried once the machine was renamed:
+    /// the retry keeps the recorded envelope instead of failing for good.
+    #[tokio::test]
+    async fn a_retry_after_a_rename_keeps_the_recorded_envelope() {
+        use crate::shared::migrate::{run_migrations, MigrationContext};
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        run_migrations(&MigrationContext::pool_only(&pool))
+            .await
+            .unwrap();
+        let uuid = delivery_uuid(&origin(), "reply:1");
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (7, 'P', '/tmp/p');
+             INSERT INTO features (id, project_id, title, status, type)
+             VALUES (43, 7, 'Lead', 'active', 'ws-session');
+             INSERT INTO agent_sessions (id, feature_id, agent_type, status)
+             VALUES (888, 43, 'session', 'idle');",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO agent_messages
+                 (session_id, role, content, message_type, message_uuid, delivery_state)
+             VALUES (888, 'user', '<cadencr-reply from-machine=\"Old\"/>', 'user_message',
+                     ?, 'received_agent')",
+        )
+        .bind(uuid.to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+        let state = AppState::with_pool(pool);
+        let target = Target {
+            session_id: 888,
+            feature_id: 43,
+        };
+        let renamed = "<cadencr-reply from-machine=\"New\"/>";
+        let delivered = deliver(&state, &target, renamed, REPLY_NOTE, uuid)
+            .await
+            .unwrap();
+        assert_eq!(delivered, Delivered::Yes);
+        let kept: Vec<String> = sqlx::query_scalar("SELECT content FROM agent_messages")
+            .fetch_all(&state.read_pool)
+            .await
+            .unwrap();
+        assert_eq!(kept, ["<cadencr-reply from-machine=\"Old\"/>"]);
     }
 
     #[test]

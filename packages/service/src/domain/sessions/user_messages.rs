@@ -69,7 +69,7 @@ pub async fn persist_user_message(
 
 /// The canonical user message stored under `message_uuid` in `session_id`.
 pub async fn find_user_message(
-    pool: &sqlx::SqlitePool,
+    executor: impl sqlx::SqliteExecutor<'_>,
     session_id: i64,
     message_uuid: &str,
 ) -> Result<Option<PersistedUserMessage>, sqlx::Error> {
@@ -80,7 +80,7 @@ pub async fn find_user_message(
     )
     .bind(session_id)
     .bind(message_uuid)
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?;
     Ok(row.map(|row| row.into_persisted(false)))
 }
