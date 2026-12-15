@@ -7,7 +7,9 @@
 use axum::http::StatusCode;
 
 use super::scope::SessionScope;
-use super::spawn_resolve::{codex_permission_mode_for_spawn, SpawnRuntimeSelection};
+use super::spawn_resolve::{
+    codex_mode_escalates, codex_permission_mode_for_spawn, SpawnRuntimeSelection,
+};
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
 use crate::app_state::AppState;
@@ -104,7 +106,9 @@ pub(super) async fn resolve_spawn_permissions(
     let caller_unrestricted = caller.has_unrestricted_access(state, source).await?;
 
     if requested.as_deref() != Some(INHERIT) {
-        let codex = codex_permission_mode_for_spawn(state, runtime, body.codex_permission_mode.as_deref()).await?;
+        let codex =
+            codex_permission_mode_for_spawn(state, runtime, body.codex_permission_mode.as_deref())
+                .await?;
         if !body.user_initiated {
             reject_agent_escalation(
                 requested.as_deref(),
@@ -122,7 +126,12 @@ pub(super) async fn resolve_spawn_permissions(
     let codex_permission_mode = match inherited.codex_permission_mode {
         Some(mode) => Some(mode),
         None => {
-            let codex = codex_permission_mode_for_spawn(state, runtime, body.codex_permission_mode.as_deref()).await?;
+            let codex = codex_permission_mode_for_spawn(
+                state,
+                runtime,
+                body.codex_permission_mode.as_deref(),
+            )
+            .await?;
             if !body.user_initiated {
                 reject_agent_escalation(None, codex.escalates_above_default, caller_unrestricted)?;
             }
@@ -162,6 +171,27 @@ pub(super) async fn enforce_bypass_permission_opt_in(
         });
     }
     Ok(())
+}
+
+/// An agent's spawn on another machine is refused what a local one would be.
+/// That machine cannot see who asked, so this one judges its own caller, and
+/// an explicit Codex `fullAccess` against the default configured here.
+pub(super) async fn reject_peer_escalation(
+    state: &AppState,
+    source: &SessionScope,
+    body: &SpawnSessionRequest,
+) -> Result<(), AppError> {
+    if body.user_initiated {
+        return Ok(());
+    }
+    let requested = trimmed_optional(body.permission_mode.as_deref());
+    let codex_escalates = match trimmed_optional(body.codex_permission_mode.as_deref()) {
+        Some(mode) => codex_mode_escalates(state, &mode).await?,
+        None => false,
+    };
+    let caller = caller_session_modes(state, source.session_id).await?;
+    let caller_unrestricted = caller.has_unrestricted_access(state, source).await?;
+    reject_agent_escalation(requested.as_deref(), codex_escalates, caller_unrestricted)
 }
 
 fn reject_agent_escalation(
@@ -275,6 +305,43 @@ mod tests {
         assert!(reject_agent_escalation(Some("bypassPermissions"), false, false).is_err());
         assert!(reject_agent_escalation(None, true, false).is_err());
         assert!(reject_agent_escalation(Some("bypassPermissions"), true, true).is_ok());
+    }
+
+    /// Another machine cannot tell who asked: the escalation an agent's
+    /// spawn would be refused here is refused before it leaves.
+    #[tokio::test]
+    async fn a_spawn_on_another_machine_cannot_escalate_either() {
+        let scope = SessionScope {
+            session_id: 3,
+            feature_id: 2,
+            feature_title: "Lead".to_string(),
+            project_id: 1,
+            status: "running".to_string(),
+            pending_permission: None,
+            pending_questions: None,
+        };
+        let request = |user_initiated: bool| -> SpawnSessionRequest {
+            let mut body: SpawnSessionRequest = serde_json::from_value(serde_json::json!({
+                "source_feature_id": 2,
+                "source_session_id": 3,
+                "permission_mode": "bypassPermissions",
+            }))
+            .unwrap();
+            body.user_initiated = user_initiated;
+            body
+        };
+        let restricted = state_with_caller("claude_code", Some("auto"), None).await;
+
+        let refused = reject_peer_escalation(&restricted, &scope, &request(false))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(refused, AppError::Coded { code, .. } if code == "SPAWN_PRIVILEGE_ESCALATION"),
+            "{refused:?}"
+        );
+        assert!(reject_peer_escalation(&restricted, &scope, &request(true))
+            .await
+            .is_ok());
     }
 
     #[tokio::test]

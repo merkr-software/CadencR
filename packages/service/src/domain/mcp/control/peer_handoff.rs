@@ -14,7 +14,7 @@ use super::peer_project::{find_or_clone, PeerProject};
 use super::remote_links::{self, RemoteTarget};
 use super::scope::SessionScope;
 use super::spawn_follow::SpawnFollowResponse;
-use super::spawn_permissions::INHERIT;
+use super::spawn_permissions::{reject_peer_escalation, INHERIT};
 use super::spawn_resolve::{branch_worktree_settings, SpawnBranch, TargetProject};
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
@@ -87,6 +87,7 @@ pub(super) async fn spawn_on_peer(
         AppError::BadRequest("initial_message (the brief) is required on another machine".into())
     })?;
     refuse_what_stays_here(body)?;
+    reject_peer_escalation(state, source, body).await?;
     let branch = peer_branch(body.branch.as_ref())?;
     let source_session_uuid = session_uuid(&state.read_pool, source.session_id).await?;
     let project = find_or_clone(state, &peer, local_project).await?;

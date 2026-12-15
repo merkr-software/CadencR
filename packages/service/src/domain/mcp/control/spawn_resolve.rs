@@ -288,15 +288,10 @@ pub(super) async fn codex_permission_mode_for_spawn(
             escalates_above_default: false,
         });
     }
-    let configured = configured_codex_access_mode(&state.read_pool).await?;
-    let default_mode = canonical_codex_permission_mode(&configured)?;
+    let default_mode = configured_codex_default(state).await?;
     if let Some(raw_mode) = trimmed_optional(requested) {
         let requested = canonical_codex_permission_mode(&raw_mode)?;
-        let escalates_above_default =
-            crate::domain::agents::adapter::parse_access_mode_wire(&requested)
-                == Some(crate::domain::agents::adapter::RuntimeAccessMode::FullAccess)
-                && crate::domain::agents::adapter::parse_access_mode_wire(&default_mode)
-                    != Some(crate::domain::agents::adapter::RuntimeAccessMode::FullAccess);
+        let escalates_above_default = is_above_default(&requested, &default_mode);
         return Ok(ResolvedCodexAccessMode {
             mode: Some(requested),
             escalates_above_default,
@@ -307,6 +302,31 @@ pub(super) async fn codex_permission_mode_for_spawn(
         mode: Some(default_mode),
         escalates_above_default: false,
     })
+}
+
+/// Whether an explicit Codex access mode asks for more than the default
+/// configured on this machine, whatever provider the spawn ends up on.
+pub(super) async fn codex_mode_escalates(
+    state: &AppState,
+    requested: &str,
+) -> Result<bool, AppError> {
+    let requested = canonical_codex_permission_mode(requested)?;
+    Ok(is_above_default(
+        &requested,
+        &configured_codex_default(state).await?,
+    ))
+}
+
+async fn configured_codex_default(state: &AppState) -> Result<String, AppError> {
+    let configured = configured_codex_access_mode(&state.read_pool).await?;
+    canonical_codex_permission_mode(&configured)
+}
+
+/// Only `fullAccess` over a default that is not escalates.
+fn is_above_default(requested: &str, default_mode: &str) -> bool {
+    use crate::domain::agents::adapter::{parse_access_mode_wire, RuntimeAccessMode};
+    parse_access_mode_wire(requested) == Some(RuntimeAccessMode::FullAccess)
+        && parse_access_mode_wire(default_mode) != Some(RuntimeAccessMode::FullAccess)
 }
 
 /// Preflight the settings that the initial dispatch can already resolve
