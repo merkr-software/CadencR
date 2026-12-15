@@ -229,10 +229,12 @@
     background-color 150ms ease,
     box-shadow 150ms ease;
 }
-/* Reserve end space for the absolute dock-close control on floating panes, and
-   for the close control of a closable (custom) tab in any pane. */
+/* Reserve end space for the absolute dock-close control on the panes that own
+   one (every pane but the root), and for the close control of a closable
+   (custom) tab in any pane. The root pane is a card too once it shares the
+   page, so this keys on the pane rather than on its frame. */
 :root[data-tabs="segmented"]
-  [data-pane-frame="floating"]
+  [data-pane-id]:not([data-pane-root])
   [data-pane-tab-strip]
   [data-slot="tabs-trigger"],
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-tab-closable] {
