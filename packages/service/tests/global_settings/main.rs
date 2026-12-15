@@ -86,7 +86,7 @@ async fn competing_language_invitations_preserve_the_first_confirmed_choice() {
     let answer = |language: &str| {
         global_set_if_current(
             "ui_language".into(),
-            "legacy-english".into(),
+            Some("legacy-english".into()),
             language.into(),
         )
     };
@@ -100,4 +100,181 @@ async fn competing_language_invitations_preserve_the_first_confirmed_choice() {
         .unwrap();
     assert_eq!(answer("fr-FR").await.unwrap(), None);
     assert_eq!(global_read("ui_language").unwrap(), None);
+}
+
+#[tokio::test]
+async fn conditional_create_preserves_the_first_virtual_skill_preference_and_allows_merge() {
+    use cadencr_service::domain::settings_store::{global_read, global_set_if_current};
+
+    let _guard = isolated_settings().await;
+    let key = "virtual_skill_config.review".to_string();
+    let first = r#"{"target":{"providerId":"codex","modelId":"gpt-5"}}"#;
+    let second = r#"{"worktree":"new"}"#;
+
+    let (a, b) = tokio::join!(
+        global_set_if_current(key.clone(), None, first.into()),
+        global_set_if_current(key.clone(), None, second.into()),
+    );
+    let winner = global_read(&key).unwrap().unwrap();
+    assert!(winner == first || winner == second, "winner: {winner}");
+    assert_eq!(a.unwrap().as_deref(), Some(winner.as_str()));
+    assert_eq!(b.unwrap().as_deref(), Some(winner.as_str()));
+
+    // A stale expected value does not overwrite the winner; matching it merges cleanly.
+    let merged = r#"{"target":{"providerId":"codex","modelId":"gpt-5"},"worktree":"new"}"#;
+    assert_eq!(
+        global_set_if_current(key.clone(), None, merged.into())
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(winner.as_str())
+    );
+    assert_eq!(
+        global_set_if_current(key.clone(), Some(winner), merged.into())
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(merged)
+    );
+    assert_eq!(global_read(&key).unwrap().as_deref(), Some(merged));
+
+    // Explicit JSON `null` counts as unset for conditional create.
+    settings_store::global_write_content(r#"{"virtual_skill_config.review":null}"#)
+        .await
+        .unwrap();
+    assert_eq!(
+        global_set_if_current(key.clone(), None, second.into())
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(second)
+    );
+    assert_eq!(global_read(&key).unwrap().as_deref(), Some(second));
+}
+
+#[tokio::test]
+async fn virtual_skill_settings_routes_validate_cas_and_repair_corrupt_values() {
+    use axum::http::StatusCode;
+    use cadencr_service::app_state::AppState;
+    use cadencr_service::domain::workspace::routes::workspace_router;
+    use serde_json::{json, Value};
+    use tower::ServiceExt;
+
+    let _guard = isolated_settings().await;
+    let pool = support::mcp_control::seeded_control_pool().await;
+    let app = workspace_router().with_state(AppState::with_pool(pool));
+
+    let send = |method: &str, uri: &str, body: Option<Value>| {
+        let app = app.clone();
+        let method = method.to_string();
+        let uri = uri.to_string();
+        async move {
+            let mut builder = axum::http::Request::builder()
+                .method(method.as_str())
+                .uri(uri);
+            let req = if let Some(payload) = body {
+                builder = builder.header("content-type", "application/json");
+                builder
+                    .body(axum::body::Body::from(payload.to_string()))
+                    .unwrap()
+            } else {
+                builder.body(axum::body::Body::empty()).unwrap()
+            };
+            let resp = app.oneshot(req).await.unwrap();
+            let status = resp.status();
+            let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let json: Value = serde_json::from_slice(&bytes).unwrap();
+            (status, json)
+        }
+    };
+
+    // Single PUT rejects invalid JSON, non-flag tokens, and invalid permission modes.
+    for invalid in [
+        "not-json",
+        r#"{"target":{"providerId":"codex","modelId":"gpt+5"}}"#,
+        r#"{"permissionMode":"bogusMode"}"#,
+    ] {
+        let (status, _) = send(
+            "PUT",
+            "/api/workspace/settings/virtual_skill_config.review",
+            Some(json!({ "value": invalid })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{invalid}");
+    }
+
+    // Batch PUT rejects atomically when any virtual_skill_config.* entry is invalid.
+    let (status, _) = send(
+        "PUT",
+        "/api/workspace/settings",
+        Some(json!({
+            "values": {
+                "theme_current": "tokyo-night",
+                "virtual_skill_config.review": r#"{"target":{"providerId":"codex","modelId":"gpt+5"}}"#
+            }
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(settings_store::global_read("theme_current").unwrap(), None);
+
+    // Conditional create (expected_value: null) writes once and preserves on conflict.
+    let first = r#"{"worktree":"new"}"#;
+    let second = r#"{"worktree":"project"}"#;
+    let (status, body) = send(
+        "PUT",
+        "/api/workspace/settings/virtual_skill_config.review",
+        Some(json!({ "value": first, "expected_value": null })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["value"], first);
+
+    let (status, body) = send(
+        "PUT",
+        "/api/workspace/settings/virtual_skill_config.review",
+        Some(json!({ "value": second, "expected_value": null })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["value"], first);
+
+    // Corrupt value on disk fails GET and conditional PUT, but unconditional PUT repairs it.
+    settings_store::global_write_content(r#"{"virtual_skill_config.review":"not-json"}"#)
+        .await
+        .unwrap();
+    let (status, body) = send(
+        "GET",
+        "/api/workspace/settings/virtual_skill_config.review",
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "SETTINGS_INVALID");
+
+    let (status, body) = send(
+        "PUT",
+        "/api/workspace/settings/virtual_skill_config.review",
+        Some(json!({ "value": second, "expected_value": first })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "SETTINGS_INVALID");
+
+    let (status, body) = send(
+        "PUT",
+        "/api/workspace/settings/virtual_skill_config.review",
+        Some(json!({ "value": "{}" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["value"], "{}");
+    assert_eq!(
+        settings_store::global_read("virtual_skill_config.review")
+            .unwrap()
+            .as_deref(),
+        Some("{}")
+    );
 }

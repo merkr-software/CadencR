@@ -8,9 +8,21 @@
  * them to every `project_spawn_session` call, so they stay visible in the
  * transcript and can be typed by hand.
  */
-import type { SkillWorktree, VirtualSkillPayload } from "@/api/generated";
-import type { ThinkingEffortLevel } from "@/shared/thinking-effort";
-import type { PermissionMode } from "@/types/permission-mode";
+import { z } from "zod";
+import type { RuntimeModelOption, RuntimeProviderOption } from "@/api/agentRuntime";
+import { SkillWorktree, type VirtualSkillPayload } from "@/api/generated";
+import { translateUi } from "@/lib/i18n/ui";
+import { parseJsonSetting } from "@/lib/json-setting";
+import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
+import { getVisibleModes, type ProviderMode } from "@/lib/provider-modes";
+import { VIRTUAL_SKILL_CONFIG_SETTING_PREFIX } from "@/lib/workspace-setting-keys";
+import {
+  isThinkingEffortSupported,
+  parseThinkingEffort,
+  supportedThinkingEffortLevels,
+  type ThinkingEffortLevel,
+} from "@/shared/thinking-effort";
+import { parsePermissionMode, type PermissionMode } from "@/types/permission-mode";
 
 export interface VirtualSkillConfig {
   /** Provider and model are pinned together, from the one picker selection. */
@@ -21,7 +33,206 @@ export interface VirtualSkillConfig {
   worktree?: SkillWorktree;
 }
 
+export type VirtualSkillConfigUpdate = (current: VirtualSkillConfig) => VirtualSkillConfig;
+
+export interface VirtualSkillAgentCatalogContext {
+  /** Available runtime providers from `availableCatalogProviders(...)`. */
+  providers: readonly RuntimeProviderOption[];
+  /** Enabled opt-in permission modes for a provider (e.g. `bypassPermissions`). */
+  enabledOptInModesFor: (providerId: string) => PermissionMode[];
+}
+
 export const EMPTY_VIRTUAL_SKILL_CONFIG: VirtualSkillConfig = {};
+
+/** Workspace setting key holding the saved wizard preferences for `command` (`cadencr:<name>`). */
+export function virtualSkillConfigSettingKey(command: string): string {
+  const name = command.startsWith("cadencr:") ? command.slice("cadencr:".length) : command;
+  return `${VIRTUAL_SKILL_CONFIG_SETTING_PREFIX}${name}`;
+}
+
+/**
+ * Mirrors `orchestration_skills::config::is_valid_flag_value` so persisted and
+ * emitted flag values always parse cleanly and never break subsequent flags.
+ */
+const FLAG_TOKEN_PATTERN = /^[A-Za-z0-9._:/@[\]-]+$/;
+
+export function isValidFlagToken(value: string): boolean {
+  return FLAG_TOKEN_PATTERN.test(value);
+}
+
+const FLAG_TOKEN = z.string().refine(isValidFlagToken);
+
+const SKILL_WORKTREE_SCHEMA = z.enum(SkillWorktree);
+
+const VIRTUAL_SKILL_CONFIG_SCHEMA = z
+  .object({
+    target: z
+      .object({
+        providerId: FLAG_TOKEN,
+        modelId: FLAG_TOKEN,
+      })
+      .strict()
+      .optional(),
+    thinking: FLAG_TOKEN.transform((value) => parseThinkingEffort(value))
+      .refine((value): value is ThinkingEffortLevel => value !== undefined)
+      .optional(),
+    permissionMode: FLAG_TOKEN.transform((value) => parsePermissionMode(value))
+      .refine((value): value is PermissionMode => value !== null)
+      .optional(),
+    worktree: SKILL_WORKTREE_SCHEMA.optional(),
+  })
+  .strict();
+
+interface ParsedVirtualSkillConfig {
+  config: VirtualSkillConfig;
+  error: string | null;
+}
+
+/** Parse one skill's stored JSON preference. Unset reads as empty without error. */
+export function parseVirtualSkillConfig(raw: string | null | undefined): ParsedVirtualSkillConfig {
+  const { value, error } = parseJsonSetting(
+    raw,
+    VIRTUAL_SKILL_CONFIG_SCHEMA,
+    translateUi(
+      "conversation.composer.virtualSkillWizard.invalidPreferences",
+      "expected a saved skill configuration object",
+    ),
+  );
+  if (error !== null || value === null) return { config: EMPTY_VIRTUAL_SKILL_CONFIG, error };
+  return { config: value, error: null };
+}
+
+export function isEmptyVirtualSkillConfig(config: VirtualSkillConfig): boolean {
+  return !config.target && !config.thinking && !config.permissionMode && !config.worktree;
+}
+
+/** The worktree shown for `skill`: the saved choice if still offered, else the skill's default. */
+export function resolveSkillWorktree(
+  options: readonly SkillWorktree[],
+  worktree: SkillWorktree | undefined,
+): SkillWorktree {
+  return worktree && options.includes(worktree) ? worktree : options[0];
+}
+
+function sanitizeVirtualSkillConfig(
+  config: VirtualSkillConfig,
+  includeAgent = true,
+): VirtualSkillConfig {
+  const next: VirtualSkillConfig = {};
+  if (
+    includeAgent &&
+    config.target &&
+    isValidFlagToken(config.target.providerId) &&
+    isValidFlagToken(config.target.modelId)
+  ) {
+    next.target = {
+      providerId: config.target.providerId,
+      modelId: config.target.modelId,
+    };
+    if (config.thinking && isValidFlagToken(config.thinking)) next.thinking = config.thinking;
+    if (config.permissionMode && isValidFlagToken(config.permissionMode)) {
+      next.permissionMode = config.permissionMode;
+    }
+  }
+  if (config.worktree) next.worktree = config.worktree;
+  return next;
+}
+
+/** Resolve a pinned `(providerId, modelId)` against the live runtime catalog. */
+export function resolveVirtualSkillCatalogTarget(
+  providers: readonly RuntimeProviderOption[],
+  target: NonNullable<VirtualSkillConfig["target"]>,
+): {
+  provider: RuntimeProviderOption | undefined;
+  model: RuntimeModelOption | undefined;
+  thinkingLevels: ThinkingEffortLevel[];
+} {
+  const provider = providers.find((entry) => entry.id === target.providerId);
+  const models = provider?.models ?? [];
+  const resolvedModelId = resolveProviderModelAlias(target.providerId, target.modelId, models);
+  const model = models.find((entry) => entry.id === resolvedModelId);
+  const thinkingLevels = supportedThinkingEffortLevels(model).filter(isValidFlagToken);
+  return { provider, model, thinkingLevels };
+}
+
+/** Visible permission modes for a skill's spawned session, restricted to valid flag tokens. */
+export function visibleVirtualSkillModes(
+  provider: RuntimeProviderOption | undefined,
+  providerId: string,
+  enabledOptInModes: PermissionMode[],
+): ProviderMode[] {
+  return getVisibleModes(providerId, enabledOptInModes, provider?.modes).filter((mode) =>
+    isValidFlagToken(mode.id),
+  );
+}
+
+/**
+ * Strip options `skill` does not accept (or that match its default) so the
+ * stored preference and the wizard UI always agree with the emitted flags.
+ */
+export function normalizeVirtualSkillConfig(
+  skill: VirtualSkillPayload,
+  config: VirtualSkillConfig,
+): VirtualSkillConfig {
+  const next = sanitizeVirtualSkillConfig(config, skill.parameters.agent);
+  const worktrees = skill.parameters.worktrees;
+  const resolved =
+    worktrees.length > 1 ? resolveSkillWorktree(worktrees, next.worktree) : undefined;
+  if (resolved && resolved !== worktrees[0]) next.worktree = resolved;
+  else delete next.worktree;
+  return isEmptyVirtualSkillConfig(next) ? EMPTY_VIRTUAL_SKILL_CONFIG : next;
+}
+
+/**
+ * Validate a skill's configuration against the live runtime catalog and active
+ * permission opt-ins. Disappeared providers/models drop agent options while
+ * preserving a valid worktree; unsupported thinking levels or disabled modes
+ * drop only those fields.
+ */
+export function reconcileVirtualSkillConfig(
+  skill: VirtualSkillPayload,
+  config: VirtualSkillConfig,
+  catalog?: VirtualSkillAgentCatalogContext,
+): VirtualSkillConfig {
+  const normalized = normalizeVirtualSkillConfig(skill, config);
+  const { target, worktree } = normalized;
+  if (!target || !catalog) return normalized;
+
+  const withoutAgent = worktree ? { worktree } : EMPTY_VIRTUAL_SKILL_CONFIG;
+  const { provider, model, thinkingLevels } = resolveVirtualSkillCatalogTarget(
+    catalog.providers,
+    target,
+  );
+  if (!provider || !model) return withoutAgent;
+
+  const thinking = isThinkingEffortSupported(thinkingLevels, normalized.thinking)
+    ? normalized.thinking
+    : undefined;
+  const visibleModes = visibleVirtualSkillModes(
+    provider,
+    provider.id,
+    catalog.enabledOptInModesFor(provider.id),
+  );
+  const permissionMode =
+    visibleModes.length >= 2 &&
+    normalized.permissionMode &&
+    visibleModes.some((mode) => mode.id === normalized.permissionMode)
+      ? normalized.permissionMode
+      : undefined;
+
+  const next: VirtualSkillConfig = {
+    target: { providerId: provider.id, modelId: target.modelId },
+  };
+  if (thinking) next.thinking = thinking;
+  if (permissionMode) next.permissionMode = permissionMode;
+  if (worktree) next.worktree = worktree;
+  return next;
+}
+
+/** Canonical JSON representation for workspace settings storage. */
+export function serializeVirtualSkillConfig(config: VirtualSkillConfig): string {
+  return JSON.stringify(sanitizeVirtualSkillConfig(config));
+}
 
 /** A prompt-leading `/cadencr:<name>` or `$cadencr:<name>`: trigger, then command. */
 const SKILL_COMMAND = /^(\s*[/$])(cadencr:[a-z-]+)(?=\s|$)/;
@@ -41,19 +252,18 @@ export function virtualSkillFlags(
   skill: VirtualSkillPayload,
   config: VirtualSkillConfig,
 ): string[] {
+  const normalized = normalizeVirtualSkillConfig(skill, config);
   const flags: string[] = [];
-  if (skill.parameters.agent && config.target) {
-    flags.push(`--provider=${config.target.providerId}`, `--model=${config.target.modelId}`);
-    if (config.thinking) flags.push(`--thinking=${config.thinking}`);
-    if (config.permissionMode) flags.push(`--mode=${config.permissionMode}`);
+  if (normalized.target) {
+    flags.push(
+      `--provider=${normalized.target.providerId}`,
+      `--model=${normalized.target.modelId}`,
+    );
+    if (normalized.thinking) flags.push(`--thinking=${normalized.thinking}`);
+    if (normalized.permissionMode) flags.push(`--mode=${normalized.permissionMode}`);
   }
-  const defaultWorktree = skill.parameters.worktrees[0];
-  if (
-    config.worktree &&
-    config.worktree !== defaultWorktree &&
-    skill.parameters.worktrees.includes(config.worktree)
-  ) {
-    flags.push(`--worktree=${config.worktree}`);
+  if (normalized.worktree) {
+    flags.push(`--worktree=${normalized.worktree}`);
   }
   return flags;
 }

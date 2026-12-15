@@ -2,12 +2,13 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useGetWorkspaceSetting, type SettingValueResponse } from "@/api/generated";
 import { getWorkspaceSettingsQueryKey, type SettingEntry } from "@/api/settings";
-import { LANGUAGE_SETTING } from "@/lib/i18n/languages";
+import { requiresSingleWorkspaceSettingRead } from "@/lib/workspace-setting-keys";
 import {
   isSettingSaving,
   subscribeSettingWrites,
   writeSetting,
   type SettingWrite,
+  type SettingWriteOptions,
 } from "./setting-persistence";
 
 interface WorkspaceSettingSeedOptions {
@@ -20,16 +21,18 @@ interface WorkspaceSettingSeedOptions {
  * Seeds a per-key workspace setting query from the already-fetched bulk list
  * (`useGetWorkspaceSettings`) when that cache entry is settled and fresh.
  *
- * `ui_language` is excluded because its single-key endpoint also resolves the
- * one-time upgrade invitation on the backend. Writes (`setting-persistence.ts`)
- * update both caches and external edits (`settingsInvalidation.ts`) invalidate
- * both, so a fresh bulk snapshot does not need a redundant per-key GET.
+ * Keys matching `requiresSingleWorkspaceSettingRead` (`ui_language` and
+ * `virtual_skill_config.*`) are excluded so their per-key endpoint semantics
+ * (one-time upgrade invitation, strict validation errors) are preserved. Writes
+ * (`setting-persistence.ts`) update both caches for bulk-seeded keys and
+ * external edits (`settingsInvalidation.ts`) invalidate both, so a fresh bulk
+ * snapshot does not need a redundant per-key GET.
  */
 function workspaceSettingSeedOptions(
   queryClient: QueryClient,
   key: string,
 ): WorkspaceSettingSeedOptions {
-  if (key === LANGUAGE_SETTING) return {};
+  if (requiresSingleWorkspaceSettingRead(key)) return {};
   const bulk = queryClient.getQueryState<SettingEntry[]>(getWorkspaceSettingsQueryKey());
   if (bulk?.status !== "success" || !Array.isArray(bulk.data) || bulk.isInvalidated) {
     return {};
@@ -45,12 +48,21 @@ function workspaceSettingSeedOptions(
 export interface SettingWriter {
   /**
    * Persists a value, or one computed from the confirmed value when the write
-   * goes out. Conditional requests keep the server's value on a mismatch.
+   * goes out. Conditional requests keep the server's value on a mismatch; with
+   * `options.compareAndSwap`, functional updaters retry on mismatch up to
+   * `MAX_CAS_ATTEMPTS` times before toasting and resolving false.
    * Resolves false after a failed write (already toasted). Never rejects.
    */
-  setValue: (next: SettingWrite) => Promise<boolean>;
+  setValue: (next: SettingWrite, options?: SettingWriteOptions) => Promise<boolean>;
   /** A write to this key is queued or on its way. */
   isSaving: boolean;
+}
+
+export interface UseSettingOptions {
+  /** Skip reading or subscribing to the setting while false (no network request). Defaults to true. */
+  enabled?: boolean;
+  /** Override TanStack Query's staleTime (e.g. `Infinity` for WS-invalidated single-read keys). */
+  staleTime?: number;
 }
 
 export interface Setting extends SettingWriter {
@@ -62,21 +74,34 @@ export interface Setting extends SettingWriter {
    * false on the very first render, before the query has started fetching.
    */
   isFetched: boolean;
+  /** Error from reading the setting, if the fetch failed. */
+  error?: unknown;
+}
+
+const noopSubscribe = (): (() => void) => () => {};
+const getDisabledSaving = (): boolean => false;
+
+function useSettingWriterState(key: string | null, enabled: boolean): SettingWriter {
+  const queryClient = useQueryClient();
+  const activeKey = enabled ? key : null;
+  const isSaving = useSyncExternalStore(
+    activeKey !== null ? subscribeSettingWrites : noopSubscribe,
+    activeKey !== null ? () => isSettingSaving(activeKey) : getDisabledSaving,
+    activeKey !== null ? () => isSettingSaving(activeKey) : getDisabledSaving,
+  );
+  const setValue = useCallback(
+    (next: SettingWrite, options?: SettingWriteOptions) =>
+      activeKey !== null
+        ? writeSetting(queryClient, activeKey, next, options)
+        : Promise.resolve(false),
+    [activeKey, queryClient],
+  );
+  return useMemo(() => ({ setValue, isSaving }), [setValue, isSaving]);
 }
 
 /** Writes one workspace setting through {@link writeSetting}, for callers that read it elsewhere. */
 export function useSettingWriter(key: string): SettingWriter {
-  const queryClient = useQueryClient();
-  const isSaving = useSyncExternalStore(
-    subscribeSettingWrites,
-    () => isSettingSaving(key),
-    () => isSettingSaving(key),
-  );
-  const setValue = useCallback(
-    (next: SettingWrite) => writeSetting(queryClient, key, next),
-    [key, queryClient],
-  );
-  return useMemo(() => ({ setValue, isSaving }), [setValue, isSaving]);
+  return useSettingWriterState(key, true);
 }
 
 /**
@@ -84,18 +109,28 @@ export function useSettingWriter(key: string): SettingWriter {
  * changes only once a write is confirmed; a control that must follow a gesture
  * before then uses `useSettingDraft`.
  */
-export function useSetting(key: string): Setting {
+export function useSetting(key: string, options?: UseSettingOptions): Setting {
+  const enabled = (options?.enabled ?? true) && key.length > 0;
   const queryClient = useQueryClient();
-  const seed = workspaceSettingSeedOptions(queryClient, key);
-  const query = useGetWorkspaceSetting(key, { query: seed });
-  const { setValue, isSaving } = useSettingWriter(key);
-  const value = query.data?.value ?? null;
-  const isLoading = query.isLoading;
+  const seed = enabled ? workspaceSettingSeedOptions(queryClient, key) : {};
+  const staleTime = options?.staleTime ?? seed.staleTime;
+  const query = useGetWorkspaceSetting(key, {
+    query: {
+      ...seed,
+      ...(staleTime !== undefined ? { staleTime } : {}),
+      enabled,
+      subscribed: enabled,
+    },
+  });
+  const { setValue, isSaving } = useSettingWriterState(key, enabled);
+  const value = enabled ? (query.data?.value ?? null) : null;
+  const isLoading = enabled && query.isLoading;
   // TanStack Query leaves `isFetched` false when a query is satisfied solely
   // by `initialData`; a bulk-seeded setting already settled with the server.
-  const isFetched = query.isFetched || seed.initialData !== undefined;
+  const isFetched = enabled && (query.isFetched || seed.initialData !== undefined);
+  const error = enabled ? (query.error ?? null) : null;
   return useMemo(
-    () => ({ value, setValue, isLoading, isFetched, isSaving }),
-    [value, setValue, isLoading, isFetched, isSaving],
+    () => ({ value, setValue, isLoading, isFetched, isSaving, error }),
+    [value, setValue, isLoading, isFetched, isSaving, error],
   );
 }

@@ -1070,8 +1070,10 @@
           "flagCount_one": "+{{count}} flag",
           "flagCount_other": "+{{count}} flags",
           "flagsHint": "Added after the command: {{flags}}",
+          "invalidPreferences": "expected a saved skill configuration object",
           "loadingOptions": "Loading /{{command}}…",
           "loadOptionsFailed": "Could not load the options of /{{command}}.",
+          "loadPreferencesFailed": "Could not load saved options for /{{command}}: {{error}}",
           "newWorktree": "New worktree",
           "newWorktreeDescription": "A fresh worktree on a new branch from the current one.",
           "projectFolder": "Project folder",
@@ -6050,6 +6052,7 @@
         }
       },
       "save": {
+        "conflict": "Concurrent update conflict; please try again.",
         "error": "Could not save setting \"{{setting}}\": {{reason}}"
       }
     },

@@ -1023,7 +1023,9 @@
           "flagCount_one": "+{{count}} opção",
           "flagCount_other": "+{{count}} opções",
           "flagsHint": "Adicionado após o comando: {{flags}}",
+          "invalidPreferences": "esperado um objeto de configuração de habilidade salvo",
           "loadOptionsFailed": "Não foi possível carregar as opções de /{{command}}.",
+          "loadPreferencesFailed": "Não foi possível carregar as opções salvas de /{{command}}: {{error}}",
           "loadingOptions": "Carregando {{command}}...",
           "newWorktree": "Nova worktree",
           "newWorktreeDescription": "Cria uma worktree em uma nova branch a partir da atual.",
@@ -6082,6 +6084,7 @@
         }
       },
       "save": {
+        "conflict": "Conflito de atualização simultânea; tente novamente.",
         "error": "Não foi possível salvar a configuração \"{{setting}}\": {{reason}}"
       }
     },

@@ -1023,7 +1023,9 @@
           "flagCount_one": "+{{count}} opción",
           "flagCount_other": "+{{count}} opciones",
           "flagsHint": "Añadido después del comando: {{flags}}",
+          "invalidPreferences": "se esperaba un objeto de configuración de habilidad guardado",
           "loadOptionsFailed": "No se ha podido cargar las opciones de /{{command}}.",
+          "loadPreferencesFailed": "No se pudieron cargar las opciones guardadas de /{{command}}: {{error}}",
           "loadingOptions": "Cargando /{{command}}…",
           "newWorktree": "Nuevo árbol de trabajo",
           "newWorktreeDescription": "Un árbol de trabajo nuevo en una rama creada a partir de la actual.",
@@ -6082,6 +6084,7 @@
         }
       },
       "save": {
+        "conflict": "Conflicto de actualización simultánea; inténtalo de nuevo.",
         "error": "No se ha podido guardar el ajuste «{{setting}}»: {{reason}}"
       }
     },

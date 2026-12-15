@@ -17,6 +17,7 @@ use std::borrow::Cow;
 mod config;
 pub mod routes;
 
+pub(crate) use config::is_valid_flag_value;
 use config::SkillConfig;
 pub use config::{SkillParameters, SkillWorktree};
 

@@ -1023,7 +1023,9 @@
           "flagCount_one": "+{{count}} option",
           "flagCount_other": "+{{count}} options",
           "flagsHint": "Ajouté après la commande : {{flags}}",
+          "invalidPreferences": "objet de configuration de compétence enregistré attendu",
           "loadOptionsFailed": "Impossible de charger les options de /{{command}}.",
+          "loadPreferencesFailed": "Impossible de charger les options enregistrées pour /{{command}} : {{error}}",
           "loadingOptions": "Chargement de /{{command}}…",
           "newWorktree": "Nouvel arbre de travail",
           "newWorktreeDescription": "Un nouvel arbre de travail sur une branche créée à partir de la branche actuelle.",
@@ -6082,6 +6084,7 @@
         }
       },
       "save": {
+        "conflict": "Conflit de mise à jour simultanée ; veuillez réessayer.",
         "error": "Impossible d'enregistrer le réglage \"{{setting}}\": {{reason}}"
       }
     },

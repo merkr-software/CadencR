@@ -462,6 +462,23 @@ describe("workspace settings bulk cache", () => {
     expect(fresh).toHaveBeenCalledOnce();
   });
 
+  it("reads virtual_skill_config.* directly from the service even when bulk settings are cached", async () => {
+    await customInstance({
+      url: "/api/workspace/settings",
+      adapter: async (config) => respond(config, []),
+    });
+    const fresh = vi.fn<AxiosAdapter>(async (config) =>
+      respond(config, { value: '{"worktree":"new"}' }),
+    );
+    await expect(
+      customInstance({
+        url: "/api/workspace/settings/virtual_skill_config.review",
+        adapter: fresh,
+      }),
+    ).resolves.toEqual({ value: '{"worktree":"new"}' });
+    expect(fresh).toHaveBeenCalledOnce();
+  });
+
   it("never caches a bulk read that raced a settings write", async () => {
     let releaseStaleRead: () => void = () => undefined;
     const staleRead: AxiosAdapter = (config) =>

@@ -17,24 +17,17 @@ import { composerKeyFor, useComposerContextStore } from "@/stores/composer-conte
 import { usePromptAttachments } from "@/hooks/usePromptAttachments";
 import { usePromptDraft } from "@/hooks/usePromptDraft";
 import { usePromptHistory } from "@/hooks/usePromptHistory";
-import { usePromptScheduleControl } from "@/hooks/usePromptScheduleControl";
 import {
   DEFAULT_PROMPT_COMMAND_POLICY,
   supportsDollarSkillReferences,
 } from "@/lib/prompt-command-policy";
-import type {
-  AgentPromptBarHandle,
-  AgentPromptBarProps,
-  SplitSendAction,
-} from "./agent-prompt-bar-types";
+import type { AgentPromptBarHandle, AgentPromptBarProps } from "./agent-prompt-bar-types";
 import { useFeaturePromptDraftRestore } from "./agent-prompt-draft-restore";
-import { useAgentPromptSend } from "./agent-prompt-send";
 import { shouldFocusPromptFromSurfaceClick } from "./agent-prompt-focus";
 import type { PromptEditorHandle } from "./prompt-editor/PromptEditor";
 import { useDeferredAgentPrompts } from "./useDeferredAgentPrompts";
-import { discardEditedQueueIntent, useQueueSend } from "./composer/useQueueSend";
-import { useContextualSend } from "./composer/useContextualSend";
-import { useVirtualSkillWizard } from "./composer/useVirtualSkillWizard";
+import { discardEditedQueueIntent } from "./composer/useQueueSend";
+import { usePromptSending } from "./composer/usePromptSending";
 
 function usePromptState(props: AgentPromptBarProps) {
   const editorRef = useRef<PromptEditorHandle>(null);
@@ -87,7 +80,7 @@ function usePromptState(props: AgentPromptBarProps) {
   };
 }
 
-type PromptState = ReturnType<typeof usePromptState>;
+export type PromptState = ReturnType<typeof usePromptState>;
 
 function useSpecialPromptState(props: AgentPromptBarProps, state: PromptState) {
   const deferred = useDeferredAgentPrompts({
@@ -130,105 +123,7 @@ function useSpecialPromptState(props: AgentPromptBarProps, state: PromptState) {
   return useMemo(() => ({ ...deferred, hasSpecialState }), [deferred, hasSpecialState]);
 }
 
-type SpecialPromptState = ReturnType<typeof useSpecialPromptState>;
-
-function usePromptSending(
-  props: AgentPromptBarProps,
-  state: PromptState,
-  special: SpecialPromptState,
-  isShellCommandMode: boolean,
-) {
-  const getAttachments = useCallback(
-    () => state.attachments.attachments,
-    [state.attachments.attachments],
-  );
-  const addHistoryEntry = useCallback(
-    (entry: string): void => {
-      if (props.projectId) state.history.addEntry(entry);
-    },
-    [props.projectId, state.history.addEntry],
-  );
-  const skillWizard = useVirtualSkillWizard(state.text);
-  const send = useAgentPromptSend({
-    editorRef: state.editorRef,
-    setText: state.setText,
-    clearAttachments: state.attachments.clearAttachments,
-    restoreAttachments: state.attachments.restoreAttachments,
-    saveDraft: state.draft.saveDraft,
-    addHistoryEntry,
-    getAttachments,
-    textRef: state.textRef,
-    interactedRef: state.interactedRef,
-    sendInFlightRef: state.sendInFlightRef,
-  });
-  const contextual = useContextualSend(props.featureId, props.sessionId, skillWizard.decorate);
-  const hasSendableContent = isShellCommandMode
-    ? state.text.slice(1).trim().length > 0 && state.attachments.attachments.length === 0
-    : state.text.trim().length > 0 ||
-      state.attachments.attachments.length > 0 ||
-      contextual.contextItemCount > 0;
-  const canSend =
-    hasSendableContent &&
-    !props.disabled &&
-    !send.sending &&
-    !special.permissionDeferred &&
-    !special.permissionLater;
-  const handleSend = useCallback((): void => {
-    if (!canSend) return;
-    const run = isShellCommandMode ? props.onSend : contextual.withContext(props.onSend);
-    void send.runSend(run, state.textRef.current.trim());
-  }, [canSend, contextual, isShellCommandMode, props.onSend, send.runSend, state.textRef]);
-  const handleSplitAction = useCallback(
-    (action: SplitSendAction): void => {
-      if (canSend)
-        void send.runSend(contextual.withContext(action.onClick), state.textRef.current.trim());
-    },
-    [canSend, contextual, send.runSend, state.textRef],
-  );
-  const scheduleControl = usePromptScheduleControl({
-    onScheduleRequest: props.onScheduleRequest,
-    featureId: props.featureId,
-    enabled: canSend && state.text.trim().length > 0,
-    textRef: state.textRef,
-    decorate: skillWizard.decorate,
-    editorRef: state.editorRef,
-    setText: state.setText,
-    saveDraft: state.draft.saveDraft,
-    addHistoryEntry,
-    interactedRef: state.interactedRef,
-  });
-  const handleEnterSend = useCallback((): boolean => {
-    if (!canSend) return true;
-    if (!isShellCommandMode && props.splitSendActions?.length) {
-      handleSplitAction(props.splitSendActions[0]);
-    } else {
-      handleSend();
-    }
-    return true;
-  }, [canSend, handleSend, handleSplitAction, isShellCommandMode, props.splitSendActions]);
-  const queue = useQueueSend({
-    sessionId: props.sessionId,
-    isRunning: props.status === "agent",
-    steeringAcknowledged: props.steeringAcknowledged,
-    draft: state.text,
-    canSend,
-    isShellCommandMode,
-    attachmentCount: state.attachments.attachments.length,
-    textRef: state.textRef,
-    runSend: send.runSend,
-    withContext: contextual.withContext,
-    handleEnterSend,
-  });
-  return {
-    canSend,
-    ...queue,
-    handleSend,
-    handleSplitAction,
-    scheduleControl,
-    sending: send.sending,
-    skillWizard: skillWizard.state,
-  };
-}
+export type SpecialPromptState = ReturnType<typeof useSpecialPromptState>;
 
 function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) {
   const clearShellCommandMode = useCallback((): void => {

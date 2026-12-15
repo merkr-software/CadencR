@@ -65,34 +65,37 @@ pub async fn global_set(key: &str, value: &str) -> Result<(), AppError> {
 }
 
 /// Compare and replace in the same transaction as the settings-file write.
+/// `expected = None` requires the key to be currently unset (conditional create).
+/// Returns the post-transaction value read under the same write lock.
 pub async fn global_set_if_current(
     key: String,
-    expected: String,
+    expected: Option<String>,
     value: String,
 ) -> Result<Option<String>, AppError> {
     let path = global_path();
-    let changed = update_document_locked(
+    let (final_value, changed) = update_document_locked(
         &path,
         ReadPolicy::Strict,
         "conditional workspace setting",
-        {
-            let key = key.clone();
-            move |doc| {
-                let matches =
-                    file::read_scalar(doc, Scope::Workspace, &key)?.as_deref() == Some(&expected);
-                let changed = matches && expected != value;
-                if changed {
-                    doc.insert(key, value.into());
-                }
-                Ok((changed, changed))
-            }
+        move |doc| {
+            let current = file::read_scalar(doc, Scope::Workspace, &key)?;
+            let matches = current == expected;
+            let changed = matches && current.as_deref() != Some(value.as_str());
+            let final_value = if changed {
+                doc.insert(key, value.clone().into());
+                Some(value)
+            } else {
+                current
+            };
+            Ok(((final_value, changed), changed))
         },
     )
-    .await?;
-    if changed == Some(true) {
+    .await?
+    .expect("strict updates always run");
+    if changed {
         super::super::generation::bump_global();
     }
-    read_key(&path, Scope::Workspace, &key)
+    Ok(final_value)
 }
 
 /// The global document's path and validated scalar values (plus warnings).

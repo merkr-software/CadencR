@@ -1,4 +1,4 @@
-import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import {
   memo,
   useId,
@@ -8,23 +8,22 @@ import {
   type ReactElement,
   type RefObject,
 } from "react";
-import { Check, ChevronDown, FolderIcon, GitBranchIcon, GitForkIcon, Loader2 } from "lucide-react";
-import type { SkillWorktree, VirtualSkillPayload } from "@/api/generated";
+import { Loader2 } from "lucide-react";
+import type { VirtualSkillPayload } from "@/api/generated";
 import { CadencrLogo } from "@/components/CadencrLogo";
 import { KBD_HINT_PROPS, KbdShortcut, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
-import { virtualSkillFlags, type VirtualSkillConfig } from "@/lib/virtual-skill-config";
+import {
+  resolveSkillWorktree,
+  virtualSkillFlags,
+  type VirtualSkillConfig,
+  type VirtualSkillConfigUpdate,
+} from "@/lib/virtual-skill-config";
+import { SkillWorktreeControl } from "./SkillWorktreeControl";
 import { VirtualSkillAgentControls } from "./VirtualSkillAgentControls";
-import { SkillWizardSection, useSkillWizardFocus, useWizardShortcut } from "./useSkillWizardFocus";
+import { SkillWizardSection, useSkillWizardFocus } from "./useSkillWizardFocus";
 import type { VirtualSkillWizardState } from "./useVirtualSkillWizard";
 
 /**
@@ -78,6 +77,7 @@ export const VirtualSkillWizard = memo(function VirtualSkillWizard({
       skill={state.skill}
       config={state.config}
       setConfig={state.setConfig}
+      isSaving={state.isSaving}
       editorRef={editorRef}
       shortcutsEnabled={shortcutsEnabled}
     />
@@ -119,12 +119,14 @@ function ReadyWizard({
   skill,
   config,
   setConfig,
+  isSaving,
   editorRef,
   shortcutsEnabled,
 }: {
   skill: VirtualSkillPayload;
   config: VirtualSkillConfig;
-  setConfig: (config: VirtualSkillConfig) => void;
+  setConfig: (config: VirtualSkillConfigUpdate) => void;
+  isSaving: boolean;
   editorRef: RefObject<PromptEditorHandle | null>;
   shortcutsEnabled: boolean;
 }): ReactElement {
@@ -160,6 +162,7 @@ function ReadyWizard({
         {/* 3 · How it runs: the instruments, on their own surface, against the card. */}
         <div
           role="group"
+          aria-busy={isSaving || undefined}
           aria-label={t(
             "conversation.composer.virtualSkillWizard.spawnedSession",
             "Spawned session",
@@ -182,33 +185,63 @@ function ReadyWizard({
             <span data-composer-group className="flex items-center">
               <SkillWorktreeControl
                 options={worktrees}
-                value={config.worktree ?? worktrees[0]}
-                onChange={(worktree) => setConfig({ ...config, worktree })}
+                value={resolveSkillWorktree(worktrees, config.worktree)}
+                onChange={(next) =>
+                  setConfig((current) => ({
+                    ...current,
+                    worktree:
+                      typeof next === "function"
+                        ? next(resolveSkillWorktree(worktrees, current.worktree))
+                        : next,
+                  }))
+                }
                 shortcutsActive={keysHere}
               />
             </span>
           )}
-          {flags.length > 0 && (
-            // What Send writes after the command, counted; the exact flags on hover.
-            <span
-              className="ml-auto shrink-0 pr-1.5 font-mono text-[11px] text-muted-foreground"
-              title={t(
-                "conversation.composer.virtualSkillWizard.flagsHint",
-                "Added after the command: {{flags}}",
-                { flags: flags.join(" ") },
-              )}
-            >
-              {t("conversation.composer.virtualSkillWizard.flagCount", {
-                count: flags.length,
-                defaultValue_one: "+{{count}} flag",
-                defaultValue_other: "+{{count}} flags",
-              })}
-              <span className="sr-only">: {flags.join(" ")}</span>
-            </span>
-          )}
+          <WizardFlagsStatus isSaving={isSaving} flags={flags} />
         </div>
       </section>
     </SkillWizardSection.Provider>
+  );
+}
+
+function WizardFlagsStatus({
+  isSaving,
+  flags,
+}: {
+  isSaving: boolean;
+  flags: readonly string[];
+}): ReactElement | null {
+  const { t } = useUiTranslation();
+  if (!isSaving && flags.length === 0) return null;
+  return (
+    // What Send writes after the command, counted; the exact flags on hover.
+    <span className="ml-auto flex shrink-0 items-center gap-1.5 pr-1.5 font-mono text-[11px] text-muted-foreground">
+      {isSaving && (
+        <Loader2
+          className="size-3 animate-spin"
+          role="status"
+          aria-label={t("common.saving", "Saving…")}
+        />
+      )}
+      {flags.length > 0 && (
+        <span
+          title={t(
+            "conversation.composer.virtualSkillWizard.flagsHint",
+            "Added after the command: {{flags}}",
+            { flags: flags.join(" ") },
+          )}
+        >
+          {t("conversation.composer.virtualSkillWizard.flagCount", {
+            count: flags.length,
+            defaultValue_one: "+{{count}} flag",
+            defaultValue_other: "+{{count}} flags",
+          })}
+          <span className="sr-only">: {flags.join(" ")}</span>
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -306,113 +339,4 @@ function SkillDescription({ gist, details }: { gist: string; details: string }):
 function asSentence(text: string): string {
   const trimmed = text.trim();
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
-}
-
-const WORKTREE_OPTIONS: Record<
-  SkillWorktree,
-  {
-    label: (t: UiTranslator) => string;
-    description: (t: UiTranslator) => string;
-    icon: typeof GitBranchIcon;
-  }
-> = {
-  same: {
-    label: (t) => t("conversation.composer.virtualSkillWizard.sameWorktree", "Same worktree"),
-    description: (t) =>
-      t(
-        "conversation.composer.virtualSkillWizard.sameWorktreeDescription",
-        "Works in this conversation's worktree and sees its uncommitted changes.",
-      ),
-    icon: GitBranchIcon,
-  },
-  new: {
-    label: (t) => t("conversation.composer.virtualSkillWizard.newWorktree", "New worktree"),
-    description: (t) =>
-      t(
-        "conversation.composer.virtualSkillWizard.newWorktreeDescription",
-        "A fresh worktree on a new branch from the current one.",
-      ),
-    icon: GitForkIcon,
-  },
-  project: {
-    label: (t) => t("conversation.composer.virtualSkillWizard.projectFolder", "Project folder"),
-    description: (t) =>
-      t(
-        "conversation.composer.virtualSkillWizard.projectFolderDescription",
-        "The project's main checkout, without a worktree.",
-      ),
-    icon: FolderIcon,
-  },
-};
-
-function SkillWorktreeControl({
-  options,
-  value,
-  onChange,
-  shortcutsActive,
-}: {
-  options: readonly SkillWorktree[];
-  value: SkillWorktree;
-  onChange: (worktree: SkillWorktree) => void;
-  shortcutsActive: boolean;
-}): ReactElement {
-  const { t } = useUiTranslation();
-  const active = WORKTREE_OPTIONS[value];
-  // The composer's worktree chord, cycling in place like the session's picker.
-  useWizardShortcut(
-    "agent-worktree-mode",
-    () => onChange(options[(options.indexOf(value) + 1) % options.length]),
-    shortcutsActive,
-  );
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="composer-instrument min-w-0 gap-1.5 text-foreground"
-          aria-label={t(
-            "conversation.composer.virtualSkillWizard.worktreeLocation",
-            "Where it works: {{location}}",
-            { location: active.label(t) },
-          )}
-        >
-          <active.icon className="size-3.5 shrink-0 text-[var(--chip-worktree-fg)]" aria-hidden />
-          <span className="truncate">{active.label(t)}</span>
-          <ChevronDown className="size-3 shrink-0 opacity-50" aria-hidden />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-72 p-1">
-        <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-          {t("conversation.composer.virtualSkillWizard.whereItWorks", "Where it works")}
-        </DropdownMenuLabel>
-        {options.map((option, index) => {
-          const entry = WORKTREE_OPTIONS[option];
-          return (
-            <DropdownMenuItem
-              key={option}
-              onSelect={() => onChange(option)}
-              className="items-start gap-2.5 py-2"
-            >
-              <entry.icon
-                className="mt-0.5 size-3.5 shrink-0 text-[var(--chip-worktree-fg)]"
-                aria-hidden
-              />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-[13px] font-medium">
-                  {entry.label(t)}
-                  {index === 0 && (
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                      {t("conversation.composer.virtualSkillWizard.default", "Default")}
-                    </span>
-                  )}
-                </span>
-                <span className="text-xs text-muted-foreground">{entry.description(t)}</span>
-              </span>
-              {option === value && <Check className="mt-0.5 size-3.5 shrink-0" />}
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 }

@@ -6,7 +6,7 @@ import Axios, {
 } from "axios";
 import type { RuntimeConfig } from "@/lib/desktop-bridge-types";
 import type { ConnectionReason } from "@/lib/connection-reason";
-import { LANGUAGE_SETTING } from "@/lib/i18n/languages";
+import { requiresSingleWorkspaceSettingRead } from "@/lib/workspace-setting-keys";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { developmentApiBaseUrl } from "./runtime-origin";
 import { clearDeviceToken, isBrowserRemote, readDeviceToken } from "@/lib/remote/device-token";
@@ -206,8 +206,8 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
     }
   }
   const workspaceSettingKey = workspaceSingleSettingKey(finalConfig);
-  // The single language read also resolves the one-time upgrade invitation.
-  if (workspaceSettingKey && workspaceSettingKey !== LANGUAGE_SETTING) {
+  // Keys requiring strict single-key semantics bypass the bulk snapshot.
+  if (workspaceSettingKey && !requiresSingleWorkspaceSettingRead(workspaceSettingKey)) {
     const cachedSetting = await workspaceSettingFromBulkRequest(workspaceSettingKey);
     if (cachedSetting !== undefined) return cachedSetting as T;
   }

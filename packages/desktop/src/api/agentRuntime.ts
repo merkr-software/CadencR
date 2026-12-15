@@ -88,6 +88,7 @@ function defaultProviderSettings(): ProviderSettings {
 
 interface QueryExtras {
   enabled?: boolean;
+  subscribed?: boolean;
   staleTime?: number;
   cwd?: string;
   provider?: string;
@@ -154,9 +155,13 @@ export function useAgentCatalog(extras?: QueryExtras) {
     ...queryExtras,
   });
   // Also runs for a hydrated cache hit, where `queryFn` may not execute.
+  // Skip reading `query.data` when disabled/unsubscribed so dormant callers
+  // (e.g. inactive composers) stay untracked and avoid redundant metadata sync.
+  const active = queryExtras.enabled !== false && queryExtras.subscribed !== false;
+  const catalogProviders = active ? query.data?.providers : undefined;
   useEffect(() => {
-    if (query.data) setProviderCatalogMetadata(query.data.providers);
-  }, [query.data]);
+    if (catalogProviders) setProviderCatalogMetadata(catalogProviders);
+  }, [catalogProviders]);
   return query;
 }
 
