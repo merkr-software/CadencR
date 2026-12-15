@@ -1,0 +1,142 @@
+import { useCallback } from "react";
+import { usePromptScheduleControl } from "@/hooks/usePromptScheduleControl";
+import type { AgentPromptBarProps, SplitSendAction } from "../agent-prompt-bar-types";
+import { useAgentPromptSend } from "../agent-prompt-send";
+import { useContextualSend } from "./useContextualSend";
+import { useQueueSend } from "./useQueueSend";
+import { useVirtualSkillWizard } from "./useVirtualSkillWizard";
+import type { PromptState, SpecialPromptState } from "../useAgentPromptBarController";
+
+function useSendDispatchers({
+  canSend,
+  isBlocked,
+  isShellCommandMode,
+  onSend,
+  splitSendActions,
+  withContext,
+  runSend,
+  textRef,
+}: {
+  canSend: boolean;
+  isBlocked: () => boolean;
+  isShellCommandMode: boolean;
+  onSend: AgentPromptBarProps["onSend"];
+  splitSendActions: AgentPromptBarProps["splitSendActions"];
+  withContext: ReturnType<typeof useContextualSend>["withContext"];
+  runSend: ReturnType<typeof useAgentPromptSend>["runSend"];
+  textRef: PromptState["textRef"];
+}) {
+  const handleSend = useCallback((): void => {
+    if (!canSend || isBlocked()) return;
+    const run = isShellCommandMode ? onSend : withContext(onSend);
+    void runSend(run, textRef.current.trim());
+  }, [canSend, isBlocked, isShellCommandMode, onSend, runSend, textRef, withContext]);
+  const handleSplitAction = useCallback(
+    (action: SplitSendAction): void => {
+      if (canSend && !isBlocked()) {
+        void runSend(withContext(action.onClick), textRef.current.trim());
+      }
+    },
+    [canSend, isBlocked, runSend, textRef, withContext],
+  );
+  const handleEnterSend = useCallback((): boolean => {
+    if (!canSend || isBlocked()) return true;
+    if (!isShellCommandMode && splitSendActions?.length) {
+      handleSplitAction(splitSendActions[0]);
+    } else {
+      handleSend();
+    }
+    return true;
+  }, [canSend, handleSend, handleSplitAction, isBlocked, isShellCommandMode, splitSendActions]);
+  return { handleSend, handleSplitAction, handleEnterSend };
+}
+
+export function usePromptSending(
+  props: AgentPromptBarProps,
+  state: PromptState,
+  special: SpecialPromptState,
+  isShellCommandMode: boolean,
+) {
+  const getAttachments = useCallback(
+    () => state.attachments.attachments,
+    [state.attachments.attachments],
+  );
+  const addHistoryEntry = useCallback(
+    (entry: string): void => {
+      if (props.projectId) state.history.addEntry(entry);
+    },
+    [props.projectId, state.history.addEntry],
+  );
+  const skillWizard = useVirtualSkillWizard(state.text);
+  const send = useAgentPromptSend({
+    editorRef: state.editorRef,
+    setText: state.setText,
+    clearAttachments: state.attachments.clearAttachments,
+    restoreAttachments: state.attachments.restoreAttachments,
+    saveDraft: state.draft.saveDraft,
+    addHistoryEntry,
+    getAttachments,
+    textRef: state.textRef,
+    interactedRef: state.interactedRef,
+    sendInFlightRef: state.sendInFlightRef,
+  });
+  const contextual = useContextualSend(props.featureId, props.sessionId, skillWizard.decorate);
+  const hasSendableContent = isShellCommandMode
+    ? state.text.slice(1).trim().length > 0 && state.attachments.attachments.length === 0
+    : state.text.trim().length > 0 ||
+      state.attachments.attachments.length > 0 ||
+      contextual.contextItemCount > 0;
+  const canSend =
+    hasSendableContent &&
+    !props.disabled &&
+    !send.sending &&
+    !skillWizard.isBusy &&
+    !special.permissionDeferred &&
+    !special.permissionLater;
+  const dispatchers = useSendDispatchers({
+    canSend,
+    isBlocked: skillWizard.isBusyNow,
+    isShellCommandMode,
+    onSend: props.onSend,
+    splitSendActions: props.splitSendActions,
+    withContext: contextual.withContext,
+    runSend: send.runSend,
+    textRef: state.textRef,
+  });
+  const scheduleControl = usePromptScheduleControl({
+    onScheduleRequest: props.onScheduleRequest,
+    featureId: props.featureId,
+    enabled: canSend && state.text.trim().length > 0,
+    isBlocked: skillWizard.isBusyNow,
+    textRef: state.textRef,
+    decorate: skillWizard.decorate,
+    editorRef: state.editorRef,
+    setText: state.setText,
+    saveDraft: state.draft.saveDraft,
+    addHistoryEntry,
+    interactedRef: state.interactedRef,
+  });
+  const queue = useQueueSend({
+    sessionId: props.sessionId,
+    isRunning: props.status === "agent",
+    steeringAcknowledged: props.steeringAcknowledged,
+    draft: state.text,
+    canSend,
+    isBlocked: skillWizard.isBusyNow,
+    isShellCommandMode,
+    attachmentCount: state.attachments.attachments.length,
+    textRef: state.textRef,
+    runSend: send.runSend,
+    withContext: contextual.withContext,
+    handleEnterSend: dispatchers.handleEnterSend,
+  });
+  return {
+    canSend,
+    ...queue,
+    handleSend: dispatchers.handleSend,
+    handleSplitAction: dispatchers.handleSplitAction,
+    scheduleControl,
+    sending: send.sending,
+    skillWizard: skillWizard.state,
+  };
+}

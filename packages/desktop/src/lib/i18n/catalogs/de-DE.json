@@ -993,7 +993,9 @@
           "flagCount_one": "+{{count}} Befehlsoption",
           "flagCount_other": "+{{count}} Befehlsoptionen",
           "flagsHint": "Nach dem Befehl hinzugefügt: {{flags}}",
+          "invalidPreferences": "gespeichertes Skill-Konfigurationsobjekt erwartet",
           "loadOptionsFailed": "Konnte die Optionen von /{{command}} nicht laden.",
+          "loadPreferencesFailed": "Gespeicherte Optionen für /{{command}} konnten nicht geladen werden: {{error}}",
           "loadingOptions": "/{{command}} wird geladen …",
           "newWorktree": "Neuer Worktree",
           "newWorktreeDescription": "Neuer Worktree mit einem neuen Branch auf Basis des aktuellen Branches.",
@@ -5973,6 +5975,7 @@
         }
       },
       "save": {
+        "conflict": "Konflikt bei gleichzeitiger Aktualisierung; bitte erneut versuchen.",
         "error": "Konnte nicht speichern Einstellung \"{{setting}}\": {{reason}}"
       }
     },

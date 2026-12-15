@@ -963,7 +963,9 @@
           "default": "デフォルト",
           "flagCount_other": "+{{count}} フラグ",
           "flagsHint": "コマンドの後に追加: {{flags}}",
+          "invalidPreferences": "保存されたスキル設定オブジェクトが必要です",
           "loadOptionsFailed": "/{{command}}のオプションをロードできませんでした。",
+          "loadPreferencesFailed": "/{{command}}の保存済みオプションを読み込めませんでした: {{error}}",
           "loadingOptions": "ローディング /{{command}}...",
           "newWorktree": "ニュー・ワークツリー",
           "newWorktreeDescription": "現行のブランチに新しいワークツリーが誕生しました。",
@@ -5864,6 +5866,7 @@
         }
       },
       "save": {
+        "conflict": "同時更新の競合が発生しました。もう一度お試しください。",
         "error": "設定「{{setting}}」を保存できませんでした：{{reason}}"
       }
     },

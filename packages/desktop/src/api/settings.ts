@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { LANGUAGE_SETTING } from "@/lib/i18n/languages";
+import { requiresSingleWorkspaceSettingRead } from "@/lib/workspace-setting-keys";
 import { customInstance, parseWorkspaceSingleSettingUrl } from "./client";
 
 export interface SettingEntry {
@@ -15,7 +15,8 @@ export function getWorkspaceSettingsQueryKey() {
  * Propagates a fresh bulk `/api/workspace/settings` response into any already-
  * cached per-key queries (e.g. entries hydrated from localStorage and marked
  * invalidated at boot) so opening a view later doesn't fire redundant per-key
- * revalidation GETs for keys the bulk read already refreshed.
+ * revalidation GETs for keys the bulk read already refreshed. Keys requiring
+ * single-key reads (`requiresSingleWorkspaceSettingRead`) are skipped.
  */
 function syncCachedSingleSettings(
   queryClient: QueryClient,
@@ -32,7 +33,7 @@ function syncCachedSingleSettings(
     const head = query.queryKey[0];
     if (typeof head !== "string") continue;
     const key = parseWorkspaceSingleSettingUrl(head);
-    if (!key || key === LANGUAGE_SETTING) continue;
+    if (!key || requiresSingleWorkspaceSettingRead(key)) continue;
     // Never overwrite a value confirmed at or after this bulk fetch began.
     if (query.state.dataUpdatedAt >= startedAt && !query.state.isInvalidated) continue;
     queryClient.setQueryData(query.queryKey, { value: byKey.get(key) ?? null });
