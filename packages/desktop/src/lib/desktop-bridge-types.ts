@@ -91,6 +91,7 @@ import type {
   MeshPeerFetchResponse,
   MeshPeerSocketEvent,
   MeshPeerSocketHandle,
+  MeshPeerSocketRequest,
 } from "@/shared/mesh-peer-wire";
 
 export interface CadencrDesktopBridge {
@@ -112,14 +113,13 @@ export interface CadencrDesktopBridge {
   /**
    * Desktop only: a call to a paired machine's https origin, made by the
    * desktop shell over a connection whose certificate it checked for that
-   * exact origin. A browser calls the machine itself (absent).
+   * machine at that exact origin. A browser calls the machine itself (absent).
    */
   meshPeerFetch?: (id: string, request: MeshPeerFetchRequest) => Promise<MeshPeerFetchResponse>;
   abortMeshPeerFetch?: (id: string) => void;
   /** Desktop only: a WebSocket to a paired machine, opened and checked the same way. */
   openMeshPeerSocket?: (
-    url: string,
-    protocols: string[],
+    request: MeshPeerSocketRequest,
     onEvent: (event: MeshPeerSocketEvent) => void,
   ) => MeshPeerSocketHandle;
   readFileBase64: (handle: string) => Promise<string>;

@@ -42,6 +42,7 @@ function node(overrides: Partial<MeshNode>): MeshNode {
     linked: true,
     online: true,
     urls: ["https://10.0.0.2:5004"],
+    urls_from_self: true,
     last_seen_at: "2026-12-11 10:00:00",
     last_error: null,
     capabilities: {

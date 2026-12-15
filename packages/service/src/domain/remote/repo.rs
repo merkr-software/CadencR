@@ -117,6 +117,18 @@ pub async fn device_identity(
     )
 }
 
+/// The peer that provisioned device row `id` here, `None` for a device paired
+/// with this machine itself (or no such row).
+pub async fn provisioned_by(pool: &SqlitePool, id: i64) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar::<_, Option<String>>(
+        "SELECT provisioned_by FROM remote_devices WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?
+    .flatten())
+}
+
 /// Active rows of the device `uuid` (one per machine that provisioned it).
 pub async fn active_ids_by_uuid(pool: &SqlitePool, uuid: &str) -> Result<Vec<i64>, AppError> {
     Ok(

@@ -5,29 +5,78 @@ const BOX = Array.from({ length: 32 }, () => "AB").join(":");
 const MINI = Array.from({ length: 32 }, () => "CD").join(":");
 
 const nodes = [
-  { is_self: true, urls: ["https://10.0.0.2:5006"], fingerprint: MINI },
   {
+    id: "mini",
+    is_self: true,
+    urls: ["https://10.0.0.2:5006"],
+    fingerprint: MINI,
+    urls_from_self: true,
+  },
+  {
+    id: "box",
     is_self: false,
     urls: ["https://10.0.0.5:5004", "http://10.0.0.5:5005", "https://box.tail.ts.net"],
     fingerprint: BOX,
+    urls_from_self: true,
   },
-  { is_self: false, urls: ["https://10.0.0.9:5004"], fingerprint: null },
+  {
+    id: "studio",
+    is_self: false,
+    urls: ["https://studio.example.net"],
+    fingerprint: MINI,
+    urls_from_self: false,
+  },
+  {
+    id: "dark",
+    is_self: false,
+    urls: ["https://10.0.0.9:5004"],
+    fingerprint: null,
+    urls_from_self: true,
+  },
 ];
 
+const pinOf = (
+  nodeId: string,
+  origin: string,
+  host: string,
+  fingerprint: string,
+  publicPki: boolean,
+) => ({
+  nodeId,
+  origin,
+  host,
+  fingerprint,
+  publicPki,
+});
+
 describe("pinsFromNodes", () => {
-  it("pins each paired machine's https origins with its fingerprint, never this machine", () => {
+  it("pins each paired machine's https origins with its id and fingerprint, never this machine", () => {
     expect(pinsFromNodes(nodes)).toEqual([
-      { origin: "https://10.0.0.5:5004", host: "10.0.0.5", fingerprint: BOX },
-      { origin: "https://box.tail.ts.net", host: "box.tail.ts.net", fingerprint: BOX },
+      pinOf("box", "https://10.0.0.5:5004", "10.0.0.5", BOX, true),
+      pinOf("box", "https://box.tail.ts.net", "box.tail.ts.net", BOX, true),
+      // Learned through a relay: its DNS name never passes on the web PKI.
+      pinOf("studio", "https://studio.example.net", "studio.example.net", MINI, false),
     ]);
   });
 
   it("pins nothing for a machine with a malformed fingerprint, and keeps the others", () => {
     const pins = pinsFromNodes([
-      { is_self: false, urls: ["https://10.0.0.9:5004"], fingerprint: "AB" },
-      { is_self: false, urls: ["https://10.0.0.5:5004"], fingerprint: BOX },
+      {
+        id: "x",
+        is_self: false,
+        urls: ["https://10.0.0.9:5004"],
+        fingerprint: "AB",
+        urls_from_self: true,
+      },
+      {
+        id: "box",
+        is_self: false,
+        urls: ["https://10.0.0.5:5004"],
+        fingerprint: BOX,
+        urls_from_self: true,
+      },
     ]);
-    expect(pins).toEqual([{ origin: "https://10.0.0.5:5004", host: "10.0.0.5", fingerprint: BOX }]);
+    expect(pins).toEqual([pinOf("box", "https://10.0.0.5:5004", "10.0.0.5", BOX, true)]);
   });
 });
 
@@ -41,6 +90,7 @@ describe("fetchPeerPins", () => {
     expect(pins.map((pin) => pin.origin)).toEqual([
       "https://10.0.0.5:5004",
       "https://box.tail.ts.net",
+      "https://studio.example.net",
     ]);
     expect(fetchImpl).toHaveBeenCalledWith(
       "http://127.0.0.1:5005/api/mesh/nodes",

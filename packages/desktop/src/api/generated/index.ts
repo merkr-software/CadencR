@@ -984,7 +984,10 @@ export interface BranchRewoundPayload {
 }
 
 export interface BundleError {
-  /** `MESH_PEER_UNREACHABLE`, `MESH_PEER_NOT_LINKED`, `MESH_PROVISION_REFUSED`. */
+  /**
+   * `MESH_PEER_UNREACHABLE`, `MESH_PEER_NOT_LINKED`, `MESH_PROVISION_REFUSED`,
+   * `MESH_DEVICE_PAIRED_ELSEWHERE`.
+   */
   code: string;
   message: string;
 }
@@ -4988,6 +4991,12 @@ export interface MeshNode {
    * tunnel host); empty while its remote access is off.
    */
   urls: string[];
+  /**
+   * The machine stated `urls` itself (a pairing code, its own sync), not
+   * a relay: only then may one of its DNS names pass on the web PKI (a
+   * tunnel's certificate) instead of `fingerprint`. True for this machine.
+   */
+  urls_from_self: boolean;
 }
 
 export interface MessageFullContentResponse {

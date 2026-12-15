@@ -66,6 +66,7 @@ function meshNode(overrides: Partial<MeshNode> & Pick<MeshNode, "id" | "name">):
     online: true,
     os: "macos",
     urls: [],
+    urls_from_self: true,
     ...overrides,
   };
 }

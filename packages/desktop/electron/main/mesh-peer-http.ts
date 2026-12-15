@@ -145,16 +145,18 @@ function abortError(signal: AbortSignal): Error {
 }
 
 /**
- * One call to a paired machine, over a connection to exactly its origin whose
- * certificate main verified (`connectPeer`). A redirect is answered as is,
- * never followed: the device token goes to the origin it was meant for only.
- * An abort settles at once, even while the connection is still being opened.
+ * One call to the paired machine `request.nodeId`, over a connection to
+ * exactly one of its origins whose certificate main verified for that machine
+ * (`connectPeer`). A redirect is answered as is, never followed: the device
+ * token goes to the machine and origin it was meant for only. An abort
+ * settles at once, even while the connection is still being opened.
  */
 export function sendPeerRequest(
   request: MeshPeerFetchRequest,
   context: PeerRequestContext,
 ): Promise<MeshPeerFetchResponse> {
-  const origin = pinnedPeerOrigin((context.pins ?? currentPeerPins)(), request.url, "https:");
+  const pins = (context.pins ?? currentPeerPins)();
+  const origin = pinnedPeerOrigin(pins, request.nodeId, request.url, "https:");
   if (origin === null) {
     return Promise.reject(new Error("This address is not one of a paired machine."));
   }
@@ -164,7 +166,7 @@ export function sendPeerRequest(
     const outgoing = https.request(request.url, {
       method: request.method,
       headers: peerRequestHeaders(request.headers, context.launchToken),
-      agent: context.connections.agent(origin),
+      agent: context.connections.agent({ nodeId: request.nodeId, origin }),
     });
     const onAbort = (): void => {
       if (signal) reject(abortError(signal));

@@ -3,6 +3,11 @@
 //! provisioned on demand with the `devices.provision` scope. The device keeps
 //! one identity (its uuid) everywhere, so revoking it anywhere revokes it on
 //! every machine.
+//!
+//! Only the machine a device paired with hands it tokens on the others: a
+//! device another machine provisioned here gets none through this one. Each
+//! token then has the device's own machine as its issuer, and unpairing that
+//! machine revokes every token it obtained (no chain to follow).
 
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -48,7 +53,8 @@ pub struct BundleMachine {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct BundleError {
-    /// `MESH_PEER_UNREACHABLE`, `MESH_PEER_NOT_LINKED`, `MESH_PROVISION_REFUSED`.
+    /// `MESH_PEER_UNREACHABLE`, `MESH_PEER_NOT_LINKED`, `MESH_PROVISION_REFUSED`,
+    /// `MESH_DEVICE_PAIRED_ELSEWHERE`.
     pub code: String,
     pub message: String,
 }
@@ -72,30 +78,50 @@ pub async fn bundle(
     caller: BundleCaller,
     refresh: Option<&str>,
 ) -> Result<DeviceBundle, AppError> {
-    let (device_uuid, label) = match caller {
+    // The desktop app's shell pins each machine's certificate; a remote
+    // device (a browser) trusts what its browser does.
+    let pins = matches!(caller, BundleCaller::LocalDesktop);
+    let (device_uuid, label, issuer) = match caller {
         BundleCaller::Device(id) => {
             let (uuid, label) = remote_repo::device_identity(&state.read_pool, id)
                 .await?
                 .ok_or_else(|| AppError::NotFound(format!("device {id}")))?;
-            (uuid, label.unwrap_or_else(|| "Remote device".into()))
+            let issuer = remote_repo::provisioned_by(&state.read_pool, id).await?;
+            (
+                uuid,
+                label.unwrap_or_else(|| "Remote device".into()),
+                issuer,
+            )
         }
-        BundleCaller::LocalDesktop => local_device(state).await?,
+        BundleCaller::LocalDesktop => {
+            let (uuid, label) = local_device(state).await?;
+            (uuid, label, None)
+        }
     };
     if revocations::is_revoked(&state.read_pool, RevocationKind::Device, &device_uuid).await? {
         return Err(device_revoked());
     }
     let nodes = view::nodes(state).await?;
     let peers = peers::list(&state.read_pool).await?;
+    // Named as the user knows it, when this machine still does.
+    let issuer = issuer.map(|id| match peers.iter().find(|peer| peer.id == id) {
+        Some(peer) => peer.name.clone(),
+        None => id,
+    });
     let entries = futures::future::join_all(nodes.into_iter().map(|node| {
         let peer = peers.iter().find(|peer| peer.id == node.id);
         let fresh = refresh == Some(node.id.as_str());
-        let (device_uuid, label) = (device_uuid.as_str(), label.as_str());
+        let (device_uuid, label, issuer) =
+            (device_uuid.as_str(), label.as_str(), issuer.as_deref());
         async move {
-            let token = match peer {
-                Some(peer) => Some(peer_token(state, peer, device_uuid, label, fresh).await),
-                None => None,
+            let token = match (peer, issuer) {
+                (Some(_), Some(issuer)) => Some(Err(paired_elsewhere(issuer))),
+                (Some(peer), None) => {
+                    Some(peer_token(state, peer, device_uuid, label, fresh).await)
+                }
+                (None, _) => None,
             };
-            machine(node, token)
+            machine(node, token, pins)
         }
     }))
     .await;
@@ -105,7 +131,24 @@ pub async fn bundle(
     })
 }
 
-fn machine(node: MeshNode, token: Option<Result<String, BundleError>>) -> BundleMachine {
+/// The addresses a client may send a token to. A browser trusts any
+/// certificate the web PKI (or its user) vouches for, so it gets only the
+/// URLs a machine stated itself, never a relay's: the same rule this
+/// machine's own calls follow. A client that pins (`pins`) gets them all.
+fn callable_urls(node: &MeshNode, pins: bool) -> Vec<String> {
+    if pins || node.urls_from_self {
+        node.urls.clone()
+    } else {
+        Vec::new()
+    }
+}
+
+fn machine(
+    node: MeshNode,
+    token: Option<Result<String, BundleError>>,
+    pins: bool,
+) -> BundleMachine {
+    let urls = callable_urls(&node, pins);
     let (device_token, error) = match token {
         None => (None, None),
         Some(Ok(token)) => (Some(token), None),
@@ -116,10 +159,22 @@ fn machine(node: MeshNode, token: Option<Result<String, BundleError>>) -> Bundle
         name: node.name,
         is_self: node.is_self,
         online: node.online,
-        urls: node.urls,
+        urls,
         fingerprint: node.fingerprint,
         device_token,
         error,
+    }
+}
+
+/// A device machine `issuer` provisioned here gets its tokens on other
+/// machines from `issuer`: one obtained here would outlive `issuer`'s
+/// unpairing.
+fn paired_elsewhere(issuer: &str) -> BundleError {
+    BundleError {
+        code: "MESH_DEVICE_PAIRED_ELSEWHERE".into(),
+        message: format!(
+            "This device was paired with {issuer}: it gets its tokens on other machines there"
+        ),
     }
 }
 
@@ -280,4 +335,45 @@ pub async fn provision(
     )
     .await?;
     Ok(ProvisionResponse { device_token: raw })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(urls_from_self: bool) -> MeshNode {
+        MeshNode {
+            id: "p".into(),
+            name: "Box".into(),
+            os: "linux".into(),
+            arch: "x86_64".into(),
+            cadencr_version: "1.0.0".into(),
+            headless: true,
+            is_self: false,
+            capabilities: None,
+            urls: vec!["https://box.example.net".into()],
+            fingerprint: Some("AB".into()),
+            urls_from_self,
+            online: true,
+            last_seen_at: None,
+            linked: true,
+            last_error: None,
+            load: None,
+        }
+    }
+
+    /// A browser trusts any certificate the web PKI vouches for: a relay's
+    /// address for a machine never reaches it; the pinning desktop app gets it.
+    #[test]
+    fn a_browser_gets_only_the_urls_a_machine_stated_itself() {
+        assert_eq!(
+            callable_urls(&node(true), false),
+            ["https://box.example.net"]
+        );
+        assert!(callable_urls(&node(false), false).is_empty());
+        assert_eq!(
+            callable_urls(&node(false), true),
+            ["https://box.example.net"]
+        );
+    }
 }

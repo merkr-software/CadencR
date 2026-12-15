@@ -30,6 +30,10 @@ pub struct MeshNode {
     pub urls: Vec<String>,
     /// SHA-256 of its TLS certificate, to pin when calling it.
     pub fingerprint: Option<String>,
+    /// The machine stated `urls` itself (a pairing code, its own sync), not
+    /// a relay: only then may one of its DNS names pass on the web PKI (a
+    /// tunnel's certificate) instead of `fingerprint`. True for this machine.
+    pub urls_from_self: bool,
     /// Always true for this machine.
     pub online: bool,
     pub last_seen_at: Option<String>,
@@ -117,6 +121,7 @@ fn peer_node(row: PeerRow, last_call_failed: bool, load: Option<NodeLoad>) -> Me
         capabilities: row.capabilities,
         urls: row.urls,
         fingerprint: row.fingerprint,
+        urls_from_self: row.endpoint_from_self,
         last_seen_at: row.last_seen_at,
         last_error: row.last_error,
     }
@@ -137,6 +142,7 @@ pub async fn nodes(state: &AppState) -> Result<Vec<MeshNode>, AppError> {
         capabilities: me.capabilities,
         urls: me.urls,
         fingerprint: me.fingerprint,
+        urls_from_self: true,
         online: true,
         last_seen_at: info.last_seen_at,
         linked: false,
@@ -204,6 +210,38 @@ mod tests {
                 "https://studio.ts.net"
             ]
         );
+    }
+
+    /// The app window lets a DNS name pass on the web PKI only for URLs the
+    /// machine stated itself: the list says which, per machine.
+    #[tokio::test]
+    async fn the_list_says_whether_the_machine_stated_its_urls_itself() {
+        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        let advert = |version: &str| NodeAdvert {
+            id: "p".into(),
+            name: "Box".into(),
+            os: "linux".into(),
+            arch: "x86_64".into(),
+            cadencr_version: "1.0.0".into(),
+            headless: true,
+            capabilities: None,
+            urls: vec!["https://box.ts.net".into()],
+            fingerprint: Some("AB".into()),
+            version: version.into(),
+            key: None,
+        };
+        let listed = || async {
+            let row = peers::get(&pool, "p").await.unwrap().unwrap();
+            peer_node(row, false, None).urls_from_self
+        };
+        peers::merge_advert(&pool, &advert("2026-12-12 08:00:00"), false)
+            .await
+            .unwrap();
+        assert!(!listed().await, "relayed");
+        peers::merge_advert(&pool, &advert("2026-12-12 09:00:00"), true)
+            .await
+            .unwrap();
+        assert!(listed().await, "stated by the machine");
     }
 
     #[test]

@@ -57,9 +57,11 @@ export interface MachineClientOptions {
  * the registry instead of clearing the paired device token.
  */
 export function createMachineClient(options: MachineClientOptions): MachineClient {
-  const transport = options.transport === undefined ? desktopPeerTransport() : options.transport;
+  const transport =
+    options.transport === undefined ? desktopPeerTransport(options.nodeId) : options.transport;
   // The desktop window opens no TLS connection itself: its shell does, and
-  // checks the certificate pinned for that exact origin.
+  // checks the certificate pinned for this machine at that exact origin
+  // before the token goes out.
   const shell = transport !== null && options.baseUrl.startsWith("https:") ? transport : null;
   const instance: AxiosInstance = Axios.create({
     baseURL: options.baseUrl,

@@ -141,24 +141,35 @@ function fakePort() {
   return { port, events, next, send: (data: unknown) => bus.emit("command", { data }) };
 }
 
-const get = (url: string, connections: PeerConnections, headers: Array<[string, string]> = []) =>
+/** A call for machine `nodeId`, as the renderer hands main one. */
+const get = (
+  nodeId: string,
+  url: string,
+  connections: PeerConnections,
+  headers: Array<[string, string]> = [],
+) =>
   sendPeerRequest(
-    { url, method: "GET", headers, body: null },
+    { nodeId, url, method: "GET", headers, body: null },
     { connections, launchToken: "launch" },
   );
 
+/** Machine `nodeId` at `origin`, with `identity`'s certificate; a relay's word when `relayed`. */
+const pinOf = (nodeId: string, origin: string, identity: Identity, relayed = false): PeerPin =>
+  parsePeerPin(origin, identity.fingerprint, { nodeId, publicPki: !relayed });
+
 const text = (body: Uint8Array) => Buffer.from(body).toString("utf8");
 
-/** A relayed socket to `origin`'s `/ws`, as the renderer asks main for one. */
+/** A relayed socket to machine `nodeId` at `origin`'s `/ws`, as the renderer asks main for one. */
 const relay = (
   renderer: ReturnType<typeof fakePort>,
+  nodeId: string,
   origin: string,
   connections: PeerConnections,
   protocols: string[] = [],
 ) =>
   relayPeerSocket(
     renderer.port,
-    { url: `${origin.replace("https", "wss")}/ws`, protocols },
+    { nodeId, url: `${origin.replace("https", "wss")}/ws`, protocols },
     { connections, launchToken: "launch" },
   );
 
@@ -190,10 +201,7 @@ async function twoMachinesOnOneHost(): Promise<{ a: Machine; b: Machine; pins: P
   const a = await machine("a", identityA);
   const b = await machine("b", identityB);
   started.push(a, b);
-  const pins = [
-    parsePeerPin(a.origin, identityA.fingerprint),
-    parsePeerPin(b.origin, identityB.fingerprint),
-  ];
+  const pins = [pinOf("a", a.origin, identityA), pinOf("b", b.origin, identityB)];
   replacePeerPins(pins);
   return { a, b, pins };
 }
@@ -202,8 +210,8 @@ describe("pinned calls to machines sharing a host", () => {
   it("reaches each machine with its own certificate", async () => {
     const { a, b } = await twoMachinesOnOneHost();
     const connections = new PeerConnections();
-    expect(text((await get(`${a.origin}/who`, connections)).body)).toBe('{"name":"a"}');
-    expect(text((await get(`${b.origin}/who`, connections)).body)).toBe('{"name":"b"}');
+    expect(text((await get("a", `${a.origin}/who`, connections)).body)).toBe('{"name":"a"}');
+    expect(text((await get("b", `${b.origin}/who`, connections)).body)).toBe('{"name":"b"}');
   });
 
   it("refuses a port presenting the other machine's certificate, before sending anything", async () => {
@@ -211,22 +219,34 @@ describe("pinned calls to machines sharing a host", () => {
     // A's origin now answers with B's certificate (same host, so a host-wide pin would pass).
     const impostor = await machine("impostor", identityB);
     started.push(impostor);
-    replacePeerPins([
-      parsePeerPin(impostor.origin, identityA.fingerprint),
-      parsePeerPin(b.origin, identityB.fingerprint),
-    ]);
+    replacePeerPins([pinOf("a", impostor.origin, identityA), pinOf("b", b.origin, identityB)]);
     const connections = new PeerConnections();
-    const call = get(`${impostor.origin}/who`, connections, [["X-Cadencr-Token", "device"]]);
+    const call = get("a", `${impostor.origin}/who`, connections, [["X-Cadencr-Token", "device"]]);
     await expect(call).rejects.toBeInstanceOf(PeerCertificateError);
     expect(impostor.requests).toEqual([]);
-    expect(text((await get(`${b.origin}/who`, connections)).body)).toBe('{"name":"b"}');
+    expect(text((await get("b", `${b.origin}/who`, connections)).body)).toBe('{"name":"b"}');
+  });
+
+  it("never sends a machine's token to another machine a relay listed at its address", async () => {
+    const { a, pins } = await twoMachinesOnOneHost();
+    // A relay says "b" answers at A's origin: a call for b must not reach A.
+    replacePeerPins([...pins, pinOf("b", a.origin, identityB, true)]);
+    const connections = new PeerConnections();
+    const call = get("b", `${a.origin}/api/mesh/nodes`, connections, [["X-Cadencr-Token", "b"]]);
+    await expect(call).rejects.toBeInstanceOf(PeerCertificateError);
+    expect(a.requests).toEqual([]);
+    // A, called for itself there, still answers.
+    expect(text((await get("a", `${a.origin}/who`, connections)).body)).toBe('{"name":"a"}');
+    await expect(get("c", `${a.origin}/who`, connections)).rejects.toThrow(/paired machine/);
   });
 
   it("refuses an origin that is not pinned, and follows no redirect", async () => {
     const { a } = await twoMachinesOnOneHost();
     const connections = new PeerConnections();
-    await expect(get("https://127.0.0.1:1/who", connections)).rejects.toThrow(/paired machine/);
-    const moved = await get(`${a.origin}/moved`, connections);
+    await expect(get("a", "https://127.0.0.1:1/who", connections)).rejects.toThrow(
+      /paired machine/,
+    );
+    const moved = await get("a", `${a.origin}/moved`, connections);
     expect(moved.status).toBe(302);
     expect(a.requests).toHaveLength(1);
   });
@@ -234,11 +254,11 @@ describe("pinned calls to machines sharing a host", () => {
   it("sends the device token, never the launch credential nor the page's Origin", async () => {
     const { a } = await twoMachinesOnOneHost();
     const connections = new PeerConnections();
-    await get(`${a.origin}/who`, connections, [
+    await get("a", `${a.origin}/who`, connections, [
       ["X-Cadencr-Token", "device"],
       ["Origin", "null"],
     ]);
-    await get(`${a.origin}/who`, connections, [["X-Cadencr-Token", "launch"]]);
+    await get("a", `${a.origin}/who`, connections, [["X-Cadencr-Token", "launch"]]);
     expect(a.requests[0]).toMatchObject({ "x-cadencr-token": "device" });
     expect(a.requests[0]).not.toHaveProperty("origin");
     expect(a.requests[1]).not.toHaveProperty("x-cadencr-token");
@@ -248,7 +268,7 @@ describe("pinned calls to machines sharing a host", () => {
 describe("pinned calls: transport details", () => {
   it("decodes a compressed answer", async () => {
     const { a } = await twoMachinesOnOneHost();
-    const answer = await get(`${a.origin}/gzip`, new PeerConnections());
+    const answer = await get("a", `${a.origin}/gzip`, new PeerConnections());
     expect(text(answer.body)).toBe('{"name":"a","compressed":true}');
     expect(answer.headers.map(([name]) => name.toLowerCase())).not.toContain("content-encoding");
     expect(a.requests[0]?.["accept-encoding"]).toContain("gzip");
@@ -257,18 +277,18 @@ describe("pinned calls: transport details", () => {
   it("reads an empty or bodiless compressed answer as empty, and refuses an unasked encoding", async () => {
     const { a } = await twoMachinesOnOneHost();
     const connections = new PeerConnections();
-    expect((await get(`${a.origin}/empty-gzip`, connections)).body).toHaveLength(0);
+    expect((await get("a", `${a.origin}/empty-gzip`, connections)).body).toHaveLength(0);
     const head = await sendPeerRequest(
-      { url: `${a.origin}/gzip`, method: "HEAD", headers: [], body: null },
+      { nodeId: "a", url: `${a.origin}/gzip`, method: "HEAD", headers: [], body: null },
       { connections, launchToken: "launch" },
     );
     expect(head.status).toBe(200);
-    await expect(get(`${a.origin}/zstd`, connections)).rejects.toThrow(/not asked for: zstd/);
+    await expect(get("a", `${a.origin}/zstd`, connections)).rejects.toThrow(/not asked for: zstd/);
   });
 
   it("leaves no connect timeout on a socket once its certificate passed", async () => {
     const { a } = await twoMachinesOnOneHost();
-    const socket = await connectPeer(a.origin);
+    const socket = await connectPeer({ nodeId: "a", origin: a.origin });
     // Later idle timeouts (pool, request, socket handshake) must not read as a connect failure.
     expect(socket.listenerCount("timeout")).toBe(0);
     socket.destroy();
@@ -280,11 +300,11 @@ describe("pinned calls: transport details", () => {
     const silent = createServer((socket) => held.push(socket));
     await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
     const origin = `https://127.0.0.1:${(silent.address() as AddressInfo).port}`;
-    replacePeerPins([parsePeerPin(origin, identityA.fingerprint)]);
+    replacePeerPins([pinOf("a", origin, identityA)]);
     const controller = new AbortController();
     const started = Date.now();
     const call = sendPeerRequest(
-      { url: `${origin}/who`, method: "GET", headers: [], body: null },
+      { nodeId: "a", url: `${origin}/who`, method: "GET", headers: [], body: null },
       { connections: new PeerConnections(), launchToken: "launch", signal: controller.signal },
     );
     setTimeout(() => controller.abort(), 50);
@@ -299,7 +319,7 @@ describe("relayed sockets to machines sharing a host", () => {
   it("passes the device token's subprotocol, never the launch credential's", async () => {
     const { a } = await twoMachinesOnOneHost();
     const renderer = fakePort();
-    relay(renderer, a.origin, new PeerConnections(), [
+    relay(renderer, "a", a.origin, new PeerConnections(), [
       "cadencr-token.device",
       "cadencr-token.launch",
     ]);
@@ -310,7 +330,7 @@ describe("relayed sockets to machines sharing a host", () => {
   it("opens a socket to the machine with its own certificate", async () => {
     const { a } = await twoMachinesOnOneHost();
     const renderer = fakePort();
-    relay(renderer, a.origin, new PeerConnections());
+    relay(renderer, "a", a.origin, new PeerConnections());
     await renderer.next("open");
     renderer.send({ type: "send", data: "ping" });
     expect(await renderer.next("message")).toEqual({ type: "message", data: "a:ping" });
@@ -320,9 +340,9 @@ describe("relayed sockets to machines sharing a host", () => {
     await twoMachinesOnOneHost();
     const impostor = await machine("impostor", identityB);
     started.push(impostor);
-    replacePeerPins([parsePeerPin(impostor.origin, identityA.fingerprint)]);
+    replacePeerPins([pinOf("a", impostor.origin, identityA)]);
     const renderer = fakePort();
-    relay(renderer, impostor.origin, new PeerConnections());
+    relay(renderer, "a", impostor.origin, new PeerConnections());
     expect(await renderer.next("close")).toMatchObject({ code: 1006, wasClean: false });
     expect(renderer.events.some((event) => event.type === "open")).toBe(false);
     expect(impostor.requests).toEqual([]);
@@ -333,13 +353,13 @@ describe("retiring trust", () => {
   it("closes the pooled connections and sockets of a retired origin only", async () => {
     const { a, b, pins } = await twoMachinesOnOneHost();
     const connections = new PeerConnections();
-    const stop = onPeerTrustRetired((origins) => connections.retire(origins));
-    await get(`${a.origin}/who`, connections);
-    await get(`${b.origin}/who`, connections);
+    const stop = onPeerTrustRetired((peers) => connections.retire(peers));
+    await get("a", `${a.origin}/who`, connections);
+    await get("b", `${b.origin}/who`, connections);
     const socketA = fakePort();
     const socketB = fakePort();
-    relay(socketA, a.origin, connections);
-    relay(socketB, b.origin, connections);
+    relay(socketA, "a", a.origin, connections);
+    relay(socketB, "b", b.origin, connections);
     await Promise.all([socketA.next("open"), socketB.next("open")]);
     // Each machine holds this client's connections (pooled, or taken over by its socket).
     expect(a.connections.size).toBeGreaterThan(0);
@@ -352,8 +372,8 @@ describe("retiring trust", () => {
     await expect.poll(() => a.connections.size).toBe(0);
     expect(b.connections.size).toBe(bConnections);
     expect(socketB.events.some((event) => event.type === "close")).toBe(false);
-    await expect(get(`${a.origin}/who`, connections)).rejects.toThrow(/paired machine/);
-    expect(text((await get(`${b.origin}/who`, connections)).body)).toBe('{"name":"b"}');
+    await expect(get("a", `${a.origin}/who`, connections)).rejects.toThrow(/paired machine/);
+    expect(text((await get("b", `${b.origin}/who`, connections)).body)).toBe('{"name":"b"}');
     stop();
   });
 });

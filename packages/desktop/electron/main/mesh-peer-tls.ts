@@ -2,7 +2,14 @@ import https from "node:https";
 import { isIP } from "node:net";
 import { PassThrough, type Duplex } from "node:stream";
 import tls, { type ConnectionOptions, type SecureContext, type TLSSocket } from "node:tls";
-import { currentPeerPins, pinHost, verifyPeerCertificate, type PeerPin } from "./mesh-peer-pins";
+import {
+  currentPeerPins,
+  peerKey,
+  pinHost,
+  verifyPeerCertificate,
+  type PeerAddress,
+  type PeerPin,
+} from "./mesh-peer-pins";
 
 /** A machine that does not finish its handshake in this time is out of reach. */
 const CONNECT_TIMEOUT_MS = 10_000;
@@ -40,15 +47,17 @@ function endpoint(origin: string): { host: string; port: number } {
 }
 
 /**
- * A TLS connection to exactly `origin` (host and port), handed over only once
- * its certificate passed `verifyPeerCertificate` against the pins as they are
- * when the handshake ends: nothing is written to the machine before that.
+ * A TLS connection to machine `address.nodeId` at exactly `address.origin`
+ * (host and port), handed over only once its certificate passed
+ * `verifyPeerCertificate` for that machine against the pins as they are when
+ * the handshake ends: nothing (no token) is written to it before that.
  */
 export function connectPeer(
-  origin: string,
+  address: PeerAddress,
   pins: () => readonly PeerPin[] = currentPeerPins,
   connect: Connect = tls.connect,
 ): Promise<TLSSocket> {
+  const { origin } = address;
   const { host, port } = endpoint(origin);
   const named = isIP(host) === 0;
   return new Promise((resolve, reject) => {
@@ -74,7 +83,7 @@ export function connectPeer(
       const certificate = socket.getPeerCertificate();
       const verdict = verifyPeerCertificate(
         pins(),
-        origin,
+        address,
         certificate.fingerprint256 ?? null,
         () => socket.authorized && tls.checkServerIdentity(host, certificate) === undefined,
       );
@@ -89,12 +98,12 @@ export function connectPeer(
   });
 }
 
-/** Keep-alive connections to one origin, each opened through `connectPeer`. */
+/** Keep-alive connections to one machine at one origin, each opened through `connectPeer`. */
 class PinnedPeerAgent extends https.Agent {
   private retired = false;
 
   constructor(
-    private readonly origin: string,
+    private readonly address: PeerAddress,
     private readonly pins: () => readonly PeerPin[],
   ) {
     super({
@@ -110,12 +119,12 @@ class PinnedPeerAgent extends https.Agent {
   ): undefined {
     // The agent reads no stream with an error; the callback's type wants one.
     const fail = (error: Error): void => callback?.(error, new PassThrough().destroy());
-    connectPeer(this.origin, this.pins).then(
+    connectPeer(this.address, this.pins).then(
       (socket) => {
         // Retired while the handshake ran: verified under a pin that is gone.
         if (this.retired) {
           socket.destroy();
-          fail(new Error(`The pairing of the machine at ${this.origin} changed.`));
+          fail(new Error(`The pairing of the machine at ${this.address.origin} changed.`));
           return;
         }
         callback?.(null, socket);
@@ -137,9 +146,11 @@ export interface PeerStream {
 }
 
 /**
- * Every connection main holds to the machines of the mesh, by exact origin:
- * pooled HTTP connections and open sockets. Retiring an origin closes them
- * all and the next call opens (and verifies) a new connection.
+ * Every connection main holds to the machines of the mesh, by machine and
+ * exact origin (`peerKey`): pooled HTTP connections and open sockets. A
+ * connection verified for one machine never carries a call for another, even
+ * at the same origin. Retiring a machine's origin closes them all and the
+ * next call opens (and verifies) a new connection.
  */
 export class PeerConnections {
   private readonly agents = new Map<string, PinnedPeerAgent>();
@@ -147,35 +158,38 @@ export class PeerConnections {
 
   constructor(private readonly pins: () => readonly PeerPin[] = currentPeerPins) {}
 
-  agent(origin: string): https.Agent {
-    let agent = this.agents.get(origin);
+  agent(address: PeerAddress): https.Agent {
+    const key = peerKey(address);
+    let agent = this.agents.get(key);
     if (agent === undefined) {
-      agent = new PinnedPeerAgent(origin, this.pins);
-      this.agents.set(origin, agent);
+      agent = new PinnedPeerAgent(address, this.pins);
+      this.agents.set(key, agent);
     }
     return agent;
   }
 
-  /** Close `stream` with its origin; returns the call to make once it closed by itself. */
-  track(origin: string, stream: PeerStream): () => void {
-    let streams = this.streams.get(origin);
+  /** Close `stream` with its machine's origin; returns the call to make once it closed by itself. */
+  track(address: PeerAddress, stream: PeerStream): () => void {
+    const key = peerKey(address);
+    let streams = this.streams.get(key);
     if (streams === undefined) {
       streams = new Set();
-      this.streams.set(origin, streams);
+      this.streams.set(key, streams);
     }
     streams.add(stream);
     return () => {
       streams.delete(stream);
-      if (streams.size === 0 && this.streams.get(origin) === streams) this.streams.delete(origin);
+      if (streams.size === 0 && this.streams.get(key) === streams) this.streams.delete(key);
     };
   }
 
-  retire(origins: ReadonlySet<string>): void {
-    for (const origin of origins) {
-      this.agents.get(origin)?.retire();
-      this.agents.delete(origin);
-      const streams = this.streams.get(origin);
-      this.streams.delete(origin);
+  /** Close every connection of the retired `peerKey`s. */
+  retire(keys: ReadonlySet<string>): void {
+    for (const key of keys) {
+      this.agents.get(key)?.retire();
+      this.agents.delete(key);
+      const streams = this.streams.get(key);
+      this.streams.delete(key);
       for (const stream of streams ?? []) stream.terminate();
     }
   }

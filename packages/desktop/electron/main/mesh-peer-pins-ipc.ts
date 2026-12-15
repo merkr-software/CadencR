@@ -19,7 +19,10 @@ import { getRuntimeConfig } from "./runtime-config";
 
 const meshPeerRequestIdSchema = z.string().min(1).max(64);
 
+const meshPeerNodeIdSchema = z.string().min(1).max(128);
+
 const meshPeerFetchRequestSchema = z.object({
+  nodeId: meshPeerNodeIdSchema,
   url: z.string(),
   method: z.string().min(1).max(16),
   headers: z.array(z.tuple([z.string(), z.string()])).max(128),
@@ -27,20 +30,22 @@ const meshPeerFetchRequestSchema = z.object({
 }) satisfies z.ZodType<MeshPeerFetchRequest>;
 
 const meshPeerSocketRequestSchema = z.object({
+  nodeId: meshPeerNodeIdSchema,
   url: z.string(),
   protocols: z.array(z.string()).max(8),
 }) satisfies z.ZodType<MeshPeerSocketRequest>;
 
 /**
- * The renderer's calls to the other machines of the mesh. It names a URL;
- * main decides whether that origin is a paired machine's, opens the
- * connection and checks the certificate pinned for that exact origin. The
+ * The renderer's calls to the other machines of the mesh. It names a machine
+ * and a URL; main decides whether that origin is that machine's, opens the
+ * connection and checks the certificate pinned for that machine at that
+ * exact origin. The
  * paired machines come from the local service (`mesh:refresh-peer-pins`): the
  * renderer names no origin to trust and no certificate.
  */
 export function registerMeshPeerPinsIpc(getMainWindow: () => BrowserWindow | null): void {
   const connections = new PeerConnections();
-  onPeerTrustRetired((origins) => connections.retire(origins));
+  onPeerTrustRetired((peers) => connections.retire(peers));
   const inFlight = new Map<string, AbortController>();
 
   ipcMain.handle(MESH_PEER_REFRESH_CHANNEL, async (event) => {

@@ -35,6 +35,7 @@ function node(id: string, capabilities: MeshNode["capabilities"]): MeshNode {
     is_self: false,
     linked: true,
     urls: [],
+    urls_from_self: true,
     online: true,
     capabilities,
   } as MeshNode;

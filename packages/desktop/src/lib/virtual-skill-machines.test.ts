@@ -12,6 +12,7 @@ function node(overrides: Partial<MeshNode> & Pick<MeshNode, "id" | "name">): Mes
     online: true,
     os: "linux",
     urls: [],
+    urls_from_self: true,
     ...overrides,
   };
 }

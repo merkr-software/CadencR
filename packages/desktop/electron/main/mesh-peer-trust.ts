@@ -11,20 +11,23 @@ import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config";
 /** The fields of `GET /api/mesh/nodes` that decide what main trusts. */
 const meshNodesSchema = z.array(
   z.object({
+    id: z.string().min(1),
     is_self: z.boolean(),
     urls: z.array(z.string()),
     fingerprint: z.string().nullable(),
+    urls_from_self: z.boolean(),
   }),
 );
 
 type MeshNodes = z.infer<typeof meshNodesSchema>;
 
 /**
- * Every paired machine's https origins with its fingerprint. A machine
- * without a fingerprint (its remote access off) and its plain-http URLs get
- * no pin: the app window cannot open a TLS connection to them. Neither does
- * one whose fingerprint is malformed: that machine alone shows its
- * certificate as untrusted, the others stay reachable.
+ * Every paired machine's https origins with its id and fingerprint, and
+ * whether it stated them itself (only then may a DNS name pass on the web
+ * PKI). A machine without a fingerprint (its remote access off) and its
+ * plain-http URLs get no pin: the app window cannot open a TLS connection to
+ * them. Neither does one whose fingerprint is malformed: that machine alone
+ * shows its certificate as untrusted, the others stay reachable.
  */
 export function pinsFromNodes(nodes: MeshNodes): readonly PeerPin[] {
   const pins: PeerPin[] = [];
@@ -32,7 +35,8 @@ export function pinsFromNodes(nodes: MeshNodes): readonly PeerPin[] {
     if (node.is_self || node.fingerprint === null || !isPeerFingerprint(node.fingerprint)) continue;
     for (const url of node.urls) {
       if (!URL.canParse(url) || new URL(url).protocol !== "https:") continue;
-      pins.push(parsePeerPin(new URL(url).origin, node.fingerprint));
+      const source = { nodeId: node.id, publicPki: node.urls_from_self };
+      pins.push(parsePeerPin(new URL(url).origin, node.fingerprint, source));
     }
   }
   return boundedPins(pins);

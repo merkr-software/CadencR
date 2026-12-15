@@ -9,6 +9,7 @@ import {
   type MeshPeerSocketCommand,
   type MeshPeerSocketEvent,
   type MeshPeerSocketHandle,
+  type MeshPeerSocketRequest,
 } from "../../src/shared/mesh-peer-wire";
 
 /**
@@ -24,8 +25,7 @@ export const meshPeerBridge = {
     ipcRenderer.send(MESH_PEER_FETCH_ABORT_CHANNEL, id);
   },
   openMeshPeerSocket: (
-    url: string,
-    protocols: string[],
+    request: MeshPeerSocketRequest,
     onEvent: (event: MeshPeerSocketEvent) => void,
   ): MeshPeerSocketHandle => {
     const { port1, port2 } = new MessageChannel();
@@ -34,7 +34,7 @@ export const meshPeerBridge = {
       if (message.data.type === "close") port1.close();
     };
     port1.start();
-    ipcRenderer.postMessage(MESH_PEER_SOCKET_CHANNEL, { url, protocols }, [port2]);
+    ipcRenderer.postMessage(MESH_PEER_SOCKET_CHANNEL, request, [port2]);
     const post = (command: MeshPeerSocketCommand): void => port1.postMessage(command);
     return {
       send: (data) => post({ type: "send", data }),

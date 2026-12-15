@@ -1,13 +1,27 @@
 import { isIP } from "node:net";
 
-/** A machine's certificate as the local service lists it: where, and which one. */
+/** A machine's certificate as the local service lists it: whose, where, and which one. */
 export interface PeerPin {
+  /** The machine's node id: a call names the machine it is for, never only an address. */
+  nodeId: string;
   /** `https://host[:port]`. */
   origin: string;
   /** Lower-case host name or IP literal (no IPv6 brackets). */
   host: string;
   /** Upper-case SHA-256 fingerprint, `AB:CD:…`. */
   fingerprint: string;
+  /**
+   * The machine stated this address itself (its pairing code, its own sync),
+   * not a relay: only then may a DNS name pass on the web PKI (a tunnel's
+   * certificate), as the service's own calls allow.
+   */
+  publicPki: boolean;
+}
+
+/** Which machine at which origin: what a connection is opened, verified and retired for. */
+export interface PeerAddress {
+  nodeId: string;
+  origin: string;
 }
 
 export type PinVerdict = "accept" | "reject";
@@ -17,7 +31,12 @@ const MAX_PINS = 256;
 const FINGERPRINT = /^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/;
 
 let currentPins: readonly PeerPin[] = [];
-const retireListeners = new Set<(origins: ReadonlySet<string>) => void>();
+const retireListeners = new Set<(peers: ReadonlySet<string>) => void>();
+
+/** One key per machine and origin: two machines claiming one origin never share it. */
+export function peerKey(address: PeerAddress): string {
+  return `${address.nodeId} ${address.origin}`;
+}
 
 /** A URL host as pins hold it: lower case, IPv6 without its brackets. */
 export function pinHost(hostname: string): string {
@@ -29,8 +48,14 @@ export function isPeerFingerprint(fingerprint: string): boolean {
   return FINGERPRINT.test(fingerprint.toUpperCase());
 }
 
+/** Where a machine's address comes from, and so whether the web PKI may vouch for it. */
+export interface PinSource {
+  nodeId: string;
+  publicPki: boolean;
+}
+
 /** One machine URL with its fingerprint, checked: an https origin and a SHA-256 fingerprint. */
-export function parsePeerPin(url: string, fingerprint: string): PeerPin {
+export function parsePeerPin(url: string, fingerprint: string, source: PinSource): PeerPin {
   if (!URL.canParse(url)) throw new Error("A machine certificate pin must name an https origin.");
   const parsed = new URL(url);
   if (
@@ -44,10 +69,13 @@ export function parsePeerPin(url: string, fingerprint: string): PeerPin {
     throw new Error("A machine certificate pin must name an https origin.");
   }
   if (!isPeerFingerprint(fingerprint)) throw new Error("Invalid machine certificate fingerprint.");
+  if (!source.nodeId) throw new Error("A machine certificate pin must name its machine.");
   return {
+    nodeId: source.nodeId,
     origin: parsed.origin,
     host: pinHost(parsed.hostname),
     fingerprint: fingerprint.toUpperCase(),
+    publicPki: source.publicPki,
   };
 }
 
@@ -57,13 +85,20 @@ export function boundedPins(pins: readonly PeerPin[]): readonly PeerPin[] {
   return pins;
 }
 
+/** Whether `pin` is one of `address`'s: same machine, same origin (port included). */
+function pinnedFor(pin: PeerPin, address: PeerAddress): boolean {
+  return pin.nodeId === address.nodeId && pin.origin === address.origin;
+}
+
 /**
- * The pinned machine's origin (`https://host[:port]`) that `rawUrl` goes to,
- * when its scheme is `scheme` (a socket's `wss:` reads as its https origin);
- * null for any other URL, one with credentials, or an origin not pinned.
+ * The pinned origin (`https://host[:port]`) of machine `nodeId` that `rawUrl`
+ * goes to, when its scheme is `scheme` (a socket's `wss:` reads as its https
+ * origin); null for any other URL, one with credentials, or an origin not
+ * pinned for that very machine.
  */
 export function pinnedPeerOrigin(
   pins: readonly PeerPin[],
+  nodeId: string,
   rawUrl: string,
   scheme: "https:" | "wss:",
 ): string | null {
@@ -72,55 +107,64 @@ export function pinnedPeerOrigin(
   if (url.protocol !== scheme || url.username || url.password) return null;
   url.protocol = "https:";
   const { origin } = url;
-  return pins.some((pin) => pin.origin === origin) ? origin : null;
+  return pins.some((pin) => pinnedFor(pin, { nodeId, origin })) ? origin : null;
 }
 
 /**
- * What a TLS connection to `origin` may carry on with. Exact origin, port
- * included: the certificate's fingerprint must be one pinned for that very
- * origin, so two machines behind one host (two installs on one computer)
- * each pass only with their own certificate. An origin no machine advertises
- * is refused. Otherwise an IP literal is refused; a DNS name (a tunnel, which
- * terminates TLS with its own certificate) passes when the web PKI vouches
- * for that name (`publiclyTrusted`), as the service's own peer calls do.
+ * What a TLS connection to machine `address.nodeId` at `address.origin` may
+ * carry on with, before anything is sent there. Exact machine and origin,
+ * port included: the certificate's fingerprint must be one pinned for that
+ * machine at that origin, so two machines behind one host (two installs on
+ * one computer), or one claiming another's address, each pass only with
+ * their own certificate. An origin not pinned for that machine is refused.
+ * Otherwise an IP literal is refused; a DNS name (a tunnel, which terminates
+ * TLS with its own certificate) passes when the web PKI vouches for that name
+ * (`publiclyTrusted`), only for an address the machine stated itself: a
+ * relay's word never lets a public certificate stand in for the pin.
  */
 export function verifyPeerCertificate(
   pins: readonly PeerPin[],
-  origin: string,
+  address: PeerAddress,
   fingerprint: string | null,
   publiclyTrusted: () => boolean,
 ): PinVerdict {
-  const forOrigin = pins.filter((pin) => pin.origin === origin);
-  const [first] = forOrigin;
-  if (first === undefined) return "reject";
+  const forPeer = pins.filter((pin) => pinnedFor(pin, address));
+  if (forPeer.length === 0) return "reject";
   const presented = fingerprint?.toUpperCase();
-  if (forOrigin.some((pin) => pin.fingerprint === presented)) return "accept";
-  return isIP(first.host) === 0 && publiclyTrusted() ? "accept" : "reject";
+  if (forPeer.some((pin) => pin.fingerprint === presented)) return "accept";
+  const tunnel = forPeer.some((pin) => pin.publicPki && isIP(pin.host) === 0);
+  return tunnel && publiclyTrusted() ? "accept" : "reject";
 }
 
 /**
- * The origins whose trust `next` narrows: no longer pinned, or no longer
- * with one of their certificates. Their connections were verified under a
- * pin that is gone. An origin that only gains a certificate, and every other
- * origin, keeps its connections: nothing caches a refusal.
+ * The machines and origins (`peerKey`) whose trust `next` narrows: no longer
+ * pinned, no longer with one of their certificates, or no longer allowed the
+ * web PKI. Their connections were verified under a trust that is gone. One
+ * that only gains trust, and every other, keeps its connections: nothing
+ * caches a refusal.
  */
-export function retiredOrigins(
+export function retiredPeers(
   previous: readonly PeerPin[],
   next: readonly PeerPin[],
 ): ReadonlySet<string> {
-  const key = (pin: PeerPin): string => `${pin.origin} ${pin.fingerprint}`;
-  const kept = new Set(next.map(key));
-  return new Set(previous.filter((pin) => !kept.has(key(pin))).map((pin) => pin.origin));
+  const kept = (pin: PeerPin): boolean =>
+    next.some(
+      (other) =>
+        pinnedFor(other, pin) &&
+        other.fingerprint === pin.fingerprint &&
+        (other.publicPki || !pin.publicPki),
+    );
+  return new Set(previous.filter((pin) => !kept(pin)).map(peerKey));
 }
 
 /**
  * Trust exactly `next` from now on. Connections are verified against the
- * live list when they open; those of a retired origin (open sockets, pooled
- * connections) are closed through the listeners, and the renderer reconnects
- * to what is still pinned.
+ * live list when they open; those of a retired machine and origin (open
+ * sockets, pooled connections) are closed through the listeners, and the
+ * renderer reconnects to what is still pinned.
  */
 export function replacePeerPins(next: readonly PeerPin[]): void {
-  const retired = retiredOrigins(currentPins, next);
+  const retired = retiredPeers(currentPins, next);
   currentPins = next;
   if (retired.size === 0) return;
   for (const listener of retireListeners) listener(retired);
@@ -130,8 +174,8 @@ export function currentPeerPins(): readonly PeerPin[] {
   return currentPins;
 }
 
-/** Called with the retired origins each time the pins narrow; returns its removal. */
-export function onPeerTrustRetired(listener: (origins: ReadonlySet<string>) => void): () => void {
+/** Called with the retired `peerKey`s each time the pins narrow; returns its removal. */
+export function onPeerTrustRetired(listener: (peers: ReadonlySet<string>) => void): () => void {
   retireListeners.add(listener);
   return () => retireListeners.delete(listener);
 }

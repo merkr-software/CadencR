@@ -8,6 +8,7 @@ import type {
   MeshPeerFetchRequest,
   MeshPeerFetchResponse,
   MeshPeerSocketEvent,
+  MeshPeerSocketRequest,
 } from "@/shared/mesh-peer-wire";
 import { createMachineClient } from "./machine-client";
 import {
@@ -29,14 +30,23 @@ describe("bridgedFetch", () => {
     const send = vi.fn((_id: string, _request: MeshPeerFetchRequest) =>
       Promise.resolve(answer(200, '{"ok":true}')),
     );
-    const response = await bridgedFetch(send, vi.fn())("https://10.0.0.5:5004/api/x", {
+    const response = await bridgedFetch(
+      send,
+      vi.fn(),
+      "box",
+    )("https://10.0.0.5:5004/api/x", {
       method: "POST",
       headers: { "X-Cadencr-Token": "device" },
       body: "{}",
     });
     expect(await response.json()).toEqual({ ok: true });
     const request = send.mock.calls[0]?.[1];
-    expect(request).toMatchObject({ url: "https://10.0.0.5:5004/api/x", method: "POST" });
+    // Main checks the address against that machine's pins before the token goes out.
+    expect(request).toMatchObject({
+      nodeId: "box",
+      url: "https://10.0.0.5:5004/api/x",
+      method: "POST",
+    });
     const headers = request?.headers.map(([name, value]) => [name.toLowerCase(), value]);
     expect(headers).toContainEqual(["x-cadencr-token", "device"]);
     expect(new TextDecoder().decode(request?.body ?? new Uint8Array())).toBe("{}");
@@ -44,7 +54,7 @@ describe("bridgedFetch", () => {
 
   it("fails as a browser's network failure, with the shell's reason", async () => {
     const send = () => Promise.reject(new Error("presented a certificate that is not the one"));
-    const call = bridgedFetch(send, vi.fn())("https://10.0.0.5:5004/api/x");
+    const call = bridgedFetch(send, vi.fn(), "box")("https://10.0.0.5:5004/api/x");
     await expect(call).rejects.toThrow(TypeError);
     await expect(call).rejects.toThrow(/Failed to fetch: presented a certificate/);
   });
@@ -57,7 +67,11 @@ describe("bridgedFetch", () => {
       (_id: string, _request: MeshPeerFetchRequest) =>
         new Promise<MeshPeerFetchResponse>(() => undefined),
     );
-    const call = bridgedFetch(send, abort)("https://10.0.0.5:5004/api/x", {
+    const call = bridgedFetch(
+      send,
+      abort,
+      "box",
+    )("https://10.0.0.5:5004/api/x", {
       signal: controller.signal,
     });
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
@@ -70,6 +84,7 @@ describe("bridgedFetch", () => {
     const response = await bridgedFetch(
       () => Promise.resolve(answer(204)),
       vi.fn(),
+      "box",
     )("https://10.0.0.5:5004/api/x");
     expect(response.status).toBe(204);
   });
@@ -79,15 +94,16 @@ describe("BridgedPeerSocket", () => {
   function open() {
     let emit: (event: MeshPeerSocketEvent) => void = () => undefined;
     const handle = { send: vi.fn(), close: vi.fn() };
+    const requests: MeshPeerSocketRequest[] = [];
     const socket = new BridgedPeerSocket(
-      (_url, _protocols, onEvent) => {
+      (request, onEvent) => {
+        requests.push(request);
         emit = onEvent;
         return handle;
       },
-      "wss://10.0.0.5:5004/ws",
-      ["cadencr-token.device"],
+      { nodeId: "box", url: "wss://10.0.0.5:5004/ws", protocols: ["cadencr-token.device"] },
     );
-    return { socket, handle, emit: (event: MeshPeerSocketEvent) => emit(event) };
+    return { socket, handle, requests, emit: (event: MeshPeerSocketEvent) => emit(event) };
   }
 
   it("behaves as a browser WebSocket over the shell's socket", () => {
@@ -107,6 +123,12 @@ describe("BridgedPeerSocket", () => {
     expect(handle.send).toHaveBeenCalledWith("hello");
     expect(handle.close).toHaveBeenCalledWith(1000, "client");
     expect(seen).toEqual(["open", "world", "close 1000"]);
+  });
+
+  it("names the machine the socket is for", () => {
+    expect(open().requests).toEqual([
+      { nodeId: "box", url: "wss://10.0.0.5:5004/ws", protocols: ["cadencr-token.device"] },
+    ]);
   });
 
   it("reports a refused socket as an error, then an abnormal close", () => {
@@ -159,11 +181,37 @@ describe("createMachineClient with the desktop shell", () => {
   });
 });
 
+describe("desktopPeerTransport", () => {
+  afterEach(() => {
+    delete (window as { cadencr?: unknown }).cadencr;
+  });
+
+  it("names its machine on every call it hands the shell, one transport per machine", async () => {
+    const meshPeerFetch = vi.fn((_id: string, _request: MeshPeerFetchRequest) =>
+      Promise.resolve(answer(200, "{}")),
+    );
+    const openMeshPeerSocket = vi.fn(() => ({ send: vi.fn(), close: vi.fn() }));
+    Object.assign(window, {
+      cadencr: { meshPeerFetch, abortMeshPeerFetch: vi.fn(), openMeshPeerSocket },
+    });
+    const box = desktopPeerTransport("box");
+    expect(desktopPeerTransport("box")).toBe(box);
+    expect(desktopPeerTransport("mini")).not.toBe(box);
+    await box?.fetch("https://10.0.0.5:5004/api/mesh/nodes");
+    expect(meshPeerFetch.mock.calls[0]?.[1]).toMatchObject({ nodeId: "box" });
+    desktopPeerTransport("mini")?.createSocket("wss://10.0.0.5:5004/ws", ["p"]);
+    expect(openMeshPeerSocket).toHaveBeenCalledWith(
+      { nodeId: "mini", url: "wss://10.0.0.5:5004/ws", protocols: ["p"] },
+      expect.any(Function),
+    );
+  });
+});
+
 describe("createMachineClient in a browser (no desktop shell)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("calls the machine directly with the browser's fetch and WebSocket", async () => {
-    expect(desktopPeerTransport()).toBeNull();
+    expect(desktopPeerTransport("box")).toBeNull();
     const cors = {
       "access-control-allow-origin": "*",
       "access-control-allow-headers": "*",

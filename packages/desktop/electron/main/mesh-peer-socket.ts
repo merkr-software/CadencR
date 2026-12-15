@@ -109,8 +109,9 @@ function relayCommands(port: PeerSocketPort, socket: WebSocket): void {
 }
 
 /**
- * A WebSocket to a paired machine, opened by main over a connection to
- * exactly its origin whose certificate main verified, and relayed to the
+ * A WebSocket to the paired machine `request.nodeId`, opened by main over a
+ * connection to exactly one of its origins whose certificate main verified
+ * for that machine, and relayed to the
  * renderer over `port`. It sends no Origin (a machine admits a client without
  * a page on the device token its subprotocol carries) and never the launch
  * credential as a subprotocol.
@@ -120,11 +121,13 @@ export function relayPeerSocket(
   request: MeshPeerSocketRequest,
   context: PeerSocketContext,
 ): void {
-  const origin = pinnedPeerOrigin((context.pins ?? currentPeerPins)(), request.url, "wss:");
+  const pins = (context.pins ?? currentPeerPins)();
+  const origin = pinnedPeerOrigin(pins, request.nodeId, request.url, "wss:");
   if (origin === null) {
     refusePeerSocket(port, "This address is not one of a paired machine.");
     return;
   }
+  const address = { nodeId: request.nodeId, origin };
   const launchProtocol = context.launchToken
     ? `${TOKEN_PROTOCOL_PREFIX}${context.launchToken}`
     : null;
@@ -134,7 +137,7 @@ export function relayPeerSocket(
       request.url,
       request.protocols.filter((protocol) => protocol !== launchProtocol),
       {
-        agent: context.connections.agent(origin),
+        agent: context.connections.agent(address),
         handshakeTimeout: HANDSHAKE_TIMEOUT_MS,
         perMessageDeflate: false,
         followRedirects: false,
@@ -145,7 +148,7 @@ export function relayPeerSocket(
     refusePeerSocket(port, messageOf(error));
     return;
   }
-  relayFrames(port, socket, context.connections.track(origin, socket));
+  relayFrames(port, socket, context.connections.track(address, socket));
   relayCommands(port, socket);
   port.start();
 }

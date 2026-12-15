@@ -5,12 +5,14 @@ import type {
   MeshPeerFetchResponse,
   MeshPeerSocketEvent,
   MeshPeerSocketHandle,
+  MeshPeerSocketRequest,
 } from "@/shared/mesh-peer-wire";
 
 /**
- * How this client reaches another machine of the mesh over TLS. The desktop
- * app hands each call to its shell, which connects and checks the
- * certificate pinned for that exact origin; a browser (null here) calls the
+ * How this client reaches one machine of the mesh over TLS. The desktop app
+ * hands each call to its shell, naming the machine it is for; the shell
+ * connects and checks the certificate pinned for that machine at that exact
+ * origin before anything (a token) is sent. A browser (null here) calls the
  * machine itself and trusts its certificate as the user accepted it.
  */
 export interface PeerTransport {
@@ -20,8 +22,7 @@ export interface PeerTransport {
 
 type SendFetch = (id: string, request: MeshPeerFetchRequest) => Promise<MeshPeerFetchResponse>;
 type OpenSocket = (
-  url: string,
-  protocols: string[],
+  request: MeshPeerSocketRequest,
   onEvent: (event: MeshPeerSocketEvent) => void,
 ) => MeshPeerSocketHandle;
 
@@ -45,11 +46,16 @@ function toResponse(answer: MeshPeerFetchResponse): Response {
 }
 
 /**
- * A `fetch` whose request goes through the desktop shell. A failure reads as
- * a browser's network failure (`TypeError: Failed to fetch…`), with the
- * shell's reason in its message; an abort as the signal's reason.
+ * A `fetch` to machine `nodeId` whose request goes through the desktop shell.
+ * A failure reads as a browser's network failure (`TypeError: Failed to
+ * fetch…`), with the shell's reason in its message; an abort as the signal's
+ * reason.
  */
-export function bridgedFetch(send: SendFetch, abort: (id: string) => void): typeof fetch {
+export function bridgedFetch(
+  send: SendFetch,
+  abort: (id: string) => void,
+  nodeId: string,
+): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
     const { signal } = request;
@@ -69,7 +75,13 @@ export function bridgedFetch(send: SendFetch, abort: (id: string) => void): type
     try {
       // Settles on the abort at once, whatever main is still doing.
       const answer = await Promise.race([
-        send(id, { url: request.url, method: request.method, headers: [...request.headers], body }),
+        send(id, {
+          nodeId,
+          url: request.url,
+          method: request.method,
+          headers: [...request.headers],
+          body,
+        }),
         aborted,
       ]);
       return toResponse(answer);
@@ -94,9 +106,9 @@ export class BridgedPeerSocket extends EventTarget implements WebSocketLike {
   readyState = CONNECTING;
   private readonly handle: MeshPeerSocketHandle;
 
-  constructor(open: OpenSocket, url: string, protocols: string[]) {
+  constructor(open: OpenSocket, request: MeshPeerSocketRequest) {
     super();
-    this.handle = open(url, protocols, (event) => this.receive(event));
+    this.handle = open(request, (event) => this.receive(event));
   }
 
   send(data: string): void {
@@ -138,22 +150,24 @@ export class BridgedPeerSocket extends EventTarget implements WebSocketLike {
   }
 }
 
-let shellTransport: PeerTransport | null | undefined;
+const shellTransports = new Map<string, PeerTransport>();
 
 /**
- * The desktop shell's transport, or null in a browser (the machine is called
- * directly). One per page: Axios keeps an adapter per `fetch` it is given.
+ * The desktop shell's transport to machine `nodeId`, or null in a browser
+ * (the machine is called directly). One per machine and page: Axios keeps an
+ * adapter per `fetch` it is given.
  */
-export function desktopPeerTransport(): PeerTransport | null {
-  if (shellTransport !== undefined) return shellTransport;
+export function desktopPeerTransport(nodeId: string): PeerTransport | null {
   const { meshPeerFetch, abortMeshPeerFetch, openMeshPeerSocket } = desktopBridge;
-  shellTransport =
-    meshPeerFetch && abortMeshPeerFetch && openMeshPeerSocket
-      ? {
-          fetch: bridgedFetch(meshPeerFetch, abortMeshPeerFetch),
-          createSocket: (url, protocols) =>
-            new BridgedPeerSocket(openMeshPeerSocket, url, protocols ?? []),
-        }
-      : null;
-  return shellTransport;
+  if (!meshPeerFetch || !abortMeshPeerFetch || !openMeshPeerSocket) return null;
+  let transport = shellTransports.get(nodeId);
+  if (transport === undefined) {
+    transport = {
+      fetch: bridgedFetch(meshPeerFetch, abortMeshPeerFetch, nodeId),
+      createSocket: (url, protocols) =>
+        new BridgedPeerSocket(openMeshPeerSocket, { nodeId, url, protocols: protocols ?? [] }),
+    };
+    shellTransports.set(nodeId, transport);
+  }
+  return transport;
 }

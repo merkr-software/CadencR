@@ -1,7 +1,7 @@
 /**
  * The desktop shell's transport to the other machines of the mesh: the
  * renderer hands main each call to a paired machine, main opens the TLS
- * connection itself and checks the certificate pinned for that exact origin
+ * connection itself and checks the certificate pinned for that machine at that exact origin
  * (`electron/main/mesh-peer-*.ts`). These are the messages they exchange;
  * main validates what the renderer sends against them with Zod, which the
  * preload, that only forwards them, does not bundle.
@@ -19,7 +19,9 @@ export const PEER_SOCKET_CLOSE_NORMAL = 1000;
 export const PEER_SOCKET_CLOSE_ABNORMAL = 1006;
 
 export interface MeshPeerFetchRequest {
-  /** `https://host[:port]/…` of a paired machine. */
+  /** The paired machine the call is for: main checks that `url` is one of its addresses. */
+  nodeId: string;
+  /** `https://host[:port]/…` of that machine. */
   url: string;
   method: string;
   headers: Array<[string, string]>;
@@ -34,7 +36,9 @@ export interface MeshPeerFetchResponse {
 }
 
 export interface MeshPeerSocketRequest {
-  /** `wss://host[:port]/…` of a paired machine. */
+  /** The paired machine the socket is for: main checks that `url` is one of its addresses. */
+  nodeId: string;
+  /** `wss://host[:port]/…` of that machine. */
   url: string;
   protocols: string[];
 }

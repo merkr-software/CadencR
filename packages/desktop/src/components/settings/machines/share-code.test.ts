@@ -16,6 +16,7 @@ function node(id: string, isSelf = false): MeshNode {
     linked: !isSelf,
     online: true,
     urls: [],
+    urls_from_self: true,
   };
 }
 

@@ -50,6 +50,7 @@ function machine(id: string, name: string, isSelf = false): MeshNode {
     linked: !isSelf,
     online: true,
     urls: [],
+    urls_from_self: true,
   };
 }
 
