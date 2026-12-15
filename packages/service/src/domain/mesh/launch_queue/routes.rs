@@ -52,7 +52,7 @@ pub async fn list_launches(
     responses((status = 200, body = QueuedLaunch),
         (status = 400, description = "MESH_QUEUE_TARGET_IS_SELF, an empty prompt, bad attachments"),
         (status = 404, description = "MESH_UNKNOWN_MACHINE, or no such project"),
-        (status = 409, description = "PROJECT_NO_ORIGIN")))]
+        (status = 409, description = "PROJECT_NO_ORIGIN, PROJECT_ORIGIN_NO_ACCOUNT")))]
 pub async fn enqueue_launch(
     State(state): State<AppState>,
     remote: Option<Extension<RemoteContext>>,

@@ -170,7 +170,10 @@ follow. `orchestrate` stays on this machine: Cadencr merges its workers.
 The agent passes `node` to the project MCP tools:
 
 - `project_spawn_session {node, ...}` finds the project there by origin
-  identity (`GET /api/projects/by-origin`), clones it with this project's
+  identity (`GET /api/projects/by-origin`; a remote that is an SSH home path
+  naming no account, `box:repo`, is each machine's own login's and is never
+  sent: `409 PROJECT_ORIGIN_NO_ACCOUNT`, as for a queued or scheduled
+  launch), clones it with this project's
   portable settings when missing (polling the clone job; a failure answers
   `502 MESH_PEER_CLONE_FAILED` with the peer's `clone_error`), then
   `POST /api/mesh/sessions` creates the conversation with the brief as its
@@ -935,7 +938,8 @@ too, the queue waits with it.
   queues one (`EnqueueLaunchRequest {uuid?, target_node_id, project_id, title?,
   prompt, attachments, branch, provider?, model?, thinking_level?,
   permission_mode?, access_mode?, placement?}`; `400
-  MESH_QUEUE_TARGET_IS_SELF`, `409 PROJECT_NO_ORIGIN`). `uuid` is the
+  MESH_QUEUE_TARGET_IS_SELF`, `409 PROJECT_NO_ORIGIN`, `409
+  PROJECT_ORIGIN_NO_ACCOUNT`). `uuid` is the
   client's launch key: a repeat from the same requester for the same machine
   and project answers the launch already queued (`409 MESH_QUEUE_UUID_TAKEN`
   otherwise).

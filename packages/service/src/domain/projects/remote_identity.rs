@@ -11,9 +11,18 @@
 //! remotes (`/srv/repo.git`, `file:///srv/repo.git`) get the host `local` so a
 //! bare repository on disk can be cloned like any other.
 //!
+//! Over SSH, a server that is not a known forge (`KNOWN_FORGES`) resolves a
+//! relative path in the home of the account logged in: `alice@box:repo` and
+//! `bob@box:repo` are two repositories, and neither is `box:/repo`. Such a
+//! path keeps its home as a first segment, `~account`: `box/~alice/repo`
+//! (`~`, each machine's own login, when the URL names none: never sent on).
+//! An absolute path drops the account; a `~name` segment stays as written,
+//! on every transport. Only on a known forge do all forms name
+//! `host/owner/repo`, whatever the account and the leading `/` or `~`.
+//!
 //! Two identities name one repository when their `lookup_key`s are equal:
 //! paths compare ignoring ASCII case only on the forges known to treat them
-//! that way (`CASE_INSENSITIVE_HOSTS`), exactly everywhere else.
+//! that way (`KNOWN_FORGES`), exactly everywhere else.
 //! `destination_key` is the clone folder, which never depends on whether the
 //! disk ignores case.
 
@@ -24,9 +33,11 @@ use sha2::{Digest, Sha256};
 /// Host recorded for repositories reached through the file system.
 pub const LOCAL_HOST: &str = "local";
 
-/// Forges whose owner and repository names ignore case: `github.com/Acme/Tool`
-/// is `github.com/acme/tool` there. Any other host compares paths exactly.
-const CASE_INSENSITIVE_HOSTS: &[&str] = &[
+/// Forges whose SSH paths are `owner/repo` whatever the account (always
+/// `git`) and whose owner and repository names ignore case:
+/// `github.com/Acme/Tool` is `github.com/acme/tool` there. Any other host
+/// compares paths exactly, and keeps an SSH path's home.
+const KNOWN_FORGES: &[&str] = &[
     "github.com",
     "gitlab.com",
     "bitbucket.org",
@@ -71,7 +82,13 @@ impl RemoteIdentity {
 
     /// Whether the host ignores the case of owner and repository names.
     pub fn case_insensitive(&self) -> bool {
-        CASE_INSENSITIVE_HOSTS.contains(&self.host.as_str())
+        is_known_forge(&self.host)
+    }
+
+    /// Whether every machine reads it as one repository: not a home path
+    /// whose account the URL leaves to each machine's SSH login (`box/~/r`).
+    pub fn same_on_every_machine(&self) -> bool {
+        self.case_insensitive() || self.segments.first().is_none_or(|s| s != "~")
     }
 
     /// Equal for two identities of one repository: the identity, lowercased
@@ -149,8 +166,17 @@ pub fn parse(url: &str) -> Result<ParsedRemote, String> {
     if url.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return Err("the remote URL contains spaces or control characters".into());
     }
-    let (transport, host, path) = split(url)?;
-    let segments = clean_path(path)?;
+    let (transport, host, path, home) = split(url)?;
+    let mut segments = clean_path(path)?;
+    if is_known_forge(&host) {
+        if segments.first().is_some_and(|first| first.starts_with('~')) {
+            segments.remove(0);
+            check_segments(&segments)?;
+        }
+    } else if let Some(home) = home {
+        root_in_home(&mut segments, home);
+        check_segments(&segments)?;
+    }
     Ok(ParsedRemote {
         identity: RemoteIdentity { host, segments },
         transport,
@@ -177,22 +203,58 @@ pub fn parse_identity(text: &str) -> Result<RemoteIdentity, String> {
     Ok(RemoteIdentity { host, segments })
 }
 
-fn split(url: &str) -> Result<(RemoteTransport, String, &str), String> {
+/// Whether `host` is a forge of `KNOWN_FORGES`.
+fn is_known_forge(host: &str) -> bool {
+    KNOWN_FORGES.contains(&host)
+}
+
+/// Where an SSH path is resolved: the account's home (`~account`, `~` for
+/// the default account) unless the path is absolute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Home<'a> {
+    /// An `ssh://` path, or an scp-like one starting with `/`: absolute,
+    /// unless it starts with `~`.
+    Absolute(Option<&'a str>),
+    /// An scp-like `host:path` not starting with `/`: in the home.
+    Relative(Option<&'a str>),
+}
+
+/// Root an SSH path where the server resolves it: an absolute one stays
+/// as is, one in a home gets `~account` first; a leading `~` names the
+/// account's home.
+fn root_in_home(segments: &mut Vec<String>, home: Home<'_>) {
+    let (account, relative) = match home {
+        Home::Absolute(account) => (account, false),
+        Home::Relative(account) => (account, true),
+    };
+    let own_home = account.map_or_else(|| "~".to_string(), |account| format!("~{account}"));
+    match segments.first().map(String::as_str) {
+        Some("~") => segments[0] = own_home,
+        Some(first) if first.starts_with('~') => {}
+        _ if relative => segments.insert(0, own_home),
+        _ => {}
+    }
+}
+
+type Split<'a> = (RemoteTransport, String, &'a str, Option<Home<'a>>);
+
+fn split(url: &str) -> Result<Split<'_>, String> {
     if let Some((scheme, rest)) = url.split_once("://") {
         let scheme = scheme.to_ascii_lowercase();
         let transport = transport_for_scheme(&scheme)?;
         if transport == RemoteTransport::Local {
             // `file:///srv/r` (empty host) or `file://localhost/srv/r`.
             let path = rest.strip_prefix("localhost").unwrap_or(rest);
-            return Ok((transport, LOCAL_HOST.to_string(), path));
+            return Ok((transport, LOCAL_HOST.to_string(), path, None));
         }
         let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
         let (authority, path) = rest.split_at(authority_end);
         let host = host_with_port(strip_user(authority), default_port(&scheme))?;
-        return Ok((transport, host, path));
+        let home = (transport == RemoteTransport::Ssh).then(|| Home::Absolute(user(authority)));
+        return Ok((transport, host, path, home));
     }
     if url.starts_with('/') || url.starts_with("./") || url.starts_with("../") {
-        return Ok((RemoteTransport::Local, LOCAL_HOST.to_string(), url));
+        return Ok((RemoteTransport::Local, LOCAL_HOST.to_string(), url, None));
     }
     // scp-like `[user@]host:path`: a colon before any slash. Git's
     // `transport::address` form (`ext::cmd`) is not a remote to identify.
@@ -200,14 +262,19 @@ fn split(url: &str) -> Result<(RemoteTransport, String, &str), String> {
         Some((_, path)) if path.starts_with(':') => {
             Err("a git transport address is not a remote URL".into())
         }
-        Some((authority, path)) if !authority.contains('/') && !authority.is_empty() => Ok((
-            RemoteTransport::Ssh,
-            clean_host(strip_user(authority))?,
-            path,
-        )),
-        // An identity without a port: `host/owner/repo`.
+        Some((authority, path)) if !authority.contains('/') && !authority.is_empty() => {
+            let home = if path.starts_with('/') {
+                Home::Absolute(user(authority))
+            } else {
+                Home::Relative(user(authority))
+            };
+            let host = clean_host(strip_user(authority))?;
+            Ok((RemoteTransport::Ssh, host, path, Some(home)))
+        }
+        // An identity without a port: `host/owner/repo`, its home already
+        // written (`host/~alice/repo`).
         _ => match url.split_once('/') {
-            Some((host, path)) => Ok((RemoteTransport::Ssh, clean_host(host)?, path)),
+            Some((host, path)) => Ok((RemoteTransport::Ssh, clean_host(host)?, path, None)),
             None => Err("not a git remote URL".into()),
         },
     }
@@ -236,6 +303,14 @@ fn strip_user(authority: &str) -> &str {
     authority
         .rsplit_once('@')
         .map_or(authority, |(_, host)| host)
+}
+
+/// The account an SSH URL logs in as, without a password; `None` when it
+/// names none.
+fn user(authority: &str) -> Option<&str> {
+    let (user, _) = authority.rsplit_once('@')?;
+    let user = user.split_once(':').map_or(user, |(user, _)| user);
+    (!user.is_empty()).then_some(user)
 }
 
 /// `host` or `[v6]`, then the port after `:` when there is one.
@@ -300,9 +375,6 @@ fn clean_path(path: &str) -> Result<Vec<String>, String> {
             *last = stripped.to_string();
         }
     }
-    if segments.first().is_some_and(|first| first.starts_with('~')) {
-        segments.remove(0);
-    }
     check_segments(&segments)?;
     Ok(segments)
 }
@@ -359,7 +431,7 @@ mod tests {
                 "git+ssh://git@github.com/owner/repo",
                 "github.com/owner/repo",
             ),
-            ("ssh://user@host/~user/repo.git", "host/repo"),
+            ("ssh://user@host/~user/repo.git", "host/~user/repo"),
             // https / http, with user, password, port, slash, query
             ("https://github.com/owner/repo", "github.com/owner/repo"),
             ("https://github.com/owner/repo.git", "github.com/owner/repo"),
@@ -449,9 +521,65 @@ mod tests {
         assert!(id("https://git.corp/Team/Repo").same_repository(&id("git.corp/Team/Repo")));
     }
 
+    /// Off the known forges an SSH path is resolved in the account's home:
+    /// two accounts, or a home and the root, are two repositories.
+    #[test]
+    fn ssh_accounts_and_homes_tell_repositories_apart_off_the_known_forges() {
+        let id = |url: &str| normalize(url).unwrap().to_string();
+        assert_eq!(id("alice@box.lan:repo.git"), "box.lan/~alice/repo");
+        assert_eq!(id("box.lan:team/repo"), "box.lan/~/team/repo");
+        assert_eq!(id("alice@box.lan:~/repo"), "box.lan/~alice/repo");
+        assert_eq!(id("alice@box.lan:~bob/repo"), "box.lan/~bob/repo");
+        assert_eq!(id("ssh://alice:pw@box.lan/~/repo"), "box.lan/~alice/repo");
+        assert_eq!(id("ssh://alice@box.lan/~/repo"), "box.lan/~alice/repo");
+        assert_eq!(id("ssh://alice@box.lan/~bob/repo"), "box.lan/~bob/repo");
+        assert_eq!(id("alice@box.lan:/srv/repo.git"), "box.lan/srv/repo");
+        assert_eq!(id("ssh://alice@box.lan/srv/repo.git"), "box.lan/srv/repo");
+        assert_eq!(id("https://box.lan/~alice/repo"), "box.lan/~alice/repo");
+        let same = |a: &str, b: &str| {
+            normalize(a)
+                .unwrap()
+                .same_repository(&normalize(b).unwrap())
+        };
+        assert!(!same("alice@box.lan:repo", "bob@box.lan:repo"));
+        assert!(!same("alice@box.lan:repo", "alice@box.lan:/repo"));
+        assert!(!same("alice@box.lan:repo", "box.lan:repo"));
+        assert!(!same("ssh://box.lan/~alice/r", "ssh://box.lan/~bob/r"));
+        assert!(same(
+            "alice@box.lan:repo",
+            "ssh://alice@box.lan/~alice/repo"
+        ));
+        assert!(same("alice@box.lan:repo", "ssh://alice@box.lan/~/repo"));
+        assert!(same("alice@box.lan:/srv/r", "bob@box.lan:/srv/r"));
+        // A known forge: one repository whatever the account and the leading `/`.
+        assert!(same("git@github.com:o/r", "someone@github.com:/o/r"));
+        assert!(same("git@gitlab.com:g/r", "ssh://other@gitlab.com/g/r"));
+    }
+
+    #[test]
+    fn a_home_path_without_an_account_stays_on_its_machine() {
+        let everywhere = |url: &str| normalize(url).unwrap().same_on_every_machine();
+        assert!(!everywhere("box.lan:repo"));
+        assert!(!everywhere("box.lan:~/repo"));
+        assert!(!everywhere("ssh://box.lan/~/repo"));
+        for url in [
+            "alice@box.lan:repo",
+            "box.lan:/srv/repo",
+            "box.lan:~bob/repo",
+            "github.com:o/r",
+            "https://box.lan/team/repo",
+            "/srv/repo.git",
+        ] {
+            assert!(everywhere(url), "{url}");
+        }
+    }
+
     #[test]
     fn identities_parse_back_as_identities() {
         for url in [
+            "alice@box.lan:repo.git",
+            "box.lan:repo",
+            "ssh://box.lan/~bob/repo",
             "ssh://git@[::1]:2222/o/r.git",
             "ssh://git@[::1]/o/r.git",
             "https://git.example:8443/team/repo",

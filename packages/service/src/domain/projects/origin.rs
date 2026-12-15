@@ -112,7 +112,8 @@ impl StoredOrigin {
     }
 }
 
-/// Re-read the origin of every project whose folder exists. Failures are
+/// Re-read the origin of every project whose folder exists, and normalize
+/// again the stored one of every other ([`restamp`]). Failures are
 /// counted and logged per project: one unreadable folder must not stop the
 /// others, and the caller reports the count.
 pub async fn refresh_all(pool: &SqlitePool) -> Result<RefreshSummary, AppError> {
@@ -128,8 +129,7 @@ pub async fn refresh_all(pool: &SqlitePool) -> Result<RefreshSummary, AppError> 
                 AppError::internal(format!("cannot inspect project {id}'s folder: {error}"))
             });
             match exists {
-                // A folder moved or deleted outside Cadencr keeps its last origin.
-                Ok(false) => return Ok(()),
+                Ok(false) => return restamp(pool, &row).await,
                 Ok(true) => {}
                 Err(error) => return Err(error),
             }
@@ -146,6 +146,23 @@ pub async fn refresh_all(pool: &SqlitePool) -> Result<RefreshSummary, AppError> 
     Ok(RefreshSummary {
         failed: results.iter().filter(|r| r.is_err()).count(),
     })
+}
+
+/// A folder moved or deleted outside Cadencr keeps its last remote, whose
+/// identity is normalized again: one an older rule stored (that dropped an
+/// SSH account) must not outlive the upgrade in the readers that trust it.
+async fn restamp(pool: &SqlitePool, row: &StoredOrigin) -> Result<(), AppError> {
+    let Some(url) = row.origin_url.as_deref() else {
+        return Ok(());
+    };
+    // Not a remote by today's rule: no identity, as `origin_from_url` gives.
+    let identity = remote_identity::normalize(url)
+        .ok()
+        .map(|id| id.to_string());
+    if identity == row.origin_identity {
+        return Ok(());
+    }
+    repository::set_origin(pool, row.id, &row.path, Some(url), identity.as_deref()).await
 }
 
 /// Write the origin only when it changed: the pass runs on the single writer
@@ -246,7 +263,9 @@ async fn verified(pool: &SqlitePool, identity: &RemoteIdentity) -> Result<Vec<Pr
     let mut unread = Vec::new();
     for project in repository::projects_with_identity(pool, identity).await? {
         if project.path_missing {
-            kept.push(project);
+            if stored_url_is(&project, identity) {
+                kept.push(project);
+            }
             continue;
         }
         let origin = match read_origin(Path::new(&project.path)).await {
@@ -256,7 +275,9 @@ async fn verified(pool: &SqlitePool, identity: &RemoteIdentity) -> Result<Vec<Pr
                     project_id = project.id,
                     "origin could not be re-read, its stored remote is used: {error}"
                 );
-                unread.push(project);
+                if stored_url_is(&project, identity) {
+                    unread.push(project);
+                }
                 continue;
             }
         };
@@ -268,6 +289,14 @@ async fn verified(pool: &SqlitePool, identity: &RemoteIdentity) -> Result<Vec<Pr
     }
     kept.extend(unread);
     Ok(kept)
+}
+
+/// Whether a project whose folder cannot be read names `identity` by its
+/// stored remote, normalized now: an identity stored by an older rule (one
+/// that dropped an SSH account) is not taken at its word.
+fn stored_url_is(project: &Project, identity: &RemoteIdentity) -> bool {
+    let origin = project.origin_url.as_deref().and_then(origin_from_url);
+    origin.is_some_and(|origin| origin.is(identity))
 }
 
 fn best_match(projects: Vec<Project>) -> Option<Project> {
@@ -391,6 +420,35 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(found.id, project.id);
+    }
+
+    /// A project whose folder is gone keeps the identity an older rule stored
+    /// (`box.lan/repo` for `alice@box.lan:repo`) until the refresh pass: it
+    /// is not found under it, then found under the identity read now.
+    #[tokio::test]
+    async fn a_missing_folders_stale_identity_is_refused_then_rewritten() {
+        let pool = migrated_pool().await;
+        sqlx::query(
+            "INSERT INTO projects (name, path, origin_url, origin_identity) \
+             VALUES ('repo', '/gone/repo', 'alice@box.lan:repo.git', 'box.lan/repo')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let refresher = OriginRefresher::new();
+        let stale = remote_identity::parse_identity("box.lan/repo").unwrap();
+        assert!(not_found(find_by_origin(&pool, &refresher, &stale).await));
+
+        refresh_all(&pool).await.unwrap();
+        let stored: Option<String> =
+            sqlx::query_scalar("SELECT origin_identity FROM projects WHERE path = '/gone/repo'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(stored.as_deref(), Some("box.lan/~alice/repo"));
+        let current = id("alice@box.lan:repo.git");
+        assert!(find_by_origin(&pool, &refresher, &current).await.is_ok());
+        assert!(not_found(find_by_origin(&pool, &refresher, &stale).await));
     }
 
     #[tokio::test]
