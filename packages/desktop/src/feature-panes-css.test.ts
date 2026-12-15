@@ -30,10 +30,15 @@ const COMBINED_CSS = [
 ].join("\n");
 
 /**
- * A card on the top edge lowers the root pane's tab strip with top padding so
- * both strips line up. Block tabs paint their track on the whole strip, so the
- * lowered strip must clip it to the content box, or a band of track color
- * shows above the root tabs (and the drag wash with it).
+ * Split geometry. Every pane of a split, the root pane's included, is a
+ * floating card in a 6px frame, so two panes stand a gutter + the resize handle
+ * + a gutter apart. The grid's outer edges have no handle and no neighbour, so
+ * the shell gives its sides and bottom the handle and the missing gutter, and a
+ * card along the top edge takes that gutter in its own frame instead.
+ *
+ * `PaneChrome` decides which frame a pane draws, and that the root pane is one
+ * of the cards as soon as it shares the page (see `TabPane.test.tsx`). This
+ * file pins what the stylesheet does with the markers.
  */
 describe("feature panes CSS", () => {
   let sheet: HTMLStyleElement;
@@ -63,41 +68,27 @@ describe("feature panes CSS", () => {
     delete document.documentElement.dataset.chassis;
   });
 
-  function mountRootStrip(): HTMLDivElement {
-    const frame = document.createElement("div");
-    frame.dataset.paneFrame = "root";
-    const pane = document.createElement("div");
-    pane.dataset.paneRoot = "";
-    const strip = document.createElement("div");
-    strip.dataset.paneTabStrip = "";
-    pane.append(strip);
-    frame.append(pane);
-    shell.append(frame);
-    return strip;
+  function mountFrame(frame: "root" | "floating", gridTop: boolean): HTMLDivElement {
+    const el = document.createElement("div");
+    el.dataset.paneFrame = frame;
+    if (gridTop) el.dataset.gridTop = "";
+    shell.append(el);
+    return el;
   }
 
-  it("keeps a block track behind the tabs of the root strip lowered beside a top card", () => {
-    const strip = mountRootStrip();
-    document.documentElement.dataset.tabs = "block";
-    shell.dataset.rootBesideTopCard = "";
-    const style = getComputedStyle(strip);
-    expect(style.paddingTop).not.toBe("");
-    expect(style.backgroundClip).toBe("content-box");
-    strip.dataset.dropOver = "";
-    expect(getComputedStyle(strip).backgroundClip).toBe("content-box");
-    // Any other padding would leave an unpainted gap beside or under the tabs.
-    for (const side of ["paddingRight", "paddingBottom", "paddingLeft"] as const) {
-      expect(["", "0px"], side).toContain(style[side]);
-    }
+  it("gives the grid's outer edges the handle and the missing gutter", () => {
+    expect(getComputedStyle(shell).padding).toBe("0px calc(6px + 1px) calc(6px + 1px)");
+    delete shell.dataset.hasFloatingPane;
+    expect(getComputedStyle(shell).padding).toBe("");
   });
 
-  it("leaves strips without the drop and other tab styles painted to the border", () => {
-    const strip = mountRootStrip();
-    document.documentElement.dataset.tabs = "block";
-    expect(getComputedStyle(strip).backgroundClip).not.toBe("content-box");
-    document.documentElement.dataset.tabs = "segmented";
-    shell.dataset.rootBesideTopCard = "";
-    expect(getComputedStyle(strip).backgroundClip).not.toBe("content-box");
+  it("lifts every card on the grid's top edge, the root pane's card included", () => {
+    expect(getComputedStyle(mountFrame("floating", true)).paddingTop).toBe("calc(12px + 1px)");
+    // Off the top edge a card keeps only its own `p-1.5` frame, which is a
+    // utility class and therefore absent from this stylesheet.
+    expect(getComputedStyle(mountFrame("floating", false)).paddingTop).toBe("");
+    // A lone root pane is the page's ground: no card, so nothing lifts it.
+    expect(getComputedStyle(mountFrame("root", true)).paddingTop).toBe("");
   });
 
   it("drops the tab strip's bottom border only while a pop pane is folded", () => {
