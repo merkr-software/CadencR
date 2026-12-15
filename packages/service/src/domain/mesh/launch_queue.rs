@@ -23,10 +23,9 @@ use self::model::{
     EnqueueLaunchRequest, LaunchState, MeshQueueChanged, NewLaunch, QueuedLaunch, Requester,
 };
 pub(crate) use self::schedule_link::{settle_for_schedule, ScheduleLaunches};
+use super::launch_origin::project_origin;
 use super::{directory, peers, MeshPools};
 use crate::app_state::AppState;
-use crate::domain::projects::remote_identity;
-use crate::domain::projects::repository::get_project;
 use crate::domain::schedules::machine_target::RunFence;
 use crate::error::AppError;
 
@@ -53,44 +52,6 @@ pub(crate) async fn require_target(state: &AppState, node_id: &str) -> Result<()
     Ok(())
 }
 
-/// `(remote_url, origin_identity)` of a project of this machine, for another
-/// machine to find or clone. Refused when that machine could read the remote
-/// as another repository: an SSH home path whose account the URL leaves to
-/// each machine's login (`box:repo`).
-pub(crate) async fn project_origin(
-    state: &AppState,
-    project_id: i64,
-) -> Result<(String, String), AppError> {
-    let project = get_project(&state.read_pool, project_id).await?;
-    let (Some(url), Some(identity)) = (project.origin_url, project.origin_identity) else {
-        return Err(AppError::coded(
-            StatusCode::CONFLICT,
-            "PROJECT_NO_ORIGIN",
-            format!(
-                "Project {} has no git remote `origin`, so no other machine can get it. Add \
-                 one and push the branch, then retry.",
-                project.name
-            ),
-        ));
-    };
-    let parsed = remote_identity::parse_identity(&identity).map_err(|error| {
-        AppError::internal(format!("project {project_id}'s stored remote: {error}"))
-    })?;
-    if !parsed.same_on_every_machine() {
-        return Err(AppError::coded(
-            StatusCode::CONFLICT,
-            "PROJECT_ORIGIN_NO_ACCOUNT",
-            format!(
-                "Project {}'s remote {url} names no SSH account: each machine would look for \
-                 it in its own login's home and could reach another repository. Write the \
-                 account in it (`git remote set-url origin user@host:path`), then retry.",
-                project.name
-            ),
-        ));
-    }
-    Ok((url, identity))
-}
-
 /// Hold a launch a device (or this machine's app) asked for.
 pub async fn enqueue(
     state: &AppState,
@@ -98,11 +59,11 @@ pub async fn enqueue(
     requester: Requester,
 ) -> Result<QueuedLaunch, AppError> {
     require_target(state, &request.target_node_id).await?;
-    let (remote_url, origin_identity) = project_origin(state, request.project_id).await?;
     let prompt = request.prompt.trim().to_string();
     if prompt.is_empty() {
         return Err(AppError::BadRequest("prompt is required".into()));
     }
+    let (remote_url, origin_identity) = project_origin(state, request.project_id).await?;
     // Held from the blobs written to the row committed (see `attachments`).
     let blobs = if request.attachments.is_empty() {
         None
@@ -297,22 +258,25 @@ pub(crate) mod test_support {
                 peers::touch_seen(&state.write_pool, id).await.unwrap();
             }
         }
+        let project = project_with_origin(&state, "queue", &format!("https://{ORIGIN}.git")).await;
+        (state, project)
+    }
+
+    /// A project named `name` whose folder is a repository with `origin` at
+    /// `url`: a launch reads its origin there.
+    pub(crate) async fn project_with_origin(state: &AppState, name: &str, url: &str) -> i64 {
         let dir = tempfile::tempdir().unwrap().keep();
+        for args in [&["init", "-q"][..], &["remote", "add", "origin", url]] {
+            crate::shared::git_cli::run_git(args, &dir).await.unwrap();
+        }
         let project = crate::domain::projects::service::create_project(
             &state.write_pool,
-            "queue",
+            name,
             dir.to_str().unwrap(),
         )
         .await
         .unwrap();
-        sqlx::query("UPDATE projects SET origin_url = ?, origin_identity = ? WHERE id = ?")
-            .bind(format!("https://{ORIGIN}.git"))
-            .bind(ORIGIN)
-            .bind(project.id)
-            .execute(&state.write_pool)
-            .await
-            .unwrap();
-        (state, project.id)
+        project.id
     }
 
     pub(crate) fn launch(target: &str, project_id: i64) -> NewLaunch {
@@ -477,38 +441,5 @@ pub(crate) mod test_support {
                 _ => Ok(response),
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::project_origin;
-    use super::test_support::mesh;
-    use crate::app_state::AppState;
-
-    async fn set_remote(state: &AppState, project_id: i64, url: &str, identity: &str) {
-        sqlx::query("UPDATE projects SET origin_url = ?, origin_identity = ? WHERE id = ?")
-            .bind(url)
-            .bind(identity)
-            .bind(project_id)
-            .execute(&state.write_pool)
-            .await
-            .unwrap();
-    }
-
-    #[tokio::test]
-    async fn a_remote_without_an_ssh_account_never_leaves_this_machine() {
-        let (state, project_id) = mesh().await;
-        assert!(project_origin(&state, project_id).await.is_ok());
-        set_remote(&state, project_id, "box.lan:repo.git", "box.lan/~/repo").await;
-        let error = project_origin(&state, project_id).await.unwrap_err();
-        assert_eq!(error.code(), "PROJECT_ORIGIN_NO_ACCOUNT");
-        let url = "alice@box.lan:repo.git";
-        set_remote(&state, project_id, url, "box.lan/~alice/repo").await;
-        let (sent, identity) = project_origin(&state, project_id).await.unwrap();
-        assert_eq!(
-            (sent.as_str(), identity.as_str()),
-            (url, "box.lan/~alice/repo")
-        );
     }
 }

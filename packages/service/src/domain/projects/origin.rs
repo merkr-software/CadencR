@@ -78,6 +78,21 @@ pub async fn refresh_project(pool: &SqlitePool, id: i64, folder: &str) -> Result
     store(pool, id, folder, origin.as_ref()).await
 }
 
+/// `project`'s origin as its folder names it now, stored when it changed. A
+/// folder moved or deleted outside Cadencr keeps its last origin.
+pub async fn origin_now(pool: &SqlitePool, project: &Project) -> Result<Option<Origin>, AppError> {
+    let row = StoredOrigin {
+        id: project.id,
+        path: project.path.clone(),
+        origin_url: project.origin_url.clone(),
+        origin_identity: project.origin_identity.clone(),
+    };
+    if !folder_exists(&row).await? {
+        return Ok(row.stored());
+    }
+    refresh_row(pool, &row).await
+}
+
 /// Store `origin` as read from `folder`; nothing when the project's stored
 /// path is no longer `folder`.
 async fn store(
@@ -110,6 +125,22 @@ impl StoredOrigin {
         self.origin_url.as_deref() == origin.map(|o| o.url.as_str())
             && self.origin_identity.as_deref() == origin.map(|o| o.identity.as_str())
     }
+
+    fn stored(self) -> Option<Origin> {
+        Some(Origin {
+            url: self.origin_url?,
+            identity: self.origin_identity?,
+        })
+    }
+}
+
+async fn folder_exists(row: &StoredOrigin) -> Result<bool, AppError> {
+    tokio::fs::try_exists(&row.path).await.map_err(|error| {
+        AppError::internal(format!(
+            "cannot inspect project {}'s folder: {error}",
+            row.id
+        ))
+    })
 }
 
 /// Re-read the origin of every project whose folder exists, and normalize
@@ -124,21 +155,18 @@ pub async fn refresh_all(pool: &SqlitePool) -> Result<RefreshSummary, AppError> 
     let results: Vec<Result<(), AppError>> = stream::iter(projects)
         .map(|row| async move {
             let id = row.id;
-            let folder = Path::new(&row.path);
-            let exists = tokio::fs::try_exists(folder).await.map_err(|error| {
-                AppError::internal(format!("cannot inspect project {id}'s folder: {error}"))
-            });
-            match exists {
-                Ok(false) => return restamp(pool, &row).await,
-                Ok(true) => {}
-                Err(error) => return Err(error),
+            if !folder_exists(&row).await? {
+                return restamp(pool, &row).await;
             }
-            refresh_row(pool, &row).await.inspect_err(|error| {
-                tracing::warn!(
-                    project_id = id,
-                    "could not read the project's origin: {error}"
-                );
-            })
+            refresh_row(pool, &row)
+                .await
+                .map(drop)
+                .inspect_err(|error| {
+                    tracing::warn!(
+                        project_id = id,
+                        "could not read the project's origin: {error}"
+                    );
+                })
         })
         .buffer_unordered(REFRESH_CONCURRENCY)
         .collect()
@@ -167,12 +195,12 @@ async fn restamp(pool: &SqlitePool, row: &StoredOrigin) -> Result<(), AppError> 
 
 /// Write the origin only when it changed: the pass runs on the single writer
 /// connection, which agent streams also wait on.
-async fn refresh_row(pool: &SqlitePool, row: &StoredOrigin) -> Result<(), AppError> {
+async fn refresh_row(pool: &SqlitePool, row: &StoredOrigin) -> Result<Option<Origin>, AppError> {
     let origin = read_origin(Path::new(&row.path)).await?;
-    if row.matches(origin.as_ref()) {
-        return Ok(());
+    if !row.matches(origin.as_ref()) {
+        store(pool, row.id, &row.path, origin.as_ref()).await?;
     }
-    store(pool, row.id, &row.path, origin.as_ref()).await
+    Ok(origin)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

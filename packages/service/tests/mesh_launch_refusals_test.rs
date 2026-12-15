@@ -37,15 +37,19 @@ fn process_root() -> &'static Path {
     .path()
 }
 
-/// A bare origin with `main`, and A's clone of it.
+/// A bare origin with `main`, and A's clone of it, whose origin reads as the
+/// forge URL (a launch reads it from the folder) and fetches from the bare one.
 fn repositories(root: &Path) -> PathBuf {
     let origin = root.join("origin.git");
     std::fs::create_dir(&origin).unwrap();
     git(&origin, &["init", "-q", "--bare"]);
-    git(root, &["clone", "-q", origin.to_str().unwrap(), "a-repo"]);
+    let url = origin.to_str().unwrap();
+    git(root, &["clone", "-q", url, "a-repo"]);
     let a_repo = root.join("a-repo");
     git(&a_repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
     git(&a_repo, &["push", "-q", "origin", "HEAD:main"]);
+    git(&a_repo, &["remote", "set-url", "origin", FORGE]);
+    git(&a_repo, &["config", &format!("url.{url}.insteadOf"), FORGE]);
     a_repo
 }
 

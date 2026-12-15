@@ -5,6 +5,7 @@ import type {
   CloneJob,
   CreateFeatureRequest,
   LaunchBranch,
+  LaunchOrigin,
   PortableProjectSettings,
   Project,
 } from "@/api/generated";
@@ -102,7 +103,7 @@ export function remoteLaunchSetup(choice: ResolvedWorktreeChoice): RemoteLaunchS
 
 export interface StartOnMachineRequest {
   /** The project on the machine that has it (this one, or the one serving the page). */
-  project: Pick<Project, "id" | "origin_url" | "origin_identity">;
+  project: Pick<Project, "id">;
   setup: RemoteLaunchSetup;
   /** The launch's identity there (`launch-keys`): a repeat never makes a second conversation. */
   launchKey: string;
@@ -112,6 +113,8 @@ export interface StartOnMachineDeps {
   client: MachineClient;
   /** This project's settings, from the machine that has it. */
   exportSettings: (projectId: number, signal: AbortSignal) => Promise<PortableProjectSettings>;
+  /** This project's origin as its folder has it now: the project list caches it. */
+  readOrigin: (projectId: number, signal: AbortSignal) => Promise<LaunchOrigin>;
   wait: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
@@ -136,9 +139,10 @@ export async function startOnMachine(
   report: (phase: StartPhase) => void,
   signal: AbortSignal,
 ): Promise<StartedConversation> {
-  const { origin_identity: identity, origin_url: remoteUrl } = request.project;
-  if (!identity || !remoteUrl) throw noOriginError();
   report({ kind: "finding" });
+  const origin = await step(() => deps.readOrigin(request.project.id, signal));
+  const { origin_identity: identity, origin_url: remoteUrl } = origin;
+  if (!identity || !remoteUrl) throw noOriginError();
   let project = await step(() => findMachineProjectByOrigin(deps.client, identity, signal));
   if (!project) {
     report({ kind: "exporting" });

@@ -1,6 +1,6 @@
 import { AxiosError, AxiosHeaders } from "axios";
-import { describe, expect, it, vi } from "vitest";
-import type { CloneJob, Project } from "@/api/generated";
+import { describe, expect, it, vi, type Mock } from "vitest";
+import type { CloneJob, LaunchOrigin, Project } from "@/api/generated";
 import type { MachineClient } from "./machine-client";
 import {
   remoteLaunchSetup,
@@ -45,6 +45,8 @@ function job(status: CloneJob["status"], extra: Partial<CloneJob> = {}): CloneJo
 
 interface FakeMachine {
   client: MachineClient;
+  /** The origin read on this machine, as `GET /api/mesh/projects/{id}/origin` answers. */
+  readOrigin: Mock<(projectId: number, signal: AbortSignal) => Promise<LaunchOrigin>>;
   get: ReturnType<typeof vi.fn>;
   post: ReturnType<typeof vi.fn>;
   del: ReturnType<typeof vi.fn>;
@@ -59,7 +61,12 @@ function fakeMachine(routes: {
   creates?: (() => Promise<unknown>)[];
   /** `GET /api/features/by-launch-key/{key}`. */
   lookup?: () => Promise<unknown>;
+  origin?: LaunchOrigin;
 }): FakeMachine {
+  const readOrigin = vi.fn(
+    async (_projectId: number, _signal: AbortSignal): Promise<LaunchOrigin> =>
+      routes.origin ?? LOCAL_PROJECT,
+  );
   const creates = [...(routes.creates ?? [])];
   const polls = [...(routes.polls ?? [])];
   const get = vi.fn((url: string) => {
@@ -88,7 +95,7 @@ function fakeMachine(routes: {
     delete: del,
     socket: () => ({ url: "wss://b/ws", protocols: [] }),
   } as unknown as MachineClient;
-  return { client, get, post, del };
+  return { client, readOrigin, get, post, del };
 }
 
 function run(machine: FakeMachine, setup = NEW_WORKTREE, signal = new AbortController().signal) {
@@ -101,6 +108,7 @@ function run(machine: FakeMachine, setup = NEW_WORKTREE, signal = new AbortContr
     {
       client: machine.client,
       exportSettings,
+      readOrigin: machine.readOrigin,
       wait: async (ms) => {
         waits.push(ms);
       },
@@ -299,17 +307,41 @@ describe("startOnMachine", () => {
   it("refuses a project without an origin before calling the machine", async () => {
     const machine = fakeMachine({ byOrigin: async () => REMOTE_PROJECT });
     const failure = await startOnMachine(
+      { project: LOCAL_PROJECT, setup: NEW_WORKTREE, launchKey: KEY },
       {
-        project: { ...LOCAL_PROJECT, origin_url: null, origin_identity: null },
-        setup: NEW_WORKTREE,
-        launchKey: KEY,
+        client: machine.client,
+        exportSettings: vi.fn(),
+        readOrigin: async () => ({ origin_url: null, origin_identity: null }),
+        wait: async () => undefined,
       },
-      { client: machine.client, exportSettings: vi.fn(), wait: async () => undefined },
       () => undefined,
       new AbortController().signal,
     ).catch((caught: unknown) => caught);
     expect(failure).toBeInstanceOf(StartOnMachineError);
     expect(machine.get).not.toHaveBeenCalled();
+  });
+
+  it("finds and clones the repository the project's folder names now, not the listed one", async () => {
+    const moved = {
+      origin_url: "git://127.0.0.1:19418/moved.git",
+      origin_identity: "127.0.0.1/moved",
+    };
+    const machine = fakeMachine({
+      origin: moved,
+      byOrigin: () => Promise.reject(httpError(404)),
+      clone: async () => job("succeeded", { project: REMOTE_PROJECT }),
+    });
+    await expect(run(machine).promise).resolves.toMatchObject({ projectId: 42 });
+    expect(machine.readOrigin).toHaveBeenCalledWith(7, expect.any(AbortSignal));
+    expect(machine.get).toHaveBeenCalledWith("/api/projects/by-origin", {
+      params: { identity: "127.0.0.1/moved" },
+      signal: expect.any(AbortSignal),
+    });
+    expect(machine.post).toHaveBeenCalledWith(
+      "/api/projects/clone",
+      expect.objectContaining({ remote_url: moved.origin_url }),
+      expect.anything(),
+    );
   });
 
   it("reports any other failed request as a generic card", async () => {

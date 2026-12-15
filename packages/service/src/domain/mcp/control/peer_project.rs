@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::spawn_resolve::TargetProject;
 use crate::app_state::AppState;
-use crate::domain::mesh::launch_queue::project_origin;
+use crate::domain::mesh::launch_origin::project_origin;
 use crate::domain::mesh::peer_api::{by_origin_path, PeerApi};
 use crate::domain::projects::clone::error::CloneError;
 use crate::domain::projects::clone::jobs::CloneJobStatus;

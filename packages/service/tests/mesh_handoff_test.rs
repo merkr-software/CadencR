@@ -36,12 +36,14 @@ fn repositories(root: &Path) -> (PathBuf, PathBuf, PathBuf, String) {
     git(&a_repo, &["push", "-q", "-u", "origin", "feat/x"]);
     let sha = git(&a_repo, &["rev-parse", "HEAD"]);
     git(root, &["clone", "-q", url, "b-repo"]);
-    // B's origin reads as the forge URL (its identity) and fetches from the
-    // bare repository.
+    // Both origins read as the forge URL (a launch reads A's from its folder)
+    // and fetch from the bare repository.
     let b_repo = root.join("b-repo");
     let forge = "https://example.test/acme/app.git";
-    git(&b_repo, &["remote", "set-url", "origin", forge]);
-    git(&b_repo, &["config", &format!("url.{url}.insteadOf"), forge]);
+    for repo in [&a_repo, &b_repo] {
+        git(repo, &["remote", "set-url", "origin", forge]);
+        git(repo, &["config", &format!("url.{url}.insteadOf"), forge]);
+    }
     (origin, a_repo, b_repo, sha)
 }
 

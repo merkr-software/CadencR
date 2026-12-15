@@ -717,7 +717,11 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   them. The start fails with the checkout's reason and the draft stays. A
   destination older than the flag ignores it and lets Git decide, as the
   branch picker does. Sending on another machine
-  runs `startOnMachine`: `GET /api/projects/by-origin?identity=`; when the
+  runs `startOnMachine`: `GET /api/mesh/projects/{id}/origin` here (the
+  origin read from the project's folder now, and stored when it changed:
+  the project list caches it and misses a remote changed since; a folder
+  moved or deleted outside Cadencr names its last stored origin), then
+  `GET /api/projects/by-origin?identity=` there; when the
   project is missing, `GET /api/projects/{id}/portable-settings` here, then
   `POST /api/projects/clone` there and poll `GET /api/projects/clone-jobs/{id}`
   (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice,
@@ -866,7 +870,9 @@ back. The queue lives there and nowhere else: if that machine goes offline
 too, the queue waits with it.
 
 - Table `mesh_launch_queue`: `uuid`, `target_node_id`, `project_id`,
-  `origin_identity`, `remote_url`, `title`, `prompt`, `attachments` (JSON
+  `origin_identity`, `remote_url` (read from the project's folder when the
+  launch is queued or its schedule fires, then kept), `title`, `prompt`,
+  `attachments` (JSON
   `{blob, mimeType, fileName, kind}`: the bytes go to the blob store),
   `branch` (JSON `PeerBranch`), `provider`, `model`, `thinking_level`,
   `permission_mode`, `access_mode`, `placement`, `requested_by_kind`

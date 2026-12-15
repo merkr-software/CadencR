@@ -3933,6 +3933,16 @@ export interface LaunchError {
 }
 
 /**
+ * A project's origin as it is now; both `null` when it has none.
+ */
+export interface LaunchOrigin {
+  /** @nullable */
+  origin_identity?: string | null;
+  /** @nullable */
+  origin_url?: string | null;
+}
+
+/**
  * Where a queued launch is.
  */
 export type LaunchState = (typeof LaunchState)[keyof typeof LaunchState];
@@ -30064,6 +30074,132 @@ export const usePlaceTask = <TError = ErrorType<void>, TContext = unknown>(
 > => {
   return useMutation(getPlaceTaskMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export const getLaunchOrigin = (id: number, signal?: AbortSignal) => {
+  return customInstance<LaunchOrigin>({
+    url: `/api/mesh/projects/${id}/origin`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetLaunchOriginQueryKey = (id: number) => {
+  return [`/api/mesh/projects/${id}/origin`] as const;
+};
+
+export const getGetLaunchOriginQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLaunchOriginQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLaunchOrigin>>> = ({ signal }) =>
+    getLaunchOrigin(id, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetLaunchOriginQueryResult = NonNullable<Awaited<ReturnType<typeof getLaunchOrigin>>>;
+export type GetLaunchOriginQueryError = ErrorType<void>;
+
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export function useGetLaunchOrigin<
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLaunchOrigin>>,
+          TError,
+          Awaited<ReturnType<typeof getLaunchOrigin>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export function useGetLaunchOrigin<
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLaunchOrigin>>,
+          TError,
+          Awaited<ReturnType<typeof getLaunchOrigin>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export function useGetLaunchOrigin<
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export function useGetLaunchOrigin<
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetLaunchOriginQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 /**
  * @summary Every launch still open, and those settled within the last day, newest

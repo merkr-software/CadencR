@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   deleteFeature,
   getListProjectsQueryOptions,
+  getLaunchOrigin,
   getPortableSettings,
   type PlacementSummary,
   type Project,
@@ -95,7 +96,12 @@ export async function launchOnMachine(
     const client = getMachineClient(nodeId);
     if (!client) throw unreachableError();
     const setup = remoteLaunchSetup(payload.choice);
-    const deps = { client, exportSettings: getPortableSettings, wait: abortableWait };
+    const deps = {
+      client,
+      exportSettings: getPortableSettings,
+      readOrigin: getLaunchOrigin,
+      wait: abortableWait,
+    };
     const destination = { via: "machine", nodeId } as const;
     const launchKey = launchKeyFor(featureId, destination);
     const started = await startOnMachine(

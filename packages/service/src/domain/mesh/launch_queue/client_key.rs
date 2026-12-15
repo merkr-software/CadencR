@@ -88,22 +88,13 @@ mod tests {
         assert_eq!(other.code(), "MESH_QUEUE_UUID_TAKEN");
 
         // Nor is the same requester's launch for another project.
-        let dir = tempfile::tempdir().unwrap().keep();
-        let second = crate::domain::projects::service::create_project(
-            &state.write_pool,
+        let second = super::super::test_support::project_with_origin(
+            &state,
             "second",
-            dir.to_str().unwrap(),
+            "https://github.com/acme/other.git",
         )
-        .await
-        .unwrap();
-        sqlx::query("UPDATE projects SET origin_url = ?, origin_identity = ? WHERE id = ?")
-            .bind("https://github.com/acme/other.git")
-            .bind("github.com/acme/other")
-            .bind(second.id)
-            .execute(&state.write_pool)
-            .await
-            .unwrap();
-        let elsewhere = super::super::enqueue(&state, request(second.id, uuid), device())
+        .await;
+        let elsewhere = super::super::enqueue(&state, request(second, uuid), device())
             .await
             .unwrap_err();
         assert_eq!(elsewhere.code(), "MESH_QUEUE_UUID_TAKEN");

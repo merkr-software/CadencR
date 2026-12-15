@@ -22,6 +22,7 @@ mod grants;
 pub mod host_name;
 pub mod identity;
 pub mod identity_keys;
+pub mod launch_origin;
 pub mod launch_queue;
 pub mod link_routes;
 pub mod load;

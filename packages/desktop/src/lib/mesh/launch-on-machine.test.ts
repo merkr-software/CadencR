@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   refreshMachineSnapshot: vi.fn(),
   deleteFeature: vi.fn(),
   getPortableSettings: vi.fn(),
+  getLaunchOrigin: vi.fn(),
   listProjects: vi.fn(),
   closeFeatureSession: vi.fn(),
 }));
@@ -22,6 +23,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   deleteFeature: mocks.deleteFeature,
   getPortableSettings: mocks.getPortableSettings,
+  getLaunchOrigin: mocks.getLaunchOrigin,
   getListProjectsQueryOptions: () => ({ queryKey: ["/api/projects"], queryFn: mocks.listProjects }),
 }));
 vi.mock("@/components/project-feature-navigation", () => ({
@@ -126,6 +128,7 @@ beforeEach(() => {
   localStorage.clear();
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listProjects.mockResolvedValue([LOCAL_PROJECT]);
+  mocks.getLaunchOrigin.mockResolvedValue(LOCAL_PROJECT);
   mocks.deleteFeature.mockResolvedValue(undefined);
   useLaunchMachineStore.setState({ targets: {}, starts: {} });
   seedRegistry([{ uuid: "uuid-99" }]);
