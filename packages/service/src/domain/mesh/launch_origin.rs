@@ -14,6 +14,7 @@ use utoipa::ToSchema;
 
 use crate::app_state::AppState;
 use crate::domain::projects::origin::{origin_now, Origin};
+use crate::domain::projects::remote_identity;
 use crate::domain::projects::repository::get_project;
 use crate::error::AppError;
 
@@ -44,13 +45,19 @@ pub async fn get_launch_origin(
     }))
 }
 
-/// `(remote_url, origin_identity)` of a project of this machine, read now.
+/// `(remote_url, origin_identity)` of a project of this machine, read now,
+/// for another machine to find or clone. Refused when that machine could read
+/// the remote as another repository: an SSH home path whose account the URL
+/// leaves to each machine's login (`box:repo`).
 pub(crate) async fn project_origin(
     state: &AppState,
     project_id: i64,
 ) -> Result<(String, String), AppError> {
     match read_now(state, project_id).await? {
-        (_, Some(Origin { url, identity })) => Ok((url, identity)),
+        (name, Some(Origin { url, identity })) => {
+            refuse_a_remote_without_an_account(project_id, &name, &url, &identity)?;
+            Ok((url, identity))
+        }
         (name, None) => Err(AppError::coded(
             StatusCode::CONFLICT,
             "PROJECT_NO_ORIGIN",
@@ -60,6 +67,28 @@ pub(crate) async fn project_origin(
             ),
         )),
     }
+}
+
+fn refuse_a_remote_without_an_account(
+    project_id: i64,
+    name: &str,
+    url: &str,
+    identity: &str,
+) -> Result<(), AppError> {
+    let parsed = remote_identity::parse_identity(identity)
+        .map_err(|error| AppError::internal(format!("project {project_id}'s remote: {error}")))?;
+    if parsed.same_on_every_machine() {
+        return Ok(());
+    }
+    Err(AppError::coded(
+        StatusCode::CONFLICT,
+        "PROJECT_ORIGIN_NO_ACCOUNT",
+        format!(
+            "Project {name}'s remote {url} names no SSH account: each machine would look for \
+             it in its own login's home and could reach another repository. Write the \
+             account in it (`git remote set-url origin user@host:path`), then retry."
+        ),
+    ))
 }
 
 /// The project's name and its origin read from its folder now.
@@ -122,6 +151,27 @@ mod tests {
             .await
             .unwrap();
         assert_eq!((read.origin_url, read.origin_identity), (None, None));
+    }
+
+    #[tokio::test]
+    async fn a_remote_without_an_ssh_account_never_leaves_this_machine() {
+        let (state, project) = mesh().await;
+        let folder = get_project(&state.read_pool, project).await.unwrap().path;
+        let folder = std::path::Path::new(&folder);
+        assert!(project_origin(&state, project).await.is_ok());
+        run_git(&["remote", "set-url", "origin", "box.lan:repo.git"], folder)
+            .await
+            .unwrap();
+        let error = project_origin(&state, project).await.unwrap_err();
+        assert_eq!(error.code(), "PROJECT_ORIGIN_NO_ACCOUNT");
+        let url = "alice@box.lan:repo.git";
+        run_git(&["remote", "set-url", "origin", url], folder)
+            .await
+            .unwrap();
+        assert_eq!(
+            project_origin(&state, project).await.unwrap(),
+            (url.to_string(), "box.lan/~alice/repo".to_string())
+        );
     }
 
     /// A folder moved or deleted outside Cadencr names nothing else: the
