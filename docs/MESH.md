@@ -921,10 +921,13 @@ too, the queue waits with it.
   Launches delivered, cancelled or skipped are forgotten after 7 days;
   failed ones stay until retried or dismissed. A forgotten launch's
   attachment blobs are deleted unless another launch or a transcript still
-  refers to them and none was stored again within the last minute (a
-  transcript message writes its blob before its row; storing a blob that
-  exists refreshes its time). Writing a launch's blobs and its row, and the
-  check before a delete, are serialized.
+  refers to them and none was stored again within the last minute. Every
+  writer of a blob reference (a launch, the image backfill that moves
+  transcript images out of their rows) holds `blobs::references::writing`
+  from storing the blob to committing its row, and the check before a
+  delete and the delete hold
+  `reclaiming`: a blob stored again for a new reference is never deleted
+  under it.
 - The receiver keeps `mesh_spawn_requests(idempotency_key, from_node_id,
   claim_token, feature_id, response, failure)`: the same key answers the
   conversation it already created, a key still being handled answers `409

@@ -3,21 +3,20 @@
 //! when the launch is delivered. A blob is deleted once no launch row and
 //! no transcript refers to it any more (blobs are shared by content): when
 //! its launches are forgotten, or when the launch that wrote it could not
-//! be queued. Writing a launch's blobs and its row, and the check before a
-//! delete, each happen under [`BlobGuard`]. A transcript message writes its
-//! blob before its row outside that guard: storing a blob again refreshes
-//! its time, and a blob stored within [`RECLAIM_GRACE`] is kept.
+//! be queued. Writing a launch's blobs and its row happens under
+//! [`references::writing`], as every other writer of a blob reference does
+//! (a transcript message, the image backfill), and the check before a
+//! delete under [`references::reclaiming`]. A blob stored again within
+//! [`RECLAIM_GRACE`] is kept as well: it is in use again.
 
-use std::sync::LazyLock;
 use std::time::Duration;
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
-use tokio::sync::{Mutex, MutexGuard};
 
 use crate::domain::blobs::extract::BLOB_REF_SCHEME;
-use crate::domain::blobs::store;
+use crate::domain::blobs::{references, store};
 use crate::domain::ws_session::protocol::PromptAttachmentPayload;
 use crate::error::AppError;
 
@@ -31,22 +30,12 @@ pub struct StoredAttachment {
     pub kind: Option<String>,
 }
 
-static BLOBS: LazyLock<Mutex<()>> = LazyLock::new(Mutex::default);
-
-/// How long an unreferenced blob must go unwritten before it is deleted:
-/// longer than a transcript message takes from its blob to its row.
+/// How long an unreferenced blob must go unwritten before it is deleted.
 pub const RECLAIM_GRACE: Duration = Duration::from_secs(60);
 
-/// Held from a launch's blobs written to its row committed, and while
-/// unreferenced blobs are found and deleted.
-pub type BlobGuard = MutexGuard<'static, ()>;
-
-pub async fn guard() -> BlobGuard {
-    BLOBS.lock().await
-}
-
 /// Store each attachment's bytes; the JSON to keep on the row, `None`
-/// without attachments. Hold [`guard`] until the row is committed.
+/// without attachments. Hold [`references::writing`] until the row is
+/// committed.
 pub async fn offload(
     attachments: Vec<PromptAttachmentPayload>,
 ) -> Result<Option<String>, AppError> {
@@ -105,8 +94,8 @@ pub fn blobs(stored: Option<&str>) -> Result<Vec<String>, AppError> {
 }
 
 /// After `grace`, delete those of `hashes` no launch row and no transcript
-/// refers to and nothing stored again for `grace` (each checked under
-/// [`guard`] right before it goes).
+/// refers to and nothing stored again for `grace`, checked and deleted under
+/// [`references::reclaiming`].
 pub async fn reclaim(
     read_pool: &SqlitePool,
     mut hashes: Vec<String>,
@@ -115,7 +104,7 @@ pub async fn reclaim(
     hashes.sort();
     hashes.dedup();
     tokio::time::sleep(grace).await;
-    let _guard = guard().await;
+    let _reclaiming = references::reclaiming().await;
     for hash in hashes {
         if !referenced(read_pool, &hash).await? {
             store::remove_if_idle(&hash, grace).await?;
@@ -228,7 +217,7 @@ mod tests {
     }
 
     async fn queued_with(state: &crate::app_state::AppState, project: i64, text: &str) -> String {
-        let _guard = guard().await;
+        let _writing = references::writing().await;
         let stored = offload(vec![payload(text)]).await.unwrap();
         let mut launch = test_support::launch(test_support::OFFLINE, project);
         launch.attachments = stored.clone();
@@ -291,6 +280,28 @@ mod tests {
         store::put_async(text.into_bytes()).await.unwrap();
         reclaiming.await.unwrap().unwrap();
         assert!(exists(&hash));
+    }
+
+    /// A writer found the blob already stored and is about to record its
+    /// reference when the reclaim, idle check passed, comes to delete it: the
+    /// reclaim waits for the reference and keeps the blob.
+    #[tokio::test]
+    async fn a_blob_referred_to_while_it_is_reclaimed_is_kept() {
+        let (state, project) = test_support::mesh().await;
+        let text = format!("pasted {}", crate::shared::cross_machine_id::new_uuid());
+        let hash = store::put_async(text.clone().into_bytes()).await.unwrap();
+        let writing = references::writing().await;
+        store::put_async(text.into_bytes()).await.unwrap();
+        let (pool, held) = (state.read_pool.clone(), vec![hash.clone()]);
+        // No grace: the blob reads as idle however recently it was stored.
+        let reclaiming = tokio::spawn(async move { reclaim(&pool, held, Duration::ZERO).await });
+        while !references::reclaim_pending() && !reclaiming.is_finished() {
+            tokio::task::yield_now().await;
+        }
+        in_transcript_of(&state, project, 901, &hash).await;
+        drop(writing);
+        reclaiming.await.unwrap().unwrap();
+        assert!(exists(&hash), "the transcript's blob is still there");
     }
 
     /// S25: forgetting launches deletes the blobs only they held, and keeps

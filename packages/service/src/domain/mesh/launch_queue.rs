@@ -107,7 +107,7 @@ pub async fn enqueue(
     let blobs = if request.attachments.is_empty() {
         None
     } else {
-        Some(attachments::guard().await)
+        Some(crate::domain::blobs::references::writing().await)
     };
     let launch = NewLaunch {
         uuid: client_key::launch_uuid(request.uuid.as_deref())?,

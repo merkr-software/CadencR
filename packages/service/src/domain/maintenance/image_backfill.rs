@@ -104,6 +104,8 @@ pub(super) async fn run_with_progress(
                     return rewritten;
                 }
             };
+            // Held until the row refers to the blobs (see `blobs::references`).
+            let _writing = blobs::references::writing().await;
             let offloaded = match blobs::try_offload_content_async(&content).await {
                 Ok(Some(offloaded)) => offloaded,
                 Ok(None) => {
