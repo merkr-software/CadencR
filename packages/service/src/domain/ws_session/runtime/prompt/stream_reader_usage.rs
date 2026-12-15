@@ -28,6 +28,7 @@ impl StreamReaderState {
             runtime_hold: Default::default(),
             message_seq: 0,
             received_prompt_message_uuids: Vec::new(),
+            sent_points: Vec::new(),
             diagnostics: super::stream_diagnostics::StreamDiagnostics::new(),
             subagents: Default::default(),
             reported_model: None,

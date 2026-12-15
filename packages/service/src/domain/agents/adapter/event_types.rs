@@ -171,6 +171,14 @@ pub enum RuntimeEventKind {
     /// frontend uses this to clear "not received yet" UI.
     PromptReceived {
         client_message_id: String,
+        /// Only the prompt's own response confirmed it: the answer is
+        /// already in the transcript, so the receipt marks no starting point.
+        answered: bool,
+    },
+    /// A prompt is about to go to the agent: nothing written before this
+    /// answers it, however late the agent confirms it.
+    PromptSent {
+        client_message_id: String,
     },
     /// The runtime dropped a user prompt it had accepted (a stopped turn
     /// ended before taking it in): it never reached the agent.

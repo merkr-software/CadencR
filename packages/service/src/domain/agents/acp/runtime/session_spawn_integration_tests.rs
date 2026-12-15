@@ -343,6 +343,9 @@ async fn negotiated_steering_submits_before_the_earlier_response_and_finishes_on
             let cancel = read_request(&mut stdin).await;
             assert_eq!(cancel["method"], "session/cancel");
         }
+        for id in ["first", "second", "third"] {
+            expect_sent(&mut events, id);
+        }
         for (id, rpc_id, task) in outstanding {
             assert!(!task.is_finished());
             send_response(
@@ -401,6 +404,8 @@ async fn negotiated_steering_submits_before_the_earlier_response_and_finishes_on
     )
     .await;
     original.await.unwrap().unwrap();
+    expect_sent(&mut events, "original");
+    expect_sent(&mut events, "rejected");
     assert_eq!(
         events
             .try_recv()
@@ -437,6 +442,7 @@ async fn negotiated_steering_submits_before_the_earlier_response_and_finishes_on
     )
     .await;
     assert!(cancelled.await.unwrap().is_err());
+    expect_sent(&mut events, "cancelled-by-agent");
     let boundary = events.try_recv().unwrap().unwrap();
     assert!(boundary.is_result() && boundary.result_error().is_some());
     assert!(events.try_recv().is_err());
@@ -452,6 +458,8 @@ async fn negotiated_steering_submits_before_the_earlier_response_and_finishes_on
     )
     .await;
     original.await.unwrap().unwrap();
+    expect_sent(&mut events, "before-force-stop");
+    expect_sent(&mut events, "unconfirmed-at-stop");
     assert_eq!(
         events
             .try_recv()
@@ -559,6 +567,12 @@ async fn prompt_receipt_waits_for_user_message_echo() {
     .await
     .expect("queued prompt should start after the active turn ends");
     assert_eq!(prompt["params"]["messageId"], "client-1");
+    let sent = tokio::time::timeout(std::time::Duration::from_millis(500), runtime_rx.recv())
+        .await
+        .expect("timed out waiting for the send")
+        .expect("runtime event")
+        .expect("ok");
+    assert_eq!(sent.prompt_sent_client_message_id(), Some("client-1"));
 
     write_json_frame(
         &mut agent_stdout,
@@ -660,6 +674,10 @@ async fn prompt_receipt_falls_back_to_prompt_response_without_user_echo() {
     .expect("queued prompt should start after the active turn ends");
     assert_eq!(prompt["method"], "session/prompt");
     assert_eq!(prompt["params"]["messageId"], "client-1");
+    // Already sent when the request reaches the agent: it precedes on the
+    // channel anything the agent writes for this prompt.
+    let sent = runtime_rx.try_recv().unwrap().unwrap();
+    assert_eq!(sent.prompt_sent_client_message_id(), Some("client-1"));
     send_response(
         &mut agent_stdout,
         prompt["id"].clone(),
@@ -672,12 +690,33 @@ async fn prompt_receipt_falls_back_to_prompt_response_without_user_echo() {
         .unwrap()
         .unwrap();
 
-    let event = tokio::time::timeout(std::time::Duration::from_millis(500), runtime_rx.recv())
+    let receipt = tokio::time::timeout(std::time::Duration::from_millis(500), runtime_rx.recv())
         .await
         .expect("timed out waiting for fallback receipt")
         .expect("runtime event")
         .expect("ok");
-    assert_eq!(event.prompt_received_client_message_id(), Some("client-1"));
+    assert_eq!(
+        receipt.prompt_received_client_message_id(),
+        Some("client-1")
+    );
+    assert!(
+        receipt.prompt_received_with_answer(),
+        "the response confirms the prompt after its answer is written"
+    );
+}
+
+/// The next event says `id` is being sent to the agent.
+fn expect_sent(
+    events: &mut mpsc::Receiver<
+        Result<
+            crate::domain::agents::adapter::RuntimeEvent,
+            crate::domain::agents::adapter::RuntimeError,
+        >,
+    >,
+    id: &str,
+) {
+    let sent = events.try_recv().unwrap().unwrap();
+    assert_eq!(sent.prompt_sent_client_message_id(), Some(id));
 }
 
 fn fake_agent_script(log: &std::path::Path) -> String {

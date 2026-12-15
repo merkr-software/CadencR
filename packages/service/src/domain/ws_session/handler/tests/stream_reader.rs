@@ -274,6 +274,126 @@ async fn test_stream_reader_mirrors_prompt_received_to_other_viewers() {
     assert_eq!(terminal_receipts, Some(vec!["client-xyz".to_string()]));
 }
 
+/// How the agent confirmed the message, and whether the runtime said first
+/// that it was sending it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Confirmed {
+    WithTheAnswer,
+    WithTheAnswerAfterSending,
+    ByEchoAfterSending,
+}
+
+/// An ACP agent that never echoes the prompt is confirmed only by the
+/// prompt's response, after its answer is written. The answer starts where
+/// the message was sent (or after the message), never past the answer itself.
+#[tokio::test]
+async fn a_receipt_that_comes_with_the_answer_keeps_where_the_answer_starts() {
+    use Confirmed::*;
+    for confirmed in [WithTheAnswer, WithTheAnswerAfterSending, ByEchoAfterSending] {
+        let app_state = make_test_app_state().await;
+        let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+        let (ws_tx, mut ws_rx) = mpsc::unbounded_channel();
+        let (db_session_id, feature_id) = (90i64, 1i64);
+        sdk_sessions
+            .lock()
+            .await
+            .insert(db_session_id, make_active_handle(feature_id, None));
+        seed_pending_prompt(&app_state, db_session_id, feature_id, "client-late").await;
+        let insert_text = |content: &'static str| {
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO agent_messages (session_id, role, content, message_type)
+                 VALUES (?, 'assistant', ?, 'text') RETURNING id",
+            )
+            .bind(db_session_id)
+            .bind(content)
+            .fetch_one(&app_state.write_pool)
+        };
+        let received_through = || {
+            sqlx::query_as::<_, (Option<String>, Option<i64>)>(
+                "SELECT delivery_state, received_through FROM agent_messages
+                 WHERE message_uuid = 'client-late'",
+            )
+            .fetch_one(&app_state.write_pool)
+        };
+        // The earlier turn's last words, written after the queued message.
+        let earlier = insert_text("earlier turn").await.unwrap();
+
+        let (msg_tx, msg_rx) = mpsc::channel::<Result<RuntimeEvent, RuntimeError>>(4);
+        spawn_test_stream_reader(
+            &app_state,
+            db_session_id,
+            feature_id,
+            msg_rx,
+            ws_tx,
+            sdk_sessions.clone(),
+            crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        );
+        if confirmed != WithTheAnswer {
+            msg_tx
+                .send(Ok(RuntimeEvent::prompt_sent_event("client-late".into())))
+                .await
+                .unwrap();
+            // The reader handles events in order: once it relays this status,
+            // it went past the send.
+            msg_tx
+                .send(Ok(RuntimeEvent::stream_status_event(
+                    crate::domain::agents::adapter::RuntimeStreamStatus::Recovered,
+                )))
+                .await
+                .unwrap();
+            loop {
+                let message = tokio::time::timeout(std::time::Duration::from_secs(2), ws_rx.recv())
+                    .await
+                    .expect("the reader relays the status")
+                    .expect("the reader is running");
+                let Message::Text(text) = message else {
+                    continue;
+                };
+                if serde_json::from_str::<WsEnvelope>(&text).unwrap().action == "stream_status" {
+                    break;
+                }
+            }
+            // A send writes nothing: a message that never arrives keeps no
+            // point for a retry to inherit.
+            assert_eq!(received_through().await.unwrap().1, None);
+        }
+        let answer = insert_text("the answer").await.unwrap();
+        let receipt = if confirmed == ByEchoAfterSending {
+            RuntimeEvent::prompt_received_event("client-late".into())
+        } else {
+            RuntimeEvent::prompt_answered_event("client-late".into())
+        };
+        msg_tx.send(Ok(receipt)).await.unwrap();
+        msg_tx
+            .send(Ok(RuntimeEvent::new(
+                crate::domain::agents::adapter::RuntimeEventMetadata::default(),
+                RuntimeEventKind::Result,
+            )))
+            .await
+            .unwrap();
+        drop(msg_tx);
+        while let Ok(Some(message)) =
+            tokio::time::timeout(std::time::Duration::from_secs(2), ws_rx.recv()).await
+        {
+            let Message::Text(text) = message else {
+                continue;
+            };
+            if serde_json::from_str::<WsEnvelope>(&text).unwrap().action == "ended" {
+                break;
+            }
+        }
+        let (state, through) = received_through().await.unwrap();
+        assert_eq!(state.as_deref(), Some("received_agent"));
+        let expected = match confirmed {
+            WithTheAnswer => None,
+            WithTheAnswerAfterSending => Some(earlier),
+            // An echo says itself where the agent took the message in.
+            ByEchoAfterSending => Some(answer),
+        };
+        assert_eq!(through, expected, "{confirmed:?}");
+    }
+}
+
 #[tokio::test]
 async fn test_stream_reader_transitions_active_to_pending_on_error() {
     let app_state = make_test_app_state().await;

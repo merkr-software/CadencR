@@ -6,9 +6,49 @@ use super::RuntimeEvent;
 impl RuntimeEvent {
     pub fn prompt_received_client_message_id(&self) -> Option<&str> {
         match &self.kind {
-            RuntimeEventKind::PromptReceived { client_message_id } => Some(client_message_id),
+            RuntimeEventKind::PromptReceived {
+                client_message_id, ..
+            } => Some(client_message_id),
             _ => None,
         }
+    }
+
+    /// Whether this receipt came with the prompt's own response, after the
+    /// answer (see `RuntimeEventKind::PromptReceived`).
+    pub fn prompt_received_with_answer(&self) -> bool {
+        matches!(
+            self.kind,
+            RuntimeEventKind::PromptReceived { answered: true, .. }
+        )
+    }
+
+    pub fn prompt_sent_client_message_id(&self) -> Option<&str> {
+        match &self.kind {
+            RuntimeEventKind::PromptSent { client_message_id } => Some(client_message_id),
+            _ => None,
+        }
+    }
+
+    pub fn prompt_sent_event(client_message_id: String) -> Self {
+        Self::new(
+            RuntimeEventMetadata {
+                raw: serde_json::json!({
+                    "type": "prompt_sent",
+                    "client_message_id": client_message_id,
+                }),
+                ..RuntimeEventMetadata::default()
+            },
+            RuntimeEventKind::PromptSent { client_message_id },
+        )
+    }
+
+    /// The receipt the prompt's own response gives, once its answer is written.
+    pub fn prompt_answered_event(client_message_id: String) -> Self {
+        let mut event = Self::prompt_received_event(client_message_id);
+        if let RuntimeEventKind::PromptReceived { answered, .. } = &mut event.kind {
+            *answered = true;
+        }
+        event
     }
 
     pub fn prompt_dropped_client_message_id(&self) -> Option<&str> {
@@ -48,7 +88,10 @@ impl RuntimeEvent {
                 }),
                 ..RuntimeEventMetadata::default()
             },
-            RuntimeEventKind::PromptReceived { client_message_id },
+            RuntimeEventKind::PromptReceived {
+                client_message_id,
+                answered: false,
+            },
         )
         .with_provider_message_id(provider_message_id)
     }

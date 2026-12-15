@@ -86,6 +86,8 @@ impl PendingPromptReceipts {
         Some(receipt.into_event(None))
     }
 
+    /// The prompt's own response is the receipt of last resort: it comes
+    /// after the answer, so it says the prompt was answered, not where.
     pub fn acknowledge_client_message_id(&self, client_message_id: &str) -> Option<RuntimeEvent> {
         let mut pending = self.pending.lock().expect("PendingPromptReceipts poisoned");
         let idx = pending
@@ -93,7 +95,9 @@ impl PendingPromptReceipts {
             .iter()
             .position(|receipt| receipt.client_message_id == client_message_id)?;
         let receipt = pending.receipts.remove(idx)?;
-        Some(receipt.into_event(None))
+        Some(RuntimeEvent::prompt_answered_event(
+            receipt.client_message_id,
+        ))
     }
 
     pub fn discard_client_message_id(&self, client_message_id: &str) {

@@ -1,7 +1,7 @@
 use crate::domain::ws_session::protocol::WsSessionEvent;
 use crate::domain::ws_session::runtime::output::OutputTarget;
 use axum::extract::ws::Message;
-use tracing::{debug, error, warn};
+use tracing::{debug, warn};
 
 use crate::domain::agents::adapter::RuntimeEvent;
 use crate::domain::agents::adapter::RuntimeStreamStatus;
@@ -15,6 +15,7 @@ use crate::domain::ws_session::{
 
 use super::prompt_receipt::prompt_received_envelope;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
+use crate::domain::ws_session::runtime::helpers::report_session_write_failure;
 
 impl StreamReaderTask {
     /// See [`WsFeatureSenderRegistry::publish`].
@@ -61,8 +62,13 @@ pub(in crate::domain::ws_session) async fn forward_immediate_event(
         .await;
         return ForwardOutcome::Suppressed;
     }
+    if let Some(message_uuid) = runtime_event.prompt_sent_client_message_id() {
+        note_prompt_sent(task, state, message_uuid).await;
+        return ForwardOutcome::Suppressed;
+    }
     if let Some(message_uuid) = runtime_event.prompt_received_client_message_id() {
-        if !persist_prompt_receipt(task, state, message_uuid).await {
+        let answered = runtime_event.prompt_received_with_answer();
+        if !persist_prompt_receipt(task, state, message_uuid, answered).await {
             return ForwardOutcome::Suppressed;
         }
         // Mirror to every viewer, not just the turn owner. With cross-device
@@ -122,18 +128,57 @@ pub(in crate::domain::ws_session) async fn forward_immediate_event(
     ForwardOutcome::NotHandled
 }
 
+/// Keep where the transcript ends as the message is sent; nothing is
+/// written until its receipt, so an attempt that never arrives leaves none.
+async fn note_prompt_sent(task: &StreamReaderTask, state: &mut StreamReaderState, uuid: &str) {
+    state.sent_points.retain(|(sent, _)| sent != uuid);
+    match crate::domain::sessions::user_messages::transcript_end(
+        &task.write_pool,
+        task.db_session_id,
+    )
+    .await
+    {
+        Ok(end) => state
+            .sent_points
+            .extend(end.map(|end| (uuid.to_string(), end))),
+        Err(error) => {
+            report_session_write_failure(
+                &task.feature_senders,
+                task.feature_id,
+                task.db_session_id,
+                "where the agent's answer to your message starts",
+                &error,
+            )
+            .await;
+        }
+    }
+}
+
+/// A receipt that came with the answer (`answered`) keeps where the message
+/// was sent, or no point at all: the answer then starts after the message.
 async fn persist_prompt_receipt(
     task: &StreamReaderTask,
     state: &mut StreamReaderState,
     message_uuid: &str,
+    answered: bool,
 ) -> bool {
-    match crate::domain::sessions::user_messages::record_agent_receipt(
-        &task.write_pool,
-        task.db_session_id,
-        message_uuid,
-    )
-    .await
-    {
+    use crate::domain::sessions::user_messages::{
+        record_agent_receipt, record_answered_receipt, update_delivery_state,
+    };
+    let (pool, session_id) = (&task.write_pool, task.db_session_id);
+    let sent = (state.sent_points.iter())
+        .position(|(sent, _)| sent == message_uuid)
+        .map(|index| state.sent_points.swap_remove(index).1);
+    let recorded = match (answered, sent) {
+        (false, _) => record_agent_receipt(pool, session_id, message_uuid).await,
+        (true, Some(through)) => {
+            record_answered_receipt(pool, session_id, message_uuid, through).await
+        }
+        (true, None) => {
+            update_delivery_state(pool, session_id, message_uuid, "received_agent").await
+        }
+    };
+    match recorded {
         Ok(true) => {
             if !state
                 .received_prompt_message_uuids
@@ -152,7 +197,14 @@ async fn persist_prompt_receipt(
             false
         }
         Err(error) => {
-            error!(task.db_session_id, error = %error, "failed to persist prompt receipt");
+            report_session_write_failure(
+                &task.feature_senders,
+                task.feature_id,
+                task.db_session_id,
+                "that the agent received your message",
+                &error,
+            )
+            .await;
             false
         }
     }

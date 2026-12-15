@@ -42,17 +42,52 @@ pub async fn record_agent_receipt(
     session_id: i64,
     message_uuid: &str,
 ) -> Result<bool, sqlx::Error> {
+    record_receipt_through(pool, session_id, message_uuid, None).await
+}
+
+/// A receipt that came only with the prompt's response, once the answer was
+/// written: the point is where the transcript ended as the message was
+/// sent ([`transcript_end`] then), not where it is now.
+pub async fn record_answered_receipt(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+    message_uuid: &str,
+    sent_through: i64,
+) -> Result<bool, sqlx::Error> {
+    record_receipt_through(pool, session_id, message_uuid, Some(sent_through)).await
+}
+
+/// The newest row of the session's transcript, if any.
+pub async fn transcript_end(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT MAX(id) FROM agent_messages WHERE session_id = ?")
+        .bind(session_id)
+        .fetch_one(pool)
+        .await
+}
+
+/// The receipt and its point (`through`, or the transcript's end) together;
+/// a repeated receipt keeps the first point.
+async fn record_receipt_through(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+    message_uuid: &str,
+    through: Option<i64>,
+) -> Result<bool, sqlx::Error> {
     let mut tx = pool.begin().await?;
     let received =
         update_delivery_state(&mut *tx, session_id, message_uuid, "received_agent").await?;
     if received {
         sqlx::query(
-            "UPDATE agent_messages
-             SET received_through = (SELECT MAX(id) FROM agent_messages WHERE session_id = ?1)
+            "UPDATE agent_messages SET received_through = COALESCE(?3,
+                 (SELECT MAX(id) FROM agent_messages WHERE session_id = ?1))
              WHERE session_id = ?1 AND message_uuid = ?2 AND received_through IS NULL",
         )
         .bind(session_id)
         .bind(message_uuid)
+        .bind(through)
         .execute(&mut *tx)
         .await?;
     }
