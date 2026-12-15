@@ -111,6 +111,10 @@ pub(super) struct StreamReaderState {
     /// repeated on `session.ended` so the terminal envelope repairs a missed
     /// transient acknowledgement on the client.
     pub(super) received_prompt_message_uuids: Vec<String>,
+    /// Where the transcript ended when each of these messages was sent to
+    /// the agent, until its receipt: one that comes only with the response,
+    /// once the answer is written, keeps this point instead.
+    pub(super) sent_points: Vec<(String, i64)>,
     /// Bounded wire tap of the raw provider events this reader saw, dumped to
     /// a file when the turn ends abnormally so the surfaced error can point at
     /// evidence (issue #78).

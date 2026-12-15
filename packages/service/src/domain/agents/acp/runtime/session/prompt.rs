@@ -6,8 +6,8 @@ use serde_json::Value;
 use tokio::sync::{oneshot, OwnedMutexGuard};
 
 use super::AcpRuntimeSession;
-use crate::domain::agents::adapter::RuntimeError;
-use crate::shared::discard::SendIgnoreClosed;
+use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
+use crate::shared::discard::{IgnoreClosed, SendIgnoreClosed};
 
 use super::super::prompt_settlement::CompletePrompt;
 use super::super::prompt_turn::{acp_prompt_blocks_from_content, build_prompt_params};
@@ -47,6 +47,15 @@ impl AcpRuntimeSession {
                 .clone()
                 .unwrap_or_else(|| uuid::Uuid::new_v4().to_string())
         });
+        if let Some(client_message_id) = client_message_id.clone() {
+            // Sent before the request, so on the same channel as the agent's
+            // output it precedes any of its answer, however late the
+            // agent confirms the prompt.
+            self.local_tx()
+                .send(Ok(RuntimeEvent::prompt_sent_event(client_message_id)))
+                .await
+                .ignore_closed();
+        }
         if let Some(client_message_id) = &client_message_id {
             self.pending_prompt_receipts.enqueue_prompt(
                 client_message_id.clone(),
