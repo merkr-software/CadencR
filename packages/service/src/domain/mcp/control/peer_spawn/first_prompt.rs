@@ -7,6 +7,7 @@ use tokio::task::{JoinError, JoinHandle};
 
 use super::super::mesh_follow::{self, dispatch_peer_prompt, persist_peer_prompt};
 use crate::app_state::AppState;
+use crate::domain::git::workflow_service::LaunchCheckout;
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest};
 use crate::domain::sessions::user_messages::PersistedUserMessage;
 use crate::domain::ws_session::protocol::NewProjectBranchPayload;
@@ -112,12 +113,25 @@ pub(super) struct Dispatched {
 }
 
 /// Deliver the first prompt; report its outcome when it settles in time,
-/// else that it is still running.
+/// else that it is still running. `held` goes once the prompt is taken (or
+/// refused): from then on the agent working there holds the folder.
 pub(super) async fn dispatch(
     state: &AppState,
     target: &Target<'_>,
     first: FirstPrompt,
+    held: Option<LaunchCheckout>,
 ) -> Dispatched {
+    // The user's own branch picker is not held back: the folder may have
+    // left the launch's branch since its checkout.
+    if let Some(held) = &held {
+        if let Err(error) = held.still_on_branch().await {
+            return Dispatched {
+                error: Some(error.to_string()),
+                brief_pending: false,
+                pending: None,
+            };
+        }
+    }
     let launch = match first {
         FirstPrompt::Brief {
             message,
@@ -141,9 +155,11 @@ pub(super) async fn dispatch(
     };
     let (state, feature_id, session_id) = (state.clone(), target.feature_id, target.session_id);
     let mut task = tokio::spawn(async move {
-        dispatch_launch_prompt(&state, feature_id, session_id, launch)
+        let dispatched = dispatch_launch_prompt(&state, feature_id, session_id, launch)
             .await
-            .map(|outcome| outcome.delivery_confirmed())
+            .map(|outcome| outcome.delivery_confirmed());
+        drop(held);
+        dispatched
     });
     match tokio::time::timeout(LAUNCH_DISPATCH_WAIT, &mut task).await {
         Ok(joined) => Dispatched {
@@ -261,5 +277,55 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(startup_hands_over, 1);
+    }
+
+    /// A launch "on branch" whose folder the user's own picker switched
+    /// before its first prompt: the prompt does not run there, and why is
+    /// its outcome.
+    #[tokio::test]
+    async fn a_folder_switched_before_the_first_prompt_runs_nothing_there() {
+        use crate::shared::git_cli::run_git;
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        let seed = ["-c", "user.email=t@e", "-c", "user.name=T", "commit", "-q"];
+        for args in [
+            &["init", "-q", "-b", "main"][..],
+            &[&seed[..], &["--allow-empty", "-m", "seed"]].concat(),
+            &["branch", "other"],
+        ] {
+            run_git(args, repo).await.unwrap();
+        }
+        let state = state().await;
+        sqlx::query("UPDATE projects SET path = ? WHERE id = 7")
+            .bind(repo.to_str().unwrap())
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        let held =
+            crate::domain::git::workflow_service::checkout_project_branch(&state, 7, "other")
+                .await
+                .unwrap();
+        run_git(&["checkout", "-q", "main"], repo).await.unwrap();
+        let request: PeerSpawnRequest = serde_json::from_value(serde_json::json!({
+            "project_id": 7,
+            "initial_message": "Brief",
+            "branch": { "mode": "on_branch", "branch": "other" },
+            "source_session_uuid": "11111111-1111-4111-8111-111111111111",
+        }))
+        .unwrap();
+        let target = Target {
+            from_node: "node-a",
+            feature_id: 43,
+            session_id: 888,
+        };
+        let first = first_prompt(&state, &target, &request, "Brief".into())
+            .await
+            .unwrap();
+
+        let dispatched = dispatch(&state, &target, first, Some(held)).await;
+
+        let error = dispatched.error.expect("not started");
+        assert!(error.contains("left the branch `other`"), "{error}");
+        assert!(!dispatched.brief_pending);
     }
 }

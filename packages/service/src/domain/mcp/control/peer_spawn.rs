@@ -25,7 +25,7 @@ use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::service::{insert_feature_with_worktree, NewFeature};
-use crate::domain::git::workflow_service::checkout_project_branch;
+use crate::domain::git::workflow_service::{checkout_project_branch, LaunchCheckout};
 use crate::domain::mesh::pushed_branch;
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest, PeerSpawnResponse};
 use crate::domain::mesh::spawn_requests::{self, Owned};
@@ -71,6 +71,9 @@ pub(super) struct Prepared {
     reuse_branch: Option<String>,
     runtime: SpawnRuntimeSelection,
     permissions: SpawnPermissions,
+    /// The project's folder held on the launch's branch until its first
+    /// prompt is taken ("on branch").
+    held: Option<LaunchCheckout>,
     pub(super) feature_id: i64,
 }
 
@@ -99,7 +102,7 @@ pub(super) async fn prepare(
     refuse_unplaceable(here, placement(&request.branch), default_worktrees_root).await?;
     let runtime = resolve_spawn_runtime(state, None, &project, runtime_request(request)).await?;
     let permissions = permissions(state, &runtime, request).await?;
-    let base_branch = bring_branch_here(state, &project, &request.branch).await?;
+    let (base_branch, held) = bring_branch_here(state, &project, &request.branch).await?;
     if let Some(adapter) = crate::domain::agents::runtime_adapter(&runtime.effective_provider) {
         adapter
             .bypass_permission_opt_in(&state.read_pool, None, Some(project.id))
@@ -126,6 +129,7 @@ pub(super) async fn prepare(
         reuse_branch,
         runtime,
         permissions,
+        held,
         feature_id: created.id,
     })
 }
@@ -151,6 +155,7 @@ pub(super) async fn create(
         reuse_branch,
         runtime,
         permissions,
+        held,
         feature_id,
     } = prepared;
     let placement = reserve_placement(
@@ -177,7 +182,7 @@ pub(super) async fn create(
         .emit(feature_id, Some(project.id), FeatureEventAction::Created);
     audit(state, from_node, &request, &session_uuid).await?;
     let reply_wait_id = first.reply_wait_id();
-    let dispatched = dispatch(state, &target, first).await;
+    let dispatched = dispatch(state, &target, first, held).await;
     let response = PeerSpawnResponse {
         feature_id,
         feature_uuid: Some(feature_uuid),
@@ -238,28 +243,29 @@ fn placement(branch: &PeerBranch) -> LaunchPlacement<'_> {
 /// returns is the fetched `origin/<base>`: a local `<base>` checked out in the
 /// project folder or another worktree never stops it. Without a base, a new
 /// worktree forks from the project's HEAD here. A launch picked a branch of
-/// the project's folder: it is switched to it.
+/// the project's folder: it is switched to it, and held there.
 async fn bring_branch_here(
     state: &AppState,
     project: &TargetProject,
     branch: &PeerBranch,
-) -> Result<Option<String>, AppError> {
+) -> Result<(Option<String>, Option<LaunchCheckout>), AppError> {
     let repo = Path::new(&project.path);
     match branch {
         PeerBranch::PushedBranch { branch } => {
             pushed_branch::bring_here(repo, branch).await?;
-            Ok(None)
+            Ok((None, None))
         }
         PeerBranch::NewWorktree { base: Some(base) } => {
-            pushed_branch::fetch_start_point(repo, base).await.map(Some)
+            let base = pushed_branch::fetch_start_point(repo, base).await?;
+            Ok((Some(base), None))
         }
         PeerBranch::OnBranch { branch } => {
-            checkout_project_branch(state, project.id, branch).await?;
-            Ok(None)
+            let held = checkout_project_branch(state, project.id, branch).await?;
+            Ok((None, Some(held)))
         }
         PeerBranch::NewWorktree { base: None }
         | PeerBranch::ProjectBranch { .. }
-        | PeerBranch::None => Ok(None),
+        | PeerBranch::None => Ok((None, None)),
     }
 }
 

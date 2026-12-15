@@ -24,6 +24,7 @@ use crate::app_state::AppState;
 use crate::domain::features::service::ensure_belongs_to_project;
 use crate::domain::git::feature_dir::resolve_feature_dir_in_project;
 use crate::domain::git::models::{CheckoutBody, CheckoutValidateBody, SuccessResponse};
+use crate::domain::git::mutation_guard::GitMutationPermit;
 use crate::domain::git::porcelain::parse_porcelain_v2_entries;
 use crate::domain::git::repository;
 use crate::domain::workflow::worktree::only_remote_branch;
@@ -31,6 +32,7 @@ use crate::error::AppError;
 use crate::shared::git_cli::{run_git_capture, run_git_safe, run_git_safe_refs};
 use crate::shared::git_z;
 
+use super::checkout_guard::LaunchCheckout;
 use super::{local_branch_exists, remote_branch_exists};
 
 /// Git refuses a switch that would overwrite an ignored file, as it does an
@@ -123,6 +125,17 @@ pub(super) async fn checkout(
     state: &AppState,
     body: CheckoutBody,
 ) -> Result<SuccessResponse, AppError> {
+    switch(state, body).await.map(|_| SuccessResponse::ok())
+}
+
+/// A switched checkout, its Git permit still held.
+struct Switched {
+    _permit: GitMutationPermit,
+    repo: PathBuf,
+    branch: String,
+}
+
+async fn switch(state: &AppState, body: CheckoutBody) -> Result<Switched, AppError> {
     let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;
     let feature_dir = if let Some(feature_id) = body.feature_id {
         ensure_belongs_to_project(&state.read_pool, feature_id, body.project_id).await?;
@@ -135,7 +148,7 @@ pub(super) async fn checkout(
         None => PathBuf::from(project_path),
     };
     let resolved = validated_ref(&repo, &body.branch).await?;
-    let _permit = state
+    let permit = state
         .git_mutations
         .try_acquire(&repo)
         .map_err(|error| super::mutation_guard_error(error))?;
@@ -156,28 +169,30 @@ pub(super) async fn checkout(
         run_git_capture(&["checkout"], flags, &[&resolved], &repo),
     )
     .await?;
-    Ok(SuccessResponse::ok())
+    Ok(Switched {
+        _permit: permit,
+        repo,
+        branch: resolved,
+    })
 }
 
 /// Switch the project's own folder (no worktree) to `branch` for a
 /// conversation another machine queued "on branch" here: never over work in
-/// progress (`checkout_guard`).
+/// progress (`checkout_guard`). Hold the [`LaunchCheckout`] until the
+/// conversation's first prompt is taken, taken before the Git permit goes.
 pub(crate) async fn checkout_project_branch(
     state: &AppState,
     project_id: i64,
     branch: &str,
-) -> Result<(), AppError> {
-    checkout(
-        state,
-        CheckoutBody {
-            project_id,
-            feature_id: None,
-            branch: branch.to_string(),
-            refuse_work_in_progress: true,
-        },
-    )
-    .await
-    .map(drop)
+) -> Result<LaunchCheckout, AppError> {
+    let body = CheckoutBody {
+        project_id,
+        feature_id: None,
+        branch: branch.to_string(),
+        refuse_work_in_progress: true,
+    };
+    let switched = switch(state, body).await?;
+    LaunchCheckout::hold(&switched.repo, &switched.branch).await
 }
 
 /// Validate inputs, look up the project path, and resolve the user-supplied

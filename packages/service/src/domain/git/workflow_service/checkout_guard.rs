@@ -3,8 +3,14 @@
 //! or an agent working in it, it is refused with a stable code instead. The
 //! user's own branch picker keeps Git's behavior (see
 //! `CheckoutBody::refuse_work_in_progress`).
+//!
+//! A launch's agent only shows as working once its first prompt is taken,
+//! well after its checkout: until then the launch holds a
+//! [`LaunchCheckout`], and another launch cannot switch that folder either.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 
 use axum::http::StatusCode;
 use sqlx::SqlitePool;
@@ -17,6 +23,7 @@ use crate::shared::git_cli::run_git_background;
 
 pub(crate) const UNCOMMITTED_CHANGES: &str = "CHECKOUT_UNCOMMITTED_CHANGES";
 pub(crate) const AGENT_WORKING: &str = "CHECKOUT_AGENT_WORKING";
+pub(crate) const SWITCHED: &str = "CHECKOUT_BRANCH_SWITCHED";
 
 /// Refuse switching `repo` to `branch` over work in progress. Already on
 /// `branch`, the checkout changes nothing, so nothing is refused.
@@ -35,7 +42,8 @@ pub(super) async fn refuse_work_in_progress(
              them there first, or start the conversation in a new worktree.",
         ));
     }
-    if agent_works_in(pool, repo).await? {
+    let root = checkout_root(repo).await?;
+    if starting().contains_key(&root) || agent_works_in(pool, &root).await? {
         return Err(refused(
             AGENT_WORKING,
             "An agent is working in the project's folder on this machine: wait until it is \
@@ -43,6 +51,69 @@ pub(super) async fn refuse_work_in_progress(
         ));
     }
     Ok(())
+}
+
+/// Checkouts held for a conversation not yet started: root → how many
+/// launches hold it.
+static STARTING: LazyLock<Mutex<HashMap<PathBuf, usize>>> = LazyLock::new(Mutex::default);
+
+fn starting() -> std::sync::MutexGuard<'static, HashMap<PathBuf, usize>> {
+    STARTING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// A launch's hold on the project's folder, on `branch`, from its checkout
+/// until its conversation's first prompt is taken (dropped then): no other
+/// launch switches the folder meanwhile.
+#[derive(Debug)]
+pub(crate) struct LaunchCheckout {
+    root: PathBuf,
+    repo: PathBuf,
+    branch: String,
+}
+
+impl LaunchCheckout {
+    /// Hold `repo` on `branch`. Taken under the folder's Git permit, after
+    /// [`refuse_work_in_progress`] let the checkout go on.
+    pub(super) async fn hold(repo: &Path, branch: &str) -> Result<Self, AppError> {
+        let root = checkout_root(repo).await?;
+        *starting().entry(root.clone()).or_default() += 1;
+        Ok(Self {
+            root,
+            repo: repo.to_path_buf(),
+            branch: branch.to_string(),
+        })
+    }
+
+    /// The folder is still on the launch's branch as its agent starts: the
+    /// user's own branch picker is not held back, and may have switched it.
+    pub(crate) async fn still_on_branch(&self) -> Result<(), AppError> {
+        if get_current_branch(&self.repo).await?.as_deref() == Some(self.branch.as_str()) {
+            return Ok(());
+        }
+        Err(refused(
+            SWITCHED,
+            &format!(
+                "The project's folder on this machine left the branch `{}` before the \
+                 conversation started: switch it back, or start the conversation in a new \
+                 worktree.",
+                self.branch
+            ),
+        ))
+    }
+}
+
+impl Drop for LaunchCheckout {
+    fn drop(&mut self) {
+        let mut held = starting();
+        if let Some(holders) = held.get_mut(&self.root) {
+            *holders -= 1;
+            if *holders == 0 {
+                held.remove(&self.root);
+            }
+        }
+    }
 }
 
 fn refused(code: &'static str, message: &str) -> AppError {
@@ -54,8 +125,9 @@ fn refused(code: &'static str, message: &str) -> AppError {
 }
 
 /// Whether a conversation whose agent is working (or waiting at a gate, mid
-/// turn) runs in the checkout `repo` belongs to, whichever project names it.
-async fn agent_works_in(pool: &SqlitePool, repo: &Path) -> Result<bool, AppError> {
+/// turn) runs in the checkout whose root is `target`, whichever project names
+/// it.
+async fn agent_works_in(pool: &SqlitePool, target: &Path) -> Result<bool, AppError> {
     let busy: Vec<(i64, String)> = sqlx::query_as(concat!(
         "SELECT DISTINCT s.feature_id, p.path FROM agent_sessions s \
          JOIN features f ON f.id = s.feature_id \
@@ -67,7 +139,6 @@ async fn agent_works_in(pool: &SqlitePool, repo: &Path) -> Result<bool, AppError
     if busy.is_empty() {
         return Ok(false);
     }
-    let target = checkout_root(repo).await?;
     for (feature_id, project_path) in busy {
         let dir = resolve_feature_dir_in_project(pool, feature_id, &project_path).await?;
         // A recorded worktree that is gone has no agent working here.
@@ -258,6 +329,53 @@ mod tests {
             git(&repo, &["symbolic-ref", "--short", "HEAD"]).await,
             "other"
         );
+    }
+
+    /// The first launch's agent shows as working only once its prompt is
+    /// taken: until then its hold keeps a second launch from switching the
+    /// folder under it, and one for the same branch still goes.
+    #[tokio::test]
+    async fn a_launch_starting_in_the_folder_holds_its_branch() {
+        let (dir, state) = project().await;
+        let repo = dir.path().join("repo");
+        let first = checkout_project_branch(&state, 1, "other").await.unwrap();
+
+        let error = checkout_project_branch(&state, 1, "main")
+            .await
+            .unwrap_err();
+        assert_eq!(code(error), AGENT_WORKING);
+        assert_eq!(
+            git(&repo, &["symbolic-ref", "--short", "HEAD"]).await,
+            "other"
+        );
+        let same = checkout_project_branch(&state, 1, "other").await.unwrap();
+        first.still_on_branch().await.unwrap();
+
+        drop((first, same));
+        checkout_project_branch(&state, 1, "main").await.unwrap();
+        assert_eq!(
+            git(&repo, &["symbolic-ref", "--short", "HEAD"]).await,
+            "main"
+        );
+    }
+
+    /// The branch picker is not held back: a launch whose folder it switched
+    /// meanwhile finds out before its agent starts.
+    #[tokio::test]
+    async fn a_launch_whose_folder_was_switched_finds_out_before_it_starts() {
+        let (_dir, state) = project().await;
+        let held = checkout_project_branch(&state, 1, "other").await.unwrap();
+        let picker = crate::domain::git::models::CheckoutBody {
+            project_id: 1,
+            branch: "main".into(),
+            feature_id: None,
+            refuse_work_in_progress: false,
+        };
+        super::super::checkout::checkout(&state, picker)
+            .await
+            .unwrap();
+
+        assert_eq!(code(held.still_on_branch().await.unwrap_err()), SWITCHED);
     }
 
     /// Git's default overwrites an ignored file the target branch tracks:

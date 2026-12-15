@@ -701,12 +701,20 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   destination answers 409 `CHECKOUT_UNCOMMITTED_CHANGES` (its project folder
   has uncommitted or untracked changes) or `CHECKOUT_AGENT_WORKING` (a
   conversation of any project in that checkout has an agent working or
-  waiting at a gate) instead of switching; already on that branch, nothing is
-  refused. Such a checkout, and a launch's "From branch" fork in the project
-  folder, never overwrite an ignored file the branch tracks (`git checkout
-  --no-overwrite-ignore`; Git refuses as for an untracked file); the user's
-  own branch picker keeps Git's default. The start fails with the checkout's
-  reason and the draft stays. A
+  waiting at a gate, or a launch "on branch" switched it for a conversation
+  whose first prompt is not taken yet) instead of switching; already on that
+  branch, nothing is refused. Such a checkout, and a launch's "From branch"
+  fork in the project folder, never overwrite an ignored file the branch
+  tracks (`git checkout --no-overwrite-ignore`; Git refuses as for an
+  untracked file); the user's own branch picker keeps Git's default. A
+  launch "on branch" through `POST /api/mesh/sessions` (queued or handed
+  over) holds the folder on its branch until its first prompt is taken, and
+  checks just before that prompt that the folder is still on it: the user's
+  own picker is not held back, and a folder switched meanwhile leaves the
+  conversation started without its prompt (`dispatch_error`
+  `CHECKOUT_BRANCH_SWITCHED`). A composer's direct start (checkout, then the
+  conversation, then its prompt, each its own request) holds nothing between
+  them. The start fails with the checkout's reason and the draft stays. A
   destination older than the flag ignores it and lets Git decide, as the
   branch picker does. Sending on another machine
   runs `startOnMachine`: `GET /api/projects/by-origin?identity=`; when the
