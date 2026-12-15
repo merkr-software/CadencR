@@ -46,11 +46,30 @@ pub fn is_provider_access_mode_key(key: &str) -> bool {
         .is_some_and(|id| cadencr_plugin_core::validate_provider_id(id).is_ok())
 }
 
+/// Last-used wizard configuration for a configurable `/cadencr:<name>` virtual
+/// skill: `virtual_skill_config.<name>`, stored as a JSON object with optional
+/// `target` (`providerId`, `modelId`), `thinking`, `permissionMode`, `worktree`.
+pub const VIRTUAL_SKILL_CONFIG_PREFIX: &str = "virtual_skill_config.";
+
+/// Whether `key` names a virtual-skill wizard preference for a well-formed
+/// virtual-skill name (`[a-z]([a-z-]*[a-z])?`, matching `cadencr:<name>`).
+pub fn is_virtual_skill_config_key(key: &str) -> bool {
+    key.strip_prefix(VIRTUAL_SKILL_CONFIG_PREFIX)
+        .is_some_and(is_valid_virtual_skill_name)
+}
+
+fn is_valid_virtual_skill_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+        && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+}
+
 pub fn is_workspace_key_allowed(key: &str) -> bool {
     if WORKSPACE_ALLOWED_KEYS.contains(&key) || SIDEBAR_DISPLAY_KEYS.contains(&key) {
         return true;
     }
-    if is_provider_access_mode_key(key) {
+    if is_provider_access_mode_key(key) || is_virtual_skill_config_key(key) {
         return true;
     }
     WORKSPACE_MODEL_PREFIXES
@@ -74,6 +93,29 @@ mod tests {
             "provider_access_mode.Cursor",
             "provider_access_mode.a b",
             "provider_access_mode.../x",
+        ] {
+            assert!(!is_workspace_key_allowed(key), "{key}");
+            assert!(!is_feature_key_allowed(key) && !is_project_key_allowed(key));
+        }
+    }
+    #[test]
+    fn virtual_skill_config_keys_follow_the_virtual_skill_name_pattern() {
+        for key in [
+            "virtual_skill_config.review",
+            "virtual_skill_config.handoff",
+            "virtual_skill_config.deep-review",
+        ] {
+            assert!(is_workspace_key_allowed(key), "{key}");
+            assert!(!is_feature_key_allowed(key) && !is_project_key_allowed(key));
+        }
+        for key in [
+            "virtual_skill_config.",
+            "virtual_skill_config.Review",
+            "virtual_skill_config.-review",
+            "virtual_skill_config.review-",
+            "virtual_skill_config.cadencr:review",
+            "virtual_skill_config.a b",
+            "virtual_skill_config.../x",
         ] {
             assert!(!is_workspace_key_allowed(key), "{key}");
             assert!(!is_feature_key_allowed(key) && !is_project_key_allowed(key));

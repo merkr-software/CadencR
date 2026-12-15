@@ -7225,7 +7225,8 @@ export interface SetScheduleEnabledRequest {
 
 export interface SetSettingRequest {
   /**
-   * When provided, replace only this stored scalar. The response always contains the current value.
+   * When provided, replace only this stored scalar (`null` requires the
+   * key to be currently unset). The response always contains the current value.
    * @nullable
    */
   expected_value?: string | null;

@@ -12,6 +12,7 @@
 
 mod sidebar;
 mod tab_replacements;
+mod virtual_skill_config;
 
 /// The shape a setting's string value must take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +34,8 @@ pub enum ValueKind {
     IdList(&'static [&'static str]),
     /// A JSON object of replaceable built-in tab → custom tab id.
     TabReplacements,
+    /// A JSON object storing a virtual skill's last-used wizard configuration.
+    VirtualSkillConfig,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -64,6 +67,7 @@ impl SettingSpec {
                 .is_ok_and(|number| (min..=max).contains(&number)),
             ValueKind::IdList(allowed) => is_id_list(value, allowed),
             ValueKind::TabReplacements => tab_replacements::is_valid(value),
+            ValueKind::VirtualSkillConfig => virtual_skill_config::is_valid(value),
         }
     }
 }
@@ -116,6 +120,9 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
             ValueKind::Enum(&["default", "fullAccess", "autoReview"]),
             Some("default"),
         ));
+    }
+    if crate::domain::settings_allowlist::is_virtual_skill_config_key(key) {
+        return Some(SettingSpec::new(ValueKind::VirtualSkillConfig, None));
     }
     let spec = match key {
         // Booleans default to "false" — the historical "unset == off" behavior.
@@ -251,6 +258,17 @@ mod tests {
         assert!(!spec.is_valid("bypassPermissions"));
         assert_eq!(spec.default, Some("default"));
         assert!(workspace_spec("provider_access_mode.Bad Id").is_none());
+    }
+
+    #[test]
+    fn virtual_skill_config_validates_json_shape_without_default() {
+        let spec = workspace_spec("virtual_skill_config.review").unwrap();
+        assert_eq!(spec.default, None);
+        assert!(spec.is_valid("{}"));
+        assert!(spec
+            .is_valid(r#"{"target":{"providerId":"codex","modelId":"gpt-5"},"worktree":"new"}"#));
+        assert!(!spec.is_valid(r#"{"worktree":"invalid"}"#));
+        assert!(workspace_spec("virtual_skill_config.Bad Name").is_none());
     }
 
     #[test]

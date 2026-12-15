@@ -1,0 +1,96 @@
+//! `virtual_skill_config.<name>`: last-used wizard configuration for one
+//! configurable `/cadencr:<name>` virtual skill, stored as a JSON object:
+//! `{"target":{"providerId":"codex","modelId":"gpt-5"},"thinking":"high","permissionMode":"plan","worktree":"new"}`.
+//!
+//! Only the JSON shape is checked here. Whether the provider, model, or
+//! worktree is currently available is resolved where the wizard runs, because
+//! installed providers and skill options can change without rewriting settings.
+
+use serde_json::Value;
+
+use crate::domain::agents::orchestration_skills::{is_valid_flag_value, SkillWorktree};
+use crate::domain::agents::permission_modes::parse_permission_mode_wire;
+
+fn is_token(value: &Value) -> bool {
+    value.as_str().is_some_and(is_valid_flag_value)
+}
+
+fn is_valid_permission_mode(value: &Value) -> bool {
+    value
+        .as_str()
+        .is_some_and(|mode| is_valid_flag_value(mode) && parse_permission_mode_wire(mode).is_some())
+}
+
+fn is_valid_target(value: &Value) -> bool {
+    let Some(obj) = value.as_object() else {
+        return false;
+    };
+    obj.len() == 2
+        && obj.get("providerId").is_some_and(is_token)
+        && obj.get("modelId").is_some_and(is_token)
+}
+
+/// A JSON object with optional `target`, `thinking`, `permissionMode`, and
+/// `worktree` fields. `{}` is valid (default/reset configuration).
+pub(super) fn is_valid(value: &str) -> bool {
+    let Ok(Value::Object(map)) = serde_json::from_str::<Value>(value) else {
+        return false;
+    };
+    map.iter().all(|(key, val)| match key.as_str() {
+        "target" => is_valid_target(val),
+        "thinking" => is_token(val),
+        "permissionMode" => is_valid_permission_mode(val),
+        "worktree" => val
+            .as_str()
+            .is_some_and(|wt| SkillWorktree::from_flag(wt).is_some()),
+        _ => false,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_empty_and_well_formed_configs() {
+        for valid in [
+            "{}",
+            r#"{"worktree":"new"}"#,
+            r#"{"target":{"providerId":"codex","modelId":"gpt-5"}}"#,
+            r#"{"target":{"providerId":"claude_code","modelId":"us.anthropic.claude-sonnet-4-6[1m]"},"thinking":"high","permissionMode":"plan","worktree":"project"}"#,
+            r#"{"target":{"providerId":"opencode","modelId":"openai/gpt-5.4"},"permissionMode":"opencodeAgent:build","worktree":"same"}"#,
+        ] {
+            assert!(is_valid(valid), "{valid}");
+        }
+    }
+
+    #[test]
+    fn rejects_non_objects_unknown_keys_and_malformed_fields() {
+        for invalid in [
+            "",
+            "[]",
+            r#""new""#,
+            r#"{"unknown":"x"}"#,
+            r#"{"worktree":"branch"}"#,
+            r#"{"worktree":null}"#,
+            r#"{"target":null}"#,
+            r#"{"target":{"providerId":"codex"}}"#,
+            r#"{"target":{"providerId":"codex","modelId":""}}"#,
+            r#"{"target":{"providerId":"codex","modelId":"gpt 5"}}"#,
+            r#"{"target":{"providerId":"codex","modelId":"gpt+5"}}"#,
+            r#"{"target":{"providerId":"codex","modelId":"a`b"}}"#,
+            r#"{"target":{"providerId":"codex","modelId":"gpt-5","extra":"x"}}"#,
+            r#"{"thinking":""}"#,
+            r#"{"thinking":"high level"}"#,
+            r#"{"thinking":"high+1"}"#,
+            r#"{"permissionMode":""}"#,
+            r#"{"permissionMode":"bogusMode"}"#,
+            r#"{"permissionMode":"opencodeAgent:"}"#,
+            r#"{"permissionMode":"opencodeAgent:code reviewer"}"#,
+            r#"{"permissionMode":"plan*now"}"#,
+            r#"{"permissionMode":123}"#,
+        ] {
+            assert!(!is_valid(invalid), "{invalid}");
+        }
+    }
+}

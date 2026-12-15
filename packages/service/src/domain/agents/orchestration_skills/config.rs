@@ -30,7 +30,7 @@ impl SkillWorktree {
         }
     }
 
-    fn from_flag(value: &str) -> Option<Self> {
+    pub(crate) fn from_flag(value: &str) -> Option<Self> {
         [Self::Same, Self::New, Self::Project]
             .into_iter()
             .find(|worktree| worktree.flag_value() == value)
@@ -108,7 +108,7 @@ impl SkillConfig {
     fn set(&mut self, key: &str, value: &str, parameters: &SkillParameters) -> bool {
         // Values land in the prompt inside code spans the agent must obey: only
         // id-shaped values (`opus[1m]`, `anthropic/claude-x`, `acceptEdits`).
-        if !value.chars().all(is_id_char) {
+        if !is_valid_flag_value(value) {
             return false;
         }
         let value = value.to_string();
@@ -156,6 +156,11 @@ impl SkillConfig {
             lines.join("\n")
         ))
     }
+}
+
+/// Whether `value` is a valid non-empty `--key=value` flag token for virtual skills.
+pub(crate) fn is_valid_flag_value(value: &str) -> bool {
+    !value.is_empty() && value.chars().all(is_id_char)
 }
 
 fn is_id_char(c: char) -> bool {
