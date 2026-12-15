@@ -18,7 +18,7 @@ use crate::domain::schedules::dispatch;
 use crate::domain::schedules::fire::FireOutcome;
 use crate::domain::schedules::models::{Schedule, ScheduleTarget};
 use crate::domain::schedules::repository::RunBy;
-use crate::domain::schedules::runtime::resolve_provider;
+use crate::domain::schedules::runtime::run_provider;
 use crate::error::AppError;
 
 /// Where Auto sends a run.
@@ -223,7 +223,7 @@ pub(super) async fn effective_provider(
     target: &ScheduleTarget,
 ) -> Result<String, AppError> {
     let path = resolve_project_root(&state.read_pool, project_id).await?;
-    resolve_provider(state, project_id, &path.to_string_lossy(), target).await
+    run_provider(state, project_id, &path.to_string_lossy(), target).await
 }
 
 /// Ask placement where this run goes; `Err` text when no machine can take
