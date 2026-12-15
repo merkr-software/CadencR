@@ -206,6 +206,12 @@ pub struct CreateFeatureResponse {
     pub id: i64,
 }
 
+#[derive(Serialize, ToSchema)]
+#[schema(as = FeaturesSuccessResponse)]
+pub struct SuccessResponse {
+    pub success: bool,
+}
+
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct FeatureSetting {
     pub key: String,

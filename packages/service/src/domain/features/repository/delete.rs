@@ -9,6 +9,21 @@ pub async fn delete_feature(pool: &SqlitePool, id: i64) -> Result<(), AppError> 
     Ok(())
 }
 
+/// Whether a message was ever saved in feature `id` (a prompt is saved before
+/// its turn starts): a conversation without one is still unused.
+pub(crate) async fn has_messages(
+    conn: &mut sqlx::SqliteConnection,
+    id: i64,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM agent_messages WHERE session_id IN \
+         (SELECT id FROM agent_sessions WHERE feature_id = ?))",
+    )
+    .bind(id)
+    .fetch_one(conn)
+    .await
+}
+
 /// Delete one feature and every row that references it without
 /// `ON DELETE CASCADE`, children first, inside the caller's transaction.
 /// [`delete_feature`] and project deletion share it, so a new non-cascading

@@ -204,22 +204,7 @@ pub async fn delete_feature_handler(
     // While the worker's rows exist: its lead's report names it.
     settle_gone_workers(&state, &[id], Gone::Deleted).await?;
     service::delete_feature(&state.write_pool, &state.read_pool, id).await?;
-    let runtime_cleanup = state.session_runtimes.retire_feature(id).await;
-    state.persistence_health.forget_feature(id).await;
-    // Its custom tabs' backends stop now, not when their leases lapse.
-    state.plugin_tab_presence.release_features(&[id]);
-    state
-        .session_status_tx
-        .forget_deleted_sessions(&state.write_pool)
-        .await?;
-    state
-        .feature_events_tx
-        .emit(id, None, FeatureEventAction::Deleted);
-    if let Err(error) = runtime_cleanup {
-        return Err(crate::error::AppError::internal(format!(
-            "Feature was deleted, but runtime cleanup failed: {error}"
-        )));
-    }
+    super::deletion::forget_deleted_feature(&state, id).await?;
     Ok(Json(SuccessResponse { success: true }))
 }
 
@@ -342,11 +327,8 @@ pub async fn get_working_dir_handler(
     ))
 }
 
-#[derive(serde::Serialize, utoipa::ToSchema)]
-#[schema(as = FeaturesSuccessResponse)]
-pub struct SuccessResponse {
-    pub success: bool,
-}
+/// Kept here too: the feature routes' callers name it from this module.
+pub use super::models::SuccessResponse;
 
 pub fn features_router() -> Router<AppState> {
     Router::new()
@@ -363,7 +345,8 @@ pub fn features_router() -> Router<AppState> {
         .route("/api/features/pinned", get(list_pinned_features_handler))
         .route(
             "/api/features/by-launch-key/{key}",
-            get(super::launch_key::get_feature_by_launch_key_handler),
+            get(super::launch_key::get_feature_by_launch_key_handler)
+                .delete(super::launch_key::discard_unused_launch_handler),
         )
         .route(
             "/api/features/{id}",

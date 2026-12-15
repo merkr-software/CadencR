@@ -1,8 +1,13 @@
+import { toast } from "sonner";
 import type { CreateFeatureRequest } from "@/api/generated";
-import { apiErrorCode } from "@/lib/api-errors";
+import { apiErrorCode, toastError } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
-import { isAmbiguousFailure } from "./launch-keys";
-import { createMachineFeature, getMachineFeatureByLaunchKey } from "./machine-api";
+import { isAmbiguousFailure, retireLaunchKey } from "./launch-keys";
+import {
+  createMachineFeature,
+  discardMachineLaunch,
+  getMachineFeatureByLaunchKey,
+} from "./machine-api";
 import type { MachineClient } from "./machine-client";
 
 /** What a launch key made on the machine, as it answers it. */
@@ -39,31 +44,62 @@ export class LaunchOutcomeUnknownError extends Error {
   }
 }
 
+/**
+ * Cancel a launch there: the conversation its key made goes, unless someone
+ * already sent a prompt in it. Every client of that machine was told about it
+ * when it was made, so another one may have started it meanwhile: it stays
+ * then, and so does one this request could not delete (both are told).
+ */
+export async function discardLaunch(client: MachineClient, launchKey: string): Promise<void> {
+  try {
+    await discardMachineLaunch(client, launchKey);
+  } catch (error) {
+    switch (apiErrorCode(error)) {
+      case "FEATURE_LAUNCH_KEY_UNKNOWN":
+        return;
+      case "FEATURE_LAUNCH_IN_USE":
+        retireLaunchKey(launchKey);
+        toast.info(
+          translateUi(
+            "mesh.start.discardKeptInUse",
+            "The conversation stays on the other machine: a prompt was already sent in it there",
+          ),
+        );
+        return;
+      default:
+        toastError(
+          error,
+          translateUi(
+            "mesh.start.discardFailed",
+            "The unfinished conversation could not be removed from the other machine: delete it from its sidebar",
+          ),
+        );
+    }
+  }
+}
+
 interface CreateOptions {
   launchKey: string;
   signal: AbortSignal;
-  /** Delete a conversation the machine made for a start that was cancelled meanwhile. */
-  discard: (featureId: number) => Promise<void>;
 }
 
 /**
  * Create the conversation under the launch's key. When the answer is lost,
  * ask the machine what the key made: that conversation is the one, and only
- * a key that made none is sent again. A cancel during the request deletes
- * what it made.
+ * a key that made none is sent again. A cancel during the request discards
+ * what it made (`discardLaunch`).
  */
 export async function createUnderLaunchKey(
   client: MachineClient,
   body: CreateFeatureRequest,
-  { launchKey, signal, discard }: CreateOptions,
+  { launchKey, signal }: CreateOptions,
 ): Promise<number> {
   const keyed: CreateFeatureRequest = { ...body, launch_key: launchKey };
   try {
     return (await createMachineFeature(client, keyed, signal)).id;
   } catch (error) {
     if (signal.aborted) {
-      const made = await lookUpLaunch(client, launchKey);
-      if (made.kind === "made") await discard(made.featureId);
+      await discardLaunch(client, launchKey);
       throw error;
     }
     if (!isAmbiguousFailure(error)) throw error;

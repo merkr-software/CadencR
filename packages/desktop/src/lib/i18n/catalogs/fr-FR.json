@@ -11101,7 +11101,6 @@
         "hint": {
           "unreachable": "Attendez qu’elle soit de nouveau en ligne, ou choisissez une autre machine.",
           "requestFailed": "Vérifiez que la machine est en ligne, puis réessayez. Les détails indiquent ce qui a échoué.",
-          "openTimeout": "Elle a été retirée pour ne rien laisser là-bas. Réessayez quand la machine répondra de nouveau.",
           "outcomeUnknown": "Renvoyez quand la machine répond : la conversation qu'elle a peut-être créée est réutilisée, pas créée deux fois.",
           "uncommittedChanges": "Rien n’a été basculé là-bas. Commitez-les ou mettez-les de côté sur cette machine, ou démarrez dans un nouveau worktree.",
           "agentWorking": "Rien n’a été basculé là-bas. Attendez qu’il ait fini, ou démarrez dans un nouveau worktree.",
@@ -11110,7 +11109,8 @@
           "projectNoCommit": "Rien n’a été créé là-bas. Poussez un premier commit, ou démarrez dans le dossier du projet.",
           "branchCheckedOut": "Rien n’a été créé là-bas. Basculez ce dossier sur une autre branche, ou démarrez sur une nouvelle branche.",
           "worktreePathTaken": "Rien n’a été créé là-bas. Déplacez ce dossier, ou lancez git worktree prune là-bas, puis réessayez.",
-          "worktreeMissing": "Rien n’a été créé là-bas. Lancez git worktree prune dans le projet là-bas, puis réessayez."
+          "worktreeMissing": "Rien n’a été créé là-bas. Lancez git worktree prune dans le projet là-bas, puis réessayez.",
+          "openTimeoutKept": "Elle reste sur cette machine. Renvoyez pour l’ouvrir, ou ouvrez-la depuis les conversations de cette machine."
         },
         "placeholderDeleteFailed": "La conversation a démarré sur l’autre machine, mais sa copie vide ici n’a pas pu être supprimée",
         "noOrigin": "Ce projet n’a pas de remote git, une autre machine ne peut donc pas le récupérer.",
@@ -11128,7 +11128,8 @@
         "firstPromptSettingsRefused": "{{machine}} n'a pas accepté un réglage choisi pour cette conversation : son premier prompt n'a pas été envoyé",
         "launchKeyNotKept": "Impossible de conserver l'identité de ce lancement sur cet appareil : après un rechargement, un nouvel envoi pourrait le lancer deux fois",
         "launchKeyUnreadable": "L'identité de ce lancement n'a pas pu être lue ; une nouvelle est utilisée",
-        "outcomeUnknown": "L'autre machine n'a pas indiqué si elle avait créé la conversation"
+        "outcomeUnknown": "L'autre machine n'a pas indiqué si elle avait créé la conversation",
+        "discardKeptInUse": "La conversation reste sur l’autre machine : un prompt y a déjà été envoyé"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"

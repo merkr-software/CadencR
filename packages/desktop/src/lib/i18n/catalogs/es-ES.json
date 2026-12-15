@@ -11101,7 +11101,6 @@
         "hint": {
           "unreachable": "Espera a que vuelva a estar en línea o elige otra máquina.",
           "requestFailed": "Comprueba que la máquina está en línea y vuelve a intentarlo. Los detalles indican qué falló.",
-          "openTimeout": "Se quitó para que no quede nada allí. Vuelve a intentarlo cuando la máquina responda de nuevo.",
           "outcomeUnknown": "Vuelve a enviarlo cuando la máquina responda: la conversación que quizá creó se reutiliza, no se crea dos veces.",
           "uncommittedChanges": "No se cambió nada allí. Confírmalos o guárdalos en esa máquina, o empieza en un nuevo worktree.",
           "agentWorking": "No se cambió nada allí. Espera a que termine o empieza en un nuevo worktree.",
@@ -11110,7 +11109,8 @@
           "projectNoCommit": "No se creó nada allí. Sube un primer commit, o empieza en la carpeta del proyecto.",
           "branchCheckedOut": "No se creó nada allí. Cambia esa carpeta a otra rama, o empieza en una rama nueva.",
           "worktreePathTaken": "No se creó nada allí. Mueve esa carpeta, o ejecuta git worktree prune allí, y vuelve a intentarlo.",
-          "worktreeMissing": "No se creó nada allí. Ejecuta git worktree prune en el proyecto allí y vuelve a intentarlo."
+          "worktreeMissing": "No se creó nada allí. Ejecuta git worktree prune en el proyecto allí y vuelve a intentarlo.",
+          "openTimeoutKept": "Se queda en esa máquina. Vuelve a enviar para abrirla, o ábrela desde las conversaciones de esa máquina."
         },
         "placeholderDeleteFailed": "La conversación se inició en la otra máquina, pero no se pudo eliminar su copia vacía aquí",
         "noOrigin": "Este proyecto no tiene remoto git, así que otra máquina no puede obtenerlo.",
@@ -11128,7 +11128,8 @@
         "firstPromptSettingsRefused": "{{machine}} no aceptó un ajuste elegido para esta conversación, así que su primer prompt no se envió",
         "launchKeyNotKept": "No se pudo guardar la identidad de este lanzamiento en este dispositivo: tras recargar, enviarlo de nuevo podría iniciarlo dos veces",
         "launchKeyUnreadable": "No se pudo leer la identidad de este lanzamiento; se usa una nueva",
-        "outcomeUnknown": "La otra máquina no indicó si creó la conversación"
+        "outcomeUnknown": "La otra máquina no indicó si creó la conversación",
+        "discardKeptInUse": "La conversación se queda en la otra máquina: allí ya se envió un prompt en ella"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"

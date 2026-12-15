@@ -162,8 +162,14 @@ export function getMachineFeatureByLaunchKey(client: MachineClient, launchKey: s
   return client.get<Feature>(`/api/features/by-launch-key/${encodeURIComponent(launchKey)}`);
 }
 
-export function deleteMachineFeature(client: MachineClient, featureId: number) {
-  return client.delete<FeaturesSuccessResponse>(`/api/features/${featureId}`);
+/**
+ * Delete what a create under `launchKey` made there, only while nobody sent a
+ * prompt in it (`409 FEATURE_LAUNCH_IN_USE`; `404 FEATURE_LAUNCH_KEY_UNKNOWN` when it made none).
+ */
+export function discardMachineLaunch(client: MachineClient, launchKey: string) {
+  return client.delete<FeaturesSuccessResponse>(
+    `/api/features/by-launch-key/${encodeURIComponent(launchKey)}`,
+  );
 }
 
 /** The conversation's open gate there, or null when none is open (`404`, the documented answer). */

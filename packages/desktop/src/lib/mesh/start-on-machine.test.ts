@@ -206,7 +206,7 @@ describe("startOnMachine", () => {
       remoteLaunchSetup({ backendMode: "skip", checkout: "dev" }),
     ).promise.catch((caught: unknown) => caught);
     expect(failure).toBeInstanceOf(StartOnMachineError);
-    expect(machine.del).toHaveBeenCalledWith("/api/features/99");
+    expect(machine.del).toHaveBeenCalledWith(`/api/features/by-launch-key/${KEY}`);
   });
 
   it.each([
@@ -227,7 +227,7 @@ describe("startOnMachine", () => {
     if (!(failure instanceof StartOnMachineError)) throw failure;
     expect(failure.text?.title).toBe(title);
     expect(failure.text?.hint).toContain("Nothing was switched there");
-    expect(machine.del).toHaveBeenCalledWith("/api/features/99");
+    expect(machine.del).toHaveBeenCalledWith(`/api/features/by-launch-key/${KEY}`);
   });
 
   it.each([
@@ -447,9 +447,9 @@ describe("startOnMachine, when the machine's answer is lost", () => {
           return Promise.reject(new AxiosError("canceled", "ERR_CANCELED"));
         },
       ],
-      lookup: async () => ({ id: 77, uuid: "uuid-77" }),
     });
     await expect(run(machine, NEW_WORKTREE, controller.signal).promise).rejects.toBeDefined();
-    expect(machine.del).toHaveBeenCalledWith("/api/features/77");
+    // By its key: the machine deletes it only while nobody sent a prompt in it.
+    expect(machine.del).toHaveBeenCalledWith(`/api/features/by-launch-key/${KEY}`);
   });
 });

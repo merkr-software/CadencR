@@ -33,18 +33,54 @@ function notKept(): string {
   );
 }
 
-/** The launch key of the composer of `featureId` (this machine's empty conversation) for `to`. */
-export function launchKeyFor(featureId: number, to: LaunchDestination): string {
-  const stored = readLocalJson(storageKey(featureId, to), z.string().uuid(), () =>
+/** A key alone, or with what the launch makes there (`madeFor`). */
+const STORED_KEY = z.union([
+  z.string().uuid(),
+  z.object({ key: z.string().uuid(), madeFor: z.string() }),
+]);
+
+/**
+ * The launch key of the composer of `featureId` (this machine's empty
+ * conversation) for `to`. `madeFor` names what the launch makes there (its
+ * branch and worktree): once it changes, sending again is another launch, so
+ * it gets another key and never reopens what the earlier one made.
+ */
+export function launchKeyFor(featureId: number, to: LaunchDestination, madeFor?: string): string {
+  const stored = readLocalJson(storageKey(featureId, to), STORED_KEY, () =>
     translateUi(
       "mesh.start.launchKeyUnreadable",
       "This launch's identity could not be read; a new one is used",
     ),
   );
-  if (stored) return stored;
-  const key = crypto.randomUUID();
-  writeLocalJson(storageKey(featureId, to), key, notKept);
+  // A key kept without `madeFor` (an older build) is this launch's: it may
+  // have made a conversation already. It is kept with `madeFor` from now on.
+  const held = typeof stored === "string" ? { key: stored, madeFor: undefined } : stored;
+  const key =
+    held && (held.madeFor === madeFor || held.madeFor === undefined)
+      ? held.key
+      : crypto.randomUUID();
+  if (held?.key !== key || held.madeFor !== madeFor) {
+    writeLocalJson(
+      storageKey(featureId, to),
+      madeFor === undefined ? key : { key, madeFor },
+      notKept,
+    );
+  }
   return key;
+}
+
+/**
+ * The conversation `key` made is someone else's now (another client sent a
+ * prompt in it): the composer that holds it sends its next launch under
+ * another key, never into that conversation.
+ */
+export function retireLaunchKey(key: string): void {
+  for (const name of Object.keys(localStorage)) {
+    if (!name.startsWith(STORAGE_PREFIX)) continue;
+    const stored = readLocalJson(name, STORED_KEY, () => "");
+    const held = typeof stored === "string" ? stored : stored?.key;
+    if (held === key) localStorage.removeItem(name);
+  }
 }
 
 /** The launch went through: the next one from this composer is another launch. */

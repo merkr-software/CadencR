@@ -743,7 +743,9 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   (Cancel: `DELETE`); then `POST /api/features` with the same worktree choice,
   `launch_branch` and a `launch_key` (a UUID kept per composer and destination in
   localStorage, `cadencr:launch-key:<featureId>:<machine|queue>:<nodeId>`,
-  until a launch from it succeeds; lowercased by the machine), an
+  with what a direct launch makes there (its worktree choice: once it
+  changes, sending again is another launch under a new key), until a launch
+  from it succeeds or is cancelled; lowercased by the machine), an
   optional `POST /api/git/checkout`, and `GET /api/features/{id}`. The machine
   records the key with the conversation (`feature_launch_keys`, deleted with
   it): the same key answers the conversation it already made (`409
@@ -767,7 +769,14 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   conversation gets it back before these checks, even if what it made
   changed what they would answer. A machine older than the field ignores
   it, and its first prompt fails there as before. A
-  Cancel during the create looks the key up and deletes what it made. The first
+  Cancel during the create or while the conversation opens, and a later step
+  that fails (the checkout), discard it with `DELETE
+  /api/features/by-launch-key/{key}`: the machine checks that no message was
+  ever saved in it and deletes it in one write transaction (a prompt is saved
+  before its turn starts, so another client that opened it meanwhile either
+  sent first or finds it gone); `409 FEATURE_LAUNCH_IN_USE` keeps one another
+  client already sent a prompt in (a toast says so), `404
+  FEATURE_LAUNCH_KEY_UNKNOWN` means none was made. The first
   prompt is handed to the remote session, the app opens the remote route and
   removes the empty local conversation (nothing writes to it afterwards, its
   draft included: `lib/deleted-features.ts`). Before that prompt, the session
@@ -789,9 +798,11 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   checks the history, then sends it again under the same uuid. One window of the device
   sends it at a time (Web Lock named after the storage key). Everything is
   bound to the session it was started for, whatever the view shows meanwhile.
-  One not sent within a day is dropped. A conversation created there that fails to open
-  (a later step fails, Cancel, or it is not listed within 10 s) is deleted
-  there. A project without a git remote cannot be started elsewhere.
+  One not sent within a day is dropped.
+  A conversation created there that is not listed within 10 s stays there
+  (every client of that machine was told about it; one may use it already):
+  sending again under the same key opens it. A project without a git remote
+  cannot be started elsewhere.
 - Stop all agents, OS suspend and the local status book ignore remote
   sessions.
 

@@ -17989,6 +17989,87 @@ export function useGetFeatureByLaunchKey<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+/**
+ * @summary Cancel a launch: delete the conversation its key made, unless a prompt was
+already sent in it (`409 FEATURE_LAUNCH_IN_USE`, it stays). The launch's
+client cannot tell otherwise: every client was told about it when it was made.
+ */
+export const discardUnusedLaunch = (key: string, signal?: AbortSignal) => {
+  return customInstance<FeaturesSuccessResponse>({
+    url: `/api/features/by-launch-key/${key}`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getDiscardUnusedLaunchMutationKey = () => ["discardUnusedLaunch"] as const;
+
+export const getDiscardUnusedLaunchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof discardUnusedLaunch>>,
+    TError,
+    DiscardUnusedLaunchMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof discardUnusedLaunch>>,
+  TError,
+  DiscardUnusedLaunchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDiscardUnusedLaunchMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof discardUnusedLaunch>>,
+    DiscardUnusedLaunchMutationVariables
+  > = (props) => {
+    const { key } = props ?? {};
+
+    return discardUnusedLaunch(key);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DiscardUnusedLaunchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof discardUnusedLaunch>>
+>;
+
+export type DiscardUnusedLaunchMutationError = ErrorType<void>;
+export type DiscardUnusedLaunchMutationVariables = { key: string };
+
+/**
+ * @summary Cancel a launch: delete the conversation its key made, unless a prompt was
+already sent in it (`409 FEATURE_LAUNCH_IN_USE`, it stays). The launch's
+client cannot tell otherwise: every client was told about it when it was made.
+ */
+export const useDiscardUnusedLaunch = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof discardUnusedLaunch>>,
+      TError,
+      DiscardUnusedLaunchMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof discardUnusedLaunch>>,
+  TError,
+  DiscardUnusedLaunchMutationVariables,
+  TContext
+> => {
+  return useMutation(getDiscardUnusedLaunchMutationOptions(options), queryClient);
+};
+
 export const listFeatureLabels = (params: ListFeatureLabelsParams, signal?: AbortSignal) => {
   return customInstance<string[]>({ url: `/api/features/labels`, method: "GET", params, signal });
 };

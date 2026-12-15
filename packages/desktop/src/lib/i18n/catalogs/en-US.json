@@ -10867,7 +10867,6 @@
         "hint": {
           "unreachable": "Wait until it is online again, or pick another machine.",
           "requestFailed": "Check that the machine is online, then retry. The details say what went wrong.",
-          "openTimeout": "It was removed so that nothing is left over there. Retry when the machine answers again.",
           "outcomeUnknown": "Send again once the machine answers: the conversation it may have made is reused, not made twice.",
           "uncommittedChanges": "Nothing was switched there. Commit or stash them on that machine, or start in a new worktree.",
           "agentWorking": "Nothing was switched there. Wait until it is done, or start in a new worktree.",
@@ -10876,7 +10875,8 @@
           "projectNoCommit": "Nothing was created there. Push a first commit, or start in the project's folder.",
           "branchCheckedOut": "Nothing was created there. Switch that folder to another branch, or start on a new branch.",
           "worktreePathTaken": "Nothing was created there. Move that folder away, or run git worktree prune there, then retry.",
-          "worktreeMissing": "Nothing was created there. Run git worktree prune in the project there, then retry."
+          "worktreeMissing": "Nothing was created there. Run git worktree prune in the project there, then retry.",
+          "openTimeoutKept": "It stays on that machine. Send again to open it, or open it from that machine's conversations."
         },
         "placeholderDeleteFailed": "The conversation started on the other machine, but its empty copy here could not be removed",
         "noOrigin": "This project has no git remote, so another machine cannot get it.",
@@ -10894,7 +10894,8 @@
         "firstPromptSettingsRefused": "{{machine}} did not take a setting picked for this conversation, so its first prompt was not sent",
         "launchKeyNotKept": "Couldn't keep this launch's identity on this device: after a reload, sending again may start it twice",
         "launchKeyUnreadable": "This launch's identity could not be read; a new one is used",
-        "outcomeUnknown": "The other machine did not say whether it created the conversation"
+        "outcomeUnknown": "The other machine did not say whether it created the conversation",
+        "discardKeptInUse": "The conversation stays on the other machine: a prompt was already sent in it there"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"

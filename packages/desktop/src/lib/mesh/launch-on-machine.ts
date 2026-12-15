@@ -32,9 +32,9 @@ import {
   settleFirstPrompt,
   type FirstPromptSettings,
 } from "./pending-first-prompt";
+import { discardLaunch } from "./remote-create";
 import {
   abortableWait,
-  discardRemoteConversation,
   isAbort,
   remoteLaunchSetup,
   requestFailedError,
@@ -103,7 +103,7 @@ export async function launchOnMachine(
       wait: abortableWait,
     };
     const destination = { via: "machine", nodeId } as const;
-    const launchKey = launchKeyFor(featureId, destination);
+    const launchKey = launchKeyFor(featureId, destination, JSON.stringify(setup));
     const started = await startOnMachine(
       { project, setup, launchKey },
       deps,
@@ -132,9 +132,11 @@ export async function launchOnMachine(
     try {
       await waitForConversation(nodeId, started.uuid, controller.signal);
     } catch (error) {
-      // Never opened: neither the prompt nor the conversation stays behind.
       settleFirstPrompt(sessionId);
-      await discardRemoteConversation(client, started.featureId);
+      // Every client there was told about it: one may use it already. A slow
+      // list keeps it (sending again finds it by its key); a cancel removes it
+      // only while nobody sent a prompt in it.
+      if (isAbort(error)) await discardLaunch(client, launchKey);
       throw error;
     }
     clearLaunch(featureId);
@@ -272,8 +274,8 @@ function openTimeoutError(): StartOnMachineError {
       "The conversation was created there but did not show up in time",
     ),
     hint: translateUi(
-      "mesh.start.hint.openTimeout",
-      "It was removed so that nothing is left over there. Retry when the machine answers again.",
+      "mesh.start.hint.openTimeoutKept",
+      "It stays on that machine. Send again to open it, or open it from that machine's conversations.",
     ),
   });
 }

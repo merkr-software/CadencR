@@ -1,5 +1,4 @@
 import { isAxiosError } from "axios";
-import { toast } from "sonner";
 import type {
   CloneError,
   CloneJob,
@@ -9,7 +8,7 @@ import type {
   PortableProjectSettings,
   Project,
 } from "@/api/generated";
-import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorCode } from "@/lib/api-errors";
 import {
   CLONE_POLL_MS,
   cloneErrorFromResponse,
@@ -24,7 +23,6 @@ import { firstPromptBranchSetupFor, type ResolvedWorktreeChoice } from "@/lib/wo
 import { translateUi } from "@/lib/i18n/ui";
 import {
   checkoutMachineBranch,
-  deleteMachineFeature,
   findMachineProjectByOrigin,
   getMachineCloneJob,
   getMachineFeature,
@@ -32,7 +30,7 @@ import {
 } from "./machine-api";
 import type { MachineClient } from "./machine-client";
 import { launchBranchFor, placementRefusalText } from "./launch-branch";
-import { createUnderLaunchKey, LaunchOutcomeUnknownError } from "./remote-create";
+import { createUnderLaunchKey, discardLaunch, LaunchOutcomeUnknownError } from "./remote-create";
 
 /** The longest wait between two polls while the clone's machine does not answer. */
 const LOST_POLL_MAX_MS = 5_000;
@@ -170,32 +168,9 @@ export async function startOnMachine(
       return { featureId, uuid: feature.uuid, projectId, projectPath };
     });
   } catch (error) {
-    // Cancelled or failed half-way: the conversation never ran, so it does not stay there.
-    await discardRemoteConversation(deps.client, featureId);
+    // Cancelled or failed half-way: the conversation goes, unless another client started it.
+    await discardLaunch(deps.client, request.launchKey);
     throw error;
-  }
-}
-
-/**
- * Delete a conversation created over there that will never open. A failure
- * is told (it stays in that machine's sidebar, where it can be deleted).
- */
-export async function discardRemoteConversation(
-  client: MachineClient,
-  featureId: number,
-): Promise<void> {
-  try {
-    await deleteMachineFeature(client, featureId);
-  } catch (error) {
-    toast.error(
-      apiErrorMessage(
-        error,
-        translateUi(
-          "mesh.start.discardFailed",
-          "The unfinished conversation could not be removed from the other machine: delete it from its sidebar",
-        ),
-      ),
-    );
   }
 }
 
@@ -212,11 +187,7 @@ async function createConversation(
     reuse_branch: setup.reuseBranch,
     launch_branch: setup.launchBranch,
   };
-  return createUnderLaunchKey(client, body, {
-    launchKey,
-    signal,
-    discard: (featureId) => discardRemoteConversation(client, featureId),
-  }).catch((error: unknown) => {
+  return createUnderLaunchKey(client, body, { launchKey, signal }).catch((error: unknown) => {
     throw placementRefusal(error) ?? error;
   });
 }

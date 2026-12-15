@@ -381,14 +381,8 @@ pub async fn is_empty(pool: &SqlitePool, id: i64) -> Result<bool, AppError> {
         return Ok(true);
     }
 
-    let message_exists: Option<(i64,)> = sqlx::query_as(
-        "SELECT 1 FROM agent_messages WHERE session_id IN \
-         (SELECT id FROM agent_sessions WHERE feature_id = ?) LIMIT 1",
-    )
-    .bind(id)
-    .fetch_optional(pool)
-    .await?;
-    Ok(message_exists.is_none())
+    let mut conn = pool.acquire().await?;
+    Ok(!super::delete::has_messages(&mut conn, id).await?)
 }
 
 #[cfg(test)]

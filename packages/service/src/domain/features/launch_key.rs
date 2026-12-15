@@ -9,7 +9,9 @@ use axum::http::StatusCode;
 use axum::Json;
 use sqlx::SqlitePool;
 
-use super::models::{CreateFeatureResponse, Feature};
+use super::deletion::forget_deleted_feature;
+use super::models::{CreateFeatureResponse, Feature, SuccessResponse};
+use super::repository::{delete_feature_rows, has_messages};
 use super::service::{self, insert_feature_with_worktree, NewFeature};
 use crate::app_state::AppState;
 use crate::error::AppError;
@@ -107,18 +109,87 @@ pub async fn get_feature_by_launch_key_handler(
     let mut conn = state.read_pool.acquire().await?;
     let found = feature_of(&mut conn, &key).await?;
     drop(conn);
-    let unknown = || {
-        AppError::coded(
-            StatusCode::NOT_FOUND,
-            "FEATURE_LAUNCH_KEY_UNKNOWN",
-            "No conversation was created with this launch key.",
-        )
-    };
-    let (id, _) = found.ok_or_else(unknown)?;
+    let (id, _) = found.ok_or_else(unknown_key)?;
     service::get_by_id(&state.read_pool, id)
         .await?
         .map(Json)
-        .ok_or_else(unknown)
+        .ok_or_else(unknown_key)
+}
+
+fn unknown_key() -> AppError {
+    AppError::coded(
+        StatusCode::NOT_FOUND,
+        "FEATURE_LAUNCH_KEY_UNKNOWN",
+        "No conversation was created with this launch key.",
+    )
+}
+
+/// What [`discard_unused`] did with the conversation a launch key made.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Discarded {
+    /// Deleted: no prompt was ever sent in it.
+    Deleted(i64),
+    /// Kept: someone already sent a prompt in it (from any client).
+    InUse,
+    /// The key made none, or it was deleted since.
+    Unknown,
+}
+
+/// Delete the conversation `key` made, only while nobody ever sent a prompt
+/// in it. The check and the delete share one write transaction: a prompt is
+/// persisted on the same write pool before any turn starts, so a client that
+/// opened the conversation from its list meanwhile either sent its prompt
+/// first (kept) or finds it gone (never half-used).
+pub async fn discard_unused(pool: &SqlitePool, key: &str) -> Result<Discarded, AppError> {
+    let mut tx = pool.begin().await?;
+    let Some((id, _)) = feature_of(&mut tx, key).await? else {
+        return Ok(Discarded::Unknown);
+    };
+    if has_messages(&mut tx, id).await? {
+        return Ok(Discarded::InUse);
+    }
+    delete_feature_rows(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(Discarded::Deleted(id))
+}
+
+/// Cancel a launch: delete the conversation its key made, unless a prompt was
+/// already sent in it (`409 FEATURE_LAUNCH_IN_USE`, it stays). The launch's
+/// client cannot tell otherwise: every client was told about it when it was made.
+#[utoipa::path(delete, path = "/api/features/by-launch-key/{key}",
+    params(("key" = String, Path, description = "The launch key the client sent")),
+    responses(
+        (status = 200, body = SuccessResponse),
+        (status = 400, description = "Not a UUID"),
+        (status = 404, description = "FEATURE_LAUNCH_KEY_UNKNOWN"),
+        (status = 409, description = "FEATURE_LAUNCH_IN_USE: a prompt was sent in it, kept"),
+    ))]
+pub async fn discard_unused_launch_handler(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<SuccessResponse>, AppError> {
+    let key = parse(&key)?;
+    let id = match discard_unused(&state.write_pool, &key).await? {
+        Discarded::Deleted(id) => id,
+        Discarded::Unknown => return Err(unknown_key()),
+        Discarded::InUse => {
+            return Err(AppError::coded(
+                StatusCode::CONFLICT,
+                "FEATURE_LAUNCH_IN_USE",
+                "A prompt was already sent in this conversation: it was kept.",
+            ))
+        }
+    };
+    // No worker to settle: a worker is spawned by a prompt, which kept it. A
+    // first `!command` asking for a new worktree starts its setup before it
+    // saves a message: cancelled now that nobody can start this conversation.
+    crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
+    // Another client may have opened its editor from the list meanwhile.
+    if let Err(error) = state.neovim_manager.stop(id).await {
+        tracing::debug!(%error, feature_id = id, "no neovim to stop after a discarded launch");
+    }
+    forget_deleted_feature(&state, id).await?;
+    Ok(Json(SuccessResponse { success: true }))
 }
 
 #[cfg(test)]
@@ -235,6 +306,53 @@ mod tests {
             .unwrap();
         assert!(created);
         assert_ne!(again.id, made.id);
+    }
+
+    async fn send_prompt_in(pool: &SqlitePool, feature_id: i64) {
+        let session: i64 = sqlx::query_scalar(
+            "INSERT INTO agent_sessions (feature_id, agent_type) VALUES (?, 'session') RETURNING id",
+        )
+        .bind(feature_id)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO agent_messages (session_id, role, content) VALUES (?, 'user', 'hi')",
+        )
+        .bind(session)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_launch_deletes_its_conversation_while_unused() {
+        let (pool, project, _) = pool_with_project().await;
+        let key = parse(&uuid::Uuid::new_v4().to_string()).unwrap();
+        let (made, _) = create_with_key(&pool, new_feature(project), &key)
+            .await
+            .unwrap();
+        assert_eq!(
+            discard_unused(&pool, &key).await.unwrap(),
+            Discarded::Deleted(made.id)
+        );
+        assert_eq!(feature_count(&pool).await, 0);
+        assert_eq!(
+            discard_unused(&pool, &key).await.unwrap(),
+            Discarded::Unknown
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_launch_keeps_a_conversation_another_client_started() {
+        let (pool, project, _) = pool_with_project().await;
+        let key = parse(&uuid::Uuid::new_v4().to_string()).unwrap();
+        let (made, _) = create_with_key(&pool, new_feature(project), &key)
+            .await
+            .unwrap();
+        send_prompt_in(&pool, made.id).await;
+        assert_eq!(discard_unused(&pool, &key).await.unwrap(), Discarded::InUse);
+        assert_eq!(feature_count(&pool).await, 1);
     }
 
     #[test]

@@ -10867,7 +10867,6 @@
         "hint": {
           "unreachable": "Warten Sie, bis er wieder online ist, oder wählen Sie einen anderen Rechner.",
           "requestFailed": "Prüfen Sie, ob der Rechner online ist, und versuchen Sie es erneut. Die Details nennen den Fehler.",
-          "openTimeout": "Sie wurde entfernt, damit dort nichts zurückbleibt. Versuche es erneut, sobald der Rechner wieder antwortet.",
           "outcomeUnknown": "Senden Sie erneut, sobald die Maschine antwortet: Eine dort eventuell erstellte Unterhaltung wird wiederverwendet, nicht doppelt erstellt.",
           "uncommittedChanges": "Dort wurde nichts umgeschaltet. Committe oder stashe sie auf dieser Maschine, oder starte in einem neuen Worktree.",
           "agentWorking": "Dort wurde nichts umgeschaltet. Warte, bis er fertig ist, oder starte in einem neuen Worktree.",
@@ -10876,7 +10875,8 @@
           "projectNoCommit": "Dort wurde nichts erstellt. Pushe einen ersten Commit oder starte im Projektordner.",
           "branchCheckedOut": "Dort wurde nichts erstellt. Wechsle diesen Ordner auf einen anderen Branch oder starte auf einem neuen Branch.",
           "worktreePathTaken": "Dort wurde nichts erstellt. Verschiebe diesen Ordner oder führe dort git worktree prune aus und versuche es erneut.",
-          "worktreeMissing": "Dort wurde nichts erstellt. Führe dort im Projekt git worktree prune aus und versuche es erneut."
+          "worktreeMissing": "Dort wurde nichts erstellt. Führe dort im Projekt git worktree prune aus und versuche es erneut.",
+          "openTimeoutKept": "Sie bleibt auf diesem Rechner. Sende erneut, um sie zu öffnen, oder öffne sie in den Unterhaltungen dieses Rechners."
         },
         "placeholderDeleteFailed": "Die Unterhaltung wurde auf dem anderen Rechner gestartet, aber ihre leere Kopie hier konnte nicht entfernt werden",
         "noOrigin": "Dieses Projekt hat kein Git-Remote, daher kann ein anderer Rechner es nicht abrufen.",
@@ -10894,7 +10894,8 @@
         "firstPromptSettingsRefused": "{{machine}} hat eine für diese Unterhaltung gewählte Einstellung nicht übernommen, daher wurde ihr erster Prompt nicht gesendet",
         "launchKeyNotKept": "Die Kennung dieses Starts konnte auf diesem Gerät nicht gespeichert werden: Nach einem Neuladen könnte erneutes Senden ihn doppelt starten",
         "launchKeyUnreadable": "Die Kennung dieses Starts konnte nicht gelesen werden; eine neue wird verwendet",
-        "outcomeUnknown": "Die andere Maschine hat nicht mitgeteilt, ob sie die Unterhaltung erstellt hat"
+        "outcomeUnknown": "Die andere Maschine hat nicht mitgeteilt, ob sie die Unterhaltung erstellt hat",
+        "discardKeptInUse": "Die Unterhaltung bleibt auf dem anderen Rechner: Dort wurde bereits ein Prompt darin gesendet"
       },
       "notifications": {
         "title": "{{conversation}} · {{machine}}"
