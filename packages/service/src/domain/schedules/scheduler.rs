@@ -147,10 +147,6 @@ async fn record(
     outcome: FireOutcome,
     next_run_at: Option<String>,
 ) -> Result<(), AppError> {
-    let elsewhere = match &outcome {
-        FireOutcome::Elsewhere(run) => Some(run.clone()),
-        _ => None,
-    };
     let outcome = match outcome {
         // Paused mid-check: keep the claimed instant, as pausing does, so a
         // one-off still has its time when it is resumed.
@@ -181,22 +177,25 @@ async fn record(
             error: None,
             feature_id: Some(feature_id),
             next_run_at,
+            elsewhere: None,
         },
         FireOutcome::Failed { error } => RunOutcome {
             status: "failed",
             error: Some(error),
             feature_id: None,
             next_run_at,
+            elsewhere: None,
         },
-        FireOutcome::Elsewhere(_) => RunOutcome {
+        FireOutcome::Elsewhere(run) => RunOutcome {
             status: "sent",
             error: None,
             feature_id: None,
             next_run_at,
+            elsewhere: Some(run),
         },
     };
+    let elsewhere = outcome.elsewhere.clone();
     repository::finish_run(&state.write_pool, schedule.id, claim, outcome).await?;
-    machine_target::record_run_machine(&state.write_pool, schedule.id, elsewhere.as_ref()).await?;
     match &elsewhere {
         Some(run) => machine_target::sync_run(state, run).await,
         None => Ok(()),
@@ -211,6 +210,7 @@ fn skipped(next_run_at: Option<String>) -> RunOutcome {
         ),
         feature_id: None,
         next_run_at,
+        elsewhere: None,
     }
 }
 

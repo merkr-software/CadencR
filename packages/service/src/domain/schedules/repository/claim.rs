@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 
 use super::reads::get;
 use crate::domain::schedules::condition::CheckRecord;
+use crate::domain::schedules::machine_target::RemoteRun;
 use crate::domain::schedules::models::Schedule;
 use crate::error::AppError;
 
@@ -119,9 +120,14 @@ pub struct RunOutcome {
     pub feature_id: Option<i64>,
     /// Where the rule points next; `None` finishes a one-shot schedule.
     pub next_run_at: Option<String>,
+    /// The other machine the run was queued for; `None` for a run here (or
+    /// none at all), which clears the previous run's.
+    pub elsewhere: Option<RemoteRun>,
 }
 
-/// Record the outcome and roll the rule forward, releasing the claim.
+/// Record the outcome, where it went and roll the rule forward, releasing
+/// the claim, in one write: a Stop or a Run now landing once the claim is
+/// released cannot pair this run's result with another run's destination.
 ///
 /// Guarded on the claim token: if the claim was stolen (a stale-claim takeover
 /// after this process stalled), the newer owner is authoritative and this write
@@ -143,6 +149,7 @@ pub async fn finish_run(
             last_status = ?,
             last_error = ?,
             last_feature_id = COALESCE(?, last_feature_id),
+            last_node_id = ?, last_queue_uuid = ?, last_conversation_uuid = ?,
             run_count = run_count + ?,
             next_run_at = CASE WHEN revision = ? THEN datetime(?) ELSE next_run_at END,
             claim_token = NULL,
@@ -153,6 +160,14 @@ pub async fn finish_run(
     .bind(outcome.status)
     .bind(&outcome.error)
     .bind(outcome.feature_id)
+    .bind(outcome.elsewhere.as_ref().map(|run| &run.node_id))
+    .bind(outcome.elsewhere.as_ref().map(|run| &run.queue_uuid))
+    .bind(
+        outcome
+            .elsewhere
+            .as_ref()
+            .and_then(|run| run.conversation_uuid.as_ref()),
+    )
     .bind(i64::from(counted))
     .bind(claim.revision)
     .bind(&outcome.next_run_at)
@@ -235,24 +250,30 @@ pub async fn record_check(pool: &SqlitePool, id: i64, check: CheckRecord) -> Res
 
 /// Record a manual "run now" outcome. Unlike [`finish_run`] this holds no claim
 /// and never touches `next_run_at` — running a schedule by hand reports the
-/// result without disturbing when it fires next.
+/// result without disturbing when it fires next. As there, the result and
+/// where the run went are one write.
 pub async fn record_manual_run(
     pool: &SqlitePool,
     id: i64,
     status: &str,
     error: Option<&str>,
     feature_id: Option<i64>,
+    elsewhere: Option<&RemoteRun>,
 ) -> Result<(), AppError> {
     sqlx::query(
         "UPDATE schedules SET
             last_run_at = datetime('now'), last_status = ?, last_error = ?,
             last_feature_id = COALESCE(?, last_feature_id),
+            last_node_id = ?, last_queue_uuid = ?, last_conversation_uuid = ?,
             run_count = run_count + 1, updated_at = datetime('now')
          WHERE id = ?",
     )
     .bind(status)
     .bind(error)
     .bind(feature_id)
+    .bind(elsewhere.map(|run| &run.node_id))
+    .bind(elsewhere.map(|run| &run.queue_uuid))
+    .bind(elsewhere.and_then(|run| run.conversation_uuid.as_ref()))
     .bind(id)
     .execute(pool)
     .await?;
@@ -324,6 +345,7 @@ mod tests {
                 error: None,
                 feature_id: Some(feature_id),
                 next_run_at: None,
+                elsewhere: None,
             },
         )
         .await
@@ -352,6 +374,7 @@ mod tests {
                 error: Some("missed by more than 24 hours".into()),
                 feature_id: None,
                 next_run_at: None,
+                elsewhere: None,
             },
         )
         .await
@@ -383,6 +406,7 @@ mod tests {
                 error: None,
                 feature_id: None,
                 next_run_at: Some("2098-01-01T00:00:00Z".into()),
+                elsewhere: None,
             },
         )
         .await
@@ -413,6 +437,70 @@ mod tests {
         assert_eq!(after.next_run_at, edited.next_run_at);
     }
 
+    async fn destination(pool: &SqlitePool, id: i64) -> (Option<String>, Option<String>) {
+        sqlx::query_as("SELECT last_status, last_node_id FROM schedules WHERE id = ?")
+            .bind(id)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    /// A run's result and where it went are one write: no other run's write
+    /// can land between them and leave one run's status beside another's
+    /// machine.
+    #[tokio::test]
+    async fn a_run_records_its_result_and_destination_together() {
+        let (pool, _, feature_id) = fixture().await;
+        let created = due_schedule(&pool, feature_id).await;
+        let claim = claim_due(&pool).await.unwrap().unwrap();
+        let run = RemoteRun {
+            node_id: "node-b".into(),
+            queue_uuid: "queue-1".into(),
+            conversation_uuid: None,
+        };
+        let outcome = |elsewhere: Option<RemoteRun>| RunOutcome {
+            status: "sent",
+            error: None,
+            feature_id: None,
+            next_run_at: None,
+            elsewhere,
+        };
+        // A stale finish writes neither.
+        let stale = RunClaim {
+            token: "stale".into(),
+            revision: claim.claim.revision,
+        };
+        assert!(
+            finish_run(&pool, created.id, &stale, outcome(Some(run.clone())))
+                .await
+                .is_err()
+        );
+        assert_eq!(destination(&pool, created.id).await, (None, None));
+
+        finish_run(&pool, created.id, &claim.claim, outcome(Some(run.clone())))
+            .await
+            .unwrap();
+        assert_eq!(
+            destination(&pool, created.id).await,
+            (Some("sent".into()), Some("node-b".into()))
+        );
+        // A Run now here, landing right after the claim was released.
+        record_manual_run(&pool, created.id, "failed", Some("no"), None, None)
+            .await
+            .unwrap();
+        assert_eq!(
+            destination(&pool, created.id).await,
+            (Some("failed".into()), None)
+        );
+        record_manual_run(&pool, created.id, "sent", None, None, Some(&run))
+            .await
+            .unwrap();
+        assert_eq!(
+            destination(&pool, created.id).await,
+            (Some("sent".into()), Some("node-b".into()))
+        );
+    }
+
     // A stolen claim means another pass owns the row; writing anyway would
     // resurrect a run the new owner already rolled forward.
     #[tokio::test]
@@ -434,6 +522,7 @@ mod tests {
                 error: None,
                 feature_id: None,
                 next_run_at: None,
+                elsewhere: None,
             },
         )
         .await;
@@ -467,7 +556,7 @@ mod tests {
         .await
         .unwrap();
 
-        record_manual_run(&pool, created.id, "sent", None, Some(feature_id))
+        record_manual_run(&pool, created.id, "sent", None, Some(feature_id), None)
             .await
             .unwrap();
 

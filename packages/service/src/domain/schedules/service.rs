@@ -42,12 +42,9 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
                 "sent",
                 None,
                 Some(feature_id),
+                None,
             )
             .await;
-            let recorded = match recorded {
-                Ok(()) => machine_target::record_run_machine(&state.write_pool, id, None).await,
-                Err(error) => Err(error),
-            };
             if let Err(error) = recorded {
                 tracing::warn!(
                     error = %error,
@@ -63,9 +60,15 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
             }
         }
         FireOutcome::Failed { error } => {
-            repository::record_manual_run(&state.write_pool, id, "failed", Some(&error), None)
-                .await?;
-            machine_target::record_run_machine(&state.write_pool, id, None).await?;
+            repository::record_manual_run(
+                &state.write_pool,
+                id,
+                "failed",
+                Some(&error),
+                None,
+                None,
+            )
+            .await?;
             ScheduleRunResult {
                 ran: false,
                 condition_passed: false,
@@ -74,8 +77,8 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
             }
         }
         FireOutcome::Elsewhere(run) => {
-            repository::record_manual_run(&state.write_pool, id, "sent", None, None).await?;
-            machine_target::record_run_machine(&state.write_pool, id, Some(&run)).await?;
+            repository::record_manual_run(&state.write_pool, id, "sent", None, None, Some(&run))
+                .await?;
             machine_target::sync_run(state, &run).await?;
             ScheduleRunResult {
                 ran: true,

@@ -126,10 +126,16 @@ pub(super) async fn fire_through(
             Chosen::Failed(error) => return Ok(FireOutcome::Failed { error }),
             Chosen::Superseded => return Ok(FireOutcome::Superseded),
         };
+    let fence = RunFence {
+        schedule_id: schedule.id,
+        by: run.by,
+    };
     if peers::get(&state.read_pool, &node_id).await?.is_none() {
         let reason = unpaired_reason(&state.read_pool, &node_id).await?;
-        pause_with_reason(&state.write_pool, schedule.id, &reason).await?;
-        return Ok(FireOutcome::Paused);
+        if pause_with_reason(&state.write_pool, &fence, &reason).await? {
+            return Ok(FireOutcome::Paused);
+        }
+        return Ok(FireOutcome::Superseded);
     }
     let at = LaunchAt {
         me: &me,
@@ -141,10 +147,6 @@ pub(super) async fn fire_through(
         provider,
         placement,
         ..launch_of(state, schedule, &at).await?
-    };
-    let fence = RunFence {
-        schedule_id: schedule.id,
-        by: run.by,
     };
     if !enqueue_for_schedule(state, &launch, &fence).await? {
         return Ok(FireOutcome::Superseded);
@@ -377,9 +379,7 @@ mod tests {
     };
     use crate::domain::mesh::wire::LoadAdvert;
     use crate::domain::placement::{ExclusionCode, ReasonCode};
-    use crate::domain::schedules::machine_target::{
-        pause_for_unpaired, record_run_machine, sync_run,
-    };
+    use crate::domain::schedules::machine_target::{pause_for_unpaired, sync_run};
     use crate::domain::schedules::repository::test_support::daily_new_conversation;
     use crate::domain::schedules::repository::{self, claim_due, get, insert, RunClaim};
 
@@ -720,13 +720,16 @@ mod tests {
         let schedule = schedule_on(&state, project, OFFLINE).await;
         let peer = FakePeer::new(vec![]);
         let run = elsewhere(fire(&state, &schedule, "occ-1", &chose(None)).await);
-        record_run_machine(&state.write_pool, schedule.id, Some(&run))
-            .await
-            .unwrap();
-        sqlx::query("UPDATE schedules SET last_status = 'sent', last_run_at = datetime('now')")
-            .execute(&state.write_pool)
-            .await
-            .unwrap();
+        repository::record_manual_run(
+            &state.write_pool,
+            schedule.id,
+            "sent",
+            None,
+            None,
+            Some(&run),
+        )
+        .await
+        .unwrap();
         *peer.project_error.lock().unwrap() = Some(AppError::coded(
             axum::http::StatusCode::BAD_GATEWAY,
             "MESH_PEER_CLONE_FAILED",
@@ -760,16 +763,19 @@ mod tests {
         let schedule = schedule_on(&state, project, OFFLINE).await;
         let peer = FakePeer::new(vec![]);
         let run = elsewhere(fire(&state, &schedule, "occ-1", &chose(None)).await);
-        record_run_machine(&state.write_pool, schedule.id, Some(&run))
-            .await
-            .unwrap();
+        repository::record_manual_run(
+            &state.write_pool,
+            schedule.id,
+            "sent",
+            None,
+            None,
+            Some(&run),
+        )
+        .await
+        .unwrap();
         sync_run(&state, &run).await.unwrap();
         let last = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
         assert_eq!(last.target.node.as_deref(), Some(OFFLINE));
-        sqlx::query("UPDATE schedules SET last_status = 'sent', last_run_at = datetime('now')")
-            .execute(&state.write_pool)
-            .await
-            .unwrap();
         deliver::deliver_through(&state, &run.queue_uuid, &peer)
             .await
             .unwrap();
@@ -952,6 +958,58 @@ mod tests {
             .unwrap()
             .schedule;
         assert!(resumed.paused_reason.is_none());
+    }
+
+    /// A run that read the schedule before the user redirected it (or whose
+    /// claim another pass took over) finds its old machine unpaired: it
+    /// leaves the schedule running, as the user set it.
+    #[tokio::test]
+    async fn a_stale_run_never_pauses_a_redirected_schedule() {
+        let (state, project) = mesh().await;
+        let schedule = schedule_on(&state, project, OFFLINE).await;
+        let stale = manual(&state, schedule.id).await;
+        let claim = claimed(&state, &schedule).await;
+        sqlx::query("DELETE FROM mesh_nodes WHERE id = ?")
+            .bind(OFFLINE)
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        let fire_by = |by| {
+            let state = state.clone();
+            let schedule = schedule.clone();
+            async move {
+                let run = Run {
+                    occurrence: "occ-1",
+                    by,
+                };
+                let placer = chose(None);
+                let mesh = Mesh { placer: &placer };
+                fire_through(&state, &schedule, OFFLINE, &run, &mesh)
+                    .await
+                    .unwrap()
+            }
+        };
+        // The timer's claim was taken over by another pass.
+        sqlx::query("UPDATE schedules SET claim_token = 'newer' WHERE id = ?")
+            .bind(schedule.id)
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        let outcome = fire_by(RunBy::Timer(&claim)).await;
+        assert!(matches!(outcome, FireOutcome::Superseded));
+        // The user redirected it while a Run now was out.
+        let mut edit = daily_new_conversation(project, "09:00");
+        edit.target.node = Some(ONLINE.into());
+        edit.target.provider = Some("claude_code".into());
+        repository::update(&state.write_pool, schedule.id, edit)
+            .await
+            .unwrap();
+        let outcome = fire_by(stale).await;
+        assert!(matches!(outcome, FireOutcome::Superseded));
+        let after = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
+        assert!(after.enabled);
+        assert!(after.paused_reason.is_none());
+        assert_eq!(after.target.node.as_deref(), Some(ONLINE));
     }
 
     #[test]

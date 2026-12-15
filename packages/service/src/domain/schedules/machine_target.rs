@@ -95,46 +95,35 @@ pub async fn mark_created_by(
     Ok(())
 }
 
-/// Record where the run just finished went; a run here clears it.
-pub async fn record_run_machine(
-    pool: &SqlitePool,
-    schedule_id: i64,
-    run: Option<&RemoteRun>,
-) -> Result<(), AppError> {
-    sqlx::query(
-        "UPDATE schedules SET last_node_id = ?, last_queue_uuid = ?, last_conversation_uuid = ?
-         WHERE id = ?",
-    )
-    .bind(run.map(|run| &run.node_id))
-    .bind(run.map(|run| &run.queue_uuid))
-    .bind(run.and_then(|run| run.conversation_uuid.as_ref()))
-    .bind(schedule_id)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
 /// The launch may have settled before the run was recorded (its machine
 /// came back meanwhile): bring the record up to date.
 pub async fn sync_run(state: &AppState, run: &RemoteRun) -> Result<(), AppError> {
     crate::domain::mesh::launch_queue::sync_schedule_run(state, &run.queue_uuid).await
 }
 
-/// Pause the schedule with `reason` shown in its list.
+/// Pause the schedule with `reason` shown in its list, unless the run's
+/// fence no longer holds (a user who redirected or paused it meanwhile keeps
+/// their choice; a timer run whose claim was taken over writes nothing).
+/// Whether it paused.
 pub(super) async fn pause_with_reason(
     pool: &SqlitePool,
-    schedule_id: i64,
+    fence: &RunFence<'_>,
     reason: &str,
-) -> Result<(), AppError> {
+) -> Result<bool, AppError> {
+    let mut tx = pool.begin().await?;
+    if !fence.holds(&mut tx).await? {
+        return Ok(false);
+    }
     sqlx::query(
         "UPDATE schedules SET enabled = 0, paused_reason = ?, updated_at = datetime('now')
          WHERE id = ?",
     )
     .bind(reason)
-    .bind(schedule_id)
-    .execute(pool)
+    .bind(fence.schedule_id)
+    .execute(&mut *tx)
     .await?;
-    Ok(())
+    tx.commit().await?;
+    Ok(true)
 }
 
 /// Why a schedule paused for its unpaired machine, naming that machine as
