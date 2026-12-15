@@ -702,7 +702,11 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   has uncommitted or untracked changes) or `CHECKOUT_AGENT_WORKING` (a
   conversation of any project in that checkout has an agent working or
   waiting at a gate) instead of switching; already on that branch, nothing is
-  refused. The start fails with that reason and the draft stays. A
+  refused. Such a checkout, and a launch's "From branch" fork in the project
+  folder, never overwrite an ignored file the branch tracks (`git checkout
+  --no-overwrite-ignore`; Git refuses as for an untracked file); the user's
+  own branch picker keeps Git's default. The start fails with the checkout's
+  reason and the draft stays. A
   destination older than the flag ignores it and lets Git decide, as the
   branch picker does. Sending on another machine
   runs `startOnMachine`: `GET /api/projects/by-origin?identity=`; when the

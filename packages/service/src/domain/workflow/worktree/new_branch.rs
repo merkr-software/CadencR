@@ -8,6 +8,7 @@ use sqlx::SqlitePool;
 
 use crate::domain::features::title::is_default_title;
 use crate::domain::git::commands;
+use crate::domain::git::workflow_service::KEEP_IGNORED;
 use crate::domain::git::worktree_context::{
     build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
@@ -231,11 +232,14 @@ pub(super) async fn add_or_adopt_worktree(
 /// the worktree-free "From branch" path (new branch, no worktree). When `base`
 /// is set the new branch forks from that ref; otherwise from the current HEAD.
 /// If the branch already exists (race / retry), fall back to a plain
-/// `git checkout <branch>` so the operation is idempotent.
+/// `git checkout <branch>` so the operation is idempotent. `keep_ignored`
+/// (a conversation another machine started): neither switch overwrites an
+/// ignored file the branch tracks, as Git's default would.
 pub(super) async fn create_branch_in_project(
     project_dir: &str,
     branch: &str,
     base: Option<&str>,
+    keep_ignored: bool,
 ) -> Result<(), String> {
     let base = match base {
         Some(base) => Some(fork_point(Path::new(project_dir), base).await?),
@@ -245,19 +249,14 @@ pub(super) async fn create_branch_in_project(
         Some(b) => vec![b],
         None => vec![],
     };
-    match run_git_safe_refs(
-        &["checkout"],
-        &["--no-track", "-b", branch],
-        &positionals,
-        Path::new(project_dir),
-    )
-    .await
-    {
+    let keep: &[&str] = if keep_ignored { &[KEEP_IGNORED] } else { &[] };
+    let create = [keep, &["--no-track", "-b", branch]].concat();
+    match run_git_safe_refs(&["checkout"], &create, &positionals, Path::new(project_dir)).await {
         Ok(_) => Ok(()),
         Err(e) => {
             let msg = format!("{e}");
             if msg.contains("already exists") {
-                run_git_safe_refs(&["checkout"], &[], &[branch], Path::new(project_dir))
+                run_git_safe_refs(&["checkout"], keep, &[branch], Path::new(project_dir))
                     .await
                     .map_err(|e2| format!("git checkout failed: {e2}"))?;
                 Ok(())
@@ -474,7 +473,7 @@ mod tests {
             .await
             .unwrap();
 
-        create_branch_in_project(project_dir, "feat/from-develop", Some("develop"))
+        create_branch_in_project(project_dir, "feat/from-develop", Some("develop"), false)
             .await
             .unwrap();
 
@@ -502,7 +501,7 @@ mod tests {
 
         // Idempotent: a retry on the existing branch falls back to a plain
         // checkout instead of erroring.
-        create_branch_in_project(project_dir, "feat/from-develop", Some("develop"))
+        create_branch_in_project(project_dir, "feat/from-develop", Some("develop"), false)
             .await
             .unwrap();
     }
@@ -569,7 +568,7 @@ mod tests {
     async fn a_remote_only_base_forks_the_project_branch() {
         let root = tempfile::tempdir().unwrap();
         let (clone, release_sha) = clone_with_remote_only_release(root.path()).await;
-        create_branch_in_project(clone.to_str().unwrap(), "feature/y", Some("release"))
+        create_branch_in_project(clone.to_str().unwrap(), "feature/y", Some("release"), false)
             .await
             .unwrap();
         assert_eq!(

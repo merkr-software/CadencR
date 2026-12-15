@@ -88,6 +88,31 @@ async fn checkout_root(repo: &Path) -> Result<PathBuf, AppError> {
     Ok(canonical_dir(Path::new(top.trim())))
 }
 
+/// `secret.env` is ignored on `main` of the repository `repo` and holds what
+/// only this folder has; the branch `tracked` commits its own `secret.env`.
+#[cfg(test)]
+pub(crate) async fn ignored_file_tracked_by(repo: &Path) {
+    let commit = ["-c", "user.email=t@e", "-c", "user.name=T", "commit", "-qm"];
+    std::fs::write(repo.join(".gitignore"), "secret.env\n").unwrap();
+    for args in [
+        &["add", ".gitignore"][..],
+        &[&commit[..], &["ignore"]].concat(),
+        &["checkout", "-q", "-b", "tracked"],
+        &["rm", "-q", ".gitignore"],
+    ] {
+        crate::shared::git_cli::run_git(args, repo).await.unwrap();
+    }
+    std::fs::write(repo.join("secret.env"), "theirs\n").unwrap();
+    for args in [
+        &["add", "secret.env"][..],
+        &[&commit[..], &["track"]].concat(),
+        &["checkout", "-q", "main"],
+    ] {
+        crate::shared::git_cli::run_git(args, repo).await.unwrap();
+    }
+    std::fs::write(repo.join("secret.env"), "mine\n").unwrap();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,6 +257,47 @@ mod tests {
         assert_eq!(
             git(&repo, &["symbolic-ref", "--short", "HEAD"]).await,
             "other"
+        );
+    }
+
+    /// Git's default overwrites an ignored file the target branch tracks:
+    /// another machine's launch never does, the user's own picker still may.
+    #[tokio::test]
+    async fn a_launch_never_overwrites_an_ignored_file() {
+        let (dir, state) = project().await;
+        let repo = dir.path().join("repo");
+        ignored_file_tracked_by(&repo).await;
+
+        let error = checkout_project_branch(&state, 1, "tracked")
+            .await
+            .unwrap_err();
+
+        assert!(
+            error.to_string().contains("would be overwritten"),
+            "{error}"
+        );
+        assert_eq!(
+            git(&repo, &["symbolic-ref", "--short", "HEAD"]).await,
+            "main"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("secret.env")).unwrap(),
+            "mine\n"
+        );
+
+        let picker = crate::domain::git::models::CheckoutBody {
+            project_id: 1,
+            branch: "tracked".into(),
+            feature_id: None,
+            refuse_work_in_progress: false,
+        };
+        super::super::checkout::checkout(&state, picker)
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(repo.join("secret.env")).unwrap(),
+            "theirs\n",
+            "the branch picker keeps Git's behavior"
         );
     }
 

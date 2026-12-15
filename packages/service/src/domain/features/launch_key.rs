@@ -33,6 +33,18 @@ async fn feature_of(
     .await?)
 }
 
+/// Whether another machine started the conversation `feature_id` here: its
+/// composer under a launch key, or a launch it handed over or queued.
+pub async fn started_elsewhere(pool: &SqlitePool, feature_id: i64) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM feature_launch_keys WHERE feature_id = ?1)
+             OR EXISTS (SELECT 1 FROM mesh_spawn_requests WHERE feature_id = ?1)",
+    )
+    .bind(feature_id)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// The conversation `key` already made in the project `project_id`, if any.
 /// A key used in another project is left to [`create_with_key`] to refuse.
 pub async fn made_in(

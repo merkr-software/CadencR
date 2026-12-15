@@ -10,7 +10,10 @@
 //!   git's verbatim stderr (home-dir scrubbed) in `AppError::GitRejected`
 //!   on failure — returned as a 4xx `{error, code}` the toast surfaces as-is
 //!   (dirty-tree overlap → 409 `GIT_LOCAL_CHANGES_CONFLICT`, unknown branch →
-//!   422 `GIT_REF_NOT_FOUND`).
+//!   422 `GIT_REF_NOT_FOUND`). A checkout another machine asks for
+//!   (`refuse_work_in_progress`) also never overwrites an ignored file here
+//!   (`--no-overwrite-ignore`): Git's default replaces one the target branch
+//!   tracks, a `.env` nothing else holds.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -29,6 +32,10 @@ use crate::shared::git_cli::{run_git_capture, run_git_safe, run_git_safe_refs};
 use crate::shared::git_z;
 
 use super::{local_branch_exists, remote_branch_exists};
+
+/// Git refuses a switch that would overwrite an ignored file, as it does an
+/// untracked one. The user's own branch picker keeps Git's default.
+pub(crate) const KEEP_IGNORED: &str = "--no-overwrite-ignore";
 
 // Handlers live alongside the service implementation so the routes catalog
 // stays under the 400-line cap. `routes.rs` re-exports both.
@@ -112,7 +119,10 @@ async fn validate_checkout(
     Err(AppError::git_rejected(format_overwrite_error(&overlap)))
 }
 
-async fn checkout(state: &AppState, body: CheckoutBody) -> Result<SuccessResponse, AppError> {
+pub(super) async fn checkout(
+    state: &AppState,
+    body: CheckoutBody,
+) -> Result<SuccessResponse, AppError> {
     let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;
     let feature_dir = if let Some(feature_id) = body.feature_id {
         ensure_belongs_to_project(&state.read_pool, feature_id, body.project_id).await?;
@@ -135,10 +145,15 @@ async fn checkout(state: &AppState, body: CheckoutBody) -> Result<SuccessRespons
     if body.refuse_work_in_progress {
         super::checkout_guard::refuse_work_in_progress(&state.read_pool, &repo, &resolved).await?;
     }
+    let flags: &[&str] = if body.refuse_work_in_progress {
+        &[KEEP_IGNORED]
+    } else {
+        &[]
+    };
     crate::shared::git_cli::in_linked_checkout(
         feature_dir.as_ref().and_then(|dir| dir.linked_binding()),
         &repo,
-        run_git_capture(&["checkout"], &[], &[&resolved], &repo),
+        run_git_capture(&["checkout"], flags, &[&resolved], &repo),
     )
     .await?;
     Ok(SuccessResponse::ok())
