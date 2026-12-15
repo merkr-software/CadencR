@@ -1,9 +1,12 @@
-//! Who may hand a device its tokens on other machines.
+//! Who may hand a device its tokens on other machines, and an unpairing that
+//! must not leave a revocation behind.
 
+use cadencr_service::domain::mesh::{peers, revocations, unpair};
 use reqwest::StatusCode;
 use serde_json::Value;
 
 use super::mesh::{machine, pair, Machine};
+use super::mesh_security::revoke_latest_phone;
 
 fn entry<'a>(bundle: &'a Value, node_id: &str) -> &'a Value {
     bundle["machines"]
@@ -58,4 +61,50 @@ async fn only_the_machine_a_device_paired_with_hands_it_tokens_elsewhere() {
     for machine in [&a, &b, &c] {
         machine.state.remote.stop().await;
     }
+}
+
+/// A phone revoked after the unpairing delivered what B lacked, before it
+/// removes B: the removal refuses, nothing removed, and the next attempt
+/// delivers it first.
+#[tokio::test]
+async fn an_unpairing_refuses_a_revocation_made_after_its_delivery() {
+    let a = machine(true).await;
+    let b = machine(true).await;
+    pair(&a, &b).await;
+    a.sync().await;
+    let b_id = b.id().await;
+    let peer = peers::get(&a.state.read_pool, &b_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        revocations::pending_for(&a.state.read_pool, &b_id)
+            .await
+            .unwrap(),
+        0,
+        "the delivery step finds nothing to send"
+    );
+
+    a.pair_device().await;
+    revoke_latest_phone(&a).await;
+    let refused = unpair::remove(&a.state, &peer, false).await.unwrap_err();
+    assert!(
+        refused
+            .to_string()
+            .contains("has not received 1 revocation(s) made while this unpairing ran"),
+        "{refused}"
+    );
+    assert!(a.peer_ids().await.contains(&b_id));
+
+    unpair::unpair(&a.state, &b_id, false).await.unwrap();
+    assert!(!a.peer_ids().await.contains(&b_id));
+    assert_eq!(
+        revocations::pending_for(&a.state.read_pool, &b_id)
+            .await
+            .unwrap(),
+        0
+    );
+
+    a.state.remote.stop().await;
+    b.state.remote.stop().await;
 }

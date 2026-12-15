@@ -3,9 +3,8 @@
 
 use super::peers::{self, PeerRow};
 use super::revocations;
-use super::revoke::revoke_everywhere;
+use super::revoke::{unpair_everywhere, Unpairing};
 use super::sync_runner::{self, Outcome};
-use super::wire::RevocationKind;
 use super::MeshPools;
 use crate::app_state::AppState;
 use crate::domain::remote::repo as remote_repo;
@@ -17,7 +16,8 @@ use crate::error::AppError;
 /// it has not received yet (a device revoked since their last sync) is
 /// pushed to it first; when it cannot be reached, the unpairing is refused
 /// with `409 MESH_UNPAIR_REVOCATIONS_PENDING` unless `force` (it would keep
-/// accepting that device's token).
+/// accepting that device's token). The removal itself ([`remove`]) checks
+/// again for one made meanwhile.
 pub async fn unpair(state: &AppState, node_id: &str, force: bool) -> Result<(), AppError> {
     let pools = MeshPools::from(state);
     let self_id = state.mesh.self_id(&pools).await?;
@@ -34,8 +34,18 @@ pub async fn unpair(state: &AppState, node_id: &str, force: bool) -> Result<(), 
     if !force {
         deliver_pending(state, &peer).await?;
     }
-    revoke_everywhere(state, RevocationKind::Node, node_id).await?;
-    remote_repo::record_audit(&pools.write, "mesh_unpair", None, Some(node_id)).await?;
+    remove(state, &peer, force).await
+}
+
+/// The last step of [`unpair`], once its delivery ran: revoke `peer` here
+/// and, through sync, everywhere. Unless `force`, a revocation made since
+/// that delivery (a device revoked meanwhile) refuses it with the same
+/// `409`, nothing removed: the next attempt delivers it first.
+pub async fn remove(state: &AppState, peer: &PeerRow, force: bool) -> Result<(), AppError> {
+    if let Unpairing::Pending(pending) = unpair_everywhere(state, &peer.id, force).await? {
+        return Err(pending_conflict(peer, pending, Cause::RevokedMeanwhile));
+    }
+    remote_repo::record_audit(&state.write_pool, "mesh_unpair", None, Some(&peer.id)).await?;
     state.mesh.net().changed("unpaired");
     Ok(())
 }
@@ -72,19 +82,53 @@ async fn deliver_pending(state: &AppState, peer: &PeerRow) -> Result<(), AppErro
     if pending == 0 {
         return Ok(());
     }
-    Err(AppError::coded(
+    Err(pending_conflict(
+        peer,
+        pending,
+        Cause::Undelivered { outcome, error },
+    ))
+}
+
+/// Why an unpairing would leave revocations undelivered.
+enum Cause {
+    /// The delivery before it did not get them there (`error` says why).
+    Undelivered {
+        outcome: Outcome,
+        error: Option<String>,
+    },
+    /// They were made after that delivery, while the unpairing ran.
+    RevokedMeanwhile,
+}
+
+/// `409 MESH_UNPAIR_REVOCATIONS_PENDING`: `peer` lacks `pending` revocations.
+/// `details.error` says why when a delivery failed (`outcome` is its result).
+fn pending_conflict(peer: &PeerRow, pending: i64, cause: Cause) -> AppError {
+    let (since, retry, outcome, error) = match cause {
+        Cause::Undelivered { outcome, error } => (
+            "made since your last sync with it, and could not be reached now",
+            "Retry while it is online",
+            Some(format!("{outcome:?}")),
+            error,
+        ),
+        Cause::RevokedMeanwhile => (
+            "made while this unpairing ran",
+            "Retry to deliver them first",
+            None,
+            None,
+        ),
+    };
+    AppError::coded(
         axum::http::StatusCode::CONFLICT,
         "MESH_UNPAIR_REVOCATIONS_PENDING",
         format!(
-            "{} has not received {pending} revocation(s) made since your last sync with it, \
-             and could not be reached now: unpaired, it would never learn them and would keep \
-             accepting what they revoke. Retry while it is online, or unpair it anyway.",
+            "{} has not received {pending} revocation(s) {since}: unpaired, it would never \
+             learn them and would keep accepting what they revoke. {retry}, or unpair it anyway.",
             peer.name
         ),
     )
     .with_public_details(serde_json::json!({
         "pending": pending,
-        "outcome": format!("{outcome:?}"),
+        "outcome": outcome,
         "error": error,
-    })))
+    }))
 }

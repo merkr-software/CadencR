@@ -121,10 +121,49 @@ pub(super) async fn revoke_everywhere(
     kind: RevocationKind,
     subject: &str,
 ) -> Result<(), AppError> {
-    let pools = MeshPools::from(state);
-    let self_id = state.mesh.self_id(&pools).await?;
+    let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
     let _merging = state.mesh.net().merges.lock().await;
-    let record = revocations::revocation_here(&pools.read, kind, subject, &self_id).await?;
+    revoke_held(state, kind, subject, &self_id).await
+}
+
+/// What [`unpair_everywhere`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unpairing {
+    Done,
+    /// Nothing changed: the machine has not received this many revocations.
+    Pending(i64),
+}
+
+/// Unpair `node_id` here, now, for every machine, unless revocations it has
+/// not received are pending and `force` is off. Checked under the lock every
+/// revocation made here takes, so none made after the caller's last check
+/// slips through: once unpaired, the machine would never learn it.
+pub(super) async fn unpair_everywhere(
+    state: &AppState,
+    node_id: &str,
+    force: bool,
+) -> Result<Unpairing, AppError> {
+    let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
+    let _merging = state.mesh.net().merges.lock().await;
+    if !force {
+        let pending = revocations::pending_for(&state.read_pool, node_id).await?;
+        if pending > 0 {
+            return Ok(Unpairing::Pending(pending));
+        }
+    }
+    revoke_held(state, RevocationKind::Node, node_id, &self_id).await?;
+    Ok(Unpairing::Done)
+}
+
+/// Record and enforce a revocation made here; the caller holds `merges`.
+async fn revoke_held(
+    state: &AppState,
+    kind: RevocationKind,
+    subject: &str,
+    self_id: &str,
+) -> Result<(), AppError> {
+    let pools = MeshPools::from(state);
+    let record = revocations::revocation_here(&pools.read, kind, subject, self_id).await?;
     enforce(state, &record).await?;
     revocations::store(&pools.write, std::slice::from_ref(&record)).await?;
     stored(state, &record).await?;

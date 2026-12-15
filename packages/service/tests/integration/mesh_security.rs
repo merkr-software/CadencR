@@ -283,7 +283,7 @@ async fn unpairing_first_delivers_the_revocations_the_machine_lacks() {
 }
 
 /// Revoke the phone `on` paired last (the only one not provisioned).
-async fn revoke_latest_phone(on: &Machine) {
+pub(super) async fn revoke_latest_phone(on: &Machine) {
     let phone = remote_repo::list_active_devices(&on.state.read_pool, &Default::default())
         .await
         .unwrap()

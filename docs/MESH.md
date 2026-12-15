@@ -484,7 +484,9 @@ revocation is enforced again before the gate opens.
   be reached, or this machine holds no token or address to call it, the
   unpairing is refused with `409 MESH_UNPAIR_REVOCATIONS_PENDING` (`details:
   {pending, outcome, error}`); `?force=true` unpairs it anyway (it keeps
-  accepting what those revocations revoke).
+  accepting what those revocations revoke). The removal checks again under
+  `merges`: a revocation made after the delivery refuses it the same way
+  (`outcome` and `error` null), nothing removed.
 - Every application writes a `remote_audit` row (`mesh_revocation`,
   `mesh_unpair`, `mesh_pair`, `mesh_pair_failed`, `mesh_pair_rejected`,
   `mesh_introduce`, `mesh_introduced`, `mesh_introduction_refused`,
