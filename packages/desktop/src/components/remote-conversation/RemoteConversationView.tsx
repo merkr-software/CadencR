@@ -17,6 +17,7 @@ import { RemoteConversationSession } from "./RemoteConversationSession";
 import { RemoteMachineState } from "./RemoteMachineState";
 import { RemoteHeaderControls } from "./RemoteUnavailableControl";
 import { RemoteUnavailableShortcuts } from "./RemoteUnavailableShortcuts";
+import { SelfConversationRedirect } from "./SelfConversationRedirect";
 import { RemotePhoneTabBar, RemoteWorkspaceTabStrip } from "./RemoteWorkspaceTabs";
 import { useRemoteConversationTarget } from "./useRemoteConversationTarget";
 
@@ -82,9 +83,9 @@ function RemoteConversationHeader({
 }
 
 /**
- * A conversation running on another machine of the mesh, opened from the
- * merged sidebar (`/machines/$machineId/conversations/$conversationUuid`):
- * read through that machine's client and socket, never this machine's.
+ * A conversation of a machine of the mesh, by machine and uuid
+ * (`/machines/$machineId/conversations/$conversationUuid`). One of this
+ * machine's (a link from another machine's transcript) opens in its local route.
  */
 export function RemoteConversationView({
   nodeId,
@@ -93,6 +94,19 @@ export function RemoteConversationView({
   nodeId: string;
   uuid: string;
 }): ReactElement {
+  const isSelf = useMachineRegistryStore((state) => state.selfId === nodeId);
+  return isSelf ? (
+    <SelfConversationRedirect uuid={uuid} />
+  ) : (
+    <PeerConversationView nodeId={nodeId} uuid={uuid} />
+  );
+}
+
+/**
+ * A conversation running on another machine of the mesh, opened from the
+ * merged sidebar: read through that machine's client and socket, never this machine's.
+ */
+function PeerConversationView({ nodeId, uuid }: { nodeId: string; uuid: string }): ReactElement {
   const target = useRemoteConversationTarget(nodeId, uuid);
   const bundleProblem = useMachineRegistryStore((state) => state.bundleProblem);
   const featureId = target.feature?.id;

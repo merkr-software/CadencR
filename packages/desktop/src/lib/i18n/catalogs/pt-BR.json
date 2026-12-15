@@ -11046,7 +11046,11 @@
         "linkNotListed": "Não foi possível abrir esta conversa: {{machine}} não a lista (arquivada, ou ainda não carregada)",
         "fileOnMachine": "Este arquivo está em {{machine}}",
         "bypassSettingUnread": "Não foi possível ler as configurações de permissão dessa máquina, então o modo bypass não é oferecido",
-        "firstPromptSending": "Enviando o primeiro prompt para {{machine}}…"
+        "firstPromptSending": "Enviando o primeiro prompt para {{machine}}…",
+        "selfMissing": "Esta conversa não está nesta máquina",
+        "selfMissingHint": "Ela pode ter sido excluída aqui.",
+        "openingHere": "Abrindo esta conversa…",
+        "selfReadFailed": "Não foi possível abrir esta conversa"
       },
       "registry": {
         "bundleFailed": "Não foi possível carregar suas outras máquinas"

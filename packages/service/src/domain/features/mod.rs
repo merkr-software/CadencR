@@ -2,6 +2,7 @@ pub(crate) mod archive;
 pub mod archive_cleanup;
 pub mod archive_routes;
 pub mod auto_name_route;
+pub mod by_uuid;
 pub mod deletion;
 pub mod launch_branch;
 pub mod launch_key;

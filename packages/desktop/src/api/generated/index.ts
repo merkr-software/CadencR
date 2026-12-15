@@ -18070,6 +18070,128 @@ export const useDiscardUnusedLaunch = <TError = ErrorType<void>, TContext = unkn
   return useMutation(getDiscardUnusedLaunchMutationOptions(options), queryClient);
 };
 
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export const getFeatureByUuid = (uuid: string, signal?: AbortSignal) => {
+  return customInstance<Feature>({ url: `/api/features/by-uuid/${uuid}`, method: "GET", signal });
+};
+
+export const getGetFeatureByUuidQueryKey = (uuid: string) => {
+  return [`/api/features/by-uuid/${uuid}`] as const;
+};
+
+export const getGetFeatureByUuidQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFeatureByUuidQueryKey(uuid);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeatureByUuid>>> = ({ signal }) =>
+    getFeatureByUuid(uuid, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: uuid !== null && uuid !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetFeatureByUuidQueryResult = NonNullable<Awaited<ReturnType<typeof getFeatureByUuid>>>;
+export type GetFeatureByUuidQueryError = ErrorType<void>;
+
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export function useGetFeatureByUuid<
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureByUuid>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureByUuid>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export function useGetFeatureByUuid<
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureByUuid>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureByUuid>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export function useGetFeatureByUuid<
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export function useGetFeatureByUuid<
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetFeatureByUuidQueryOptions(uuid, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
 export const listFeatureLabels = (params: ListFeatureLabelsParams, signal?: AbortSignal) => {
   return customInstance<string[]>({ url: `/api/features/labels`, method: "GET", params, signal });
 };

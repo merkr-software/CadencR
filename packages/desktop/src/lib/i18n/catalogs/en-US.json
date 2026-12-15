@@ -10812,7 +10812,11 @@
         "linkNotListed": "Couldn't open this conversation: {{machine}} doesn't list it (archived, or not loaded yet)",
         "fileOnMachine": "This file is on {{machine}}",
         "bypassSettingUnread": "Couldn't read that machine's permission settings, so its bypass mode is not offered",
-        "firstPromptSending": "Sending the first prompt to {{machine}}…"
+        "firstPromptSending": "Sending the first prompt to {{machine}}…",
+        "selfMissing": "This conversation is not on this machine",
+        "selfMissingHint": "It may have been deleted here.",
+        "openingHere": "Opening this conversation…",
+        "selfReadFailed": "This conversation could not be opened"
       },
       "registry": {
         "bundleFailed": "Couldn't load your other machines"

@@ -349,6 +349,10 @@ pub fn features_router() -> Router<AppState> {
                 .delete(super::launch_key::discard_unused_launch_handler),
         )
         .route(
+            "/api/features/by-uuid/{uuid}",
+            get(super::by_uuid::get_feature_by_uuid_handler),
+        )
+        .route(
             "/api/features/{id}",
             get(get_feature_handler).delete(delete_feature_handler),
         )

@@ -86,6 +86,25 @@ pub async fn feature_uuid(
         })
 }
 
+/// The row id of the conversation (feature) `uuid` (canonical) names on this
+/// machine: a link from another machine's transcript opens it by that id.
+pub async fn feature_by_uuid(
+    pool: &sqlx::SqlitePool,
+    uuid: &str,
+) -> Result<i64, crate::error::AppError> {
+    sqlx::query_scalar("SELECT id FROM features WHERE uuid = ?")
+        .bind(uuid)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| {
+            crate::error::AppError::coded(
+                axum::http::StatusCode::NOT_FOUND,
+                "FEATURE_UUID_UNKNOWN",
+                format!("No conversation on this machine has uuid {uuid}"),
+            )
+        })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

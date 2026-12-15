@@ -10578,7 +10578,11 @@
         "linkNotListed": "この会話を開けませんでした。{{machine}} の一覧にありません（アーカイブ済み、またはまだ読み込まれていません）",
         "fileOnMachine": "このファイルは {{machine}} にあります",
         "bypassSettingUnread": "そのマシンの権限設定を読み取れなかったため、バイパスモードは表示されません",
-        "firstPromptSending": "{{machine}} に最初のプロンプトを送信中…"
+        "firstPromptSending": "{{machine}} に最初のプロンプトを送信中…",
+        "selfMissing": "この会話はこのマシンにありません",
+        "selfMissingHint": "ここで削除された可能性があります。",
+        "openingHere": "この会話を開いています…",
+        "selfReadFailed": "この会話を開けませんでした"
       },
       "registry": {
         "bundleFailed": "他のマシンを読み込めませんでした"

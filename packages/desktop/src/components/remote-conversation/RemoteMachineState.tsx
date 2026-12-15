@@ -7,7 +7,8 @@ import type { RemoteConversationState } from "./remote-conversation-state";
 
 type Placeholder = Exclude<RemoteConversationState, { kind: "ready" }>;
 
-function Panel({
+/** A centered state where the transcript would be. */
+export function Panel({
   icon,
   title,
   children,
@@ -33,7 +34,7 @@ function Panel({
   );
 }
 
-function RetryButton({ onRetry }: { onRetry: () => void }): ReactElement {
+export function RetryButton({ onRetry }: { onRetry: () => void }): ReactElement {
   const { t } = useUiTranslation();
   return (
     <Button variant="outline" size="sm" onClick={onRetry}>

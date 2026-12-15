@@ -10812,7 +10812,11 @@
         "linkNotListed": "Diese Unterhaltung konnte nicht geöffnet werden: {{machine}} führt sie nicht (archiviert oder noch nicht geladen)",
         "fileOnMachine": "Diese Datei liegt auf {{machine}}",
         "bypassSettingUnread": "Die Berechtigungseinstellungen dieser Maschine konnten nicht gelesen werden, daher wird ihr Bypass-Modus nicht angeboten",
-        "firstPromptSending": "Erster Prompt wird an {{machine}} gesendet…"
+        "firstPromptSending": "Erster Prompt wird an {{machine}} gesendet…",
+        "selfMissing": "Diese Unterhaltung ist nicht auf diesem Rechner",
+        "selfMissingHint": "Sie wurde hier vielleicht gelöscht.",
+        "openingHere": "Diese Unterhaltung wird geöffnet…",
+        "selfReadFailed": "Diese Unterhaltung konnte nicht geöffnet werden"
       },
       "registry": {
         "bundleFailed": "Ihre anderen Rechner konnten nicht geladen werden"
