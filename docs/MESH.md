@@ -271,6 +271,10 @@ about one request a minute.
   spawn and for every message with `await_reply` (A always asks one); the
   answer's `reply_wait_id` says the session can be followed (a machine that
   omits it runs an older CadencR). A machine waits at most once per message.
+  The message's `deliver_reply` (false for `reply: none`; absent, true) is
+  kept on its wait (`deliver_reply`): a wait without it keeps the turn
+  followed but never comes back in `replies`, even when an earlier message
+  of the same conversation asked for its reply.
   B records the message, its hand-over (`agent_message_dispatches`,
   `pending`) and the wait in one transaction, then claims the hand-over
   once: the same `message_uuid` sent again (a lost answer, or B stopped
@@ -323,7 +327,9 @@ about one request a minute.
   cursor; turn ends recorded before this order existed keep their wait id,
   and later places come after every wait id B issued.
   One answer carries the replies that fit 1 MiB (one at least, each cut to
-  512 KiB with a note pointing to `project_read_session`); its `version`
+  512 KiB with a note pointing to `project_read_session`); `more_replies`
+  says more wait past them (A reads them all before it ends the follow of
+  an archived conversation); its `version`
   names the last reply it carries, so A, past them, gets the next ones at
   once. A peer on the previous build reads these answers unchanged.
 - A delivers each new gate as `<cadencr-gate from-node from-machine

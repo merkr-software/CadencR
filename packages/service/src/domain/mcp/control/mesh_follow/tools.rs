@@ -164,8 +164,10 @@ async fn send(
             .clone()
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
         // Always: the wait keeps the turn followed until it ends, even when
-        // only its gates come back here.
+        // only its gates come back here. Its end comes back only when asked:
+        // an earlier message's `on_turn_end` does not ask it for this one.
         await_reply: true,
+        deliver_reply: wants_reply,
         source_session_uuid: session_uuid(&state.read_pool, source.session_id).await?,
     };
     let path = messages_path(&body.target_session_uuid);

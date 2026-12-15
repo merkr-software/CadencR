@@ -105,6 +105,11 @@ pub struct FollowSnapshot {
     pub gates: Vec<PeerGate>,
     /// Turn ends for the follower after its `replies_after`.
     pub replies: Vec<PeerReply>,
+    /// More turn ends wait past `replies`, for the next answer: a follower
+    /// reads them before it ends the follow of an archived conversation.
+    /// Absent from a machine that predates it.
+    #[serde(default)]
+    pub more_replies: bool,
     /// Changes whenever anything above does; sent back to wait for the next change.
     pub version: String,
 }
@@ -117,8 +122,16 @@ pub struct PeerMessageRequest {
     /// Record a reply wait: the turn's end comes back through the follow route.
     #[serde(default)]
     pub await_reply: bool,
+    /// Whether that turn's end comes back as a reply, or only keeps the turn
+    /// followed (`reply: none`). A machine that predates it wants it back.
+    #[serde(default = "deliver_reply_by_default")]
+    pub deliver_reply: bool,
     /// The conversation sending it, on the calling machine.
     pub source_session_uuid: String,
+}
+
+fn deliver_reply_by_default() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,6 +156,17 @@ pub struct PeerGateAnswer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A machine that predates the reply choice wants every turn end back.
+    #[test]
+    fn a_message_from_an_older_machine_wants_its_reply() {
+        let request: PeerMessageRequest = serde_json::from_value(serde_json::json!({
+            "message": "Run them", "message_uuid": "u", "await_reply": true,
+            "source_session_uuid": "s",
+        }))
+        .unwrap();
+        assert!(request.deliver_reply);
+    }
 
     #[test]
     fn a_bare_follow_request_answers_at_once_with_every_reply() {

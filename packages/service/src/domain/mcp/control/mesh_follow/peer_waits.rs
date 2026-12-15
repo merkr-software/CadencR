@@ -30,7 +30,21 @@ pub(crate) async fn arm(
     request_message_id: i64,
 ) -> Result<i64, AppError> {
     let mut connection = pool.acquire().await?;
-    arm_in(&mut connection, waiter, session_id, request_message_id).await
+    let wait = Armed {
+        session_id,
+        request_message_id,
+        deliver_reply: true,
+    };
+    arm_in(&mut connection, waiter, wait).await
+}
+
+/// A wait to arm: the turn of `session_id` that answers its message.
+pub(super) struct Armed {
+    pub(super) session_id: i64,
+    pub(super) request_message_id: i64,
+    /// Its end goes back as a reply; otherwise it only keeps the turn
+    /// followed, and follow requests never carry it.
+    pub(super) deliver_reply: bool,
 }
 
 /// Arm the wait of `waiter` on that message, in the caller's transaction
@@ -39,20 +53,20 @@ pub(crate) async fn arm(
 pub(super) async fn arm_in(
     connection: &mut SqliteConnection,
     waiter: Waiter<'_>,
-    session_id: i64,
-    request_message_id: i64,
+    wait: Armed,
 ) -> Result<i64, AppError> {
     Ok(sqlx::query_scalar(
         "INSERT INTO mesh_peer_reply_waits
-             (node_id, source_session_uuid, session_id, request_message_id)
-         VALUES (?, ?, ?, ?)
+             (node_id, source_session_uuid, session_id, request_message_id, deliver_reply)
+         VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (node_id, request_message_id) DO UPDATE SET node_id = excluded.node_id
          RETURNING id",
     )
     .bind(waiter.node_id)
     .bind(waiter.source_session_uuid)
-    .bind(session_id)
-    .bind(request_message_id)
+    .bind(wait.session_id)
+    .bind(wait.request_message_id)
+    .bind(wait.deliver_reply)
     .fetch_one(connection)
     .await?)
 }
@@ -103,21 +117,28 @@ pub(super) async fn settle(
     Ok(())
 }
 
-/// The waits of `waiter` on `session_id` that ended after `after`, oldest
-/// first, as many as one answer carries ([`reply_page`]). Only the end of a
+/// Turn ends for one answer, and whether more wait past them.
+pub(super) struct RepliesPage {
+    pub(super) replies: Vec<PeerReply>,
+    pub(super) more: bool,
+}
+
+/// The waits of `waiter` on `session_id` that ended after `after` and
+/// deliver a reply, oldest first, as many as one answer carries ([`reply_page`]). Only the end of a
 /// body is read, as much as an answer could carry; its full size in
-/// characters says how much of its start was left.
+/// characters says how much of its start was left. One row more is read,
+/// to tell whether any are left for the next answer.
 pub(super) async fn ended_after(
     pool: &sqlx::SqlitePool,
     session_id: i64,
     waiter: Waiter<'_>,
     after: i64,
-) -> Result<Vec<PeerReply>, AppError> {
+) -> Result<RepliesPage, AppError> {
     let rows: Vec<(i64, String, Option<String>, Option<i64>)> = sqlx::query_as(
         "SELECT reply_seq, status, substr(body, -?), length(body)
          FROM mesh_peer_reply_waits
          WHERE session_id = ? AND node_id = ? AND source_session_uuid = ?
-           AND reply_seq > ?
+           AND reply_seq > ? AND deliver_reply = 1
          ORDER BY reply_seq LIMIT ?",
     )
     .bind(reply_page::BODY_CHARS_READ)
@@ -125,16 +146,20 @@ pub(super) async fn ended_after(
     .bind(waiter.node_id)
     .bind(waiter.source_session_uuid)
     .bind(after)
-    .bind(reply_page::ROWS_READ)
+    .bind(reply_page::ROWS_READ + 1)
     .fetch_all(pool)
     .await?;
-    Ok(reply_page::page(rows.into_iter().map(
-        |(id, status, body, chars)| {
-            let body = body.unwrap_or_default();
-            let total = chars.map_or(0, |c| usize::try_from(c).unwrap_or(usize::MAX));
-            (PeerReply { id, status, body }, total)
-        },
-    )))
+    let read = rows.len();
+    let rows = rows.into_iter().take(reply_page::ROWS_READ as usize);
+    let replies = reply_page::page(rows.map(|(id, status, body, chars)| {
+        let body = body.unwrap_or_default();
+        let total = chars.map_or(0, |c| usize::try_from(c).unwrap_or(usize::MAX));
+        (PeerReply { id, status, body }, total)
+    }));
+    Ok(RepliesPage {
+        more: read > replies.len(),
+        replies,
+    })
 }
 
 /// What the waits of `waiter` on `session_id` say about its last turn:
@@ -223,6 +248,7 @@ mod tests {
         ended_after(&state.read_pool, 888, from("node-a", S1), after)
             .await
             .unwrap()
+            .replies
             .into_iter()
             .map(|reply| (reply.id, reply.status))
             .collect()
@@ -278,7 +304,8 @@ mod tests {
         end_turn(&state, None).await;
         let ended = ended_after(&state.read_pool, 888, from("node-a", S1), 0)
             .await
-            .unwrap();
+            .unwrap()
+            .replies;
         assert_eq!(
             ended,
             [PeerReply {
@@ -297,10 +324,12 @@ mod tests {
         assert!(ended_after(&state.read_pool, 888, from("node-b", S1), 0)
             .await
             .unwrap()
+            .replies
             .is_empty());
         assert!(ended_after(&state.read_pool, 888, from("node-a", S2), 0)
             .await
             .unwrap()
+            .replies
             .is_empty());
 
         arm(&state.write_pool, from("node-a", S1), 888, 2)
@@ -329,7 +358,8 @@ mod tests {
             .unwrap();
         let ended = ended_after(&state.read_pool, 888, from("node-a", S1), 0)
             .await
-            .unwrap();
+            .unwrap()
+            .replies;
         let (marker, kept) = ended[0].body.split_once(")\n\n").unwrap();
         let omitted = 200_000 + "LATEST-WORD".len() - kept.chars().count();
         assert_eq!(
@@ -408,10 +438,40 @@ mod tests {
         end_turn(&state, None).await;
         let ended = ended_after(&state.read_pool, 888, from("node-a", S1), 0)
             .await
-            .unwrap();
+            .unwrap()
+            .replies;
         assert_eq!(status(&state, withdrawn).await, "failed");
         assert_eq!(ended.len(), 1);
         assert_eq!(ended[0].body, WITHDRAWN);
+    }
+
+    /// A message sent with `reply: none` keeps its turn followed, but its end
+    /// never travels as a reply, even after one that asked for its reply.
+    #[tokio::test]
+    async fn a_wait_armed_without_reply_never_comes_back() {
+        let state = state().await;
+        arm(&state.write_pool, from("node-a", S1), 888, 1)
+            .await
+            .unwrap();
+        fail(&state, 888, 1, "not delivered").await.unwrap();
+        let mut connection = state.write_pool.acquire().await.unwrap();
+        let silent = Armed {
+            session_id: 888,
+            request_message_id: 2,
+            deliver_reply: false,
+        };
+        let silent = arm_in(&mut connection, from("node-a", S1), silent)
+            .await
+            .unwrap();
+        drop(connection);
+        // Armed, it keeps the turn followed.
+        let (armed, _) = last_outcome(&state.read_pool, 888, from("node-a", S1))
+            .await
+            .unwrap();
+        assert!(armed);
+        fail(&state, 888, silent, "not delivered").await.unwrap();
+        assert_eq!(status(&state, silent).await, "failed");
+        assert_eq!(replies(&state, 0).await, [(2, "failed".into())]);
     }
 
     /// Places come after every wait id issued: a follower's cursor from

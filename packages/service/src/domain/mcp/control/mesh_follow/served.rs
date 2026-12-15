@@ -128,12 +128,13 @@ async fn snapshot(
         busy || armed,
         last_failed || followed.status == "error",
     );
-    let replies: Vec<PeerReply> =
-        peer_waits::ended_after(&state.read_pool, session_id, waiter, request.replies_after)
-            .await?
-            .into_iter()
-            .map(|reply| as_understood(reply, request.waiting_replies))
-            .collect();
+    let page = peer_waits::ended_after(&state.read_pool, session_id, waiter, request.replies_after)
+        .await?;
+    let replies: Vec<PeerReply> = page
+        .replies
+        .into_iter()
+        .map(|reply| as_understood(reply, request.waiting_replies))
+        .collect();
     let archived = followed.feature_status == "archived";
     // A backlog comes one answer at a time: each answer's version names the
     // last turn end it carries, so the next one (asked with that version,
@@ -151,6 +152,7 @@ async fn snapshot(
         archived,
         gates,
         replies,
+        more_replies: page.more,
         version,
     })
 }

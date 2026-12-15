@@ -1,12 +1,13 @@
 //! The cross-machine follow across stops, retries and archives: machine A
-//! follows conversations of its own (sessions 102 to 105) handed to B, both
+//! follows conversations of its own (sessions 102 to 107) handed to B, both
 //! in this process. A prompt B recorded but never handed over is handed over
 //! on a retry or at B's start, and its turn end reaches A once; a backlog of
 //! long turn ends reaches A across a restart of A, each once; a wait still
 //! armed when B restarts stays armed, and its later partial update reaches A
-//! once (a follower that predates them reads it as a failure); a conversation archived on A while
-//! its poll waits gets nothing more. Own test binary: the agent CLI
-//! overrides and `settings_store::init` are process-wide.
+//! once (a follower that predates them reads it as a failure); a
+//! conversation archived on A while its poll waits gets nothing more; one
+//! archived on B still delivers its whole backlog. Own test binary: the
+//! agent CLI overrides and `settings_store::init` are process-wide.
 
 mod common;
 
@@ -41,7 +42,7 @@ async fn the_follow_survives_stops_retries_and_archives() {
     isolate(root.path());
     let port = free_port();
     let Mesh { a, b, b_id, a_id } = mesh(root.path(), port).await;
-    for id in 2..=6 {
+    for id in 2..=7 {
         let sql = format!(
             "INSERT INTO features (id, project_id, title, status, type) VALUES (1{id}, 1, 'Source {id}', 'active', 'ws-session');
              INSERT INTO agent_sessions (id, feature_id, agent_type, status) VALUES (10{id}, 1{id}, 'session', 'running')"
@@ -65,6 +66,7 @@ async fn the_follow_survives_stops_retries_and_archives() {
         a_wait_armed_across_a_restart_of_b_ends_partial(&a, b, &followed, root.path(), port).await;
     let a = a_backlog_too_large_for_one_answer_arrives_once(a, &b, &followed, root.path()).await;
     nothing_reaches_a_conversation_archived_during_its_poll(&a, &b, &followed).await;
+    a_backlog_of_a_conversation_archived_there_arrives_whole(&a, &b, &followed).await;
 }
 
 /// What a stop left on B: the prompt `message_uuid` from `source` of A, its
@@ -366,6 +368,40 @@ async fn a_backlog_too_large_for_one_answer_arrives_once(
         1
     );
     a
+}
+
+/// B's conversation is archived with more turn ends waiting for A than one
+/// answer carries: A reads every page before it ends the follow.
+async fn a_backlog_of_a_conversation_archived_there_arrives_whole(
+    a: &AppState,
+    b: &AppState,
+    followed: &Followed,
+) {
+    let source = session_uuid(&a.read_pool, 107).await.unwrap();
+    for n in 1..=20 {
+        let body = format!("{} archived-{n} end", "z".repeat(60_000));
+        ended_on_b(b, followed.b_session, &followed.a_id, &source, &body).await;
+    }
+    let archive = "UPDATE features SET status = 'archived'
+                   WHERE id = (SELECT feature_id FROM agent_sessions WHERE id = ?)";
+    let b_session = followed.b_session.to_string();
+    on_b(b, followed.b_session, archive, &[&b_session]).await;
+    follow_from(a, followed, 107, true).await;
+    until_count_in(a, 107, "<cadencr-reply %archived-20 end%", 1).await;
+    for _ in 0..100 {
+        let ended: Option<String> = sqlx::query_scalar(
+            "SELECT ended_at FROM agent_session_remote_follows WHERE source_session_id = 107",
+        )
+        .fetch_one(&a.read_pool)
+        .await
+        .unwrap();
+        if ended.is_some() {
+            assert_eq!(count_in(a, 107, "<cadencr-reply %").await, 20);
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the follow of the archived conversation did not end");
 }
 
 /// A conversation of A following B's gates is archived while its poll

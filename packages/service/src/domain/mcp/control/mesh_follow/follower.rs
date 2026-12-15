@@ -182,7 +182,8 @@ async fn step(state: &AppState, id: i64, version: Option<String>) -> Result<Step
     {
         return stop(state, &row, false).await;
     }
-    if snapshot.archived {
+    // The turn ends it ran before its archive are read to the last page.
+    if snapshot.archived && !snapshot.more_replies {
         return stop(state, &row, true).await;
     }
     Ok(Step::Continue(Some(snapshot.version)))

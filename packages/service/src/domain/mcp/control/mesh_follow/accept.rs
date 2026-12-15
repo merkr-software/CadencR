@@ -43,6 +43,7 @@ pub(crate) async fn accept_peer_message(
         content: message,
         message_uuid,
         waiter: request.await_reply.then_some(waiter),
+        deliver_reply: request.deliver_reply,
     };
     let (persisted, reply_wait_id) = peer_prompt.record(state).await?;
     if persisted.inserted {
@@ -111,6 +112,7 @@ pub(crate) async fn persist_peer_prompt(
         content,
         message_uuid,
         waiter,
+        deliver_reply: true,
     };
     let (message, wait) = peer_prompt.record(state).await?;
     if message.inserted {
@@ -125,6 +127,8 @@ struct PeerPrompt<'a> {
     content: &'a str,
     message_uuid: uuid::Uuid,
     waiter: Option<Waiter<'a>>,
+    /// Whether the wait's end goes back as a reply ([`peer_waits::arm_in`]).
+    deliver_reply: bool,
 }
 
 impl PeerPrompt<'_> {
@@ -150,7 +154,12 @@ impl PeerPrompt<'_> {
         }
         let wait = match self.waiter {
             Some(waiter) => {
-                Some(peer_waits::arm_in(&mut tx, waiter, self.session_id, message.id).await?)
+                let wait = peer_waits::Armed {
+                    session_id: self.session_id,
+                    request_message_id: message.id,
+                    deliver_reply: self.deliver_reply,
+                };
+                Some(peer_waits::arm_in(&mut tx, waiter, wait).await?)
             }
             None => None,
         };
