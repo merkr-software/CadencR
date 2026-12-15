@@ -10961,7 +10961,8 @@
         "unreadable": "Couldn't read the launches waiting for other machines",
         "deliveredWithoutPrompt": "Started on {{machine}}, but its prompt did not run: {{error}}",
         "openWithPrompt": "Open on {{machine}} with its prompt to send",
-        "dismiss": "Dismiss"
+        "dismiss": "Dismiss",
+        "dropsSettings": "A queued launch starts with {{machine}}'s default profile and without Fast mode. Pick the default profile and turn Fast mode off to queue it, or send it when {{machine}} is back online."
       },
       "thisMachine": {
         "otherMachine": "the other machine",

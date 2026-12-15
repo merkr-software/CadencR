@@ -6,6 +6,7 @@ import {
   type PeerBranch,
   type QueuedLaunch,
 } from "@/api/generated";
+import { translateUi } from "@/lib/i18n/ui";
 import type { ResolvedWorktreeChoice } from "@/lib/worktree-mode";
 import { clearLaunch } from "@/stores/launch-machine-store";
 import { dropLocalPlaceholder, type FirstPromptPayload } from "./launch-on-machine";
@@ -47,9 +48,35 @@ export function enqueueRequest(
   };
 }
 
+/**
+ * A queued launch starts there with that machine's default profile and
+ * without Fast mode: the queue carries neither. Refused before queuing (the
+ * composer keeps the draft) rather than started without them unsaid.
+ */
+export class QueueDropsSettingsError extends Error {
+  constructor(machine: string) {
+    super(
+      translateUi(
+        "mesh.queue.dropsSettings",
+        "A queued launch starts with {{machine}}'s default profile and without Fast mode. Pick the default profile and turn Fast mode off to queue it, or send it when {{machine}} is back online.",
+        { machine },
+      ),
+    );
+    this.name = "QueueDropsSettingsError";
+  }
+}
+
+/** What the queue cannot carry of the composer's settings: refused, never dropped. */
+export function assertQueueable(payload: FirstPromptPayload, machine: string): void {
+  const { claudeProfile, fastMode } = payload.settings;
+  if (claudeProfile !== undefined || fastMode === true) throw new QueueDropsSettingsError(machine);
+}
+
 export interface QueueContext {
   /** This machine's (or the serving machine's) new, empty conversation. */
   featureId: number;
+  /** The target's name, for the refusal of settings the queue cannot carry. */
+  machineName: string;
   projectId: number;
   queryClient: QueryClient;
 }
@@ -65,6 +92,7 @@ export async function queueOnMachine(
   payload: FirstPromptPayload,
   context: QueueContext,
 ): Promise<QueuedLaunch> {
+  assertQueueable(payload, context.machineName);
   const destination = { via: "queue", nodeId } as const;
   const request = enqueueRequest(
     nodeId,

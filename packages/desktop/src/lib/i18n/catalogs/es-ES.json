@@ -11195,7 +11195,8 @@
         "unreadable": "No se pudieron leer los lanzamientos que esperan a otras máquinas",
         "deliveredWithoutPrompt": "Iniciada en {{machine}}, pero su prompt no se ejecutó: {{error}}",
         "openWithPrompt": "Abrir en {{machine}} con su prompt para enviar",
-        "dismiss": "Descartar"
+        "dismiss": "Descartar",
+        "dropsSettings": "Un inicio en cola empieza con el perfil predeterminado de {{machine}} y sin el modo Fast. Elige el perfil predeterminado y desactiva el modo Fast para ponerlo en cola, o envíalo cuando {{machine}} vuelva a estar en línea."
       },
       "thisMachine": {
         "otherMachine": "la otra máquina",

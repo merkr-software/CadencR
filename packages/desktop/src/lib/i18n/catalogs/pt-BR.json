@@ -11195,7 +11195,8 @@
         "unreadable": "Não foi possível ler os lançamentos aguardando outras máquinas",
         "deliveredWithoutPrompt": "Iniciada em {{machine}}, mas o prompt não foi executado: {{error}}",
         "openWithPrompt": "Abrir em {{machine}} com o prompt para enviar",
-        "dismiss": "Dispensar"
+        "dismiss": "Dispensar",
+        "dropsSettings": "Um início na fila começa com o perfil padrão de {{machine}} e sem o modo Fast. Escolha o perfil padrão e desative o modo Fast para colocá-lo na fila, ou envie quando {{machine}} voltar a ficar online."
       },
       "thisMachine": {
         "otherMachine": "outra máquina",

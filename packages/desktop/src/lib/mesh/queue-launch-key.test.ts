@@ -18,7 +18,12 @@ const PAYLOAD = {
   selection: null,
   settings: { permissionMode: "default", accessMode: "default", thinkingEffort: undefined },
 } as const;
-const context = () => ({ featureId: 12, projectId: 4, queryClient: new QueryClient() });
+const context = () => ({
+  featureId: 12,
+  projectId: 4,
+  machineName: "Bravo",
+  queryClient: new QueryClient(),
+});
 const lost = () => new AxiosError("Network Error", "ERR_NETWORK");
 const uuidsSent = () =>
   api.enqueueLaunch.mock.calls.map(([request]) => (request as { uuid: string }).uuid);

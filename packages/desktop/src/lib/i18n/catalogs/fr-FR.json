@@ -11195,7 +11195,8 @@
         "unreadable": "Impossible de lire les lancements en attente d'autres machines",
         "deliveredWithoutPrompt": "Démarrée sur {{machine}}, mais son prompt ne s'est pas exécuté : {{error}}",
         "openWithPrompt": "Ouvrir sur {{machine}} avec son prompt à envoyer",
-        "dismiss": "Ignorer"
+        "dismiss": "Ignorer",
+        "dropsSettings": "Un lancement en file démarre avec le profil par défaut de {{machine}} et sans le mode Fast. Choisissez le profil par défaut et désactivez le mode Fast pour le mettre en file, ou envoyez-le quand {{machine}} sera de nouveau en ligne."
       },
       "thisMachine": {
         "otherMachine": "l’autre machine",

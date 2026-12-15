@@ -1017,7 +1017,11 @@ too, the queue waits with it.
 - Desktop: an offline machine stays selectable in the composer's launch
   picker (not without a git remote); Send then reads "Queue for <machine>"
   and posts the first prompt to the queue (`lib/mesh/queue-launch.ts`), the
-  empty local conversation goes and the project's home opens. Under the
+  empty local conversation goes and the project's home opens. The queue
+  carries neither a Claude profile nor Fast mode: a launch with either is
+  refused before it is queued, its draft kept, and the toast says to pick the
+  default profile and turn Fast mode off, or to send it once the machine is
+  back. Under the
   project the sidebar shows each open launch (`QueuedLaunchRows`): "Waiting
   for <machine>" with Cancel, the typed error with Retry and Cancel once
   failed (Cancel only for a machine no longer paired; a `MESH_PEER_REFUSED`

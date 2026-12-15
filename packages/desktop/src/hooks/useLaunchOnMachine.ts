@@ -39,7 +39,12 @@ export function useLaunchOnMachine(
       if (plan.kind === "queue") {
         const machine = machineDisplayName(useMachineRegistryStore.getState(), plan.nodeId);
         try {
-          await queueOnMachine(plan.nodeId, payload, { featureId, projectId, queryClient });
+          await queueOnMachine(plan.nodeId, payload, {
+            featureId,
+            projectId,
+            queryClient,
+            machineName: machine,
+          });
         } catch (error) {
           // The composer keeps the draft; the toast says why.
           toastError(

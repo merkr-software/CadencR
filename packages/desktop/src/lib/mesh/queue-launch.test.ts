@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { enqueueRequest, queuedBranch } from "./queue-launch";
+// @vitest-environment happy-dom
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({ enqueueLaunch: vi.fn() }));
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
+  enqueueLaunch: api.enqueueLaunch,
+}));
+
+const { enqueueRequest, queuedBranch, queueOnMachine } = await import("./queue-launch");
 
 describe("queuedBranch", () => {
   it("maps each worktree choice to what the other machine applies", () => {
@@ -58,4 +67,37 @@ describe("enqueueRequest", () => {
       access_mode: "default",
     });
   });
+});
+
+describe("queueOnMachine", () => {
+  const payload = (settings: { claudeProfile?: string; fastMode?: boolean }) => ({
+    text: "Fix it",
+    choice: { backendMode: "new" as const, baseBranch: null },
+    selection: { providerId: "claude_code", modelId: "haiku" },
+    settings: {
+      permissionMode: "default" as const,
+      accessMode: "default" as const,
+      thinkingEffort: undefined,
+      ...settings,
+    },
+  });
+  const context = {
+    featureId: 5,
+    projectId: 4,
+    queryClient: new QueryClient(),
+    machineName: "devbox",
+  };
+
+  it.each([
+    ["a profile", { claudeProfile: "work" }],
+    ["Fast mode", { fastMode: true }],
+  ])(
+    "refuses before queuing a launch that would drop %s, so the draft stays",
+    async (_, settings) => {
+      await expect(queueOnMachine("node-b", payload(settings), context)).rejects.toThrow(
+        "default profile and without Fast mode",
+      );
+      expect(api.enqueueLaunch).not.toHaveBeenCalled();
+    },
+  );
 });

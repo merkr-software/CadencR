@@ -10961,7 +10961,8 @@
         "unreadable": "Die auf andere Maschinen wartenden Starts konnten nicht gelesen werden",
         "deliveredWithoutPrompt": "Auf {{machine}} gestartet, aber der Prompt wurde nicht ausgeführt: {{error}}",
         "openWithPrompt": "Auf {{machine}} öffnen, mit dem Prompt zum Senden",
-        "dismiss": "Ausblenden"
+        "dismiss": "Ausblenden",
+        "dropsSettings": "Ein eingereihter Start beginnt mit dem Standardprofil von {{machine}} und ohne Fast-Modus. Wähle das Standardprofil und schalte den Fast-Modus aus, um ihn einzureihen, oder sende ihn, wenn {{machine}} wieder online ist."
       },
       "thisMachine": {
         "otherMachine": "dem anderen Rechner",

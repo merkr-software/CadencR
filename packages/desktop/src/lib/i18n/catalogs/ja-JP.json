@@ -10727,7 +10727,8 @@
         "unreadable": "他のマシンを待っている起動を読み取れませんでした",
         "deliveredWithoutPrompt": "{{machine}} で開始しましたが、プロンプトは実行されませんでした: {{error}}",
         "openWithPrompt": "送信するプロンプト付きで {{machine}} で開く",
-        "dismiss": "非表示"
+        "dismiss": "非表示",
+        "dropsSettings": "キューに入れた起動は {{machine}} の既定のプロファイルで、Fast モードなしで開始されます。キューに入れるには既定のプロファイルを選び Fast モードをオフにするか、{{machine}} がオンラインに戻ってから送信してください。"
       },
       "thisMachine": {
         "otherMachine": "もう一方のマシン",
