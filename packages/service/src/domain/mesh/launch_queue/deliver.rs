@@ -3,23 +3,16 @@
 //! launch's uuid as idempotency key. Transient failures put it back to
 //! waiting with a bounded backoff; typed ones fail it.
 
-use std::time::Duration;
-
 use super::model::{Delivery, LaunchError, LaunchState};
-use super::retry::{self, refused_with, retry_at};
+use super::retry::{self, retry_at};
 use super::store::{self, LaunchRow, Lease};
 use super::{attachments, notify, schedule_link};
 use crate::app_state::AppState;
 use crate::domain::mcp::control::{find_or_clone_origin, ProjectOrigin};
+use crate::domain::mesh::peer_api::refused_with;
 use crate::domain::mesh::peer_api::PeerApi;
-use crate::domain::mesh::session_routes::SPAWN_PATH;
 use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
 use crate::error::AppError;
-
-/// The other machine may fetch a branch and set up a worktree first.
-const SPAWN_TIMEOUT: Duration = Duration::from_secs(120);
-/// Asking what became of a launch is a read there.
-const LOOKUP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The other machine, as a delivery talks to it.
 pub(crate) trait PeerSide {
@@ -40,8 +33,7 @@ pub(crate) struct LivePeer<'a>(pub(crate) &'a AppState);
 impl PeerSide for LivePeer<'_> {
     async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError> {
         let peer = PeerApi::connect(self.0, &row.target_node_id).await?;
-        let request = PeerSpawnRequest::lookup(&row.uuid);
-        peer.post(SPAWN_PATH, &request, Some(LOOKUP_TIMEOUT)).await
+        peer.look_up_spawn(&row.uuid).await
     }
 
     async fn project(&self, row: &LaunchRow) -> Result<i64, AppError> {
@@ -60,7 +52,7 @@ impl PeerSide for LivePeer<'_> {
         request: &PeerSpawnRequest,
     ) -> Result<PeerSpawnResponse, AppError> {
         let peer = PeerApi::connect(self.0, &row.target_node_id).await?;
-        peer.post(SPAWN_PATH, request, Some(SPAWN_TIMEOUT)).await
+        peer.spawn(request).await
     }
 }
 

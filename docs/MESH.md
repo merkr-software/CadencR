@@ -214,7 +214,17 @@ The agent passes `node` to the project MCP tools:
   `node_id` and `machine_name`. The session is followed as a local child is
   (`follow.gates`, `follow.completion`, `await_result`; see "Following a
   session on another machine"); `follow.merge`, `profile` and
-  `permission_mode: "inherit"` are refused rather than dropped.
+  `permission_mode: "inherit"` are refused rather than dropped. The request
+  goes under an `idempotency_key` kept here first (`mesh_handoff_keys`,
+  deleted with the session): when it fails, a lookup of the key there finds
+  a conversation made despite a lost answer, and its link and follow are
+  made from it. When that cannot be told, the call answers `502
+  MESH_HANDOFF_OUTCOME_UNKNOWN` and keeps the key: the same call repeated
+  (same session, machine and request, within an hour) goes out under it
+  again and gets what the first one made. The key goes once the link and
+  the follow exist, or once the lookup tells nothing was made
+  (`MESH_SPAWN_KEY_UNKNOWN`) or it failed there for good
+  (`MESH_SPAWN_FAILED`).
 - `project_read_session {node, session_uuid}` reads it through
   `POST /api/mesh/sessions/{session_uuid}/read`; the successor reads its
   predecessor back the same way. `node` must be another machine

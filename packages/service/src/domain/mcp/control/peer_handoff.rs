@@ -3,7 +3,7 @@
 //! record the link here. Nothing local travels: the agent pushed the branch
 //! first, and the other machine fetches it.
 
-use std::time::Duration;
+mod handoff_key;
 
 use axum::http::StatusCode;
 use serde::Serialize;
@@ -20,8 +20,7 @@ use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::mesh::peer_api::PeerApi;
-use crate::domain::mesh::session_routes::SPAWN_PATH;
-use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest, PeerSpawnResponse};
+use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest};
 use crate::error::AppError;
 use crate::shared::cross_machine_id::session_uuid;
 
@@ -37,10 +36,6 @@ pub(super) async fn peer_node(
     let pools = crate::domain::mesh::MeshPools::from(state);
     Ok((node != state.mesh.self_id(&pools).await?).then_some(node))
 }
-
-/// The other machine fetches the branch and may set up a worktree before
-/// it answers.
-const SPAWN_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// What a session started on another machine is: its machine and its
 /// cross-machine id, to read it with `project_read_session`.
@@ -111,7 +106,9 @@ pub(super) async fn spawn_on_peer(
         placement: None,
         lookup: false,
     };
-    let answer: PeerSpawnResponse = peer.post(SPAWN_PATH, &request, Some(SPAWN_TIMEOUT)).await?;
+    // Under a key kept here: a lost answer is found again (`handoff_key`).
+    let (answer, key) =
+        handoff_key::hand_over(&state.write_pool, &peer, source.session_id, request).await?;
     let target = RemoteTarget {
         node_id: peer.id(),
         session_uuid: &answer.session_uuid,
@@ -134,6 +131,7 @@ pub(super) async fn spawn_on_peer(
     if followed {
         mesh_follow::begin(state, source, peer.id(), &answer.session_uuid, wants).await?;
     }
+    handoff_key::settled(&state.write_pool, &key).await?;
     let outcome = PeerSpawnOutcome {
         node_id: peer.id().to_string(),
         machine_name: peer.name().to_string(),

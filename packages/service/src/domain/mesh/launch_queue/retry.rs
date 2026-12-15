@@ -6,6 +6,7 @@ use chrono::{DateTime, Utc};
 
 use super::model::LaunchError;
 use super::store::{LaunchRow, Retry};
+use crate::domain::mesh::peer_api::refused_with;
 use crate::error::AppError;
 
 const BASE_BACKOFF_SECS: i64 = 30;
@@ -83,14 +84,6 @@ pub(super) fn is_transient(error: &AppError) -> bool {
         }
         _ => false,
     }
-}
-
-/// The machine refused with `code` as its own error code.
-pub(super) fn refused_with(error: &AppError, code: &str) -> bool {
-    error.code() == "MESH_PEER_REFUSED"
-        && error
-            .public_details()
-            .is_some_and(|details| details["code"].as_str() == Some(code))
 }
 
 /// 30 s doubling per attempt, 5 min at most.

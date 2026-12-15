@@ -361,43 +361,28 @@ pub(crate) mod test_support {
         pub(crate) fn conversations(&self) -> usize {
             self.created.lock().unwrap().len()
         }
-    }
 
-    impl PeerSide for FakePeer {
-        async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError> {
+        /// What the key made, as `POST /api/mesh/sessions` looks it up.
+        pub(crate) fn look_up(&self, key: &str) -> Result<PeerSpawnResponse, AppError> {
             if *self.predates.lock().unwrap() {
                 return Err(refused(404, "NOT_FOUND"));
             }
             if let Some(error) = self.lookup_error.lock().unwrap().take() {
                 return Err(error);
             }
-            let Some(mut answer) = self.created.lock().unwrap().get(&row.uuid).cloned() else {
+            let Some(mut answer) = self.created.lock().unwrap().get(key).cloned() else {
                 return Err(refused(404, "MESH_SPAWN_KEY_UNKNOWN"));
             };
-            if let Some(outcome) = self.outcomes.lock().unwrap().get(&row.uuid) {
+            if let Some(outcome) = self.outcomes.lock().unwrap().get(key) {
                 answer.dispatch_pending = false;
                 answer.dispatch_error = outcome.clone();
             }
             Ok(answer)
         }
 
-        async fn project(&self, _row: &LaunchRow) -> Result<i64, AppError> {
-            *self.projects.lock().unwrap() += 1;
-            let cancel = self.cancel_during.lock().unwrap().take();
-            if let Some((state, uuid)) = cancel {
-                assert!(super::store::cancel(&state.write_pool, &uuid)
-                    .await
-                    .unwrap());
-            }
-            match self.project_error.lock().unwrap().take() {
-                Some(error) => Err(error),
-                None => Ok(41),
-            }
-        }
-
-        async fn spawn(
+        /// The conversation `request` asks for, made once per key.
+        pub(crate) fn spawn_request(
             &self,
-            _row: &LaunchRow,
             request: &PeerSpawnRequest,
         ) -> Result<PeerSpawnResponse, AppError> {
             self.requests.lock().unwrap().push(request.clone());
@@ -440,6 +425,34 @@ pub(crate) mod test_support {
                 )),
                 _ => Ok(response),
             }
+        }
+    }
+
+    impl PeerSide for FakePeer {
+        async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError> {
+            self.look_up(&row.uuid)
+        }
+
+        async fn project(&self, _row: &LaunchRow) -> Result<i64, AppError> {
+            *self.projects.lock().unwrap() += 1;
+            let cancel = self.cancel_during.lock().unwrap().take();
+            if let Some((state, uuid)) = cancel {
+                assert!(super::store::cancel(&state.write_pool, &uuid)
+                    .await
+                    .unwrap());
+            }
+            match self.project_error.lock().unwrap().take() {
+                Some(error) => Err(error),
+                None => Ok(41),
+            }
+        }
+
+        async fn spawn(
+            &self,
+            _row: &LaunchRow,
+            request: &PeerSpawnRequest,
+        ) -> Result<PeerSpawnResponse, AppError> {
+            self.spawn_request(request)
         }
     }
 }

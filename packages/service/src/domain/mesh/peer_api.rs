@@ -11,6 +11,8 @@ use serde::Serialize;
 
 use super::client::{Failed, PeerError, PeerTarget};
 use super::peers::{self, PeerRow};
+use super::session_routes::SPAWN_PATH;
+use super::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
 use super::{directory, pepper, sync};
 use crate::app_state::AppState;
 use crate::error::AppError;
@@ -28,6 +30,20 @@ const QUERY_VALUE: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUM
 pub fn by_origin_path(identity: &str) -> String {
     let identity = percent_encoding::utf8_percent_encode(identity, QUERY_VALUE);
     format!("/api/projects/by-origin?identity={identity}")
+}
+
+/// The other machine may fetch a branch and set up a worktree before it
+/// answers a spawn.
+const SPAWN_TIMEOUT: Duration = Duration::from_secs(120);
+/// Asking what a spawn key made is a read there.
+const LOOKUP_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The machine refused with `code` as its own error code.
+pub(crate) fn refused_with(error: &AppError, code: &str) -> bool {
+    error.code() == "MESH_PEER_REFUSED"
+        && error
+            .public_details()
+            .is_some_and(|details| details["code"].as_str() == Some(code))
 }
 
 /// A paired machine this machine can call.
@@ -119,6 +135,18 @@ impl<'a> PeerApi<'a> {
             }) => Err(outcome_unknown(&self.peer, &detail)),
             Err(failed) => self.answer(Err(failed.error)).await,
         }
+    }
+
+    /// Ask for a conversation there (`POST /api/mesh/sessions`).
+    pub async fn spawn(&self, request: &PeerSpawnRequest) -> Result<PeerSpawnResponse, AppError> {
+        self.post(SPAWN_PATH, request, Some(SPAWN_TIMEOUT)).await
+    }
+
+    /// What the request under `key` already made there
+    /// ([`PeerSpawnRequest::lookup`]).
+    pub async fn look_up_spawn(&self, key: &str) -> Result<PeerSpawnResponse, AppError> {
+        let request = PeerSpawnRequest::lookup(key);
+        self.post(SPAWN_PATH, &request, Some(LOOKUP_TIMEOUT)).await
     }
 
     fn address(&self) -> (Vec<String>, String) {
