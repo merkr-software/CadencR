@@ -4,6 +4,7 @@
 //
 // All text is outlined (see wordmark.mjs) — librsvg ignores @font-face, so
 // <text> here would render in a host fallback font and differ per machine.
+import { round } from "../geometry.mjs";
 import { markBody } from "./mark.mjs";
 import { outlinedText, outlinedWidth, TAGLINE, WORDMARK } from "./wordmark.mjs";
 import { EMERALD, GROUND, INK, RAISED, SOFT, STANDARD_CUT } from "../tokens.mjs";
@@ -20,10 +21,6 @@ const BASELINE_GAP = 48; // wordmark baseline → tagline baseline
 
 // The mark's ring spans ~70% of the tile, matching the app icon's density.
 const MARK_SCALE = (TILE * 0.7) / 48;
-
-// Composed coordinates are rounded like ringDots': unrounded arithmetic here
-// bakes float noise (translate(356.92999999999995 265.4)) into a committed asset.
-const round = (n) => Number(n.toFixed(2));
 
 /** The mark, drawn at `scale` with its top-left at (x, y). */
 function markAt(x, y, scale) {

@@ -8,25 +8,33 @@ const DENSITY = 300;
 
 const dims = (size) => (typeof size === "number" ? { width: size, height: size } : size);
 
+function finalizePng(pipeline, density) {
+  const output = density == null ? pipeline : pipeline.withMetadata({ density });
+  return output.png().toBuffer();
+}
+
 /** Transparent PNG at `size` (a number for squares, or `{width, height}`). */
-export function png(svg, size) {
+export function png(svg, size, density) {
   const { width, height } = dims(size);
-  return sharp(Buffer.from(svg), { density: DENSITY }).resize(width, height).png().toBuffer();
+  return finalizePng(sharp(Buffer.from(svg), { density: DENSITY }).resize(width, height), density);
 }
 
 /**
  * Opaque flattened PNG — required for homescreen tiles, since iOS ignores
- * apple-touch-icon PNGs that carry an alpha channel.
+ * apple-touch-icon PNGs that carry an alpha channel, and for DMG backgrounds.
  */
-export function opaquePng(svg, size, background) {
+export function opaquePng(svg, size, background, density) {
   const { width, height } = dims(size);
-  return sharp(Buffer.from(svg), { density: DENSITY })
-    .resize(width, height)
-    .flatten({ background })
-    .removeAlpha()
-    .png()
-    .toBuffer();
+  return finalizePng(
+    sharp(Buffer.from(svg), { density: DENSITY })
+      .resize(width, height)
+      .flatten({ background })
+      .removeAlpha(),
+    density,
+  );
 }
+
+const pixelCache = new WeakMap();
 
 /**
  * Decode a PNG to raw pixels for comparison. `--check` compares pixels rather
@@ -34,7 +42,26 @@ export function opaquePng(svg, size, background) {
  * libvips / zlib-ng versions or across platform prebuilds, while librsvg's
  * rasterization of a given SVG at a given size is.
  */
-export async function rawPixels(buf) {
-  const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true });
-  return { data, width: info.width, height: info.height, channels: info.channels };
+export function rawPixels(buf) {
+  if (!pixelCache.has(buf)) {
+    pixelCache.set(
+      buf,
+      sharp(buf)
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+        .then(({ data, info }) => ({
+          data,
+          width: info.width,
+          height: info.height,
+          channels: info.channels,
+        })),
+    );
+  }
+  return pixelCache.get(buf);
+}
+
+/** Read PNG DPI metadata (`pHYs` chunk), or undefined when absent. */
+export async function pngDensity(buf) {
+  const { density } = await sharp(buf).metadata();
+  return density;
 }
