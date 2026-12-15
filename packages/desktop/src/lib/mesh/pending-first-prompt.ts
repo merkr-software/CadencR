@@ -53,6 +53,8 @@ const permissionModeSchema = z.string().transform((value, context): PermissionMo
 
 const STORED_SCHEMA = z.object({
   savedAt: z.number(),
+  /** Given back to the composer (`returnFirstPrompt`): sent from there, never on its own. */
+  returned: z.boolean().optional(),
   prompt: z.object({
     // Absent from a prompt kept by an earlier build: given one when read.
     messageUuid: z.string().optional(),
@@ -88,12 +90,27 @@ const STORED_SCHEMA = z.object({
 });
 
 const pending = new Map<string, PendingFirstPrompt>();
+/** First prompts given back to their composer (`returnFirstPrompt`), also when storage fails. */
+const returned = new Map<string, PendingFirstPrompt>();
 /** Sessions whose first prompt a view is sending: never handed out twice (StrictMode effects). */
 const claimed = new Set<string>();
-const SAVED_AT_SCHEMA = z.object({ savedAt: z.number() });
+const SAVED_AT_SCHEMA = z.object({ savedAt: z.number(), returned: z.boolean().optional() });
 
 function storageKey(sessionId: string): string {
   return STORAGE_PREFIX + sessionId;
+}
+
+/** A stored prompt under `messageUuid`; JSON drops `undefined`, so an absent effort reads back as none picked. */
+function fromStored(
+  stored: z.infer<typeof STORED_SCHEMA>["prompt"],
+  messageUuid: string,
+): PendingFirstPrompt {
+  const { settings } = stored;
+  return {
+    ...stored,
+    messageUuid,
+    settings: { ...settings, thinkingEffort: settings.thinkingEffort },
+  };
 }
 
 function unreadableNotice(): string {
@@ -110,6 +127,7 @@ export function stashFirstPrompt(
   now = Date.now(),
 ): void {
   pending.set(sessionId, prompt);
+  returned.delete(sessionId);
   claimed.delete(sessionId);
   sweepExpiredFirstPrompts(now);
   writeLocalJson(storageKey(sessionId), { savedAt: now, prompt }, notKept);
@@ -135,8 +153,10 @@ export function takeFirstPrompt(sessionId: string, now = Date.now()): PendingFir
     claimed.add(sessionId);
     return held;
   }
+  if (returned.has(sessionId)) return null;
   const stored = readLocalJson(storageKey(sessionId), STORED_SCHEMA, unreadableNotice);
-  if (!stored) return null;
+  // Back in its composer: the person sends it from there.
+  if (!stored || stored.returned) return null;
   if (now - stored.savedAt > EXPIRY_MS) {
     localStorage.removeItem(storageKey(sessionId));
     toast.info(
@@ -148,13 +168,8 @@ export function takeFirstPrompt(sessionId: string, now = Date.now()): PendingFir
     return null;
   }
   claimed.add(sessionId);
-  // JSON drops `undefined`: an absent effort reads back as none picked.
-  const { settings, messageUuid } = stored.prompt;
-  const prompt: PendingFirstPrompt = {
-    ...stored.prompt,
-    messageUuid: messageUuid ?? crypto.randomUUID(),
-    settings: { ...settings, thinkingEffort: settings.thinkingEffort },
-  };
+  const { messageUuid } = stored.prompt;
+  const prompt = fromStored(stored.prompt, messageUuid ?? crypto.randomUUID());
   // An identity given now is kept before the first attempt uses it.
   if (!messageUuid)
     writeLocalJson(storageKey(sessionId), { savedAt: stored.savedAt, prompt }, notKept);
@@ -186,21 +201,73 @@ export function releaseFirstPrompt(sessionId: string, prompt: PendingFirstPrompt
 }
 
 /**
- * Forget the session's first prompt: it was delivered, handed back to the
- * composer, or its conversation never opened.
+ * A first prompt that failed, its text and attachments given back to the
+ * composer: the rest of it (its uuid, its branch and worktree) stays until the
+ * person sends it again from there (`returnedFirstPrompt`), across a reload too.
+ */
+export function returnFirstPrompt(
+  sessionId: string,
+  prompt: PendingFirstPrompt,
+  now = Date.now(),
+): void {
+  pending.delete(sessionId);
+  claimed.delete(sessionId);
+  returned.set(sessionId, prompt);
+  writeLocalJson(storageKey(sessionId), { savedAt: now, returned: true, prompt }, notKept);
+}
+
+/** The first prompt given back to this session's composer, while it was not sent. */
+export function returnedFirstPrompt(sessionId: string): PendingFirstPrompt | null {
+  const held = returned.get(sessionId);
+  if (held) return held;
+  const stored = readLocalJson(storageKey(sessionId), STORED_SCHEMA, unreadableNotice);
+  if (!stored?.returned) return null;
+  const { messageUuid } = stored.prompt;
+  if (!messageUuid) return null;
+  const prompt = fromStored(stored.prompt, messageUuid);
+  returned.set(sessionId, prompt);
+  return prompt;
+}
+
+/**
+ * Take the first prompt given back to this session's composer for one send:
+ * another send meanwhile goes as a new prompt, never under the same uuid.
+ * `releaseReturnedFirstPrompt` gives it back when that send failed.
+ */
+export function claimReturnedFirstPrompt(sessionId: string): PendingFirstPrompt | null {
+  if (claimed.has(sessionId)) return null;
+  const prompt = returnedFirstPrompt(sessionId);
+  if (prompt) claimed.add(sessionId);
+  return prompt;
+}
+
+/** The send that claimed it failed: the next one from the composer carries it again. */
+export function releaseReturnedFirstPrompt(sessionId: string): void {
+  claimed.delete(sessionId);
+}
+
+/**
+ * Forget the session's first prompt: it was delivered, or its conversation
+ * never opened.
  */
 export function settleFirstPrompt(sessionId: string): void {
   pending.delete(sessionId);
+  returned.delete(sessionId);
   claimed.delete(sessionId);
   localStorage.removeItem(storageKey(sessionId));
 }
 
-/** Drop first prompts older than a day that no view took (their conversation was never opened). */
+/**
+ * Drop first prompts older than a day that no view took (their conversation
+ * was never opened). One given back to its composer stays: its text is there,
+ * and its uuid and branch go with the next send, however late.
+ */
 export function sweepExpiredFirstPrompts(now = Date.now()): void {
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(STORAGE_PREFIX)) continue;
     // Only the date: the prompt itself (attachments too) is read by the view that sends it.
     const stored = readLocalJson(key, SAVED_AT_SCHEMA, unreadableNotice);
-    if (stored && now - stored.savedAt > EXPIRY_MS) localStorage.removeItem(key);
+    if (stored && !stored.returned && now - stored.savedAt > EXPIRY_MS)
+      localStorage.removeItem(key);
   }
 }

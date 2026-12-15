@@ -2,6 +2,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  returnedFirstPrompt,
   stashFirstPrompt,
   takeFirstPrompt,
   type PendingFirstPrompt,
@@ -257,8 +258,31 @@ describe("useRemoteSessionBinding", () => {
     expect(ws.setProvider.mock.invocationCallOrder[0]).toBeLessThan(
       ws.setPermissionMode.mock.invocationCallOrder[0],
     );
-    // Back in the composer: nothing is kept to send again.
-    expect(localStorage.getItem(KEY)).toBeNull();
+    // Back in the composer: never sent on its own, its identity kept for the send from there.
+    expect(takeFirstPrompt(SESSION)).toBeNull();
+    expect(returnedFirstPrompt(SESSION)?.messageUuid).toBe(UUID);
+  });
+
+  it("keeps a refused first prompt's uuid and branch for the composer's next send", async () => {
+    ws.awaitPendingCommands.mockResolvedValue(["refused"] satisfies CommandOutcome[]);
+    const branchSetup = { kind: "new_worktree" as const, baseBranch: "main" };
+    stashFirstPrompt(
+      SESSION,
+      firstPrompt({
+        options: { branchSetup },
+        settings: { ...SAME_SETTINGS, permissionMode: "plan" },
+      }),
+    );
+    seedSession("server-1");
+    renderHook(() => useRemoteSessionBinding(SESSION, 99, "/data/app", true, () => true));
+    await waitFor(() => expect(returnedFirstPrompt(SESSION)).not.toBeNull());
+    expect(returnedFirstPrompt(SESSION)).toMatchObject({
+      messageUuid: UUID,
+      options: { branchSetup },
+    });
+    // Kept across a reload, and still not sent on its own.
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "null")).toMatchObject({ returned: true });
+    expect(ws.deliverPrompt).not.toHaveBeenCalled();
   });
 
   it("holds the prompt when the machine refuses a picked setting", async () => {

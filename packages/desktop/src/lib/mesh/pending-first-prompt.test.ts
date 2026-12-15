@@ -103,6 +103,17 @@ describe("pending first prompt", () => {
     expect(localStorage.getItem("cadencr:other")).toBe("kept");
   });
 
+  it("keeps a prompt given back to its composer past a day, with its uuid and branch", async () => {
+    const { returnFirstPrompt, sweepExpiredFirstPrompts } = await reloaded();
+    returnFirstPrompt(SESSION, PROMPT, T0);
+    sweepExpiredFirstPrompts(T0 + 3 * DAY);
+    const { returnedFirstPrompt } = await reloaded();
+    expect(returnedFirstPrompt(SESSION)).toMatchObject({
+      messageUuid: PROMPT.messageUuid,
+      options: { branchSetup: PROMPT.options.branchSetup },
+    });
+  });
+
   it("drops an unreadable prompt and says so", async () => {
     localStorage.setItem(KEY, "{not json");
 

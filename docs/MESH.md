@@ -788,7 +788,9 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   the machine's answer to every one (every setting answers its `ref`, so
   silence after 10 s is not a confirmation), and a refused or unanswered one
   holds it (back in the composer, with its attachments, before what was typed
-  since). A setting that cannot even leave (the socket is down) keeps the
+  since; its uuid and branch setup stay stored, marked `returned`, and go with
+  the composer's next send, which claims them so a send typed meanwhile is a
+  new prompt, until that machine's history shows it). A setting that cannot even leave (the socket is down) keeps the
   prompt for the next connection.
   The composer takes no other prompt meanwhile. The pending first prompt
   carries a `messageUuid` chosen when it is kept, sent with every attempt (the
@@ -798,7 +800,7 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   checks the history, then sends it again under the same uuid. One window of the device
   sends it at a time (Web Lock named after the storage key). Everything is
   bound to the session it was started for, whatever the view shows meanwhile.
-  One not sent within a day is dropped.
+  One not sent within a day is dropped (not one given back to its composer).
   A conversation created there that is not listed within 10 s stays there
   (every client of that machine was told about it; one may use it already):
   sending again under the same key opens it. A project without a git remote

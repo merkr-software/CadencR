@@ -4,6 +4,7 @@ import { toastError } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
 import {
   releaseFirstPrompt,
+  returnFirstPrompt,
   settleFirstPrompt,
   takeFirstPrompt,
   withFirstPromptLock,
@@ -34,8 +35,9 @@ async function runFirstPrompt(
     else releaseFirstPrompt(sessionId, prompt);
   } catch (error) {
     toastError(error, messageNotSent());
-    // Back in its own composer, or kept to try again when the conversation reopens.
-    if (restore.current(prompt)) settleFirstPrompt(sessionId);
+    // Back in its own composer (its uuid and branch kept for the next send
+    // there), or kept to try again when the conversation reopens.
+    if (restore.current(prompt)) returnFirstPrompt(sessionId, prompt);
     else releaseFirstPrompt(sessionId, prompt);
   } finally {
     markFirstPromptSending(sessionId, false);

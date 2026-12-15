@@ -11,13 +11,20 @@ import { toastError } from "@/lib/api-errors";
 import { compactionSendRefusal } from "@/lib/compaction-send-guard";
 import { isCompactActionPrompt } from "@/lib/provider-host-capabilities";
 import { getCatalogProviderMetadata } from "@/lib/provider-catalog-registry";
+import {
+  claimReturnedFirstPrompt,
+  releaseReturnedFirstPrompt,
+  settleFirstPrompt,
+  type PendingFirstPrompt,
+} from "@/lib/mesh/pending-first-prompt";
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import type { LiveAgentStatus } from "@/types/agent";
 import type { PermissionDecisionValue } from "@/types/agent-permission";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
 import { RemoteSessionInstruments, useRemoteSessionInfo } from "./RemoteSessionInstruments";
-import { useFirstPromptSending } from "./first-prompt-progress";
+import { markFirstPromptSending, useFirstPromptSending } from "./first-prompt-progress";
+import { promptInHistory } from "./remote-first-prompt";
 import type { RemoteSessionRuntime } from "./useRemoteSessionRuntime";
 import type { RestoreFirstPrompt } from "./useRemoteFirstPrompt";
 
@@ -60,19 +67,31 @@ function useRemoteComposerActions(
           ws.compactSession();
           return;
         }
+        let first: PendingFirstPrompt | null = null;
         try {
           const refusal = compactionSendRefusal(ws.isCompacting, { attachments });
           if (refusal) throw refusal;
+          first = returnedFirstPromptFor(ws.sessionId);
+          // The composer holds other prompts until it is through: none overtakes it.
+          if (first) markFirstPromptSending(ws.sessionId, true);
           await ws.deliverPrompt(text, {
             attachments,
             claudeProfile: supportsProfiles ? profile.promptProfile : undefined,
+            // The first prompt given back: still under its uuid, with its branch and worktree.
+            ...(first
+              ? { messageUuid: first.messageUuid, branchSetup: first.options.branchSetup }
+              : {}),
           });
+          if (first) settleFirstPrompt(ws.sessionId);
         } catch (error) {
+          if (first) releaseReturnedFirstPrompt(ws.sessionId);
           toastError(
             error,
             translateUi("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
           );
           throw error;
+        } finally {
+          if (first) markFirstPromptSending(ws.sessionId, false);
         }
       },
       onStop: (): void => latest.current.interrupt(),
@@ -88,6 +107,20 @@ function useRemoteComposerActions(
     }),
     [latest, latestRuntime],
   );
+}
+
+/**
+ * The first prompt this composer was given back, claimed for this send, while
+ * the machine does not hold it yet: once its history does, it arrived and the
+ * next send is a new prompt.
+ */
+function returnedFirstPromptFor(sessionId: string): PendingFirstPrompt | null {
+  const first = claimReturnedFirstPrompt(sessionId);
+  if (first && promptInHistory(sessionId, first.messageUuid)) {
+    settleFirstPrompt(sessionId);
+    return null;
+  }
+  return first;
 }
 
 /** The provider's commands the machine listed for this session. */
