@@ -44,7 +44,7 @@ fn create_schema() -> Value {
             "model": { "type": "string", "description": "Model of the scheduled turn; defaults to the conversation's current one." },
             "thinking_level": { "type": "string", "description": "Thinking level of the scheduled turn." },
             "permission_mode": { "type": "string", "description": "Collaboration mode of the scheduled turn, e.g. default, plan." },
-            "node": { "type": "string", "description": "Machine id or \"auto\": each run starts a conversation there once it is online. Not with condition." }
+            "node": { "type": "string", "description": "Machine id or \"auto\": a run starts there once it is online; a newer run replaces one still waiting. Not with condition." }
         },
         "required": ["prompt", "recurrence"]
     })

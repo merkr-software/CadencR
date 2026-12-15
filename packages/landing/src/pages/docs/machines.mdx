@@ -114,7 +114,7 @@ The queue lives on the machine you sent from: it delivers while that machine run
 
 ## Schedules on another machine
 
-A schedule that starts a new conversation has a **Machine** field: **This machine**, **Auto**, or a paired machine. At each run the task goes through the same queue, so a machine that is offline at that time gets it when it comes back. With **Auto**, the machine is chosen at each run, and a run with no eligible machine fails with the reason instead of running here. A schedule whose machine was unpaired pauses and says why.
+A schedule that starts a new conversation has a **Machine** field: **This machine**, **Auto**, or a paired machine. At each run the task goes through the same queue, so a machine that is offline at that time gets it when it comes back. Only the latest run waits: a new run replaces the previous one while that one is still waiting and has not been sent, so a machine offline across several runs gets the latest one, not each of them. With **Auto**, the machine is chosen at each run, and a run with no eligible machine fails with the reason instead of running here. A schedule whose machine was unpaired pauses and says why.
 
 <DocScreenshot
   src={scheduleImage}

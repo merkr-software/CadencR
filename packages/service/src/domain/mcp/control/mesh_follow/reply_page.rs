@@ -13,8 +13,8 @@ pub(super) const ROWS_READ: i64 = 32;
 /// The serialized turn ends of one answer, well under the caller's 4 MiB
 /// (gates and the rest of the snapshot share it).
 const PAGE_BYTES: usize = 1024 * 1024;
-/// The serialized size one turn end may take: twice the texts of a reply
-/// ([`REPLY_TEXT_BYTES`]), so their JSON escapes fit too.
+/// The serialized size one turn end may take (64 KiB): twice the texts of a
+/// reply ([`REPLY_TEXT_BYTES`]), so their JSON escapes fit too.
 const REPLY_BYTES: usize = 2 * REPLY_TEXT_BYTES;
 /// The characters of a body worth reading, from its end: one more than
 /// [`REPLY_BYTES`] can carry, so a body read this far is always cut.

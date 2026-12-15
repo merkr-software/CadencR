@@ -326,10 +326,10 @@ about one request a minute.
   were armed), so a turn armed early and ended late is not skipped by A's
   cursor; turn ends recorded before this order existed keep their wait id,
   and later places come after every wait id B issued.
-  One answer carries the replies that fit 1 MiB (one at least, each cut to
-  512 KiB with a note pointing to `project_read_session`); `more_replies`
-  says more wait past them (A reads them all before it ends the follow of
-  an archived conversation); its `version`
+  One answer carries the replies that fit 1 MiB per page (one at least),
+  each cut to 64 KiB per serialized reply with a note pointing to
+  `project_read_session`; `more_replies` says more wait past them (A reads
+  them all before it ends the follow of an archived conversation); its `version`
   names the last reply it carries, so A, past them, gets the next ones at
   once. A peer on the previous build reads these answers unchanged.
 - A delivers each new gate as `<cadencr-gate from-node from-machine
