@@ -39,17 +39,24 @@ test("svg compare ignores CRLF but still catches real edits", async () => {
   assert.equal(await compareAsset("svg", rendered, edited), "contents differ");
 });
 
-test("png compare catches differing pixels and differing dimensions", async () => {
+test("png compare catches differing pixels, dimensions, and DPI metadata", async () => {
   const at32 = await renderAsset(pngAsset);
   assert.equal(await compareAsset("png", at32, at32), null);
 
   const at64 = await renderAsset({ ...pngAsset, size: 64 });
   const reason = await compareAsset("png", at32, at64);
   assert.match(reason, /expected 32x32.*found 64x64/);
+
+  const dpi72 = { ...pngAsset, density: 72 };
+  const dpi144 = { ...pngAsset, density: 144 };
+  const buf72 = await renderAsset(dpi72);
+  const buf144 = await renderAsset(dpi144);
+  assert.equal(await compareAsset("png", buf72, buf72, dpi72), null);
+  assert.match(await compareAsset("png", buf72, buf144, dpi72), /expected 72 DPI.*144 DPI/);
 });
 
 test("identical rasters are rendered once and reused", async () => {
-  // Same markup, size, and opacity across two manifest entries — the ICNS
+  // Same markup, size, opacity, and density across manifest entries — the ICNS
   // retina pairs and the duplicate apple-touch-icon rely on this.
   const a = await renderAsset({ ...pngAsset, path: "one.png" });
   const b = await renderAsset({ ...pngAsset, path: "two.png" });
@@ -57,4 +64,7 @@ test("identical rasters are rendered once and reused", async () => {
 
   const opaque = await renderAsset({ ...pngAsset, path: "three.png", opaque: true });
   assert.notEqual(opaque, a, "opacity must be part of the cache key");
+
+  const at72 = await renderAsset({ ...pngAsset, path: "four.png", density: 72 });
+  assert.notEqual(at72, a, "density must be part of the cache key");
 });

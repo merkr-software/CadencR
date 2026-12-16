@@ -39,42 +39,52 @@ if (unknown.length) {
   process.exit(1);
 }
 
-const drift = [];
-
-for (const target of targets) {
-  for (const asset of target.assets) {
+const entries = targets.flatMap((target) =>
+  target.assets.map((asset) => {
     const rel = path.join(target.root, asset.path);
-    const file = path.join(REPO_ROOT, rel);
-    const expected = await renderAsset(asset);
+    return { asset, rel, file: path.join(REPO_ROOT, rel) };
+  }),
+);
 
-    if (!check) {
-      await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, expected);
-      console.log("wrote", rel);
-      continue;
-    }
-
-    let actual;
-    try {
-      actual = await readFile(file);
-    } catch (error) {
-      drift.push(`${rel}: ${error.code === "ENOENT" ? "missing" : error.message}`);
-      continue;
-    }
-    try {
-      const reason = await compareAsset(asset.kind, expected, actual);
-      if (reason) drift.push(`${rel}: ${reason}`);
-    } catch (error) {
-      // A malformed ICO/ICNS directory lands here. Either side could be at
-      // fault — usually the committed file, but a writer regression would look
-      // the same — so don't assert which one in the message.
-      drift.push(`${rel}: ${asset.kind} could not be compared — ${error.message}`);
-    }
+async function isUpToDate(asset, expected, file) {
+  let actual;
+  try {
+    actual = await readFile(file);
+  } catch (error) {
+    return error.code === "ENOENT" ? "missing" : error.message;
+  }
+  try {
+    return await compareAsset(asset.kind, expected, actual, asset);
+  } catch (error) {
+    // A malformed ICO/ICNS directory lands here. Either side could be at
+    // fault — usually the committed file, but a writer regression would look
+    // the same — so don't assert which one in the message.
+    return `${asset.kind} could not be compared — ${error.message}`;
   }
 }
 
-if (!check) process.exit(0);
+const results = await Promise.all(
+  entries.map(async ({ asset, rel, file }) => {
+    const expected = await renderAsset(asset);
+    const reason = await isUpToDate(asset, expected, file);
 
+    if (check) return reason ? `${rel}: ${reason}` : null;
+    if (!reason) return null;
+
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, expected);
+    return rel;
+  }),
+);
+
+if (!check) {
+  const written = results.filter(Boolean);
+  for (const rel of written) console.log("wrote", rel);
+  if (!written.length) console.log(`brand assets up to date (${entries.length} unchanged)`);
+  process.exit(0);
+}
+
+const drift = results.filter(Boolean);
 if (drift.length) {
   console.error(`${drift.length} brand asset(s) differ from the brand source:\n`);
   for (const line of drift) console.error(`  ${line}`);
@@ -82,5 +92,4 @@ if (drift.length) {
   process.exit(1);
 }
 
-const count = targets.reduce((total, t) => total + t.assets.length, 0);
-console.log(`brand assets up to date (${count} checked)`);
+console.log(`brand assets up to date (${entries.length} checked)`);
