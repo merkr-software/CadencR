@@ -2166,7 +2166,8 @@
           "copyPath": "Copier le chemin",
           "copyPathWithLine": "Copier le chemin avec la ligne",
           "openFile": "Ouvrir le fichier",
-          "pathCopied": "Chemin copié"
+          "pathCopied": "Chemin copié",
+          "revealInFileManager": "Afficher dans le gestionnaire de fichiers"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Message avec pièces jointes",
@@ -8491,7 +8492,6 @@
           "nameRequired": "Le nom ne peut pas être vide",
           "renameFailed": "Échec du changement de nom",
           "revealFailed": "Impossible d’afficher l’élément dans le gestionnaire de fichiers",
-          "rootUnavailable": "Dossier racine de l’éditeur indisponible",
           "trashFailed": "Impossible de déplacer l’élément dans la corbeille"
         },
         "fileSymbols": {
@@ -8898,6 +8898,18 @@
         "xlsxDocumentView": {
           "loading": "Ouverture du classeur…",
           "renderFailed": "Impossible d’afficher le classeur Excel"
+        },
+        "externalBanner": {
+          "mainRepository": "Dépôt principal",
+          "externalFile": "Fichier externe",
+          "remapped": "Redirigé",
+          "readOnly": "Lecture seule"
+        },
+        "fileErrorState": {
+          "isDirectory": "Ce chemin pointe vers un dossier et ne peut pas être ouvert dans l’éditeur de texte.",
+          "isBinary": "Ce fichier binaire ne peut pas être ouvert dans l’éditeur de texte.",
+          "openWithDefaultApp": "Ouvrir avec l’application par défaut",
+          "openDefaultFailed": "Impossible d’ouvrir dans l’application par défaut"
         }
       },
       "git": {

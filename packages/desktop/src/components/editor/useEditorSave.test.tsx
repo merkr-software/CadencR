@@ -313,6 +313,10 @@ describe("save and reload ordering", () => {
       revision: "saved",
       line_count: lineCount,
       large: false,
+      resolved_path: "",
+      origin: "workspace",
+      readonly: false,
+      remapped: false,
     });
   });
 });

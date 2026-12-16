@@ -17,12 +17,27 @@ interface UseLazyIgnoredFileTreeEntriesOptions {
   enabled?: boolean;
 }
 
+function isLazyExpandableDirectory(entry: FileTreeEntry): boolean {
+  return entry.is_dir && (entry.is_gitignored || Boolean(entry.is_symlink));
+}
+
+function hasIgnoredAncestor(dirPath: string, ignoredDirs: ReadonlySet<string>): boolean {
+  if (dirPath === "" || dirPath === ROOT_DIR) return false;
+  if (ignoredDirs.has(dirPath)) return true;
+  let slash = dirPath.lastIndexOf("/");
+  while (slash > 0) {
+    if (ignoredDirs.has(dirPath.slice(0, slash))) return true;
+    slash = dirPath.lastIndexOf("/", slash - 1);
+  }
+  return false;
+}
+
 /**
- * Gitignored directory paths whose contents should load lazily on expand.
- * Unions the fast `tracked` query with the lazily-fetched entries: a
- * tracked-but-ignored directory (issue #41) is surfaced by the backend in
- * the tracked query, so it never lands in `lazyEntries` — yet expanding it
- * must still pull in its untracked ignored children.
+ * Gitignored and symlinked directory paths whose contents should load lazily
+ * on expand. Unions the fast `tracked` query with the lazily-fetched entries:
+ * a tracked-but-ignored directory (issue #41) or symlinked folder is surfaced
+ * by the backend in the tracked query without descending into it, yet expanding
+ * it must still pull in its children on demand.
  */
 export function knownIgnoredDirectoryPaths(
   trackedEntries: readonly FileTreeEntry[] | undefined,
@@ -30,10 +45,10 @@ export function knownIgnoredDirectoryPaths(
 ): readonly string[] {
   const paths = new Set<string>();
   for (const entry of trackedEntries ?? []) {
-    if (entry.is_dir && entry.is_gitignored) paths.add(entry.path);
+    if (isLazyExpandableDirectory(entry)) paths.add(entry.path);
   }
   for (const entry of lazyEntries) {
-    if (entry.is_dir && entry.is_gitignored) paths.add(entry.path);
+    if (isLazyExpandableDirectory(entry)) paths.add(entry.path);
   }
   return [...paths];
 }
@@ -59,31 +74,56 @@ export function mergeFileTreeEntries(
   return merged;
 }
 
+interface TrackedTreeIndex {
+  paths: ReadonlySet<string>;
+  ignoredDirs: ReadonlySet<string>;
+}
+
+function indexTrackedEntries(
+  trackedEntries: readonly FileTreeEntry[] | undefined,
+): TrackedTreeIndex {
+  const paths = new Set<string>();
+  const ignoredDirs = new Set<string>();
+  for (const entry of trackedEntries ?? []) {
+    paths.add(entry.path);
+    if (entry.is_dir && entry.is_gitignored) ignoredDirs.add(entry.path);
+  }
+  return { paths, ignoredDirs };
+}
+
 export function collectLazyIgnoredEntries(
   queryResults: readonly DirectoryQueryResult[],
   trackedEntries: readonly FileTreeEntry[] | undefined,
+  trackedIndex?: TrackedTreeIndex,
 ): readonly FileTreeEntry[] {
-  const trackedPaths = new Set((trackedEntries ?? []).map((entry) => entry.path));
+  const index = trackedIndex ?? indexTrackedEntries(trackedEntries);
+  const ignoredDirs = new Set(index.ignoredDirs);
+  for (const result of queryResults) {
+    for (const entry of result.entries ?? []) {
+      if (entry.is_dir && entry.is_gitignored) ignoredDirs.add(entry.path);
+    }
+  }
   const seen = new Set<string>();
   const entries: FileTreeEntry[] = [];
 
   for (const result of queryResults) {
+    const parentIsIgnored = hasIgnoredAncestor(result.dirPath, ignoredDirs);
     for (const entry of result.entries ?? []) {
-      if (trackedPaths.has(entry.path) || seen.has(entry.path)) continue;
-      if (result.dirPath === ROOT_DIR && !entry.is_gitignored) continue;
+      if (index.paths.has(entry.path) || seen.has(entry.path)) continue;
+      if (result.dirPath === ROOT_DIR && !entry.is_gitignored && !entry.is_symlink) continue;
       seen.add(entry.path);
-      entries.push(result.dirPath === ROOT_DIR ? entry : { ...entry, is_gitignored: true });
+      entries.push(parentIsIgnored ? { ...entry, is_gitignored: true } : entry);
     }
   }
   return entries;
 }
 
 /**
- * Lazily loads the contents of gitignored directories (`node_modules`,
- * `target`, …) the first time the user expands them, so the fast tracked
- * tree never has to walk them. A thin specialization of the generic
- * `useLazyDirectoryEntries`: it watches the gitignored directories and shapes
- * each loaded entry as ignored.
+ * Lazily loads the contents of gitignored and symlinked directories
+ * (`node_modules`, `target`, worktree symlinks, …) the first time the user
+ * expands them, so the fast tracked tree never has to walk them. Children under
+ * ignored ancestors are marked ignored while non-ignored symlinked subtrees
+ * preserve their non-ignored state.
  */
 export function useLazyIgnoredFileTreeEntries({
   model,
@@ -93,6 +133,7 @@ export function useLazyIgnoredFileTreeEntries({
   onEntriesChange,
   enabled = true,
 }: UseLazyIgnoredFileTreeEntriesOptions): void {
+  const trackedIndex = useMemo(() => indexTrackedEntries(trackedEntries), [trackedEntries]);
   const expandableDirectoryPaths = useMemo(
     () => knownIgnoredDirectoryPaths(trackedEntries, []),
     [trackedEntries],
@@ -100,8 +141,8 @@ export function useLazyIgnoredFileTreeEntries({
 
   const collectEntries = useCallback(
     (queryResults: readonly DirectoryQueryResult[]) =>
-      collectLazyIgnoredEntries(queryResults, trackedEntries),
-    [trackedEntries],
+      collectLazyIgnoredEntries(queryResults, trackedEntries, trackedIndex),
+    [trackedEntries, trackedIndex],
   );
 
   useLazyDirectoryEntries({
@@ -110,12 +151,14 @@ export function useLazyIgnoredFileTreeEntries({
     featureId,
     enabled,
     expandableDirectoryPaths,
-    directoryPredicate: isIgnoredDirectory,
+    directoryPredicate: isExpandableLoadedDirectory,
     collectEntries,
     onEntriesChange,
   });
 }
 
-function isIgnoredDirectory(entry: FileTreeEntry): boolean {
-  return entry.is_dir && entry.is_gitignored;
+// Every directory inside `collectedEntries` came from an ignored or symlinked
+// subtree that `tree-all` skipped, so any nested folder needs lazy expansion.
+function isExpandableLoadedDirectory(entry: FileTreeEntry): boolean {
+  return entry.is_dir;
 }

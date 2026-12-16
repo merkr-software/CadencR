@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getReadFileQueryKey, useWriteFile } from "@/api/generated";
+import { getReadFileQueryKey, useWriteFile, type ReadFileResponse } from "@/api/generated";
 import { toastError } from "@/lib/api-errors";
 import { useEditorStore } from "@/stores/editor-store";
 import { unsavedChangesError } from "./editorSaveRegistry";
@@ -87,7 +87,9 @@ export function useExcalidrawSave({
     // Keep the read-file cache in sync so remounting the tab shows the saved
     // scene, and clear the dirty flag now the backend has confirmed the write.
     revision.current = saved.revision;
-    queryClient.setQueryData(readFileQueryKey, readFileResponseFromContent(next, saved.revision));
+    queryClient.setQueryData<ReadFileResponse>(readFileQueryKey, (previous) =>
+      readFileResponseFromContent(next, saved.revision, undefined, previous),
+    );
     const current = onSavedRef.current();
     setDirty(featureId, paneId, filePath, !current);
     return current ? next : null;

@@ -5,9 +5,9 @@ import { translateUi } from "@/lib/i18n/ui";
  * project-relative path, posts to `/api/editor/write`, then asks the
  * editor store to swap the untitled tab identity for the real file path.
  *
- * The backend's `validate_path_for_write` rejects anything outside the
- * project root, so we mirror that check on the client and surface a
- * toast instead of waiting for the round-trip error.
+ * Save-As deliberately keeps newly saved untitled scratch buffers inside the
+ * feature's project folder (enforced client-side via `relativeToProject`) even
+ * though `/api/editor/write` also supports saving existing external/symlinked files.
  */
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";

@@ -8,9 +8,19 @@ export function readFileResponseFromContent(
   content: string,
   revision: string,
   lineCount?: number,
+  previous?: Pick<ReadFileResponse, "origin" | "readonly" | "remapped" | "resolved_path">,
 ): ReadFileResponse {
   const line_count = lineCount ?? countLines(content);
-  return { content, revision, line_count, large: false };
+  return {
+    content,
+    revision,
+    line_count,
+    large: false,
+    resolved_path: previous?.resolved_path ?? "",
+    origin: previous?.origin ?? "workspace",
+    readonly: previous?.readonly ?? false,
+    remapped: previous?.remapped ?? false,
+  };
 }
 
 function countLines(content: string): number {
