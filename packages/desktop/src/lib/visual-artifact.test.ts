@@ -107,6 +107,21 @@ describe("parseVisualArtifactResult", () => {
     expect(parseVisualArtifactResult(response(3, 4))?.version).toBe(4);
   });
 
+  it("reads direct ACP tool_result JSON emitted by Antigravity call_mcp_tool", () => {
+    const raw = JSON.stringify({
+      visual_id: 2,
+      version: 1,
+      title: "Usage CadencR · Providers & Modèles (3 semaines)",
+      bytes: 22830,
+      next: "To change this visual, call project_visual_edit with visual_id=2 and base_version=1; never create it again.",
+    });
+    expect(parseVisualArtifactResult(raw)).toEqual({
+      visualId: 2,
+      version: 1,
+      title: "Usage CadencR · Providers & Modèles (3 semaines)",
+    });
+  });
+
   it("returns null for an error message or a malformed response", () => {
     expect(parseVisualArtifactResult(claudeResult("old_text matches 2 places"))).toBeNull();
     expect(parseVisualArtifactResult("plain failure")).toBeNull();

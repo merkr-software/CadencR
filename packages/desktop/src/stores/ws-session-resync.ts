@@ -1,4 +1,5 @@
 import { HistoryReadError } from "@/lib/history-read-error";
+import { isCanonicalMcpToolName, isMcpPlaceholderToolName } from "@/lib/mcp-tool-parser";
 /**
  * Stream-loss recovery. Separate persistence recovery replaces captured unsaved
  * copies only after confirmed repair and a complete, unchanged, idle snapshot.
@@ -336,8 +337,20 @@ function repairBlockTree(
   let next = block;
 
   const server = serverById.get(block.id);
-  if (server && server.content !== block.content && server.content.length > block.content.length) {
-    next = { ...block, content: server.content, toolArgs: server.toolArgs ?? block.toolArgs };
+  const upgradedToolName =
+    server &&
+    block.type === "tool_call" &&
+    isMcpPlaceholderToolName(block.toolName) &&
+    isCanonicalMcpToolName(server.toolName);
+  const contentExpanded =
+    server && server.content !== block.content && server.content.length > block.content.length;
+  if (server && (upgradedToolName || contentExpanded)) {
+    next = {
+      ...block,
+      ...(upgradedToolName ? { toolName: server.toolName } : {}),
+      content: server.content || block.content,
+      toolArgs: server.toolArgs || block.toolArgs,
+    };
     markChanged();
   }
 

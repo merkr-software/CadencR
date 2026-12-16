@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { applyMutations } from "./ws-block-mutations";
 import { createStreamingState, processSdkMessage } from "./ws-message-processing";
 
 describe("processSdkMessage – system messages", () => {
@@ -183,6 +184,271 @@ describe("processSdkMessage – Bash stream events", () => {
     expect(result.mutations[0].block.toolName).toBe("ApplyPatch");
     expect(JSON.parse(result.mutations[0].block.toolArgs ?? "{}")).toEqual({
       patch_text: "*** Begin Patch\n*** Update File: toto.txt\n@@\n-old\n+new\n*** End Patch",
+    });
+  });
+
+  it("keeps initial non-empty input for canonical MCP tool calls", () => {
+    const state = createStreamingState();
+    const input = {
+      server: "cadencr-project",
+      tool: "project_spawn_session",
+      arguments: { title: "Audit ACP", provider: "antigravity" },
+    };
+    const result = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        event: {
+          type: "content_block_start",
+          index: 1,
+          content_block: {
+            type: "tool_use",
+            id: "mcp-1",
+            name: "mcp__cadencr-project__project_spawn_session",
+            input,
+          },
+        },
+      },
+      state,
+    );
+
+    expect(result.mutations).toHaveLength(1);
+    expect(result.mutations[0].block.toolName).toBe("mcp__cadencr-project__project_spawn_session");
+    expect(JSON.parse(result.mutations[0].block.toolArgs ?? "{}")).toEqual(input);
+  });
+
+  it("upgrades an earlier call_mcp_tool block in place when canonical identity arrives", () => {
+    const state = createStreamingState();
+    const initial = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        agent_message_id: 99,
+        event: {
+          type: "content_block_start",
+          index: 0,
+          content_block: {
+            type: "tool_use",
+            id: "mcp-late",
+            name: "call_mcp_tool",
+            input: { description: "MCP Tool project_visual_create" },
+          },
+        },
+      },
+      state,
+    );
+    let blocks = applyMutations([], initial.mutations, state);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].toolName).toBe("call_mcp_tool");
+
+    const upgraded = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        agent_message_id: 99,
+        event: {
+          type: "content_block_start",
+          index: 0,
+          content_block: {
+            type: "tool_use",
+            id: "mcp-late",
+            name: "mcp__cadencr-project__project_visual_create",
+            input: {
+              server: "cadencr-project",
+              tool: "project_visual_create",
+              arguments: { html: "<div>chart</div>", title: "Weekly Usage" },
+            },
+          },
+        },
+      },
+      state,
+    );
+    blocks = applyMutations(blocks, upgraded.mutations, state);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].id).toBe("msg-99");
+    expect(blocks[0].toolName).toBe("mcp__cadencr-project__project_visual_create");
+    expect(JSON.parse(blocks[0].toolArgs ?? "{}")).toEqual({
+      server: "cadencr-project",
+      tool: "project_visual_create",
+      arguments: { html: "<div>chart</div>", title: "Weekly Usage" },
+    });
+  });
+
+  it("upgrades an earlier mcp__mcp__tool placeholder block in place (including inside a subagent)", () => {
+    const state = createStreamingState();
+    const parentStart = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        agent_message_id: 100,
+        event: {
+          type: "content_block_start",
+          index: 0,
+          content_block: {
+            type: "tool_use",
+            id: "task-1",
+            name: "Agent",
+            input: { description: "Build visual" },
+          },
+        },
+      },
+      state,
+    );
+    let blocks = applyMutations([], parentStart.mutations, state);
+
+    const childPlaceholder = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        parent_tool_use_id: "task-1",
+        agent_message_id: 101,
+        event: {
+          type: "content_block_start",
+          index: 1,
+          content_block: {
+            type: "tool_use",
+            id: "cursor-vis-1",
+            name: "mcp__mcp__tool",
+            input: { description: "MCP: tool" },
+          },
+        },
+      },
+      state,
+    );
+    blocks = applyMutations(blocks, childPlaceholder.mutations, state);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].childBlocks).toHaveLength(1);
+    expect(blocks[0].childBlocks?.[0].toolName).toBe("mcp__mcp__tool");
+
+    // Permission-driven upgrade omits parent_tool_use_id; reconciliation keeps it nested.
+    const upgraded = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        agent_message_id: 101,
+        event: {
+          type: "content_block_start",
+          index: 1,
+          content_block: {
+            type: "tool_use",
+            id: "cursor-vis-1",
+            name: "mcp__cadencr-project__project_visual_create",
+            input: {
+              server: "cadencr-project",
+              tool: "project_visual_create",
+              arguments: { html: "<div>cursor chart</div>", title: "Cursor Chart" },
+            },
+          },
+        },
+      },
+      state,
+    );
+    blocks = applyMutations(blocks, upgraded.mutations, state);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].taskComplete).toBeUndefined();
+    expect(blocks[0].childBlocks).toHaveLength(1);
+    expect(blocks[0].childBlocks?.[0].id).toBe("msg-101");
+    expect(blocks[0].childBlocks?.[0].toolName).toBe("mcp__cadencr-project__project_visual_create");
+    expect(JSON.parse(blocks[0].childBlocks?.[0].toolArgs ?? "{}")).toEqual({
+      server: "cadencr-project",
+      tool: "project_visual_create",
+      arguments: { html: "<div>cursor chart</div>", title: "Cursor Chart" },
+    });
+  });
+
+  it("preserves existing args on empty-input MCP upgrade and deduplicates degraded synthetic ids", () => {
+    const state = createStreamingState();
+    // Initial placeholder arrived without agent_message_id -> synthetic ws-1 id.
+    const initial = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        event: {
+          type: "content_block_start",
+          index: 0,
+          content_block: {
+            type: "tool_use",
+            id: "degraded-mcp",
+            name: "mcp__mcp__tool",
+            input: { description: "MCP: tool" },
+          },
+        },
+      },
+      state,
+    );
+    let blocks = applyMutations([], initial.mutations, state);
+    expect(blocks).toHaveLength(1);
+    const originalId = blocks[0].id;
+
+    // Upgrade arrives with agent_message_id: 205 and empty input -> upgrades in place without duplicating or wiping content.
+    const upgraded = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        agent_message_id: 205,
+        event: {
+          type: "content_block_start",
+          index: 0,
+          content_block: {
+            type: "tool_use",
+            id: "degraded-mcp",
+            name: "mcp__cadencr-workspace__workspace_list_projects",
+            input: {},
+          },
+        },
+      },
+      state,
+    );
+    blocks = applyMutations(blocks, upgraded.mutations, state);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].id).toBe(originalId);
+    expect(blocks[0].messageDbId).toBe(205);
+    expect(blocks[0].toolName).toBe("mcp__cadencr-workspace__workspace_list_projects");
+    expect(blocks[0].content).toBe(JSON.stringify({ description: "MCP: tool" }));
+  });
+
+  it("streams Claude Code mcp__* blocks starting with empty input followed by input_json_delta chunks", () => {
+    const state = createStreamingState();
+    const started = processSdkMessage(
+      {
+        type: "stream_event",
+        session_id: "s1",
+        agent_message_id: 301,
+        event: {
+          type: "content_block_start",
+          index: 0,
+          content_block: {
+            type: "tool_use",
+            id: "claude-vis",
+            name: "mcp__cadencr-project__project_visual_create",
+            input: {},
+          },
+        },
+      },
+      state,
+    );
+    let blocks = applyMutations([], started.mutations, state);
+    expect(blocks[0].content).toBe("");
+
+    for (const chunk of ['{"title":"Chart",', '"html":"<div>ok</div>"}']) {
+      const delta = processSdkMessage(
+        {
+          type: "stream_event",
+          session_id: "s1",
+          agent_message_id: 301,
+          event: {
+            type: "content_block_delta",
+            index: 0,
+            delta: { type: "input_json_delta", partial_json: chunk },
+          },
+        },
+        state,
+      );
+      blocks = applyMutations(blocks, delta.mutations, state);
+    }
+    expect(JSON.parse(blocks[0].toolArgs ?? "{}")).toEqual({
+      title: "Chart",
+      html: "<div>ok</div>",
     });
   });
 });

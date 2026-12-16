@@ -14,7 +14,9 @@ interface McpIdentity {
   tool: string;
 }
 
-const MCP_PREFIX = "mcp__";
+export const MCP_PREFIX = "mcp__";
+const MCP_WRAPPER_TOOL_NAME = "call_mcp_tool";
+const MCP_PLACEHOLDER_TOOL_NAME = "mcp__mcp__tool";
 const HISTORICAL_SERVER_ALIASES: Record<string, string> = {
   cadencr_browser: "cadencr-browser",
   cadencr_project: "cadencr-project",
@@ -88,20 +90,52 @@ const FRIENDLY_LABELS: Record<string, (t: UiTranslator) => string> = {
   workspace_update_settings: (t) => t("tools.mcp.changingSettings", "Changing settings"),
 };
 
+export function isMcpPlaceholderToolName(name: string | undefined): boolean {
+  return name === MCP_WRAPPER_TOOL_NAME || name === MCP_PLACEHOLDER_TOOL_NAME;
+}
+
+export function isCanonicalMcpToolName(name: string | undefined): boolean {
+  if (!name || !name.startsWith(MCP_PREFIX) || name === MCP_PLACEHOLDER_TOOL_NAME) return false;
+  const identity = prefixedIdentity(name.slice(MCP_PREFIX.length));
+  return identity !== undefined && !(identity.server === "mcp" && identity.tool === "tool");
+}
+
+/**
+ * Derive a canonical `mcp__<server>__<tool>` name from a serialized tool-args
+ * object (either `{ server, tool }` or `{ ServerName, ToolName }`), used by
+ * incremental tool-call revision updates when a placeholder row was upgraded.
+ */
+export function canonicalMcpToolNameFromArgs(toolArgs: string | undefined): string | undefined {
+  const rawArgs = parseToolArgsObject(toolArgs);
+  if (!rawArgs) return undefined;
+  const identity = explicitIdentity(rawArgs) ?? wrapperIdentity(MCP_WRAPPER_TOOL_NAME, rawArgs);
+  if (!identity || (identity.server === "mcp" && identity.tool === "tool")) return undefined;
+  if (identity.server.includes("__")) return undefined;
+  return `${MCP_PREFIX}${identity.server}__${identity.tool}`;
+}
+
 export function parseMcpTool(
   toolName: string,
   toolArgs?: string,
   t: UiTranslator = translateUi,
 ): McpTool | undefined {
   const namedIdentity = identityFromName(toolName);
-  if (!namedIdentity) return undefined;
-
+  if (!namedIdentity && toolName !== MCP_WRAPPER_TOOL_NAME) return undefined;
   const rawArgs = parseToolArgsObject(toolArgs) ?? {};
-  const explicit = explicitIdentity(rawArgs);
-  const identity = explicit ?? namedIdentity;
+  let identity: McpIdentity;
+  let args: Record<string, unknown>;
+  if (namedIdentity) {
+    const explicit = explicitIdentity(rawArgs);
+    identity = explicit ?? namedIdentity;
+    args = explicit ? nestedArguments(rawArgs) : rawArgs;
+  } else {
+    const wrapper = wrapperIdentity(toolName, rawArgs) ?? explicitIdentity(rawArgs);
+    if (!wrapper || (wrapper.server === "mcp" && wrapper.tool === "tool")) return undefined;
+    identity = wrapper;
+    args = recordValue(rawArgs.Arguments ?? rawArgs.arguments) ?? {};
+  }
 
   const normalized = normalizeAppIdentity(identity, rawArgs);
-  const args = explicit ? nestedArguments(rawArgs) : rawArgs;
   const displayServer = normalized.server.startsWith("cadencr-")
     ? normalized.server.slice("cadencr-".length)
     : normalized.server;
@@ -128,6 +162,28 @@ function explicitIdentity(args: Record<string, unknown>): McpIdentity | undefine
   const server = nonEmptyString(args.server);
   const tool = nonEmptyString(args.tool);
   return server && tool ? { server, tool } : undefined;
+}
+
+function wrapperIdentity(toolName: string, args: Record<string, unknown>): McpIdentity | undefined {
+  if (toolName !== MCP_WRAPPER_TOOL_NAME) return undefined;
+  const server = firstTrimmedString(args, "ServerName", "serverName", "server_name");
+  const rawTool = firstTrimmedString(args, "ToolName", "toolName", "tool_name");
+  if (!server || !rawTool || server.includes("__")) return undefined;
+  const prefix = `${MCP_PREFIX}${server}__`;
+  const tool = rawTool.startsWith(prefix) ? rawTool.slice(prefix.length) : rawTool;
+  if (!tool || (server === "mcp" && tool === "tool")) return undefined;
+  return { server: HISTORICAL_SERVER_ALIASES[server] ?? server, tool };
+}
+
+function firstTrimmedString(args: Record<string, unknown>, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = args[key];
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed.length > 0) return trimmed;
+    }
+  }
+  return undefined;
 }
 
 function identityFromName(name: string): McpIdentity | undefined {
@@ -168,6 +224,7 @@ function normalizeAppIdentity(identity: McpIdentity, args: Record<string, unknow
 }
 
 function nestedArguments(args: Record<string, unknown>): Record<string, unknown> {
+  if (args.arguments === null) return {};
   return recordValue(args.arguments) ?? args;
 }
 
