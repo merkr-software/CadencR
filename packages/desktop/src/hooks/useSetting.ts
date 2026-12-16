@@ -2,7 +2,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useGetWorkspaceSetting, type SettingValueResponse } from "@/api/generated";
 import { getWorkspaceSettingsQueryKey, type SettingEntry } from "@/api/settings";
-import { requiresSingleWorkspaceSettingRead } from "@/lib/workspace-setting-keys";
+import { requiresSingleWorkspaceSettingRead } from "@/lib/json-setting";
 import {
   isSettingSaving,
   subscribeSettingWrites,

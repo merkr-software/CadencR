@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { requiresSingleWorkspaceSettingRead } from "@/lib/workspace-setting-keys";
+import { requiresSingleWorkspaceSettingRead } from "@/lib/json-setting";
 import { customInstance, parseWorkspaceSingleSettingUrl } from "./client";
 
 export interface SettingEntry {

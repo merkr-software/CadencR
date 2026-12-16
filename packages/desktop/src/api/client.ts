@@ -6,7 +6,7 @@ import Axios, {
 } from "axios";
 import type { RuntimeConfig } from "@/lib/desktop-bridge-types";
 import type { ConnectionReason } from "@/lib/connection-reason";
-import { requiresSingleWorkspaceSettingRead } from "@/lib/workspace-setting-keys";
+import { requiresSingleWorkspaceSettingRead } from "@/lib/json-setting";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { developmentApiBaseUrl } from "./runtime-origin";
 import { clearDeviceToken, isBrowserRemote, readDeviceToken } from "@/lib/remote/device-token";
