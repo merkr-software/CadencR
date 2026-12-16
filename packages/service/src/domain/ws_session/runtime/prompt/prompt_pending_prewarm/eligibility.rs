@@ -31,7 +31,54 @@ pub(super) enum Placement {
     NewWorktree,
 }
 
-pub(super) async fn placement(
+pub(super) struct Prewarm {
+    pub placement: Placement,
+    pub source: Option<(std::path::PathBuf, String)>,
+}
+
+pub(super) async fn prewarm(
+    pool: &SqlitePool,
+    feature_id: i64,
+    db_session_id: i64,
+    folder: &std::path::Path,
+) -> Result<Option<Prewarm>, String> {
+    let Some(placement) = placement(pool, feature_id, db_session_id).await? else {
+        return Ok(None);
+    };
+    let in_git = crate::shared::git_context::has_git_metadata(folder)
+        .await
+        .map_err(|error| error.to_string())?;
+    // A default of "new" is not a request to create a worktree in a plain folder.
+    // A new worktree pins its own fork point. A project folder is checked again.
+    let source = match (placement, in_git) {
+        (Placement::NewWorktree, false) => return Ok(None),
+        (Placement::NewWorktree, true) => {
+            if !crate::shared::git_cli::head_commit_exists(folder)
+                .await
+                .map_err(|e| e.to_string())?
+            {
+                return Ok(None);
+            }
+            None
+        }
+        (Placement::ProjectFolder, true) => match worktree::head_state(folder).await {
+            Ok(state) => Some((folder.to_owned(), state)),
+            Err(error) => {
+                if matches!(
+                    crate::shared::git_cli::head_is_unborn(folder).await,
+                    Ok(true)
+                ) {
+                    return Ok(None);
+                }
+                return Err(error);
+            }
+        },
+        (Placement::ProjectFolder, false) => None,
+    };
+    Ok(Some(Prewarm { placement, source }))
+}
+
+async fn placement(
     pool: &SqlitePool,
     feature_id: i64,
     db_session_id: i64,
@@ -113,7 +160,7 @@ pub(super) async fn first_prompt_placement(
 
 #[cfg(test)]
 mod tests {
-    use super::{placement, Placement};
+    use super::{placement, prewarm, Placement};
     use crate::domain::workflow::worktree;
 
     async fn pool() -> sqlx::SqlitePool {
@@ -137,6 +184,38 @@ mod tests {
         worktree::set_setting(pool, id, "worktree_mode", "skip")
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn plain_folders_can_prewarm_in_place_but_never_in_a_speculative_worktree() {
+        let pool = pool().await;
+        let folder = tempfile::tempdir().unwrap();
+        let now: String = sqlx::query_scalar("SELECT datetime('now')")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        feature(&pool, 1, &now).await;
+        let warm = prewarm(&pool, 1, 100, folder.path())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(warm.placement, Placement::ProjectFolder);
+        assert!(warm.source.is_none());
+
+        worktree::set_setting(&pool, 1, "worktree_mode", "new")
+            .await
+            .unwrap();
+        assert!(prewarm(&pool, 1, 100, folder.path())
+            .await
+            .unwrap()
+            .is_none());
+        crate::shared::git_cli::run_git(&["init", "-q"], folder.path())
+            .await
+            .unwrap();
+        assert!(prewarm(&pool, 1, 100, folder.path())
+            .await
+            .unwrap()
+            .is_none());
     }
 
     #[tokio::test]

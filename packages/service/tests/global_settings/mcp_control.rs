@@ -16,10 +16,47 @@ use support::mcp_control::{
 
 use crate::isolated_settings;
 
+#[path = "../common/mod.rs"]
+mod common;
+
+// The request must pass worktree validation, then fail during dispatch so
+// the tests can inspect the persisted session, receipt and audit record.
+async fn project_without_requested_base(pool: &sqlx::SqlitePool) -> tempfile::TempDir {
+    let dir = temp_project_path(pool).await;
+    common::worktree::init_git_repo(dir.path());
+    common::git_in(dir.path(), &["branch", "-m", "fixture-base"]);
+    dir
+}
+
+#[tokio::test]
+async fn project_spawn_session_rejects_worktree_in_plain_folder_before_creation() {
+    let _settings = isolated_settings().await;
+    let pool = seeded_control_pool().await;
+    let _project = temp_project_path(&pool).await;
+    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+
+    let response = app.oneshot(spawn_request()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["code"], "GIT_NOT_A_REPOSITORY");
+    let counts: (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM features), (SELECT COUNT(*) FROM agent_sessions),
+                (SELECT COUNT(*) FROM agent_messages)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(counts, (1, 1, 0));
+}
+
 #[tokio::test]
 async fn project_spawn_session_creates_feature_session_provenance_and_link() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
+    let _repo = project_without_requested_base(&pool).await;
 
     let app = control_router().with_state(AppState::with_pool(pool.clone()));
     let response = app.oneshot(spawn_request()).await.unwrap();
@@ -155,6 +192,7 @@ async fn project_spawn_session_defaults_to_caller_project_without_target() {
 async fn project_spawn_session_can_skip_session_link() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
+    let _repo = project_without_requested_base(&pool).await;
     let app = control_router().with_state(AppState::with_pool(pool.clone()));
 
     let response = app.oneshot(spawn_request_with_link(false)).await.unwrap();
@@ -479,6 +517,7 @@ async fn project_spawn_session_explicit_codex_permission_override_respects_privi
 async fn project_spawn_session_ignores_legacy_write_policy_setting() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
+    let _repo = project_without_requested_base(&pool).await;
     global_write_content(r#"{"project_mcp_allow_spawn":"false"}"#)
         .await
         .unwrap();
@@ -593,6 +632,7 @@ async fn workspace_send_message_queues_cross_project_follow_up_and_audits_worksp
 async fn project_spawn_session_allows_spawning_beyond_legacy_descendant_cap() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
+    let _repo = project_without_requested_base(&pool).await;
     seed_spawn_chain(&pool, 777, 6).await;
     let app = control_router().with_state(AppState::with_pool(pool.clone()));
 

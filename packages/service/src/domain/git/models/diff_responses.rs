@@ -9,6 +9,8 @@ use super::{ConflictKind, FileStageState};
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct BranchResponse {
+    /// True even before the first commit, when there is no branch to report.
+    pub has_git: bool,
     pub branch: Option<String>,
 }
 
@@ -109,15 +111,21 @@ mod tests {
     #[test]
     fn test_branch_response_serde_roundtrip() {
         let resp = BranchResponse {
+            has_git: true,
             branch: Some("main".into()),
         };
         let json = serde_json::to_string(&resp).unwrap();
         let back: BranchResponse = serde_json::from_str(&json).unwrap();
+        assert!(back.has_git);
         assert_eq!(back.branch, Some("main".into()));
 
-        let resp_none = BranchResponse { branch: None };
+        let resp_none = BranchResponse {
+            has_git: false,
+            branch: None,
+        };
         let json = serde_json::to_string(&resp_none).unwrap();
         let back: BranchResponse = serde_json::from_str(&json).unwrap();
+        assert!(!back.has_git);
         assert_eq!(back.branch, None);
         assert!(json.contains("null"));
     }

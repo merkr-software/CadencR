@@ -103,12 +103,18 @@ pub(super) async fn lookup_project(
     read_pool: &SqlitePool,
     project_id: i64,
 ) -> Result<(String, String), String> {
-    sqlx::query_as::<_, (String, String)>("SELECT p.path, p.name FROM projects p WHERE p.id = ?")
-        .bind(project_id)
-        .fetch_optional(read_pool)
+    let project = sqlx::query_as::<_, (String, String)>(
+        "SELECT p.path, p.name FROM projects p WHERE p.id = ?",
+    )
+    .bind(project_id)
+    .fetch_optional(read_pool)
+    .await
+    .map_err(|e| format!("DB error looking up project: {e}"))?
+    .ok_or_else(|| format!("Project {project_id} not found"))?;
+    crate::shared::git_context::require_git_metadata(std::path::Path::new(&project.0))
         .await
-        .map_err(|e| format!("DB error looking up project: {e}"))?
-        .ok_or_else(|| format!("Project {project_id} not found"))
+        .map_err(|error| error.to_string())?;
+    Ok(project)
 }
 
 /// Read the optional `worktree_base_branch` setting. Empty/whitespace values
