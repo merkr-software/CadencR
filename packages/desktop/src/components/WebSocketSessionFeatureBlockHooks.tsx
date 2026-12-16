@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObjec
 import type { AgentSessionHandle } from "@/components/agent-session";
 import type { FeatureTerminalTabHandle } from "@/components/FeatureTerminalTab";
 import { useGetFeatureSettings, useListProjects } from "@/api/generated";
+import { settingsArrayToMap } from "@/api/settings";
 import { useProjectGit, type ProjectGit } from "@/hooks/useProjectGit";
 import { useAgentLetterFocus } from "@/hooks/useAgentLetterFocus";
 import { useScopedShortcut } from "@/hooks/useShortcut";
@@ -83,14 +84,14 @@ export function useSessionFeatureData(
   const needsPlacement = options?.embedded && session.isNewConversation;
   const { data: featureSettingsData } = useGetFeatureSettings(featureId);
   const featureSettings = useMemo(
-    () =>
-      Object.fromEntries(
-        (featureSettingsData ?? []).map((setting) => [setting.key, setting.value]),
-      ),
+    () => settingsArrayToMap(featureSettingsData),
     [featureSettingsData],
   );
-  const unfinished = hasPendingWorktreeChoice(featureSettings);
-  const git = useProjectGit(projectId, gitMetadataEnabled || needsPlacement === true || unfinished);
+  const pendingWorktree = hasPendingWorktreeChoice(featureSettings);
+  const git = useProjectGit(
+    projectId,
+    gitMetadataEnabled || needsPlacement === true || pendingWorktree,
+  );
   const requestSlashCommands = useWsSessionStore((state) => state.requestSlashCommands);
   const retryWorktreeSetup = useWsSessionStore((state) => state.retryWorktreeSetup);
   // The recorded branch wins over the WS push: a provisional branch's rename
@@ -118,7 +119,7 @@ export function useSessionFeatureData(
       gitBranch,
       git,
       defaultBranch: git.branch,
-      needsFolderChoice: unfinished && git.hasGit !== undefined && !git.branch,
+      needsFolderChoice: pendingWorktree && git.hasGit === true && !git.branch,
       featureSettings,
       session,
       effectiveCwd,
@@ -129,7 +130,7 @@ export function useSessionFeatureData(
     }),
     [
       cwd,
-      unfinished,
+      pendingWorktree,
       git,
       effectiveCwd,
       featureSettings,

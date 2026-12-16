@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@/test-utils";
+import { createTestQueryClient, render, screen } from "@/test-utils";
+import { startPendingQuery } from "@/test-fixtures/render-with-queries";
+import type { FeatureSetting } from "@/api/generated";
 import { act, waitFor } from "@testing-library/react";
 import React from "react";
 
@@ -22,6 +24,9 @@ const mocks = vi.hoisted(() => {
   return {
     wsStore,
     mockGetBranch: vi.fn(),
+    mockCompactSession: vi.fn(),
+    mockClearSession: vi.fn(),
+    compactAction: false,
     mockFeatureSettings: vi.fn(),
     mockUseParams,
     mockUseSearch,
@@ -136,7 +141,8 @@ vi.mock("@/hooks/useWebSocketSession", () => {
     sendPrompt: vi.fn(),
     deliverPrompt: mocks.mockDeliverPrompt,
     interrupt: vi.fn(),
-    clearSession: vi.fn(),
+    clearSession: mocks.mockClearSession,
+    compactSession: mocks.mockCompactSession,
     pendingPermission: null,
     respondToPermission: vi.fn(),
     pendingQuestions: [],
@@ -268,6 +274,7 @@ vi.mock("@/api/agentRuntime", () => ({
         {
           id: "claude_code",
           label: "Claude",
+          compact_action: mocks.compactAction,
           status: "available",
           models: [{ id: "claude-opus-4-5", label: "Opus" }],
           default_model: "claude-opus-4-5",
@@ -294,7 +301,15 @@ vi.mock("@/api/agentRuntime", () => ({
 
 vi.mock("@/api/generated", () => ({
   useGetBranch: mocks.mockGetBranch,
+  getGetBranchQueryOptions: (params: { project_id: number }) => ({
+    queryKey: ["getBranch", params.project_id],
+    queryFn: () => mocks.mockGetBranch().data,
+  }),
   useGetFeatureSettings: mocks.mockFeatureSettings,
+  getGetFeatureSettingsQueryOptions: (id: number) => ({
+    queryKey: [`/api/features/${id}/settings`],
+    queryFn: () => mocks.mockFeatureSettings().data,
+  }),
   useGetProjectSettings: vi.fn(() => ({ data: [] })),
   getGetProjectSettingsQueryKey: (id: number) => [`/api/projects/${id}/settings`],
   useGetGitStatus: vi.fn(() => ({ data: undefined })),
@@ -355,6 +370,13 @@ function lastAgentSessionProps(): Record<string, unknown> {
   return calls[calls.length - 1]?.[0] as unknown as Record<string, unknown>;
 }
 
+function renderPendingPlainFolder(mode: "new" | "reuse") {
+  mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+  mocks.mockFeatureSettings.mockReturnValue({ data: [{ key: "worktree_mode", value: mode }] });
+  render(<WsSessionPage />);
+  return lastAgentSessionProps().onSend as (text: string) => Promise<void>;
+}
+
 async function setModeBranchAndSend(args: { mode: string; branch?: string | null }): Promise<void> {
   render(<WsSessionPage />);
   await act(async () => {
@@ -391,6 +413,9 @@ describe("WsSessionPage route", () => {
     mocks.mockFocusPromptBar.mockClear();
     mocks.mockFocusActiveInput.mockClear();
     mocks.mockDeliverPrompt.mockClear();
+    mocks.mockCompactSession.mockClear();
+    mocks.mockClearSession.mockClear();
+    mocks.compactAction = false;
     mocks.mockToastError.mockClear();
     mocks.mockListBranches.mockReset();
     mocks.mockListBranches.mockResolvedValue([]);
@@ -524,8 +549,132 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
   });
 
-  it("requires consent before placing a previously requested worktree in the project", async () => {
-    mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+  it.each(["new", "reuse"] as const)(
+    "uses the plain folder on send without asking about a pending %s worktree",
+    async (mode) => {
+      const send = renderPendingPlainFolder(mode);
+      expect(lastAgentSessionProps().needsFolderChoice).toBe(false);
+      expect(lastAgentSessionProps().disabled).toBe(false);
+      expect(lastAgentSessionProps().worktreeMode).toBeUndefined();
+      expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+      await act(async () => send("hello"));
+      expect(mocks.mockSetFeatureSettingMutateAsync).toHaveBeenCalledExactlyOnceWith({
+        id: 35,
+        data: { key: "worktree_mode", value: "skip" },
+      });
+      expect(mocks.mockSetFeatureSettingMutateAsync).toHaveBeenCalledBefore(
+        mocks.mockDeliverPrompt,
+      );
+      expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith(
+        "hello",
+        expect.objectContaining({ branchSetup: undefined }),
+      );
+      expect(mocks.mockCheckoutBranchMutateAsync).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { cached: [], current: [{ key: "worktree_mode", value: "new" }], writes: 1 },
+    {
+      cached: [{ key: "worktree_mode", value: "new" }],
+      current: [
+        { key: "worktree_mode", value: "new" },
+        { key: "worktree_setup_step", value: "ready" },
+      ],
+      writes: 0,
+    },
+  ])(
+    "waits for the settings refresh before sending with cached $cached",
+    async ({ cached, current, writes }) => {
+      const queryClient = createTestQueryClient();
+      const key = ["/api/features/35/settings"];
+      queryClient.setQueryData(key, cached);
+      const finishRead = startPendingQuery<FeatureSetting[]>(queryClient, key);
+      mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+      mocks.mockFeatureSettings.mockReturnValue({ data: cached });
+      render(<WsSessionPage />, { queryClient });
+      const send = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
+      await act(async () => {
+        const delivery = send("hello");
+        await Promise.resolve();
+        expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+        expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
+        await finishRead(current);
+        await delivery;
+      });
+      expect(mocks.mockSetFeatureSettingMutateAsync).toHaveBeenCalledTimes(writes);
+      expect(mocks.mockDeliverPrompt).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("reuses the confirmed folder setting if delivery fails and the user retries", async () => {
+    mocks.mockDeliverPrompt.mockRejectedValueOnce(new Error("offline"));
+    const send = renderPendingPlainFolder("new");
+    await act(async () => {
+      await expect(send("hello")).rejects.toThrow("offline");
+      await send("hello");
+    });
+    expect(mocks.mockSetFeatureSettingMutateAsync).toHaveBeenCalledOnce();
+    expect(mocks.mockDeliverPrompt).toHaveBeenCalledTimes(2);
+  });
+
+  it("preserves the pending worktree if Git returns during drafting", async () => {
+    const send = renderPendingPlainFolder("new");
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: true, branch: "main" } });
+    await act(async () => send("hello"));
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.mockDeliverPrompt).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a pending choice untouched for local session actions", async () => {
+    mocks.compactAction = true;
+    const send = renderPendingPlainFolder("new");
+    await act(async () => {
+      await send("/clear");
+      await send("/compact");
+    });
+    expect(mocks.mockClearSession).toHaveBeenCalledOnce();
+    expect(mocks.mockCompactSession).toHaveBeenCalledOnce();
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
+  });
+
+  it("leaves the explanation in the composer if Git was just initialized", async () => {
+    const send = renderPendingPlainFolder("new");
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: true, branch: null } });
+    await act(async () => {
+      await expect(send("hello")).rejects.toThrow("Worktree unavailable");
+    });
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
+    expect(mocks.mockToastError).not.toHaveBeenCalled();
+  });
+
+  it("keeps a prompt unsent if checking the pending choice fails", async () => {
+    const send = renderPendingPlainFolder("reuse");
+    mocks.mockFeatureSettings.mockImplementationOnce(() => {
+      throw new Error("read failed");
+    });
+    await act(async () => {
+      await expect(send("hello")).rejects.toThrow("read failed");
+    });
+    expect(mocks.mockToastError).toHaveBeenCalledWith("read failed");
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
+  });
+
+  it("keeps the prompt unsent if the plain folder setting cannot be saved", async () => {
+    mocks.mockSetFeatureSettingMutateAsync.mockRejectedValueOnce(new Error("disk full"));
+    const send = renderPendingPlainFolder("new");
+    await act(async () => {
+      await expect(send("hello")).rejects.toThrow("disk full");
+    });
+    expect(mocks.mockToastError).toHaveBeenCalledWith("disk full");
+    expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
+  });
+
+  it("preserves a pending choice in a Git repository without a first commit", async () => {
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: true, branch: null } });
     mocks.mockFeatureSettings.mockReturnValue({ data: [{ key: "worktree_mode", value: "new" }] });
     render(<WsSessionPage />);
     expect(lastAgentSessionProps().needsFolderChoice).toBe(true);
@@ -549,18 +698,37 @@ describe("WsSessionPage route", () => {
     const send = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
     await act(async () => send("hello"));
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledOnce();
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
   });
 
-  it("does not offer to redirect a conversation that already had a worktree", () => {
+  it.each([
+    { key: "worktree_setup_step", value: "ready" },
+    { key: "worktree_setup_step", value: "setup_running" },
+    { key: "worktree_setup_step", value: "setup_error" },
+    { key: "worktree_path", value: "/test/worktree" },
+  ])("preserves the worktree when $key is $value", async (setting) => {
     mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
     mocks.mockFeatureSettings.mockReturnValue({
-      data: [
-        { key: "worktree_mode", value: "new" },
-        { key: "worktree_setup_step", value: "ready" },
-      ],
+      data: [{ key: "worktree_mode", value: "new" }, setting],
     });
     render(<WsSessionPage />);
     expect(lastAgentSessionProps().needsFolderChoice).toBe(false);
+    const send = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
+    await act(async () => send("hello"));
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("keeps a live worktree when the stored choice still looks unfinished", async () => {
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+    mocks.mockFeatureSettings.mockReturnValue({ data: [{ key: "worktree_mode", value: "new" }] });
+    mocks.wsStore.state.sessions = {
+      "ws-feature-35": { blocks: [], queuedPrompts: [], worktreePath: "/test/worktree" },
+    };
+    render(<WsSessionPage />);
+    const send = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
+    await act(async () => send("hello"));
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.mockDeliverPrompt).toHaveBeenCalledOnce();
   });
 
   it("does not dispatch into the project while Git detection is unresolved", async () => {
