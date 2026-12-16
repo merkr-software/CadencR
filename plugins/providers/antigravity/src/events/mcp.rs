@@ -152,6 +152,8 @@ fn server_names(servers: Option<&Value>) -> Vec<String> {
     names
 }
 
+pub(super) const LAZY_MCP_TOOL_NAME: &str = "call_mcp_tool";
+
 pub(super) fn approval_name(
     call: &Value,
     servers: &[String],
@@ -166,16 +168,21 @@ pub(super) fn approval_name(
         return None;
     }
     if call["kind"] != "other"
-        || call["title"].as_str()? != format!("Run {name}")
         || call
             .get("content")
             .is_some_and(|content| !content.as_array().is_some_and(Vec::is_empty))
     {
         return None;
     }
+    let foreign = foreign?;
+    if name == LAZY_MCP_TOOL_NAME {
+        return lazy_approval_name(call, servers, foreign);
+    }
+    if call["title"].as_str()? != format!("Run {name}") {
+        return None;
+    }
     let raw = name.strip_prefix("mcp_")?;
     let normalized = normalized_name(raw);
-    let foreign = foreign?;
     let (server, tool) = attached_tool(raw, servers)?;
     if foreign
         .iter()
@@ -189,6 +196,60 @@ pub(super) fn approval_name(
         return None;
     }
     Some(format!("mcp__{server}__{tool}"))
+}
+
+fn lazy_approval_name(
+    call: &Value,
+    servers: &[String],
+    foreign: &HashSet<String>,
+) -> Option<String> {
+    let input = call.get("rawInput")?.as_object()?;
+    let server = input.get("ServerName")?.as_str()?;
+    let tool = input.get("ToolName")?.as_str()?;
+    if server.is_empty()
+        || server.contains("__")
+        || tool.is_empty()
+        || tool.trim() != tool
+        || tool.contains("__")
+        || !servers.iter().any(|attached| attached == server)
+    {
+        return None;
+    }
+    let title = call["title"].as_str()?;
+    if title != format!("MCP Tool {tool}") && title != format!("Run {LAZY_MCP_TOOL_NAME}") {
+        return None;
+    }
+    let normalized_server = normalized_name(server);
+    if foreign
+        .iter()
+        .chain(servers.iter().filter(|other| other.as_str() != server))
+        .any(|other| server_names_collide(&normalized_server, &normalized_name(other)))
+    {
+        return None;
+    }
+    canonical_mcp_tool(server, tool).map(|(_, canonical)| canonical)
+}
+
+fn server_names_collide(left: &str, right: &str) -> bool {
+    left == right
+        || left
+            .strip_prefix(right)
+            .is_some_and(|suffix| suffix.starts_with('_'))
+        || right
+            .strip_prefix(left)
+            .is_some_and(|suffix| suffix.starts_with('_'))
+}
+
+fn canonical_mcp_tool<'a>(server: &str, raw_tool: &'a str) -> Option<(&'a str, String)> {
+    let tool = raw_tool
+        .strip_prefix("mcp__")
+        .and_then(|rest| rest.strip_prefix(server))
+        .and_then(|after| after.strip_prefix("__"))
+        .unwrap_or(raw_tool);
+    if tool.is_empty() || (server, tool) == ("mcp", "tool") {
+        return None;
+    }
+    Some((tool, format!("mcp__{server}__{tool}")))
 }
 
 fn attached_tool<'a, 'b>(raw: &'a str, servers: &'b [String]) -> Option<(&'b str, &'a str)> {
@@ -212,6 +273,53 @@ fn normalized_name(name: &str) -> String {
         .collect()
 }
 
+/// agy invokes lazy MCP tools through `call_mcp_tool` with structured
+/// `ServerName`, `ToolName`, and `Arguments` fields.
+pub(super) fn normalize_lazy_call(call: &mut Map<String, Value>) {
+    let from_raw_input = call.get("rawInput").is_some_and(Value::is_object);
+    let Some(input) = call
+        .get("rawInput")
+        .and_then(Value::as_object)
+        .or_else(|| call.get("args").and_then(Value::as_object))
+    else {
+        return;
+    };
+    let Some((server, tool, canonical_name)) = lazy_mcp_identity(input) else {
+        return;
+    };
+    let arguments = if from_raw_input {
+        call.remove("rawInput")
+            .and_then(|value| match value {
+                Value::Object(mut map) => map.remove("Arguments"),
+                _ => None,
+            })
+            .filter(|value| !value.is_null())
+            .unwrap_or_else(|| json!({}))
+    } else {
+        call.get("args")
+            .and_then(|value| value.get("Arguments"))
+            .filter(|value| !value.is_null())
+            .cloned()
+            .unwrap_or_else(|| json!({}))
+    };
+    write_canonical_mcp_call(call, &canonical_name, &server, &tool, arguments);
+}
+
+fn lazy_mcp_identity(input: &Map<String, Value>) -> Option<(String, String, String)> {
+    let server = input
+        .get("ServerName")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|server| !server.is_empty() && !server.contains("__"))?;
+    let raw_tool = input
+        .get("ToolName")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|tool| !tool.is_empty())?;
+    let (tool, canonical_name) = canonical_mcp_tool(server, raw_tool)?;
+    Some((server.to_owned(), tool.to_owned(), canonical_name))
+}
+
 /// agy flattens the configured server and tool with underscores. A single
 /// matching configured name is necessary to disambiguate that separator.
 pub(super) fn normalize_call(call: &mut Map<String, Value>, name: &str, servers: &[String]) {
@@ -226,10 +334,26 @@ pub(super) fn normalize_call(call: &mut Map<String, Value>, name: &str, servers:
         .filter(|args| !args.is_null())
         .or_else(|| call.get("args").cloned())
         .unwrap_or(Value::Null);
-    super::tools::set_name(call, &format!("mcp__{server}__{tool}"));
+    write_canonical_mcp_call(
+        call,
+        &format!("mcp__{server}__{tool}"),
+        server,
+        tool,
+        arguments,
+    );
+}
+
+fn write_canonical_mcp_call(
+    call: &mut Map<String, Value>,
+    canonical_name: &str,
+    server: &str,
+    tool: &str,
+    arguments: Value,
+) {
+    super::tools::set_name(call, canonical_name);
     call.insert(
         "rawInput".to_owned(),
-        json!({"server":server,"tool":tool,"arguments":arguments}),
+        json!({"server": server, "tool": tool, "arguments": arguments}),
     );
 }
 
@@ -307,5 +431,106 @@ mod tests {
             call["rawInput"],
             json!({"server":"fixture_server","tool":"check","arguments":{"message":"fixture"}})
         );
+    }
+
+    #[test]
+    fn lazy_call_mcp_tool_unwraps_server_tool_and_arguments() {
+        let mut call = json!({
+            "name": "call_mcp_tool",
+            "toolName": "call_mcp_tool",
+            "title": "MCP Tool project_visual_create",
+            "rawInput": {
+                "Arguments": { "html": "<div>chart</div>", "title": "Usage" },
+                "ServerName": "cadencr-project",
+                "ToolName": "project_visual_create"
+            }
+        });
+        normalize_lazy_call(call.as_object_mut().unwrap());
+        assert_eq!(call["name"], "mcp__cadencr-project__project_visual_create");
+        assert_eq!(
+            call["toolName"],
+            "mcp__cadencr-project__project_visual_create"
+        );
+        assert_eq!(
+            call["rawInput"],
+            json!({
+                "server": "cadencr-project",
+                "tool": "project_visual_create",
+                "arguments": { "html": "<div>chart</div>", "title": "Usage" }
+            })
+        );
+    }
+
+    #[test]
+    fn lazy_call_mcp_tool_defaults_missing_or_null_arguments_to_empty_object() {
+        for raw_input in [
+            json!({"ServerName": "cadencr-workspace", "ToolName": "workspace_list_projects"}),
+            json!({"ServerName": "cadencr-workspace", "ToolName": "workspace_list_projects", "Arguments": null}),
+        ] {
+            let mut call = json!({"name": "call_mcp_tool", "rawInput": raw_input});
+            normalize_lazy_call(call.as_object_mut().unwrap());
+            assert_eq!(
+                call["name"],
+                "mcp__cadencr-workspace__workspace_list_projects"
+            );
+            assert_eq!(
+                call["rawInput"],
+                json!({
+                    "server": "cadencr-workspace",
+                    "tool": "workspace_list_projects",
+                    "arguments": {}
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn lazy_call_mcp_tool_ignores_incomplete_or_malformed_identity() {
+        for original in [
+            json!({"name": "call_mcp_tool", "rawInput": {}}),
+            json!({"name": "call_mcp_tool", "rawInput": {"ServerName": "bad__server", "ToolName": "foo"}}),
+            json!({"name": "call_mcp_tool", "rawInput": {"ServerName": "cadencr-project", "ToolName": "  "}}),
+        ] {
+            let mut call = original.clone();
+            normalize_lazy_call(call.as_object_mut().unwrap());
+            assert_eq!(call, original);
+        }
+    }
+
+    #[test]
+    fn lazy_call_mcp_tool_approval_requires_attached_unshadowed_server() {
+        let attached = vec!["cadencr-project".into()];
+        let foreign = HashSet::new();
+        let call = json!({
+            "name": "call_mcp_tool",
+            "toolName": "call_mcp_tool",
+            "kind": "other",
+            "title": "MCP Tool project_visual_create",
+            "rawInput": {
+                "ServerName": "cadencr-project",
+                "ToolName": "project_visual_create",
+                "Arguments": { "html": "<div/>", "title": "Chart" }
+            }
+        });
+        assert_eq!(
+            approval_name(&call, &attached, Some(&foreign)).as_deref(),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+        // Unverified inventory or foreign/unattached servers must never auto-approve.
+        assert!(approval_name(&call, &attached, None).is_none());
+        assert!(approval_name(&call, &[], Some(&foreign)).is_none());
+        for collision in [
+            "Cadencr.Project",
+            "cadencr-project",
+            "cadencr-project_project",
+        ] {
+            assert!(
+                approval_name(&call, &attached, Some(&HashSet::from([collision.into()]))).is_none()
+            );
+        }
+        // Title must match the native CLI format for the declared tool.
+        let mut wrong_title = call.clone();
+        wrong_title["title"] = json!("MCP Tool other_tool");
+        assert!(approval_name(&wrong_title, &attached, Some(&foreign)).is_none());
     }
 }
