@@ -435,7 +435,9 @@ mod tests {
         use tower::ServiceExt;
 
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        sqlx::query("CREATE TABLE projects (id INTEGER PRIMARY KEY, path TEXT NOT NULL)")
+        sqlx::query(
+            "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT 'test', path TEXT NOT NULL)",
+        )
             .execute(&pool)
             .await
             .unwrap();

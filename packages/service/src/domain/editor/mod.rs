@@ -6,6 +6,7 @@ pub mod format;
 pub mod format_catalog;
 pub mod image_routes;
 pub mod mutation_routes;
+pub mod path_resolve;
 pub mod routes;
 mod save;
 pub mod service;

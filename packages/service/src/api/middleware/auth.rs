@@ -1,5 +1,6 @@
 use super::response::{misdirected, unauthorized};
 use crate::app_state::AppState;
+use crate::domain::editor::path_resolve::PathAccessScope;
 use crate::domain::mcp::control_grant::McpControlGrant;
 use crate::domain::plugin_tabs::principal::{self, PLUGIN_TOKEN_HEADER};
 use crate::domain::visual_frame::VISUAL_FRAME_PATH;
@@ -50,6 +51,7 @@ pub async fn auth_middleware(
         return match authorize_plugin(&state, &mut parts).await {
             Ok(principal) => {
                 parts.extensions.insert(principal);
+                parts.extensions.insert(PathAccessScope::PluginConfined);
                 next.run(Request::from_parts(parts, body)).await
             }
             Err(error) => error.into_response(),
@@ -538,5 +540,79 @@ mod tests {
             .unwrap();
         let resp = app_with_token("secret").await.oneshot(req).await.unwrap();
         assert_eq!(resp.status(), StatusCode::MISDIRECTED_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn plugin_token_stamps_confined_path_access_scope_while_user_token_stays_user() {
+        use crate::domain::plugin_tabs::grants::GrantRequest;
+        use crate::domain::plugin_tabs::policy::Scope;
+
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:")
+            .await
+            .expect("pool");
+        let mut state = AppState::with_pool(pool);
+        state.auth_token = "ui-secret".to_string();
+        state.port = TEST_PORT;
+
+        let minted = state.plugin_tab_grants.mint(
+            GrantRequest::builder()
+                .plugin_id("test-tab".to_string())
+                .project_id(1)
+                .feature_id(2)
+                .scopes(vec![Scope::FilesRead])
+                .permissions_hash("hash".to_string())
+                .build(),
+        );
+
+        let app = Router::new()
+            .route(
+                "/api/editor/read",
+                get(|scope: PathAccessScope| async move {
+                    match scope {
+                        PathAccessScope::User => "user",
+                        PathAccessScope::PluginConfined => "plugin",
+                    }
+                }),
+            )
+            .layer(axum::middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            ))
+            .with_state(state);
+
+        let plugin_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/api/editor/read?project_id=1&feature_id=2&file_path=README.md")
+                    .header(header::HOST, format!("127.0.0.1:{TEST_PORT}"))
+                    .header(PLUGIN_TOKEN_HEADER, minted.token)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(plugin_resp.status(), StatusCode::OK);
+        let plugin_body = axum::body::to_bytes(plugin_resp.into_body(), 64)
+            .await
+            .unwrap();
+        assert_eq!(&plugin_body[..], b"plugin");
+
+        let user_resp = app
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/api/editor/read?project_id=1&feature_id=2&file_path=README.md")
+                    .header(header::HOST, format!("127.0.0.1:{TEST_PORT}"))
+                    .header(AUTH_HEADER, "ui-secret")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(user_resp.status(), StatusCode::OK);
+        let user_body = axum::body::to_bytes(user_resp.into_body(), 64)
+            .await
+            .unwrap();
+        assert_eq!(&user_body[..], b"user");
     }
 }

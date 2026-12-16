@@ -258,7 +258,35 @@ impl NeovimManager {
             .get(&pty_id)
             .map(|handle| handle.cwd.clone())
             .ok_or(AppError::NeovimProcessNotRunning)?;
-        let path = file::resolve_file_path(&cwd, path)?;
+        let row: Option<(String, String)> = sqlx::query_as(
+            "SELECT p.name, p.path \
+             FROM features f \
+             JOIN projects p ON p.id = f.project_id \
+             WHERE f.id = ?",
+        )
+        .bind(feature_id)
+        .fetch_optional(&self.read_pool)
+        .await?;
+        let (project_name, project_path) =
+            row.ok_or_else(|| AppError::NotFound(format!("Feature {feature_id} not found")))?;
+        let requested_path = path.to_string();
+        let path = tokio::task::spawn_blocking(move || -> Result<String, AppError> {
+            let project_root = std::fs::canonicalize(&project_path)
+                .map_err(|e| AppError::BadRequest(format!("Cannot resolve project root: {e}")))?;
+            let (editor_root, worktree_unavailable) = match std::fs::canonicalize(&cwd) {
+                Ok(live_cwd) => (live_cwd, false),
+                Err(_) => (project_root.clone(), true),
+            };
+            let roots = crate::domain::projects::service::EditorRoots {
+                editor_root,
+                project_root,
+                project_name,
+                worktree_unavailable,
+            };
+            file::resolve_file_path_in_roots(&roots, &requested_path)
+        })
+        .await
+        .map_err(|e| AppError::internal(format!("Blocking task failed: {e}")))??;
         file::open_file(&socket, &path, line, col).await
     }
 

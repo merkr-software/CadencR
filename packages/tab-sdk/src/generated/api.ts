@@ -292,6 +292,14 @@ export interface Feature {
    * @nullable
    */
   access_mode?: string | null;
+  /**
+   * When archived-conversation cleanup last removed images or shortened
+   * tool output in this conversation (UTC, `YYYY-MM-DD HH:MM:SS`); `None`
+   * when its content is whole. Kept after un-archiving and new activity, and
+   * inherited by forks.
+   * @nullable
+   */
+  content_compacted_at?: string | null;
   created_at: string;
   id: number;
   /** Whether the conversation is pinned to the top of the sidebar. */
@@ -564,6 +572,7 @@ export interface FileSearchResponse {
 export interface FileTreeEntry {
   is_dir: boolean;
   is_gitignored: boolean;
+  is_symlink?: boolean;
   name: string;
   path: string;
 }
@@ -1037,6 +1046,17 @@ export interface PromptReceivedPayload {
   message_uuid: string;
 }
 
+/**
+ * Where a resolved path lives relative to the feature's active editor root.
+ */
+export type PathOrigin = (typeof PathOrigin)[keyof typeof PathOrigin];
+
+export const PathOrigin = {
+  workspace: "workspace",
+  main_repository: "main_repository",
+  external: "external",
+} as const;
+
 export interface ReadFileResponse {
   content: string;
   /**
@@ -1046,6 +1066,19 @@ export interface ReadFileResponse {
   large: boolean;
   /** @minimum 0 */
   line_count: number;
+  /** Where the opened file lives relative to the feature's editor root. */
+  origin: PathOrigin;
+  /** True when OS permissions or file attributes forbid saving in place. */
+  readonly: boolean;
+  /**
+   * True when the requested path did not exist literally and resolved via a
+   * fallback (e.g. main repository or deleted worktree remap).
+   */
+  remapped: boolean;
+  /** Canonical path on disk of the opened file. */
+  resolved_path: string;
+  /** SHA-256 of the unmodified UTF-8 bytes. */
+  revision: string;
 }
 
 /**
@@ -1853,26 +1886,18 @@ export type WsSessionEvent =
 
 export type ContentSearchParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
   query: string;
   case_sensitive?: boolean;
   whole_word?: boolean;
   is_regex?: boolean;
   respect_gitignore?: boolean;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   include_pattern?: string | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   exclude_pattern?: string | null;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   limit?: number;
 };
 
@@ -1889,21 +1914,15 @@ export type ReadFileParams = {
 
 export type GetEditorRootParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
 };
 
 export type SearchParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   query?: string | null;
   /**
    * Include directories in the results (used by the `@` file-mention
@@ -1914,18 +1933,14 @@ export type SearchParams = {
 
 export type TreeParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
   dir_path?: string;
 };
 
 export type TreeAllParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
   /**
    * When true, gitignored files are omitted from the result — fast,
@@ -1940,9 +1955,7 @@ export type TreeAllParams = {
 
 export type TreeCountParams = {
   project_id: number;
-  /**
-   * @nullable
-   */
+  /** @nullable */
   feature_id?: number | null;
   /**
    * When true, gitignored sub-trees (`node_modules`, `target`, …) are not
