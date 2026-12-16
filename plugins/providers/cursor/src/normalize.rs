@@ -6,6 +6,8 @@
 
 use serde_json::{json, Map, Value};
 
+pub const MCP_PLACEHOLDER_TOOL_NAME: &str = "mcp__mcp__tool";
+
 pub fn canonical_tool_name(raw: &str) -> String {
     if let Some(name) = canonical_mcp_tool_name(raw) {
         return name;
@@ -53,7 +55,7 @@ pub fn canonical_tool_name(raw: &str) -> String {
 /// `cursor`: Cursor is the agent provider, not the MCP server.
 fn canonical_mcp_tool_name(raw: &str) -> Option<String> {
     if raw.trim().eq_ignore_ascii_case("MCP: tool") {
-        return Some("mcp__mcp__tool".to_string());
+        return Some(MCP_PLACEHOLDER_TOOL_NAME.to_string());
     }
     let (qualified, tool) = raw.rsplit_once(':')?;
     let qualified = qualified.trim();
@@ -194,10 +196,58 @@ pub(crate) fn canonical_mcp_identity(tool_name: &str) -> Option<(&str, &str)> {
     (!server.is_empty() && !tool.is_empty()).then_some((server, tool))
 }
 
+pub(crate) fn is_canonical_mcp_tool_name(tool_name: &str) -> bool {
+    canonical_mcp_identity(tool_name).is_some_and(|identity| identity != ("mcp", "tool"))
+}
+
+/// Cursor MCP tool calls can carry `{ providerIdentifier, toolName }` in
+/// `rawInput` even when `title` is still the generic `"MCP: tool"`.
+pub(crate) fn mcp_raw_input_name(input: &Value) -> Option<String> {
+    let server = input
+        .get("providerIdentifier")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && !value.contains("__"))?;
+    let tool = input
+        .get("toolName")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())?;
+    let bare = tool
+        .strip_prefix("mcp__")
+        .and_then(|rest| rest.strip_prefix(server))
+        .and_then(|after| after.strip_prefix("__"))
+        .unwrap_or(tool);
+    if bare.is_empty() || (server, bare) == ("mcp", "tool") {
+        return None;
+    }
+    Some(format!("mcp__{server}__{bare}"))
+}
+
 fn strip_cursor_placeholder(mut input: Value) -> Value {
     if let Value::Object(ref mut object) = input {
         if object.get("description").and_then(Value::as_str) == Some("MCP: tool") {
             object.remove("description");
+        }
+        let has_cursor_mcp_envelope = object
+            .get("providerIdentifier")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty())
+            && object
+                .get("toolName")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.trim().is_empty());
+        if has_cursor_mcp_envelope {
+            object.remove("providerIdentifier");
+            object.remove("toolName");
+            let only_nested_args = object
+                .keys()
+                .all(|key| matches!(key.as_str(), "args" | "arguments" | "description"));
+            if only_nested_args {
+                if let Some(nested) = object.remove("args").or_else(|| object.remove("arguments")) {
+                    return nested;
+                }
+            }
         }
     }
     input
@@ -279,6 +329,21 @@ mod tests {
                 "server": "probe-server",
                 "tool": "echo_probe",
                 "arguments": { "text": "hello" }
+            })
+        );
+        assert_eq!(
+            normalize_tool_input(
+                "mcp__cadencr-project__project_visual_create",
+                json!({
+                    "providerIdentifier": "cadencr-project",
+                    "toolName": "project_visual_create",
+                    "args": { "html": "<div>ok</div>", "title": "Visual" }
+                })
+            ),
+            json!({
+                "server": "cadencr-project",
+                "tool": "project_visual_create",
+                "arguments": { "html": "<div>ok</div>", "title": "Visual" }
             })
         );
     }

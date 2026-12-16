@@ -853,3 +853,58 @@ fn background_subagent_reaches_the_parent_session(seen: &[Value], session_id: &s
         "child done"
     );
 }
+
+#[tokio::test]
+async fn deferred_full_access_auto_approved_mcp_permission_upgrades_placeholder_block() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("agent.jsonl");
+    let mut host = Host::spawn(&log);
+    host.request("initialize", json!({ "protocolVersion": 1 }))
+        .await;
+    let cwd = dir.path().to_string_lossy().to_string();
+    let created = host
+        .request("session/new", json!({ "cwd": cwd, "mcpServers": [] }))
+        .await;
+    let session_id = created["result"]["sessionId"].as_str().unwrap().to_string();
+
+    // Switch to Full Access before the first prompt so the first turn runs in
+    // deferred Full Access mode and the proxy auto-approves permissions locally.
+    let _ = set_config(&mut host, &session_id, "access", "full_access").await;
+    host.take_seen();
+
+    let reply = host
+        .request(
+            "session/prompt",
+            json!({
+                "sessionId": session_id,
+                "prompt": [{ "type": "text", "text": "visual-mcp" }]
+            }),
+        )
+        .await;
+    assert_eq!(reply["result"]["stopReason"], "end_turn");
+
+    let seen = host.take_seen();
+    let calls = updates_of(&seen, "tool_call");
+    assert_eq!(calls[0]["toolCallId"], "vis-1");
+    assert_eq!(calls[0]["name"], "mcp__mcp__tool");
+
+    let updates = updates_of(&seen, "tool_call_update");
+    let upgrade = updates
+        .iter()
+        .find(|update| {
+            update["toolCallId"] == "vis-1"
+                && update["name"] == "mcp__cadencr-project__project_visual_create"
+                && update.get("rawInput").is_some()
+        })
+        .expect("proxy emits canonical tool_call_update for auto-approved MCP permission");
+    assert_eq!(upgrade["rawInput"]["server"], "cadencr-project");
+    assert_eq!(upgrade["rawInput"]["tool"], "project_visual_create");
+    assert_eq!(upgrade["rawInput"]["arguments"]["title"], "Cursor Visual");
+    assert!(
+        upgrade["rawInput"]["arguments"]["html"]
+            .as_str()
+            .unwrap()
+            .len()
+            > 24_000
+    );
+}
