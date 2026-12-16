@@ -20,7 +20,7 @@ pub const MCP_CONTROL_HEADER: &str = "x-cadencr-mcp-token";
 
 pub async fn auth_middleware(
     State(state): State<AppState>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Response {
     if !is_allowed_host(&request, state.port) {
@@ -67,6 +67,7 @@ pub async fn auth_middleware(
         return unauthorized();
     }
 
+    request.extensions_mut().insert(PathAccessScope::User);
     next.run(request).await
 }
 
@@ -614,5 +615,26 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(&user_body[..], b"user");
+
+        // Without `auth_middleware`, missing `PathAccessScope` must fail closed
+        // instead of defaulting to unrestricted user disk access.
+        let bare_app = Router::new().route(
+            "/api/editor/read",
+            get(|_scope: PathAccessScope| async { "unreachable" }),
+        );
+        let missing_scope_resp = bare_app
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/api/editor/read")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing_scope_resp.status(), StatusCode::FORBIDDEN);
+        let missing_body = axum::body::to_bytes(missing_scope_resp.into_body(), 256)
+            .await
+            .unwrap();
+        assert!(String::from_utf8_lossy(&missing_body).contains("EDITOR_SCOPE_MISSING"));
     }
 }

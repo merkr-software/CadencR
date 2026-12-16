@@ -19,32 +19,18 @@ pub(super) fn resolve_file_path_in_roots(
     path: &str,
 ) -> Result<String, AppError> {
     let (canonical, _) =
-        path_resolve::resolve_canonical_for_read(roots, path, PathAccessScope::User).map_err(
-            |error| match error {
+        path_resolve::resolve_canonical_for_read(roots, path, PathAccessScope::User, true)
+            .map_err(|error| match error {
                 AppError::NotFound(_) => AppError::NeovimFileNotFound {
                     path: path.to_string(),
                 },
                 error => error,
-            },
-        )?;
+            })?;
 
     if !canonical.is_file() {
         return Err(AppError::BadRequest(format!("Path is not a file: {path}")));
     }
     Ok(canonical.to_string_lossy().into_owned())
-}
-
-#[cfg(test)]
-pub(super) fn resolve_file_path(cwd: &str, path: &str) -> Result<String, AppError> {
-    let root =
-        std::fs::canonicalize(cwd).map_err(|error| AppError::BadRequest(error.to_string()))?;
-    let roots = EditorRoots {
-        editor_root: root.clone(),
-        project_root: root,
-        project_name: String::new(),
-        worktree_unavailable: false,
-    };
-    resolve_file_path_in_roots(&roots, path)
 }
 
 pub(super) async fn open_file(
@@ -114,6 +100,16 @@ pub(super) async fn open_file(
 mod tests {
     use super::*;
 
+    fn roots_for(dir: &std::path::Path) -> EditorRoots {
+        let root = std::fs::canonicalize(dir).unwrap();
+        EditorRoots {
+            editor_root: root.clone(),
+            project_root: root,
+            project_name: String::new(),
+            worktree_unavailable: false,
+        }
+    }
+
     #[test]
     fn relative_and_symlinked_file_opens_resolve_canonical_targets() {
         let base = tempfile::tempdir().unwrap();
@@ -122,17 +118,19 @@ mod tests {
         std::fs::write(root.join("a | b.txt"), "inside").unwrap();
         let outside = base.path().join("outside.txt");
         std::fs::write(&outside, "outside").unwrap();
-        let cwd = root.to_str().unwrap();
-        assert!(resolve_file_path(cwd, "a | b.txt").is_ok());
+        let roots = roots_for(&root);
+        assert!(resolve_file_path_in_roots(&roots, "a | b.txt").is_ok());
+        // Follows the authenticated-user "read anywhere on disk" policy shared
+        // with CodeMirror and preview endpoints.
         assert_eq!(
-            resolve_file_path(cwd, "../outside.txt").unwrap(),
+            resolve_file_path_in_roots(&roots, "../outside.txt").unwrap(),
             std::fs::canonicalize(&outside).unwrap().to_string_lossy()
         );
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(&outside, root.join("link")).unwrap();
             assert_eq!(
-                resolve_file_path(cwd, "link").unwrap(),
+                resolve_file_path_in_roots(&roots, "link").unwrap(),
                 std::fs::canonicalize(&outside).unwrap().to_string_lossy()
             );
         }
@@ -145,8 +143,9 @@ mod tests {
         std::fs::create_dir(&root).unwrap();
         let report = base.path().join("report.md");
         std::fs::write(&report, "External report\n").unwrap();
+        let roots = roots_for(&root);
 
-        let resolved = resolve_file_path(root.to_str().unwrap(), report.to_str().unwrap())
+        let resolved = resolve_file_path_in_roots(&roots, report.to_str().unwrap())
             .expect("absolute file links can target an external document");
 
         assert_eq!(
@@ -158,10 +157,11 @@ mod tests {
     #[test]
     fn file_open_rejects_directories() {
         let root = tempfile::tempdir().unwrap();
+        let roots = roots_for(root.path());
 
         for path in [".", root.path().to_str().unwrap()] {
             assert!(matches!(
-                resolve_file_path(root.path().to_str().unwrap(), path),
+                resolve_file_path_in_roots(&roots, path),
                 Err(AppError::BadRequest(_))
             ));
         }
