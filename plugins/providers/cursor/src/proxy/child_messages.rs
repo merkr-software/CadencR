@@ -13,7 +13,9 @@ use crate::extensions::task::task_input;
 use crate::extensions::todos::plan_update;
 use crate::extensions::tool_call_id;
 use crate::permission_policy::automatic_allow_option;
-use crate::tool_calls::{rewrite_permission_params, rewrite_tool_update};
+use crate::tool_calls::{
+    auto_approved_mcp_upgrade_update, rewrite_permission_params, rewrite_tool_update,
+};
 
 fn aliases_server(name: &str, server: &str) -> bool {
     name.replace(['_', '.'], "-").eq_ignore_ascii_case(server)
@@ -149,6 +151,7 @@ impl Proxy {
             (state.access, state.child_access)
         };
         if let Some(option_id) = automatic_allow_option(access, launched, &params) {
+            self.notify_auto_approved_mcp_identity(params);
             let outcome = json!({ "outcome": { "outcome": "selected", "optionId": option_id } });
             conn.peer.respond(id, Ok(outcome));
             return;
@@ -164,6 +167,33 @@ impl Proxy {
             .request("session/request_permission", params)
             .await;
         conn.peer.respond(id, result);
+    }
+
+    /// When the proxy auto-approves a permission request without forwarding it
+    /// to the host, a placeholder `mcp__mcp__tool` call would otherwise keep
+    /// its placeholder name forever. Emit a `tool_call_update` carrying the
+    /// canonical MCP name and structured input revealed by the permission.
+    fn notify_auto_approved_mcp_identity(&self, params: Value) {
+        let Some(session_id) = session_id_of(&params) else {
+            return;
+        };
+        let Some(update) = ({
+            let mut state = self.state();
+            if state.suppressed.contains(&session_id) {
+                return;
+            }
+            auto_approved_mcp_upgrade_update(params, &mut state.tools)
+        }) else {
+            return;
+        };
+        let mut update_params = json!({
+            "sessionId": session_id,
+            "update": update,
+        });
+        if self.subagent_update(&session_id, "tool_call_update", &mut update_params) {
+            return;
+        }
+        self.host.notify("session/update", update_params);
     }
 
     async fn attached_mcp_approval(&self, generation: u64, params: &Value) -> Option<String> {

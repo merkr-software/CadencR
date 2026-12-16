@@ -61,6 +61,31 @@ describe("parseSpawnRequest", () => {
       thinkingLevel: "high",
     });
   });
+
+  it("reads unwrapped ACP structured MCP arguments even with synthetic wrapper description", () => {
+    const request = parseSpawnRequest(
+      SPAWN_TOOL,
+      JSON.stringify({
+        server: "cadencr-project",
+        tool: "project_spawn_session",
+        description: "MCP Tool project_spawn_session",
+        arguments: {
+          title: "Investigate visual rendering",
+          provider: "antigravity",
+          model: "gemini-4-neon",
+          thinking_level: "high",
+          initial_message: "Check session 4707",
+        },
+      }),
+    );
+    expect(request).toEqual({
+      title: "Investigate visual rendering",
+      provider: "antigravity",
+      model: "gemini-4-neon",
+      thinkingLevel: "high",
+      initialMessage: "Check session 4707",
+    });
+  });
 });
 
 describe("parseSpawnResult", () => {

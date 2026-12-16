@@ -153,6 +153,85 @@ mod tests {
         assert_eq!(row, (1, r#"{"command":"x","plan":"ready"}"#.to_string()));
     }
 
+    #[tokio::test]
+    async fn content_block_start_upgrades_mcp_placeholder_tool_names_in_place() {
+        let pool = setup_test_db().await;
+        let mut persistence = WsSessionPersistence::with_session_id(pool.clone(), 1, Some(1));
+
+        for (tool_use_id, placeholder, initial_desc) in [
+            (
+                "tool_lazy_1",
+                "call_mcp_tool",
+                "MCP Tool project_visual_create",
+            ),
+            ("tool_cursor_1", "mcp__mcp__tool", "MCP: tool"),
+        ] {
+            let initial_ref = persistence
+                .persist_event_then_flush_due(&stream_event(
+                    "ses_1",
+                    None,
+                    RuntimeStreamEvent::ContentBlockStart {
+                        index: 0,
+                        block: RuntimeContentBlock::ToolUse {
+                            id: tool_use_id.to_string(),
+                            name: placeholder.to_string(),
+                            input: serde_json::json!({ "description": initial_desc }),
+                        },
+                    },
+                ))
+                .await
+                .expect("persist initial placeholder");
+
+            let upgraded_ref = persistence
+                .persist_event_then_flush_due(&stream_event(
+                    "ses_1",
+                    None,
+                    RuntimeStreamEvent::ContentBlockStart {
+                        index: 0,
+                        block: RuntimeContentBlock::ToolUse {
+                            id: tool_use_id.to_string(),
+                            name: "mcp__cadencr-project__project_visual_create".to_string(),
+                            input: serde_json::json!({
+                                "server": "cadencr-project",
+                                "tool": "project_visual_create",
+                                "arguments": { "html": "<div>ok</div>", "title": "Chart" }
+                            }),
+                        },
+                    },
+                ))
+                .await
+                .expect("persist upgraded canonical tool");
+
+            let initial_id = match initial_ref {
+                Some(crate::domain::ws_session::persistence::PersistedEventRef::Message(msg)) => {
+                    msg.id
+                }
+                other => panic!("expected message ref, got {other:?}"),
+            };
+            let upgraded_id = match upgraded_ref {
+                Some(crate::domain::ws_session::persistence::PersistedEventRef::Message(msg)) => {
+                    msg.id
+                }
+                other => panic!("expected message ref, got {other:?}"),
+            };
+            assert_eq!(initial_id, upgraded_id);
+            let row: (i64, String, String) = sqlx::query_as(
+                "SELECT COUNT(*), MAX(tool_name), MAX(content) FROM agent_messages
+                 WHERE session_id = 1 AND tool_use_id = ?",
+            )
+            .bind(tool_use_id)
+            .fetch_one(&pool)
+            .await
+            .expect("fetch upgraded row");
+            assert_eq!(row.0, 1);
+            assert_eq!(row.1, "mcp__cadencr-project__project_visual_create");
+            let content: serde_json::Value = serde_json::from_str(&row.2).expect("valid json");
+            assert_eq!(content["server"], "cadencr-project");
+            assert_eq!(content["tool"], "project_visual_create");
+            assert_eq!(content["arguments"]["title"], "Chart");
+        }
+    }
+
     fn assistant_event(
         runtime_session_id: &str,
         parent_tool_use_id: Option<&str>,

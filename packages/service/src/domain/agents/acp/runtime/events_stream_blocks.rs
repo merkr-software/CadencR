@@ -29,6 +29,10 @@ pub struct EventIndexer {
     /// name — can still tell whether the call is a file-change tool and
     /// whether to synthesise an `input_json_delta` from the update payload.
     tool_names: HashMap<String, String>,
+    /// Parent `toolCallId` for nested sub-agent tool calls, recorded at start
+    /// so permission-driven upgrades preserve sub-agent nesting and backend
+    /// persistence scope.
+    tool_parents: HashMap<String, String>,
     /// `toolCallId` of the most recently-opened `TodoWrite` tool block.
     /// Used by the `plan` session-update mapper to backfill todos onto the
     /// existing tool block (OpenCode emits `tool_call(todowrite)` with an
@@ -114,6 +118,19 @@ impl EventIndexer {
 
     pub fn tool_name_for(&self, tool_call_id: &str) -> Option<&str> {
         self.tool_names.get(tool_call_id).map(String::as_str)
+    }
+
+    pub fn record_tool_parent(&mut self, tool_call_id: &str, parent_tool_use_id: &str) {
+        self.tool_parents
+            .insert(tool_call_id.to_string(), parent_tool_use_id.to_string());
+    }
+
+    pub fn parent_tool_for(&self, tool_call_id: &str) -> Option<&str> {
+        self.tool_parents.get(tool_call_id).map(String::as_str)
+    }
+
+    pub fn clear_tool_parent(&mut self, tool_call_id: &str) {
+        self.tool_parents.remove(tool_call_id);
     }
 
     pub fn record_tool_input(&mut self, tool_call_id: &str, input: Value) {
@@ -230,6 +247,7 @@ impl EventIndexer {
         self.last_todowrite_call_id = None;
         self.plan_todowrite_emitted = false;
         self.suppressed_tool_call_ids.clear();
+        self.tool_parents.clear();
         self.terminal_outputs.clear();
         if !stops.is_empty() {
             self.message_started = false;

@@ -146,4 +146,39 @@ describe("applyToolCallUpdates", () => {
       truncatedContent: true,
     });
   });
+
+  it("promotes placeholder MCP toolName from incremental structured toolCallUpdates", () => {
+    const blocks: AgentBlockData[] = [
+      {
+        id: "msg-50",
+        type: "tool_call",
+        toolName: "mcp__mcp__tool",
+        content: '{"description":"MCP: tool"}',
+        toolArgs: '{"description":"MCP: tool"}',
+      },
+      {
+        id: "msg-51",
+        type: "tool_call",
+        toolName: "call_mcp_tool",
+        content: "{}",
+        toolArgs: "{}",
+      },
+    ];
+    const largeHtml = `<div>${"x".repeat(70_000)}</div>`;
+    const updated = applyToolCallUpdates(blocks, {
+      "msg-50": JSON.stringify({
+        server: "cadencr-project",
+        tool: "project_visual_create",
+        arguments: { html: largeHtml, title: "Resynced Visual" },
+      }),
+      "msg-51": JSON.stringify({
+        server: "cadencr-workspace",
+        tool: "workspace_list_projects",
+        arguments: {},
+      }),
+    });
+
+    expect(updated[0].toolName).toBe("mcp__cadencr-project__project_visual_create");
+    expect(updated[1].toolName).toBe("mcp__cadencr-workspace__workspace_list_projects");
+  });
 });

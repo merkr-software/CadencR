@@ -11,7 +11,10 @@ use std::collections::HashMap;
 use serde_json::{Map, Value};
 
 use crate::extensions::task::repair_agent_completion;
-use crate::normalize::{canonical_tool_name, derive_permission_tool_input, normalize_tool_input};
+use crate::normalize::{
+    canonical_tool_name, derive_permission_tool_input, is_canonical_mcp_tool_name,
+    mcp_raw_input_name, normalize_tool_input, MCP_PLACEHOLDER_TOOL_NAME,
+};
 
 /// Canonical names recorded per `toolCallId`, so updates without metadata
 /// keep the start's name and late Cursor extensions find their call.
@@ -44,13 +47,22 @@ fn name_hint(body: &Map<String, Value>) -> Option<String> {
         .and_then(|input| input.get("subagent_type"))
         .and_then(Value::as_str)
         .map(|_| "task");
-    let hint = text("toolName")
+    if let Some(hint) = text("toolName")
         .or_else(|| text("name"))
         .or(subagent_input)
         .or(literal_task)
         .or_else(|| kind_name(body.get("kind").and_then(Value::as_str)))
-        .or(title)?;
-    Some(canonical_tool_name(hint))
+    {
+        return Some(canonical_tool_name(hint));
+    }
+    if let Some(canonical) = body
+        .get("rawInput")
+        .or_else(|| body.get("toolInput"))
+        .and_then(mcp_raw_input_name)
+    {
+        return Some(canonical);
+    }
+    title.map(canonical_tool_name)
 }
 
 fn kind_name(kind: Option<&str>) -> Option<&'static str> {
@@ -70,10 +82,10 @@ fn kind_name(kind: Option<&str>) -> Option<&'static str> {
 
 /// A later, more specific hint wins over the recorded one only where the
 /// start was a known placeholder (`Think` before Task input lands, Cursor's
-/// generic `MCP: tool` before the permission names the server).
+/// generic `MCP: tool` before a permission or `rawInput` names the server).
 fn upgraded(recorded: &str, resolved: &str) -> bool {
     (recorded == "Think" && resolved == "Agent")
-        || (recorded == "mcp__mcp__tool" && resolved.starts_with("mcp__") && resolved != recorded)
+        || (recorded == MCP_PLACEHOLDER_TOOL_NAME && is_canonical_mcp_tool_name(resolved))
 }
 
 /// Rewrite a `tool_call` / `tool_call_update` update object in place.
@@ -149,6 +161,39 @@ pub fn rewrite_permission_params(params: &mut Value, names: &mut ToolNames) {
     }
     tool_call.insert("name".to_string(), Value::String(name.clone()));
     tool_call.insert("toolName".to_string(), Value::String(name));
+}
+
+/// If a locally auto-approved permission reveals the canonical MCP identity for
+/// a previously announced `mcp__mcp__tool` placeholder, consume `params` and
+/// build a synthetic `tool_call_update` carrying that identity and input.
+pub fn auto_approved_mcp_upgrade_update(mut params: Value, names: &mut ToolNames) -> Option<Value> {
+    let tool_call_id = params
+        .pointer("/toolCall/toolCallId")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned)?;
+    if names.get(&tool_call_id) != Some(MCP_PLACEHOLDER_TOOL_NAME) {
+        return None;
+    }
+    rewrite_permission_params(&mut params, names);
+    let tool_call = params.get_mut("toolCall")?.as_object_mut()?;
+    let name = tool_call.remove("name")?;
+    if !name.as_str().is_some_and(is_canonical_mcp_tool_name) {
+        return None;
+    }
+    let mut body = Map::new();
+    body.insert(
+        "sessionUpdate".to_string(),
+        Value::String("tool_call_update".to_string()),
+    );
+    body.insert("toolCallId".to_string(), Value::String(tool_call_id));
+    body.insert("name".to_string(), name);
+    if let Some(raw_input) = tool_call.remove("rawInput") {
+        body.insert("rawInput".to_string(), raw_input);
+    }
+    if let Some(title) = tool_call.remove("title") {
+        body.insert("title".to_string(), title);
+    }
+    Some(Value::Object(body))
 }
 
 #[cfg(test)]
@@ -292,5 +337,47 @@ mod tests {
         rewrite_permission_params(&mut shell, &mut names);
         assert_eq!(shell["toolCall"]["toolName"], "Bash");
         assert!(shell["toolCall"].get("rawInput").is_none());
+    }
+
+    #[test]
+    fn raw_input_provider_identifier_upgrades_generic_mcp_placeholder() {
+        let mut names = ToolNames::default();
+        let start = rewrite(
+            &mut names,
+            json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "vis-1",
+                "title": "MCP: tool",
+                "kind": "other"
+            }),
+        );
+        assert_eq!(start["name"], "mcp__mcp__tool");
+
+        let update = rewrite(
+            &mut names,
+            json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "vis-1",
+                "title": "MCP: tool",
+                "kind": "other",
+                "rawInput": {
+                    "providerIdentifier": "cadencr-project",
+                    "toolName": "project_visual_create",
+                    "args": { "html": "<div>chart</div>", "title": "Chart" }
+                }
+            }),
+        );
+        assert_eq!(
+            update["name"],
+            "mcp__cadencr-project__project_visual_create"
+        );
+        assert_eq!(
+            update["rawInput"],
+            json!({
+                "server": "cadencr-project",
+                "tool": "project_visual_create",
+                "arguments": { "html": "<div>chart</div>", "title": "Chart" }
+            })
+        );
     }
 }

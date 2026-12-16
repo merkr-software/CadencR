@@ -11,21 +11,60 @@
 //! raw-output suppression, and Task panel. Recover via a literal
 //! `"task"`/`"agent"` title or Task's distinctive `subagent_type` input.
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
+use super::events_tool_call_metadata::raw_input_value;
 use super::provider_hooks::AcpProviderHooks;
+use crate::domain::agents::mcp_wrapper::{
+    is_canonical_mcp_tool_name, is_mcp_placeholder_tool_name, unwrap_mcp_placeholder_input,
+    unwrap_mcp_wrapper_name, MCP_PLACEHOLDER_TOOL_NAME, MCP_WRAPPER_TOOL_NAME,
+};
 
-pub(super) fn resolve_tool_name(body: &Value, hooks: &dyn AcpProviderHooks) -> String {
-    let hint = body
-        .get("toolName")
+pub(super) struct RecoveredMcpCall {
+    pub(super) tool_name: String,
+    pub(super) input: Value,
+}
+
+fn raw_tool_name_hint(body: &Value) -> &str {
+    body.get("toolName")
         .and_then(Value::as_str)
         .or_else(|| programmatic_name(body))
         .or_else(|| task_tool_from_input(body))
         .or_else(|| task_or_agent_title(body))
         .or_else(|| tool_name_from_kind(body))
         .or_else(|| body.get("title").and_then(Value::as_str))
-        .unwrap_or("tool");
+        .unwrap_or("tool")
+}
+
+pub(super) fn resolve_tool_name(body: &Value, hooks: &dyn AcpProviderHooks) -> String {
+    let hint = raw_tool_name_hint(body);
+    if hint == MCP_WRAPPER_TOOL_NAME {
+        if let Some(canonical) = raw_input_value(body).and_then(unwrap_mcp_wrapper_name) {
+            return hooks.normalize_tool_name(&canonical);
+        }
+    }
     hooks.normalize_tool_name(hint)
+}
+
+/// Resolve a `tool_call` start in a single pass, returning the normalized tool
+/// name and any unwrapped structured MCP input when a wrapper payload was
+/// present.
+pub(super) fn resolve_tool_start(
+    body: &Value,
+    hooks: &dyn AcpProviderHooks,
+) -> (String, Option<Value>) {
+    let hint = raw_tool_name_hint(body);
+    if is_mcp_placeholder_tool_name(hint) {
+        if let Some(unwrapped) =
+            raw_input_value(body).and_then(|input| unwrap_mcp_placeholder_input(hint, input))
+        {
+            return (
+                hooks.normalize_tool_name(&unwrapped.canonical_tool_name),
+                Some(unwrapped.structured_input),
+            );
+        }
+    }
+    (hooks.normalize_tool_name(hint), None)
 }
 
 /// Standard ACP `ToolCall.name` / `ToolCallUpdateFields.name`: the
@@ -38,28 +77,71 @@ fn programmatic_name(body: &Value) -> Option<&str> {
 }
 
 /// OpenCode can first surface Task as `kind=think` (empty input), then fill
-/// `rawInput` with `subagent_type`. Re-resolve only when the recorded name is
-/// missing or the Think mislabel — avoid re-scanning every unrelated update.
+/// `rawInput` with `subagent_type`; generic MCP placeholders (`call_mcp_tool`
+/// and `mcp__mcp__tool`) can similarly arrive before an update reveals the
+/// canonical `mcp__<server>__<tool>` identity. Re-resolve only for those
+/// placeholder names.
 pub(super) fn recover_tool_name_from_update(
     tool_call_id: &str,
     body: &Value,
     indexer: &mut super::events_stream_blocks::EventIndexer,
     hooks: &dyn AcpProviderHooks,
-) {
+) -> Option<RecoveredMcpCall> {
     let recorded = indexer.tool_name_for(tool_call_id);
+    if let Some(recorded_name) = recorded.filter(|name| is_mcp_placeholder_tool_name(name)) {
+        let placeholder = if recorded_name == MCP_WRAPPER_TOOL_NAME {
+            MCP_WRAPPER_TOOL_NAME
+        } else {
+            MCP_PLACEHOLDER_TOOL_NAME
+        };
+        return recover_mcp_placeholder_from_update(
+            tool_call_id,
+            placeholder,
+            body,
+            indexer,
+            hooks,
+        );
+    }
     if recorded.is_some_and(|name| {
         name.eq_ignore_ascii_case("task")
             || name.eq_ignore_ascii_case("agent")
             || !name.eq_ignore_ascii_case("think")
     }) {
-        return;
+        return None;
     }
     let resolved = resolve_tool_name(body, hooks);
     if !(resolved.eq_ignore_ascii_case("task") || resolved.eq_ignore_ascii_case("agent")) {
-        return;
+        return None;
     }
     indexer.record_tool_name(tool_call_id, &resolved);
     hooks.record_tool_call_start(tool_call_id, &resolved);
+    None
+}
+
+fn recover_mcp_placeholder_from_update(
+    tool_call_id: &str,
+    recorded_name: &str,
+    body: &Value,
+    indexer: &mut super::events_stream_blocks::EventIndexer,
+    hooks: &dyn AcpProviderHooks,
+) -> Option<RecoveredMcpCall> {
+    let raw_input = raw_input_value(body);
+    let recovered = raw_input
+        .and_then(|input| unwrap_mcp_placeholder_input(recorded_name, input))
+        .map(|unwrapped| RecoveredMcpCall {
+            tool_name: hooks.normalize_tool_name(&unwrapped.canonical_tool_name),
+            input: unwrapped.structured_input,
+        })
+        .or_else(|| {
+            let resolved = hooks.normalize_tool_name(raw_tool_name_hint(body));
+            is_canonical_mcp_tool_name(&resolved).then(|| RecoveredMcpCall {
+                tool_name: resolved,
+                input: raw_input.cloned().unwrap_or_else(|| json!({})),
+            })
+        })?;
+    indexer.record_tool_name(tool_call_id, &recovered.tool_name);
+    hooks.record_tool_call_start(tool_call_id, &recovered.tool_name);
+    Some(recovered)
 }
 
 /// Literal OpenCode Task/Agent titles must beat `kind: "think"`. Do not treat
@@ -189,5 +271,34 @@ mod tests {
     fn descriptive_think_title_without_task_input_stays_think() {
         let body = json!({ "title": "Reason about the plan", "kind": "think" });
         assert_eq!(resolve_tool_name(&body, &IdentityHooks), "Think");
+    }
+
+    #[test]
+    fn call_mcp_tool_resolves_to_canonical_mcp_server_and_tool_name() {
+        let body = json!({
+            "name": "call_mcp_tool",
+            "title": "MCP Tool project_visual_create",
+            "kind": "other",
+            "rawInput": {
+                "Arguments": { "html": "<div>chart</div>", "title": "Usage" },
+                "ServerName": "cadencr-project",
+                "ToolName": "project_visual_create"
+            }
+        });
+        assert_eq!(
+            resolve_tool_name(&body, &IdentityHooks),
+            "mcp__cadencr-project__project_visual_create"
+        );
+    }
+
+    #[test]
+    fn call_mcp_tool_without_identity_stays_call_mcp_tool() {
+        let body = json!({
+            "name": "call_mcp_tool",
+            "title": "MCP Tool project_visual_create",
+            "kind": "other",
+            "rawInput": {}
+        });
+        assert_eq!(resolve_tool_name(&body, &IdentityHooks), "call_mcp_tool");
     }
 }

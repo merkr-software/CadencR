@@ -1,5 +1,6 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import { applyBlockContentBudget } from "@/lib/block-content-budget";
+import { isCanonicalMcpToolName, isMcpPlaceholderToolName } from "@/lib/mcp-tool-parser";
 import { normalizeMessageUuid } from "@/lib/message-uuid";
 import { isFileChangeTool } from "@/lib/tool-adapter";
 import { parseToolArgsObject } from "@/lib/tool-args";
@@ -82,7 +83,7 @@ export function mergeCanonicalBlocks(
     }
     if (block.type !== "user_message") {
       const original = working[matchIndex];
-      const held = enrichFileChangeCall(original, block);
+      const held = upgradePlaceholderMcpCall(enrichFileChangeCall(original, block), block);
       if (!block.childBlocks?.length && held === original) continue;
       const mergedChildren = block.childBlocks?.length
         ? mergeCanonicalBlocks(held.childBlocks ?? [], block.childBlocks, atSubmission)
@@ -130,6 +131,30 @@ export function orderPendingPrompts(
     greatestId = Math.max(greatestId, id);
   }
   return blocks;
+}
+
+function upgradePlaceholderMcpCall(held: AgentBlockData, incoming: AgentBlockData): AgentBlockData {
+  if (
+    held.type !== "tool_call" ||
+    incoming.type !== "tool_call" ||
+    !isMcpPlaceholderToolName(held.toolName) ||
+    !isCanonicalMcpToolName(incoming.toolName)
+  ) {
+    return held;
+  }
+  const hasIncomingContent = incoming.content.trim().length > 0 && incoming.content.trim() !== "{}";
+  return applyBlockContentBudget({
+    ...held,
+    toolName: incoming.toolName,
+    ...(hasIncomingContent
+      ? {
+          content: incoming.content,
+          toolArgs: incoming.toolArgs ?? incoming.content,
+          truncatedContent: incoming.truncatedContent,
+          fullContentBytes: incoming.fullContentBytes,
+        }
+      : {}),
+  });
 }
 
 function enrichFileChangeCall(held: AgentBlockData, incoming: AgentBlockData): AgentBlockData {

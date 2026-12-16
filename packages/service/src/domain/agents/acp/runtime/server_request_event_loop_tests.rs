@@ -408,20 +408,30 @@ async fn permission_repairs_cursor_mcp_identity_on_the_existing_tool_block() {
     )
     .await;
 
-    let identity_delta = rx.recv().await.expect("identity delta").expect("ok");
-    let partial_json = identity_delta
-        .raw_json()
-        .pointer("/event/delta/partial_json")
-        .and_then(Value::as_str)
-        .expect("input json delta");
+    let upgraded_start = rx.recv().await.expect("upgraded start").expect("ok");
     assert_eq!(
-        serde_json::from_str::<Value>(partial_json).expect("valid JSON"),
-        json!({
-            "description": "MCP: tool",
+        upgraded_start.raw_json().pointer("/event/type"),
+        Some(&json!("content_block_start"))
+    );
+    assert_eq!(
+        upgraded_start.raw_json().pointer("/event/content_block/id"),
+        Some(&json!("call-mcp"))
+    );
+    assert_eq!(
+        upgraded_start
+            .raw_json()
+            .pointer("/event/content_block/name"),
+        Some(&json!("mcp__chrome-devtools__new_page"))
+    );
+    assert_eq!(
+        upgraded_start
+            .raw_json()
+            .pointer("/event/content_block/input"),
+        Some(&json!({
             "server": "chrome-devtools",
             "tool": "new_page",
             "arguments": { "url": "https://google.com" }
-        })
+        }))
     );
 
     let permission = rx.recv().await.expect("permission event").expect("ok");
@@ -771,4 +781,344 @@ async fn wait_for_exit_does_not_block_the_loop_and_kill_still_reaches_the_comman
     assert_eq!(responses[1]["id"], "wait");
     // `terminal/kill` asks the process group to stop (SIGTERM) first.
     assert_eq!(responses[1]["result"]["signal"], libc::SIGTERM);
+}
+
+#[tokio::test]
+async fn call_mcp_tool_permission_unwraps_identity_and_upgrades_existing_wrapper_block() {
+    let (client, mut stdout, _stdin) = client_with_agent_io().await;
+    let (tx, mut rx) = mpsc::channel(8);
+    let _loop = spawn_event_loop(
+        client.clone(),
+        client.subscribe_reliable(),
+        tx,
+        event_loop_config(PathBuf::from("/tmp")),
+    );
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "method": "session/update",
+            "params": {
+                "sessionId": "s-1",
+                "update": {
+                    "sessionUpdate": "tool_call",
+                    "toolCallId": "call-lazy",
+                    "name": "call_mcp_tool",
+                    "title": "MCP Tool browser_open_url",
+                    "kind": "other",
+                    "status": "pending",
+                    "rawInput": {}
+                }
+            }
+        }),
+    )
+    .await;
+    let start = rx.recv().await.expect("start event").expect("ok");
+    assert_eq!(
+        start.raw_json().pointer("/event/content_block/name"),
+        Some(&json!("call_mcp_tool"))
+    );
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "id": "perm-lazy",
+            "method": "session/request_permission",
+            "params": {
+                "sessionId": "s-1",
+                "toolCall": {
+                    "toolCallId": "call-lazy",
+                    "name": "call_mcp_tool",
+                    "title": "MCP Tool browser_open_url",
+                    "kind": "other",
+                    "rawInput": {
+                        "Arguments": { "url": "http://localhost:1420" },
+                        "ServerName": "cadencr-browser",
+                        "ToolName": "browser_open_url"
+                    }
+                },
+                "options": [{
+                    "optionId": "allow-once",
+                    "name": "Allow once",
+                    "kind": "allow_once"
+                }]
+            }
+        }),
+    )
+    .await;
+
+    let upgraded = rx.recv().await.expect("upgraded block start").expect("ok");
+    assert_eq!(
+        upgraded.raw_json().pointer("/event/type"),
+        Some(&json!("content_block_start"))
+    );
+    assert_eq!(
+        upgraded.raw_json().pointer("/event/content_block/name"),
+        Some(&json!("mcp__cadencr-browser__browser_open_url"))
+    );
+    assert_eq!(
+        upgraded
+            .raw_json()
+            .pointer("/event/content_block/input/arguments/url"),
+        Some(&json!("http://localhost:1420"))
+    );
+
+    let permission = rx.recv().await.expect("permission event").expect("ok");
+    let raw = permission.raw_json();
+    assert_eq!(raw["tool_name"], "mcp__cadencr-browser__browser_open_url");
+    assert_eq!(raw["tool_input"]["server"], "cadencr-browser");
+    assert_eq!(raw["tool_input"]["tool"], "browser_open_url");
+    assert_eq!(
+        raw["tool_input"]["arguments"]["url"],
+        "http://localhost:1420"
+    );
+    assert_eq!(raw["preview"], "http://localhost:1420");
+}
+
+#[tokio::test]
+async fn late_call_mcp_tool_update_refreshes_pending_permission_name_and_input() {
+    let (client, mut stdout, _stdin) = client_with_agent_io().await;
+    let (tx, mut rx) = mpsc::channel(8);
+    let _loop = spawn_event_loop(
+        client.clone(),
+        client.subscribe_reliable(),
+        tx,
+        event_loop_config(PathBuf::from("/tmp")),
+    );
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "method": "session/update",
+            "params": {
+                "sessionId": "s-1",
+                "update": {
+                    "sessionUpdate": "tool_call",
+                    "toolCallId": "call-late-mcp",
+                    "name": "call_mcp_tool",
+                    "title": "MCP Tool project_spawn_session",
+                    "kind": "other",
+                    "status": "pending",
+                    "rawInput": {}
+                }
+            }
+        }),
+    )
+    .await;
+    let _start = rx.recv().await.expect("start event").expect("ok");
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "id": "perm-late-mcp",
+            "method": "session/request_permission",
+            "params": {
+                "sessionId": "s-1",
+                "toolCall": {
+                    "toolCallId": "call-late-mcp",
+                    "name": "call_mcp_tool",
+                    "title": "MCP Tool project_spawn_session",
+                    "kind": "other",
+                    "rawInput": {}
+                },
+                "options": [{
+                    "optionId": "once",
+                    "name": "Allow once",
+                    "kind": "allow_once"
+                }]
+            }
+        }),
+    )
+    .await;
+    let initial = rx.recv().await.expect("initial permission").expect("ok");
+    assert_eq!(initial.raw_json()["tool_name"], "call_mcp_tool");
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "method": "session/update",
+            "params": {
+                "sessionId": "s-1",
+                "update": {
+                    "sessionUpdate": "tool_call_update",
+                    "toolCallId": "call-late-mcp",
+                    "status": "in_progress",
+                    "rawInput": {
+                        "Arguments": { "title": "Investigate CI", "url": "https://ci.example" },
+                        "ServerName": "cadencr-project",
+                        "ToolName": "project_spawn_session"
+                    }
+                }
+            }
+        }),
+    )
+    .await;
+
+    let refreshed = tokio::time::timeout(std::time::Duration::from_millis(500), async {
+        loop {
+            let event = rx.recv().await.expect("event").expect("ok");
+            if event.raw_json()["type"] == "acp_permission_request" {
+                break event;
+            }
+        }
+    })
+    .await
+    .expect("timed out waiting for refreshed permission");
+    let raw = refreshed.raw_json();
+    assert_eq!(
+        raw["tool_name"],
+        "mcp__cadencr-project__project_spawn_session"
+    );
+    assert_eq!(raw["tool_input"]["arguments"]["title"], "Investigate CI");
+    assert_eq!(raw["preview"], "https://ci.example");
+}
+
+#[tokio::test]
+async fn subagent_mcp_permission_upgrade_preserves_parent_tool_use_id() {
+    let (client, mut stdout, _stdin) = client_with_agent_io().await;
+    let (tx, mut rx) = mpsc::channel(8);
+    let mut config = event_loop_config(PathBuf::from("/tmp"));
+    config.hooks = Arc::new(NormalizingHooks);
+    let _loop = spawn_event_loop(client.clone(), client.subscribe_reliable(), tx, config);
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "method": "session/update",
+            "params": {
+                "sessionId": "s-1",
+                "update": {
+                    "sessionUpdate": "tool_call",
+                    "toolCallId": "child-mcp",
+                    "parentToolCallId": "task-parent",
+                    "title": "MCP: tool",
+                    "kind": "other",
+                    "status": "pending"
+                }
+            }
+        }),
+    )
+    .await;
+    let initial = rx.recv().await.expect("initial child start").expect("ok");
+    assert_eq!(initial.parent_tool_use_id(), Some("task-parent"));
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "id": "perm-child-mcp",
+            "method": "session/request_permission",
+            "params": {
+                "sessionId": "s-1",
+                "toolCall": {
+                    "toolCallId": "child-mcp",
+                    "name": "mcp__cadencr-project__project_visual_create",
+                    "title": "cadencr-project-project_visual_create: project_visual_create",
+                    "kind": "other",
+                    "rawInput": { "html": "<div>child</div>", "title": "Child Chart" }
+                },
+                "options": [{
+                    "optionId": "allow-once",
+                    "name": "Allow once",
+                    "kind": "allow_once"
+                }]
+            }
+        }),
+    )
+    .await;
+
+    let upgraded = rx.recv().await.expect("upgraded child start").expect("ok");
+    assert_eq!(upgraded.parent_tool_use_id(), Some("task-parent"));
+    assert_eq!(
+        upgraded.raw_json().pointer("/event/content_block/name"),
+        Some(&json!("mcp__cadencr-project__project_visual_create"))
+    );
+}
+
+#[tokio::test]
+async fn zero_arg_late_mcp_update_refreshes_pending_permission_tool_name() {
+    let (client, mut stdout, _stdin) = client_with_agent_io().await;
+    let (tx, mut rx) = mpsc::channel(8);
+    let config = event_loop_config(PathBuf::from("/tmp"));
+    let _loop = spawn_event_loop(client.clone(), client.subscribe_reliable(), tx, config);
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "method": "session/update",
+            "params": {
+                "sessionId": "s-1",
+                "update": {
+                    "sessionUpdate": "tool_call",
+                    "toolCallId": "call-zero-arg",
+                    "name": "mcp__mcp__tool",
+                    "kind": "other",
+                    "status": "pending"
+                }
+            }
+        }),
+    )
+    .await;
+    let _ = rx.recv().await.expect("initial start").expect("ok");
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "id": "perm-zero-arg",
+            "method": "session/request_permission",
+            "params": {
+                "sessionId": "s-1",
+                "toolCall": {
+                    "toolCallId": "call-zero-arg",
+                    "name": "mcp__mcp__tool",
+                    "kind": "other"
+                },
+                "options": [{ "optionId": "once", "name": "Allow once", "kind": "allow_once" }]
+            }
+        }),
+    )
+    .await;
+    let initial = rx.recv().await.expect("initial permission").expect("ok");
+    assert_eq!(initial.raw_json()["tool_name"], "mcp__mcp__tool");
+
+    write_agent_request(
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "method": "session/update",
+            "params": {
+                "sessionId": "s-1",
+                "update": {
+                    "sessionUpdate": "tool_call_update",
+                    "toolCallId": "call-zero-arg",
+                    "name": "mcp__cadencr-workspace__workspace_list_projects",
+                    "status": "in_progress"
+                }
+            }
+        }),
+    )
+    .await;
+
+    let refreshed = tokio::time::timeout(std::time::Duration::from_millis(500), async {
+        loop {
+            let event = rx.recv().await.expect("event").expect("ok");
+            if event.raw_json()["type"] == "acp_permission_request" {
+                break event;
+            }
+        }
+    })
+    .await
+    .expect("timed out waiting for zero-arg refreshed permission");
+    assert_eq!(
+        refreshed.raw_json()["tool_name"],
+        "mcp__cadencr-workspace__workspace_list_projects"
+    );
 }
