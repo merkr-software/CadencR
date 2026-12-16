@@ -41,6 +41,17 @@ pub(crate) mod test_support {
         (pool, project_id, feature_id)
     }
 
+    pub(crate) async fn project_folder(pool: &SqlitePool, project_id: i64) -> tempfile::TempDir {
+        let repo = tempfile::tempdir().unwrap();
+        sqlx::query("UPDATE projects SET path = ? WHERE id = ?")
+            .bind(repo.path().to_str().unwrap())
+            .bind(project_id)
+            .execute(pool)
+            .await
+            .unwrap();
+        repo
+    }
+
     pub(crate) fn once_into_conversation(feature_id: i64, run_at: &str) -> SaveScheduleRequest {
         SaveScheduleRequest {
             name: None,

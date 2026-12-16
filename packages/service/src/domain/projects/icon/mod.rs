@@ -85,6 +85,9 @@ pub async fn scan_icon_candidates(
     project_id: i64,
 ) -> Result<Vec<ProjectIconCandidate>, AppError> {
     let root = service::resolve_project_root(&state.read_pool, project_id).await?;
+    if !crate::shared::git_context::has_git_metadata(&root).await? {
+        return Ok(Vec::new());
+    }
     let listing = crate::shared::git_z::paths(&git_cli::run_git(&["ls-files", "-z"], &root).await?);
 
     let mut ranked: Vec<(i32, &str)> = listing

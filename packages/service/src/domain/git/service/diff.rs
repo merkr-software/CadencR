@@ -4,7 +4,7 @@ use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::file_size::classify_content_bytes;
 use crate::domain::git::models::*;
-use crate::domain::git::repository;
+use crate::domain::projects::service::resolve_project_root;
 use crate::error::AppError;
 
 use super::{resolve_feature_git_dir, resolve_feature_git_path};
@@ -13,9 +13,8 @@ pub async fn get_branch(
     state: &AppState,
     params: GetBranchParams,
 ) -> Result<BranchResponse, AppError> {
-    let project_path = repository::get_project_path(&state.read_pool, params.project_id).await?;
-    let branch = commands::get_current_branch(Path::new(&project_path)).await?;
-    Ok(BranchResponse { branch })
+    let project_path = resolve_project_root(&state.read_pool, params.project_id).await?;
+    commands::project_branch(&project_path).await
 }
 
 pub async fn get_stats(state: &AppState, params: GetStatsParams) -> Result<GitStats, AppError> {
@@ -385,6 +384,7 @@ mod tests {
     use super::super::test_support::setup_diff_refs_schema;
     use super::super::SETTING_WORKTREE_BRANCH;
     use super::*;
+    use crate::domain::git::repository;
 
     /// An explicit `target_branch` from the caller must win over any fallback.
     /// Regression test for the bug where the original-branch fallback silently

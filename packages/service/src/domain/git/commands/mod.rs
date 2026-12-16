@@ -45,8 +45,8 @@ pub use files::{get_diff_side_bytes, get_file_bytes, get_file_content_batch, lis
 pub use graph::get_commit_graph;
 pub use index::{reset_file, stage_file};
 pub use log::{get_commit_log, get_recent_commits};
-pub(crate) use merge::origin_head;
 pub use merge::{get_current_branch, get_original_branch};
+pub(crate) use merge::{origin_head, project_branch};
 pub use merge_ops::{check_merge_conflicts, force_delete_branch, is_branch_merged, unmerged_paths};
 pub use pty::{commit_streaming, push_args, push_streaming};
 pub use pty_input::SensitiveInput;
