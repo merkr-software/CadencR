@@ -11,73 +11,27 @@ use crate::shared::ignore_watch::GitIgnoreRules;
 pub use super::content_search::content_search;
 pub use super::content_search::content_search_cancellable;
 pub use super::file_search::{fuzzy_search_files, recent_files};
+pub use super::path_resolve::{validate_path, validate_path_for_write};
 
-/// Validate that `relative_path` joined under `project_root` (already
-/// canonical) stays within the project directory. Returns the canonical
-/// absolute path.
-pub fn validate_path(project_root: &Path, relative_path: &str) -> Result<PathBuf, AppError> {
-    let target = project_root.join(relative_path);
-    let canonical = std::fs::canonicalize(&target).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            AppError::NotFound(format!("Path not found: {}", target.display()))
-        } else {
-            AppError::BadRequest(format!("Cannot access path: {e}"))
-        }
-    })?;
-
-    if !canonical.starts_with(project_root) {
-        return Err(AppError::BadRequest(
-            "Path is outside the project directory".to_string(),
-        ));
-    }
-
-    Ok(canonical)
+/// Classify a directory entry as `(is_dir, is_symlink)` while following
+/// symlinks to determine whether a symlink points to a directory (dangling
+/// symlinks report `(false, true)` instead of failing the listing).
+pub(super) fn classify_entry(file_type: Option<std::fs::FileType>, path: &Path) -> (bool, bool) {
+    let is_symlink = file_type.is_some_and(|ft| ft.is_symlink());
+    let is_dir = if is_symlink {
+        std::fs::metadata(path).map(|m| m.is_dir()).unwrap_or(false)
+    } else {
+        file_type.is_some_and(|ft| ft.is_dir())
+    };
+    (is_dir, is_symlink)
 }
 
-/// Validate path for writing — the file may not exist yet, so we canonicalize
-/// the parent directory instead. `project_root` must already be canonical.
-pub fn validate_path_for_write(
-    project_root: &Path,
-    relative_path: &str,
-) -> Result<PathBuf, AppError> {
-    let target = project_root.join(relative_path);
-
-    if matches!(relative_path, "" | ".")
-        || relative_path.ends_with('/')
-        || relative_path.ends_with("/.")
-        || relative_path.contains('\0')
-        || Path::new(relative_path)
-            .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
-        return Err(AppError::BadRequest("Invalid file path".into()));
-    }
-    let parent = target
-        .parent()
-        .ok_or_else(|| AppError::BadRequest("Invalid file path".to_string()))?;
-
-    let canonical_parent = std::fs::canonicalize(parent).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            AppError::NotFound(format!("Parent directory not found: {}", parent.display()))
-        } else {
-            AppError::BadRequest(format!("Cannot access path: {e}"))
-        }
-    })?;
-
-    if !canonical_parent.is_dir() {
-        return Err(AppError::BadRequest("Parent is not a directory".into()));
-    }
-    if !canonical_parent.starts_with(project_root) {
-        return Err(AppError::BadRequest(
-            "Path is outside the project directory".to_string(),
-        ));
-    }
-
-    let file_name = target
-        .file_name()
-        .ok_or_else(|| AppError::BadRequest("Invalid file name".to_string()))?;
-
-    Ok(canonical_parent.join(file_name))
+fn non_text_file_error(path: &Path, code: &'static str, message: &str) -> AppError {
+    AppError::coded(axum::http::StatusCode::BAD_REQUEST, code, message).with_public_details(
+        serde_json::json!({
+            "resolved_path": path.to_string_lossy(),
+        }),
+    )
 }
 
 /// Sniff and decode from the same bounded descriptor, even if a watcher
@@ -98,13 +52,18 @@ pub(super) fn read_text(path: &Path) -> Result<String, AppError> {
         .read_to_end(&mut bytes)
         .map_err(failure)?;
     if bytes.contains(&0) {
-        return Err(AppError::BadRequest("Binary files cannot be opened".into()));
+        return Err(non_text_file_error(
+            path,
+            "EDITOR_BINARY_FILE",
+            "Binary files cannot be opened",
+        ));
     }
     reader.read_to_end(&mut bytes).map_err(failure)?;
     if reader.limit() == 0 {
         return Err(AppError::BadRequest("File exceeds 100MB size limit".into()));
     }
-    String::from_utf8(bytes).map_err(|_| AppError::BadRequest("File is not valid UTF-8".into()))
+    String::from_utf8(bytes)
+        .map_err(|_| non_text_file_error(path, "EDITOR_NON_UTF8_FILE", "File is not valid UTF-8"))
 }
 
 /// Git's ignore rules for an editor root, shared by the file tree and the

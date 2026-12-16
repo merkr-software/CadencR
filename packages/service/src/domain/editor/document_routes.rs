@@ -13,11 +13,10 @@ use axum::routing::get;
 use axum::Router;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 
-use super::routes::ReadFileParams;
-use super::service;
+use super::path_resolve::{self, PathAccessScope};
+use super::routes::{resolve_read_roots, ReadFileParams};
 use super::workbook_recalc::{recalculate_workbook, FormulaSummary};
 use crate::app_state::AppState;
-use crate::domain::projects::service::resolve_feature_editor_root;
 use crate::error::AppError;
 use crate::shared::capped_read::read_file_capped;
 use crate::shared::document_file::{document_mime_for_path, MAX_DOCUMENT_FILE_SIZE, XLSX_MIME};
@@ -25,19 +24,18 @@ use crate::shared::image_file::image_response;
 
 pub async fn read_document_handler(
     State(state): State<AppState>,
+    scope: PathAccessScope,
     Query(params): Query<ReadFileParams>,
 ) -> Result<Response, AppError> {
-    let project_root =
-        resolve_feature_editor_root(&state.read_pool, params.project_id, params.feature_id).await?;
+    let roots = resolve_read_roots(&state, params.project_id, params.feature_id, scope).await?;
     let file_path = params.file_path;
-    let (path, mime) = tokio::task::spawn_blocking(move || -> Result<_, AppError> {
-        let path = service::validate_path(&project_root, &file_path)?;
-        let mime = document_mime_for_path(&path)
-            .ok_or_else(|| AppError::BadRequest("Unsupported document extension".into()))?;
-        Ok((path, mime))
+    let (path, _) = tokio::task::spawn_blocking(move || {
+        path_resolve::resolve_canonical_for_read(&roots, &file_path, scope)
     })
     .await
     .map_err(|e| AppError::internal(format!("Blocking task failed: {e}")))??;
+    let mime = document_mime_for_path(&path)
+        .ok_or_else(|| AppError::BadRequest("Unsupported document extension".into()))?;
 
     let bytes = read_file_capped(path, MAX_DOCUMENT_FILE_SIZE, "Document").await?;
     let (bytes, formulas) = if mime == XLSX_MIME {

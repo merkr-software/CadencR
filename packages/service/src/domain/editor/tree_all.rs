@@ -72,8 +72,14 @@ fn walk_entries(
         }
 
         let path = entry.path();
-        let is_dir = entry.file_type().map(|ft| ft.is_dir()).unwrap_or(false);
-        entries.push(make_entry(project_root, path, is_dir, rules_for_walk)?);
+        let (is_dir, is_symlink) = super::service::classify_entry(entry.file_type(), path);
+        entries.push(make_entry(
+            project_root,
+            path,
+            is_dir,
+            is_symlink,
+            rules_for_walk,
+        )?);
     }
 
     Ok(entries)
@@ -92,10 +98,11 @@ fn add_boundary_ignored_entries(
     // Relative paths already in the non-ignored tree.
     let present = existing_paths(entries);
 
-    // Scan the root plus every non-ignored directory.
+    // Scan the root plus every non-ignored real directory (never descend into
+    // symlinked directories here — they load lazily on expand, preventing loops).
     let mut dirs: Vec<PathBuf> = vec![project_root.to_path_buf()];
     for entry in entries.iter() {
-        if entry.is_dir {
+        if entry.is_dir && !entry.is_symlink {
             dirs.push(project_root.join(&entry.path));
         }
     }
@@ -121,12 +128,14 @@ fn add_boundary_ignored_entries(
             if present.contains(&relative) {
                 continue;
             }
-            let is_dir = child.file_type().map(|ft| ft.is_dir()).unwrap_or(false);
+            let (is_dir, is_symlink) =
+                super::service::classify_entry(child.file_type().ok(), &path);
             additions.push(FileTreeEntry {
                 name: child.file_name().to_string_lossy().to_string(),
                 path: relative,
                 is_dir,
                 is_gitignored: true,
+                is_symlink,
             });
         }
     }
@@ -160,6 +169,9 @@ fn append_env_files(
             path: rel.clone(),
             is_dir: false,
             is_gitignored,
+            // `env_file::find_env_files` walks with `follow_links(false)` and
+            // filters to regular files, so env entries are never symlinks.
+            is_symlink: false,
         });
         seen.insert(rel);
     }
@@ -176,6 +188,7 @@ fn make_entry(
     project_root: &Path,
     path: &Path,
     is_dir: bool,
+    is_symlink: bool,
     ignore_rules: Option<&GitIgnoreRules>,
 ) -> Result<FileTreeEntry, AppError> {
     let relative = path
@@ -193,6 +206,7 @@ fn make_entry(
         path: relative,
         is_dir,
         is_gitignored,
+        is_symlink,
     })
 }
 
@@ -302,5 +316,28 @@ mod tests {
             "nested ignored directory contents must not be eagerly listed",
         );
         assert!(!find(&entries, "packages/app/src.ts").unwrap().is_gitignored);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinked_directories_are_marked_as_symlink_dirs_without_eager_descent() {
+        let tmp = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        init_repo(root);
+        std::fs::write(outside.path().join("secret.md"), "hi").unwrap();
+        std::fs::write(root.join(".gitignore"), "local_only\n").unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.join("local_only")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.join("shared_docs")).unwrap();
+
+        let entries = build_entries(root, true).unwrap();
+
+        let ignored_link = find(&entries, "local_only").expect("ignored symlink dir listed");
+        assert!(ignored_link.is_dir && ignored_link.is_symlink && ignored_link.is_gitignored);
+        assert!(find(&entries, "local_only/secret.md").is_none());
+
+        let tracked_link = find(&entries, "shared_docs").expect("tracked symlink dir listed");
+        assert!(tracked_link.is_dir && tracked_link.is_symlink && !tracked_link.is_gitignored);
+        assert!(find(&entries, "shared_docs/secret.md").is_none());
     }
 }

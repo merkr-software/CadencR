@@ -42,6 +42,19 @@ fn conflict(revision: &str) -> AppError {
     .with_public_details(serde_json::json!({ "revision": revision }))
 }
 
+/// Whether `meta` satisfies this platform's in-place save guards (regular file,
+/// non-readonly, and on Unix: single hard link, writable mode bit, no suid/sgid/sticky).
+pub(super) fn is_writable_in_place_metadata(meta: &std::fs::Metadata) -> bool {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        !meta.permissions().readonly() && unix::is_writable_metadata(meta)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        meta.is_file() && !meta.permissions().readonly()
+    }
+}
+
 pub(super) fn write_file_no_follow(
     path: &Path,
     contents: &[u8],

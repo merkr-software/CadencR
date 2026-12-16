@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use super::super::path_resolve::PathOrigin;
+
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct ReadFileParams {
     pub project_id: i64,
@@ -20,6 +22,25 @@ pub struct ReadFileResponse {
     /// True when the file is at or above `file_size::LARGE_FILE_OPEN_BYTES`.
     /// The frontend opens these read-only with language features disabled.
     pub large: bool,
+    /// Canonical path on disk of the opened file.
+    pub resolved_path: String,
+    /// Where the opened file lives relative to the feature's editor root.
+    pub origin: PathOrigin,
+    /// True when OS permissions or file attributes forbid saving in place.
+    pub readonly: bool,
+    /// True when the requested path did not exist literally and resolved via a
+    /// fallback (e.g. main repository or deleted worktree remap).
+    pub remapped: bool,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ResolveEditorPathResponse {
+    /// Canonical path on disk.
+    pub resolved_path: String,
+    pub is_dir: bool,
+    pub origin: PathOrigin,
+    pub readonly: bool,
+    pub remapped: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -74,6 +95,8 @@ pub struct FileTreeEntry {
     pub path: String,
     pub is_dir: bool,
     pub is_gitignored: bool,
+    #[serde(default)]
+    pub is_symlink: bool,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]

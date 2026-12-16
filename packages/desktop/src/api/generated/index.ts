@@ -2699,6 +2699,7 @@ export interface FileSearchResponse {
 export interface FileTreeEntry {
   is_dir: boolean;
   is_gitignored: boolean;
+  is_symlink?: boolean;
   name: string;
   path: string;
 }
@@ -4570,6 +4571,17 @@ export const PairingState = {
 } as const;
 
 /**
+ * Where a resolved path lives relative to the feature's active editor root.
+ */
+export type PathOrigin = (typeof PathOrigin)[keyof typeof PathOrigin];
+
+export const PathOrigin = {
+  workspace: "workspace",
+  main_repository: "main_repository",
+  external: "external",
+} as const;
+
+/**
  * Permission decision from the client.
  */
 export type PermissionDecision = (typeof PermissionDecision)[keyof typeof PermissionDecision];
@@ -6137,6 +6149,17 @@ export interface ReadFileResponse {
   large: boolean;
   /** @minimum 0 */
   line_count: number;
+  /** Where the opened file lives relative to the feature's editor root. */
+  origin: PathOrigin;
+  /** True when OS permissions or file attributes forbid saving in place. */
+  readonly: boolean;
+  /**
+   * True when the requested path did not exist literally and resolved via a
+   * fallback (e.g. main repository or deleted worktree remap).
+   */
+  remapped: boolean;
+  /** Canonical path on disk of the opened file. */
+  resolved_path: string;
   /** SHA-256 of the unmodified UTF-8 bytes. */
   revision: string;
 }
@@ -6351,6 +6374,15 @@ export interface RenamePathResponse {
  */
 export interface ReorderCustomActionsRequest {
   ids: number[];
+}
+
+export interface ResolveEditorPathResponse {
+  is_dir: boolean;
+  origin: PathOrigin;
+  readonly: boolean;
+  remapped: boolean;
+  /** Canonical path on disk. */
+  resolved_path: string;
 }
 
 /**
@@ -9080,6 +9112,17 @@ export type ContentSearchParams = {
 };
 
 export type ReadFileParams = {
+  project_id: number;
+  /**
+   * Feature id scopes the read to the feature's worktree when one is
+   * active. When absent, the read resolves against the project root.
+   * @nullable
+   */
+  feature_id?: number | null;
+  file_path: string;
+};
+
+export type ResolveEditorPathParams = {
   project_id: number;
   /**
    * Feature id scopes the read to the feature's worktree when one is
@@ -15362,6 +15405,112 @@ export const useRenameEditorPath = <TError = ErrorType<unknown>, TContext = unkn
 > => {
   return useMutation(getRenameEditorPathMutationOptions(options), queryClient);
 };
+
+export const resolveEditorPath = (params: ResolveEditorPathParams, signal?: AbortSignal) => {
+  return customInstance<ResolveEditorPathResponse>({
+    url: `/api/editor/resolve`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getResolveEditorPathQueryKey = (params?: ResolveEditorPathParams) => {
+  return [`/api/editor/resolve`, ...(params ? [params] : [])] as const;
+};
+
+export const getResolveEditorPathQueryOptions = <
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getResolveEditorPathQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof resolveEditorPath>>> = ({ signal }) =>
+    resolveEditorPath(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof resolveEditorPath>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ResolveEditorPathQueryResult = NonNullable<
+  Awaited<ReturnType<typeof resolveEditorPath>>
+>;
+export type ResolveEditorPathQueryError = ErrorType<unknown>;
+
+export function useResolveEditorPath<
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof resolveEditorPath>>,
+          TError,
+          Awaited<ReturnType<typeof resolveEditorPath>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useResolveEditorPath<
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof resolveEditorPath>>,
+          TError,
+          Awaited<ReturnType<typeof resolveEditorPath>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useResolveEditorPath<
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useResolveEditorPath<
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getResolveEditorPathQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getEditorRoot = (params: GetEditorRootParams, signal?: AbortSignal) => {
   return customInstance<EditorRootResponse>({

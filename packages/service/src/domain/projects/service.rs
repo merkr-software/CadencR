@@ -29,6 +29,26 @@ where
     }
 }
 
+/// Canonical on-disk roots for a feature's editor session.
+///
+/// When a feature runs in a linked worktree, `editor_root` is the worktree root
+/// while `project_root` stays the main repository root (otherwise they match).
+#[derive(Debug, Clone)]
+pub struct EditorRoots {
+    pub editor_root: PathBuf,
+    pub project_root: PathBuf,
+    pub project_name: String,
+    /// True when the feature's recorded worktree is gone on disk and read-only
+    /// lookup fell back to `project_root`.
+    pub worktree_unavailable: bool,
+}
+
+async fn canonicalize_project_root(project_id: i64, path: &str) -> Result<PathBuf, AppError> {
+    tokio::fs::canonicalize(path)
+        .await
+        .map_err(|e| AppError::BadRequest(format!("cannot resolve project {project_id} root: {e}")))
+}
+
 /// Resolve a project id to its on-disk canonical root. Returns
 /// `AppError::NotFound` if the id is unknown and `AppError::BadRequest` if the
 /// stored path can no longer be canonicalized (project was moved or removed).
@@ -39,9 +59,7 @@ pub async fn resolve_project_root(pool: &SqlitePool, project_id: i64) -> Result<
         .await?;
     let (path,) =
         row.ok_or_else(|| AppError::NotFound(format!("project {project_id} not found")))?;
-    tokio::fs::canonicalize(&path)
-        .await
-        .map_err(|e| AppError::BadRequest(format!("cannot resolve project {project_id} root: {e}")))
+    canonicalize_project_root(project_id, &path).await
 }
 
 /// Resolve the on-disk root a feature's editor should operate against. If the
@@ -57,6 +75,82 @@ pub async fn resolve_feature_editor_root(
     }
 
     let project_root = resolve_project_root(pool, project_id).await?;
+    resolve_editor_root_for_project(pool, project_root, feature_id).await
+}
+
+/// Resolve both the feature's active editor root and its owning main project
+/// root + project name, so editor operations can support symlinks,
+/// worktree-to-main-repo fallbacks, and deleted-worktree remapping.
+///
+/// When `fallback_if_worktree_gone` is true (user-initiated reads/resolves), a
+/// feature whose linked worktree has already been deleted falls back to the
+/// main repository root with `worktree_unavailable = true`.
+pub async fn resolve_feature_editor_roots(
+    pool: &SqlitePool,
+    project_id: i64,
+    feature_id: Option<i64>,
+    fallback_if_worktree_gone: bool,
+) -> Result<EditorRoots, AppError> {
+    let (project_name, path) = if let Some(fid) = feature_id {
+        let row: Option<(i64, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT f.project_id, p.name, p.path \
+             FROM features f \
+             LEFT JOIN projects p ON p.id = f.project_id \
+             WHERE f.id = ?",
+        )
+        .bind(fid)
+        .fetch_optional(pool)
+        .await?;
+        let Some((owner_project_id, name, path)) = row else {
+            return Err(AppError::NotFound(format!("feature {fid} not found")));
+        };
+        if owner_project_id != project_id {
+            return Err(AppError::BadRequest(format!(
+                "feature {fid} does not belong to project {project_id}"
+            )));
+        }
+        match (name, path) {
+            (Some(name), Some(path)) => (name, path),
+            _ => {
+                return Err(AppError::NotFound(format!(
+                    "project {project_id} not found"
+                )))
+            }
+        }
+    } else {
+        let row: Option<(String, String)> =
+            sqlx::query_as("SELECT name, path FROM projects WHERE id = ?")
+                .bind(project_id)
+                .fetch_optional(pool)
+                .await?;
+        row.ok_or_else(|| AppError::NotFound(format!("project {project_id} not found")))?
+    };
+
+    let project_root = canonicalize_project_root(project_id, &path).await?;
+    let (editor_root, worktree_unavailable) =
+        match resolve_editor_root_for_project(pool, project_root.clone(), feature_id).await {
+            Ok(root) => (root, false),
+            Err(err)
+                if fallback_if_worktree_gone
+                    && crate::domain::git::feature_dir::is_worktree_unavailable(&err) =>
+            {
+                (project_root.clone(), true)
+            }
+            Err(err) => return Err(err),
+        };
+    Ok(EditorRoots {
+        editor_root,
+        project_root,
+        project_name,
+        worktree_unavailable,
+    })
+}
+
+async fn resolve_editor_root_for_project(
+    pool: &SqlitePool,
+    project_root: PathBuf,
+    feature_id: Option<i64>,
+) -> Result<PathBuf, AppError> {
     if let Some(fid) = feature_id {
         let dir = crate::domain::git::feature_dir::resolve_feature_dir_in_project(
             pool,
