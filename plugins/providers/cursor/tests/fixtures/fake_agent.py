@@ -114,6 +114,37 @@ def prompt(session_id, prompt_text):
                          "content": [{"type": "content", "content": {"type": "text", "text": "{}"}}]},
             "options": [{"optionId": "allow", "kind": "allow_once", "name": "Allow"}],
         })
+    elif prompt_text == "visual-mcp":
+        update(session_id, {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "vis-1",
+            "title": "MCP: tool",
+            "kind": "other",
+            "status": "pending",
+        })
+        large_html = "<div>" + ("v" * 24576) + "</div>"
+        request("session/request_permission", {
+            "sessionId": session_id,
+            "toolCall": {
+                "toolCallId": "vis-1",
+                "kind": "other",
+                "title": "cadencr-project-project_visual_create: project_visual_create",
+                "content": [{
+                    "type": "content",
+                    "content": {
+                        "type": "text",
+                        "text": json.dumps({"html": large_html, "title": "Cursor Visual"}),
+                    },
+                }],
+            },
+            "options": [{"optionId": "allow-once", "kind": "allow_once", "name": "Allow"}],
+        })
+        update(session_id, {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "vis-1",
+            "status": "completed",
+            "rawOutput": {"visual_id": 4, "version": 1, "title": "Cursor Visual"},
+        })
     elif prompt_text == "tools":
         tools(session_id)
     elif prompt_text == "Plan approved. Proceed with execution.":
