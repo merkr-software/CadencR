@@ -9,7 +9,7 @@ import {
 import { getWorkspaceSettingsQueryKey, type SettingEntry } from "@/api/settings";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
-import { requiresSingleWorkspaceSettingRead } from "@/lib/workspace-setting-keys";
+import { requiresSingleWorkspaceSettingRead } from "@/lib/json-setting";
 
 /**
  * Computes the value to write from the setting's confirmed value at the moment
