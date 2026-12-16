@@ -1,3 +1,4 @@
+import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
 import { translateUi } from "@/lib/i18n/ui";
 import {
   createContext,
@@ -33,14 +34,15 @@ const ConfirmedConflictPathsContext = createContext<ConfirmedConflictPaths | nul
  * directory); conflicts outside that directory cannot be open in this editor.
  */
 export function useConfirmedConflictPaths(featureId: number): ConfirmedConflictPaths {
+  const hasGit = useWorkspaceHasGit();
   const changedFiles = useGetChangedFiles(
     { feature_id: featureId, mode: "worktree" },
-    { query: { refetchOnMount: false, refetchOnWindowFocus: false } },
+    { query: { enabled: hasGit, refetchOnMount: false, refetchOnWindowFocus: false } },
   );
   const prefix = useGitPathPrefix(featureId);
 
   useEffect(() => {
-    if (!changedFiles.isError) return;
+    if (!hasGit || !changedFiles.isError) return;
     toast.error(
       translateUi(
         "workspace.editor.useAutoConflictResolution.detectFailed",
@@ -56,7 +58,7 @@ export function useConfirmedConflictPaths(featureId: number): ConfirmedConflictP
         ),
       },
     );
-  }, [changedFiles.error, changedFiles.isError]);
+  }, [changedFiles.error, changedFiles.isError, hasGit]);
 
   return useMemo(() => {
     const byPath = new Map<string, ConfirmedConflict>();

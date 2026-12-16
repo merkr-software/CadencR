@@ -14,7 +14,9 @@ import { useUiTranslation } from "@/lib/i18n/ui";
  * means anything on a live session's own shell channel — dispatch would send it
  * to the agent as literal text.
  */
-import { useCallback, useRef, type ReactElement } from "react";
+import { SkillPlacementNotice } from "@/components/composer/SkillPlacement";
+import type { ScheduleDraft } from "./useScheduleDraft";
+import { useCallback, useMemo, useRef, type ReactElement } from "react";
 import { PromptEditor, type PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
 import type { ScheduleTarget } from "@/api/generated";
 import { shouldFocusPromptFromSurfaceClick } from "@/components/agent-prompt-focus";
@@ -27,6 +29,7 @@ export interface ScheduleComposerProps {
   /** Initial text. The editor is uncontrolled after mount — remount (via the
    *  dialog's form key) to load a different schedule's prompt. */
   initialPrompt: string;
+  placement: ScheduleDraft["placement"];
   onPromptChange: (prompt: string) => void;
   target: ScheduleTarget;
   onTargetChange: (next: ScheduleTarget) => void;
@@ -37,6 +40,7 @@ export interface ScheduleComposerProps {
 
 export function ScheduleComposer({
   initialPrompt,
+  placement,
   onPromptChange,
   target,
   onTargetChange,
@@ -53,6 +57,11 @@ export function ScheduleComposer({
   // follows the model chip rather than the app's default provider.
   const runtime = useScheduleRuntime(target);
   const catalog = usePromptCommands(projectPath, runtime.providerId);
+  const { git, notice, canSuggest } = placement;
+  const commands = useMemo(
+    () => (canSuggest ? catalog.commands.filter(({ name }) => canSuggest(name)) : catalog.commands),
+    [catalog.commands, canSuggest],
+  );
 
   // The session composer's card: launch line (where each run works), the
   // editor, then the instrument row. `data-composer-card` also anchors the
@@ -67,11 +76,18 @@ export function ScheduleComposer({
           that creates one gets to choose. */}
       {target.kind === "new_conversation" && (
         <ScheduleLaunchManifest
+          git={git}
           target={target}
           onChange={onTargetChange}
           projectPath={projectPath}
         />
       )}
+      {notice &&
+        !(
+          target.kind === "new_conversation" &&
+          notice.status === "requires-git" &&
+          notice.unborn
+        ) && <SkillPlacementNotice state={notice} />}
       <div className="flex min-h-0 flex-1 items-start gap-1.5 px-4 pt-3.5 pb-2">
         <PromptEditor
           ref={editorRef}
@@ -84,7 +100,7 @@ export function ScheduleComposer({
           className="min-h-16 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-0 py-0 text-sm leading-[22px] shadow-none focus:border-0 focus:ring-0"
           mentionProjectId={target.project_id ?? undefined}
           mentionFeatureId={target.feature_id ?? undefined}
-          slashCommands={catalog.commands}
+          slashCommands={commands}
           // The catalog request can't even start until the target resolves to a
           // provider, and until then `usePromptCommands` is disabled — so it
           // reports "not loading" while holding an empty list. Typing `/` in

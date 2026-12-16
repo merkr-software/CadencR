@@ -1,6 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import {
   memo,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -13,7 +14,8 @@ import type { VirtualSkillPayload } from "@/api/generated";
 import { CadencrLogo } from "@/components/CadencrLogo";
 import { KBD_HINT_PROPS, KbdShortcut, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
+import { SkillPlacementNotice } from "./SkillPlacement";
 import { cn } from "@/lib/utils";
 import {
   resolveSkillWorktree,
@@ -42,36 +44,8 @@ export const VirtualSkillWizard = memo(function VirtualSkillWizard({
   editorRef: RefObject<PromptEditorHandle | null>;
   shortcutsEnabled: boolean;
 }): ReactElement | null {
-  const { t } = useUiTranslation();
   if (state.status === "none") return null;
-  if (state.status === "loading") {
-    return (
-      <div
-        data-stack-tone="neutral"
-        className="flex h-8 shrink-0 items-center gap-2 px-3 text-[11px] text-muted-foreground"
-        role="status"
-      >
-        <Loader2 className="size-3 animate-spin" aria-hidden />
-        {t("conversation.composer.virtualSkillWizard.loadingOptions", "Loading /{{command}}…", {
-          command: state.command,
-        })}
-      </div>
-    );
-  }
-  if (state.status === "error") {
-    return (
-      <p data-stack-tone="neutral" className="px-3 py-2 text-[11px] text-destructive" role="alert">
-        {apiErrorMessage(
-          state.error,
-          t(
-            "conversation.composer.virtualSkillWizard.loadOptionsFailed",
-            "Could not load the options of /{{command}}.",
-            { command: state.command },
-          ),
-        )}
-      </p>
-    );
-  }
+  if (state.status !== "ready") return <SkillPlacementNotice state={state} />;
   return (
     <ReadyWizard
       skill={state.skill}
@@ -134,6 +108,8 @@ function ReadyWizard({
   const focus = useSkillWizardFocus({ editorRef, shortcutsEnabled });
   // The composer's shortcuts set the spawned session only while it has focus.
   const keysHere = shortcutsEnabled && focus.active;
+  const git = useContext(WorkspaceGitContext);
+  const canChooseWorktree = !git || !!git.branch;
   const worktrees = skill.parameters.worktrees;
   const flags = virtualSkillFlags(skill, config);
   return (
@@ -158,7 +134,14 @@ function ReadyWizard({
         {/* 1 · How it reads when typed: the command, then the slot to fill. */}
         <WizardHeader skill={skill} active={focus.active} />
         {/* 2 · What it does: its gist leading, the rest folded to two lines. */}
-        <SkillDescription gist={skill.description} details={skill.details} />
+        <SkillDescription
+          gist={skill.description}
+          details={
+            canChooseWorktree
+              ? skill.details
+              : t("workspace.git.newSessionFolder", "The new session will work in this folder.")
+          }
+        />
         {/* 3 · How it runs: the instruments, on their own surface, against the card. */}
         <div
           role="group"
@@ -181,7 +164,7 @@ function ReadyWizard({
               shortcutsActive={keysHere}
             />
           )}
-          {worktrees.length > 1 && (
+          {canChooseWorktree && worktrees.length > 1 && (
             <span data-composer-group className="flex items-center">
               <SkillWorktreeControl
                 options={worktrees}

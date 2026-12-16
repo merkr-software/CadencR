@@ -110,7 +110,8 @@ pub async fn list_activity(
 
 /// Create a feature row and persist worktree-mode preferences atomically so a
 /// failed settings write cannot leave a partially configured feature behind.
-/// Validation happens in the HTTP handler — this layer trusts its inputs.
+/// Normalize the placement and check the project before any caller can
+/// persist a worktree request.
 pub async fn create_feature_with_worktree(
     pool: &SqlitePool,
     project_id: i64,
@@ -120,15 +121,20 @@ pub async fn create_feature_with_worktree(
     reuse_branch: Option<String>,
     base_branch: Option<String>,
 ) -> Result<CreateFeatureResponse, AppError> {
-    // After the ws-feature removal the only valid feature type is ws-session.
-    // Reject any other value defensively in case an old client tries to
-    // create one.
     let type_str = type_.as_deref().unwrap_or("ws-session");
     if type_str != "ws-session" {
         return Err(AppError::BadRequest(format!(
             "Unsupported feature type '{type_str}'. Only 'ws-session' is supported."
         )));
     }
+    let (worktree_mode, reuse_branch) = super::worktree_validation::validate_creation(
+        pool,
+        project_id,
+        &worktree_mode,
+        &reuse_branch,
+        base_branch.as_deref(),
+    )
+    .await?;
     let title = match title {
         Some(t) if !t.trim().is_empty() => t,
         _ => {

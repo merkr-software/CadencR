@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
+import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { hashKey, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -62,12 +63,14 @@ function useGitPathPrefixQuery(
   enabled = true,
 ): GitPathPrefixResponse | undefined {
   const queryClient = useQueryClient();
+  const active = enabled && featureId > 0;
   const query = useGetGitPathPrefix(
     { feature_id: featureId },
     // Changes only with the feature's directory; worktree changes invalidate it.
     {
       query: {
-        enabled: enabled && featureId > 0,
+        enabled: active,
+        subscribed: active,
         staleTime: Infinity,
         refetchOnWindowFocus: false,
       },
@@ -78,21 +81,23 @@ function useGitPathPrefixQuery(
   const cache = queryClient.getQueryCache();
   const hash = hashKey(query.queryKey);
   const subscribe = useCallback(
-    (notify: () => void) =>
-      cache.subscribe((event) => {
+    (notify: () => void) => {
+      if (!active) return () => {};
+      return cache.subscribe((event) => {
         if (event.type === "removed" && event.query.queryHash === hash) notify();
-      }),
-    [cache, hash],
+      });
+    },
+    [active, cache, hash],
   );
   const getQuery = useCallback(() => cache.get(hash), [cache, hash]);
   const currentQuery = useSyncExternalStore(subscribe, getQuery);
   const { error, isError, isSuccess } = query;
 
   useEffect(() => {
-    if (isError || isSuccess) updateGitPathPrefixToast(queryClient, featureId);
-  }, [currentQuery, error, featureId, isError, isSuccess, queryClient]);
+    if (enabled && (isError || isSuccess)) updateGitPathPrefixToast(queryClient, featureId);
+  }, [currentQuery, enabled, error, featureId, isError, isSuccess, queryClient]);
 
-  return query.data;
+  return active ? query.data : undefined;
 }
 
 /**
@@ -101,7 +106,15 @@ function useGitPathPrefixQuery(
  * `null` without Git metadata.
  */
 export function useGitPathPrefix(featureId: number): string | null | undefined {
-  const data = useGitPathPrefixQuery(featureId);
+  const git = useContext(WorkspaceGitContext);
+  const data = useGitPathPrefixQuery(featureId, !git || git.hasGit === true);
+  useEffect(() => {
+    if (git?.hasGit === false) {
+      const id = `git-path-prefix-${featureId}`;
+      if (toast.getToasts().some((item) => item.id === id)) toast.dismiss(id);
+    }
+  }, [featureId, git?.hasGit]);
+  if (git && git.hasGit !== true) return null;
   return data ? (data.prefix ?? null) : undefined;
 }
 

@@ -96,6 +96,8 @@ export type SessionControlState = ReturnType<typeof selectControlState>;
  */
 export function selectWorkspaceSessionState(entry: SessionEntry | undefined) {
   return {
+    isNewConversation:
+      entry && isNewConversation(entry.blocks.length, entry.historyLoadFailure != null),
     sessionDbId: entry?.sessionDbId,
     serverSessionId: entry?.serverSessionId,
     currentSelection: entry?.currentSelection,
@@ -118,3 +120,8 @@ export function selectWorkspaceSessionState(entry: SessionEntry | undefined) {
 }
 
 export type WorkspaceSessionState = ReturnType<typeof selectWorkspaceSessionState>;
+
+/** `useIsNewConversation` outside React. */
+export function isNewConversation(blockCount: number, historyFailed: boolean): boolean {
+  return blockCount === 0 && !historyFailed;
+}

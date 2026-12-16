@@ -256,3 +256,70 @@ async fn set_feature_setting_trims_reuse_branch_before_persisting() {
     .unwrap();
     assert_eq!(branch.0, "feat/x");
 }
+
+#[tokio::test]
+async fn non_git_project_allows_ordinary_conversations_but_rejects_worktree_choices() {
+    let server = start_test_server().await;
+    let plain = server.tmp_dir.path().join("plain");
+    std::fs::create_dir(&plain).unwrap();
+    sqlx::query("UPDATE projects SET path = ? WHERE id = 1")
+        .bind(plain.to_str().unwrap())
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let features = format!("{}/api/features", server.base_url);
+    for mode in [None, Some("skip")] {
+        let response = server
+            .client
+            .post(&features)
+            .json(&serde_json::json!({"project_id":1, "worktree_mode":mode}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 200);
+    }
+    let count = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM features")
+            .fetch_one(&server.pool)
+            .await
+            .unwrap()
+    };
+    let before = count().await;
+    for mode in ["new", "reuse"] {
+        let response = server
+            .client
+            .post(&features)
+            .json(
+                &serde_json::json!({"project_id":1, "worktree_mode":mode, "reuse_branch":"topic"}),
+            )
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 422);
+        let body: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(body["code"], "GIT_NOT_A_REPOSITORY");
+    }
+    assert_eq!(count().await, before);
+    for (key, value) in [("worktree_mode", "new"), ("worktree_reuse_branch", "topic")] {
+        let response = server
+            .client
+            .put(format!("{features}/1/settings"))
+            .json(&serde_json::json!({"key":key, "value":value}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 422);
+    }
+    git_in(&plain, &["init", "-b", "trunk"]);
+    let create = || {
+        server
+            .client
+            .post(&features)
+            .json(&serde_json::json!({"project_id":1, "worktree_mode":"new"}))
+            .send()
+    };
+    assert_eq!(create().await.unwrap().status(), 400);
+    assert_eq!(count().await, before);
+    git_in(&plain, &["commit", "--allow-empty", "-m", "init"]);
+    assert_eq!(create().await.unwrap().status(), 200);
+}

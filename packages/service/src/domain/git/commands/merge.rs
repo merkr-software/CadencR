@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use crate::domain::git::models::BranchResponse;
 use crate::error::AppError;
 use crate::shared::git_cli::{
     git_ref_resolves_background, guard_positionals, head_is_unborn, run_git_background,
@@ -15,9 +16,20 @@ use crate::shared::git_cli::{
 /// repository or on an unborn branch, which has no commit to name yet. Any
 /// other Git failure is an error.
 pub async fn get_current_branch(repo_path: &Path) -> Result<Option<String>, AppError> {
-    if !crate::shared::git_context::has_git_metadata(repo_path).await? {
-        return Ok(None);
-    }
+    Ok(project_branch(repo_path).await?.branch)
+}
+
+pub(crate) async fn project_branch(repo_path: &Path) -> Result<BranchResponse, AppError> {
+    let has_git = crate::shared::git_context::has_git_metadata(repo_path).await?;
+    let branch = if has_git {
+        current_branch_in_repo(repo_path).await?
+    } else {
+        None
+    };
+    Ok(BranchResponse { has_git, branch })
+}
+
+async fn current_branch_in_repo(repo_path: &Path) -> Result<Option<String>, AppError> {
     let stdout = match run_git_background(&["rev-parse", "--abbrev-ref", "HEAD"], repo_path).await {
         Ok(stdout) => stdout,
         Err(error) => {

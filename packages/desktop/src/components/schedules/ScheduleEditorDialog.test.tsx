@@ -8,6 +8,8 @@ const { mockUseListFeatures } = vi.hoisted(() => ({ mockUseListFeatures: vi.fn()
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetBranch: () => ({ data: { has_git: true, branch: "main" } }),
+  useListVirtualSkills: () => ({ data: [] }),
   useListFeatures: (...args: unknown[]) => mockUseListFeatures(...args),
 }));
 

@@ -1,3 +1,4 @@
+import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
 import type { UiTranslator } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Compartment, type Text } from "@codemirror/state";
@@ -90,7 +91,8 @@ function useEditorFileData(props: CodeMirrorEditorProps) {
         language.inheritedLanguageId !== language.detectedLanguageId),
     enabled: !largeFile.largeMode && !language.isLoading && !language.loadError,
   });
-  const isBlameEnabled = (gitBlameSetting ?? "false") === "true";
+  const hasGit = useWorkspaceHasGit();
+  const isBlameEnabled = hasGit && (gitBlameSetting ?? "false") === "true";
   const blame = useGetBlame(
     {
       project_id: props.projectId,
@@ -105,12 +107,16 @@ function useEditorFileData(props: CodeMirrorEditorProps) {
       },
     },
   );
-  useQueryErrorToast(blame, blameUnavailable, `git-blame:${props.featureId}:${props.filePath}`);
+  useQueryErrorToast(
+    { isError: isBlameEnabled && blame.isError, error: blame.error },
+    blameUnavailable,
+    `git-blame:${props.featureId}:${props.filePath}`,
+  );
   const gitGutter = useGitGutter({
     projectId: props.projectId,
     featureId: props.featureId,
     filePath: props.filePath,
-    enabled: !largeFile.largeMode,
+    enabled: hasGit && !largeFile.largeMode,
   });
   const vimModeLevel = vimModeLevelSetting ?? "0";
   return {

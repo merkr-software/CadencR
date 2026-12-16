@@ -1,5 +1,8 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { memo, useCallback, useMemo, type RefObject, type ReactElement } from "react";
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
+import { SessionFolderChoice } from "./SessionFolderChoice";
+import { ProjectGitNotice } from "../ProjectGitNotice";
+import { memo, useContext, useCallback, useMemo, type RefObject, type ReactElement } from "react";
 import { parseThinkingEffort } from "@/shared/thinking-effort";
 import { contextUsageToShow } from "@/types/agent";
 import { AgentPromptBar, type AgentPromptBarHandle } from "../AgentPromptBar";
@@ -122,6 +125,9 @@ export const AgentSessionComposer = memo(function AgentSessionComposer(
     <div className={props.collapsible ? COLLAPSIBLE_ROOT_CLASS : FULL_PAGE_ROOT_CLASS}>
       {props.shouldShowPromptBar && schedules.dialog}
       {utilities}
+      {props.sessionProps.needsFolderChoice && props.sessionProps.featureId != null && (
+        <SessionFolderChoice featureId={props.sessionProps.featureId} />
+      )}
       {promptBar ?? instruments}
       {!promptBar && (
         <ComposerContextUsage contextUsage={contextUsage} isAgentWorking={props.isAgentWorking} />
@@ -270,6 +276,7 @@ function AgentSessionPrompt(
   const session = props.sessionProps;
   const { referencedWorktreeSelection, openModelPicker, sideConversations, isNewConversation } =
     useAgentSessionPromptInputs(props);
+  const git = useContext(WorkspaceGitContext);
   return (
     <AgentPromptBar
       ref={props.promptBarRef}
@@ -307,7 +314,15 @@ function AgentSessionPrompt(
       instrumentStart={composerAutoScroll(props)}
       instrumentTrailing={composerUtilities(props)}
       steeringAcknowledged={session.steeringAcknowledged}
-      launchManifest={launchManifest(props)}
+      launchManifest={
+        isNewConversation && git && !git.branch && !session.needsFolderChoice ? (
+          <div className="mx-1.5 border-b border-border/60 px-1.5 py-2">
+            <ProjectGitNotice git={git} />
+          </div>
+        ) : (
+          launchManifest(props)
+        )
+      }
       sideConversations={sideConversations}
       schedules={props.schedules}
       instrumentLeading={props.instruments}

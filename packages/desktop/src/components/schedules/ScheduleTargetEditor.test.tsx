@@ -64,6 +64,30 @@ describe("ScheduleTargetEditor", () => {
     uiI18n.removeResourceBundle("fr", "ui");
   });
 
+  it.each(["new", "reuse"] as const)(
+    "keeps %s isolation across project selections",
+    async (mode) => {
+      const initial: ScheduleTarget = {
+        kind: "new_conversation",
+        project_id: 1,
+        worktree_mode: mode,
+        ...(mode === "new" ? { base_branch: "topic" } : { reuse_branch: "topic" }),
+      };
+      const { user } = render(<Harness initial={initial} />);
+      const picker = screen.getByRole("combobox", { name: "Project" });
+      await user.click(picker);
+      await user.click(await screen.findByRole("option", { name: "Cadencr" }));
+      expect(currentTarget()).toEqual(initial);
+      await user.click(picker);
+      await user.click(await screen.findByRole("option", { name: "Landing" }));
+      expect(currentTarget()).toEqual({
+        kind: "new_conversation",
+        project_id: 2,
+        worktree_mode: mode,
+      });
+    },
+  );
+
   it("retranslates an open picker while keeping its search, focus and raw titles", async () => {
     const { user } = render(<Harness initial={{ kind: "conversation", project_id: 1 }} />);
     await user.click(screen.getByRole("combobox", { name: "Conversation" }));

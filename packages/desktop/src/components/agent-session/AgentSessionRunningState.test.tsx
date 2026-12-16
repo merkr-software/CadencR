@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { screen } from "@/test-utils";
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { AgentSession } from "./AgentSession";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { TurnClock } from "@/lib/turn-clock";
@@ -7,11 +8,12 @@ import type { ContextUsageState } from "@/types/agent";
 import {
   renderWithQueries,
   noVirtualSkills,
+  noUsageStats,
   noSessionSchedules,
 } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 
-const render = renderWithQueries(noSessionSchedules, noVirtualSkills);
+const render = renderWithQueries(noSessionSchedules, noVirtualSkills, noUsageStats);
 beforeEach(rejectApiRequests);
 
 vi.mock("@tanstack/react-hotkeys", () => ({
@@ -117,6 +119,26 @@ function makeUsage(): ContextUsageState {
 function makeBlock(id: string, content: string): AgentBlockData {
   return { id, type: "text", content };
 }
+
+it("shows a single neutral Git notice inside the first prompt of a plain folder", () => {
+  render(
+    <WorkspaceGitContext value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}>
+      <AgentSession
+        agentType="session"
+        blocks={[]}
+        status="idle"
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        needsFolderChoice={false}
+      />
+    </WorkspaceGitContext>,
+  );
+  const notice = screen.getByText("This folder doesn’t use Git.");
+  expect(notice).toHaveAttribute("role", "status");
+  expect(notice.closest("[data-composer-card]")).toContainElement(screen.getByRole("textbox"));
+  expect(screen.queryByRole("button", { name: "Use this folder" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBeEnabled();
+});
 
 describe("AgentSession canonical running state", () => {
   const onSend = vi.fn();

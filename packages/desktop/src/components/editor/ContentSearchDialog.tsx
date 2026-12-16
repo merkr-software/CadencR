@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useWorkspaceHasGit, WorkspaceGitContext } from "@/hooks/useProjectGit";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Virtuoso } from "react-virtuoso";
 import { CaseSensitive, WholeWord, Regex, Loader2 } from "lucide-react";
@@ -128,6 +129,7 @@ function useContentSearchResults({
   open,
   projectId,
 }: ContentSearchDialogProps & { filters: ReturnType<typeof useContentSearchFilters> }) {
+  const plain = useContext(WorkspaceGitContext)?.hasGit === false;
   const openFile = useOpenEditorFile(featureId);
   const searchParams: ContentSearchParams = useMemo(
     () => ({
@@ -137,11 +139,11 @@ function useContentSearchResults({
       case_sensitive: filters.caseSensitive,
       whole_word: filters.wholeWord,
       is_regex: filters.isRegex,
-      respect_gitignore: filters.respectGitignore,
+      respect_gitignore: !plain && filters.respectGitignore,
       include_pattern: filters.includePattern || undefined,
       exclude_pattern: filters.excludePattern || undefined,
     }),
-    [featureId, filters, projectId],
+    [featureId, filters, plain, projectId],
   );
   const { data, error, isLoading, isFetching } = useContentSearch(searchParams, {
     query: {
@@ -230,6 +232,7 @@ function ContentSearchHeader({
   searching: boolean;
 }) {
   const { t } = useUiTranslation();
+  const hasGit = useWorkspaceHasGit();
   return (
     <div className="flex items-center border-b border-border px-3 pb-2 gap-2">
       {searching ? (
@@ -264,12 +267,14 @@ function ContentSearchHeader({
           title={t("search.content.regex", "Regex")}
           icon={<Regex className="w-4 h-4" />}
         />
-        <SearchToggleButton
-          active={filters.respectGitignore}
-          onToggle={filters.setRespectGitignore}
-          title={t("search.content.gitOnlyHint", "Only search git-tracked files")}
-          label={t("search.content.gitOnly", "Git only")}
-        />
+        {hasGit && (
+          <SearchToggleButton
+            active={filters.respectGitignore}
+            onToggle={filters.setRespectGitignore}
+            title={t("search.content.gitOnlyHint", "Only search git-tracked files")}
+            label={t("search.content.gitOnly", "Git only")}
+          />
+        )}
       </div>
     </div>
   );

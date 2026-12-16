@@ -9,8 +9,6 @@ use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::models::*;
 use crate::domain::features::service;
 use crate::domain::features::title::lock_title_updates;
-use crate::domain::features::worktree_settings::validate_reuse_branch_for_project;
-use crate::domain::features::worktree_validation::validate_worktree_mode;
 use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
 use crate::domain::terminal::activity::foreground_command_counts_by_feature;
 use crate::domain::workflow::ws_sender::{
@@ -95,18 +93,13 @@ pub async fn create_feature_handler(
     State(state): State<AppState>,
     Json(body): Json<CreateFeatureRequest>,
 ) -> Result<Json<CreateFeatureResponse>, AppError> {
-    let (worktree_mode, reuse_branch) =
-        validate_worktree_mode(&body.worktree_mode, &body.reuse_branch)?;
-    if let Some(branch) = reuse_branch.as_deref() {
-        validate_reuse_branch_for_project(&state.read_pool, body.project_id, branch).await?;
-    }
     let created = service::create_feature_with_worktree(
         &state.write_pool,
         body.project_id,
         body.title,
         body.type_,
-        worktree_mode,
-        reuse_branch,
+        body.worktree_mode,
+        body.reuse_branch,
         None,
     )
     .await?;

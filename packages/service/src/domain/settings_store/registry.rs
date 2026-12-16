@@ -148,12 +148,12 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
         | "notch_always_on"
         | "browser_mcp_enabled"
         | "project_mcp_enabled"
+        | "workspace_mcp_enabled"
         | "agent_restart_resume_enabled" => SettingSpec::new(BOOL, Some("true")),
         "ui_language" => SettingSpec::new(
             ValueKind::Enum(super::interface_language::VALUES),
             Some("system"),
         ),
-        "workspace_mcp_enabled" => SettingSpec::new(BOOL, Some("true")),
         "workspace_mcp_max_result_chars" => SettingSpec::new(NUMBER, Some("100000")),
         // Storage retention is the only lossy maintenance pass (it drops tool
         // output images and shortens large tool outputs), so users must

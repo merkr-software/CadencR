@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import {
   BanIcon,
   FolderGit2Icon,
+  FolderIcon,
   GitBranchIcon,
   MessageSquarePlusIcon,
   PaletteIcon,
@@ -15,6 +16,7 @@ import {
   type ConversationIndexEntry,
   type Project,
 } from "@/api/generated";
+import { useProjectGit, type ProjectGit } from "@/hooks/useProjectGit";
 import { useTheme } from "@/hooks/useTheme";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
@@ -125,6 +127,38 @@ function worktreeModes(
   ];
 }
 
+function directorySection(
+  git: ProjectGit,
+  run: () => Promise<void>,
+  text: string,
+  context: RankContext,
+  t: UiTranslator,
+): PaletteSection {
+  const title = t("palette.steps.worktree.directory", "Project directory");
+  const directory: PaletteCommand = {
+    id: "wt-skip",
+    title,
+    group: "Create",
+    icon: <FolderIcon />,
+    description: git.hasGit
+      ? t("workspace.git.beforeFirstCommit", "Worktrees are available after the first commit.")
+      : t("workspace.git.plainFolder", "This folder doesn’t use Git."),
+    run,
+  };
+  return {
+    id: "worktree",
+    title: t("palette.steps.worktree.copy", "Working copy"),
+    entries: git.hasGit === undefined ? [] : filtered(text, [directory], context),
+    loading: git.hasGit === undefined && !git.error ? "spinner" : undefined,
+    error: git.error
+      ? apiErrorMessage(
+          git.error,
+          t("workspace.git.status.failedToLoad", "Failed to load Git status"),
+        )
+      : undefined,
+  };
+}
+
 function useWorktreeStep(
   step: PaletteStep | null,
   text: string,
@@ -134,14 +168,28 @@ function useWorktreeStep(
 ): StepView | null {
   const { t } = useUiTranslation();
   const projectId = step?.kind === "worktree" ? step.projectId : null;
-  const settings = useGetProjectSettings(projectId ?? 0, { query: { enabled: projectId != null } });
+  const git = useProjectGit(projectId);
+  const settings = useGetProjectSettings(projectId ?? 0, { query: { enabled: !!git.branch } });
   const branches = useListBranches(
     { project_id: projectId ?? 0 },
-    { query: { enabled: projectId != null } },
+    { query: { enabled: !!git.branch } },
   );
   return useMemo(() => {
     if (projectId == null) return null;
     const project = projects.find((candidate) => candidate.id === projectId);
+    const chip = {
+      icon: <MessageSquarePlusIcon />,
+      label: project?.name ?? t("palette.steps.newConversation", "New conversation"),
+    };
+    if (!git.branch) {
+      return {
+        chip,
+        placeholder: t("palette.steps.newConversation", "New conversation"),
+        sections: [
+          directorySection(git, () => ops.createConversation({ projectId }), text, context, t),
+        ],
+      };
+    }
     const projectDefault = defaultWorktreeModeFromSettings(settings.data);
     const create = (worktree: WorktreePick) => () =>
       ops.createConversation({ projectId, worktree, projectDefault });
@@ -172,10 +220,7 @@ function useWorktreeStep(
       run: create({ mode: "reuse", branch: branch.name }),
     }));
     return {
-      chip: {
-        icon: <MessageSquarePlusIcon />,
-        label: project?.name ?? t("palette.steps.newConversation", "New conversation"),
-      },
+      chip,
       placeholder: t(
         "palette.steps.worktree.placeholder",
         "Where should it work? Type to find a branch…",
@@ -204,6 +249,7 @@ function useWorktreeStep(
     branches.data,
     branches.error,
     branches.isPending,
+    git,
     context,
     ops,
     projectId,

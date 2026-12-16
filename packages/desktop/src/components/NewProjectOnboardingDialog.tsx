@@ -1,3 +1,5 @@
+import { useProjectGit } from "@/hooks/useProjectGit";
+import { ProjectGitNotice } from "./ProjectGitNotice";
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
@@ -49,6 +51,7 @@ export function NewProjectOnboardingDialog({
   onOpenChange: (open: boolean) => void;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
+  const git = useProjectGit(projectId, open);
   const queryClient = useQueryClient();
   const { data: settingsArray } = useGetProjectSettings(projectId, { query: { enabled: open } });
   const settings = useMemo(() => settingsArrayToMap(settingsArray), [settingsArray]);
@@ -103,6 +106,7 @@ export function NewProjectOnboardingDialog({
             />
             <div className="border-t border-border" />
             <ProjectIconField
+              hasGit={git.hasGit === true}
               projectId={projectId}
               iconPath={settings.icon_path}
               onSave={saveProjectSetting}
@@ -111,16 +115,20 @@ export function NewProjectOnboardingDialog({
 
           <div className="border-t border-border" />
 
-          <section className="space-y-5">
-            <WorktreeSetupFields
-              resetKeyPrefix={String(projectId)}
-              branchPrefix={settings.branch_prefix}
-              setupWorktree={settings.setup_worktree}
-              onSave={saveProjectSetting}
-              includeBranchPrefix={false}
-              includeDestroyCommands={false}
-            />
-          </section>
+          {git.hasGit ? (
+            <section className="space-y-5">
+              <WorktreeSetupFields
+                resetKeyPrefix={String(projectId)}
+                branchPrefix={settings.branch_prefix}
+                setupWorktree={settings.setup_worktree}
+                onSave={saveProjectSetting}
+                includeBranchPrefix={false}
+                includeDestroyCommands={false}
+              />
+            </section>
+          ) : (
+            <ProjectGitNotice git={git} />
+          )}
         </div>
 
         <DialogFooter className="items-center justify-between border-t border-border px-6 py-4 sm:justify-between">

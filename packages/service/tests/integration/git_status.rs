@@ -180,7 +180,10 @@ async fn non_git_project_read_endpoints_return_empty_results() {
     .unwrap();
 
     for (path, expected) in [
-        ("branch?project_id=1", serde_json::json!({"branch": null})),
+        (
+            "branch?project_id=1",
+            serde_json::json!({"branch": null, "has_git": false}),
+        ),
         ("branches?project_id=1", serde_json::json!([])),
         ("worktrees?project_id=1", serde_json::json!([])),
         ("feature-worktrees?project_id=1", serde_json::json!([])),
@@ -250,6 +253,22 @@ async fn non_git_project_read_endpoints_return_empty_results() {
     );
     assert!(pr["pr"].is_null());
 
+    let icons = server
+        .client
+        .get(format!(
+            "{}/api/projects/1/icon-candidates",
+            server.base_url
+        ))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(icons, serde_json::json!([]));
+
     // The working-directory resolver must keep supporting non-Git consumers,
     // in particular custom actions, while the Git resolver returns no path.
     let state = cadencr_service::app_state::AppState::with_pool(server.pool.clone());
@@ -281,4 +300,58 @@ async fn uncommitted_files_missing_feature_still_returns_404() {
         .await
         .unwrap();
     assert_eq!(response.status(), 404);
+}
+
+#[tokio::test]
+async fn git_detection_follows_initialization_in_a_parent_before_the_first_commit() {
+    let server = start_test_server().await;
+    let project = server.tmp_dir.path().join("plain/subdir");
+    std::fs::create_dir_all(&project).unwrap();
+    sqlx::query("UPDATE projects SET path = ? WHERE id = 1")
+        .bind(project.to_str().unwrap())
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let repo = project.parent().unwrap();
+    let branch = || async {
+        server
+            .client
+            .get(format!("{}/api/git/branch?project_id=1", server.base_url))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<serde_json::Value>()
+            .await
+            .unwrap()
+    };
+    assert_eq!(
+        branch().await,
+        serde_json::json!({"has_git":false, "branch":null})
+    );
+    git_in(repo, &["init", "-b", "trunk"]);
+    assert_eq!(
+        branch().await,
+        serde_json::json!({"has_git":true, "branch":null})
+    );
+    git_in(repo, &["commit", "--allow-empty", "-m", "init"]);
+    assert_eq!(
+        branch().await,
+        serde_json::json!({"has_git":true, "branch":"trunk"})
+    );
+    git_in(repo, &["switch", "--detach"]);
+    assert_eq!(
+        branch().await,
+        serde_json::json!({"has_git":true, "branch":"HEAD"})
+    );
+    // A moved project must offer retry, never consent to a new working directory.
+    std::fs::rename(&project, repo.join("moved")).unwrap();
+    let response = server
+        .client
+        .get(format!("{}/api/git/branch?project_id=1", server.base_url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 400);
 }

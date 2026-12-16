@@ -967,6 +967,8 @@ export interface BranchPr {
 export interface BranchResponse {
   /** @nullable */
   branch?: string | null;
+  /** True even before the first commit, when there is no branch to report. */
+  has_git: boolean;
 }
 
 export interface BranchRewoundPayload {

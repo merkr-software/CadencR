@@ -20,3 +20,14 @@ export function defaultWorktreeModeFromSettings(
   const value = settingsArrayToMap(settings)[DEFAULT_WORKTREE_MODE_KEY];
   return value == null || value === "" ? fallback : parseDefaultWorktreeMode(value);
 }
+
+/** An older client may have saved a choice that never produced a checkout.
+ * Never redirect an existing worktree or retry a failed setup in the project. */
+export function hasPendingWorktreeChoice(settings: Record<string, string>): boolean {
+  return (
+    settings.skip_worktree !== "true" &&
+    (settings.worktree_mode === "new" || settings.worktree_mode === "reuse") &&
+    settings.worktree_setup_step == null &&
+    !settings.worktree_path
+  );
+}

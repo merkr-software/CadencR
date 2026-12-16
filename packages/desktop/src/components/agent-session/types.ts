@@ -258,6 +258,8 @@ export interface AgentSessionProps {
   worktreeDefaultBranch?: string;
   worktreeProjectPath?: string;
   worktreeMode?: WorktreeMode;
+  /** A pending worktree needs a folder choice before the first Git commit. */
+  needsFolderChoice?: boolean;
   onWorktreeModeChange?: (mode: WorktreeMode) => void;
   worktreeSelectedBranch?: string | null;
   onWorktreeBranchChange?: (next: string | null) => void;

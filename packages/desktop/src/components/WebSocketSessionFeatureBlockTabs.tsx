@@ -25,6 +25,7 @@ import { usePluginTabDefs, type PluginTabDefs } from "@/components/plugin-tabs/u
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { LazyFeatureTerminalTab } from "@/components/LazyFeatureTerminalTab";
 import { lazyChunk } from "@/components/lazy/lazy-chunk";
+import { ProjectGitNotice } from "./ProjectGitNotice";
 import { useAgentTab } from "./WebSocketSessionAgentTab";
 
 // Every side tab's body is its own chunk: a conversation's first paint shows
@@ -202,9 +203,17 @@ function useGitTab(args: UseSessionTabsArgs): FeatureTabDef {
       label,
       Icon: GitCompareArrowsIcon,
       shortcutId: "pane-git",
-      badge: <GitBadge featureId={featureId} gitBranch={data.gitBranch} />,
-      barBadge: <GitBarBadge featureId={featureId} />,
-      content: gitReady ? (
+      badge: data.git.hasGit ? (
+        <GitBadge featureId={featureId} gitBranch={data.gitBranch} />
+      ) : undefined,
+      barBadge: data.git.hasGit ? <GitBarBadge featureId={featureId} /> : undefined,
+      content: !gitReady ? (
+        <DeferredTabContent label={label} />
+      ) : !data.git.hasGit ? (
+        <div className="flex h-full items-center justify-center p-6 text-center">
+          <ProjectGitNotice git={data.git} />
+        </div>
+      ) : (
         <LazyBoundary label={label}>
           <FeatureGitTab
             featureId={featureId}
@@ -213,11 +222,9 @@ function useGitTab(args: UseSessionTabsArgs): FeatureTabDef {
             onSendComments={handleSendComments}
           />
         </LazyBoundary>
-      ) : (
-        <DeferredTabContent label={label} />
       ),
     }),
-    [label, data.gitBranch, featureId, gitReady, handleSendComments, projectId],
+    [label, data.git, data.gitBranch, featureId, gitReady, handleSendComments, projectId],
   );
 }
 

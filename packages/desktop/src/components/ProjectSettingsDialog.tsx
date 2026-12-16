@@ -1,3 +1,5 @@
+import { useProjectGit } from "@/hooks/useProjectGit";
+import { ProjectGitNotice } from "./ProjectGitNotice";
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
@@ -52,6 +54,7 @@ export function ProjectSettingsDialog({
   onOpenChange: (open: boolean) => void;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
+  const git = useProjectGit(projectId, open);
   // A page on a phone, not a box over the drawer.
   const phone = useIsMobile();
   const { settings, saveProjectSetting } = useProjectSettingsState(projectId, open);
@@ -89,6 +92,7 @@ export function ProjectSettingsDialog({
           <ConfigurationSection projectId={projectId} enabled={open} />
           <PublicationSection projectId={projectId} enabled={open} target={authoringTarget} />
           <IdentitySection
+            hasGit={git.hasGit === true}
             projectId={projectId}
             color={settings[PROJECT_SETTING_KEYS.color]}
             iconPath={settings[PROJECT_SETTING_KEYS.iconPath]}
@@ -108,14 +112,20 @@ export function ProjectSettingsDialog({
             </SettingsCard>
           </SettingsSection>
           <EditorToolingSection projectId={projectId} enabled={open} />
-          <GitAutomationSection
-            projectId={projectId}
-            branchPrefix={settings[PROJECT_SETTING_KEYS.branchPrefix]}
-            setupWorktree={settings[PROJECT_SETTING_KEYS.setupWorktree]}
-            destroyWorktree={settings[PROJECT_SETTING_KEYS.destroyWorktree]}
-            saveProjectSetting={saveProjectSetting}
-          />
-          <WorktreesSection projectId={projectId} />
+          {git.hasGit ? (
+            <>
+              <GitAutomationSection
+                projectId={projectId}
+                branchPrefix={settings[PROJECT_SETTING_KEYS.branchPrefix]}
+                setupWorktree={settings[PROJECT_SETTING_KEYS.setupWorktree]}
+                destroyWorktree={settings[PROJECT_SETTING_KEYS.destroyWorktree]}
+                saveProjectSetting={saveProjectSetting}
+              />
+              <WorktreesSection projectId={projectId} />
+            </>
+          ) : (
+            <ProjectGitNotice git={git} />
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -204,12 +214,14 @@ function ConfigurationSection({
 }
 
 function IdentitySection({
+  hasGit,
   projectId,
   color,
   iconPath,
   saveProjectSetting,
 }: {
   projectId: number;
+  hasGit: boolean;
   color: string | undefined;
   iconPath: string | undefined;
   saveProjectSetting: (key: ProjectSettingKey, value: string) => void;
@@ -229,7 +241,12 @@ function IdentitySection({
             onSave={saveProjectSetting}
           />
           <div className="border-t border-border" />
-          <ProjectIconField projectId={projectId} iconPath={iconPath} onSave={saveProjectSetting} />
+          <ProjectIconField
+            hasGit={hasGit}
+            projectId={projectId}
+            iconPath={iconPath}
+            onSave={saveProjectSetting}
+          />
         </div>
       </SettingsCard>
     </SettingsSection>
