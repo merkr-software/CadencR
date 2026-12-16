@@ -101,8 +101,9 @@ const sanitizeSchema: typeof defaultSchema = {
   ...defaultSchema,
   protocols: {
     ...defaultSchema.protocols,
-    // The URL transform restricts this protocol to the exact loading sentinel.
-    src: [...(defaultSchema.protocols?.src ?? []), "streamdown"],
+    // The URL transform restricts streamdown to the loading sentinel; local
+    // `file://` preview images cross sanitize inside `AGENT_FILE_HREF_SCHEME`.
+    src: [...(defaultSchema.protocols?.src ?? []), "streamdown", AGENT_FILE_HREF_SCHEME],
     href: [
       ...(defaultSchema.protocols?.href ?? []),
       "cadencr-conversation",

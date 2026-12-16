@@ -1,6 +1,7 @@
 import type { ReactElement, RefObject } from "react";
 import { AdaptivePopover, AdaptivePopoverContent } from "@/components/PhoneSheetMenu";
 import { PHONE_SHEET_ROW_CLASS, useInPhoneSheet } from "@/components/PhoneSheet";
+import { useRevealFileInFileManager } from "@/components/diff/OpenDiffInEditorContext";
 import { PopoverAnchor } from "@/components/ui/popover";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
@@ -71,13 +72,17 @@ function FileLinkTouchMenuBody({
   onDone: () => void;
 }): ReactElement {
   const inSheet = useInPhoneSheet();
+  const revealInFileManager = useRevealFileInFileManager();
+  const revealFile = revealInFileManager
+    ? (file: FileLinkTarget) => revealInFileManager(file.path)
+    : null;
   return (
     <>
       <FileLinkPathPreview
         path={formatFileLocation(target)}
         className={inSheet ? "mx-2 mb-2" : "m-1 mb-1.5"}
       />
-      {fileLinkActions(target, openFile).map(({ id, icon: Icon, label, run }) => (
+      {fileLinkActions(target, openFile, revealFile).map(({ id, icon: Icon, label, run }) => (
         <button
           key={id}
           type="button"

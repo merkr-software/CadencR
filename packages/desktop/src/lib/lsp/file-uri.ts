@@ -13,6 +13,10 @@ export function pathToFileUri(absPath: string): string {
   return `file://${parts.join("/")}`;
 }
 
+export function isFileUri(value: string): boolean {
+  return /^file:\/\//i.test(value);
+}
+
 /**
  * Parse a `file://` URI back to an absolute path. Returns `null` for URIs we
  * don't recognise rather than throwing — callers (cmd-click handlers) should
@@ -21,15 +25,24 @@ export function pathToFileUri(absPath: string): string {
  * @public
  */
 export function fileUriToPath(uri: string): string | null {
-  if (!uri.startsWith("file://")) return null;
-  const after = uri.slice("file://".length);
-  const path = after.startsWith("/") ? after : `/${after}`;
+  if (!isFileUri(uri)) return null;
+  let after = uri.slice("file://".length);
+  if (/^localhost\//i.test(after)) {
+    after = after.slice("localhost".length);
+  } else if (!after.startsWith("/")) {
+    // Reject remote hosts such as `file://otherhost/share/file.ts`.
+    return null;
+  }
+  let decoded: string;
   try {
-    return path
+    decoded = after
       .split("/")
       .map((seg) => decodeURIComponent(seg))
       .join("/");
   } catch {
     return null;
   }
+  // Windows drive URIs serialize as `file:///C:/repo/a.ts` (or `file:///c%3A/...`);
+  // strip the leading slash after decoding.
+  return /^\/[A-Za-z]:[\\/]/.test(decoded) ? decoded.slice(1) : decoded;
 }

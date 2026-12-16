@@ -10,8 +10,8 @@ import { useSessionTabs } from "@/components/WebSocketSessionFeatureBlockTabs";
 import { requestAutoReveal } from "@/lib/auto-layout/auto-layout-controller";
 import { isBinaryDocumentFile, isDocumentFile } from "@/lib/document-file";
 import { openDocumentPreview } from "@/lib/open-document-preview";
+import { relativeToProject } from "@/lib/relative-path";
 import { activateBuiltinFeatureTab, showBuiltinTab } from "@/lib/plugin-tabs/builtin-fallback";
-import { toRelativePath } from "@/lib/utils";
 import { ROOT_LEAF_ID, type TabKind } from "@/stores/feature-layout-schema";
 import {
   activateFeatureTab,
@@ -33,9 +33,13 @@ interface DiffFileOpeners {
   openBesideAgent: OpenDiffInEditor;
 }
 
-/** A clicked file reference as a path relative to the feature's editor root. */
+/** A clicked file reference normalized against the feature's editor root. */
 function toProjectPath(filePath: string, rootPath: string): string {
-  return toRelativePath(filePath, rootPath).replace(/^\.\//, "");
+  if (rootPath) {
+    const relative = relativeToProject(filePath, rootPath);
+    if (relative !== null) return relative || ".";
+  }
+  return filePath.replace(/^\.\//, "");
 }
 
 export function useOpenDiffFileInEditor({

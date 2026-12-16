@@ -3,7 +3,10 @@ import { EditorFuzzyShortcut } from "@/components/editor/EditorFuzzyShortcut";
 import {
   OpenDiffInEditorProvider,
   type OpenDiffInEditor,
+  type RevealFileInFileManager,
 } from "@/components/diff/OpenDiffInEditorContext";
+import { useRevealInFileManager } from "@/hooks/useFileTreeMutations";
+import { isDesktopShell } from "@/lib/desktop-bridge";
 import { LinkRoutingProvider } from "@/components/links/LinkRoutingProvider";
 import { FeatureContentSearchShortcut } from "@/components/FeatureContentSearchShortcut";
 import { useRefreshOnGitFocus, WorkspaceGitContext } from "@/hooks/useProjectGit";
@@ -112,6 +115,7 @@ interface SessionFeatureViewProps {
   tabs: ReturnType<typeof useFeatureBlockTabs>;
   sectionRef: RefObject<HTMLElement | null>;
   openDiffFileInEditor: OpenDiffInEditor;
+  revealFileInFileManager?: RevealFileInFileManager;
   promptDropTargetId: string;
   agentDropZone: ReturnType<typeof useSessionPromptDropZone>["agentDropZone"];
   splitsEnabled: boolean;
@@ -125,6 +129,7 @@ function SessionFeatureView({
   tabs,
   sectionRef,
   openDiffFileInEditor,
+  revealFileInFileManager,
   promptDropTargetId,
   agentDropZone,
   splitsEnabled,
@@ -150,7 +155,10 @@ function SessionFeatureView({
   return (
     <WorkspaceGitContext value={data.git}>
       <LinkRoutingProvider scopeId={featureId}>
-        <OpenDiffInEditorProvider onOpenFileInEditor={openDiffFileInEditor}>
+        <OpenDiffInEditorProvider
+          onOpenFileInEditor={openDiffFileInEditor}
+          onRevealFileInFileManager={revealFileInFileManager}
+        >
           <section
             ref={sectionRef}
             tabIndex={0}
@@ -273,6 +281,8 @@ function WebSocketSessionFeatureBody(
       rootPath: data.effectiveCwd || data.projectPath || cwd,
       refs,
     });
+  const revealFile = useRevealInFileManager(projectId, featureId);
+  const revealFileInFileManager = isDesktopShell() ? revealFile : undefined;
   useCliPendingFileOpen(featureId, !embedded, openDiffFileInEditor);
 
   const { sendFromGitTab } = useSessionFeatureActions({ layoutFeatureId, controls, refs });
@@ -329,6 +339,7 @@ function WebSocketSessionFeatureBody(
       tabs={tabs}
       sectionRef={sectionRef}
       openDiffFileInEditor={openDiffFileInEditor}
+      revealFileInFileManager={revealFileInFileManager}
       promptDropTargetId={promptDropTargetId}
       agentDropZone={agentDropZone}
       splitsEnabled={splitsEnabled}

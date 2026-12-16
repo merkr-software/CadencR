@@ -1,6 +1,9 @@
 import type { ReactElement } from "react";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
-import { useOpenDiffInEditor } from "@/components/diff/OpenDiffInEditorContext";
+import {
+  useOpenDiffInEditor,
+  useRevealFileInFileManager,
+} from "@/components/diff/OpenDiffInEditorContext";
 import {
   fileLinkActions,
   formatFileLocation,
@@ -18,9 +21,13 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 export function FileLinkContextMenuItems({ target }: { target: FileLinkTarget }): ReactElement {
   const { t } = useUiTranslation();
   const openInEditor = useOpenDiffInEditor();
+  const revealInFileManager = useRevealFileInFileManager();
   const location = formatFileLocation(target);
   const openFile = openInEditor
     ? (file: FileLinkTarget) => openInEditor(file.path, file.line, file.col)
+    : null;
+  const revealFile = revealInFileManager
+    ? (file: FileLinkTarget) => revealInFileManager(file.path)
     : null;
   return (
     <>
@@ -29,7 +36,7 @@ export function FileLinkContextMenuItems({ target }: { target: FileLinkTarget })
         className="max-w-[min(28rem,calc(100vw-2rem))]"
       >
         <FileLinkPathPreview path={location} className="m-1 mb-1.5" />
-        {fileLinkActions(target, openFile).map(({ id, icon, label, run }) => (
+        {fileLinkActions(target, openFile, revealFile).map(({ id, icon, label, run }) => (
           <ContextMenuActionItem key={id} icon={icon} onSelect={run}>
             {label}
           </ContextMenuActionItem>

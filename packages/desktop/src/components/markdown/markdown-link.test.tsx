@@ -6,6 +6,7 @@ import { MarkdownLink } from "./markdown-link";
 const openInEditor = vi.hoisted(() => ({ current: null as null | ReturnType<typeof vi.fn> }));
 vi.mock("@/components/diff/OpenDiffInEditorContext", () => ({
   useOpenDiffInEditor: () => openInEditor.current,
+  useRevealFileInFileManager: () => null,
 }));
 
 function renderRouted(href: string): LinkRouting {
@@ -131,10 +132,18 @@ describe("MarkdownLink file links", () => {
     act(() => vi.advanceTimersByTime(500));
   }
 
-  it("names its file for the transcript's right-click menu", () => {
+  it("names its file for the transcript's right-click menu and hover tooltip", () => {
     const { link } = renderFileLink();
     expect(link).toHaveAttribute("data-file-path", "src/lib/a.ts");
     expect(link).toHaveAttribute("data-file-line", "12");
+    expect(link).toHaveAttribute("title", "src/lib/a.ts:12");
+  });
+
+  it("does not open when the click ends a drag-selection of the file link text", () => {
+    const { link, open } = renderFileLink();
+    select(link);
+    fireEvent.click(link);
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("opens the file on a short tap", () => {
