@@ -1,4 +1,5 @@
 import type { AgentBlockData } from "@/types/agent-block";
+import { isCanonicalMcpToolName, isMcpPlaceholderToolName } from "@/lib/mcp-tool-parser";
 import { blockMessageDbId } from "./ws-message-identity";
 
 /** null marks an already-ambiguous row identity. */
@@ -29,19 +30,57 @@ export function buildDatabaseIdentityOwners(
   return owners;
 }
 
+function isEmptyToolContent(content: string | undefined): boolean {
+  const trimmed = content?.trim() ?? "";
+  return trimmed.length === 0 || trimmed === "{}";
+}
+
+function isUpgradedMcpPlaceholder(existing: AgentBlockData, incoming: AgentBlockData): boolean {
+  return (
+    existing.type === "tool_call" &&
+    incoming.type === "tool_call" &&
+    isMcpPlaceholderToolName(existing.toolName) &&
+    isCanonicalMcpToolName(incoming.toolName)
+  );
+}
+
+function mergeUpgradedMcpPlaceholder(
+  existing: AgentBlockData,
+  incoming: AgentBlockData,
+  childBlocks: AgentBlockData[] | undefined,
+): AgentBlockData {
+  const keepExistingContent =
+    isEmptyToolContent(incoming.content) && !isEmptyToolContent(existing.content);
+  return {
+    ...existing,
+    ...incoming,
+    content: keepExistingContent ? existing.content : incoming.content,
+    toolArgs: keepExistingContent
+      ? (existing.toolArgs ?? existing.content)
+      : (incoming.toolArgs ?? incoming.content),
+    createdAt: existing.createdAt,
+    messageDbId: existing.messageDbId ?? incoming.messageDbId,
+    childBlocks,
+  };
+}
+
 export function mergeDuplicateAppend(
   existing: AgentBlockData,
   incoming: AgentBlockData,
 ): AgentBlockData {
-  const preferExistingContent = existing.content.length >= incoming.content.length;
   const incomingHasChildren = (incoming.childBlocks?.length ?? 0) > 0;
+  const childBlocks = incomingHasChildren
+    ? incoming.childBlocks
+    : (existing.childBlocks ?? incoming.childBlocks);
+  if (isUpgradedMcpPlaceholder(existing, incoming)) {
+    return mergeUpgradedMcpPlaceholder(existing, incoming, childBlocks);
+  }
+  const preferExistingContent = existing.content.length >= incoming.content.length;
   if (preferExistingContent && !incomingHasChildren && !incoming.toolArgs) return existing;
   return {
     ...(preferExistingContent ? { ...incoming, ...existing } : { ...existing, ...incoming }),
     content: preferExistingContent ? existing.content : incoming.content,
-    childBlocks: incomingHasChildren
-      ? incoming.childBlocks
-      : (existing.childBlocks ?? incoming.childBlocks),
+    childBlocks,
     toolArgs: preferExistingContent
       ? (existing.toolArgs ?? incoming.toolArgs)
       : (incoming.toolArgs ?? existing.toolArgs),

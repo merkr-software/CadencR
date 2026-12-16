@@ -252,4 +252,28 @@ describe("canonical user-message reconciliation", () => {
 
     expect(replayed[0].promptDeliveryState).toBe("received_agent");
   });
+
+  it("promotes held placeholder MCP tool_call blocks when canonical snapshot merges in", () => {
+    const held: AgentBlockData = {
+      id: "msg-50",
+      type: "tool_call",
+      toolName: "call_mcp_tool",
+      content: "{}",
+      toolArgs: "{}",
+    };
+    const canonical: AgentBlockData = {
+      id: "msg-50",
+      type: "tool_call",
+      toolName: "mcp__cadencr-project__project_visual_create",
+      content:
+        '{"server":"cadencr-project","tool":"project_visual_create","arguments":{"title":"Chart"}}',
+      toolArgs:
+        '{"server":"cadencr-project","tool":"project_visual_create","arguments":{"title":"Chart"}}',
+    };
+
+    const merged = mergeCanonicalBlocks([held], [canonical]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].toolName).toBe("mcp__cadencr-project__project_visual_create");
+    expect(merged[0].toolArgs).toBe(canonical.toolArgs);
+  });
 });

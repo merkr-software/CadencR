@@ -1,4 +1,5 @@
 import type { AgentBlockData } from "@/types/agent-block";
+import { MCP_PREFIX } from "@/lib/mcp-tool-parser";
 import { isFileChangeTool, isTaskTodoTool, normalizeToolName } from "@/lib/tool-adapter";
 import { isSubagentToolName } from "@/lib/tool-display-policy";
 
@@ -13,6 +14,7 @@ export function createToolUseBlock(
   parentToolUseId: string | null,
   createdAt: string,
   includeInput: boolean,
+  messageDbId?: number,
 ): AgentBlockData {
   const rawToolName = typeof contentBlock.name === "string" ? contentBlock.name : "unknown";
   const toolName = normalizeToolName(rawToolName);
@@ -28,9 +30,12 @@ export function createToolUseBlock(
     toolUseId,
     parentToolUseId,
     createdAt,
+    ...(messageDbId !== undefined ? { messageDbId } : {}),
     ...(isSubagentToolName(toolName) ? { childBlocks: [] } : {}),
   };
-  state.toolUseIdToBlock.set(toolUseId, block);
+  if (!state.toolUseIdToBlock.has(toolUseId)) {
+    state.toolUseIdToBlock.set(toolUseId, block);
+  }
   return block;
 }
 
@@ -55,7 +60,10 @@ const INITIAL_INPUT_TOOLS = new Set([
 
 function shouldKeepInitialToolInput(toolName: string): boolean {
   return (
-    INITIAL_INPUT_TOOLS.has(toolName) || isTaskTodoTool(toolName) || isFileChangeTool(toolName)
+    INITIAL_INPUT_TOOLS.has(toolName) ||
+    isTaskTodoTool(toolName) ||
+    isFileChangeTool(toolName) ||
+    toolName.startsWith(MCP_PREFIX)
   );
 }
 
