@@ -20,6 +20,7 @@ import {
   type ComposerContextItem,
   type ComposerContextKind,
 } from "@/stores/composer-context-store";
+import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
 import { useComposerContext } from "./ComposerContext";
 import { PullRequestLinkSuggestion } from "./PullRequestLinkSuggestion";
 import { ReviewCommentsSuggestion } from "./ReviewCommentsSuggestion";
@@ -47,7 +48,7 @@ export const ContextTray = memo(function ContextTray(): ReactElement | null {
     (id: string) => useComposerContextStore.getState().remove(key, id),
     [key],
   );
-  const suggestions = (
+  const suggestions = useWorkspaceHasGit() && (
     <>
       <ReviewCommentsSuggestion />
       <PullRequestLinkSuggestion />

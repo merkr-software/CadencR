@@ -11,6 +11,7 @@ beforeEach(rejectApiRequests);
 
 const generatedMocks = vi.hoisted(() => ({
   getProjectSettings: vi.fn(),
+  getBranch: vi.fn(),
   getPublicationReadiness: vi.fn(),
   preparePublicationPackage: vi.fn(),
   setProjectSetting: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("../api/generated", async (importOriginal) => ({
     data: { path: "settings.json", content: "{}", warnings: [] },
     isLoading: false,
   }),
+  useGetBranch: generatedMocks.getBranch,
   useGetProjectSettings: generatedMocks.getProjectSettings,
   listPublicationOperations: async () => ({ operations: [] }),
   useGetProjectPublicationReadiness: generatedMocks.getPublicationReadiness,
@@ -63,6 +65,7 @@ vi.mock("./ModelSelector", () => ({
 describe("ProjectSettingsDialog", () => {
   beforeEach(() => {
     layout.phone = false;
+    generatedMocks.getBranch.mockReturnValue({ data: { has_git: true, branch: "main" } });
     generatedMocks.getPublicationReadiness.mockClear();
     generatedMocks.getProjectSettings.mockReturnValue({ data: [] });
     generatedMocks.getPublicationReadiness.mockReturnValue({
@@ -123,6 +126,15 @@ describe("ProjectSettingsDialog", () => {
       <ProjectSettingsDialog projectId={1} projectName="Test" open={true} onOpenChange={vi.fn()} />,
     );
     expect(screen.getByPlaceholderText(/e.g. feature\//i)).toBeInTheDocument();
+  });
+
+  it("replaces Git automation and worktrees with a neutral notice for a plain folder", () => {
+    generatedMocks.getBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+    render(<ProjectSettingsDialog projectId={1} projectName="Notes" open onOpenChange={vi.fn()} />);
+    expect(screen.getByText("This folder doesn’t use Git.")).toHaveAttribute("role", "status");
+    expect(screen.queryByText("Git & Automation")).not.toBeInTheDocument();
+    expect(screen.queryByText("Worktrees")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Rescan|Scan for logos/)).not.toBeInTheDocument();
   });
 
   it("renders setup worktree label", () => {

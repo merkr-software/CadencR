@@ -4,6 +4,9 @@ import type { Feature, PrSummary } from "@/api/generated";
 import { ContextMenu, ContextMenuContent } from "@/components/ui/context-menu";
 import { ProjectFeatureContextMenu } from "./ProjectFeatureContextMenu";
 
+const git = vi.hoisted(() => ({ hasGit: true }));
+vi.mock("@/hooks/useProjectGit", () => ({ useProjectGit: () => git }));
+
 const openExternal = vi.fn((_url: string) => Promise.resolve());
 vi.mock("@/lib/desktop-bridge", () => ({
   desktopBridge: {
@@ -59,7 +62,20 @@ function renderMenu(pr: PrSummary | null): void {
 }
 
 describe("ProjectFeatureContextMenu", () => {
-  beforeEach(() => openExternal.mockClear());
+  beforeEach(() => {
+    openExternal.mockClear();
+    git.hasGit = true;
+  });
+
+  it("only offers to copy the title outside Git, even with cached proposal data", () => {
+    git.hasGit = false;
+    renderMenu(pullRequest());
+
+    expect(screen.getByText("Copy feature title")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Copy branch|Copy worktree path|Open pull request/),
+    ).not.toBeInTheDocument();
+  });
 
   it("opens the proposal on its host using the provider's own noun", () => {
     renderMenu(pullRequest());

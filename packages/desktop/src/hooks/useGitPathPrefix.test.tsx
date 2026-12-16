@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getGetGitPathPrefixQueryKey, type GitPathPrefixResponse } from "@/api/generated";
 import { createTestQueryClient } from "@/test-utils";
 import { uiI18n } from "@/lib/i18n/ui";
+import { WorkspaceGitContext } from "./useProjectGit";
 import { useGitPathPrefix } from "./useGitPathPrefix";
 
 const mocks = vi.hoisted(() => ({
@@ -69,6 +70,30 @@ beforeEach(() => {
 });
 
 describe("useGitPathPrefix error recovery", () => {
+  it("dismisses a stale retry when a checkout becomes a plain folder", async () => {
+    const client = createTestQueryClient();
+    mocks.request.mockRejectedValueOnce(unavailable);
+    function Prefix() {
+      const prefix = useGitPathPrefix(4);
+      return <div>{prefix === null ? "plain" : prefix}</div>;
+    }
+    const view = (hasGit: boolean) => (
+      <QueryClientProvider client={client}>
+        <WorkspaceGitContext
+          value={{ hasGit, branch: hasGit ? "main" : undefined, error: null, retry: vi.fn() }}
+        >
+          <Prefix />
+        </WorkspaceGitContext>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view(true));
+    await waitFor(() => expect(mocks.active.has("git-path-prefix-4")).toBe(true));
+    rerender(view(false));
+    expect(screen.getByText("plain")).toBeInTheDocument();
+    expect(mocks.active.size).toBe(0);
+    expect(mocks.request).toHaveBeenCalledOnce();
+  });
+
   it("keeps each error until its own feature recovers, including a retry after navigation", async () => {
     const recovery = Promise.withResolvers<GitPathPrefixResponse>();
     mocks.request

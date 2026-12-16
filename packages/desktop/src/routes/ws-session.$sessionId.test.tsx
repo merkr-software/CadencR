@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => {
   const wsStore: { state: Record<string, unknown> } = { state: {} };
   return {
     wsStore,
+    mockGetBranch: vi.fn(),
+    mockFeatureSettings: vi.fn(),
     mockUseParams,
     mockUseSearch,
     mockAgentVisible,
@@ -291,8 +293,8 @@ vi.mock("@/api/agentRuntime", () => ({
 }));
 
 vi.mock("@/api/generated", () => ({
-  useGetBranch: vi.fn(() => ({ data: undefined })),
-  useGetFeatureSettings: vi.fn(() => ({ data: [] })),
+  useGetBranch: mocks.mockGetBranch,
+  useGetFeatureSettings: mocks.mockFeatureSettings,
   useGetProjectSettings: vi.fn(() => ({ data: [] })),
   getGetProjectSettingsQueryKey: (id: number) => [`/api/projects/${id}/settings`],
   useGetGitStatus: vi.fn(() => ({ data: undefined })),
@@ -384,6 +386,8 @@ describe("WsSessionPage route", () => {
 
   beforeEach(() => {
     vi.mocked(AgentSession).mockClear();
+    mocks.mockFeatureSettings.mockReturnValue({ data: [] });
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: true, branch: "main" } });
     mocks.mockFocusPromptBar.mockClear();
     mocks.mockFocusActiveInput.mockClear();
     mocks.mockDeliverPrompt.mockClear();
@@ -434,7 +438,7 @@ describe("WsSessionPage route", () => {
   it("forwards session todos to AgentSession when the agent tab is visible", () => {
     const todos = [{ content: "do x", status: "pending" as const, activeForm: "doing x" }];
     mocks.wsStore.state = {
-      sessions: { "ws-feature-35": { todos, queuedPrompts: [], initRequestId: null } },
+      sessions: { "ws-feature-35": { todos, blocks: [], queuedPrompts: [], initRequestId: null } },
       requestSlashCommands: vi.fn(),
       retryWorktreeSetup: vi.fn(),
     };
@@ -447,7 +451,7 @@ describe("WsSessionPage route", () => {
   it("passes null todos to AgentSession when the agent tab is hidden", () => {
     const todos = [{ content: "do x", status: "pending" as const, activeForm: "doing x" }];
     mocks.wsStore.state = {
-      sessions: { "ws-feature-35": { todos, queuedPrompts: [], initRequestId: null } },
+      sessions: { "ws-feature-35": { todos, blocks: [], queuedPrompts: [], initRequestId: null } },
       requestSlashCommands: vi.fn(),
       retryWorktreeSetup: vi.fn(),
     };
@@ -498,6 +502,76 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockToastError).toHaveBeenCalledWith(
       "The session could not start: Failed to create/find session in database",
     );
+  });
+
+  it("keeps a plain folder usable without mounting Git or requesting a worktree", async () => {
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+    render(<WsSessionPage />);
+    expect(await screen.findByText("This folder doesn’t use Git.")).toHaveAttribute(
+      "role",
+      "status",
+    );
+    expect(screen.queryByTestId("git-tab")).not.toBeInTheDocument();
+    expect(lastAgentSessionProps().worktreeMode).toBeUndefined();
+    expect(lastAgentSessionProps().onWorktreeModeChange).toBeUndefined();
+    const send = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
+    await act(async () => send("hello"));
+    expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith(
+      "hello",
+      expect.objectContaining({ branchSetup: undefined }),
+    );
+    expect(mocks.mockCheckoutBranchMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("requires consent before placing a previously requested worktree in the project", async () => {
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+    mocks.mockFeatureSettings.mockReturnValue({ data: [{ key: "worktree_mode", value: "new" }] });
+    render(<WsSessionPage />);
+    expect(lastAgentSessionProps().needsFolderChoice).toBe(true);
+    expect(lastAgentSessionProps().disabled).toBe(true);
+    const send = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
+    await expect(send("hello")).rejects.toThrow("Worktree unavailable");
+    expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
+    expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("respects legacy skip_worktree before an unfinished worktree mode", async () => {
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+    mocks.mockFeatureSettings.mockReturnValue({
+      data: [
+        { key: "worktree_mode", value: "new" },
+        { key: "skip_worktree", value: "true" },
+      ],
+    });
+    render(<WsSessionPage />);
+    expect(lastAgentSessionProps().needsFolderChoice).toBe(false);
+    const send = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
+    await act(async () => send("hello"));
+    expect(mocks.mockDeliverPrompt).toHaveBeenCalledOnce();
+  });
+
+  it("does not offer to redirect a conversation that already had a worktree", () => {
+    mocks.mockGetBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+    mocks.mockFeatureSettings.mockReturnValue({
+      data: [
+        { key: "worktree_mode", value: "new" },
+        { key: "worktree_setup_step", value: "ready" },
+      ],
+    });
+    render(<WsSessionPage />);
+    expect(lastAgentSessionProps().needsFolderChoice).toBe(false);
+  });
+
+  it("does not dispatch into the project while Git detection is unresolved", async () => {
+    mocks.mockGetBranch.mockReturnValue({ data: undefined });
+    render(<WsSessionPage />);
+    expect(lastAgentSessionProps().disabled).toBe(true);
+    const send = lastAgentSessionProps().onSend as (text: string) => Promise<void>;
+    await act(async () => {
+      await expect(send("hello")).rejects.toThrow("Loading branch options");
+    });
+    expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
   });
 
   it("persists reuse settings and starts a worktree for the branch_worktree mode", async () => {

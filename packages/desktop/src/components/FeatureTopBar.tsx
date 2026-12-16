@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 import { useAutoNameFeature, useGetFeature } from "@/api/generated";
 import { CustomActionsLauncher } from "./custom-actions/CustomActionsLauncher";
 import { EmbeddedSessionHeader } from "./FeatureTopBarEmbedded";
+import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
+import { PhoneFeatureMoreSheet } from "./phone-header/PhoneFeatureMoreSheet";
 import { GitActionButton } from "./git-actions/GitActionButton";
 import { BranchChip } from "./branch-chip/BranchChip";
 import { FeatureSettingsPopover } from "./FeatureSettingsPopover";
@@ -136,6 +138,7 @@ function StandardFeatureTopBar({
   // Live WS-pushed title from auto-naming (falls back to null).
   const { title: wsTitle, isAutoNaming } = useFeatureTitle(featureId);
   useFeatureSettingsShortcuts(isSession, setSettingsOpen);
+  const hasGit = useWorkspaceHasGit();
   const worktreeSetup = useWorktreeSetup({
     featureId,
     projectId,
@@ -182,7 +185,7 @@ function StandardFeatureTopBar({
       onExpandSidebar={() => setSidebarCollapsed(false)}
       settingsOpen={settingsOpen}
       onSettingsOpenChange={setSettingsOpen}
-      worktreeSetup={worktreeSetup}
+      worktreeSetup={hasGit ? worktreeSetup : null}
     />
   );
 }
@@ -219,7 +222,7 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
     featureId,
     projectId,
     className,
-    featureLabel,
+    featureLabel = null,
     isSession,
     draggable,
     showCustomActions,
@@ -231,6 +234,7 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
     worktreeSetup,
   } = props;
   const phone = useIsMobile();
+  const hasGit = useWorkspaceHasGit();
   return (
     <>
       <div
@@ -263,25 +267,30 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
             details from "…", the palette or a run's toast. */}
         {showCustomActions && <CustomActionsLauncher featureId={featureId} projectId={projectId} />}
 
-        {/*
-         * Git header controls render in BOTH `feature` and `session` modes.
-         * The session view drives the same `useGitStatusStore` (via
-         * `FeatureGitStatusSync`), so the
-         * commit / push / open-PR action and the current → target chip are
-         * relevant there too. On phones it is "…", whose sheet also holds the
-         * label, the branch and the worktree row.
-         */}
-        <GitActionButton
-          featureId={featureId}
-          projectId={projectId}
-          phone={phone}
-          // Only the phone sheet reads these; desktop gets nulls so a worktree
-          // or label change doesn't re-render its Git control.
-          worktree={phone ? (worktreeSetup?.header ?? null) : null}
-          featureLabel={phone ? (featureLabel ?? null) : null}
-          showCustomActions={phone && showCustomActions}
-        />
-        {!phone && <BranchChip featureId={featureId} projectId={projectId} />}
+        {hasGit ? (
+          <GitActionButton
+            featureId={featureId}
+            projectId={projectId}
+            phone={phone}
+            // Only the phone sheet reads these; desktop gets nulls so a worktree
+            // or label change doesn't re-render its Git control.
+            worktree={phone ? (worktreeSetup?.header ?? null) : null}
+            featureLabel={phone ? featureLabel : null}
+            showCustomActions={phone && showCustomActions}
+          />
+        ) : (
+          phone && (
+            <PhoneFeatureMoreSheet
+              featureId={featureId}
+              projectId={projectId}
+              git={null}
+              featureLabel={featureLabel}
+              worktree={null}
+              showCustomActions={showCustomActions}
+            />
+          )
+        )}
+        {hasGit && !phone && <BranchChip featureId={featureId} projectId={projectId} />}
 
         {!phone && !isSession && (
           <FeatureSettingsPopover
