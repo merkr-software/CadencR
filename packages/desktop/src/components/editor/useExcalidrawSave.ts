@@ -87,9 +87,12 @@ export function useExcalidrawSave({
     // Keep the read-file cache in sync so remounting the tab shows the saved
     // scene, and clear the dirty flag now the backend has confirmed the write.
     revision.current = saved.revision;
-    queryClient.setQueryData<ReadFileResponse>(readFileQueryKey, (previous) =>
+    const updated = queryClient.setQueryData<ReadFileResponse>(readFileQueryKey, (previous) =>
       readFileResponseFromContent(next, saved.revision, undefined, previous),
     );
+    if (!updated) {
+      void queryClient.invalidateQueries({ queryKey: readFileQueryKey, exact: true });
+    }
     const current = onSavedRef.current();
     setDirty(featureId, paneId, filePath, !current);
     return current ? next : null;

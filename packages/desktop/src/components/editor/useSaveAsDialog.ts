@@ -40,6 +40,38 @@ interface SaveAsDialogResult {
   isSaving: boolean;
 }
 
+async function pickSaveAsRelativePath(
+  projectRoot: string,
+  suggestedName: string,
+): Promise<{ chosenPath: string; relative: string } | null> {
+  let chosenPath: string | null;
+  try {
+    chosenPath = await desktopBridge.showSaveDialog({
+      defaultPath: `${projectRoot.replace(/[\\/]+$/, "")}/${suggestedName}`,
+      title: translateUi("workspace.editor.useSaveAsDialog.title", "Save File As"),
+    });
+  } catch (err) {
+    toastError(
+      err,
+      translateUi("workspace.editor.useSaveAsDialog.dialogFailed", "Failed to open save dialog"),
+    );
+    return null;
+  }
+  if (!chosenPath) return null; // user canceled
+
+  const relative = relativeToProject(chosenPath, projectRoot);
+  if (relative === null || relative.length === 0) {
+    toast.error(
+      translateUi(
+        "workspace.editor.useSaveAsDialog.outsideProject",
+        "File must be saved inside the project folder.",
+      ),
+    );
+    return null;
+  }
+  return { chosenPath, relative };
+}
+
 export function useSaveAsDialog({
   projectId,
   featureId,
@@ -72,34 +104,9 @@ export function useSaveAsDialog({
         );
         return false;
       }
-      let chosenPath: string | null;
-      try {
-        chosenPath = await desktopBridge.showSaveDialog({
-          defaultPath: `${projectRoot.replace(/[\\/]+$/, "")}/${suggestedName}`,
-          title: translateUi("workspace.editor.useSaveAsDialog.title", "Save File As"),
-        });
-      } catch (err) {
-        toastError(
-          err,
-          translateUi(
-            "workspace.editor.useSaveAsDialog.dialogFailed",
-            "Failed to open save dialog",
-          ),
-        );
-        return false;
-      }
-      if (!chosenPath) return false; // user canceled
-
-      const relative = relativeToProject(chosenPath, projectRoot);
-      if (relative === null || relative.length === 0) {
-        toast.error(
-          translateUi(
-            "workspace.editor.useSaveAsDialog.outsideProject",
-            "File must be saved inside the project folder.",
-          ),
-        );
-        return false;
-      }
+      const picked = await pickSaveAsRelativePath(projectRoot, suggestedName);
+      if (!picked) return false;
+      const { chosenPath, relative } = picked;
 
       const panes = useEditorStore.getState().features[featureId]?.panes ?? {};
       if (
@@ -136,7 +143,15 @@ export function useSaveAsDialog({
         file_path: relative,
       });
       await client.cancelQueries({ queryKey, exact: true });
-      client.setQueryData(queryKey, readFileResponseFromContent(content, revision));
+      client.setQueryData(
+        queryKey,
+        readFileResponseFromContent(content, revision, undefined, {
+          resolved_path: chosenPath,
+          origin: "workspace",
+          readonly: false,
+          remapped: false,
+        }),
+      );
       void client.invalidateQueries({ queryKey, exact: true });
       if (!isCurrent()) throw unsavedChangesError();
       convertUntitledToFile(featureId, paneId, untitledPath, relative);

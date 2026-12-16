@@ -14,13 +14,11 @@ import { createContext, useContext, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ImageOffIcon, Loader2Icon } from "lucide-react";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { isAbsolutePath, normalizePosixPath } from "@/lib/relative-path";
-import { isUnambiguousLocalFsPath } from "@/components/prompt-editor/file-reference";
-import { fileUriToPath } from "@/lib/lsp/file-uri";
 import { isImageFile } from "@/lib/file-language";
 import { readImageBlob, readImageBlobQueryKey } from "@/lib/read-image-blob";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { PlainMarkdownImage, type MarkdownImageProps } from "@/components/markdown-image";
+import { isNotFoundError, resolvePreviewLocalPathCandidates } from "./preview-path-resolution";
 
 interface PreviewImageContextValue {
   projectId: number;
@@ -32,41 +30,41 @@ interface PreviewImageContextValue {
 const PreviewImageContext = createContext<PreviewImageContextValue | null>(null);
 export const PreviewImageProvider = PreviewImageContext.Provider;
 
-/**
- * Resolve a markdown image `src` (relative to the previewed file's directory)
- * to a workspace-relative, tilde, or absolute local path, or `null` when `src`
- * is a remote/inline URL (`http:`, `data:`, `blob:`, protocol-relative) that
- * should render unchanged. Leading `/` on repo-style paths (`/assets/a.png`)
- * stays repo-root-relative, while unambiguous filesystem roots (`/tmp/…`,
- * `/Users/…`, `~/…`) stay absolute/tilde for backend resolution.
- */
-export function resolvePreviewImagePath(baseDir: string, src: string): string | null {
-  if (!src) return null;
-  const clean = src.split(/[?#]/)[0];
-  const fileUriPath = fileUriToPath(clean);
-  if (fileUriPath !== null) return fileUriPath;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//")) return null;
-  if (clean.startsWith("~/") || isUnambiguousLocalFsPath(clean)) {
-    return clean.startsWith("~/") ? clean : normalizePosixPath("", clean, true);
+async function readFirstAvailableImageBlob(
+  projectId: number,
+  featureId: number,
+  candidates: readonly string[],
+  signal?: AbortSignal,
+): Promise<Blob> {
+  let lastError: unknown;
+  for (let index = 0; index < candidates.length; index++) {
+    try {
+      return await readImageBlob(projectId, featureId, candidates[index], signal);
+    } catch (error) {
+      lastError = error;
+      if (!isNotFoundError(error) || index === candidates.length - 1) throw error;
+    }
   }
-  const keepLeadingSlash = !clean.startsWith("/") && isAbsolutePath(baseDir);
-  const base = clean.startsWith("/") ? "" : baseDir;
-  return normalizePosixPath(base, clean, keepLeadingSlash);
+  throw lastError;
 }
 
 export function PreviewMarkdownImage(props: MarkdownImageProps): ReactElement {
   const context = useContext(PreviewImageContext);
-  const resolved =
-    context && props.src ? resolvePreviewImagePath(context.baseDir, props.src) : null;
+  const candidates =
+    context && props.src
+      ? resolvePreviewLocalPathCandidates(context.baseDir, props.src, {
+          stripQueryHash: true,
+        }).filter(isImageFile)
+      : [];
   // `read-image` only serves the bitmap formats `isImageFile` allows; everything
   // else (remote URLs, unsupported local files like `.svg`) falls through to a
   // plain <img>.
-  if (context && resolved && isImageFile(resolved)) {
+  if (context && candidates.length > 0) {
     return (
       <LocalPreviewImage
         projectId={context.projectId}
         featureId={context.featureId}
-        filePath={resolved}
+        candidates={candidates}
         {...props}
       />
     );
@@ -77,13 +75,13 @@ export function PreviewMarkdownImage(props: MarkdownImageProps): ReactElement {
 interface LocalPreviewImageProps extends MarkdownImageProps {
   projectId: number;
   featureId: number;
-  filePath: string;
+  candidates: readonly string[];
 }
 
 function LocalPreviewImage({
   projectId,
   featureId,
-  filePath,
+  candidates,
   src,
   alt,
   title,
@@ -91,9 +89,10 @@ function LocalPreviewImage({
   height,
 }: LocalPreviewImageProps): ReactElement {
   const { t } = useUiTranslation();
+  const cachePath = candidates.join("\0");
   const query = useQuery({
-    queryKey: readImageBlobQueryKey(projectId, featureId, filePath),
-    queryFn: ({ signal }) => readImageBlob(projectId, featureId, filePath, signal),
+    queryKey: readImageBlobQueryKey(projectId, featureId, cachePath),
+    queryFn: ({ signal }) => readFirstAvailableImageBlob(projectId, featureId, candidates, signal),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });

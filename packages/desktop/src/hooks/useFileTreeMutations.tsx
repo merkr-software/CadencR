@@ -187,6 +187,7 @@ export function useRevealInFileManager(projectId: number, featureId: number) {
           project_id: projectId,
           feature_id: featureId,
           file_path: filePath,
+          allow_fallback: true,
         });
         await revealAbsolutePath(resolved.resolved_path);
       } catch (resolveErr) {

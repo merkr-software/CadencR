@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { resolveEditorPath } from "@/api/generated";
 import type { NonAgentTabReadiness } from "@/components/useAgentFirstNonAgentWork";
 import {
   claudeProfileForPrompt,
@@ -42,11 +43,41 @@ function toProjectPath(filePath: string, rootPath: string): string {
   return filePath.replace(/^\.\//, "");
 }
 
+/**
+ * Resolve a clicked file link once with read-time fallbacks enabled so tabs
+ * open directly on the canonical path when remapped (e.g. main repository)
+ * instead of relying on read-time fallback during later tab refetches.
+ */
+async function resolveNavigationPath(
+  projectId: number,
+  featureId: number,
+  normalizedPath: string,
+  rootPath: string,
+): Promise<string> {
+  try {
+    const resolved = await resolveEditorPath({
+      project_id: projectId,
+      feature_id: featureId,
+      file_path: normalizedPath,
+      allow_fallback: true,
+    });
+    if (!resolved.remapped) return normalizedPath;
+    if (resolved.origin === "workspace") {
+      return toProjectPath(resolved.resolved_path, rootPath);
+    }
+    return resolved.resolved_path;
+  } catch {
+    return normalizedPath;
+  }
+}
+
 export function useOpenDiffFileInEditor({
+  projectId,
   featureId,
   layoutFeatureId,
   rootPath,
 }: {
+  projectId?: number;
   featureId: number;
   layoutFeatureId: number;
   rootPath: string;
@@ -54,55 +85,87 @@ export function useOpenDiffFileInEditor({
 }): DiffFileOpeners {
   const openFile = useOpenEditorFile(featureId);
   const target = useEditorBackend(featureId);
+  const requestIdRef = useRef(0);
 
-  const open = useCallback(
+  useEffect(
+    () => () => {
+      requestIdRef.current += 1;
+    },
+    [],
+  );
+
+  const openResolved = useCallback(
+    (
+      resolvedPath: string,
+      lineNumber: number | undefined,
+      column: number | undefined,
+      reveal: () => void,
+      preferDocumentPreview: boolean,
+    ): void => {
+      // Documents clicked in the conversation go to the Preview tab, which
+      // auto layout splits in beside the agent like it does the Editor.
+      // External editors also send binary documents to Preview.
+      if (
+        (preferDocumentPreview && isDocumentFile(resolvedPath)) ||
+        (target.kind !== "codemirror" && isBinaryDocumentFile(resolvedPath))
+      ) {
+        openDocumentPreview({
+          featureId,
+          layoutFeatureId,
+          filePath: resolvedPath,
+          source: "user-link",
+        });
+        return;
+      }
+      openFile(resolvedPath, lineNumber, column, reveal);
+    },
+    [featureId, layoutFeatureId, openFile, target.kind],
+  );
+
+  const navigate = useCallback(
     (
       filePath: string,
       lineNumber: number | undefined,
       column: number | undefined,
       reveal: () => void,
+      preferDocumentPreview: boolean,
     ): void => {
-      const relativePath = toProjectPath(filePath, rootPath);
-      // External editors send binary documents to Preview.
-      if (target.kind !== "codemirror" && isBinaryDocumentFile(relativePath)) {
-        openDocumentPreview({
-          featureId,
-          layoutFeatureId,
-          filePath: relativePath,
-          source: "user-link",
-        });
+      const normalizedPath = toProjectPath(filePath, rootPath);
+      const requestId = ++requestIdRef.current;
+      if (projectId == null) {
+        openResolved(normalizedPath, lineNumber, column, reveal, preferDocumentPreview);
         return;
       }
-      openFile(relativePath, lineNumber, column, reveal);
+      void resolveNavigationPath(projectId, featureId, normalizedPath, rootPath).then(
+        (resolvedPath) => {
+          if (requestIdRef.current !== requestId) return;
+          openResolved(resolvedPath, lineNumber, column, reveal, preferDocumentPreview);
+        },
+      );
     },
-    [featureId, layoutFeatureId, openFile, rootPath, target.kind],
+    [featureId, openResolved, projectId, rootPath],
   );
 
   return useMemo(
     () => ({
       openInPlace: (filePath, lineNumber, column) =>
-        open(filePath, lineNumber, column, () =>
-          activateBuiltinFeatureTab(layoutFeatureId, "editor"),
+        navigate(
+          filePath,
+          lineNumber,
+          column,
+          () => activateBuiltinFeatureTab(layoutFeatureId, "editor"),
+          false,
         ),
-      openBesideAgent: (filePath, lineNumber, column) => {
-        // Documents clicked in the conversation go to the Preview tab, which
-        // auto layout splits in beside the agent like it does the Editor.
-        const relativePath = toProjectPath(filePath, rootPath);
-        if (isDocumentFile(relativePath)) {
-          openDocumentPreview({
-            featureId,
-            layoutFeatureId,
-            filePath: relativePath,
-            source: "user-link",
-          });
-          return;
-        }
-        open(filePath, lineNumber, column, () =>
-          revealEditorBesideAgent(featureId, layoutFeatureId),
-        );
-      },
+      openBesideAgent: (filePath, lineNumber, column) =>
+        navigate(
+          filePath,
+          lineNumber,
+          column,
+          () => revealEditorBesideAgent(featureId, layoutFeatureId),
+          true,
+        ),
     }),
-    [featureId, layoutFeatureId, open, rootPath],
+    [featureId, layoutFeatureId, navigate],
   );
 }
 
