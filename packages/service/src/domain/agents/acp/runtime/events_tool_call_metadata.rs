@@ -95,6 +95,12 @@ fn nonempty_string(value: Option<&Value>) -> Option<&str> {
         .filter(|value| !value.is_empty())
 }
 
+pub(super) fn raw_input_value(body: &Value) -> Option<&Value> {
+    body.get("rawInput")
+        .filter(|value| !is_empty_value(value))
+        .or_else(|| body.get("toolInput").filter(|value| !is_empty_value(value)))
+}
+
 pub(super) fn is_empty_value(value: &Value) -> bool {
     match value {
         Value::Null => true,
