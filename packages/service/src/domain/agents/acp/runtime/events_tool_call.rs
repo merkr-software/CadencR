@@ -1,8 +1,8 @@
 use super::events_stream_blocks::EventIndexer;
 use super::events_tool_call_background::observe_background_launch;
 use super::events_tool_call_input::derive_input_from_content;
-use super::events_tool_call_metadata::{enrich_tool_input, is_empty_value};
-use super::events_tool_call_name::resolve_tool_name;
+use super::events_tool_call_metadata::{enrich_tool_input, is_empty_value, raw_input_value};
+use super::events_tool_call_name::resolve_tool_start;
 use super::events_tool_call_parent::parent_tool_use_id;
 use super::provider_hooks::AcpProviderHooks;
 use super::stream_events::stream_start_event;
@@ -29,7 +29,7 @@ pub fn map_tool_call_start(
             events: vec![other_event(metadata)],
         };
     };
-    let tool_name = resolve_tool_name(body, hooks);
+    let (tool_name, unwrapped_input) = resolve_tool_start(body, hooks);
     // Only the stream block uses the canonical carrier name. Provider hooks
     // and tool calls indexed for later updates keep the provider's tool name.
     let carrier_alias = if is_subagent_tool_name(&tool_name) {
@@ -37,13 +37,15 @@ pub fn map_tool_call_start(
     } else {
         hooks.subagent_carrier_alias(&tool_name)
     };
-    let raw = body
-        .get("rawInput")
-        .filter(|v| !is_empty_value(v))
-        .or_else(|| body.get("toolInput").filter(|v| !is_empty_value(v)))
-        .cloned()
-        .or_else(|| derive_input_from_content(carrier_alias.as_deref().unwrap_or(&tool_name), body))
-        .unwrap_or(Value::Null);
+    let raw = match unwrapped_input {
+        Some(structured_input) => structured_input,
+        None => raw_input_value(body)
+            .cloned()
+            .or_else(|| {
+                derive_input_from_content(carrier_alias.as_deref().unwrap_or(&tool_name), body)
+            })
+            .unwrap_or(Value::Null),
+    };
     let is_empty_raw = is_empty_value(&raw);
     if tool_name == "TodoWrite" && indexer.has_plan_todowrite_emitted() && is_empty_raw {
         indexer.suppress_tool_call(tool_call_id);
@@ -57,6 +59,9 @@ pub fn map_tool_call_start(
         indexer.record_tool_input(tool_call_id, input.clone());
     }
     let parent = parent_tool_use_id(body);
+    if let Some(parent_id) = parent {
+        indexer.record_tool_parent(tool_call_id, parent_id);
+    }
     if let Some(event) =
         hooks.tool_call_start_override(tool_call_id, &tool_name, &input, &metadata, parent, indexer)
     {
@@ -431,6 +436,45 @@ mod tests {
         );
         for event in &child_done.events {
             assert_eq!(event.parent_tool_use_id(), Some(parent_id.as_str()));
+        }
+    }
+
+    #[test]
+    fn start_unwraps_call_mcp_tool_with_large_visual_html_payload() {
+        let mut idx = EventIndexer::default();
+        let html = format!("<div>{}</div>", "a".repeat(32 * 1024));
+        let started = map_tool_call_start(
+            &json!({
+                "toolCallId": "visual-1",
+                "name": "call_mcp_tool",
+                "title": "MCP Tool project_visual_create",
+                "kind": "other",
+                "rawInput": {
+                    "Arguments": { "html": html, "title": "Weekly Usage" },
+                    "ServerName": "cadencr-project",
+                    "ToolName": "project_visual_create"
+                }
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+        assert_eq!(
+            idx.tool_name_for("visual-1"),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+        match started.events[0].stream_event().unwrap() {
+            RuntimeStreamEvent::ContentBlockStart {
+                block: RuntimeContentBlock::ToolUse { name, input, .. },
+                ..
+            } => {
+                assert_eq!(name, "mcp__cadencr-project__project_visual_create");
+                assert_eq!(input["server"], "cadencr-project");
+                assert_eq!(input["tool"], "project_visual_create");
+                assert_eq!(input["arguments"]["title"], "Weekly Usage");
+                assert_eq!(input["arguments"]["html"], html);
+            }
+            other => panic!("unexpected variant: {other:?}"),
         }
     }
 }

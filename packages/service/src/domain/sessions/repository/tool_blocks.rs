@@ -14,6 +14,9 @@ use super::blocks::MutableBlock;
 use super::truncation::{
     is_bash_tool_name, is_file_change_tool_name, truncate_bash_output, BASH_OUTPUT_MAX_LINES,
 };
+use crate::domain::agents::mcp_wrapper::{
+    is_canonical_mcp_tool_name, is_mcp_placeholder_tool_name, unwrap_mcp_placeholder_json,
+};
 
 pub(super) fn handle_tool_call(
     msg: &AgentMessageRow,
@@ -23,6 +26,16 @@ pub(super) fn handle_tool_call(
     tool_use_id_map: &mut HashMap<String, usize>,
     root_indices: &mut Vec<usize>,
 ) {
+    let (mut effective_tool_name, mut effective_content) =
+        match unwrap_mcp_placeholder_json(msg.tool_name.as_deref(), &msg.content) {
+            Some((canonical_name, canonical_content)) => {
+                (Some(canonical_name), Some(canonical_content))
+            }
+            None => (None, None),
+        };
+    let resolved_name = effective_tool_name.as_deref().or(msg.tool_name.as_deref());
+    let resolved_content = effective_content.as_deref().unwrap_or(&msg.content);
+
     // Deduplicate: if tool_use_id already seen, update content if longer.
     // Exception: Bash tool_calls must keep their original args content
     // (e.g. {"command":..., "description":...}) — without this guard,
@@ -31,29 +44,52 @@ pub(super) fn handle_tool_call(
     // lives on the matching `tool_result` block).
     if let Some(tuid) = &msg.tool_use_id {
         if let Some(&existing_idx) = tool_use_id_map.get(tuid.as_str()) {
-            if !is_bash_tool_name(all[existing_idx].tool_name.as_deref())
-                && !msg.content.is_empty()
-                && msg.content.len() > all[existing_idx].content.len()
+            let upgrading_placeholder = all[existing_idx]
+                .tool_name
+                .as_deref()
+                .is_some_and(is_mcp_placeholder_tool_name)
+                && resolved_name.is_some_and(is_canonical_mcp_tool_name);
+            if upgrading_placeholder {
+                all[existing_idx].tool_name =
+                    effective_tool_name.take().or_else(|| msg.tool_name.clone());
+                if !matches!(resolved_content.trim(), "" | "{}") {
+                    all[existing_idx].content = effective_content
+                        .take()
+                        .unwrap_or_else(|| msg.content.clone());
+                }
+            } else if !is_bash_tool_name(all[existing_idx].tool_name.as_deref())
+                && !resolved_content.is_empty()
+                && resolved_content.len() > all[existing_idx].content.len()
             {
-                all[existing_idx].content = msg.content.clone();
+                all[existing_idx].content = effective_content
+                    .take()
+                    .unwrap_or_else(|| msg.content.clone());
             }
             return;
         }
     }
 
-    let is_task =
-        msg.tool_name.as_deref() == Some("Task") || msg.tool_name.as_deref() == Some("Agent");
+    let is_task = resolved_name == Some("Task") || resolved_name == Some("Agent");
     // Defensive truncation for Bash tool_calls. The dedup gate
     // above prevents *new* rows from poisoning the tool_call with
     // command output, but historical rows in the DB already carry
     // the full output baked onto the tool_call. Treat the content
     // exactly like a Bash tool_result so the wire stays small.
-    let is_bash_call = is_bash_tool_name(msg.tool_name.as_deref());
+    let is_bash_call = is_bash_tool_name(resolved_name);
     let (call_content, call_truncated) = if is_bash_call {
-        truncate_bash_output(&msg.content, BASH_OUTPUT_MAX_LINES)
+        truncate_bash_output(resolved_content, BASH_OUTPUT_MAX_LINES)
     } else {
-        (msg.content.clone(), false)
+        (
+            effective_content
+                .take()
+                .unwrap_or_else(|| msg.content.clone()),
+            false,
+        )
     };
+    let final_tool_name = effective_tool_name
+        .take()
+        .or_else(|| msg.tool_name.clone())
+        .or_else(|| Some("tool".to_string()));
     let new_idx = all.len();
     all.push(MutableBlock {
         id,
@@ -64,7 +100,7 @@ pub(super) fn handle_tool_call(
             .and_then(UserMessageDeliveryState::from_db),
         type_: "tool_call".to_string(),
         content: call_content,
-        tool_name: msg.tool_name.clone().or(Some("tool".to_string())),
+        tool_name: final_tool_name,
         tool_use_id: msg.tool_use_id.clone(),
         parent_tool_use_id: msg.parent_tool_use_id.clone(),
         is_error: None,
@@ -388,5 +424,178 @@ mod tests {
         assert_eq!(children[2].type_, "tool_result");
         assert_eq!(children[2].source_tool_name.as_deref(), Some("Agent"));
         assert_eq!(children[2].content, "[{\"text\":\"Done\"}]");
+    }
+
+    #[test]
+    fn test_build_blocks_unwraps_historical_call_mcp_tool_before_wire_truncation() {
+        use super::super::wire_preview::CONTENT_PREVIEW_MAX_BYTES;
+        let large_html = format!(
+            "<div>{}</div>",
+            "x".repeat(CONTENT_PREVIEW_MAX_BYTES + 4096)
+        );
+        let persisted = serde_json::json!({
+            "Arguments": { "html": large_html, "title": "Large Historical Chart" },
+            "ServerName": "cadencr-project",
+            "ToolName": "project_visual_create",
+            "description": "MCP Tool project_visual_create"
+        })
+        .to_string();
+        let msgs = vec![
+            make_message_full(
+                1,
+                1,
+                "tool_call",
+                &persisted,
+                Some("call_mcp_tool"),
+                Some("tu-vis"),
+                None,
+            ),
+            make_message_full(
+                2,
+                1,
+                "tool_result",
+                r#"{"visual_id":2,"version":1,"title":"Large Historical Chart"}"#,
+                None,
+                Some("tu-vis"),
+                None,
+            ),
+        ];
+        let blocks = build_blocks(&msgs);
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(
+            blocks[0].tool_name.as_deref(),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+        assert_eq!(blocks[0].truncated_content, Some(true));
+        assert_eq!(
+            blocks[1].source_tool_name.as_deref(),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+    }
+
+    #[test]
+    fn test_build_blocks_unwraps_small_historical_call_mcp_tool_with_structured_args() {
+        let persisted = serde_json::json!({
+            "Arguments": { "limit": 5 },
+            "ServerName": "cadencr-project",
+            "ToolName": "project_list_sessions",
+            "description": "MCP Tool project_list_sessions"
+        })
+        .to_string();
+        let msgs = vec![make_message_full(
+            1,
+            1,
+            "tool_call",
+            &persisted,
+            Some("call_mcp_tool"),
+            Some("tu-list"),
+            None,
+        )];
+        let blocks = build_blocks(&msgs);
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(
+            blocks[0].tool_name.as_deref(),
+            Some("mcp__cadencr-project__project_list_sessions")
+        );
+        let args: serde_json::Value =
+            serde_json::from_str(blocks[0].tool_args.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            args,
+            serde_json::json!({
+                "server": "cadencr-project",
+                "tool": "project_list_sessions",
+                "arguments": { "limit": 5 }
+            })
+        );
+    }
+
+    #[test]
+    fn test_build_blocks_promotes_historical_cursor_mcp_placeholder_before_wire_truncation() {
+        use super::super::wire_preview::CONTENT_PREVIEW_MAX_BYTES;
+        let large_html = format!(
+            "<div>{}</div>",
+            "z".repeat(CONTENT_PREVIEW_MAX_BYTES + 4096)
+        );
+        let persisted = serde_json::json!({
+            "description": "MCP: tool",
+            "server": "cadencr-project",
+            "tool": "project_visual_create",
+            "arguments": { "html": large_html, "title": "Cursor Large Visual" }
+        })
+        .to_string();
+        let msgs = vec![
+            make_message_full(
+                1,
+                1,
+                "tool_call",
+                &persisted,
+                Some("mcp__mcp__tool"),
+                Some("tu-cursor-vis"),
+                None,
+            ),
+            make_message_full(
+                2,
+                1,
+                "tool_result",
+                r#"{"visual_id":9,"version":1,"title":"Cursor Large Visual"}"#,
+                None,
+                Some("tu-cursor-vis"),
+                None,
+            ),
+        ];
+        let blocks = build_blocks(&msgs);
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(
+            blocks[0].tool_name.as_deref(),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+        assert_eq!(blocks[0].truncated_content, Some(true));
+        assert_eq!(
+            blocks[1].source_tool_name.as_deref(),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+    }
+
+    #[test]
+    fn test_build_blocks_dedup_promotes_placeholder_row_when_later_row_is_already_canonical() {
+        let msgs = vec![
+            make_message_full(
+                1,
+                1,
+                "tool_call",
+                r#"{"description":"MCP: tool"}"#,
+                Some("mcp__mcp__tool"),
+                Some("tu-dup-vis"),
+                None,
+            ),
+            make_message_full(
+                2,
+                1,
+                "tool_call",
+                r#"{"server":"cadencr-project","tool":"project_visual_create","arguments":{"html":"<div>ok</div>","title":"Dup Visual"}}"#,
+                Some("mcp__cadencr-project__project_visual_create"),
+                Some("tu-dup-vis"),
+                None,
+            ),
+            make_message_full(
+                3,
+                1,
+                "tool_result",
+                r#"{"visual_id":11,"version":1,"title":"Dup Visual"}"#,
+                None,
+                Some("tu-dup-vis"),
+                None,
+            ),
+        ];
+        let blocks = build_blocks(&msgs);
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(
+            blocks[0].tool_name.as_deref(),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+        assert_eq!(
+            blocks[1].source_tool_name.as_deref(),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
     }
 }

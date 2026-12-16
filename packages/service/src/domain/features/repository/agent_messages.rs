@@ -1,5 +1,9 @@
 use sqlx::SqlitePool;
 
+use crate::domain::agents::mcp_wrapper::{
+    is_canonical_mcp_tool_name, MCP_PLACEHOLDER_TOOL_NAME, MCP_WRAPPER_TOOL_NAME,
+};
+
 pub struct ToolCallMessage<'a> {
     pub session_id: i64,
     pub tool_use_id: &'a str,
@@ -10,7 +14,8 @@ pub struct ToolCallMessage<'a> {
 }
 
 /// Insert a tool-call row, or update the existing row with matching
-/// `(session_id, tool_use_id)` metadata when a provider callback won the race.
+/// `(session_id, tool_use_id)` metadata when a provider callback won the race
+/// or a placeholder MCP call upgrades in place to its canonical tool name.
 pub async fn persist_tool_call_message(
     pool: &SqlitePool,
     message: ToolCallMessage<'_>,
@@ -47,9 +52,13 @@ async fn update_tool_call_message(
     pool: &SqlitePool,
     message: ToolCallMessage<'_>,
 ) -> Result<i64, sqlx::Error> {
+    let incoming_is_canonical_mcp = is_canonical_mcp_tool_name(message.tool_name);
+    let incoming_is_empty = matches!(message.content.trim(), "" | "{}");
     sqlx::query_scalar(
         "UPDATE agent_messages
          SET content = CASE
+                 WHEN ? AND length(trim(content)) > 2
+                 THEN content
                  WHEN json_extract(
                           CASE WHEN json_valid(content) THEN content ELSE '{}' END,
                           '$.plan'
@@ -61,15 +70,26 @@ async fn update_tool_call_message(
                  THEN content
                  ELSE ?
              END,
-             tool_name = COALESCE(tool_name, ?),
+             tool_name = CASE
+                 WHEN tool_name IS NULL OR tool_name = ''
+                 THEN COALESCE(NULLIF(?, ''), tool_name)
+                 WHEN tool_name IN (?, ?) AND ?
+                 THEN ?
+                 ELSE tool_name
+             END,
              parent_tool_use_id = COALESCE(parent_tool_use_id, ?),
              model = COALESCE(model, ?)
          WHERE session_id = ? AND message_type = 'tool_call' AND tool_use_id = ?
          RETURNING id",
     )
+    .bind(incoming_is_empty)
     .bind(message.content)
     .bind(message.content)
     .bind(message.content)
+    .bind(message.tool_name)
+    .bind(MCP_WRAPPER_TOOL_NAME)
+    .bind(MCP_PLACEHOLDER_TOOL_NAME)
+    .bind(incoming_is_canonical_mcp)
     .bind(message.tool_name)
     .bind(message.parent_tool_use_id)
     .bind(message.model)

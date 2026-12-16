@@ -8,6 +8,9 @@ use tokio::sync::mpsc;
 use crate::domain::agents::acp::incoming::AcpServerRequest;
 use crate::domain::agents::acp::AcpClient;
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
+use crate::domain::agents::mcp_wrapper::{
+    is_canonical_mcp_tool_name, is_mcp_placeholder_tool_name, unwrap_mcp_placeholder_value,
+};
 
 use super::events_tool_call_metadata::is_empty_value;
 use super::permission_tool_updates::emit_permission_tool_update;
@@ -37,7 +40,19 @@ pub(super) async fn handle_permission_request(
         }
         return;
     };
-    enrich_permission_from_recorded_tool_input(&mut permission, config);
+    match unwrap_mcp_placeholder_value(
+        &permission.tool_name,
+        std::mem::take(&mut permission.tool_input),
+    ) {
+        Ok(unwrapped) => {
+            permission.tool_name = unwrapped.canonical_tool_name;
+            permission.tool_input = unwrapped.structured_input;
+        }
+        Err(original) => {
+            permission.tool_input = original;
+            enrich_permission_from_recorded_tool_input(&mut permission, config);
+        }
+    }
     let normalized_name = config.hooks.normalize_tool_name(&permission.tool_name);
     permission.tool_name = normalized_name;
     permission.tool_input = config.hooks.normalize_tool_input(
@@ -88,26 +103,37 @@ fn enrich_permission_from_recorded_tool_input(
     permission: &mut crate::domain::agents::adapter::RuntimePermissionRequest,
     config: &EventLoopConfig,
 ) {
-    if !is_empty_value(&permission.tool_input) && permission.preview.is_some() {
+    let needs_placeholder_identity = is_mcp_placeholder_tool_name(&permission.tool_name);
+    let input_empty = is_empty_value(&permission.tool_input);
+    if !needs_placeholder_identity && !input_empty {
         return;
     }
     let Some(tool_use_id) = permission.tool_use_id.as_deref() else {
         return;
     };
-    let Some(recorded) = config
-        .indexer
-        .lock()
-        .expect("EventIndexer poisoned")
-        .tool_input_for(tool_use_id)
-        .cloned()
-    else {
-        return;
+    let (recorded_name, recorded_input) = {
+        let indexer = config.indexer.lock().expect("EventIndexer poisoned");
+        let name = indexer
+            .tool_name_for(tool_use_id)
+            .filter(|name| needs_placeholder_identity && is_canonical_mcp_tool_name(name))
+            .map(ToOwned::to_owned);
+        let input = (name.is_some() || input_empty)
+            .then(|| indexer.tool_input_for(tool_use_id).cloned())
+            .flatten();
+        (name, input)
     };
-    if is_empty_value(&permission.tool_input) {
-        permission.tool_input = recorded;
+    let recorded_input = recorded_input.filter(|value| !is_empty_value(value));
+    if let Some(name) = recorded_name {
+        permission.tool_name = name;
+        if let Some(recorded) = recorded_input {
+            permission.tool_input = recorded;
+        }
+        return;
     }
-    if permission.preview.is_none() {
-        permission.preview = derive_preview(&permission.tool_input);
+    if input_empty {
+        if let Some(recorded) = recorded_input {
+            permission.tool_input = recorded;
+        }
     }
 }
 

@@ -4,7 +4,11 @@
 use serde_json::Value;
 
 use crate::domain::agents::adapter::{RuntimeEvent, RuntimeEventKind, RuntimeEventMetadata};
+use crate::domain::agents::mcp_wrapper::{
+    is_canonical_mcp_tool_name, is_mcp_placeholder_tool_name,
+};
 
+use super::events_tool_call_metadata::is_empty_value;
 use super::permission_events::permission_raw_event;
 use super::permissions::derive_preview;
 use super::permissions_dispatch::{read_pending, write_pending, PendingPermissions};
@@ -18,22 +22,37 @@ pub async fn has_pending_permission_for_tool_call(
         .any(|entry| entry.request.tool_use_id.as_deref() == Some(tool_call_id))
 }
 
+#[bon::builder]
 pub async fn refreshed_permission_event_for_tool_input(
     pending: &PendingPermissions,
     session_id: Option<String>,
     tool_call_id: &str,
-    tool_input: Value,
+    tool_name: Option<String>,
+    tool_input: Option<Value>,
 ) -> Option<RuntimeEvent> {
     let (request, params) = {
         let mut pending = write_pending(pending);
         let entry = pending
             .values_mut()
             .find(|entry| entry.request.tool_use_id.as_deref() == Some(tool_call_id))?;
-        if entry.request.tool_input == tool_input {
+        let upgraded_name = tool_name.filter(|name| {
+            is_mcp_placeholder_tool_name(&entry.request.tool_name)
+                && is_canonical_mcp_tool_name(name)
+        });
+        let next_input = tool_input.filter(|v| !is_empty_value(v));
+        let input_changed = next_input
+            .as_ref()
+            .is_some_and(|next| &entry.request.tool_input != next);
+        if !input_changed && upgraded_name.is_none() {
             return None;
         }
-        entry.request.tool_input = tool_input;
-        entry.request.preview = derive_preview(&entry.request.tool_input);
+        if let Some(name) = upgraded_name {
+            entry.request.tool_name = name;
+        }
+        if let Some(input) = next_input {
+            entry.request.tool_input = input;
+            entry.request.preview = derive_preview(&entry.request.tool_input);
+        }
         (entry.request.clone(), entry.params.clone())
     };
     Some(RuntimeEvent::new(

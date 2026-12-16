@@ -299,24 +299,29 @@ async fn refreshed_pending_permission_event(
     if !has_pending_permission_for_tool_call(&config.pending_permissions, tool_call_id).await {
         return None;
     }
-    let tool_input = {
-        config
-            .indexer
-            .lock()
-            .expect("EventIndexer poisoned")
+    let (tool_name, tool_input) = {
+        let indexer = config.indexer.lock().expect("EventIndexer poisoned");
+        let input = indexer
             .tool_input_for(tool_call_id)
-            .cloned()
-    }?;
-    if is_empty_value(&tool_input) {
+            .filter(|v| !is_empty_value(v))
+            .cloned();
+        let name = indexer.tool_name_for(tool_call_id).map(ToOwned::to_owned);
+        (name, input)
+    };
+    let has_canonical_mcp_name = tool_name
+        .as_deref()
+        .is_some_and(crate::domain::agents::mcp_wrapper::is_canonical_mcp_tool_name);
+    if tool_input.is_none() && !has_canonical_mcp_name {
         return None;
     }
-    refreshed_permission_event_for_tool_input(
-        &config.pending_permissions,
-        config.session_id.read().await.clone(),
-        tool_call_id,
-        tool_input,
-    )
-    .await
+    refreshed_permission_event_for_tool_input()
+        .pending(&config.pending_permissions)
+        .maybe_session_id(config.session_id.read().await.clone())
+        .tool_call_id(tool_call_id)
+        .maybe_tool_name(tool_name)
+        .maybe_tool_input(tool_input)
+        .call()
+        .await
 }
 
 async fn handle_server_request(
