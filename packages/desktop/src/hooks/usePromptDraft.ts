@@ -43,12 +43,13 @@ function draftFromSettings(
 function upsertDraftSetting(
   settings: FeatureSetting[] | undefined,
   value: string,
-): FeatureSetting[] {
-  const current = settings ?? [];
-  const index = current.findIndex((setting) => setting.key === FEATURE_DRAFT_KEY);
-  if (index < 0) return [...current, { key: FEATURE_DRAFT_KEY, value }];
-  if (current[index]?.value === value) return current;
-  return current.map((setting, i) => (i === index ? { ...setting, value } : setting));
+): FeatureSetting[] | undefined {
+  // A saved draft alone cannot stand in for the feature's full settings.
+  if (!settings) return undefined;
+  const index = settings.findIndex((setting) => setting.key === FEATURE_DRAFT_KEY);
+  if (index < 0) return [...settings, { key: FEATURE_DRAFT_KEY, value }];
+  if (settings[index]?.value === value) return settings;
+  return settings.map((setting, i) => (i === index ? { ...setting, value } : setting));
 }
 
 function reportDraftSaveError(error: unknown): void {
@@ -113,7 +114,7 @@ export function usePromptDraft({ featureId }: UsePromptDraftOptions): UsePromptD
   );
 
   useEffect(() => {
-    if (!featureSettingsQuery.isError) return;
+    if (!featureSettingsQuery.isError || featureSettingsQuery.data !== undefined) return;
     toast.error(
       translateUi(
         "conversation.composer.usePromptDraft.loadFailed",
@@ -126,7 +127,7 @@ export function usePromptDraft({ featureId }: UsePromptDraftOptions): UsePromptD
         },
       ),
     );
-  }, [featureSettingsQuery.error, featureSettingsQuery.isError]);
+  }, [featureSettingsQuery.data, featureSettingsQuery.error, featureSettingsQuery.isError]);
 
   useEffect(() => {
     return () => {
