@@ -14,6 +14,9 @@ import { createContext, useContext, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ImageOffIcon, Loader2Icon } from "lucide-react";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { isAbsolutePath, normalizePosixPath } from "@/lib/relative-path";
+import { isUnambiguousLocalFsPath } from "@/components/prompt-editor/file-reference";
+import { fileUriToPath } from "@/lib/lsp/file-uri";
 import { isImageFile } from "@/lib/file-language";
 import { readImageBlob, readImageBlobQueryKey } from "@/lib/read-image-blob";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
@@ -22,7 +25,7 @@ import { PlainMarkdownImage, type MarkdownImageProps } from "@/components/markdo
 interface PreviewImageContextValue {
   projectId: number;
   featureId: number;
-  /** Directory of the previewed file, relative to the project root. */
+  /** Directory of the previewed file (workspace-relative or canonical absolute). */
   baseDir: string;
 }
 
@@ -31,23 +34,24 @@ export const PreviewImageProvider = PreviewImageContext.Provider;
 
 /**
  * Resolve a markdown image `src` (relative to the previewed file's directory)
- * to a project-root-relative POSIX path, or `null` when the `src` is a remote
- * or inline URL (`http:`, `data:`, `blob:`, protocol-relative) that should
- * render unchanged. A leading `/` is treated as repo-root-relative, matching
- * the GitHub convention.
+ * to a workspace-relative, tilde, or absolute local path, or `null` when `src`
+ * is a remote/inline URL (`http:`, `data:`, `blob:`, protocol-relative) that
+ * should render unchanged. Leading `/` on repo-style paths (`/assets/a.png`)
+ * stays repo-root-relative, while unambiguous filesystem roots (`/tmp/…`,
+ * `/Users/…`, `~/…`) stay absolute/tilde for backend resolution.
  */
 export function resolvePreviewImagePath(baseDir: string, src: string): string | null {
   if (!src) return null;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//")) return null;
   const clean = src.split(/[?#]/)[0];
-  const base = clean.startsWith("/") ? "" : baseDir;
-  const stack: string[] = [];
-  for (const segment of `${base}/${clean}`.split("/")) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") stack.pop();
-    else stack.push(segment);
+  const fileUriPath = fileUriToPath(clean);
+  if (fileUriPath !== null) return fileUriPath;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//")) return null;
+  if (clean.startsWith("~/") || isUnambiguousLocalFsPath(clean)) {
+    return clean.startsWith("~/") ? clean : normalizePosixPath("", clean, true);
   }
-  return stack.join("/") || null;
+  const keepLeadingSlash = !clean.startsWith("/") && isAbsolutePath(baseDir);
+  const base = clean.startsWith("/") ? "" : baseDir;
+  return normalizePosixPath(base, clean, keepLeadingSlash);
 }
 
 export function PreviewMarkdownImage(props: MarkdownImageProps): ReactElement {

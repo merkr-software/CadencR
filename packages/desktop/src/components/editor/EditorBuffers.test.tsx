@@ -362,5 +362,13 @@ describe("editor buffer lifetime", () => {
       content: "next",
       expected_revision: "original",
     });
+
+    // LSP closed-file edits must stay confined inside `workspaceRoot`.
+    await expect(result.current.readFileText("/outside/secret.txt")).rejects.toThrow(
+      /outside workspace/i,
+    );
+    await expect(
+      result.current.writeFileText("/outside/secret.txt", "evil", "original"),
+    ).rejects.toThrow(/outside workspace/i);
   });
 });

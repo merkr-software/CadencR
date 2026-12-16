@@ -143,6 +143,7 @@ function EditorSubTab({
       <ContextMenuTrigger asChild>
         <button
           type="button"
+          title={isUntitledPath(tab.filePath) ? shownName : tab.filePath}
           className={cn(
             "flex items-center gap-1.5 px-3 py-1.5 text-sm border-r border-border border-b-2 border-b-transparent whitespace-nowrap shrink-0 hover:bg-accent transition-colors",
             isActive ? "bg-background text-foreground border-b-primary" : "text-muted-foreground",

@@ -2111,7 +2111,8 @@
           "copyPath": "Pfad kopieren",
           "copyPathWithLine": "Pfad mit Zeile kopieren",
           "openFile": "Datei öffnen",
-          "pathCopied": "Pfad kopiert"
+          "pathCopied": "Pfad kopiert",
+          "revealInFileManager": "Im Dateimanager anzeigen"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Nachricht mit Anhängen",
@@ -8325,7 +8326,6 @@
           "nameRequired": "Name kann nicht leer sein",
           "renameFailed": "Konnte nicht umbenannt werden",
           "revealFailed": "Konnte nicht im Dateimanager angezeigt werden",
-          "rootUnavailable": "Editor-Stammordner nicht verfügbar",
           "trashFailed": "Konnte nicht in den Papierkorb verschoben werden"
         },
         "fileSymbols": {
@@ -8721,6 +8721,18 @@
         "xlsxDocumentView": {
           "loading": "Arbeitsmappe wird geöffnet …",
           "renderFailed": "Excel-Arbeitsmappe konnte nicht dargestellt werden"
+        },
+        "externalBanner": {
+          "mainRepository": "Haupt-Repository",
+          "externalFile": "Externe Datei",
+          "remapped": "Zugeordnet",
+          "readOnly": "Schreibgeschützt"
+        },
+        "fileErrorState": {
+          "isDirectory": "Dieser Pfad verweist auf einen Ordner und kann nicht im Texteditor geöffnet werden.",
+          "isBinary": "Diese Binärdatei kann nicht im Texteditor geöffnet werden.",
+          "openWithDefaultApp": "Mit Standard-App öffnen",
+          "openDefaultFailed": "Konnte nicht in der Standardanwendung geöffnet werden"
         }
       },
       "git": {

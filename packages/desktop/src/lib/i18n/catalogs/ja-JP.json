@@ -2056,7 +2056,8 @@
           "copyPath": "パスをコピー",
           "copyPathWithLine": "行番号付きでパスをコピー",
           "openFile": "ファイルを開く",
-          "pathCopied": "パスをコピーしました"
+          "pathCopied": "パスをコピーしました",
+          "revealInFileManager": "ファイルマネージャーで表示"
         },
         "stickyPrompt": {
           "attachmentsOnly": "添付ファイル付きのメッセージ",
@@ -8159,7 +8160,6 @@
           "nameRequired": "名前は空にすることはできません",
           "renameFailed": "名前を変更できませんでした",
           "revealFailed": "ファイルマネージャーで表示できませんでした",
-          "rootUnavailable": "エディターのルートフォルダーを開けません",
           "trashFailed": "ゴミ箱に移動できませんでした"
         },
         "fileSymbols": {
@@ -8544,6 +8544,18 @@
         "xlsxDocumentView": {
           "loading": "オープニングワークブック...",
           "renderFailed": "Excelのワークブックをレンダリングできませんでした"
+        },
+        "externalBanner": {
+          "mainRepository": "メインリポジトリ",
+          "externalFile": "外部ファイル",
+          "remapped": "再マップ済み",
+          "readOnly": "読み取り専用"
+        },
+        "fileErrorState": {
+          "isDirectory": "このパスはフォルダーを指しているため、テキストエディターで開けません。",
+          "isBinary": "このバイナリファイルはテキストエディターで開けません。",
+          "openWithDefaultApp": "デフォルトのアプリで開く",
+          "openDefaultFailed": "デフォルトのアプリケーションで開けませんでした"
         }
       },
       "git": {

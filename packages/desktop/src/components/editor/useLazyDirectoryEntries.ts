@@ -50,7 +50,8 @@ function sameStringArray(left: readonly string[], right: readonly string[]): boo
 function entriesSignature(entries: readonly FileTreeEntry[]): string {
   return entries
     .map(
-      (entry) => `${entry.path}\t${entry.is_dir ? "d" : "f"}\t${entry.is_gitignored ? "i" : "-"}`,
+      (entry) =>
+        `${entry.path}\t${entry.is_dir ? "d" : "f"}\t${entry.is_gitignored ? "i" : "-"}\t${entry.is_symlink ? "l" : "-"}`,
     )
     .join("\n");
 }

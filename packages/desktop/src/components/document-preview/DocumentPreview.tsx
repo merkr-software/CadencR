@@ -31,7 +31,7 @@ const RENDERERS: Record<DocumentKind, ComponentType<DocumentRendererProps>> = {
 };
 
 interface DocumentPreviewProps {
-  /** Path of the document, relative to the feature's editor root. */
+  /** Path of the document (workspace-relative, symlinked, or canonical absolute). */
   filePath: string;
   projectId: number;
   featureId: number;

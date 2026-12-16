@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test-utils";
-import { EditorPreviewSurface } from "./EditorPreviewSurface";
+import { EditorPreviewSurface, resolveMarkdownLinkPath } from "./EditorPreviewSurface";
 
 vi.mock("@/components/Markdown", () => ({
   Markdown: ({ content }: { content: string }) => (
@@ -147,4 +147,31 @@ it("does not dispatch arbitrary host shortcuts from a forged preview message", (
     altKey: false,
   });
   window.removeEventListener("keydown", onKey);
+});
+
+describe("resolveMarkdownLinkPath", () => {
+  it("resolves ./ and ../ links against workspace-relative directories", () => {
+    expect(resolveMarkdownLinkPath("docs/guides", "./setup.md")).toBe("docs/guides/setup.md");
+    expect(resolveMarkdownLinkPath("docs/guides", "../README.md")).toBe("docs/README.md");
+    expect(resolveMarkdownLinkPath("docs/guides", "packages/app/index.ts")).toBe(
+      "packages/app/index.ts",
+    );
+  });
+
+  it("resolves sibling and ../ links against external absolute directories", () => {
+    expect(resolveMarkdownLinkPath("/Users/alice/notes/sub", "./sibling.md")).toBe(
+      "/Users/alice/notes/sub/sibling.md",
+    );
+    expect(resolveMarkdownLinkPath("/Users/alice/notes/sub", "sibling.md")).toBe(
+      "/Users/alice/notes/sub/sibling.md",
+    );
+    expect(resolveMarkdownLinkPath("/Users/alice/notes/sub", "../index.md")).toBe(
+      "/Users/alice/notes/index.md",
+    );
+    expect(resolveMarkdownLinkPath("/Users/alice/notes/sub", "/tmp/other.md")).toBe(
+      "/tmp/other.md",
+    );
+    expect(resolveMarkdownLinkPath("/Users/alice/notes/sub", "~/home.md")).toBe("~/home.md");
+    expect(resolveMarkdownLinkPath("/", "./root-sibling.md")).toBe("/root-sibling.md");
+  });
 });

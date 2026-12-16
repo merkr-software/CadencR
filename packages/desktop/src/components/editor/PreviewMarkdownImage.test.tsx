@@ -36,4 +36,20 @@ describe("resolvePreviewImagePath", () => {
   it("returns null for an empty src", () => {
     expect(resolvePreviewImagePath("docs", "")).toBeNull();
   });
+
+  it("preserves a leading slash for images relative to an external absolute directory", () => {
+    expect(resolvePreviewImagePath("/Users/me/repo/local_only", "./diagram.png")).toBe(
+      "/Users/me/repo/local_only/diagram.png",
+    );
+    expect(resolvePreviewImagePath("/Users/me/repo/local_only", "../shared/logo.png")).toBe(
+      "/Users/me/repo/shared/logo.png",
+    );
+  });
+
+  it("decodes local file:// image URIs and preserves absolute/tilde local image paths", () => {
+    expect(resolvePreviewImagePath("docs", "file:///tmp/my%20shot.png")).toBe("/tmp/my shot.png");
+    expect(resolvePreviewImagePath("docs", "file://otherhost/share/a.png")).toBeNull();
+    expect(resolvePreviewImagePath("docs", "/tmp/shot.png")).toBe("/tmp/shot.png");
+    expect(resolvePreviewImagePath("docs", "~/Pictures/shot.png")).toBe("~/Pictures/shot.png");
+  });
 });
