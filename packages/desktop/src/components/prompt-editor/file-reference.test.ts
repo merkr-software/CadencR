@@ -57,6 +57,29 @@ describe("parseFileReferences", () => {
     const matches = parseFileReferences(text);
     expect(text.slice(matches[0].start, matches[0].end)).toBe("src/main.rs:42");
   });
+
+  it("matches multi-dot filenames, hidden dirs, relative prefixes, ranges, and trailing punctuation", () => {
+    expect(parseFileReferences("Updated VirtualSkillWizard.test.ts:12-24.")).toMatchObject([
+      { path: "VirtualSkillWizard.test.ts", line: 12, col: undefined },
+    ]);
+    expect(parseFileReferences("Read .claude/rules/error-handling.md now")).toMatchObject([
+      { path: ".claude/rules/error-handling.md" },
+    ]);
+    expect(parseFileReferences("See ./scripts/dev.mjs#L10-L20")).toMatchObject([
+      { path: "./scripts/dev.mjs", line: 10 },
+    ]);
+    expect(
+      parseFileReferences("Patch patches/react-virtuoso@4.18.24.patch:52:3-60:1"),
+    ).toMatchObject([{ path: "patches/react-virtuoso@4.18.24.patch", line: 52, col: 3 }]);
+    expect(parseFileReferences("Open /Users/rle/Projects/cadencr/README.md.")).toMatchObject([
+      { path: "/Users/rle/Projects/cadencr/README.md" },
+    ]);
+  });
+
+  it("does not match email addresses or web URLs with file-like tails", () => {
+    expect(parseFileReferences("contact dev@team.rs for help")).toHaveLength(0);
+    expect(parseFileReferences("see https://example.com/docs/guide.md")).toHaveLength(0);
+  });
 });
 
 describe("fileReferenceHref / parseFileReferenceHref", () => {
@@ -141,6 +164,81 @@ describe("parseAgentFileHref", () => {
       line: 7,
     });
     expect(parseAgentFileHref("src/a.ts:42-50")).toEqual({ path: "src/a.ts", line: 42 });
+    expect(parseAgentFileHref("src/a.ts:42:5-50:12")).toEqual({
+      path: "src/a.ts",
+      line: 42,
+      col: 5,
+    });
+    expect(parseAgentFileHref("src/a.ts#l14-l22")).toEqual({ path: "src/a.ts", line: 14 });
+  });
+
+  it("reads documents, images, logs, patches, dotfiles, section anchors, and local fs paths", () => {
+    expect(parseAgentFileHref("/private/tmp/shot.png")).toEqual({ path: "/private/tmp/shot.png" });
+    expect(parseAgentFileHref("/tmp/payslip.pdf")).toEqual({ path: "/tmp/payslip.pdf" });
+    expect(parseAgentFileHref(".turbo/runs.csv")).toEqual({ path: ".turbo/runs.csv" });
+    expect(parseAgentFileHref("patches/pkg@1.2.patch:52")).toEqual({
+      path: "patches/pkg@1.2.patch",
+      line: 52,
+    });
+    expect(parseAgentFileHref("packages/infra/main.tf:995")).toEqual({
+      path: "packages/infra/main.tf",
+      line: 995,
+    });
+    expect(parseAgentFileHref("packages/site/src/pages/index.astro:119")).toEqual({
+      path: "packages/site/src/pages/index.astro",
+      line: 119,
+    });
+    expect(parseAgentFileHref("packages/desktop/.gitignore:4")).toEqual({
+      path: "packages/desktop/.gitignore",
+      line: 4,
+    });
+    expect(parseAgentFileHref(".env.local")).toEqual({ path: ".env.local" });
+    expect(parseAgentFileHref("docs/ARCHITECTURE.md#authentication")).toEqual({
+      path: "docs/ARCHITECTURE.md",
+    });
+    expect(parseAgentFileHref("~/.agents/skills/finish-job/SKILL.md")).toEqual({
+      path: "~/.agents/skills/finish-job/SKILL.md",
+    });
+    expect(parseAgentFileHref("/private/tmp/cadencr-rust.SB3Ifh")).toEqual({
+      path: "/private/tmp/cadencr-rust.SB3Ifh",
+    });
+    expect(parseAgentFileHref("/private/tmp/SHA256SUMS")).toEqual({
+      path: "/private/tmp/SHA256SUMS",
+    });
+    expect(parseAgentFileHref("file://localhost/Users/me/repo/a%23b.rs#L5")).toEqual({
+      path: "/Users/me/repo/a#b.rs",
+      line: 5,
+    });
+    expect(parseAgentFileHref("/usr/local/share/doc/README")).toEqual({
+      path: "/usr/local/share/doc/README",
+    });
+    expect(parseAgentFileHref("/nix/store/abc-pkg/LICENSE")).toEqual({
+      path: "/nix/store/abc-pkg/LICENSE",
+    });
+    expect(parseAgentFileHref("file://otherhost/share/a.rs")).toBeNull();
+  });
+
+  it("avoids false positives on URLs with ports/queries, bare domains, code expressions, and runs in linear time on + blobs", () => {
+    expect(
+      parseFileReferences(
+        "see https://example.com:8080/docs/guide.md and https://example.com/view?file=src/app.ts and https://example.com/a%20b/guide.md and localhost:5173/index.html",
+      ),
+    ).toEqual([]);
+    expect(
+      parseFileReferences(
+        "visit example.org, call console.log or items.map, read process.env, user.profile, auth.service, std.out",
+      ),
+    ).toEqual([]);
+    expect(
+      parseFileReferences("inspect logs/build.log and /tmp/app.log:5 and src/main.c").map(
+        (m) => m.path,
+      ),
+    ).toEqual(["logs/build.log", "/tmp/app.log", "src/main.c"]);
+
+    // Regression guard against O(N²) backtracking on long base64 / `+`-heavy text.
+    const start = performance.now();
+    expect(parseFileReferences("A+".repeat(15_000) + ".unknown")).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(200);
   });
 
   it("leaves routes and folders that merely contain a slash to the link router", () => {

@@ -15,6 +15,7 @@ beforeEach(rejectApiRequests);
 
 vi.mock("./diff/OpenDiffInEditorContext", () => ({
   useOpenDiffInEditor: vi.fn(),
+  useRevealFileInFileManager: vi.fn(() => null),
 }));
 
 const words = (count: number): string =>
@@ -442,6 +443,20 @@ describe("Markdown", () => {
       vi.mocked(useOpenDiffInEditor).mockReturnValue(vi.fn());
       render(<Markdown content={"Vec<T> [x](vbscript:run/x.rs)"} />);
       expect(screen.getByText("x").closest("a")).not.toHaveAttribute("href", "vbscript:run/x.rs");
+    });
+
+    it("keeps local file:// images intact in markdown that contains raw HTML", () => {
+      const seenSrc: string[] = [];
+      const CaptureImage = ({ src }: { src?: string }) => {
+        if (src) seenSrc.push(src);
+        return <img src={src} alt="captured" />;
+      };
+      render(
+        <MarkdownImageProvider value={CaptureImage}>
+          <Markdown content={"Use Vec<u8>\n\n![shot](file:///tmp/my%20shot.png)"} />
+        </MarkdownImageProvider>,
+      );
+      expect(seenSrc).toContain("file:///tmp/my%20shot.png");
     });
 
     it("does nothing when rendered outside an editor context", () => {

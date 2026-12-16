@@ -20,7 +20,11 @@ import {
 import { useFeatureProjectId } from "@/hooks/useFeatureProjectId";
 import { useTouchLongPress } from "@/hooks/useTouchLongPress";
 import { isUserOpenableUrl } from "@/lib/safe-url";
-import { fileLinkDataAttributes, type FileLinkTarget } from "./file-link-target";
+import {
+  fileLinkDataAttributes,
+  formatFileLocation,
+  type FileLinkTarget,
+} from "./file-link-target";
 import { FileLinkTouchMenu } from "./FileLinkTouchMenu";
 
 /**
@@ -236,6 +240,7 @@ function FileReferenceLink({
       <a
         ref={anchorRef}
         href="#"
+        title={formatFileLocation(reference)}
         {...fileLinkDataAttributes(reference)}
         // A long press opens the link's own menu: iOS's link preview (of "#")
         // would cover it.
@@ -249,6 +254,7 @@ function FileReferenceLink({
         onClick={(event) => {
           event.preventDefault();
           if (longPress.consumeLongPressClick()) return;
+          if (isSelectingLinkText(event.currentTarget)) return;
           openFile?.(reference);
         }}
       >

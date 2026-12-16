@@ -14,8 +14,16 @@ describe("file-uri", () => {
     expect(fileUriToPath(uri)).toBe(p);
   });
 
-  it("returns null for non-file URIs", () => {
+  it("returns null for non-file URIs and remote file hosts", () => {
     expect(fileUriToPath("http://example.com/x.ts")).toBeNull();
     expect(fileUriToPath("untitled:foo")).toBeNull();
+    expect(fileUriToPath("file://otherhost/share/x.ts")).toBeNull();
+  });
+
+  it("handles file://localhost/ and Windows drive URIs", () => {
+    expect(fileUriToPath("file://localhost/Users/alice/a%20b.ts")).toBe("/Users/alice/a b.ts");
+    expect(fileUriToPath("FILE:///Users/alice/a.ts")).toBe("/Users/alice/a.ts");
+    expect(fileUriToPath("file:///C:/repo/main.rs")).toBe("C:/repo/main.rs");
+    expect(fileUriToPath("file:///c%3A/repo/main.rs")).toBe("c:/repo/main.rs");
   });
 });
