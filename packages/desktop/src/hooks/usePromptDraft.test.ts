@@ -2,6 +2,7 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { toast } from "sonner";
+import type { FeatureSetting } from "@/api/generated";
 import { resetPromptDraftMemoryForTest, usePromptDraft } from "./usePromptDraft";
 
 const mockSetFeatureSettingMutate = vi.fn();
@@ -138,11 +139,9 @@ describe("usePromptDraft", () => {
       expect.any(Function),
     );
     const updater = mockSetQueryData.mock.calls[0]?.[1] as
-      | ((settings: Array<{ key: string; value: string }> | undefined) => Array<{
-          key: string;
-          value: string;
-        }>)
+      | ((settings: FeatureSetting[] | undefined) => FeatureSetting[] | undefined)
       | undefined;
+    expect(updater?.(undefined)).toBeUndefined();
     expect(updater?.([{ key: "layout_state", value: "{}" }])).toEqual([
       { key: "layout_state", value: "{}" },
       { key: "draft_prompt", value: "saved after confirmation" },
@@ -161,10 +160,7 @@ describe("usePromptDraft", () => {
     });
 
     const updater = mockSetQueryData.mock.calls[0]?.[1] as
-      | ((settings: Array<{ key: string; value: string }> | undefined) => Array<{
-          key: string;
-          value: string;
-        }>)
+      | ((settings: FeatureSetting[] | undefined) => FeatureSetting[] | undefined)
       | undefined;
     const settings = [{ key: "draft_prompt", value: "same draft" }];
     expect(updater?.(settings)).toBe(settings);
@@ -242,6 +238,16 @@ describe("usePromptDraft", () => {
     });
 
     expect(mockSetQueryData).not.toHaveBeenCalled();
+  });
+
+  it("does not report a draft load failure when a later settings refresh fails", () => {
+    mockFeatureSettingsData.mockReturnValue([{ key: "draft_prompt", value: "kept" }]);
+    const { result, rerender } = renderHook(() => usePromptDraft({ featureId: 7 }));
+    mockFeatureSettingsIsError.mockReturnValue(true);
+    mockFeatureSettingsError.mockReturnValue(new Error("refresh failed"));
+    rerender();
+    expect(result.current.initialDraft).toBe("kept");
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("surfaces draft load and save failures to the user", () => {
