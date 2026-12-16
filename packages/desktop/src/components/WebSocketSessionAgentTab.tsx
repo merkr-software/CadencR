@@ -9,18 +9,18 @@ import { isNewConversation } from "@/hooks/ws-session-snapshot";
 import { resolveWorktreeChoice } from "@/lib/worktree-mode";
 import { toastError } from "@/lib/api-errors";
 import {
+  FolderChoiceRequiredError,
   requirePromptPlacement,
   checkoutSelectedBranch,
   saveWorktreeChoice,
+  skipPendingWorktree,
 } from "@/components/worktree-send-helpers";
-import type { FirstPromptBranchSetup, PromptDispatchOptions } from "@/lib/ws-envelope";
+import type { FirstPromptBranchSetup } from "@/lib/ws-envelope";
 import type { FeatureTabDef } from "@/components/feature-layout/types";
 import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
-import type { PromptAttachmentPayload } from "@/types/agent-types";
 import {
   claudeProfileForPrompt,
   type useSessionControls,
-  type useSessionFeatureData,
 } from "@/components/WebSocketSessionFeatureBlockHooks";
 import { isCompactActionPrompt } from "@/lib/provider-host-capabilities";
 import type { UseSessionTabsArgs } from "./WebSocketSessionFeatureBlockTabs";
@@ -120,7 +120,7 @@ function AgentTabContent({
   hasAccessModes,
 }: {
   args: UseSessionTabsArgs;
-  onSend: ReturnType<typeof useAgentSendHandler>;
+  onSend: AgentSessionProps["onSend"];
   hasAccessModes: boolean;
 }): ReactElement {
   const { sessionId, featureId, projectId, data, controls, refs, agentVisible, hotkeysEnabled } =
@@ -232,7 +232,7 @@ export function useAgentTab(args: UseSessionTabsArgs): FeatureTabDef {
   const { t } = useUiTranslation();
   const { sessionId, featureId, projectId, data, controls, refs, agentVisible, hotkeysEnabled } =
     args;
-  const onSend = useAgentSendHandler({ sessionId, featureId, projectId, data, controls });
+  const onSend = useAgentSendHandler(args);
   const hasAccessModes = controls.providerAccessModes.length > 0;
   return useMemo(
     () => ({
@@ -258,22 +258,15 @@ export function useAgentTab(args: UseSessionTabsArgs): FeatureTabDef {
   );
 }
 
-function useAgentSendHandler(args: {
-  sessionId: string;
-  featureId: number;
-  projectId: number;
-  data: ReturnType<typeof useSessionFeatureData>;
-  controls: ReturnType<typeof useSessionControls>;
-}): (
-  text: string,
-  attachments?: PromptAttachmentPayload[],
-  claudeProfile?: string,
-  options?: Pick<PromptDispatchOptions, "source" | "messageUuid">,
-) => Promise<void> {
+function isPlainProjectFolder({ git, worktreePath, session }: UseSessionTabsArgs["data"]): boolean {
+  return git.hasGit === false && !worktreePath && !session.worktreePath;
+}
+
+function useAgentSendHandler(args: UseSessionTabsArgs): AgentSessionProps["onSend"] {
   const { t } = useUiTranslation();
   const { featureId, projectId } = args;
   const queryClient = useQueryClient();
-  const setFeatureSetting = useSetFeatureSetting();
+  const setFeatureSetting = useSetFeatureSetting().mutateAsync;
   const checkoutMutateAsync = useCheckoutBranch().mutateAsync;
   // Read at send time: depending on `controls.ws` would rebuild this handler,
   // and so the composer's context, whenever a session setting changes.
@@ -352,6 +345,9 @@ function useAgentSendHandler(args: {
             ),
           );
         }
+        if (isPlainProjectFolder(data)) {
+          await skipPendingWorktree({ featureId, projectId, queryClient, setFeatureSetting });
+        }
         await controls.ws.deliverPrompt(text, {
           attachments,
           branchSetup,
@@ -360,8 +356,8 @@ function useAgentSendHandler(args: {
           messageUuid: options?.messageUuid,
         });
       } catch (error) {
-        // A widget's answer says it under the widget instead.
-        if (!options?.source) {
+        // Widgets and the folder choice already explain the interruption inline.
+        if (!options?.source && !(error instanceof FolderChoiceRequiredError)) {
           toastError(
             error,
             t("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),

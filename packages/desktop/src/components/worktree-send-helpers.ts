@@ -11,14 +11,27 @@ import { toast } from "sonner";
 
 import {
   getGetBranchQueryKey,
+  getGetBranchQueryOptions,
+  getGetFeatureSettingsQueryOptions,
   getGetGitStatusQueryKey,
   getListBranchesQueryKey,
   useCheckoutBranch,
   useSetFeatureSetting,
 } from "@/api/generated";
+import { settingsArrayToMap } from "@/api/settings";
 import type { ProjectGit } from "@/hooks/useProjectGit";
 import { apiErrorMessage, toastError } from "@/lib/api-errors";
+import { hasPendingWorktreeChoice } from "@/lib/default-worktree-mode";
 import type { ResolvedWorktreeChoice } from "@/lib/worktree-mode";
+
+type SetFeatureSetting = ReturnType<typeof useSetFeatureSetting>["mutateAsync"];
+
+/** The folder choice in the composer already explains this interruption. */
+export class FolderChoiceRequiredError extends Error {
+  constructor() {
+    super(translateUi("workspace.git.status.worktreeUnavailable", "Worktree unavailable"));
+  }
+}
 
 /** Never infer "project folder" while detection is pending or failed. */
 export function requirePromptPlacement(
@@ -26,11 +39,7 @@ export function requirePromptPlacement(
   firstPrompt: boolean,
   needsFolderChoice: boolean,
 ): void {
-  if (needsFolderChoice) {
-    throw new Error(
-      translateUi("workspace.git.status.worktreeUnavailable", "Worktree unavailable"),
-    );
-  }
+  if (needsFolderChoice) throw new FolderChoiceRequiredError();
   if (!firstPrompt || git.hasGit !== undefined) return;
   const error =
     git.error ??
@@ -40,6 +49,46 @@ export function requirePromptPlacement(
     translateUi("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
   );
   throw error;
+}
+
+/** Retire an unfinished choice only on send. Otherwise the service retries
+ * provisioning before it delivers the prompt. */
+export async function skipPendingWorktree(params: {
+  featureId: number;
+  projectId: number;
+  queryClient: QueryClient;
+  setFeatureSetting: SetFeatureSetting;
+}): Promise<void> {
+  const { featureId, projectId, queryClient, setFeatureSetting } = params;
+  const options = getGetFeatureSettingsQueryOptions(featureId);
+  const cached = queryClient.getQueryState(options.queryKey);
+  // A restored cache can be stale in either direction. Join a running refresh
+  // and verify a pending choice before replacing it, even if it looks fresh.
+  if (
+    cached?.status === "success" &&
+    cached.fetchStatus === "idle" &&
+    !cached.isInvalidated &&
+    !hasPendingWorktreeChoice(settingsArrayToMap(cached.data))
+  ) {
+    return;
+  }
+  const settings = await queryClient.fetchQuery({ ...options, staleTime: 0 });
+  if (!hasPendingWorktreeChoice(settingsArrayToMap(settings))) return;
+
+  // Git can return while the user is drafting. Preserve the requested worktree.
+  const git = await queryClient.fetchQuery({
+    ...getGetBranchQueryOptions({ project_id: projectId }),
+    staleTime: 0,
+  });
+  if (git.has_git !== false) {
+    if (!git.branch) throw new FolderChoiceRequiredError();
+    return;
+  }
+  const data = { key: "worktree_mode", value: "skip" };
+  await setFeatureSetting({ id: featureId, data });
+  queryClient.setQueryData(options.queryKey, (previous) =>
+    previous?.map((setting) => (setting.key === data.key ? data : setting)),
+  );
 }
 
 /** Invalidate the branch list + git status after the project repo's HEAD moves
@@ -86,15 +135,15 @@ export async function checkoutSelectedBranch(params: {
 export async function saveWorktreeChoice(params: {
   choice: Extract<ResolvedWorktreeChoice, { backendMode: "reuse" }>;
   featureId: number;
-  setFeatureSetting: ReturnType<typeof useSetFeatureSetting>;
+  setFeatureSetting: SetFeatureSetting;
 }): Promise<void> {
   const { choice, featureId, setFeatureSetting } = params;
   try {
-    await setFeatureSetting.mutateAsync({
+    await setFeatureSetting({
       id: featureId,
       data: { key: "worktree_reuse_branch", value: choice.reuseBranch },
     });
-    await setFeatureSetting.mutateAsync({
+    await setFeatureSetting({
       id: featureId,
       data: { key: "worktree_mode", value: choice.backendMode },
     });

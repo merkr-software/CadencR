@@ -258,7 +258,7 @@ export interface AgentSessionProps {
   worktreeDefaultBranch?: string;
   worktreeProjectPath?: string;
   worktreeMode?: WorktreeMode;
-  /** A saved worktree request could not be fulfilled outside Git. */
+  /** A pending worktree needs a folder choice before the first Git commit. */
   needsFolderChoice?: boolean;
   onWorktreeModeChange?: (mode: WorktreeMode) => void;
   worktreeSelectedBranch?: string | null;
