@@ -34,8 +34,9 @@ pub async fn read_image_handler(
 ) -> Result<Response, AppError> {
     let roots = resolve_read_roots(&state, params.project_id, params.feature_id, scope).await?;
     let file_path = params.file_path;
+    let allow_fallback = params.allow_fallback;
     let (path, _) = tokio::task::spawn_blocking(move || {
-        path_resolve::resolve_canonical_for_read(&roots, &file_path, scope)
+        path_resolve::resolve_canonical_for_read(&roots, &file_path, scope, allow_fallback)
     })
     .await
     .map_err(|e| AppError::internal(format!("Blocking task failed: {e}")))??;

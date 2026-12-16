@@ -26,17 +26,17 @@ pub(super) fn classify_entry(file_type: Option<std::fs::FileType>, path: &Path) 
     (is_dir, is_symlink)
 }
 
-fn non_text_file_error(path: &Path, code: &'static str, message: &str) -> AppError {
+fn non_text_file_error(display_path: &str, code: &'static str, message: &str) -> AppError {
     AppError::coded(axum::http::StatusCode::BAD_REQUEST, code, message).with_public_details(
         serde_json::json!({
-            "resolved_path": path.to_string_lossy(),
+            "resolved_path": display_path,
         }),
     )
 }
 
 /// Sniff and decode from the same bounded descriptor, even if a watcher
 /// replaces the path during the read.
-pub(super) fn read_text(path: &Path) -> Result<String, AppError> {
+pub(super) fn read_text(path: &Path, display_path: &str) -> Result<String, AppError> {
     use std::io::Read;
     let failure = |error: std::io::Error| match error.kind() {
         std::io::ErrorKind::NotFound => AppError::NotFound("File not found".into()),
@@ -53,7 +53,7 @@ pub(super) fn read_text(path: &Path) -> Result<String, AppError> {
         .map_err(failure)?;
     if bytes.contains(&0) {
         return Err(non_text_file_error(
-            path,
+            display_path,
             "EDITOR_BINARY_FILE",
             "Binary files cannot be opened",
         ));
@@ -62,8 +62,13 @@ pub(super) fn read_text(path: &Path) -> Result<String, AppError> {
     if reader.limit() == 0 {
         return Err(AppError::BadRequest("File exceeds 100MB size limit".into()));
     }
-    String::from_utf8(bytes)
-        .map_err(|_| non_text_file_error(path, "EDITOR_NON_UTF8_FILE", "File is not valid UTF-8"))
+    String::from_utf8(bytes).map_err(|_| {
+        non_text_file_error(
+            display_path,
+            "EDITOR_NON_UTF8_FILE",
+            "File is not valid UTF-8",
+        )
+    })
 }
 
 /// Git's ignore rules for an editor root, shared by the file tree and the
@@ -112,12 +117,12 @@ mod tests {
         let path = temp.path().join("input");
         let text = "é\r\n".repeat(3000);
         std::fs::write(&path, text.as_bytes()).unwrap();
-        assert_eq!(read_text(&path).unwrap(), text);
+        assert_eq!(read_text(&path, "input").unwrap(), text);
         for bytes in [b"abc\0".as_slice(), &[255]] {
             std::fs::write(&path, bytes).unwrap();
-            assert!(read_text(&path).is_err());
+            assert!(read_text(&path, "input").is_err());
         }
-        assert!(read_text(temp.path()).is_err());
+        assert!(read_text(temp.path(), ".").is_err());
     }
 
     #[test]

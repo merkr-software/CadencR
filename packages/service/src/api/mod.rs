@@ -457,10 +457,13 @@ mod tests {
         })
         .to_string();
         let request = |uri: &str| {
-            Request::post(uri)
+            let mut req = Request::post(uri)
                 .header("content-type", "application/json")
                 .body(Body::from(payload.clone()))
-                .unwrap()
+                .unwrap();
+            req.extensions_mut()
+                .insert(crate::domain::editor::path_resolve::PathAccessScope::User);
+            req
         };
 
         let saved = router

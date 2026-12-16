@@ -54,9 +54,11 @@ pub async fn read_file_handler(
 ) -> Result<axum::Json<ReadFileResponse>, AppError> {
     let roots = resolve_read_roots(&state, params.project_id, params.feature_id, scope).await?;
     let file_path = params.file_path;
+    let allow_fallback = params.allow_fallback;
 
     let resp = tokio::task::spawn_blocking(move || -> Result<ReadFileResponse, AppError> {
-        let resolved = path_resolve::resolve_for_read(&roots, &file_path, scope)?;
+        let resolved = path_resolve::resolve_for_read(&roots, &file_path, scope, allow_fallback)?;
+        let resolved_path = path_resolve::public_resolved_path(&roots, &resolved.canonical, scope);
         if resolved.is_dir {
             return Err(AppError::coded(
                 StatusCode::BAD_REQUEST,
@@ -64,10 +66,10 @@ pub async fn read_file_handler(
                 "Path is a directory",
             )
             .with_public_details(serde_json::json!({
-                "resolved_path": resolved.canonical.to_string_lossy(),
+                "resolved_path": resolved_path,
             })));
         }
-        let content = service::read_text(&resolved.canonical)?;
+        let content = service::read_text(&resolved.canonical, &resolved_path)?;
         let revision = crate::shared::file_digest::sha256_hex(content.as_bytes());
         let line_count = content.lines().count() as u64;
         let large = file_size::is_large_file(content.len() as u64);
@@ -77,7 +79,7 @@ pub async fn read_file_handler(
             content,
             line_count,
             large,
-            resolved_path: resolved.canonical.to_string_lossy().into_owned(),
+            resolved_path,
             origin: resolved.origin,
             readonly: resolved.readonly,
             remapped: resolved.remapped,
@@ -99,12 +101,16 @@ pub async fn resolve_editor_path_handler(
 ) -> Result<axum::Json<ResolveEditorPathResponse>, AppError> {
     let roots = resolve_read_roots(&state, params.project_id, params.feature_id, scope).await?;
     let file_path = params.file_path;
+    let allow_fallback = params.allow_fallback;
 
     let resp =
         tokio::task::spawn_blocking(move || -> Result<ResolveEditorPathResponse, AppError> {
-            let resolved = path_resolve::resolve_for_read(&roots, &file_path, scope)?;
+            let resolved =
+                path_resolve::resolve_for_read(&roots, &file_path, scope, allow_fallback)?;
+            let resolved_path =
+                path_resolve::public_resolved_path(&roots, &resolved.canonical, scope);
             Ok(ResolveEditorPathResponse {
-                resolved_path: resolved.canonical.to_string_lossy().into_owned(),
+                resolved_path,
                 is_dir: resolved.is_dir,
                 origin: resolved.origin,
                 readonly: resolved.readonly,
@@ -455,6 +461,7 @@ mod tests {
                 project_id,
                 feature_id: Some(feature_id),
                 file_path: "local_only/notes.md".into(),
+                allow_fallback: false,
             }),
         )
         .await
@@ -472,6 +479,7 @@ mod tests {
                 project_id,
                 feature_id: Some(feature_id),
                 file_path: "local_only/notes.md".into(),
+                allow_fallback: false,
             }),
         )
         .await
@@ -485,6 +493,7 @@ mod tests {
                 project_id,
                 feature_id: Some(feature_id),
                 file_path: "local_only".into(),
+                allow_fallback: false,
             }),
         )
         .await
@@ -498,6 +507,7 @@ mod tests {
                 project_id,
                 feature_id: Some(feature_id),
                 file_path: "bin.dat".into(),
+                allow_fallback: false,
             }),
         )
         .await
@@ -511,6 +521,7 @@ mod tests {
                 project_id,
                 feature_id: Some(feature_id),
                 file_path: "latin1.txt".into(),
+                allow_fallback: false,
             }),
         )
         .await
@@ -606,6 +617,7 @@ mod tests {
                 project_id,
                 feature_id: Some(feature_id),
                 file_path: note.to_string_lossy().into_owned(),
+                allow_fallback: false,
             }),
         )
         .await
@@ -614,6 +626,169 @@ mod tests {
         assert_eq!(resolved.resolved_path, note.to_string_lossy());
         assert_eq!(resolved.origin, PathOrigin::MainRepository);
         assert!(!resolved.is_dir);
+
+        // Plugin reads inside the workspace receive a workspace-relative
+        // `resolved_path` rather than the host's absolute path.
+        let plugin_readme = read_file_handler(
+            State(state.clone()),
+            PathAccessScope::PluginConfined,
+            Query(ReadFileParams {
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: "README.md".into(),
+                allow_fallback: false,
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(plugin_readme.resolved_path, "README.md");
+        assert!(!plugin_readme
+            .resolved_path
+            .contains(&worktree.to_string_lossy().to_string()));
+        let plugin_bin_err = read_file_handler(
+            State(state.clone()),
+            PathAccessScope::PluginConfined,
+            Query(ReadFileParams {
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: "bin.dat".into(),
+                allow_fallback: false,
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(plugin_bin_err.coded_error_or(""), "EDITOR_BINARY_FILE");
+        let plugin_bin_resp = axum::response::IntoResponse::into_response(plugin_bin_err);
+        let plugin_bin_body = axum::body::to_bytes(plugin_bin_resp.into_body(), 1024)
+            .await
+            .unwrap();
+        let plugin_bin_json: serde_json::Value = serde_json::from_slice(&plugin_bin_body).unwrap();
+        assert_eq!(plugin_bin_json["details"]["resolved_path"], "bin.dat");
+
+        // A missing relative worktree path returns 404 on normal reads
+        // (`allow_fallback: false`), and resolves to the main repository only
+        // when `allow_fallback: true` is requested explicitly.
+        let main_only_dir = main_repo.join("main_only");
+        std::fs::create_dir_all(&main_only_dir).unwrap();
+        let main_only_file = main_only_dir.join("brief.md");
+        std::fs::write(&main_only_file, "v1\n").unwrap();
+        assert!(matches!(
+            read_file_handler(
+                State(state.clone()),
+                PathAccessScope::User,
+                Query(ReadFileParams {
+                    project_id,
+                    feature_id: Some(feature_id),
+                    file_path: "main_only/brief.md".into(),
+                    allow_fallback: false,
+                }),
+            )
+            .await,
+            Err(AppError::NotFound(_))
+        ));
+        let remapped_nav = resolve_editor_path_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Query(ReadFileParams {
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: "main_only/brief.md".into(),
+                allow_fallback: true,
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert!(remapped_nav.remapped);
+        assert_eq!(remapped_nav.origin, PathOrigin::MainRepository);
+        assert_eq!(remapped_nav.resolved_path, main_only_file.to_string_lossy());
+        // Once navigated to the canonical main-repo path, normal tab reads
+        // (`allow_fallback: false`) succeed with `origin: MainRepository` and
+        // saves update the main checkout explicitly.
+        let opened_main_only = read_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Query(ReadFileParams {
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: remapped_nav.resolved_path.clone(),
+                allow_fallback: false,
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(opened_main_only.origin, PathOrigin::MainRepository);
+        assert!(!opened_main_only.remapped);
+        let remapped_saved = write_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Json(WriteFileRequest {
+                expected_revision: opened_main_only.revision,
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: remapped_nav.resolved_path,
+                content: "v2\n".into(),
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert!(remapped_saved.success);
+        assert_eq!(std::fs::read_to_string(&main_only_file).unwrap(), "v2\n");
+
+        // Deleting a tracked file in the worktree causes both tab refetches
+        // (`allow_fallback: false` -> 404) and saves (`EDITOR_FILE_CONFLICT`)
+        // to stay strictly on the worktree instead of falling back to main.
+        let wt_readme = worktree.join("README.md");
+        let opened_readme = read_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Query(ReadFileParams {
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: "README.md".into(),
+                allow_fallback: false,
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        std::fs::remove_file(&wt_readme).unwrap();
+        assert!(matches!(
+            read_file_handler(
+                State(state.clone()),
+                PathAccessScope::User,
+                Query(ReadFileParams {
+                    project_id,
+                    feature_id: Some(feature_id),
+                    file_path: "README.md".into(),
+                    allow_fallback: false,
+                }),
+            )
+            .await,
+            Err(AppError::NotFound(_))
+        ));
+        let conflict_err = write_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Json(WriteFileRequest {
+                expected_revision: opened_readme.revision,
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: "README.md".into(),
+                content: "must not land in main\n".into(),
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(conflict_err.coded_error_or(""), "EDITOR_FILE_CONFLICT");
+        assert_eq!(
+            std::fs::read_to_string(main_repo.join("README.md")).unwrap(),
+            "root\n"
+        );
+        assert!(!wt_readme.exists());
 
         // When a feature's worktree has been removed, user reads fall back to the
         // main repo read-only so users are never trapped in unsavable edits.
@@ -625,6 +800,7 @@ mod tests {
                 project_id,
                 feature_id: Some(feature_id),
                 file_path: "README.md".into(),
+                allow_fallback: false,
             }),
         )
         .await

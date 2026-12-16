@@ -1910,6 +1910,14 @@ export type ReadFileParams = {
    */
   feature_id?: number | null;
   file_path: string;
+  /**
+   * Opt into read-time fallback resolution (main repository fallback,
+   * deleted-worktree remapping, and leading-slash repo paths). Tab reads and
+   * background refetches keep this `false` so a deleted worktree file returns
+   * 404 instead of silently adopting the main repository copy; link
+   * navigation and reveal pass `true`.
+   */
+  allow_fallback?: boolean;
 };
 
 export type GetEditorRootParams = {
