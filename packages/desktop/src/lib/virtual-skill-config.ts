@@ -234,12 +234,38 @@ export function serializeVirtualSkillConfig(config: VirtualSkillConfig): string 
   return JSON.stringify(sanitizeVirtualSkillConfig(config));
 }
 
-/** A prompt-leading `/cadencr:<name>` or `$cadencr:<name>`: trigger, then command. */
-const SKILL_COMMAND = /^(\s*[/$])(cadencr:[a-z-]+)(?=\s|$)/;
+/** Matches all three invocation forms accepted by orchestration_skills::invocation. */
+const SKILL_COMMAND = /^(\s*[/$]?)(cadencr:[a-z-]+)(?=\s|$)/;
 
 /** The `cadencr:<name>` command a prompt starts with, or null. */
 export function virtualSkillCommandOf(text: string): string | null {
   return SKILL_COMMAND.exec(text)?.[2] ?? null;
+}
+
+/** Like SkillConfig::parse, stop at the first argument and keep the last valid choice. */
+export function explicitSkillWorktree(
+  text: string,
+  skill: VirtualSkillPayload,
+): SkillWorktree | undefined {
+  const match = SKILL_COMMAND.exec(text);
+  if (!match || match[2] !== skill.command) return undefined;
+  let choice: SkillWorktree | undefined;
+  for (const token of text.slice(match[0].length).trimStart().matchAll(/\S+/g)) {
+    const flag = /^--(\w+)=(.+)$/.exec(token[0]);
+    if (!flag || !isValidFlagToken(flag[2])) break;
+    const [, name, value] = flag;
+    if (name === "worktree") {
+      const mode = skill.parameters.worktrees.find((item) => item === value);
+      if (!mode) break;
+      choice = mode;
+    } else if (
+      !skill.parameters.agent ||
+      !["provider", "model", "thinking", "mode"].includes(name)
+    ) {
+      break;
+    }
+  }
+  return choice;
 }
 
 /** A skill gets a wizard only when it has something to configure. */

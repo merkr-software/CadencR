@@ -9,7 +9,8 @@ import type { ScheduleTarget } from "@/api/generated";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
 import { uiI18n } from "@/lib/i18n/ui";
 import frFR from "@/lib/i18n/catalogs/fr-FR.json";
-import { ScheduleComposer } from "./ScheduleComposer";
+import { ScheduleComposer as Composer, type ScheduleComposerProps } from "./ScheduleComposer";
+import { useSchedulePlacement } from "./useScheduleDraft";
 import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 
@@ -78,6 +79,12 @@ vi.mock("@/api/agentRuntime", async (importOriginal) => ({
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  useListVirtualSkills: () => ({
+    data: [
+      { command: "cadencr:review", parameters: { agent: true, worktrees: ["same", "project"] } },
+      { command: "cadencr:parallelize", parameters: { agent: true, worktrees: ["new"] } },
+    ],
+  }),
   useGetProjectSettings: () => ({ data: [] }),
   useGetBranch: (...args: unknown[]) => mockUseGetBranch(...args),
   useGetFeature: (...args: unknown[]) => mockUseGetFeature(...args),
@@ -108,6 +115,11 @@ const CATALOG = {
   ],
 };
 
+function ScheduleComposer(props: Omit<ScheduleComposerProps, "placement">): ReactElement {
+  const placement = useSchedulePlacement(true, props.target, props.initialPrompt);
+  return <Composer {...props} placement={placement} />;
+}
+
 /** Mirrors the dialog: the composer is controlled by the form state. */
 function Harness({ initial }: { initial: ScheduleTarget }): ReactElement {
   const [target, setTarget] = useState<ScheduleTarget>(initial);
@@ -132,7 +144,7 @@ describe("ScheduleComposer", () => {
   beforeEach(() => {
     mockAgentCatalog.mockReturnValue({ data: CATALOG });
     mockNewSessionSelection.mockReturnValue({ providerId: "claude_code", modelId: "sonnet" });
-    mockUseGetBranch.mockReturnValue({ data: { branch: "main" } });
+    mockUseGetBranch.mockReturnValue({ data: { branch: "main", has_git: true } });
     mockUseGetPromptCommands.mockReturnValue({
       data: {
         commands: [{ name: "finish-job", description: "Wrap up safely", kind: "skill" }],
@@ -240,6 +252,55 @@ describe("ScheduleComposer", () => {
 
     expect(screen.getByText("Sonnet")).toBeInTheDocument();
     expect(screen.queryByText(/gateway-only/)).not.toBeInTheDocument();
+  });
+
+  it("filters both the suggestions and a typed Git command in a plain folder", () => {
+    mockUseGetBranch.mockReturnValue({ data: { branch: null, has_git: false } });
+    mockUseGetPromptCommands.mockReturnValue({
+      data: {
+        commands: [{ name: "cadencr:review" }, { name: "cadencr:parallelize" }, { name: "custom" }],
+      },
+    });
+    render(
+      <ScheduleComposer
+        initialPrompt="cadencr:review"
+        target={{ kind: "conversation", project_id: 1, feature_id: 7 }}
+        onTargetChange={vi.fn()}
+        onPromptChange={vi.fn()}
+      />,
+    );
+    expect(lastEditorProps.slashCommands).toEqual([expect.objectContaining({ name: "custom" })]);
+    expect(screen.getByText(/requires a Git repository/)).toHaveAttribute("role", "status");
+  });
+
+  it("keeps scheduled runs in a plain folder without offering a worktree", () => {
+    mockUseGetBranch.mockReturnValue({ data: { branch: null, has_git: false } });
+    render(<Harness initial={{ kind: "new_conversation", project_id: 1 }} />);
+
+    expect(screen.getByText("This folder doesn’t use Git.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Where the agent works/ }),
+    ).not.toBeInTheDocument();
+    expect(currentTarget().worktree_mode).toBeUndefined();
+  });
+
+  it("requires a choice before switching a previously isolated run to a plain folder", async () => {
+    mockUseGetBranch.mockReturnValue({ data: { branch: null, has_git: false } });
+    const { user } = render(
+      <Harness
+        initial={{
+          kind: "new_conversation",
+          project_id: 1,
+          worktree_mode: "reuse",
+          reuse_branch: "topic",
+        }}
+      />,
+    );
+    expect(currentTarget().worktree_mode).toBe("reuse");
+    await user.click(screen.getByRole("button", { name: "Use this folder" }));
+    expect(currentTarget().worktree_mode).toBe("skip");
+    expect(currentTarget().reuse_branch).toBeUndefined();
+    expect(screen.queryByRole("button", { name: "Use this folder" })).not.toBeInTheDocument();
   });
 
   it("stores the working copy the run should use", async () => {

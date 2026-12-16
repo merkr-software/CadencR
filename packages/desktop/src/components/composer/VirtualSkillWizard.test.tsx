@@ -1,3 +1,4 @@
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { useState, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -136,8 +137,14 @@ function Harness({ text }: { text: string }): ReactElement {
   const [sent, setSent] = useState("");
   return (
     <>
+      {wizard.canSuggest?.("cadencr:parallelize") && <span>Offer parallelize</span>}
       <VirtualSkillWizard state={wizard.state} editorRef={editorRef} shortcutsEnabled />
-      <button type="button" onClick={() => setSent(wizard.decorate(text))}>
+      <button
+        type="button"
+        data-busy-now={wizard.isBusyNow()}
+        disabled={wizard.isBusy}
+        onClick={() => setSent(wizard.decorate(text))}
+      >
         send
       </button>
       <output data-testid="sent">{sent}</output>
@@ -224,6 +231,91 @@ describe("VirtualSkillWizard", () => {
 
     expect(
       await screen.findByRole("button", { name: "Where it works: Project folder" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(["review", "parallelize", "handoff --model=test --worktree=new"])(
+    "does not dispatch /cadencr:%s outside Git",
+    (command) => {
+      render(
+        <WorkspaceGitContext
+          value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}
+        >
+          <Harness text={`/cadencr:${command}`} />
+        </WorkspaceGitContext>,
+      );
+      expect(screen.getByText(/requires a Git repository/)).toHaveAttribute("role", "status");
+      expect(screen.getByRole("button", { name: "send" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: /Where it works/ })).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([true, false])(
+    "blocks skill dispatch on catalog failure (cached: %s)",
+    async (cached) => {
+      const refetch = vi.fn();
+      mockUseListVirtualSkills.mockReturnValue({
+        isError: true,
+        error: new Error("Unavailable"),
+        refetch,
+        data: cached ? SKILLS : undefined,
+      });
+      const { user } = render(
+        <WorkspaceGitContext
+          value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}
+        >
+          <Harness text="cadencr:review" />
+        </WorkspaceGitContext>,
+      );
+      const send = screen.getByRole("button", { name: "send" });
+      expect(send).toBeDisabled();
+      expect(send).toHaveAttribute("data-busy-now", "true");
+      expect(screen.queryByText("Offer parallelize")).not.toBeInTheDocument();
+      if (cached) expect(screen.getByText(/requires a Git repository/)).toBeInTheDocument();
+      else {
+        await user.click(screen.getByRole("button", { name: "Retry" }));
+        expect(refetch).toHaveBeenCalledOnce();
+      }
+    },
+  );
+
+  it("waits for the first commit before offering isolated workers", () => {
+    render(
+      <WorkspaceGitContext value={{ hasGit: true, branch: undefined, error: null, retry: vi.fn() }}>
+        <Harness text="$cadencr:parallelize" />
+      </WorkspaceGitContext>,
+    );
+    expect(screen.getByText(/after the first commit/)).toHaveAttribute("role", "status");
+    expect(screen.getByRole("button", { name: "send" })).toBeDisabled();
+  });
+
+  it("uses the project folder for handoffs without changing the saved Git preference", async () => {
+    const user = userEvent.setup();
+    const queryClient = createTestQueryClient();
+    seedSkillPreference(
+      queryClient,
+      "virtual_skill_config.handoff",
+      JSON.stringify({ worktree: "new" }),
+    );
+    const { unmount } = render(
+      <WorkspaceGitContext
+        value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}
+      >
+        <Harness text="/cadencr:handoff continue" />
+      </WorkspaceGitContext>,
+      { queryClient },
+    );
+    expect(screen.queryByRole("button", { name: /Where it works/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "send" }));
+    expect(screen.getByText(/The new session will work in this folder/)).toBeInTheDocument();
+    expect(screen.getByTestId("sent")).toHaveTextContent(
+      "/cadencr:handoff --worktree=project continue",
+    );
+    expect(mockSetWorkspaceSetting).not.toHaveBeenCalled();
+    unmount();
+    render(<Harness text="/cadencr:handoff continue" />, { queryClient });
+    expect(
+      screen.getByRole("button", { name: "Where it works: New worktree" }),
     ).toBeInTheDocument();
   });
 

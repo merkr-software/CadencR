@@ -138,5 +138,6 @@ export function usePromptSending(
     scheduleControl,
     sending: send.sending,
     skillWizard: skillWizard.state,
+    canSuggest: skillWizard.canSuggest,
   };
 }

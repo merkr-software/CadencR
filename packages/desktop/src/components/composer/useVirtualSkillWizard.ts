@@ -1,21 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useAgentCatalog } from "@/api/agentRuntime";
-import { useListVirtualSkills, type VirtualSkillPayload } from "@/api/generated";
+import type { VirtualSkillPayload } from "@/api/generated";
 import { isSettingSaving } from "@/hooks/setting-persistence";
 import { useEnabledOptInModesState } from "@/hooks/useEnabledOptInModes";
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { useSetting } from "@/hooks/useSetting";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
 import {
   applyVirtualSkillConfig,
   EMPTY_VIRTUAL_SKILL_CONFIG,
-  hasVirtualSkillParameters,
   isEmptyVirtualSkillConfig,
   parseVirtualSkillConfig,
   reconcileVirtualSkillConfig,
   serializeVirtualSkillConfig,
-  virtualSkillCommandOf,
   virtualSkillConfigSettingKey,
   type VirtualSkillAgentCatalogContext,
   type VirtualSkillConfig,
@@ -23,10 +22,11 @@ import {
 } from "@/lib/virtual-skill-config";
 import { availableCatalogProviders } from "@/shared/models";
 
+import { useSkillPlacement, type SkillNotice } from "./SkillPlacement";
+
 export type VirtualSkillWizardState =
   | { status: "none" }
-  | { status: "loading"; command: string }
-  | { status: "error"; command: string; error: unknown }
+  | SkillNotice
   | {
       status: "ready";
       skill: VirtualSkillPayload;
@@ -37,7 +37,8 @@ export type VirtualSkillWizardState =
 
 export interface VirtualSkillWizard {
   state: VirtualSkillWizardState;
-  /** True while the invoked skill's options are loading or being persisted. */
+  canSuggest: ((name: string) => boolean) | undefined;
+  /** Sending waits for a valid skill configuration. */
   isBusy: boolean;
   /** Synchronous check for send/queue/schedule handlers against same-tick saves. */
   isBusyNow: () => boolean;
@@ -91,6 +92,33 @@ function useSkillAgentValidation(enabled: boolean) {
   return { context, isLoading };
 }
 
+function useSkillOptions(configurable: VirtualSkillPayload | undefined, projectOnly: boolean) {
+  const settingKey = configurable ? virtualSkillConfigSettingKey(configurable.command) : null;
+  const setting = useSetting(settingKey ?? "", {
+    enabled: settingKey != null,
+    staleTime: Infinity,
+  });
+  const rawSetting = setting.error ? null : setting.value;
+  const parsed = useMemo(() => parseVirtualSkillConfig(rawSetting), [rawSetting]);
+  const agentValidation = useSkillAgentValidation(configurable?.parameters.agent === true);
+  const config = useMemo((): VirtualSkillConfig => {
+    if (!configurable) return EMPTY_VIRTUAL_SKILL_CONFIG;
+    const saved = reconcileVirtualSkillConfig(configurable, parsed.config, agentValidation.context);
+    // Keep the workspace preference intact for Git projects.
+    return projectOnly && configurable.parameters.worktrees.includes("project")
+      ? { ...saved, worktree: "project" }
+      : saved;
+  }, [agentValidation.context, configurable, parsed.config, projectOnly]);
+
+  useSkillPreferenceErrorToast(settingKey, configurable?.command, setting.error, parsed.error);
+
+  const hasSavedTarget = configurable?.parameters.agent === true && parsed.config.target != null;
+  const isLoadingConfig =
+    configurable != null && (setting.isLoading || (hasSavedTarget && agentValidation.isLoading));
+
+  return { settingKey, setting, config, agentValidation, isLoadingConfig };
+}
+
 /**
  * The skill wizard of a composer: which configurable `/cadencr:*` skill the
  * draft invokes and what the user pinned for it. Each skill stores its own
@@ -100,33 +128,14 @@ function useSkillAgentValidation(enabled: boolean) {
  * parameters.
  */
 export function useVirtualSkillWizard(text: string): VirtualSkillWizard {
-  const command = virtualSkillCommandOf(text);
-  // Static and tiny: fetched once per app session, ahead of the first skill, so
-  // typing `/cadencr:r…` never mounts a loading tray that a partial name drops.
-  const catalog = useListVirtualSkills({ query: { staleTime: Infinity } });
-  const skill = command ? catalog.data?.find((entry) => entry.command === command) : undefined;
-  const configurable = skill && hasVirtualSkillParameters(skill) ? skill : undefined;
-  const settingKey = configurable ? virtualSkillConfigSettingKey(configurable.command) : null;
-  const setting = useSetting(settingKey ?? "", {
-    enabled: settingKey != null,
-    staleTime: Infinity,
-  });
-  const rawSetting = setting.error ? null : setting.value;
-  const parsed = useMemo(() => parseVirtualSkillConfig(rawSetting), [rawSetting]);
-  const agentValidation = useSkillAgentValidation(configurable?.parameters.agent === true);
-  const config = useMemo(
-    () =>
-      configurable
-        ? reconcileVirtualSkillConfig(configurable, parsed.config, agentValidation.context)
-        : EMPTY_VIRTUAL_SKILL_CONFIG,
-    [agentValidation.context, configurable, parsed.config],
+  const { configurable, canSuggest, notice, projectOnly } = useSkillPlacement(
+    text,
+    useContext(WorkspaceGitContext),
   );
-
-  useSkillPreferenceErrorToast(settingKey, configurable?.command, setting.error, parsed.error);
-
-  const hasSavedTarget = configurable?.parameters.agent === true && parsed.config.target != null;
-  const isLoadingConfig =
-    configurable != null && (setting.isLoading || (hasSavedTarget && agentValidation.isLoading));
+  const { settingKey, setting, config, agentValidation, isLoadingConfig } = useSkillOptions(
+    configurable,
+    projectOnly,
+  );
 
   // Read at send / queued-write time so callbacks stay stable.
   const latest = useRef({
@@ -167,12 +176,9 @@ export function useVirtualSkillWizard(text: string): VirtualSkillWizard {
   );
 
   const state = useMemo((): VirtualSkillWizardState => {
-    if (command == null) return { status: "none" };
-    if (catalog.isError) return { status: "error", command, error: catalog.error };
-    if (catalog.isLoading) return { status: "loading", command };
-    // `/cadencr:side` and unknown names are not in the catalog.
+    if (notice) return notice;
     if (!configurable) return { status: "none" };
-    if (isLoadingConfig) return { status: "loading", command };
+    if (isLoadingConfig) return { status: "loading", command: configurable.command };
     return {
       status: "ready",
       skill: configurable,
@@ -180,24 +186,15 @@ export function useVirtualSkillWizard(text: string): VirtualSkillWizard {
       setConfig,
       isSaving: setting.isSaving,
     };
-  }, [
-    catalog.error,
-    catalog.isError,
-    catalog.isLoading,
-    command,
-    config,
-    configurable,
-    isLoadingConfig,
-    setConfig,
-    setting.isSaving,
-  ]);
+  }, [notice, config, configurable, isLoadingConfig, setConfig, setting.isSaving]);
 
-  const isBusy = state.status === "loading" || (state.status === "ready" && state.isSaving);
+  const waiting = state.status !== "none" && state.status !== "ready";
+  const isBusy = waiting || (state.status === "ready" && state.isSaving);
   latest.current = {
     skill: configurable,
     config,
     settingKey,
-    waiting: state.status === "loading",
+    waiting,
     validation: agentValidation.context,
   };
 
@@ -211,7 +208,7 @@ export function useVirtualSkillWizard(text: string): VirtualSkillWizard {
   }, []);
 
   return useMemo(
-    () => ({ state, isBusy, isBusyNow, decorate }),
-    [decorate, isBusy, isBusyNow, state],
+    () => ({ state, canSuggest, isBusy, isBusyNow, decorate }),
+    [decorate, isBusy, isBusyNow, state, canSuggest],
   );
 }

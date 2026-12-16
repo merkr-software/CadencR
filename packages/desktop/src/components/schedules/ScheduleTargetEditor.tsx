@@ -88,14 +88,17 @@ export const ScheduleTargetEditor = memo(function ScheduleTargetEditor({
         <ProjectPicker
           projects={projects}
           value={value.project_id}
-          onChange={(projectId) =>
+          onChange={(projectId) => {
+            if (projectId === value.project_id) return;
+            // Keep the isolation choice but never carry another project's branch.
             onChange({
               ...value,
               project_id: projectId,
-              // The picked conversation lived in the project we just left.
               feature_id: undefined,
-            })
-          }
+              reuse_branch: undefined,
+              base_branch: undefined,
+            });
+          }}
         />
       </Field>
 
