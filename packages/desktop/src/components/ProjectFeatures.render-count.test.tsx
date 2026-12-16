@@ -49,6 +49,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   useListFeatureWorktrees: () => mocks.empty,
   useListFeatureActivity: () => mocks.empty,
   useListFeaturePorts: () => mocks.empty,
+  useGetBranch: () => ({ data: { has_git: true, branch: "main" } }),
   useGetStats: () => ({ data: undefined }),
   useUpdateFeatureLabel: () => mocks.mutation,
   useUpdateFeatureStatus: () => mocks.mutation,

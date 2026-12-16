@@ -23,7 +23,12 @@ function renderTabs(pluginTabsReady: boolean): FeatureTabs {
     featureId: 1,
     layoutFeatureId: 1,
     projectId: 2,
-    data: { gitBranch: undefined, effectiveCwd: "/repo", projectPath: "/repo" },
+    data: {
+      gitBranch: undefined,
+      git: { hasGit: true, branch: "main" },
+      effectiveCwd: "/repo",
+      projectPath: "/repo",
+    },
     controls: { ws: { sendPrompt: vi.fn() } },
     refs: { agent: { current: null }, terminal: { current: null }, editor: { current: null } },
     agentVisible: true,

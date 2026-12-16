@@ -258,6 +258,8 @@ export interface AgentSessionProps {
   worktreeDefaultBranch?: string;
   worktreeProjectPath?: string;
   worktreeMode?: WorktreeMode;
+  /** A saved worktree request could not be fulfilled outside Git. */
+  needsFolderChoice?: boolean;
   onWorktreeModeChange?: (mode: WorktreeMode) => void;
   worktreeSelectedBranch?: string | null;
   onWorktreeBranchChange?: (next: string | null) => void;

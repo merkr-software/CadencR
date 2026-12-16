@@ -77,7 +77,7 @@ export function useGitGutter({
   // special file simply has no text baseline: no markers, nothing to report.
   const noTextBaseline = apiErrorCode(query.error) === "UNSUPPORTED_FILE_TYPE";
   useQueryErrorToast(
-    { isError: query.isError && !noTextBaseline, error: query.error },
+    { isError: enabled && prefix != null && query.isError && !noTextBaseline, error: query.error },
     gutterUnavailable,
     `git-gutter:${featureId}:${gitPath}`,
   );

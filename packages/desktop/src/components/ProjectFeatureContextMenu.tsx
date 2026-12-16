@@ -28,6 +28,7 @@ import {
 } from "@/api/generated";
 import { useArchiveCleanupReviewStore } from "@/stores/archive-cleanup-review-store";
 import { closeFeatureActivityNoun } from "@/lib/feature-activity-close";
+import { useProjectGit } from "@/hooks/useProjectGit";
 import { copyToClipboard } from "@/lib/clipboard";
 import { openPullRequestExternally, prNoun } from "@/lib/open-pull-request";
 import { archiveActionLabel, pinActionLabel } from "@/components/ProjectFeatureRowParts";
@@ -78,6 +79,7 @@ export function ProjectFeatureContextMenu({
   onArchiveOrDelete,
 }: ProjectFeatureContextMenuProps): ReactNode {
   const { t } = useUiTranslation();
+  const { hasGit } = useProjectGit(feature.project_id);
   const featureTitle = liveTitle ?? feature.title;
   const branch = worktree?.worktree_branch ?? "";
   const worktreePath = worktree?.worktree_path ?? "";
@@ -115,8 +117,9 @@ export function ProjectFeatureContextMenu({
         </ContextMenuActionItem>
       )}
       <ContextMenuSeparator />
-      {pullRequest && <PullRequestItem pullRequest={pullRequest} />}
-      <CopyFeatureItems featureTitle={featureTitle} branch={branch} worktreePath={worktreePath} />
+      {hasGit && pullRequest && <PullRequestItem pullRequest={pullRequest} />}
+      {hasGit && <CopyWorktreeItems branch={branch} worktreePath={worktreePath} />}
+      <CopyTitleItem featureTitle={featureTitle} />
       <ContextMenuSeparator />
       {isArchived && <ReviewCleanupItem featureId={feature.id} />}
       {isArchived && (
@@ -161,12 +164,10 @@ function PullRequestItem({ pullRequest }: { pullRequest: PrSummary }): ReactNode
   );
 }
 
-function CopyFeatureItems({
-  featureTitle,
+function CopyWorktreeItems({
   branch,
   worktreePath,
 }: {
-  featureTitle: string;
   branch: string;
   worktreePath: string;
 }): ReactNode {
@@ -197,19 +198,25 @@ function CopyFeatureItems({
       >
         {t("project.featureContextMenu.copyWorktreePath", "Copy worktree path")}
       </ContextMenuActionItem>
-      <ContextMenuActionItem
-        icon={TypeIcon}
-        disabled={!featureTitle}
-        onSelect={() =>
-          void copyToClipboard(
-            featureTitle,
-            translateUi("project.featureContextMenu.featureTitleCopied", "Feature title copied"),
-          )
-        }
-      >
-        {t("project.featureContextMenu.copyFeatureTitle", "Copy feature title")}
-      </ContextMenuActionItem>
     </>
+  );
+}
+
+function CopyTitleItem({ featureTitle }: { featureTitle: string }): ReactNode {
+  const { t } = useUiTranslation();
+  return (
+    <ContextMenuActionItem
+      icon={TypeIcon}
+      disabled={!featureTitle}
+      onSelect={() =>
+        void copyToClipboard(
+          featureTitle,
+          translateUi("project.featureContextMenu.featureTitleCopied", "Feature title copied"),
+        )
+      }
+    >
+      {t("project.featureContextMenu.copyFeatureTitle", "Copy feature title")}
+    </ContextMenuActionItem>
   );
 }
 

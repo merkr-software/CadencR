@@ -1,3 +1,4 @@
+import { isNewConversation } from "@/hooks/ws-session-snapshot";
 import { historyReadText } from "@/lib/history-read-error";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement } from "react";
@@ -109,9 +110,4 @@ export function useHasHistoryLoadFailure(sessionId: string | undefined): boolean
  */
 export function useIsNewConversation(sessionId: string | undefined, blockCount: number): boolean {
   return isNewConversation(blockCount, useHasHistoryLoadFailure(sessionId));
-}
-
-/** `useIsNewConversation` outside React. */
-export function isNewConversation(blockCount: number, historyFailed: boolean): boolean {
-  return blockCount === 0 && !historyFailed;
 }

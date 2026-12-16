@@ -5,10 +5,14 @@ import { AgentIcon } from "@/components/AgentIcon";
 import { LazyAgentSession } from "@/components/lazy/agent-session-chunk";
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { SessionInfoMcpServersProvider } from "@/components/agent-session/McpServersRow";
-import { isNewConversation } from "@/components/agent-session/AgentSessionHistoryFailure";
+import { isNewConversation } from "@/hooks/ws-session-snapshot";
 import { resolveWorktreeChoice } from "@/lib/worktree-mode";
 import { toastError } from "@/lib/api-errors";
-import { checkoutSelectedBranch, saveWorktreeChoice } from "@/components/worktree-send-helpers";
+import {
+  requirePromptPlacement,
+  checkoutSelectedBranch,
+  saveWorktreeChoice,
+} from "@/components/worktree-send-helpers";
 import type { FirstPromptBranchSetup, PromptDispatchOptions } from "@/lib/ws-envelope";
 import type { FeatureTabDef } from "@/components/feature-layout/types";
 import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
@@ -97,6 +101,19 @@ function useSessionConfigControls(
   );
 }
 
+function worktreeProps({ data, controls, projectId }: UseSessionTabsArgs) {
+  if (!data.git.branch) return {};
+  return {
+    worktreeMode: controls.worktreeMode,
+    onWorktreeModeChange: controls.setWorktreeMode,
+    worktreeProjectId: projectId,
+    worktreeDefaultBranch: data.git.branch,
+    worktreeProjectPath: data.projectPath,
+    worktreeSelectedBranch: controls.selectedBranch,
+    onWorktreeBranchChange: controls.setSelectedBranch,
+  };
+}
+
 function AgentTabContent({
   args,
   onSend,
@@ -137,7 +154,12 @@ function AgentTabContent({
           turnClock={transcript.turnClock}
           onSend={onSend}
           onStop={controls.ws.interrupt}
-          disabled={hasAccessModes && controls.isAccessModePending}
+          needsFolderChoice={data.needsFolderChoice}
+          disabled={
+            data.needsFolderChoice ||
+            (hasAccessModes && controls.isAccessModePending) ||
+            (data.session.isNewConversation !== false && data.git.hasGit === undefined)
+          }
           pendingPermission={controls.ws.pendingPermission}
           onPermissionDecision={callbacks.onPermissionDecision}
           isSubmittingPermission={controls.ws.isSubmittingPermission}
@@ -185,13 +207,7 @@ function AgentTabContent({
           historyGaps={transcript.historyGaps}
           onFillHistoryGap={controls.ws.fillHistoryGap}
           onLoadPromptTurn={controls.ws.loadPromptTurn}
-          worktreeMode={controls.worktreeMode}
-          onWorktreeModeChange={controls.setWorktreeMode}
-          worktreeProjectId={projectId}
-          worktreeDefaultBranch={data.defaultBranch}
-          worktreeProjectPath={data.projectPath}
-          worktreeSelectedBranch={controls.selectedBranch}
-          onWorktreeBranchChange={controls.setSelectedBranch}
+          {...worktreeProps(args)}
           openingPreview={args.openingPreview}
           className="h-full"
         />
@@ -279,16 +295,14 @@ function useAgentSendHandler(args: {
         entry?.blocks.length ?? 0,
         entry?.historyLoadFailure != null,
       );
-      const choice = resolveWorktreeChoice({
-        mode: controls.worktreeMode,
-        selectedBranch: controls.selectedBranch,
-        defaultBranch: data.defaultBranch,
-      });
-      // First-prompt branch provisioning, done by the backend: a new worktree's
-      // branch starts provisional and takes the feature's name once auto-named;
-      // a "From branch" fork waits for that name. `undefined` = no setup.
       let branchSetup: FirstPromptBranchSetup | undefined;
-      if (isFirstPrompt) {
+      requirePromptPlacement(data.git, isFirstPrompt, data.needsFolderChoice);
+      if (isFirstPrompt && data.git.branch) {
+        const choice = resolveWorktreeChoice({
+          mode: controls.worktreeMode,
+          selectedBranch: controls.selectedBranch,
+          defaultBranch: data.git.branch,
+        });
         if (choice.backendMode === "skip") {
           // "On branch": run in the project folder, switching to the picked
           // branch first when it differs from the current one.

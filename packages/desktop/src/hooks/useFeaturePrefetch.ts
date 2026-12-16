@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { getBranch, getGetBranchQueryKey, getStats, getGetStatsQueryKey } from "@/api/generated";
+import { getGetBranchQueryOptions, getGetStatsQueryOptions } from "@/api/generated";
 import { useDebouncedCallback, type DebouncedCallback } from "@/hooks/useDebouncedCallback";
 import { preloadConversation } from "@/lib/conversation-preload";
 
@@ -30,18 +30,14 @@ export function useFeaturePrefetch(
   return useDebouncedCallback(() => {
     if (featureId == null) return;
     preloadConversation(featureId);
-    // Match the mode ProjectFeatureRow / the Git tab use for working-tree stats
-    // ("worktree") so the prefetch warms the same cache entry instead of a
-    // separate mode-less key that never gets reused.
-    void queryClient.prefetchQuery({
-      queryKey: getGetStatsQueryKey({ feature_id: featureId, mode: "worktree" }),
-      queryFn: ({ signal }) => getStats({ feature_id: featureId, mode: "worktree" }, signal),
+    if (projectId == null) return;
+    const branch = getGetBranchQueryOptions({ project_id: projectId });
+    void queryClient.prefetchQuery(branch).then(() => {
+      const current = queryClient.getQueryState(branch.queryKey);
+      if (current?.status !== "success" || !current.data?.has_git) return;
+      return queryClient.prefetchQuery(
+        getGetStatsQueryOptions({ feature_id: featureId, mode: "worktree" }),
+      );
     });
-    if (projectId != null) {
-      void queryClient.prefetchQuery({
-        queryKey: getGetBranchQueryKey({ project_id: projectId }),
-        queryFn: ({ signal }) => getBranch({ project_id: projectId }, signal),
-      });
-    }
   }, PREFETCH_DWELL_MS);
 }

@@ -16,8 +16,31 @@ import {
   useCheckoutBranch,
   useSetFeatureSetting,
 } from "@/api/generated";
-import { apiErrorMessage } from "@/lib/api-errors";
+import type { ProjectGit } from "@/hooks/useProjectGit";
+import { apiErrorMessage, toastError } from "@/lib/api-errors";
 import type { ResolvedWorktreeChoice } from "@/lib/worktree-mode";
+
+/** Never infer "project folder" while detection is pending or failed. */
+export function requirePromptPlacement(
+  git: ProjectGit,
+  firstPrompt: boolean,
+  needsFolderChoice: boolean,
+): void {
+  if (needsFolderChoice) {
+    throw new Error(
+      translateUi("workspace.git.status.worktreeUnavailable", "Worktree unavailable"),
+    );
+  }
+  if (!firstPrompt || git.hasGit !== undefined) return;
+  const error =
+    git.error ??
+    new Error(translateUi("schedules.launch.loadingBranchOptions", "Loading branch options"));
+  toastError(
+    error,
+    translateUi("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
+  );
+  throw error;
+}
 
 /** Invalidate the branch list + git status after the project repo's HEAD moves
  *  (checkout / new branch), so the UI reflects the new branch. */

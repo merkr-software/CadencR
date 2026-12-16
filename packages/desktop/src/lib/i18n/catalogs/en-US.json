@@ -8724,6 +8724,10 @@
         }
       },
       "git": {
+        "beforeFirstCommit": "Worktrees are available after the first commit.",
+        "commandRequiresGit": "/{{command}} requires a Git repository.",
+        "newSessionFolder": "The new session will work in this folder.",
+        "plainFolder": "This folder doesn’t use Git.",
         "branchChip": {
           "branchBranchCountInThisConversation_one": "Branch {{branch}}, {{count, number}} in this conversation",
           "branchBranchCountInThisConversation_other": "Branch {{branch}}, {{count, number}} in this conversation",

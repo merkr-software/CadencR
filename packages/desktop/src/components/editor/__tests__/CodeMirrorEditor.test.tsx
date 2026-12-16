@@ -1,3 +1,5 @@
+import { useGetBlame } from "@/api/generated";
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { Text } from "@codemirror/state";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@/test-utils";
@@ -280,6 +282,27 @@ describe("CodeMirrorEditor", () => {
     expect(useLsp).toHaveBeenCalledWith(
       expect.objectContaining({ filePath: "/test.ts", editorLanguageId: "typescript" }),
     );
+  });
+
+  it("opens a plain file without requesting blame or displaying cached history", () => {
+    mockDebouncedSettings["editor_git_blame"] = "true";
+    mockBlameReturn = { data: { lines: [{ line: 1, sha: "abc", author: "x", date: "now" }] } };
+    mockReadFileReturn = { data: { content: "hello" }, isLoading: false, error: null };
+    render(
+      <WorkspaceGitContext
+        value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}
+      >
+        <CodeMirrorEditor {...defaultProps} />
+      </WorkspaceGitContext>,
+    );
+    expect(screen.getByTestId("base-editor")).toBeInTheDocument();
+    expect(useGetBlame).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        query: expect.objectContaining({ enabled: false }),
+      }),
+    );
+    expect(gitBlameExtension).not.toHaveBeenCalled();
   });
 
   it("applies the blame extension once the editor mounts even if blame data arrived earlier", () => {

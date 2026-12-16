@@ -1,6 +1,7 @@
 import { useGetStats, type Feature, type GitStats, type PrStatusSnapshot } from "@/api/generated";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
 import type { DebouncedCallback } from "@/hooks/useDebouncedCallback";
+import { useProjectGit } from "@/hooks/useProjectGit";
 import { useFeaturePrefetch } from "@/hooks/useFeaturePrefetch";
 import { useFeatureAttention } from "@/hooks/useFeatureAttention";
 import type { Attention } from "@/lib/sidebar-attention";
@@ -46,6 +47,8 @@ export function useProjectFeatureRowState(
   const attention = useFeatureAttention(feature.id, hiddenDescendantIds);
   const runningSubagentCount = useFeatureRunningSubagentCount(feature.id);
   const prStatus = usePrStatusStore(selectPrStatus(feature.id));
+  // Inactive rows share the project's last result without starting a request.
+  const git = useProjectGit(projectId, !collapsed && (isActive || hasLiveWorktree));
   const { data: gitStats } = useGetStats(
     { feature_id: feature.id, mode: "worktree" },
     {
@@ -53,7 +56,7 @@ export function useProjectFeatureRowState(
         // Limit fan-out: fetch only while the sidebar is visible, and only for
         // live worktrees or the active row (which the Git tab is already
         // fetching). Other rows reuse the cache.
-        enabled: !collapsed && (hasLiveWorktree || isActive),
+        enabled: !collapsed && (hasLiveWorktree || isActive) && git.hasGit === true,
         refetchInterval: 5 * 60 * 1000,
         retry: false,
       },
@@ -65,8 +68,8 @@ export function useProjectFeatureRowState(
   return {
     attention,
     runningSubagentCount,
-    prStatus,
-    gitStats,
+    prStatus: git.hasGit === false ? undefined : prStatus,
+    gitStats: git.hasGit === false ? undefined : gitStats,
     isActive,
     isArchived: feature.status === "archived",
     isPinned: feature.is_pinned,

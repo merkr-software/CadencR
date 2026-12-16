@@ -8724,6 +8724,10 @@
         }
       },
       "git": {
+        "beforeFirstCommit": "Worktrees sind nach dem ersten Commit verfügbar.",
+        "commandRequiresGit": "/{{command}} erfordert ein Git-Repository.",
+        "newSessionFolder": "Die neue Sitzung verwendet diesen Ordner.",
+        "plainFolder": "Dieser Ordner verwendet kein Git.",
         "branchChip": {
           "branchBranchCountInThisConversation_one": "Branch {{branch}}, {{count, number}} in dieser Unterhaltung",
           "branchBranchCountInThisConversation_other": "Branch {{branch}}, {{count, number}} in dieser Unterhaltung",

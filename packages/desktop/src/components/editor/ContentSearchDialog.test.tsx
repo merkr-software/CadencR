@@ -1,3 +1,4 @@
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
@@ -78,6 +79,23 @@ describe("ContentSearchDialog", () => {
   beforeEach(() => {
     mockContentSearch.mockReset();
     mockOpenFile.mockReset();
+  });
+
+  it("keeps ignored files filtered until a plain folder is confirmed", async () => {
+    mockResult(searchResponse({}));
+    const dialog = (hasGit: boolean | undefined) => (
+      <WorkspaceGitContext value={{ hasGit, branch: undefined, error: null, retry: vi.fn() }}>
+        <ContentSearchDialog projectId={1} featureId={1} open onOpenChange={vi.fn()} />
+      </WorkspaceGitContext>
+    );
+    const { rerender } = render(dialog(undefined));
+    await typeQuery();
+    expect(mockContentSearch.mock.lastCall?.[0].respect_gitignore).toBe(true);
+    rerender(dialog(false));
+    expect(mockContentSearch.mock.lastCall?.[0].respect_gitignore).toBe(false);
+    expect(screen.queryByText("Git only")).not.toBeInTheDocument();
+    rerender(dialog(true));
+    expect(mockContentSearch.mock.lastCall?.[0].respect_gitignore).toBe(true);
   });
 
   it("groups matches by file and shows the per-file match count", async () => {

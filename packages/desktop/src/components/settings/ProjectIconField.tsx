@@ -103,10 +103,12 @@ function usePickProjectIcon(
  */
 export function ProjectIconField({
   projectId,
+  hasGit,
   iconPath,
   onSave,
 }: {
   projectId: number;
+  hasGit: boolean;
   iconPath: string | undefined;
   onSave: (key: typeof PROJECT_ICON_SETTING_KEY, value: string) => void;
 }): React.JSX.Element {
@@ -119,10 +121,10 @@ export function ProjectIconField({
     error,
     refetch,
   } = useScanProjectIcons(projectId, {
-    query: { staleTime: Infinity, refetchOnWindowFocus: false, retry: false },
+    query: { enabled: hasGit, staleTime: Infinity, refetchOnWindowFocus: false, retry: false },
   });
 
-  useProjectIconScanError(error, projectId);
+  useProjectIconScanError(hasGit ? error : null, projectId);
 
   const handlePickFile = usePickProjectIcon(onSave);
 
@@ -141,12 +143,14 @@ export function ProjectIconField({
           <div className="text-sm font-medium">
             {t("project.iconField.projectIcon", "Project icon")}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              "project.iconField.description",
-              "Show a logo from this repository instead of the color dot.",
-            )}
-          </p>
+          {hasGit && (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "project.iconField.description",
+                "Show a logo from this repository instead of the color dot.",
+              )}
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <ProjectBadge projectId={projectId} size="md" />
@@ -175,22 +179,26 @@ export function ProjectIconField({
         </p>
       ) : null}
 
-      <ProjectIconScanResult
-        candidates={candidates}
-        error={error}
-        isFetching={isFetching}
-        projectId={projectId}
-        selectedPath={selectedPath}
-        onSelect={handleSelect}
-      />
+      {hasGit && (
+        <ProjectIconScanResult
+          candidates={candidates}
+          error={error}
+          isFetching={isFetching}
+          projectId={projectId}
+          selectedPath={selectedPath}
+          onSelect={handleSelect}
+        />
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-          <RefreshCw className={isFetching ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />
-          {candidates
-            ? t("project.iconField.rescan", "Rescan")
-            : t("project.iconField.scanForLogos", "Scan for logos")}
-        </Button>
+        {hasGit && (
+          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+            <RefreshCw className={isFetching ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />
+            {candidates
+              ? t("project.iconField.rescan", "Rescan")
+              : t("project.iconField.scanForLogos", "Scan for logos")}
+          </Button>
+        )}
         {isDesktopShell() ? (
           <Button variant="ghost" size="sm" onClick={() => void handlePickFile()}>
             <FolderOpen className="size-3.5" aria-hidden />

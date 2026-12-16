@@ -8547,6 +8547,10 @@
         }
       },
       "git": {
+        "beforeFirstCommit": "最初のコミット後にワークツリーを使用できます。",
+        "commandRequiresGit": "/{{command}} には Git リポジトリが必要です。",
+        "newSessionFolder": "新しいセッションではこのフォルダーを使用します。",
+        "plainFolder": "このフォルダーでは Git を使用していません。",
         "branchChip": {
           "branchBranchCountInThisConversation_other": "ブランチ {{branch}} · この会話内に {{count, number}} 件",
           "externalBranch": "{{name}}（チェックアウト済み。この会話のブランチではありません）"

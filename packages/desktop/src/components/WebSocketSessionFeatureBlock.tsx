@@ -6,6 +6,7 @@ import {
 } from "@/components/diff/OpenDiffInEditorContext";
 import { LinkRoutingProvider } from "@/components/links/LinkRoutingProvider";
 import { FeatureContentSearchShortcut } from "@/components/FeatureContentSearchShortcut";
+import { useRefreshOnGitFocus, WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { FeatureGitStatusSync } from "@/components/FeatureGitStatusSync";
 import { FeatureTopBar } from "@/components/FeatureTopBar";
 import { FeatureLayoutProvider } from "@/components/feature-layout/FeatureLayoutContext";
@@ -147,69 +148,71 @@ function SessionFeatureView({
     [editor],
   );
   return (
-    <LinkRoutingProvider scopeId={featureId}>
-      <OpenDiffInEditorProvider onOpenFileInEditor={openDiffFileInEditor}>
-        <section
-          ref={sectionRef}
-          tabIndex={0}
-          onFocusCapture={onActivate}
-          onPointerDownCapture={onActivate}
-          data-agent-prompt-id={promptDropTargetId}
-          data-agent-dragover={agentDropZone.isDragging ? "true" : undefined}
-          data-feature-chrome={embedded ? "embedded" : "standard"}
-          onDragEnter={agentDropZone.onDragEnter}
-          onDragLeave={agentDropZone.onDragLeave}
-          onDrop={agentDropZone.onDrop}
-          className="group/agent-section flex h-full min-h-0 flex-col outline-none"
-        >
-          <FeatureGitStatusSync featureId={featureId} enabled={gitMetadataEnabled} />
-          {!embedded && (
-            <FeatureContentSearchShortcut
+    <WorkspaceGitContext value={data.git}>
+      <LinkRoutingProvider scopeId={featureId}>
+        <OpenDiffInEditorProvider onOpenFileInEditor={openDiffFileInEditor}>
+          <section
+            ref={sectionRef}
+            tabIndex={0}
+            onFocusCapture={onActivate}
+            onPointerDownCapture={onActivate}
+            data-agent-prompt-id={promptDropTargetId}
+            data-agent-dragover={agentDropZone.isDragging ? "true" : undefined}
+            data-feature-chrome={embedded ? "embedded" : "standard"}
+            onDragEnter={agentDropZone.onDragEnter}
+            onDragLeave={agentDropZone.onDragLeave}
+            onDrop={agentDropZone.onDrop}
+            className="group/agent-section flex h-full min-h-0 flex-col outline-none"
+          >
+            <FeatureGitStatusSync featureId={featureId} enabled={gitMetadataEnabled} />
+            {!embedded && (
+              <FeatureContentSearchShortcut
+                featureId={featureId}
+                projectId={projectId}
+                layoutFeatureId={layoutFeatureId}
+                enabled={hotkeysEnabled}
+              />
+            )}
+            <EditorFuzzyShortcut
               featureId={featureId}
               projectId={projectId}
-              layoutFeatureId={layoutFeatureId}
               enabled={hotkeysEnabled}
             />
-          )}
-          <EditorFuzzyShortcut
-            featureId={featureId}
-            projectId={projectId}
-            enabled={hotkeysEnabled}
-          />
-          <SessionFeatureTopBar
-            featureId={featureId}
-            projectId={projectId}
-            embedded={embedded}
-            data={data}
-            projectName={props.projectName}
-            featureTitle={props.featureTitle}
-            featureLabel={props.featureLabel}
-            lastActivityAt={props.lastActivityAt}
-            isPinned={props.isPinned}
-            isPinPending={props.isPinPending}
-            onTogglePin={props.onTogglePin}
-            onExclude={props.onExclude}
-          />
-          <FeatureLayoutShell
-            featureId={layoutFeatureId}
-            tabs={tabs}
-            splitsEnabled={splitsEnabled}
-            hotkeysEnabled={hotkeysEnabled}
-            mountInactiveTabs={false}
-            // Splits are off only in the phone layout and in embedded cards:
-            // the phone's conversation tabs sit in a bottom bar.
-            tabPlacement={!embedded && !splitsEnabled ? "bottom" : "top"}
-            rootStripActions={
-              splitsEnabled && pluginTabsAvailable() ? (
-                <PluginTabAddMenu featureId={layoutFeatureId} projectId={projectId} />
-              ) : undefined
-            }
-            onTerminalActivate={activateTerminal}
-            onEditorActivate={activateEditor}
-          />
-        </section>
-      </OpenDiffInEditorProvider>
-    </LinkRoutingProvider>
+            <SessionFeatureTopBar
+              featureId={featureId}
+              projectId={projectId}
+              embedded={embedded}
+              data={data}
+              projectName={props.projectName}
+              featureTitle={props.featureTitle}
+              featureLabel={props.featureLabel}
+              lastActivityAt={props.lastActivityAt}
+              isPinned={props.isPinned}
+              isPinPending={props.isPinPending}
+              onTogglePin={props.onTogglePin}
+              onExclude={props.onExclude}
+            />
+            <FeatureLayoutShell
+              featureId={layoutFeatureId}
+              tabs={tabs}
+              splitsEnabled={splitsEnabled}
+              hotkeysEnabled={hotkeysEnabled}
+              mountInactiveTabs={false}
+              // Splits are off only in the phone layout and in embedded cards:
+              // the phone's conversation tabs sit in a bottom bar.
+              tabPlacement={!embedded && !splitsEnabled ? "bottom" : "top"}
+              rootStripActions={
+                splitsEnabled && pluginTabsAvailable() ? (
+                  <PluginTabAddMenu featureId={layoutFeatureId} projectId={projectId} />
+                ) : undefined
+              }
+              onTerminalActivate={activateTerminal}
+              onEditorActivate={activateEditor}
+            />
+          </section>
+        </OpenDiffInEditorProvider>
+      </LinkRoutingProvider>
+    </WorkspaceGitContext>
   );
 }
 
@@ -252,9 +255,11 @@ function WebSocketSessionFeatureBody(
 
   const gitMetadataEnabled = readiness.workEnabled && (!embedded || gitVisible);
   const data = useSessionFeatureData(sessionId, cwd, featureId, projectId, {
-    gitMetadataEnabled,
+    embedded,
+    gitMetadataEnabled: gitMetadataEnabled || (embedded && focusedTabId === "editor"),
     projectLookupEnabled: readiness.workEnabled,
   });
+  useRefreshOnGitFocus(data.git, focusedTabId === "git");
   const controls = useSessionControls(sessionId, featureId, projectId, data.effectiveCwd, {
     loadPersistedState: !embedded,
     agentCatalogEnabled: !embedded && readiness.workEnabled,
@@ -319,7 +324,7 @@ function WebSocketSessionFeatureBody(
     <SessionFeatureView
       props={props}
       data={data}
-      gitMetadataEnabled={gitMetadataEnabled}
+      gitMetadataEnabled={gitMetadataEnabled && data.git.hasGit === true}
       refs={refs}
       tabs={tabs}
       sectionRef={sectionRef}

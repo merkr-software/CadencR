@@ -1,3 +1,4 @@
+import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type {
@@ -80,7 +81,11 @@ function useFileTreeData(projectId: number, featureId: number) {
     const { paths: pierrePaths, ignoredRoots } = buildPierreInputs(entries);
     return { paths: pierrePaths, ignoredPathPrefixes: ignoredRoots };
   }, [entries]);
-  const uncommitted = useGetUncommittedFiles({ feature_id: featureId });
+  const hasGit = useWorkspaceHasGit();
+  const uncommitted = useGetUncommittedFiles(
+    { feature_id: featureId },
+    { query: { enabled: hasGit } },
+  );
   const gitPrefix = useGitPathPrefix(featureId);
   const gitStatus = useMemo(
     () => gitStatusFromUncommittedFiles(uncommitted.data, gitPrefix),

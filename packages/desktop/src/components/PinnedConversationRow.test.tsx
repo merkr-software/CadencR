@@ -36,6 +36,7 @@ vi.mock("@/hooks/useFeatureTitle", () => ({
 }));
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetBranch: () => ({ data: { has_git: true, branch: "main" } }),
   useGetStats: () => ({ data: undefined }),
   useUpdateFeatureLabel: () => ({ mutate: mocks.updateLabel, isPending: false }),
   useListFeatureLabels: () => ({ data: ["design"], isLoading: false, error: null }),
