@@ -659,6 +659,93 @@ async fn mcp_tools_and_fixed_choice_permissions_round_trip_with_native_ids() {
 }
 
 #[tokio::test]
+async fn lazy_call_mcp_tool_calls_and_permissions_unwrap_to_canonical_mcp_identity() {
+    let fixture = Fixture::new("lazy-mcp");
+    let mut host = Host::open(&fixture);
+    assert_eq!(host.initialize().await["result"]["protocolVersion"], 1);
+    let created = host
+        .request(
+            "session/new",
+            json!({
+                "cwd": fixture.cwd(),
+                "mcpServers": [{"name": "cadencr-project", "command": "cadencr", "args": [], "env": []}]
+            }),
+        )
+        .await;
+    let session = created["result"]["sessionId"].as_str().unwrap().to_owned();
+    assert_eq!(
+        host.next_update(&session).await["sessionUpdate"],
+        "available_commands_update"
+    );
+
+    let id = host
+        .start_request("session/prompt", prompt(&session, "Render a visual"))
+        .await;
+
+    let visual = host.next_update(&session).await;
+    assert_eq!(visual["sessionUpdate"], "tool_call");
+    assert_eq!(visual["toolCallId"], "lazy-visual");
+    assert_eq!(
+        visual["name"],
+        "mcp__cadencr-project__project_visual_create"
+    );
+    assert_eq!(visual["rawInput"]["server"], "cadencr-project");
+    assert_eq!(visual["rawInput"]["tool"], "project_visual_create");
+    assert_eq!(visual["rawInput"]["arguments"]["title"], "Weekly Usage");
+    assert!(
+        visual["rawInput"]["arguments"]["html"]
+            .as_str()
+            .unwrap()
+            .len()
+            > 24_000
+    );
+
+    let visual_result = host.next_update(&session).await;
+    assert_eq!(visual_result["sessionUpdate"], "tool_call_update");
+    assert_eq!(visual_result["toolCallId"], "lazy-visual");
+    assert_eq!(visual_result["status"], "completed");
+
+    let spawn = host.next_update(&session).await;
+    assert_eq!(spawn["sessionUpdate"], "tool_call");
+    assert_eq!(spawn["name"], "mcp__cadencr-project__project_spawn_session");
+    assert_eq!(
+        spawn["rawInput"],
+        json!({
+            "server": "cadencr-project",
+            "tool": "project_spawn_session",
+            "arguments": { "title": "Subtask", "provider": "antigravity" }
+        })
+    );
+
+    let permission = host.next().await;
+    assert_eq!(permission["id"], "lazy-mcp-permission");
+    assert_eq!(permission["method"], "session/request_permission");
+    assert_eq!(
+        permission["params"]["toolCall"]["name"],
+        "mcp__cadencr-project__project_spawn_session"
+    );
+    assert_eq!(
+        permission["params"]["toolCall"]["rawInput"],
+        json!({
+            "server": "cadencr-project",
+            "tool": "project_spawn_session",
+            "arguments": { "title": "Subtask", "provider": "antigravity" }
+        })
+    );
+    host.send(json!({"jsonrpc":"2.0","id":permission["id"],"result":{
+        "outcome":{"outcome":"selected","optionId":"allow-once"}
+    }}))
+    .await;
+
+    let spawn_result = host.next_update(&session).await;
+    assert_eq!(spawn_result["sessionUpdate"], "tool_call_update");
+    assert_eq!(spawn_result["toolCallId"], "lazy-spawn");
+    assert_eq!(spawn_result["status"], "completed");
+    assert_eq!(host.response(id).await["result"]["stopReason"], "end_turn");
+    host.close().await;
+}
+
+#[tokio::test]
 async fn child_journal_projects_actions_metadata_and_background_work_to_its_parent() {
     let fixture = Fixture::new("child-journal");
     let (mut host, session) = session_with_mcp(&fixture).await;

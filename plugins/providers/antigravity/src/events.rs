@@ -399,4 +399,76 @@ mod tests {
             json!({"jsonrpc":"2.0","id":"1","result":{"outcome":{"outcome":"selected","optionId":"b"}}})
         );
     }
+
+    #[test]
+    fn lazy_call_mcp_tool_session_update_and_permission_unwrap_end_to_end() {
+        let mut mapper = EventMapper::default();
+        let mut update = session_update(
+            "s",
+            json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "visual-1",
+                "name": "call_mcp_tool",
+                "title": "MCP Tool project_visual_create",
+                "kind": "other",
+                "status": "in_progress",
+                "rawInput": {
+                    "Arguments": { "html": "<div>chart</div>", "title": "Weekly Usage" },
+                    "ServerName": "cadencr-project",
+                    "ToolName": "project_visual_create"
+                }
+            }),
+        );
+        mapper.map_agent(&mut update);
+        assert_eq!(
+            update["params"]["update"]["name"],
+            "mcp__cadencr-project__project_visual_create"
+        );
+        assert_eq!(
+            update["params"]["update"]["rawInput"],
+            json!({
+                "server": "cadencr-project",
+                "tool": "project_visual_create",
+                "arguments": { "html": "<div>chart</div>", "title": "Weekly Usage" }
+            })
+        );
+
+        let mut permission = json!({
+            "jsonrpc": "2.0",
+            "id": "perm-lazy",
+            "method": "session/request_permission",
+            "params": {
+                "sessionId": "s",
+                "toolCall": {
+                    "toolCallId": "spawn-1",
+                    "name": "call_mcp_tool",
+                    "title": "MCP Tool project_spawn_session",
+                    "kind": "other",
+                    "status": "pending",
+                    "rawInput": {
+                        "Arguments": { "title": "Follow-up task" },
+                        "ServerName": "cadencr-project",
+                        "ToolName": "project_spawn_session"
+                    }
+                },
+                "options": [
+                    { "kind": "allow_once", "optionId": "once", "name": "Allow once" },
+                    { "kind": "reject_once", "optionId": "deny", "name": "Deny" }
+                ]
+            }
+        });
+        mapper.map_agent(&mut permission);
+        assert_eq!(
+            permission["params"]["toolCall"]["name"],
+            "mcp__cadencr-project__project_spawn_session"
+        );
+        assert_eq!(
+            permission["params"]["toolCall"]["rawInput"],
+            json!({
+                "server": "cadencr-project",
+                "tool": "project_spawn_session",
+                "arguments": { "title": "Follow-up task" }
+            })
+        );
+    }
 }
