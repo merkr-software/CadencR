@@ -1,6 +1,8 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { type ReactElement } from "react";
-import { useGetBranch, type ScheduleTarget } from "@/api/generated";
+import { ProjectFolderChoice, ProjectGitNotice } from "@/components/ProjectGitNotice";
+import type { ProjectGit } from "@/hooks/useProjectGit";
+import type { ScheduleTarget } from "@/api/generated";
 import { LaunchManifest } from "@/components/composer/LaunchManifest";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -26,10 +28,12 @@ function branchMode(mode: WorktreeMode, branch: string | null): WorktreeMode {
  * where each run writes code is the heaviest choice a schedule makes.
  */
 export function ScheduleLaunchManifest({
+  git,
   target,
   onChange,
   projectPath,
 }: {
+  git: ProjectGit;
   target: ScheduleTarget;
   onChange: (next: ScheduleTarget) => void;
   /** Gates "reuse worktree" for the branch already checked out there. */
@@ -37,18 +41,14 @@ export function ScheduleLaunchManifest({
 }): ReactElement {
   const { t } = useUiTranslation();
   const projectId = target.project_id ?? undefined;
-  const { data: branch, isLoading } = useGetBranch(
-    { project_id: projectId ?? 0 },
-    { query: { enabled: projectId != null } },
-  );
-  const defaultBranch = branch?.branch ?? undefined;
+  const defaultBranch = git.branch;
   const mode = scheduleWorktreeMode(target);
   const selectedBranch = scheduleWorktreeBranch(target);
 
   // Every choice this line offers is phrased against the project's current
   // branch, and picking one before it arrives writes the wrong base branch onto
   // the target. Wait for it rather than offering a decision built on a blank.
-  if (projectId != null && isLoading) {
+  if (projectId != null && git.hasGit === undefined && !git.error) {
     return (
       <div className="mx-1.5 border-b border-border/60 px-1.5 py-2">
         <Skeleton
@@ -60,6 +60,21 @@ export function ScheduleLaunchManifest({
     );
   }
 
+  if (git.hasGit !== undefined && !defaultBranch && mode !== "on_branch") {
+    return (
+      <ProjectFolderChoice
+        git={git}
+        onChoose={() => onChange(applyScheduleWorktree(target, "on_branch", null, undefined))}
+      />
+    );
+  }
+  if (projectId != null && !defaultBranch) {
+    return (
+      <div className="px-3 py-2">
+        <ProjectGitNotice git={git} />
+      </div>
+    );
+  }
   return (
     <LaunchManifest
       worktreeProjectId={projectId}

@@ -194,6 +194,7 @@ function PromptSections({
         <div className="flex flex-col gap-1.5">
           <ScheduleComposer
             key={draft.formKey}
+            placement={draft.placement}
             initialPrompt={draft.prompt}
             onPromptChange={draft.setPrompt}
             target={draft.target}

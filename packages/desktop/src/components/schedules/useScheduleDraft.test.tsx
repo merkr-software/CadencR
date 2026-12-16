@@ -4,7 +4,61 @@ import { uiI18n } from "@/lib/i18n/ui";
 import { localTimeZone } from "@/lib/schedules/recurrence";
 import { useScheduleDraft } from "./useScheduleDraft";
 
+const branch = vi.hoisted(() =>
+  vi.fn(() => ({ data: { has_git: true, branch: "main" as string | null } })),
+);
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetBranch: branch,
+  useListVirtualSkills: () => ({
+    data: [
+      { command: "cadencr:parallelize", parameters: { agent: true, worktrees: ["new"] } },
+      {
+        command: "cadencr:handoff",
+        parameters: { agent: true, worktrees: ["same", "new", "project"] },
+      },
+    ],
+  }),
+}));
+
+it("requires consent before saving an isolated schedule outside Git and rejects typed Git-only commands", async () => {
+  branch.mockReturnValue({ data: { has_git: false, branch: null } });
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const { result } = renderHook(() =>
+    useScheduleDraft({
+      open: true,
+      projects: [],
+      initialPrompt: "ordinary",
+      onSave,
+      onOpenChange: vi.fn(),
+    }),
+  );
+  act(() => {
+    result.current.setTarget({ kind: "new_conversation", project_id: 2, worktree_mode: "new" });
+    result.current.setRecurrence({
+      ...result.current.recurrence,
+      runAt: new Date("2099-05-11T18:30:00Z"),
+    });
+  });
+  await act(() => result.current.save());
+  expect(onSave).not.toHaveBeenCalled();
+  act(() => result.current.setTarget({ ...result.current.target, worktree_mode: "skip" }));
+  expect(result.current.canSave).toBe(true);
+  for (const prompt of ["$cadencr:parallelize", "cadencr:handoff --worktree=new"]) {
+    act(() => result.current.setPrompt(prompt));
+    await act(() => result.current.save());
+    expect(onSave).not.toHaveBeenCalled();
+  }
+  act(() => result.current.setPrompt("/cadencr:handoff continue"));
+  await act(() => result.current.save());
+  expect(onSave).toHaveBeenCalledWith(
+    expect.objectContaining({ prompt: "/cadencr:handoff --worktree=project continue" }),
+    undefined,
+  );
+});
+
 afterEach(async () => {
+  branch.mockReset();
   await act(async () => {
     await uiI18n.changeLanguage("en");
   });

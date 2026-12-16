@@ -5,6 +5,7 @@ import { parseThinkingEffort } from "@/shared/thinking-effort";
 import {
   applyVirtualSkillConfig,
   EMPTY_VIRTUAL_SKILL_CONFIG,
+  explicitSkillWorktree,
   hasVirtualSkillParameters,
   isValidFlagToken,
   normalizeVirtualSkillConfig,
@@ -37,6 +38,19 @@ describe("virtualSkillCommandOf", () => {
     expect(virtualSkillCommandOf("please /cadencr:review")).toBeNull();
     expect(virtualSkillCommandOf("/review")).toBeNull();
     expect(virtualSkillCommandOf("/cadencr:reviewer2")).toBeNull();
+  });
+});
+
+describe("explicitSkillWorktree", () => {
+  it.each([
+    ["cadencr:review --worktree=new --worktree=project", "project"],
+    ["$cadencr:review --model=opus[1m] --worktree=same", "same"],
+    ["/cadencr:review --worktree=new text --worktree=project", "new"],
+    ["/cadencr:review --unknown=flag --worktree=new", undefined],
+    ["/cadencr:review --mode=bad! --worktree=new", undefined],
+    ["/cadencr:review --worktree=other --worktree=new", undefined],
+  ])("matches the leading options of %s", (text, expected) => {
+    expect(explicitSkillWorktree(text, skill())).toBe(expected);
   });
 });
 
