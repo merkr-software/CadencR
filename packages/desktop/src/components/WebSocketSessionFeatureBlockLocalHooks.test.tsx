@@ -9,7 +9,16 @@ const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   kind: "codemirror",
   preview: vi.fn(),
+  resolveEditorPath: vi.fn(),
 }));
+
+vi.mock("@/api/generated", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/generated")>();
+  return {
+    ...actual,
+    resolveEditorPath: mocks.resolveEditorPath,
+  };
+});
 
 vi.mock("@/lib/auto-layout/auto-layout-controller", () => ({
   requestAutoReveal: mocks.requestAutoReveal,
@@ -98,5 +107,120 @@ describe("useOpenDiffFileInEditor beside the agent", () => {
     act(() => result.current("/repo/src/a.ts"));
     expect(mocks.activateFeatureTab).toHaveBeenCalledWith(featureId, "editor");
     expect(useEditorStore.getState().features[featureId].sidebarVisible).toBe(true);
+  });
+});
+
+describe("single-shot navigation path resolution", () => {
+  const projectId = 12;
+
+  function renderWithProject() {
+    mocks.requestAutoReveal.mockReturnValue("split");
+    return renderHook(() =>
+      useOpenDiffFileInEditor({
+        projectId,
+        featureId,
+        layoutFeatureId: featureId,
+        rootPath: "/worktrees/wt",
+        refs,
+      }),
+    );
+  }
+
+  it("opens remapped main-repository links on their canonical resolved_path", async () => {
+    mocks.resolveEditorPath.mockResolvedValue({
+      resolved_path: "/main-repo/main_only/brief.md",
+      is_dir: false,
+      origin: "main_repository",
+      readonly: false,
+      remapped: true,
+    });
+    const { result } = renderWithProject();
+    await act(async () => {
+      result.current.openBesideAgent("main_only/brief.md", 10, 2);
+      await Promise.resolve();
+    });
+    expect(mocks.resolveEditorPath).toHaveBeenCalledWith({
+      project_id: projectId,
+      feature_id: featureId,
+      file_path: "main_only/brief.md",
+      allow_fallback: true,
+    });
+    expect(mocks.open).toHaveBeenCalledWith(
+      "/main-repo/main_only/brief.md",
+      10,
+      2,
+      expect.any(Function),
+    );
+  });
+
+  it("normalizes remapped workspace paths back to workspace-relative paths", async () => {
+    mocks.resolveEditorPath.mockResolvedValue({
+      resolved_path: "/worktrees/wt/src/app.ts",
+      is_dir: false,
+      origin: "workspace",
+      readonly: false,
+      remapped: true,
+    });
+    const { result } = renderWithProject();
+    await act(async () => {
+      result.current.openBesideAgent("/worktrees/deleted-wt/src/app.ts", 5);
+      await Promise.resolve();
+    });
+    expect(mocks.open).toHaveBeenCalledWith("src/app.ts", 5, undefined, expect.any(Function));
+  });
+
+  it("preserves workspace symlink paths when resolution did not fall back", async () => {
+    mocks.resolveEditorPath.mockResolvedValue({
+      resolved_path: "/main-repo/local_only/notes.md",
+      is_dir: false,
+      origin: "main_repository",
+      readonly: false,
+      remapped: false,
+    });
+    const { result } = renderWithProject();
+    await act(async () => {
+      result.current.openBesideAgent("local_only/notes.md");
+      await Promise.resolve();
+    });
+    expect(mocks.open).toHaveBeenCalledWith(
+      "local_only/notes.md",
+      undefined,
+      undefined,
+      expect.any(Function),
+    );
+  });
+
+  it("routes remapped document links to Preview on the canonical path", async () => {
+    mocks.resolveEditorPath.mockResolvedValue({
+      resolved_path: "/main-repo/main_only/report.pdf",
+      is_dir: false,
+      origin: "main_repository",
+      readonly: false,
+      remapped: true,
+    });
+    const { result } = renderWithProject();
+    await act(async () => {
+      result.current.openBesideAgent("main_only/report.pdf");
+      await Promise.resolve();
+    });
+    expect(mocks.preview).toHaveBeenCalledWith(
+      expect.objectContaining({ filePath: "/main-repo/main_only/report.pdf" }),
+    );
+    expect(mocks.open).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the normalized path when resolve fails so the editor surfaces structured errors", async () => {
+    mocks.resolveEditorPath.mockRejectedValue(new Error("Not found"));
+    const { result } = renderWithProject();
+    await act(async () => {
+      result.current.openInPlace("missing/file.ts");
+      await Promise.resolve();
+    });
+    expect(mocks.open).toHaveBeenCalledWith(
+      "missing/file.ts",
+      undefined,
+      undefined,
+      expect.any(Function),
+    );
   });
 });

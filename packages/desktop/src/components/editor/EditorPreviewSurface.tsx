@@ -10,6 +10,8 @@ import { useUiTranslation } from "@/lib/i18n/ui";
  * are tiny iframe renderers, so they don't need their own lazy chunks.
  */
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { getResolveEditorPathQueryKey, resolveEditorPath } from "@/api/generated";
 import { CsvTable } from "@/components/document-preview/csv/CsvTable";
 import {
   OpenDiffInEditorProvider,
@@ -17,12 +19,16 @@ import {
   useRevealFileInFileManager,
 } from "@/components/diff/OpenDiffInEditorContext";
 import { getFileName, type PreviewKind } from "@/lib/file-language";
-import { isAbsolutePath, normalizePosixPath } from "@/lib/relative-path";
 import { Markdown } from "@/components/Markdown";
 import { MarkdownImageProvider } from "@/components/markdown-image";
 import { CheckerboardBackdrop } from "./CheckerboardBackdrop";
 import { PreviewImageProvider, PreviewMarkdownImage } from "./PreviewMarkdownImage";
 import { buildHtmlPreviewDocument, buildSvgPreviewDocument } from "./editor-preview-document";
+import {
+  parentDirectoryOf,
+  pickFirstExistingPreviewPath,
+  resolvePreviewLocalPathCandidates,
+} from "./preview-path-resolution";
 import { previewCloseKey } from "./preview-shortcut";
 
 interface EditorPreviewSurfaceProps {
@@ -36,18 +42,13 @@ interface EditorPreviewSurfaceProps {
   featureId: number;
 }
 
-function parentDirectoryOf(filePath: string): string {
-  const slash = filePath.lastIndexOf("/");
-  if (slash === -1) return "";
-  return slash === 0 ? "/" : filePath.slice(0, slash);
-}
-
 function MarkdownEditorPreview({
   content,
   filePath,
   projectId,
   featureId,
 }: Omit<EditorPreviewSurfaceProps, "kind">) {
+  const queryClient = useQueryClient();
   const parentOpenInEditor = useOpenDiffInEditor();
   const parentRevealInFileManager = useRevealFileInFileManager();
   const baseDir = parentDirectoryOf(filePath);
@@ -55,22 +56,52 @@ function MarkdownEditorPreview({
     () => ({ projectId, featureId, baseDir }),
     [baseDir, projectId, featureId],
   );
-  // Resolve relative `./` and `../` links (and sibling links in external files)
-  // against the previewed Markdown file's folder while keeping repo-relative
-  // links in workspace docs anchored to the project root.
+  // Share the image resolver: try file-relative first (GitHub standard, e.g.
+  // `packages/desktop/README.md` -> `src/App.tsx`), then fall back to the
+  // repo-relative path for agent-written links when the file-relative path 404s.
+  const resolveLinkTarget = useCallback(
+    async (targetPath: string): Promise<string> => {
+      const candidates = resolvePreviewLocalPathCandidates(baseDir, targetPath);
+      if (candidates.length === 0) return targetPath;
+      const chosen = await pickFirstExistingPreviewPath(candidates, (candidate) => {
+        const params = { project_id: projectId, feature_id: featureId, file_path: candidate };
+        return queryClient.fetchQuery({
+          queryKey: getResolveEditorPathQueryKey(params),
+          queryFn: ({ signal }) => resolveEditorPath(params, signal),
+          staleTime: 5_000,
+        });
+      });
+      return chosen ?? targetPath;
+    },
+    [baseDir, featureId, projectId, queryClient],
+  );
   const openMarkdownLink = useCallback(
     (targetPath: string, line?: number, column?: number) => {
       if (!parentOpenInEditor) return;
-      parentOpenInEditor(resolveMarkdownLinkPath(baseDir, targetPath), line, column);
+      const candidates = resolvePreviewLocalPathCandidates(baseDir, targetPath);
+      if (candidates.length <= 1) {
+        parentOpenInEditor(candidates[0] ?? targetPath, line, column);
+        return;
+      }
+      void resolveLinkTarget(targetPath).then((resolved) => {
+        parentOpenInEditor(resolved, line, column);
+      });
     },
-    [baseDir, parentOpenInEditor],
+    [baseDir, parentOpenInEditor, resolveLinkTarget],
   );
   const revealMarkdownLink = useCallback(
     (targetPath: string) => {
       if (!parentRevealInFileManager) return;
-      parentRevealInFileManager(resolveMarkdownLinkPath(baseDir, targetPath));
+      const candidates = resolvePreviewLocalPathCandidates(baseDir, targetPath);
+      if (candidates.length <= 1) {
+        parentRevealInFileManager(candidates[0] ?? targetPath);
+        return;
+      }
+      void resolveLinkTarget(targetPath).then((resolved) => {
+        parentRevealInFileManager(resolved);
+      });
     },
-    [baseDir, parentRevealInFileManager],
+    [baseDir, parentRevealInFileManager, resolveLinkTarget],
   );
 
   return (
@@ -187,15 +218,3 @@ export const EditorPreviewSurface = memo(function EditorPreviewSurface({
     }
   }
 });
-
-/** Resolve relative links inside a Markdown preview against its folder. */
-export function resolveMarkdownLinkPath(baseDir: string, targetPath: string): string {
-  if (!baseDir) return targetPath;
-  const isExternalBase = baseDir.startsWith("/");
-  const isTargetAbsolute = isAbsolutePath(targetPath) || targetPath.startsWith("~/");
-  const isExplicitRelative = targetPath.startsWith("./") || targetPath.startsWith("../");
-  if (!isExplicitRelative && !(isExternalBase && !isTargetAbsolute)) {
-    return targetPath;
-  }
-  return normalizePosixPath(baseDir, targetPath, isExternalBase) ?? targetPath;
-}

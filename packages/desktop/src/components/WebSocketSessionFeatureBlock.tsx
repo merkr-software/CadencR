@@ -276,6 +276,7 @@ function WebSocketSessionFeatureBody(
   const sectionRef = useRef<HTMLElement>(null);
   const { openInPlace: openDiffFileInEditor, openBesideAgent: openAgentFileInEditor } =
     useOpenDiffFileInEditor({
+      projectId,
       featureId,
       layoutFeatureId,
       rootPath: data.effectiveCwd || data.projectPath || cwd,

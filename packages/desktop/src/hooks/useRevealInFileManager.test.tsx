@@ -60,6 +60,7 @@ describe("useRevealInFileManager", () => {
       project_id: 1,
       feature_id: 2,
       file_path: "local_only/notes.md",
+      allow_fallback: true,
     });
     expect(desktopBridge.revealInFinder).toHaveBeenCalledWith("/repo/local_only/notes.md");
     expect(toast.error).not.toHaveBeenCalled();
