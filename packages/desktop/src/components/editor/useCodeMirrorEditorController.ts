@@ -69,6 +69,40 @@ function deriveFileAccessState(fileData: ReadFileResponse | undefined, largeMode
   };
 }
 
+function useEditorGitAnnotations(
+  props: CodeMirrorEditorProps,
+  gitBlameSetting: string | null | undefined,
+  workspaceActive: boolean,
+) {
+  const hasGit = useWorkspaceHasGit();
+  const isBlameEnabled = hasGit && (gitBlameSetting ?? "false") === "true";
+  const blame = useGetBlame(
+    {
+      project_id: props.projectId,
+      feature_id: props.featureId,
+      file_path: props.filePath,
+    },
+    {
+      query: {
+        enabled: workspaceActive && isBlameEnabled && Boolean(props.projectId && props.filePath),
+        refetchOnWindowFocus: false,
+      },
+    },
+  );
+  useQueryErrorToast(
+    { isError: workspaceActive && isBlameEnabled && blame.isError, error: blame.error },
+    blameUnavailable,
+    `git-blame:${props.featureId}:${props.filePath}`,
+  );
+  const gitGutter = useGitGutter({
+    projectId: props.projectId,
+    featureId: props.featureId,
+    filePath: props.filePath,
+    enabled: hasGit && workspaceActive,
+  });
+  return { blame, gitGutter, isBlameEnabled };
+}
+
 function useEditorFileData(props: CodeMirrorEditorProps) {
   const language = useEditorLanguage(props.projectId, props.filePath);
   const { value: vimModeLevelSetting } = useSetting("editor_vim_mode_level");
@@ -117,32 +151,11 @@ function useEditorFileData(props: CodeMirrorEditorProps) {
         language.inheritedLanguageId !== language.detectedLanguageId),
     enabled: workspaceActive && !language.isLoading && !language.loadError,
   });
-  const hasGit = useWorkspaceHasGit();
-  const isBlameEnabled = hasGit && (gitBlameSetting ?? "false") === "true";
-  const blame = useGetBlame(
-    {
-      project_id: props.projectId,
-      feature_id: props.featureId,
-      file_path: props.filePath,
-    },
-    {
-      query: {
-        enabled: workspaceActive && isBlameEnabled && Boolean(props.projectId && props.filePath),
-        refetchOnWindowFocus: false,
-      },
-    },
+  const { blame, gitGutter, isBlameEnabled } = useEditorGitAnnotations(
+    props,
+    gitBlameSetting,
+    workspaceActive,
   );
-  useQueryErrorToast(
-    { isError: workspaceActive && isBlameEnabled && blame.isError, error: blame.error },
-    blameUnavailable,
-    `git-blame:${props.featureId}:${props.filePath}`,
-  );
-  const gitGutter = useGitGutter({
-    projectId: props.projectId,
-    featureId: props.featureId,
-    filePath: props.filePath,
-    enabled: hasGit && workspaceActive,
-  });
   const vimModeLevel = vimModeLevelSetting ?? "0";
   return {
     blame,

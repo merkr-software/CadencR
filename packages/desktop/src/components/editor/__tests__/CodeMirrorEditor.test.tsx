@@ -7,7 +7,6 @@ import CodeMirrorEditor from "../CodeMirrorEditor";
 import { clampEditorLineNumber } from "../editor-lines";
 import { gitBlameExtension } from "../git-blame-extension";
 import { getLanguageExtension, isMarkdownFile } from "../language-extensions";
-import { useGetBlame } from "@/api/generated";
 import { useGitGutter } from "@/lib/editor/git-gutter/useGitGutter";
 import { useLsp } from "@/lib/lsp/useLsp";
 
