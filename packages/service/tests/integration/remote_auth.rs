@@ -55,16 +55,6 @@ async fn pool_with_remote_tables() -> SqlitePool {
     pool
 }
 
-fn rustls_client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .use_rustls_tls()
-        .danger_accept_invalid_certs(true)
-        .http1_only() // make Host-header override deterministic
-        .timeout(Duration::from_secs(5))
-        .build()
-        .unwrap()
-}
-
 async fn ws_status(
     client: &reqwest::Client,
     base: &str,
@@ -97,7 +87,7 @@ async fn remote_pairing_device_auth_and_revoke() {
 
     controller.start(&state).await.expect("listener starts");
     let base = format!("https://127.0.0.1:{port}");
-    let client = rustls_client();
+    let client = super::remote_listener::tls_client(data.path());
 
     // A request to a protected API path without any token is rejected.
     let resp = client
@@ -265,7 +255,7 @@ async fn remote_pair_is_rate_limited() {
 
     controller.start(&state).await.expect("listener starts");
     let base = format!("https://127.0.0.1:{port}");
-    let client = rustls_client();
+    let client = super::remote_listener::tls_client(data.path());
 
     // The first 5 bad-code attempts are rejected on their merits (400); the 6th
     // trips the per-IP pair limiter (429) before the handler runs.
@@ -311,7 +301,7 @@ async fn failed_http_and_ws_auth_exhaust_a_shared_admission_budget() {
     state.remote = controller.clone();
     controller.start(&state).await.unwrap();
     let base = format!("https://127.0.0.1:{port}");
-    let client = rustls_client();
+    let client = super::remote_listener::tls_client(data.path());
     let code = controller.pairing().mint().code;
     let paired: Value = client
         .post(format!("{base}/api/remote/pair"))
@@ -436,7 +426,7 @@ async fn revoke_and_stop_close_open_remote_websockets() {
     state.remote = controller.clone();
     let info = controller.start(&state).await.expect("listener starts");
     let base = format!("https://127.0.0.1:{}", info.port);
-    let client = rustls_client();
+    let client = super::remote_listener::tls_client(data.path());
 
     let revoked_token = pair_device(&client, &base, &controller).await;
     let kept_token = pair_device(&client, &base, &controller).await;

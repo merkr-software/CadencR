@@ -38,29 +38,38 @@ mod tests {
 
     #[test]
     fn feature_tokens_are_stable_and_bound_to_their_feature() {
-        // Same vector as browser-bridge-auth.test.ts: both sides must agree.
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Vector {
+            key: String,
+            feature_id: i64,
+            expected: String,
+        }
+
+        // Shared known-answer vector with browser-bridge-auth.test.ts.
+        let vector: Vector = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/browser-bridge-vector.json"
+        ))
+        .unwrap();
         assert_eq!(
-            feature_token("launch-secret", 42),
-            "fb1.42.OljfrXUARHvWR-yaEie8dwL9IOAF6oiZJgPLhoM1Upc"
+            feature_token(&vector.key, vector.feature_id),
+            vector.expected
         );
-        assert_ne!(
-            feature_token("launch-secret", 42),
-            feature_token("launch-secret", 43)
-        );
-        assert_ne!(
-            feature_token("launch-secret", 42),
-            feature_token("other", 42)
-        );
+
+        let key = uuid::Uuid::new_v4().to_string();
+        let other = uuid::Uuid::new_v4().to_string();
+        assert_ne!(feature_token(&key, 42), feature_token(&key, 43));
+        assert_ne!(feature_token(&key, 42), feature_token(&other, 42));
     }
 
     #[test]
     fn a_scoped_config_never_carries_the_launch_token() {
+        let key = uuid::Uuid::new_v4().to_string();
         let config =
-            BrowserBridgeConfig::from_raw("http://127.0.0.1:9/browser-bridge", "launch-secret")
-                .unwrap();
+            BrowserBridgeConfig::from_raw("http://127.0.0.1:9/browser-bridge", &key).unwrap();
         let scoped = scoped_to_feature(&config, 7);
         assert_eq!(scoped.url, config.url);
-        assert!(!scoped.token.contains("launch-secret"));
+        assert!(!scoped.token.contains(&key));
         assert!(scoped.token.starts_with("fb1.7."));
     }
 }

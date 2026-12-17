@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
+import vector from "../../../service/tests/fixtures/browser-bridge-vector.json";
 import { authenticateBridgeCaller, featureBridgeToken } from "./browser-bridge-auth";
 
 describe("browser bridge auth", () => {
   it("derives the same feature token as the service", () => {
-    // Same vector as browser_bridge_scope.rs: both sides must agree.
-    expect(featureBridgeToken("launch-secret", 42)).toBe(
-      "fb1.42.OljfrXUARHvWR-yaEie8dwL9IOAF6oiZJgPLhoM1Upc",
-    );
+    expect(featureBridgeToken(vector.key, vector.featureId)).toBe(vector.expected);
   });
 
   it("tells the service's launch token from a feature-scoped one", () => {
