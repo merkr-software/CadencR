@@ -1,8 +1,15 @@
+import { useAgentCatalog } from "@/api/agentRuntime";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@/test-utils";
 import { RuntimeModelPicker, type RuntimeModelSelectionResolver } from "./RuntimeModelPicker";
+
+const request = vi.hoisted(() => vi.fn());
+vi.mock("@/api/client", () => ({ customInstance: request }));
+
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api-errors", () => ({ toastError: notify }));
 
 const toggleFavorite = vi.fn();
 let favorites = new Set<string>();
@@ -63,6 +70,49 @@ describe("RuntimeModelPicker", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     favorites = new Set<string>();
+  });
+
+  it("requests only the chosen account catalog and keeps the picker open", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    function Picker() {
+      const { data } = useAgentCatalog({ cwd: "/work" });
+      return <Harness models={data?.providers[0]?.models} onSelect={onSelect} />;
+    }
+    const catalog = (id: string, label: string) => ({
+      providers: [
+        {
+          id: "claude_code",
+          origin: "installed_local",
+          status: "available",
+          default_model: id,
+          models: [{ id, label }],
+        },
+      ],
+    });
+    request
+      .mockResolvedValueOnce(catalog("__cadencr_provider_default__", "Provider default"))
+      .mockRejectedValueOnce(new Error("Login required"))
+      .mockResolvedValueOnce(catalog("picked", "Account model"));
+    render(<Picker />);
+    await user.click(screen.getByRole("button", { name: "Open picker" }));
+    const item = await screen.findByRole("option", { name: "Load models…" });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0][0].params).toEqual({ cwd: "/work" });
+    await user.click(item);
+    await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+    expect(request).toHaveBeenCalledTimes(2);
+    await user.click(item);
+    const model = await screen.findByRole("option", { name: "Account model" });
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(request).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/api/agent-catalog",
+      params: { load_models: "claude_code", cwd: "/work" },
+    });
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.click(model);
+    expect(onSelect).toHaveBeenCalledWith("claude_code", "picked");
   });
 
   it("calls the post-close callback after selecting a model", async () => {

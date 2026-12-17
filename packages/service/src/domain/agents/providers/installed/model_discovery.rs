@@ -23,7 +23,7 @@ mod modes;
 
 pub use modes::{option_role, ProviderModeMap, ACCESS_MODE_ROLE};
 
-use super::command_capture::run_provider_subcommand;
+use super::command_capture::run_subcommand;
 use super::installation::LocalExecutable;
 #[cfg(test)]
 use super::managed::process_policy::managed_command;
@@ -64,6 +64,7 @@ impl std::error::Error for ModelDiscoveryError {}
 pub async fn discover_models(
     executable: &LocalExecutable,
     cwd: &Path,
+    passive: bool,
 ) -> Result<DiscoveredModels, ModelDiscoveryError> {
     let args = [
         OsString::from("models"),
@@ -72,7 +73,7 @@ pub async fn discover_models(
         OsString::from("--cwd"),
         cwd.as_os_str().to_owned(),
     ];
-    let output = run_provider_subcommand(executable, &args, cwd, MODEL_DISCOVERY_TIMEOUT)
+    let output = run_subcommand(executable, &args, cwd, MODEL_DISCOVERY_TIMEOUT, passive)
         .await
         .map_err(|error| ModelDiscoveryError::new(format!("provider model discovery {error}")))?;
     if !output.status.success() {

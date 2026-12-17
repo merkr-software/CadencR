@@ -148,6 +148,16 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         model_id.to_string()
     }
 
+    /// Explicit request from the model picker. Most adapters already supply
+    /// the full catalog on ordinary reads.
+    async fn load_models(&self, _cwd: Option<&Path>) -> Result<(), RuntimeError> {
+        Ok(())
+    }
+
+    async fn manual_update_checks(&self) -> bool {
+        false
+    }
+
     /// Live catalog entry (may fetch from external service). Defaults to static.
     async fn catalog_entry_live(&self) -> super::super::runtime::ProviderCatalogEntry {
         self.catalog_entry()

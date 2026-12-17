@@ -5,6 +5,7 @@ import { AGENT_TYPES, type AgentTypeSetting } from "../shared/models";
 import type { AccessMode } from "@/types/access-mode";
 import type { PermissionMode } from "@/types/permission-mode";
 import type {
+  GetAgentCatalogParams,
   ModelCatalogEntry,
   ProviderCatalogResponseEntry,
   ProviderModeAccent,
@@ -18,12 +19,13 @@ import {
   validateHostCapabilityFields,
   type ProviderHostCapabilityFields,
 } from "@/lib/provider-host-capabilities";
+import { withProviderDefault } from "@/lib/provider-model-aliases";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { invalidateExtensionInventories } from "@/lib/agent-extensions";
 
 export type RuntimeModelOption = {
   [Key in keyof ModelCatalogEntry]: Exclude<ModelCatalogEntry[Key], null>;
-};
+} & { discovery?: { cwd?: string }; providerDefault?: boolean };
 
 export interface RuntimeProviderOption extends ProviderHostCapabilityFields {
   id: string;
@@ -101,12 +103,7 @@ function readQueryExtras(arg: boolean | QueryExtras | undefined): QueryExtras {
   return arg;
 }
 
-// The catalog is built from a CLI-detection probe that can take several seconds
-// per cwd. Its result (which agents are installed, which models they expose)
-// only changes when the user installs/updates a CLI or edits a profile — never
-// between feature switches. So we cache each `cwd+profile` aggressively and let
-// profile mutations invalidate `["agent-catalog"]` explicitly; switching back to
-// an already-probed cwd then serves from cache instead of re-probing.
+// Cache slow probes by workspace and profile.
 const AGENT_CATALOG_STALE_MS = 10 * 60_000;
 // A provider serving its last known catalog retries the refresh on the backend
 // within 30s. Poll at that pace while one does (focus and reconnect never
@@ -119,6 +116,20 @@ function servesLastKnownCatalog(catalog: AgentCatalog | undefined): boolean {
   return catalog?.providers.some((provider) => provider.refresh_error) ?? false;
 }
 
+export async function fetchAgentCatalog(params?: GetAgentCatalogParams) {
+  const catalog = await customInstance<AgentCatalog>({
+    method: "GET",
+    url: "/api/agent-catalog",
+    params,
+  });
+  return {
+    ...catalog,
+    providers: catalog.providers.map((raw) =>
+      withProviderDefault(validateHostCapabilityFields(raw), params?.cwd),
+    ),
+  };
+}
+
 export function useAgentCatalog(extras?: QueryExtras) {
   const { cwd, provider, profile, ...queryExtras } = extras ?? {};
   // The Claude model probe is profile-dependent (Bedrock/Vertex expose
@@ -127,24 +138,8 @@ export function useAgentCatalog(extras?: QueryExtras) {
   // than serving the active profile's stale models.
   const query = useQuery({
     queryKey: agentCatalogKey(cwd, provider, profile),
-    queryFn: async () => {
-      const catalog = await customInstance<AgentCatalog>({
-        method: "GET",
-        url: "/api/agent-catalog",
-        params:
-          cwd || provider || profile
-            ? {
-                ...(cwd ? { cwd } : {}),
-                ...(provider ? { provider } : {}),
-                ...(profile ? { profile } : {}),
-              }
-            : undefined,
-      });
-      return {
-        ...catalog,
-        providers: catalog.providers.map(validateHostCapabilityFields),
-      };
-    },
+    queryFn: () =>
+      fetchAgentCatalog(cwd || provider || profile ? { cwd, provider, profile } : undefined),
     staleTime: (catalogQuery) =>
       servesLastKnownCatalog(catalogQuery.state.data)
         ? AGENT_CATALOG_LAST_KNOWN_POLL_MS

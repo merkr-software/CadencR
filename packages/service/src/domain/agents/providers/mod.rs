@@ -17,6 +17,7 @@ use super::runtime::{
 
 const LEGACY_OWNERSHIP_TIMEOUT: Duration = Duration::from_secs(5);
 
+pub(crate) use model_validation::resolve_profile_model;
 pub use model_validation::{
     canonical_provider_or_error, model_supports_thinking_level, provider_alias_metadata,
     provider_model_catalog_entry, resolve_model_or_error_for_profile, valid_provider_ids,

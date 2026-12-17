@@ -1,3 +1,4 @@
+import { DEFERRED_DEFAULT } from "@/lib/provider-model-aliases";
 import type { UiTranslator } from "@/lib/i18n/ui";
 import type { AgentCatalog, RuntimeModelOption } from "@/api/agentRuntime";
 import type { AgentTypeSetting } from "@/shared/models";
@@ -58,9 +59,9 @@ export function getModelOption(
   providerId: string,
   modelId: string,
 ): RuntimeModelOption | undefined {
-  return providers
-    ?.find((provider) => provider.id === providerId)
-    ?.models.find((model) => model.id === modelId);
+  const provider = providers?.find((candidate) => candidate.id === providerId);
+  const selected = modelId === DEFERRED_DEFAULT ? provider?.default_model : modelId;
+  return provider?.models.find((model) => model.id === selected);
 }
 
 export function getModelLabel(

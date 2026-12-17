@@ -162,14 +162,42 @@ pub async fn resolve_model_or_error_for_profile(
     model_id: &str,
     profile: Option<&str>,
 ) -> Result<(String, ModelCatalogEntry), AppError> {
+    resolve_profile_model(read_pool, cwd, provider_id, model_id, profile, true).await
+}
+
+/// Capability reads during session initialization must stay passive, including
+/// when restoring a saved fast-mode preference for a concrete model.
+pub(crate) async fn resolve_profile_model(
+    read_pool: &SqlitePool,
+    cwd: Option<&Path>,
+    provider_id: &str,
+    model_id: &str,
+    profile: Option<&str>,
+    explicit: bool,
+) -> Result<(String, ModelCatalogEntry), AppError> {
     let provider_id = canonical_provider_or_error(provider_id)
         .map_err(|error| AppError::BadRequest(error.to_string()))?;
     let adapter = runtime_adapter(&provider_id).expect("canonical provider has adapter");
     let static_catalog = adapter.catalog_entry();
-    let catalog =
+    let mut catalog =
         provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
             .await
             .map_err(|error| error.into_profile_error())?;
+    if explicit && catalog.deferred() && model_id != super::super::runtime::DEFERRED_DEFAULT {
+        adapter
+            .load_models(cwd)
+            .await
+            .map_err(|error| error.into_profile_error())?;
+        catalog =
+            provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
+                .await
+                .map_err(|error| error.into_profile_error())?;
+    }
+    let model_id = if model_id == super::super::runtime::DEFERRED_DEFAULT {
+        catalog.default_model.as_deref().unwrap_or(model_id)
+    } else {
+        model_id
+    };
     let known_models =
         super::merge_extra_models(static_catalog.models.clone(), catalog.models.clone());
 
@@ -259,14 +287,8 @@ pub(crate) fn model_from_catalog(
     live_catalog: &ProviderCatalogEntry,
     model_id: Option<&str>,
 ) -> Option<ModelCatalogEntry> {
-    let selected_model = model_id.or(live_catalog.default_model.as_deref());
-    if let Some(model) = selected_model.and_then(|selected_model| {
-        live_catalog
-            .models
-            .iter()
-            .find(|model| model.id == selected_model)
-    }) {
-        return Some(model.clone());
+    if let Some(model) = live_catalog.selected_model(model_id) {
+        return Some(model);
     }
 
     let static_catalog = adapter.catalog_entry();
