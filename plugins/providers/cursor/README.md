@@ -35,15 +35,41 @@ agent login
 
 The installer places `agent` in `~/.local/bin`. The connector looks for `agent`
 on `PATH`, then in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`,
-`/usr/bin` and `/snap/bin`. Set `CADENCR_CURSOR_COMMAND` to an absolute path to
-use another executable (this replaces the built-in's `cursor_cli_path`
-setting). The CLI is executed directly, never through a login shell: Cadencr
-already hydrates its own `PATH` from the login shell before launching
-connectors.
+`/usr/bin` and `/snap/bin`. A local descriptor can set `CADENCR_CURSOR_COMMAND`
+to an absolute executable path. Managed Marketplace launches filter inherited
+`CADENCR_*` variables. Cadencr hydrates its own `PATH` from the login shell
+before launching connectors. The connector executes the CLI directly.
 
 Credentials stay with Cursor. The connector never reads them; it only asks
 `agent acp` to `authenticate` with `cursor_login`, which reuses `agent login`.
 Cursor diagnostics are forwarded to stderr and can contain sensitive details.
+
+## When the CLI runs
+
+With a host that supports [passive discovery](../../../docs/PROVIDER_SPEC/PROVIDER_PACKAGE.md#passive-model-discovery),
+opening or selecting an empty draft can run the connector to locate
+`agent` and return local controls. It does not start `agent`, initialize
+ACP or request authentication. Both the host and connector must support
+this behavior. Older hosts can run account and version checks automatically.
+
+- **Load models…** requests `agent models` for Cursor only. This can happen
+  before a prompt. It does not open an ACP session.
+- **Send** resolves the model against the account catalog and starts the
+  proxy. Setup can run `agent models`, `agent mcp list` and `agent [flags] acp`.
+  The proxy forwards `initialize`, requests `authenticate` if Cursor advertises
+  `cursor_login`, then forwards `session/new` before delivering prompt text.
+  Continuing a saved conversation can start the CLI and load its ACP session.
+  After **Send**, **Stop** during startup can interrupt the turn after prompt
+  delivery.
+- **Check for updates** and **Update** remain available on request. The
+  connector opts out of periodic version checks. See the commands below
+  for the version check and installer URL.
+
+CadencR does not set a telemetry preference for `agent`. Cursor access modes
+control tool permissions. They do not establish network restrictions.
+The CLI's network destinations, transmitted data, telemetry defaults and
+opt-outs have not been verified. CLI activity may begin before ACP receives
+prompt text.
 
 ## Build and validate
 
@@ -64,15 +90,15 @@ Generated `bin/provider` and `dist/` output are ignored, never committed.
 
 ## Executable contract
 
-| Command                                                         | Behavior                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `models --format acp-config-options-v1 --cwd <dir>`             | Runs `agent models` in `<dir>` (15 s timeout) and prints the same three selects as a live session: `mode`, `model` (values are the cold catalog ids — `auto`, `composer-2-fast`, `gpt-5.3-codex-high`, … — `currentValue` is the `(current)` entry or the first) and `access`, with their `_meta.cadencr` mappings. Failures say to run `agent login`; a missing CLI names the installer.                 |
-| `host-integration --format cadencr-host-integration-v1`         | Declares the `.cursor/rules`, `.cursor/commands`, `.cursor/skills`, `.cursor/mcp.json`, and `.cursor/cli.json` worktree paths and `excludeLauncherPorts: true`. See [Deliberate limitations](#deliberate-limitations) for compaction and resume. |
-| `slash-commands --format cadencr-slash-commands-v1 --cwd <dir>` | Prints Cursor's `/` catalog for `<dir>` without starting `agent acp`: `copy-request-id`, the project's and `~`'s `.claude/commands` / `.cursor/commands` files, and the `SKILL.md` skills Cursor lists (`~/.cursor/skills-cursor`, then `.cursor`, `.claude`, `.codex`, `.grok`, `.agents` `skills/`), with Cursor's descriptions; skills carry `"kind": "skill"`. See [Slash commands](#slash-commands). |
-| `run --protocol acp-v1 [args…]`                                 | ACP proxy. Descriptor arguments are passed to `agent` before the access flags and `acp`.                                                                                                                                                                                                                                                                                                                  |
-| `version`                                                       | Connector version (`0.1.0`).                                                                                                                                                                                                                                                                                                                                                                              |
-| `updates --format cadencr-updates-v1`                           | Installed Cursor CLI version (`agent --version`) and the latest build pinned by `https://cursor.com/install` (fetched with the system `curl`).                                                                                                                                                                                                                                                            |
-| `update`                                                        | Runs `agent update` noninteractively. Only the latest build is installable; `--version` is refused.                                                                                                                                                                                                                                                                                                       |
+| Command                                                         | Behavior                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `models --format acp-config-options-v1 --cwd <dir>`             | On explicit discovery, runs `agent models` in `<dir>` (15 s timeout) and prints the same three selects as a live session: `mode`, `model` (values are the cold catalog ids — `auto`, `composer-2-fast`, `gpt-5.3-codex-high`, … — `currentValue` is the `(current)` entry or the first) and `access`, with their `_meta.cadencr` mappings. Failures say to run `agent login`; a missing CLI names the installer. |
+| `host-integration --format cadencr-host-integration-v1`         | Declares the `.cursor/rules`, `.cursor/commands`, `.cursor/skills`, `.cursor/mcp.json`, and `.cursor/cli.json` worktree paths and `excludeLauncherPorts: true`. See [Deliberate limitations](#deliberate-limitations) for compaction and resume.                                                                                                                                                                 |
+| `slash-commands --format cadencr-slash-commands-v1 --cwd <dir>` | Prints Cursor's `/` catalog for `<dir>` without starting `agent acp`: `copy-request-id`, the project's and `~`'s `.claude/commands` / `.cursor/commands` files, and the `SKILL.md` skills Cursor lists (`~/.cursor/skills-cursor`, then `.cursor`, `.claude`, `.codex`, `.grok`, `.agents` `skills/`), with Cursor's descriptions; skills carry `"kind": "skill"`. See [Slash commands](#slash-commands).        |
+| `run --protocol acp-v1 [args…]`                                 | ACP proxy. Descriptor arguments are passed to `agent` before the access flags and `acp`.                                                                                                                                                                                                                                                                                                                         |
+| `version`                                                       | Connector version (`0.1.0`).                                                                                                                                                                                                                                                                                                                                                                                     |
+| `updates --format cadencr-updates-v1`                           | Installed Cursor CLI version (`agent --version`) and the latest build pinned by `https://cursor.com/install` (fetched with the system `curl`).                                                                                                                                                                                                                                                                   |
+| `update`                                                        | Runs `agent update` noninteractively. Only the latest build is installable; `--version` is refused.                                                                                                                                                                                                                                                                                                              |
 
 Stdout carries only JSON/ACP; diagnostics go to stderr. On stdin EOF, SIGTERM or
 SIGINT the connector stops the `agent` process group (SIGTERM, SIGKILL after

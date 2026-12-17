@@ -19,6 +19,12 @@ impl CadencrProvider for AntigravityProvider {
         _provider_args: &[OsString],
     ) -> Result<Vec<SessionConfigOption>, ProviderError> {
         let binary = cli::resolve()?;
+        if let Some(model) = cadencr_provider_sdk::deferred_model_option() {
+            return Ok(vec![
+                model,
+                serde_json::from_value(crate::config::catalog_mode())?,
+            ]);
+        }
         cli::runtime()?.block_on(catalog::discover(&binary, cwd))
     }
 
@@ -52,16 +58,12 @@ impl CadencrProvider for AntigravityProvider {
         cli::runtime()?.block_on(updates::update(target))
     }
 
-    /// `prewarm`: `agy` saves a conversation as soon as `session/new`
-    /// answers, but the relay removes one closed before any prompt
-    /// (`relay::unprompted`), so an unused prewarmed session leaves nothing
-    /// in the saved conversations.
     fn host_integration(&self) -> Result<Option<HostIntegration>, ProviderError> {
         Ok(Some(
             HostIntegration::builder()
                 .compact_command("compact")
                 .exclude_launcher_ports(true)
-                .prewarm(true)
+                .manual_update_checks(true)
                 .worktree_config_paths(
                     [
                         "AGENTS.md",

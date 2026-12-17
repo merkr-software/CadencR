@@ -157,6 +157,25 @@ fn ids(options: &Value) -> Vec<String> {
 }
 
 #[tokio::test]
+async fn passive_catalog_exposes_controls_without_starting_agent() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("log.jsonl");
+    let output = connector(&log)
+        .env("CADENCR_PASSIVE_DISCOVERY", "1")
+        .args(["models", "--format", "acp-config-options-v1", "--cwd"])
+        .arg(dir.path())
+        .output()
+        .await
+        .unwrap();
+    assert!(output.status.success(), "{:?}", output.stderr);
+    assert!(!log.exists());
+    let options: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(options[0]["id"], "mode");
+    assert_eq!(options[1]["currentValue"], "__cadencr_provider_default__");
+    assert_eq!(options[2]["id"], "access");
+}
+
+#[tokio::test]
 async fn models_command_prints_the_catalog_selector() {
     let dir = tempfile::tempdir().unwrap();
     let output = connector(&dir.path().join("log.jsonl"))
@@ -220,7 +239,7 @@ fn meta_values<'a>(option: &'a Value, key: &str) -> Vec<(&'a str, &'a str)> {
 }
 
 #[tokio::test]
-async fn host_integration_declares_worktree_config_launcher_ports_and_prewarm() {
+async fn host_integration_preserves_worktree_config_without_automatic_cli_startup() {
     let dir = tempfile::tempdir().unwrap();
     let output = connector(&dir.path().join("log.jsonl"))
         .args([
@@ -241,7 +260,7 @@ async fn host_integration_declares_worktree_config_launcher_ports_and_prewarm() 
                 ".cursor/mcp.json", ".cursor/cli.json"
             ],
             "excludeLauncherPorts": true,
-            "prewarm": true
+            "manualUpdateChecks": true
         })
     );
     let wrong = connector(&dir.path().join("log.jsonl"))
