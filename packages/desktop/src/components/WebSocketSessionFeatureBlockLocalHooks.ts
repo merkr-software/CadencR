@@ -11,7 +11,7 @@ import { useSessionTabs } from "@/components/WebSocketSessionFeatureBlockTabs";
 import { requestAutoReveal } from "@/lib/auto-layout/auto-layout-controller";
 import { isBinaryDocumentFile, isDocumentFile } from "@/lib/document-file";
 import { openDocumentPreview } from "@/lib/open-document-preview";
-import { relativeToProject } from "@/lib/relative-path";
+import { isAbsolutePath, relativeToProject } from "@/lib/relative-path";
 import { activateBuiltinFeatureTab, showBuiltinTab } from "@/lib/plugin-tabs/builtin-fallback";
 import { ROOT_LEAF_ID, type TabKind } from "@/stores/feature-layout-schema";
 import {
@@ -43,17 +43,29 @@ function toProjectPath(filePath: string, rootPath: string): string {
   return filePath.replace(/^\.\//, "");
 }
 
+interface ResolvedNavigationTarget {
+  path: string;
+  /** True when the file lives outside the feature's active worktree/workspace. */
+  outsideWorkspace: boolean;
+}
+
+function isUnresolvedExternalPath(filePath: string): boolean {
+  return isAbsolutePath(filePath) || filePath.startsWith("~/");
+}
+
 /**
  * Resolve a clicked file link once with read-time fallbacks enabled so tabs
  * open directly on the canonical path when remapped (e.g. main repository)
- * instead of relying on read-time fallback during later tab refetches.
+ * instead of relying on read-time fallback during later tab refetches. Also
+ * carries `outsideWorkspace` so workspace-confined plugin editors are bypassed
+ * cleanly without tripping a permanent fallback.
  */
-async function resolveNavigationPath(
+async function resolveNavigationTarget(
   projectId: number,
   featureId: number,
   normalizedPath: string,
   rootPath: string,
-): Promise<string> {
+): Promise<ResolvedNavigationTarget> {
   try {
     const resolved = await resolveEditorPath({
       project_id: projectId,
@@ -61,13 +73,14 @@ async function resolveNavigationPath(
       file_path: normalizedPath,
       allow_fallback: true,
     });
-    if (!resolved.remapped) return normalizedPath;
-    if (resolved.origin === "workspace") {
-      return toProjectPath(resolved.resolved_path, rootPath);
+    const outsideWorkspace = resolved.origin !== "workspace";
+    if (!resolved.remapped) return { path: normalizedPath, outsideWorkspace };
+    if (!outsideWorkspace) {
+      return { path: toProjectPath(resolved.resolved_path, rootPath), outsideWorkspace: false };
     }
-    return resolved.resolved_path;
+    return { path: resolved.resolved_path, outsideWorkspace: true };
   } catch {
-    return normalizedPath;
+    return { path: normalizedPath, outsideWorkspace: isUnresolvedExternalPath(normalizedPath) };
   }
 }
 
@@ -96,7 +109,7 @@ export function useOpenDiffFileInEditor({
 
   const openResolved = useCallback(
     (
-      resolvedPath: string,
+      resolved: ResolvedNavigationTarget,
       lineNumber: number | undefined,
       column: number | undefined,
       reveal: () => void,
@@ -106,18 +119,22 @@ export function useOpenDiffFileInEditor({
       // auto layout splits in beside the agent like it does the Editor.
       // External editors also send binary documents to Preview.
       if (
-        (preferDocumentPreview && isDocumentFile(resolvedPath)) ||
-        (target.kind !== "codemirror" && isBinaryDocumentFile(resolvedPath))
+        (preferDocumentPreview && isDocumentFile(resolved.path)) ||
+        (target.kind !== "codemirror" && isBinaryDocumentFile(resolved.path))
       ) {
         openDocumentPreview({
           featureId,
           layoutFeatureId,
-          filePath: resolvedPath,
+          filePath: resolved.path,
           source: "user-link",
         });
         return;
       }
-      openFile(resolvedPath, lineNumber, column, reveal);
+      if (resolved.outsideWorkspace) {
+        openFile(resolved.path, lineNumber, column, reveal, { outsideWorkspace: true });
+      } else {
+        openFile(resolved.path, lineNumber, column, reveal);
+      }
     },
     [featureId, layoutFeatureId, openFile, target.kind],
   );
@@ -133,13 +150,19 @@ export function useOpenDiffFileInEditor({
       const normalizedPath = toProjectPath(filePath, rootPath);
       const requestId = ++requestIdRef.current;
       if (projectId == null) {
-        openResolved(normalizedPath, lineNumber, column, reveal, preferDocumentPreview);
+        openResolved(
+          { path: normalizedPath, outsideWorkspace: isUnresolvedExternalPath(normalizedPath) },
+          lineNumber,
+          column,
+          reveal,
+          preferDocumentPreview,
+        );
         return;
       }
-      void resolveNavigationPath(projectId, featureId, normalizedPath, rootPath).then(
-        (resolvedPath) => {
+      void resolveNavigationTarget(projectId, featureId, normalizedPath, rootPath).then(
+        (resolved) => {
           if (requestIdRef.current !== requestId) return;
-          openResolved(resolvedPath, lineNumber, column, reveal, preferDocumentPreview);
+          openResolved(resolved, lineNumber, column, reveal, preferDocumentPreview);
         },
       );
     },

@@ -4,6 +4,11 @@ import {
   pluginTabSummary,
   linuxOnlyBackendTab,
 } from "@/components/plugin-tabs/plugin-tab-fixtures";
+import {
+  clearBuiltinEditorOverride,
+  setBuiltinEditorOverride,
+  useEditorNavigationStore,
+} from "@/lib/editors/editor-navigation-store";
 import { usePluginTabFeatureProjects } from "@/lib/plugin-tabs/feature-projects";
 import { useEditorStore } from "@/stores/editor-store";
 const mocks = vi.hoisted(() => ({
@@ -36,6 +41,12 @@ beforeEach(() => {
   mocks.loading = false;
   mocks.selected = "plugin:example";
   usePluginTabFeatureProjects.setState({ projects: {} });
+  useEditorNavigationStore.setState({
+    engaged: {},
+    opened: {},
+    fallbacks: {},
+    builtinOverrides: {},
+  });
   useEditorStore.setState({ features: {} });
   mocks.plugins.mockImplementation((params?: { project_id: number }) => ({
     data: params?.project_id === 3 ? [editor] : [pluginTabSummary({ id: "example" })],
@@ -81,6 +92,24 @@ describe("project-scoped editor choice", () => {
       reason: expect.stringContaining("unsaved files"),
     });
     act(() => editorStore.setDirty(7, "main", "dirty.ts", false));
+    expect(result.current.kind).toBe("plugin");
+  });
+  it("switches temporarily to CodeMirror for an out-of-workspace override and returns to the plugin when cleared", () => {
+    const { result } = renderHook(() => useEditorBackend(7));
+    expect(result.current.kind).toBe("plugin");
+    act(() =>
+      setBuiltinEditorOverride(
+        7,
+        "plugin:example",
+        "File is outside the worktree — opened in CodeMirror.",
+      ),
+    );
+    expect(result.current).toEqual({
+      kind: "codemirror",
+      id: "plugin:example",
+      reason: "File is outside the worktree — opened in CodeMirror.",
+    });
+    act(() => clearBuiltinEditorOverride(7));
     expect(result.current.kind).toBe("plugin");
   });
 });

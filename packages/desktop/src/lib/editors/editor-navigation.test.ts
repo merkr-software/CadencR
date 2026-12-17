@@ -225,6 +225,69 @@ describe("acknowledged editor navigation", () => {
     expect(newFocus).toHaveBeenCalledOnce();
   });
 
+  it("bypasses plugin editors for out-of-workspace files without failing, then resumes the plugin for workspace files", async () => {
+    const { controller, request, surfaces, fallback, opened, report } = setup();
+    const backend = vi.fn().mockResolvedValue({ result: null });
+    const focus = vi.fn();
+    const failed = vi.fn();
+    const onOutsideWorkspaceBuiltin = vi.fn(() => "Outside worktree");
+    const onPluginWorkspaceOpen = vi.fn();
+    surfaces.register("7:editor:example-editor", { requestBackend: backend, focus });
+
+    await controller.open({
+      ...request,
+      params: { path: "/tmp/external.md", line: 4 },
+      outsideWorkspace: true,
+      failed,
+      onOutsideWorkspaceBuiltin,
+      onPluginWorkspaceOpen,
+    });
+    expect(backend).not.toHaveBeenCalled();
+    expect(failed).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
+    expect(onOutsideWorkspaceBuiltin).toHaveBeenCalledExactlyOnceWith("plugin:example-editor");
+    expect(onPluginWorkspaceOpen).not.toHaveBeenCalled();
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(
+      { path: "/tmp/external.md", line: 4 },
+      "Outside worktree",
+    );
+
+    await controller.open({
+      ...request,
+      params: { path: "src/main.rs" },
+      outsideWorkspace: false,
+      failed,
+      onOutsideWorkspaceBuiltin,
+      onPluginWorkspaceOpen,
+    });
+    expect(onPluginWorkspaceOpen).toHaveBeenCalledExactlyOnceWith("plugin:example-editor");
+    expect(backend).toHaveBeenCalledExactlyOnceWith("files.open", { path: "src/main.rs" });
+    expect(opened).toHaveBeenCalledExactlyOnceWith({ path: "src/main.rs" });
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it("still routes out-of-workspace files through native Neovim unchanged", async () => {
+    const { controller, request, builtin, fallback, opened } = setup();
+    const onOutsideWorkspaceBuiltin = vi.fn(() => "Outside worktree");
+    await controller.open({
+      ...request,
+      target: { kind: "neovim", id: "neovim" },
+      params: { path: "/tmp/external.md", line: 2 },
+      outsideWorkspace: true,
+      onOutsideWorkspaceBuiltin,
+    });
+    expect(onOutsideWorkspaceBuiltin).not.toHaveBeenCalled();
+    expect(fallback).not.toHaveBeenCalled();
+    expect(builtin.open).toHaveBeenCalledWith(
+      7,
+      { path: "/tmp/external.md", line: 2 },
+      request.reveal,
+      expect.any(Function),
+    );
+    expect(opened).toHaveBeenCalledWith({ path: "/tmp/external.md", line: 2 });
+  });
+
   it("does not steal focus after the user changes the editor selection", async () => {
     const { controller, request, surfaces, fallback, opened } = setup();
     const ack = deferred<{ result: unknown }>();
