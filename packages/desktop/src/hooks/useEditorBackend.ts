@@ -40,6 +40,7 @@ export function useEditorBackend(featureId: number, projectId?: number) {
     },
   );
   const fallback = useEditorNavigationStore((state) => state.fallbacks[featureId]);
+  const builtinOverride = useEditorNavigationStore((state) => state.builtinOverrides[featureId]);
   const hasUnsavedWork = useEditorStore(
     (state) => id !== "codemirror" && hasUnsavedEditorWork(state.features[featureId]),
   );
@@ -74,8 +75,9 @@ export function useEditorBackend(featureId: number, projectId?: number) {
         id,
         reason: "The editor context could not be loaded. Showing CodeMirror.",
       };
-    return resolveEditorNavigationTarget(target, fallback, hasUnsavedWork);
+    return resolveEditorNavigationTarget(target, fallback, hasUnsavedWork, builtinOverride);
   }, [
+    builtinOverride,
     desktop,
     effectiveProjectId,
     feature.isError,

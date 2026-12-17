@@ -150,6 +150,7 @@ describe("single-shot navigation path resolution", () => {
       10,
       2,
       expect.any(Function),
+      { outsideWorkspace: true },
     );
   });
 
@@ -169,7 +170,7 @@ describe("single-shot navigation path resolution", () => {
     expect(mocks.open).toHaveBeenCalledWith("src/app.ts", 5, undefined, expect.any(Function));
   });
 
-  it("preserves workspace symlink paths when resolution did not fall back", async () => {
+  it("preserves workspace symlink paths and marks them outsideWorkspace when pointing outside the worktree", async () => {
     mocks.resolveEditorPath.mockResolvedValue({
       resolved_path: "/main-repo/local_only/notes.md",
       is_dir: false,
@@ -187,6 +188,23 @@ describe("single-shot navigation path resolution", () => {
       undefined,
       undefined,
       expect.any(Function),
+      { outsideWorkspace: true },
+    );
+  });
+
+  it("marks external disk paths as outsideWorkspace even when resolve fails", async () => {
+    mocks.resolveEditorPath.mockRejectedValue(new Error("Not found"));
+    const { result } = renderWithProject();
+    await act(async () => {
+      result.current.openInPlace("/tmp/outside.md");
+      await Promise.resolve();
+    });
+    expect(mocks.open).toHaveBeenCalledWith(
+      "/tmp/outside.md",
+      undefined,
+      undefined,
+      expect.any(Function),
+      { outsideWorkspace: true },
     );
   });
 

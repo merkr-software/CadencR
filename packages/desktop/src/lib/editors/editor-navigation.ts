@@ -30,9 +30,19 @@ export interface EditorNavigationRequest {
   featureId: number;
   target: EditorTarget | (() => Promise<EditorTarget>);
   params: EditorOpenFileParams;
+  /**
+   * True when the target file lives outside the feature's workspace and cannot
+   * be accessed by a workspace-confined plugin editor. Bypasses plugin
+   * dispatch directly to CodeMirror without recording a failure fallback.
+   */
+  outsideWorkspace?: boolean;
   reveal: () => boolean | void;
   preparePluginSurface?: () => boolean;
   fallback: (params: EditorOpenFileParams, reason?: string) => void;
+  /** Runs after `current()` when a plugin target is bypassed for an external file. */
+  onOutsideWorkspaceBuiltin?: (targetId: string) => string;
+  /** Runs after `current()` right before opening a workspace file in a plugin target. */
+  onPluginWorkspaceOpen?: (targetId: string) => void;
   opened: (params: EditorOpenFileParams) => void;
   failed?: (reason: string) => void;
   timeoutMs?: number;
@@ -91,6 +101,34 @@ export class EditorNavigationController {
     }
   }
 
+  private async openInPlugin(
+    request: EditorNavigationRequest,
+    target: Extract<EditorTarget, { kind: "plugin" }>,
+    params: EditorOpenFileParams,
+    current: () => boolean,
+    canFocus: () => boolean,
+  ): Promise<void> {
+    request.onPluginWorkspaceOpen?.(target.id);
+    const revealed = request.reveal() !== false;
+    const instanceId = pluginEditorInstanceId(request.featureId, target.plugin.id);
+    if (!revealed && !this.deps.surfaces.has(instanceId) && !request.preparePluginSurface?.())
+      return;
+    // A superseded acknowledgement cannot undo a file change already sent to the backend.
+    await this.pendingPluginOpens.get(request.featureId);
+    if (!current()) return;
+    const controls = await this.deps.surfaces.wait(instanceId, request.timeoutMs);
+    if (!current()) return;
+    const method = target.plugin.editor?.open_method;
+    if (!method) throw new Error("The selected plugin does not contribute an editor.");
+    const response = responseSchema.parse(
+      await this.trackPluginOpen(request.featureId, controls.requestBackend(method, params)),
+    );
+    if (response.error) throw new Error(response.error.message);
+    if (!current() || !this.deps.surfaces.isCurrent(instanceId, controls)) return;
+    request.opened(params);
+    if (canFocus()) await controls.focus();
+  }
+
   async open(request: EditorNavigationRequest): Promise<void> {
     const token = Symbol();
     this.latest.set(request.featureId, token);
@@ -102,7 +140,11 @@ export class EditorNavigationController {
       params = paramsSchema.parse(request.params);
       const target = typeof request.target === "function" ? await request.target() : request.target;
       if (!current()) return;
-      if (target.kind === "codemirror") {
+      if (target.kind === "plugin" && request.outsideWorkspace) {
+        const reason = request.onOutsideWorkspaceBuiltin?.(target.id);
+        request.reveal();
+        request.fallback(params, reason);
+      } else if (target.kind === "codemirror") {
         request.reveal();
         request.fallback(params, target.reason);
       } else if (target.kind === "neovim") {
@@ -111,24 +153,7 @@ export class EditorNavigationController {
         request.opened(params);
         if (canFocus()) await this.deps.builtin.focus(request.featureId, canFocus);
       } else if (target.kind === "plugin") {
-        const revealed = request.reveal() !== false;
-        const instanceId = pluginEditorInstanceId(request.featureId, target.plugin.id);
-        if (!revealed && !this.deps.surfaces.has(instanceId) && !request.preparePluginSurface?.())
-          return;
-        // A superseded acknowledgement cannot undo a file change already sent to the backend.
-        await this.pendingPluginOpens.get(request.featureId);
-        if (!current()) return;
-        const controls = await this.deps.surfaces.wait(instanceId, request.timeoutMs);
-        if (!current()) return;
-        const method = target.plugin.editor?.open_method;
-        if (!method) throw new Error("The selected plugin does not contribute an editor.");
-        const response = responseSchema.parse(
-          await this.trackPluginOpen(request.featureId, controls.requestBackend(method, params)),
-        );
-        if (response.error) throw new Error(response.error.message);
-        if (!current() || !this.deps.surfaces.isCurrent(instanceId, controls)) return;
-        request.opened(params);
-        if (canFocus()) await controls.focus();
+        await this.openInPlugin(request, target, params, current, canFocus);
       } else {
         throw new Error("The editor settings have not finished loading.");
       }

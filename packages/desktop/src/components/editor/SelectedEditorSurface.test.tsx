@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@/test-utils";
 import { pluginTabSummary } from "@/components/plugin-tabs/plugin-tab-fixtures";
-import { setEditorFallback, useEditorNavigationStore } from "@/lib/editors/editor-navigation-store";
+import {
+  setBuiltinEditorOverride,
+  setEditorFallback,
+  useEditorNavigationStore,
+} from "@/lib/editors/editor-navigation-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { SelectedEditorSurface } from "./SelectedEditorSurface";
 vi.mock("./neovim/NeovimPane", () => ({
@@ -32,7 +36,7 @@ const props = {
   children: <div data-testid="codemirror" />,
 };
 beforeEach(() => {
-  useEditorNavigationStore.setState({ fallbacks: {} });
+  useEditorNavigationStore.setState({ fallbacks: {}, builtinOverrides: {} });
   useEditorStore.setState({ features: {} });
 });
 describe("selected editor surface", () => {
@@ -110,6 +114,32 @@ describe("selected editor surface", () => {
       />,
     );
     expect(screen.getByTestId("plugin-editor")).toHaveAttribute("data-visible", "false");
+  });
+  it("shows a temporary CodeMirror override for out-of-workspace files with a Return button", () => {
+    const { featureId } = props;
+    const editor = useEditorStore.getState();
+    editor.initFeature(featureId);
+    editor.openFile(featureId, "main", "/tmp/ext.md");
+    editor.setDirty(featureId, "main", "/tmp/ext.md", true);
+    const reason = "File is outside the worktree — opened in CodeMirror.";
+    setBuiltinEditorOverride(featureId, "plugin:example", reason);
+    render(
+      <SelectedEditorSurface
+        {...props}
+        target={{ kind: "codemirror", id: "plugin:example", reason }}
+      />,
+    );
+    const back = screen.getByRole("button", { name: "Return to editor" });
+    expect(back).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Save or close unsaved files before returning to the editor.",
+    );
+    expect(useEditorNavigationStore.getState().fallbacks[featureId]).toBeUndefined();
+
+    act(() => editor.setDirty(featureId, "main", "/tmp/ext.md", false));
+    expect(back).toBeEnabled();
+    fireEvent.click(back);
+    expect(useEditorNavigationStore.getState().builtinOverrides[featureId]).toBeUndefined();
   });
   it("acknowledges setting/catalog loading visibly", () => {
     render(<SelectedEditorSurface {...props} target={{ kind: "loading", id: "plugin:graph" }} />);
