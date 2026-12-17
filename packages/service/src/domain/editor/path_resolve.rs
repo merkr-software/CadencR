@@ -223,10 +223,22 @@ fn resolve_for_read_with_env(
             remapped: false,
         });
     }
-    Ok(build_resolved(roots, canonical, remapped))
+    let requested_is_absolute =
+        requested == "~" || requested.starts_with("~/") || Path::new(requested).is_absolute();
+    Ok(build_resolved(
+        roots,
+        canonical,
+        remapped,
+        requested_is_absolute,
+    ))
 }
 
-fn build_resolved(roots: &EditorRoots, canonical: PathBuf, remapped: bool) -> ResolvedEditorPath {
+fn build_resolved(
+    roots: &EditorRoots,
+    canonical: PathBuf,
+    remapped: bool,
+    requested_is_absolute: bool,
+) -> ResolvedEditorPath {
     let origin = if roots.worktree_unavailable {
         if canonical.starts_with(&roots.project_root) {
             PathOrigin::MainRepository
@@ -241,9 +253,13 @@ fn build_resolved(roots: &EditorRoots, canonical: PathBuf, remapped: bool) -> Re
         PathOrigin::External
     };
     let (is_dir, path_readonly) = probe_path_access(&canonical);
-    // When a feature's worktree has been removed, edits cannot save against a
-    // missing worktree; open read-only instead of trapping users in unsavable edits.
-    let readonly = path_readonly || roots.worktree_unavailable;
+    // When a feature's worktree has been removed, main-repository files
+    // substitute for the missing worktree and cannot be saved; external files
+    // on disk are unrelated to the missing worktree and keep their real OS
+    // permissions. Relative paths also rely on the substituted root.
+    let substituted = roots.worktree_unavailable
+        && (origin == PathOrigin::MainRepository || !requested_is_absolute);
+    let readonly = path_readonly || substituted;
     let remapped = remapped || (roots.worktree_unavailable && origin == PathOrigin::MainRepository);
     ResolvedEditorPath {
         canonical,
@@ -272,15 +288,19 @@ pub fn resolve_for_save(
     resolve_for_save_with_env(roots, requested, scope, None)
 }
 
-fn resolve_for_save_with_env(
+fn worktree_unavailable() -> AppError {
+    AppError::coded(
+        StatusCode::CONFLICT,
+        "WORKTREE_UNAVAILABLE",
+        "The feature's worktree is no longer available",
+    )
+}
+
+fn expand_save_target(
     roots: &EditorRoots,
     requested: &str,
-    scope: PathAccessScope,
     home_override: Option<&Path>,
 ) -> Result<PathBuf, AppError> {
-    if scope == PathAccessScope::PluginConfined {
-        return validate_path_for_write(&roots.editor_root, requested);
-    }
     if matches!(requested, "" | ".")
         || requested.ends_with('/')
         || requested.ends_with("/.")
@@ -300,33 +320,64 @@ fn resolve_for_save_with_env(
     if has_parent_dir(&expanded) {
         return Err(AppError::BadRequest("Invalid file path".into()));
     }
-    let direct_target = if expanded.is_absolute() {
+    if roots.worktree_unavailable && !expanded.is_absolute() {
+        return Err(worktree_unavailable());
+    }
+    Ok(if expanded.is_absolute() {
         expanded
     } else {
         roots.editor_root.join(&expanded)
-    };
+    })
+}
 
-    match probe_canonical(&direct_target)? {
-        CanonicalProbe::Found(canonical) => {
-            let (is_dir, readonly) = probe_path_access(&canonical);
-            if is_dir {
-                return Err(AppError::BadRequest(
-                    "Cannot save over a directory".to_string(),
-                ));
-            }
-            if !canonical.starts_with(&roots.editor_root) && readonly {
-                return Err(AppError::BadRequest(
-                    "Cannot save to a read-only external file".to_string(),
-                ));
-            }
-            Ok(canonical)
+fn check_existing_save_target(
+    roots: &EditorRoots,
+    canonical: PathBuf,
+) -> Result<PathBuf, AppError> {
+    if roots.worktree_unavailable && canonical.starts_with(&roots.project_root) {
+        return Err(worktree_unavailable());
+    }
+    let (is_dir, readonly) = probe_path_access(&canonical);
+    if is_dir {
+        return Err(AppError::BadRequest(
+            "Cannot save over a directory".to_string(),
+        ));
+    }
+    if !canonical.starts_with(&roots.editor_root) && readonly {
+        return Err(AppError::BadRequest(
+            "Cannot save to a read-only external file".to_string(),
+        ));
+    }
+    Ok(canonical)
+}
+
+fn resolve_for_save_with_env(
+    roots: &EditorRoots,
+    requested: &str,
+    scope: PathAccessScope,
+    home_override: Option<&Path>,
+) -> Result<PathBuf, AppError> {
+    if scope == PathAccessScope::PluginConfined {
+        if roots.worktree_unavailable {
+            return Err(worktree_unavailable());
         }
+        return validate_path_for_write(&roots.editor_root, requested);
+    }
+
+    let direct_target = expand_save_target(roots, requested, home_override)?;
+    match probe_canonical(&direct_target)? {
+        CanonicalProbe::Found(canonical) => check_existing_save_target(roots, canonical),
         CanonicalProbe::BrokenSymlink { path, target } => Err(broken_symlink_app_error(
             &path,
             target.as_deref(),
             StatusCode::BAD_REQUEST,
         )),
-        CanonicalProbe::Missing => resolve_write_target(&roots.editor_root, &direct_target, true),
+        CanonicalProbe::Missing => {
+            if roots.worktree_unavailable {
+                return Err(worktree_unavailable());
+            }
+            resolve_write_target(&roots.editor_root, &direct_target, true)
+        }
     }
 }
 
@@ -585,8 +636,11 @@ mod tests {
         assert!(r2.remapped);
     }
 
+    #[cfg(unix)]
     #[test]
-    fn unavailable_worktree_opens_read_only_and_remapped() {
+    fn unavailable_worktree_keeps_external_files_editable_and_blocks_project_or_relative_saves() {
+        use std::os::unix::fs::PermissionsExt;
+
         let base = canonical_tempdir();
         let (mut roots, project_root, _) = make_roots(base.path());
         roots.editor_root = project_root.clone();
@@ -595,7 +649,16 @@ mod tests {
         let readme = project_root.join("README.md");
         fs::write(&readme, "hello").unwrap();
 
-        let r = resolve_for_read_with_env(
+        let ext_dir = base.path().join("outside");
+        fs::create_dir_all(&ext_dir).unwrap();
+        let ext_writable = ext_dir.join("notes.md");
+        fs::write(&ext_writable, "external").unwrap();
+        let ext_readonly = ext_dir.join("locked.md");
+        fs::write(&ext_readonly, "locked").unwrap();
+        fs::set_permissions(&ext_readonly, fs::Permissions::from_mode(0o444)).unwrap();
+
+        // Main-repository files open read-only and remapped; saves are rejected.
+        let r_main = resolve_for_read_with_env(
             &roots,
             "README.md",
             PathAccessScope::User,
@@ -604,10 +667,94 @@ mod tests {
             None,
         )
         .unwrap();
-        assert_eq!(r.canonical, readme);
-        assert_eq!(r.origin, PathOrigin::MainRepository);
-        assert!(r.remapped);
-        assert!(r.readonly);
+        assert_eq!(r_main.canonical, readme);
+        assert_eq!(r_main.origin, PathOrigin::MainRepository);
+        assert!(r_main.remapped);
+        assert!(r_main.readonly);
+
+        let err_rel = resolve_for_save(&roots, "README.md", PathAccessScope::User).unwrap_err();
+        assert_eq!(err_rel.coded_error_or(""), "WORKTREE_UNAVAILABLE");
+
+        let err_rel_new =
+            resolve_for_save(&roots, "brand-new.md", PathAccessScope::User).unwrap_err();
+        assert_eq!(err_rel_new.coded_error_or(""), "WORKTREE_UNAVAILABLE");
+
+        let err_abs_main =
+            resolve_for_save(&roots, readme.to_str().unwrap(), PathAccessScope::User).unwrap_err();
+        assert_eq!(err_abs_main.coded_error_or(""), "WORKTREE_UNAVAILABLE");
+
+        let err_abs_main_new = resolve_for_save(
+            &roots,
+            project_root.join("brand-new.md").to_str().unwrap(),
+            PathAccessScope::User,
+        )
+        .unwrap_err();
+        assert_eq!(err_abs_main_new.coded_error_or(""), "WORKTREE_UNAVAILABLE");
+
+        // External files keep their real OS permissions and remain writable.
+        let r_ext = resolve_for_read_with_env(
+            &roots,
+            ext_writable.to_str().unwrap(),
+            PathAccessScope::User,
+            false,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(r_ext.canonical, ext_writable);
+        assert_eq!(r_ext.origin, PathOrigin::External);
+        assert!(!r_ext.remapped);
+        assert!(!r_ext.readonly);
+        assert_eq!(
+            resolve_for_save(
+                &roots,
+                ext_writable.to_str().unwrap(),
+                PathAccessScope::User
+            )
+            .unwrap(),
+            ext_writable
+        );
+        assert_eq!(
+            resolve_for_save_with_env(
+                &roots,
+                "~/outside/notes.md",
+                PathAccessScope::User,
+                Some(base.path()),
+            )
+            .unwrap(),
+            ext_writable
+        );
+
+        // Read-only external file, missing external file, `..`, and plugin saves still fail.
+        let r_ext_ro = resolve_for_read_with_env(
+            &roots,
+            ext_readonly.to_str().unwrap(),
+            PathAccessScope::User,
+            false,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(r_ext_ro.origin, PathOrigin::External);
+        assert!(r_ext_ro.readonly);
+        assert!(resolve_for_save(
+            &roots,
+            ext_readonly.to_str().unwrap(),
+            PathAccessScope::User
+        )
+        .is_err());
+        assert!(resolve_for_save(
+            &roots,
+            ext_dir.join("missing.md").to_str().unwrap(),
+            PathAccessScope::User
+        )
+        .is_err());
+        assert!(resolve_for_save(&roots, "../outside/notes.md", PathAccessScope::User).is_err());
+        let err_plugin =
+            resolve_for_save(&roots, "README.md", PathAccessScope::PluginConfined).unwrap_err();
+        assert_eq!(err_plugin.coded_error_or(""), "WORKTREE_UNAVAILABLE");
+
+        fs::set_permissions(&ext_readonly, fs::Permissions::from_mode(0o644)).unwrap();
     }
 
     #[cfg(unix)]

@@ -132,9 +132,13 @@ pub async fn write_file_handler(
     scope: PathAccessScope,
     Json(body): Json<WriteFileRequest>,
 ) -> Result<axum::Json<WriteFileResponse>, AppError> {
-    let roots =
-        resolve_feature_editor_roots(&state.read_pool, body.project_id, body.feature_id, false)
-            .await?;
+    let roots = resolve_feature_editor_roots(
+        &state.read_pool,
+        body.project_id,
+        body.feature_id,
+        scope == PathAccessScope::User,
+    )
+    .await?;
     let file_path = body.file_path;
     let content = body.content;
 
@@ -790,11 +794,17 @@ mod tests {
         );
         assert!(!wt_readme.exists());
 
-        // When a feature's worktree has been removed, user reads fall back to the
-        // main repo read-only so users are never trapped in unsavable edits.
+        // When a feature's worktree has been removed, main-repo files open
+        // read-only and refuse saves (both relative and absolute under main),
+        // while existing writable external files remain editable.
+        let ext_file = std::fs::canonicalize(_base.path())
+            .unwrap()
+            .join("external_note.md");
+        std::fs::write(&ext_file, "ext-v1\n").unwrap();
+
         std::fs::remove_dir_all(&worktree).unwrap();
         let fallback_read = read_file_handler(
-            State(state),
+            State(state.clone()),
             PathAccessScope::User,
             Query(ReadFileParams {
                 project_id,
@@ -810,5 +820,105 @@ mod tests {
         assert_eq!(fallback_read.origin, PathOrigin::MainRepository);
         assert!(fallback_read.remapped);
         assert!(fallback_read.readonly);
+
+        let wt_rel_save_err = write_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Json(WriteFileRequest {
+                expected_revision: fallback_read.revision.clone(),
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: "README.md".into(),
+                content: "must not write main\n".into(),
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(wt_rel_save_err.coded_error_or(""), "WORKTREE_UNAVAILABLE");
+
+        let wt_new_rel_err = write_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Json(WriteFileRequest {
+                expected_revision: "missing".into(),
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: "should-not-exist.ts".into(),
+                content: "nope\n".into(),
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(wt_new_rel_err.coded_error_or(""), "WORKTREE_UNAVAILABLE");
+        assert!(!main_repo.join("should-not-exist.ts").exists());
+
+        let wt_abs_main_err = write_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Json(WriteFileRequest {
+                expected_revision: fallback_read.revision,
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: main_repo.join("README.md").to_string_lossy().into_owned(),
+                content: "must not write main abs\n".into(),
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(wt_abs_main_err.coded_error_or(""), "WORKTREE_UNAVAILABLE");
+        assert_eq!(
+            std::fs::read_to_string(main_repo.join("README.md")).unwrap(),
+            "root\n"
+        );
+
+        let ext_read = read_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Query(ReadFileParams {
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: ext_file.to_string_lossy().into_owned(),
+                allow_fallback: false,
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(ext_read.origin, PathOrigin::External);
+        assert!(!ext_read.remapped);
+        assert!(!ext_read.readonly);
+
+        let ext_saved = write_file_handler(
+            State(state.clone()),
+            PathAccessScope::User,
+            Json(WriteFileRequest {
+                expected_revision: ext_read.revision,
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: ext_file.to_string_lossy().into_owned(),
+                content: "ext-v2\n".into(),
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert!(ext_saved.success);
+        assert_eq!(std::fs::read_to_string(&ext_file).unwrap(), "ext-v2\n");
+
+        // Plugins stay blocked when the worktree is gone.
+        let plugin_wt_err = write_file_handler(
+            State(state),
+            PathAccessScope::PluginConfined,
+            Json(WriteFileRequest {
+                expected_revision: "missing".into(),
+                project_id,
+                feature_id: Some(feature_id),
+                file_path: "plugin.ts".into(),
+                content: "nope\n".into(),
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(plugin_wt_err.coded_error_or(""), "WORKTREE_UNAVAILABLE");
     }
 }
