@@ -1678,6 +1678,27 @@ describe("BrowserManager", () => {
     expect(manager.state(23).tabs.map((tab) => tab.id)).toEqual([pinnedPrivate.id, first.id]);
   });
 
+  it("keeps local files open without blocking persistence of the other tabs", async () => {
+    const { store, replaceScope } = tabSessionStore();
+    const manager = new BrowserManager(
+      () => mainWindow() as unknown as Electron.BrowserWindow,
+      store,
+    );
+    await manager.restoreScope(24);
+    const web = manager.createTab("https://normal.example/", "default", 24);
+    const local = manager.createTab("file:///tmp/local.html", "default", 24);
+    await manager.flushTabSessions();
+
+    expect(manager.state(24).activeTabId).toBe(local.id);
+    expect(replaceScope).toHaveBeenLastCalledWith(24, {
+      tabs: [expect.objectContaining({ url: web.url })],
+      activeIndex: 0,
+    });
+    await manager.closeTab(web.id);
+    await manager.flushTabSessions();
+    expect(replaceScope).toHaveBeenLastCalledWith(24, null);
+  });
+
   it("persists the last normal active tab while a private tab is active", async () => {
     const { store, replaceScope } = tabSessionStore();
     const manager = new BrowserManager(

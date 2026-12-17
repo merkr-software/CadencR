@@ -1,10 +1,26 @@
+import { translateUi } from "../../src/shared/ui-i18n";
 import { isPersistentProfileId } from "./browser-profiles";
 import type { ManagedTab } from "./browser-tab-events";
-import type { RestorableBrowserTab } from "./browser-tab-session-store";
+import {
+  MAX_RESTORABLE_TABS_PER_SCOPE,
+  type RestorableBrowserTab,
+} from "./browser-tab-session-store";
 import type { BrowserTabMetadata } from "./browser-types";
 
 export type BrowserTabScopeId = number | null;
 export type DormantBrowserTab = { metadata: BrowserTabMetadata };
+
+export function assertNormalTabCount(count: number): void {
+  if (count > MAX_RESTORABLE_TABS_PER_SCOPE) {
+    throw new Error(
+      translateUi(
+        "workspace.browser.tab.limit",
+        "Normal Browser tabs are limited to {{count}} per feature.",
+        { count: MAX_RESTORABLE_TABS_PER_SCOPE },
+      ),
+    );
+  }
+}
 
 export function restorableFromMetadata(
   metadata: BrowserTabMetadata,

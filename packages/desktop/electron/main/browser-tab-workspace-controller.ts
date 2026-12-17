@@ -1,16 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_BROWSER_RESPONSIVE_STATE } from "../../src/shared/browser-responsive";
-import { translateUi } from "../../src/shared/ui-i18n";
 import { browserTabSaveFailure, type BrowserScopeFailure } from "./browser-scope-failure";
 import type { ManagedTab } from "./browser-tab-events";
 import { BrowserTabPersistenceController } from "./browser-tab-persistence-controller";
-import {
-  MAX_RESTORABLE_TABS_PER_SCOPE,
-  type RestorableBrowserScope,
-  type RestorableBrowserTab,
+import type {
+  BrowserTabSessionStore,
+  RestorableBrowserScope,
+  RestorableBrowserTab,
 } from "./browser-tab-session-store";
-import type { BrowserTabSessionStore } from "./browser-tab-session-store";
 import {
+  assertNormalTabCount,
   insertOrderedTab,
   isPersistableLiveTab,
   isPersistentMetadata,
@@ -110,15 +109,7 @@ export class BrowserTabWorkspaceController {
     ) {
       return;
     }
-    if (this.persistableItems(scopeId, liveTabs).length >= MAX_RESTORABLE_TABS_PER_SCOPE) {
-      throw new Error(
-        translateUi(
-          "workspace.browser.tab.limit",
-          "Normal Browser tabs are limited to {{count}} per feature.",
-          { count: MAX_RESTORABLE_TABS_PER_SCOPE },
-        ),
-      );
-    }
+    assertNormalTabCount(this.persistableItems(scopeId, liveTabs).length + 1);
   }
 
   dormantTab(tabId: string): DormantBrowserTab | null {
@@ -364,17 +355,11 @@ export class BrowserTabWorkspaceController {
     liveTabs: Map<string, ManagedTab>,
     activeId: string | null,
   ): RestorableBrowserScope | null {
-    const tabsWithIds = this.persistableItems(scopeId, liveTabs);
+    const items = this.persistableItems(scopeId, liveTabs);
+    assertNormalTabCount(items.length);
+    // Local files count toward the tab limit, but their paths must never be saved.
+    const tabsWithIds = items.filter(({ tab }) => !tab.url.startsWith("file:"));
     if (tabsWithIds.length === 0) return null;
-    if (tabsWithIds.length > MAX_RESTORABLE_TABS_PER_SCOPE) {
-      throw new Error(
-        translateUi(
-          "workspace.browser.tab.limit",
-          "Normal Browser tabs are limited to {{count}} per feature.",
-          { count: MAX_RESTORABLE_TABS_PER_SCOPE },
-        ),
-      );
-    }
     const selectedId = tabsWithIds.some(({ id }) => id === activeId)
       ? activeId
       : this.lastPersistentActive.get(scopeId);
