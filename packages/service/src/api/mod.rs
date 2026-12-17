@@ -319,7 +319,9 @@ pub fn build_router(state: AppState) -> Router {
         .merge(crate::domain::plugin_tabs::plugin_tabs_loopback_router())
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
-        .merge(crate::domain::visual_frame::router())
+        .merge(crate::domain::visual_frame::loopback_router(
+            state.frontend_port,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             middleware::auth_middleware,

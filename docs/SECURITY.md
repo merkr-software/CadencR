@@ -56,6 +56,13 @@ storage and parent DOM access; it is not a script-free preview or a universal
 navigation/resource-exhaustion sandbox. CSP connection/subresource restrictions
 do not establish complete network isolation for every navigation path.
 
+Agent-generated `cadencr-html` visuals run in a separate, credential-free
+`/visual-frame` shell. Its response enforces an opaque sandbox and limits
+embedding to the same origin. On loopback it also allows the packaged desktop's
+`file:` pages and, in debug builds, the configured local Vite origin. The shell
+creates a one-use message port for the parent to send the document. It ignores
+render requests on the global window message channel.
+
 ## Local credentials and filesystem access
 
 Forge credentials are stored as plaintext in `~/.cadencr/forge/tokens.json`.
