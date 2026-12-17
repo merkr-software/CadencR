@@ -1,5 +1,6 @@
 //! Field-wise preference inheritance and bounded compatibility with prior saved settings.
 use crate::error::AppError;
+use crate::shared::json_input;
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub(super) struct Preferences {
@@ -96,7 +97,7 @@ fn legacy<'a>(
 }
 /// Validate dynamic ids and role fields without fixing the set of marketplace servers.
 pub fn valid_preferences(text: &str) -> bool {
-    let Ok(Value::Object(languages)) = serde_json::from_str::<Value>(text) else {
+    let Ok(languages) = json_input::object(text, json_input::MAX_SETTING_BYTES) else {
         return false;
     };
     languages.iter().all(|(id, fields)| {

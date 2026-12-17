@@ -1540,10 +1540,7 @@ export interface CreateDiffCommentRequest {
 }
 
 export interface CreateFeatureLayoutRequest {
-  /**
-   * JSON-serialized layout. Frontend owns the schema; backend only checks
-   * it parses as JSON to fail fast on obviously bad payloads.
-   */
+  /** A serialized JSON object. The frontend owns the layout schema. */
   config: string;
   name: string;
 }

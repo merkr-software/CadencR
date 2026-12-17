@@ -158,6 +158,8 @@ pub(super) async fn write_serialized_under_lock(
     let owned_path = path.to_path_buf();
     tokio::task::spawn_blocking(move || {
         let _guard = guard;
+        // An external edit can make the file unreadable after the editor opens.
+        cache::get_or_load(&owned_path).readable_document()?;
         file::write_atomic(&owned_path, &serialized)?;
         cache::invalidate_path(&owned_path);
         Ok(())
@@ -167,8 +169,8 @@ pub(super) async fn write_serialized_under_lock(
 }
 
 /// Validate and atomically write a full settings document (the "Edit JSON" save
-/// path). The document is written verbatim (nested sections preserved); only the
-/// flat scalar projection is validated for warnings. Errors only on invalid JSON.
+/// path). Preserve nested sections and validate the flat scalar projection
+/// for warnings. Refuse unreadable destinations and invalid or oversized input.
 pub(super) async fn write_content(
     path: &Path,
     scope: Scope,
@@ -185,17 +187,14 @@ pub(super) async fn write_content(
     Ok(warnings)
 }
 
-/// Current document text for the editor, plus warnings. Empty file → `{}`.
-pub fn read_for_edit(path: &Path, scope: Scope) -> (String, Vec<SettingWarning>) {
-    match cache::get_or_load(path).as_ref() {
-        CachedEntry::Present(doc) if !doc.raw.trim().is_empty() => {
-            (doc.raw.clone(), doc.validated_warnings(scope))
+/// Keep malformed JSON available for repair, but never offer an unreadable
+/// file as an empty document that the editor could overwrite.
+pub fn read_for_edit(path: &Path, scope: Scope) -> Result<(String, Vec<SettingWarning>), AppError> {
+    match cache::get_or_load(path).readable_document()? {
+        Some(doc) if !doc.raw.trim().is_empty() => {
+            Ok((doc.raw.clone(), doc.validated_warnings(scope)))
         }
-        CachedEntry::Present(_) | CachedEntry::Missing => ("{}\n".to_string(), Vec::new()),
-        CachedEntry::Unreadable(message) => (
-            "{}\n".to_string(),
-            vec![SettingWarning::new("", message.clone())],
-        ),
+        _ => Ok(("{}\n".to_string(), Vec::new())),
     }
 }
 
@@ -397,7 +396,7 @@ mod tests {
                 ..
             })
         ));
-        let (text, warnings) = read_for_edit(&corrupt, Scope::Workspace);
+        let (text, warnings) = read_for_edit(&corrupt, Scope::Workspace).unwrap();
         assert_eq!(text, "{ corrupt");
         assert_eq!(warnings.len(), 1);
     }
@@ -456,6 +455,32 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn editor_cannot_replace_settings_that_exceed_the_read_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let mut content = r#"{"profiles":{"sample":{"key":"keep"}}}"#.to_owned();
+        content.push_str(&" ".repeat(file::MAX_DOCUMENT_BYTES - content.len()));
+        std::fs::write(&path, &content).unwrap();
+        assert_eq!(
+            read_for_edit(&path, Scope::Project).unwrap().0.len(),
+            content.len()
+        );
+
+        content.push(' ');
+        std::fs::write(&path, &content).unwrap();
+        for scope in [Scope::Workspace, Scope::Project] {
+            let read = read_for_edit(&path, scope).unwrap_err();
+            let write = write_content(&path, scope, "{}").await.unwrap_err();
+            assert_eq!(read.code(), file::SETTINGS_READ_FAILED);
+            assert_eq!(write.code(), file::SETTINGS_READ_FAILED);
+        }
+        assert!(std::fs::read_to_string(&path).unwrap() == content);
+        std::fs::write(&path, "{ broken").unwrap();
+        write_content(&path, Scope::Workspace, "{}").await.unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}\n");
+    }
+
     #[test]
     fn read_for_edit_returns_raw_bytes_with_warnings() {
         // The editor must see the user's raw document (not the validated view),
@@ -465,7 +490,7 @@ mod tests {
         let raw = "{\n  \"editor_auto_save\": \"maybe\"\n}\n";
         std::fs::write(&path, raw).unwrap();
 
-        let (content, warnings) = read_for_edit(&path, Scope::Workspace);
+        let (content, warnings) = read_for_edit(&path, Scope::Workspace).unwrap();
         assert_eq!(content, raw);
         assert_eq!(warnings.len(), 1);
     }
@@ -474,7 +499,7 @@ mod tests {
     fn read_for_edit_missing_file_is_empty_object() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
-        let (content, warnings) = read_for_edit(&path, Scope::Workspace);
+        let (content, warnings) = read_for_edit(&path, Scope::Workspace).unwrap();
         assert_eq!(content, "{}\n");
         assert!(warnings.is_empty());
     }

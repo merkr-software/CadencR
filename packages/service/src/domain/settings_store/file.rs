@@ -15,6 +15,10 @@ use super::{Scope, SettingWarning};
 /// projection, so they are skipped silently rather than warned on.
 const STRUCTURED_KEYS: &[&str] = &["profiles", "codex_profiles", "telemetry"];
 
+// Allow room for many settings and pretty printing. Enforce the same limit
+// on writes so the store never produces a file it cannot reopen.
+pub(super) const MAX_DOCUMENT_BYTES: usize = 16 * 1024 * 1024;
+
 fn is_structured_key(key: &str) -> bool {
     STRUCTURED_KEYS.contains(&key)
 }
@@ -99,7 +103,7 @@ pub(crate) fn invalid_settings(message: impl Into<String>) -> AppError {
 /// Read raw file text. Returns `None` when the file does not exist.
 pub fn read_file(path: &Path) -> Result<Option<String>, AppError> {
     use std::io::Read;
-    let mut file = match crate::remote::secure_fs::open_owner_only_read(path) {
+    let file = match crate::remote::secure_fs::open_owner_only_read(path) {
         Ok(file) => file,
         Err(error)
             if error
@@ -111,8 +115,12 @@ pub fn read_file(path: &Path) -> Result<Option<String>, AppError> {
         Err(error) => return Err(read_failed(path, error.root_cause())),
     };
     let mut text = String::new();
-    file.read_to_string(&mut text)
+    file.take(MAX_DOCUMENT_BYTES as u64 + 1)
+        .read_to_string(&mut text)
         .map_err(|error| read_failed(path, error))?;
+    if text.len() > MAX_DOCUMENT_BYTES {
+        return Err(read_failed(path, "settings file exceeds 16 MiB"));
+    }
     Ok(Some(text))
 }
 
@@ -172,9 +180,8 @@ pub fn scalars_from_document(
 
 /// Parse a settings document into a flat `key -> string` map.
 ///
-/// An empty document is an empty map. Returns `Err` only when the top-level
-/// JSON is not a valid object — callers decide whether that's fatal (editor
-/// save) or just a surfaced warning (read-on-access).
+/// An empty document is an empty map. Callers decide whether invalid or
+/// oversized JSON is fatal (editor save) or warrants a warning on read.
 pub fn parse_object(
     content: &str,
 ) -> Result<(BTreeMap<String, String>, Vec<SettingWarning>), String> {
@@ -192,18 +199,16 @@ pub fn serialize_map(map: &BTreeMap<String, String>) -> String {
 /// Parse the full settings document, preserving nested objects/arrays. This is
 /// the canonical write form: it keeps structured sections (e.g. `profiles`)
 /// that the flat scalar projection (`parse_object`) deliberately drops. Empty
-/// document → empty object; errors only when the top-level JSON isn't an object.
+/// documents are empty objects. Other inputs must be bounded JSON objects.
 pub fn parse_document(content: &str) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    if content.len() > MAX_DOCUMENT_BYTES {
+        return Err("settings file exceeds 16 MiB".into());
+    }
     let trimmed = content.trim();
     if trimmed.is_empty() {
         return Ok(serde_json::Map::new());
     }
-    let value: serde_json::Value =
-        serde_json::from_str(trimmed).map_err(|e| format!("not valid JSON: {e}"))?;
-    match value {
-        serde_json::Value::Object(map) => Ok(map),
-        _ => Err("settings file must contain a JSON object".to_string()),
-    }
+    crate::shared::json_input::object(trimmed, MAX_DOCUMENT_BYTES)
 }
 
 /// Serialize a full settings document to pretty JSON with a trailing newline.
@@ -218,6 +223,9 @@ pub fn serialize_document(map: &serde_json::Map<String, serde_json::Value>) -> S
 /// Atomically write `content` to `path`. Thin alias over the shared helper so
 /// callers in this module keep reading in settings terms.
 pub fn write_atomic(path: &Path, content: &str) -> Result<(), AppError> {
+    if content.len() > MAX_DOCUMENT_BYTES {
+        return Err(AppError::BadRequest("settings file exceeds 16 MiB".into()));
+    }
     if let Some(parent) = path.parent() {
         crate::remote::secure_fs::create_dir_owner_only(parent)
             .map_err(|error| AppError::internal(error.to_string()))?;
@@ -254,6 +262,25 @@ mod tests {
         let link = dir.path().join("linked.settings.json");
         std::os::unix::fs::symlink(&path, &link).unwrap();
         assert!(read_file(&link).is_err());
+    }
+
+    #[test]
+    fn oversized_settings_are_neither_truncated_nor_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        write_atomic(&path, "{}").unwrap();
+        let oversized = " ".repeat(MAX_DOCUMENT_BYTES + 1);
+        assert!(parse_document(&oversized).is_err());
+        assert!(write_atomic(&path, &oversized).is_err());
+        assert_eq!(read_file(&path).unwrap().as_deref(), Some("{}"));
+        std::fs::write(&path, oversized).unwrap();
+        assert!(matches!(
+            read_file(&path),
+            Err(AppError::Coded {
+                code: SETTINGS_READ_FAILED,
+                ..
+            })
+        ));
     }
 
     #[test]

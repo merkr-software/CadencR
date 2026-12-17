@@ -42,6 +42,8 @@ fn validate_label(label: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+const MAX_EFFORT_LEVELS: usize = 64;
+
 fn validate_effort(effort: CustomModelEffort) -> Result<CustomModelEffort, AppError> {
     if effort.supports_effort != Some(true) {
         return Ok(CustomModelEffort {
@@ -55,8 +57,13 @@ fn validate_effort(effort: CustomModelEffort) -> Result<CustomModelEffort, AppEr
             "effort-enabled custom models must declare non-empty supported effort levels".into(),
         ));
     }
-    let mut normalized = Vec::with_capacity(levels.len());
-    let mut seen = HashSet::with_capacity(levels.len());
+    if levels.len() > MAX_EFFORT_LEVELS {
+        return Err(AppError::BadRequest(format!(
+            "custom models support at most {MAX_EFFORT_LEVELS} effort levels"
+        )));
+    }
+    let mut normalized = Vec::new();
+    let mut seen = HashSet::new();
     for level in levels {
         let level = level.trim().to_string();
         if level.is_empty() {
@@ -296,6 +303,20 @@ mod tests {
         let pool = setup().await;
         let err = delete_custom_model(&pool, "m1").await.unwrap_err();
         assert!(matches!(err, AppError::NotFound(_)));
+    }
+
+    #[test]
+    fn effort_levels_are_bounded_before_normalization() {
+        let effort = |n| CustomModelEffort {
+            supports_effort: Some(true),
+            supported_effort_levels: Some((0..n).map(|i| i.to_string()).collect()),
+            ..Default::default()
+        };
+        assert!(validate_effort(effort(MAX_EFFORT_LEVELS)).is_ok());
+        assert!(matches!(
+            validate_effort(effort(MAX_EFFORT_LEVELS + 1)),
+            Err(AppError::BadRequest(_))
+        ));
     }
 
     #[tokio::test]

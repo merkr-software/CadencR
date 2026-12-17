@@ -126,10 +126,10 @@ pub async fn global_write_content(content: &str) -> Result<Vec<SettingWarning>, 
     Ok(warnings)
 }
 
-pub fn global_read_for_edit() -> (PathBuf, String, Vec<SettingWarning>) {
+pub fn global_read_for_edit() -> Result<(PathBuf, String, Vec<SettingWarning>), AppError> {
     let path = global_path();
-    let (content, warnings) = read_for_edit(&path, Scope::Workspace);
-    (path, content, warnings)
+    let (content, warnings) = read_for_edit(&path, Scope::Workspace)?;
+    Ok((path, content, warnings))
 }
 
 /// Read a nested object section (e.g. `profiles`). Only an absent section

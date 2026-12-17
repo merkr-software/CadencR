@@ -65,30 +65,23 @@ pub fn canonicalize_content(content: &str) -> Option<String> {
 }
 
 fn try_rewrite_content(content: &str, mode: RewriteMode) -> anyhow::Result<Option<String>> {
-    if !content.contains("base64") {
+    // Bound both the base64 search and parsing for multi-image messages.
+    const MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
+    if content.len() > MAX_MESSAGE_BYTES || !content.contains("base64") {
         return Ok(None);
     }
-    let Ok(mut value) = serde_json::from_str::<Value>(content) else {
+    let Ok(mut items) = crate::shared::json_input::array::<Value>(content, MAX_MESSAGE_BYTES)
+    else {
         return Ok(None);
     };
-    if !try_offload_value(&mut value, mode)? {
+    let mut changed = false;
+    for item in &mut items {
+        changed |= try_offload_image_block(item, mode)?;
+    }
+    if !changed {
         return Ok(None);
     }
-    Ok(Some(serde_json::to_string(&value)?))
-}
-
-/// Inspect top-level user-message blocks in place.
-fn try_offload_value(value: &mut Value, mode: RewriteMode) -> anyhow::Result<bool> {
-    match value {
-        Value::Array(items) => {
-            let mut changed = false;
-            for item in items {
-                changed = try_offload_image_block(item, mode)? || changed;
-            }
-            Ok(changed)
-        }
-        _ => Ok(false),
-    }
+    Ok(Some(serde_json::to_string(&items)?))
 }
 
 /// Only the persisted user-message shape the desktop knows how to resolve.
