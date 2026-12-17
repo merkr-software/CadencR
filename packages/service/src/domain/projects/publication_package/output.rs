@@ -67,27 +67,39 @@ pub(super) fn build_package(
 fn prepare_output_parent(input: &PreparedInputs) -> Result<PathBuf, AppError> {
     let prospective = prospective_path(&input.output_parent)?;
     reject_output_overlap(&prospective, &input.staging, &input.project_root)?;
-    require_real_directory_if_present(&input.output_root)?;
-    require_real_directory_if_present(&input.output_parent)?;
-    std::fs::create_dir_all(&input.output_root)
+    let parent = create_output_parent(&input.output_root, &input.output_parent)?;
+    reject_output_overlap(&parent, &input.staging, &input.project_root)?;
+    Ok(parent)
+}
+
+/// Create a single child, recheck both directories after creation, and only
+/// return a canonical directory immediately under the publication root.
+pub(super) fn create_output_parent(root: &FsPath, child: &FsPath) -> Result<PathBuf, AppError> {
+    if child.parent() != Some(root) {
+        return Err(AppError::BadRequest(
+            "invalid publication bundle parent".into(),
+        ));
+    }
+    require_real_directory_if_present(root)?;
+    require_real_directory_if_present(child)?;
+    std::fs::create_dir_all(root)
         .map_err(|error| output_error("create publication bundle root", error))?;
-    require_real_directory_if_present(&input.output_root)?;
-    match std::fs::create_dir(&input.output_parent) {
+    require_real_directory_if_present(root)?;
+    match std::fs::create_dir(child) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
         Err(error) => return Err(output_error("create publication bundle parent", error)),
     }
-    require_real_directory_if_present(&input.output_parent)?;
-    let root = std::fs::canonicalize(&input.output_root)
+    require_real_directory_if_present(child)?;
+    let root = std::fs::canonicalize(root)
         .map_err(|error| output_error("resolve publication bundle root", error))?;
-    let parent = std::fs::canonicalize(&input.output_parent)
+    let parent = std::fs::canonicalize(child)
         .map_err(|error| output_error("resolve publication bundle parent", error))?;
     if parent.parent() != Some(root.as_path()) {
         return Err(AppError::BadRequest(
             "publication bundle parent escapes storage root".into(),
         ));
     }
-    reject_output_overlap(&parent, &input.staging, &input.project_root)?;
     Ok(parent)
 }
 
@@ -135,7 +147,7 @@ pub(super) fn prospective_path(path: &FsPath) -> Result<PathBuf, AppError> {
     ))
 }
 
-pub(super) fn require_real_directory_if_present(path: &FsPath) -> Result<(), AppError> {
+fn require_real_directory_if_present(path: &FsPath) -> Result<(), AppError> {
     match std::fs::symlink_metadata(path) {
         Ok(info) if info.file_type().is_symlink() || !info.is_dir() => Err(AppError::BadRequest(
             "publication output must be a real directory, not a symlink".into(),
