@@ -17,7 +17,7 @@ pub enum SessionMoveOutcome {
 
 /// 1.x serves the move as an experimental control-plane route; 2.x moved it
 /// under the session API. Both answer 404 only when the route is absent.
-const EXPERIMENTAL_MOVE_PATH: &str = "/experimental/control-plane/move-session";
+const EXPERIMENTAL_MOVE_PATH: &[&str] = &["experimental", "control-plane", "move-session"];
 
 /// Both calls run before a resume, against the server of the process that
 /// was just started: a server that does not answer fails the resume instead
@@ -29,7 +29,7 @@ impl OpenCodeClient {
     pub async fn get_session(&self, session_id: &str) -> Result<Session, SdkError> {
         let response = self
             .http
-            .get(format!("{}/session/{session_id}", self.base_url))
+            .get(self.endpoint(&["session", session_id])?)
             .timeout(REQUEST_TIMEOUT)
             .send()
             .await?;
@@ -49,7 +49,7 @@ impl OpenCodeClient {
     ) -> Result<SessionMoveOutcome, SdkError> {
         let experimental = self
             .http
-            .post(format!("{}{EXPERIMENTAL_MOVE_PATH}", self.base_url))
+            .post(self.endpoint(EXPERIMENTAL_MOVE_PATH)?)
             .json(&serde_json::json!({
                 "sessionID": session_id,
                 "destination": { "directory": directory },
@@ -64,7 +64,7 @@ impl OpenCodeClient {
         }
         let current = self
             .http
-            .post(format!("{}/api/session/{session_id}/move", self.base_url))
+            .post(self.endpoint(&["api", "session", session_id, "move"])?)
             .json(&serde_json::json!({ "directory": directory }))
             .timeout(REQUEST_TIMEOUT)
             .send()
@@ -87,9 +87,9 @@ mod tests {
     use axum::routing::{get, post};
     use axum::{Json, Router};
     use serde_json::{json, Value};
-    use tokio::net::TcpListener;
 
-    use super::{OpenCodeClient, SessionMoveOutcome};
+    use super::SessionMoveOutcome;
+    use crate::client::tests::serve;
     use crate::error::SdkError;
 
     #[derive(Clone, Default)]
@@ -110,14 +110,6 @@ mod tests {
             Json(json!({ "name": "MoveSessionError", "data": {
                 "message": "Destination directory belongs to another project" } })),
         )
-    }
-
-    async fn serve(app: Router) -> OpenCodeClient {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let client =
-            OpenCodeClient::with_base_url(format!("http://{}", listener.local_addr().unwrap()));
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        client
     }
 
     #[tokio::test]
