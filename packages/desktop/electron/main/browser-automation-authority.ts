@@ -1,3 +1,4 @@
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import { httpBrowserOrigin, isHttpBrowserUrl } from "../../src/shared/browser-url";
 import { browserDocumentRevision } from "./browser-document-security";
 import { externalAutomationMatches } from "./browser-manager-utils";
@@ -17,9 +18,6 @@ import type {
   BrowserTabPrivacy,
 } from "./browser-types";
 import { isBrowserOriginPolicyReady } from "./runtime-config";
-
-const CANNOT_INSPECT_ERROR =
-  "Browser automation cannot inspect local files, non-web pages, or Cadencr origins.";
 
 export function isApprovableBrowserUrl(rawUrl: string, allowBlank = false): boolean {
   if (!isBrowserOriginPolicyReady()) return false;
@@ -41,7 +39,7 @@ export class BrowserAutomationAuthority {
 
   assert(tabId: string, scopeId?: number | null): ManagedTab {
     const tab = this.assertShared(tabId, scopeId);
-    if (!this.canInspect(tab)) throw new Error(CANNOT_INSPECT_ERROR);
+    if (!this.canInspect(tab)) throw new Error(BROWSER_ERROR.cannotInspect);
     return tab;
   }
 
@@ -49,7 +47,7 @@ export class BrowserAutomationAuthority {
   assertShared(tabId: string, scopeId?: number | null): ManagedTab {
     const tab = this.requireScopedTab(tabId, scopeId);
     if (tab.automationAccess === "user") {
-      throw new Error("Browser tab is not shared with the agent.");
+      throw new Error(BROWSER_ERROR.notShared);
     }
     return tab;
   }
@@ -62,7 +60,7 @@ export class BrowserAutomationAuthority {
       !isApprovableUrl(tab.metadata.url, allowBlank) ||
       (liveUrl !== tab.metadata.url && !isApprovableUrl(liveUrl, allowBlank))
     ) {
-      throw new Error(CANNOT_INSPECT_ERROR);
+      throw new Error(BROWSER_ERROR.cannotInspect);
     }
     return tab;
   }
@@ -140,7 +138,7 @@ export class BrowserAutomationAuthority {
         current.webContents.getURL() !== url ||
         browserDocumentRevision(current.webContents) !== revision
       ) {
-        throw new Error("Browser page changed during automation. Retry on the current page.");
+        throw new Error(BROWSER_ERROR.retryPage);
       }
     };
   }
@@ -149,7 +147,7 @@ export class BrowserAutomationAuthority {
     const tab = this.tabs.get(tabId);
     const normalizedScopeId = scopeId ?? null;
     if (!tab || tab.metadata.scopeId !== normalizedScopeId) {
-      throw new Error("Browser tab is not available to this agent scope.");
+      throw new Error(BROWSER_ERROR.wrongScope);
     }
     return tab;
   }

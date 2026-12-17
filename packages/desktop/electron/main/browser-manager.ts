@@ -1,3 +1,4 @@
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import { BrowserWindow } from "electron";
 import { isHttpBrowserUrl } from "../../src/shared/browser-url";
 import { BrowserAgentAccessController } from "./browser-agent-access-controller";
@@ -242,17 +243,11 @@ export class BrowserManager {
   }
 
   readonly closeTab = (tabId: string): Promise<BrowserStateSnapshot> => {
-    this.agentAccess.cancelTab(
-      tabId,
-      "The browser tab was closed before agent access was approved.",
-    );
+    this.agentAccess.cancelTab(tabId, BROWSER_ERROR.tabClosed);
     return this.organization.close(tabId);
   };
   async closeTabsForScope(scopeId: number): Promise<BrowserStateSnapshot> {
-    this.agentAccess.cancelScope(
-      scopeId,
-      "The browser tab was closed before agent access was approved.",
-    );
+    this.agentAccess.cancelScope(scopeId, BROWSER_ERROR.tabClosed);
     this.scopes.errors.clearScope(scopeId);
     return this.downloads.closeScope(scopeId, () => this.organization.closeScope(scopeId));
   }

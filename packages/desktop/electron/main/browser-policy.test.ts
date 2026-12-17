@@ -27,9 +27,15 @@ describe("browser-policy", () => {
     expect(browserAutomationAccess(url)).not.toBe("full");
   });
 
-  it("denies javascript URLs for opening", () => {
-    expect(() => normalizeBrowserOpenUrl("javascript:alert(1)")).toThrow("blocked");
-  });
+  it.each([
+    "javascript:alert(1)",
+    "DaTa:text/plain,hello",
+    "vbscript:msgbox(1)",
+    "about:srcdoc",
+    "custom:test",
+  ])("denies non-allowlisted navigation to %s", (url) =>
+    expect(() => normalizeBrowserOpenUrl(url)).toThrow("blocked"),
+  );
 
   it("allows file URLs for opening local files", () => {
     expect(normalizeBrowserOpenUrl("file:///tmp/a.html")).toBe("file:///tmp/a.html");

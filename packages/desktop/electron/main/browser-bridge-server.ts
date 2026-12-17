@@ -1,3 +1,4 @@
+import { BROWSER_ERROR, publicBridgeError } from "./browser-bridge-errors";
 import crypto from "node:crypto";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { optionalNumber, requiredRecord, requiredString } from "./browser-arg-validation";
@@ -77,7 +78,7 @@ export async function handleBrowserBridgeRequest(
   } catch (error) {
     if (!response.writableEnded) {
       sendJson(response, 400, {
-        error: error instanceof Error ? error.message : String(error),
+        error: publicBridgeError(error),
       });
     }
   } finally {
@@ -109,7 +110,13 @@ export async function dispatchBrowserBridgePayload(
 }
 
 function parsePayload(raw: string): BrowserBridgeRequestPayload {
-  const value: unknown = JSON.parse(raw || "{}");
+  let value: unknown;
+  try {
+    value = JSON.parse(raw || "{}");
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new Error(BROWSER_ERROR.invalidSyntax);
+    throw error;
+  }
   const record = requiredRecord(value, "request object");
   return {
     tool_name: requiredString(record.tool_name, "tool_name"),
@@ -121,13 +128,21 @@ function parsePayload(raw: string): BrowserBridgeRequestPayload {
   };
 }
 
+const MAX_BODY_BYTES = 1024 * 1024;
+
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let body = "";
+    let bytes = 0;
     request.setEncoding("utf8");
     request.on("data", (chunk: string) => {
+      if (bytes > MAX_BODY_BYTES) return;
+      bytes += Buffer.byteLength(chunk);
+      if (bytes > MAX_BODY_BYTES) {
+        reject(new Error(BROWSER_ERROR.tooLarge));
+        return;
+      }
       body += chunk;
-      if (body.length > 1024 * 1024) reject(new Error("Request body too large."));
     });
     request.on("end", () => resolve(body));
     request.on("error", reject);

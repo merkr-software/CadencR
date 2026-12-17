@@ -1,3 +1,4 @@
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import type { BrowserBounds } from "./browser-types";
 
 export function optionalString(value: unknown): string | undefined {
@@ -42,4 +43,16 @@ export function requiredRecord(value: unknown, label: string): Record<string, un
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error(`Expected ${label}.`);
   return value as Record<string, unknown>;
+}
+
+export function parseClip(value: unknown): BrowserBounds | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object") throw new Error(BROWSER_ERROR.invalidClip);
+  const record = value as Record<string, unknown>;
+  return {
+    x: requiredNumber(record.x, "clip.x"),
+    y: requiredNumber(record.y, "clip.y"),
+    width: requiredNumber(record.width, "clip.width"),
+    height: requiredNumber(record.height, "clip.height"),
+  };
 }

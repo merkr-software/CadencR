@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { describe, expect, it, vi } from "vitest";
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import { featureBridgeToken } from "./browser-bridge-auth";
 import { dispatchBrowserBridgePayload, handleBrowserBridgeRequest } from "./browser-bridge-server";
 
@@ -111,37 +112,84 @@ describe("browser bridge server", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("passes an AbortSignal that stays live for normal calls and aborts when the client disconnects", async () => {
-    function fakeReqRes(body: string) {
-      const req = Object.assign(new EventEmitter(), {
-        method: "POST",
-        url: "/browser-bridge",
-        headers: { authorization: "Bearer secret" },
-        setEncoding: vi.fn(),
-      });
-      const res = Object.assign(new EventEmitter(), {
-        writableEnded: false,
-        status: 0,
-        body: "",
-        writeHead(status: number) {
-          this.status = status;
-        },
-        end(chunk?: string) {
-          this.body = chunk ?? "";
-          this.writableEnded = true;
-        },
-      });
-      queueMicrotask(() => {
-        req.emit("data", body);
-        req.emit("end");
-      });
-      return {
-        req: req as unknown as IncomingMessage,
-        res: res as unknown as ServerResponse & { status: number; body: string },
-        resEmitter: res,
-      };
-    }
+  function fakeReqRes(...chunks: string[]) {
+    const req = Object.assign(new EventEmitter(), {
+      method: "POST",
+      url: "/browser-bridge",
+      headers: { authorization: "Bearer secret" },
+      setEncoding: vi.fn(),
+    });
+    const res = Object.assign(new EventEmitter(), {
+      writableEnded: false,
+      status: 0,
+      body: "",
+      writeHead(status: number) {
+        this.status = status;
+      },
+      end(chunk?: string) {
+        this.body = chunk ?? "";
+        this.writableEnded = true;
+      },
+    });
+    queueMicrotask(() => {
+      for (const chunk of chunks) req.emit("data", chunk);
+      req.emit("end");
+    });
+    return {
+      req: req as unknown as IncomingMessage,
+      res: res as unknown as ServerResponse & { status: number; body: string },
+      resEmitter: res,
+    };
+  }
 
+  it("only sends fixed diagnostics to callers, even for non-Error throws", async () => {
+    for (const [failure, expected] of [
+      [new Error("private input\\n    at /local/file:1"), "Browser tool failed."],
+      ["private input", "Browser tool failed."],
+      [new SyntaxError("private page script"), "Browser tool failed."],
+      [new Error("No active browser tab."), "No active browser tab."],
+    ] as const) {
+      const { req, res } = fakeReqRes(JSON.stringify({ tool_name: "test" }));
+      await handleBrowserBridgeRequest(req, res, "secret", async () => {
+        throw failure;
+      });
+      expect(res.status).toBe(400);
+      expect(res.body).toContain(expected);
+      expect(res.body).not.toContain("private");
+    }
+  });
+
+  it.each([
+    BROWSER_ERROR.denied,
+    BROWSER_ERROR.cancelled,
+    BROWSER_ERROR.timeout,
+    BROWSER_ERROR.navigated,
+    BROWSER_ERROR.tabClosed,
+    BROWSER_ERROR.cannotInspect,
+    BROWSER_ERROR.emptyCapture,
+    "Expected url.",
+  ])("preserves the agent-facing diagnostic %s", async (message) => {
+    const { req, res } = fakeReqRes(JSON.stringify({ tool_name: "test" }));
+    await handleBrowserBridgeRequest(req, res, "secret", async () => {
+      throw new Error(message);
+    });
+    expect(res.status).toBe(400);
+    expect(JSON.parse(res.body)).toEqual({ error: message });
+  });
+
+  it("distinguishes malformed JSON from an oversized UTF-8 body across chunks", async () => {
+    const dispatch = vi.fn();
+    const invalid = fakeReqRes('{"private":');
+    await handleBrowserBridgeRequest(invalid.req, invalid.res, "secret", dispatch);
+    expect(JSON.parse(invalid.res.body)).toEqual({ error: "Invalid browser request syntax." });
+    const large = fakeReqRes('{"tool_name":"', "é".repeat(512 * 1024), '"}');
+    await handleBrowserBridgeRequest(large.req, large.res, "secret", dispatch);
+    expect(large.res.status).toBe(400);
+    expect(JSON.parse(large.res.body)).toEqual({ error: "Request body too large." });
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("passes an AbortSignal that stays live for normal calls and aborts when the client disconnects", async () => {
     let observedNormalAborted: boolean | null = null;
     const normal = fakeReqRes(JSON.stringify({ tool_name: "normal", args: {} }));
     await handleBrowserBridgeRequest(

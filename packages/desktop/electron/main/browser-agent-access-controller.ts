@@ -1,3 +1,4 @@
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
 import { httpBrowserOrigin } from "../../src/shared/browser-url";
@@ -7,9 +8,6 @@ import type { ManagedTab } from "./browser-tab-events";
 import type { BrowserAgentAccessRequest, BrowserTabMetadata } from "./browser-types";
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000;
-const NO_WORKSPACE_UI_ERROR =
-  "Browser tab is not shared with the agent and has no workspace UI to request approval.";
-const CANCELLED_ERROR = "Browser agent access request was cancelled.";
 
 export interface BrowserAgentAccessRequestOptions {
   targetUrl?: string;
@@ -54,13 +52,13 @@ export class BrowserAgentAccessController {
     const tabId = tab.metadata.id;
     const onNavigate = (details: { isMainFrame: boolean; isSameDocument: boolean }): void => {
       if (details.isMainFrame && !details.isSameDocument) {
-        this.cancelTab(tabId, "The browser tab navigated away before agent access was approved.");
+        this.cancelTab(tabId, BROWSER_ERROR.navigated);
       }
     };
     wc.on("did-start-navigation", onNavigate);
     wc.once("destroyed", () => {
       wc.off("did-start-navigation", onNavigate);
-      this.cancelTab(tabId, "The browser tab was closed before agent access was approved.");
+      this.cancelTab(tabId, BROWSER_ERROR.tabClosed);
     });
   }
 
@@ -77,9 +75,9 @@ export class BrowserAgentAccessController {
     options: BrowserAgentAccessRequestOptions = {},
   ): Promise<void> {
     if (tab.automationAccess !== "user") return;
-    if (tab.metadata.scopeId === null) throw new Error(NO_WORKSPACE_UI_ERROR);
-    if (tab.webContents.isDestroyed()) throw new Error("Browser tab is no longer available.");
-    if (options.signal?.aborted) throw new Error(CANCELLED_ERROR);
+    if (tab.metadata.scopeId === null) throw new Error(BROWSER_ERROR.noWorkspace);
+    if (tab.webContents.isDestroyed()) throw new Error(BROWSER_ERROR.tabGone);
+    if (options.signal?.aborted) throw new Error(BROWSER_ERROR.cancelled);
 
     const existing = this.findByTab(tab.metadata.id);
     if (existing) {
@@ -102,12 +100,12 @@ export class BrowserAgentAccessController {
 
     if (entry.settled) return entry.deferred.promise;
     if (tab.webContents.isDestroyed()) {
-      const failure = new Error("The browser tab was closed before agent access was approved.");
+      const failure = new Error(BROWSER_ERROR.tabClosed);
       this.failEntry(entry, failure, false);
       throw failure;
     }
     if (options.signal?.aborted && entry.waiterCount === 0) {
-      const failure = new Error(CANCELLED_ERROR);
+      const failure = new Error(BROWSER_ERROR.cancelled);
       this.failEntry(entry, failure, false);
       throw failure;
     }
@@ -120,8 +118,8 @@ export class BrowserAgentAccessController {
     metadata: BrowserTabMetadata,
     options: BrowserAgentAccessRequestOptions = {},
   ): Promise<void> {
-    if (metadata.scopeId === null) return Promise.reject(new Error(NO_WORKSPACE_UI_ERROR));
-    if (options.signal?.aborted) return Promise.reject(new Error(CANCELLED_ERROR));
+    if (metadata.scopeId === null) return Promise.reject(new Error(BROWSER_ERROR.noWorkspace));
+    if (options.signal?.aborted) return Promise.reject(new Error(BROWSER_ERROR.cancelled));
 
     const existing = this.findByTab(metadata.id);
     if (existing) {
@@ -143,11 +141,11 @@ export class BrowserAgentAccessController {
       throw new Error("This agent access request is no longer active.");
     }
     if (!allowed) {
-      this.failEntry(entry, new Error("The user denied agent access to this browser tab."), true);
+      this.failEntry(entry, new Error(BROWSER_ERROR.denied), true);
       return;
     }
     if (entry.tab && !matchesRequestedPage(entry.tab, entry.request)) {
-      const error = new Error("The page changed before agent access was approved.");
+      const error = new Error(BROWSER_ERROR.pageChanged);
       this.failEntry(entry, error, true);
       throw error;
     }
@@ -168,7 +166,7 @@ export class BrowserAgentAccessController {
     const entry = this.findByTab(tabId);
     if (!entry) return;
     if (!shared) {
-      this.failEntry(entry, new Error("The user denied agent access to this browser tab."), true);
+      this.failEntry(entry, new Error(BROWSER_ERROR.denied), true);
       return;
     }
     this.detachEntry(entry);
@@ -196,11 +194,7 @@ export class BrowserAgentAccessController {
 
   cancelAll(): void {
     for (const entry of [...this.pending.values()]) {
-      this.failEntry(
-        entry,
-        new Error("The browser window closed before agent access was approved."),
-        entry.sent,
-      );
+      this.failEntry(entry, new Error(BROWSER_ERROR.windowClosed), entry.sent);
     }
   }
 
@@ -221,17 +215,13 @@ export class BrowserAgentAccessController {
     if (entry.sent || entry.settled) return;
     entry.sent = true;
     entry.timer = setTimeout(() => {
-      this.failEntry(
-        entry,
-        new Error("Timed out waiting for user approval to access this browser tab."),
-        true,
-      );
+      this.failEntry(entry, new Error(BROWSER_ERROR.timeout), true);
     }, this.requestTimeoutMs);
     this.options.send("browser:agent-access-request", entry.request);
   }
 
   private waitForEntry(entry: PendingAccessRequest, signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) return Promise.reject(new Error(CANCELLED_ERROR));
+    if (signal?.aborted) return Promise.reject(new Error(BROWSER_ERROR.cancelled));
     if (entry.settled) return entry.deferred.promise;
     entry.waiterCount += 1;
     const wait = (): Promise<void> =>
@@ -246,9 +236,9 @@ export class BrowserAgentAccessController {
         const onAbort = (): void => {
           cleanup();
           if (!entry.settled && entry.waiterCount === 0) {
-            this.failEntry(entry, new Error(CANCELLED_ERROR), entry.sent);
+            this.failEntry(entry, new Error(BROWSER_ERROR.cancelled), entry.sent);
           }
-          reject(new Error(CANCELLED_ERROR));
+          reject(new Error(BROWSER_ERROR.cancelled));
         };
         signal?.addEventListener("abort", onAbort, { once: true });
         entry.deferred.promise.then(
