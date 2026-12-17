@@ -21,7 +21,9 @@ interface UseEditorFormatArgs {
   filePath: string;
   viewRef: RefObject<EditorView | null>;
   /** Large read-only buffers never format. */
-  largeMode: boolean;
+  largeMode?: boolean;
+  /** Disable formatting for read-only or non-workspace files. */
+  disabled?: boolean;
 }
 
 interface UseEditorFormatResult {
@@ -52,17 +54,19 @@ export function useEditorFormat({
   featureId,
   filePath,
   viewRef,
-  largeMode,
+  largeMode = false,
+  disabled = false,
 }: UseEditorFormatArgs): UseEditorFormatResult {
   const tooling = useProjectEditorTooling(projectId);
   const [pendingFormats, setPendingFormats] = useState(0);
   const isFormatting = pendingFormats > 0;
   const requestRef = useRef(0);
+  const isDisabled = largeMode || disabled;
   const canFormat = tooling.formatter !== "off";
 
   const formatDocument = useCallback(async (): Promise<boolean> => {
     const view = viewRef.current;
-    if (!view || largeMode || tooling.formatter === "off") return false;
+    if (!view || isDisabled || tooling.formatter === "off") return false;
     const doc = view.state.doc;
     const request = ++requestRef.current;
     setPendingFormats((count) => count + 1);
@@ -91,7 +95,7 @@ export function useEditorFormat({
     } finally {
       setPendingFormats((count) => count - 1);
     }
-  }, [largeMode, projectId, featureId, filePath, tooling.formatter, viewRef]);
+  }, [isDisabled, projectId, featureId, filePath, tooling.formatter, viewRef]);
 
   // Manual "Format document" command (⌘⇧I). Capture-phase so it fires while
   // focus is inside the CodeMirror buffer; gated on a configured formatter.
@@ -102,15 +106,15 @@ export function useEditorFormat({
       void formatDocument();
     },
     "editor",
-    { enabled: canFormat && !largeMode },
+    { enabled: canFormat && !isDisabled },
   );
 
   const beforeWrite = useMemo(() => {
-    if (!canFormat || !tooling.formatOnSave || largeMode) return undefined;
+    if (!canFormat || !tooling.formatOnSave || isDisabled) return undefined;
     return async (): Promise<void> => {
       await formatDocument();
     };
-  }, [canFormat, tooling.formatOnSave, largeMode, formatDocument]);
+  }, [canFormat, tooling.formatOnSave, isDisabled, formatDocument]);
 
   return useMemo(
     () => ({ formatDocument, beforeWrite, isFormatting }),

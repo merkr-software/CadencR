@@ -2188,7 +2188,8 @@
           "copyPath": "Copy path",
           "copyPathWithLine": "Copy path with line",
           "openFile": "Open file",
-          "pathCopied": "Path copied"
+          "pathCopied": "Path copied",
+          "revealInFileManager": "Reveal in File Manager"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Message with attachments",
@@ -8325,7 +8326,6 @@
           "nameRequired": "Name cannot be empty",
           "renameFailed": "Failed to rename",
           "revealFailed": "Failed to reveal in file manager",
-          "rootUnavailable": "Editor root unavailable",
           "trashFailed": "Failed to move to trash"
         },
         "fileSymbols": {
@@ -8721,6 +8721,18 @@
         "xlsxDocumentView": {
           "loading": "Opening workbook…",
           "renderFailed": "Could not render Excel workbook"
+        },
+        "externalBanner": {
+          "mainRepository": "Main repository",
+          "externalFile": "External file",
+          "remapped": "Remapped",
+          "readOnly": "Read-only"
+        },
+        "fileErrorState": {
+          "isDirectory": "This path points to a folder and cannot be opened in the text editor.",
+          "isBinary": "This binary file cannot be opened in the text editor.",
+          "openWithDefaultApp": "Open with default app",
+          "openDefaultFailed": "Could not open in default application"
         }
       },
       "git": {

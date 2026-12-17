@@ -1,12 +1,53 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test-utils";
+import { AxiosError, AxiosHeaders } from "axios";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@/test-utils";
+import {
+  OpenDiffInEditorProvider,
+  useOpenDiffInEditor,
+} from "@/components/diff/OpenDiffInEditorContext";
 import { EditorPreviewSurface } from "./EditorPreviewSurface";
 
+const resolveEditorPathMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/api/generated", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/generated")>();
+  return {
+    ...actual,
+    resolveEditorPath: resolveEditorPathMock,
+  };
+});
+
 vi.mock("@/components/Markdown", () => ({
-  Markdown: ({ content }: { content: string }) => (
-    <div data-testid="markdown-preview">{content}</div>
-  ),
+  Markdown: ({ content }: { content: string }) => {
+    const open = useOpenDiffInEditor();
+    return (
+      <div data-testid="markdown-preview">
+        {content}
+        {open && (
+          <>
+            <button type="button" onClick={() => open("src/App.tsx", 12)}>
+              open-bare
+            </button>
+            <button type="button" onClick={() => open("./sibling.md")}>
+              open-explicit
+            </button>
+          </>
+        )}
+      </div>
+    );
+  },
 }));
+
+function notFoundError(): AxiosError {
+  const headers = new AxiosHeaders();
+  return new AxiosError("Not Found", "ERR_BAD_REQUEST", undefined, undefined, {
+    status: 404,
+    statusText: "Not Found",
+    headers,
+    config: { headers },
+    data: {},
+  });
+}
 
 function getSrcDoc(): string {
   const iframe = screen.getByTitle("SVG preview");
@@ -147,4 +188,88 @@ it("does not dispatch arbitrary host shortcuts from a forged preview message", (
     altKey: false,
   });
   window.removeEventListener("keydown", onKey);
+});
+
+describe("Markdown preview link resolution", () => {
+  beforeEach(() => {
+    resolveEditorPathMock.mockReset();
+  });
+
+  it("opens the file-relative path first when it exists (GitHub-style nested README link)", async () => {
+    const onOpen = vi.fn();
+    resolveEditorPathMock.mockResolvedValueOnce({
+      resolved_path: "/repo/packages/desktop/src/App.tsx",
+      is_dir: false,
+      origin: "workspace",
+      readonly: false,
+      remapped: false,
+    });
+
+    render(
+      <OpenDiffInEditorProvider onOpenFileInEditor={onOpen}>
+        <EditorPreviewSurface
+          kind="markdown"
+          content="# Desktop README"
+          filePath="packages/desktop/README.md"
+          projectId={1}
+          featureId={2}
+        />
+      </OpenDiffInEditorProvider>,
+    );
+
+    fireEvent.click(screen.getByText("open-bare"));
+    await waitFor(() => {
+      expect(onOpen).toHaveBeenCalledWith("packages/desktop/src/App.tsx", 12, undefined);
+    });
+    expect(resolveEditorPathMock).toHaveBeenCalledWith(
+      { project_id: 1, feature_id: 2, file_path: "packages/desktop/src/App.tsx" },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("falls back to repo-relative when the file-relative candidate returns 404", async () => {
+    const onOpen = vi.fn();
+    resolveEditorPathMock.mockRejectedValueOnce(notFoundError());
+
+    render(
+      <OpenDiffInEditorProvider onOpenFileInEditor={onOpen}>
+        <EditorPreviewSurface
+          kind="markdown"
+          content="# Nested Guide"
+          filePath="docs/guides/setup.md"
+          projectId={1}
+          featureId={2}
+        />
+      </OpenDiffInEditorProvider>,
+    );
+
+    fireEvent.click(screen.getByText("open-bare"));
+    await waitFor(() => {
+      expect(onOpen).toHaveBeenCalledWith("src/App.tsx", 12, undefined);
+    });
+    expect(resolveEditorPathMock).toHaveBeenCalledWith(
+      { project_id: 1, feature_id: 2, file_path: "docs/guides/src/App.tsx" },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("opens explicit ./ links synchronously without probing", () => {
+    const onOpen = vi.fn();
+
+    render(
+      <OpenDiffInEditorProvider onOpenFileInEditor={onOpen}>
+        <EditorPreviewSurface
+          kind="markdown"
+          content="# Nested Guide"
+          filePath="docs/guides/setup.md"
+          projectId={1}
+          featureId={2}
+        />
+      </OpenDiffInEditorProvider>,
+    );
+
+    fireEvent.click(screen.getByText("open-explicit"));
+    expect(onOpen).toHaveBeenCalledWith("docs/guides/sibling.md", undefined, undefined);
+    expect(resolveEditorPathMock).not.toHaveBeenCalled();
+  });
 });

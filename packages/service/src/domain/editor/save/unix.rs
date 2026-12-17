@@ -38,6 +38,11 @@ fn io_error(error: impl Into<io::Error>) -> AppError {
     }
 }
 
+/// Shared Unix metadata predicate matching `current_file`'s in-place save guards.
+pub(super) fn is_writable_metadata(meta: &Metadata) -> bool {
+    meta.is_file() && meta.nlink() == 1 && meta.mode() & 0o222 != 0 && meta.mode() & 0o7000 == 0
+}
+
 fn current_file(dir: &File, name: &OsStr) -> Result<Option<File>, AppError> {
     let info = match statat(dir, name, AtFlags::SYMLINK_NOFOLLOW) {
         Ok(info) => info,
@@ -54,10 +59,10 @@ fn current_file(dir: &File, name: &OsStr) -> Result<Option<File>, AppError> {
     let flags = OFlags::RDWR | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let file = File::from(openat(dir, name, flags, Mode::empty()).map_err(io_error)?);
     let meta = file.metadata().map_err(io_error)?;
-    if !meta.is_file() || meta.nlink() != 1 {
-        return Err(invalid("Cannot replace special files or hard links"));
-    }
-    if meta.mode() & 0o222 == 0 || meta.mode() & 0o7000 != 0 {
+    if !is_writable_metadata(&meta) {
+        if !meta.is_file() || meta.nlink() != 1 {
+            return Err(invalid("Cannot replace special files or hard links"));
+        }
         return Err(invalid("Cannot replace a read-only or privileged file"));
     }
     Ok(Some(file))

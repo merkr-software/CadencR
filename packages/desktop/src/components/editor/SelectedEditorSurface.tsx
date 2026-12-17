@@ -1,3 +1,4 @@
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { lazy, memo, Suspense, useEffect, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { useListProjects, useGetFeatureSettings } from "@/api/generated";
 import { useFeatureWorktreeInfo } from "@/hooks/useFeatureWorktreePath";
 import type { EditorTarget } from "@/lib/editors/editor-registry";
 import {
+  clearBuiltinEditorOverride,
   clearEditorFallback,
   useEditorNavigationStore,
 } from "@/lib/editors/editor-navigation-store";
@@ -30,12 +32,17 @@ interface SelectedEditorSurfaceProps {
 export const SelectedEditorSurface = memo(function SelectedEditorSurface(
   props: SelectedEditorSurfaceProps,
 ) {
+  const { t } = useUiTranslation();
   const { target } = props;
   const canRetry = useEditorNavigationStore(
     (state) => state.fallbacks[props.featureId]?.backendId === target.id,
   );
-  const retryBlocked = useEditorStore(
-    (state) => canRetry && hasUnsavedEditorWork(state.features[props.featureId]),
+  const canReturnToPlugin = useEditorNavigationStore(
+    (state) => !canRetry && state.builtinOverrides[props.featureId]?.backendId === target.id,
+  );
+  const canSwitch = canRetry || canReturnToPlugin;
+  const switchBlocked = useEditorStore(
+    (state) => canSwitch && hasUnsavedEditorWork(state.features[props.featureId]),
   );
   if (target.kind === "loading") return <EditorSurfaceLoading />;
   if (target.kind === "neovim")
@@ -54,20 +61,29 @@ export const SelectedEditorSurface = memo(function SelectedEditorSurface(
         >
           <span>
             {target.reason}
-            {retryBlocked && " Save or close unsaved files before retrying."}
+            {switchBlocked &&
+              (canRetry
+                ? " Save or close unsaved files before retrying."
+                : ` ${t(
+                    "workspace.editor.selectedSurface.unsavedBeforeReturn",
+                    "Save or close unsaved files before returning to the editor.",
+                  )}`)}
           </span>
-          {canRetry && (
+          {canSwitch && (
             <Button
               variant="ghost"
               size="sm"
-              disabled={retryBlocked}
+              disabled={switchBlocked}
               onClick={() => {
                 if (hasUnsavedEditorWork(useEditorStore.getState().features[props.featureId]))
                   return;
-                clearEditorFallback(props.featureId);
+                if (canRetry) clearEditorFallback(props.featureId);
+                else clearBuiltinEditorOverride(props.featureId);
               }}
             >
-              Retry editor
+              {canRetry
+                ? "Retry editor"
+                : t("workspace.editor.selectedSurface.returnToEditor", "Return to editor")}
             </Button>
           )}
         </div>

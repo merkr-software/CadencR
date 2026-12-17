@@ -12,10 +12,9 @@ import { z } from "zod";
 import type { RuntimeModelOption, RuntimeProviderOption } from "@/api/agentRuntime";
 import { SkillWorktree, type VirtualSkillPayload } from "@/api/generated";
 import { translateUi } from "@/lib/i18n/ui";
-import { parseJsonSetting } from "@/lib/json-setting";
+import { parseJsonSetting, VIRTUAL_SKILL_CONFIG_SETTING_PREFIX } from "@/lib/json-setting";
 import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
 import { getVisibleModes, type ProviderMode } from "@/lib/provider-modes";
-import { VIRTUAL_SKILL_CONFIG_SETTING_PREFIX } from "@/lib/workspace-setting-keys";
 import {
   isThinkingEffortSupported,
   parseThinkingEffort,

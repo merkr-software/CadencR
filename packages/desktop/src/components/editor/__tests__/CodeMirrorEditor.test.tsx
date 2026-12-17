@@ -7,6 +7,7 @@ import CodeMirrorEditor from "../CodeMirrorEditor";
 import { clampEditorLineNumber } from "../editor-lines";
 import { gitBlameExtension } from "../git-blame-extension";
 import { getLanguageExtension, isMarkdownFile } from "../language-extensions";
+import { useGitGutter } from "@/lib/editor/git-gutter/useGitGutter";
 import { useLsp } from "@/lib/lsp/useLsp";
 
 vi.mock("@codemirror/state", async (importOriginal) => ({
@@ -57,13 +58,15 @@ vi.mock("../BaseCodeMirrorEditor", () => ({
   default: ({
     className,
     initialContent,
+    readOnly,
     editorViewRef,
   }: {
     className?: string;
     initialContent?: string;
+    readOnly?: boolean;
     editorViewRef?: React.MutableRefObject<unknown>;
   }) => {
-    baseEditorProps({ className, initialContent });
+    baseEditorProps({ className, initialContent, readOnly });
     if (mockViewDoc.length === 0) mockViewDoc = initialContent ?? "";
     if (editorViewRef) {
       editorViewRef.current = {
@@ -231,6 +234,8 @@ beforeEach(() => {
   mockSetDirty.mockClear();
   vi.mocked(gitBlameExtension).mockClear();
   vi.mocked(getLanguageExtension).mockClear();
+  vi.mocked(useGetBlame).mockClear();
+  vi.mocked(useGitGutter).mockClear();
   vi.mocked(useLsp).mockClear();
   vi.mocked(isMarkdownFile).mockReset().mockReturnValue(false);
 });
@@ -451,6 +456,123 @@ describe("CodeMirrorEditor", () => {
       expect(screen.getByText("Ln 1, Col 1")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /preview/i }));
       expect(screen.queryByText(/Ln 1, Col 1/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("external, main-repository, read-only, and coded error states", () => {
+    it("renders external file banner, read-only mode, and disables workspace git/LSP for external files", () => {
+      mockDebouncedSettings["editor_git_blame"] = "true";
+      mockReadFileReturn = {
+        data: {
+          content: "external notes",
+          revision: "rev-1",
+          line_count: 1,
+          large: false,
+          resolved_path: "/repo/local_only/notes.md",
+          origin: "main_repository",
+          readonly: true,
+          remapped: false,
+        },
+        isLoading: false,
+        error: null,
+      };
+      render(<CodeMirrorEditor {...defaultProps} filePath="/repo/local_only/notes.md" />);
+
+      expect(screen.getByText("Main repository")).toBeInTheDocument();
+      expect(screen.getByText("Read-only")).toBeInTheDocument();
+      expect(screen.getByText("/repo/local_only/notes.md")).toBeInTheDocument();
+      expect(baseEditorProps).toHaveBeenCalledWith(expect.objectContaining({ readOnly: true }));
+      expect(useLsp).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+      expect(useGitGutter).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+      expect(useGetBlame).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ query: expect.objectContaining({ enabled: false }) }),
+      );
+    });
+
+    it("renders structured directory and binary error surfaces", () => {
+      mockReadFileReturn = {
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error("directory"), {
+          isAxiosError: true,
+          response: {
+            data: {
+              error: "Path is a directory",
+              code: "EDITOR_PATH_IS_DIRECTORY",
+              details: { resolved_path: "/repo/local_only" },
+            },
+          },
+        }),
+      };
+      const { rerender } = render(
+        <CodeMirrorEditor {...defaultProps} filePath="/repo/local_only" />,
+      );
+      expect(
+        screen.getByText("This path points to a folder and cannot be opened in the text editor."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("/repo/local_only")).toBeInTheDocument();
+
+      mockReadFileReturn = {
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error("binary"), {
+          isAxiosError: true,
+          response: {
+            data: {
+              error: "Binary file cannot be displayed as text",
+              code: "EDITOR_BINARY_FILE",
+              details: { resolved_path: "/tmp/archive.zip" },
+            },
+          },
+        }),
+      };
+      rerender(<CodeMirrorEditor {...defaultProps} filePath="/tmp/archive.zip" />);
+      expect(
+        screen.getByText("This binary file cannot be opened in the text editor."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("/tmp/archive.zip")).toBeInTheDocument();
+
+      mockReadFileReturn = {
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error("utf8"), {
+          isAxiosError: true,
+          response: {
+            data: {
+              error: "File is not valid UTF-8",
+              code: "EDITOR_NON_UTF8_FILE",
+              details: { resolved_path: "/tmp/latin1.csv" },
+            },
+          },
+        }),
+      };
+      rerender(<CodeMirrorEditor {...defaultProps} filePath="/tmp/latin1.csv" />);
+      expect(screen.getByText("File is not valid UTF-8")).toBeInTheDocument();
+      expect(screen.getByText("/tmp/latin1.csv")).toBeInTheDocument();
+    });
+
+    it("shows the external read-only banner without an Edit anyway button for large read-only files", () => {
+      mockReadFileReturn = {
+        data: {
+          content: "large read-only log",
+          revision: "rev-large",
+          line_count: 1,
+          large: true,
+          resolved_path: "/var/log/system.log",
+          origin: "external",
+          readonly: true,
+          remapped: false,
+        },
+        isLoading: false,
+        error: null,
+      };
+      render(<CodeMirrorEditor {...defaultProps} filePath="/var/log/system.log" />);
+
+      expect(screen.getByText("Large file")).toBeInTheDocument();
+      expect(screen.getByText("External file")).toBeInTheDocument();
+      expect(screen.getByText("Read-only")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /edit anyway/i })).not.toBeInTheDocument();
     });
   });
 });

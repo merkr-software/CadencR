@@ -7,11 +7,14 @@ import { pluginTabsAvailable } from "@/lib/plugin-tabs/availability";
 import { editorNavigation } from "@/lib/editors/editor-runtime";
 import { readEditorTarget } from "@/lib/editors/editor-query";
 import {
+  clearBuiltinEditorOverride,
   rememberEditorFile,
   resolveEditorNavigationTarget,
+  setBuiltinEditorOverride,
   setEditorFallback,
   useEditorNavigationStore,
 } from "@/lib/editors/editor-navigation-store";
+import { isAbsolutePath } from "@/lib/relative-path";
 import { hasUnsavedEditorWork } from "@/stores/editor-helpers";
 import { useEditorStore } from "@/stores/editor-store";
 import { activateBuiltinFeatureTab, isReplacementShown } from "@/lib/plugin-tabs/builtin-fallback";
@@ -33,13 +36,19 @@ import {
 } from "@/stores/feature-layout-store";
 import { requestTabMount } from "@/stores/tab-host-registry";
 
+export interface OpenEditorFileOptions {
+  /** True when the target file lives outside the feature's active workspace. */
+  outsideWorkspace?: boolean;
+}
+
 export type OpenEditorFile = (
   path: string,
   line?: number,
   column?: number,
   reveal?: () => void,
+  options?: OpenEditorFileOptions,
 ) => void;
-interface NavigationOptions {
+interface NavigationOptions extends OpenEditorFileOptions {
   paneId?: string;
   reveal?: () => void;
   layoutFeatureId?: number;
@@ -90,6 +99,58 @@ function trackEditorFocus(layoutFeatureId: number, activity: WorkspaceActivity) 
   };
 }
 
+function openInCodeMirror(
+  featureId: number,
+  file: EditorOpenFileParams,
+  paneIdOverride: string | undefined,
+  maxTabsValue: string | null | undefined,
+  canFocus: () => boolean,
+): void {
+  const editor = useEditorStore.getState();
+  editor.initFeature(featureId);
+  const paneId =
+    paneIdOverride ?? useEditorStore.getState().features[featureId]?.activePaneId ?? "main";
+  const parsed = Number.parseInt(maxTabsValue ?? "10", 10);
+  editor.openFile(
+    featureId,
+    paneId,
+    file.path,
+    Number.isFinite(parsed) ? parsed : 10,
+    file.line,
+    file.column,
+  );
+  requestCodeMirrorFocus(featureId, canFocus);
+}
+
+function activateOutsideWorkspaceOverride(featureId: number, backendId: string): string {
+  const reason = translateUi(
+    "workspace.editor.openEditorFile.outsideWorktreeBuiltin",
+    "File is outside the worktree — opened in CodeMirror.",
+  );
+  setBuiltinEditorOverride(featureId, backendId, reason);
+  toast.info?.(reason, { id: `editor-outside-worktree:${featureId}` });
+  return reason;
+}
+
+function clearOutsideWorkspaceOverrideForBackend(featureId: number, backendId: string): void {
+  if (useEditorNavigationStore.getState().builtinOverrides[featureId]?.backendId === backendId) {
+    clearBuiltinEditorOverride(featureId);
+  }
+}
+
+function readCachedEditorId(queryClient: ReturnType<typeof useQueryClient>): {
+  hasBackend: boolean;
+  id: string;
+} {
+  const backend = queryClient.getQueryData<SettingValueResponse>(
+    getGetWorkspaceSettingQueryKey(EDITOR_BACKEND_KEY),
+  );
+  const vim = queryClient.getQueryData<SettingValueResponse>(
+    getGetWorkspaceSettingQueryKey("editor_vim_mode_level"),
+  );
+  return { hasBackend: Boolean(backend), id: resolveEditorId(backend?.value, vim?.value ?? "0") };
+}
+
 /** All user file navigation enters here; Preview keeps its separate action. */
 export function useEditorFileNavigator() {
   const queryClient = useQueryClient();
@@ -105,29 +166,9 @@ export function useEditorFileNavigator() {
       const layoutFeatureId = options.layoutFeatureId ?? featureId;
       const focus = trackEditorFocus(layoutFeatureId, activity);
       const show = options.reveal ?? (() => activateBuiltinFeatureTab(layoutFeatureId, "editor"));
-      const fallback = (file: EditorOpenFileParams): void => {
-        const editor = useEditorStore.getState();
-        editor.initFeature(featureId);
-        const paneId =
-          options.paneId ?? useEditorStore.getState().features[featureId]?.activePaneId ?? "main";
-        const parsed = Number.parseInt(maxTabsValue ?? "10", 10);
-        editor.openFile(
-          featureId,
-          paneId,
-          file.path,
-          Number.isFinite(parsed) ? parsed : 10,
-          file.line,
-          file.column,
-        );
-        requestCodeMirrorFocus(featureId, focus.canFocus);
-      };
-      const cachedBackend = queryClient.getQueryData<SettingValueResponse>(
-        getGetWorkspaceSettingQueryKey(EDITOR_BACKEND_KEY),
-      );
-      const cachedVim = queryClient.getQueryData<SettingValueResponse>(
-        getGetWorkspaceSettingQueryKey("editor_vim_mode_level"),
-      );
-      let targetId = resolveEditorId(cachedBackend?.value, cachedVim?.value ?? "0");
+      const outsideWorkspace =
+        options.outsideWorkspace ?? (isAbsolutePath(params.path) || params.path.startsWith("~/"));
+      let targetId = readCachedEditorId(queryClient).id;
       void (async () => {
         try {
           await editorNavigation.open({
@@ -150,21 +191,20 @@ export function useEditorFileNavigator() {
               );
             },
             params,
+            outsideWorkspace,
             reveal: () => focus.reveal(show),
             preparePluginSurface: () =>
               activity.isActive() &&
               !isReplacementShown(layoutFeatureId, "editor") &&
               requestTabMount(layoutFeatureId, "editor"),
-            fallback,
+            fallback: (file) =>
+              openInCodeMirror(featureId, file, options.paneId, maxTabsValue, focus.canFocus),
+            onOutsideWorkspaceBuiltin: (id) => activateOutsideWorkspaceOverride(featureId, id),
+            onPluginWorkspaceOpen: (id) => clearOutsideWorkspaceOverrideForBackend(featureId, id),
             canFocus: focus.canFocus,
             isCurrent: () => {
-              const backend = queryClient.getQueryData<SettingValueResponse>(
-                getGetWorkspaceSettingQueryKey(EDITOR_BACKEND_KEY),
-              );
-              const vim = queryClient.getQueryData<SettingValueResponse>(
-                getGetWorkspaceSettingQueryKey("editor_vim_mode_level"),
-              );
-              return !backend || resolveEditorId(backend.value, vim?.value ?? "0") === targetId;
+              const cached = readCachedEditorId(queryClient);
+              return !cached.hasBackend || cached.id === targetId;
             },
             opened: (file) => rememberEditorFile(featureId, targetId, file),
             failed: (reason) => setEditorFallback(featureId, targetId, reason),
@@ -193,8 +233,12 @@ export function useOpenEditorFile(
   const navigate = useEditorFileNavigator();
   const layoutFeatureId = useFeatureLayoutContext()?.featureId ?? featureId;
   return useCallback(
-    (path, line, column, reveal) =>
-      navigate(featureId, { path, line, column }, { paneId, layoutFeatureId, reveal }),
+    (path, line, column, reveal, options) =>
+      navigate(
+        featureId,
+        { path, line, column },
+        { paneId, layoutFeatureId, reveal, outsideWorkspace: options?.outsideWorkspace },
+      ),
     [featureId, layoutFeatureId, navigate, paneId],
   );
 }

@@ -435,7 +435,9 @@ mod tests {
         use tower::ServiceExt;
 
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        sqlx::query("CREATE TABLE projects (id INTEGER PRIMARY KEY, path TEXT NOT NULL)")
+        sqlx::query(
+            "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT 'test', path TEXT NOT NULL)",
+        )
             .execute(&pool)
             .await
             .unwrap();
@@ -455,10 +457,13 @@ mod tests {
         })
         .to_string();
         let request = |uri: &str| {
-            Request::post(uri)
+            let mut req = Request::post(uri)
                 .header("content-type", "application/json")
                 .body(Body::from(payload.clone()))
-                .unwrap()
+                .unwrap();
+            req.extensions_mut()
+                .insert(crate::domain::editor::path_resolve::PathAccessScope::User);
+            req
         };
 
         let saved = router

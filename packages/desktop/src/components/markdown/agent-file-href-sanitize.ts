@@ -1,4 +1,6 @@
 import { parseAgentFileHref } from "@/components/prompt-editor/file-reference";
+import { fileUriToPath, isFileUri } from "@/lib/lsp/file-uri";
+import { WINDOWS_DRIVE_PREFIX } from "@/lib/relative-path";
 
 /**
  * rehype plugins that carry agent file links (`[x](foo.ts:42)`,
@@ -23,52 +25,70 @@ export interface HastNode {
   children?: HastNode[];
 }
 
-/** `C:/…` or `C:\…`: the only colon a smuggled path may still contain. */
-const DRIVE_PREFIX = /^[A-Za-z]:[\\/]/;
-
 /**
  * Only exact file links pass: a parsed path with any other colon left in it
  * (`vbscript:run/x.rs` "has a slash") must still face the allowlist.
  */
 function isSmugglableFileHref(href: string): boolean {
-  if (href.trim().startsWith("file://")) return parseAgentFileHref(href) !== null;
+  if (isFileUri(href.trim())) return parseAgentFileHref(href) !== null;
   const path = parseAgentFileHref(href)?.path;
-  return path !== undefined && !path.replace(DRIVE_PREFIX, "").includes(":");
+  return path !== undefined && !path.replace(WINDOWS_DRIVE_PREFIX, "").includes(":");
 }
 
-/** `rewrite` returns the new href, `null` to drop it, or `undefined` to keep it. */
-function rewriteLinkHrefs(
+function isSmugglableImageSrc(src: string): boolean {
+  const trimmed = src.trim();
+  return isFileUri(trimmed) && fileUriToPath(trimmed.split(/[?#]/)[0]) !== null;
+}
+
+/** `rewrite` returns the new attr value, `null` to drop it, or `undefined` to keep it. */
+function rewriteFileAttrs(
   node: HastNode,
-  rewrite: (href: string) => string | null | undefined,
+  rewriteHref: (href: string) => string | null | undefined,
+  rewriteImgSrc: (src: string) => string | null | undefined,
 ): void {
-  const properties = node.type === "element" && node.tagName === "a" ? node.properties : undefined;
-  if (properties && typeof properties.href === "string") {
-    const next = rewrite(properties.href);
-    if (next === null) delete properties.href;
-    else if (next !== undefined) properties.href = next;
+  if (node.type === "element" && node.properties) {
+    if (node.tagName === "a" && typeof node.properties.href === "string") {
+      const next = rewriteHref(node.properties.href);
+      if (next === null) delete node.properties.href;
+      else if (next !== undefined) node.properties.href = next;
+    } else if (node.tagName === "img" && typeof node.properties.src === "string") {
+      const next = rewriteImgSrc(node.properties.src);
+      if (next === null) delete node.properties.src;
+      else if (next !== undefined) node.properties.src = next;
+    }
   }
-  node.children?.forEach((child) => rewriteLinkHrefs(child, rewrite));
+  node.children?.forEach((child) => rewriteFileAttrs(child, rewriteHref, rewriteImgSrc));
 }
 
 export function protectAgentFileHrefs() {
   return (tree: HastNode): void =>
-    rewriteLinkHrefs(tree, (href) =>
-      isSmugglableFileHref(href) ? PREFIX + encodeURIComponent(href) : undefined,
+    rewriteFileAttrs(
+      tree,
+      (href) => (isSmugglableFileHref(href) ? PREFIX + encodeURIComponent(href) : undefined),
+      (src) => (isSmugglableImageSrc(src) ? PREFIX + encodeURIComponent(src) : undefined),
     );
 }
 
 /**
  * Raw HTML can spell the envelope itself (`cadencr-agent-file:javascript%3A…`),
- * and the allowlist lets it through — so only a payload that is still a file
- * link gets unwrapped; anything else loses its href.
+ * and the allowlist lets it through — so only a payload that is still a valid
+ * file link/image URI gets unwrapped; anything else loses its attribute.
  */
 export function restoreAgentFileHrefs() {
   return (tree: HastNode): void =>
-    rewriteLinkHrefs(tree, (href) => {
-      if (!href.startsWith(PREFIX)) return undefined;
-      const original = decodeEnvelope(href.slice(PREFIX.length));
-      return original !== null && isSmugglableFileHref(original) ? original : null;
-    });
+    rewriteFileAttrs(
+      tree,
+      (href) => {
+        if (!href.startsWith(PREFIX)) return undefined;
+        const original = decodeEnvelope(href.slice(PREFIX.length));
+        return original !== null && isSmugglableFileHref(original) ? original : null;
+      },
+      (src) => {
+        if (!src.startsWith(PREFIX)) return undefined;
+        const original = decodeEnvelope(src.slice(PREFIX.length));
+        return original !== null && isSmugglableImageSrc(original) ? original : null;
+      },
+    );
 }
 
 function decodeEnvelope(payload: string): string | null {

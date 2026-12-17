@@ -110,11 +110,7 @@ fn editor_tooling_spec(key: &str) -> Option<SettingSpec> {
     Some(spec)
 }
 
-/// Spec for a workspace/global key, or `None` for free-form keys.
-pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
-    if let Some(spec) = editor_tooling_spec(key).or_else(|| sidebar::sidebar_display_spec(key)) {
-        return Some(spec);
-    }
+fn prefixed_workspace_spec(key: &str) -> Option<SettingSpec> {
     if crate::domain::settings_allowlist::is_provider_access_mode_key(key) {
         return Some(SettingSpec::new(
             ValueKind::Enum(&["default", "fullAccess", "autoReview"]),
@@ -123,6 +119,17 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
     }
     if crate::domain::settings_allowlist::is_virtual_skill_config_key(key) {
         return Some(SettingSpec::new(ValueKind::VirtualSkillConfig, None));
+    }
+    None
+}
+
+/// Spec for a workspace/global key, or `None` for free-form keys.
+pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
+    if let Some(spec) = editor_tooling_spec(key)
+        .or_else(|| sidebar::sidebar_display_spec(key))
+        .or_else(|| prefixed_workspace_spec(key))
+    {
+        return Some(spec);
     }
     let spec = match key {
         // Booleans default to "false" — the historical "unset == off" behavior.

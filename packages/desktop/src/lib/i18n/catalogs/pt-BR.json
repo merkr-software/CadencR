@@ -2166,7 +2166,8 @@
           "copyPath": "Copiar caminho",
           "copyPathWithLine": "Copiar caminho com linha",
           "openFile": "Abrir arquivo",
-          "pathCopied": "Caminho copiado"
+          "pathCopied": "Caminho copiado",
+          "revealInFileManager": "Revelar no Gerenciador de Arquivos"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Mensagem com anexos",
@@ -8491,7 +8492,6 @@
           "nameRequired": "O nome não pode estar vazio.",
           "renameFailed": "Não conseguiu renomear.",
           "revealFailed": "Falhou em revelar no gerenciador de arquivos.",
-          "rootUnavailable": "Raiz do editor indisponível",
           "trashFailed": "Não foi possível mover para a Lixeira."
         },
         "fileSymbols": {
@@ -8898,6 +8898,18 @@
         "xlsxDocumentView": {
           "loading": "Abrindo o caderno...",
           "renderFailed": "Não foi possível renderizar a pasta de trabalho Excel"
+        },
+        "externalBanner": {
+          "mainRepository": "Repositório principal",
+          "externalFile": "Arquivo externo",
+          "remapped": "Remapeado",
+          "readOnly": "Somente leitura"
+        },
+        "fileErrorState": {
+          "isDirectory": "Este caminho aponta para uma pasta e não pode ser aberto no editor de texto.",
+          "isBinary": "Este arquivo binário não pode ser aberto no editor de texto.",
+          "openWithDefaultApp": "Abrir com o aplicativo padrão",
+          "openDefaultFailed": "Não foi possível abrir no aplicativo padrão"
         }
       },
       "git": {

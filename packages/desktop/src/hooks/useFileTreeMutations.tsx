@@ -3,15 +3,23 @@ import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  getReadFileQueryKey,
+  resolveEditorPath,
   useCreateEditorFile,
   useCreateEditorFolder,
   useRenameEditorPath,
   useMoveEditorPath,
   useTrashEditorPath,
-  useGetEditorRoot,
+  type ReadFileResponse,
 } from "@/api/generated";
-import { apiErrorMessage } from "@/lib/api-errors";
+import {
+  apiErrorDetailString,
+  apiErrorMessage,
+  stripElectronIpcPrefix,
+  toastError,
+} from "@/lib/api-errors";
 import { desktopBridge } from "@/lib/desktop-bridge";
+import { isAbsolutePath } from "@/lib/relative-path";
 import { invalidateByExactUrl, invalidateByUrlPrefix, queryClient } from "@/lib/queryClient";
 
 export type FileTreeMutations = ReturnType<typeof useFileTreeMutations>;
@@ -140,40 +148,60 @@ export function invalidateEditorTree(): Promise<void> {
   return invalidateByUrlPrefix(queryClient, "/api/editor/tree");
 }
 
-function useRevealInFileManager(projectId: number, featureId: number) {
-  // Lazily fetch (and cache) the editor root so we can build absolute paths
-  // for the native "Reveal in Finder" command.
-  const rootQuery = useGetEditorRoot(
-    { project_id: projectId, feature_id: featureId },
-    { query: { staleTime: 60_000 } },
+function revealFallbackMessage(): string {
+  return translateUi(
+    "workspace.editor.fileActions.revealFailed",
+    "Failed to reveal in file manager",
   );
+}
+
+/** Reveal a resolved absolute disk path in the OS file manager, surfacing errors as a toast. */
+export async function revealAbsolutePath(
+  absolutePath: string,
+  errorOverride?: unknown,
+): Promise<void> {
+  try {
+    await desktopBridge.revealInFinder(absolutePath);
+  } catch (revealErr) {
+    const source = errorOverride ?? revealErr;
+    const rawMessage = apiErrorMessage(source, revealFallbackMessage());
+    toast.error(stripElectronIpcPrefix(rawMessage) || revealFallbackMessage());
+  }
+}
+
+export function useRevealInFileManager(projectId: number, featureId: number) {
+  const qc = useQueryClient();
 
   return useCallback(
-    async (relativePath: string) => {
+    async (filePath: string) => {
+      const cached = qc.getQueryData<ReadFileResponse>(
+        getReadFileQueryKey({ project_id: projectId, feature_id: featureId, file_path: filePath }),
+      );
+      if (cached?.resolved_path) {
+        await revealAbsolutePath(cached.resolved_path);
+        return;
+      }
+
       try {
-        const root = rootQuery.data?.root;
-        if (!root) {
-          toast.error(
-            translateUi("workspace.editor.fileActions.rootUnavailable", "Editor root unavailable"),
-          );
+        const resolved = await resolveEditorPath({
+          project_id: projectId,
+          feature_id: featureId,
+          file_path: filePath,
+          allow_fallback: true,
+        });
+        await revealAbsolutePath(resolved.resolved_path);
+      } catch (resolveErr) {
+        // Broken symlinks return their canonical link path in `details.resolved_path`,
+        // allowing Electron's `lstat`-based reveal without an extra root lookup.
+        const detailPath = apiErrorDetailString(resolveErr, "resolved_path");
+        const fallbackPath = detailPath ?? (isAbsolutePath(filePath) ? filePath : null);
+        if (fallbackPath) {
+          await revealAbsolutePath(fallbackPath, resolveErr);
           return;
         }
-        const sep = root.includes("\\") && !root.includes("/") ? "\\" : "/";
-        const absolute = root.endsWith(sep)
-          ? `${root}${relativePath}`
-          : `${root}${sep}${relativePath}`;
-        await desktopBridge.revealInFinder(absolute);
-      } catch (err) {
-        toast.error(
-          typeof err === "string"
-            ? err
-            : translateUi(
-                "workspace.editor.fileActions.revealFailed",
-                "Failed to reveal in file manager",
-              ),
-        );
+        toastError(resolveErr, revealFallbackMessage());
       }
     },
-    [rootQuery.data?.root],
+    [featureId, projectId, qc],
   );
 }

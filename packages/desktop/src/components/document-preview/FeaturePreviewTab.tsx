@@ -7,7 +7,8 @@ import { useUiTranslation } from "@/lib/i18n/ui";
  */
 import { memo, useCallback, type ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileTextIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { FileTextIcon, FolderOpenIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { useRevealFileInFileManager } from "@/components/diff/OpenDiffInEditorContext";
 import { readDocumentQueryKey } from "@/lib/document-file";
 import { getFileName } from "@/lib/file-language";
 import { useDocumentPreviewStore } from "@/stores/document-preview-store";
@@ -26,6 +27,7 @@ export const FeaturePreviewTab = memo(function FeaturePreviewTab({
   const { t } = useUiTranslation();
   const filePath = useDocumentPreviewStore((state) => state.byFeature[featureId] ?? null);
   const queryClient = useQueryClient();
+  const reveal = useRevealFileInFileManager();
 
   const reload = useCallback(() => {
     if (!filePath) return;
@@ -34,6 +36,10 @@ export const FeaturePreviewTab = memo(function FeaturePreviewTab({
       exact: true,
     });
   }, [featureId, filePath, projectId, queryClient]);
+  const revealCurrent = useCallback(() => {
+    if (!filePath || !reveal) return;
+    reveal(filePath);
+  }, [filePath, reveal]);
   const close = useCallback(() => useDocumentPreviewStore.getState().close(featureId), [featureId]);
 
   if (!filePath) return <PreviewEmptyState />;
@@ -50,6 +56,17 @@ export const FeaturePreviewTab = memo(function FeaturePreviewTab({
           )}
         </span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {reveal && (
+            <DocumentToolButton
+              label={t(
+                "workspace.editor.editorSubTabs.revealInFileManager",
+                "Reveal in File Manager",
+              )}
+              onClick={revealCurrent}
+            >
+              <FolderOpenIcon />
+            </DocumentToolButton>
+          )}
           <DocumentToolButton
             label={t("workspace.editor.featurePreviewTab.reloadFromDisk", "Reload from disk")}
             onClick={reload}
