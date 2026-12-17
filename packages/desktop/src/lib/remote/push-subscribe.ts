@@ -13,10 +13,6 @@ import { translateUi } from "@/lib/i18n/ui";
 import { isIos } from "@/lib/is-ios";
 import { isPushSupported } from "@/lib/remote/push-register";
 
-/** Remembers which VAPID key the active subscription was made with, so we can
- *  detect server-side key rotation and resubscribe instead of pushing in vain. */
-const VAPID_KEY_STORAGE = "cadencr.pushVapidKey";
-
 export type PushState = "unsupported" | "ios-needs-install" | "denied" | "off" | "on";
 
 /** iOS only delivers Web Push to a home-screen-installed PWA (16.4+). A plain
@@ -82,17 +78,17 @@ export async function enablePush(): Promise<void> {
   const reg = await navigator.serviceWorker.ready;
   const { public_key: vapidPublicKey } = await vapidKey();
 
+  clearLegacyKey();
+  const key = urlBase64ToUint8Array(vapidPublicKey);
   let sub = await reg.pushManager.getSubscription();
-  // Server key rotated (or never recorded) → drop the stale subscription and
-  // make a fresh one keyed to the current public key.
-  if (sub && readStoredKey() !== vapidPublicKey) {
-    await sub.unsubscribe();
+  if (sub && !matchesServerKey(sub, key)) {
+    await removeSubscription(sub);
     sub = null;
   }
   if (!sub) {
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      applicationServerKey: key,
     });
   }
 
@@ -109,42 +105,36 @@ export async function enablePush(): Promise<void> {
     endpoint: json.endpoint,
     keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
   });
-  writeStoredKey(vapidPublicKey);
 }
 
 /** Disable push on this device: tell the backend to forget it, then unsubscribe. */
 export async function disablePush(): Promise<void> {
   const sub = await getActiveSubscription();
-  if (sub) {
-    // Backend first: if it fails we keep the browser subscription so a retry can
-    // still clean up the server row (avoids a dangling endpoint we'd push to).
-    await unsubscribe({ endpoint: sub.endpoint });
-    await sub.unsubscribe();
-  }
-  clearStoredKey();
+  if (sub) await removeSubscription(sub);
+  clearLegacyKey();
 }
 
-function readStoredKey(): string | null {
-  try {
-    return localStorage.getItem(VAPID_KEY_STORAGE);
-  } catch {
-    return null;
-  }
+// Keep the endpoint available for retry until the server has forgotten it.
+// A replacement subscription can have a different endpoint.
+async function removeSubscription(sub: PushSubscription): Promise<void> {
+  await unsubscribe({ endpoint: sub.endpoint });
+  await sub.unsubscribe();
 }
 
-function writeStoredKey(key: string): void {
-  try {
-    localStorage.setItem(VAPID_KEY_STORAGE, key);
-  } catch {
-    // Best-effort: a blocked store just means we'll resubscribe next time.
-  }
+/** Compare against the browser-owned subscription, without persisting another copy. */
+function matchesServerKey(sub: PushSubscription, key: Uint8Array): boolean {
+  const stored = sub.options?.applicationServerKey;
+  if (!stored || stored.byteLength !== key.length) return false;
+  const bytes = new Uint8Array(stored);
+  return key.every((byte, index) => byte === bytes[index]);
 }
 
-function clearStoredKey(): void {
+function clearLegacyKey(): void {
   try {
-    localStorage.removeItem(VAPID_KEY_STORAGE);
-  } catch {
-    // Nothing to clear.
+    localStorage.removeItem("cadencr.pushVapidKey");
+  } catch (error) {
+    // A browser that denies storage access can still manage its subscription.
+    if (!(error instanceof DOMException && error.name === "SecurityError")) throw error;
   }
 }
 
