@@ -5,15 +5,15 @@
  * - Open files are saved through the editor save registry (which reads the
  *   live buffer the edit was just applied to). We locate the open buffer by
  *   resolving each tab's path to absolute and matching the edited URI.
- * - Closed files are read/written directly via the backend file routes. The
- *   backend accepts an absolute path as long as it canonicalizes inside the
- *   feature worktree (`validate_path` joins + `starts_with` checks), so a
- *   workspace-relative rename target resolves correctly without opening a tab.
+ * - Closed files are read/written directly via the backend file routes, gated
+ *   client-side to `workspaceRoot` via `relativeToProject` so an LSP server
+ *   cannot silently mutate closed files outside the feature worktree.
  */
 import { useCallback, useMemo } from "react";
 import { readFile, writeFile } from "@/api/generated";
 import { useEditorStore } from "@/stores/editor-store";
 import { fileUriToPath } from "@/lib/lsp/file-uri";
+import { relativeToProject } from "@/lib/relative-path";
 import { saveFile } from "../editorSaveRegistry";
 import type { WorkspaceEditHost } from "@/lib/lsp/workspace-edit";
 
@@ -51,19 +51,38 @@ export function useWorkspaceEditHost({
     [featureId, workspaceRoot],
   );
 
+  const assertInsideWorkspace = useCallback(
+    (absPath: string): void => {
+      if (!workspaceRoot) {
+        throw new Error("Workspace root unavailable for workspace edit");
+      }
+      const relative = relativeToProject(absPath, workspaceRoot);
+      if (relative === null || relative.length === 0) {
+        throw new Error(`Refused to edit file outside workspace: ${absPath}`);
+      }
+    },
+    [workspaceRoot],
+  );
+
   const readFileText = useCallback(
     async (absPath: string) => {
-      return readFile({
+      assertInsideWorkspace(absPath);
+      const response = await readFile({
         project_id: projectId,
         feature_id: featureId,
         file_path: absPath,
       });
+      if (response.origin && response.origin !== "workspace") {
+        throw new Error(`Refused to edit file outside workspace: ${absPath}`);
+      }
+      return response;
     },
-    [projectId, featureId],
+    [assertInsideWorkspace, projectId, featureId],
   );
 
   const writeFileText = useCallback(
     async (absPath: string, content: string, revision: string): Promise<void> => {
+      assertInsideWorkspace(absPath);
       await writeFile({
         project_id: projectId,
         feature_id: featureId,
@@ -72,7 +91,7 @@ export function useWorkspaceEditHost({
         expected_revision: revision,
       });
     },
-    [projectId, featureId],
+    [assertInsideWorkspace, projectId, featureId],
   );
 
   return useMemo<WorkspaceEditHost>(

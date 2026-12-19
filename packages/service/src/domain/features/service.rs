@@ -110,7 +110,6 @@ pub async fn list_activity(
 
 /// Create a feature row and persist worktree-mode preferences atomically so a
 /// failed settings write cannot leave a partially configured feature behind.
-/// Validation happens in the HTTP handler — this layer trusts its inputs.
 pub async fn create_feature_with_worktree(
     pool: &SqlitePool,
     project_id: i64,
@@ -131,11 +130,13 @@ pub async fn create_feature_with_worktree(
     create_new_feature(pool, feature).await
 }
 
-/// [`insert_feature_with_worktree`] in a transaction of its own.
+/// [`insert_feature_with_worktree`] in a transaction of its own, once the
+/// placement is checked.
 pub async fn create_new_feature(
     pool: &SqlitePool,
     feature: NewFeature,
 ) -> Result<CreateFeatureResponse, AppError> {
+    let feature = feature.validated(pool).await?;
     let mut tx = pool.begin().await?;
     let created = insert_feature_with_worktree(&mut tx, feature).await?;
     tx.commit().await?;
@@ -153,7 +154,28 @@ pub struct NewFeature {
     pub base_branch: Option<String>,
 }
 
-/// Insert the conversation in `tx`, so a caller can commit it together with
+impl NewFeature {
+    /// Normalize the placement and check the project before any caller can
+    /// persist a worktree request. It may run Git: call it before opening
+    /// the transaction the conversation is inserted in.
+    pub async fn validated(self, pool: &SqlitePool) -> Result<Self, AppError> {
+        let (worktree_mode, reuse_branch) = super::worktree_validation::validate_creation(
+            pool,
+            self.project_id,
+            &self.worktree_mode,
+            &self.reuse_branch,
+            self.base_branch.as_deref(),
+        )
+        .await?;
+        Ok(Self {
+            worktree_mode,
+            reuse_branch,
+            ..self
+        })
+    }
+}
+
+/// Insert a [`NewFeature::validated`] conversation in `tx`, so a caller can commit it together with
 /// what refers to it. An untitled one is numbered in `tx` too, so the
 /// caller's write connection is the only one it needs.
 pub async fn insert_feature_with_worktree(

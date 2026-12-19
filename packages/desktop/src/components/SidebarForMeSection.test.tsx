@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@/test-utils";
 import {
   getGetFeatureQueryKey,
+  getGetBranchQueryKey,
   getGetStatsQueryKey,
   getGetProjectSettingsQueryKey,
   type Feature,
@@ -63,6 +64,7 @@ function seededClient() {
   client.setDefaultOptions({ queries: { staleTime: Infinity, retry: false } });
   client.setQueryData(["/api/projects"], []);
   client.setQueryData(getGetProjectSettingsQueryKey(9), []);
+  client.setQueryData(getGetBranchQueryKey({ project_id: 9 }), { has_git: true, branch: "main" });
   client.setQueryData(getGetStatsQueryKey({ feature_id: 1, mode: "worktree" }), {
     files_changed: 0,
     insertions: 0,

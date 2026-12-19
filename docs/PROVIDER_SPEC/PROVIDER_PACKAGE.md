@@ -77,6 +77,22 @@ Descriptor arguments are appended after the reserved command arguments.
 Diagnostics belong on `stderr`. The `models` command must not write logs,
 progress, or banners to `stdout`.
 
+### Passive model discovery
+
+For automatic `models` reads (startup, catalog, workspace controls and
+draft selection), the host sets `CADENCR_PASSIVE_DISCOVERY=1` on the connector.
+A connector can return the SDK's `deferred_model_option()` with its local
+controls. Its single model id `__cadencr_provider_default__` stands for the
+account default. Other connectors can keep returning their regular catalog.
+
+The host only reads cached account models on passive requests, even after
+expiry. **Load models…** (`GET /api/agent-catalog?load_models=<provider-id>`)
+or runtime launch can request the regular `models` response without the
+flag. Before ACP startup the host resolves the placeholder and validates the
+selection against that catalog. To defer the native CLI, also leave
+`prewarm` disabled, declare `manualUpdateChecks`, and keep metadata and
+slash command listings local. Older hosts may omit the passive flag.
+
 ### Resource limits
 
 | Limit               | Host behavior                                               |
@@ -288,6 +304,7 @@ object on `stdout`; every field is optional and unknown fields are ignored:
 | `worktreeConfigPaths`  | At most 32 entries; each 1-256 bytes, relative, already normalized (`a/b`; never `./a`, `a//b`, `a/`, `..`, a root or a drive prefix), `/` separators, no control characters.                                                                                                                                                                                                            | Copied from the project into every new worktree when present and not already there.                                                                                                                                                                                                                                                                                               |
 | `resumeCommand`        | `program`: bare executable name, 1-64 characters of `[A-Za-z0-9._-]` (no path separators). `args`: at most 16 entries of at most 256 bytes; `{session_id}` is the only placeholder.                                                                                                                                                                                                      | "Resume in terminal": the desktop quotes each element itself and substitutes the session id. Never interpreted by a shell on the host side.                                                                                                                                                                                                                                       |
 | `excludeLauncherPorts` | Boolean, defaults to `false`. Set it when the connector and its immediate children are dedicated to runtime infrastructure.                                                                                                                                                                                                                                                              | Hides listeners owned by the connector and its immediate children. Deeper descendants retain normal attribution.                                                                                                                                                                                                                                                                  |
+| `manualUpdateChecks`   | Boolean, defaults to `false`.                                                                                                                                                                                                                                                                                                                                                            | Skip periodic `updates` calls. Explicit checks and updates remain available.                                                                                                                                                                                                                                                                                                      |
 | `prewarm`              | Boolean, defaults to `false`. Set it only when a session opened with `session/new` and closed without any `session/prompt` leaves nothing in the native agent's history, if need be because the connector removes it before it answers `session/close`. The host waits 1 s for that answer, then stops the connector; a session open when the host process dies gets no `session/close`. | While a new, empty conversation is open, the host may spawn the connector and open its session before the first prompt; it sends no prompt until the user does, and closes the session unused after three minutes or when the spawn settings change. A first prompt with no such session also starts the connector this way while its checkpoint is taken, then sends the prompt. |
 
 The command runs with the same direct-exec, process-policy, 1 MiB output

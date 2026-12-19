@@ -174,9 +174,7 @@ async fn provider_is_available(
     Ok(entry.status == crate::domain::agents::runtime::ProviderStatus::Available)
 }
 
-/// The invariant lives here: a stored model is only kept when it belongs to the
-/// already-resolved provider's catalog. Validation touches that one adapter, so
-/// resolution never waits on the slowest provider probe.
+/// Only consult the resolved provider. A deferred selection is validated at launch.
 async fn resolve_model(
     read_pool: &SqlitePool,
     cwd: Option<&Path>,
@@ -189,11 +187,11 @@ async fn resolve_model(
     let stored = settings::resolve_setting_with_origin(read_pool, &key, feature_id, None).await?;
 
     if let Some((model_id, origin)) = stored {
-        if provider_model_catalog_entry(read_pool, cwd, provider_id, Some(&model_id), profile)
-            .await?
-            .is_some()
+        if let Some(model) =
+            provider_model_catalog_entry(read_pool, cwd, provider_id, Some(&model_id), profile)
+                .await?
         {
-            return Ok((model_id, origin.into()));
+            return Ok((model.id, origin.into()));
         }
         tracing::info!(
             provider_id,

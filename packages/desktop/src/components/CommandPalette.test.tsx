@@ -82,7 +82,11 @@ vi.mock("@/components/SidebarPendingRequestLine", () => ({
   SidebarPendingRequestLine: () => null,
 }));
 vi.mock("@/lib/provider-icons", () => ({ useProviderMetadata: () => null }));
+const git = vi.hoisted(() => ({
+  branch: vi.fn(() => ({ data: { has_git: true, branch: "main" as string | null } })),
+}));
 vi.mock("@/api/generated", () => ({
+  useGetBranch: git.branch,
   useGetFeatureRowSummary: () => ({ isPending: false, error: null, data: { preview: "Done." } }),
   useReadFile: () => ({ isPending: false, error: null, data: undefined }),
   useGetProjectSettings: () => ({ data: [] }),
@@ -312,6 +316,23 @@ describe("CommandPalette", () => {
     expect(screen.getByText("Messages", { selector: ".cp-chip-label" })).toBeInTheDocument();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(ops.openMessage).toHaveBeenCalledWith(data.hits[0], "deploy"));
+  });
+
+  it("only offers the folder for a plain project and preserves its saved defaults", async () => {
+    git.branch.mockReturnValue({ data: { has_git: false, branch: null } });
+    try {
+      const user = userEvent.setup();
+      render(<Harness />);
+      await user.type(input(), "new conversation…");
+      await user.click(screen.getByRole("option", { name: /^New conversation…/ }));
+      await user.keyboard("{Enter}");
+      expect(screen.queryByText(/New worktree/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/feat\/palette/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole("option", { name: /Project directory/ }));
+      await waitFor(() => expect(ops.createConversation).toHaveBeenCalledWith({ projectId: 1 }));
+    } finally {
+      git.branch.mockReturnValue({ data: { has_git: true, branch: "main" } });
+    }
   });
 
   it("creates a conversation through the project and worktree steps", async () => {

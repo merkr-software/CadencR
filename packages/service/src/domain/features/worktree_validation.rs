@@ -1,5 +1,46 @@
 use crate::error::AppError;
 
+pub(super) async fn validate_creation(
+    pool: &sqlx::SqlitePool,
+    project_id: i64,
+    worktree_mode: &Option<String>,
+    reuse_branch: &Option<String>,
+    base_branch: Option<&str>,
+) -> Result<(Option<String>, Option<String>), AppError> {
+    let (worktree_mode, reuse_branch) = validate_worktree_mode(worktree_mode, reuse_branch)?;
+    if let Some(branch) = reuse_branch.as_deref() {
+        super::worktree_settings::validate_reuse_branch_for_project(pool, project_id, branch)
+            .await?;
+    } else {
+        validate_worktree_project(pool, project_id, worktree_mode.as_deref(), base_branch).await?;
+    }
+    Ok((worktree_mode, reuse_branch))
+}
+
+/// Reject an explicit worktree choice before it can leave an unusable
+/// conversation or schedule behind. Never silently change it to "skip".
+pub(crate) async fn validate_worktree_project(
+    pool: &sqlx::SqlitePool,
+    project_id: i64,
+    mode: Option<&str>,
+    base_branch: Option<&str>,
+) -> Result<(), AppError> {
+    if matches!(mode, Some("new" | "reuse")) {
+        let path = crate::domain::git::repository::get_project_path(pool, project_id).await?;
+        let path = std::path::Path::new(&path);
+        crate::shared::git_context::require_git_metadata(path).await?;
+        if mode == Some("new")
+            && base_branch.is_none()
+            && !crate::shared::git_cli::head_commit_exists(path).await?
+        {
+            return Err(AppError::BadRequest(
+                "A new worktree needs a first commit".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Validate `worktree_mode` against the allowed set and enforce the
 /// `reuse -> reuse_branch required` invariant. Returns the trimmed mode and
 /// the trimmed reuse branch when applicable.

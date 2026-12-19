@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::app_state::AppState;
-use crate::domain::agents::providers::resolve_model_or_error_for_profile;
+use crate::domain::agents::providers::resolve_profile_model;
 
 pub(super) struct FastModeTarget<'a> {
     pub(super) provider: &'a str,
@@ -17,12 +17,13 @@ pub(super) async fn model_supports_fast_mode(
     let Some(model) = target.model else {
         return false;
     };
-    resolve_model_or_error_for_profile(
+    resolve_profile_model(
         &app_state.read_pool,
         Some(target.cwd),
         target.provider,
         model,
         target.profile,
+        false,
     )
     .await
     .is_ok_and(|(_, entry)| entry.supports_fast_mode == Some(true))

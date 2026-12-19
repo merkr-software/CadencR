@@ -855,7 +855,10 @@
         },
         "runtimeModelPicker": {
           "empty": "Kein passendes Modell.",
-          "searchPlaceholder": "Provider oder Modelle suchen …"
+          "searchPlaceholder": "Provider oder Modelle suchen …",
+          "load": "Modelle laden…",
+          "loading": "Modelle werden geladen…",
+          "loadFailed": "Modelle konnten nicht geladen werden"
         },
         "runtimeModelPickerChrome": {
           "collapse": "{{group}} einklappen",
@@ -999,7 +1002,9 @@
           "flagCount_one": "+{{count}} Befehlsoption",
           "flagCount_other": "+{{count}} Befehlsoptionen",
           "flagsHint": "Nach dem Befehl hinzugefügt: {{flags}}",
+          "invalidPreferences": "gespeichertes Skill-Konfigurationsobjekt erwartet",
           "loadOptionsFailed": "Konnte die Optionen von /{{command}} nicht laden.",
+          "loadPreferencesFailed": "Gespeicherte Optionen für /{{command}} konnten nicht geladen werden: {{error}}",
           "loadingOptions": "/{{command}} wird geladen …",
           "newWorktree": "Neuer Worktree",
           "newWorktreeDescription": "Neuer Worktree mit einem neuen Branch auf Basis des aktuellen Branches.",
@@ -2152,7 +2157,8 @@
           "copyPath": "Pfad kopieren",
           "copyPathWithLine": "Pfad mit Zeile kopieren",
           "openFile": "Datei öffnen",
-          "pathCopied": "Pfad kopiert"
+          "pathCopied": "Pfad kopiert",
+          "revealInFileManager": "Im Dateimanager anzeigen"
         },
         "remoteSessionReply": {
           "subject": "Sitzung auf {{machine}}"
@@ -6121,6 +6127,7 @@
         }
       },
       "save": {
+        "conflict": "Konflikt bei gleichzeitiger Aktualisierung; bitte erneut versuchen.",
         "error": "Konnte nicht speichern Einstellung \"{{setting}}\": {{reason}}"
       },
       "machines": {
@@ -8713,7 +8720,6 @@
           "nameRequired": "Name kann nicht leer sein",
           "renameFailed": "Konnte nicht umbenannt werden",
           "revealFailed": "Konnte nicht im Dateimanager angezeigt werden",
-          "rootUnavailable": "Editor-Stammordner nicht verfügbar",
           "trashFailed": "Konnte nicht in den Papierkorb verschoben werden"
         },
         "fileSymbols": {
@@ -8910,7 +8916,8 @@
           "cannotOpen": "Datei kann nicht geöffnet werden",
           "openFailed": "Der gewählte Editor konnte nicht geöffnet werden",
           "opening": "{{path}} wird geöffnet…",
-          "unsavedFallback": "Speichern oder schließen Sie Ihre ungespeicherten Dateien, bevor Sie den Editor wechseln."
+          "unsavedFallback": "Speichern oder schließen Sie Ihre ungespeicherten Dateien, bevor Sie den Editor wechseln.",
+          "outsideWorktreeBuiltin": "Die Datei liegt außerhalb des Worktrees und wurde in CodeMirror geöffnet."
         },
         "pdfDocumentView": {
           "openFailed": "PDF konnte nicht geöffnet werden",
@@ -9109,9 +9116,29 @@
         "xlsxDocumentView": {
           "loading": "Arbeitsmappe wird geöffnet …",
           "renderFailed": "Excel-Arbeitsmappe konnte nicht dargestellt werden"
+        },
+        "externalBanner": {
+          "mainRepository": "Haupt-Repository",
+          "externalFile": "Externe Datei",
+          "remapped": "Zugeordnet",
+          "readOnly": "Schreibgeschützt"
+        },
+        "fileErrorState": {
+          "isDirectory": "Dieser Pfad verweist auf einen Ordner und kann nicht im Texteditor geöffnet werden.",
+          "isBinary": "Diese Binärdatei kann nicht im Texteditor geöffnet werden.",
+          "openWithDefaultApp": "Mit Standard-App öffnen",
+          "openDefaultFailed": "Konnte nicht in der Standardanwendung geöffnet werden"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "Speichern oder schließen Sie ungespeicherte Dateien, bevor Sie zum Editor zurückkehren.",
+          "returnToEditor": "Zurück zum Editor"
         }
       },
       "git": {
+        "beforeFirstCommit": "Worktrees sind nach dem ersten Commit verfügbar.",
+        "commandRequiresGit": "/{{command}} erfordert ein Git-Repository.",
+        "newSessionFolder": "Die neue Sitzung verwendet diesen Ordner.",
+        "plainFolder": "Dieser Ordner verwendet kein Git.",
         "branchChip": {
           "branchBranchCountInThisConversation_one": "Branch {{branch}}, {{count, number}} in dieser Unterhaltung",
           "branchBranchCountInThisConversation_other": "Branch {{branch}}, {{count, number}} in dieser Unterhaltung",

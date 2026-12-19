@@ -10,10 +10,10 @@ import {
   type DatabaseIdentityOwners,
 } from "./ws-block-reconciliation";
 export type ParsedTodo = TodoItem;
-type InternalRootMutation =
-  | BlockMutation
+type RootReplacementMutation =
   | { action: "replace_parent"; block: AgentBlockData }
   | { action: "replace_block"; block: AgentBlockData };
+type InternalRootMutation = BlockMutation | RootReplacementMutation;
 type DuplicateChildAppendResult = { changed: boolean; parentToolUseId: string } | null;
 
 /** Extract todos from the last TodoWrite block in a block list. */
@@ -131,16 +131,12 @@ export function applyMutations(
       const existingRoot = rootBlockForId(streamState, mut.block.id);
       if (existingRoot) {
         const merged = mergeDuplicateAppend(existingRoot, mut.block);
-        if (merged !== existingRoot) {
-          rootUpdates.push({ action: "replace_block", block: merged });
-        }
+        if (merged !== existingRoot) rootUpdates.push({ action: "replace_block", block: merged });
         continue;
       }
       const duplicateChild = replaceDuplicateChildAppend(streamState, mut.block);
       if (duplicateChild) {
-        if (duplicateChild.changed) {
-          dirtyParents.add(duplicateChild.parentToolUseId);
-        }
+        if (duplicateChild.changed) dirtyParents.add(duplicateChild.parentToolUseId);
         continue;
       }
       const parentId = mut.block.parentToolUseId;
@@ -181,13 +177,7 @@ export function applyMutations(
     if (mut.action === "identify")
       databaseOwners ??= buildDatabaseIdentityOwners(result, rootUpdates);
     if (mut.action === "replace_parent" || mut.action === "replace_block") {
-      const idx = rootResultIndexById(result, streamState, mut.block.id);
-      if (idx !== -1) {
-        result[idx] = mut.block;
-        recordRootRefChange(streamState, mut.block.id, mut.block);
-        recordDerivedBlock(streamState, mut.block);
-        changed = true;
-      }
+      if (applyRootReplacement(result, streamState, mut)) changed = true;
       continue;
     }
     const idx = rootResultIndexById(result, streamState, mut.block.id);
@@ -208,6 +198,20 @@ export function applyMutations(
   }
 
   return changed ? result : prevBlocks;
+}
+
+function applyRootReplacement(
+  result: AgentBlockData[],
+  streamState: StreamingState,
+  mut: RootReplacementMutation,
+): boolean {
+  const idx = rootResultIndexById(result, streamState, mut.block.id);
+  if (idx === -1) return false;
+  if (mut.action === "replace_block") streamState.structuredToolStreams.delete(mut.block.id);
+  result[idx] = mut.block;
+  recordRootRefChange(streamState, mut.block.id, mut.block);
+  recordDerivedBlock(streamState, mut.block);
+  return true;
 }
 
 function pushCoalescedUpdate(updates: InternalRootMutation[], mutation: BlockMutation): void {
@@ -256,9 +260,8 @@ function replaceDuplicateChildAppend(
   if (childIdx === -1) return null;
   const existingChild = parentBlock.childBlocks[childIdx];
   const merged = mergeDuplicateAppend(existingChild, incoming);
-  if (merged === existingChild) {
-    return { changed: false, parentToolUseId };
-  }
+  if (merged === existingChild) return { changed: false, parentToolUseId };
+  streamState.structuredToolStreams.delete(merged.id);
   parentBlock.childBlocks = parentBlock.childBlocks.map((child, index) =>
     index === childIdx ? merged : child,
   );

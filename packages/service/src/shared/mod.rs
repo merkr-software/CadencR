@@ -22,6 +22,7 @@ pub mod git_z;
 pub mod http_relay;
 pub mod ignore_watch;
 pub mod image_file;
+pub(crate) mod json_input;
 pub mod keyed_locks;
 pub mod login_env;
 pub mod login_shell;

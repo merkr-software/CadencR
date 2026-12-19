@@ -1,10 +1,11 @@
 use super::events_stream_blocks::EventIndexer;
 use super::events_tool_call_metadata::{
-    enrich_tool_input, has_input_metadata, is_empty_value, merge_tool_input,
+    enrich_tool_input, has_input_metadata, is_empty_value, merge_tool_input, raw_input_value,
 };
 use super::provider_hooks::AcpProviderHooks;
 use super::stream_events::stream_delta_event;
 use crate::domain::agents::adapter::{RuntimeContentDelta, RuntimeEvent, RuntimeEventMetadata};
+use crate::domain::agents::mcp_wrapper::{is_canonical_mcp_tool_name, unwrap_mcp_wrapper_input};
 use serde_json::{json, Value};
 pub(super) fn synthesize_input_delta_event(
     tool_call_id: &str,
@@ -16,13 +17,17 @@ pub(super) fn synthesize_input_delta_event(
     hooks: &dyn AcpProviderHooks,
 ) -> Option<RuntimeEvent> {
     let tool_name = indexer.tool_name_for(tool_call_id)?.to_string();
-    let raw_input = body
-        .get("rawInput")
-        .filter(|v| !is_empty_value(v))
-        .or_else(|| body.get("toolInput"))
-        .cloned();
+    let raw_input = raw_input_value(body).map(|value| {
+        if is_canonical_mcp_tool_name(&tool_name) {
+            if let Some(unwrapped) = unwrap_mcp_wrapper_input(value)
+                .filter(|u| hooks.normalize_tool_name(&u.canonical_tool_name) == tool_name)
+            {
+                return unwrapped.structured_input;
+            }
+        }
+        value.clone()
+    });
     let derived_input = raw_input
-        .filter(|value| !is_empty_value(value))
         .or_else(|| derive_input_from_content(&tool_name, body))
         .unwrap_or(Value::Null);
     if is_empty_value(&derived_input) && !has_input_metadata(body) {

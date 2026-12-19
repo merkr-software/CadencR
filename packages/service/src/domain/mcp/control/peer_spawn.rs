@@ -115,7 +115,9 @@ pub(super) async fn prepare(
         worktree_mode: Some(worktree_mode.to_string()),
         reuse_branch: reuse_branch.clone(),
         base_branch,
-    };
+    }
+    .validated(&state.read_pool)
+    .await?;
     let mut tx = state.write_pool.begin().await?;
     let created = insert_feature_with_worktree(&mut tx, feature).await?;
     if let Some(owned) = owned {

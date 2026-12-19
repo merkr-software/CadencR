@@ -46,5 +46,12 @@ describe("fileLinkActions", () => {
       "copy-location",
       "open",
     ]);
+    expect(
+      fileLinkActions(
+        { path: "a.ts", line: 3 },
+        () => {},
+        () => {},
+      ).map((a) => a.id),
+    ).toEqual(["copy-path", "copy-location", "open", "reveal"]);
   });
 });

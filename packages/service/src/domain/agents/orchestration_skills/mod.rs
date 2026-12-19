@@ -19,6 +19,7 @@ mod config;
 mod machines;
 pub mod routes;
 
+pub(crate) use config::is_valid_flag_value;
 use config::SkillConfig;
 pub use config::{SkillParameters, SkillWorktree};
 pub use machines::{MachineRef, SkillMachines};

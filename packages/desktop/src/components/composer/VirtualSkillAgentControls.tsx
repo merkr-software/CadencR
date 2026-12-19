@@ -1,5 +1,5 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { useMemo, useState, type ReactElement } from "react";
+import { useMemo, useState, type ReactElement, type SetStateAction } from "react";
 import { ChevronDownIcon, CircleDashedIcon, Loader2Icon, XIcon } from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
 import { useAgentCatalog, type RuntimeProviderOption } from "@/api/agentRuntime";
@@ -10,16 +10,21 @@ import { useEnabledOptInModes } from "@/hooks/useEnabledOptInModes";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
-import { getVisibleModes, nextProviderMode } from "@/lib/provider-modes";
-import type { VirtualSkillConfig } from "@/lib/virtual-skill-config";
+import {
+  isValidFlagToken,
+  resolveVirtualSkillCatalogTarget,
+  visibleVirtualSkillModes,
+  type VirtualSkillConfig,
+  type VirtualSkillConfigUpdate,
+} from "@/lib/virtual-skill-config";
 import { availableCatalogProviders } from "@/shared/models";
-import { nextThinkingEffort, supportedThinkingEffortLevels } from "@/shared/thinking-effort";
+import { nextThinkingEffort } from "@/shared/thinking-effort";
 import { ModeControl } from "./ModeControl";
 import { useWizardShortcut } from "./useSkillWizardFocus";
 
 interface VirtualSkillAgentControlsProps {
   config: VirtualSkillConfig;
-  onChange: (config: VirtualSkillConfig) => void;
+  onChange: (config: VirtualSkillConfigUpdate) => void;
   /** The wizard holds focus: the composer's model, mode and effort chords land here. */
   shortcutsActive: boolean;
 }
@@ -45,17 +50,28 @@ export function VirtualSkillAgentControls({
     [catalog.data?.providers],
   );
   const pickerProviders = useMemo(
-    (): Provider[] => providers.map(pickerProviderFromCatalog),
+    (): Provider[] =>
+      providers
+        .filter((provider) => isValidFlagToken(provider.id))
+        .map((provider) => {
+          const picked = pickerProviderFromCatalog(provider);
+          return {
+            ...picked,
+            models: picked.models.filter((model) => isValidFlagToken(model.id)),
+          };
+        })
+        .filter((provider) => provider.models.length > 0),
     [providers],
   );
   const [pickerOpen, setPickerOpen] = useState(false);
+  const catalogFailed = catalog.isError && !catalog.data;
   useWizardShortcut(
     "agent-model-picker",
     () => setPickerOpen(true),
-    shortcutsActive && !catalog.isLoading && !catalog.isError,
+    shortcutsActive && !catalog.isLoading && !catalogFailed,
   );
 
-  if (catalog.isError) {
+  if (catalogFailed) {
     return (
       <p data-composer-group className="px-1 text-[11px] text-destructive" role="alert">
         {apiErrorMessage(
@@ -80,48 +96,27 @@ export function VirtualSkillAgentControls({
   }
 
   const pick = (providerId: string, modelId: string): void => {
-    const sameProvider = providerId === config.target?.providerId;
-    onChange({
-      ...config,
-      target: { providerId, modelId },
-      // Effort levels are per model, modes per provider. A model alone pins no
-      // mode: the agent keeps choosing it until the user does.
-      thinking: undefined,
-      permissionMode: sameProvider ? config.permissionMode : undefined,
+    onChange((current) => {
+      const sameProvider = providerId === current.target?.providerId;
+      return {
+        ...current,
+        target: { providerId, modelId },
+        // Effort levels are per model, modes per provider. A model alone pins no
+        // mode: the agent keeps choosing it until the user does.
+        thinking: undefined,
+        permissionMode: sameProvider ? current.permissionMode : undefined,
+      };
     });
   };
 
   if (!config.target) {
     return (
-      <span data-composer-group className="flex items-center">
-        <RuntimeModelPicker
-          open={pickerOpen}
-          onOpenChange={setPickerOpen}
-          providers={pickerProviders}
-          resolveSelectedModelId={resolveProviderModelAlias}
-          onSelect={pick}
-          align="start"
-          trigger={
-            <button
-              type="button"
-              className="composer-instrument min-w-0 gap-1.5 text-muted-foreground hover:text-foreground"
-              aria-label={t(
-                "conversation.composer.virtualSkillAgentControls.modelTheAgentPicksChooseAModel",
-                "Model: the agent picks. Choose a model",
-              )}
-            >
-              <AgentIcon className="size-3.5 shrink-0" aria-hidden />
-              <span className="truncate">
-                {t(
-                  "conversation.composer.virtualSkillAgentControls.agentPicksTheModel",
-                  "Agent picks the model",
-                )}
-              </span>
-              <ChevronDownIcon className="size-3 shrink-0 opacity-50" aria-hidden />
-            </button>
-          }
-        />
-      </span>
+      <UnpinnedAgentControl
+        pickerOpen={pickerOpen}
+        onPickerOpenChange={setPickerOpen}
+        pickerProviders={pickerProviders}
+        onPick={pick}
+      />
     );
   }
 
@@ -137,6 +132,51 @@ export function VirtualSkillAgentControls({
       onPick={pick}
       onChange={onChange}
     />
+  );
+}
+
+function UnpinnedAgentControl({
+  pickerOpen,
+  onPickerOpenChange,
+  pickerProviders,
+  onPick,
+}: {
+  pickerOpen: boolean;
+  onPickerOpenChange: (open: boolean) => void;
+  pickerProviders: Provider[];
+  onPick: (providerId: string, modelId: string) => void;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <span data-composer-group className="flex items-center">
+      <RuntimeModelPicker
+        open={pickerOpen}
+        onOpenChange={onPickerOpenChange}
+        providers={pickerProviders}
+        resolveSelectedModelId={resolveProviderModelAlias}
+        onSelect={onPick}
+        align="start"
+        trigger={
+          <button
+            type="button"
+            className="composer-instrument min-w-0 gap-1.5 text-muted-foreground hover:text-foreground"
+            aria-label={t(
+              "conversation.composer.virtualSkillAgentControls.modelTheAgentPicksChooseAModel",
+              "Model: the agent picks. Choose a model",
+            )}
+          >
+            <AgentIcon className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">
+              {t(
+                "conversation.composer.virtualSkillAgentControls.agentPicksTheModel",
+                "Agent picks the model",
+              )}
+            </span>
+            <ChevronDownIcon className="size-3 shrink-0 opacity-50" aria-hidden />
+          </button>
+        }
+      />
+    </span>
   );
 }
 
@@ -161,16 +201,18 @@ function PinnedAgentControls({
   onChange,
 }: PinnedAgentControlsProps): ReactElement {
   const { t } = useUiTranslation();
-  const provider = providers.find((entry) => entry.id === target.providerId);
-  const models = provider?.models ?? [];
-  const resolvedModelId = resolveProviderModelAlias(target.providerId, target.modelId, models);
-  const model = models.find((entry) => entry.id === resolvedModelId);
-  const thinkingLevels = supportedThinkingEffortLevels(model);
+  const { provider, thinkingLevels } = resolveVirtualSkillCatalogTarget(providers, target);
+  const sameTarget = (current: VirtualSkillConfig): boolean =>
+    current.target?.providerId === target.providerId && current.target?.modelId === target.modelId;
+
   useWizardShortcut(
     "agent-thinking",
     () => {
-      const thinking = nextThinkingEffort(thinkingLevels, config.thinking);
-      if (thinking) onChange({ ...config, thinking });
+      onChange((current) => {
+        if (!sameTarget(current)) return current;
+        const thinking = nextThinkingEffort(thinkingLevels, current.thinking);
+        return thinking ? { ...current, thinking } : current;
+      });
     },
     shortcutsActive && thinkingLevels.length > 0,
   );
@@ -181,7 +223,16 @@ function PinnedAgentControls({
         provider={provider}
         providerId={target.providerId}
         permissionMode={config.permissionMode}
-        onChange={(permissionMode) => onChange({ ...config, permissionMode })}
+        onChange={(nextMode) =>
+          onChange((current) => {
+            if (current.target?.providerId !== target.providerId) return current;
+            return {
+              ...current,
+              permissionMode:
+                typeof nextMode === "function" ? nextMode(current.permissionMode) : nextMode,
+            };
+          })
+        }
         shortcutsActive={shortcutsActive}
       />
       <span data-composer-group className="flex items-center">
@@ -196,18 +247,20 @@ function PinnedAgentControls({
           onModelChange={onPick}
           currentThinkingEffort={config.thinking}
           supportedThinkingEfforts={thinkingLevels}
-          onThinkingEffortChange={(thinking) => onChange({ ...config, thinking })}
+          onThinkingEffortChange={(thinking) =>
+            onChange((current) => (sameTarget(current) ? { ...current, thinking } : current))
+          }
         />
         <button
           type="button"
           className="composer-instrument aspect-square justify-center px-0 text-muted-foreground hover:text-foreground"
           onClick={() =>
-            onChange({
-              ...config,
+            onChange((current) => ({
+              ...current,
               target: undefined,
               thinking: undefined,
               permissionMode: undefined,
-            })
+            }))
           }
           aria-label={t(
             "conversation.composer.virtualSkillAgentControls.letTheAgentPickTheModel",
@@ -239,18 +292,24 @@ function SkillModeControl({
   provider: RuntimeProviderOption | undefined;
   providerId: string;
   permissionMode: VirtualSkillConfig["permissionMode"];
-  onChange: (mode: VirtualSkillConfig["permissionMode"]) => void;
+  onChange: (mode: SetStateAction<VirtualSkillConfig["permissionMode"]>) => void;
   shortcutsActive: boolean;
 }): ReactElement | null {
   const { t } = useUiTranslation();
   const enabledOptInModes = useEnabledOptInModes(providerId);
-  const modes = getVisibleModes(providerId, enabledOptInModes, provider?.modes);
+  const filteredProviderModes = useMemo(
+    () => provider?.modes?.filter((mode) => isValidFlagToken(mode.id)),
+    [provider?.modes],
+  );
+  const modes = visibleVirtualSkillModes(provider, providerId, enabledOptInModes);
   const modeKeys = useShortcutLabel("agent-permission-mode");
   const cycle = (): void => {
-    const first = modes[0]?.id;
-    if (!permissionMode) return onChange(first);
-    const next = nextProviderMode(providerId, permissionMode, enabledOptInModes, provider?.modes);
-    onChange(next === first ? undefined : next);
+    onChange((currentMode) => {
+      if (!currentMode) return modes[0]?.id;
+      const index = modes.findIndex((mode) => mode.id === currentMode);
+      if (index < 0) return modes[0]?.id;
+      return modes[index + 1]?.id;
+    });
   };
   useWizardShortcut("agent-permission-mode", cycle, shortcutsActive && modes.length >= 2);
   if (modes.length < 2) return null;
@@ -262,7 +321,7 @@ function SkillModeControl({
           providerId={providerId}
           permissionMode={permissionMode}
           enabledOptInModes={enabledOptInModes}
-          providerModes={provider?.modes}
+          providerModes={filteredProviderModes}
           onSelect={onChange}
         />
       ) : (

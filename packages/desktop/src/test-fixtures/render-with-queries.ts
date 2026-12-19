@@ -43,10 +43,16 @@ export function startPendingQuery<T>(client: QueryClient, queryKey: QueryKey) {
   };
 }
 
+export function seedWorkspaceSetting(key: string, value: string | null): Fixture {
+  return (client) => {
+    seedQuery<SettingValueResponse>(client, getGetWorkspaceSettingQueryKey(key), { value });
+  };
+}
+
 export function unsetSettings(...keys: string[]): Fixture {
   return (client) => {
     for (const key of keys) {
-      seedQuery<SettingValueResponse>(client, getGetWorkspaceSettingQueryKey(key), { value: null });
+      seedWorkspaceSetting(key, null)(client);
     }
   };
 }

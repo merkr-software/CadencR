@@ -65,15 +65,27 @@ use std::path::{Path, PathBuf};
     path = "/api/agent-catalog",
     params(
         ("cwd" = Option<String>, Query, description = "Workspace path used to discover project-local provider modes"),
+        ("load_models" = Option<String>, Query, description = "Explicitly run model discovery for this provider"),
         ("provider" = Option<String>, Query, description = "Provider owning the scoped profile selection"),
         ("profile" = Option<String>, Query, description = "Provider profile to scope the model probe to; defaults to the provider's active profile")
     ),
-    responses((status = 200, body = AgentCatalogResponse))
+    responses(
+        (status = 200, body = AgentCatalogResponse),
+        (status = 400, description = "Unknown provider or requested model discovery failed")
+    )
 )]
 pub async fn get_agent_catalog(
     State(state): State<AppState>,
     Query(query): Query<AgentCatalogQuery>,
-) -> Json<AgentCatalogResponse> {
+) -> Result<Json<AgentCatalogResponse>, AppError> {
+    if let Some(id) = query.load_models.as_deref() {
+        let adapter = crate::domain::agents::providers::runtime_adapter(id)
+            .ok_or_else(|| AppError::BadRequest(format!("Unknown provider: {id}")))?;
+        adapter
+            .load_models(query.cwd.as_deref())
+            .await
+            .map_err(|error| AppError::BadRequest(error.to_string()))?;
+    }
     let catalog = crate::domain::agents::providers::provider_catalog_live_for_profile(
         &state.read_pool,
         query.cwd.as_deref(),
@@ -94,11 +106,12 @@ pub async fn get_agent_catalog(
     }) {
         crate::domain::telemetry::provider_ready();
     }
-    Json(catalog)
+    Ok(Json(catalog))
 }
 
 #[derive(Debug, Deserialize)]
 pub struct AgentCatalogQuery {
+    load_models: Option<String>,
     cwd: Option<PathBuf>,
     /// Provider owning `profile`; prevents one provider's selection from being
     /// interpreted by every profile-aware adapter.
@@ -324,7 +337,9 @@ pub fn build_router(state: AppState) -> Router {
         .merge(crate::domain::plugin_tabs::plugin_tabs_loopback_router())
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
-        .merge(crate::domain::visual_frame::router())
+        .merge(crate::domain::visual_frame::loopback_router(
+            state.frontend_port,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             middleware::auth_middleware,
@@ -448,7 +463,9 @@ mod tests {
         use tower::ServiceExt;
 
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        sqlx::query("CREATE TABLE projects (id INTEGER PRIMARY KEY, path TEXT NOT NULL)")
+        sqlx::query(
+            "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT 'test', path TEXT NOT NULL)",
+        )
             .execute(&pool)
             .await
             .unwrap();
@@ -468,10 +485,13 @@ mod tests {
         })
         .to_string();
         let request = |uri: &str| {
-            Request::post(uri)
+            let mut req = Request::post(uri)
                 .header("content-type", "application/json")
                 .body(Body::from(payload.clone()))
-                .unwrap()
+                .unwrap();
+            req.extensions_mut()
+                .insert(crate::domain::editor::path_resolve::PathAccessScope::User);
+            req
         };
 
         let saved = router

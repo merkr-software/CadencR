@@ -130,14 +130,13 @@ impl PromptedSelection {
         if entry.status != ProviderStatus::Available {
             return Ok(None);
         }
-        let id = saved.model.as_ref().or(entry.default_model.as_ref());
-        let Some(model) = entry.models.iter().find(|m| Some(&m.id) == id) else {
+        let Some(model) = entry.selected_model(saved.model.as_deref()) else {
             return Ok(None);
         };
         saved.model = Some(model.id.clone());
         saved.thinking_effort = saved
             .thinking_effort
-            .filter(|effort| model_supports_thinking_level(model, effort) != Some(false));
+            .filter(|effort| model_supports_thinking_level(&model, effort) != Some(false));
         saved.fast_mode &= model.supports_fast_mode == Some(true);
         saved.permission_mode = saved
             .permission_mode

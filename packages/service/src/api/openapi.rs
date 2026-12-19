@@ -84,6 +84,7 @@ use crate::domain::ws_session::routes as ws_routes;
         restart_routes::get_active_close_work,
         restart_routes::stop_live_work,
         editor_routes::read_file_handler,
+        editor_routes::resolve_editor_path_handler,
         // `read-image` and `diff-image` are intentionally NOT exposed to orval: their responses
         // is a binary blob that the OpenAPI spec can't usefully describe,
         // so the generated react-query hook would just take a `customInstance<unknown>`
@@ -580,7 +581,9 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::agents::providers::installed::descriptor::AcpPackageDistribution,
         crate::domain::agents::providers::installed::descriptor::HostInstallationSpec,
         crate::domain::agents::providers::installed::descriptor::LocalExecutableSpec,
+        editor_routes::PathOrigin,
         editor_routes::ReadFileResponse,
+        editor_routes::ResolveEditorPathResponse,
         editor_routes::WriteFileRequest,
         editor_routes::WriteFileResponse,
         crate::domain::editor::format::FormatRequest,

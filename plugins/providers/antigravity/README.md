@@ -23,7 +23,34 @@ The CLI manages authentication and credentials. You can start ACP sign-in
 from a terminal with `agy acp --login`. Terminal resume resolves `agy`
 through the terminal's `PATH`.
 
-CadencR's provider settings compare the installed CLI version
+## When the CLI runs
+
+With a host that supports [passive discovery](../../../docs/PROVIDER_SPEC/PROVIDER_PACKAGE.md#passive-model-discovery),
+opening or selecting an empty draft can run the connector to locate `agy`
+and read local controls. It does not start `agy`, sign in or open an ACP
+session. Both the host and connector must support this behavior. Older hosts
+can run account and version checks automatically.
+
+- **Load models…** requests the account catalog (`agy models`) and checks
+  `agy --version` for prompt steering. This can happen before a prompt.
+- **Send** resolves the selected model or provider default, requesting the
+  catalog if needed, then starts `agy acp`. ACP initialization and
+  `session/new` precede delivery of the prompt. If setup is abandoned after
+  session creation, closing an unprompted session can run
+  `agy conversations clean --yes <id>`. Cleanup only concerns saved history.
+  Continuing an existing session can also start the CLI. After **Send**,
+  **Stop** during startup can interrupt the turn after prompt delivery.
+- **Check for updates** and **Update** are explicit actions. The connector
+  opts out of periodic version checks.
+
+CadencR does not set a telemetry preference for `agy`. The CLI's network
+destinations, transmitted data, telemetry defaults and opt-outs have not
+been verified. These triggers describe local execution only. CLI activity
+may begin before ACP receives prompt text.
+
+## Version checks
+
+On request, CadencR's provider settings compare the installed CLI version
 (`agy --version`) with the latest release. The connector reads the release
 server from Google's installer (`https://antigravity.google/cli/install.sh`,
 `DOWNLOAD_BASE_URL`) and the version from that server's
@@ -41,20 +68,19 @@ background reply status.
 
 ## Conversation controls
 
-| Control                       | Source                                                                                                                                                                                                                             |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Model picker                  | `agy models` supplies the signed-in account's catalog before a session.                                                                                                                                                            |
-| Thinking level and mode       | The cold catalog groups models with multiple thinking levels and reports the levels for each model. The live ACP session confirms the available choices. Some modes depend on account or sandbox support.                          |
-| Questions                     | CadencR displays interactive questions as single-choice prompts. If Antigravity prints a numbered question in the chat, send the chosen number as a follow-up message.                                                             |
-| Permissions                   | CadencR shows the scope warning supplied by Antigravity for persistent grants.                                                                                                                                                     |
-| Context usage                 | CadencR displays context usage when Antigravity reports it through ACP.                                                                                                                                                            |
-| Background subagents          | The launch appears as running while the child works. Its available tool activity and final reply summary appear under the launch.                                                                                                  |
-| Background replies            | A background completion can post a follow-up after the prompt ends. The connector waits for a quiet interval after model usage and keeps the reply open across tool steps.                                                         |
-| Session restore               | CadencR reopens the saved Antigravity session when the CLI advertises ACP session loading.                                                                                                                                         |
-| Terminal resume               | CadencR can open a saved session in the Antigravity terminal with `agy --conversation <session-id>`.                                                                                                                               |
-| Slash commands and compaction | The composer lists ACP prompt commands and invocable skills before the first message. During a session it follows the CLI’s live catalog.                                                                                          |
-| Workspace instructions        | The connector declares `AGENTS.md`, `GEMINI.md`, and Antigravity configuration under `.agents/` for CadencR worktrees.                                                                                                             |
-| Ready before the first prompt | CadencR may open the session before the first message. If that session closes without a prompt, the connector removes it with `agy conversations clean --yes <session-id>`, so it does not stay as an untitled saved conversation. |
+| Control                       | Source                                                                                                                                                                                                    |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model picker                  | Choose **Load models…** to run `agy models` for the signed-in account.                                                                                                                                    |
+| Thinking level and mode       | The cold catalog groups models with multiple thinking levels and reports the levels for each model. The live ACP session confirms the available choices. Some modes depend on account or sandbox support. |
+| Questions                     | CadencR displays interactive questions as single-choice prompts. If Antigravity prints a numbered question in the chat, send the chosen number as a follow-up message.                                    |
+| Permissions                   | CadencR shows the scope warning supplied by Antigravity for persistent grants.                                                                                                                            |
+| Context usage                 | CadencR displays context usage when Antigravity reports it through ACP.                                                                                                                                   |
+| Background subagents          | The launch appears as running while the child works. Its available tool activity and final reply summary appear under the launch.                                                                         |
+| Background replies            | A background completion can post a follow-up after the prompt ends. The connector waits for a quiet interval after model usage and keeps the reply open across tool steps.                                |
+| Session restore               | CadencR reopens the saved Antigravity session when the CLI advertises ACP session loading.                                                                                                                |
+| Terminal resume               | CadencR can open a saved session in the Antigravity terminal with `agy --conversation <session-id>`.                                                                                                      |
+| Slash commands and compaction | The composer lists ACP prompt commands and invocable skills before the first message. During a session it follows the CLI’s live catalog.                                                                 |
+| Workspace instructions        | The connector declares `AGENTS.md`, `GEMINI.md`, and Antigravity configuration under `.agents/` for CadencR worktrees.                                                                                    |
 
 If `agy` exits or sends an unreadable frame, the connector answers every request
 still waiting on it with a JSON-RPC error (`-32603`: `Antigravity CLI exited`,

@@ -9,7 +9,7 @@ import {
   TagIcon,
 } from "lucide-react";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
-import { CopyFeatureItems } from "@/components/ProjectFeatureContextMenu";
+import { CopyRemoteFeatureItems } from "@/components/ProjectFeatureContextMenu";
 import { pinActionLabel } from "@/components/ProjectFeatureRowParts";
 import { ContextMenuLabel, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -51,7 +51,7 @@ export function RemoteConversationRowMenu({
       </ContextMenuActionItem>
       <ContextMenuSeparator />
       {/* No branch or worktree of this machine: those two are greyed. */}
-      <CopyFeatureItems featureTitle={title} branch="" worktreePath="" />
+      <CopyRemoteFeatureItems featureTitle={title} />
       <ContextMenuSeparator />
       <ContextMenuActionItem icon={ArchiveIcon} variant="destructive" disabled>
         {t("sidebar.row.archive", "Archive")}

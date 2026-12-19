@@ -4,6 +4,7 @@
 // Root-level copies (favicon.ico, apple-touch-icon*.png) matter: browsers and
 // iOS auto-probe them, and our SPA answers unknown paths with index.html, which
 // iOS treats as a broken icon.
+import { DMG_LAYOUT, dmgBackgroundSvg, dmgVolumeIconSvg } from "../svg/dmg.mjs";
 import {
   adaptiveFaviconSvg,
   appIconSvg,
@@ -23,6 +24,23 @@ import {
 
 const appStandard = () => appIconSvg(STD, 17);
 const appSmall = () => appIconSvg(FAV, 16);
+const volumeStandard = () => dmgVolumeIconSvg(STD, 11.2);
+const volumeSmall = () => dmgVolumeIconSvg(FAV, 10.5);
+
+// Retina pairs intentionally repeat physical sizes under their scale-aware
+// chunk identifiers; only ≤32px entries take the thicker favicon cut.
+const icnsEntries = (small, standard) => [
+  { type: "ic04", size: 16, svg: small },
+  { type: "ic11", size: 32, svg: small },
+  { type: "ic05", size: 32, svg: small },
+  { type: "ic12", size: 64, svg: standard },
+  { type: "ic07", size: 128, svg: standard },
+  { type: "ic13", size: 256, svg: standard },
+  { type: "ic08", size: 256, svg: standard },
+  { type: "ic14", size: 512, svg: standard },
+  { type: "ic09", size: 512, svg: standard },
+  { type: "ic10", size: 1024, svg: standard },
+];
 
 export const desktop = {
   name: "desktop",
@@ -85,23 +103,36 @@ export const desktop = {
         { size: 256, svg: appStandard },
       ],
     },
-    // Retina pairs intentionally repeat physical sizes under their scale-aware
-    // chunk identifiers; only ≤32px entries take the thicker favicon cut.
     {
       path: "icons/icon.icns",
       kind: "icns",
-      entries: [
-        { type: "ic04", size: 16, svg: appSmall },
-        { type: "ic11", size: 32, svg: appSmall },
-        { type: "ic05", size: 32, svg: appSmall },
-        { type: "ic12", size: 64, svg: appStandard },
-        { type: "ic07", size: 128, svg: appStandard },
-        { type: "ic13", size: 256, svg: appStandard },
-        { type: "ic08", size: 256, svg: appStandard },
-        { type: "ic14", size: 512, svg: appStandard },
-        { type: "ic09", size: 512, svg: appStandard },
-        { type: "ic10", size: 1024, svg: appStandard },
-      ],
+      entries: icnsEntries(appSmall, appStandard),
+    },
+
+    // ─── macOS DMG installer artwork (build/, referenced by electron-builder) ─
+    // dmg-builder detects the sibling @2x PNG and bundles both into an Aqua
+    // HiDPI TIFF via `tiffutil -cathidpicheck`. Explicit 72 / 144 DPI metadata
+    // gives both layers the exact same 660x400pt logical size.
+    {
+      path: "build/dmg-background.png",
+      kind: "png",
+      size: { width: DMG_LAYOUT.width, height: DMG_LAYOUT.height },
+      density: 72,
+      opaque: true,
+      svg: dmgBackgroundSvg,
+    },
+    {
+      path: "build/dmg-background@2x.png",
+      kind: "png",
+      size: { width: DMG_LAYOUT.width * 2, height: DMG_LAYOUT.height * 2 },
+      density: 144,
+      opaque: true,
+      svg: dmgBackgroundSvg,
+    },
+    {
+      path: "build/dmg-volume.icns",
+      kind: "icns",
+      entries: icnsEntries(volumeSmall, volumeStandard),
     },
   ],
 };

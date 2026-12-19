@@ -5,6 +5,7 @@ import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 interface ApiErrorBody {
   error?: unknown;
   code?: unknown;
+  details?: unknown;
 }
 
 /** Electron prefixes errors thrown by an `ipcMain.handle` handler; keep only the handler's message. */
@@ -36,9 +37,15 @@ export function toastError(err: unknown, fallback: string): void {
   toast.error(apiErrorMessage(err, fallback));
 }
 
+function apiErrorBody(err: unknown): ApiErrorBody | null {
+  if (!isAxiosError(err)) return null;
+  const data: unknown = err.response?.data;
+  return isApiErrorBody(data) ? data : null;
+}
+
 function backendErrorMessage(err: unknown): string | null {
   if (!isAxiosError(err)) return null;
-  const data = err.response?.data;
+  const data: unknown = err.response?.data;
   if (typeof data === "string") {
     const trimmed = data.trim();
     return trimmed.length > 0 ? trimmed : null;
@@ -51,6 +58,10 @@ function backendErrorMessage(err: unknown): string | null {
 /** A settings file the service could not read; the message names it and the cause. */
 export const SETTINGS_READ_FAILED = "SETTINGS_READ_FAILED";
 export const WORKTREE_UNAVAILABLE = "WORKTREE_UNAVAILABLE";
+export const EDITOR_PATH_IS_DIRECTORY = "EDITOR_PATH_IS_DIRECTORY";
+export const EDITOR_BINARY_FILE = "EDITOR_BINARY_FILE";
+export const EDITOR_NON_UTF8_FILE = "EDITOR_NON_UTF8_FILE";
+export const EDITOR_BROKEN_SYMLINK = "EDITOR_BROKEN_SYMLINK";
 /** The file search's root folder is gone, not a folder, or not readable. */
 const FILE_SEARCH_ROOT_UNREADABLE = "FILE_SEARCH_ROOT_UNREADABLE";
 
@@ -96,10 +107,18 @@ export const retryUnlessSearchRootUnreadable = retryOnceUnless(
 
 /** The stable `code` of a service error body (`{error, code}`), if there is one. */
 export function apiErrorCode(err: unknown): string | null {
-  if (!isAxiosError(err)) return null;
-  const data: unknown = err.response?.data;
-  if (!isApiErrorBody(data)) return null;
-  return typeof data.code === "string" ? data.code : null;
+  const body = apiErrorBody(err);
+  return body && typeof body.code === "string" ? body.code : null;
+}
+
+/** A string field inside a service error's public `details` object, if present. */
+export function apiErrorDetailString(err: unknown, key: string): string | null {
+  const details = apiErrorBody(err)?.details;
+  if (typeof details !== "object" || details === null || !(key in details)) {
+    return null;
+  }
+  const value = Reflect.get(details, key);
+  return typeof value === "string" && value.length > 0 ? value : null;
 }
 
 export function isApiErrorBody(value: unknown): value is ApiErrorBody {

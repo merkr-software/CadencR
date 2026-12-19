@@ -93,9 +93,11 @@ struct KeyPattern {
 }
 
 fn is_agent_protected(key: &str) -> bool {
-    // A provider access-mode default can lift approval gates (`fullAccess`).
+    // Provider access-mode defaults and virtual-skill wizard preferences can
+    // lift approval gates (`fullAccess`, `bypassPermissions`).
     AGENT_PROTECTED_KEYS.contains(&key)
         || crate::domain::settings_allowlist::is_provider_access_mode_key(key)
+        || crate::domain::settings_allowlist::is_virtual_skill_config_key(key)
 }
 
 /// The catalog for `scope`, narrowed to `only` when it names keys. Keys without
@@ -130,7 +132,8 @@ fn catalog_entry(scope: Scope, key: &'static str) -> CatalogEntry {
             ValueKind::LspLanguages
             | ValueKind::StringArray
             | ValueKind::TabReplacements
-            | ValueKind::MachineId,
+            | ValueKind::MachineId
+            | ValueKind::VirtualSkillConfig,
         ) => ("string", None, None, None),
         Some(ValueKind::Bool) => ("boolean", None, None, None),
         Some(ValueKind::Enum(values)) => ("enum", Some(values), None, None),
@@ -250,6 +253,10 @@ fn expected_shape(kind: ValueKind) -> String {
         ValueKind::MachineId => {
             "expected a machine id (lowercase UUID), or an empty string for none".into()
         }
+        ValueKind::VirtualSkillConfig => {
+            "expected a JSON object with optional target, thinking, permissionMode, and worktree"
+                .into()
+        }
     }
 }
 
@@ -350,6 +357,18 @@ mod tests {
         let error = validate_updates(
             SettingsScope::Global,
             &values(json!({ "provider_access_mode.acme-agent": "fullAccess" })),
+        )
+        .unwrap_err();
+        assert!(error.contains("only the user can change"), "{error}");
+    }
+
+    #[test]
+    fn virtual_skill_config_preferences_stay_user_only() {
+        let error = validate_updates(
+            SettingsScope::Global,
+            &values(json!({
+                "virtual_skill_config.review": r#"{"permissionMode":"bypassPermissions"}"#
+            })),
         )
         .unwrap_err();
         assert!(error.contains("only the user can change"), "{error}");

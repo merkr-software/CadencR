@@ -22,7 +22,11 @@ import { useTouchLongPress } from "@/hooks/useTouchLongPress";
 import { useMachineScope } from "@/lib/mesh/machine-scope";
 import { isUserOpenableUrl } from "@/lib/safe-url";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
-import { fileLinkDataAttributes, type FileLinkTarget } from "./file-link-target";
+import {
+  fileLinkDataAttributes,
+  formatFileLocation,
+  type FileLinkTarget,
+} from "./file-link-target";
 import { FileLinkTouchMenu } from "./FileLinkTouchMenu";
 import { MachineConversationLink } from "./MachineConversationLink";
 
@@ -248,6 +252,7 @@ function FileReferenceLink({
   const machineName = useMachineRegistryStore((state) =>
     machine ? machineDisplayName(state, machine) : null,
   );
+  const location = formatFileLocation(reference);
   // Translated only there: local transcripts render many file links.
   const elsewhere =
     machineName && !openFile
@@ -264,7 +269,7 @@ function FileReferenceLink({
         // A long press opens the link's own menu: iOS's link preview (of "#")
         // would cover it.
         style={{ WebkitTouchCallout: "none" }}
-        title={elsewhere}
+        title={elsewhere ? `${location} — ${elsewhere}` : location}
         className="rounded-sm font-semibold text-[var(--acc-cyan)] underline decoration-[var(--acc-cyan)]/50 underline-offset-2 hover:bg-[var(--acc-cyan)]/10"
         onPointerDown={longPress.onPointerDown}
         onPointerMove={longPress.onPointerMove}
@@ -274,6 +279,7 @@ function FileReferenceLink({
         onClick={(event) => {
           event.preventDefault();
           if (longPress.consumeLongPressClick()) return;
+          if (isSelectingLinkText(event.currentTarget)) return;
           openFile?.(reference);
         }}
       >

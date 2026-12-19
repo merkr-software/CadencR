@@ -1,5 +1,6 @@
 use super::response::{misdirected, unauthorized};
 use crate::app_state::AppState;
+use crate::domain::editor::path_resolve::PathAccessScope;
 use crate::domain::mcp::control_grant::McpControlGrant;
 use crate::domain::plugin_tabs::principal::{self, PLUGIN_TOKEN_HEADER};
 use crate::domain::visual_frame::VISUAL_FRAME_PATH;
@@ -19,7 +20,7 @@ pub const MCP_CONTROL_HEADER: &str = "x-cadencr-mcp-token";
 
 pub async fn auth_middleware(
     State(state): State<AppState>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Response {
     if !is_allowed_host(&request, state.port) {
@@ -50,6 +51,7 @@ pub async fn auth_middleware(
         return match authorize_plugin(&state, &mut parts).await {
             Ok(principal) => {
                 parts.extensions.insert(principal);
+                parts.extensions.insert(PathAccessScope::PluginConfined);
                 next.run(Request::from_parts(parts, body)).await
             }
             Err(error) => error.into_response(),
@@ -65,6 +67,7 @@ pub async fn auth_middleware(
         return unauthorized();
     }
 
+    request.extensions_mut().insert(PathAccessScope::User);
     next.run(request).await
 }
 
@@ -249,7 +252,7 @@ mod tests {
             feature_id: 42,
             session_id: 777,
         }
-        .mint("test-mcp-secret")
+        .mint(crate::domain::mcp::control_grant::test_mcp_control_secret())
     }
 
     #[tokio::test]
@@ -432,7 +435,7 @@ mod tests {
             // The process secret itself is not a grant.
             (
                 "/internal/mcp/project/send-message",
-                "test-mcp-secret".into(),
+                crate::domain::mcp::control_grant::test_mcp_control_secret().into(),
                 own,
                 StatusCode::UNAUTHORIZED,
             ),
@@ -538,5 +541,100 @@ mod tests {
             .unwrap();
         let resp = app_with_token("secret").await.oneshot(req).await.unwrap();
         assert_eq!(resp.status(), StatusCode::MISDIRECTED_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn plugin_token_stamps_confined_path_access_scope_while_user_token_stays_user() {
+        use crate::domain::plugin_tabs::grants::GrantRequest;
+        use crate::domain::plugin_tabs::policy::Scope;
+
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:")
+            .await
+            .expect("pool");
+        let mut state = AppState::with_pool(pool);
+        state.auth_token = "ui-secret".to_string();
+        state.port = TEST_PORT;
+
+        let minted = state.plugin_tab_grants.mint(
+            GrantRequest::builder()
+                .plugin_id("test-tab".to_string())
+                .project_id(1)
+                .feature_id(2)
+                .scopes(vec![Scope::FilesRead])
+                .permissions_hash("hash".to_string())
+                .build(),
+        );
+
+        let app = Router::new()
+            .route(
+                "/api/editor/read",
+                get(|scope: PathAccessScope| async move {
+                    match scope {
+                        PathAccessScope::User => "user",
+                        PathAccessScope::PluginConfined => "plugin",
+                    }
+                }),
+            )
+            .layer(axum::middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            ))
+            .with_state(state);
+
+        let plugin_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/api/editor/read?project_id=1&feature_id=2&file_path=README.md")
+                    .header(header::HOST, format!("127.0.0.1:{TEST_PORT}"))
+                    .header(PLUGIN_TOKEN_HEADER, minted.token)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(plugin_resp.status(), StatusCode::OK);
+        let plugin_body = axum::body::to_bytes(plugin_resp.into_body(), 64)
+            .await
+            .unwrap();
+        assert_eq!(&plugin_body[..], b"plugin");
+
+        let user_resp = app
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/api/editor/read?project_id=1&feature_id=2&file_path=README.md")
+                    .header(header::HOST, format!("127.0.0.1:{TEST_PORT}"))
+                    .header(AUTH_HEADER, "ui-secret")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(user_resp.status(), StatusCode::OK);
+        let user_body = axum::body::to_bytes(user_resp.into_body(), 64)
+            .await
+            .unwrap();
+        assert_eq!(&user_body[..], b"user");
+
+        // Without `auth_middleware`, missing `PathAccessScope` must fail closed
+        // instead of defaulting to unrestricted user disk access.
+        let bare_app = Router::new().route(
+            "/api/editor/read",
+            get(|_scope: PathAccessScope| async { "unreachable" }),
+        );
+        let missing_scope_resp = bare_app
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/api/editor/read")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing_scope_resp.status(), StatusCode::FORBIDDEN);
+        let missing_body = axum::body::to_bytes(missing_scope_resp.into_body(), 256)
+            .await
+            .unwrap();
+        assert!(String::from_utf8_lossy(&missing_body).contains("EDITOR_SCOPE_MISSING"));
     }
 }

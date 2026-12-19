@@ -5,15 +5,15 @@
 //! `tab.replaces` and may run in a project is decided where it is shown, since
 //! all three change without this value being written.
 
+use crate::shared::json_input;
 use std::collections::BTreeSet;
 
 use cadencr_plugin_core::tab::{is_valid_tab_id, REPLACEABLE_TABS};
-use serde_json::Value;
 
 /// A JSON object whose keys are replaceable built-in tabs and whose values are
 /// distinct custom tab ids: one tab stands in for one built-in at a time.
 pub(super) fn is_valid(value: &str) -> bool {
-    let Ok(Value::Object(choices)) = serde_json::from_str::<Value>(value) else {
+    let Ok(choices) = json_input::object(value, json_input::MAX_SETTING_BYTES) else {
         return false;
     };
     let mut tabs = BTreeSet::new();

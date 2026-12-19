@@ -54,11 +54,38 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function setup(beforeWrite = vi.fn(async () => {}), gitResult = false) {
+function setup(
+  beforeWrite = vi.fn(async () => {}),
+  gitResult = false,
+  options?: {
+    filePath?: string;
+    resolvedPath?: string;
+    origin?: "workspace" | "main_repository" | "external";
+    seedCache?: boolean;
+  },
+) {
+  const filePath = options?.filePath ?? "test.ts";
+  const resolvedPath = options?.resolvedPath ?? `/repo/${filePath}`;
+  const origin = options?.origin ?? "workspace";
   const view = new EditorView({ state: EditorState.create({ doc: "original" }) });
   views.push(view);
   const viewRef = { current: view };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (options?.seedCache !== false) {
+    client.setQueryData(
+      ["/api/editor/read", { project_id: 1, feature_id: 2, file_path: filePath }],
+      {
+        content: "original",
+        revision: "revision-original",
+        line_count: 1,
+        large: false,
+        resolved_path: resolvedPath,
+        origin,
+        readonly: false,
+        remapped: false,
+      },
+    );
+  }
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -68,7 +95,7 @@ function setup(beforeWrite = vi.fn(async () => {}), gitResult = false) {
         projectId: 1,
         featureId: 2,
         paneId: "pane",
-        filePath: "test.ts",
+        filePath,
         content,
         revision: gitResult ? undefined : "revision-" + content,
         viewRef,
@@ -313,7 +340,96 @@ describe("save and reload ordering", () => {
       revision: "saved",
       line_count: lineCount,
       large: false,
+      resolved_path: "/repo/test.ts",
+      origin: "workspace",
+      readonly: false,
+      remapped: false,
     });
+  });
+
+  it("saves tabs opened on a main-repository path directly and preserves origin metadata", async () => {
+    const mainPath = "/main-repo/local_only/notes.md";
+    const h = setup(undefined, false, {
+      filePath: mainPath,
+      resolvedPath: mainPath,
+      origin: "main_repository",
+    });
+    h.edit("edited note");
+    await act(async () => {
+      await h.result.current.save();
+    });
+    expect(mutate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        project_id: 1,
+        feature_id: 2,
+        file_path: mainPath,
+        content: "edited note",
+      }),
+    });
+    const key = ["/api/editor/read", { project_id: 1, feature_id: 2, file_path: mainPath }];
+    expect(h.client.getQueryData(key)).toEqual(
+      expect.objectContaining({
+        content: "edited note",
+        resolved_path: mainPath,
+        origin: "main_repository",
+        remapped: false,
+      }),
+    );
+  });
+
+  it("never redirects a worktree save to the main repo even if a read refetch returns remapped metadata", async () => {
+    const h = setup(undefined, false, {
+      filePath: "foo.ts",
+      resolvedPath: "/worktrees/wt/foo.ts",
+      origin: "workspace",
+    });
+    // Simulate a watcher invalidation whose refetch returned main-repo fallback metadata.
+    const key = ["/api/editor/read", { project_id: 1, feature_id: 2, file_path: "foo.ts" }];
+    h.client.setQueryData(key, {
+      content: "original",
+      revision: "revision-original",
+      line_count: 1,
+      large: false,
+      resolved_path: "/main-repo/foo.ts",
+      origin: "main_repository",
+      readonly: false,
+      remapped: true,
+    });
+    h.edit("must stay in worktree");
+    mutate.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: { code: "EDITOR_FILE_CONFLICT", details: { revision: "missing" } },
+      },
+    });
+    await act(async () => {
+      await h.result.current.save();
+    });
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        project_id: 1,
+        feature_id: 2,
+        file_path: "foo.ts",
+        content: "must stay in worktree",
+      }),
+    });
+    expect(mutate.mock.calls[0][0].data.file_path).not.toBe("/main-repo/foo.ts");
+    expect(h.result.current.diskChanged).toBe(true);
+    expect(setDirty).not.toHaveBeenCalledWith(2, "pane", "foo.ts", false);
+  });
+
+  it("does not fabricate workspace cache metadata when the read-file entry is absent", async () => {
+    const h = setup(undefined, false, { seedCache: false });
+    const invalidateSpy = vi.spyOn(h.client, "invalidateQueries");
+    h.edit("new content");
+    await act(async () => {
+      await h.result.current.save();
+    });
+    const key = ["/api/editor/read", { project_id: 1, feature_id: 2, file_path: "test.ts" }];
+    expect(h.client.getQueryData(key)).toBeUndefined();
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: key, exact: true });
   });
 });
 

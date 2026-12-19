@@ -127,7 +127,7 @@ impl ProviderUpdateService {
         let service = self.clone();
         let check = tokio::spawn(async move {
             let _guard = guard;
-            service.run_checks().await
+            service.run_checks(false).await
         });
         match check.await {
             Ok(snapshot) => snapshot,
@@ -138,13 +138,22 @@ impl ProviderUpdateService {
         }
     }
 
-    async fn run_checks(&self) -> ProviderUpdatesResponse {
-        let (checkable, snapshot) = self.with_state(|state| {
-            let checkable: Vec<RegisteredProvider> = provider_registry()
+    async fn run_checks(&self, periodic: bool) -> ProviderUpdatesResponse {
+        let providers = futures::future::join_all(
+            provider_registry()
                 .iter()
                 .filter(|provider| provider.metadata().updater().is_some())
+                .map(|provider| async move {
+                    let skip = periodic && provider.adapter().manual_update_checks().await;
+                    (!skip).then(|| provider.clone())
+                }),
+        )
+        .await;
+        let (checkable, snapshot) = self.with_state(|state| {
+            let checkable: Vec<RegisteredProvider> = providers
+                .into_iter()
+                .flatten()
                 .filter(|provider| state.status(provider).activity.is_none())
-                .cloned()
                 .collect();
             for provider in &checkable {
                 state.status(provider).activity = Some(ProviderUpdateActivity::Checking);
@@ -223,7 +232,9 @@ impl ProviderUpdateService {
         tokio::spawn(async move {
             tokio::time::sleep(STARTUP_CHECK_DELAY).await;
             loop {
-                service.check_all().await;
+                // Only explicit checks share the full-check lock. An explicit
+                // request during this pass still checks manual-only providers.
+                service.run_checks(true).await;
                 tokio::time::sleep(CHECK_INTERVAL).await;
             }
         });

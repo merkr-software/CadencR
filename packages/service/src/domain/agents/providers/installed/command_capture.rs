@@ -26,12 +26,29 @@ pub(super) async fn run_provider_subcommand(
     cwd: &Path,
     timeout: Duration,
 ) -> Result<ManagedCommandOutput, CommandCaptureError> {
+    run_subcommand(executable, args, cwd, timeout, false).await
+}
+
+pub(super) async fn run_subcommand(
+    executable: &LocalExecutable,
+    args: &[OsString],
+    cwd: &Path,
+    timeout: Duration,
+    passive: bool,
+) -> Result<ManagedCommandOutput, CommandCaptureError> {
     let PreparedProviderCommand {
         mut command,
         process_tree_policy,
     } = prepare_provider_command(executable, args, cwd, None, None)
         .await
         .map_err(|error| CommandCaptureError::new(format!("could not be prepared: {error}")))?;
+    // Set after managed environment filtering. A descriptor cannot override
+    // the host's decision to request a passive catalog.
+    if passive {
+        command.env("CADENCR_PASSIVE_DISCOVERY", "1");
+    } else {
+        command.env_remove("CADENCR_PASSIVE_DISCOVERY");
+    }
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

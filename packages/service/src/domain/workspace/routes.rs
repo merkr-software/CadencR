@@ -37,7 +37,7 @@ pub struct WriteSettingsFileResponse {
 
 #[utoipa::path(get, path = "/api/workspace/settings-file", responses((status = 200, body = SettingsFileResponse)))]
 pub async fn get_settings_file_handler() -> Result<Json<SettingsFileResponse>, AppError> {
-    let (path, content, warnings) = settings_store::global_read_for_edit();
+    let (path, content, warnings) = settings_store::global_read_for_edit()?;
     Ok(Json(SettingsFileResponse {
         path: path.display().to_string(),
         content,
@@ -69,6 +69,19 @@ pub async fn get_setting_handler(
     Ok(Json(SettingValueResponse { value }))
 }
 
+fn validate_virtual_skill_write(key: &str, value: &str) -> Result<(), AppError> {
+    if settings_allowlist::is_virtual_skill_config_key(key)
+        && settings_store::Scope::Workspace
+            .spec(key)
+            .is_some_and(|spec| !spec.is_valid(value))
+    {
+        return Err(AppError::BadRequest(format!(
+            "invalid workspace setting value for {key}"
+        )));
+    }
+    Ok(())
+}
+
 #[utoipa::path(put, path = "/api/workspace/settings/{key}", params(("key" = String, Path,)), request_body = SetSettingRequest, responses((status = 200, body = SettingValueResponse)))]
 pub async fn set_setting_handler(
     State(state): State<AppState>,
@@ -80,6 +93,7 @@ pub async fn set_setting_handler(
             "unknown workspace settings key: {key}"
         )));
     }
+    validate_virtual_skill_write(&key, &body.value)?;
     let value = if let Some(expected) = body.expected_value {
         settings_store::global_set_if_current(key, expected, body.value).await?
     } else {
@@ -102,6 +116,11 @@ pub async fn set_workspace_settings_batch_handler(
         return Err(AppError::BadRequest(format!(
             "unknown workspace settings key: {key}"
         )));
+    }
+    for (key, value) in &body.values {
+        if let Some(value) = value {
+            validate_virtual_skill_write(key, value)?;
+        }
     }
     settings_store::global_set_many(&body.values).await?;
     Ok(Json(settings_store::global_list()?))
@@ -186,4 +205,26 @@ pub fn workspace_router() -> Router<AppState> {
             "/api/workspace/auto-name-prompt",
             get(get_auto_name_prompt_handler),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_virtual_skill_write;
+
+    #[test]
+    fn rejects_invalid_virtual_skill_config_writes() {
+        assert!(validate_virtual_skill_write(
+            "virtual_skill_config.review",
+            r#"{"target":{"providerId":"codex","modelId":"gpt-5"},"worktree":"new"}"#,
+        )
+        .is_ok());
+        assert!(validate_virtual_skill_write(
+            "virtual_skill_config.review",
+            r#"{"target":{"providerId":"codex","modelId":"gpt+5"}}"#,
+        )
+        .is_err());
+        assert!(validate_virtual_skill_write("virtual_skill_config.review", "not-json").is_err());
+        // Other keys are unaffected by the virtual-skill write validator.
+        assert!(validate_virtual_skill_write("theme_current", "tokyo-night").is_ok());
+    }
 }

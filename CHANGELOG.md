@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.17.2 - 2026-12-19
+
+Previous release: v0.17.1 - 2026-12-15
+
+### ✨ Added
+
+- [**Desktop**] Open file links from conversations and Markdown previews even when they point through a symlink, outside the workspace, or into a worktree that no longer exists. CadencR can find the matching file in the main checkout, shows where it opened the file and whether you can edit it, and lets you reveal it in your file manager. Saving through a symlink preserves the link — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Each configurable `/cadencr:*` skill now remembers its own agent, model, effort, permission mode, and worktree choices. The wizard checks those choices against the agents and permissions still available when you reopen it — [@rle-mino](https://github.com/rle-mino).
+
+### 🔧 Changed
+
+- [**Desktop**] Projects without Git now hide unavailable Git actions and show a single notice in the composer. You can send prompts directly in the folder, while schedules and skills that require an isolated worktree still check that one can be created — [@rle-mino](https://github.com/rle-mino).
+- [**Backend**] Provider plugins can now defer model discovery until you open the model picker or start a session, and run version checks only on request. With a compatible connector, opening an empty draft no longer starts the provider CLI or prompts you to sign in — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] The macOS installer now has a larger drag-to-Applications window, a custom volume icon, and a Retina background with labels designed for both light and dark mode — [@rle-mino](https://github.com/rle-mino).
+
+### 🐛 Fixed
+
+- [**Backend**] Agents waiting for a reply now receive the full answer even when an ACP provider finishes responding before it acknowledges the prompt — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Cursor and Antigravity MCP calls now show the actual tool name and arguments in approval requests and conversation history as soon as the provider supplies them. Inline visuals and tool results stay attached to the same call across reconnects — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] An open draft stays editable if CadencR cannot refresh the conversation settings — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] When a workspace or project settings file cannot be read, the JSON editor now explains the error and blocks edits that could overwrite the existing file — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] The built-in browser now restores web tabs without saving local file paths. Agents get clear access-denied or page-changed messages without private browser error details — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Inline HTML visuals now send their content once over a private channel so another page cannot receive it if the frame navigates away — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Remote push notifications now retire the old subscription when the server key changes and keep the endpoint available for retry if removal fails — [@rle-mino](https://github.com/rle-mino).
+- [**provider:opencode**] OpenCode session requests now bypass proxies, refuse redirects, and require HTTPS except for direct connections to a local loopback address — [@rle-mino](https://github.com/rle-mino).
+
 ## v0.17.1 - 2026-12-14
 
 Previous release: v0.17.0 - 2026-12-07

@@ -1,5 +1,5 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import type { ReactElement } from "react";
+import type { ReactElement, SetStateAction } from "react";
 import {
   Check,
   ChevronDown,
@@ -73,7 +73,7 @@ export function SkillWorktreeControl({
 }: {
   options: readonly SkillWorktree[];
   value: SkillWorktree;
-  onChange: (worktree: SkillWorktree) => void;
+  onChange: (worktree: SetStateAction<SkillWorktree>) => void;
   shortcutsActive: boolean;
 }): ReactElement {
   const { t } = useUiTranslation();
@@ -81,7 +81,7 @@ export function SkillWorktreeControl({
   // The composer's worktree chord, cycling in place like the session's picker.
   useWizardShortcut(
     "agent-worktree-mode",
-    () => onChange(options[(options.indexOf(value) + 1) % options.length]),
+    () => onChange((current) => options[(options.indexOf(current) + 1) % options.length]),
     shortcutsActive,
   );
   return (

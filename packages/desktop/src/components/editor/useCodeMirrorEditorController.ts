@@ -1,8 +1,14 @@
+import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
 import type { UiTranslator } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Compartment, type Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { useGetBlame, useGetFeatureWorkingDir, useReadFile } from "@/api/generated";
+import {
+  useGetBlame,
+  useGetFeatureWorkingDir,
+  useReadFile,
+  type ReadFileResponse,
+} from "@/api/generated";
 import { useSetting } from "@/hooks/useSetting";
 import { useEditorLanguage } from "@/hooks/useEditorLanguage";
 import { useQueryErrorToast } from "@/hooks/useQueryErrorToast";
@@ -47,6 +53,56 @@ function blameUnavailable(t: UiTranslator): string {
   );
 }
 
+function deriveFileAccessState(fileData: ReadFileResponse | undefined, largeMode: boolean) {
+  const fileOrigin = fileData?.origin ?? "workspace";
+  const isRemapped = Boolean(fileData?.remapped);
+  const fileReadOnly = Boolean(fileData?.readonly);
+  const resolvedPath = fileData?.resolved_path || undefined;
+  const isWorkspaceFile = fileData !== undefined && fileOrigin === "workspace" && !isRemapped;
+  return {
+    fileOrigin,
+    isRemapped,
+    fileReadOnly,
+    resolvedPath,
+    isWorkspaceFile,
+    isReadOnly: largeMode || fileReadOnly,
+  };
+}
+
+function useEditorGitAnnotations(
+  props: CodeMirrorEditorProps,
+  gitBlameSetting: string | null | undefined,
+  workspaceActive: boolean,
+) {
+  const hasGit = useWorkspaceHasGit();
+  const isBlameEnabled = hasGit && (gitBlameSetting ?? "false") === "true";
+  const blame = useGetBlame(
+    {
+      project_id: props.projectId,
+      feature_id: props.featureId,
+      file_path: props.filePath,
+    },
+    {
+      query: {
+        enabled: workspaceActive && isBlameEnabled && Boolean(props.projectId && props.filePath),
+        refetchOnWindowFocus: false,
+      },
+    },
+  );
+  useQueryErrorToast(
+    { isError: workspaceActive && isBlameEnabled && blame.isError, error: blame.error },
+    blameUnavailable,
+    `git-blame:${props.featureId}:${props.filePath}`,
+  );
+  const gitGutter = useGitGutter({
+    projectId: props.projectId,
+    featureId: props.featureId,
+    filePath: props.filePath,
+    enabled: hasGit && workspaceActive,
+  });
+  return { blame, gitGutter, isBlameEnabled };
+}
+
 function useEditorFileData(props: CodeMirrorEditorProps) {
   const language = useEditorLanguage(props.projectId, props.filePath);
   const { value: vimModeLevelSetting } = useSetting("editor_vim_mode_level");
@@ -70,11 +126,16 @@ function useEditorFileData(props: CodeMirrorEditorProps) {
     large: fileQuery.data?.large,
     content: fileQuery.data?.content,
   });
+  const access = deriveFileAccessState(fileQuery.data, largeFile.largeMode);
+  const workspaceActive = access.isWorkspaceFile && !largeFile.largeMode;
   const workingDir = useGetFeatureWorkingDir(
     props.featureId,
     { project_id: props.projectId },
     {
-      query: { enabled: Boolean(props.featureId && props.projectId), refetchOnWindowFocus: false },
+      query: {
+        enabled: workspaceActive && Boolean(props.featureId && props.projectId),
+        refetchOnWindowFocus: false,
+      },
     },
   );
   const lsp = useLsp({
@@ -88,42 +149,32 @@ function useEditorFileData(props: CodeMirrorEditorProps) {
       language.languageId === "plaintext" &&
       (language.preference !== "auto" ||
         language.inheritedLanguageId !== language.detectedLanguageId),
-    enabled: !largeFile.largeMode && !language.isLoading && !language.loadError,
+    enabled: workspaceActive && !language.isLoading && !language.loadError,
   });
-  const isBlameEnabled = (gitBlameSetting ?? "false") === "true";
-  const blame = useGetBlame(
-    {
-      project_id: props.projectId,
-      feature_id: props.featureId,
-      file_path: props.filePath,
-    },
-    {
-      query: {
-        enabled:
-          isBlameEnabled && !largeFile.largeMode && Boolean(props.projectId && props.filePath),
-        refetchOnWindowFocus: false,
-      },
-    },
+  const { blame, gitGutter, isBlameEnabled } = useEditorGitAnnotations(
+    props,
+    gitBlameSetting,
+    workspaceActive,
   );
-  useQueryErrorToast(blame, blameUnavailable, `git-blame:${props.featureId}:${props.filePath}`);
-  const gitGutter = useGitGutter({
-    projectId: props.projectId,
-    featureId: props.featureId,
-    filePath: props.filePath,
-    enabled: !largeFile.largeMode,
-  });
   const vimModeLevel = vimModeLevelSetting ?? "0";
   return {
     blame,
+    fileOrigin: access.fileOrigin,
     fileQuery,
+    fileReadOnly: access.fileReadOnly,
     gitGutter,
     isAutoSaveEnabled: (autoSaveSetting ?? "false") === "true",
     isBlameEnabled,
+    isReadOnly: access.isReadOnly,
+    isRemapped: access.isRemapped,
     // Level 1 keeps using @replit/codemirror-vim, unchanged from before this setting split.
     isVimEnabled: vimModeLevel === "1",
+    isWorkspaceFile: access.isWorkspaceFile,
     language,
     largeFile,
     lsp,
+    resolvedPath: access.resolvedPath,
+    workspaceActive,
     workspaceRoot: workingDir.data?.path ?? undefined,
   };
 }
@@ -211,6 +262,7 @@ function useEditorBuffer(props: CodeMirrorEditorProps, data: EditorFileData) {
     filePath: props.filePath,
     viewRef,
     largeMode: data.largeFile.largeMode,
+    disabled: data.fileReadOnly || !data.isWorkspaceFile,
   });
   const saveState = useEditorSave({
     projectId: props.projectId,
@@ -224,12 +276,12 @@ function useEditorBuffer(props: CodeMirrorEditorProps, data: EditorFileData) {
   });
   const handleChange = useCallback(
     (doc: Text): void => {
-      if (data.largeFile.largeMode) return;
+      if (data.isReadOnly) return;
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
       if (!saveState.onDocChange(doc) || !autoSaveEnabledRef.current) return;
       autoSaveTimerRef.current = setTimeout(() => void saveState.saveQuiet(), AUTO_SAVE_DELAY_MS);
     },
-    [data.largeFile.largeMode, saveState.onDocChange, saveState.saveQuiet],
+    [data.isReadOnly, saveState.onDocChange, saveState.saveQuiet],
   );
   const handleEditorViewChange = useCallback(
     (view: EditorView | null): void => {
@@ -274,7 +326,11 @@ function useEditorBuffer(props: CodeMirrorEditorProps, data: EditorFileData) {
     editorView,
     handleChange,
     handleEditorViewChange,
-    handleSave: (): void => void saveState.save(),
+    handleSave: (): void => {
+      // Permissions can change before the watcher refreshes. Let the service recheck a draft.
+      if (data.largeFile.largeMode || (data.fileReadOnly && !saveState.isDirty())) return;
+      void saveState.save();
+    },
     lspCompartment,
     viewRef,
   };

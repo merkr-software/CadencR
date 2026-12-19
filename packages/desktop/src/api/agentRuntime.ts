@@ -5,6 +5,7 @@ import { AGENT_TYPES, type AgentTypeSetting } from "../shared/models";
 import type { AccessMode } from "@/types/access-mode";
 import type { PermissionMode } from "@/types/permission-mode";
 import type {
+  GetAgentCatalogParams,
   ModelCatalogEntry,
   ProviderCatalogResponseEntry,
   ProviderModeAccent,
@@ -18,13 +19,20 @@ import {
   validateHostCapabilityFields,
   type ProviderHostCapabilityFields,
 } from "@/lib/provider-host-capabilities";
+import { withProviderDefault } from "@/lib/provider-model-aliases";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { invalidateExtensionInventories } from "@/lib/agent-extensions";
 import { requireMachineClient } from "@/lib/mesh/machine-registry";
 
+/** Where a provider's models are loaded on demand: a folder, on this machine or another one. */
+export interface ModelDiscovery {
+  cwd?: string;
+  machine?: string;
+}
+
 export type RuntimeModelOption = {
   [Key in keyof ModelCatalogEntry]: Exclude<ModelCatalogEntry[Key], null>;
-};
+} & { discovery?: ModelDiscovery; providerDefault?: boolean };
 
 export interface RuntimeProviderOption extends ProviderHostCapabilityFields {
   id: string;
@@ -89,6 +97,7 @@ function defaultProviderSettings(): ProviderSettings {
 
 interface QueryExtras {
   enabled?: boolean;
+  subscribed?: boolean;
   staleTime?: number;
   cwd?: string;
   provider?: string;
@@ -111,7 +120,10 @@ function getOn<T>(
 }
 
 /** Another machine's answers are cached apart: its catalog is not this machine's. */
-function machineKey(machine: string | undefined, key: readonly unknown[]): readonly unknown[] {
+export function machineKey(
+  machine: string | undefined,
+  key: readonly unknown[],
+): readonly unknown[] {
   return machine ? ["mesh", machine, ...key] : key;
 }
 
@@ -121,12 +133,7 @@ function readQueryExtras(arg: boolean | QueryExtras | undefined): QueryExtras {
   return arg;
 }
 
-// The catalog is built from a CLI-detection probe that can take several seconds
-// per cwd. Its result (which agents are installed, which models they expose)
-// only changes when the user installs/updates a CLI or edits a profile — never
-// between feature switches. So we cache each `cwd+profile` aggressively and let
-// profile mutations invalidate `["agent-catalog"]` explicitly; switching back to
-// an already-probed cwd then serves from cache instead of re-probing.
+// Cache slow probes by workspace and profile.
 const AGENT_CATALOG_STALE_MS = 10 * 60_000;
 // A provider serving its last known catalog retries the refresh on the backend
 // within 30s. Poll at that pace while one does (focus and reconnect never
@@ -139,6 +146,20 @@ function servesLastKnownCatalog(catalog: AgentCatalog | undefined): boolean {
   return catalog?.providers.some((provider) => provider.refresh_error) ?? false;
 }
 
+/** The catalog of this machine, or of another one (`machine`, its node id). */
+export async function fetchAgentCatalog(
+  params?: GetAgentCatalogParams,
+  machine?: string,
+): Promise<AgentCatalog> {
+  const catalog = await getOn<AgentCatalog>(machine, "/api/agent-catalog", params);
+  return {
+    ...catalog,
+    providers: catalog.providers.map((raw) =>
+      withProviderDefault(validateHostCapabilityFields(raw), params?.cwd, machine),
+    ),
+  };
+}
+
 type CatalogScope = Pick<QueryExtras, "cwd" | "provider" | "profile" | "machine">;
 
 /** The agent catalog query, shared by its hook and by reads outside React. */
@@ -149,10 +170,8 @@ export function agentCatalogQueryOptions({ cwd, provider, profile, machine }: Ca
   // than serving the active profile's stale models.
   return queryOptions({
     queryKey: machineKey(machine, agentCatalogKey(cwd, provider, profile)),
-    queryFn: async (): Promise<AgentCatalog> => {
-      const catalog = await getOn<AgentCatalog>(
-        machine,
-        "/api/agent-catalog",
+    queryFn: () =>
+      fetchAgentCatalog(
         cwd || provider || profile
           ? {
               ...(cwd ? { cwd } : {}),
@@ -160,12 +179,8 @@ export function agentCatalogQueryOptions({ cwd, provider, profile, machine }: Ca
               ...(profile ? { profile } : {}),
             }
           : undefined,
-      );
-      return {
-        ...catalog,
-        providers: catalog.providers.map(validateHostCapabilityFields),
-      };
-    },
+        machine,
+      ),
     staleTime: (catalogQuery) =>
       servesLastKnownCatalog(catalogQuery.state.data)
         ? AGENT_CATALOG_LAST_KNOWN_POLL_MS
@@ -184,9 +199,13 @@ export function useAgentCatalog(extras?: QueryExtras) {
   });
   // Also runs for a hydrated cache hit, where `queryFn` may not execute.
   // Only this machine's catalog describes the providers this client runs.
+  // Skip reading `query.data` when disabled/unsubscribed so dormant callers
+  // (e.g. inactive composers) stay untracked and avoid redundant metadata sync.
+  const active = !machine && queryExtras.enabled !== false && queryExtras.subscribed !== false;
+  const catalogProviders = active ? query.data?.providers : undefined;
   useEffect(() => {
-    if (query.data && !machine) setProviderCatalogMetadata(query.data.providers);
-  }, [machine, query.data]);
+    if (catalogProviders) setProviderCatalogMetadata(catalogProviders);
+  }, [catalogProviders]);
   return query;
 }
 

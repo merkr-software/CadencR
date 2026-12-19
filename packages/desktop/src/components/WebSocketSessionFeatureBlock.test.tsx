@@ -136,6 +136,7 @@ describe("WebSocketSessionFeatureBlock", () => {
       projectPath: "/repo",
       gitStats: undefined,
       gitBranch: undefined,
+      git: { hasGit: true, branch: "main" },
       featureSettings: {},
       session: { serverSessionId: "" },
       effectiveCwd: "/repo",
@@ -265,6 +266,25 @@ describe("WebSocketSessionFeatureBlock", () => {
       expect.objectContaining({ tabReady: ALL_TABS_READY }),
     );
   });
+
+  it.each([false, true])(
+    "rechecks once when Git is opened after the folder changed (has Git: %s)",
+    (hasGit) => {
+      const retry = vi.fn();
+      mocks.useSessionFeatureData.mockReturnValue({
+        ...mocks.useSessionFeatureData(),
+        git: { hasGit, branch: hasGit ? "main" : undefined, retry },
+      });
+      const props = { sessionId: "ws-feature-1", cwd: "/notes", featureId: 1, projectId: 2 };
+      mocks.focusedTabId = "terminal";
+      const { rerender } = render(<WebSocketSessionFeatureBlock {...props} />);
+      expect(retry).not.toHaveBeenCalled();
+      mocks.focusedTabId = "git";
+      rerender(<WebSocketSessionFeatureBlock {...props} />);
+      rerender(<WebSocketSessionFeatureBlock {...props} />);
+      expect(retry).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("keeps deferred non-agent work enabled after returning from a non-agent tab", () => {
     vi.useFakeTimers();

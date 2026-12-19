@@ -28,6 +28,7 @@ import {
 } from "@/api/generated";
 import { useArchiveCleanupReviewStore } from "@/stores/archive-cleanup-review-store";
 import { closeFeatureActivityNoun } from "@/lib/feature-activity-close";
+import { useProjectGit } from "@/hooks/useProjectGit";
 import { copyToClipboard } from "@/lib/clipboard";
 import { openPullRequestExternally, prNoun } from "@/lib/open-pull-request";
 import { archiveActionLabel, pinActionLabel } from "@/components/ProjectFeatureRowParts";
@@ -78,6 +79,7 @@ export function ProjectFeatureContextMenu({
   onArchiveOrDelete,
 }: ProjectFeatureContextMenuProps): ReactNode {
   const { t } = useUiTranslation();
+  const { hasGit } = useProjectGit(feature.project_id);
   const featureTitle = liveTitle ?? feature.title;
   const branch = worktree?.worktree_branch ?? "";
   const worktreePath = worktree?.worktree_path ?? "";
@@ -115,8 +117,9 @@ export function ProjectFeatureContextMenu({
         </ContextMenuActionItem>
       )}
       <ContextMenuSeparator />
-      {pullRequest && <PullRequestItem pullRequest={pullRequest} />}
-      <CopyFeatureItems featureTitle={featureTitle} branch={branch} worktreePath={worktreePath} />
+      {hasGit && pullRequest && <PullRequestItem pullRequest={pullRequest} />}
+      {hasGit && <CopyWorktreeItems branch={branch} worktreePath={worktreePath} />}
+      <CopyTitleItem featureTitle={featureTitle} />
       <ContextMenuSeparator />
       {isArchived && <ReviewCleanupItem featureId={feature.id} />}
       {isArchived && (
@@ -161,13 +164,10 @@ function PullRequestItem({ pullRequest }: { pullRequest: PrSummary }): ReactNode
   );
 }
 
-/** The copy entries; one with an empty value is greyed (another machine's row has no branch or worktree here). */
-export function CopyFeatureItems({
-  featureTitle,
+function CopyWorktreeItems({
   branch,
   worktreePath,
 }: {
-  featureTitle: string;
   branch: string;
   worktreePath: string;
 }): ReactNode {
@@ -198,19 +198,35 @@ export function CopyFeatureItems({
       >
         {t("project.featureContextMenu.copyWorktreePath", "Copy worktree path")}
       </ContextMenuActionItem>
-      <ContextMenuActionItem
-        icon={TypeIcon}
-        disabled={!featureTitle}
-        onSelect={() =>
-          void copyToClipboard(
-            featureTitle,
-            translateUi("project.featureContextMenu.featureTitleCopied", "Feature title copied"),
-          )
-        }
-      >
-        {t("project.featureContextMenu.copyFeatureTitle", "Copy feature title")}
-      </ContextMenuActionItem>
     </>
+  );
+}
+
+/** The copy entries of another machine's row: it has no branch or worktree here, so those stay greyed. */
+export function CopyRemoteFeatureItems({ featureTitle }: { featureTitle: string }): ReactNode {
+  return (
+    <>
+      <CopyWorktreeItems branch="" worktreePath="" />
+      <CopyTitleItem featureTitle={featureTitle} />
+    </>
+  );
+}
+
+function CopyTitleItem({ featureTitle }: { featureTitle: string }): ReactNode {
+  const { t } = useUiTranslation();
+  return (
+    <ContextMenuActionItem
+      icon={TypeIcon}
+      disabled={!featureTitle}
+      onSelect={() =>
+        void copyToClipboard(
+          featureTitle,
+          translateUi("project.featureContextMenu.featureTitleCopied", "Feature title copied"),
+        )
+      }
+    >
+      {t("project.featureContextMenu.copyFeatureTitle", "Copy feature title")}
+    </ContextMenuActionItem>
   );
 }
 

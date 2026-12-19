@@ -1,3 +1,4 @@
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { createMockGitStatus } from "@/test-fixtures";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { toast } from "sonner";
@@ -168,6 +169,29 @@ describe("FeatureTopBar", () => {
     render(<FeatureTopBar featureId={1} projectId={1} />);
     expect(screen.getByText("My Test Feature")).toBeInTheDocument();
     expect(screen.queryByText("in-progress")).not.toBeInTheDocument();
+  });
+
+  it("hides Git controls and stale worktree details without removing custom actions", () => {
+    useGitStatusStore
+      .getState()
+      .setStatus(createMockGitStatus({ feature_id: 1, current_branch: "stale" }));
+    render(
+      <WorkspaceGitContext
+        value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}
+      >
+        <FeatureTopBar
+          featureId={1}
+          projectId={1}
+          wsWorktreeStatus="ready"
+          wsWorktreeBranch="stale"
+        />
+      </WorkspaceGitContext>,
+    );
+    expect(screen.getByTestId("custom-actions-bar")).toBeInTheDocument();
+    expect(screen.queryByText("stale")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /git actions|worktree setup|commit|push/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("carries the worktree summary inside the header and the details below it", async () => {

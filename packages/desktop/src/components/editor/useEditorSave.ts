@@ -29,6 +29,7 @@ interface UseEditorSaveArgs {
 
 interface UseEditorSaveResult {
   draft: Text | undefined;
+  isDirty: () => boolean;
   /** Save the current buffer; surfaces errors via toast. */
   save: () => Promise<void>;
   /** Rejects failures and concurrent edits so close/leave guards cannot discard them. */
@@ -118,6 +119,7 @@ export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
   return useMemo(
     () => ({
       draft: buffer?.doc,
+      isDirty: () => sync.dirtyRef.current,
       save,
       saveQuiet,
       saveForClose,
@@ -137,6 +139,7 @@ export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
       save,
       saveQuiet,
       saveForClose,
+      sync.dirtyRef,
       sync.diskChanged,
       sync.onDocChange,
       reloadFromDisk,

@@ -1,7 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef, useState, type ForwardedRef } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useStopArmStore } from "@/stores/stop-arm-store";
-import { act, fireEvent, screen } from "@/test-utils";
+import { getListVirtualSkillsQueryKey } from "@/api/generated";
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
+import { act, createTestQueryClient, fireEvent, screen } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
 import { formatKey } from "@/lib/shortcuts/format";
 import { AgentPromptBar } from "./AgentPromptBar";
@@ -209,6 +211,36 @@ describe("AgentPromptBar", () => {
     isMobileMock.mockReturnValue(false);
     showsKeyboardHintsMock.mockReturnValue(true);
     hotkeyHandlers.clear();
+  });
+
+  it("shows a single worktree notice when typing an isolated command before the first commit", () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(getListVirtualSkillsQueryKey(), [
+      {
+        command: "cadencr:parallelize",
+        description: "Parallel tasks",
+        details: "",
+        parameters: { agent: true, worktrees: ["new"] },
+      },
+    ]);
+    const message = "Worktrees are available after the first commit.";
+    render(
+      <WorkspaceGitContext value={{ hasGit: true, branch: undefined, error: null, retry: vi.fn() }}>
+        <AgentPromptBar
+          onSend={onSend}
+          onStop={onStop}
+          status="idle"
+          isFirstPrompt
+          launchManifest={<span>{message}</span>}
+        />
+      </WorkspaceGitContext>,
+      { queryClient },
+    );
+    expect(screen.getByText(message).tagName).toBe("SPAN");
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "/cadencr:parallelize tasks" },
+    });
+    expect(screen.getByText(message)).toHaveAttribute("role", "status");
   });
 
   it("renders textarea", () => {

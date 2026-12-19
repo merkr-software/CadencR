@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSkillPlacement } from "@/components/composer/SkillPlacement";
+import { useProjectGit } from "@/hooks/useProjectGit";
+import { applyVirtualSkillConfig, explicitSkillWorktree } from "@/lib/virtual-skill-config";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import type { Project, SaveScheduleRequest, Schedule, ScheduleTarget } from "@/api/generated";
 import {
@@ -14,7 +17,7 @@ import {
   toConditionDraft,
   type ConditionDraft,
 } from "@/lib/schedules/condition";
-import { scheduleMachineConflict } from "@/lib/schedules/machine";
+import { runsOnAnotherMachine, scheduleMachineConflict } from "@/lib/schedules/machine";
 
 export interface ScheduleDraftParams {
   open: boolean;
@@ -60,6 +63,7 @@ export interface ScheduleDraft {
   /** The draft runs a custom action instead of sending a prompt. */
   runsAction: boolean;
   busy: boolean;
+  placement: ReturnType<typeof useSchedulePlacement>;
   worktreeError: string | null;
   /** What the target's machine refuses besides a condition, which the
    *  condition editor explains in place. */
@@ -160,6 +164,14 @@ function useDraftFields() {
   );
 }
 
+export function useSchedulePlacement(open: boolean, target: ScheduleTarget, prompt: string) {
+  const enabled = open && target.kind !== "custom_action" && target.project_id != null;
+  const git = useProjectGit(target.project_id, enabled);
+  // A run elsewhere works in that machine's copy of the project, not in this folder.
+  const skill = useSkillPlacement(prompt, runsOnAnotherMachine(target) ? null : git, enabled);
+  return useMemo(() => ({ git, ...skill }), [git, skill]);
+}
+
 /** Form state and validation for {@link ScheduleEditorDialog}. */
 export function useScheduleDraft({
   open,
@@ -214,17 +226,25 @@ export function useScheduleDraft({
     );
   }, [open, firstProjectId, setTarget]);
 
-  const { worktreeError, machineError, canSave } = validate(t, fields, busy);
+  const placement = useSchedulePlacement(open, target, prompt);
+  const { worktreeError, machineError, canSave } = validate(t, fields, busy, placement);
 
   const save = useCallback(async (): Promise<void> => {
     if (!canSave) return;
     setBusy(true);
+    const skill = placement.configurable;
+    const outgoing =
+      placement.projectOnly &&
+      skill?.parameters.worktrees.includes("project") &&
+      !explicitSkillWorktree(prompt, skill)
+        ? applyVirtualSkillConfig(prompt, skill, { worktree: "project" })
+        : prompt;
     try {
       await onSave(
         {
           name: name.trim() || undefined,
           // An action sends no prompt and is never gated on a command.
-          prompt: runsAction ? "" : prompt.trim(),
+          prompt: runsAction ? "" : outgoing.trim(),
           target,
           recurrence: draftToInput(recurrence),
           condition: runsAction ? null : conditionDraftToInput(condition),
@@ -243,6 +263,7 @@ export function useScheduleDraft({
     name,
     onOpenChange,
     onSave,
+    placement,
     prompt,
     recurrence,
     runsAction,
@@ -262,9 +283,25 @@ export function useScheduleDraft({
   }, [onDelete, onOpenChange, schedule]);
 
   return useMemo(
-    () => ({ ...fields, busy, worktreeError, machineError, canSave, save, remove }),
-    [busy, canSave, fields, machineError, remove, save, worktreeError],
+    () => ({ ...fields, busy, placement, worktreeError, machineError, canSave, save, remove }),
+    [busy, canSave, fields, machineError, placement, remove, save, worktreeError],
   );
+}
+
+/**
+ * Whether the run's worktree can be made: a folder without a branch has none
+ * to start from ("unavailable"). This folder's Git state says nothing about
+ * another machine's copy.
+ */
+function worktreeCheck(
+  target: ScheduleTarget,
+  folderBranch: string | undefined,
+): "ok" | "unavailable" | "missing_branch" {
+  if (target.kind !== "new_conversation") return "ok";
+  if (target.worktree_mode !== "reuse" && target.worktree_mode !== "new") return "ok";
+  if (!folderBranch && !runsOnAnotherMachine(target)) return "unavailable";
+  const missing = target.worktree_mode === "reuse" && !target.reuse_branch?.trim();
+  return missing ? "missing_branch" : "ok";
 }
 
 /** What stops a save, in the order the user can act on it. */
@@ -272,15 +309,17 @@ function validate(
   t: UiTranslator,
   { target, prompt, recurrence, condition, now, runsAction }: ReturnType<typeof useDraftFields>,
   busy: boolean,
+  placement: ScheduleDraft["placement"],
 ): { worktreeError: string | null; machineError: string | null; canSave: boolean } {
   const missingTarget =
     target.kind === "new_conversation"
       ? !target.project_id
       : !target.feature_id || (runsAction && !target.action_id);
+  const worktree = worktreeCheck(target, placement.git.branch);
   // The backend rejects a reuse target with no branch; say so before the save
   // round-trip rather than after it.
   const worktreeError =
-    target.worktree_mode === "reuse" && !target.reuse_branch?.trim()
+    worktree === "missing_branch"
       ? t(
           "schedules.editor.missingReuseBranch",
           "Pick the branch whose worktree the run should use.",
@@ -290,8 +329,9 @@ function validate(
   const machineConflict = scheduleMachineConflict(target, !runsAction && condition.enabled);
   const canSave =
     !busy &&
+    !placement.notice &&
     !draftError(recurrence, now) &&
-    !worktreeError &&
+    worktree === "ok" &&
     machineConflict === null &&
     !missingTarget &&
     (runsAction || (!conditionDraftError(condition) && prompt.trim().length > 0));

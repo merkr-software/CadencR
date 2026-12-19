@@ -883,7 +883,10 @@
         },
         "runtimeModelPicker": {
           "empty": "Sem modelo correspondente.",
-          "searchPlaceholder": "Buscar provedores ou modelos..."
+          "searchPlaceholder": "Buscar provedores ou modelos...",
+          "load": "Carregar modelos…",
+          "loading": "Carregando modelos…",
+          "loadFailed": "Não foi possível carregar os modelos"
         },
         "runtimeModelPickerChrome": {
           "collapse": "Recolher {{group}}",
@@ -1029,7 +1032,9 @@
           "flagCount_one": "+{{count}} opção",
           "flagCount_other": "+{{count}} opções",
           "flagsHint": "Adicionado após o comando: {{flags}}",
+          "invalidPreferences": "esperado um objeto de configuração de habilidade salvo",
           "loadOptionsFailed": "Não foi possível carregar as opções de /{{command}}.",
+          "loadPreferencesFailed": "Não foi possível carregar as opções salvas de /{{command}}: {{error}}",
           "loadingOptions": "Carregando {{command}}...",
           "newWorktree": "Nova worktree",
           "newWorktreeDescription": "Cria uma worktree em uma nova branch a partir da atual.",
@@ -2207,7 +2212,8 @@
           "copyPath": "Copiar caminho",
           "copyPathWithLine": "Copiar caminho com linha",
           "openFile": "Abrir arquivo",
-          "pathCopied": "Caminho copiado"
+          "pathCopied": "Caminho copiado",
+          "revealInFileManager": "Revelar no Gerenciador de Arquivos"
         },
         "remoteSessionReply": {
           "subject": "Sessão em {{machine}}"
@@ -6230,6 +6236,7 @@
         }
       },
       "save": {
+        "conflict": "Conflito de atualização simultânea; tente novamente.",
         "error": "Não foi possível salvar a configuração \"{{setting}}\": {{reason}}"
       },
       "machines": {
@@ -8884,7 +8891,6 @@
           "nameRequired": "O nome não pode estar vazio.",
           "renameFailed": "Não conseguiu renomear.",
           "revealFailed": "Falhou em revelar no gerenciador de arquivos.",
-          "rootUnavailable": "Raiz do editor indisponível",
           "trashFailed": "Não foi possível mover para a Lixeira."
         },
         "fileSymbols": {
@@ -9086,7 +9092,8 @@
           "cannotOpen": "Não é possível abrir o arquivo",
           "openFailed": "Não foi possível abrir o editor selecionado",
           "opening": "Abrindo {{path}}…",
-          "unsavedFallback": "Salve ou feche os arquivos não salvos antes de trocar de editor."
+          "unsavedFallback": "Salve ou feche os arquivos não salvos antes de trocar de editor.",
+          "outsideWorktreeBuiltin": "O arquivo está fora da worktree e foi aberto no CodeMirror."
         },
         "pdfDocumentView": {
           "openFailed": "Não foi possível abrir PDF",
@@ -9291,9 +9298,29 @@
         "xlsxDocumentView": {
           "loading": "Abrindo o caderno...",
           "renderFailed": "Não foi possível renderizar a pasta de trabalho Excel"
+        },
+        "externalBanner": {
+          "mainRepository": "Repositório principal",
+          "externalFile": "Arquivo externo",
+          "remapped": "Remapeado",
+          "readOnly": "Somente leitura"
+        },
+        "fileErrorState": {
+          "isDirectory": "Este caminho aponta para uma pasta e não pode ser aberto no editor de texto.",
+          "isBinary": "Este arquivo binário não pode ser aberto no editor de texto.",
+          "openWithDefaultApp": "Abrir com o aplicativo padrão",
+          "openDefaultFailed": "Não foi possível abrir no aplicativo padrão"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "Salve ou feche os arquivos não salvos antes de voltar ao editor.",
+          "returnToEditor": "Voltar ao editor"
         }
       },
       "git": {
+        "beforeFirstCommit": "Os worktrees estarão disponíveis após o primeiro commit.",
+        "commandRequiresGit": "/{{command}} requer um repositório Git.",
+        "newSessionFolder": "A nova sessão usará esta pasta.",
+        "plainFolder": "Esta pasta não usa Git.",
         "branchChip": {
           "branchBranchCountInThisConversation_many": "Branch {{branch}}, {{count, number}} nesta conversa",
           "branchBranchCountInThisConversation_one": "Branch {{branch}}, {{count, number}} nesta conversa",

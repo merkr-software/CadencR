@@ -48,6 +48,10 @@ fn normalize_call(call: &mut Map<String, Value>, servers: &[String]) {
         "search_web" => "WebSearch",
         "read_url_content" => "WebFetch",
         name if is_subagent_launch(name) => "Agent",
+        mcp::LAZY_MCP_TOOL_NAME => {
+            mcp::normalize_lazy_call(call);
+            return;
+        }
         name if name.starts_with("mcp_") => {
             let name = name.to_owned();
             mcp::normalize_call(call, &name, servers);
@@ -329,5 +333,56 @@ mod tests {
         let mut call = patch.clone();
         normalize_update(&mut call, &[]);
         assert_eq!(call, patch);
+    }
+
+    #[test]
+    fn lazy_call_mcp_tool_normalizes_updates_and_permissions() {
+        let mut update = json!({
+            "sessionUpdate": "tool_call",
+            "toolCallId": "lazy-1",
+            "name": "call_mcp_tool",
+            "title": "MCP Tool project_spawn_session",
+            "kind": "other",
+            "rawInput": {
+                "Arguments": { "title": "Fix bug", "provider": "antigravity" },
+                "ServerName": "cadencr-project",
+                "ToolName": "project_spawn_session"
+            }
+        });
+        normalize_update(&mut update, &[]);
+        assert_eq!(
+            update["name"],
+            "mcp__cadencr-project__project_spawn_session"
+        );
+        assert_eq!(
+            update["rawInput"],
+            json!({
+                "server": "cadencr-project",
+                "tool": "project_spawn_session",
+                "arguments": { "title": "Fix bug", "provider": "antigravity" }
+            })
+        );
+
+        let mut perm = json!({
+            "toolCallId": "lazy-2",
+            "name": "call_mcp_tool",
+            "title": "MCP Tool clickup_get_task",
+            "kind": "other",
+            "rawInput": {
+                "Arguments": { "task_id": "abc" },
+                "ServerName": "clickup",
+                "ToolName": "clickup_get_task"
+            }
+        });
+        normalize_permission(&mut perm, &[]);
+        assert_eq!(perm["name"], "mcp__clickup__clickup_get_task");
+        assert_eq!(
+            perm["rawInput"],
+            json!({
+                "server": "clickup",
+                "tool": "clickup_get_task",
+                "arguments": { "task_id": "abc" }
+            })
+        );
     }
 }

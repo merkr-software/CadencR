@@ -6,8 +6,19 @@ import {
   mergeFileTreeEntries,
 } from "./lazyIgnoredFileTreeEntries";
 
-function entry(path: string, isDir = false, isGitignored = false): FileTreeEntry {
-  return { name: path, path, is_dir: isDir, is_gitignored: isGitignored };
+function entry(
+  path: string,
+  isDir = false,
+  isGitignored = false,
+  isSymlink = false,
+): FileTreeEntry {
+  return {
+    name: path,
+    path,
+    is_dir: isDir,
+    is_gitignored: isGitignored,
+    ...(isSymlink ? { is_symlink: true } : {}),
+  };
 }
 
 describe("lazy ignored file-tree entries", () => {
@@ -72,5 +83,50 @@ describe("lazy ignored file-tree entries", () => {
       "src/main.ts",
       "node_modules",
     ]);
+  });
+
+  it("treats symlinked directories as lazily expandable and preserves their non-ignored status", () => {
+    const tracked = [entry("src", true), entry("shared_link", true, false, true)];
+    expect(knownIgnoredDirectoryPaths(tracked, [])).toEqual(["shared_link"]);
+
+    const entries = collectLazyIgnoredEntries(
+      [
+        { dirPath: ".", entries: [entry("shared_link", true, false, true)] },
+        {
+          dirPath: "shared_link",
+          entries: [
+            entry("shared_link/notes.md", false, false),
+            entry("shared_link/nested", true, false),
+          ],
+        },
+        {
+          dirPath: "shared_link/nested",
+          entries: [entry("shared_link/nested/deep.md", false, false)],
+        },
+      ],
+      tracked,
+    );
+
+    expect(entries).toEqual([
+      entry("shared_link/notes.md", false, false),
+      entry("shared_link/nested", true, false),
+      entry("shared_link/nested/deep.md", false, false),
+    ]);
+  });
+
+  it("propagates ignored status through gitignored symlinked directories", () => {
+    const entries = collectLazyIgnoredEntries(
+      [
+        { dirPath: ".", entries: [entry("local_only", true, true, true)] },
+        { dirPath: "local_only", entries: [entry("local_only/sub", true, false)] },
+        { dirPath: "local_only/sub", entries: [entry("local_only/sub/plan.md", false, false)] },
+      ],
+      [],
+    );
+
+    expect(entries.find((item) => item.path === "local_only/sub")?.is_gitignored).toBe(true);
+    expect(entries.find((item) => item.path === "local_only/sub/plan.md")?.is_gitignored).toBe(
+      true,
+    );
   });
 });

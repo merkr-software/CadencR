@@ -883,7 +883,10 @@
         },
         "runtimeModelPicker": {
           "empty": "Pas de modèle correspondant.",
-          "searchPlaceholder": "Rechercher des fournisseurs ou des modèles…"
+          "searchPlaceholder": "Rechercher des fournisseurs ou des modèles…",
+          "load": "Charger les modèles…",
+          "loading": "Chargement des modèles…",
+          "loadFailed": "Impossible de charger les modèles"
         },
         "runtimeModelPickerChrome": {
           "collapse": "Replier {{group}}",
@@ -1029,7 +1032,9 @@
           "flagCount_one": "+{{count}} option",
           "flagCount_other": "+{{count}} options",
           "flagsHint": "Ajouté après la commande : {{flags}}",
+          "invalidPreferences": "objet de configuration de compétence enregistré attendu",
           "loadOptionsFailed": "Impossible de charger les options de /{{command}}.",
+          "loadPreferencesFailed": "Impossible de charger les options enregistrées pour /{{command}} : {{error}}",
           "loadingOptions": "Chargement de /{{command}}…",
           "newWorktree": "Nouvel arbre de travail",
           "newWorktreeDescription": "Un nouvel arbre de travail sur une branche créée à partir de la branche actuelle.",
@@ -2207,7 +2212,8 @@
           "copyPath": "Copier le chemin",
           "copyPathWithLine": "Copier le chemin avec la ligne",
           "openFile": "Ouvrir le fichier",
-          "pathCopied": "Chemin copié"
+          "pathCopied": "Chemin copié",
+          "revealInFileManager": "Afficher dans le gestionnaire de fichiers"
         },
         "remoteSessionReply": {
           "subject": "Session sur {{machine}}"
@@ -6230,6 +6236,7 @@
         }
       },
       "save": {
+        "conflict": "Conflit de mise à jour simultanée ; veuillez réessayer.",
         "error": "Impossible d'enregistrer le réglage \"{{setting}}\": {{reason}}"
       },
       "machines": {
@@ -8884,7 +8891,6 @@
           "nameRequired": "Le nom ne peut pas être vide",
           "renameFailed": "Échec du changement de nom",
           "revealFailed": "Impossible d’afficher l’élément dans le gestionnaire de fichiers",
-          "rootUnavailable": "Dossier racine de l’éditeur indisponible",
           "trashFailed": "Impossible de déplacer l’élément dans la corbeille"
         },
         "fileSymbols": {
@@ -9086,7 +9092,8 @@
           "cannotOpen": "Impossible d'ouvrir le fichier",
           "openFailed": "Impossible d’ouvrir l’éditeur sélectionné",
           "opening": "Ouverture de {{path}}…",
-          "unsavedFallback": "Enregistrez ou fermez vos fichiers non enregistrés avant de changer d’éditeur."
+          "unsavedFallback": "Enregistrez ou fermez vos fichiers non enregistrés avant de changer d’éditeur.",
+          "outsideWorktreeBuiltin": "Le fichier se trouve hors du worktree. Il a été ouvert dans CodeMirror."
         },
         "pdfDocumentView": {
           "openFailed": "Impossible d'ouvrir le PDF",
@@ -9291,9 +9298,29 @@
         "xlsxDocumentView": {
           "loading": "Ouverture du classeur…",
           "renderFailed": "Impossible d’afficher le classeur Excel"
+        },
+        "externalBanner": {
+          "mainRepository": "Dépôt principal",
+          "externalFile": "Fichier externe",
+          "remapped": "Redirigé",
+          "readOnly": "Lecture seule"
+        },
+        "fileErrorState": {
+          "isDirectory": "Ce chemin pointe vers un dossier et ne peut pas être ouvert dans l’éditeur de texte.",
+          "isBinary": "Ce fichier binaire ne peut pas être ouvert dans l’éditeur de texte.",
+          "openWithDefaultApp": "Ouvrir avec l’application par défaut",
+          "openDefaultFailed": "Impossible d’ouvrir dans l’application par défaut"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "Enregistrez ou fermez vos fichiers non enregistrés avant de revenir à l’éditeur.",
+          "returnToEditor": "Revenir à l’éditeur"
         }
       },
       "git": {
+        "beforeFirstCommit": "Les worktrees seront disponibles après le premier commit.",
+        "commandRequiresGit": "La commande /{{command}} nécessite un dépôt Git.",
+        "newSessionFolder": "La nouvelle session utilisera ce dossier.",
+        "plainFolder": "Ce dossier n’utilise pas Git.",
         "branchChip": {
           "branchBranchCountInThisConversation_many": "Branche {{branch}}, {{count, number}} dans cette conversation",
           "branchBranchCountInThisConversation_one": "Branche {{branch}}, {{count, number}} dans cette conversation",

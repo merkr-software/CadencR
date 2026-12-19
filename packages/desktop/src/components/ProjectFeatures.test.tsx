@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import { createEvent, fireEvent, render, screen, waitFor, within } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
+import { usePrStatusStore } from "@/stores/usePrStatusStore";
 import { useListFeatures } from "@/api/generated";
 import { ProjectFeatures } from "./ProjectFeatures";
 import { shouldIgnoreFeatureRowKeyDown } from "./ProjectFeatureRow";
@@ -97,6 +98,9 @@ interface MockUpdateStatusVariables {
   data: { status: "active" | "archived" };
 }
 
+const mockBranch = vi.hoisted(() =>
+  vi.fn(() => ({ data: { has_git: true, branch: "main" as string | null } })),
+);
 const { mockListFeatureWorktrees, mockGetGitStatus, mockUseGetStats } = vi.hoisted(() => ({
   mockListFeatureWorktrees: vi.fn<() => { data: MockFeatureWorktreeInfo[] }>(() => ({
     data: [],
@@ -231,6 +235,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   getGetFeatureSettingsQueryKey: vi.fn((id: number) => ["features", "settings", id]),
   useListProjectWorktrees: vi.fn(() => ({ data: [] })),
   useListFeatureWorktrees: mockListFeatureWorktrees,
+  useGetBranch: mockBranch,
   useGetStats: mockUseGetStats,
   getFeatureAgentState: vi.fn(() => Promise.resolve({ sessions: [] })),
   getGetFeatureAgentStateQueryKey: (id: number) => [`/api/features/${id}/agent-state`] as const,
@@ -661,6 +666,38 @@ describe("ProjectFeatures", () => {
     expect(screen.getByLabelText("3 browser tabs open")).toBeInTheDocument();
     expect(screen.queryByLabelText("0 shell commands running")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("0 browser tabs open")).not.toBeInTheDocument();
+  });
+
+  it("hides stale Git counts and forge errors even after the active row changes", () => {
+    mockUseGetStats.mockReturnValue({ data: { insertions: 7, deletions: 4 } });
+    usePrStatusStore.getState().setStatus({
+      feature_id: 1,
+      fetched_at: 1,
+      setup_required: false,
+      error: "Old forge failure",
+      ci: null,
+      pr: null,
+    });
+    onTestFinished(() => {
+      mockBranch.mockReset();
+      usePrStatusStore.setState(usePrStatusStore.getInitialState());
+    });
+    const list = (activeFeatureId: number) => (
+      <ProjectFeatures
+        projectId={1}
+        projectPath="/test/path"
+        activeFeatureId={activeFeatureId}
+        onSelectFeature={vi.fn()}
+      />
+    );
+    const { rerender } = render(list(1));
+    expect(screen.getByTitle("Old forge failure")).toBeInTheDocument();
+    expect(screen.getAllByText("+7").length).toBeGreaterThan(0);
+    mockBranch.mockReturnValue({ data: { has_git: false, branch: null } });
+    rerender(list(2));
+    expect(screen.queryByTitle("Old forge failure")).not.toBeInTheDocument();
+    const row = screen.getByText("Feature One").closest("[role=button]");
+    expect(row?.textContent).not.toContain("+7");
   });
 
   it("places activity indicators directly after numstats on the second metadata line", () => {

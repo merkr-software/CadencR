@@ -883,7 +883,10 @@
         },
         "runtimeModelPicker": {
           "empty": "No hay modelo que coincida.",
-          "searchPlaceholder": "Proveedores de búsqueda o modelos…"
+          "searchPlaceholder": "Proveedores de búsqueda o modelos…",
+          "load": "Cargar modelos…",
+          "loading": "Cargando modelos…",
+          "loadFailed": "No se pudieron cargar los modelos"
         },
         "runtimeModelPickerChrome": {
           "collapse": "Plegar {{group}}",
@@ -1029,7 +1032,9 @@
           "flagCount_one": "+{{count}} opción",
           "flagCount_other": "+{{count}} opciones",
           "flagsHint": "Añadido después del comando: {{flags}}",
+          "invalidPreferences": "se esperaba un objeto de configuración de habilidad guardado",
           "loadOptionsFailed": "No se ha podido cargar las opciones de /{{command}}.",
+          "loadPreferencesFailed": "No se pudieron cargar las opciones guardadas de /{{command}}: {{error}}",
           "loadingOptions": "Cargando /{{command}}…",
           "newWorktree": "Nuevo árbol de trabajo",
           "newWorktreeDescription": "Un árbol de trabajo nuevo en una rama creada a partir de la actual.",
@@ -2207,7 +2212,8 @@
           "copyPath": "Copiar ruta",
           "copyPathWithLine": "Copiar ruta con línea",
           "openFile": "Abrir archivo",
-          "pathCopied": "Ruta copiada"
+          "pathCopied": "Ruta copiada",
+          "revealInFileManager": "Mostrar en el gestor de archivos"
         },
         "remoteSessionReply": {
           "subject": "Sesión en {{machine}}"
@@ -6230,6 +6236,7 @@
         }
       },
       "save": {
+        "conflict": "Conflicto de actualización simultánea; inténtalo de nuevo.",
         "error": "No se ha podido guardar el ajuste «{{setting}}»: {{reason}}"
       },
       "machines": {
@@ -8884,7 +8891,6 @@
           "nameRequired": "El nombre no puede estar vacío",
           "renameFailed": "No se ha podido cambiar el nombre",
           "revealFailed": "No se ha podido mostrar en el gestor de archivos",
-          "rootUnavailable": "La carpeta raíz del editor no está disponible",
           "trashFailed": "No se ha podido mover a la papelera"
         },
         "fileSymbols": {
@@ -9086,7 +9092,8 @@
           "cannotOpen": "No se puede abrir el archivo",
           "openFailed": "No se pudo abrir el editor seleccionado",
           "opening": "Abriendo {{path}}…",
-          "unsavedFallback": "Guarda o cierra los archivos sin guardar antes de cambiar de editor."
+          "unsavedFallback": "Guarda o cierra los archivos sin guardar antes de cambiar de editor.",
+          "outsideWorktreeBuiltin": "El archivo está fuera del worktree y se ha abierto en CodeMirror."
         },
         "pdfDocumentView": {
           "openFailed": "No se ha podido abrir el PDF",
@@ -9291,9 +9298,29 @@
         "xlsxDocumentView": {
           "loading": "Abriendo el libro…",
           "renderFailed": "No se ha podido mostrar el libro de Excel"
+        },
+        "externalBanner": {
+          "mainRepository": "Repositorio principal",
+          "externalFile": "Archivo externo",
+          "remapped": "Reasignado",
+          "readOnly": "Solo lectura"
+        },
+        "fileErrorState": {
+          "isDirectory": "Esta ruta apunta a una carpeta y no se puede abrir en el editor de texto.",
+          "isBinary": "Este archivo binario no se puede abrir en el editor de texto.",
+          "openWithDefaultApp": "Abrir con la aplicación predeterminada",
+          "openDefaultFailed": "No se pudo abrir en la aplicación predeterminada"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "Guarda o cierra los archivos sin guardar antes de volver al editor.",
+          "returnToEditor": "Volver al editor"
         }
       },
       "git": {
+        "beforeFirstCommit": "Los worktrees estarán disponibles después del primer commit.",
+        "commandRequiresGit": "/{{command}} requiere un repositorio Git.",
+        "newSessionFolder": "La nueva sesión usará esta carpeta.",
+        "plainFolder": "Esta carpeta no usa Git.",
         "branchChip": {
           "branchBranchCountInThisConversation_many": "Rama {{branch}}, {{count, number}} en esta conversación",
           "branchBranchCountInThisConversation_one": "Rama {{branch}}, {{count, number}} en esta conversación",

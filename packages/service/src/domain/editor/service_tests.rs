@@ -217,8 +217,12 @@ mod tests {
         symlink(&victim, dir.path().join("linked.txt")).unwrap();
 
         let target = service::validate_path_for_write(&root, "linked.txt").unwrap();
-        save::write_file_no_follow(&target, b"replacement", save::WriteMode::Save("missing"))
-            .unwrap_err();
+        save::write_file_no_follow(
+            &target,
+            b"replacement",
+            save::WriteMode::Save("missing", save::RevisionScope::Content),
+        )
+        .unwrap_err();
         assert_eq!(fs::read_to_string(victim).unwrap(), "outside");
     }
 

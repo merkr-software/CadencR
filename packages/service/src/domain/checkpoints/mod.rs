@@ -82,6 +82,10 @@ async fn try_capture_pre_turn(
     feature_id: i64,
     message_id: i64,
 ) -> Result<(), AppError> {
+    // Conversation history still supports rewind without a code snapshot.
+    if !crate::shared::git_context::has_git_metadata(cwd).await? {
+        return Ok(());
+    }
     let ref_name = checkpoint_ref(feature_id, message_id);
     let label = format!("{feature_id}/{message_id}");
     let commit = {
@@ -201,11 +205,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn capture_is_best_effort_on_a_non_repo() {
+    async fn capture_skips_non_git_folders_without_a_failure() {
         let pool = checkpoint_pool().await;
         let dir = tempfile::tempdir().unwrap();
-        // Not a git repo — capture must swallow the error, not panic.
-        capture_pre_turn(&pool, dir.path(), 1, 1).await;
+        try_capture_pre_turn(&pool, dir.path(), 1, 1).await.unwrap();
         assert!(get_commit_sha(&pool, 1).await.unwrap().is_none());
     }
 

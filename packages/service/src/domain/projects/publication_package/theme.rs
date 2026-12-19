@@ -63,12 +63,9 @@ pub(super) fn build(
     let prospective = super::output::prospective_path(&output_root)?;
     super::input::reject_output_overlap(&prospective, &project_root, &project_root)?;
     super::quota::ensure_capacity(&output_root)?;
-    super::output::require_real_directory_if_present(&output_root)?;
-    std::fs::create_dir_all(&output_root).map_err(|error| io_error(error))?;
-    let parent = output_root.join(project_id.to_string());
-    super::output::require_real_directory_if_present(&parent)?;
-    std::fs::create_dir_all(&parent).map_err(|error| io_error(error))?;
-    let parent = parent.canonicalize().map_err(|error| io_error(error))?;
+    let child =
+        publication_storage::child_path(&output_root, &project_id.to_string()).map_err(io_error)?;
+    let parent = super::output::create_output_parent(&output_root, &child)?;
     super::input::reject_output_overlap(&parent, &project_root, &project_root)?;
     let bundle =
         publication_storage::create_unique_directory(&parent).map_err(|error| io_error(error))?;
@@ -181,6 +178,36 @@ mod tests {
         )
         .unwrap();
         json!({"kind":"theme","package":{"theme":{"id":"acme-theme","name":"Acme","description":"Theme","version":"1.0.0","license":"MIT","repository":"https://github.com/acme/theme","document_version":1,"distribution":{"archive":"https://github.com/acme/theme/releases/download/v1.0.0/theme.tar.gz","sha256":"0".repeat(64)}},"host":{"publisher":"acme","compatibility":{"min_app_version":"0.1.0"},"assets":{"icon":"icon.png","readme":"README.md","license":"LICENSE"}}}}).to_string()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_a_redirected_theme_output_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let output = root.path().join("output");
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::create_dir(&project).unwrap();
+        std::fs::create_dir(&output).unwrap();
+        std::os::unix::fs::symlink(outside.path(), output.join("1")).unwrap();
+        let request = PreparePublicationPackageRequest {
+            metadata_json: fixture(&project),
+            target: String::new(),
+            staging_directory: String::new(),
+        };
+        assert!(matches!(
+            build(1, project, "acme-theme".into(), output.clone(), request),
+            Err(AppError::Coded {
+                code: "PUBLICATION_PACKAGE_STORAGE_FULL",
+                ..
+            })
+        ));
+        // The parent check also rejects a link created after the quota scan.
+        assert!(matches!(
+            super::super::output::create_output_parent(&output, &output.join("1")),
+            Err(AppError::BadRequest(_))
+        ));
+        assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
     }
 
     #[test]

@@ -485,4 +485,75 @@ describe("parseMcpTool", () => {
     );
     expect(result!.detail).toHaveLength(80);
   });
+
+  it("falls back to unwrapping non-truncated call_mcp_tool payloads", () => {
+    const result = parseMcpTool(
+      "call_mcp_tool",
+      JSON.stringify({
+        Arguments: { title: "Usage CadencR", html: "<div>chart</div>" },
+        ServerName: "cadencr-project",
+        ToolName: "project_visual_create",
+        description: "MCP Tool project_visual_create",
+      }),
+    );
+    expect(result).toEqual({
+      server: "project",
+      tool: "project_visual_create",
+      label: "Creating visual",
+      detail: "Usage CadencR",
+      arguments: { title: "Usage CadencR", html: "<div>chart</div>" },
+    });
+
+    const emptyArgs = parseMcpTool(
+      "call_mcp_tool",
+      JSON.stringify({
+        Arguments: null,
+        ServerName: "cadencr-workspace",
+        ToolName: "workspace_list_projects",
+      }),
+    );
+    expect(emptyArgs).toEqual({
+      server: "workspace",
+      tool: "workspace_list_projects",
+      label: "Listing workspace projects",
+      detail: undefined,
+      arguments: {},
+    });
+
+    expect(
+      parseMcpTool(
+        "Deploy",
+        JSON.stringify({
+          ServerName: "cadencr-project",
+          ToolName: "project_visual_create",
+          Arguments: {},
+        }),
+      ),
+    ).toBeUndefined();
+    expect(
+      parseMcpTool(
+        "call_mcp_tool",
+        JSON.stringify({ ServerName: "bad__server", ToolName: "foo", Arguments: {} }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("drops null nested arguments without leaking outer structured MCP fields", () => {
+    const result = parseMcpTool(
+      "mcp__cadencr-workspace__workspace_list_projects",
+      JSON.stringify({
+        server: "cadencr-workspace",
+        tool: "workspace_list_projects",
+        arguments: null,
+        description: "MCP Tool workspace_list_projects",
+      }),
+    );
+    expect(result).toEqual({
+      server: "workspace",
+      tool: "workspace_list_projects",
+      label: "Listing workspace projects",
+      detail: undefined,
+      arguments: {},
+    });
+  });
 });

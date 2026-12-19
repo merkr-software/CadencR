@@ -1,4 +1,4 @@
-import { ClipboardCopyIcon, SquareArrowOutUpRightIcon } from "lucide-react";
+import { ClipboardCopyIcon, FolderOpenIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import type { ParsedFileReferenceHref } from "@/components/prompt-editor/file-reference";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -51,7 +51,7 @@ export function formatFileLocation(target: FileLinkTarget): string {
 }
 
 export interface FileLinkAction {
-  id: "copy-path" | "copy-location" | "open";
+  id: "copy-path" | "copy-location" | "open" | "reveal";
   icon: ComponentType<{ className?: string }>;
   label: string;
   run: () => void;
@@ -64,6 +64,7 @@ export interface FileLinkAction {
 export function fileLinkActions(
   target: FileLinkTarget,
   openFile: ((target: FileLinkTarget) => void) | null,
+  revealFile: ((target: FileLinkTarget) => void) | null = null,
 ): FileLinkAction[] {
   const location = formatFileLocation(target);
   const copy = (text: string): void => {
@@ -97,6 +98,17 @@ export function fileLinkActions(
       icon: SquareArrowOutUpRightIcon,
       label: translateUi("conversation.stream.fileLinkMenu.openFile", "Open file"),
       run: () => openFile(target),
+    });
+  }
+  if (revealFile) {
+    actions.push({
+      id: "reveal",
+      icon: FolderOpenIcon,
+      label: translateUi(
+        "conversation.stream.fileLinkMenu.revealInFileManager",
+        "Reveal in File Manager",
+      ),
+      run: () => revealFile(target),
     });
   }
   return actions;

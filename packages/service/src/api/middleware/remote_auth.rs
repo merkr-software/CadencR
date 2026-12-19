@@ -22,6 +22,7 @@ use super::auth::{is_known_ws_path, is_websocket_upgrade};
 use super::response::{misdirected, unauthorized};
 use super::AUTH_HEADER;
 use crate::app_state::AppState;
+use crate::domain::editor::path_resolve::PathAccessScope;
 use crate::domain::remote::tokens;
 use crate::remote::RemoteContext;
 
@@ -92,6 +93,7 @@ pub async fn remote_auth_middleware(
     // can key per-device state without re-hashing the token, and on the
     // response so the rate limiter can give the device its own budget.
     request.extensions_mut().insert(DeviceId(device_id));
+    request.extensions_mut().insert(PathAccessScope::User);
     let mut response = next.run(request).await;
     response.extensions_mut().insert(DeviceId(device_id));
     response
@@ -183,7 +185,13 @@ mod tests {
             pepper: Arc::clone(&pepper),
         };
         let app = Router::new()
-            .route("/api/ping", get(|| async { StatusCode::OK }))
+            .route(
+                "/api/ping",
+                get(|scope: super::PathAccessScope| async move {
+                    assert_eq!(scope, super::PathAccessScope::User);
+                    StatusCode::OK
+                }),
+            )
             .layer(middleware::from_fn_with_state(
                 state.clone(),
                 super::remote_auth_middleware,

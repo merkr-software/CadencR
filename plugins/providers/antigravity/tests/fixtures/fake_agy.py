@@ -7,6 +7,10 @@ import sys
 import time
 from pathlib import Path
 
+if log := os.environ.get("AGY_FIXTURE_LOG"):
+    with open(log, "a", encoding="utf-8") as handle:
+        print(json.dumps(sys.argv[1:]), file=handle)
+
 scenario = os.environ.get("AGY_FIXTURE_SCENARIO")
 state_path = Path("fixture-session.json")
 trace_path = Path("fixture-requests.jsonl")
@@ -148,6 +152,47 @@ def mcp_permission():
     })
 
 
+def lazy_mcp_turn():
+    visual_call = {
+        "toolCallId": "lazy-visual",
+        "title": "MCP Tool project_visual_create",
+        "name": "call_mcp_tool",
+        "kind": "other",
+        "status": "in_progress",
+        "rawInput": {
+            "Arguments": {"html": "<div>" + ("x" * 24000) + "</div>", "title": "Weekly Usage"},
+            "ServerName": "cadencr-project",
+            "ToolName": "project_visual_create",
+        },
+    }
+    update("tool_call", **visual_call)
+    update(
+        "tool_call_update",
+        toolCallId="lazy-visual",
+        status="completed",
+        rawOutput=json.dumps({"visual_id": 2, "version": 1, "title": "Weekly Usage"}),
+    )
+    spawn_call = {
+        "toolCallId": "lazy-spawn",
+        "title": "MCP Tool project_spawn_session",
+        "name": "call_mcp_tool",
+        "kind": "other",
+        "status": "pending",
+        "rawInput": {
+            "Arguments": {"title": "Subtask", "provider": "antigravity"},
+            "ServerName": "cadencr-project",
+            "ToolName": "project_spawn_session",
+        },
+    }
+    update("tool_call", **spawn_call)
+    send(id="lazy-mcp-permission", method="session/request_permission", params={
+        "sessionId": session_id, "toolCall": spawn_call, "options": [
+            {"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"},
+            {"optionId": "deny", "name": "Deny", "kind": "reject_once"},
+        ],
+    })
+
+
 def fixed_choice():
     send(id="choose-target", method="session/request_permission", params={
         "sessionId": session_id,
@@ -270,6 +315,10 @@ def run():
                 expected_choice = None if params["prompt"][0]["text"] == "Reject a custom choice" else "preview-id"
                 mcp_permission()
                 continue
+            if scenario == "lazy-mcp":
+                pending = request_id
+                lazy_mcp_turn()
+                continue
             pending = request_id
             update("agent_message_chunk", content={"type": "text", "text": "Fixture reply"})
             tool = {
@@ -284,6 +333,11 @@ def run():
                 ],
             })
         elif method is None and request_id == "approval-1":
+            if msg.get("error", {}).get("code") == -32800:
+                if pending is not None:
+                    send(id=pending, result={"stopReason": "cancelled"})
+                    pending = None
+                continue
             result = msg["result"]
             assert result["outcome"]["optionId"] == "deny"
             send(id=pending, result={"stopReason": "end_turn"})
@@ -292,6 +346,11 @@ def run():
             update("tool_call_update", toolCallId="mcp-call", status="completed",
                    content=[{"type": "content", "content": {"type": "text", "text": "2 records"}}])
             fixed_choice()
+        elif method is None and request_id == "lazy-mcp-permission":
+            assert msg["result"] == {"outcome": {"outcome": "selected", "optionId": "allow-once"}}, msg
+            update("tool_call_update", toolCallId="lazy-spawn", status="completed",
+                   rawOutput=json.dumps({"featureId": 99, "sessionId": 100}))
+            send(id=pending, result={"stopReason": "end_turn"})
         elif method is None and request_id == "choose-target":
             outcome = {"outcome": "cancelled"} if expected_choice is None else {
                 "outcome": "selected", "optionId": expected_choice,
@@ -301,6 +360,7 @@ def run():
         elif method == "session/cancel":
             if pending is not None:
                 send(id=pending, result={"stopReason": "cancelled"})
+                pending = None
         elif method == "session/close":
             send(id=request_id, result={})
         else:

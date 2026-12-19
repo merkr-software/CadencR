@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  withProviderDefault,
   resolveClaudeModelAlias,
   resolveProviderModelAlias,
   type CatalogModelLike,
@@ -17,6 +18,32 @@ const bedrockCatalog: CatalogModelLike[] = [
 ];
 
 describe("resolveModelAlias", () => {
+  it("keeps a deferred picker local and displays its actual default after discovery", () => {
+    const id = "__cadencr_provider_default__";
+    const local = withProviderDefault(
+      {
+        id: "fixture",
+        label: "Fixture",
+        origin: "installed_local",
+        status: "available",
+        default_model: id,
+        models: [{ id, label: "Provider default" }],
+      },
+      "/work",
+    );
+    expect(local.models[0]).toMatchObject({ discovery: { cwd: "/work" } });
+    const live = withProviderDefault({
+      ...local,
+      default_model: "m2",
+      models: [
+        { id: "m1", label: "One" },
+        { id: "m2", label: "Two" },
+      ],
+    });
+    expect(resolveProviderModelAlias("fixture", id, live.models)).toBe("m2");
+    expect(resolveProviderModelAlias("fixture", "m1", live.models)).toBe("m1");
+  });
+
   it("maps a bare sonnet alias to the concrete Bedrock id", () => {
     expect(resolveClaudeModelAlias("sonnet", bedrockCatalog)).toBe(
       "us.anthropic.claude-sonnet-4-6",

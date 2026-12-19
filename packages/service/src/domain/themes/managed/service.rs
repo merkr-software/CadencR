@@ -304,7 +304,7 @@ pub(super) mod tests {
         );
         (policy, trust)
     }
-    fn assert_revoked<T: std::fmt::Debug>(result: Result<T, AppError>) {
+    fn assert_revoked<T>(result: Result<T, AppError>) {
         assert!(
             matches!(
                 result,
@@ -313,7 +313,7 @@ pub(super) mod tests {
                     ..
                 })
             ),
-            "{result:?}"
+            "expected MANAGED_THEME_REVOKED"
         );
         assert_eq!(super::super::policy::tests::fetch_count(), 1);
     }
@@ -395,7 +395,7 @@ pub(super) mod tests {
                 .warning
                 .as_deref()
                 .is_some_and(|warning| warning.contains("revocation")),
-            "{entry:?}"
+            "missing revocation warning"
         );
         assert_eq!(
             settings_store::global_get("theme_current").as_deref(),

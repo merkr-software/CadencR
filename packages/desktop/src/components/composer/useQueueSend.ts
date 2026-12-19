@@ -18,6 +18,8 @@ interface UseQueueSendArgs {
   draft: string;
   /** Draft text has content and the bar accepts input. */
   canSend: boolean;
+  /** Live synchronous block check (e.g. a virtual skill preference save in flight). */
+  isBlocked?: () => boolean;
   isShellCommandMode: boolean;
   attachmentCount: number;
   textRef: { current: string };
@@ -102,6 +104,7 @@ export function useQueueSend({
   steeringAcknowledged,
   draft,
   canSend,
+  isBlocked,
   isShellCommandMode,
   attachmentCount,
   textRef,
@@ -119,7 +122,7 @@ export function useQueueSend({
     retry || (isRunning && steeringAcknowledged === false && attachmentCount === 0);
 
   const handleQueue = useCallback((): void => {
-    if (!canQueue || queueTarget == null) return;
+    if (!canQueue || queueTarget == null || isBlocked?.()) return;
     if (attachmentCount > 0) {
       toast.info(
         translateUi(
@@ -134,7 +137,16 @@ export function useQueueSend({
       withContext((text) => submit(queueTarget, trimmed, text, queue.enqueue)),
       trimmed,
     );
-  }, [attachmentCount, canQueue, queue.enqueue, queueTarget, runSend, textRef, withContext]);
+  }, [
+    attachmentCount,
+    canQueue,
+    isBlocked,
+    queue.enqueue,
+    queueTarget,
+    runSend,
+    textRef,
+    withContext,
+  ]);
 
   const handleModEnterSend = useCallback((): boolean => {
     if (!isRunning && !retry) return handleEnterSend();

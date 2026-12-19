@@ -22,9 +22,13 @@ use crate::shared::security::{constant_time_str_eq, hmac_sha256_base64url};
 
 const PREFIX: &str = "mc1";
 
-/// The control secret of `AppState::with_pool`, for tests that mint grants
-/// against it.
-pub const TEST_MCP_CONTROL_SECRET: &str = "test-mcp-secret";
+/// Shared only by the in-process test router (AppState::with_pool) and its clients.
+/// Real services generate their own secret per instance.
+pub fn test_mcp_control_secret() -> &'static str {
+    static SECRET: std::sync::LazyLock<String> =
+        std::sync::LazyLock::new(|| uuid::Uuid::new_v4().to_string());
+    &SECRET
+}
 
 /// The Cadencr MCP server a control grant was minted for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -207,8 +211,6 @@ mod tests {
     use super::*;
     use serde_json::{json, Value};
 
-    const SECRET: &str = "process-secret";
-
     fn project() -> McpControlGrant {
         McpControlGrant {
             server: McpControlServer::Project,
@@ -232,28 +234,37 @@ mod tests {
 
     #[test]
     fn a_minted_token_verifies_only_with_its_secret_and_unaltered() {
-        let token = project().mint(SECRET);
-        assert!(!token.contains(SECRET));
-        assert_eq!(McpControlGrant::verify(SECRET, &token), Some(project()));
-        assert_eq!(McpControlGrant::verify("other", &token), None);
+        let key = uuid::Uuid::new_v4().to_string();
+        let secret = key.as_str();
+        let token = project().mint(secret);
+        assert!(!token.contains(secret));
+        assert_eq!(McpControlGrant::verify(secret, &token), Some(project()));
+        assert_eq!(
+            McpControlGrant::verify(&uuid::Uuid::new_v4().to_string(), &token),
+            None
+        );
         for forged in [
             token.replace("mc1.p.42.", "mc1.p.43."),
             token.replace("mc1.p.", "mc1.w."),
             token.replace("mc1.p.42.", "mc1.p.042."),
             format!("{token}x"),
-            SECRET.to_string(),
+            secret.to_string(),
             String::new(),
         ] {
-            assert_eq!(McpControlGrant::verify(SECRET, &forged), None, "{forged}");
+            assert_eq!(
+                McpControlGrant::verify(secret, &forged),
+                None,
+                "accepted a forged grant"
+            );
         }
         let mut headers = HeaderMap::new();
         headers.insert(MCP_CONTROL_HEADER, token.parse().unwrap());
         assert_eq!(
-            McpControlGrant::from_headers(&headers, SECRET),
+            McpControlGrant::from_headers(&headers, secret),
             Some(project())
         );
         assert_eq!(
-            McpControlGrant::from_headers(&HeaderMap::new(), SECRET),
+            McpControlGrant::from_headers(&HeaderMap::new(), secret),
             None
         );
     }

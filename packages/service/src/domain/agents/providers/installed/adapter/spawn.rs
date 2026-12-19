@@ -39,10 +39,13 @@ impl GenericAcpAdapter {
                 "an ACP session needs a workspace directory",
             ));
         }
-        let selected_model = config.model.as_deref().ok_or_else(|| {
+        let selected_model = config.model.as_mut().ok_or_else(|| {
             RuntimeError::new("installed providers require an explicit model before session start")
         })?;
-        let discovered = self.discover_for_cwd(&config.cwd).await?;
+        let discovered = self.request_models(&config.cwd).await?;
+        if selected_model == crate::domain::agents::runtime::DEFERRED_DEFAULT {
+            selected_model.clone_from(&discovered.default_model);
+        }
         // An offline restore can carry a legacy seed for a provider that has
         // never mapped modes. All other selections must still exist at spawn.
         if config.validate_restored_permission_mode && discovered.modes.primary_mode().is_none() {
@@ -70,7 +73,7 @@ impl GenericAcpAdapter {
         if !discovered
             .models
             .iter()
-            .any(|model| model.id == selected_model)
+            .any(|model| model.id == *selected_model)
         {
             return Err(RuntimeError::new(format!(
                 "selected model `{selected_model}` is not in the provider's current model catalog"

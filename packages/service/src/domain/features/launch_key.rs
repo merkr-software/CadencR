@@ -69,6 +69,12 @@ pub async fn create_with_key(
     key: &str,
 ) -> Result<(CreateFeatureResponse, bool), AppError> {
     let project_id = feature.project_id;
+    // Answered before the placement is checked: what the first request made
+    // may have changed what can be made here since.
+    if let Some(made) = made_in(pool, key, project_id).await? {
+        return Ok((made, false));
+    }
+    let feature = feature.validated(pool).await?;
     // The write pool runs one transaction at a time: a repeat waits for the
     // first request's commit, then finds its conversation.
     let mut tx = pool.begin().await?;

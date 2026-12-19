@@ -130,4 +130,25 @@ mod tests {
         );
         assert!(warnings.is_empty());
     }
+
+    #[test]
+    fn virtual_skill_config_is_validated_and_dropped_when_malformed() {
+        let valid = r#"{"target":{"providerId":"codex","modelId":"gpt-5"},"worktree":"new"}"#;
+        let (clean, warnings) = validate(
+            Scope::Workspace,
+            map(&[("virtual_skill_config.review", valid)]),
+        );
+        assert_eq!(
+            clean.get("virtual_skill_config.review").map(String::as_str),
+            Some(valid)
+        );
+        assert!(warnings.is_empty());
+
+        let (clean, warnings) = validate(
+            Scope::Workspace,
+            map(&[("virtual_skill_config.review", "not-json")]),
+        );
+        assert!(!clean.contains_key("virtual_skill_config.review"));
+        assert_eq!(warnings.len(), 1);
+    }
 }

@@ -17,16 +17,17 @@ executable's command contract — `models`, `run`, `version`, and the optional
 
 ```toml
 [dependencies]
-cadencr-provider-sdk = "0.5"
+cadencr-provider-sdk = "0.6"
 agent-client-protocol = "3.4"
 serde_json = "1"
 ```
 
-The `0.5` series uses the ACP Rust SDK `3.4` and speaks ACP v1 on the wire.
-When upgrading from `0.4`, add `prewarm` to explicit `HostIntegration` struct
-literals or use `HostIntegration::builder()`, where the field defaults to
-`false`. Connectors upgrading from `0.1` also need to align their
-`agent-client-protocol` dependency with `3.4`.
+The `0.6` series uses the ACP Rust SDK `3.4` and speaks ACP v1 on the wire.
+When upgrading from `0.5`, add `manual_update_checks` to explicit
+`HostIntegration` struct literals. From `0.4`, also add `prewarm`. Both
+fields default to `false` with `HostIntegration::builder()`. Connectors
+upgrading from `0.1` also need to align their `agent-client-protocol`
+dependency with `3.4`.
 
 ## Implement the harness
 

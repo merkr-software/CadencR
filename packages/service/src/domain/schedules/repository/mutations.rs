@@ -149,13 +149,24 @@ fn normalize_target(mut target: ScheduleTarget) -> Result<ScheduleTarget, AppErr
 
 const WORKTREE_MODE_SKIP: &str = "skip";
 
-/// A custom-action target must name an action the conversation's project can
-/// run — a global one, or one of that project's own. Checked here rather than
-/// left to the FK so a stale or foreign id is a readable 400, not a 500.
-async fn require_available_action(
+/// Worktrees require Git, here: a run on another machine (`node`) makes its
+/// worktree there, and that machine checks it. Custom actions must be global
+/// or belong to the conversation's project. Check before writing so a stale or foreign id
+/// produces a readable 400 instead of a foreign key violation.
+async fn validate_target_availability(
     pool: &SqlitePool,
     target: &ScheduleTarget,
+    node: Option<&str>,
 ) -> Result<(), AppError> {
+    if let (Some(project_id), None) = (target.project_id, node) {
+        crate::domain::features::worktree_validation::validate_worktree_project(
+            pool,
+            project_id,
+            target.worktree_mode.as_deref(),
+            target.base_branch.as_deref(),
+        )
+        .await?;
+    }
     let (TargetKind::CustomAction, Some(action_id), Some(feature_id)) =
         (target.kind, target.action_id, target.feature_id)
     else {
@@ -226,8 +237,8 @@ fn bind_write<'q>(query: Sql<'q>, write: &'q ScheduleWrite) -> Sql<'q> {
 pub async fn insert(pool: &SqlitePool, body: SaveScheduleRequest) -> Result<Schedule, AppError> {
     let enabled = body.enabled.unwrap_or(true);
     let write = ScheduleWrite::from_request(body)?;
-    require_available_action(pool, &write.target).await?;
     let node = machine_target::normalize(pool, &write.target, write.condition.is_some()).await?;
+    validate_target_availability(pool, &write.target, node.as_deref()).await?;
     let mut tx = pool.begin().await?;
     refuse_arming_into_archived(&mut tx, &write.target, enabled).await?;
     let id: i64 = bind_write(
@@ -304,8 +315,8 @@ async fn write_update(
     enabled: Option<bool>,
     write: &ScheduleWrite,
 ) -> Result<Saved, AppError> {
-    require_available_action(pool, &write.target).await?;
     let node = machine_target::normalize(pool, &write.target, write.condition.is_some()).await?;
+    validate_target_availability(pool, &write.target, node.as_deref()).await?;
     let mut tx = pool.begin().await?;
     let armed = match enabled {
         Some(enabled) => enabled,
@@ -354,7 +365,9 @@ async fn write_update(
 
 #[cfg(test)]
 mod tests {
-    use super::super::test_support::{daily_new_conversation, fixture, once_into_conversation};
+    use super::super::test_support::{
+        daily_new_conversation, fixture, once_into_conversation, project_folder,
+    };
     use super::super::{delete, set_enabled};
     use super::*;
     use crate::domain::schedules::models::RecurrenceInput;
@@ -425,6 +438,19 @@ mod tests {
         body.target.worktree_mode = Some("reuse".into());
         assert!(insert(&pool, body).await.is_err());
 
+        let repo = project_folder(&pool, project_id).await;
+        for mode in ["new", "reuse"] {
+            let mut request = daily_new_conversation(project_id, "09:00");
+            request.target.worktree_mode = Some(mode.into());
+            request.target.reuse_branch = Some("feature/x".into());
+            assert_eq!(
+                insert(&pool, request).await.unwrap_err().code(),
+                "GIT_NOT_A_REPOSITORY"
+            );
+        }
+        crate::shared::git_cli::run_git(&["init", "-q"], repo.path())
+            .await
+            .unwrap();
         let mut valid = daily_new_conversation(project_id, "09:00");
         valid.target.worktree_mode = Some("reuse".into());
         valid.target.reuse_branch = Some("feature/x".into());

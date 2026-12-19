@@ -12,6 +12,9 @@
 
 mod sidebar;
 mod tab_replacements;
+mod virtual_skill_config;
+
+use crate::shared::json_input;
 
 /// The shape a setting's string value must take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +38,8 @@ pub enum ValueKind {
     TabReplacements,
     /// A machine's node id (lowercase hyphenated UUID), or empty for none.
     MachineId,
+    /// A JSON object storing a virtual skill's last-used wizard configuration.
+    VirtualSkillConfig,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -53,8 +58,10 @@ impl SettingSpec {
         match self.kind {
             ValueKind::Bool => value == "true" || value == "false",
             ValueKind::LspLanguages => crate::domain::lsp::selection::valid_preferences(value),
-            ValueKind::StringArray => serde_json::from_str::<Vec<String>>(value)
-                .is_ok_and(|ids| ids.iter().all(|id| !id.is_empty())),
+            ValueKind::StringArray => {
+                json_input::array::<String>(value, json_input::MAX_SETTING_BYTES)
+                    .is_ok_and(|ids| ids.iter().all(|id| !id.is_empty()))
+            }
             ValueKind::Enum(allowed) => allowed.contains(&value),
             ValueKind::Number => value
                 .trim()
@@ -67,6 +74,7 @@ impl SettingSpec {
             ValueKind::IdList(allowed) => is_id_list(value, allowed),
             ValueKind::TabReplacements => tab_replacements::is_valid(value),
             ValueKind::MachineId => crate::domain::placement::is_preferred_machine_value(value),
+            ValueKind::VirtualSkillConfig => virtual_skill_config::is_valid(value),
         }
     }
 }
@@ -109,16 +117,26 @@ fn editor_tooling_spec(key: &str) -> Option<SettingSpec> {
     Some(spec)
 }
 
-/// Spec for a workspace/global key, or `None` for free-form keys.
-pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
-    if let Some(spec) = editor_tooling_spec(key).or_else(|| sidebar::sidebar_display_spec(key)) {
-        return Some(spec);
-    }
+fn prefixed_workspace_spec(key: &str) -> Option<SettingSpec> {
     if crate::domain::settings_allowlist::is_provider_access_mode_key(key) {
         return Some(SettingSpec::new(
             ValueKind::Enum(&["default", "fullAccess", "autoReview"]),
             Some("default"),
         ));
+    }
+    if crate::domain::settings_allowlist::is_virtual_skill_config_key(key) {
+        return Some(SettingSpec::new(ValueKind::VirtualSkillConfig, None));
+    }
+    None
+}
+
+/// Spec for a workspace/global key, or `None` for free-form keys.
+pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
+    if let Some(spec) = editor_tooling_spec(key)
+        .or_else(|| sidebar::sidebar_display_spec(key))
+        .or_else(|| prefixed_workspace_spec(key))
+    {
+        return Some(spec);
     }
     let spec = match key {
         // Booleans default to "false" — the historical "unset == off" behavior.
@@ -144,12 +162,12 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
         | "notch_always_on"
         | "browser_mcp_enabled"
         | "project_mcp_enabled"
+        | "workspace_mcp_enabled"
         | "agent_restart_resume_enabled" => SettingSpec::new(BOOL, Some("true")),
         "ui_language" => SettingSpec::new(
             ValueKind::Enum(super::interface_language::VALUES),
             Some("system"),
         ),
-        "workspace_mcp_enabled" => SettingSpec::new(BOOL, Some("true")),
         "workspace_mcp_max_result_chars" => SettingSpec::new(NUMBER, Some("100000")),
         // Storage retention is the only lossy maintenance pass (it drops tool
         // output images and shortens large tool outputs), so users must
@@ -257,6 +275,17 @@ mod tests {
         assert!(!spec.is_valid("bypassPermissions"));
         assert_eq!(spec.default, Some("default"));
         assert!(workspace_spec("provider_access_mode.Bad Id").is_none());
+    }
+
+    #[test]
+    fn virtual_skill_config_validates_json_shape_without_default() {
+        let spec = workspace_spec("virtual_skill_config.review").unwrap();
+        assert_eq!(spec.default, None);
+        assert!(spec.is_valid("{}"));
+        assert!(spec
+            .is_valid(r#"{"target":{"providerId":"codex","modelId":"gpt-5"},"worktree":"new"}"#));
+        assert!(!spec.is_valid(r#"{"worktree":"invalid"}"#));
+        assert!(workspace_spec("virtual_skill_config.Bad Name").is_none());
     }
 
     #[test]

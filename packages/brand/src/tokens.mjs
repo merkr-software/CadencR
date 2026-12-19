@@ -14,7 +14,8 @@ export const INK_LIGHT = "#222429";
 export const EMERALD_DEEP = "#087653";
 
 // Chrome around the mark — the social card's raised panel and muted tagline,
-// and the splash window's surfaces and hairline borders.
+// the splash window's surfaces and hairline borders, and the macOS DMG chrome.
+export const RAIL = "#090a0c";
 export const RAISED = "#1a1b1d";
 export const SOFT = "#a7a9ad";
 export const HAIRLINE = "#34373a";

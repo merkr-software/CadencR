@@ -96,12 +96,7 @@ fn is_allowed_ws_origin(origin: &str, frontend_port: u16) -> bool {
     if origin == "file://" || origin == "null" {
         return true;
     }
-    if !cfg!(debug_assertions) {
-        return false;
-    }
-
-    origin == format!("http://localhost:{frontend_port}")
-        || origin == format!("http://127.0.0.1:{frontend_port}")
+    crate::api::cors::dev_renderer_origins(frontend_port).any(|allowed| origin == allowed)
 }
 
 /// Returns the matched subprotocol string. The caller MUST echo it back via

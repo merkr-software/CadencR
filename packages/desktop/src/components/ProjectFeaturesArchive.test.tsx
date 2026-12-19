@@ -132,6 +132,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   useGetGitStatus: vi.fn(() => ({ data: undefined, isLoading: false })),
   useListProjectWorktrees: vi.fn(() => ({ data: [] })),
   useListFeatureWorktrees: vi.fn(() => ({ data: [] })),
+  useGetBranch: () => ({ data: { has_git: true, branch: "main" } }),
   useGetStats: vi.fn(() => ({ data: undefined })),
   getListFeaturesQueryKey: vi.fn((id: number) => ["features", "list", id]),
   getGetFeatureQueryKey: vi.fn((id: number) => ["features", "detail", id]),

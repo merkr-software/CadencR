@@ -19,7 +19,7 @@ import {
   getStreamSessionId,
   type StreamContext,
 } from "./ws-message-processing-utils";
-import { blockIdFromAgentMessage } from "./ws-message-identity";
+import { blockIdFromAgentMessage, messageDbIdFromBlockId } from "./ws-message-identity";
 import type { BlockMutation, StreamingState } from "./ws-message-processing-core";
 
 export function processStreamEvent(
@@ -61,17 +61,13 @@ export function processStreamEvent(
   //    legitimately switches away and back while they keep running. Completing
   //    them here kills the panel the moment the main agent resumes — only
   //    `turn_complete` ends a background subagent.
-  if (
-    (event.type === "message_start" || event.type === "content_block_start") &&
-    stream.parentToolUseId &&
-    stream.parentToolUseId !== parentToolUseId
-  ) {
-    const prevParent = state.toolUseIdToBlock.get(stream.parentToolUseId);
-    if (prevParent?.childBlocks && !prevParent.taskBackground) {
-      prevParent.taskComplete = true;
-    }
-  }
-  stream.parentToolUseId = parentToolUseId;
+  // A permission-driven `content_block_start` upgrade for an existing nested
+  // tool call may omit `parent_tool_use_id`; recover its held parent first so
+  // the foreground subagent context-switch check below does not prematurely
+  // complete the still-running parent.
+  const effectiveParentToolUseId = parentToolUseId ?? existingToolParentForStartEvent(event, state);
+  maybeCompleteForegroundSubagent(event, state, stream, effectiveParentToolUseId);
+  stream.parentToolUseId = effectiveParentToolUseId;
 
   switch (event.type as string) {
     case "message_start": {
@@ -87,7 +83,7 @@ export function processStreamEvent(
         event,
         state,
         stream,
-        parentToolUseId,
+        effectiveParentToolUseId,
         blockIdFromAgentMessage(msg),
       );
     case "content_block_delta":
@@ -112,6 +108,35 @@ export function processStreamEvent(
       console.warn("[agent-stream] dropping unknown stream event type", event.type);
       return [];
   }
+}
+
+function maybeCompleteForegroundSubagent(
+  event: Record<string, unknown>,
+  state: StreamingState,
+  stream: StreamContext,
+  effectiveParentToolUseId: string | null,
+): void {
+  if (
+    (event.type !== "message_start" && event.type !== "content_block_start") ||
+    !stream.parentToolUseId ||
+    stream.parentToolUseId === effectiveParentToolUseId
+  ) {
+    return;
+  }
+  const prevParent = state.toolUseIdToBlock.get(stream.parentToolUseId);
+  if (prevParent?.childBlocks && !prevParent.taskBackground) {
+    prevParent.taskComplete = true;
+  }
+}
+
+function existingToolParentForStartEvent(
+  event: Record<string, unknown>,
+  state: StreamingState,
+): string | null {
+  if (event.type !== "content_block_start") return null;
+  const contentBlock = event.content_block as Record<string, unknown> | undefined;
+  if (contentBlock?.type !== "tool_use" || typeof contentBlock.id !== "string") return null;
+  return state.toolUseIdToBlock.get(contentBlock.id)?.parentToolUseId ?? null;
 }
 
 function hasToolBlockId(state: StreamingState, blockId: string): boolean {
@@ -141,7 +166,15 @@ function processContentBlockStart(
     return [];
   }
 
-  const blockId = persistedBlockId ?? nextSyntheticBlockId(state);
+  const existingToolBlock =
+    contentBlock.type === "tool_use" && typeof contentBlock.id === "string"
+      ? state.toolUseIdToBlock.get(contentBlock.id)
+      : undefined;
+  const blockId = existingToolBlock?.id ?? persistedBlockId ?? nextSyntheticBlockId(state);
+  const incomingMessageDbId =
+    persistedBlockId && existingToolBlock && existingToolBlock.id !== persistedBlockId
+      ? (messageDbIdFromBlockId(persistedBlockId) ?? undefined)
+      : undefined;
   stream.contentBlockIds.set(index, blockId);
 
   switch (contentBlock.type as string) {
@@ -156,6 +189,7 @@ function processContentBlockStart(
             parentToolUseId,
             new Date().toISOString(),
             false,
+            incomingMessageDbId,
           ),
         },
       ];

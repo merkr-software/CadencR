@@ -27,8 +27,9 @@ pnpm brand:check       # fail if a committed asset has drifted (runs on commit)
 | `src/tokens.mjs`            | Colors and the mark's two cuts                                              |
 | `src/geometry.mjs`          | `ringDots()` — the twelve-dot ring                                          |
 | `src/svg/mark.mjs`          | The mark in every shape: in-app, tile, app icon, adaptive favicon           |
+| `src/svg/dmg.mjs`           | macOS DMG installer background (1x / @2x Retina) and machined volume icon   |
 | `src/svg/social.mjs`        | The 1280×640 social card                                                    |
-| `src/svg/wordmark.mjs`      | Outlined Figtree glyph paths for the social card's text                     |
+| `src/svg/wordmark.mjs`      | Outlined Figtree glyph paths for the social card and DMG installer          |
 | `src/encode/`               | `sharp` rasterizing plus the ICO and ICNS container writers/readers         |
 | `src/targets/`              | One manifest per consumer — what gets written where                         |
 | `src/assets.mjs`            | Manifest entry → bytes, and the drift comparison for each kind              |

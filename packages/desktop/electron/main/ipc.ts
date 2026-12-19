@@ -29,7 +29,7 @@ import {
 import { sendToWindow } from "./safe-send";
 import { registerRendererDiagnosticsIpc } from "./renderer-diagnostics-ipc";
 import { setLinkHoverContext, suppressNextNativeContextMenu } from "./context-menu";
-import { assertOpenableLocalFile } from "./openable-local-file";
+import { assertOpenableLocalFile } from "../../src/shared/openable-local-file";
 import {
   applyTrafficLights,
   parseTrafficLightsCenter,
@@ -256,7 +256,8 @@ export async function canonicalFilePath(rawPath: string): Promise<string> {
 async function revealInFinder(rawPath: unknown): Promise<void> {
   if (typeof rawPath !== "string" || rawPath.length === 0) throw new Error("Expected a path.");
   const absolutePath = path.resolve(rawPath);
-  await fs.access(absolutePath);
+  // `lstat` succeeds for broken symlinks too so users can still reveal and fix them.
+  await fs.lstat(absolutePath);
   shell.showItemInFolder(absolutePath);
 }
 

@@ -230,7 +230,7 @@ pub async fn project_read_for_edit(
     project_id: i64,
 ) -> Result<(PathBuf, String, Vec<SettingWarning>), AppError> {
     let path = project_path(pool, project_id).await?;
-    let (content, warnings) = read_for_edit(&path, Scope::Project);
+    let (content, warnings) = read_for_edit(&path, Scope::Project)?;
     Ok((path, content, warnings))
 }
 

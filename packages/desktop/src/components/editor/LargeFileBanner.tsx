@@ -4,8 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 interface LargeFileBannerProps {
-  /** Opt into the full editor (read-write, syntax + language features). */
-  onEditAnyway: () => void;
+  /** Opt into the full editor (read-write, syntax + language features). Omitted
+   * when the backing file is already OS read-only. */
+  onEditAnyway?: () => void;
 }
 
 /**
@@ -30,9 +31,11 @@ export const LargeFileBanner = memo(function LargeFileBanner({
           )}
         </span>
       </div>
-      <Button variant="outline" size="sm" onClick={onEditAnyway}>
-        {t("workspace.editor.largeFileBanner.editAnyway", "Edit anyway")}
-      </Button>
+      {onEditAnyway && (
+        <Button variant="outline" size="sm" onClick={onEditAnyway}>
+          {t("workspace.editor.largeFileBanner.editAnyway", "Edit anyway")}
+        </Button>
+      )}
     </div>
   );
 });

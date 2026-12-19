@@ -1,16 +1,21 @@
 import { useCallback, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
-import { isNewConversation } from "@/components/agent-session/AgentSessionHistoryFailure";
 import {
   claudeProfileForPrompt,
   launchProfileForPrompt,
   type useSessionControls,
   type useSessionFeatureData,
 } from "@/components/WebSocketSessionFeatureBlockHooks";
-import { firstPromptBranchSetup } from "@/components/worktree-send-helpers";
+import {
+  firstPromptBranchSetup,
+  FolderChoiceRequiredError,
+  requirePromptPlacement,
+  skipPendingWorktree,
+} from "@/components/worktree-send-helpers";
 import { useLatestRef } from "@/hooks/useLatestRef";
 import { useLaunchOnMachine } from "@/hooks/useLaunchOnMachine";
+import { isNewConversation } from "@/hooks/ws-session-snapshot";
 import { toastError } from "@/lib/api-errors";
 import { compactionSendRefusal } from "@/lib/compaction-send-guard";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -69,6 +74,11 @@ function useLaunchPlanner(latest: { readonly current: AgentSendArgs }): () => Pr
   return planner;
 }
 
+/** A folder without Git, worked in directly: no worktree was ever made for it. */
+function isPlainProjectFolder({ git, worktreePath, session }: AgentSendArgs["data"]): boolean {
+  return git.hasGit === false && !worktreePath && !session.worktreePath;
+}
+
 /**
  * Awaiting delivery keeps the composer pending while the session
  * initializes; a rejection hands the text back to the composer.
@@ -81,6 +91,8 @@ async function deliverHere(
     branchSetup: PromptDispatchOptions["branchSetup"];
     claudeProfile: string | undefined;
     options: Pick<PromptDispatchOptions, "source" | "messageUuid"> | undefined;
+    /** Runs right before delivery: the folder's unfinished worktree choice, retired. */
+    beforeDelivery: (() => Promise<void>) | undefined;
     notSent: string;
   },
 ): Promise<void> {
@@ -91,6 +103,7 @@ async function deliverHere(
       source: options?.source,
     });
     if (refusal) throw refusal;
+    await prompt.beforeDelivery?.();
     await controls.ws.deliverPrompt(text, {
       attachments,
       branchSetup: prompt.branchSetup,
@@ -99,8 +112,10 @@ async function deliverHere(
       messageUuid: options?.messageUuid,
     });
   } catch (error) {
-    // A widget's answer says it under the widget instead.
-    if (!options?.source) toastError(error, prompt.notSent);
+    // Widgets and the folder choice already explain the interruption inline.
+    if (!options?.source && !(error instanceof FolderChoiceRequiredError)) {
+      toastError(error, prompt.notSent);
+    }
     throw error;
   }
 }
@@ -110,7 +125,7 @@ export function useAgentSendHandler(args: AgentSendArgs): AgentSend {
   const { t } = useUiTranslation();
   const { featureId, projectId } = args;
   const queryClient = useQueryClient();
-  const setFeatureSetting = useSetFeatureSetting();
+  const setFeatureSetting = useSetFeatureSetting().mutateAsync;
   const checkoutMutateAsync = useCheckoutBranch().mutateAsync;
   const launchElsewhere = useLaunchOnMachine(featureId, projectId);
   // Read at send time: depending on `controls.ws` would rebuild this handler,
@@ -132,9 +147,8 @@ export function useAgentSendHandler(args: AgentSendArgs): AgentSend {
       const worktree = {
         mode: controls.worktreeMode,
         selectedBranch: controls.selectedBranch,
-        defaultBranch: data.defaultBranch,
+        defaultBranch: data.git.branch,
       };
-      const choice = resolveWorktreeChoice(worktree);
       // The composer picked another machine: the conversation starts there,
       // where the skill wizard (if any) already wrote its flags for.
       if (isFirstPrompt) {
@@ -156,22 +170,28 @@ export function useAgentSendHandler(args: AgentSendArgs): AgentSend {
         });
         if (launched) return;
       }
+      // It runs here: this project's folder decides where.
+      requirePromptPlacement(data.git, isFirstPrompt, data.needsFolderChoice);
       // First-prompt branch provisioning, done by the backend. `null`: the checkout failed.
-      const branchSetup = isFirstPrompt
-        ? await firstPromptBranchSetup({
-            choice,
-            projectId,
-            featureId,
-            queryClient,
-            checkoutMutateAsync,
-            setFeatureSetting,
-          })
-        : undefined;
+      const branchSetup =
+        isFirstPrompt && data.git.branch
+          ? await firstPromptBranchSetup({
+              choice: resolveWorktreeChoice(worktree),
+              projectId,
+              featureId,
+              queryClient,
+              checkoutMutateAsync,
+              setFeatureSetting,
+            })
+          : undefined;
       if (branchSetup === null) return;
       await deliverHere(controls, text, attachments, {
         branchSetup,
         claudeProfile: claudeProfile ?? claudeProfileForPrompt(controls),
         options,
+        beforeDelivery: isPlainProjectFolder(data)
+          ? () => skipPendingWorktree({ featureId, projectId, queryClient, setFeatureSetting })
+          : undefined,
         notSent: t("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
       });
     },

@@ -27,18 +27,20 @@ impl CadencrProvider for CursorProvider {
         _provider_args: &[OsString],
     ) -> Result<Vec<SessionConfigOption>, ProviderError> {
         let binary = binary::resolve_binary()?;
-        let models = block_on(list_models(&binary, Some(cwd)))?;
-        let current = default_model_id(&models)
-            .ok_or_else(|| ProviderError::new("`agent models` returned no models"))?;
+        let model = if let Some(model) = cadencr_provider_sdk::deferred_model_option() {
+            model
+        } else {
+            let models = block_on(list_models(&binary, Some(cwd)))?;
+            let current = default_model_id(&models)
+                .ok_or_else(|| ProviderError::new("`agent models` returned no models"))?;
+            serde_json::from_value(model_select_option(&catalog_entries(&models), current))?
+        };
         // Same order and `_meta` as the live `configOptions` view.
-        [
-            modes::catalog_option(),
-            model_select_option(&catalog_entries(&models), current),
-            AccessMode::default().config_option(),
-        ]
-        .into_iter()
-        .map(|option| serde_json::from_value(option).map_err(ProviderError::from))
-        .collect()
+        Ok(vec![
+            serde_json::from_value(modes::catalog_option())?,
+            model,
+            serde_json::from_value(AccessMode::default().config_option())?,
+        ])
     }
 
     fn run_acp(&self, provider_args: &[OsString]) -> Result<ExitCode, ProviderError> {

@@ -184,6 +184,12 @@ mod tests {
     #[tokio::test]
     async fn a_failed_run_takes_its_conversation_back() {
         let (pool, project_id, _) = fixture().await;
+        let repo =
+            crate::domain::schedules::repository::test_support::project_folder(&pool, project_id)
+                .await;
+        crate::shared::git_cli::run_git(&["init", "-q"], repo.path())
+            .await
+            .unwrap();
         let state = AppState::with_pool(pool.clone());
         let created = create_feature_with_worktree(
             &pool,

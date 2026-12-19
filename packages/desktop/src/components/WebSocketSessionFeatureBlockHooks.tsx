@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import type { AgentSessionHandle } from "@/components/agent-session";
 import type { FeatureTerminalTabHandle } from "@/components/FeatureTerminalTab";
-import { useGetBranch, useGetFeatureSettings, useListProjects } from "@/api/generated";
+import { useGetFeatureSettings, useListProjects } from "@/api/generated";
+import { settingsArrayToMap } from "@/api/settings";
+import { useProjectGit, type ProjectGit } from "@/hooks/useProjectGit";
 import { useAgentLetterFocus } from "@/hooks/useAgentLetterFocus";
 import { useScopedShortcut } from "@/hooks/useShortcut";
 import { focusInSkillWizard } from "@/components/composer/skill-wizard-focus";
@@ -11,6 +13,7 @@ import type { FeatureEditorTabHandle } from "@/components/editor/FeatureEditorTa
 import type { WorktreeStatus } from "@/types/workflow";
 import type { SessionControls } from "@/components/WebSocketSessionControls";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
+import { hasPendingWorktreeChoice } from "@/lib/default-worktree-mode";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { useFeatureWorktreePath } from "@/hooks/useFeatureWorktreePath";
 import { useWorkspaceSessionSelector } from "@/hooks/useWorkspaceSession";
@@ -53,7 +56,9 @@ interface SessionFeatureData {
   /** Git-verified feature worktree; `null` in the project root, `undefined` while unresolved. */
   worktreePath: string | null | undefined;
   gitBranch: string | undefined;
+  git: ProjectGit;
   defaultBranch: string | undefined;
+  needsFolderChoice: boolean;
   featureSettings: Record<string, string>;
   /** The fields of the session entry the workspace reads; not its transcript. */
   session: WorkspaceSessionState;
@@ -76,7 +81,7 @@ export function useSessionFeatureData(
   cwd: string,
   featureId: number,
   projectId: number,
-  options?: { gitMetadataEnabled?: boolean; projectLookupEnabled?: boolean },
+  options?: { gitMetadataEnabled?: boolean; projectLookupEnabled?: boolean; embedded?: boolean },
 ): SessionFeatureData {
   const gitMetadataEnabled = options?.gitMetadataEnabled ?? true;
   const projectLookupEnabled = options?.projectLookupEnabled ?? true;
@@ -87,29 +92,26 @@ export function useSessionFeatureData(
   const projectPath = project?.path;
   const projectName = project?.name;
   const worktreePath = useFeatureWorktreePath(featureId, projectId);
-  const { data: branchData } = useGetBranch(
-    { project_id: projectId },
-    { query: { enabled: gitMetadataEnabled } },
-  );
+  // An embedded card normally defers side-tab work. Only a fresh
+  // conversation also needs the working copy decision for its composer.
+  const session = useWorkspaceSessionSelector(sessionId, selectWorkspaceSessionState);
+  const needsPlacement = options?.embedded && session.isNewConversation;
   const { data: featureSettingsData } = useGetFeatureSettings(featureId);
   const featureSettings = useMemo(
-    () =>
-      Object.fromEntries(
-        (featureSettingsData ?? []).map((setting) => [setting.key, setting.value]),
-      ),
+    () => settingsArrayToMap(featureSettingsData),
     [featureSettingsData],
   );
-  const session = useWorkspaceSessionSelector(sessionId, selectWorkspaceSessionState);
-  const liveWorktreeBranch = useWsSessionStore(
-    (state) => state.sessions[sessionId]?.worktreeBranch,
+  const pendingWorktree = hasPendingWorktreeChoice(featureSettings);
+  const git = useProjectGit(
+    projectId,
+    gitMetadataEnabled || needsPlacement === true || pendingWorktree,
   );
   const requestSlashCommands = useWsSessionStore((state) => state.requestSlashCommands);
   const retryWorktreeSetup = useWsSessionStore((state) => state.retryWorktreeSetup);
   // The recorded branch wins over the WS push: a provisional branch's rename
   // updates only the record (see `useWorktreeSetup`).
-  const recordedOrLiveBranch = featureSettings.worktree_branch ?? liveWorktreeBranch;
-  const gitBranch = recordedOrLiveBranch ?? branchData?.branch ?? undefined;
-  const defaultBranch = branchData?.branch ?? undefined;
+  const recordedOrLiveBranch = featureSettings.worktree_branch ?? session.worktreeBranch;
+  const gitBranch = git.hasGit ? (recordedOrLiveBranch ?? git.branch) : undefined;
   const effectiveCwd =
     worktreePath === undefined
       ? (session.worktreePath ?? featureSettings.worktree_path ?? cwd)
@@ -129,7 +131,9 @@ export function useSessionFeatureData(
       projectName,
       worktreePath,
       gitBranch,
-      defaultBranch,
+      git,
+      defaultBranch: git.branch,
+      needsFolderChoice: pendingWorktree && git.hasGit === true && !git.branch,
       featureSettings,
       session,
       effectiveCwd,
@@ -140,7 +144,8 @@ export function useSessionFeatureData(
     }),
     [
       cwd,
-      defaultBranch,
+      pendingWorktree,
+      git,
       effectiveCwd,
       featureSettings,
       gitBranch,

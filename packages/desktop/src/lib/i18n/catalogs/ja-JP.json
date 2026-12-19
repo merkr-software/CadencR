@@ -827,7 +827,10 @@
         },
         "runtimeModelPicker": {
           "empty": "マッチングモデルはありません。",
-          "searchPlaceholder": "プロバイダーまたはモデルを検索する..."
+          "searchPlaceholder": "プロバイダーまたはモデルを検索する...",
+          "load": "モデルを読み込む…",
+          "loading": "モデルを読み込み中…",
+          "loadFailed": "モデルを読み込めませんでした"
         },
         "runtimeModelPickerChrome": {
           "collapse": "{{group}} を折りたたむ",
@@ -969,7 +972,9 @@
           "default": "デフォルト",
           "flagCount_other": "+{{count}} フラグ",
           "flagsHint": "コマンドの後に追加: {{flags}}",
+          "invalidPreferences": "保存されたスキル設定オブジェクトが必要です",
           "loadOptionsFailed": "/{{command}}のオプションをロードできませんでした。",
+          "loadPreferencesFailed": "/{{command}}の保存済みオプションを読み込めませんでした: {{error}}",
           "loadingOptions": "ローディング /{{command}}...",
           "newWorktree": "ニュー・ワークツリー",
           "newWorktreeDescription": "現行のブランチに新しいワークツリーが誕生しました。",
@@ -2097,7 +2102,8 @@
           "copyPath": "パスをコピー",
           "copyPathWithLine": "行番号付きでパスをコピー",
           "openFile": "ファイルを開く",
-          "pathCopied": "パスをコピーしました"
+          "pathCopied": "パスをコピーしました",
+          "revealInFileManager": "ファイルマネージャーで表示"
         },
         "remoteSessionReply": {
           "subject": "{{machine}} のセッション"
@@ -6012,6 +6018,7 @@
         }
       },
       "save": {
+        "conflict": "同時更新の競合が発生しました。もう一度お試しください。",
         "error": "設定「{{setting}}」を保存できませんでした：{{reason}}"
       },
       "machines": {
@@ -8542,7 +8549,6 @@
           "nameRequired": "名前は空にすることはできません",
           "renameFailed": "名前を変更できませんでした",
           "revealFailed": "ファイルマネージャーで表示できませんでした",
-          "rootUnavailable": "エディターのルートフォルダーを開けません",
           "trashFailed": "ゴミ箱に移動できませんでした"
         },
         "fileSymbols": {
@@ -8734,7 +8740,8 @@
           "cannotOpen": "ファイルを開けませんでした",
           "openFailed": "選択したエディターを開けませんでした",
           "opening": "{{path}} を開いています…",
-          "unsavedFallback": "エディターを切り替える前に、未保存のファイルを保存するか閉じてください。"
+          "unsavedFallback": "エディターを切り替える前に、未保存のファイルを保存するか閉じてください。",
+          "outsideWorktreeBuiltin": "ファイルがワークツリーの外にあるため、CodeMirror で開きました。"
         },
         "pdfDocumentView": {
           "openFailed": "PDF を開けませんでした",
@@ -8927,9 +8934,29 @@
         "xlsxDocumentView": {
           "loading": "オープニングワークブック...",
           "renderFailed": "Excelのワークブックをレンダリングできませんでした"
+        },
+        "externalBanner": {
+          "mainRepository": "メインリポジトリ",
+          "externalFile": "外部ファイル",
+          "remapped": "再マップ済み",
+          "readOnly": "読み取り専用"
+        },
+        "fileErrorState": {
+          "isDirectory": "このパスはフォルダーを指しているため、テキストエディターで開けません。",
+          "isBinary": "このバイナリファイルはテキストエディターで開けません。",
+          "openWithDefaultApp": "デフォルトのアプリで開く",
+          "openDefaultFailed": "デフォルトのアプリケーションで開けませんでした"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "エディターに戻る前に、未保存のファイルを保存するか閉じてください。",
+          "returnToEditor": "エディターに戻る"
         }
       },
       "git": {
+        "beforeFirstCommit": "最初のコミット後にワークツリーを使用できます。",
+        "commandRequiresGit": "/{{command}} には Git リポジトリが必要です。",
+        "newSessionFolder": "新しいセッションではこのフォルダーを使用します。",
+        "plainFolder": "このフォルダーでは Git を使用していません。",
         "branchChip": {
           "branchBranchCountInThisConversation_other": "ブランチ {{branch}} · この会話内に {{count, number}} 件",
           "externalBranch": "{{name}}（チェックアウト済み。この会話のブランチではありません）"

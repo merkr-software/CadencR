@@ -4,7 +4,12 @@ import { EditorOperationError } from "./editor-error-message";
 import { useCallback, useMemo, useRef, type RefObject } from "react";
 import type { EditorView } from "@codemirror/view";
 import { useQueryClient } from "@tanstack/react-query";
-import { getReadFileQueryKey, readFile, useWriteFile } from "@/api/generated";
+import {
+  getReadFileQueryKey,
+  readFile,
+  useWriteFile,
+  type ReadFileResponse,
+} from "@/api/generated";
 import { useEditorStore } from "@/stores/editor-store";
 import type { EditorFileVersion } from "@/stores/editor-store-types";
 import type { useFreshFileContentSync } from "./useFreshFileContentSync";
@@ -132,9 +137,8 @@ export function useEditorWrite({
         await queryClient.cancelQueries({ queryKey, exact: true });
         if (viewRef.current === view) latest.current.sync.markSaved(doc, revision);
         const lineCount = doc.lines - Number(doc.line(doc.lines).length === 0);
-        queryClient.setQueryData(
-          queryKey,
-          readFileResponseFromContent(content, revision, lineCount),
+        queryClient.setQueryData<ReadFileResponse>(queryKey, (previous) =>
+          readFileResponseFromContent(content, revision, lineCount, previous),
         );
         void queryClient.invalidateQueries({ queryKey, exact: true });
         return content;

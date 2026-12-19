@@ -50,6 +50,16 @@ pub async fn get_message_content(
             }
         }
     }
+    if message_type == "tool_call" {
+        if let Some((_, unwrapped)) =
+            crate::domain::agents::mcp_wrapper::unwrap_mcp_placeholder_json(
+                tool_name.as_deref(),
+                &content,
+            )
+        {
+            content = unwrapped;
+        }
+    }
     Ok(Some(content))
 }
 
@@ -179,5 +189,39 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&full).unwrap();
         assert_eq!(parsed["file_path"], "src/main.rs");
         assert!(parsed["patch_text"].as_str().unwrap().contains("+new"));
+    }
+
+    #[tokio::test]
+    async fn full_message_content_unwraps_historical_mcp_placeholder_rows() {
+        let pool = setup_test_db().await;
+        let session_id = insert_session(&pool, 1, "completed").await;
+        let payload = serde_json::json!({
+            "Arguments": { "title": "Chart", "html": "<div>big</div>" },
+            "ServerName": "cadencr-project",
+            "ToolName": "project_visual_create",
+            "description": "MCP Tool project_visual_create"
+        })
+        .to_string();
+        let call_id = insert_message(
+            &pool,
+            session_id,
+            "tool_call",
+            &payload,
+            Some("call_mcp_tool"),
+            Some("mcp-1"),
+            None,
+        )
+        .await;
+
+        let full = get_message_content(&pool, call_id).await.unwrap().unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&full).unwrap();
+        assert_eq!(
+            parsed,
+            serde_json::json!({
+                "server": "cadencr-project",
+                "tool": "project_visual_create",
+                "arguments": { "title": "Chart", "html": "<div>big</div>" }
+            })
+        );
     }
 }

@@ -207,7 +207,7 @@ mod tests {
     fn bridge_config() -> BrowserBridgeConfig {
         BrowserBridgeConfig {
             url: "http://127.0.0.1:4111/browser-bridge".to_string(),
-            token: "secret".to_string(),
+            token: uuid::Uuid::new_v4().to_string(),
         }
     }
 
@@ -252,14 +252,11 @@ mod tests {
     fn attach_cadencr_browser_mcp_adds_feature_pinned_stdio_server() {
         let mut config = RuntimeSpawnConfig::default();
         let db_path = test_db_path();
-        attach_cadencr_browser_mcp(
-            &mut config,
-            "cadencr.local.db",
-            42,
-            COMMAND,
-            Some(bridge_config()),
-        )
-        .expect("attach browser mcp");
+        let bridge = bridge_config();
+        let expected =
+            crate::domain::mcp::tools::browser_bridge_scope::feature_token(&bridge.token, 42);
+        attach_cadencr_browser_mcp(&mut config, "cadencr.local.db", 42, COMMAND, Some(bridge))
+            .expect("attach browser mcp");
 
         let (command, args, env) = server(&config, "cadencr-browser");
         assert_eq!(command, COMMAND);
@@ -273,10 +270,7 @@ mod tests {
             Some("http://127.0.0.1:4111/browser-bridge")
         );
         // The feature's own token, never the desktop's launch token.
-        assert_eq!(
-            env.get(BROWSER_BRIDGE_TOKEN_ENV),
-            Some(&crate::domain::mcp::tools::browser_bridge_scope::feature_token("secret", 42))
-        );
+        assert_eq!(env.get(BROWSER_BRIDGE_TOKEN_ENV), Some(&expected));
     }
 
     #[test]

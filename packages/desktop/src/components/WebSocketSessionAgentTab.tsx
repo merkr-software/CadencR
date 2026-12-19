@@ -93,13 +93,26 @@ function useSessionConfigControls(
   );
 }
 
+function worktreeProps({ data, controls, projectId }: UseSessionTabsArgs) {
+  if (!data.git.branch) return {};
+  return {
+    worktreeMode: controls.worktreeMode,
+    onWorktreeModeChange: controls.setWorktreeMode,
+    worktreeProjectId: projectId,
+    worktreeDefaultBranch: data.git.branch,
+    worktreeProjectPath: data.projectPath,
+    worktreeSelectedBranch: controls.selectedBranch,
+    onWorktreeBranchChange: controls.setSelectedBranch,
+  };
+}
+
 function AgentTabContent({
   args,
   onSend,
   hasAccessModes,
 }: {
   args: UseSessionTabsArgs;
-  onSend: ReturnType<typeof useAgentSendHandler>;
+  onSend: AgentSessionProps["onSend"];
   hasAccessModes: boolean;
 }): ReactElement {
   const { sessionId, featureId, projectId, data, controls, refs, agentVisible, hotkeysEnabled } =
@@ -133,7 +146,12 @@ function AgentTabContent({
           turnClock={transcript.turnClock}
           onSend={onSend}
           onStop={controls.ws.interrupt}
-          disabled={hasAccessModes && controls.isAccessModePending}
+          needsFolderChoice={data.needsFolderChoice}
+          disabled={
+            data.needsFolderChoice ||
+            (hasAccessModes && controls.isAccessModePending) ||
+            (data.session.isNewConversation !== false && data.git.hasGit === undefined)
+          }
           pendingPermission={controls.ws.pendingPermission}
           onPermissionDecision={callbacks.onPermissionDecision}
           isSubmittingPermission={controls.ws.isSubmittingPermission}
@@ -181,13 +199,7 @@ function AgentTabContent({
           historyGaps={transcript.historyGaps}
           onFillHistoryGap={controls.ws.fillHistoryGap}
           onLoadPromptTurn={controls.ws.loadPromptTurn}
-          worktreeMode={controls.worktreeMode}
-          onWorktreeModeChange={controls.setWorktreeMode}
-          worktreeProjectId={projectId}
-          worktreeDefaultBranch={data.defaultBranch}
-          worktreeProjectPath={data.projectPath}
-          worktreeSelectedBranch={controls.selectedBranch}
-          onWorktreeBranchChange={controls.setSelectedBranch}
+          {...worktreeProps(args)}
           openingPreview={args.openingPreview}
           className="h-full"
         />
@@ -215,7 +227,7 @@ export function useAgentTab(args: UseSessionTabsArgs): FeatureTabDef {
   const { t } = useUiTranslation();
   const { sessionId, featureId, projectId, data, controls, refs, agentVisible, hotkeysEnabled } =
     args;
-  const onSend = useAgentSendHandler({ sessionId, featureId, projectId, data, controls });
+  const onSend = useAgentSendHandler(args);
   const hasAccessModes = controls.providerAccessModes.length > 0;
   return useMemo(
     () => ({

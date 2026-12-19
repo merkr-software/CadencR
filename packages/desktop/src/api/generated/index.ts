@@ -972,6 +972,8 @@ export interface BranchPr {
 export interface BranchResponse {
   /** @nullable */
   branch?: string | null;
+  /** True even before the first commit, when there is no branch to report. */
+  has_git: boolean;
 }
 
 export interface BranchRewoundPayload {
@@ -1803,10 +1805,7 @@ export interface CreateDiffCommentRequest {
 }
 
 export interface CreateFeatureLayoutRequest {
-  /**
-   * JSON-serialized layout. Frontend owns the schema; backend only checks
-   * it parses as JSON to fail fast on obviously bad payloads.
-   */
+  /** A serialized JSON object. The frontend owns the layout schema. */
   config: string;
   name: string;
 }
@@ -3235,6 +3234,7 @@ export interface FileSearchResponse {
 export interface FileTreeEntry {
   is_dir: boolean;
   is_gitignored: boolean;
+  is_symlink?: boolean;
   name: string;
   path: string;
 }
@@ -5301,6 +5301,17 @@ export const PairingState = {
 } as const;
 
 /**
+ * Where a resolved path lives relative to the feature's active editor root.
+ */
+export type PathOrigin = (typeof PathOrigin)[keyof typeof PathOrigin];
+
+export const PathOrigin = {
+  workspace: "workspace",
+  main_repository: "main_repository",
+  external: "external",
+} as const;
+
+/**
  * Permission decision from the client.
  */
 export type PermissionDecision = (typeof PermissionDecision)[keyof typeof PermissionDecision];
@@ -6950,7 +6961,18 @@ export interface ReadFileResponse {
   large: boolean;
   /** @minimum 0 */
   line_count: number;
-  /** SHA-256 of the unmodified UTF-8 bytes. */
+  /** Where the opened file lives relative to the feature's editor root. */
+  origin: PathOrigin;
+  /** True when OS permissions or file attributes forbid saving in place. */
+  readonly: boolean;
+  /**
+   * True when the requested path did not exist literally and resolved via a
+   * fallback (e.g. main repository or deleted worktree remap).
+   */
+  remapped: boolean;
+  /** Canonical path on disk of the opened file. */
+  resolved_path: string;
+  /** Opaque content revision. Indirect user paths also bind the resolved target. */
   revision: string;
 }
 
@@ -7203,6 +7225,15 @@ export interface RenamePathResponse {
  */
 export interface ReorderCustomActionsRequest {
   ids: number[];
+}
+
+export interface ResolveEditorPathResponse {
+  is_dir: boolean;
+  origin: PathOrigin;
+  readonly: boolean;
+  remapped: boolean;
+  /** Canonical path on disk. */
+  resolved_path: string;
 }
 
 /**
@@ -8114,7 +8145,8 @@ export interface SetScheduleEnabledRequest {
 
 export interface SetSettingRequest {
   /**
-   * When provided, replace only this stored scalar. The response always contains the current value.
+   * When provided, replace only this stored scalar (`null` requires the
+   * key to be currently unset). The response always contains the current value.
    * @nullable
    */
   expected_value?: string | null;
@@ -9863,6 +9895,8 @@ export type WsSessionEvent =
 export type GetAgentCatalogParams = {
   /** Workspace path used to discover project-local provider modes */
   cwd?: string;
+  /** Explicitly run model discovery for this provider */
+  load_models?: string;
   /** Provider owning the scoped profile selection */
   provider?: string;
   /** Provider profile to scope the model probe to; defaults to the provider's active profile */
@@ -9991,6 +10025,33 @@ export type ReadFileParams = {
    */
   feature_id?: number | null;
   file_path: string;
+  /**
+   * Opt into read-time fallback resolution (main repository fallback,
+   * deleted-worktree remapping, and leading-slash repo paths). Tab reads and
+   * background refetches keep this `false` so a deleted worktree file returns
+   * 404 instead of silently adopting the main repository copy; link
+   * navigation and reveal pass `true`.
+   */
+  allow_fallback?: boolean;
+};
+
+export type ResolveEditorPathParams = {
+  project_id: number;
+  /**
+   * Feature id scopes the read to the feature's worktree when one is
+   * active. When absent, the read resolves against the project root.
+   * @nullable
+   */
+  feature_id?: number | null;
+  file_path: string;
+  /**
+   * Opt into read-time fallback resolution (main repository fallback,
+   * deleted-worktree remapping, and leading-slash repo paths). Tab reads and
+   * background refetches keep this `false` so a deleted worktree file returns
+   * 404 instead of silently adopting the main repository copy; link
+   * navigation and reveal pass `true`.
+   */
+  allow_fallback?: boolean;
 };
 
 export type GetEditorRootParams = {
@@ -10513,7 +10574,7 @@ export const getGetAgentCatalogQueryKey = (params?: GetAgentCatalogParams) => {
 
 export const getGetAgentCatalogQueryOptions = <
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: GetAgentCatalogParams,
   options?: {
@@ -10535,11 +10596,11 @@ export const getGetAgentCatalogQueryOptions = <
 };
 
 export type GetAgentCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentCatalog>>>;
-export type GetAgentCatalogQueryError = ErrorType<unknown>;
+export type GetAgentCatalogQueryError = ErrorType<void>;
 
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: undefined | GetAgentCatalogParams,
   options: {
@@ -10557,7 +10618,7 @@ export function useGetAgentCatalog<
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: GetAgentCatalogParams,
   options?: {
@@ -10575,7 +10636,7 @@ export function useGetAgentCatalog<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: GetAgentCatalogParams,
   options?: {
@@ -10585,7 +10646,7 @@ export function useGetAgentCatalog<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: GetAgentCatalogParams,
   options?: {
@@ -16296,6 +16357,112 @@ export const useRenameEditorPath = <TError = ErrorType<unknown>, TContext = unkn
 > => {
   return useMutation(getRenameEditorPathMutationOptions(options), queryClient);
 };
+
+export const resolveEditorPath = (params: ResolveEditorPathParams, signal?: AbortSignal) => {
+  return customInstance<ResolveEditorPathResponse>({
+    url: `/api/editor/resolve`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getResolveEditorPathQueryKey = (params?: ResolveEditorPathParams) => {
+  return [`/api/editor/resolve`, ...(params ? [params] : [])] as const;
+};
+
+export const getResolveEditorPathQueryOptions = <
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getResolveEditorPathQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof resolveEditorPath>>> = ({ signal }) =>
+    resolveEditorPath(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof resolveEditorPath>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ResolveEditorPathQueryResult = NonNullable<
+  Awaited<ReturnType<typeof resolveEditorPath>>
+>;
+export type ResolveEditorPathQueryError = ErrorType<unknown>;
+
+export function useResolveEditorPath<
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof resolveEditorPath>>,
+          TError,
+          Awaited<ReturnType<typeof resolveEditorPath>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useResolveEditorPath<
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof resolveEditorPath>>,
+          TError,
+          Awaited<ReturnType<typeof resolveEditorPath>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useResolveEditorPath<
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useResolveEditorPath<
+  TData = Awaited<ReturnType<typeof resolveEditorPath>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ResolveEditorPathParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveEditorPath>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getResolveEditorPathQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getEditorRoot = (params: GetEditorRootParams, signal?: AbortSignal) => {
   return customInstance<EditorRootResponse>({

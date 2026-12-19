@@ -1,7 +1,7 @@
 //! Conversations the host opened and closed without ever prompting them.
 //!
 //! `agy` saves a conversation as soon as `session/new` answers, so a session
-//! the host opened ahead of the first prompt (prewarm) and closed unused would
+//! closed during setup before its first prompt would
 //! stay in the user's saved conversations as "(untitled)". On its
 //! `session/close`, the connector removes it with
 //! `agy conversations clean --yes <id>`, which deletes that conversation only

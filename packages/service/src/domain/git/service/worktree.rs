@@ -50,6 +50,7 @@ pub async fn create_worktree(
 ) -> Result<CreateWorktreeResponse, AppError> {
     ensure_feature_belongs_to_project(&state.read_pool, body.feature_id, body.project_id).await?;
     let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;
+    crate::shared::git_context::require_git_metadata(Path::new(&project_path)).await?;
     let project_name = repository::get_project_name(&state.read_pool, body.project_id).await?;
     let prefix = repository::get_branch_prefix(&state.read_pool, body.project_id).await?;
     let branch_name = commands::build_branch_name(&prefix, &body.feature_title);

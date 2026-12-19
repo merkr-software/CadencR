@@ -17,6 +17,7 @@ import {
   clampText,
   withWirePreviewOmission,
 } from "@/lib/block-content-budget";
+import { canonicalMcpToolNameFromArgs, isMcpPlaceholderToolName } from "@/lib/mcp-tool-parser";
 import { isSubagentToolName } from "@/lib/tool-display-policy";
 import {
   mergeCanonicalUserBlock,
@@ -193,36 +194,66 @@ export function applyToolCallUpdates(
   if (!updates || Object.keys(updates).length === 0) return blocks;
   let changed = false;
   const mapped = blocks.map<AgentBlockData>((block) => {
-    const children = block.childBlocks
-      ? applyToolCallUpdates(block.childBlocks, updates, truncatedIds)
-      : block.childBlocks;
-    const persistedId = block.messageDbId == null ? undefined : `msg-${block.messageDbId}`;
-    const updateId = block.id in updates ? block.id : persistedId;
-    const candidate = block.type === "tool_call" && updateId ? updates[updateId] : undefined;
-    const clamped = typeof candidate === "string" ? clampJsonText(candidate) : undefined;
-    const truncated = clamped?.truncated || truncatedIds.has(updateId ?? "") ? true : undefined;
-    const contentChanged =
-      clamped != null &&
-      (block.content !== clamped.text ||
-        block.toolArgs !== clamped.text ||
-        block.truncatedContent !== truncated);
-    if (!contentChanged && children === block.childBlocks) return block;
-    changed = true;
-    return {
-      ...block,
-      ...(contentChanged
-        ? // The revision's own size is unknown; a stale one would mislabel it.
-          {
-            content: clamped.text,
-            toolArgs: clamped.text,
-            truncatedContent: truncated,
-            fullContentBytes: undefined,
-            [blockPreviewOmission]: undefined,
-            [bashPreviewMayOmitMetadata]: block.toolName === "Bash" && truncated ? true : undefined,
-          }
-        : {}),
-      ...(children === block.childBlocks ? {} : { childBlocks: children }),
-    };
+    const next = applyToolCallUpdateToBlock(block, updates, truncatedIds);
+    if (next !== block) changed = true;
+    return next;
   });
   return changed ? mapped : blocks;
+}
+
+function applyToolCallUpdateToBlock(
+  block: AgentBlockData,
+  updates: Record<string, string | null>,
+  truncatedIds: ReadonlySet<string>,
+): AgentBlockData {
+  const children = block.childBlocks
+    ? applyToolCallUpdates(block.childBlocks, updates, truncatedIds)
+    : block.childBlocks;
+  const candidate = toolCallUpdateCandidate(block, updates);
+  const promotedToolName =
+    candidate && isMcpPlaceholderToolName(block.toolName)
+      ? canonicalMcpToolNameFromArgs(candidate.raw)
+      : undefined;
+  const clamped = candidate ? clampJsonText(candidate.raw) : undefined;
+  const truncated =
+    clamped?.truncated || (candidate && truncatedIds.has(candidate.id)) ? true : undefined;
+  const contentChanged =
+    clamped != null &&
+    (block.content !== clamped.text ||
+      block.toolArgs !== clamped.text ||
+      block.truncatedContent !== truncated);
+  if (!contentChanged && !promotedToolName && children === block.childBlocks) return block;
+  return {
+    ...block,
+    ...(promotedToolName ? { toolName: promotedToolName } : {}),
+    ...(contentChanged ? revisedToolContentPatch(block.toolName, clamped.text, truncated) : {}),
+    ...(children === block.childBlocks ? {} : { childBlocks: children }),
+  };
+}
+
+function toolCallUpdateCandidate(
+  block: AgentBlockData,
+  updates: Record<string, string | null>,
+): { id: string; raw: string } | undefined {
+  if (block.type !== "tool_call") return undefined;
+  const persistedId = block.messageDbId == null ? undefined : `msg-${block.messageDbId}`;
+  const id = block.id in updates ? block.id : persistedId;
+  const raw = id ? updates[id] : undefined;
+  return typeof raw === "string" && id ? { id, raw } : undefined;
+}
+
+function revisedToolContentPatch(
+  toolName: string | undefined,
+  text: string,
+  truncated: true | undefined,
+): Partial<AgentBlockData> {
+  // The revision's own size is unknown; a stale one would mislabel it.
+  return {
+    content: text,
+    toolArgs: text,
+    truncatedContent: truncated,
+    fullContentBytes: undefined,
+    [blockPreviewOmission]: undefined,
+    [bashPreviewMayOmitMetadata]: toolName === "Bash" && truncated ? true : undefined,
+  };
 }

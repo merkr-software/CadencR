@@ -173,10 +173,11 @@ function PromptSurface({
   const citesKeys = useShowsKeyboardHints();
   const { editorActions, sending, state } = controller;
   const rows = useInstrumentRows();
-  const slashCommands = useMemo(
-    () => withSideQuestionSkill(props.slashCommandsOverride, props.sessionId, t),
-    [props.slashCommandsOverride, props.sessionId, t],
-  );
+  const slashCommands = useMemo(() => {
+    const commands = withSideQuestionSkill(props.slashCommandsOverride, props.sessionId, t);
+    const { canSuggest } = sending;
+    return canSuggest ? commands?.filter(({ name }) => canSuggest(name)) : commands;
+  }, [props.slashCommandsOverride, props.sessionId, sending.canSuggest, t]);
   // The 40% cap keeps a long draft from swallowing the transcript, but it
   // counts this card's own chrome (manifest, chips, instrument row, ~170px on a
   // first prompt). With the phone keyboard up, 40% of the visible height is
@@ -194,7 +195,7 @@ function PromptSurface({
       onClick={editorActions.handleSurfaceClick}
     >
       {controller.isRunning && <RunningSweep />}
-      {props.isFirstPrompt && props.launchManifest}
+      {props.isFirstPrompt && sending.skillWizard.status !== "requires-git" && props.launchManifest}
       <InstrumentRow
         top
         hidden={!rows.split}

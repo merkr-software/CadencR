@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   loading: vi.fn(() => "pending"),
   dismiss: vi.fn(),
   error: vi.fn(),
+  info: vi.fn(),
   maxTabs: "10",
   nativeOpen: vi.fn(),
   nativeFocus: vi.fn(),
@@ -40,7 +41,12 @@ vi.mock("@/components/editor/neovim/editor-adapter", () => ({
   builtinNeovimEditor: { open: mocks.nativeOpen, focus: mocks.nativeFocus },
 }));
 vi.mock("sonner", () => ({
-  toast: { loading: mocks.loading, dismiss: mocks.dismiss, error: mocks.error },
+  toast: {
+    loading: mocks.loading,
+    dismiss: mocks.dismiss,
+    error: mocks.error,
+    info: mocks.info,
+  },
 }));
 import { useEditorFileNavigator, useOpenEditorFile } from "./useOpenEditorFile";
 const releases: (() => void)[] = [];
@@ -66,7 +72,12 @@ beforeEach(() => {
   useEditorStore.setState({ features: {} });
   useFeatureLayoutStore.setState({ features: {} });
   useBuiltinTabFallbacks.setState({ replaced: {}, shown: {} });
-  useEditorNavigationStore.setState({ engaged: {}, opened: {}, fallbacks: {} });
+  useEditorNavigationStore.setState({
+    engaged: {},
+    opened: {},
+    fallbacks: {},
+    builtinOverrides: {},
+  });
 });
 afterEach(() => {
   for (const release of releases.splice(0)) release();
@@ -339,6 +350,105 @@ describe("shared file opener", () => {
     expect(backend).toHaveBeenCalledOnce();
     expect(mocks.error).toHaveBeenCalled();
   });
+  it("opens out-of-workspace files in CodeMirror without tripping a permanent plugin fallback, then returns to the plugin for workspace files", async () => {
+    const backend = vi.fn().mockResolvedValue({ result: null });
+    const focus = vi.fn();
+    releases.push(editorSurfaces.register("7:editor:example", { requestBackend: backend, focus }));
+    const { result } = setup();
+
+    act(() => result.current("/tmp/external.md", 8, 2, undefined, { outsideWorkspace: true }));
+    await waitFor(() =>
+      expect(useEditorStore.getState().features[7]?.panes.main.activeFilePath).toBe(
+        "/tmp/external.md",
+      ),
+    );
+    expect(backend).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+    expect(mocks.info).toHaveBeenCalledWith(
+      expect.stringContaining("CodeMirror"),
+      expect.objectContaining({ id: "editor-outside-worktree:7" }),
+    );
+    expect(useEditorNavigationStore.getState().fallbacks[7]).toBeUndefined();
+    expect(useEditorNavigationStore.getState().builtinOverrides[7]).toMatchObject({
+      backendId: "plugin:example",
+      reason: expect.stringContaining("CodeMirror"),
+    });
+
+    // Opening a workspace file next clears the temporary override and uses the plugin again.
+    act(() => result.current("src/workspace.ts", 3));
+    await waitFor(() =>
+      expect(backend).toHaveBeenCalledExactlyOnceWith("files.open", {
+        path: "src/workspace.ts",
+        line: 3,
+      }),
+    );
+    expect(useEditorNavigationStore.getState().builtinOverrides[7]).toBeUndefined();
+    expect(useEditorNavigationStore.getState().fallbacks[7]).toBeUndefined();
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it("keeps CodeMirror while an external file has unsaved edits, then resumes the plugin once clean", async () => {
+    const backend = vi.fn().mockResolvedValue({ result: null });
+    releases.push(
+      editorSurfaces.register("7:editor:example", { requestBackend: backend, focus: vi.fn() }),
+    );
+    const { result } = setup();
+
+    act(() =>
+      result.current("/tmp/external.md", undefined, undefined, undefined, {
+        outsideWorkspace: true,
+      }),
+    );
+    await waitFor(() =>
+      expect(useEditorStore.getState().features[7]?.panes.main.activeFilePath).toBe(
+        "/tmp/external.md",
+      ),
+    );
+    act(() => useEditorStore.getState().setDirty(7, "main", "/tmp/external.md", true));
+
+    act(() => result.current("src/in-ws.ts"));
+    await waitFor(() =>
+      expect(useEditorStore.getState().features[7]?.panes.main.activeFilePath).toBe("src/in-ws.ts"),
+    );
+    expect(backend).not.toHaveBeenCalled();
+
+    act(() => useEditorStore.getState().setDirty(7, "main", "/tmp/external.md", false));
+    act(() => result.current("src/after-save.ts"));
+    await waitFor(() =>
+      expect(backend).toHaveBeenCalledExactlyOnceWith("files.open", {
+        path: "src/after-save.ts",
+      }),
+    );
+    expect(useEditorNavigationStore.getState().builtinOverrides[7]).toBeUndefined();
+  });
+
+  it("keeps CodeMirror and Neovim unchanged for out-of-workspace files", async () => {
+    const cm = setup({ kind: "codemirror", id: "codemirror" });
+    act(() =>
+      cm.result.current("/tmp/cm.md", undefined, undefined, undefined, { outsideWorkspace: true }),
+    );
+    await waitFor(() =>
+      expect(useEditorStore.getState().features[7]?.panes.main.activeFilePath).toBe("/tmp/cm.md"),
+    );
+    expect(useEditorNavigationStore.getState().builtinOverrides[7]).toBeUndefined();
+    expect(mocks.info).not.toHaveBeenCalled();
+
+    const nvim = setup({ kind: "neovim", id: "neovim" });
+    act(() =>
+      nvim.result.current("/tmp/nvim.md", 5, undefined, undefined, { outsideWorkspace: true }),
+    );
+    await waitFor(() =>
+      expect(mocks.nativeOpen).toHaveBeenCalledWith(
+        7,
+        { path: "/tmp/nvim.md", line: 5 },
+        expect.any(Function),
+        expect.any(Function),
+      ),
+    );
+    expect(useEditorNavigationStore.getState().builtinOverrides[7]).toBeUndefined();
+    expect(mocks.info).not.toHaveBeenCalled();
+  });
+
   it("ignores a delayed response after a confirmed editor-setting change", async () => {
     let acknowledge!: (value: { result: null }) => void;
     const backend = vi.fn(

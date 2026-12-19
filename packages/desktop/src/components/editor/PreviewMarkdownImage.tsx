@@ -18,51 +18,53 @@ import { isImageFile } from "@/lib/file-language";
 import { readImageBlob, readImageBlobQueryKey } from "@/lib/read-image-blob";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { PlainMarkdownImage, type MarkdownImageProps } from "@/components/markdown-image";
+import { isNotFoundError, resolvePreviewLocalPathCandidates } from "./preview-path-resolution";
 
 interface PreviewImageContextValue {
   projectId: number;
   featureId: number;
-  /** Directory of the previewed file, relative to the project root. */
+  /** Directory of the previewed file (workspace-relative or canonical absolute). */
   baseDir: string;
 }
 
 const PreviewImageContext = createContext<PreviewImageContextValue | null>(null);
 export const PreviewImageProvider = PreviewImageContext.Provider;
 
-/**
- * Resolve a markdown image `src` (relative to the previewed file's directory)
- * to a project-root-relative POSIX path, or `null` when the `src` is a remote
- * or inline URL (`http:`, `data:`, `blob:`, protocol-relative) that should
- * render unchanged. A leading `/` is treated as repo-root-relative, matching
- * the GitHub convention.
- */
-export function resolvePreviewImagePath(baseDir: string, src: string): string | null {
-  if (!src) return null;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//")) return null;
-  const clean = src.split(/[?#]/)[0];
-  const base = clean.startsWith("/") ? "" : baseDir;
-  const stack: string[] = [];
-  for (const segment of `${base}/${clean}`.split("/")) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") stack.pop();
-    else stack.push(segment);
+async function readFirstAvailableImageBlob(
+  projectId: number,
+  featureId: number,
+  candidates: readonly string[],
+  signal?: AbortSignal,
+): Promise<Blob> {
+  let lastError: unknown;
+  for (let index = 0; index < candidates.length; index++) {
+    try {
+      return await readImageBlob(projectId, featureId, candidates[index], signal);
+    } catch (error) {
+      lastError = error;
+      if (!isNotFoundError(error) || index === candidates.length - 1) throw error;
+    }
   }
-  return stack.join("/") || null;
+  throw lastError;
 }
 
 export function PreviewMarkdownImage(props: MarkdownImageProps): ReactElement {
   const context = useContext(PreviewImageContext);
-  const resolved =
-    context && props.src ? resolvePreviewImagePath(context.baseDir, props.src) : null;
+  const candidates =
+    context && props.src
+      ? resolvePreviewLocalPathCandidates(context.baseDir, props.src, {
+          stripQueryHash: true,
+        }).filter(isImageFile)
+      : [];
   // `read-image` only serves the bitmap formats `isImageFile` allows; everything
   // else (remote URLs, unsupported local files like `.svg`) falls through to a
   // plain <img>.
-  if (context && resolved && isImageFile(resolved)) {
+  if (context && candidates.length > 0) {
     return (
       <LocalPreviewImage
         projectId={context.projectId}
         featureId={context.featureId}
-        filePath={resolved}
+        candidates={candidates}
         {...props}
       />
     );
@@ -73,13 +75,13 @@ export function PreviewMarkdownImage(props: MarkdownImageProps): ReactElement {
 interface LocalPreviewImageProps extends MarkdownImageProps {
   projectId: number;
   featureId: number;
-  filePath: string;
+  candidates: readonly string[];
 }
 
 function LocalPreviewImage({
   projectId,
   featureId,
-  filePath,
+  candidates,
   src,
   alt,
   title,
@@ -87,9 +89,10 @@ function LocalPreviewImage({
   height,
 }: LocalPreviewImageProps): ReactElement {
   const { t } = useUiTranslation();
+  const cachePath = candidates.join("\0");
   const query = useQuery({
-    queryKey: readImageBlobQueryKey(projectId, featureId, filePath),
-    queryFn: ({ signal }) => readImageBlob(projectId, featureId, filePath, signal),
+    queryKey: readImageBlobQueryKey(projectId, featureId, cachePath),
+    queryFn: ({ signal }) => readFirstAvailableImageBlob(projectId, featureId, candidates, signal),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });

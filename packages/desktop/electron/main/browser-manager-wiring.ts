@@ -1,3 +1,4 @@
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import type { BrowserWindow } from "electron";
 import { httpBrowserOrigin } from "../../src/shared/browser-url";
 import type { BrowserAgentAccessController } from "./browser-agent-access-controller";
@@ -217,7 +218,7 @@ export async function ensureBrowserAgentAccess(
   const existing = deps.tabs.get(tabId);
   if (existing) {
     if (existing.metadata.scopeId !== scopeId) {
-      throw new Error("Browser tab is not available to this agent scope.");
+      throw new Error(BROWSER_ERROR.wrongScope);
     }
     if (existing.automationAccess !== "user") return;
     deps.automation.assertApprovable(tabId, scopeId, allowBlank);
@@ -226,25 +227,23 @@ export async function ensureBrowserAgentAccess(
   }
   const dormant = deps.workspace.dormantTab(tabId);
   if (!dormant || dormant.metadata.scopeId !== scopeId) {
-    throw new Error("Browser tab is not available to this agent scope.");
+    throw new Error(BROWSER_ERROR.wrongScope);
   }
   if (!isApprovableBrowserUrl(dormant.metadata.url, allowBlank)) {
-    throw new Error(
-      "Browser automation cannot inspect local files, non-web pages, or Cadencr origins.",
-    );
+    throw new Error(BROWSER_ERROR.cannotInspect);
   }
   const approvedOrigin = httpBrowserOrigin(dormant.metadata.url);
   await deps.agentAccess.requestDormantAccess(dormant.metadata, { targetUrl, signal });
   await deps.activateTab(tabId);
   const tab = deps.tabs.get(tabId);
   if (!tab || tab.metadata.scopeId !== scopeId || tab.webContents.isDestroyed()) {
-    throw new Error("Browser tab is no longer available.");
+    throw new Error(BROWSER_ERROR.tabGone);
   }
   if (!allowBlank) {
     await deps.inspection.waitForLoad(tabId);
     const liveUrl = tab.webContents.getURL() || tab.metadata.url;
     if (tab.webContents.isDestroyed() || httpBrowserOrigin(liveUrl) !== approvedOrigin) {
-      throw new Error("The page changed before agent access was approved.");
+      throw new Error(BROWSER_ERROR.pageChanged);
     }
     deps.automation.assertApprovable(tabId, scopeId, false);
   }

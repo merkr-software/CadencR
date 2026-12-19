@@ -161,6 +161,7 @@ interface ImageViewerContentProps {
   error: string | null;
   objectUrl: string | null;
   fileName: string;
+  filePath: string;
   view: View | null;
   status: string;
   zoomLabel: string;
@@ -174,6 +175,7 @@ function ImageViewerContent({
   error,
   objectUrl,
   fileName,
+  filePath,
   view,
   status,
   zoomLabel,
@@ -221,7 +223,9 @@ function ImageViewerContent({
         )}
       </div>
       <div className="flex items-center justify-between px-3 py-0.5 border-t border-border bg-card text-xs text-muted-foreground shrink-0">
-        <span className="truncate">{status}</span>
+        <span className="truncate" title={filePath}>
+          {status}
+        </span>
         <span>{zoomLabel}</span>
       </div>
     </div>
@@ -312,6 +316,7 @@ function ImageFileViewerImpl({ filePath, projectId, featureId }: ImageFileViewer
       error={error}
       objectUrl={objectUrl}
       fileName={fileNameLabel}
+      filePath={filePath}
       view={view}
       status={statusParts.join("  ·  ")}
       zoomLabel={zoomLabel}

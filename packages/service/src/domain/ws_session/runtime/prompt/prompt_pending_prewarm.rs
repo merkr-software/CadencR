@@ -69,7 +69,9 @@ async fn prewarm(
     (feature_id, provider_id, mut options): (i64, String, RuntimeSpawnConfig),
 ) -> Result<(), String> {
     let pool = &app_state.read_pool;
-    let Some(placement) = eligibility::placement(pool, feature_id, db_session_id).await? else {
+    let Some(eligibility::Prewarm { placement, source }) =
+        eligibility::prewarm(pool, feature_id, db_session_id, &options.cwd).await?
+    else {
         debug!(db_session_id, "conversation does not qualify for a prewarm");
         return Ok(());
     };
@@ -80,11 +82,6 @@ async fn prewarm(
     options.permission_handler = Some(permission.clone());
     attach_cadencr_mcp_to(app_state, feature_id, db_session_id, &mut options)
         .map_err(|error| error.to_string())?;
-    // A new worktree pins its own fork point; a project folder is checked again.
-    let source = match placement {
-        Placement::NewWorktree => None,
-        Placement::ProjectFolder => project_state(&options.cwd).await?,
-    };
     let markers = worktree::provisional_markers_dir()?;
     let admitted = || app_state.session_runtimes.accepting_prompts();
     let Some(mut claim) = slot::claim(db_session_id, feature_id, admitted) else {
@@ -133,21 +130,6 @@ async fn make_worktree(
 ) -> Result<ProvisionalWorktree, String> {
     let project_id = worktree::get_project_id_for_feature(pool, feature_id).await?;
     worktree::create_provisional(pool, feature_id, project_id, markers).await
-}
-
-/// The commit and branch a project folder's warm runtime starts on; `None`
-/// outside Git, where there is none to change.
-async fn project_state(
-    folder: &std::path::Path,
-) -> Result<Option<(std::path::PathBuf, String)>, String> {
-    let in_git = crate::shared::git_context::has_git_metadata(folder)
-        .await
-        .map_err(|error| error.to_string())?;
-    if !in_git {
-        return Ok(None);
-    }
-    let state = worktree::head_state(folder).await?;
-    Ok(Some((folder.to_path_buf(), state)))
 }
 
 /// `db_session_id`'s first prompt began: it is never prewarmed after.

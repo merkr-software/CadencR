@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { EllipsisIcon, Loader2Icon } from "lucide-react";
 
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
@@ -30,7 +30,7 @@ import { PhoneGitActionList } from "./PhoneGitActionList";
 interface PhoneFeatureMoreSheetProps {
   featureId: number;
   projectId: number;
-  git: GitActionController;
+  git: GitActionController | null;
   /** The worktree's summary (the desktop header's second line), when it has one. */
   worktree: WorktreeSetupHeaderProps | null;
   featureLabel: string | null;
@@ -61,14 +61,16 @@ export function PhoneFeatureMoreSheet({
     poll: false,
   });
   const actions = showCustomActions ? (customActions.data ?? []) : [];
+  const [localOpen, setLocalOpen] = useState(false);
+  const setOpen = git?.setPickerOpen ?? setLocalOpen;
   const handingOffRef = useRef(false);
   const handOff = (): void => {
     handingOffRef.current = true;
-    git.setPickerOpen(false);
+    setOpen(false);
   };
   const flag = moreFlag(git, actions, t);
   return (
-    <Dialog open={git.pickerOpen} onOpenChange={git.setPickerOpen}>
+    <Dialog open={git?.pickerOpen ?? localOpen} onOpenChange={setOpen}>
       <MoreSheetTrigger flag={flag} />
       <PhoneSheetContent
         onCloseAutoFocus={(event) => {
@@ -81,10 +83,12 @@ export function PhoneFeatureMoreSheet({
           {t("phone.header.actions", "Conversation actions")}
         </DialogTitle>
         <DialogDescription className="sr-only">
-          {t(
-            "phone.header.actionsDescription",
-            "Branch, worktree, Git and custom actions for this conversation.",
-          )}
+          {git
+            ? t(
+                "phone.header.actionsDescription",
+                "Branch, worktree, Git and custom actions for this conversation.",
+              )
+            : t("customActions.customActionsLauncher.customActions", "Custom actions")}
         </DialogDescription>
         <div className="flex flex-col overflow-y-auto px-2 pt-2 pb-3">
           {featureLabel && (
@@ -92,41 +96,45 @@ export function PhoneFeatureMoreSheet({
               <FeatureLabelChip label={featureLabel} className="max-w-full" />
             </div>
           )}
-          <PhoneSheetHeading className="px-2">
-            {t("palette.preview.branch", "Branch")}
-          </PhoneSheetHeading>
-          <PhoneBranchSection
-            featureId={featureId}
-            projectId={projectId}
-            branch={git.snapshot?.current_branch || worktree?.branch || null}
-            worktree={worktree}
-            onShowSetupDetails={() => {
-              git.setPickerOpen(false);
-              worktree?.onToggle();
-            }}
-          />
-          <PhoneSheetHeading className="px-2">
-            {t("workspace.git.gitActionControls.git", "Git")}
-          </PhoneSheetHeading>
-          {git.statusRetry.issue && (
-            <PhoneGitStatusIssue issue={git.statusRetry.issue} retry={git.statusRetry} />
+          {git && (
+            <>
+              <PhoneSheetHeading className="px-2">
+                {t("palette.preview.branch", "Branch")}
+              </PhoneSheetHeading>
+              <PhoneBranchSection
+                featureId={featureId}
+                projectId={projectId}
+                branch={git.snapshot?.current_branch || worktree?.branch || null}
+                worktree={worktree}
+                onShowSetupDetails={() => {
+                  setOpen(false);
+                  worktree?.onToggle();
+                }}
+              />
+              <PhoneSheetHeading className="px-2">
+                {t("workspace.git.gitActionControls.git", "Git")}
+              </PhoneSheetHeading>
+              {git.statusRetry.issue && (
+                <PhoneGitStatusIssue issue={git.statusRetry.issue} retry={git.statusRetry} />
+              )}
+              <PhoneGitActionList
+                featureId={featureId}
+                state={git.state}
+                activities={git.activities}
+                onPick={(action: GitAction) => {
+                  // Only a dialog takes focus over; a blocked action (a toast) or
+                  // the PR link hands it back to "…".
+                  handingOffRef.current = git.runAction(action);
+                }}
+              />
+            </>
           )}
-          <PhoneGitActionList
-            featureId={featureId}
-            state={git.state}
-            activities={git.activities}
-            onPick={(action: GitAction) => {
-              // Only a dialog takes focus over; a blocked action (a toast) or
-              // the PR link hands it back to "…".
-              handingOffRef.current = git.runAction(action);
-            }}
-          />
           {showCustomActions && (
             <CustomActionsSection
               featureId={featureId}
               projectId={projectId}
               query={customActions}
-              onDone={() => git.setPickerOpen(false)}
+              onDone={() => setOpen(false)}
               onShowDetails={(actionId) => {
                 handOff();
                 useCustomActionsUiStore.getState().openMenu(featureId, actionId);
@@ -246,13 +254,13 @@ interface MoreFlag {
 
 /** What "…" flags: a Git run or a custom action that runs or failed. */
 function moreFlag(
-  git: GitActionController,
+  git: GitActionController | null,
   actions: readonly CustomAction[],
   t: UiTranslator,
 ): MoreFlag | null {
-  const gitRun = activeGitActivity(git.activities);
+  const gitRun = git && activeGitActivity(git.activities);
   const custom = aggregateRunState(actions);
-  if (gitRun?.activity === "failed" || custom === "failed" || git.statusRetry.issue) {
+  if (gitRun?.activity === "failed" || custom === "failed" || git?.statusRetry.issue) {
     return {
       label: t("phone.header.actionsFailed", "Conversation actions, something failed"),
       tone: "bg-[var(--acc-red)]",

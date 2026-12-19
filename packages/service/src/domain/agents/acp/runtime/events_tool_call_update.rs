@@ -2,13 +2,16 @@ use super::events_stream_blocks::EventIndexer;
 use super::events_tool_call::{other_event, MappedUpdate};
 use super::events_tool_call_background::{observe_background_launch, update_detached};
 use super::events_tool_call_input::synthesize_input_delta_event;
-use super::events_tool_call_name::{recover_tool_name_from_update, resolve_tool_name};
+use super::events_tool_call_metadata::{enrich_tool_input, is_empty_value};
+use super::events_tool_call_name::{
+    recover_tool_name_from_update, resolve_tool_name, RecoveredMcpCall,
+};
 use super::events_tool_call_parent::parent_tool_use_id;
 use super::events_tool_call_subagent::{carrier_input_update, settle_carrier, TerminalToolCall};
 use super::events_tool_call_update_result::push_tool_result;
 use super::provider_hooks::AcpProviderHooks;
-use super::stream_events::stream_stop_event;
-use crate::domain::agents::adapter::{RuntimeEvent, RuntimeEventMetadata};
+use super::stream_events::{stream_start_event, stream_stop_event};
+use crate::domain::agents::adapter::{RuntimeContentBlock, RuntimeEvent, RuntimeEventMetadata};
 use serde_json::Value;
 pub fn map_tool_call_update(
     body: &Value,
@@ -35,9 +38,7 @@ pub fn map_tool_call_update(
         };
     }
     observe_background_launch(tool_call_id, body, indexer);
-    // OpenCode can first surface Task as kind=think (empty input), then fill
-    // rawInput with subagent_type. Re-resolve so pairing/suppression catch up.
-    recover_tool_name_from_update(tool_call_id, body, indexer, hooks);
+    let recovered_mcp = recover_tool_name_from_update(tool_call_id, body, indexer, hooks);
     let tool_name = indexer
         .tool_name_for(tool_call_id)
         .map(ToOwned::to_owned)
@@ -57,7 +58,20 @@ pub fn map_tool_call_update(
             };
         }
     }
-    if let Some(delta_event) = synthesize_input_delta_event(
+    if let Some(recovered) = recovered_mcp {
+        events.push(
+            recovered_mcp_start_event()
+                .tool_call_id(tool_call_id)
+                .index(index)
+                .body(body)
+                .maybe_parent(parent)
+                .recovered(recovered)
+                .metadata(&metadata)
+                .hooks(hooks)
+                .indexer(indexer)
+                .call(),
+        );
+    } else if let Some(delta_event) = synthesize_input_delta_event(
         tool_call_id,
         index,
         body,
@@ -88,10 +102,42 @@ pub fn map_tool_call_update(
             status,
         };
         push_terminal_events(&call, index, parent, &metadata, hooks, indexer, &mut events);
+        indexer.clear_tool_parent(tool_call_id);
     } else if events.is_empty() {
         events.push(other_event(metadata.clone()));
     }
     MappedUpdate { events }
+}
+
+#[bon::builder]
+fn recovered_mcp_start_event(
+    tool_call_id: &str,
+    index: u64,
+    body: &Value,
+    parent: Option<&str>,
+    recovered: RecoveredMcpCall,
+    metadata: &RuntimeEventMetadata,
+    hooks: &dyn AcpProviderHooks,
+    indexer: &mut EventIndexer,
+) -> RuntimeEvent {
+    let input = enrich_tool_input(
+        body,
+        hooks.normalize_tool_input(&recovered.tool_name, recovered.input),
+    );
+    if !is_empty_value(&input) {
+        indexer.record_tool_input(tool_call_id, input.clone());
+    }
+    let block = RuntimeContentBlock::ToolUse {
+        id: tool_call_id.to_string(),
+        name: recovered.tool_name,
+        input,
+    };
+    stream_start_event(
+        metadata.session_id.as_deref().unwrap_or(""),
+        index,
+        block,
+        parent,
+    )
 }
 
 /// Close the tool block, then let the provider add its completion events and
@@ -642,5 +688,213 @@ mod tests {
             &PlainHooks,
         );
         assert_eq!(idx.tool_name_for("t-task"), Some("task"));
+    }
+
+    #[test]
+    fn update_recovers_late_call_mcp_tool_identity_and_emits_canonical_start_before_result() {
+        use crate::domain::agents::acp::runtime::events_tool_call::map_tool_call_start;
+        use crate::domain::agents::adapter::RuntimeContentBlock;
+        let mut idx = EventIndexer::default();
+        let started = map_tool_call_start(
+            &json!({
+                "toolCallId": "late-mcp",
+                "name": "call_mcp_tool",
+                "title": "MCP Tool project_visual_create",
+                "kind": "other",
+                "rawInput": {}
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+        assert_eq!(idx.tool_name_for("late-mcp"), Some("call_mcp_tool"));
+        assert_eq!(started.events.len(), 1);
+
+        let completed = map_tool_call_update(
+            &json!({
+                "toolCallId": "late-mcp",
+                "status": "completed",
+                "title": "MCP Tool project_visual_create",
+                "rawInput": {
+                    "Arguments": { "html": "<div>chart</div>", "title": "Weekly Usage" },
+                    "ServerName": "cadencr-project",
+                    "ToolName": "project_visual_create"
+                },
+                "rawOutput": "{\"visual_id\":2,\"version\":1,\"title\":\"Weekly Usage\"}"
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+        assert_eq!(
+            idx.tool_name_for("late-mcp"),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+        assert_eq!(completed.events.len(), 3);
+        match completed.events[0].stream_event().unwrap() {
+            RuntimeStreamEvent::ContentBlockStart {
+                block: RuntimeContentBlock::ToolUse { id, name, input },
+                ..
+            } => {
+                assert_eq!(id, "late-mcp");
+                assert_eq!(name, "mcp__cadencr-project__project_visual_create");
+                assert_eq!(input["server"], "cadencr-project");
+                assert_eq!(input["tool"], "project_visual_create");
+                assert_eq!(input["arguments"]["title"], "Weekly Usage");
+            }
+            other => panic!("expected ContentBlockStart upgrade, got {other:?}"),
+        }
+        assert!(completed.events[1].user_message().is_some());
+        assert!(matches!(
+            completed.events[2].stream_event(),
+            Some(RuntimeStreamEvent::ContentBlockStop { .. })
+        ));
+    }
+
+    #[test]
+    fn repeated_call_mcp_tool_raw_input_on_update_does_not_emit_spurious_delta() {
+        use crate::domain::agents::acp::runtime::events_tool_call::map_tool_call_start;
+        let mut idx = EventIndexer::default();
+        let raw_input = json!({
+            "Arguments": { "limit": 5 },
+            "ServerName": "cadencr-project",
+            "ToolName": "project_list_sessions"
+        });
+        let _ = map_tool_call_start(
+            &json!({
+                "toolCallId": "mcp-repeat",
+                "name": "call_mcp_tool",
+                "title": "MCP Tool project_list_sessions",
+                "kind": "other",
+                "rawInput": raw_input
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+
+        let completed = map_tool_call_update(
+            &json!({
+                "toolCallId": "mcp-repeat",
+                "status": "completed",
+                "title": "MCP Tool project_list_sessions",
+                "rawInput": raw_input,
+                "rawOutput": "{\"sessions\":[]}"
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+        assert!(
+            completed.events.iter().all(|event| !matches!(
+                event.stream_event(),
+                Some(RuntimeStreamEvent::ContentBlockDelta { .. })
+            )),
+            "repeating the same wrapper rawInput must not re-pollute or emit a delta"
+        );
+        assert_eq!(completed.events.len(), 2);
+    }
+
+    #[test]
+    fn nameless_update_repeating_wrapper_raw_input_after_plugin_canonicalization_does_not_double_payload(
+    ) {
+        use crate::domain::agents::acp::runtime::events_tool_call::map_tool_call_start;
+        let mut idx = EventIndexer::default();
+        let _ = map_tool_call_start(
+            &json!({
+                "toolCallId": "plugin-mcp",
+                "name": "mcp__cadencr-project__project_visual_create",
+                "title": "MCP Tool project_visual_create",
+                "kind": "other",
+                "rawInput": {
+                    "server": "cadencr-project",
+                    "tool": "project_visual_create",
+                    "arguments": { "html": "<div>chart</div>", "title": "Weekly" }
+                }
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+
+        // Plugin skipped a nameless tool_call_update repeating raw wrapper input.
+        let completed = map_tool_call_update(
+            &json!({
+                "toolCallId": "plugin-mcp",
+                "status": "completed",
+                "title": "MCP Tool project_visual_create",
+                "rawInput": {
+                    "Arguments": { "html": "<div>chart</div>", "title": "Weekly" },
+                    "ServerName": "cadencr-project",
+                    "ToolName": "project_visual_create"
+                },
+                "rawOutput": "{\"visual_id\":1,\"version\":1,\"title\":\"Weekly\"}"
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+        assert!(
+            completed.events.iter().all(|event| !matches!(
+                event.stream_event(),
+                Some(RuntimeStreamEvent::ContentBlockDelta { .. })
+            )),
+            "repeating raw wrapper input after plugin canonicalization must not emit a merged delta"
+        );
+    }
+
+    #[test]
+    fn update_upgrades_cursor_mcp_placeholder_to_canonical_start_before_result() {
+        use crate::domain::agents::acp::runtime::events_tool_call::map_tool_call_start;
+        use crate::domain::agents::adapter::RuntimeContentBlock;
+        let mut idx = EventIndexer::default();
+        let started = map_tool_call_start(
+            &json!({
+                "toolCallId": "cursor-vis",
+                "name": "mcp__mcp__tool",
+                "title": "MCP: tool",
+                "kind": "other",
+                "status": "pending"
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+        assert_eq!(idx.tool_name_for("cursor-vis"), Some("mcp__mcp__tool"));
+        assert_eq!(started.events.len(), 1);
+
+        let upgraded = map_tool_call_update(
+            &json!({
+                "toolCallId": "cursor-vis",
+                "name": "mcp__cadencr-project__project_visual_create",
+                "title": "cadencr-project-project_visual_create: project_visual_create",
+                "rawInput": {
+                    "server": "cadencr-project",
+                    "tool": "project_visual_create",
+                    "arguments": { "html": "<div>cursor chart</div>", "title": "Cursor Chart" }
+                }
+            }),
+            &mut idx,
+            metadata(),
+            &PlainHooks,
+        );
+        assert_eq!(
+            idx.tool_name_for("cursor-vis"),
+            Some("mcp__cadencr-project__project_visual_create")
+        );
+        assert_eq!(upgraded.events.len(), 1);
+        match upgraded.events[0].stream_event().unwrap() {
+            RuntimeStreamEvent::ContentBlockStart {
+                block: RuntimeContentBlock::ToolUse { id, name, input },
+                ..
+            } => {
+                assert_eq!(id, "cursor-vis");
+                assert_eq!(name, "mcp__cadencr-project__project_visual_create");
+                assert_eq!(input["server"], "cadencr-project");
+                assert_eq!(input["tool"], "project_visual_create");
+                assert_eq!(input["arguments"]["title"], "Cursor Chart");
+            }
+            other => panic!("expected ContentBlockStart upgrade, got {other:?}"),
+        }
     }
 }

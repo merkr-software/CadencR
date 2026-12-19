@@ -54,7 +54,7 @@ impl AppState {
             provider_updates,
             editor_watchers: Arc::default(),
             auth_token: "test-token".to_string(),
-            mcp_control_secret: crate::domain::mcp::control_grant::TEST_MCP_CONTROL_SECRET
+            mcp_control_secret: crate::domain::mcp::control_grant::test_mcp_control_secret()
                 .to_string(),
             frontend_port: 1420,
             port: 0,

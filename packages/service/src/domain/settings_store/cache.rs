@@ -341,7 +341,7 @@ mod tests {
         std::fs::create_dir(&unreadable).unwrap();
         let guard = silent_watcher(dir.path());
 
-        let (raw, warnings) = store::read_for_edit(&corrupt, Scope::Workspace);
+        let (raw, warnings) = store::read_for_edit(&corrupt, Scope::Workspace).unwrap();
         assert_eq!(raw, "{ broken json");
         assert_eq!(warnings.len(), 1);
         assert!(matches!(

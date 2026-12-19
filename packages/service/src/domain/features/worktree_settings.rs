@@ -53,6 +53,16 @@ async fn normalize_worktree_mode_setting(
     let reuse_branch = current_reuse_branch(read_pool, feature_id).await?;
     let (mode, normalized_branch) =
         validate_worktree_mode(&Some(value.to_string()), &reuse_branch)?;
+    if mode.as_deref() == Some("new") {
+        let project_id = project_id_for_feature(read_pool, feature_id).await?;
+        super::worktree_validation::validate_worktree_project(
+            read_pool,
+            project_id,
+            mode.as_deref(),
+            None,
+        )
+        .await?;
+    }
     if let Some(branch) = normalized_branch.as_deref() {
         validate_reuse_branch_for_feature(read_pool, feature_id, branch).await?;
     }
@@ -76,6 +86,7 @@ async fn current_reuse_branch(
 /// other branch. A repository Git cannot read is reported as such, not as a
 /// missing branch.
 async fn ensure_local_branch_exists(project_path: &Path, branch: &str) -> Result<(), AppError> {
+    crate::shared::git_context::require_git_metadata(project_path).await?;
     if git::workflow_service::local_branch_exists(project_path, branch).await? {
         return Ok(());
     }

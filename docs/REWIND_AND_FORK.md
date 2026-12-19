@@ -43,7 +43,9 @@ catalog ("Codex no longer has this conversation, so it can't be forked.").
 
 ## Checkpoints and restore ordering
 
-The provider-neutral checkpoint subsystem captures pre-turn code snapshots.
+The provider-neutral checkpoint subsystem captures pre-turn code snapshots in Git
+repositories. For prompts sent outside Git, rewind only changes conversation
+history and leaves the files in place.
 Checkpoint refs and DB message associations are separate from provider history.
 Tracked/staged state is covered by the checkpoint implementation; ordinary
 untracked files are preserved. Files outside the working tree are not backed up.

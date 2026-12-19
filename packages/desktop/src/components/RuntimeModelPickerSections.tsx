@@ -1,5 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { CheckIcon, HistoryIcon, LockIcon, StarIcon } from "lucide-react";
+import { LoadProviderModels } from "./LoadProviderModels";
 import { Button } from "@/components/ui/button";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { ProviderIcon } from "@/lib/provider-icons";
@@ -180,18 +181,22 @@ function VendorBlock({
           {vendor.heading}
         </div>
       ) : null}
-      {vendor.entries.map((entry) => (
-        <ModelItem
-          key={entry.value}
-          entry={entry}
-          vendorKey={vendor.vendorKey}
-          isSelected={entry.value === selectedModelValue}
-          isFavorite={favorites.has(entry.value)}
-          showProviderIcon={showProviderIcon}
-          onSelect={onSelect}
-          onToggleFavorite={onToggleFavorite}
-        />
-      ))}
+      {vendor.entries.map((entry) =>
+        entry.discovery ? (
+          <LoadProviderModels key={entry.value} entry={entry} discovery={entry.discovery} />
+        ) : (
+          <ModelItem
+            key={entry.value}
+            entry={entry}
+            vendorKey={vendor.vendorKey}
+            isSelected={entry.value === selectedModelValue}
+            isFavorite={favorites.has(entry.value)}
+            showProviderIcon={showProviderIcon}
+            onSelect={onSelect}
+            onToggleFavorite={onToggleFavorite}
+          />
+        ),
+      )}
     </>
   );
 }

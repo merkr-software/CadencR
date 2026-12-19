@@ -20,8 +20,20 @@ pub struct ModelSettings {
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct SetSettingRequest {
     pub value: String,
-    /// When provided, replace only this stored scalar. The response always contains the current value.
-    pub expected_value: Option<String>,
+    /// When provided, replace only this stored scalar (`null` requires the
+    /// key to be currently unset). The response always contains the current value.
+    #[serde(default, deserialize_with = "deserialize_optional_expected")]
+    #[schema(value_type = Option<String>)]
+    pub expected_value: Option<Option<String>>,
+}
+
+fn deserialize_optional_expected<'de, D>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer).map(Some)
 }
 
 /// Several workspace keys written in one atomic pass. A `null` value removes the
@@ -84,6 +96,15 @@ mod tests {
         let json = r#"{"value":"dark"}"#;
         let req: SetSettingRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.value, "dark");
+        assert_eq!(req.expected_value, None);
+
+        let create: SetSettingRequest =
+            serde_json::from_str(r#"{"value":"{}","expected_value":null}"#).unwrap();
+        assert_eq!(create.expected_value, Some(None));
+
+        let swap: SetSettingRequest =
+            serde_json::from_str(r#"{"value":"{}","expected_value":"old"}"#).unwrap();
+        assert_eq!(swap.expected_value, Some(Some("old".into())));
     }
 
     #[test]

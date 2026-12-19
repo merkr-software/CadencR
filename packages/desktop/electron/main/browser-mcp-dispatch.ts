@@ -1,3 +1,4 @@
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import type {
   BrowserAgentTabsList,
   BrowserAutomationState,
@@ -15,6 +16,7 @@ import {
   optionalBoolean,
   optionalNumber,
   optionalString,
+  parseClip,
   positiveInt,
   requiredNumber,
   requiredString,
@@ -150,7 +152,7 @@ export async function dispatchBrowserMcpTool(
       return runText((id, auth) => target.inspection.hover(id, parseTarget(args), auth));
     case "browser_wait_for": {
       const opts = { selector: optionalString(args.selector), text: optionalString(args.text) };
-      if (!opts.selector && !opts.text) throw new Error("Expected a selector or text to wait for.");
+      if (!opts.selector && !opts.text) throw new Error(BROWSER_ERROR.missingWaitTarget);
       return runText((id) => target.inspection.waitFor(id, opts, optionalNumber(args.timeout_ms)));
     }
     case "browser_type":
@@ -195,7 +197,7 @@ async function closeScopeTabs(
   target: BrowserMcpTarget,
   scopeId: ScopeId,
 ): Promise<BrowserBridgeResult> {
-  if (scopeId == null) throw new Error("browser_close_scope_tabs needs a feature scope.");
+  if (scopeId == null) throw new Error(BROWSER_ERROR.missingScope);
   // Like the sidebar's close (`browser:close-tabs-for-scope`): restore the
   // scope's persisted tabs first, or a never-opened scope keeps them.
   const before = (await target.restoreScopeMetadata(scopeId)).tabs.length;
@@ -211,7 +213,7 @@ async function screenshot(
 ): Promise<BrowserBridgeResult> {
   const selector = optionalString(args.selector);
   const ref = optionalString(args.ref);
-  const region = clip(args.clip);
+  const region = parseClip(args.clip);
   const { id, data } = await withTab(target, args, scopeId, signal, async (tabId, authorize) => ({
     id: tabId,
     data:
@@ -221,10 +223,7 @@ async function screenshot(
   }));
   // Empty captures produce malformed image data that can wedge later agent turns.
   if (!data) {
-    throw new Error(
-      "Screenshot returned no image data — the tab is blank or not rendered yet. " +
-        "Use browser_get_snapshot to inspect the page, or wait for it to load.",
-    );
+    throw new Error(BROWSER_ERROR.emptyCapture);
   }
   return {
     text: JSON.stringify({
@@ -335,20 +334,8 @@ function compactNetwork(
 function parseTarget(args: Args): BrowserTarget {
   const selector = optionalString(args.selector);
   const ref = optionalString(args.ref);
-  if (!selector && !ref) throw new Error("Expected a selector or ref.");
+  if (!selector && !ref) throw new Error(BROWSER_ERROR.missingSelector);
   return { selector, ref };
-}
-
-function clip(value: unknown): BrowserBounds | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "object") throw new Error("Expected clip to be an object.");
-  const record = value as Args;
-  return {
-    x: requiredNumber(record.x, "clip.x"),
-    y: requiredNumber(record.y, "clip.y"),
-    width: requiredNumber(record.width, "clip.width"),
-    height: requiredNumber(record.height, "clip.height"),
-  };
 }
 
 function maxLength(args: Args): number | undefined {
@@ -389,7 +376,7 @@ async function resolveTabId(
   if (scopeActive) return approveAndAssert(target, scopeActive, scopeId, signal);
   const active = target.automation.state(scopeId).activeTabId;
   if (active) return active;
-  throw new Error("No active browser tab.");
+  throw new Error(BROWSER_ERROR.noTab);
 }
 
 async function approveAndAssert(

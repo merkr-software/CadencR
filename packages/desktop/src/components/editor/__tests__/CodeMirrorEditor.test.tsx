@@ -1,10 +1,13 @@
+import { useGetBlame } from "@/api/generated";
+import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { Text } from "@codemirror/state";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
 import CodeMirrorEditor from "../CodeMirrorEditor";
 import { clampEditorLineNumber } from "../editor-lines";
 import { gitBlameExtension } from "../git-blame-extension";
 import { getLanguageExtension, isMarkdownFile } from "../language-extensions";
+import { useGitGutter } from "@/lib/editor/git-gutter/useGitGutter";
 import { useLsp } from "@/lib/lsp/useLsp";
 
 vi.mock("@codemirror/state", async (importOriginal) => ({
@@ -37,7 +40,15 @@ vi.mock("@codemirror/view", () => {
   };
 });
 
-const baseEditorProps = vi.fn();
+interface MockEditorProps {
+  className?: string;
+  initialContent?: string;
+  readOnly?: boolean;
+  onSave: () => void;
+  onDocChange: (doc: Text) => void;
+  editorViewRef?: React.MutableRefObject<unknown>;
+}
+const baseEditorProps = vi.fn<(props: MockEditorProps) => void>();
 
 // Mock BaseCodeMirrorEditor to render a simple div with the className
 let mockViewDoc = "";
@@ -55,15 +66,14 @@ vi.mock("../BaseCodeMirrorEditor", () => ({
   default: ({
     className,
     initialContent,
+    readOnly,
+    onSave,
+    onDocChange,
     editorViewRef,
-  }: {
-    className?: string;
-    initialContent?: string;
-    editorViewRef?: React.MutableRefObject<unknown>;
-  }) => {
-    baseEditorProps({ className, initialContent });
+  }: MockEditorProps) => {
+    baseEditorProps({ className, initialContent, readOnly, onSave, onDocChange });
     if (mockViewDoc.length === 0) mockViewDoc = initialContent ?? "";
-    if (editorViewRef) {
+    if (editorViewRef && !editorViewRef.current) {
       editorViewRef.current = {
         state: {
           get doc() {
@@ -138,10 +148,11 @@ interface BlameLine {
 }
 let mockBlameReturn: { data: { lines: BlameLine[] } | undefined } = { data: undefined };
 
+const mockWrite = vi.fn();
 vi.mock("@/api/generated", () => ({
   getReadFileQueryKey: (params?: unknown) => ["/api/editor/read", params] as const,
   useReadFile: vi.fn(() => mockReadFileReturn),
-  useWriteFile: vi.fn(() => ({ mutateAsync: vi.fn() })),
+  useWriteFile: vi.fn(() => ({ mutateAsync: mockWrite })),
   useGetBlame: vi.fn(() => mockBlameReturn),
   useGetFeatureWorkingDir: vi.fn(() => ({ data: undefined })),
   // Consumed by useEditorFormat → useProjectEditorTooling.
@@ -227,8 +238,11 @@ beforeEach(() => {
   mockEditorDispatch.mockClear();
   baseEditorProps.mockClear();
   mockSetDirty.mockClear();
+  mockWrite.mockReset().mockResolvedValue({ revision: "saved" });
   vi.mocked(gitBlameExtension).mockClear();
   vi.mocked(getLanguageExtension).mockClear();
+  vi.mocked(useGetBlame).mockClear();
+  vi.mocked(useGitGutter).mockClear();
   vi.mocked(useLsp).mockClear();
   vi.mocked(isMarkdownFile).mockReset().mockReturnValue(false);
 });
@@ -280,6 +294,27 @@ describe("CodeMirrorEditor", () => {
     expect(useLsp).toHaveBeenCalledWith(
       expect.objectContaining({ filePath: "/test.ts", editorLanguageId: "typescript" }),
     );
+  });
+
+  it("opens a plain file without requesting blame or displaying cached history", () => {
+    mockDebouncedSettings["editor_git_blame"] = "true";
+    mockBlameReturn = { data: { lines: [{ line: 1, sha: "abc", author: "x", date: "now" }] } };
+    mockReadFileReturn = { data: { content: "hello" }, isLoading: false, error: null };
+    render(
+      <WorkspaceGitContext
+        value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}
+      >
+        <CodeMirrorEditor {...defaultProps} />
+      </WorkspaceGitContext>,
+    );
+    expect(screen.getByTestId("base-editor")).toBeInTheDocument();
+    expect(useGetBlame).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        query: expect.objectContaining({ enabled: false }),
+      }),
+    );
+    expect(gitBlameExtension).not.toHaveBeenCalled();
   });
 
   it("applies the blame extension once the editor mounts even if blame data arrived earlier", () => {
@@ -428,6 +463,143 @@ describe("CodeMirrorEditor", () => {
       expect(screen.getByText("Ln 1, Col 1")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /preview/i }));
       expect(screen.queryByText(/Ln 1, Col 1/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("external, main-repository, read-only, and coded error states", () => {
+    it("retries a draft while permissions are stale but skips a clean read-only file", async () => {
+      const data = { content: "disk", revision: "base" };
+      mockReadFileReturn = { data, isLoading: false, error: null };
+      const { rerender } = render(<CodeMirrorEditor {...defaultProps} />);
+      mockViewDoc = "draft";
+      act(() => baseEditorProps.mock.lastCall?.[0].onDocChange(Text.of([mockViewDoc])));
+      mockReadFileReturn.data = { ...data, readonly: true };
+      rerender(<CodeMirrorEditor {...defaultProps} onCloseSearch={() => {}} />);
+      expect(baseEditorProps.mock.lastCall?.[0].readOnly).toBe(true);
+
+      await act(async () => baseEditorProps.mock.lastCall?.[0].onSave());
+      await waitFor(() =>
+        expect(mockWrite).toHaveBeenCalledWith({
+          data: expect.objectContaining({ content: "draft", expected_revision: "base" }),
+        }),
+      );
+      await act(async () => baseEditorProps.mock.lastCall?.[0].onSave());
+      expect(mockWrite).toHaveBeenCalledTimes(1);
+    });
+
+    it("renders external file banner, read-only mode, and disables workspace git/LSP for external files", () => {
+      mockDebouncedSettings["editor_git_blame"] = "true";
+      mockReadFileReturn = {
+        data: {
+          content: "external notes",
+          revision: "rev-1",
+          line_count: 1,
+          large: false,
+          resolved_path: "/repo/local_only/notes.md",
+          origin: "main_repository",
+          readonly: true,
+          remapped: false,
+        },
+        isLoading: false,
+        error: null,
+      };
+      render(<CodeMirrorEditor {...defaultProps} filePath="/repo/local_only/notes.md" />);
+
+      expect(screen.getByText("Main repository")).toBeInTheDocument();
+      expect(screen.getByText("Read-only")).toBeInTheDocument();
+      expect(screen.getByText("/repo/local_only/notes.md")).toBeInTheDocument();
+      expect(baseEditorProps).toHaveBeenCalledWith(expect.objectContaining({ readOnly: true }));
+      expect(useLsp).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+      expect(useGitGutter).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+      expect(useGetBlame).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ query: expect.objectContaining({ enabled: false }) }),
+      );
+    });
+
+    it("renders structured directory and binary error surfaces", () => {
+      mockReadFileReturn = {
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error("directory"), {
+          isAxiosError: true,
+          response: {
+            data: {
+              error: "Path is a directory",
+              code: "EDITOR_PATH_IS_DIRECTORY",
+              details: { resolved_path: "/repo/local_only" },
+            },
+          },
+        }),
+      };
+      const { rerender } = render(
+        <CodeMirrorEditor {...defaultProps} filePath="/repo/local_only" />,
+      );
+      expect(
+        screen.getByText("This path points to a folder and cannot be opened in the text editor."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("/repo/local_only")).toBeInTheDocument();
+
+      mockReadFileReturn = {
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error("binary"), {
+          isAxiosError: true,
+          response: {
+            data: {
+              error: "Binary file cannot be displayed as text",
+              code: "EDITOR_BINARY_FILE",
+              details: { resolved_path: "/tmp/archive.zip" },
+            },
+          },
+        }),
+      };
+      rerender(<CodeMirrorEditor {...defaultProps} filePath="/tmp/archive.zip" />);
+      expect(
+        screen.getByText("This binary file cannot be opened in the text editor."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("/tmp/archive.zip")).toBeInTheDocument();
+
+      mockReadFileReturn = {
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error("utf8"), {
+          isAxiosError: true,
+          response: {
+            data: {
+              error: "File is not valid UTF-8",
+              code: "EDITOR_NON_UTF8_FILE",
+              details: { resolved_path: "/tmp/latin1.csv" },
+            },
+          },
+        }),
+      };
+      rerender(<CodeMirrorEditor {...defaultProps} filePath="/tmp/latin1.csv" />);
+      expect(screen.getByText("File is not valid UTF-8")).toBeInTheDocument();
+      expect(screen.getByText("/tmp/latin1.csv")).toBeInTheDocument();
+    });
+
+    it("shows the external read-only banner without an Edit anyway button for large read-only files", () => {
+      mockReadFileReturn = {
+        data: {
+          content: "large read-only log",
+          revision: "rev-large",
+          line_count: 1,
+          large: true,
+          resolved_path: "/var/log/system.log",
+          origin: "external",
+          readonly: true,
+          remapped: false,
+        },
+        isLoading: false,
+        error: null,
+      };
+      render(<CodeMirrorEditor {...defaultProps} filePath="/var/log/system.log" />);
+
+      expect(screen.getByText("Large file")).toBeInTheDocument();
+      expect(screen.getByText("External file")).toBeInTheDocument();
+      expect(screen.getByText("Read-only")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /edit anyway/i })).not.toBeInTheDocument();
     });
   });
 });

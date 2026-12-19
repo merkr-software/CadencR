@@ -1,3 +1,4 @@
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import { pathToFileURL } from "node:url";
 import { isLoopbackHost } from "./loopback-host";
 import { isCadencrBrowserUrl } from "./browser-self-origin-policy";
@@ -33,7 +34,7 @@ export function browserAutomationAccess(rawUrl: string): BrowserAutomationAccess
 
 export function assertBrowserAgentUrl(rawUrl: string, external = false): string {
   if (!isBrowserOriginPolicyReady()) {
-    throw new Error("Browser access is unavailable until Cadencr's listener origins are verified.");
+    throw new Error(BROWSER_ERROR.originUnavailable);
   }
   const url = normalizeBrowserOpenUrl(rawUrl);
   const parsed = new URL(url);
@@ -42,25 +43,22 @@ export function assertBrowserAgentUrl(rawUrl: string, external = false): string 
     isCadencrBrowserUrl(url) ||
     (!external && !isLocalhostAutomationUrl(url))
   ) {
-    throw new Error("Browser MCP requires a web development URL outside Cadencr's own origins.");
+    throw new Error(BROWSER_ERROR.developmentUrl);
   }
   return url;
 }
 
 export function normalizeBrowserOpenUrl(rawInput: string): string {
   const trimmed = rawInput.trim();
-  if (trimmed.length === 0) throw new Error("Browser URL is required.");
+  if (trimmed.length === 0) throw new Error(BROWSER_ERROR.urlRequired);
   const candidate = trimmed.startsWith("/")
     ? pathToFileURL(trimmed).href
     : needsHttpPrefix(trimmed)
       ? `http://${trimmed}`
       : trimmed;
   const parsed = safeUrl(candidate);
-  if (!parsed) throw new Error("Browser URL is invalid.");
+  if (!parsed) throw new Error(BROWSER_ERROR.urlInvalid);
   if (parsed.href === "about:blank") return parsed.href;
-  if (parsed.protocol === "javascript:") {
-    throw new Error(`Browser navigation blocked for ${parsed.protocol} URLs.`);
-  }
   // Local files load directly; Chromium still blocks web origins from
   // navigating to file: URLs on its own, so only user-initiated opens reach here.
   if (parsed.protocol === "file:") return parsed.toString();

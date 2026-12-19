@@ -931,6 +931,9 @@
           "tapOneToFindItInThe": "Tap one to find it in the conversation"
         },
         "runtimeModelPicker": {
+          "load": "Load models…",
+          "loading": "Loading models…",
+          "loadFailed": "Could not load models",
           "empty": "No matching model.",
           "searchPlaceholder": "Search providers or models..."
         },
@@ -1076,8 +1079,10 @@
           "flagCount_one": "+{{count}} flag",
           "flagCount_other": "+{{count}} flags",
           "flagsHint": "Added after the command: {{flags}}",
+          "invalidPreferences": "expected a saved skill configuration object",
           "loadingOptions": "Loading /{{command}}…",
           "loadOptionsFailed": "Could not load the options of /{{command}}.",
+          "loadPreferencesFailed": "Could not load saved options for /{{command}}: {{error}}",
           "newWorktree": "New worktree",
           "newWorktreeDescription": "A fresh worktree on a new branch from the current one.",
           "projectFolder": "Project folder",
@@ -2229,7 +2234,8 @@
           "copyPath": "Copy path",
           "copyPathWithLine": "Copy path with line",
           "openFile": "Open file",
-          "pathCopied": "Path copied"
+          "pathCopied": "Path copied",
+          "revealInFileManager": "Reveal in File Manager"
         },
         "remoteSessionReply": {
           "subject": "Session on {{machine}}"
@@ -6198,6 +6204,7 @@
         }
       },
       "save": {
+        "conflict": "Concurrent update conflict; please try again.",
         "error": "Could not save setting \"{{setting}}\": {{reason}}"
       },
       "machines": {
@@ -8713,7 +8720,6 @@
           "nameRequired": "Name cannot be empty",
           "renameFailed": "Failed to rename",
           "revealFailed": "Failed to reveal in file manager",
-          "rootUnavailable": "Editor root unavailable",
           "trashFailed": "Failed to move to trash"
         },
         "fileSymbols": {
@@ -8910,7 +8916,8 @@
           "cannotOpen": "Cannot open file",
           "openFailed": "Could not open the selected editor",
           "opening": "Opening {{path}}…",
-          "unsavedFallback": "Save or close your unsaved files before switching editors."
+          "unsavedFallback": "Save or close your unsaved files before switching editors.",
+          "outsideWorktreeBuiltin": "File is outside the worktree — opened in CodeMirror."
         },
         "pdfDocumentView": {
           "openFailed": "Could not open PDF",
@@ -9109,9 +9116,29 @@
         "xlsxDocumentView": {
           "loading": "Opening workbook…",
           "renderFailed": "Could not render Excel workbook"
+        },
+        "externalBanner": {
+          "mainRepository": "Main repository",
+          "externalFile": "External file",
+          "remapped": "Remapped",
+          "readOnly": "Read-only"
+        },
+        "fileErrorState": {
+          "isDirectory": "This path points to a folder and cannot be opened in the text editor.",
+          "isBinary": "This binary file cannot be opened in the text editor.",
+          "openWithDefaultApp": "Open with default app",
+          "openDefaultFailed": "Could not open in default application"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "Save or close unsaved files before returning to the editor.",
+          "returnToEditor": "Return to editor"
         }
       },
       "git": {
+        "beforeFirstCommit": "Worktrees are available after the first commit.",
+        "commandRequiresGit": "/{{command}} requires a Git repository.",
+        "newSessionFolder": "The new session will work in this folder.",
+        "plainFolder": "This folder doesn’t use Git.",
         "branchChip": {
           "branchBranchCountInThisConversation_one": "Branch {{branch}}, {{count, number}} in this conversation",
           "branchBranchCountInThisConversation_other": "Branch {{branch}}, {{count, number}} in this conversation",

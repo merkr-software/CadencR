@@ -53,6 +53,10 @@ pub struct HostIntegration {
     #[builder(default)]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub prewarm: bool,
+    /// Checking versions starts a native CLI. Only check on user request.
+    #[builder(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub manual_update_checks: bool,
 }
 
 /// A bare executable name plus arguments; [`SESSION_ID_PLACEHOLDER`] marks the
