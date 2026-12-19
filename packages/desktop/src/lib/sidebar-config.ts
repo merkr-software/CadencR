@@ -78,6 +78,8 @@ export const SIDEBAR_OPTIONS = {
   activity: boolOption("sidebar_row_activity", true),
   label: enumOption("sidebar_row_label", ["chip", "dot", "hidden"], "chip"),
   provider: enumOption("sidebar_row_provider", ["logo", "logo_model", "hidden"], "logo"),
+  /** Where a conversation runs: `auto` names only another machine's. */
+  machine: enumOption("sidebar_row_machine", ["auto", "name", "icon", "hidden"], "auto"),
   typeToFilter: boolOption("sidebar_type_to_filter", false),
   pendingRequest: boolOption("sidebar_row_pending_request", true),
   preview: enumOption("sidebar_row_preview", ["none", "last_message"], "none"),
@@ -101,7 +103,7 @@ export const SIDEBAR_OPTIONS = {
   autoCollapse: boolOption("sidebar_auto_collapse", false),
   lens: enumOption(
     "sidebar_lens",
-    ["project", "status", "worktree", "provider", "label", "date", "flat"],
+    ["project", "status", "worktree", "provider", "machine", "label", "date", "flat"],
     "project",
   ),
   conversationSort: enumOption(

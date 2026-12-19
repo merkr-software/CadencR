@@ -5,6 +5,7 @@ pub mod atomic_file;
 pub mod bounded_command;
 pub mod capped_read;
 pub mod cli_stderr;
+pub mod cross_machine_id;
 pub mod data_roots;
 pub mod db;
 pub mod discard;
@@ -51,6 +52,8 @@ pub mod test_env;
 pub mod test_processes;
 #[cfg(test)]
 pub(crate) mod test_query_plan;
+#[cfg(test)]
+pub(crate) mod test_tracing;
 pub mod trash;
 pub mod user_shell;
 pub mod watch_limits;

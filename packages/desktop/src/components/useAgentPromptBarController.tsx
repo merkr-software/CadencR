@@ -1,21 +1,12 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type ForwardedRef,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ForwardedRef } from "react";
 import { useAgentPromptShortcuts } from "@/hooks/useAgentPromptShortcuts";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { stopArmKeyFor } from "@/stores/stop-arm-store";
 import { lineCountLabel } from "@/lib/add-to-prompt";
-import { setComposerDraft } from "./agent-prompt-draft-restore";
-import { composerKeyFor, useComposerContextStore } from "@/stores/composer-context-store";
+import { usePromptBarHandle } from "./agent-prompt-bar-handle";
+import { useComposerContextStore } from "@/stores/composer-context-store";
 import { usePromptAttachments } from "@/hooks/usePromptAttachments";
-import { usePromptDraft } from "@/hooks/usePromptDraft";
 import { usePromptHistory } from "@/hooks/usePromptHistory";
 import {
   DEFAULT_PROMPT_COMMAND_POLICY,
@@ -27,6 +18,7 @@ import { shouldFocusPromptFromSurfaceClick } from "./agent-prompt-focus";
 import type { PromptEditorHandle } from "./prompt-editor/PromptEditor";
 import { useDeferredAgentPrompts } from "./useDeferredAgentPrompts";
 import { discardEditedQueueIntent } from "./composer/useQueueSend";
+import { useComposerIdentity } from "./composer/useComposerIdentity";
 import { usePromptSending } from "./composer/usePromptSending";
 
 function usePromptState(props: AgentPromptBarProps) {
@@ -42,9 +34,9 @@ function usePromptState(props: AgentPromptBarProps) {
   const sendInFlightRef = useRef(false);
   const hadSpecialStateRef = useRef(false);
   const shouldRestoreFocusRef = useRef(false);
-  const draft = usePromptDraft({ featureId: props.featureId });
+  const { draft, draftOwnerId, composerKey, queueTarget } = useComposerIdentity(props);
   useFeaturePromptDraftRestore({
-    featureId: props.featureId,
+    featureId: draftOwnerId,
     restoredDraft: draft.initialDraft,
     draftFeatureId: draft.draftFeatureId,
     textRef,
@@ -61,8 +53,18 @@ function usePromptState(props: AgentPromptBarProps) {
     featureId: props.featureId,
     providerId: props.providerId,
   });
+  const { addEntry } = history;
+  const addHistoryEntry = useCallback(
+    (entry: string): void => {
+      if (props.projectId) addEntry(entry);
+    },
+    [props.projectId, addEntry],
+  );
   return {
+    addHistoryEntry,
     attachments,
+    composerKey,
+    queueTarget,
     draft,
     editorRef,
     hadSpecialStateRef,
@@ -135,7 +137,7 @@ function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) 
       // The send-time clear must not wipe the persisted draft: it stays until
       // the prompt is delivered, so an app closed mid-send can restore it.
       if (state.restoringDraftRef.current || state.sendInFlightRef.current) return;
-      discardEditedQueueIntent(props.sessionId, newText);
+      discardEditedQueueIntent(state.queueTarget, newText);
       state.interactedRef.current = true;
       if (state.navigatingHistoryRef.current) {
         state.navigatingHistoryRef.current = false;
@@ -145,11 +147,11 @@ function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) 
       state.history.resetNavigation();
     },
     [
-      props.sessionId,
       state.draft.saveDraft,
       state.history.resetNavigation,
       state.interactedRef,
       state.navigatingHistoryRef,
+      state.queueTarget,
       state.restoringDraftRef,
       state.sendInFlightRef,
       state.setText,
@@ -195,14 +197,14 @@ function usePromptEditorActions(props: AgentPromptBarProps, state: PromptState) 
   ]);
   const handlePasteLongText = useCallback(
     (text: string): void => {
-      useComposerContextStore.getState().add(composerKeyFor(props.featureId), {
+      useComposerContextStore.getState().add(state.composerKey, {
         kind: "pasted",
         label: "Pasted text",
         detail: lineCountLabel(text),
         content: text,
       });
     },
-    [props.featureId],
+    [state.composerKey],
   );
   const handleSurfaceClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>): void => {
@@ -232,21 +234,12 @@ export function useAgentPromptBarController(
   const special = useSpecialPromptState(props, state);
   const sending = usePromptSending(props, state, special, isShellCommandMode);
   const editorActions = usePromptEditorActions(props, state);
-  useImperativeHandle(
-    ref,
-    () => ({
-      focusInput: () => state.editorRef.current?.focus(),
-      setDraft: (value: string): void =>
-        setComposerDraft({ ...state, saveDraft: state.draft.saveDraft }, value),
-    }),
-    [
-      state.draft.saveDraft,
-      state.editorRef,
-      state.interactedRef,
-      state.restoringDraftRef,
-      state.setText,
-    ],
-  );
+  usePromptBarHandle(ref, {
+    ...state,
+    saveDraft: state.draft.saveDraft,
+    attachments: state.attachments.attachments,
+    restoreAttachments: state.attachments.restoreAttachments,
+  });
   useAgentPromptShortcuts({
     agentTabActive: props.agentTabActive ?? true,
     isRunning: props.status === "agent",

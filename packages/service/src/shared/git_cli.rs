@@ -26,7 +26,7 @@ pub use background::{
 pub(crate) use batch_check::{parse_batch_check_line, BatchCheckEntry};
 pub use failure::git_output_error;
 use failure::GitCall;
-pub use read_only::{git_ref_resolves_readonly, run_git_readonly_bounded};
+pub use read_only::{git_ref_resolves_readonly, run_git_readonly_bounded, run_git_readonly_bytes};
 pub use spawn::{git_command, git_std_command};
 
 tokio::task_local! {

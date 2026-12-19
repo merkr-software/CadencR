@@ -51,6 +51,7 @@ export async function loadSessionPromptTurn(
     if (!gap) return holdsPrompt(ctx, sessionId, messageDbId);
     // `after` is exclusive: start the forward page on the prompt itself.
     const page = await fetchNewerPage(
+      sessionId,
       session.featureId,
       session.sessionDbId,
       messageDbId - 1,

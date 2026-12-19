@@ -48,9 +48,15 @@ struct CodeSlot {
 }
 
 /// In-memory tracker for the current pairing code and its lifecycle state.
-#[derive(Default)]
 pub struct PairingCodes {
     slot: Mutex<Option<CodeSlot>>,
+    ttl: Duration,
+}
+
+impl Default for PairingCodes {
+    fn default() -> Self {
+        Self::with_ttl(CODE_TTL)
+    }
 }
 
 pub struct MintedCode {
@@ -59,6 +65,15 @@ pub struct MintedCode {
 }
 
 impl PairingCodes {
+    /// Codes that live `ttl` (machine pairing codes are typed across two
+    /// machines, so they live longer than a scanned QR).
+    pub fn with_ttl(ttl: Duration) -> Self {
+        Self {
+            slot: Mutex::new(None),
+            ttl,
+        }
+    }
+
     fn lock_slot(&self) -> MutexGuard<'_, Option<CodeSlot>> {
         self.slot.lock().unwrap_or_else(|poisoned| {
             warn!("remote pairing-code lock was poisoned; recovering state");
@@ -67,7 +82,7 @@ impl PairingCodes {
         })
     }
 
-    /// Mint a fresh single-use code valid for [`CODE_TTL`]. Only one code is ever
+    /// Mint a fresh single-use code valid for the store's TTL. Only one code is ever
     /// active: minting a new one invalidates any prior code (the host UI shows a
     /// single QR, and "New code" should make the old link stop working — a
     /// smaller window and a less surprising model than several live at once).
@@ -76,12 +91,12 @@ impl PairingCodes {
         let mut slot = self.lock_slot();
         *slot = Some(CodeSlot {
             hash: Some(hash_code(&code)),
-            expiry: Instant::now() + CODE_TTL,
+            expiry: Instant::now() + self.ttl,
             consumed: false,
         });
         MintedCode {
             code,
-            expires_in_secs: CODE_TTL.as_secs(),
+            expires_in_secs: self.ttl.as_secs(),
         }
     }
 

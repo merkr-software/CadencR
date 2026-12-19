@@ -1,3 +1,4 @@
+import type { ModelDiscovery } from "@/api/agentRuntime";
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import { favoriteModelKey } from "@/lib/favorite-models";
 import type {
@@ -10,7 +11,7 @@ export interface ModelEntry {
   providerLabel: string;
   modelId: string;
   modelLabel: string;
-  discovery?: { cwd?: string };
+  discovery?: ModelDiscovery;
   description?: string;
   value: string;
   keywords: string[];

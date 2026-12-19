@@ -1,6 +1,8 @@
 //! SQLite access for `remote_devices` and `remote_audit`. Writes use the
 //! write pool, reads the read pool, mirroring the other domain repos.
 
+use std::collections::HashSet;
+
 use sqlx::SqlitePool;
 
 use super::models::{RemoteAuditEntry, RemoteDevice};
@@ -66,22 +68,135 @@ pub async fn touch_last_seen(pool: &SqlitePool, id: i64) -> Result<(), AppError>
     Ok(())
 }
 
-pub async fn list_active_devices(pool: &SqlitePool) -> Result<Vec<RemoteDevice>, AppError> {
-    let rows: Vec<(i64, Option<String>, String, Option<String>)> = sqlx::query_as(
-        "SELECT id, label, created_at, last_seen_at FROM remote_devices \
+type DeviceRow = (
+    i64,
+    Option<String>,
+    String,
+    Option<String>,
+    String,
+    Option<String>,
+);
+
+/// Active devices, newest first; `live` holds the ids with a socket open now.
+pub async fn list_active_devices(
+    pool: &SqlitePool,
+    live: &HashSet<i64>,
+) -> Result<Vec<RemoteDevice>, AppError> {
+    let rows: Vec<DeviceRow> = sqlx::query_as(
+        "SELECT id, label, created_at, last_seen_at, uuid, provisioned_by FROM remote_devices \
          WHERE revoked_at IS NULL ORDER BY created_at DESC",
     )
     .fetch_all(pool)
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(id, label, created_at, last_seen_at)| RemoteDevice {
-            id,
-            label,
-            created_at,
-            last_seen_at,
-        })
+        .map(
+            |(id, label, created_at, last_seen_at, uuid, provisioned_by)| RemoteDevice {
+                id,
+                label,
+                created_at,
+                last_seen_at,
+                uuid,
+                provisioned_by,
+                connected: live.contains(&id),
+            },
+        )
         .collect())
+}
+
+/// A device's mesh identity and label, revoked or not.
+pub async fn device_identity(
+    pool: &SqlitePool,
+    id: i64,
+) -> Result<Option<(String, Option<String>)>, AppError> {
+    Ok(
+        sqlx::query_as("SELECT uuid, label FROM remote_devices WHERE id = ?")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+/// The peer that provisioned device row `id` here, `None` for a device paired
+/// with this machine itself (or no such row).
+pub async fn provisioned_by(pool: &SqlitePool, id: i64) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar::<_, Option<String>>(
+        "SELECT provisioned_by FROM remote_devices WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?
+    .flatten())
+}
+
+/// Active rows of the device `uuid` (one per machine that provisioned it).
+pub async fn active_ids_by_uuid(pool: &SqlitePool, uuid: &str) -> Result<Vec<i64>, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT id FROM remote_devices WHERE uuid = ? AND revoked_at IS NULL")
+            .bind(uuid)
+            .fetch_all(pool)
+            .await?,
+    )
+}
+
+/// Active rows a peer machine provisioned.
+pub async fn active_ids_provisioned_by(
+    pool: &SqlitePool,
+    node_id: &str,
+) -> Result<Vec<i64>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM remote_devices WHERE provisioned_by = ? AND revoked_at IS NULL",
+    )
+    .bind(node_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Give the device `uuid`, provisioned by `node_id`, the token `token_hash`:
+/// a new row, or the existing one's token replaced. Returns the row id and
+/// whether a previous token was replaced (its cache entry must go).
+pub async fn upsert_provisioned_device(
+    pool: &SqlitePool,
+    uuid: &str,
+    node_id: &str,
+    label: &str,
+    token_hash: &str,
+) -> Result<(i64, bool), AppError> {
+    let mut tx = pool.begin().await?;
+    let existing: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM remote_devices \
+         WHERE uuid = ? AND provisioned_by = ? AND revoked_at IS NULL",
+    )
+    .bind(uuid)
+    .bind(node_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let outcome = match existing {
+        Some(id) => {
+            sqlx::query("UPDATE remote_devices SET token_hash = ?, label = ? WHERE id = ?")
+                .bind(token_hash)
+                .bind(label)
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+            (id, true)
+        }
+        None => {
+            let result = sqlx::query(
+                "INSERT INTO remote_devices (token_hash, label, uuid, provisioned_by) \
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(token_hash)
+            .bind(label)
+            .bind(uuid)
+            .bind(node_id)
+            .execute(&mut *tx)
+            .await?;
+            (result.last_insert_rowid(), false)
+        }
+    };
+    tx.commit().await?;
+    Ok(outcome)
 }
 
 pub async fn record_audit(
@@ -133,7 +248,8 @@ pub(crate) async fn remote_devices_test_pool() -> SqlitePool {
         "CREATE TABLE remote_devices (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          token_hash TEXT NOT NULL UNIQUE, label TEXT, \
          created_at TEXT NOT NULL DEFAULT (datetime('now')), \
-         last_seen_at TEXT, revoked_at TEXT)",
+         last_seen_at TEXT, revoked_at TEXT, \
+         uuid TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))), provisioned_by TEXT)",
     )
     .execute(&pool)
     .await

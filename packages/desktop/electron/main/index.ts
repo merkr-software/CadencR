@@ -9,6 +9,7 @@ import { startApplicationMenu } from "./menu";
 import { registerPower, shutdownPower } from "./power";
 import { refreshBrowserOriginPolicy, setRuntimeConfig, setRuntimeReady } from "./runtime-config";
 import { installServiceTransport } from "./service-transport";
+import { registerMeshPeerPinsIpc } from "./mesh-peer-pins-ipc";
 import { initAutoUpdater, registerAutoUpdaterIpc, shutdownAutoUpdater } from "./updater";
 import {
   createDevSidecarHandle,
@@ -217,6 +218,7 @@ function finishClose(request: AppCloseRequest, answer: AppCloseAnswer): Promise<
 function wireMainProcess(): void {
   if (!ipcRegistered) {
     registerIpc({ getMainWindow: () => mainWindow });
+    registerMeshPeerPinsIpc(() => mainWindow);
     registerAppLifecycleIpc({
       getMainWindow: () => mainWindow,
       appClose: {

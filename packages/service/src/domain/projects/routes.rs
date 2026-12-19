@@ -4,6 +4,7 @@ use axum::Router;
 use serde::Serialize;
 
 use crate::app_state::AppState;
+use crate::domain::placement;
 use crate::domain::projects::icon;
 use crate::domain::projects::models::*;
 use crate::domain::projects::service;
@@ -116,14 +117,28 @@ pub async fn set_project_setting_handler(
     Path(id): Path<i64>,
     Json(body): Json<SetProjectSettingRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
-    if !settings_allowlist::is_project_key_allowed(&body.key) {
+    check_project_setting(&body.key, &body.value)?;
+    service::set_project_setting(&state.write_pool, id, &body.key, &body.value).await?;
+    if body.key == placement::PREFERRED_MACHINE_KEY {
+        crate::domain::mesh::project_pins::note_local_change(&state, id).await?;
+    }
+    Ok(Json(SuccessResponse { success: true }))
+}
+
+/// Refuse a key the project scope does not have, and a value its key's spec
+/// refuses: stored anyway, it would fail every later read of the key.
+fn check_project_setting(key: &str, value: &str) -> Result<(), AppError> {
+    if !settings_allowlist::is_project_key_allowed(key) {
         return Err(AppError::BadRequest(format!(
-            "unknown project settings key: {}",
-            body.key
+            "unknown project settings key: {key}"
         )));
     }
-    service::set_project_setting(&state.write_pool, id, &body.key, &body.value).await?;
-    Ok(Json(SuccessResponse { success: true }))
+    if settings_store::registry::project_spec(key).is_some_and(|spec| !spec.is_valid(value)) {
+        return Err(AppError::BadRequest(format!(
+            "invalid value for project setting {key}"
+        )));
+    }
+    Ok(())
 }
 
 #[utoipa::path(get, path = "/api/projects/{id}/settings-file", params(("id" = i64, Path,)), responses((status = 200, body = SettingsFileResponse)))]
@@ -146,8 +161,23 @@ pub async fn put_project_settings_file_handler(
     Path(id): Path<i64>,
     Json(body): Json<WriteSettingsFileRequest>,
 ) -> Result<Json<WriteSettingsFileResponse>, AppError> {
+    let pin =
+        || settings_store::project_get(&state.read_pool, id, placement::PREFERRED_MACHINE_KEY);
+    // The editor is how an unreadable file gets repaired: a value that could
+    // not be read before counts as changed.
+    let before = pin().await;
     let warnings =
         settings_store::project_write_content(&state.write_pool, id, &body.content).await?;
+    // An invalid value is reported in `warnings` and shared with nobody.
+    let changed = match (before, pin().await) {
+        (_, Err(_)) => false,
+        (Ok(before), Ok(after)) => before != after,
+        (Err(_), Ok(_)) => true,
+    };
+    // `preferred_machine` is shared by every machine.
+    if changed {
+        crate::domain::mesh::project_pins::note_local_change(&state, id).await?;
+    }
     Ok(Json(WriteSettingsFileResponse { warnings }))
 }
 
@@ -181,4 +211,95 @@ pub fn projects_router() -> Router<AppState> {
             "/api/projects/{id}/icon",
             get(icon::get_project_icon_handler),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::mesh::project_pins;
+
+    async fn project_with_origin(state: &AppState, name: &str) -> i64 {
+        let dir = tempfile::tempdir().unwrap().keep();
+        let project = service::create_project(&state.write_pool, name, dir.to_str().unwrap())
+            .await
+            .unwrap();
+        sqlx::query("UPDATE projects SET origin_identity = 'github.com/acme/routes' WHERE id = ?")
+            .bind(project.id)
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        project.id
+    }
+
+    /// Project Settings writes through these two routes; a pin changed there
+    /// is published to the mesh, stamped now.
+    #[tokio::test]
+    async fn a_preferred_machine_written_here_is_published_to_the_mesh() {
+        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
+        let id = project_with_origin(&state, "routes-pin").await;
+        let studio = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+        let saved = set_project_setting_handler(
+            State(state.clone()),
+            Path(id),
+            Json(SetProjectSettingRequest {
+                key: placement::PREFERRED_MACHINE_KEY.into(),
+                value: studio.into(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert!(saved.0.success);
+        let records = project_pins::outgoing(&state).await.unwrap();
+        assert_eq!(records[0].node_id, studio);
+
+        // The settings editor: an edit of another key publishes nothing.
+        let write = |content: &str| {
+            put_project_settings_file_handler(
+                State(state.clone()),
+                Path(id),
+                Json(WriteSettingsFileRequest {
+                    content: content.to_string(),
+                }),
+            )
+        };
+        let content = format!(r##"{{"preferred_machine":"{studio}","color":"#22c55e"}}"##);
+        assert!(write(&content).await.unwrap().0.warnings.is_empty());
+        assert_eq!(project_pins::outgoing(&state).await.unwrap(), records);
+        let cleared = write(r#"{"preferred_machine":""}"#).await.unwrap();
+        assert!(cleared.0.warnings.is_empty());
+        let records = project_pins::outgoing(&state).await.unwrap();
+        assert_eq!(records[0].node_id, "");
+
+        // An invalid value is saved with a warning, as before, and not shared.
+        let invalid = write(r#"{"preferred_machine":"Studio"}"#).await.unwrap();
+        assert!(!invalid.0.warnings.is_empty());
+        assert_eq!(project_pins::outgoing(&state).await.unwrap(), records);
+    }
+
+    #[test]
+    fn a_setting_write_needs_a_known_key_and_a_value_its_spec_accepts() {
+        for (key, value) in [
+            ("preferred_machine", "3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
+            ("preferred_machine", ""),
+            ("default_worktree_mode", "skip"),
+            ("branch_prefix", ""),
+            ("branch_prefix", "rle/"),
+        ] {
+            assert!(check_project_setting(key, value).is_ok(), "{key}={value:?}");
+        }
+        for (key, value) in [
+            ("preferred_machine", "Studio"),
+            ("default_worktree_mode", "clone"),
+            ("default_worktree_mode", ""),
+            ("theme_current", "dark"),
+        ] {
+            assert!(
+                matches!(
+                    check_project_setting(key, value),
+                    Err(AppError::BadRequest(_))
+                ),
+                "{key}={value:?}"
+            );
+        }
+    }
 }

@@ -5,6 +5,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { CONVERSATION_SNAPSHOT_PARAMS, takeSnapshotHydration } from "@/lib/conversation-preload";
 import { conversationSnapshot } from "@/lib/conversation-snapshot";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import { sessionAgentStateQuery } from "@/stores/ws-session-targets";
 import type { SessionEntry } from "@/stores/ws-session-types";
 
 /**
@@ -28,6 +29,8 @@ export function usePersistedSessionLoader(
   const persistedLoaded = session?.persistedLoaded ?? false;
   const agentStateQuery = useGetFeatureAgentState(featureId ?? 0, CONVERSATION_SNAPSHOT_PARAMS, {
     query: {
+      // Read on the machine that holds the session (`ws-session-targets`).
+      ...sessionAgentStateQuery(sessionId, featureId ?? 0, CONVERSATION_SNAPSHOT_PARAMS),
       enabled: loadPersisted && !!featureId && !persistedLoaded,
       gcTime: 0,
       // One visible failure with a retry button beats a silent backoff.

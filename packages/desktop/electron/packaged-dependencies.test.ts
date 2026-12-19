@@ -11,6 +11,8 @@ const MAIN_PROCESS_RUNTIME_DEPENDENCIES = [
   "@fontsource-variable/figtree",
   "dotenv",
   "electron-updater",
+  // Main's sockets to the other machines of the mesh (electron/main/mesh-peer-socket.ts).
+  "ws",
 ];
 
 describe("packaged dependencies", () => {

@@ -43,6 +43,8 @@ import {
 import { forgetFeatureProject } from "@/lib/plugin-tabs/feature-projects";
 import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { listenForPushNavigation } from "@/lib/remote/push-register";
+import { onMeshNodesChanged, startMachineRegistry } from "@/lib/mesh/machine-registry";
+import { startRowMachineFeeder } from "@/lib/mesh/row-machine-feeder";
 import { isInCodeMirrorEditor, isInTerminalFocusZone } from "@/lib/shortcuts/dom-targets";
 import { toastError } from "@/lib/api-errors";
 import { busySessionTargets, MID_TURN } from "@/stores/busy-session-targets";
@@ -54,6 +56,26 @@ import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { type SidebarController, useSidebarController } from "./useSidebarController";
 
+/**
+ * Follow the mesh for the app's lifetime: the machine registry and the
+ * sidebar's machine seam. Each reconnect of this machine's app socket reads
+ * the bundle again, as a `mesh_nodes_changed` sent meanwhile was missed.
+ */
+function useMachineRegistryLifecycle(): void {
+  useEffect(() => {
+    const stopFeeder = startRowMachineFeeder();
+    const stopRegistry = startMachineRegistry();
+    return () => {
+      stopRegistry();
+      stopFeeder();
+    };
+  }, []);
+  const connectionEpoch = useSessionStatusStore((state) => state.connectionEpoch);
+  useEffect(() => {
+    if (connectionEpoch > 1) onMeshNodesChanged();
+  }, [connectionEpoch]);
+}
+
 function useRootEnvironment(isMobile: boolean) {
   useRemotePairingToast();
   useThemeSync();
@@ -63,6 +85,7 @@ function useRootEnvironment(isMobile: boolean) {
   useRemoteSleepGuard();
   useAutoUpdateBridge();
   useAppZoom();
+  useMachineRegistryLifecycle();
   useVisualViewportHeight(isMobile);
   const navigate = useNavigate();
   const queryClient = useQueryClient();

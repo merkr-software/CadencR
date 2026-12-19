@@ -1,4 +1,4 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
+import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import {
   createContext,
   useCallback,
@@ -19,13 +19,16 @@ import {
 } from "@/components/prompt-editor/file-reference";
 import { useFeatureProjectId } from "@/hooks/useFeatureProjectId";
 import { useTouchLongPress } from "@/hooks/useTouchLongPress";
+import { useMachineScope } from "@/lib/mesh/machine-scope";
 import { isUserOpenableUrl } from "@/lib/safe-url";
+import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 import {
   fileLinkDataAttributes,
   formatFileLocation,
   type FileLinkTarget,
 } from "./file-link-target";
 import { FileLinkTouchMenu } from "./FileLinkTouchMenu";
+import { MachineConversationLink } from "./MachineConversationLink";
 
 /**
  * True while rendering inside a Markdown `<a>`. Prevents child image renderers
@@ -59,6 +62,7 @@ export function MarkdownLink({
 }): ReactElement {
   const routing = useLinkRouting();
   const openInEditor = useOpenDiffInEditor();
+  const machine = useMachineScope();
   const linkContent = containsImage ? (
     <InsideMarkdownLinkContext.Provider value={true}>{children}</InsideMarkdownLinkContext.Provider>
   ) : (
@@ -77,6 +81,13 @@ export function MarkdownLink({
     );
   }
   const conversationFeatureId = href ? parseConversationReferenceHref(href) : null;
+  if (href && conversationFeatureId !== null && machine) {
+    return (
+      <MachineConversationLink nodeId={machine} featureId={conversationFeatureId} href={href}>
+        {linkContent}
+      </MachineConversationLink>
+    );
+  }
   if (href && conversationFeatureId !== null) {
     return (
       <ConversationReferenceLink featureId={conversationFeatureId} href={href} routing={routing}>
@@ -235,16 +246,30 @@ function FileReferenceLink({
   const openFile = openInEditor
     ? (file: FileLinkTarget) => openInEditor(file.path, file.line, file.col)
     : null;
+  // In a conversation shown from another machine the file is there: say so
+  // rather than offer an editor of this machine.
+  const machine = useMachineScope();
+  const machineName = useMachineRegistryStore((state) =>
+    machine ? machineDisplayName(state, machine) : null,
+  );
+  const location = formatFileLocation(reference);
+  // Translated only there: local transcripts render many file links.
+  const elsewhere =
+    machineName && !openFile
+      ? translateUi("mesh.conversation.fileOnMachine", "This file is on {{machine}}", {
+          machine: machineName,
+        })
+      : undefined;
   return (
     <>
       <a
         ref={anchorRef}
         href="#"
-        title={formatFileLocation(reference)}
         {...fileLinkDataAttributes(reference)}
         // A long press opens the link's own menu: iOS's link preview (of "#")
         // would cover it.
         style={{ WebkitTouchCallout: "none" }}
+        title={elsewhere ? `${location} — ${elsewhere}` : location}
         className="rounded-sm font-semibold text-[var(--acc-cyan)] underline decoration-[var(--acc-cyan)]/50 underline-offset-2 hover:bg-[var(--acc-cyan)]/10"
         onPointerDown={longPress.onPointerDown}
         onPointerMove={longPress.onPointerMove}

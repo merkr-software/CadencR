@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use super::models::{Project, ProjectAuthoringTarget, ProjectSetting};
 use super::repository;
+use crate::domain::settings_store::paths::settings_file_key;
 use crate::error::AppError;
 use crate::shared::slug::slugify;
 use sqlx::SqlitePool;
@@ -168,15 +169,71 @@ async fn resolve_editor_root_for_project(
     Ok(project_root)
 }
 
+/// Held while a project row is inserted, and while a name is chosen for one: a
+/// name `create_project_with_free_name` found free is still free when its
+/// row lands.
+static REGISTRATION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 pub async fn create_project(
     pool: &SqlitePool,
     name: &str,
     path: &str,
 ) -> Result<Project, AppError> {
+    let registration = REGISTRATION.lock().await;
+    let project = insert_project(pool, name, path).await?;
+    drop(registration);
+    with_origin(pool, project).await
+}
+
+/// Create the project at `path` under the first of `names` whose settings
+/// file no other project uses (projects sharing a name share settings), in
+/// one step with that choice. Names compare as their settings files do, and
+/// ignoring ASCII case: a default macOS disk holds `Tool.json` and
+/// `tool.json` as one file.
+pub async fn create_project_with_free_name(
+    pool: &SqlitePool,
+    names: &[String],
+    path: &str,
+) -> Result<Project, AppError> {
+    let registration = REGISTRATION.lock().await;
+    let existing: Vec<String> = sqlx::query_scalar("SELECT name FROM projects")
+        .fetch_all(pool)
+        .await?;
+    let taken: std::collections::HashSet<String> = existing
+        .iter()
+        .map(|name| settings_file_key(name))
+        .collect();
+    let name = names
+        .iter()
+        .find(|name| !taken.contains(&settings_file_key(name.trim())))
+        .ok_or_else(|| AppError::internal("every candidate project name is taken"))?;
+    let project = insert_project(pool, name, path).await?;
+    drop(registration);
+    with_origin(pool, project).await
+}
+
+/// Insert the row; the caller holds `REGISTRATION` and reads the origin
+/// (`with_origin`) once it lets go, so a slow git does not hold every other
+/// registration.
+async fn insert_project(pool: &SqlitePool, name: &str, path: &str) -> Result<Project, AppError> {
     let (clean_name, canonical_path) = validate_new_project(name, path)?;
     let project = repository::create_project(pool, &clean_name, &canonical_path).await?;
     crate::domain::telemetry::product(crate::domain::telemetry::models::ProductEvent::ProjectAdded);
     Ok(project)
+}
+
+async fn with_origin(pool: &SqlitePool, project: Project) -> Result<Project, AppError> {
+    // The project exists either way; an origin git could not read now is read
+    // again by the startup pass and by any lookup that misses
+    // (`origin::find_by_origin`), so it only delays the identity.
+    if let Err(error) = super::origin::refresh_project(pool, project.id, &project.path).await {
+        tracing::warn!(
+            project_id = project.id,
+            "could not read the new project's origin: {error}"
+        );
+        return Ok(project);
+    }
+    repository::get_project(pool, project.id).await
 }
 
 /// Create a first-class user project that owns one locally-authored plugin.

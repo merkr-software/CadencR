@@ -4,13 +4,31 @@ import { sendToWindow } from "./safe-send";
 
 export type NotifyMode = "native" | "in_app";
 
-export interface NotifyOptions {
+/** The conversation a click opens: one of this machine's, or one running on another machine. */
+export type NotifyTarget =
+  | { routeType: "session"; featureId: number; projectId: number }
+  | { routeType: "machine"; machineId: string; conversationUuid: string };
+
+export type NotifyOptions = NotifyTarget & {
   title: string;
   body: string;
-  featureId: number;
-  projectId: number;
-  routeType: "session";
   mode: NotifyMode;
+};
+
+/** What the renderer receives when the notification is clicked. */
+export type NotificationClick =
+  | { route_type: "session"; feature_id: number; project_id: number }
+  | { route_type: "machine"; machine_id: string; conversation_uuid: string };
+
+export function notificationClick(target: NotifyTarget): NotificationClick {
+  if (target.routeType === "machine") {
+    return {
+      route_type: "machine",
+      machine_id: target.machineId,
+      conversation_uuid: target.conversationUuid,
+    };
+  }
+  return { route_type: "session", feature_id: target.featureId, project_id: target.projectId };
 }
 
 export function notificationPermission(): boolean {
@@ -25,16 +43,12 @@ export function sendNotification(mainWindow: BrowserWindow, opts: NotifyOptions)
     sendToWindow(mainWindow, "notification-fallback", {
       title: opts.title,
       body: opts.body,
-      click: {
-        feature_id: opts.featureId,
-        project_id: opts.projectId,
-        route_type: opts.routeType,
-      },
+      click: notificationClick(opts),
     });
     return;
   }
   showNotification(mainWindow, opts.title, opts.body, () => {
-    sendNotificationClick(mainWindow, opts);
+    sendToWindow(mainWindow, "notification-clicked", notificationClick(opts));
   });
 }
 
@@ -43,11 +57,11 @@ export function sendNotificationClick(
   mainWindow: BrowserWindow,
   ref: { featureId: number; projectId: number },
 ): void {
-  sendToWindow(mainWindow, "notification-clicked", {
-    feature_id: ref.featureId,
-    project_id: ref.projectId,
-    route_type: "session",
-  });
+  sendToWindow(
+    mainWindow,
+    "notification-clicked",
+    notificationClick({ routeType: "session", ...ref }),
+  );
 }
 
 /**

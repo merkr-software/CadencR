@@ -7,6 +7,17 @@ import { useQueueSend } from "./useQueueSend";
 import { useVirtualSkillWizard } from "./useVirtualSkillWizard";
 import type { PromptState, SpecialPromptState } from "../useAgentPromptBarController";
 
+/** Text, attachments or context to send; a shell command takes text only. */
+function hasSendableContent(
+  state: PromptState,
+  isShellCommandMode: boolean,
+  contextItemCount: number,
+): boolean {
+  const attachmentCount = state.attachments.attachments.length;
+  if (isShellCommandMode) return state.text.slice(1).trim().length > 0 && attachmentCount === 0;
+  return state.text.trim().length > 0 || attachmentCount > 0 || contextItemCount > 0;
+}
+
 function useSendDispatchers({
   canSend,
   isBlocked,
@@ -61,13 +72,9 @@ export function usePromptSending(
     () => state.attachments.attachments,
     [state.attachments.attachments],
   );
-  const addHistoryEntry = useCallback(
-    (entry: string): void => {
-      if (props.projectId) state.history.addEntry(entry);
-    },
-    [props.projectId, state.history.addEntry],
-  );
-  const skillWizard = useVirtualSkillWizard(state.text);
+  const { addHistoryEntry } = state;
+  // Auto in the skill wizard asks the placement for this project and agent.
+  const skillWizard = useVirtualSkillWizard(state.text, props);
   const send = useAgentPromptSend({
     editorRef: state.editorRef,
     setText: state.setText,
@@ -80,14 +87,9 @@ export function usePromptSending(
     interactedRef: state.interactedRef,
     sendInFlightRef: state.sendInFlightRef,
   });
-  const contextual = useContextualSend(props.featureId, props.sessionId, skillWizard.decorate);
-  const hasSendableContent = isShellCommandMode
-    ? state.text.slice(1).trim().length > 0 && state.attachments.attachments.length === 0
-    : state.text.trim().length > 0 ||
-      state.attachments.attachments.length > 0 ||
-      contextual.contextItemCount > 0;
+  const contextual = useContextualSend(state.composerKey, props, skillWizard.decorate);
   const canSend =
-    hasSendableContent &&
+    hasSendableContent(state, isShellCommandMode, contextual.contextItemCount) &&
     !props.disabled &&
     !send.sending &&
     !skillWizard.isBusy &&
@@ -109,7 +111,7 @@ export function usePromptSending(
     enabled: canSend && state.text.trim().length > 0,
     isBlocked: skillWizard.isBusyNow,
     textRef: state.textRef,
-    decorate: skillWizard.decorate,
+    decorate: skillWizard.decorateScheduled,
     editorRef: state.editorRef,
     setText: state.setText,
     saveDraft: state.draft.saveDraft,
@@ -117,7 +119,7 @@ export function usePromptSending(
     interactedRef: state.interactedRef,
   });
   const queue = useQueueSend({
-    sessionId: props.sessionId,
+    queueTarget: state.queueTarget,
     isRunning: props.status === "agent",
     steeringAcknowledged: props.steeringAcknowledged,
     draft: state.text,

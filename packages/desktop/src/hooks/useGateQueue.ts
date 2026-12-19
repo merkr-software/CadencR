@@ -1,12 +1,15 @@
 import { useMemo } from "react";
 import { useSidebarAttention } from "@/components/SidebarAttentionProvider";
 import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
+import { useRemotePendingGates } from "@/stores/remote-pending-gates";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 
 /**
  * The conversations whose request a quick reply can answer, following the live "For me" order
- * (plans excluded: they are read in the conversation). A request not yet
- * loaded counts: it is only known to be a plan once it was fetched.
+ * (plans excluded: they are read in the conversation), then other machines'
+ * rows awaiting the user, newest first ("For me" lists only this machine's).
+ * A request not yet loaded counts: it is only known to be a plan once it was
+ * fetched.
  */
 export function useGateQueueIds(): readonly number[] {
   const { actions } = useSidebarAttention();
@@ -21,12 +24,14 @@ export function useGateQueueIds(): readonly number[] {
     }
     return planned.sort((a, b) => a - b).join(",");
   });
+  const remote = useRemotePendingGates();
   return useMemo(() => {
     const planned = new Set(plannedKey === "" ? [] : plannedKey.split(",").map(Number));
-    return actions
+    const local = actions
       .filter((action) => action.kind === "waiting" && !planned.has(action.feature.id))
       .map((action) => action.feature.id);
-  }, [actions, plannedKey]);
+    return remote.length === 0 ? local : [...local, ...remote.map((gate) => gate.rowId)];
+  }, [actions, plannedKey, remote]);
 }
 
 interface GateQueuePosition {

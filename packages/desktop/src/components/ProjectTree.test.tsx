@@ -63,6 +63,8 @@ vi.mock("@/lib/project-onboarding", () => ({
 
 vi.mock("../api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/generated")>()),
+  // The mesh launch queue (QueuedLaunchRows) is read under every project.
+  useListLaunches: vi.fn(() => ({ data: [], error: null, refetch: vi.fn(), isFetching: false })),
   useArchiveFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useArchiveProjectSessions: vi.fn(() => ({
     mutateAsync: mockArchiveProjectSessions,

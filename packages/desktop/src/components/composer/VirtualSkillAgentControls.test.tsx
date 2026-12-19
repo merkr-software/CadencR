@@ -16,6 +16,10 @@ const render = renderWithQueries(
 );
 beforeEach(rejectApiRequests);
 
+// The Claude CLI's own shape: the `haiku` alias (Haiku 5.5) and the pinned
+// Haiku 4.5 id share one description, so only the id tells them apart.
+const QUICK = "Fastest for quick answers";
+
 vi.mock("@/api/agentRuntime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/agentRuntime")>()),
   useAgentCatalog: () => ({
@@ -28,7 +32,13 @@ vi.mock("@/api/agentRuntime", async (importOriginal) => ({
           status: "available",
           default_model: "sonnet",
           models: [
-            { id: "haiku", label: "Haiku", supports_effort: false },
+            { id: "haiku", label: "Haiku 5.5", description: QUICK, supports_effort: false },
+            {
+              id: "claude-haiku-4-5-20251001",
+              label: "Haiku 4.5",
+              description: QUICK,
+              supports_effort: false,
+            },
             {
               id: "sonnet",
               label: "Sonnet",
@@ -36,6 +46,16 @@ vi.mock("@/api/agentRuntime", async (importOriginal) => ({
               supported_effort_levels: ["low", "high", "bad+effort"],
             },
             { id: "gpt+5", label: "Invalid Plus Model", supports_effort: false },
+          ],
+        },
+        {
+          id: "codex",
+          label: "Codex",
+          status: "available",
+          default_model: "gpt-5.5",
+          models: [
+            { id: "gpt-5.5", label: "GPT-5.5" },
+            { id: "gpt-6-luna", label: "GPT-6 Luna" },
           ],
         },
         {
@@ -60,6 +80,15 @@ vi.mock("@/api/agentRuntime", async (importOriginal) => ({
     isError: false,
   }),
 }));
+
+async function pickModel(name: RegExp): Promise<ReturnType<typeof vi.fn>> {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(<VirtualSkillAgentControls config={{}} onChange={onChange} shortcutsActive={false} />);
+  await user.click(screen.getByRole("button", { name: "Model: the agent picks. Choose a model" }));
+  await user.click(screen.getByRole("option", { name }));
+  return onChange;
+}
 
 describe("VirtualSkillAgentControls", () => {
   it("leaves the mode to the agent until the user picks one", async () => {
@@ -107,6 +136,18 @@ describe("VirtualSkillAgentControls", () => {
     );
   });
 
+  it.each([
+    [/^Haiku 5\.5/, "claude_code", "haiku"],
+    [/^Haiku 4\.5/, "claude_code", "claude-haiku-4-5-20251001"],
+    [/^GPT-6 Luna/, "codex", "gpt-6-luna"],
+  ])("pins the picked entry's own catalog id (%s)", async (name, providerId, modelId) => {
+    const onChange = await pickModel(name);
+
+    expect(onChange.mock.calls[0][0]({})).toEqual(
+      expect.objectContaining({ target: { providerId, modelId } }),
+    );
+  });
+
   it("filters out non-flag-token models, thinking efforts, and OpenCode modes", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -118,7 +159,7 @@ describe("VirtualSkillAgentControls", () => {
     await user.click(
       screen.getByRole("button", { name: "Model: the agent picks. Choose a model" }),
     );
-    expect(await screen.findByText("Haiku")).toBeInTheDocument();
+    expect(await screen.findByText("Haiku 5.5")).toBeInTheDocument();
     expect(screen.queryByText("Invalid Plus Model")).not.toBeInTheDocument();
 
     // OpenCode mode cycling includes valid custom agents and skips modes containing spaces.

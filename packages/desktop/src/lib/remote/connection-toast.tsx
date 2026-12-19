@@ -1,6 +1,17 @@
 import { toast } from "sonner";
-import { UiTrans } from "@/lib/i18n/ui";
-import { useRemoteDialogStore } from "@/stores/remote-dialog-store";
+import { translateUi, UiTrans } from "@/lib/i18n/ui";
+import { apiErrorMessage } from "@/lib/api-errors";
+import { MACHINE_DEVICES_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
+import { openSettingsSection } from "@/lib/settings-navigation";
+
+/** Settings › Machines, scrolled to its devices. */
+function openMachineDevices(): void {
+  openSettingsSection(MACHINE_DEVICES_SETTINGS_ANCHOR).catch((error: unknown) => {
+    toast.error(translateUi("remote.connection.openError", "Could not open the devices"), {
+      description: apiErrorMessage(error, String(error)),
+    });
+  });
+}
 
 /**
  * Show the "device connected" toast on the host. Fired from the
@@ -20,7 +31,7 @@ export function showRemoteConnectedToast(): void {
     ),
     action: {
       label: <UiTrans i18nKey="remote.connection.viewDevices" defaults="View devices" />,
-      onClick: () => useRemoteDialogStore.getState().openDialog({ focusDevices: true }),
+      onClick: openMachineDevices,
     },
   });
 }

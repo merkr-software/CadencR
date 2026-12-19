@@ -15,6 +15,7 @@ use crate::Diagnostic;
 mod connection;
 mod install;
 mod launch;
+mod machine_pairing;
 mod project;
 mod resources;
 mod serve;
@@ -68,8 +69,17 @@ pub(crate) enum AppCommand {
         #[arg(long)]
         no_remote: bool,
     },
-    /// Print a new link to pair a device with the running `cadencr serve`.
-    Pair,
+    /// Print a new link to pair a device with the running `cadencr serve`,
+    /// or pair this machine with another CadencR machine.
+    Pair {
+        /// Print a one-time code that pairs another CadencR machine with this
+        /// one (paste it there).
+        #[arg(long, conflicts_with = "join")]
+        machine: bool,
+        /// Pair this machine with the machine whose code this is.
+        #[arg(long, value_name = "CODE")]
+        join: Option<String>,
+    },
 }
 
 pub(crate) fn run(command: Option<&AppCommand>, json: bool) -> Result<Option<String>, Diagnostic> {
@@ -88,7 +98,14 @@ pub(crate) fn run(command: Option<&AppCommand>, json: bool) -> Result<Option<Str
             },
             json,
         ),
-        Some(AppCommand::Pair) => serve::pair(json),
+        Some(AppCommand::Pair {
+            machine: false,
+            join: None,
+        }) => serve::pair(json),
+        Some(AppCommand::Pair { machine: true, .. }) => machine_pairing::print_code(json),
+        Some(AppCommand::Pair {
+            join: Some(code), ..
+        }) => machine_pairing::join(code, json),
     }
 }
 
@@ -97,7 +114,7 @@ pub(crate) fn run(command: Option<&AppCommand>, json: bool) -> Result<Option<Str
 pub(crate) fn prints_own_json(cli: &crate::args::Cli) -> bool {
     matches!(
         cli.command,
-        Some(crate::args::Command::App(AppCommand::Pair))
+        Some(crate::args::Command::App(AppCommand::Pair { .. }))
     )
 }
 

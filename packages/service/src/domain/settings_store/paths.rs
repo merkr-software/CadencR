@@ -72,6 +72,14 @@ pub fn project_file_for_name(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{}{PROJECT_SUFFIX}", sanitize_stem(name)))
 }
 
+/// The settings-file stem of a project name, ignoring ASCII case: a default
+/// macOS disk holds `Tool.settings.json` and `tool.settings.json` as one
+/// file, so a new project's name must differ from every other one's by more
+/// than case to get a file of its own, whatever the disk.
+pub fn settings_file_key(name: &str) -> String {
+    sanitize_stem(name).to_ascii_lowercase()
+}
+
 /// Whether another project (different id) maps to the same settings file as
 /// `project_id` — i.e. resolves to the same sanitized name. Deletion uses this
 /// to avoid removing a file a surviving same-named project still relies on.

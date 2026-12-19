@@ -15,6 +15,9 @@ const ProjectLocationDialog = lazyChunk(() =>
 const NewProjectOnboardingDialog = lazyChunk(() =>
   import("./NewProjectOnboardingDialog").then((module) => module.NewProjectOnboardingDialog),
 );
+const CloneProjectDialog = lazyChunk(() =>
+  import("./CloneProjectDialog").then((module) => module.CloneProjectDialog),
+);
 const ImportConversationsDialog = lazyChunk(() =>
   import("./import/ImportConversationsDialog").then((module) => module.ImportConversationsDialog),
 );
@@ -87,6 +90,18 @@ export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
             onOpenChange={(open) => {
               if (!open) controller.setImportProject(null);
             }}
+          />
+        </LazyBoundary>
+      )}
+      {controller.cloneFlow.open && (
+        <LazyBoundary
+          label={t("lazy.labels.cloneProject", "clone from a URL")}
+          variant="overlay"
+          onDismiss={controller.cloneFlow.close}
+        >
+          <CloneProjectDialog
+            onClose={controller.cloneFlow.close}
+            onCloned={controller.cloneFlow.onCloned}
           />
         </LazyBoundary>
       )}

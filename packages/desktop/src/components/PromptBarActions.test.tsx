@@ -37,4 +37,16 @@ describe("PromptBarActions", () => {
     expect(onQueue).toHaveBeenCalled();
     expect(onSend).not.toHaveBeenCalled();
   });
+
+  it("queues for an offline machine picked for the first prompt", async () => {
+    const onSend = vi.fn();
+    const { user } = render(
+      <PromptBarActions {...base} isRunning={false} onSend={onSend} queueFor="devbox" />,
+    );
+    const queue = screen.getByRole("button", { name: "Queue for devbox" });
+    expect(queue).toHaveTextContent("Queue for devbox");
+    expect(queue).toHaveAttribute("data-queue-for", "devbox");
+    await user.click(queue);
+    expect(onSend).toHaveBeenCalled();
+  });
 });

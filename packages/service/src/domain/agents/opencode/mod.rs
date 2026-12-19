@@ -1,5 +1,6 @@
 pub(in crate::domain::agents) mod acp;
 pub(in crate::domain::agents) mod agents;
+pub(crate) mod auth_status;
 mod branching;
 pub(in crate::domain::agents::opencode) mod commands;
 pub(crate) mod permissions;

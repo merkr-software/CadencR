@@ -5,13 +5,20 @@ import {
   getGetWorkspaceSettingQueryKey,
   getListProjectsQueryKey,
   getMessagePreview,
+  getPendingGate,
   type Project,
   type SettingValueResponse,
 } from "@/api/generated";
-import { desktopBridge, type NotificationFallbackPayload } from "@/lib/desktop-bridge";
+import {
+  desktopBridge,
+  type NotifyBridgeOptions,
+  type NotificationClickPayload,
+  type NotificationFallbackPayload,
+} from "@/lib/desktop-bridge";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { scopedToastDescription } from "@/components/ToastScope";
 import { NOTIFICATION_MODE_KEY, parseNotificationMode } from "@/lib/notification-mode";
+import { readNotificationBody } from "@/lib/notification-body";
 import { plainPreview } from "@/lib/notch/notch-action";
 import { notchSupportedHere } from "@/lib/notch/notch-capabilities";
 import { queryClient } from "@/lib/queryClient";
@@ -63,8 +70,31 @@ export function listenForNotificationFailures(): () => void {
   });
 }
 
+/** What a notification says happened. */
+export type NotifyStatus = "completed" | "error" | "needs_input";
+
+/**
+ * What a conversation's status change tells the user, on any machine: a gate
+ * opening, or a turn ending (failed or not). Null when it tells nothing.
+ */
+export function transitionNotifyStatus(
+  prevStatus: string | undefined,
+  nextStatus: string,
+  failed: boolean,
+): NotifyStatus | null {
+  if (nextStatus === "question" && prevStatus !== "question") return "needs_input";
+  const endedTurn = nextStatus === "idle" && (failed || prevStatus === "agent");
+  if (!endedTurn) return null;
+  return failed ? "error" : "completed";
+}
+
+/** The route path the app shows: hash history keeps it in `location.hash`. */
+export function currentHashPath(): string {
+  return window.location.hash.replace(/^#/, "").split("?")[0] ?? "";
+}
+
 interface NotifyOptions {
-  status: "completed" | "error" | "needs_input";
+  status: NotifyStatus;
   featureTitle: string;
   featureId: number;
   projectId: number;
@@ -83,12 +113,16 @@ interface NotifyOptions {
  * cycle through this module.
  */
 export function isViewingFeature(featureId: number): boolean {
-  const hashPath = window.location.hash.replace(/^#/, "").split("?")[0];
-  return hashPath === `/ws-session/${wsSessionIdFromFeature(featureId)}`;
+  return currentHashPath() === `/ws-session/${wsSessionIdFromFeature(featureId)}`;
+}
+
+/** Whether the OS takes notifications from this app (checked once at startup). */
+export function systemNotificationsPermitted(): boolean {
+  return permissionCache === true;
 }
 
 /** Colored status emoji prefixed to the title (`<emoji> | <feature title>`). */
-function statusEmoji(status: NotifyOptions["status"]): string {
+export function statusEmoji(status: NotifyOptions["status"]): string {
   switch (status) {
     case "completed":
       return "🟢";
@@ -100,17 +134,28 @@ function statusEmoji(status: NotifyOptions["status"]): string {
 }
 
 /**
- * Start of the agent's latest reply, for the notification's second line.
- * Best-effort: on failure we fall back to the feature title, so a cosmetic
- * fetch error never blocks the (still user-visible) notification.
+ * A notification's second line, read on this machine: the open gate's ask,
+ * or the latest reply. `plainReply` strips the reply's markdown; a gate's
+ * command or path stays as the agent asked it.
  */
-async function fetchMessagePreview(featureId: number): Promise<string | null> {
+function fetchNotificationBody(opts: NotifyOptions, plainReply = false): Promise<string | null> {
+  return readNotificationBody(opts.status, {
+    gate: () => getPendingGate(opts.featureId),
+    preview: async () => {
+      const reply = await getMessagePreview(opts.featureId);
+      return plainReply && reply.preview ? { preview: plainPreview(reply.preview) } : reply;
+    },
+  });
+}
+
+/** Hand a notification to the OS (or the in-app fallback); a failure is toasted. */
+export async function sendDesktopNotification(opts: NotifyBridgeOptions): Promise<void> {
   try {
-    const { preview } = await getMessagePreview(featureId);
-    return preview && preview.length > 0 ? preview : null;
-  } catch (e) {
-    console.warn("[notify] message preview fetch failed:", e);
-    return null;
+    await desktopBridge.notify(opts);
+  } catch (e: unknown) {
+    toast.error(translateUi("notifications.sendError", "Couldn't send notification"), {
+      description: apiErrorMessage(e, String(e)),
+    });
   }
 }
 
@@ -126,8 +171,8 @@ function isWatchingFeature(featureId: number): boolean {
 /**
  * Send a native desktop notification for agent events (completion, error,
  * or waiting for user input), unless the user is already watching that feature.
- * Title is `<emoji> | <feature title>`; the body is the start of the agent's
- * latest reply (falling back to the feature title). Clicking navigates to the
+ * Title is `<emoji> | <feature title>`; the body is what an open gate asks,
+ * or the start of the agent's latest reply (falling back to the feature title). Clicking navigates to the
  * route and focuses the prompt.
  *
  * Fire-and-forget: the preview fetch is gated behind the same guards so we
@@ -147,22 +192,15 @@ export function notifyAgentDone(opts: NotifyOptions): void {
   if (!permissionCache) return;
 
   void (async () => {
-    const preview = await fetchMessagePreview(opts.featureId);
-    try {
-      await desktopBridge.notify({
-        title: `${statusEmoji(opts.status)} | ${opts.featureTitle}`,
-        body: preview ?? opts.featureTitle,
-        featureId: opts.featureId,
-        projectId: opts.projectId,
-        routeType: opts.routeType,
-        mode,
-      });
-    } catch (e: unknown) {
-      const message = apiErrorMessage(e, String(e));
-      toast.error(translateUi("notifications.sendError", "Couldn't send notification"), {
-        description: message,
-      });
-    }
+    const preview = await fetchNotificationBody(opts);
+    await sendDesktopNotification({
+      title: `${statusEmoji(opts.status)} | ${opts.featureTitle}`,
+      body: preview ?? opts.featureTitle,
+      featureId: opts.featureId,
+      projectId: opts.projectId,
+      routeType: opts.routeType,
+      mode,
+    });
   })();
 }
 
@@ -171,7 +209,7 @@ export function notifyAgentDone(opts: NotifyOptions): void {
  * The island fills in the provider and project from its own snapshot.
  */
 async function notifyThroughNotch(opts: NotifyOptions): Promise<void> {
-  const preview = await fetchMessagePreview(opts.featureId);
+  const body = await fetchNotificationBody(opts, true);
   try {
     await desktopBridge.notchNotify({
       id: crypto.randomUUID(),
@@ -179,7 +217,7 @@ async function notifyThroughNotch(opts: NotifyOptions): Promise<void> {
       projectId: opts.projectId,
       status: opts.status,
       title: opts.featureTitle.trim().slice(0, 200) || null,
-      body: plainPreview(preview ?? "").slice(0, 600),
+      body: (body ?? "").slice(0, 600),
     });
   } catch (e: unknown) {
     toast.error(translateUi("notifications.notchError", "Couldn't show the notch notification"), {
@@ -193,12 +231,6 @@ async function notifyThroughNotch(opts: NotifyOptions): Promise<void> {
  */
 export function notifyAgentNeedsInput(opts: Omit<NotifyOptions, "status">): void {
   notifyAgentDone({ ...opts, status: "needs_input" });
-}
-
-interface NotificationClickPayload {
-  feature_id: number;
-  project_id: number;
-  route_type: NotifyOptions["routeType"];
 }
 
 type NavigateFn = (opts: {
@@ -235,7 +267,10 @@ export function listenForNotificationFallbacks(
     const click = payload.click;
     toast.message(payload.title, {
       // The title already names the conversation; the scope adds its project.
-      description: scopedToastDescription({ projectId: click?.project_id }, payload.body),
+      description: scopedToastDescription(
+        { projectId: click?.route_type === "session" ? click.project_id : undefined },
+        payload.body,
+      ),
       action: click
         ? {
             label: translateUi("common.open", "Open"),
@@ -269,6 +304,16 @@ function openFromNotification(
   navigate: NavigateFn,
   queryClient: QueryClient,
 ): void {
+  if (payload.route_type === "machine") {
+    // A conversation running on another machine: its own route, served by that machine.
+    focusPromptAfter(
+      navigate({
+        to: "/machines/$machineId/conversations/$conversationUuid",
+        params: { machineId: payload.machine_id, conversationUuid: payload.conversation_uuid },
+      }),
+    );
+    return;
+  }
   const { feature_id, project_id } = payload;
   const nav = navigate({
     to: "/ws-session/$sessionId",
@@ -279,7 +324,11 @@ function openFromNotification(
       projectId: project_id,
     },
   });
-  void nav.then(() => {
+  focusPromptAfter(nav);
+}
+
+function focusPromptAfter(navigation: Promise<void>): void {
+  void navigation.then(() => {
     setTimeout(() => window.dispatchEvent(new CustomEvent("cadencr:focus-prompt")), 100);
   });
 }

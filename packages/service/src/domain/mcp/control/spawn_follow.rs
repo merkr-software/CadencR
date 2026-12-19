@@ -70,6 +70,17 @@ impl SpawnFollowResponse {
             polling_required: false,
         }
     }
+
+    /// A session followed from another machine: gates and completion only.
+    pub(super) fn followed(gates: bool, completion: bool) -> Self {
+        Self {
+            gates,
+            completion,
+            merge: false,
+            delivery: "steer_current_turn",
+            polling_required: false,
+        }
+    }
 }
 
 #[cfg(test)]

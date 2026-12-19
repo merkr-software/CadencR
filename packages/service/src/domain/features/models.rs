@@ -24,6 +24,9 @@ impl FeatureStatus {
 #[derive(Debug, Serialize, sqlx::FromRow, ToSchema)]
 pub struct Feature {
     pub id: i64,
+    /// Names this conversation on every CadencR machine; `id` is local to
+    /// this database.
+    pub uuid: String,
     pub project_id: i64,
     pub title: String,
     /// Feature archive state. Only `active` and `archived` are valid.
@@ -80,6 +83,17 @@ pub struct CreateFeatureRequest {
     /// Branch name to attach to when `worktree_mode == "reuse"`. Validated as
     /// non-empty and non-flag-prefixed in the handler.
     pub reuse_branch: Option<String>,
+    /// A UUID the client chose for this launch: a repeat with the same key
+    /// answers the conversation the first request made instead of creating
+    /// another (`launch_key`). A machine whose build predates it ignores it.
+    #[serde(default)]
+    pub launch_key: Option<String>,
+    /// Another machine's composer starting this conversation: what its first
+    /// prompt makes, refused before the conversation exists when it cannot
+    /// be made here (`MESH_*` codes, docs/MESH.md). A machine whose build
+    /// predates it ignores it.
+    #[serde(default)]
+    pub launch_branch: Option<super::launch_branch::LaunchBranch>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -192,6 +206,12 @@ pub struct CreateFeatureResponse {
     pub id: i64,
 }
 
+#[derive(Serialize, ToSchema)]
+#[schema(as = FeaturesSuccessResponse)]
+pub struct SuccessResponse {
+    pub success: bool,
+}
+
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct FeatureSetting {
     pub key: String,
@@ -230,6 +250,7 @@ mod tests {
     fn test_feature_serde_roundtrip() {
         let feature = Feature {
             id: 1,
+            uuid: "4f8c1d2e-0a1b-4c3d-8e9f-a0b1c2d3e4f5".to_string(),
             project_id: 2,
             title: "Test Feature".to_string(),
             status: FeatureStatus::Active,

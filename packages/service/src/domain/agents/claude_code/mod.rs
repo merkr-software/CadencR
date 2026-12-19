@@ -1,4 +1,5 @@
 mod adapter_impl;
+pub(crate) mod auth_status;
 mod auto_mode;
 mod background_agents;
 mod branching;

@@ -18,6 +18,7 @@
 
 mod branches;
 pub mod checkout;
+mod checkout_guard;
 mod commit_push;
 mod default_branch;
 pub mod index;
@@ -31,6 +32,10 @@ mod update_branch;
 
 pub use branches::list_branches;
 pub(crate) use checkout::resolve_ref as resolve_checkout_ref;
+pub(crate) use checkout::{checkout_project_branch, KEEP_IGNORED};
+#[cfg(test)]
+pub(crate) use checkout_guard::ignored_file_tracked_by;
+pub(crate) use checkout_guard::LaunchCheckout;
 pub use commit_push::{commit, get_uncommitted_files};
 pub(crate) use default_branch::resolve_default_branch_verified;
 pub use default_branch::{resolve_default_branch, same_branch_identity};

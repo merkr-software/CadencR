@@ -1,38 +1,36 @@
 import { type UiTranslator, useUiTranslation } from "@/lib/i18n/ui";
-import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from "react";
+import { memo, useCallback, useMemo, type ReactElement } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpRightIcon } from "lucide-react";
 import { useGetFeature } from "@/api/generated";
 import { useAgentSessionContext } from "@/components/agent-session/agent-session-context";
 import { navigateToFeatureIdOrHome } from "@/components/project-feature-navigation";
-import { ProviderMonoMark } from "@/components/SidebarProviderBadge";
+import { RemoteSpawnedSessionCard } from "@/components/RemoteSpawnedSessionCard";
+import { ProviderMark, SpawnMetaLine } from "@/components/SpawnedSessionCardParts";
 import { SpawnedSessionPeek } from "@/components/SpawnedSessionPeek";
-import {
-  agentCardClassName,
-  effortLabel,
-  MetaItemList,
-  type MetaItem,
-} from "@/components/subagents/SubagentCardParts";
+import { agentCardClassName } from "@/components/subagents/SubagentCardParts";
 import { SubagentStatusGlyph } from "@/components/subagents/SubagentStatusGlyph";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgentCardStatusGlyph, waitingLabel } from "@/components/UnifiedAgentCardStatus";
 import { useFeatureAttention } from "@/hooks/useFeatureAttention";
 import { usePointSidebarFeature } from "@/hooks/usePointSidebarFeature";
+import { useScopedFeatureStatus } from "@/hooks/useScopedFeature";
+import { useMachineScope, useMachineScopeFeatureId } from "@/lib/mesh/machine-scope";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useProviderMetadata } from "@/lib/provider-icons";
 import { ATTENTION_LABEL } from "@/lib/sidebar-attention";
 import { mcpResultText } from "@/lib/mcp-result";
 import {
+  parseRemoteSpawnResult,
   parseSpawnRequest,
   parseSpawnResult,
   type SpawnRequest,
   type SpawnResult,
 } from "@/lib/spawned-session";
+import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { useFeatureStatus } from "@/stores/session-status-selectors";
 import type { PendingKind } from "@/types/agent";
 import type { AgentBlockData } from "@/types/agent-block";
-
-type ProviderMeta = ReturnType<typeof useProviderMetadata>;
 
 interface SpawnedSessionBlockProps {
   block: AgentBlockData;
@@ -61,9 +59,18 @@ export const SpawnedSessionBlock = memo(function SpawnedSessionBlock({
     () => (result && !result.isError ? parseSpawnResult(result.content) : null),
     [result],
   );
+  const remote = useMemo(
+    () => (result && !result.isError && !spawned ? parseRemoteSpawnResult(result.content) : null),
+    [result, spawned],
+  );
+  const machine = useMachineScope();
+  if (spawned && machine) {
+    return <MachineSpawnedCard request={request} spawned={spawned} nodeId={machine} />;
+  }
   if (spawned) {
     return <SpawnedConversationCard request={request} spawned={spawned} basePath={basePath} />;
   }
+  if (remote) return <RemoteSpawnedSessionCard request={request} spawned={remote} />;
   if (result) {
     return (
       <PendingSpawnCard
@@ -83,13 +90,49 @@ export const SpawnedSessionBlock = memo(function SpawnedSessionBlock({
 });
 
 /**
+ * A conversation spawned by a conversation shown from another machine: it
+ * runs on that machine too, so it opens there (by its uuid in that machine's
+ * list) instead of being looked up here.
+ */
+function MachineSpawnedCard({
+  request,
+  spawned,
+  nodeId,
+}: {
+  request: SpawnRequest;
+  spawned: SpawnResult;
+  nodeId: string;
+}): ReactElement {
+  const machineName = useMachineRegistryStore((state) => machineDisplayName(state, nodeId));
+  const uuid = useMachineRegistryStore(
+    (state) =>
+      state.snapshots[nodeId]?.features.find((item) => item.id === spawned.featureId)?.uuid ?? null,
+  );
+  const remote = useMemo(
+    // Its parent follows it there; this machine does not.
+    () => ({
+      nodeId,
+      machineName,
+      sessionUuid: null,
+      followed: false,
+      conversationUuid: uuid,
+      dispatchError: null,
+    }),
+    [machineName, nodeId, uuid],
+  );
+  return <RemoteSpawnedSessionCard request={request} spawned={remote} />;
+}
+
+/**
  * No answer yet. The parent's live state is the only signal: at work it is
  * starting the conversation, on a gate it most likely waits for this call's
  * approval, idle it ended without an answer (an interrupted turn).
  */
 function UnansweredSpawnCard({ request }: { request: SpawnRequest }): ReactElement {
   const { featureId } = useAgentSessionContext();
-  const { status, kind } = useFeatureStatus(featureId);
+  // Another machine's conversation has no session context here: its scope names it.
+  const machineFeatureId = useMachineScopeFeatureId();
+  const { status, kind } = useScopedFeatureStatus(machineFeatureId ?? featureId);
   const state = status === "agent" ? "starting" : status === "question" ? "waiting" : "stopped";
   return <PendingSpawnCard request={request} state={state} kind={kind} />;
 }
@@ -278,58 +321,4 @@ function spawnProblem(
       {t("conversation.spawnedSessionBlock.firstPromptNotSent", "First prompt not sent")}
     </span>
   );
-}
-
-/**
- * The provider the conversation runs on: what sets it apart from a provider
- * sub-agent. Decorative: the meta line names the provider.
- */
-function ProviderMark({ provider }: { provider: ProviderMeta }): ReactElement {
-  return (
-    <span
-      aria-hidden="true"
-      title={provider?.label}
-      data-provider-mark="mono"
-      className="inline-flex size-3.5 shrink-0 items-center justify-center text-muted-foreground"
-    >
-      <ProviderMonoMark iconSrc={provider?.iconSrc} scale={provider?.monoIconScale} />
-    </span>
-  );
-}
-
-/** Provider, model and effort, so a cross-provider spawn reads at a glance. */
-function SpawnMetaLine({
-  provider,
-  model,
-  effort,
-  project,
-  trailing,
-}: {
-  provider: ProviderMeta;
-  model: string | null | undefined;
-  effort: string | null | undefined;
-  project?: string | null;
-  trailing: ReactNode;
-}): ReactElement | null {
-  const { t } = useUiTranslation();
-  const items: MetaItem[] = [];
-  if (provider?.label) items.push({ key: "provider", node: <span>{provider.label}</span> });
-  if (model?.trim()) {
-    items.push({
-      key: "model",
-      node: <span className="truncate font-mono text-foreground/80">{model.trim()}</span>,
-    });
-  }
-  if (effort) items.push({ key: "effort", node: <span>{effortLabel(effort, t)}</span> });
-  if (project)
-    items.push({
-      key: "project",
-      node: (
-        <span className="truncate">
-          {t("conversation.spawnedSessionBlock.inProject", "in {{project}}", { project })}
-        </span>
-      ),
-    });
-  if (trailing) items.push({ key: "trailing", node: trailing });
-  return <MetaItemList items={items} className="px-3 pb-2 pl-[34px]" />;
 }

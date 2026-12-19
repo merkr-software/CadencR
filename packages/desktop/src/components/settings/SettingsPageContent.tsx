@@ -8,6 +8,7 @@ import { CustomTabsSection } from "./custom-tabs/CustomTabsSection";
 import { EditorPage } from "./EditorPage";
 import { GeneralPage } from "./GeneralPage";
 import { GitSection } from "./GitSection";
+import { MachinesPage } from "./MachinesPage";
 import { McpSection } from "./McpSection";
 import { NotificationsSection } from "./NotificationsSection";
 import { ProvidersSection } from "./ProvidersSection";
@@ -30,6 +31,7 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   browser: BrowserSection,
   "custom-tabs": CustomTabsSection,
   actions: CustomActionsSettingsSection,
+  machines: MachinesPage,
   stats: StatsSection,
   storage: StorageSection,
   about: AboutSection,

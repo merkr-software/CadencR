@@ -12,6 +12,7 @@ use axum::extract::{Path, State};
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::remote::routes::revoke_handler;
 use cadencr_service::remote::{RemoteConfig, RemoteController};
+use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
 use common::apply_ws_upgrade_headers;
 use reqwest::StatusCode;
 use serde_json::Value;
@@ -29,6 +30,7 @@ fn free_port() -> u16 {
 async fn pool_with_remote_tables() -> SqlitePool {
     // File-backed temp DB: an in-memory pool would give each connection its own
     // database, so the tables created here wouldn't be visible to handlers.
+    // The real schema: revoking a device also records it for the mesh.
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("remote.db");
     let pool = SqlitePoolOptions::new()
@@ -37,19 +39,11 @@ async fn pool_with_remote_tables() -> SqlitePool {
         .unwrap();
     // Leak the tempdir so the file outlives this fn (pool keeps it open anyway).
     std::mem::forget(dir);
-    sqlx::query(
-        "CREATE TABLE remote_devices (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-         token_hash TEXT NOT NULL UNIQUE, label TEXT, \
-         created_at TEXT NOT NULL DEFAULT (datetime('now')), last_seen_at TEXT, revoked_at TEXT)",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "CREATE TABLE remote_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, \
-         device_id INTEGER, detail TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
-    )
-    .execute(&pool)
+    run_migrations(&MigrationContext {
+        pool: &pool,
+        db_path: None,
+        app_version: None,
+    })
     .await
     .unwrap();
     pool

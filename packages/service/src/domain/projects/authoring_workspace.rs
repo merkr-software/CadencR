@@ -133,11 +133,12 @@ pub async fn ensure_conversation(
         return Ok((id, false));
     }
     let feature_id: i64 = sqlx::query_scalar(
-        "INSERT INTO features (project_id, title, status, type) \
-         VALUES (?, ?, 'active', 'ws-session') RETURNING id",
+        "INSERT INTO features (project_id, title, status, type, uuid) \
+         VALUES (?, ?, 'active', 'ws-session', ?) RETURNING id",
     )
     .bind(project_id)
     .bind(title)
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .fetch_one(pool)
     .await?;
     Ok((feature_id, true))

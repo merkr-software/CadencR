@@ -1,5 +1,6 @@
 mod auth;
 mod cache_control;
+mod node_auth;
 mod rate_limit;
 mod remote_auth;
 mod response;

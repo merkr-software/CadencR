@@ -117,7 +117,7 @@ mod tests {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
         sqlx::query(
             r#"CREATE TABLE agent_sessions (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 feature_id INTEGER NOT NULL,
                 agent_type TEXT NOT NULL DEFAULT 'session',
                 status TEXT NOT NULL DEFAULT 'idle',

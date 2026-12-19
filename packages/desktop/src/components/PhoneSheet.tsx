@@ -56,6 +56,9 @@ export const PHONE_SHEET_ROW_CLASS = cn(
   "disabled:pointer-events-none disabled:text-muted-foreground",
 );
 
+/** A command list in a phone sheet: it takes the sheet's height, its rows 44px touch targets. */
+export const PHONE_SHEET_COMMAND_LIST_CLASS = "max-h-none min-h-0 flex-1 [&_[cmdk-item]]:min-h-11";
+
 /** The type of a phone sheet's headings, its title shown included. */
 const PHONE_SHEET_HEADING_CLASS = "px-4 pb-1 text-xs font-medium text-muted-foreground";
 

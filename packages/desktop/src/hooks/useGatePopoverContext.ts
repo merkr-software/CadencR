@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { useListProjects, type Feature } from "@/api/generated";
 import { useSidebarAttention } from "@/components/SidebarAttentionProvider";
 import { useFeatureTitle } from "@/hooks/useFeatureTitle";
+import { lookupRemoteConversation } from "@/hooks/useRemoteSidebar";
+import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { SAMPLE_PROJECTS } from "@/lib/sidebar-sample-data";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
 import { serverToLocalMs } from "@/lib/server-clock";
@@ -23,8 +25,11 @@ export function attentionFeature(
 
 function useGateFeature(featureId: number): Feature | undefined {
   const { items, actions } = useSidebarAttention();
+  // Another machine's row is not in this machine's attention lists: its merged record is.
   return useMemo(
-    () => attentionFeature({ items, actions }, featureId),
+    () =>
+      attentionFeature({ items, actions }, featureId) ??
+      (isRemoteRowId(featureId) ? lookupRemoteConversation(featureId)?.feature : undefined),
     [items, actions, featureId],
   );
 }

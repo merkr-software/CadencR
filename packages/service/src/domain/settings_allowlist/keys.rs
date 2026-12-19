@@ -27,6 +27,9 @@ pub const FEATURE_ALLOWED_KEYS: &[&str] = &[
     "worktree_base_branch",
     "target_branch",
     "git_view_mode",
+    // The machine "Auto" placement chose for this conversation and why
+    // (JSON `PlacementSummary`, validated on write).
+    crate::domain::placement::PLACEMENT_SETTING_KEY,
 ];
 
 /// Keys writable via `PUT /api/projects/{id}/settings`.
@@ -56,6 +59,9 @@ pub const PROJECT_ALLOWED_KEYS: &[&str] = &[
     // Project-scoped JSON map of exact-file and extension language-mode
     // associations selected from the editor status bar.
     "editor_language_overrides",
+    // Node id of the machine this project's tasks prefer (placement engine);
+    // empty for none. Mesh-wide, so it travels with the portable settings.
+    crate::domain::placement::PREFERRED_MACHINE_KEY,
 ];
 
 /// Keys writable via `PUT /api/workspace/settings/{key}`.
@@ -323,6 +329,7 @@ pub const SIDEBAR_DISPLAY_KEYS: &[&str] = &[
     "sidebar_row_activity",
     "sidebar_row_label",
     "sidebar_row_provider",
+    "sidebar_row_machine",
     "sidebar_type_to_filter",
     "sidebar_row_pending_request",
     "sidebar_project_badges",

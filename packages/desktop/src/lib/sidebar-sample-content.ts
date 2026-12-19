@@ -1,5 +1,6 @@
 import type { FeaturePendingGateResponse } from "@/api/generated";
 import { translateUi } from "@/lib/i18n/ui";
+import type { RowMachine } from "@/lib/row-machine";
 import type { RowSummary } from "@/lib/sidebar-row-summary";
 
 /** What the two waiting samples ask: a command to allow, a question to answer. */
@@ -147,3 +148,23 @@ export function buildSampleSummaries(): ReadonlyMap<number, RowSummary> {
     ]),
   );
 }
+
+const BUILD_BOX: RowMachine = {
+  id: "sample-build-box",
+  name: "build-box",
+  isSelf: false,
+  online: true,
+};
+const MAC_MINI: RowMachine = {
+  id: "sample-mac-mini",
+  name: "mac-mini",
+  isSelf: false,
+  online: false,
+};
+
+/** The samples that run on another machine, one of them offline; the rest run on this one. */
+export const SAMPLE_MACHINES: ReadonlyMap<number, RowMachine> = new Map([
+  [-12, BUILD_BOX],
+  [-22, BUILD_BOX],
+  [-23, MAC_MINI],
+]);

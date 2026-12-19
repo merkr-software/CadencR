@@ -6,9 +6,11 @@ use tracing::debug;
 
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
+use crate::domain::features::launch_branch::check_composer_launch;
 use crate::domain::features::models::*;
 use crate::domain::features::service;
 use crate::domain::features::title::lock_title_updates;
+use crate::domain::features::worktree_validation::validate_worktree_mode;
 use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
 use crate::domain::terminal::activity::foreground_command_counts_by_feature;
 use crate::domain::workflow::ws_sender::{
@@ -88,21 +90,39 @@ pub async fn list_feature_labels_handler(
 
 #[utoipa::path(post, path = "/api/features",
     request_body = CreateFeatureRequest,
-    responses((status = 200, body = CreateFeatureResponse)))]
+    responses((status = 200, body = CreateFeatureResponse),
+        (status = 409, description = "`launch_branch` cannot be made here (`MESH_*` launch codes)")))]
 pub async fn create_feature_handler(
     State(state): State<AppState>,
     Json(body): Json<CreateFeatureRequest>,
 ) -> Result<Json<CreateFeatureResponse>, AppError> {
-    let created = service::create_feature_with_worktree(
-        &state.write_pool,
-        body.project_id,
-        body.title,
-        body.type_,
-        body.worktree_mode,
-        body.reuse_branch,
-        None,
-    )
-    .await?;
+    let (_, reuse_branch) = validate_worktree_mode(&body.worktree_mode, &body.reuse_branch)?;
+    // Before the creation's own checks: a folder gone here is refused typed.
+    let reuse = reuse_branch.as_deref();
+    if let Some(made) = check_composer_launch(&state.read_pool, &body, reuse).await? {
+        return Ok(Json(made));
+    }
+    let feature = service::NewFeature {
+        project_id: body.project_id,
+        title: body.title,
+        type_: body.type_,
+        worktree_mode: body.worktree_mode,
+        reuse_branch,
+        base_branch: None,
+    };
+    let created = match body.launch_key.as_deref() {
+        Some(raw) => {
+            let key = super::launch_key::parse(raw)?;
+            let (created, new) =
+                super::launch_key::create_with_key(&state.write_pool, feature, &key).await?;
+            // A repeat: the conversation, and its announcement, already exist.
+            if !new {
+                return Ok(Json(created));
+            }
+            created
+        }
+        None => service::create_new_feature(&state.write_pool, feature).await?,
+    };
     // Tell every connected client (including remote devices) to refresh their
     // sidebar feature lists so the new conversation appears without a manual
     // refresh.
@@ -179,22 +199,7 @@ pub async fn delete_feature_handler(
     // While the worker's rows exist: its lead's report names it.
     settle_gone_workers(&state, &[id], Gone::Deleted).await?;
     service::delete_feature(&state.write_pool, &state.read_pool, id).await?;
-    let runtime_cleanup = state.session_runtimes.retire_feature(id).await;
-    state.persistence_health.forget_feature(id).await;
-    // Its custom tabs' backends stop now, not when their leases lapse.
-    state.plugin_tab_presence.release_features(&[id]);
-    state
-        .session_status_tx
-        .forget_deleted_sessions(&state.write_pool)
-        .await?;
-    state
-        .feature_events_tx
-        .emit(id, None, FeatureEventAction::Deleted);
-    if let Err(error) = runtime_cleanup {
-        return Err(crate::error::AppError::internal(format!(
-            "Feature was deleted, but runtime cleanup failed: {error}"
-        )));
-    }
+    super::deletion::forget_deleted_feature(&state, id).await?;
     Ok(Json(SuccessResponse { success: true }))
 }
 
@@ -317,11 +322,8 @@ pub async fn get_working_dir_handler(
     ))
 }
 
-#[derive(serde::Serialize, utoipa::ToSchema)]
-#[schema(as = FeaturesSuccessResponse)]
-pub struct SuccessResponse {
-    pub success: bool,
-}
+/// Kept here too: the feature routes' callers name it from this module.
+pub use super::models::SuccessResponse;
 
 pub fn features_router() -> Router<AppState> {
     Router::new()
@@ -336,6 +338,15 @@ pub fn features_router() -> Router<AppState> {
         )
         .route("/api/features/labels", get(list_feature_labels_handler))
         .route("/api/features/pinned", get(list_pinned_features_handler))
+        .route(
+            "/api/features/by-launch-key/{key}",
+            get(super::launch_key::get_feature_by_launch_key_handler)
+                .delete(super::launch_key::discard_unused_launch_handler),
+        )
+        .route(
+            "/api/features/by-uuid/{uuid}",
+            get(super::by_uuid::get_feature_by_uuid_handler),
+        )
         .route(
             "/api/features/{id}",
             get(get_feature_handler).delete(delete_feature_handler),

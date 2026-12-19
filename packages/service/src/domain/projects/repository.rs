@@ -1,4 +1,5 @@
 use super::models::{Project, ProjectAuthoringTarget, ProjectSetting};
+use super::remote_identity::RemoteIdentity;
 use crate::error::AppError;
 use sqlx::SqlitePool;
 
@@ -17,7 +18,7 @@ pub async fn list_projects(pool: &SqlitePool) -> Result<Vec<Project>, AppError> 
                GROUP BY f.project_id
            )
            SELECT p.id, p.name, p.path, p.branch_prefix, p.created_at,
-                  p.authoring_target, p.plugin_id
+                  p.authoring_target, p.plugin_id, p.origin_url, p.origin_identity
            FROM projects p
            LEFT JOIN latest_project_activity activity ON activity.project_id = p.id
            ORDER BY COALESCE(activity.activity_at, datetime(p.created_at)) DESC, p.id DESC"#,
@@ -73,21 +74,26 @@ pub async fn create_author_project(
     get_project(pool, id).await
 }
 
-type ProjectRow = (
-    i64,
-    String,
-    String,
-    Option<String>,
-    String,
-    Option<String>,
-    Option<String>,
-);
+#[derive(sqlx::FromRow)]
+struct ProjectRow {
+    id: i64,
+    name: String,
+    path: String,
+    branch_prefix: Option<String>,
+    created_at: String,
+    authoring_target: Option<String>,
+    plugin_id: Option<String>,
+    origin_url: Option<String>,
+    origin_identity: Option<String>,
+}
+
+const PROJECT_COLUMNS: &str = "id, name, path, branch_prefix, created_at, authoring_target, \
+     plugin_id, origin_url, origin_identity";
 
 pub async fn get_project(pool: &SqlitePool, id: i64) -> Result<Project, AppError> {
-    let row = sqlx::query_as::<_, ProjectRow>(
-        "SELECT id, name, path, branch_prefix, created_at, authoring_target, plugin_id \
-         FROM projects WHERE id = ?",
-    )
+    let row = sqlx::query_as::<_, ProjectRow>(sqlx::AssertSqlSafe(format!(
+        "SELECT {PROJECT_COLUMNS} FROM projects WHERE id = ?"
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?
@@ -96,23 +102,79 @@ pub async fn get_project(pool: &SqlitePool, id: i64) -> Result<Project, AppError
     project_from_row(row)
 }
 
+/// Every project recorded with origin identity `identity`, oldest first:
+/// compared ignoring ASCII case on a case-insensitive forge
+/// (`RemoteIdentity::case_insensitive`), exactly elsewhere.
+/// Reads the folders on disk (`path_missing`), off the runtime.
+pub async fn projects_with_identity(
+    pool: &SqlitePool,
+    identity: &RemoteIdentity,
+) -> Result<Vec<Project>, AppError> {
+    let collation = if identity.case_insensitive() {
+        "COLLATE NOCASE"
+    } else {
+        ""
+    };
+    let rows = sqlx::query_as::<_, ProjectRow>(sqlx::AssertSqlSafe(format!(
+        "SELECT {PROJECT_COLUMNS} FROM projects \
+         WHERE origin_identity = ? {collation} ORDER BY id"
+    )))
+    .bind(identity.to_string())
+    .fetch_all(pool)
+    .await?;
+    tokio::task::spawn_blocking(move || {
+        rows.into_iter()
+            .map(project_from_row)
+            .collect::<Result<Vec<_>, _>>()
+    })
+    .await
+    .map_err(|error| AppError::internal(format!("project lookup task failed: {error}")))?
+}
+
+/// Record the origin read from project `id`'s folder at `path` (both `None`
+/// when it has none), unless the project moved since: a relocation that
+/// landed while the folder was read keeps its own origin.
+pub async fn set_origin(
+    pool: &SqlitePool,
+    id: i64,
+    path: &str,
+    origin_url: Option<&str>,
+    origin_identity: Option<&str>,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE projects SET origin_url = ?, origin_identity = ? \
+         WHERE id = ? AND path = ? AND (origin_url IS NOT ? OR origin_identity IS NOT ?)",
+    )
+    .bind(origin_url)
+    .bind(origin_identity)
+    .bind(id)
+    .bind(path)
+    .bind(origin_url)
+    .bind(origin_identity)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 fn project_from_row(row: ProjectRow) -> Result<Project, AppError> {
     let authoring_target = row
-        .5
+        .authoring_target
         .as_deref()
         .map(ProjectAuthoringTarget::try_from)
         .transpose()
         .map_err(|error| AppError::internal(error))?;
-    let path_missing = !std::path::Path::new(&row.2).is_dir();
+    let path_missing = !std::path::Path::new(&row.path).is_dir();
     Ok(Project {
-        id: row.0,
-        name: row.1,
+        id: row.id,
+        name: row.name,
         path_missing,
-        path: row.2,
-        branch_prefix: row.3,
-        created_at: row.4,
+        path: row.path,
+        branch_prefix: row.branch_prefix,
+        created_at: row.created_at,
         authoring_target,
-        plugin_id: row.6,
+        plugin_id: row.plugin_id,
+        origin_url: row.origin_url,
+        origin_identity: row.origin_identity,
     })
 }
 
@@ -214,7 +276,9 @@ mod tests {
                 agent_runtime_session TEXT,
                 kind TEXT NOT NULL DEFAULT 'user',
                 authoring_target TEXT CHECK (authoring_target IN ('theme', 'provider', 'tab')),
-                plugin_id TEXT CHECK ((authoring_target IS NULL) = (plugin_id IS NULL))
+                plugin_id TEXT CHECK ((authoring_target IS NULL) = (plugin_id IS NULL)),
+                origin_url TEXT,
+                origin_identity TEXT
             )"#,
         )
         .execute(&pool)

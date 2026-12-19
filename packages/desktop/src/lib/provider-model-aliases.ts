@@ -7,6 +7,7 @@ export const DEFERRED_DEFAULT = "__cadencr_provider_default__";
 export function withProviderDefault(
   entry: RuntimeProviderOption,
   cwd?: string,
+  machine?: string,
 ): RuntimeProviderOption {
   if (entry.origin !== "installed_local" || !entry.default_model) return entry;
   return {
@@ -14,7 +15,7 @@ export function withProviderDefault(
     models: entry.models.map((model) => {
       if (model.id !== entry.default_model) return model;
       return model.id === DEFERRED_DEFAULT
-        ? { ...model, discovery: { cwd } }
+        ? { ...model, discovery: { cwd, machine } }
         : { ...model, providerDefault: true };
     }),
   };

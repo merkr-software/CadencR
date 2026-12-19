@@ -179,6 +179,8 @@ fn service_command(
         .arg(&resources.renderer)
         .arg("--exit-with-parent")
         .env("CADENCR_AUTH_TOKEN", token)
+        // An env var, not a flag: an older service ignores it.
+        .env("CADENCR_HEADLESS", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -262,6 +264,11 @@ mod tests {
                 .get_args()
                 .any(|arg| arg == "--skip-remote-restore");
             assert_eq!(skip_restore, !remote);
+            let headless = command
+                .as_std()
+                .get_envs()
+                .any(|(key, value)| key == "CADENCR_HEADLESS" && value == Some("1".as_ref()));
+            assert!(headless, "the service describes this machine as headless");
         }
     }
 }

@@ -73,4 +73,21 @@ describe("ScheduleProfileChip", () => {
     renderChip();
     expect(screen.getByText("Failed to load profiles")).toBeInTheDocument();
   });
+
+  // Picking a peer clears the profile, but the chip used to let the user pick
+  // one again, which the service then refused (`SCHEDULE_NODE_PROFILE`).
+  it.each(["node-b", "auto"])("offers no profile for runs on %s, and says why", (node) => {
+    render(
+      <ScheduleProfileChip
+        target={{ ...TARGET, node }}
+        onChange={vi.fn()}
+        runtime={runtime(PROVIDER_IDS.CLAUDE_CODE)}
+      />,
+    );
+    expect(screen.queryByRole("combobox", { name: "Profile" })).not.toBeInTheDocument();
+    expect(screen.getByText("That machine's profile")).toHaveAttribute(
+      "title",
+      expect.stringMatching(/A profile is one of this machine's/),
+    );
+  });
 });

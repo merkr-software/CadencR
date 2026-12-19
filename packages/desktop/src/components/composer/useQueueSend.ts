@@ -1,6 +1,10 @@
 import { isAxiosError } from "axios";
 import { toastError } from "@/lib/api-errors";
-import { invalidatePromptQueue } from "@/lib/prompt-queue";
+import {
+  promptQueueTargetKey,
+  promptQueueTransport,
+  type PromptQueueTarget,
+} from "@/lib/prompt-queue";
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
@@ -8,7 +12,7 @@ import type { SendFn } from "../agent-prompt-send";
 import { usePromptQueue, type PromptQueueApi } from "./usePromptQueue";
 
 interface UseQueueSendArgs {
-  sessionId: number | undefined;
+  queueTarget: PromptQueueTarget | null;
   isRunning: boolean;
   steeringAcknowledged: boolean | undefined;
   draft: string;
@@ -33,39 +37,42 @@ interface QueueIntent {
   content: string;
   messageUuid: string;
 }
-const unresolved = new Map<number, QueueIntent>();
+// Keyed by `promptQueueTargetKey`: a queue on another machine has its own.
+const unresolved = new Map<string, QueueIntent>();
 
 /** Lexical can report the restored draft after the send runner has settled. */
-export function discardEditedQueueIntent(sessionId: number | undefined, text: string): void {
-  if (sessionId == null) return;
-  const intent = unresolved.get(sessionId);
-  if (intent && intent.draft !== text) unresolved.delete(sessionId);
+export function discardEditedQueueIntent(target: PromptQueueTarget | null, text: string): void {
+  if (target == null) return;
+  const key = promptQueueTargetKey(target);
+  const intent = unresolved.get(key);
+  if (intent && intent.draft !== text) unresolved.delete(key);
 }
 
 async function submit(
-  sessionId: number,
+  target: PromptQueueTarget,
   draft: string,
   content: string,
   enqueue: PromptQueueApi["enqueue"],
 ): Promise<void> {
-  const prior = unresolved.get(sessionId);
+  const key = promptQueueTargetKey(target);
+  const prior = unresolved.get(key);
   const intent =
     prior?.draft === draft && prior.content === content
       ? prior
       : { draft, content, messageUuid: crypto.randomUUID() };
-  unresolved.set(sessionId, intent);
+  unresolved.set(key, intent);
   try {
     await enqueue(content, intent.messageUuid);
-    if (unresolved.get(sessionId) === intent) unresolved.delete(sessionId);
+    if (unresolved.get(key) === intent) unresolved.delete(key);
     // Replays do not broadcast a second change.
-    if (prior === intent) invalidatePromptQueue(sessionId);
+    if (prior === intent) promptQueueTransport(target).invalidate();
   } catch (error) {
-    invalidatePromptQueue(sessionId);
+    promptQueueTransport(target).invalidate();
     const status = isAxiosError(error) ? error.response?.status : undefined;
     if (status && status >= 400 && status < 500 && status !== 408) {
       // Refusing a retry (e.g. expired credentials) says nothing about the
       // earlier attempt whose response was lost.
-      if (prior !== intent && unresolved.get(sessionId) === intent) unresolved.delete(sessionId);
+      if (prior !== intent && unresolved.get(key) === intent) unresolved.delete(key);
       toastError(
         error,
         translateUi(
@@ -92,7 +99,7 @@ async function submit(
  * even if the original turn has since ended.
  */
 export function useQueueSend({
-  sessionId,
+  queueTarget,
   isRunning,
   steeringAcknowledged,
   draft,
@@ -105,15 +112,17 @@ export function useQueueSend({
   withContext,
   handleEnterSend,
 }: UseQueueSendArgs) {
-  const queue = usePromptQueue(sessionId);
+  const queue = usePromptQueue(queueTarget);
   const retry =
-    sessionId != null && attachmentCount === 0 && unresolved.get(sessionId)?.draft === draft;
+    queueTarget != null &&
+    attachmentCount === 0 &&
+    unresolved.get(promptQueueTargetKey(queueTarget))?.draft === draft;
   const canQueue = (isRunning || retry) && queue.available && canSend && !isShellCommandMode;
   const queuesOnEnter =
     retry || (isRunning && steeringAcknowledged === false && attachmentCount === 0);
 
   const handleQueue = useCallback((): void => {
-    if (!canQueue || sessionId == null || isBlocked?.()) return;
+    if (!canQueue || queueTarget == null || isBlocked?.()) return;
     if (attachmentCount > 0) {
       toast.info(
         translateUi(
@@ -125,7 +134,7 @@ export function useQueueSend({
     }
     const trimmed = textRef.current.trim();
     void runSend(
-      withContext((text) => submit(sessionId, trimmed, text, queue.enqueue)),
+      withContext((text) => submit(queueTarget, trimmed, text, queue.enqueue)),
       trimmed,
     );
   }, [
@@ -133,8 +142,8 @@ export function useQueueSend({
     canQueue,
     isBlocked,
     queue.enqueue,
+    queueTarget,
     runSend,
-    sessionId,
     textRef,
     withContext,
   ]);

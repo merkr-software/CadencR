@@ -15,6 +15,7 @@ mod durability;
 
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use sha2::{Digest, Sha256};
 
@@ -67,6 +68,51 @@ pub fn put(bytes: &[u8]) -> Result<BlobHash, AppError> {
     put_in(&blob_dir(), bytes)
 }
 
+/// Async write path: the root is resolved on the caller's thread and the
+/// hashing and write run in one blocking task.
+pub async fn put_async(bytes: Vec<u8>) -> Result<BlobHash, AppError> {
+    let root = blob_dir();
+    tokio::task::spawn_blocking(move || put_in(&root, &bytes))
+        .await
+        .map_err(|error| AppError::internal(format!("failed to join blob write task: {error}")))?
+}
+
+/// Delete a blob no reference holds any more, unless it was written within
+/// `idle` (every put of a blob already there refreshes its time, so a writer
+/// about to refer to it keeps it); `false` when it was kept or not there.
+/// The caller decides that nothing refers to it.
+pub async fn remove_if_idle(hash: &str, idle: Duration) -> Result<bool, AppError> {
+    if !is_valid_hash(hash) {
+        return Ok(false);
+    }
+    let path = path_for(hash);
+    tokio::task::spawn_blocking(move || remove_idle(&path, idle))
+        .await
+        .map_err(|error| AppError::internal(format!("failed to join blob remove task: {error}")))?
+}
+
+fn remove_idle(path: &Path, idle: Duration) -> Result<bool, AppError> {
+    let written = match std::fs::metadata(path).and_then(|meta| meta.modified()) {
+        Ok(written) => written,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(blob_io("read an unreferenced blob's time", error)),
+    };
+    // A time ahead of the clock reads as just written.
+    if written.elapsed().map_or(true, |age| age < idle) {
+        return Ok(false);
+    }
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(blob_io("remove an unreferenced blob", error)),
+    }
+}
+
+/// Mark a blob already stored as written now (see [`remove_if_idle`]).
+fn refresh(path: &Path) -> std::io::Result<()> {
+    std::fs::File::open(path)?.set_modified(SystemTime::now())
+}
+
 /// Create the process blob root and make its directory entry durable before
 /// background maintenance can replace inline payloads with blob references.
 pub fn ensure_root(root: &Path) -> Result<(), AppError> {
@@ -84,7 +130,12 @@ fn put_in(root: &Path, bytes: &[u8]) -> Result<BlobHash, AppError> {
         .map_err(|error| blob_io("create durable blob shard", error))?;
 
     if verify_blob(&path, &hash).map_err(|error| blob_io("verify existing blob", error))? {
-        return Ok(hash);
+        match refresh(&path) {
+            Ok(()) => return Ok(hash),
+            // Deleted since it was verified: written again below.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(blob_io("refresh existing blob", error)),
+        }
     }
     if quarantine_corrupt(&path, shard, &hash)? {
         return Ok(hash);
@@ -437,6 +488,23 @@ mod tests {
             b"incomplete unrelated write",
             "a write must not delete another process's staging data"
         );
+    }
+
+    #[tokio::test]
+    async fn only_a_blob_left_unwritten_long_enough_is_removed() {
+        let bytes = format!("idle {}", uuid::Uuid::new_v4()).into_bytes();
+        let hash = put_async(bytes.clone()).await.unwrap();
+        let hour = Duration::from_secs(3600);
+        assert!(!remove_if_idle(&hash, hour).await.unwrap(), "just written");
+        assert!(remove_if_idle(&hash, Duration::ZERO).await.unwrap());
+        assert!(get(&hash).is_err());
+        assert!(
+            !remove_if_idle(&hash, Duration::ZERO).await.unwrap(),
+            "gone"
+        );
+        // Stored again after its removal: written anew.
+        assert_eq!(put_async(bytes.clone()).await.unwrap(), hash);
+        assert_eq!(get(&hash).unwrap(), bytes);
     }
 
     #[tokio::test]

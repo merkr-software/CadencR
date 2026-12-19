@@ -23,6 +23,7 @@ vi.mock("sonner", () => ({
 
 const feature: Feature = {
   id: 7,
+  uuid: "feature-uuid-7",
   title: "Feature Seven",
   status: "active",
   type: "ws-session",

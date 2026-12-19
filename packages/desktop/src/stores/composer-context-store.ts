@@ -106,6 +106,11 @@ export function composerKeyFor(featureId: number | undefined): string {
   return `feature-${featureId ?? "new"}`;
 }
 
+/** The composer of a conversation running on another machine: one per machine and conversation. */
+export function machineComposerKey(conversation: { nodeId: string; uuid: string }): string {
+  return `machine-${conversation.nodeId}-${conversation.uuid}`;
+}
+
 /** Render the items as prompt text appended after the user's own words. */
 export function appendComposerContext(text: string, items: ComposerContextItem[]): string {
   if (items.length === 0) return text;

@@ -37,17 +37,16 @@ import { applyDocumentAppZoom, setAppZoom } from "./app-zoom";
 import { cliHostBridge } from "./cli-host-bridge";
 import { notchHostBridge } from "./notch-host-bridge";
 import { installPluginTabPortRelay, pluginTabsHostBridge } from "./plugin-tabs-host-bridge";
+import { meshPeerBridge } from "./mesh-peer";
 
 applyDocumentAppZoom();
 
 type RouteType = "workflow" | "session";
 type DesktopTheme = "light" | "dark";
 
-interface NotificationClickPayload {
-  feature_id: number;
-  project_id: number;
-  route_type: RouteType;
-}
+type NotificationClickPayload =
+  | { route_type: RouteType; feature_id: number; project_id: number }
+  | { route_type: "machine"; machine_id: string; conversation_uuid: string };
 
 interface NotificationFallbackPayload {
   title: string;
@@ -57,14 +56,14 @@ interface NotificationFallbackPayload {
 
 type NotifyMode = "native" | "in_app";
 
-interface NotifyOptions {
+type NotifyOptions = {
   title: string;
   body: string;
-  featureId: number;
-  projectId: number;
-  routeType: RouteType;
   mode: NotifyMode;
-}
+} & (
+  | { routeType: RouteType; featureId: number; projectId: number }
+  | { routeType: "machine"; machineId: string; conversationUuid: string }
+);
 
 interface FileDropItem {
   handle: string;
@@ -168,6 +167,7 @@ contextBridge.exposeInMainWorld("cadencr", {
   },
   setInterfaceLanguage: (language: string): Promise<void> =>
     ipcRenderer.invoke("app:set-interface-language", language),
+  ...meshPeerBridge,
   readFileBase64: (handle: string): Promise<string> =>
     ipcRenderer.invoke("fs:read-file-base64", handle),
   suppressNextNativeContextMenu: (): void => {

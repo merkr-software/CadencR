@@ -4,6 +4,7 @@ import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useForMeShowMore } from "@/hooks/useForMeShowMore";
 import { useSidebarSectionExpanded } from "@/hooks/useSidebarSections";
+import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
 import { useNewestQuickReplyFeatureId } from "@/stores/pending-gate-popover-selectors";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
@@ -53,14 +54,17 @@ export function useGateAutoOpenOwner(): SidebarSurface | null {
 }
 
 /**
- * Whether the newest pending request is in For me's list but past its limit.
- * One not listed yet (still being looked up) keeps For me as the owner, so the
- * popover doesn't open in the tree only to move once the row arrives.
+ * Whether the newest pending request is in For me's list but past its limit,
+ * or is another machine's, which For me never lists (its row is in the
+ * tree). One not listed yet (still being looked up) keeps For me as the
+ * owner, so the popover doesn't open in the tree only to move once the row
+ * arrives.
  */
 function useNewestRequestHiddenInForMe(): boolean {
   const newest = useNewestQuickReplyFeatureId();
   const { actions } = useSidebarAttention();
   const { visibleCount } = useForMeShowMore(actions.length);
   if (newest == null) return false;
+  if (isRemoteRowId(newest)) return true;
   return actions.findIndex((action) => action.feature.id === newest) >= visibleCount;
 }

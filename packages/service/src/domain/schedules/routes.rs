@@ -9,6 +9,7 @@ use super::models::{
 use super::repository::{self, ScheduleFilter};
 use super::service;
 use crate::app_state::AppState;
+use crate::domain::mesh::launch_queue::announce_schedule_launches;
 use crate::error::AppError;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -36,6 +37,7 @@ pub async fn list_schedules_handler(
             ScheduleFilter {
                 feature_id: params.feature_id,
                 project_id: params.project_id,
+                owned_by_feature_id: None,
             },
         )
         .await?,
@@ -84,7 +86,9 @@ pub async fn update_schedule_handler(
     Path(id): Path<i64>,
     Json(body): Json<SaveScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
-    Ok(Json(repository::update(&state.write_pool, id, body).await?))
+    let saved = repository::update(&state.write_pool, id, body).await?;
+    announce_schedule_launches(&state, &saved.launches).await?;
+    Ok(Json(saved.schedule))
 }
 
 #[utoipa::path(
@@ -98,7 +102,10 @@ pub async fn delete_schedule_handler(
     Path(id): Path<i64>,
 ) -> Result<Json<ScheduleDeleted>, AppError> {
     let deleted = repository::delete(&state.write_pool, id).await?;
-    Ok(Json(ScheduleDeleted { deleted }))
+    announce_schedule_launches(&state, &deleted.launches).await?;
+    Ok(Json(ScheduleDeleted {
+        deleted: deleted.deleted,
+    }))
 }
 
 /// Pause or resume a schedule without losing it.
@@ -114,9 +121,9 @@ pub async fn set_schedule_enabled_handler(
     Path(id): Path<i64>,
     Json(body): Json<SetScheduleEnabledRequest>,
 ) -> Result<Json<Schedule>, AppError> {
-    Ok(Json(
-        repository::set_enabled(&state.write_pool, id, body.enabled).await?,
-    ))
+    let saved = repository::set_enabled(&state.write_pool, id, body.enabled).await?;
+    announce_schedule_launches(&state, &saved.launches).await?;
+    Ok(Json(saved.schedule))
 }
 
 /// Fire a schedule immediately, without disturbing when it next fires.

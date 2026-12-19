@@ -6,7 +6,7 @@ import { CustomActionIcon } from "@/components/custom-actions/CustomActionIcon";
 import { ConversationPicker } from "./ConversationPicker";
 import { ProjectPicker } from "./ProjectPicker";
 import { PickerPlaceholder, SchedulePicker } from "./SchedulePicker";
-import { Field, TargetKindCard } from "./ScheduleTargetEditor";
+import { Field, TargetKindCard } from "./ScheduleFormParts";
 
 /**
  * The first choice in the editor: what the schedule *does*. A prompt and a

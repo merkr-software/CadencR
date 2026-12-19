@@ -50,6 +50,7 @@ export function FeatureRowLanes({
     activity: meta.labelEditor !== undefined || hasActivityItems(rowMetaPart(items, "activity")),
     editingLabel: meta.labelEditor !== undefined,
     hasSubagents: items.subagents > 0,
+    namesMachine: items.machine != null,
   });
   return (
     <>

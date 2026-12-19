@@ -16,6 +16,13 @@ const render = renderWithQueries((client) =>
 );
 beforeEach(rejectApiRequests);
 
+// The mesh rows (launch queue, other machines' projects) have their own tests.
+vi.mock("@/components/QueuedLaunchRows", () => ({ QueuedLaunchRows: () => null }));
+vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RemoteProjectRows: () => null,
+}));
+
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@/test/persisted-id-set-mock")),

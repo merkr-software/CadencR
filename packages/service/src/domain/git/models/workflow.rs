@@ -60,6 +60,12 @@ pub struct CheckoutBody {
     pub branch: String,
     /// Scope the checkout to this feature when switching branches from its workspace.
     pub feature_id: Option<i64>,
+    /// A launch from another machine: refuse (409 `CHECKOUT_UNCOMMITTED_CHANGES`
+    /// or `CHECKOUT_AGENT_WORKING`) rather than switch a checkout with
+    /// uncommitted changes or an agent working in it. Absent (the branch
+    /// picker): Git decides, carrying changes it does not have to overwrite.
+    #[serde(default)]
+    pub refuse_work_in_progress: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

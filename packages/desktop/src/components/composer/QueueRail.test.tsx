@@ -60,7 +60,10 @@ const queue = {
 vi.mock("./usePromptQueue", () => ({ usePromptQueue: () => queue }));
 
 function renderRail(isRunning: boolean) {
-  const value = { sessionId: 9, isRunning } as unknown as ComposerContextValue;
+  const value = {
+    queueTarget: { kind: "local", sessionId: 9 },
+    isRunning,
+  } as unknown as ComposerContextValue;
   return render(
     <ComposerContextProvider value={value}>
       <QueueRail />

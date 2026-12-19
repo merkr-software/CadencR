@@ -47,6 +47,11 @@ const STATE_TEXT_CLASS: Record<Exclude<AttentionState, "idle">, string> = {
   unread: "text-(--acc-green)",
 };
 
+/** The colour (and pill) of a state's word on a card. */
+export function agentCardStateTextClass(state: AttentionState): string {
+  return state === "idle" ? "text-muted-foreground" : STATE_TEXT_CLASS[state];
+}
+
 export function waitingLabel(kind: PendingKind | null): string {
   if (kind === "permission") return translateUi("sidebar.status.needsApproval", "Needs approval");
   if (kind === "question") return translateUi("sidebar.status.hasQuestion", "Has a question");

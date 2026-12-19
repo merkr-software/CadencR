@@ -93,7 +93,18 @@ async fn dispatch_project_query_tool(
 ) -> Option<Result<serde_json::Value, String>> {
     Some(match name {
         "project_list_sessions" => project_list::list_sessions(ctx, args).await,
+        "project_read_session" if args.get("node").is_some() => {
+            read_session_by_node(ctx, args).await
+        }
         "project_read_session" => read_session(ctx, args).await,
+        "project_get_session_status"
+        | "project_list_pending_gates"
+        | "project_respond_gate"
+        | "project_send_session_message"
+            if args.get("node").is_some() =>
+        {
+            project_control::run_peer_tool(name, args, ctx).await
+        }
         "project_get_session_status" => project_status::get_session_status(ctx, args).await,
         "project_find_related_sessions" => project_search::find_related_sessions(ctx, args).await,
         "project_read_session_tail" => project_tail::read_session_tail(ctx, args).await,
@@ -237,7 +248,40 @@ fn push_string_filter(builder: &mut QueryBuilder<Sqlite>, column: &str, values: 
     builder.push(")");
 }
 
-async fn read_session(
+/// `project_read_session` with `node` + `session_uuid`: a session of any
+/// machine of the mesh, read by the service (it holds the machine's token).
+async fn read_session_by_node(
+    ctx: &McpContext,
+    args: &serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let text = |key: &str| {
+        args.get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| format!("{key} is required to read a session with node"))
+    };
+    let (node, session_uuid) = (text("node")?, text("session_uuid")?);
+    let mut rest = args.clone();
+    if let Some(rest) = rest.as_object_mut() {
+        for key in ["node", "session_uuid", "session_id"] {
+            rest.remove(key);
+        }
+    }
+    let source_session_id = project_control::require_source_session(ctx, "project_read_session")?;
+    ctx.control()?
+        .post_json(
+            "/internal/mcp/project/read-peer-session",
+            json!({
+                "source_session_id": source_session_id,
+                "node": node,
+                "session_uuid": session_uuid,
+                "args": rest,
+            }),
+        )
+        .await
+}
+
+pub(crate) async fn read_session(
     ctx: &McpContext,
     args: &serde_json::Value,
 ) -> Result<serde_json::Value, String> {
@@ -366,4 +410,98 @@ async fn query_session_messages(
         .fetch_all(&ctx.read_pool)
         .await
         .map_err(|e| format!("Failed to read session messages: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use axum::{extract::State, http::Uri, Json, Router};
+    use serde_json::{json, Value};
+    use sqlx::sqlite::SqlitePoolOptions;
+    use tokio::net::TcpListener;
+    use tokio::sync::Mutex;
+
+    use super::run_project_tool;
+    use crate::domain::mcp::context::McpContext;
+    use crate::domain::mcp::control_client::McpControlClient;
+
+    /// A context whose control client reaches a server that records every
+    /// path it is asked for and answers `{}`.
+    async fn recording_ctx() -> (Arc<McpContext>, Arc<Mutex<Vec<String>>>) {
+        let paths = Arc::new(Mutex::new(Vec::new()));
+        let app = Router::new()
+            .fallback(
+                |State(paths): State<Arc<Mutex<Vec<String>>>>, uri: Uri| async move {
+                    paths.lock().await.push(uri.path().to_string());
+                    Json(json!({}))
+                },
+            )
+            .with_state(paths.clone());
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        let ctx = McpContext::builder()
+            .read_pool(pool)
+            .feature_id(42)
+            .source_session_id(7)
+            .control(McpControlClient::from_env_values(
+                Some(url),
+                Some("secret".into()),
+            ))
+            .build();
+        (Arc::new(ctx), paths)
+    }
+
+    #[tokio::test]
+    async fn a_session_tool_given_node_goes_to_the_other_machine() {
+        let peer = json!({ "node": "n", "session_uuid": "u", "target_session_uuid": "u" });
+        let cases: [(&str, Value, &str); 5] = [
+            (
+                "project_get_session_status",
+                peer.clone(),
+                "/internal/mcp/project/peer-session-status",
+            ),
+            (
+                "project_list_pending_gates",
+                peer.clone(),
+                "/internal/mcp/project/peer-session-status",
+            ),
+            (
+                "project_respond_gate",
+                json!({ "node": "n", "session_uuid": "u", "request_id": "r", "decision": {} }),
+                "/internal/mcp/project/respond-peer-gate",
+            ),
+            (
+                "project_send_session_message",
+                json!({ "node": "n", "target_session_uuid": "u", "message": "hi" }),
+                "/internal/mcp/project/send-peer-message",
+            ),
+            (
+                "project_list_pending_gates",
+                json!({ "session_id": 3 }),
+                "/internal/mcp/project/pending-gates",
+            ),
+        ];
+        for (tool, args, path) in cases {
+            let (ctx, paths) = recording_ctx().await;
+            let result = run_project_tool(tool, args.clone(), ctx).await;
+            assert_ne!(result.is_error, Some(true), "{tool} {args}");
+            let paths = paths.lock().await;
+            assert!(paths.iter().any(|p| p == path), "{tool} {args}: {paths:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unknown_tool_is_refused_without_a_request() {
+        let (ctx, paths) = recording_ctx().await;
+        let result = run_project_tool("project_nope", json!({}), ctx).await;
+        assert_eq!(result.is_error, Some(true));
+        assert!(paths.lock().await.is_empty());
+    }
 }

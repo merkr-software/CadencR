@@ -448,6 +448,11 @@ export interface AgentSessionRow {
   status: string;
   /** @nullable */
   subprocess_id?: string | null;
+  /**
+   * Names this session on every CadencR machine; `id` is local to this
+   * database.
+   */
+  uuid: string;
   was_compacted: number;
 }
 
@@ -980,6 +985,35 @@ export interface BranchRewoundPayload {
   sessionId: string;
 }
 
+export interface BundleError {
+  /**
+   * `MESH_PEER_UNREACHABLE`, `MESH_PEER_NOT_LINKED`, `MESH_PROVISION_REFUSED`,
+   * `MESH_DEVICE_PAIRED_ELSEWHERE`.
+   */
+  code: string;
+  message: string;
+}
+
+export type BundleMachineError = null | BundleError;
+
+export interface BundleMachine {
+  /**
+   * Send as `X-Cadencr-Token` to this machine. `None` for this machine
+   * (keep the credential used for this call) and when it could not be
+   * provisioned (`error` says why).
+   * @nullable
+   */
+  device_token?: string | null;
+  error?: BundleMachineError;
+  /** @nullable */
+  fingerprint?: string | null;
+  is_self: boolean;
+  name: string;
+  node_id: string;
+  online: boolean;
+  urls: string[];
+}
+
 /**
  * Porcelain-v2 unmerged `XY` state. Variant names preserve Git's canonical
  * seven conflict combinations while the wire values remain lowercase.
@@ -1044,6 +1078,13 @@ export interface CheckoutBody {
    */
   feature_id?: number | null;
   project_id: number;
+  /**
+   * A launch from another machine: refuse (409 `CHECKOUT_UNCOMMITTED_CHANGES`
+   * or `CHECKOUT_AGENT_WORKING`) rather than switch a checkout with
+   * uncommitted changes or an agent working in it. Absent (the branch
+   * picker): Git decides, carrying changes it does not have to overwrite.
+   */
+  refuse_work_in_progress?: boolean;
 }
 
 export interface CheckoutValidateBody {
@@ -1089,6 +1130,230 @@ export interface CliMcpServer {
   transport: McpTransport;
   /** @nullable */
   url?: string | null;
+}
+
+/**
+ * The precise cause within a code, when git told it: the hint depends on it.
+ */
+export type CloneErrorDetail = (typeof CloneErrorDetail)[keyof typeof CloneErrorDetail];
+
+export const CloneErrorDetail = {
+  ssh_key: "ssh_key",
+  ssh_host_key: "ssh_host_key",
+  https_credentials: "https_credentials",
+  dns: "dns",
+  network: "network",
+  timeout: "timeout",
+  other_repository: "other_repository",
+  not_empty: "not_empty",
+  unsafe_path: "unsafe_path",
+} as const;
+
+export type CloneErrorDetailProperty = null | CloneErrorDetail;
+
+export type CloneErrorCode = (typeof CloneErrorCode)[keyof typeof CloneErrorCode];
+
+export const CloneErrorCode = {
+  git_missing: "git_missing",
+  auth_failed: "auth_failed",
+  host_unreachable: "host_unreachable",
+  repository_not_found_or_no_access: "repository_not_found_or_no_access",
+  destination_conflict: "destination_conflict",
+  disk_full: "disk_full",
+  cancelled: "cancelled",
+  unknown: "unknown",
+} as const;
+
+/**
+ * A clone failure as the API returns it, in a failed job or an error body.
+ */
+export interface CloneError {
+  code: CloneErrorCode;
+  detail?: CloneErrorDetailProperty;
+  /** The command to run in a terminal to reproduce the clone. */
+  git_command: string;
+  /** What to do about it, in English; clients translate by `code`/`detail`. */
+  hint: string;
+  /** What happened, in one English sentence. */
+  message: string;
+  /**
+   * The last lines git printed (empty when git did not run), with anything
+   * credential-like masked (`redact`).
+   */
+  raw_output: string;
+}
+
+export type CloneJobError = null | CloneError;
+
+/**
+ * How a successful job got its project.
+ */
+export type CloneOutcome = (typeof CloneOutcome)[keyof typeof CloneOutcome];
+
+export const CloneOutcome = {
+  already_present: "already_present",
+  registered_existing: "registered_existing",
+  cloned: "cloned",
+} as const;
+
+export type CloneJobOutcome = null | CloneOutcome;
+
+/**
+ * The plugin content authored by an otherwise ordinary user project.
+ */
+export type ProjectAuthoringTarget =
+  (typeof ProjectAuthoringTarget)[keyof typeof ProjectAuthoringTarget];
+
+export const ProjectAuthoringTarget = {
+  theme: "theme",
+  provider: "provider",
+  tab: "tab",
+} as const;
+
+export type ProjectAuthoringTargetProperty = null | ProjectAuthoringTarget;
+
+export interface Project {
+  authoring_target?: ProjectAuthoringTargetProperty;
+  /** @nullable */
+  branch_prefix?: string | null;
+  created_at: string;
+  id: number;
+  name: string;
+  /**
+   * `origin_url` normalized to `host/owner/repo`: the project's identity
+   * across machines (`remote_identity`).
+   * @nullable
+   */
+  origin_identity?: string | null;
+  /**
+   * The folder's `remote.origin.url`, credentials removed; `None` without
+   * an origin (or before the startup backfill read it).
+   * @nullable
+   */
+  origin_url?: string | null;
+  path: string;
+  /**
+   * The folder is not where the project records it (moved or deleted
+   * outside Cadencr); the user can locate it.
+   */
+  path_missing: boolean;
+  /** @nullable */
+  plugin_id?: string | null;
+}
+
+export type CloneJobProject = null | Project;
+
+export type CloneStage = (typeof CloneStage)[keyof typeof CloneStage];
+
+export const CloneStage = {
+  connecting: "connecting",
+  preparing: "preparing",
+  receiving: "receiving",
+  resolving: "resolving",
+  checking_out: "checking_out",
+  registering: "registering",
+} as const;
+
+/**
+ * Where a clone stands, in numbers only: no text from git or the remote
+ * ever reaches a client through it.
+ */
+export interface CloneProgress {
+  /**
+   * Transfer rate, while receiving.
+   * @minimum 0
+   * @nullable
+   */
+  bytes_per_second?: number | null;
+  /**
+   * Objects (or deltas, or files) done in the stage.
+   * @minimum 0
+   * @nullable
+   */
+  done?: number | null;
+  /**
+   * The stage's own percent, when git reports one.
+   * @minimum 0
+   * @nullable
+   */
+  percent?: number | null;
+  /**
+   * Bytes received so far, while receiving.
+   * @minimum 0
+   * @nullable
+   */
+  received_bytes?: number | null;
+  stage: CloneStage;
+  /**
+   * Objects (or deltas, or files) the stage has in all.
+   * @minimum 0
+   * @nullable
+   */
+  total?: number | null;
+}
+
+export type CloneJobStatus = (typeof CloneJobStatus)[keyof typeof CloneJobStatus];
+
+export const CloneJobStatus = {
+  running: "running",
+  succeeded: "succeeded",
+  failed: "failed",
+  cancelled: "cancelled",
+} as const;
+
+export interface CloneJob {
+  /** Where the repository is (or goes) on this machine. */
+  destination: string;
+  error?: CloneJobError;
+  /** Its normalized identity (`host/owner/repo`). */
+  identity: string;
+  job_id: string;
+  outcome?: CloneJobOutcome;
+  progress: CloneProgress;
+  project?: CloneJobProject;
+  /**
+   * The remote as given, without credentials, query or fragment
+   * (`remote_url::public_url`).
+   */
+  remote_url: string;
+  status: CloneJobStatus;
+}
+
+export type ExclusionReason = (typeof ExclusionReason)[keyof typeof ExclusionReason];
+
+export const ExclusionReason = {
+  machine_specific_path: "machine_specific_path",
+} as const;
+
+export interface ExcludedSetting {
+  key: string;
+  reason: ExclusionReason;
+}
+
+/**
+ * Key → stored value, for every portable project-scoped key that is set.
+ */
+export type PortableProjectSettingsSettings = { [key: string]: string };
+
+/**
+ * Project settings as one machine exports them for another.
+ */
+export interface PortableProjectSettings {
+  /** Keys set on this machine that do not travel, with why. */
+  excluded?: ExcludedSetting[];
+  /** Key → stored value, for every portable project-scoped key that is set. */
+  settings: PortableProjectSettingsSettings;
+}
+
+export type CloneProjectRequestSettings = null | PortableProjectSettings;
+
+export interface CloneProjectRequest {
+  /**
+   * Any remote URL git accepts (SSH, scp-like, HTTPS, git://; a local path
+   * only from this machine).
+   */
+  remote_url: string;
+  settings?: CloneProjectRequestSettings;
 }
 
 export type CodexProfileDraftEnv = { [key: string]: string };
@@ -1545,7 +1810,88 @@ export interface CreateFeatureLayoutRequest {
   name: string;
 }
 
+export type LaunchBranchOneOfKind =
+  (typeof LaunchBranchOneOfKind)[keyof typeof LaunchBranchOneOfKind];
+
+export const LaunchBranchOneOfKind = {
+  project_folder: "project_folder",
+} as const;
+
+export type LaunchBranchOneOfThreeKind =
+  (typeof LaunchBranchOneOfThreeKind)[keyof typeof LaunchBranchOneOfThreeKind];
+
+export const LaunchBranchOneOfThreeKind = {
+  project_branch: "project_branch",
+} as const;
+
+export type LaunchBranchOneOfFiveKind =
+  (typeof LaunchBranchOneOfFiveKind)[keyof typeof LaunchBranchOneOfFiveKind];
+
+export const LaunchBranchOneOfFiveKind = {
+  new_worktree: "new_worktree",
+} as const;
+
+export type LaunchBranchOneOfSevenKind =
+  (typeof LaunchBranchOneOfSevenKind)[keyof typeof LaunchBranchOneOfSevenKind];
+
+export const LaunchBranchOneOfSevenKind = {
+  branch_worktree: "branch_worktree",
+} as const;
+
+/**
+ * The project's folder, on its branch or one checked out there first.
+ */
+export type LaunchBranchOneOf = {
+  kind: LaunchBranchOneOfKind;
+};
+
+/**
+ * A new branch in the project's folder, forked from `base` or `HEAD`.
+ */
+export type LaunchBranchOneOfThree = {
+  /** @nullable */
+  base?: string | null;
+  kind: LaunchBranchOneOfThreeKind;
+};
+
+/**
+ * A new worktree on a new branch, forked from `base` or `HEAD`.
+ */
+export type LaunchBranchOneOfFive = {
+  /** @nullable */
+  base?: string | null;
+  kind: LaunchBranchOneOfFiveKind;
+};
+
+/**
+ * The worktree of `reuse_branch` (`worktree_mode: "reuse"`).
+ */
+export type LaunchBranchOneOfSeven = {
+  kind: LaunchBranchOneOfSevenKind;
+};
+
+/**
+ * What the first prompt of a conversation started from another machine
+ * makes here. Nothing is fetched for it: a base must already be a commit
+ * here, or a branch of exactly one of the project's remotes.
+ */
+export type LaunchBranch =
+  | LaunchBranchOneOf
+  | LaunchBranchOneOfThree
+  | LaunchBranchOneOfFive
+  | LaunchBranchOneOfSeven;
+
+export type CreateFeatureRequestLaunchBranch = null | LaunchBranch;
+
 export interface CreateFeatureRequest {
+  launch_branch?: CreateFeatureRequestLaunchBranch;
+  /**
+   * A UUID the client chose for this launch: a repeat with the same key
+   * answers the conversation the first request made instead of creating
+   * another (`launch_key`). A machine whose build predates it ignores it.
+   * @nullable
+   */
+  launch_key?: string | null;
   project_id: number;
   /**
    * Branch name to attach to when `worktree_mode == "reuse"`. Validated as
@@ -2102,6 +2448,13 @@ export interface DesktopQuitRequest {
   resume_agents: boolean;
 }
 
+export interface DeviceBundle {
+  /** The calling device's identity on every machine. */
+  device_uuid: string;
+  /** This machine first, then each paired peer. */
+  machines: BundleMachine[];
+}
+
 export type DiagnosticCategory = (typeof DiagnosticCategory)[keyof typeof DiagnosticCategory];
 
 export const DiagnosticCategory = {
@@ -2223,6 +2576,167 @@ export interface EffortSetPayload {
   thinking_effort?: string | null;
 }
 
+/**
+ * Why a machine ranks where it does. Codes, never prose.
+ */
+export type ReasonCode = (typeof ReasonCode)[keyof typeof ReasonCode];
+
+export const ReasonCode = {
+  pinned: "pinned",
+  pin_unavailable: "pin_unavailable",
+  has_project: "has_project",
+  will_clone: "will_clone",
+  requesting_machine: "requesting_machine",
+  provider_auth_unknown: "provider_auth_unknown",
+  less_loaded: "less_loaded",
+  on_ac_power: "on_ac_power",
+  name_order: "name_order",
+} as const;
+
+/**
+ * The machine "Auto" chose for a conversation, and why.
+ */
+export interface PlacementSummary {
+  /** When it was chosen (RFC 3339, UTC). */
+  decided_at: string;
+  /** The machine's name when it was chosen. */
+  name: string;
+  node_id: string;
+  reasons: ReasonCode[];
+}
+
+export type EnqueueLaunchRequestPlacement = null | PlacementSummary;
+
+export interface PromptAttachmentPayload {
+  base64: string;
+  fileName?: string;
+  /** @nullable */
+  kind?: string | null;
+  mimeType: string;
+}
+
+export type PeerBranchOneOfMode = (typeof PeerBranchOneOfMode)[keyof typeof PeerBranchOneOfMode];
+
+export const PeerBranchOneOfMode = {
+  pushed_branch: "pushed_branch",
+} as const;
+
+export type PeerBranchOneOfThreeMode =
+  (typeof PeerBranchOneOfThreeMode)[keyof typeof PeerBranchOneOfThreeMode];
+
+export const PeerBranchOneOfThreeMode = {
+  new_worktree: "new_worktree",
+} as const;
+
+export type PeerBranchOneOfFiveMode =
+  (typeof PeerBranchOneOfFiveMode)[keyof typeof PeerBranchOneOfFiveMode];
+
+export const PeerBranchOneOfFiveMode = {
+  project_branch: "project_branch",
+} as const;
+
+export type PeerBranchOneOfSevenMode =
+  (typeof PeerBranchOneOfSevenMode)[keyof typeof PeerBranchOneOfSevenMode];
+
+export const PeerBranchOneOfSevenMode = {
+  on_branch: "on_branch",
+} as const;
+
+export type PeerBranchOneOfNineMode =
+  (typeof PeerBranchOneOfNineMode)[keyof typeof PeerBranchOneOfNineMode];
+
+export const PeerBranchOneOfNineMode = {
+  none: "none",
+} as const;
+
+/**
+ * The pushed branch itself, in a worktree of its own on the receiver.
+ */
+export type PeerBranchOneOf = {
+  branch: string;
+  mode: PeerBranchOneOfMode;
+};
+
+/**
+ * A fresh worktree on a new branch forked from the pushed `base`, or
+ * from the project's current HEAD there without one.
+ */
+export type PeerBranchOneOfThree = {
+  /** @nullable */
+  base?: string | null;
+  mode: PeerBranchOneOfThreeMode;
+};
+
+/**
+ * A new branch in the project's folder there (no worktree), forked from
+ * `base` or its current HEAD, named after the conversation.
+ */
+export type PeerBranchOneOfFive = {
+  /** @nullable */
+  base?: string | null;
+  mode: PeerBranchOneOfFiveMode;
+};
+
+/**
+ * The project's folder there, switched to `branch` first.
+ */
+export type PeerBranchOneOfSeven = {
+  branch: string;
+  mode: PeerBranchOneOfSevenMode;
+};
+
+/**
+ * The project's main checkout there, without a worktree.
+ */
+export type PeerBranchOneOfNine = {
+  mode: PeerBranchOneOfNineMode;
+};
+
+/**
+ * Where the successor works on the receiving machine. Nothing local travels:
+ * the branch must be pushed, and the receiver fetches it first.
+ */
+export type PeerBranch =
+  | PeerBranchOneOf
+  | PeerBranchOneOfThree
+  | PeerBranchOneOfFive
+  | PeerBranchOneOfSeven
+  | PeerBranchOneOfNine;
+
+/**
+ * Body of `POST /api/mesh/queue`: what the composer would have started.
+ */
+export interface EnqueueLaunchRequest {
+  /**
+   * The provider's access mode (Codex sandboxing).
+   * @nullable
+   */
+  access_mode?: string | null;
+  attachments?: PromptAttachmentPayload[];
+  branch: PeerBranch;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  permission_mode?: string | null;
+  placement?: EnqueueLaunchRequestPlacement;
+  /** A project of this machine with a git remote. */
+  project_id: number;
+  prompt: string;
+  /** @nullable */
+  provider?: string | null;
+  target_node_id: string;
+  /** @nullable */
+  thinking_level?: string | null;
+  /** @nullable */
+  title?: string | null;
+  /**
+   * The launch's uuid, chosen by the client: a repeat with the same one
+   * (its answer was lost) answers the launch already queued.
+   * @nullable
+   */
+  uuid?: string | null;
+}
+
 export interface EnqueuePromptRequest {
   content: string;
   /**
@@ -2231,6 +2745,25 @@ export interface EnqueuePromptRequest {
    */
   message_uuid?: string | null;
 }
+
+/**
+ * Why a machine cannot take the task. Codes, never prose: the UI translates
+ * them.
+ */
+export type ExclusionCode = (typeof ExclusionCode)[keyof typeof ExclusionCode];
+
+export const ExclusionCode = {
+  offline: "offline",
+  unreachable_from_device: "unreachable_from_device",
+  capabilities_unknown: "capabilities_unknown",
+  cannot_execute: "cannot_execute",
+  provider_not_installed: "provider_not_installed",
+  provider_signed_out: "provider_signed_out",
+  git_missing: "git_missing",
+  version_incompatible: "version_incompatible",
+  at_capacity: "at_capacity",
+  project_unavailable: "project_unavailable",
+} as const;
 
 /**
  * A CLI that could not report its extensions; the others still answer.
@@ -2340,6 +2873,11 @@ export interface Feature {
   thinking_effort?: string | null;
   title: string;
   type: string;
+  /**
+   * Names this conversation on every CadencR machine; `id` is local to
+   * this database.
+   */
+  uuid: string;
 }
 
 export interface FeatureActivity {
@@ -2829,6 +3367,14 @@ export interface GetFileContentBatchBody {
   mode: string;
   /** @nullable */
   target_branch?: string | null;
+}
+
+export interface GitCapability {
+  available: boolean;
+  /** @nullable */
+  detail?: string | null;
+  /** @nullable */
+  version?: string | null;
 }
 
 /**
@@ -3372,6 +3918,44 @@ export interface KillTerminalsResponse {
   killed: number;
 }
 
+/**
+ * Why a launch failed, or why its last attempt did.
+ */
+export interface LaunchError {
+  /** Stable code (`MESH_PEER_CLONE_FAILED`, `MESH_PEER_REFUSED`, …). */
+  code: string;
+  /**
+   * The error's public details: the peer's `status`/`code`, a
+   * `clone_error`.
+   */
+  details?: unknown;
+  message: string;
+}
+
+/**
+ * A project's origin as it is now; both `null` when it has none.
+ */
+export interface LaunchOrigin {
+  /** @nullable */
+  origin_identity?: string | null;
+  /** @nullable */
+  origin_url?: string | null;
+}
+
+/**
+ * Where a queued launch is.
+ */
+export type LaunchState = (typeof LaunchState)[keyof typeof LaunchState];
+
+export const LaunchState = {
+  waiting: "waiting",
+  delivering: "delivering",
+  delivered: "delivered",
+  failed: "failed",
+  cancelled: "cancelled",
+  skipped: "skipped",
+} as const;
+
 export interface ListImportConversationsResponse {
   conversations: ImportConversationSummary[];
 }
@@ -3525,6 +4109,20 @@ export interface LspResolveResponse {
 export interface LspRootResponse {
   /** Absolute resolved LSP root. The feature root when no marker matched. */
   root: string;
+}
+
+/**
+ * `POST /api/mesh/pairing-code`.
+ */
+export interface MachinePairingCode {
+  /** Paste it on the other machine (`POST /api/mesh/pair`). */
+  code: string;
+  /** @minimum 0 */
+  expires_in_secs: number;
+  fingerprint: string;
+  name: string;
+  node_id: string;
+  urls: string[];
 }
 
 /**
@@ -4312,6 +4910,105 @@ export interface MergeResult {
   warning?: string | null;
 }
 
+export interface ProviderCapability {
+  /**
+   * `true` signed in, `false` signed out, `None` when it cannot be known
+   * without starting a turn.
+   * @nullable
+   */
+  authenticated?: boolean | null;
+  /**
+   * Why the answer is unknown or the CLI was not found, for the user.
+   * @nullable
+   */
+  detail?: string | null;
+  /** Provider id, as the agent catalog names it. */
+  id: string;
+  installed: boolean;
+  label: string;
+  /** @nullable */
+  version?: string | null;
+}
+
+/**
+ * What a machine can run, probed cheaply: no agent turn, no tokens.
+ */
+export interface NodeCapabilities {
+  /**
+   * Git works and at least one installed provider is not known to be
+   * signed out: the machine can take a conversation.
+   */
+  can_execute: boolean;
+  git: GitCapability;
+  /** When the probe ran (RFC 3339, UTC). */
+  probed_at: string;
+  /** Every agent provider registered on the machine, in registry order. */
+  providers: ProviderCapability[];
+}
+
+export type MeshNodeCapabilities = null | NodeCapabilities;
+
+/**
+ * A machine's load as clients read it on `MeshNode`.
+ */
+export interface NodeLoad {
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  max_parallel?: number | null;
+  /** @nullable */
+  on_battery?: boolean | null;
+  /** When this machine received it (RFC 3339, UTC); now for this machine. */
+  reported_at: string;
+  /** @minimum 0 */
+  running_agents: number;
+}
+
+export type MeshNodeLoad = null | NodeLoad;
+
+/**
+ * One machine of the mesh, as `GET /api/mesh/nodes` lists it.
+ */
+export interface MeshNode {
+  arch: string;
+  cadencr_version: string;
+  capabilities?: MeshNodeCapabilities;
+  /**
+   * SHA-256 of its TLS certificate, to pin when calling it.
+   * @nullable
+   */
+  fingerprint?: string | null;
+  headless: boolean;
+  id: string;
+  is_self: boolean;
+  /**
+   * Why this machine's last call to it failed.
+   * @nullable
+   */
+  last_error?: string | null;
+  /** @nullable */
+  last_seen_at?: string | null;
+  /** This machine holds a node token to call it (false for this machine). */
+  linked: boolean;
+  load?: MeshNodeLoad;
+  name: string;
+  /** Always true for this machine. */
+  online: boolean;
+  os: string;
+  /**
+   * `https://host[:port]` the machine answers on (LAN addresses, then its
+   * tunnel host); empty while its remote access is off.
+   */
+  urls: string[];
+  /**
+   * The machine stated `urls` itself (a pairing code, its own sync), not
+   * a relay: only then may one of its DNS names pass on the web PKI (a
+   * tunnel's certificate) instead of `fingerprint`. True for this machine.
+   */
+  urls_from_self: boolean;
+}
+
 export interface MessageFullContentResponse {
   content: string;
 }
@@ -4473,6 +5170,35 @@ export interface NewWorktreePayload {
   base_branch?: string | null;
 }
 
+export type NodeInfoCapabilities = null | NodeCapabilities;
+
+/**
+ * One CadencR machine: this one (`is_self`) or a peer it knows.
+ */
+export interface NodeInfo {
+  /** `std::env::consts::ARCH`: `aarch64`, `x86_64`… */
+  arch: string;
+  /**
+   * Where a peer's API answers. Always `None` for this machine.
+   * @nullable
+   */
+  base_url?: string | null;
+  cadencr_version: string;
+  capabilities?: NodeInfoCapabilities;
+  created_at: string;
+  /** Runs `cadencr serve` (no desktop app) rather than the desktop app. */
+  headless: boolean;
+  /** Stable random (v4) UUID, kept in the machine's `<data>/node.json`. */
+  id: string;
+  is_self: boolean;
+  /** @nullable */
+  last_seen_at?: string | null;
+  name: string;
+  /** `std::env::consts::OS`: `macos` or `linux`. */
+  os: string;
+  updated_at: string;
+}
+
 /**
  * Request to open a file in a feature's Neovim. `line` and `col` are
  * 1-indexed, matching how a `file.rs:240:2` reference reads.
@@ -4522,6 +5248,13 @@ export interface OpenLspSessionResponse {
 export interface OriginalBranchResponse {
   original_branch: string;
   worktree_branch: string;
+}
+
+/**
+ * `POST /api/mesh/pair`.
+ */
+export interface PairMachineRequest {
+  code: string;
 }
 
 /**
@@ -4638,6 +5371,68 @@ export const PersistenceStatusState = {
   recovered: "recovered",
   failed: "failed",
 } as const;
+
+export interface PlacedMachine {
+  name: string;
+  node_id: string;
+}
+
+export type PlacementAnswerChosen = null | PlacedMachine;
+
+/**
+ * One machine of the answer: best first, excluded ones last.
+ */
+export interface PlacementEntry {
+  /**
+   * The error behind an exclusion when asking the machine failed.
+   * @nullable
+   */
+  detail?: string | null;
+  eligible: boolean;
+  /** Why it cannot take the task; empty when eligible. */
+  exclusions: ExclusionCode[];
+  is_self: boolean;
+  name: string;
+  node_id: string;
+  /** Why it ranks where it does, in rule order. */
+  reasons: ReasonCode[];
+}
+
+export interface PlacementAnswer {
+  chosen?: PlacementAnswerChosen;
+  /**
+   * The project's preferred machine, when set.
+   * @nullable
+   */
+  pinned_node_id?: string | null;
+  ranked: PlacementEntry[];
+}
+
+/**
+ * Body of `POST /api/mesh/placement`: exactly one of `project_id` and
+ * `origin_identity`.
+ */
+export interface PlacementQuery {
+  /**
+   * Machines the client cannot reach itself: excluded with
+   * `unreachable_from_device`.
+   */
+  exclude_unreachable?: string[];
+  /** @nullable */
+  model_id?: string | null;
+  /**
+   * A normalized remote identity (`host/owner/repo`), for a client that
+   * only knows the project by its origin.
+   * @nullable
+   */
+  origin_identity?: string | null;
+  /**
+   * A project of the machine answering.
+   * @nullable
+   */
+  project_id?: number | null;
+  provider_id: string;
+}
 
 export interface PluginBackendCallError {
   code: string;
@@ -5500,37 +6295,6 @@ export interface ProfilesResponse {
   profiles: ProfileView[];
 }
 
-/**
- * The plugin content authored by an otherwise ordinary user project.
- */
-export type ProjectAuthoringTarget =
-  (typeof ProjectAuthoringTarget)[keyof typeof ProjectAuthoringTarget];
-
-export const ProjectAuthoringTarget = {
-  theme: "theme",
-  provider: "provider",
-  tab: "tab",
-} as const;
-
-export type ProjectAuthoringTargetProperty = null | ProjectAuthoringTarget;
-
-export interface Project {
-  authoring_target?: ProjectAuthoringTargetProperty;
-  /** @nullable */
-  branch_prefix?: string | null;
-  created_at: string;
-  id: number;
-  name: string;
-  path: string;
-  /**
-   * The folder is not where the project records it (moved or deleted
-   * outside Cadencr); the user can locate it.
-   */
-  path_missing: boolean;
-  /** @nullable */
-  plugin_id?: string | null;
-}
-
 export type ProjectFolderMode = (typeof ProjectFolderMode)[keyof typeof ProjectFolderMode];
 
 export const ProjectFolderMode = {
@@ -5575,14 +6339,6 @@ export interface ProjectWorktreeInfo {
 
 export interface ProjectsSuccessResponse {
   success: boolean;
-}
-
-export interface PromptAttachmentPayload {
-  base64: string;
-  fileName?: string;
-  /** @nullable */
-  kind?: string | null;
-  mimeType: string;
 }
 
 export interface PromptCommandsResponse {
@@ -6108,6 +6864,65 @@ export interface QueuePromptRequest {
   content: string;
 }
 
+export type QueuedLaunchLastError = null | LaunchError;
+
+/**
+ * A launch held here for another machine.
+ */
+export interface QueuedLaunch {
+  attachment_count: number;
+  /**
+   * Deliveries tried. A refusal from a machine still syncing after its
+   * restart (`MESH_GATE_CLOSED`) is retried within seconds and does not
+   * count.
+   */
+  attempts: number;
+  created_at: string;
+  /**
+   * Open it as `/machines/<target>/conversations/<uuid>`.
+   * @nullable
+   */
+  delivered_conversation_uuid?: string | null;
+  /** @nullable */
+  delivered_session_uuid?: string | null;
+  last_error?: QueuedLaunchLastError;
+  /** @nullable */
+  model?: string | null;
+  /**
+   * When a waiting launch is tried again at the latest (RFC 3339);
+   * `null`: as soon as its machine is reachable.
+   * @nullable
+   */
+  next_attempt_at?: string | null;
+  origin_identity: string;
+  /**
+   * This machine's project it came from (`null` once deleted).
+   * @nullable
+   */
+  project_id?: number | null;
+  prompt: string;
+  /** @nullable */
+  provider?: string | null;
+  requested_by: string;
+  /** `device` (a device uuid) or `node` (a machine id). */
+  requested_by_kind: string;
+  /** @nullable */
+  schedule_id?: number | null;
+  /** The request left for the machine: it can no longer be cancelled. */
+  sent: boolean;
+  state: LaunchState;
+  /**
+   * The target's name as this machine knows it.
+   * @nullable
+   */
+  target_name?: string | null;
+  target_node_id: string;
+  /** @nullable */
+  title?: string | null;
+  updated_at: string;
+  uuid: string;
+}
+
 export type QueuedPromptOrigin = null | AgentMessageOrigin;
 
 /**
@@ -6284,12 +7099,51 @@ export interface RemoteBrowserOrigins {
  * A paired (non-revoked) remote device, as shown in the host UI.
  */
 export interface RemoteDevice {
+  /** It holds a live socket to this machine right now. */
+  connected: boolean;
   created_at: string;
   id: number;
   /** @nullable */
   label?: string | null;
   /** @nullable */
   last_seen_at?: string | null;
+  /**
+   * The peer machine that provisioned this device here (it paired with
+   * that machine); `None` when it paired with this one.
+   * @nullable
+   */
+  provisioned_by?: string | null;
+  /**
+   * The device's identity on every machine of the mesh: revoking it here
+   * revokes it everywhere.
+   */
+  uuid: string;
+}
+
+/**
+ * A conversation on another machine that one here follows, as clients show it.
+ */
+export interface RemoteFollow {
+  follow_completion: boolean;
+  follow_gates: boolean;
+  /**
+   * The last call to that machine failed (it may be offline); the state
+   * is the last one heard.
+   * @nullable
+   */
+  last_error?: string | null;
+  node_id: string;
+  /** Request ids of the gates pending there. */
+  pending_gates: string[];
+  session_uuid: string;
+  /**
+   * `running`, `waiting` (a gate waits for an answer), `done`, `failed`
+   * or `gone` (deleted or archived there).
+   */
+  state: string;
+  /** @nullable */
+  title?: string | null;
+  updated_at: string;
 }
 
 /**
@@ -6666,6 +7520,13 @@ export interface ScheduleTarget {
    */
   model?: string | null;
   /**
+   * The machine a `new_conversation` run starts on: absent for this
+   * machine, a paired machine's id, or `auto` (placement decides at each
+   * run). An offline machine's run waits in the mesh launch queue.
+   * @nullable
+   */
+  node?: string | null;
+  /**
    * Collaboration mode (`default` | `acceptEdits` | `plan` | …), the chip the
    * composer cycles with Shift+Tab. Applies to both kinds: a nightly sweep
    * may run in plan mode inside a conversation the user drives normally.
@@ -6754,6 +7615,11 @@ export type ScheduleLastCheckProperty = null | ScheduleLastCheck;
 export interface ScheduleLastRun {
   /** ISO-8601 UTC. */
   at: string;
+  /**
+   * The conversation it opened there (`/machines/<node_id>/conversations/<uuid>`).
+   * @nullable
+   */
+  conversation_uuid?: string | null;
   /** @nullable */
   error?: string | null;
   /**
@@ -6761,6 +7627,17 @@ export interface ScheduleLastRun {
    * @nullable
    */
   feature_id?: number | null;
+  /**
+   * The machine a run elsewhere went to.
+   * @nullable
+   */
+  node_id?: string | null;
+  /**
+   * The launch carrying it in the mesh queue (`GET /api/mesh/queue`):
+   * with `status = sent` and no `conversation_uuid` yet, it waits there.
+   * @nullable
+   */
+  queue_uuid?: string | null;
   /** `sent` | `failed` | `skipped`. */
   status: string;
 }
@@ -6810,6 +7687,12 @@ export interface Schedule {
   condition?: ScheduleConditionProperty;
   context: ScheduleContext;
   created_at: string;
+  /**
+   * The conversation whose agent created it to start conversations on
+   * another machine (`project_create_schedule {node}`).
+   * @nullable
+   */
+  created_by_feature_id?: number | null;
   enabled: boolean;
   id: number;
   last_check?: ScheduleLastCheckProperty;
@@ -6821,6 +7704,12 @@ export interface Schedule {
    * @nullable
    */
   next_run_at?: string | null;
+  /**
+   * Why the service paused it (its target machine was unpaired); cleared
+   * when it is resumed.
+   * @nullable
+   */
+  paused_reason?: string | null;
   prompt: string;
   recurrence: Recurrence;
   run_count: number;
@@ -7390,6 +8279,7 @@ export const SkillWorktree = {
   same: "same",
   new: "new",
   project: "project",
+  pushed: "pushed",
 } as const;
 
 export interface StartImportRequest {
@@ -7805,6 +8695,17 @@ export interface UpdateProjectResponse {
   warnings: string[];
 }
 
+export interface UpdateSelfNodeRequest {
+  /**
+   * The new name, required: `null` or blank gives the machine its own name
+   * back (macOS computer name, Linux pretty hostname, else the hostname),
+   * so a body without it must not reset the name by accident.
+   * @maxLength 64
+   * @nullable
+   */
+  name: string | null;
+}
+
 export interface UpdateStatusRequest {
   status: FeatureStatus;
 }
@@ -7930,6 +8831,11 @@ export interface VapidKeyResponse {
 export interface VirtualSkillParametersPayload {
   /** Provider, model, thinking level and permission mode are configurable. */
   agent: boolean;
+  /**
+   * The placements offered when another machine of the mesh runs the
+   * session (`--machine`), the default first. Empty: no machine choice.
+   */
+  machine_worktrees: SkillWorktree[];
   /**
    * Offered worktree placements; the first is the default. Shown as a choice
    * only when there are at least two.
@@ -9506,6 +10412,23 @@ export type GetMarketplaceListingMediaParams = {
   sha256: string;
 };
 
+export type GetDeviceBundleParams = {
+  /**
+   * Provision a new token on this machine (the one held was refused).
+   * @nullable
+   */
+  refresh?: string | null;
+};
+
+export type UnpairMachineParams = {
+  /**
+   * Unpair even though the machine could not be told of revocations it
+   * has not received yet.
+   * @nullable
+   */
+  force?: boolean | null;
+};
+
 export type PluginTabListParams = {
   project_id?: number;
   /** Fill each summary's `project_overrides`. */
@@ -9539,6 +10462,20 @@ export type PluginTabPutConfigurationParams = {
 
 export type PluginTabConsentParams = {
   project_id?: number;
+};
+
+export type GetProjectByOriginParams = {
+  /**
+   * A raw remote URL, in any form git accepts.
+   * @nullable
+   */
+  url?: string | null;
+  /**
+   * A normalized identity as the API returns it (`host[:port]/owner/repo`,
+   * `[::1]:2222/o/r`): read as an identity, never as a URL.
+   * @nullable
+   */
+  identity?: string | null;
 };
 
 export type ListPublicationOperationsParams = {
@@ -16684,7 +17621,7 @@ export const createFeature = (createFeatureRequest: CreateFeatureRequest, signal
 export const getCreateFeatureMutationKey = () => ["createFeature"] as const;
 
 export const getCreateFeatureMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -16720,10 +17657,10 @@ export const getCreateFeatureMutationOptions = <
 
 export type CreateFeatureMutationResult = NonNullable<Awaited<ReturnType<typeof createFeature>>>;
 export type CreateFeatureMutationBody = CreateFeatureRequest;
-export type CreateFeatureMutationError = ErrorType<unknown>;
+export type CreateFeatureMutationError = ErrorType<void>;
 export type CreateFeatureMutationVariables = { data: CreateFeatureRequest };
 
-export const useCreateFeature = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useCreateFeature = <TError = ErrorType<void>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof createFeature>>,
@@ -17073,6 +18010,347 @@ export function useGetArchivedFeatureCount<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getGetArchivedFeatureCountQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export const getFeatureByLaunchKey = (key: string, signal?: AbortSignal) => {
+  return customInstance<Feature>({
+    url: `/api/features/by-launch-key/${key}`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetFeatureByLaunchKeyQueryKey = (key: string) => {
+  return [`/api/features/by-launch-key/${key}`] as const;
+};
+
+export const getGetFeatureByLaunchKeyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFeatureByLaunchKeyQueryKey(key);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeatureByLaunchKey>>> = ({ signal }) =>
+    getFeatureByLaunchKey(key, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: key !== null && key !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetFeatureByLaunchKeyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFeatureByLaunchKey>>
+>;
+export type GetFeatureByLaunchKeyQueryError = ErrorType<void>;
+
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export function useGetFeatureByLaunchKey<
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureByLaunchKey>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export function useGetFeatureByLaunchKey<
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureByLaunchKey>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export function useGetFeatureByLaunchKey<
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation a launch key made, or `404 FEATURE_LAUNCH_KEY_UNKNOWN`
+when it made none (or it was deleted since).
+ */
+export function useGetFeatureByLaunchKey<
+  TData = Awaited<ReturnType<typeof getFeatureByLaunchKey>>,
+  TError = ErrorType<void>,
+>(
+  key: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureByLaunchKey>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetFeatureByLaunchKeyQueryOptions(key, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Cancel a launch: delete the conversation its key made, unless a prompt was
+already sent in it (`409 FEATURE_LAUNCH_IN_USE`, it stays). The launch's
+client cannot tell otherwise: every client was told about it when it was made.
+ */
+export const discardUnusedLaunch = (key: string, signal?: AbortSignal) => {
+  return customInstance<FeaturesSuccessResponse>({
+    url: `/api/features/by-launch-key/${key}`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getDiscardUnusedLaunchMutationKey = () => ["discardUnusedLaunch"] as const;
+
+export const getDiscardUnusedLaunchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof discardUnusedLaunch>>,
+    TError,
+    DiscardUnusedLaunchMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof discardUnusedLaunch>>,
+  TError,
+  DiscardUnusedLaunchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDiscardUnusedLaunchMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof discardUnusedLaunch>>,
+    DiscardUnusedLaunchMutationVariables
+  > = (props) => {
+    const { key } = props ?? {};
+
+    return discardUnusedLaunch(key);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DiscardUnusedLaunchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof discardUnusedLaunch>>
+>;
+
+export type DiscardUnusedLaunchMutationError = ErrorType<void>;
+export type DiscardUnusedLaunchMutationVariables = { key: string };
+
+/**
+ * @summary Cancel a launch: delete the conversation its key made, unless a prompt was
+already sent in it (`409 FEATURE_LAUNCH_IN_USE`, it stays). The launch's
+client cannot tell otherwise: every client was told about it when it was made.
+ */
+export const useDiscardUnusedLaunch = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof discardUnusedLaunch>>,
+      TError,
+      DiscardUnusedLaunchMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof discardUnusedLaunch>>,
+  TError,
+  DiscardUnusedLaunchMutationVariables,
+  TContext
+> => {
+  return useMutation(getDiscardUnusedLaunchMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export const getFeatureByUuid = (uuid: string, signal?: AbortSignal) => {
+  return customInstance<Feature>({ url: `/api/features/by-uuid/${uuid}`, method: "GET", signal });
+};
+
+export const getGetFeatureByUuidQueryKey = (uuid: string) => {
+  return [`/api/features/by-uuid/${uuid}`] as const;
+};
+
+export const getGetFeatureByUuidQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFeatureByUuidQueryKey(uuid);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeatureByUuid>>> = ({ signal }) =>
+    getFeatureByUuid(uuid, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: uuid !== null && uuid !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetFeatureByUuidQueryResult = NonNullable<Awaited<ReturnType<typeof getFeatureByUuid>>>;
+export type GetFeatureByUuidQueryError = ErrorType<void>;
+
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export function useGetFeatureByUuid<
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureByUuid>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureByUuid>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export function useGetFeatureByUuid<
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureByUuid>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureByUuid>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export function useGetFeatureByUuid<
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversation `uuid` names on this machine: a link from another
+machine's transcript to one that runs here opens it by that id.
+ */
+export function useGetFeatureByUuid<
+  TData = Awaited<ReturnType<typeof getFeatureByUuid>>,
+  TError = ErrorType<void>,
+>(
+  uuid: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeatureByUuid>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetFeatureByUuidQueryOptions(uuid, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;
@@ -20690,6 +21968,121 @@ export const useSetFeatureProviderSetting = <TError = ErrorType<unknown>, TConte
 > => {
   return useMutation(getSetFeatureProviderSettingMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary What a conversation here follows on other machines.
+ */
+export const listRemoteFollows = (id: number, signal?: AbortSignal) => {
+  return customInstance<RemoteFollow[]>({
+    url: `/api/features/${id}/remote-follows`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getListRemoteFollowsQueryKey = (id: number) => {
+  return [`/api/features/${id}/remote-follows`] as const;
+};
+
+export const getListRemoteFollowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRemoteFollowsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRemoteFollows>>> = ({ signal }) =>
+    listRemoteFollows(id, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type ListRemoteFollowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRemoteFollows>>
+>;
+export type ListRemoteFollowsQueryError = ErrorType<unknown>;
+
+/** @summary What a conversation here follows on other machines. */
+export function useListRemoteFollows<
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRemoteFollows>>,
+          TError,
+          Awaited<ReturnType<typeof listRemoteFollows>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a conversation here follows on other machines. */
+export function useListRemoteFollows<
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRemoteFollows>>,
+          TError,
+          Awaited<ReturnType<typeof listRemoteFollows>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a conversation here follows on other machines. */
+export function useListRemoteFollows<
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a conversation here follows on other machines. */
+export function useListRemoteFollows<
+  TData = Awaited<ReturnType<typeof listRemoteFollows>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRemoteFollows>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListRemoteFollowsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const respondGate = (
   id: number,
@@ -28507,6 +29900,1320 @@ export const useSetAsideMarketplaceTrust = <TError = ErrorType<unknown>, TContex
   return useMutation(getSetAsideMarketplaceTrustMutationOptions(options), queryClient);
 };
 
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export const getDeviceBundle = (params?: GetDeviceBundleParams, signal?: AbortSignal) => {
+  return customInstance<DeviceBundle>({
+    url: `/api/mesh/device-bundle`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetDeviceBundleQueryKey = (params?: GetDeviceBundleParams) => {
+  return [`/api/mesh/device-bundle`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetDeviceBundleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetDeviceBundleParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDeviceBundleQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDeviceBundle>>> = ({ signal }) =>
+    getDeviceBundle(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDeviceBundle>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetDeviceBundleQueryResult = NonNullable<Awaited<ReturnType<typeof getDeviceBundle>>>;
+export type GetDeviceBundleQueryError = ErrorType<void>;
+
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export function useGetDeviceBundle<
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params: undefined | GetDeviceBundleParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDeviceBundle>>,
+          TError,
+          Awaited<ReturnType<typeof getDeviceBundle>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export function useGetDeviceBundle<
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetDeviceBundleParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDeviceBundle>>,
+          TError,
+          Awaited<ReturnType<typeof getDeviceBundle>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export function useGetDeviceBundle<
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetDeviceBundleParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every machine with a device token valid there for the caller, provisioned
+on demand. A paired device calls it with its device token; the desktop
+app on loopback gets tokens for its own device identity.
+ */
+export function useGetDeviceBundle<
+  TData = Awaited<ReturnType<typeof getDeviceBundle>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetDeviceBundleParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceBundle>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetDeviceBundleQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export const listMeshNodes = (signal?: AbortSignal) => {
+  return customInstance<MeshNode[]>({ url: `/api/mesh/nodes`, method: "GET", signal });
+};
+
+export const getListMeshNodesQueryKey = () => {
+  return [`/api/mesh/nodes`] as const;
+};
+
+export const getListMeshNodesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMeshNodesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMeshNodes>>> = ({ signal }) =>
+    listMeshNodes(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMeshNodes>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListMeshNodesQueryResult = NonNullable<Awaited<ReturnType<typeof listMeshNodes>>>;
+export type ListMeshNodesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export function useListMeshNodes<
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMeshNodes>>,
+          TError,
+          Awaited<ReturnType<typeof listMeshNodes>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export function useListMeshNodes<
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMeshNodes>>,
+          TError,
+          Awaited<ReturnType<typeof listMeshNodes>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export function useListMeshNodes<
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine, then every paired machine with its online state, URLs and
+certificate fingerprint. `app/mesh_nodes_changed` tells when to refetch.
+ */
+export function useListMeshNodes<
+  TData = Awaited<ReturnType<typeof listMeshNodes>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeshNodes>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListMeshNodesQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Unpair a machine here and, through sync, on every machine. Revocations
+it has not received are pushed to it first.
+ */
+export const unpairMachine = (id: string, params?: UnpairMachineParams, signal?: AbortSignal) => {
+  return customInstance<MeshNode[]>({
+    url: `/api/mesh/nodes/${id}`,
+    method: "DELETE",
+    params,
+    signal,
+  });
+};
+
+export const getUnpairMachineMutationKey = () => ["unpairMachine"] as const;
+
+export const getUnpairMachineMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unpairMachine>>,
+    TError,
+    UnpairMachineMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof unpairMachine>>,
+  TError,
+  UnpairMachineMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUnpairMachineMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof unpairMachine>>,
+    UnpairMachineMutationVariables
+  > = (props) => {
+    const { id, params } = props ?? {};
+
+    return unpairMachine(id, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UnpairMachineMutationResult = NonNullable<Awaited<ReturnType<typeof unpairMachine>>>;
+
+export type UnpairMachineMutationError = ErrorType<void>;
+export type UnpairMachineMutationVariables = { id: string; params?: UnpairMachineParams };
+
+/**
+ * @summary Unpair a machine here and, through sync, on every machine. Revocations
+it has not received are pushed to it first.
+ */
+export const useUnpairMachine = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof unpairMachine>>,
+      TError,
+      UnpairMachineMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof unpairMachine>>,
+  TError,
+  UnpairMachineMutationVariables,
+  TContext
+> => {
+  return useMutation(getUnpairMachineMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Pair with the machine whose code was pasted here.
+ */
+export const pairMachine = (pairMachineRequest: PairMachineRequest, signal?: AbortSignal) => {
+  return customInstance<MeshNode>({
+    url: `/api/mesh/pair`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: pairMachineRequest,
+    signal,
+  });
+};
+
+export const getPairMachineMutationKey = () => ["pairMachine"] as const;
+
+export const getPairMachineMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pairMachine>>,
+    TError,
+    PairMachineMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pairMachine>>,
+  TError,
+  PairMachineMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPairMachineMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pairMachine>>,
+    PairMachineMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pairMachine(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PairMachineMutationResult = NonNullable<Awaited<ReturnType<typeof pairMachine>>>;
+export type PairMachineMutationBody = PairMachineRequest;
+export type PairMachineMutationError = ErrorType<void>;
+export type PairMachineMutationVariables = { data: PairMachineRequest };
+
+/** @summary Pair with the machine whose code was pasted here. */
+export const usePairMachine = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pairMachine>>,
+      TError,
+      PairMachineMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pairMachine>>,
+  TError,
+  PairMachineMutationVariables,
+  TContext
+> => {
+  return useMutation(getPairMachineMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary A one-time code (10 min) to paste on another machine. Needs remote access.
+ */
+export const createMachinePairingCode = (signal?: AbortSignal) => {
+  return customInstance<MachinePairingCode>({
+    url: `/api/mesh/pairing-code`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getCreateMachinePairingCodeMutationKey = () => ["createMachinePairingCode"] as const;
+
+export const getCreateMachinePairingCodeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMachinePairingCode>>,
+    TError,
+    void,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createMachinePairingCode>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getCreateMachinePairingCodeMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createMachinePairingCode>>,
+    void
+  > = () => {
+    return createMachinePairingCode();
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateMachinePairingCodeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createMachinePairingCode>>
+>;
+
+export type CreateMachinePairingCodeMutationError = ErrorType<void>;
+
+/** @summary A one-time code (10 min) to paste on another machine. Needs remote access. */
+export const useCreateMachinePairingCode = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createMachinePairingCode>>,
+      TError,
+      void,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createMachinePairingCode>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getCreateMachinePairingCodeMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Where a new task should run, and why: every machine ranked with its
+reasons, or excluded with what stands in the way.
+ */
+export const placeTask = (placementQuery: PlacementQuery, signal?: AbortSignal) => {
+  return customInstance<PlacementAnswer>({
+    url: `/api/mesh/placement`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: placementQuery,
+    signal,
+  });
+};
+
+export const getPlaceTaskMutationKey = () => ["placeTask"] as const;
+
+export const getPlaceTaskMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof placeTask>>,
+    TError,
+    PlaceTaskMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof placeTask>>,
+  TError,
+  PlaceTaskMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPlaceTaskMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof placeTask>>,
+    PlaceTaskMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return placeTask(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PlaceTaskMutationResult = NonNullable<Awaited<ReturnType<typeof placeTask>>>;
+export type PlaceTaskMutationBody = PlacementQuery;
+export type PlaceTaskMutationError = ErrorType<void>;
+export type PlaceTaskMutationVariables = { data: PlacementQuery };
+
+/**
+ * @summary Where a new task should run, and why: every machine ranked with its
+reasons, or excluded with what stands in the way.
+ */
+export const usePlaceTask = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof placeTask>>,
+      TError,
+      PlaceTaskMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof placeTask>>,
+  TError,
+  PlaceTaskMutationVariables,
+  TContext
+> => {
+  return useMutation(getPlaceTaskMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export const getLaunchOrigin = (id: number, signal?: AbortSignal) => {
+  return customInstance<LaunchOrigin>({
+    url: `/api/mesh/projects/${id}/origin`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetLaunchOriginQueryKey = (id: number) => {
+  return [`/api/mesh/projects/${id}/origin`] as const;
+};
+
+export const getGetLaunchOriginQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLaunchOriginQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLaunchOrigin>>> = ({ signal }) =>
+    getLaunchOrigin(id, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetLaunchOriginQueryResult = NonNullable<Awaited<ReturnType<typeof getLaunchOrigin>>>;
+export type GetLaunchOriginQueryError = ErrorType<void>;
+
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export function useGetLaunchOrigin<
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLaunchOrigin>>,
+          TError,
+          Awaited<ReturnType<typeof getLaunchOrigin>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export function useGetLaunchOrigin<
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLaunchOrigin>>,
+          TError,
+          Awaited<ReturnType<typeof getLaunchOrigin>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export function useGetLaunchOrigin<
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Project `id`'s origin read from its folder now, for a conversation this
+client starts on another machine.
+ */
+export function useGetLaunchOrigin<
+  TData = Awaited<ReturnType<typeof getLaunchOrigin>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLaunchOrigin>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetLaunchOriginQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
+ */
+export const listLaunches = (signal?: AbortSignal) => {
+  return customInstance<QueuedLaunch[]>({ url: `/api/mesh/queue`, method: "GET", signal });
+};
+
+export const getListLaunchesQueryKey = () => {
+  return [`/api/mesh/queue`] as const;
+};
+
+export const getListLaunchesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListLaunchesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listLaunches>>> = ({ signal }) =>
+    listLaunches(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLaunches>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListLaunchesQueryResult = NonNullable<Awaited<ReturnType<typeof listLaunches>>>;
+export type ListLaunchesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
+ */
+export function useListLaunches<
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLaunches>>,
+          TError,
+          Awaited<ReturnType<typeof listLaunches>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
+ */
+export function useListLaunches<
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLaunches>>,
+          TError,
+          Awaited<ReturnType<typeof listLaunches>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
+ */
+export function useListLaunches<
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every launch still open, and those settled within the last day, newest
+first; a delivered one only while its machine is paired.
+`app/mesh_queue_changed` tells when to refetch.
+ */
+export function useListLaunches<
+  TData = Awaited<ReturnType<typeof listLaunches>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLaunches>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListLaunchesQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Hold a launch until its machine can take it. Delivered at once when it
+is reachable.
+ */
+export const enqueueLaunch = (enqueueLaunchRequest: EnqueueLaunchRequest, signal?: AbortSignal) => {
+  return customInstance<QueuedLaunch>({
+    url: `/api/mesh/queue`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: enqueueLaunchRequest,
+    signal,
+  });
+};
+
+export const getEnqueueLaunchMutationKey = () => ["enqueueLaunch"] as const;
+
+export const getEnqueueLaunchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof enqueueLaunch>>,
+    TError,
+    EnqueueLaunchMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof enqueueLaunch>>,
+  TError,
+  EnqueueLaunchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getEnqueueLaunchMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof enqueueLaunch>>,
+    EnqueueLaunchMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return enqueueLaunch(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EnqueueLaunchMutationResult = NonNullable<Awaited<ReturnType<typeof enqueueLaunch>>>;
+export type EnqueueLaunchMutationBody = EnqueueLaunchRequest;
+export type EnqueueLaunchMutationError = ErrorType<void>;
+export type EnqueueLaunchMutationVariables = { data: EnqueueLaunchRequest };
+
+/**
+ * @summary Hold a launch until its machine can take it. Delivered at once when it
+is reachable.
+ */
+export const useEnqueueLaunch = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof enqueueLaunch>>,
+      TError,
+      EnqueueLaunchMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof enqueueLaunch>>,
+  TError,
+  EnqueueLaunchMutationVariables,
+  TContext
+> => {
+  return useMutation(getEnqueueLaunchMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Cancel a launch that has not left for its machine, or that failed.
+ */
+export const cancelLaunch = (uuid: string, signal?: AbortSignal) => {
+  return customInstance<QueuedLaunch>({ url: `/api/mesh/queue/${uuid}`, method: "DELETE", signal });
+};
+
+export const getCancelLaunchMutationKey = () => ["cancelLaunch"] as const;
+
+export const getCancelLaunchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelLaunch>>,
+    TError,
+    CancelLaunchMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelLaunch>>,
+  TError,
+  CancelLaunchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelLaunchMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelLaunch>>,
+    CancelLaunchMutationVariables
+  > = (props) => {
+    const { uuid } = props ?? {};
+
+    return cancelLaunch(uuid);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelLaunchMutationResult = NonNullable<Awaited<ReturnType<typeof cancelLaunch>>>;
+
+export type CancelLaunchMutationError = ErrorType<void>;
+export type CancelLaunchMutationVariables = { uuid: string };
+
+/** @summary Cancel a launch that has not left for its machine, or that failed. */
+export const useCancelLaunch = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelLaunch>>,
+      TError,
+      CancelLaunchMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelLaunch>>,
+  TError,
+  CancelLaunchMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelLaunchMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Put a failed launch back in line, tried at once if its machine is online.
+ */
+export const retryLaunch = (uuid: string, signal?: AbortSignal) => {
+  return customInstance<QueuedLaunch>({
+    url: `/api/mesh/queue/${uuid}/retry`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getRetryLaunchMutationKey = () => ["retryLaunch"] as const;
+
+export const getRetryLaunchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof retryLaunch>>,
+    TError,
+    RetryLaunchMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof retryLaunch>>,
+  TError,
+  RetryLaunchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRetryLaunchMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof retryLaunch>>,
+    RetryLaunchMutationVariables
+  > = (props) => {
+    const { uuid } = props ?? {};
+
+    return retryLaunch(uuid);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RetryLaunchMutationResult = NonNullable<Awaited<ReturnType<typeof retryLaunch>>>;
+
+export type RetryLaunchMutationError = ErrorType<void>;
+export type RetryLaunchMutationVariables = { uuid: string };
+
+/** @summary Put a failed launch back in line, tried at once if its machine is online. */
+export const useRetryLaunch = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof retryLaunch>>,
+      TError,
+      RetryLaunchMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof retryLaunch>>,
+  TError,
+  RetryLaunchMutationVariables,
+  TContext
+> => {
+  return useMutation(getRetryLaunchMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export const getSelfNode = (signal?: AbortSignal) => {
+  return customInstance<NodeInfo>({ url: `/api/mesh/self`, method: "GET", signal });
+};
+
+export const getGetSelfNodeQueryKey = () => {
+  return [`/api/mesh/self`] as const;
+};
+
+export const getGetSelfNodeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSelfNodeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSelfNode>>> = ({ signal }) =>
+    getSelfNode(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSelfNode>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetSelfNodeQueryResult = NonNullable<Awaited<ReturnType<typeof getSelfNode>>>;
+export type GetSelfNodeQueryError = ErrorType<unknown>;
+
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export function useGetSelfNode<
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSelfNode>>,
+          TError,
+          Awaited<ReturnType<typeof getSelfNode>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export function useGetSelfNode<
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSelfNode>>,
+          TError,
+          Awaited<ReturnType<typeof getSelfNode>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export function useGetSelfNode<
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary This machine: identity, platform and its last capabilities (`null` while
+the startup probe runs; `POST …/capabilities/refresh` waits for one).
+ */
+export function useGetSelfNode<
+  TData = Awaited<ReturnType<typeof getSelfNode>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSelfNode>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetSelfNodeQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Rename this machine; a `null` or blank name restores its own name.
+ */
+export const updateSelfNode = (
+  updateSelfNodeRequest: UpdateSelfNodeRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<NodeInfo>({
+    url: `/api/mesh/self`,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    data: updateSelfNodeRequest,
+    signal,
+  });
+};
+
+export const getUpdateSelfNodeMutationKey = () => ["updateSelfNode"] as const;
+
+export const getUpdateSelfNodeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSelfNode>>,
+    TError,
+    UpdateSelfNodeMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSelfNode>>,
+  TError,
+  UpdateSelfNodeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateSelfNodeMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSelfNode>>,
+    UpdateSelfNodeMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateSelfNode(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSelfNodeMutationResult = NonNullable<Awaited<ReturnType<typeof updateSelfNode>>>;
+export type UpdateSelfNodeMutationBody = UpdateSelfNodeRequest;
+export type UpdateSelfNodeMutationError = ErrorType<void>;
+export type UpdateSelfNodeMutationVariables = { data: UpdateSelfNodeRequest };
+
+/** @summary Rename this machine; a `null` or blank name restores its own name. */
+export const useUpdateSelfNode = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateSelfNode>>,
+      TError,
+      UpdateSelfNodeMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateSelfNode>>,
+  TError,
+  UpdateSelfNodeMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateSelfNodeMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Probe providers and Git again.
+ */
+export const refreshSelfCapabilities = (signal?: AbortSignal) => {
+  return customInstance<NodeInfo>({
+    url: `/api/mesh/self/capabilities/refresh`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getRefreshSelfCapabilitiesMutationKey = () => ["refreshSelfCapabilities"] as const;
+
+export const getRefreshSelfCapabilitiesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+    TError,
+    void,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getRefreshSelfCapabilitiesMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+    void
+  > = () => {
+    return refreshSelfCapabilities();
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RefreshSelfCapabilitiesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof refreshSelfCapabilities>>
+>;
+
+export type RefreshSelfCapabilitiesMutationError = ErrorType<unknown>;
+
+/** @summary Probe providers and Git again. */
+export const useRefreshSelfCapabilities = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+      TError,
+      void,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof refreshSelfCapabilities>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRefreshSelfCapabilitiesMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Sync with every reachable peer now, ignoring backoff.
+ */
+export const syncMeshNow = (signal?: AbortSignal) => {
+  return customInstance<MeshNode[]>({ url: `/api/mesh/sync-now`, method: "POST", signal });
+};
+
+export const getSyncMeshNowMutationKey = () => ["syncMeshNow"] as const;
+
+export const getSyncMeshNowMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof syncMeshNow>>, TError, void, TContext>;
+}): UseMutationOptions<Awaited<ReturnType<typeof syncMeshNow>>, TError, void, TContext> => {
+  const mutationKey = getSyncMeshNowMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncMeshNow>>, void> = () => {
+    return syncMeshNow();
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SyncMeshNowMutationResult = NonNullable<Awaited<ReturnType<typeof syncMeshNow>>>;
+
+export type SyncMeshNowMutationError = ErrorType<unknown>;
+
+/** @summary Sync with every reachable peer now, ignoring backoff. */
+export const useSyncMeshNow = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof syncMeshNow>>, TError, void, TContext>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof syncMeshNow>>, TError, void, TContext> => {
+  return useMutation(getSyncMeshNowMutationOptions(options), queryClient);
+};
+
 export const detectRoute = (signal?: AbortSignal) => {
   return customInstance<NeovimDetectResponse>({ url: `/api/neovim/detect`, method: "GET", signal });
 };
@@ -31310,6 +34017,369 @@ export const useCreateProject = <TError = ErrorType<unknown>, TContext = unknown
   return useMutation(getCreateProjectMutationOptions(options), queryClient);
 };
 
+export const getProjectByOrigin = (params?: GetProjectByOriginParams, signal?: AbortSignal) => {
+  return customInstance<Project>({ url: `/api/projects/by-origin`, method: "GET", params, signal });
+};
+
+export const getGetProjectByOriginQueryKey = (params?: GetProjectByOriginParams) => {
+  return [`/api/projects/by-origin`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetProjectByOriginQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetProjectByOriginParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetProjectByOriginQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectByOrigin>>> = ({ signal }) =>
+    getProjectByOrigin(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProjectByOrigin>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetProjectByOriginQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getProjectByOrigin>>
+>;
+export type GetProjectByOriginQueryError = ErrorType<void>;
+
+export function useGetProjectByOrigin<
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params: undefined | GetProjectByOriginParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProjectByOrigin>>,
+          TError,
+          Awaited<ReturnType<typeof getProjectByOrigin>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetProjectByOrigin<
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetProjectByOriginParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProjectByOrigin>>,
+          TError,
+          Awaited<ReturnType<typeof getProjectByOrigin>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetProjectByOrigin<
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetProjectByOriginParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetProjectByOrigin<
+  TData = Awaited<ReturnType<typeof getProjectByOrigin>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetProjectByOriginParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectByOrigin>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetProjectByOriginQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Start cloning a repository as a project; poll the returned job.
+ */
+export const cloneProject = (cloneProjectRequest: CloneProjectRequest, signal?: AbortSignal) => {
+  return customInstance<CloneJob>({
+    url: `/api/projects/clone`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: cloneProjectRequest,
+    signal,
+  });
+};
+
+export const getCloneProjectMutationKey = () => ["cloneProject"] as const;
+
+export const getCloneProjectMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cloneProject>>,
+    TError,
+    CloneProjectMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cloneProject>>,
+  TError,
+  CloneProjectMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCloneProjectMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cloneProject>>,
+    CloneProjectMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return cloneProject(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CloneProjectMutationResult = NonNullable<Awaited<ReturnType<typeof cloneProject>>>;
+export type CloneProjectMutationBody = CloneProjectRequest;
+export type CloneProjectMutationError = ErrorType<void>;
+export type CloneProjectMutationVariables = { data: CloneProjectRequest };
+
+/** @summary Start cloning a repository as a project; poll the returned job. */
+export const useCloneProject = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cloneProject>>,
+      TError,
+      CloneProjectMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cloneProject>>,
+  TError,
+  CloneProjectMutationVariables,
+  TContext
+> => {
+  return useMutation(getCloneProjectMutationOptions(options), queryClient);
+};
+
+export const getCloneJob = (jobId: string, signal?: AbortSignal) => {
+  return customInstance<CloneJob>({
+    url: `/api/projects/clone-jobs/${jobId}`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetCloneJobQueryKey = (jobId: string) => {
+  return [`/api/projects/clone-jobs/${jobId}`] as const;
+};
+
+export const getGetCloneJobQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCloneJobQueryKey(jobId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCloneJob>>> = ({ signal }) =>
+    getCloneJob(jobId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: jobId !== null && jobId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetCloneJobQueryResult = NonNullable<Awaited<ReturnType<typeof getCloneJob>>>;
+export type GetCloneJobQueryError = ErrorType<void>;
+
+export function useGetCloneJob<
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCloneJob>>,
+          TError,
+          Awaited<ReturnType<typeof getCloneJob>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetCloneJob<
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCloneJob>>,
+          TError,
+          Awaited<ReturnType<typeof getCloneJob>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetCloneJob<
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetCloneJob<
+  TData = Awaited<ReturnType<typeof getCloneJob>>,
+  TError = ErrorType<void>,
+>(
+  jobId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCloneJob>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetCloneJobQueryOptions(jobId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Cancel a running clone: while git runs, the job then ends `cancelled`;
+once the project is being registered, the cancel comes too late and the
+job ends as it would have.
+ */
+export const cancelCloneJob = (jobId: string, signal?: AbortSignal) => {
+  return customInstance<CloneJob>({
+    url: `/api/projects/clone-jobs/${jobId}`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getCancelCloneJobMutationKey = () => ["cancelCloneJob"] as const;
+
+export const getCancelCloneJobMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelCloneJob>>,
+    TError,
+    CancelCloneJobMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelCloneJob>>,
+  TError,
+  CancelCloneJobMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelCloneJobMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelCloneJob>>,
+    CancelCloneJobMutationVariables
+  > = (props) => {
+    const { jobId } = props ?? {};
+
+    return cancelCloneJob(jobId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelCloneJobMutationResult = NonNullable<Awaited<ReturnType<typeof cancelCloneJob>>>;
+
+export type CancelCloneJobMutationError = ErrorType<void>;
+export type CancelCloneJobMutationVariables = { jobId: string };
+
+/**
+ * @summary Cancel a running clone: while git runs, the job then ends `cancelled`;
+once the project is being registered, the cancel comes too late and the
+job ends as it would have.
+ */
+export const useCancelCloneJob = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelCloneJob>>,
+      TError,
+      CancelCloneJobMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelCloneJob>>,
+  TError,
+  CancelCloneJobMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelCloneJobMutationOptions(options), queryClient);
+};
+
 export const deleteProject = (id: number, signal?: AbortSignal) => {
   return customInstance<ProjectsSuccessResponse>({
     url: `/api/projects/${id}`,
@@ -32033,6 +35103,124 @@ export function useListProviderConversations<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getListProviderConversationsQueryOptions(id, provider, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getPortableSettings = (id: number, signal?: AbortSignal) => {
+  return customInstance<PortableProjectSettings>({
+    url: `/api/projects/${id}/portable-settings`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetPortableSettingsQueryKey = (id: number) => {
+  return [`/api/projects/${id}/portable-settings`] as const;
+};
+
+export const getGetPortableSettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPortableSettingsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPortableSettings>>> = ({ signal }) =>
+    getPortableSettings(id, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetPortableSettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPortableSettings>>
+>;
+export type GetPortableSettingsQueryError = ErrorType<void>;
+
+export function useGetPortableSettings<
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPortableSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getPortableSettings>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPortableSettings<
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPortableSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getPortableSettings>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPortableSettings<
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPortableSettings<
+  TData = Awaited<ReturnType<typeof getPortableSettings>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPortableSettings>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPortableSettingsQueryOptions(id, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

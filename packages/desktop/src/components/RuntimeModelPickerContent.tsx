@@ -9,7 +9,7 @@ import {
   useCommandState,
 } from "@/components/ui/command";
 import { AdaptivePopoverContent } from "@/components/PhoneSheetMenu";
-import { useInPhoneSheet } from "@/components/PhoneSheet";
+import { PHONE_SHEET_COMMAND_LIST_CLASS, useInPhoneSheet } from "@/components/PhoneSheet";
 import { KBD_HINT_PROPS, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import { useShortcut } from "@/hooks/useShortcut";
 import { cn } from "@/lib/utils";
@@ -64,8 +64,6 @@ interface RuntimeModelPickerContentProps {
 }
 
 const POPOVER_LIST_CLASS = "h-[320px] max-h-[320px]";
-/** The phone sheet: the list takes the sheet's height, its rows 44px touch targets. */
-const SHEET_LIST_CLASS = "max-h-none min-h-0 flex-1 [&_[cmdk-item]]:min-h-11";
 
 let highlightFrame = 0;
 
@@ -178,7 +176,10 @@ export function RuntimeModelPickerContent({
           className={inSheet ? "h-11" : "h-9 text-xs"}
         />
         {catalogNotices.length > 0 ? <CatalogRefreshNotices notices={catalogNotices} /> : null}
-        <CommandList ref={listRef} className={inSheet ? SHEET_LIST_CLASS : POPOVER_LIST_CLASS}>
+        <CommandList
+          ref={listRef}
+          className={inSheet ? PHONE_SHEET_COMMAND_LIST_CLASS : POPOVER_LIST_CLASS}
+        >
           <CommandEmpty className="py-3 text-center text-xs">{emptyText}</CommandEmpty>
           {action ? <SelectionGroup action={action} onSelect={onActionSelect} /> : null}
           {modelGroups.map((group) => (

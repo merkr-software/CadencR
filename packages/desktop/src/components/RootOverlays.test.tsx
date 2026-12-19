@@ -14,6 +14,7 @@ import {
 const features: Feature[] = [
   {
     id: 1,
+    uuid: "feature-uuid-1",
     title: "Feature One",
     status: "active",
     type: "ws-session",
@@ -23,6 +24,7 @@ const features: Feature[] = [
   },
   {
     id: 2,
+    uuid: "feature-uuid-2",
     title: "Feature Two",
     status: "active",
     type: "ws-session",

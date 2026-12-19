@@ -208,7 +208,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
     // Create tables needed by handler tests
     sqlx::query(
         r#"CREATE TABLE agent_sessions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 feature_id INTEGER NOT NULL,
                 agent_type TEXT NOT NULL DEFAULT 'session',
                 status TEXT NOT NULL DEFAULT 'idle',
@@ -400,7 +400,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
 
     sqlx::query(
         r#"CREATE TABLE features (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 project_id INTEGER NOT NULL DEFAULT 1,
                 title TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))

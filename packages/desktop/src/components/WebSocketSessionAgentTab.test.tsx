@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { changeFastMode, handleModelChange } from "./WebSocketSessionAgentTab";
 
-type Controls = Parameters<typeof handleModelChange>[2];
+type Controls = Parameters<typeof handleModelChange>[2] & Parameters<typeof changeFastMode>[0];
 
 function makeControls(currentProviderId: string | undefined, supportsConfigInheritance = false) {
   const setProvider = vi.fn();

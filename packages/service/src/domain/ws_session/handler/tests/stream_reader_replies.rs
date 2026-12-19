@@ -15,11 +15,11 @@ use tokio::time::{advance, timeout, Duration};
 static NEXT_CHILD: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(1_007_521);
 const PARENT: i64 = 7520;
 
-struct Pair {
-    child: i64,
-    app: AppState,
-    sessions: SdkSessions,
-    events: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
+pub(super) struct Pair {
+    pub(super) child: i64,
+    pub(super) app: AppState,
+    pub(super) sessions: SdkSessions,
+    pub(super) events: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
     frames: mpsc::UnboundedReceiver<Message>,
     replies: mpsc::UnboundedReceiver<Value>,
     _project: tempfile::TempDir,
@@ -32,7 +32,7 @@ impl Pair {
 
     /// The child's reader, and a request of the parent of `kind` when given
     /// (its turn begun).
-    async fn start(kind: Option<&str>) -> Self {
+    pub(super) async fn start(kind: Option<&str>) -> Self {
         let child = NEXT_CHILD.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let project = tempfile::tempdir().unwrap();
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
@@ -128,13 +128,13 @@ impl Pair {
         request
     }
 
-    async fn send(&self, event: RuntimeEvent) {
+    pub(super) async fn send(&self, event: RuntimeEvent) {
         self.events.send(Ok(event)).await.unwrap();
     }
 
     /// Wait until the reader handled every event sent so far: it takes the
     /// next one only once it is done with the last.
-    async fn handled(&self) {
+    pub(super) async fn handled(&self) {
         self.send(RuntimeEvent::new(
             RuntimeEventMetadata::default(),
             RuntimeEventKind::Other,
@@ -147,7 +147,7 @@ impl Pair {
         }
     }
 
-    async fn frame(&mut self, action: &str) -> Value {
+    pub(super) async fn frame(&mut self, action: &str) -> Value {
         while let Some(frame) = recv_bounded(&mut self.frames).await {
             if let Message::Text(text) = frame {
                 let env: WsEnvelope = serde_json::from_str(&text).unwrap();
@@ -174,7 +174,7 @@ impl Pair {
         .await;
     }
 
-    async fn finish(&mut self, text: &str) {
+    pub(super) async fn finish(&mut self, text: &str) {
         self.text(text).await;
         self.send(result_event()).await;
         assert_eq!(self.frame("ended").await["reason"], "turn_complete");

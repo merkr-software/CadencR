@@ -30,6 +30,20 @@ export interface VirtualSkillConfig {
   permissionMode?: PermissionMode;
   /** `undefined` keeps the skill's default placement (its first worktree). */
   worktree?: SkillWorktree;
+  /**
+   * Node id of another machine of the mesh to run on; `undefined`: this
+   * machine; [`AUTO_MACHINE`]: the placement service chooses when the prompt
+   * is sent (until then the session is configured as on this machine).
+   */
+  machine?: string;
+}
+
+/** `VirtualSkillConfig.machine` value letting the placement service choose. */
+export const AUTO_MACHINE = "auto";
+
+/** A concrete other machine, neither this one nor Auto. */
+function elsewhere(config: VirtualSkillConfig): boolean {
+  return config.machine !== undefined && config.machine !== AUTO_MACHINE;
 }
 
 export type VirtualSkillConfigUpdate = (current: VirtualSkillConfig) => VirtualSkillConfig;
@@ -102,7 +116,13 @@ export function parseVirtualSkillConfig(raw: string | null | undefined): ParsedV
 }
 
 export function isEmptyVirtualSkillConfig(config: VirtualSkillConfig): boolean {
-  return !config.target && !config.thinking && !config.permissionMode && !config.worktree;
+  return (
+    !config.target &&
+    !config.thinking &&
+    !config.permissionMode &&
+    !config.worktree &&
+    !config.machine
+  );
 }
 
 /** The worktree shown for `skill`: the saved choice if still offered, else the skill's default. */
@@ -113,6 +133,7 @@ export function resolveSkillWorktree(
   return worktree && options.includes(worktree) ? worktree : options[0];
 }
 
+/** The valid choices, without the machine: it is never stored (it may be gone next time). */
 function sanitizeVirtualSkillConfig(
   config: VirtualSkillConfig,
   includeAgent = true,
@@ -174,7 +195,8 @@ export function normalizeVirtualSkillConfig(
   config: VirtualSkillConfig,
 ): VirtualSkillConfig {
   const next = sanitizeVirtualSkillConfig(config, skill.parameters.agent);
-  const worktrees = skill.parameters.worktrees;
+  if (config.machine && offersVirtualSkillMachine(skill)) next.machine = config.machine;
+  const worktrees = virtualSkillWorktrees(skill, next);
   const resolved =
     worktrees.length > 1 ? resolveSkillWorktree(worktrees, next.worktree) : undefined;
   if (resolved && resolved !== worktrees[0]) next.worktree = resolved;
@@ -194,10 +216,11 @@ export function reconcileVirtualSkillConfig(
   catalog?: VirtualSkillAgentCatalogContext,
 ): VirtualSkillConfig {
   const normalized = normalizeVirtualSkillConfig(skill, config);
-  const { target, worktree } = normalized;
+  const { target, worktree, machine } = normalized;
   if (!target || !catalog) return normalized;
 
-  const withoutAgent = worktree ? { worktree } : EMPTY_VIRTUAL_SKILL_CONFIG;
+  const where: VirtualSkillConfig = { ...(machine && { machine }), ...(worktree && { worktree }) };
+  const withoutAgent = isEmptyVirtualSkillConfig(where) ? EMPTY_VIRTUAL_SKILL_CONFIG : where;
   const { provider, model, thinkingLevels } = resolveVirtualSkillCatalogTarget(
     catalog.providers,
     target,
@@ -220,15 +243,15 @@ export function reconcileVirtualSkillConfig(
       : undefined;
 
   const next: VirtualSkillConfig = {
+    ...where,
     target: { providerId: provider.id, modelId: target.modelId },
   };
   if (thinking) next.thinking = thinking;
   if (permissionMode) next.permissionMode = permissionMode;
-  if (worktree) next.worktree = worktree;
   return next;
 }
 
-/** Canonical JSON representation for workspace settings storage. */
+/** Canonical JSON representation for workspace settings storage; the machine is not stored. */
 export function serializeVirtualSkillConfig(config: VirtualSkillConfig): string {
   return JSON.stringify(sanitizeVirtualSkillConfig(config));
 }
@@ -241,6 +264,10 @@ export function virtualSkillCommandOf(text: string): string | null {
   return SKILL_COMMAND.exec(text)?.[2] ?? null;
 }
 
+function isAgentFlag(skill: VirtualSkillPayload, name: string): boolean {
+  return skill.parameters.agent && ["provider", "model", "thinking", "mode"].includes(name);
+}
+
 /** Like SkillConfig::parse, stop at the first argument and keep the last valid choice. */
 export function explicitSkillWorktree(
   text: string,
@@ -248,19 +275,17 @@ export function explicitSkillWorktree(
 ): SkillWorktree | undefined {
   const match = SKILL_COMMAND.exec(text);
   if (!match || match[2] !== skill.command) return undefined;
+  const { worktrees, machine_worktrees: machineWorktrees } = skill.parameters;
   let choice: SkillWorktree | undefined;
   for (const token of text.slice(match[0].length).trimStart().matchAll(/\S+/g)) {
     const flag = /^--(\w+)=(.+)$/.exec(token[0]);
     if (!flag || !isValidFlagToken(flag[2])) break;
     const [, name, value] = flag;
     if (name === "worktree") {
-      const mode = skill.parameters.worktrees.find((item) => item === value);
+      const mode = [...worktrees, ...machineWorktrees].find((item) => item === value);
       if (!mode) break;
       choice = mode;
-    } else if (
-      !skill.parameters.agent ||
-      !["provider", "model", "thinking", "mode"].includes(name)
-    ) {
+    } else if (name === "machine" ? !offersVirtualSkillMachine(skill) : !isAgentFlag(skill, name)) {
       break;
     }
   }
@@ -269,13 +294,67 @@ export function explicitSkillWorktree(
 
 /** A skill gets a wizard only when it has something to configure. */
 export function hasVirtualSkillParameters(skill: VirtualSkillPayload): boolean {
-  return skill.parameters.agent || skill.parameters.worktrees.length > 1;
+  return (
+    skill.parameters.agent ||
+    skill.parameters.worktrees.length > 1 ||
+    offersVirtualSkillMachine(skill)
+  );
+}
+
+/** The skill can run its session on another machine of the mesh. */
+export function offersVirtualSkillMachine(skill: VirtualSkillPayload): boolean {
+  return skill.parameters.machine_worktrees.length > 0;
+}
+
+/** The placements offered where the session runs, its default first. */
+export function virtualSkillWorktrees(
+  skill: VirtualSkillPayload,
+  config: VirtualSkillConfig,
+): readonly SkillWorktree[] {
+  return elsewhere(config) && offersVirtualSkillMachine(skill)
+    ? skill.parameters.machine_worktrees
+    : skill.parameters.worktrees;
+}
+
+/**
+ * The configuration with its session moved to `machine` (`undefined`: this
+ * machine). Another machine cannot share this worktree: "same" becomes the
+ * pushed branch there and back again, and a placement the new side does not
+ * offer falls back to its default.
+ */
+export function withVirtualSkillMachine(
+  skill: VirtualSkillPayload,
+  config: VirtualSkillConfig,
+  machine: string | undefined,
+): VirtualSkillConfig {
+  const next: VirtualSkillConfig = { ...config, machine };
+  const offered = virtualSkillWorktrees(skill, next);
+  const counterpart = config.worktree && swapWorktree(config.worktree, elsewhere(next));
+  return {
+    ...next,
+    worktree: counterpart && offered.includes(counterpart) ? counterpart : undefined,
+  };
+}
+
+function swapWorktree(worktree: SkillWorktree, away: boolean): SkillWorktree {
+  if (away && worktree === "same") return "pushed";
+  if (!away && worktree === "pushed") return "same";
+  return worktree;
+}
+
+/**
+ * How the flags are written: `scheduled` keeps Auto as `--machine=auto`, which
+ * the service resolves when the scheduled prompt runs; a send resolves it first.
+ */
+export interface VirtualSkillFlagOptions {
+  scheduled?: boolean;
 }
 
 /** The flags `applyVirtualSkillConfig` writes after the command, in order. */
 export function virtualSkillFlags(
   skill: VirtualSkillPayload,
   config: VirtualSkillConfig,
+  options: VirtualSkillFlagOptions = {},
 ): string[] {
   const normalized = normalizeVirtualSkillConfig(skill, config);
   const flags: string[] = [];
@@ -287,8 +366,14 @@ export function virtualSkillFlags(
     if (normalized.thinking) flags.push(`--thinking=${normalized.thinking}`);
     if (normalized.permissionMode) flags.push(`--mode=${normalized.permissionMode}`);
   }
-  if (normalized.worktree) {
-    flags.push(`--worktree=${normalized.worktree}`);
+  // Auto is resolved to a machine before the flags are written, except for a
+  // scheduled prompt: the service resolves it at each run.
+  const { machine, worktree } = normalized;
+  if (machine && (machine !== AUTO_MACHINE || options.scheduled === true)) {
+    flags.push(`--machine=${machine}`);
+  }
+  if (worktree) {
+    flags.push(`--worktree=${worktree}`);
   }
   return flags;
 }
@@ -303,10 +388,11 @@ export function applyVirtualSkillConfig(
   text: string,
   skill: VirtualSkillPayload,
   config: VirtualSkillConfig,
+  options: VirtualSkillFlagOptions = {},
 ): string {
   const match = SKILL_COMMAND.exec(text);
   if (!match || match[2] !== skill.command) return text;
-  const flags = virtualSkillFlags(skill, config);
+  const flags = virtualSkillFlags(skill, config, options);
   if (flags.length === 0) return text;
   const head = match[0];
   const rest = text.slice(head.length).trimStart();

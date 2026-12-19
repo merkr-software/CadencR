@@ -132,6 +132,7 @@ fn catalog_entry(scope: Scope, key: &'static str) -> CatalogEntry {
             ValueKind::LspLanguages
             | ValueKind::StringArray
             | ValueKind::TabReplacements
+            | ValueKind::MachineId
             | ValueKind::VirtualSkillConfig,
         ) => ("string", None, None, None),
         Some(ValueKind::Bool) => ("boolean", None, None, None),
@@ -249,6 +250,9 @@ fn expected_shape(kind: ValueKind) -> String {
             "expected a JSON object mapping built-in tabs ({}) to distinct custom tab ids",
             cadencr_plugin_core::tab::REPLACEABLE_TABS.join(", ")
         ),
+        ValueKind::MachineId => {
+            "expected a machine id (lowercase UUID), or an empty string for none".into()
+        }
         ValueKind::VirtualSkillConfig => {
             "expected a JSON object with optional target, thinking, permissionMode, and worktree"
                 .into()

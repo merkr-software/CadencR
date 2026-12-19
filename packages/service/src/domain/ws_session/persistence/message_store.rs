@@ -2,7 +2,13 @@
 
 use super::INSERT_MESSAGE_SQL;
 
-/// `pool` is any executor, so a transaction can write its marker rows too.
+/// `pool` is any executor, so a transaction can write its marker rows too. A
+/// user message's blobs are written and referred to under
+/// [`references::writing`](crate::domain::blobs::references::writing), held
+/// until its row is written: only a row already committed then keeps them,
+/// so a user message with images is not written through a transaction (and
+/// a caller never holds that lock around this call: a second hold in one
+/// task waits forever behind a queued reclaim).
 #[bon::builder]
 pub(super) async fn insert_message<'e>(
     pool: impl sqlx::SqliteExecutor<'e>,
@@ -18,10 +24,12 @@ pub(super) async fn insert_message<'e>(
     // Only user-message image blocks have a desktop consumer that resolves
     // `cadencr-blob://`. Tool arguments/results may contain image-looking
     // strings as source code or protocol data and must remain byte-for-byte.
-    let offloaded = if message_type == "user_message" {
-        crate::domain::blobs::offload_content_async(content).await
+    let (offloaded, _writing) = if message_type == "user_message" {
+        let writing = crate::domain::blobs::references::writing().await;
+        let offloaded = crate::domain::blobs::offload_content_async(content).await;
+        (offloaded, Some(writing))
     } else {
-        None
+        (None, None)
     };
     let content = offloaded.as_deref().unwrap_or(content);
 

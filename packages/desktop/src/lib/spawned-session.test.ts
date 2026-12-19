@@ -3,6 +3,7 @@ import {
   isAgentCardCarrier,
   isSpawnedSessionCarrier,
   parseSpawnRequest,
+  parseRemoteSpawnResult,
   parseSpawnResult,
 } from "./spawned-session";
 import { mcpResultText } from "./mcp-result";
@@ -121,5 +122,29 @@ describe("parseSpawnResult", () => {
     expect(parseSpawnResult("plain failure")).toBeNull();
     expect(mcpResultText(content)).toBe("Unknown provider: foo");
     expect(mcpResultText("plain failure")).toBe("plain failure");
+  });
+});
+
+describe("parseRemoteSpawnResult", () => {
+  it("reads a conversation started on another machine, and only that", () => {
+    const text = JSON.stringify({
+      node_id: "n1",
+      machine_name: "Linux box",
+      session_uuid: "s1",
+      conversation_uuid: "c1",
+      remote_feature_id: 4,
+      followed: true,
+    });
+    const content = JSON.stringify([{ type: "text", text }]);
+    expect(parseRemoteSpawnResult(content)).toEqual({
+      nodeId: "n1",
+      machineName: "Linux box",
+      sessionUuid: "s1",
+      followed: true,
+      conversationUuid: "c1",
+      dispatchError: null,
+    });
+    expect(parseSpawnResult(content)).toBeNull();
+    expect(parseRemoteSpawnResult(JSON.stringify({ featureId: 7, sessionId: 8 }))).toBeNull();
   });
 });

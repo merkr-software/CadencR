@@ -1,4 +1,4 @@
-import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { SessionFolderChoice } from "./SessionFolderChoice";
 import { ProjectGitNotice } from "../ProjectGitNotice";
@@ -10,9 +10,9 @@ import type { AgentPromptBarProps } from "../agent-prompt-bar-types";
 import { ContextUsageBar } from "../ContextUsageBar";
 import type { AgentSessionProps } from "./types";
 import { MetaBar, type MetaBarHandle, type MetaBarSection } from "./MetaBar";
-import { findProviderMode } from "@/lib/provider-modes";
+import { modeIncompatibleReason } from "./mode-incompatible-reason";
 import { useSessionSchedules } from "./SessionSchedules";
-import { LaunchManifest } from "../composer/LaunchManifest";
+import { MachineLaunchManifest } from "../launch-machine/MachineLaunchManifest";
 import { useIsNewConversation } from "./AgentSessionHistoryFailure";
 import { AgentTodoList } from "../AgentTodoList";
 import { AutoScrollChip } from "./AutoScrollChip";
@@ -136,22 +136,6 @@ export const AgentSessionComposer = memo(function AgentSessionComposer(
   );
 }, composerPropsEqual);
 
-/** Why the active mode won't hold with this model, or null when it will. */
-function modeIncompatibleReason(session: AgentSessionProps, t: UiTranslator): string | null {
-  if (session.modelSupportsAutoMode !== false || !session.permissionMode) return null;
-  const mode = findProviderMode(
-    session.selection?.providerId,
-    session.permissionMode,
-    session.providerModes,
-  );
-  if (mode?.risk !== "auto") return null;
-  return t(
-    "conversation.stream.agentSessionComposer.thisModelCanTRunSoThe",
-    "This model can't run {{mode}}, so the session falls back to accepting edits only. Pick a model that supports it, or another mode.",
-    { mode: mode.label },
-  );
-}
-
 function AgentSessionMeta(
   props: AgentSessionComposerProps & {
     metaVariant: "session" | "standalone";
@@ -165,7 +149,15 @@ function AgentSessionMeta(
       ref={props.section === "utilities" ? undefined : props.metaBarRef}
       section={props.section}
       onPermissionModeSet={session.onPermissionModeSet}
-      modeIncompatibleReason={modeIncompatibleReason(session, t)}
+      modeIncompatibleReason={modeIncompatibleReason(
+        {
+          providerId: session.selection?.providerId,
+          permissionMode: session.permissionMode,
+          providerModes: session.providerModes,
+          modelSupportsAutoMode: session.modelSupportsAutoMode,
+        },
+        t,
+      )}
       variant={props.metaVariant}
       showAutoScrollChip={props.showAutoScrollChip}
       autoScrollEnabled={props.autoScrollEnabled}
@@ -343,7 +335,9 @@ function launchManifest(props: AgentSessionComposerProps): ReactElement | undefi
   const session = props.sessionProps;
   if (!props.showWorktreeChip) return undefined;
   return (
-    <LaunchManifest
+    <MachineLaunchManifest
+      featureId={session.featureId}
+      providerId={session.selection?.providerId ?? null}
       worktreeProjectId={session.worktreeProjectId}
       worktreeDefaultBranch={session.worktreeDefaultBranch}
       worktreeProjectPath={session.worktreeProjectPath}

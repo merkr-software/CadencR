@@ -81,7 +81,7 @@ struct PreparedFollowup {
     payload: PromptSendPayload,
     dispatch_claim: Option<(i64, String)>,
     receipt_message_uuid: Option<String>,
-    conversation_references: Vec<super::conversation_references::ResolvedConversationReference>,
+    directives: super::directives::PromptDirectives,
     delivery: FollowupDelivery,
 }
 
@@ -98,7 +98,7 @@ pub(in crate::domain::ws_session) async fn handle_followup_prompt(
         .dispatch_claim()
         .map(|(message_id, token)| (message_id, token.to_string()));
     let receipt_message_uuid = persistence.tracked_message_uuid(&payload);
-    let conversation_references = resolve_followup_references(
+    let directives = resolve_followup_directives(
         &context,
         &payload.text,
         dispatch_claim.as_ref(),
@@ -146,7 +146,7 @@ pub(in crate::domain::ws_session) async fn handle_followup_prompt(
         payload,
         dispatch_claim,
         receipt_message_uuid,
-        conversation_references,
+        directives,
         delivery,
     };
     let wait = prepared.context.delivery_wait;
@@ -185,21 +185,22 @@ async fn await_dispatch_task(task: JoinHandle<Result<(), String>>) -> Result<(),
         .map_err(|error| format!("Follow-up dispatch task failed: {error}"))?
 }
 
-async fn resolve_followup_references(
+async fn resolve_followup_directives(
     context: &FollowupPromptContext,
     text: &str,
     dispatch_claim: Option<&(i64, String)>,
     receipt_message_uuid: Option<&str>,
-) -> Result<Vec<super::conversation_references::ResolvedConversationReference>, String> {
-    match super::conversation_references::resolve(
+) -> Result<super::directives::PromptDirectives, String> {
+    match super::directives::resolve(
         &context.write_pool,
         context.feature_id,
+        context.db_session_id,
         text,
         !context.internal_replay,
     )
     .await
     {
-        Ok(references) => Ok(references),
+        Ok(directives) => Ok(directives),
         Err(error) => {
             mark_followup_dispatch_failed(context, dispatch_claim, &error).await;
             if let Some(message_uuid) = receipt_message_uuid {
@@ -265,7 +266,7 @@ async fn stream_followup_prompt(
         payload,
         dispatch_claim,
         receipt_message_uuid,
-        conversation_references,
+        directives,
         mut delivery,
     } = prepared;
     let shell_context =
@@ -273,7 +274,7 @@ async fn stream_followup_prompt(
     let attachments = payload_attachments(&payload);
     // Expand Cadencr prompt directives only for the provider. The persisted
     // user message keeps the concise command and conversation-reference tokens.
-    let prompt_text = expand_prompt_for_provider(&payload.text, &conversation_references);
+    let prompt_text = expand_prompt_for_provider(&payload.text, context.db_session_id, &directives);
     let prompt_text = append_shell_context_or_fail(
         &context,
         &shell_context,

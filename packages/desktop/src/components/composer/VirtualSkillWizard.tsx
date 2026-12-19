@@ -18,13 +18,22 @@ import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { SkillPlacementNotice } from "./SkillPlacement";
 import { cn } from "@/lib/utils";
 import {
+  offersVirtualSkillMachine,
   resolveSkillWorktree,
   virtualSkillFlags,
+  virtualSkillWorktrees,
+  withVirtualSkillMachine,
   type VirtualSkillConfig,
   type VirtualSkillConfigUpdate,
 } from "@/lib/virtual-skill-config";
 import { SkillWorktreeControl } from "./SkillWorktreeControl";
 import { VirtualSkillAgentControls } from "./VirtualSkillAgentControls";
+import {
+  SkillMachineControl,
+  SkillMachineHint,
+  useSkillMachines,
+} from "./VirtualSkillMachineControl";
+import { autoLanding, type SkillPlacementContext } from "./resolve-skill-machine";
 import { SkillWizardSection, useSkillWizardFocus } from "./useSkillWizardFocus";
 import type { VirtualSkillWizardState } from "./useVirtualSkillWizard";
 
@@ -52,6 +61,7 @@ export const VirtualSkillWizard = memo(function VirtualSkillWizard({
       config={state.config}
       setConfig={state.setConfig}
       isSaving={state.isSaving}
+      placement={state.placement}
       editorRef={editorRef}
       shortcutsEnabled={shortcutsEnabled}
     />
@@ -94,6 +104,7 @@ function ReadyWizard({
   config,
   setConfig,
   isSaving,
+  placement,
   editorRef,
   shortcutsEnabled,
 }: {
@@ -101,6 +112,7 @@ function ReadyWizard({
   config: VirtualSkillConfig;
   setConfig: (config: VirtualSkillConfigUpdate) => void;
   isSaving: boolean;
+  placement: SkillPlacementContext;
   editorRef: RefObject<PromptEditorHandle | null>;
   shortcutsEnabled: boolean;
 }): ReactElement {
@@ -110,8 +122,6 @@ function ReadyWizard({
   const keysHere = shortcutsEnabled && focus.active;
   const git = useContext(WorkspaceGitContext);
   const canChooseWorktree = !git || !!git.branch;
-  const worktrees = skill.parameters.worktrees;
-  const flags = virtualSkillFlags(skill, config);
   return (
     <SkillWizardSection.Provider value={focus.section}>
       <section
@@ -143,49 +153,104 @@ function ReadyWizard({
           }
         />
         {/* 3 · How it runs: the instruments, on their own surface, against the card. */}
-        <div
-          role="group"
-          aria-busy={isSaving || undefined}
-          aria-label={t(
-            "conversation.composer.virtualSkillWizard.spawnedSession",
-            "Spawned session",
-          )}
-          // A composer zone: its groups get the composer's hairlines between them.
-          data-composer-zone
-          className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md border border-border/60 bg-background/70 py-0.5 pr-1 pl-2.5"
-        >
-          <span className="mr-1 text-[11px] font-medium text-muted-foreground">
-            {t("conversation.composer.virtualSkillWizard.spawnedSession", "Spawned session")}
-          </span>
-          {skill.parameters.agent && (
-            <VirtualSkillAgentControls
-              config={config}
-              onChange={setConfig}
-              shortcutsActive={keysHere}
-            />
-          )}
-          {canChooseWorktree && worktrees.length > 1 && (
-            <span data-composer-group className="flex items-center">
-              <SkillWorktreeControl
-                options={worktrees}
-                value={resolveSkillWorktree(worktrees, config.worktree)}
-                onChange={(next) =>
-                  setConfig((current) => ({
+        <SpawnedSessionStrip
+          skill={skill}
+          config={config}
+          setConfig={setConfig}
+          isSaving={isSaving}
+          placement={placement}
+          canChooseWorktree={canChooseWorktree}
+          shortcutsActive={keysHere}
+        />
+      </section>
+    </SkillWizardSection.Provider>
+  );
+}
+
+function SpawnedSessionStrip({
+  skill,
+  config,
+  setConfig,
+  isSaving,
+  placement,
+  canChooseWorktree,
+  shortcutsActive,
+}: {
+  skill: VirtualSkillPayload;
+  config: VirtualSkillConfig;
+  setConfig: (config: VirtualSkillConfigUpdate) => void;
+  isSaving: boolean;
+  placement: SkillPlacementContext;
+  /** A folder without a branch has no worktree to offer, and nothing another machine could fetch. */
+  canChooseWorktree: boolean;
+  shortcutsActive: boolean;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  const offersMachine = canChooseWorktree && offersVirtualSkillMachine(skill);
+  const machines = useSkillMachines(
+    offersMachine,
+    config.target?.providerId,
+    placement,
+    config.machine,
+  );
+  // With Auto, show the worktree choices and flags of the machine it picks now.
+  const ranking = machines.status === "ready" ? machines.placement : null;
+  const shown = autoLanding(skill, config, ranking);
+  const worktrees = virtualSkillWorktrees(skill, shown);
+  return (
+    <>
+      <div
+        role="group"
+        aria-busy={isSaving || undefined}
+        aria-label={t("conversation.composer.virtualSkillWizard.spawnedSession", "Spawned session")}
+        // A composer zone: its groups get the composer's hairlines between them.
+        data-composer-zone
+        className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md border border-border/60 bg-background/70 py-0.5 pr-1 pl-2.5"
+      >
+        <span className="mr-1 text-[11px] font-medium text-muted-foreground">
+          {t("conversation.composer.virtualSkillWizard.spawnedSession", "Spawned session")}
+        </span>
+        {skill.parameters.agent && (
+          <VirtualSkillAgentControls
+            config={config}
+            onChange={setConfig}
+            shortcutsActive={shortcutsActive}
+          />
+        )}
+        {offersMachine && (
+          <SkillMachineControl
+            machines={machines}
+            value={config.machine}
+            onChange={(machine) =>
+              setConfig((current) => withVirtualSkillMachine(skill, current, machine))
+            }
+          />
+        )}
+        {canChooseWorktree && worktrees.length > 1 && (
+          <span data-composer-group className="flex items-center">
+            <SkillWorktreeControl
+              options={worktrees}
+              value={resolveSkillWorktree(worktrees, shown.worktree)}
+              onChange={(next) =>
+                setConfig((current) => {
+                  const { worktree } = autoLanding(skill, current, ranking);
+                  return {
                     ...current,
                     worktree:
                       typeof next === "function"
-                        ? next(resolveSkillWorktree(worktrees, current.worktree))
+                        ? next(resolveSkillWorktree(worktrees, worktree))
                         : next,
-                  }))
-                }
-                shortcutsActive={keysHere}
-              />
-            </span>
-          )}
-          <WizardFlagsStatus isSaving={isSaving} flags={flags} />
-        </div>
-      </section>
-    </SkillWizardSection.Provider>
+                  };
+                })
+              }
+              shortcutsActive={shortcutsActive}
+            />
+          </span>
+        )}
+        <WizardFlagsStatus isSaving={isSaving} flags={virtualSkillFlags(skill, shown)} />
+      </div>
+      {offersMachine && <SkillMachineHint machines={machines} value={config.machine} />}
+    </>
   );
 }
 

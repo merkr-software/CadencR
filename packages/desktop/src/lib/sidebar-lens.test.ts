@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Feature, FeatureWorktreeInfo } from "@/api/generated";
+import type { RowMachine } from "@/lib/row-machine";
 import {
   groupConversations,
   sortConversations,
@@ -13,6 +14,7 @@ const hoursAgo = (hours: number) => new Date(NOW - hours * 3_600_000).toISOStrin
 function feature(id: number, overrides: Partial<Feature> = {}): Feature {
   return {
     id,
+    uuid: `feature-uuid-${id}`,
     project_id: 1,
     title: `Conversation ${id}`,
     status: "active",
@@ -40,6 +42,7 @@ function worktree(featureId: number, branch: string, main = false): FeatureWorkt
 const context = (overrides: Partial<LensContext> = {}): LensContext => ({
   stateOf: () => "idle",
   worktreeOf: () => undefined,
+  machineOf: () => undefined,
   now: NOW,
   ...overrides,
 });
@@ -59,6 +62,45 @@ describe("groupConversations", () => {
       ["unread", [1]],
       ["idle", [3]],
     ]);
+  });
+
+  it("groups by machine, this machine first, then the others by name", () => {
+    const zeta: RowMachine = { id: "z", name: "zeta", isSelf: false, online: true };
+    const alpha: RowMachine = { id: "a", name: "Alpha", isSelf: false, online: false };
+    const self: RowMachine = { id: "s", name: "laptop", isSelf: true, online: true };
+    const machines = new Map([
+      [1, zeta],
+      [2, self],
+      [3, alpha],
+      [5, zeta],
+    ]);
+    const groups = groupConversations(
+      [feature(1), feature(2), feature(3), feature(4), feature(5)],
+      "machine",
+      context({ machineOf: (f) => machines.get(f.id) }),
+    );
+    // A row without a machine and the one on this machine share its group.
+    expect(summary(groups)).toEqual([
+      [null, [2, 4]],
+      ["a", [3]],
+      ["z", [1, 5]],
+    ]);
+    expect(groups.map((group) => group.key)).toEqual(["machine:", "machine:a", "machine:z"]);
+  });
+
+  it("makes one machine group when every conversation runs here", () => {
+    const groups = groupConversations([feature(1), feature(2)], "machine", context());
+    expect(summary(groups)).toEqual([[null, [1, 2]]]);
+  });
+
+  it("leaves this machine's group out when none of its conversations show", () => {
+    const remote: RowMachine = { id: "r", name: "build-box", isSelf: false, online: true };
+    const groups = groupConversations(
+      [feature(1)],
+      "machine",
+      context({ machineOf: () => remote }),
+    );
+    expect(summary(groups)).toEqual([["r", [1]]]);
   });
 
   it("groups by worktree branch, the project checkout last", () => {

@@ -71,6 +71,11 @@ export interface LifecycleSocketOptions {
    * paused for a manual retry.
    */
   statusChannel?: SocketStatusChannel;
+  /**
+   * Another machine of the mesh: its rate-limit closes hold only its own
+   * retries, never this client's sockets to its own service.
+   */
+  peer?: boolean;
   /** Whether `connection` is still the one its owner holds. */
   isCurrent: (connection: WsConnection) => boolean;
   /** Open and current: record it before anything is sent. */
@@ -139,7 +144,12 @@ function scheduleRetry(options: LifecycleSocketOptions, drop: SocketDrop): void 
 function handleDrop(options: LifecycleSocketOptions, drop: SocketDrop): void {
   // Global rate-limit hold applies to rate-limited 1013 closes, not local
   // single-socket outbound backpressure ("overloaded").
-  if (drop.code === WS_CLOSE_TRY_AGAIN_LATER && !isLocalOverloadDrop(drop) && !isRateLimited()) {
+  if (
+    !options.peer &&
+    drop.code === WS_CLOSE_TRY_AGAIN_LATER &&
+    !isLocalOverloadDrop(drop) &&
+    !isRateLimited()
+  ) {
     notifyRateLimited(WS_RATE_LIMIT_RETRY_MS);
   }
   try {
@@ -203,9 +213,14 @@ export function registerSocketRetry(
   key: string,
   forceReconnect: () => void,
   onRetriesExhausted?: () => void,
+  { reportsStatus = true }: { reportsStatus?: boolean } = {},
 ): void {
   registerReconnector(key, forceReconnect, {
-    onManualRequired: manualRequiredHandler(onRetriesExhausted),
+    // A socket that does not speak for this client's backend (another
+    // machine's) never asks the whole app for a manual reconnect.
+    onManualRequired: reportsStatus
+      ? manualRequiredHandler(onRetriesExhausted)
+      : () => onRetriesExhausted?.(),
   });
 }
 

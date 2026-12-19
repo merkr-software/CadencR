@@ -1,8 +1,10 @@
+import type { ModelDiscovery } from "@/api/agentRuntime";
+
 export interface RuntimeModelPickerModel {
   id: string;
   label: string;
   description?: string;
-  discovery?: { cwd?: string };
+  discovery?: ModelDiscovery;
 }
 
 export interface RuntimeModelPickerProvider {

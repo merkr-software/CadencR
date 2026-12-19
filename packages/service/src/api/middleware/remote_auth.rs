@@ -53,9 +53,22 @@ pub async fn remote_auth_middleware(
     // future WS route can't silently inherit the bypass: it would 401 here until
     // it's added to `is_known_ws_path` and wired to `authenticate_ws`. All of
     // these still passed the host check above.
+    // A peer machine: node token, scoped routes only.
+    if let Some(token) = request
+        .headers()
+        .get(crate::domain::mesh::client::NODE_TOKEN_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
+    {
+        return super::node_auth::authenticate_node(&state, &ctx, &token, request, next).await;
+    }
+
     let path = request.uri().path();
     if is_bearer_exempt(path) || (is_websocket_upgrade(&request) && is_known_ws_path(path)) {
         return next.run(request).await;
+    }
+    if !state.mesh.net().gate.is_open() {
+        return super::node_auth::gate_closed(&state.mesh.net().gate);
     }
 
     let presented = request
@@ -99,7 +112,9 @@ fn host_allowed(request: &Request, allowed: &[String]) -> bool {
 /// Paths that bypass the device-token bearer check: the pairing endpoint, and
 /// any static SPA asset (everything not under `/api/` and not the WS route).
 fn is_bearer_exempt(path: &str) -> bool {
-    path == "/api/remote/pair" || (!path.starts_with("/api/") && path != "/ws")
+    path == "/api/remote/pair"
+        || path == crate::domain::mesh::remote_routes::PAIR_ACCEPT_PATH
+        || (!path.starts_with("/api/") && path != "/ws")
 }
 
 #[cfg(test)]
@@ -109,6 +124,7 @@ mod tests {
     #[test]
     fn pair_and_static_assets_are_exempt() {
         assert!(is_bearer_exempt("/api/remote/pair"));
+        assert!(is_bearer_exempt("/api/mesh/pair/accept"));
         assert!(is_bearer_exempt("/")); // index.html
         assert!(is_bearer_exempt("/assets/app.js"));
         assert!(is_bearer_exempt("/favicon.ico"));
@@ -119,6 +135,8 @@ mod tests {
         assert!(!is_bearer_exempt("/api/remote/status"));
         assert!(!is_bearer_exempt("/api/git/status"));
         assert!(!is_bearer_exempt("/ws"));
+        assert!(!is_bearer_exempt("/api/mesh/sync"));
+        assert!(!is_bearer_exempt("/api/mesh/pair"));
     }
 
     #[test]
@@ -152,28 +170,7 @@ mod tests {
         use crate::domain::remote::{repo, routes::revoke_handler, tokens};
         use crate::remote::RemoteContext;
 
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        sqlx::query(
-            "CREATE TABLE remote_devices (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-             token_hash TEXT NOT NULL UNIQUE, label TEXT, \
-             created_at TEXT NOT NULL DEFAULT (datetime('now')), \
-             last_seen_at TEXT, revoked_at TEXT)",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "CREATE TABLE remote_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-             event TEXT NOT NULL, device_id INTEGER, detail TEXT, \
-             created_at TEXT NOT NULL DEFAULT (datetime('now')))",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
+        let pool = crate::shared::test_query_plan::migrated_pool().await;
 
         let pepper = Arc::new(b"middleware-cache-test-pepper".to_vec());
         let raw_token = tokens::mint_raw_token();

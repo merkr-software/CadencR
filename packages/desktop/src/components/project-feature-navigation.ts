@@ -2,6 +2,7 @@ import type { useNavigate } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { navigateToConversation } from "@/lib/conversation-route";
+import { noteFeatureDeleted } from "@/lib/saved-feature";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import {
   FeatureStatus,
@@ -22,9 +23,10 @@ export function closeFeatureSession(featureId: number): void {
 /**
  * A deleted conversation leaves every cached list that holds it (the project
  * lists, pinned, active, recent) and its own feature query, so nothing reads it
- * as existing (`conversationRoute`).
+ * as existing (`conversationRoute`), nor writes to it (`isFeatureDeleted`).
  */
 export function removeFeatureFromCachedLists(queryClient: QueryClient, featureId: number): void {
+  noteFeatureDeleted(featureId);
   const listKeys = [
     getListFeaturesQueryKey(),
     getListPinnedFeaturesQueryKey(),

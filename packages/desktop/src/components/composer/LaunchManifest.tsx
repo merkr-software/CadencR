@@ -1,5 +1,5 @@
 import { useUiTranslation, UiTrans } from "@/lib/i18n/ui";
-import { memo, type ReactElement } from "react";
+import { memo, type ReactElement, type ReactNode } from "react";
 import { useGetProjectSettings } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";
 import { createsBranch } from "@/lib/worktree-mode";
@@ -18,10 +18,15 @@ const DEFAULT_BRANCH_PREFIX = "feature/";
  * Working in the project folder is a legitimate choice, so it gets no warning.
  */
 export const LaunchManifest = memo(function LaunchManifest(
-  props: WorktreeChipProps,
+  props: WorktreeChipProps & {
+    /** The machine token ("Runs on [machine] in …"), when other machines are paired. */
+    machinePicker?: ReactNode;
+    /** Below the sentence: a start on another machine, or why it failed. */
+    machineStatus?: ReactNode;
+  },
 ): ReactElement | null {
   const { t } = useUiTranslation();
-  const { worktreeProjectId, worktreeMode } = props;
+  const { worktreeProjectId, worktreeMode, machinePicker, machineStatus, ...chip } = props;
   const { data: projectSettings } = useGetProjectSettings(worktreeProjectId ?? 0, {
     query: { enabled: worktreeProjectId != null && createsBranch(worktreeMode) },
   });
@@ -30,25 +35,45 @@ export const LaunchManifest = memo(function LaunchManifest(
     settingsArrayToMap(projectSettings)["branch_prefix"]?.trim() || DEFAULT_BRANCH_PREFIX;
 
   return (
-    <div
-      data-launch-manifest
-      className="mx-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border/60 px-1.5 pt-2 pb-2 text-[12px] text-muted-foreground"
-    >
-      <span className="mr-0.5">{t("conversation.composer.launchManifest.runsIn", "Runs in")}</span>
-      <WorktreeChip {...props} variant="manifest" />
-      {createsBranch(worktreeMode) && (
-        <span className="inline-flex min-w-0 items-center gap-1">
-          <span aria-hidden>·</span>
-          <UiTrans
-            i18nKey="conversation.composer.launchManifest.branch"
-            defaults="branch <branch>{{prefix}}…</branch> named from your prompt"
-            values={{ prefix }}
-            components={{
-              branch: <code className="truncate font-mono text-[11.5px] text-foreground/80" />,
-            }}
-          />
-        </span>
-      )}
-    </div>
+    <>
+      <div
+        data-launch-manifest
+        className="mx-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border/60 px-1.5 pt-2 pb-2 text-[12px] text-muted-foreground"
+      >
+        {machinePicker ? (
+          <>
+            <span className="mr-0.5">
+              {t("conversation.composer.launchManifest.runsOn", "Runs on")}
+            </span>
+            {machinePicker}
+            <span className="mx-0.5">{t("conversation.composer.launchManifest.in", "in")}</span>
+          </>
+        ) : (
+          <span className="mr-0.5">
+            {t("conversation.composer.launchManifest.runsIn", "Runs in")}
+          </span>
+        )}
+        <WorktreeChip
+          {...chip}
+          worktreeProjectId={worktreeProjectId}
+          worktreeMode={worktreeMode}
+          variant="manifest"
+        />
+        {createsBranch(worktreeMode) && (
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <span aria-hidden>·</span>
+            <UiTrans
+              i18nKey="conversation.composer.launchManifest.branch"
+              defaults="branch <branch>{{prefix}}…</branch> named from your prompt"
+              values={{ prefix }}
+              components={{
+                branch: <code className="truncate font-mono text-[11.5px] text-foreground/80" />,
+              }}
+            />
+          </span>
+        )}
+      </div>
+      {machineStatus}
+    </>
   );
 });

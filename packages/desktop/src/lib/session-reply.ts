@@ -8,6 +8,11 @@ import {
 } from "@/lib/session-envelope";
 
 export type SessionReplyStatus = "completed" | "waiting" | "failed";
+
+/** Whether an envelope's `status` attribute is one a reply card knows. */
+export function isSessionReplyStatus(status: string | undefined): status is SessionReplyStatus {
+  return status === "completed" || status === "waiting" || status === "failed";
+}
 export type SessionReplyLink = "spawned" | "messaged";
 
 export interface SessionReplyEnvelope {
@@ -35,7 +40,7 @@ export function parseSessionReplyEnvelope(content: string): SessionReplyEnvelope
   if (
     responderSessionId === null ||
     responderFeatureId === null ||
-    (status !== "completed" && status !== "waiting" && status !== "failed") ||
+    !isSessionReplyStatus(status) ||
     (link !== "spawned" && link !== "messaged")
   ) {
     return null;

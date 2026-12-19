@@ -1,36 +1,28 @@
-import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
-import { useCallback, useLayoutEffect, useMemo, useRef, type ReactElement } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useUiTranslation } from "@/lib/i18n/ui";
+import { useLayoutEffect, useMemo, useRef, type ReactElement } from "react";
 import { AgentIcon } from "@/components/AgentIcon";
 import { LazyAgentSession } from "@/components/lazy/agent-session-chunk";
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { SessionInfoMcpServersProvider } from "@/components/agent-session/McpServersRow";
-import { isNewConversation } from "@/hooks/ws-session-snapshot";
-import { resolveWorktreeChoice } from "@/lib/worktree-mode";
-import { toastError } from "@/lib/api-errors";
-import {
-  FolderChoiceRequiredError,
-  requirePromptPlacement,
-  checkoutSelectedBranch,
-  saveWorktreeChoice,
-  skipPendingWorktree,
-} from "@/components/worktree-send-helpers";
-import type { FirstPromptBranchSetup } from "@/lib/ws-envelope";
 import type { FeatureTabDef } from "@/components/feature-layout/types";
-import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
-import {
-  claudeProfileForPrompt,
-  type useSessionControls,
-} from "@/components/WebSocketSessionFeatureBlockHooks";
-import { isCompactActionPrompt } from "@/lib/provider-host-capabilities";
+import { type useSessionControls } from "@/components/WebSocketSessionFeatureBlockHooks";
 import type { UseSessionTabsArgs } from "./WebSocketSessionFeatureBlockTabs";
 
 import type { AgentSessionProps, SessionConfigControls } from "./agent-session/types";
 import { useSessionTranscript } from "@/hooks/useWebSocketSession";
-import { useWsSessionStore } from "@/stores/ws-session-store";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
+import { useAgentSendHandler } from "./useAgentSendHandler";
 
 type SessionControls = ReturnType<typeof useSessionControls>;
+
+/**
+ * What a runtime change needs of a session's controls: this machine's
+ * (`useSessionControls`) or a conversation's on another machine.
+ */
+export type RuntimeChangeControls<K extends keyof SessionControls["ws"]> = Pick<
+  SessionControls,
+  "supportsConfigInheritance"
+> & { ws: Pick<SessionControls["ws"], K> };
 const NO_SLASH_COMMANDS: NonNullable<AgentSessionProps["slashCommandsOverride"]> = [];
 
 /**
@@ -220,7 +212,10 @@ function AgentTabContent({
  * Fast mode, through the session command queue like the model and effort:
  * a runtime override for providers that take one, `fast_mode.set` otherwise.
  */
-export function changeFastMode(controls: SessionControls, enabled: boolean): Promise<void> {
+export function changeFastMode(
+  controls: RuntimeChangeControls<"queueRuntimeOverride" | "setFastMode">,
+  enabled: boolean,
+): Promise<void> {
   if (controls.supportsConfigInheritance) {
     controls.ws.queueRuntimeOverride({ fast_mode: enabled });
     return Promise.resolve();
@@ -258,122 +253,12 @@ export function useAgentTab(args: UseSessionTabsArgs): FeatureTabDef {
   );
 }
 
-function isPlainProjectFolder({ git, worktreePath, session }: UseSessionTabsArgs["data"]): boolean {
-  return git.hasGit === false && !worktreePath && !session.worktreePath;
-}
-
-function useAgentSendHandler(args: UseSessionTabsArgs): AgentSessionProps["onSend"] {
-  const { t } = useUiTranslation();
-  const { featureId, projectId } = args;
-  const queryClient = useQueryClient();
-  const setFeatureSetting = useSetFeatureSetting().mutateAsync;
-  const checkoutMutateAsync = useCheckoutBranch().mutateAsync;
-  // Read at send time: depending on `controls.ws` would rebuild this handler,
-  // and so the composer's context, whenever a session setting changes.
-  const latest = useLatestRef(args);
-  return useCallback(
-    async (text, attachments, claudeProfile, options) => {
-      const { data, controls } = latest.current;
-      if (text.trim() === "/clear") {
-        controls.ws.clearSession();
-        return;
-      }
-      if (isCompactActionPrompt(text, controls.compactAction)) {
-        controls.ws.compactSession();
-        return;
-      }
-      // Read at send time: the workspace does not subscribe to the transcript.
-      const entry = useWsSessionStore.getState().sessions[latest.current.sessionId];
-      const isFirstPrompt = isNewConversation(
-        entry?.blocks.length ?? 0,
-        entry?.historyLoadFailure != null,
-      );
-      let branchSetup: FirstPromptBranchSetup | undefined;
-      requirePromptPlacement(data.git, isFirstPrompt, data.needsFolderChoice);
-      if (isFirstPrompt && data.git.branch) {
-        const choice = resolveWorktreeChoice({
-          mode: controls.worktreeMode,
-          selectedBranch: controls.selectedBranch,
-          defaultBranch: data.git.branch,
-        });
-        if (choice.backendMode === "skip") {
-          // "On branch": run in the project folder, switching to the picked
-          // branch first when it differs from the current one.
-          if (choice.checkout != null) {
-            const ok = await checkoutSelectedBranch({
-              branch: choice.checkout,
-              projectId,
-              featureId,
-              queryClient,
-              checkoutMutateAsync,
-            });
-            if (!ok) return;
-          }
-        } else if (choice.backendMode === "project_branch") {
-          // "From branch": the backend forks a project-path branch named after
-          // the feature once it has auto-named — no worktree, no pre-send git op.
-          branchSetup = { kind: "project_branch", base: choice.base };
-        } else if (choice.backendMode === "new") {
-          // The prompt carries the choice: the service records it before
-          // provisioning, with no settings round trip ahead of the send.
-          branchSetup = { kind: "new_worktree", baseBranch: choice.baseBranch };
-        } else {
-          // Reusing a branch persists its settings before send (the service
-          // validates the branch) so `ensure_worktree` reads them. A failure
-          // throws + aborts.
-          await saveWorktreeChoice({ choice, featureId, setFeatureSetting });
-          branchSetup = { kind: "worktree" };
-        }
-      }
-      // Awaiting delivery keeps the composer pending while the session
-      // initializes; a rejection hands the text back to the composer.
-      try {
-        if (controls.ws.isCompacting && attachments?.length) {
-          throw new Error(
-            translateUi(
-              "conversation.webSocketSessionAgentTab.keepAttachmentsInTheComposerUntilCompactionFinishes",
-              "Keep attachments in the composer until compaction finishes.",
-            ),
-          );
-        }
-        // The service would refuse it: only typed prompts wait out a compaction.
-        if (controls.ws.isCompacting && options?.source) {
-          throw new Error(
-            translateUi(
-              "conversation.webSocketSessionAgentTab.submitAgainAfterCompaction",
-              "Compaction is in progress. Submit again once it finishes.",
-            ),
-          );
-        }
-        if (isPlainProjectFolder(data)) {
-          await skipPendingWorktree({ featureId, projectId, queryClient, setFeatureSetting });
-        }
-        await controls.ws.deliverPrompt(text, {
-          attachments,
-          branchSetup,
-          claudeProfile: claudeProfile ?? claudeProfileForPrompt(controls),
-          source: options?.source,
-          messageUuid: options?.messageUuid,
-        });
-      } catch (error) {
-        // Widgets and the folder choice already explain the interruption inline.
-        if (!options?.source && !(error instanceof FolderChoiceRequiredError)) {
-          toastError(
-            error,
-            t("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
-          );
-        }
-        throw error;
-      }
-    },
-    [checkoutMutateAsync, featureId, latest, projectId, queryClient, setFeatureSetting, t],
-  );
-}
-
 export function handleModelChange(
   nextProviderId: string,
   modelId: string,
-  controls: ReturnType<typeof useSessionControls>,
+  controls: RuntimeChangeControls<
+    "currentSelection" | "queueRuntimeOverride" | "setModel" | "setProvider"
+  >,
 ): void {
   // `provider.set` is rejected once the session is active, so it is reserved
   // for cross-provider picks that genuinely need the atomic switch. A plain

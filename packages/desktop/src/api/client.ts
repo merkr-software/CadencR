@@ -16,6 +16,7 @@ import {
   autoNameOperationTimeout,
   isNoTimeoutPath,
   managedProviderOperationTimeout,
+  meshOperationTimeout,
   neovimOperationTimeout,
   projectUpdateOperationTimeout,
   publicationOperationTimeout,
@@ -148,7 +149,7 @@ axiosInstance.interceptors.response.use(
  * too. Decode it, so `apiErrorMessage` / `apiErrorCode` name the service's
  * reason instead of falling back to axios's bare status line.
  */
-async function decodeBlobErrorBody(error: AxiosError): Promise<void> {
+export async function decodeBlobErrorBody(error: AxiosError): Promise<void> {
   const response = error.response;
   if (!(response?.data instanceof Blob) || response.data.type !== "application/json") return;
   response.data = JSON.parse(await response.data.text());
@@ -190,7 +191,8 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
       archiveOperationTimeout(config) ??
       autoNameOperationTimeout(config) ??
       projectUpdateOperationTimeout(config) ??
-      worktreeRemovalOperationTimeout(config);
+      worktreeRemovalOperationTimeout(config) ??
+      meshOperationTimeout(config);
     finalConfig =
       operationTimeout === undefined ? config : { ...config, timeout: operationTimeout };
   }

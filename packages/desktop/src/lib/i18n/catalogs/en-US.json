@@ -657,7 +657,8 @@
           "queueHint": "{{enter}} to queue your message until the agent finishes",
           "sending": "Sending…",
           "steer": "Steer the agent…",
-          "steerHint": "{{enter}} to steer the agent at its next step, {{queueCombo}} to queue it after this turn"
+          "steerHint": "{{enter}} to steer the agent at its next step, {{queueCombo}} to queue it after this turn",
+          "messageWithCommands": "Message the agent — {{commands}}"
         },
         "agentPromptPendingIndicator": {
           "finishTypingToReviewIt": "Finish typing to review it",
@@ -792,7 +793,9 @@
         },
         "launchManifest": {
           "branch": "branch <branch>{{prefix}}…</branch> named from your prompt",
-          "runsIn": "Runs in"
+          "runsIn": "Runs in",
+          "runsOn": "Runs on",
+          "in": "in"
         },
         "modeControl": {
           "accessibleMode": "Mode: {{label}}. {{risk}}. {{description}}",
@@ -851,7 +854,9 @@
           "stopAgent": "Stop agent",
           "stopping": "Stopping…",
           "stoppingAgent": "Stopping agent",
-          "stopTheAgent": "Stop the agent"
+          "stopTheAgent": "Stop the agent",
+          "queueFor": "Queue for {{machine}}",
+          "queueForTitle": "{{machine}} is offline: this machine keeps the prompt and starts the conversation there once it is back"
         },
         "promptEditor": {
           "editorError": "Editor error: {{error}}",
@@ -965,7 +970,8 @@
           "request": "Request {{id}}",
           "resolved": "Resolved",
           "session": "Session {{id}}",
-          "titleUnavailable": "{{title}} (title unavailable)"
+          "titleUnavailable": "{{title}} (title unavailable)",
+          "stateUnavailable": "State unavailable"
         },
         "sessionGateDetails": {
           "freeTextResponse": "Free-text response",
@@ -1090,7 +1096,33 @@
           "spawnedSession": "Spawned session",
           "whatToTypeAfterTheCommand": "What to type after the command",
           "whereItWorks": "Where it works",
-          "worktreeLocation": "Where it works: {{location}}"
+          "worktreeLocation": "Where it works: {{location}}",
+          "pushedBranch": "Same branch, pushed",
+          "pushedBranchDescription": "This branch is pushed, then the other machine fetches it into a worktree."
+        },
+        "virtualSkillMachine": {
+          "loading": "Loading machines…",
+          "loadFailed": "Could not load the machines.",
+          "runsOn": "Runs on: {{machine}}",
+          "search": "Search machines",
+          "searchPlaceholder": "Search machines…",
+          "noMatch": "No matching machine.",
+          "runsOnHeading": "Runs on",
+          "thisMachine": "This machine",
+          "offline": "offline",
+          "unpaired": "not paired",
+          "cannotRun": "cannot run sessions",
+          "providerMissing": "{{provider}} not installed",
+          "providerSignedOut": "{{provider}} signed out",
+          "providerMissingOn": "{{provider}} is not installed on {{machine}}.",
+          "providerSignedOutOn": "{{provider}} is signed out on {{machine}}.",
+          "notInMesh": "{{machine}} is no longer one of your machines.",
+          "cannotTakeIt": "{{machine}} cannot take the session right now ({{status}}).",
+          "autoChooses": "Auto: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "Untitled conversation",
+          "openOnMachine": "Open the conversation on {{machine}}"
         }
       },
       "config": {
@@ -1355,9 +1387,20 @@
         "inProject": "in {{project}}",
         "newConversation": "New conversation",
         "notStarted": "Not started",
+        "onMachine": "On {{machine}}",
         "startingConversation": "Starting conversation",
         "theConversationCouldNotBeCreated": "The conversation could not be created.",
-        "unknownError": "unknown error"
+        "unknownError": "unknown error",
+        "remote": {
+          "loading": "Loading status…",
+          "unavailable": "Status unavailable",
+          "running": "Running",
+          "waiting": "Waiting for an answer",
+          "done": "Done",
+          "failed": "Failed",
+          "gone": "Archived or deleted there",
+          "unreachable": "{{machine}} unreachable: last state heard"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "Latest activity unavailable",
@@ -2193,6 +2236,9 @@
           "openFile": "Open file",
           "pathCopied": "Path copied",
           "revealInFileManager": "Reveal in File Manager"
+        },
+        "remoteSessionReply": {
+          "subject": "Session on {{machine}}"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Message with attachments",
@@ -3952,7 +3998,10 @@
         "updateError": "Couldn't update push notifications"
       },
       "sendError": "Couldn't send notification",
-      "systemBlocked": "System notification was blocked"
+      "systemBlocked": "System notification was blocked",
+      "gate": {
+        "planWithTitle": "Plan ready for review: {{title}}"
+      }
     },
     "onboarding": {
       "actions": {
@@ -4689,7 +4738,9 @@
         "worktreeDefaults": "Worktree defaults",
         "worktreeDefaultsDescription": "Defaults applied to worktrees created for this project.",
         "worktrees": "Worktrees",
-        "worktreesDescription": "Git worktrees created for this project's features."
+        "worktreesDescription": "Git worktrees created for this project's features.",
+        "machines": "Machines",
+        "autoPlacement": "Auto placement"
       },
       "tree": {
         "addFailed": "Couldn't add the project",
@@ -4731,6 +4782,74 @@
         "worktreeDestroyCommands": "Worktree destroy commands",
         "destroyCommandsDescription": "Your own cleanup, run inside the worktree <strong>before</strong> CadencR deletes it (one per line). If a command fails, the worktree is kept.",
         "runsBeforeRemoval": "runs before the worktree is removed · one command per line"
+      },
+      "clone": {
+        "error": {
+          "authFailed": "The host refused this machine's credentials",
+          "cancelled": "The clone was cancelled",
+          "destinationConflict": "The clone folder already holds something else",
+          "diskFull": "This machine ran out of disk space",
+          "dns": "The host name could not be found",
+          "gitMissing": "Git is not installed on this machine",
+          "jobLost": "Cadencr lost track of this clone, probably because its service restarted. Start it again.",
+          "notFound": "The repository does not exist, or this machine has no access to it",
+          "sshHostKey": "This machine does not trust the host's SSH key yet",
+          "timeout": "The connection to the host timed out",
+          "unreachable": "The host could not be reached",
+          "startFailed": "The clone could not start",
+          "unknown": "The repository could not be cloned"
+        },
+        "hint": {
+          "sshKey": "Load your key into the SSH agent (ssh-add) or add this machine's public key to your account on the host, then retry. You can also use the HTTPS URL.",
+          "sshHostKey": "Run `ssh -T {{target}}` once in a terminal on this machine, check the fingerprint and accept it, then retry.",
+          "httpsCredentials": "Set up a Git credential helper (or sign in with your forge's CLI, such as gh auth login) or use a personal access token, then retry. You can also use the SSH URL.",
+          "dns": "Check the URL for typos, and this machine's network, DNS or VPN.",
+          "network": "Check this machine's network, VPN, proxy or firewall, then retry.",
+          "destination": "Move or delete that folder, then retry.",
+          "gitMissing": "Install Git (on macOS: xcode-select --install; on Linux: your distribution's git package), then retry.",
+          "notFound": "Check the URL. For a private repository, make sure the account Git uses on this machine has access.",
+          "diskFull": "Free some disk space, then retry.",
+          "cancelled": "Nothing was kept; retry whenever you want.",
+          "startFailed": "Check the URL and that Cadencr is running, then retry. The details say what went wrong.",
+          "unsafePath": "Cadencr never clones through a symbolic link or into another repository's folder. Replace the link with a plain folder, or move that repository, then retry.",
+          "authFailed": "Check that the account Git uses on this machine can reach the repository, then retry.",
+          "unknown": "The details below say why. Retry, or run the command in a terminal to see more."
+        },
+        "stage": {
+          "connecting": "Connecting to the host…",
+          "preparing": "The host is preparing the repository…",
+          "receiving": "Receiving objects",
+          "resolving": "Resolving deltas",
+          "checkingOut": "Writing files",
+          "registering": "Adding the project…"
+        },
+        "gitOutput": "Git output",
+        "commandCopied": "Git command copied",
+        "copyCommand": "Copy git command",
+        "title": "Clone from a URL",
+        "description": "Cadencr clones the repository into its own folder on this machine and adds it as a project. Ignored files such as .env are not part of a clone.",
+        "urlLabel": "Repository URL",
+        "cancelFailed": "The clone could not be cancelled. Try again.",
+        "cancelling": "Cancelling…",
+        "cancel": "Cancel clone",
+        "cloning": "Cloning…",
+        "submit": "Clone",
+        "progress": "Clone progress",
+        "alreadyPresent": "{{name}} is already a project here",
+        "trackingLost": "Cadencr cannot reach this clone right now and keeps trying. The clone goes on; you can close this window.",
+        "counts": "{{done, number}}/{{total, number}}",
+        "rate": "{{size}}/s",
+        "details": "Details"
+      },
+      "preferredMachine": {
+        "label": "Preferred machine",
+        "sharedHint": "Applies on all your machines. Auto starts this project's new conversations on it while it can take them. When it can't, Auto says why and picks another machine.",
+        "loadFailed": "Couldn't load your machines.",
+        "loading": "Loading machines…",
+        "none": "No preference",
+        "thisMachine": "This machine ({{name}})",
+        "offline": "{{name}} (offline)",
+        "unknown": "A machine no longer paired ({{id}})"
       }
     },
     "projects": {
@@ -4765,13 +4884,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "A remote device connected to this computer.",
-        "viewDevices": "View devices"
+        "viewDevices": "View devices",
+        "openError": "Could not open the devices"
       },
       "devices": {
-        "empty": "No devices paired yet. Use the code above to add one.",
         "revoke": "Revoke",
         "revokeNamed": "Revoke {{name}}",
-        "revokeTitle": "Revoke this device",
         "timestamps": "Last seen {{lastSeen}} · paired {{pairedAt}}",
         "unnamed": "Remote device"
       },
@@ -4780,7 +4898,6 @@
         "connected_zero": "Remote access ON — {{count, number}} devices connected",
         "connected_one": "Remote access ON — {{count, number}} device connected",
         "connected_other": "Remote access ON — {{count, number}} devices connected",
-        "enabled": "Remote access is on",
         "errors": {
           "bind": "could not bind the remote listener (port may be in use)",
           "malformed": "Malformed remote status response.",
@@ -4789,21 +4906,12 @@
           "unpacked": "Service unavailable: remote access requires a packaged build (no renderer dir)",
           "poll": "Could not refresh remote access status."
         },
-        "opening": "Opening remote access…",
         "sections": {
           "activity": "Recent activity",
-          "pairedDevices": "Paired devices",
           "addresses": "Addresses and certificate",
           "awayFromHome": "Use it away from home"
         },
         "title": "Remote access",
-        "subtitle": "Use this workspace from your phone or tablet.",
-        "off": {
-          "title": "Follow your agents from your phone",
-          "body": "Turn it on, scan a code with your phone, and read, answer and start conversations from anywhere on your network.",
-          "enable": "Turn on remote access",
-          "warning": "A paired device gets full access to this workspace. Turn it on only on networks you trust."
-        },
         "status": {
           "noDevices": "No device paired yet",
           "devices_one": "{{count, number}} device paired · {{connected, number}} connected",
@@ -4965,7 +5073,10 @@
           "runCount_other": "ran {{count, number}} times",
           "runNow": "Run now",
           "runScheduleNow": "Run {{name}} now",
-          "sent": "Sent {{when}}"
+          "sent": "Sent {{when}}",
+          "onMachine": "On {{machine}}",
+          "startedOn": "Last run started on {{machine}}",
+          "waitsFor": "Last run waits for {{machine}}"
         },
         "schedulesView": {
           "all": "All",
@@ -5003,7 +5114,9 @@
         "newConversationHelp": "At each scheduled time, Cadencr runs the command in the project's root folder. Exit 0 sends nothing; any other exit sends the prompt with the command's output.",
         "passed": "Check passed {{at}} — nothing sent",
         "timeoutAria": "Command timeout in seconds",
-        "timeoutRange": "The timeout must be between 1 and {{max, number}} seconds."
+        "timeoutRange": "The timeout must be between 1 and {{max, number}} seconds.",
+        "elsewhereHelp": "A command runs on this machine, so a schedule that runs on another machine can't wait on one. Choose This machine to add a condition.",
+        "elsewhereError": "This schedule runs on another machine, and a command can only run on this one. Turn the condition off, or choose This machine."
       },
       "date": {
         "dayAt": "{{day}} at {{time}}",
@@ -5041,12 +5154,21 @@
         "promptNameHint": "Optional — falls back to the first line of the prompt",
         "scheduleKind": "What the schedule does",
         "sendTo": "Send to",
-        "when": "When"
+        "when": "When",
+        "machine": "Machine",
+        "machineAutoHint": "Each run goes to the machine Auto picks then. With none eligible, the run fails rather than running here.",
+        "machineElsewhereHint": "Each run starts a conversation there. Runs on another machine can't wait on a command.",
+        "machineOffline": "{{machine}} (offline)",
+        "machineOfflineHint": "Offline now: a run waits for it here, and a newer run replaces one still waiting.",
+        "machineNeedsNewConversation": "Only a schedule that starts a new conversation can run on another machine.",
+        "machineProfile": "A profile is one of this machine's. Choose This machine to run with it."
       },
       "instruments": {
         "accessDescription": "Every run of this schedule uses the mode you pick here. It applies to this schedule only — conversations you start yourself keep their own.",
         "currentSchedule": "This schedule",
-        "loading": "Loading schedule settings"
+        "loading": "Loading schedule settings",
+        "profileElsewhere": "That machine's profile",
+        "profileElsewhereHint": "A profile is one of this machine's. Runs on another machine use the profile set there. Choose This machine to pick one."
       },
       "launch": {
         "loadingBranchOptions": "Loading branch options"
@@ -5675,7 +5797,33 @@
           },
           "label": "Storage"
         },
-        "title": "Settings"
+        "title": "Settings",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "Machine name",
+              "keywords": "computer, hostname, node, identifier, rename"
+            },
+            "capabilities": {
+              "label": "Providers and Git on this machine",
+              "keywords": "installed, signed in, connected, version, capabilities"
+            },
+            "paired-machines": {
+              "label": "Paired machines",
+              "keywords": "mesh, pair, add a machine, join, unpair, sync, server, cadencr serve, headless, online"
+            },
+            "devices": {
+              "label": "Devices and remote access",
+              "keywords": "phone, tablet, browser, QR code, pair, revoke, remote access, keep awake"
+            },
+            "remote-details": {
+              "label": "Remote access details",
+              "keywords": "addresses, certificate, fingerprint, tunnel, Tailscale, activity, audit"
+            }
+          },
+          "label": "Machines",
+          "description": "Your machines and devices: this machine, the machines paired with it, and the phones and browsers that drive them."
+        }
       },
       "notifications": {
         "destination": "Notification destination",
@@ -6058,6 +6206,212 @@
       "save": {
         "conflict": "Concurrent update conflict; please try again.",
         "error": "Could not save setting \"{{setting}}\": {{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "This machine",
+          "system": "System",
+          "headless": "Runs headless, with cadencr serve.",
+          "desktop": "Runs the CadencR desktop app.",
+          "version": "CadencR version",
+          "identifier": "Identifier",
+          "identifierDescription": "Names this machine for your other machines; it never changes."
+        },
+        "name": {
+          "saveError": "Could not rename this machine",
+          "label": "Name",
+          "description": "Your other machines and paired devices show this name. Leave it empty to use this computer's own name.",
+          "placeholder": "This computer's name",
+          "save": "Save"
+        },
+        "unknownError": "unknown error",
+        "capabilities": {
+          "refreshError": "Could not check again",
+          "title": "What it can run",
+          "checked": "Checked {{ago}}.",
+          "checking": "Checking…",
+          "refresh": "Check again",
+          "probing": "Checking agent providers and Git…",
+          "execute": "Runs agents",
+          "executeYes": "Git works and at least one provider is ready.",
+          "executeNo": "Needs Git and an installed provider that is not signed out.",
+          "ready": "Ready",
+          "notReady": "Not ready",
+          "git": "Git",
+          "available": "Available",
+          "notFound": "Not found",
+          "notInstalled": "Not installed",
+          "connected": "Connected",
+          "notConnected": "Not connected",
+          "unknown": "Unknown",
+          "probeError": "Could not check this machine: {{error}}",
+          "unavailable": "Unavailable until this machine can be read."
+        },
+        "loading": "Reading this machine's description…",
+        "loadError": "Could not read this machine: {{error}}",
+        "devices": {
+          "title": "Devices",
+          "remoteClient": "Pair, list and revoke devices from the CadencR app on this machine. Revoking a device there signs it out of every machine.",
+          "empty": "No device paired yet. Scan the code above with a phone to add one.",
+          "connectedPaired": "Connected now · paired {{pairedAt}}",
+          "provisionedBy": "added through {{machine}}",
+          "revoke": {
+            "title": "Revoke {{name}}?",
+            "description": "It is signed out of every one of your machines, not only this one, and cannot reconnect until it pairs again.",
+            "confirm": "Revoke everywhere"
+          },
+          "description": "Phones, tablets and browsers that follow and drive this machine's agents. A device paired here also reaches your other machines.",
+          "off": "Turn it on to pair a phone or a browser, and to let your other machines connect to this one. A paired device gets full access to this workspace: turn it on only on networks you trust."
+        },
+        "add": {
+          "title": "Add a machine",
+          "subtitle": "Pair this machine with another computer or a cadencr serve server. One code, used on either side, pairs both.",
+          "share": {
+            "tab": "Add this machine to another",
+            "joined": "{{name}} is now paired with this machine.",
+            "expired": "This code expired before it was used.",
+            "renew": "Make a new code",
+            "instructions": "On the other machine, open Settings › Machines › Add a machine › Join a machine, and paste this code. It works once.",
+            "copied": "Code copied",
+            "lifetime": "Time left to use the code",
+            "expiresIn": "Expires in {{time}}",
+            "headless": "The other machine is a cadencr serve server? Run this on it:",
+            "minting": "Making a code…",
+            "make": "Make a code",
+            "remoteOff": {
+              "title": "Turn on remote access first",
+              "body": "The other machine connects to this one, so this one must accept connections. A paired machine or device gets full access to this workspace: turn it on only on networks you trust.",
+              "enable": "Turn on remote access and make a code"
+            }
+          },
+          "join": {
+            "tab": "Join a machine",
+            "success": "Paired with {{name}}",
+            "done": "Done",
+            "instructions": "On the other machine, open Settings › Machines › Add a machine › Add this machine to another, copy its code and paste it here.",
+            "pairing": "Pairing…",
+            "submit": "Pair",
+            "headless": "The other machine is a cadencr serve server? Run this on it, then paste the code it prints:",
+            "progressMinute": "Reaching the other machine. This can take up to a minute."
+          },
+          "commandCopied": "Command copied",
+          "retry": "Try again"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "What it can run is not known yet.",
+            "canExecute": "Runs agents",
+            "cannotExecute": "Does not run agents",
+            "connected_one": "{{count, number}} provider signed in",
+            "connected_other": "{{count, number}} providers signed in",
+            "notConnected_one": "{{count, number}} signed out",
+            "notConnected_other": "{{count, number}} signed out",
+            "unknownSignIn_one": "{{count, number}} sign-in unknown",
+            "unknownSignIn_other": "{{count, number}} sign-ins unknown",
+            "noProvider": "No provider installed"
+          },
+          "headless": "Headless",
+          "versionMismatch": "This machine runs CadencR {{version}}. Update both to the same version so they understand each other.",
+          "addresses": "Addresses",
+          "unpairNamed": "Unpair {{name}}",
+          "unpair": "Unpair",
+          "online": "Online",
+          "neverSeen": "Offline, never reached",
+          "offlineSeen": "Offline, seen {{age}}",
+          "noAddresses": "No address: its remote access is off. It still reaches this machine on its own.",
+          "addressCopied": "Address copied",
+          "loading": "Reading paired machines…",
+          "loadError": "Could not read paired machines: {{error}}",
+          "title": "Paired machines",
+          "description": "Computers and cadencr serve servers paired with this one. Your devices reach each of them directly.",
+          "remoteDescription": "Pair and unpair machines from the CadencR app on this machine: a phone or a browser can only read this list.",
+          "syncError": "Could not sync the machines",
+          "sync": "Sync now",
+          "add": "Add a machine",
+          "empty": {
+            "title": "No other machine yet",
+            "body": "Pair another computer or a cadencr serve server to run agents there too. Every paired machine knows the others, and a phone paired with one of them reaches them all."
+          },
+          "lastError": {
+            "unreachable": "Can't be reached. Check that it is on, that its remote access is on, and that both machines share a network or a tunnel.",
+            "forgotten": "It no longer recognizes this machine. Pair them again.",
+            "unpaired": "It unpaired this machine. Pair them again to reconnect.",
+            "starting": "It is starting up. It will answer in a moment.",
+            "unreadable": "Its answer could not be read. Update CadencR on both machines to the same version.",
+            "introduction": "It could not introduce this machine to another one. CadencR tries again on the next sync.",
+            "keyChanged": "It presents another key than the one it was paired with, so this machine refuses it. If it lost its key, unpair it, then pair them again.",
+            "keyRefused": "It knows this machine by another key and refuses it. Unpair this machine on it, then pair them again.",
+            "other": "The last sync with it failed. CadencR tries again on its own."
+          }
+        },
+        "remoteDetails": {
+          "title": "Remote access details"
+        },
+        "unpair": {
+          "title": "Unpair {{name}}?",
+          "description": "Every one of your machines forgets it, not only this one: they stop syncing with it, and the phones and browsers it added are signed out of all of them. To use it again, pair it with a new code.",
+          "confirm": "Unpair everywhere",
+          "error": "Could not unpair it: {{error}}",
+          "force": "Unpair anyway",
+          "pending": "Telling {{name}} what was revoked since your last sync. This can take up to 30 seconds.",
+          "refused": {
+            "title": "{{name}} has missed revocations",
+            "count_one": "{{name}} has missed {{count, number}} revocation",
+            "count_other": "{{name}} has missed {{count, number}} revocations",
+            "warning": "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway.",
+            "warningCount_one": "It could not be reached to receive it, and once unpaired it never will: a phone or browser you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway.",
+            "warningCount_other": "It could not be reached to receive them, and once unpaired it never will: phones and browsers you revoked meanwhile may stay accepted by that machine. Cancel and unpair it again while it is online, or unpair it anyway."
+          }
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "This is not a machine code",
+            "action": "Copy the whole code again: it starts with cadencr-machine:. A phone pairing link does not work here."
+          },
+          "version": {
+            "title": "The code comes from another CadencR version",
+            "action": "Update CadencR on both machines to the same version, then make a new code."
+          },
+          "invalid": {
+            "title": "The code was used or has expired",
+            "action": "A code works once, for 10 minutes. Make a new one on the other machine and paste it here."
+          },
+          "self": {
+            "title": "This code is this machine's own",
+            "action": "Make the code on the other machine, then paste it here."
+          },
+          "invalidMachine": {
+            "title": "The code is damaged",
+            "action": "It names a machine CadencR cannot use. Make a new code on the other machine."
+          },
+          "unreachable": {
+            "title": "The other machine can't be reached",
+            "action": "Check that its remote access is on and that both machines share a network or a tunnel, then try again."
+          },
+          "identity": {
+            "title": "Another machine answered at that address",
+            "action": "Its certificate or identifier is not the one in the code. Make a new code on the machine you want, from that machine."
+          },
+          "failed": {
+            "title": "The other machine refused",
+            "action": "Make a new code on the other machine and try again. If it refuses again, update CadencR on both machines."
+          },
+          "remoteOff": {
+            "title": "Remote access is off",
+            "action": "Turn on remote access so the other machine can reach this one."
+          },
+          "starting": {
+            "title": "This machine is starting up",
+            "action": "It is catching up with its machines. Try again in a moment."
+          },
+          "unknown": {
+            "title": "Pairing failed"
+          }
+        }
       }
     },
     "shortcuts": {
@@ -6573,7 +6927,6 @@
           }
         },
         "lens": {
-          "description": "How conversations are grouped below the blocks: under their project, or across projects by status, worktree branch, provider, label or last activity, or one flat list.",
           "label": "Group by",
           "option": {
             "date": {
@@ -6596,8 +6949,12 @@
             },
             "worktree": {
               "label": "Worktree"
+            },
+            "machine": {
+              "label": "Machine"
             }
-          }
+          },
+          "descriptionWithMachine": "How conversations are grouped below the blocks: under their project, or across projects by status, worktree branch, provider, machine, label or last activity, or one flat list."
         },
         "preview": {
           "description": "A line under the title with the start of the agent's last reply.",
@@ -6827,6 +7184,26 @@
         "workingBlock": {
           "description": "Every agent at work, across every project.",
           "label": "In progress block"
+        },
+        "machine": {
+          "label": "Machine",
+          "description": "The machine a conversation runs on, among its details. Auto names it only when it is another machine.",
+          "option": {
+            "auto": {
+              "label": "Auto",
+              "title": "Only conversations running on another machine"
+            },
+            "name": {
+              "label": "Name"
+            },
+            "icon": {
+              "label": "Icon",
+              "title": "A machine glyph, its name on hover"
+            },
+            "hidden": {
+              "label": "Hidden"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -6972,7 +7349,8 @@
         "manageViews": "Manage views…",
         "projects": "Projects",
         "untitledView": "Untitled view",
-        "views": "Views"
+        "views": "Views",
+        "byMachine": "By machine"
       },
       "manualOrder": {
         "reorderFailed": "Could not reorder conversations: {{error}}",
@@ -7106,7 +7484,9 @@
         "addProject": "Add project",
         "collapseProjects": "Collapse projects",
         "expandProjects": "Expand projects",
-        "reSortProjects": "Re-sort projects"
+        "reSortProjects": "Re-sort projects",
+        "openFolder": "Open a folder…",
+        "cloneFromUrl": "Clone from a URL…"
       },
       "provider": {
         "defaultEffort": "Default",
@@ -7389,6 +7769,17 @@
       "workingSection": {
         "inProgress": "In progress",
         "noAgentAtWork": "No agent at work"
+      },
+      "machine": {
+        "runsOn": "Runs on {{name}}",
+        "runsOnOffline": "Runs on {{name}} (offline)",
+        "thisMachine": "This machine",
+        "offline": "{{name}} is offline",
+        "runsHere": "Runs on this machine",
+        "offlineShort": "Offline"
+      },
+      "remoteProject": {
+        "onMachines": "On {{machines}}"
       }
     },
     "system": {
@@ -8525,8 +8916,8 @@
           "cannotOpen": "Cannot open file",
           "openFailed": "Could not open the selected editor",
           "opening": "Opening {{path}}…",
-          "outsideWorktreeBuiltin": "File is outside the worktree — opened in CodeMirror.",
-          "unsavedFallback": "Save or close your unsaved files before switching editors."
+          "unsavedFallback": "Save or close your unsaved files before switching editors.",
+          "outsideWorktreeBuiltin": "File is outside the worktree — opened in CodeMirror."
         },
         "pdfDocumentView": {
           "openFailed": "Could not open PDF",
@@ -8586,10 +8977,6 @@
         },
         "search-extension": {
           "invalidRegex": "Invalid regex"
-        },
-        "selectedSurface": {
-          "returnToEditor": "Return to editor",
-          "unsavedBeforeReturn": "Save or close unsaved files before returning to the editor."
         },
         "sheet": {
           "columnCount_zero": "{{count, number}} columns",
@@ -8741,6 +9128,10 @@
           "isBinary": "This binary file cannot be opened in the text editor.",
           "openWithDefaultApp": "Open with default app",
           "openDefaultFailed": "Could not open in default application"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "Save or close unsaved files before returning to the editor.",
+          "returnToEditor": "Return to editor"
         }
       },
       "git": {
@@ -10365,7 +10756,8 @@
         "page": "page",
         "thisPage": "this page",
         "onboarding": "onboarding",
-        "source": "source"
+        "source": "source",
+        "cloneProject": "clone from a URL"
       },
       "loading": "Loading {{label}}…",
       "failed": "Couldn’t load {{label}}. Check the connection."
@@ -10422,6 +10814,196 @@
       "code": {
         "highlighting": "Highlighting…",
         "highlightFailed": "Couldn’t load syntax highlighting."
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "untitled": "Conversation",
+        "retry": "Try again",
+        "finding": "Finding this machine…",
+        "bundleFailed": "Your machines could not be listed",
+        "unknownMachine": "This machine is not one of yours",
+        "unknownMachineHint": "It was removed from your machines, or this link comes from another device.",
+        "connecting": "Connecting to {{machine}}…",
+        "offline": "{{machine}} is offline",
+        "offlineHint": "The conversation opens here once the machine is back.",
+        "revoked": "{{machine}} no longer accepts this device",
+        "revokedHint": "Pair this device again from Settings › Machines.",
+        "error": "{{machine}} could not be reached",
+        "notFound": "This conversation is no longer active on {{machine}}",
+        "certificate": "Accept {{machine}}'s certificate",
+        "openMachine": "Open {{machine}}",
+        "certificateHint": "This browser does not trust the machine yet. Open it, accept its certificate, then come back and try again.",
+        "offlineComposer": "This is the transcript as last received. You can write again when the machine is back.",
+        "draftUnreadable": "The draft of this conversation could not be read; it was reset.",
+        "draftNotSaved": "Couldn't save the draft on this device",
+        "linkNotListed": "Couldn't open this conversation: {{machine}} doesn't list it (archived, or not loaded yet)",
+        "fileOnMachine": "This file is on {{machine}}",
+        "bypassSettingUnread": "Couldn't read that machine's permission settings, so its bypass mode is not offered",
+        "firstPromptSending": "Sending the first prompt to {{machine}}…",
+        "selfMissing": "This conversation is not on this machine",
+        "selfMissingHint": "It may have been deleted here.",
+        "openingHere": "Opening this conversation…",
+        "selfReadFailed": "This conversation could not be opened"
+      },
+      "registry": {
+        "bundleFailed": "Couldn't load your other machines"
+      },
+      "cache": {
+        "reset": "A machine's saved conversations were unreadable and were reset",
+        "writeFailed": "Couldn't save a machine's conversations"
+      },
+      "session": {
+        "machineUnavailable": "This conversation's machine is not reachable.",
+        "unpaired": "This machine is no longer paired with this device: nothing more is sent to it."
+      },
+      "launch": {
+        "thisMachine": "This machine",
+        "pickerLabel": "Machine that runs the agent: {{machine}}",
+        "sheetTitle": "Machine that runs the agent",
+        "capabilitiesFailed": "Couldn't read which agents each machine can run.",
+        "unreachable": "Can't be reached from here",
+        "noOrigin": "This project has no git remote, so it can't run on another machine",
+        "peer": "Paired machine",
+        "servesPage": "Serves this page",
+        "theAgent": "The agent",
+        "providerMissing": "{{provider}} is not installed there",
+        "providerSignedOut": "{{provider}} is not signed in there",
+        "providerHint": "{{hint}}. The first prompt may fail on {{machine}}.",
+        "offlineQueue": "Offline: your prompt waits here until it is back",
+        "targetGone": "The machine picked for this conversation is no longer paired: pick where it runs again.",
+        "registryUnavailable": "Your other machines could not be loaded, so the conversation was not started: {{why}}",
+        "registryNotLoaded": "the list of machines has not loaded yet",
+        "notStarted": "The conversation was not started"
+      },
+      "start": {
+        "finding": "Looking for this project on {{machine}}…",
+        "exporting": "Reading this project's settings…",
+        "cloning": "Cloning the project on {{machine}}…",
+        "creating": "Starting the conversation on {{machine}}…",
+        "opening": "Opening the conversation on {{machine}}…",
+        "error": {
+          "requestFailed": "The conversation could not start on this machine",
+          "unreachable": "This machine cannot be reached now",
+          "openTimeout": "The conversation was created there but did not show up in time",
+          "uncommittedChanges": "The project's folder on that machine has uncommitted changes",
+          "agentWorking": "An agent is working in the project's folder on that machine",
+          "projectFolderMissing": "The project's folder is gone on that machine",
+          "baseUnresolved": "The base branch is not on that machine",
+          "projectNoCommit": "The project has no commit on that machine",
+          "branchCheckedOut": "The branch is checked out in the project's folder on that machine",
+          "worktreePathTaken": "The folder for this branch's worktree is taken on that machine",
+          "worktreeMissing": "The branch's worktree was deleted on that machine",
+          "localFilesBlockCheckout": "Files in the project's folder on that machine block switching it to that branch",
+          "branchSwitched": "The project's folder on that machine switched to another branch before the first prompt"
+        },
+        "hint": {
+          "unreachable": "Wait until it is online again, or pick another machine.",
+          "requestFailed": "Check that the machine is online, then retry. The details say what went wrong.",
+          "outcomeUnknown": "Send again once the machine answers: the conversation it may have made is reused, not made twice.",
+          "uncommittedChanges": "Nothing was switched there. Commit or stash them on that machine, or start in a new worktree.",
+          "agentWorking": "Nothing was switched there. Wait until it is done, or start in a new worktree.",
+          "projectFolderMissing": "Nothing was created there. Put the folder back, or remove the project there so it is cloned again.",
+          "baseUnresolved": "Nothing was created there. Fetch or create the branch on that machine, or pick another base.",
+          "projectNoCommit": "Nothing was created there. Push a first commit, or start in the project's folder.",
+          "branchCheckedOut": "Nothing was created there. Switch that folder to another branch, or start on a new branch.",
+          "worktreePathTaken": "Nothing was created there. Move that folder away, or run git worktree prune there, then retry.",
+          "worktreeMissing": "Nothing was created there. Run git worktree prune in the project there, then retry.",
+          "openTimeoutKept": "It stays on that machine. Send again to open it, or open it from that machine's conversations.",
+          "localFilesBlockCheckout": "Nothing was switched there. Move those files away on that machine (the details name them), or start in a new worktree.",
+          "branchSwitched": "The first prompt was not sent. Switch the folder back on that machine, or start in a new worktree."
+        },
+        "placeholderDeleteFailed": "The conversation started on the other machine, but its empty copy here could not be removed",
+        "noOrigin": "This project has no git remote, so another machine cannot get it.",
+        "failedOn": "{{machine}}: {{title}}",
+        "discardFailed": "The unfinished conversation could not be removed from the other machine: delete it from its sidebar",
+        "cancelNotTaken": "The clone was not stopped on {{machine}}: it may still finish there",
+        "readyOn": "The conversation is ready on {{machine}}: your prompt is sent when you open it",
+        "firstPromptNotKept": "Couldn't keep the first prompt for after a reload: keep this window open until it is sent",
+        "firstPromptUnreadable": "The first prompt kept for a conversation on another machine could not be read; it was dropped.",
+        "extrasUnchecked": "Couldn't check {{machine}}'s profiles and models: the first prompt goes without the profile or Fast mode",
+        "profileMissing": "{{machine}} has no profile “{{profile}}”: the conversation uses its default profile there",
+        "profilesUnsupported": "This agent has no profiles on {{machine}}: the conversation starts without “{{profile}}”",
+        "fastModeUnsupported": "Fast mode isn't available for this model on {{machine}}: the conversation starts without it",
+        "firstPromptExpired": "The first prompt kept for this conversation was more than a day old, so it was not sent",
+        "firstPromptSettingsRefused": "{{machine}} did not take a setting picked for this conversation, so its first prompt was not sent",
+        "launchKeyNotKept": "Couldn't keep this launch's identity on this device: after a reload, sending again may start it twice",
+        "launchKeyUnreadable": "This launch's identity could not be read; a new one is used",
+        "outcomeUnknown": "The other machine did not say whether it created the conversation",
+        "discardKeptInUse": "The conversation stays on the other machine: a prompt was already sent in it there"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
+      },
+      "placement": {
+        "auto": "Auto",
+        "choosing": "Choosing a machine…",
+        "unavailable": "Couldn't ask which machine fits",
+        "autoOn": "Auto · {{machine}}",
+        "noEligibleWhy": "No machine can take this conversation: {{why}}.",
+        "pickInstead": "Pick a machine:",
+        "autoHint": "Picks the best machine when you send",
+        "noEligible": "No machine can take it now",
+        "choice": "{{machine}} — {{why}}",
+        "headerUnread": "Couldn't read why this machine was chosen",
+        "headerTitle": "Runs on {{machine}} · chosen by Auto: {{why}}",
+        "notKeptHere": "Why Auto chose this machine was not kept",
+        "noEligibleSend": "No machine can take this conversation: {{why}}. Pick a machine instead.",
+        "noProvider": "Pick an agent before Auto chooses a machine.",
+        "failed": "Couldn't choose a machine for this conversation",
+        "notKept": "{{machine}} did not keep why Auto chose it",
+        "reason": {
+          "pinned": "pinned",
+          "pinUnavailable": "pinned machine unavailable",
+          "hasProject": "has the project",
+          "willClone": "will clone the project",
+          "requestingMachine": "this machine",
+          "providerAuthUnknown": "agent sign-in not checked",
+          "lessLoaded": "less busy",
+          "onAcPower": "on AC power",
+          "nameOrder": "first by name"
+        },
+        "exclusion": {
+          "offline": "offline",
+          "unreachableFromDevice": "can't be reached from here",
+          "capabilitiesUnknown": "agents not checked yet",
+          "cannotExecute": "can't run agents",
+          "providerNotInstalled": "agent not installed",
+          "providerSignedOut": "agent signed out",
+          "gitMissing": "Git missing",
+          "versionIncompatible": "incompatible CadencR version",
+          "atCapacity": "at capacity",
+          "projectUnavailable": "project unavailable"
+        },
+        "headerTitleBare": "Runs on {{machine}} · chosen by Auto",
+        "pinUnread": "Couldn't read this project's preferred machine",
+        "noProject": "Auto chooses a machine for a project only."
+      },
+      "queue": {
+        "cancel": "Cancel the launch on {{machine}}",
+        "cancelFailed": "Couldn't cancel it",
+        "delivered": "Started on {{machine}}",
+        "delivering": "Starting on {{machine}}…",
+        "failed": "Not started on {{machine}}: {{error}}",
+        "queueFailed": "Couldn't queue this conversation for {{machine}}",
+        "queued": "Queued for {{machine}}: the conversation starts there when it is back online",
+        "retry": "Retry on {{machine}}",
+        "retryFailed": "Couldn't retry it",
+        "waiting": "Waiting for {{machine}}",
+        "waitingScheduled": "Scheduled run waiting for {{machine}}",
+        "dismissedUnreadable": "The launches dismissed on this device could not be read; they show again",
+        "dismissedNotKept": "Couldn't keep this dismissal on this device: the launch may show again after a reload",
+        "unreadable": "Couldn't read the launches waiting for other machines",
+        "deliveredWithoutPrompt": "Started on {{machine}}, but its prompt did not run: {{error}}",
+        "openWithPrompt": "Open on {{machine}} with its prompt to send",
+        "dismiss": "Dismiss",
+        "unpairedAfterSending": "{{machine}} was unpaired after this launch was sent: it may have started there anyway",
+        "dropsSettings": "A queued launch starts with {{machine}}'s default profile and without Fast mode. Pick the default profile and turn Fast mode off to queue it, or send it when {{machine}} is back online."
+      },
+      "thisMachine": {
+        "otherMachine": "the other machine",
+        "reason": "Available on {{machine}}, where this conversation runs",
+        "action": "{{action}} is available on {{machine}}, where this conversation runs"
       }
     }
   }

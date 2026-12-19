@@ -15,8 +15,9 @@ use super::schedule_scope::{
 };
 use super::scope::resolve_session_scope;
 use crate::app_state::AppState;
+use crate::domain::mesh::launch_queue::announce_schedule_launches;
 use crate::domain::schedules::models::{
-    RecurrenceInput, SaveScheduleRequest, Schedule, ScheduleCondition, ScheduleDeleted,
+    RecurrenceInput, SaveScheduleRequest, Schedule, ScheduleCondition, ScheduleDeleted, TargetKind,
 };
 use crate::domain::schedules::repository;
 use crate::error::AppError;
@@ -38,6 +39,9 @@ pub(super) struct UpdateScheduleRequest {
     model: Option<String>,
     thinking_level: Option<String>,
     permission_mode: Option<String>,
+    /// For a schedule this conversation created to run elsewhere: another
+    /// machine's id or `auto`; an empty string runs it on this machine.
+    node: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -83,7 +87,10 @@ pub(super) async fn delete_schedule_handler(
         require_conversation(&source, body.source_feature_id)?;
         owned_schedule(&state, &source, body.schedule_id).await?;
         let deleted = repository::delete(&state.write_pool, body.schedule_id).await?;
-        Ok(ScheduleDeleted { deleted })
+        announce_schedule_launches(&state, &deleted.launches).await?;
+        Ok(ScheduleDeleted {
+            deleted: deleted.deleted,
+        })
     }
     .await;
     if let Ok(ScheduleDeleted { deleted: true }) = &result {
@@ -112,13 +119,23 @@ async fn apply_update(
             "pass either condition or remove_condition, not both".into(),
         ));
     }
-    let replans = body.recurrence.is_some();
-    let request = merged_request(&current, body);
-    if replans {
-        repository::update(&state.write_pool, current.id, request).await
-    } else {
-        repository::update_in_place(&state.write_pool, &current, request).await
+    if body.node.is_some() && current.target.kind != TargetKind::NewConversation {
+        return Err(AppError::BadRequest(
+            "this schedule messages this conversation, which stays on this machine: create a \
+             schedule with node to start conversations on another machine"
+                .into(),
+        ));
     }
+    let replans = body.recurrence.is_some();
+    let id = current.id;
+    let request = merged_request(&current, body);
+    let saved = if replans {
+        repository::update(&state.write_pool, id, request).await?
+    } else {
+        repository::update_in_place(&state.write_pool, &current, request).await?
+    };
+    announce_schedule_launches(state, &saved.launches).await?;
+    Ok(saved.schedule)
 }
 
 /// The stored schedule with the patch laid over it, in the shape the
@@ -138,6 +155,7 @@ fn merged_request(current: &Schedule, body: UpdateScheduleRequest) -> SaveSchedu
     target.model = body.model.or(target.model);
     target.thinking_level = body.thinking_level.or(target.thinking_level);
     target.permission_mode = body.permission_mode.or(target.permission_mode);
+    target.node = body.node.or(target.node);
     let condition = if body.remove_condition {
         None
     } else {
@@ -413,6 +431,28 @@ mod tests {
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(body["completed"], false);
         assert_eq!(body["next_run_at"], "2099-06-01T09:00:00Z");
+    }
+
+    // A schedule that messages this conversation cannot move to a machine.
+    #[tokio::test]
+    async fn node_is_refused_on_a_schedule_into_this_conversation() {
+        let scheduled = Scheduled::new().await;
+        let (status, body) = post(
+            AppState::with_pool(scheduled.pool.clone()),
+            UPDATE,
+            scheduled.call(json!({ "node": "auto" })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"]
+            .as_str()
+            .unwrap()
+            .contains("stays on this machine"));
+        let stored = get(&scheduled.pool, scheduled.schedule_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.target.node, None);
     }
 
     #[tokio::test]

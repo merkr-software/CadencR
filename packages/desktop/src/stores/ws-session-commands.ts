@@ -28,7 +28,11 @@ import { handleCommandError } from "./ws-envelope-error-handler";
 import { parseErrorPayload } from "./ws-envelope-payload";
 import { asRecord } from "./ws-envelope-payload-primitives";
 import { buildClearedGatePatch } from "./ws-gate-state";
-import { WS_REPLY_TIMEOUT_MS, type PendingSessionCommand } from "./ws-session-transport";
+import {
+  WS_REPLY_TIMEOUT_MS,
+  type CommandOutcome,
+  type PendingSessionCommand,
+} from "./ws-session-transport";
 import { updateSession } from "./ws-session-types";
 import { SESSION_ACTION } from "./ws-session-action-names";
 
@@ -188,31 +192,54 @@ function setPendingActions(ctx: StoreAccessors, sessionId: string): void {
   );
 }
 
-function settle(ctx: StoreAccessors, sessionId: string, envelopeId: string) {
+function settle(
+  ctx: StoreAccessors,
+  sessionId: string,
+  envelopeId: string,
+  outcome: CommandOutcome,
+) {
   const commands = ctx.transport.get(sessionId)?.pendingCommands;
   const command = commands?.get(envelopeId);
   if (!command) return null;
   clearTimeout(command.timer);
   commands?.delete(envelopeId);
   setPendingActions(ctx, sessionId);
+  for (const waiter of command.waiters) waiter(outcome);
   return command;
 }
 
-function reportUnsent(failure: string, envelopeId: string): void {
-  toast.error(failure, {
-    id: `ws-command:${envelopeId}`,
-    description: translateUi(
-      "conversation.commands.notConnected",
-      "Not connected to the backend. Try again once it reconnects.",
+/**
+ * How every command still pending on the session ends: what a step that must
+ * not run on a refused setting (a remote conversation's first prompt) waits on.
+ */
+export function awaitPendingCommands(
+  ctx: StoreAccessors,
+  sessionId: string,
+): Promise<CommandOutcome[]> {
+  const commands = [...(ctx.transport.get(sessionId)?.pendingCommands.values() ?? [])];
+  return Promise.all(
+    commands.map(
+      (command) => new Promise<CommandOutcome>((resolve) => command.waiters.push(resolve)),
     ),
-  });
+  );
 }
 
-/** On the wire: once its window closes, silence means success. */
+function notConnected(): string {
+  return translateUi(
+    "conversation.commands.notConnected",
+    "Not connected to the backend. Try again once it reconnects.",
+  );
+}
+
+function reportUnsent(failure: string, envelopeId: string, why: string = notConnected()): void {
+  toast.error(failure, { id: `ws-command:${envelopeId}`, description: why });
+}
+
+/** On the wire: once its window closes, silence means success (`silent` to a waiter). */
 function armAckTimer(ctx: StoreAccessors, sessionId: string, command: PendingSessionCommand): void {
   clearTimeout(command.timer);
   command.timer = setTimeout(
-    () => settle(ctx, sessionId, command.envelope.id),
+    () => settle(ctx, sessionId, command.envelope.id, "silent"),
     command.spec.ackWindowMs ?? WS_REPLY_TIMEOUT_MS,
   );
 }
@@ -238,7 +265,7 @@ function supersedeQueued(ctx: StoreAccessors, sessionId: string, kind: string): 
   for (const command of [...(commands?.values() ?? [])]) {
     if (!command.queued || commandKind(command.envelope) !== kind) continue;
     ctx.transport.unqueue(sessionId, command.envelope.id);
-    settle(ctx, sessionId, command.envelope.id);
+    settle(ctx, sessionId, command.envelope.id, "superseded");
   }
 }
 
@@ -266,7 +293,13 @@ export function sendSessionCommand(
     supersedeQueued(ctx, sessionId, commandKind(envelope));
     transport.outboundQueue.push(envelope);
   }
-  const command: PendingSessionCommand = { envelope, spec, queued: !sent, timer: undefined };
+  const command: PendingSessionCommand = {
+    envelope,
+    spec,
+    queued: !sent,
+    timer: undefined,
+    waiters: [],
+  };
   transport.pendingCommands.set(envelope.id, command);
   if (sent) armAckTimer(ctx, sessionId, command);
   setPendingActions(ctx, sessionId);
@@ -287,19 +320,36 @@ export function queuedCommandHooks(ctx: StoreAccessors, sessionId: string) {
 }
 
 /**
+ * Fail and report the session's pending commands (`all`, or only those still
+ * queued), saying `why`.
+ */
+function failPendingCommands(ctx: StoreAccessors, sessionId: string, all: boolean, why?: string) {
+  const transport = ctx.transport.get(sessionId);
+  if (!transport) return;
+  for (const command of [...transport.pendingCommands.values()]) {
+    if (!all && !command.queued) continue;
+    ctx.transport.unqueue(sessionId, command.envelope.id);
+    settle(ctx, sessionId, command.envelope.id, "unconfirmed");
+    reportUnsent(command.spec.failure, command.envelope.id, why);
+  }
+}
+
+/**
  * Automatic reconnects gave up: the settings still waiting are dropped and
  * reported, never sent by a manual retry minutes later. New ones are refused
  * while the reconnect registry keeps the socket paused (until "Retry now").
  */
 export function expireQueuedCommands(ctx: StoreAccessors, sessionId: string): void {
-  const transport = ctx.transport.get(sessionId);
-  if (!transport) return;
-  for (const command of [...transport.pendingCommands.values()]) {
-    if (!command.queued) continue;
-    ctx.transport.unqueue(sessionId, command.envelope.id);
-    settle(ctx, sessionId, command.envelope.id);
-    reportUnsent(command.spec.failure, command.envelope.id);
-  }
+  failPendingCommands(ctx, sessionId, false);
+}
+
+/**
+ * The session is closing for `reason` (its machine was unpaired): every
+ * command still pending fails, the user told why, whether it was queued or
+ * already on the wire (its answer can no longer arrive).
+ */
+export function reportUnsentCommands(ctx: StoreAccessors, sessionId: string, reason: string): void {
+  failPendingCommands(ctx, sessionId, true, reason);
 }
 
 /**
@@ -313,7 +363,7 @@ export function abandonInFlight(ctx: StoreAccessors, sessionId: string): void {
   if (!transport?.pendingCommands.size) return;
   for (const command of [...transport.pendingCommands.values()]) {
     if (command.queued) continue;
-    settle(ctx, sessionId, command.envelope.id);
+    settle(ctx, sessionId, command.envelope.id, "unconfirmed");
     toast.warning(command.spec.failure, {
       id: `ws-command:${command.envelope.id}`,
       description: translateUi(
@@ -332,7 +382,8 @@ export function settleInterrupt(ctx: StoreAccessors, sessionId: string): void {
   const commands = ctx.transport.get(sessionId)?.pendingCommands;
   if (!commands) return;
   for (const [envelopeId, command] of commands) {
-    if (command.spec === SESSION_COMMANDS.interrupt) settle(ctx, sessionId, envelopeId);
+    if (command.spec === SESSION_COMMANDS.interrupt)
+      settle(ctx, sessionId, envelopeId, "confirmed");
   }
 }
 
@@ -347,11 +398,18 @@ export function settleCommandReply(
   envelope: { domain: string; action: string; ref?: string; payload: unknown },
 ): boolean {
   if (!envelope.ref) return false;
-  const command = settle(ctx, sessionId, envelope.ref);
-  if (!command) return false;
-  if (envelope.domain !== "session" || envelope.action !== SESSION_ACTION.error) return false;
-  const code = parseErrorPayload(envelope.payload)?.code;
-  if (code && command.spec.satisfiedBy?.has(code)) {
+  const failed = envelope.domain === "session" && envelope.action === SESSION_ACTION.error;
+  const code = failed ? parseErrorPayload(envelope.payload)?.code : undefined;
+  const spec = ctx.transport.get(sessionId)?.pendingCommands.get(envelope.ref)?.spec;
+  const satisfied = code !== undefined && (spec?.satisfiedBy?.has(code) ?? false);
+  const command = settle(
+    ctx,
+    sessionId,
+    envelope.ref,
+    failed && !satisfied ? "refused" : "confirmed",
+  );
+  if (!command || !failed) return false;
+  if (satisfied) {
     command.spec.onSatisfied?.(ctx, sessionId, command.envelope);
     return true;
   }

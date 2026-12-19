@@ -28,6 +28,7 @@ const activity: PinnedActivity = {
 function feature(id: number, title: string): Feature {
   return {
     id,
+    uuid: `feature-uuid-${id}`,
     project_id: 1,
     title,
     status: "active",

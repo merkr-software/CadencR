@@ -11,6 +11,7 @@ mod create_schedule;
 mod link_sessions;
 mod manage_schedule;
 mod merge_session;
+mod peer_session;
 mod send_message;
 mod settings;
 mod visuals;
@@ -22,6 +23,7 @@ pub(crate) use create_schedule::create_schedule;
 pub(crate) use link_sessions::link_sessions;
 pub(crate) use manage_schedule::{delete_schedule, update_schedule};
 pub(crate) use merge_session::merge_session;
+pub(crate) use peer_session::run_peer_tool;
 pub(crate) use send_message::{send_session_message, send_workspace_session_message};
 pub(crate) use settings::{get_settings, update_settings};
 pub(crate) use visuals::{visual_create, visual_edit, visual_read};
@@ -123,7 +125,8 @@ pub async fn spawn_session_with_client(
                 "link_to_current_session": optional_bool(args, "link_to_current_session"),
                 "await_result": optional_bool(args, "await_result"),
                 "target_project_id": optional_i64(args, "project_id"),
-                "target_project_path": optional_string(args, "project_path")
+                "target_project_path": optional_string(args, "project_path"),
+                "node": optional_string(args, "node")
             }),
         )
         .await

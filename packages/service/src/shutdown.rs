@@ -28,6 +28,9 @@ pub use parent::{watch_parent, ParentWatch};
 /// is closed. A connection that never closes on its own — an idle WebSocket —
 /// must not hold shutdown hostage, so the wait is bounded.
 const DRAIN_GRACE: Duration = Duration::from_secs(3);
+/// Time running clones get to stop git (`clone::run` gives it 5 s after
+/// SIGTERM) and remove their staging folders.
+const CLONE_SHUTDOWN_GRACE: Duration = Duration::from_secs(8);
 
 /// The future handed to `with_graceful_shutdown`. It resolves as soon as the
 /// signal arrives and does nothing else: resolving is what closes the listener,
@@ -63,6 +66,7 @@ pub async fn serve_then_shutdown<S>(
     remote: std::sync::Arc<crate::remote::RemoteController>,
     plugin_tab_backends: crate::domain::plugin_tabs::backend::BackendSupervisor,
     write_pool: sqlx::SqlitePool,
+    clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,
 ) -> std::io::Result<()>
 where
     S: std::future::IntoFuture<Output = std::io::Result<()>>,
@@ -70,7 +74,13 @@ where
     let served = serve_then_shutdown_within(
         server,
         drain_started,
-        stop_background_work(pty_manager, remote, plugin_tab_backends, write_pool.clone()),
+        stop_background_work(
+            pty_manager,
+            remote,
+            plugin_tab_backends,
+            write_pool.clone(),
+            clone_jobs,
+        ),
         DRAIN_GRACE,
     )
     .await;
@@ -112,6 +122,7 @@ async fn stop_background_work(
     remote: std::sync::Arc<crate::remote::RemoteController>,
     plugin_tab_backends: crate::domain::plugin_tabs::backend::BackendSupervisor,
     write_pool: sqlx::SqlitePool,
+    clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,
 ) {
     // Record the turns this shutdown is about to cut off before anything can
     // end them: the next start resumes them (`restart_continuations`).
@@ -122,10 +133,21 @@ async fn stop_background_work(
     remote.stop().await;
 
     pty_manager.kill_all();
-    crate::domain::ws_session::runtime::prompt::close_prewarm_on_shutdown().await;
-    crate::domain::agents::shutdown_runtime_servers().await;
-    // Their process trees, not just their main processes (bounded).
-    plugin_tab_backends.shutdown().await;
+    // Running clones (git and its helpers stopped, their staging folders
+    // removed) stop alongside the runtime servers: both are bounded, and in
+    // turn they could outlast the desktop's stop grace.
+    let clones = async {
+        if !clone_jobs.shutdown(CLONE_SHUTDOWN_GRACE).await {
+            tracing::warn!("some clones were still stopping when the service quit");
+        }
+    };
+    let runtime = async {
+        crate::domain::ws_session::runtime::prompt::close_prewarm_on_shutdown().await;
+        crate::domain::agents::shutdown_runtime_servers().await;
+        // Their process trees, not just their main processes (bounded).
+        plugin_tab_backends.shutdown().await;
+    };
+    tokio::join!(clones, runtime);
     tracing::info!("Runtime servers stopped.");
 }
 

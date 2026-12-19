@@ -19,6 +19,9 @@ export const LENS_OPTIONS: readonly SegmentedOption<SidebarConfig["lens"]>[] = [
   displayOption("provider", () =>
     translateUi("sidebar.display.lens.option.provider.label", "Provider"),
   ),
+  displayOption("machine", () =>
+    translateUi("sidebar.display.lens.option.machine.label", "Machine"),
+  ),
   displayOption("label", () => translateUi("sidebar.display.lens.option.label.label", "Label")),
   displayOption("date", () => translateUi("sidebar.display.lens.option.date.label", "Date")),
   displayOption("flat", () => translateUi("sidebar.display.lens.option.flat.label", "Flat list")),
@@ -31,8 +34,8 @@ export const CHOICE_ROWS: readonly SidebarChoice[] = [
     () => translateUi("sidebar.display.lens.label", "Group by"),
     () =>
       translateUi(
-        "sidebar.display.lens.description",
-        "How conversations are grouped below the blocks: under their project, or across projects by status, worktree branch, provider, label or last activity, or one flat list.",
+        "sidebar.display.lens.descriptionWithMachine",
+        "How conversations are grouped below the blocks: under their project, or across projects by status, worktree branch, provider, machine, label or last activity, or one flat list.",
       ),
     LENS_OPTIONS,
     "select",

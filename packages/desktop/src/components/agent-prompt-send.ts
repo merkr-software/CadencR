@@ -28,6 +28,7 @@ import type { MutableRefObject, RefObject } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import type { ImageAttachment } from "@/hooks/useImageAttachments";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
+import { mergedRestoredText } from "./agent-prompt-bar-handle";
 import type { PromptEditorHandle } from "./prompt-editor/PromptEditor";
 
 export type SendFn = (
@@ -112,7 +113,7 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
         // Restore the prompt so the user can retry without retyping, ahead of
         // anything typed while it waited. The async call site is responsible
         // for the toast (per the PushDialog pattern).
-        const restored = restoredPrompt(trimmed, textRef.current);
+        const restored = mergedRestoredText(trimmed, textRef.current);
         setText(restored);
         editorRef.current?.setText(restored, !isMobile);
         // Edits skipped draft persistence while the send was pending: save the
@@ -141,9 +142,4 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
   );
 
   return useMemo(() => ({ sending, runSend }), [sending, runSend]);
-}
-
-/** The failed prompt first, then whatever the user typed while it waited. */
-function restoredPrompt(failed: string, typedMeanwhile: string): string {
-  return typedMeanwhile.trim().length > 0 ? `${failed}\n\n${typedMeanwhile}` : failed;
 }

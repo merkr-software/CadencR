@@ -10,6 +10,9 @@
 
 #![allow(dead_code)]
 
+pub mod logs;
+pub mod mesh;
+pub mod mesh_follow;
 pub mod worktree;
 
 use std::process::Command;
@@ -129,6 +132,7 @@ async fn create_schema(pool: &SqlitePool) {
     sqlx::query(
         r#"CREATE TABLE features (
         id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, title TEXT,
+        uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
         status TEXT NOT NULL DEFAULT 'active',
         type TEXT NOT NULL DEFAULT 'ws-session',
         label TEXT,
@@ -165,6 +169,7 @@ async fn create_schema(pool: &SqlitePool) {
     sqlx::query(
         r#"CREATE TABLE agent_sessions (
         id INTEGER PRIMARY KEY AUTOINCREMENT, feature_id INTEGER NOT NULL,
+        uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
         agent_type TEXT NOT NULL DEFAULT 'session', status TEXT NOT NULL DEFAULT 'idle',
         runtime_provider TEXT, runtime_session_id TEXT, claude_session_id TEXT,
         model TEXT, permission_mode TEXT, codex_permission_mode TEXT, profile TEXT,

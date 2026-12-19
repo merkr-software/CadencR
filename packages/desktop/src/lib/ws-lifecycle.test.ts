@@ -4,7 +4,12 @@ import { useConnectionStatusStore } from "@/stores/connection-status-store";
 import { formatConnectionReason } from "./connection-reason";
 import { translateUi, uiI18n } from "./i18n/ui";
 import type { WebSocketLike, WsConnection } from "./ws-connection";
-import { openLifecycleSocket, retireSocket, type LifecycleSocketOptions } from "./ws-lifecycle";
+import {
+  openLifecycleSocket,
+  registerSocketRetry,
+  retireSocket,
+  type LifecycleSocketOptions,
+} from "./ws-lifecycle";
 import {
   clearRateLimit,
   clearReconnect,
@@ -229,6 +234,33 @@ describe("openLifecycleSocket", () => {
     // Uses normal per-socket backoff (~1s) rather than the 5s global rate-limit floor.
     await vi.advanceTimersByTimeAsync(1_100);
     expect(sockets).toHaveLength(2);
+  });
+
+  it("keeps another machine's rate-limit close to that machine's socket", async () => {
+    const { sockets, connect } = setup({ peer: true, statusChannel: undefined });
+    connect();
+    sockets[0].open();
+    sockets[0].drop(1013, "rate-limited");
+
+    // Its own retry still waits the rate-limit floor; this client's sockets do not.
+    expect(isRateLimited()).toBe(false);
+    expect(status()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(WS_RATE_LIMIT_RETRY_MS + 200);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("never asks the whole app for a manual reconnect when another machine stays away", async () => {
+    const exhausted = vi.fn();
+    registerSocketRetry(KEY, () => undefined, exhausted, { reportsStatus: false });
+    const { sockets, connect } = setup({ peer: true, statusChannel: undefined });
+    connect();
+    // Five minutes of refused upgrades: past the automatic retries' 4-minute budget.
+    for (let elapsed = 0; elapsed < 300_000; elapsed += 20_000) {
+      sockets.at(-1)?.drop(1006);
+      await vi.advanceTimersByTimeAsync(20_000);
+    }
+    expect(exhausted).toHaveBeenCalled();
+    expect(useConnectionStatusStore.getState().sources[KEY]).toBeUndefined();
   });
 
   it("still applies the global rate-limit hold for 1013 rate-limited closes", async () => {

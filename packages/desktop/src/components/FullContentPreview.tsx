@@ -1,8 +1,9 @@
 import { type UiTranslator, useUiTranslation } from "@/lib/i18n/ui";
 import { useEffect, useLayoutEffect, useMemo, type ReactElement, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
-import { getGetMessageFullContentQueryKey, useGetMessageFullContent } from "@/api/generated";
+import { useMachineScope } from "@/lib/mesh/machine-scope";
+import { messageFullContentQuery } from "@/lib/mesh/message-full-content";
 import { suppressAutoScrollPin } from "@/lib/agent-scroll-suppression";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { formatBytes } from "@/lib/diff-thresholds";
@@ -38,26 +39,26 @@ const FULL_CONTENT_GC_MS = 5 * 60_000;
  * fetches afresh, so a later revision never shows a stale payload; "Show less"
  * frees it at once.
  */
-function useFullContentRequest(messageId: number | undefined) {
+function useFullContentRequest(machine: string | null, messageId: number | undefined) {
   const queryClient = useQueryClient();
   return useMemo(() => {
     const drop = (id: number): void =>
-      queryClient.removeQueries({ queryKey: getGetMessageFullContentQueryKey(id) });
+      queryClient.removeQueries({ queryKey: messageFullContentQuery(machine, id).queryKey });
     return {
       request: (preview: string): void => {
         if (messageId === undefined) return;
         suppressAutoScrollPin();
         drop(messageId);
-        useFullContentRequestsStore.getState().request(messageId, preview);
+        useFullContentRequestsStore.getState().request(machine, messageId, preview);
       },
       release: (): void => {
         if (messageId === undefined) return;
         suppressAutoScrollPin();
-        useFullContentRequestsStore.getState().release(messageId);
+        useFullContentRequestsStore.getState().release(machine, messageId);
         drop(messageId);
       },
     };
-  }, [queryClient, messageId]);
+  }, [queryClient, machine, messageId]);
 }
 
 /**
@@ -73,8 +74,9 @@ export function FullContentPreview({
   hideLine = false,
   children,
 }: FullContentPreviewProps): ReactElement {
-  const requestedPreview = useRequestedPreview(messageId);
-  const { request, release } = useFullContentRequest(messageId);
+  const machine = useMachineScope();
+  const requestedPreview = useRequestedPreview(machine, messageId);
+  const { request, release } = useFullContentRequest(machine, messageId);
   // A revision replaced the preview the request was made against: that payload
   // is another message's now, so let it go instead of holding it unreachable.
   const outdated = requestedPreview !== undefined && requestedPreview !== preview;
@@ -113,14 +115,14 @@ function RequestedFullContent({
 }: Required<Pick<FullContentPreviewProps, "messageId">> &
   Omit<FullContentPreviewProps, "messageId" | "hideLine"> & { release: () => void }): ReactElement {
   const { t } = useUiTranslation();
-  const query = useGetMessageFullContent(messageId, {
-    query: {
-      gcTime: FULL_CONTENT_GC_MS,
-      staleTime: Number.POSITIVE_INFINITY,
-      retry: false,
-      // A failure waits for the explicit Retry, not for the next remount.
-      retryOnMount: false,
-    },
+  const machine = useMachineScope();
+  const query = useQuery({
+    ...messageFullContentQuery(machine, messageId),
+    gcTime: FULL_CONTENT_GC_MS,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+    // A failure waits for the explicit Retry, not for the next remount.
+    retryOnMount: false,
   });
   // The response lands after the click's suppression window; keep this
   // user-requested height change from scrolling the row out of view.

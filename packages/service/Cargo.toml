@@ -43,7 +43,10 @@ async-trait = "0.1"
 base64 = "0.23"
 bzip2 = "0.6.1"
 chrono = { version = "0.4", features = ["serde"] }
-reqwest = { version = "0.12", features = ["json", "stream"] }
+# `rustls-tls-manual-roots-no-provider`: mesh calls between machines pin the
+# peer's self-signed certificate through a rustls verifier (`domain::mesh::client`);
+# every other client keeps the default native-tls backend.
+reqwest = { version = "0.12", features = ["json", "stream", "rustls-tls-manual-roots-no-provider"] }
 rmcp = { version = "3.11", features = ["server", "transport-streamable-http-server", "transport-io", "elicitation"] }
 dashmap = "6"
 libc = "0.2"
@@ -78,6 +81,12 @@ axum-server = { version = "0.8", features = ["tls-rustls"] }
 # Pin the `ring` crypto provider explicitly (installed at remote startup) so TLS
 # is deterministic regardless of what else pulls rustls into the tree.
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# AEAD for mesh credentials stored on disk (`domain/mesh/seal.rs`); the same
+# ring rustls already uses.
+ring = "0.17"
+# X25519 for the mesh machine key (`domain/mesh/machine_key.rs`): credentials
+# sealed to a machine. Already in the tree through ed25519-dalek.
+curve25519-dalek = "5.0.0"
 subtle = "2.6"
 zeroize = "1.8"
 if-addrs = "0.15"
@@ -92,6 +101,8 @@ nvim-rs = { version = "0.10", features = ["use_tokio"] }
 rmpv = "1"
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# Directory-anchored file operations (`openat`, `renameat` without replace)
+# for clones placed under a root that must not be escaped, and editor saves.
 rustix = { version = "1", features = ["fs"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -123,10 +134,9 @@ workspace = true
 assert-json-diff = "2"
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
 tower = { version = "0.5", features = ["util"] }
-# `rustls-tls` is dev-only: the remote-listener test needs a rustls client to
-# talk to our rustls server (macOS Secure Transport mis-negotiates against it).
-# Dev-dependency features don't leak into the shipped binary, which keeps
-# native-tls.
+# `rustls-tls` (with webpki roots) is dev-only: the remote-listener test needs
+# a rustls client to talk to our rustls server (macOS Secure Transport
+# mis-negotiates against it). Shipped clients default to native-tls.
 reqwest = { version = "0.12", features = ["rustls-tls"] }
 tokio-tungstenite = "0.30"
 # Paused-clock tests (`start_paused`, `time::advance`) for timer-driven code

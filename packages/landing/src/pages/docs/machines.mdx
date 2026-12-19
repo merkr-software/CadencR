@@ -1,0 +1,180 @@
+---
+layout: "@/layouts/DocLayout.astro"
+title: "Work across machines"
+description: "Pair your computers and servers, then start, follow and hand off agent work on any of them."
+lastReviewed: "2026-12-12"
+version: "0.17.0"
+---
+
+import DocScreenshot from "@/components/docs/DocScreenshot.astro";
+import pairedImage from "@/assets/docs/v0.17.0/machines-paired.png";
+import pickerImage from "@/assets/docs/v0.17.0/machines-picker.png";
+import remoteImage from "@/assets/docs/v0.17.0/machines-remote-conversation.png";
+import autoImage from "@/assets/docs/v0.17.0/machines-auto.png";
+import preferredImage from "@/assets/docs/v0.17.0/machines-preferred.png";
+import queueImage from "@/assets/docs/v0.17.0/machines-offline-queue.png";
+import scheduleImage from "@/assets/docs/v0.17.0/machines-schedule.png";
+import handoffImage from "@/assets/docs/v0.17.0/machines-handoff.png";
+
+Every CadencR install is a **machine**: the desktop app on your laptop, a desktop at home, or a `cadencr serve` server. Once paired, any machine can start a conversation on another one, show it in its own sidebar, and pass work to it. There is no central server: each machine keeps its own projects, worktrees, agents and history, and talks to the others directly over HTTPS.
+
+## Pair two machines
+
+Pairing needs remote access on the machine that makes the code (**Settings › Machines › Devices**).
+
+1. On the first machine, open **Settings › Machines › Paired machines › Add a machine**. The **Add this machine to another** tab shows a one-time code, valid 10 minutes.
+2. On the second machine, open the same dialog, choose **Join a machine**, paste the code and choose **Pair**. On a server, run `cadencr pair --join <code>` instead; `cadencr pair --machine` prints a code from a server.
+3. Both machines now list each other under **Paired machines**, with whether they are online, their system, CadencR version and the agents they can run.
+
+<DocScreenshot
+  src={pairedImage}
+  alt="Settings › Machines with Studio Linux listed as an online paired machine that runs agents with 3 providers signed in."
+  caption="A paired machine, online, with its providers signed in."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+Every paired machine knows the others: pairing a third machine with any of them makes it known to all. Machines vouched for this way prove their identity with their own machine key; a machine running a CadencR from before machine keys links only with the machines it is paired with directly, until it is updated. A phone or browser paired with one machine reaches every machine directly. **Unpair** removes a machine everywhere; revoking a device signs it out of every machine, and a machine that was offline at the time receives the revocation when it comes back (CadencR warns you before unpairing a machine that still has revocations to receive).
+
+## Start a conversation on another machine
+
+The composer of a new conversation shows **Runs on** before the worktree choice. Open it to pick a machine:
+
+- **This machine** runs it here, as before.
+- **Another machine** runs it there. The menu says whether that machine already has the project or **will clone the project** from its Git remote. Projects are matched by their remote URL, so the same repository cloned on two machines is one project.
+- **Auto** picks a machine for you (see [Auto](#let-auto-choose)).
+
+<DocScreenshot
+  src={pickerImage}
+  alt="The composer's Runs on menu listing Auto, MacBook (has the project, this machine) and Studio Linux (will clone the project)."
+  caption="The Runs on menu: Auto, this machine, or another one."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+When you send, CadencR clones the project there if needed (with a progress row you can cancel), applies the branch and worktree you chose, and starts the agent with your model, effort, permission mode and profile. A setting the other machine cannot apply is reported instead of silently dropped. The branch you picked travels with the task; CadencR never switches a branch over uncommitted changes or a working agent on the other machine, and says so instead. A project without a Git remote can only run where it is.
+
+The conversation then opens as a **remote conversation**: the header names the machine, and the sidebar row carries a machine badge.
+
+<DocScreenshot
+  src={remoteImage}
+  alt="A conversation running on Studio Linux, opened from the MacBook: the agent edited src/cart.js and answered."
+  caption="A conversation running on Studio Linux, driven from the MacBook."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+From there you use the usual composer: follow-ups (queued on that machine while the agent works), Stop, slash commands, attachments, and the permission, question and plan requests. Model, effort, permission mode and profile change there as they do here. Gates and finished turns of other machines notify this desktop like local ones, and **Answer newest request** in the sidebar includes them. Drafts are kept per machine and conversation on this device.
+
+Editor, terminal, Git and the browser of a remote conversation stay on the machine that runs it. Their tabs and buttons stay in place, greyed, and so do Git actions, custom actions, layouts and search in files: hover one to see which machine has it, and its shortcut or its command in the palette (⌘K) says the same instead of opening anything. Open them on that machine, or from a device paired with it.
+
+## Let Auto choose
+
+**Auto** picks among the machines that are online now and can run the chosen provider, in this order: the project's preferred machine, a machine that has the project (then one that can clone it), the machine you are on, the least busy, a machine on AC power, then by name. The composer shows the pick and why, for example **Auto · Studio Linux — pinned, has the project**. Auto is resolved again right before sending, and the decision is kept on the conversation.
+
+<DocScreenshot
+  src={autoImage}
+  alt="The composer showing Runs on Auto · Studio Linux, with the reason: pinned, has the project."
+  caption="Auto picks the preferred machine and says why."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+To prefer a machine for one project, open the project's **Project Settings › Machines › Preferred machine**. Auto uses it while it can take the task; when it cannot (offline, provider signed out), Auto says why and picks another machine. The setting applies on all your machines: pick it on one, and the others use it too, including one that clones the project later.
+
+<DocScreenshot
+  src={preferredImage}
+  alt="Project settings for shop-api with Preferred machine set to Studio Linux."
+  caption="A project's preferred machine."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+## When the machine is offline
+
+An offline machine stays in the **Runs on** menu, marked **Offline: your prompt waits here until it is back**. Send queues the task on the machine you are using: the sidebar shows **Waiting for _machine_** under the project, with a button to cancel it. When the machine comes back, the task starts there once (never twice, even after a restart or a lost answer) and the row turns into the conversation.
+
+<DocScreenshot
+  src={queueImage}
+  alt="The sidebar showing a task waiting for Studio Linux, and an earlier conversation of Studio Linux dimmed while it is offline."
+  caption="A task queued for an offline machine."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+A task the other machine refuses shows its reason with **Retry** and **Cancel**. One whose conversation started but whose prompt did not run shows a warning with **Open**, which puts the prompt back in that conversation's draft. Auto never queues: it only picks machines that are online.
+
+The queue lives on the machine you sent from: it delivers while that machine runs.
+
+## Schedules on another machine
+
+A schedule that starts a new conversation has a **Machine** field: **This machine**, **Auto**, or a paired machine. At each run the task goes through the same queue, so a machine that is offline at that time gets it when it comes back. Only the latest run waits: a new run replaces the previous one while that one is still waiting and has not been sent, so a machine offline across several runs gets the latest one, not each of them. With **Auto**, the machine is chosen at each run, and a run with no eligible machine fails with the reason instead of running here. A schedule whose machine was unpaired pauses and says why.
+
+<DocScreenshot
+  src={scheduleImage}
+  alt="The new schedule form with the Machine select open: This machine, Auto, Studio Linux."
+  caption="Choose where each run of a schedule starts."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+## Hand off or delegate to another machine
+
+The orchestration commands (`/cadencr:handoff`, `/cadencr:review`, `/cadencr:rescue`, `/cadencr:parallelize`) have a machine control in their wizard. Pick another machine and the agent commits and pushes its branch, checks the push, then starts the successor there with a self-contained brief. By default the successor works on the same branch, fetched there (**Same branch, pushed**); it can also start a new worktree or work in the project folder.
+
+<DocScreenshot
+  src={handoffImage}
+  alt="The /cadencr:handoff wizard with the spawned session set to Studio Linux and Same branch, pushed."
+  caption="Handing work off to another machine."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+The conversation that started it follows the session on the other machine as it would a local one: its permission requests and questions come back to you (answer them here or there), and its final reply arrives when it finishes. The reply carries everything the agent wrote for your request. When the agent there ends its turn while a background command still runs, the reply waits for its last turn; if a new prompt starts first, two hours pass or its runtime closes, you get what it wrote so far, marked as partial. The follow survives restarts and lost connections on either side, and each request or reply is delivered once. `/cadencr:orchestrate` stays on this machine, since CadencR merges its workers here.
+
+## What runs where
+
+| What                                                | Runs on                                |
+| --------------------------------------------------- | -------------------------------------- |
+| Agent, its commands, files, worktrees and terminals | The machine that runs the conversation |
+| Conversation history and its settings               | That machine                           |
+| Queued tasks for an offline machine                 | The machine you sent from              |
+| Drafts of remote conversations                      | The device you typed them on           |
+| Pairing, unpairing and revocations                  | Every paired machine                   |
+| Notifications on a phone or browser                 | Each machine for its own conversations |
+
+On a conversation that runs on another machine, everything that acts on this machine is greyed out rather than hidden, so the window keeps the same layout: the Terminal, Git, Editor, Browser and Preview tabs, Auto layout and Layouts, the Git and custom actions buttons, and in the sidebar row's right-click menu Pin, Rename, Mark as unread, Set label, Copy branch, Copy worktree path and Archive. Each one names the machine that has it ("Available on Studio Linux, where this conversation runs"). The composer, requests, model and mode, the transcript and Stop work as usual.
+
+### Notifications on a phone or browser for each machine
+
+Machines do not relay notifications to each other. A phone or browser receives Web Push from each machine separately, for the conversations that run there:
+
+1. On that machine, open **Settings › Machines › Devices** and use its pairing link or QR code on the phone, even if the phone is already paired through another machine.
+2. On the phone, open CadencR from that link (on iOS, add it to the Home Screen and open it from there).
+3. In **Settings › Notifications**, turn on push notifications and allow them when the browser asks.
+
+Repeat for every machine whose conversations should notify the phone. The desktop app needs none of this: it already notifies for every paired machine's conversations.
+
+## If something does not work
+
+- **The machine shows Offline.** Check that CadencR runs there with remote access on and that one of its addresses (under **Addresses**) is reachable from here. **Sync now** retries at once.
+- **A machine is refused because it presents "another key".** It lost its machine key (`node.key` in its data folder) but kept its identity, so the other machines no longer recognize it. Unpair it on another machine, then pair it again.
+- **"Will clone the project" fails.** The other machine clones from the project's Git remote with its own credentials: check it can `git clone` that URL itself.
+- **A start is refused over uncommitted changes or a working agent.** Commit or stash on the other machine, wait for its agent, or pick a new worktree.
+- **A new branch in the project folder is refused because its base cannot be resolved.** The other machine forks it from the base you picked without fetching anything: fetch that branch there, or pick another base.
+- **Auto does not pick the machine you expect.** Open the menu: each machine lists why it was ranked or left out (offline, provider signed out, project missing).
+
+## Related guides
+
+- [Remote access](../remote-access/) — pair phones and browsers, and the network setup.
+- [Command line](../cli/) — `cadencr serve` and `cadencr pair` on a server.
+- [Schedules](../schedules/) — recurring prompts.
+- [Worktrees](../worktrees/) — the branch and checkout choices a task takes with it.

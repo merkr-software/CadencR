@@ -25,9 +25,9 @@ pub(super) struct TargetProject {
 
 #[derive(Debug, Default, Deserialize)]
 pub(super) struct SpawnBranch {
-    mode: Option<String>,
-    base: Option<String>,
-    reuse_branch: Option<String>,
+    pub(super) mode: Option<String>,
+    pub(super) base: Option<String>,
+    pub(super) reuse_branch: Option<String>,
 }
 
 impl SpawnBranch {
@@ -37,6 +37,26 @@ impl SpawnBranch {
             mode: Some("reuse_worktree".to_string()),
             base: None,
             reuse_branch: Some(branch),
+        }
+    }
+}
+
+/// The runtime a spawn asks for; every field may be left to the defaults.
+#[derive(Debug, Default, Clone, Copy)]
+pub(super) struct RuntimeRequest<'a> {
+    pub(super) provider: Option<&'a str>,
+    pub(super) model: Option<&'a str>,
+    pub(super) thinking_level: Option<&'a str>,
+    pub(super) profile: Option<&'a str>,
+}
+
+impl SpawnSessionRequest {
+    pub(super) fn runtime_request(&self) -> RuntimeRequest<'_> {
+        RuntimeRequest {
+            provider: self.provider.as_deref(),
+            model: self.model.as_deref(),
+            thinking_level: self.thinking_level.as_deref(),
+            profile: self.profile.as_deref(),
         }
     }
 }
@@ -59,6 +79,11 @@ pub(super) fn branch_worktree_settings(
         "none" | "skip" => "skip",
         "new" | "new_project_branch" | "new_worktree" => "new",
         "reuse" | "reuse_worktree" => "reuse",
+        "pushed_branch" => {
+            return Err(AppError::BadRequest(
+                "pushed_branch places a session on another machine: pass node".to_string(),
+            ))
+        }
         other => {
             return Err(AppError::BadRequest(format!(
                 "unsupported branch mode '{other}'"
@@ -157,13 +182,16 @@ async fn fetch_project_by_path(
     )
 }
 
+/// The runtime of a spawned session. `source`, the local session that
+/// spawns it (none for one handed over by another machine), lends its
+/// conversation's provider and its profile.
 pub(super) async fn resolve_spawn_runtime(
     state: &AppState,
-    source: &super::scope::SessionScope,
+    source: Option<&super::scope::SessionScope>,
     target_project: &TargetProject,
-    body: &SpawnSessionRequest,
+    body: RuntimeRequest<'_>,
 ) -> Result<SpawnRuntimeSelection, AppError> {
-    let provider = trimmed_optional(body.provider.as_deref())
+    let provider = trimmed_optional(body.provider)
         .map(|provider| canonical_provider_or_error(&provider))
         .transpose()
         .map_err(|error| AppError::BadRequest(error.to_string()))?;
@@ -176,20 +204,21 @@ pub(super) async fn resolve_spawn_runtime(
                 .map_err(|error| AppError::BadRequest(error.to_string()))?
         }
     };
-    let inherited_profile = if body.profile.is_none() {
-        let source_runtime: Option<(Option<String>, Option<String>)> =
-            sqlx::query_as("SELECT runtime_provider, profile FROM agent_sessions WHERE id = ?")
-                .bind(source.session_id)
-                .fetch_optional(&state.read_pool)
-                .await?;
-        source_runtime
-            .filter(|(provider, _)| provider.as_deref() == Some(effective_provider.as_str()))
-            .and_then(|(_, profile)| profile)
-    } else {
-        None
+    let inherited_profile = match source.filter(|_| body.profile.is_none()) {
+        Some(source) => {
+            let source_runtime: Option<(Option<String>, Option<String>)> =
+                sqlx::query_as("SELECT runtime_provider, profile FROM agent_sessions WHERE id = ?")
+                    .bind(source.session_id)
+                    .fetch_optional(&state.read_pool)
+                    .await?;
+            source_runtime
+                .filter(|(provider, _)| provider.as_deref() == Some(effective_provider.as_str()))
+                .and_then(|(_, profile)| profile)
+        }
+        None => None,
     };
-    let requested_profile = trimmed_optional(body.profile.as_deref())
-        .or_else(|| trimmed_optional(inherited_profile.as_deref()));
+    let requested_profile =
+        trimmed_optional(body.profile).or_else(|| trimmed_optional(inherited_profile.as_deref()));
     let adapter = runtime_adapter(&effective_provider).ok_or_else(|| {
         AppError::BadRequest(format!("provider '{effective_provider}' is unavailable"))
     })?;
@@ -201,7 +230,7 @@ pub(super) async fn resolve_spawn_runtime(
         .await
         .map_err(|error| error.into_profile_error())?
         .map(|resolved| resolved.identity);
-    let (model, model_entry) = match trimmed_optional(body.model.as_deref()) {
+    let (model, model_entry) = match trimmed_optional(body.model) {
         Some(model) => {
             let (model, catalog_entry) = resolve_model_or_error_for_profile(
                 &state.read_pool,
@@ -229,7 +258,7 @@ pub(super) async fn resolve_spawn_runtime(
         state,
         &effective_provider,
         model_entry,
-        body.thinking_level.as_deref(),
+        body.thinking_level,
     )
     .await?;
     Ok(SpawnRuntimeSelection {
@@ -251,7 +280,7 @@ pub(super) struct ResolvedCodexAccessMode {
 pub(super) async fn codex_permission_mode_for_spawn(
     state: &AppState,
     runtime: &SpawnRuntimeSelection,
-    body: &SpawnSessionRequest,
+    requested: Option<&str>,
 ) -> Result<ResolvedCodexAccessMode, AppError> {
     if runtime.effective_provider != CODEX_PROVIDER_ID {
         return Ok(ResolvedCodexAccessMode {
@@ -259,15 +288,10 @@ pub(super) async fn codex_permission_mode_for_spawn(
             escalates_above_default: false,
         });
     }
-    let configured = configured_codex_access_mode(&state.read_pool).await?;
-    let default_mode = canonical_codex_permission_mode(&configured)?;
-    if let Some(raw_mode) = trimmed_optional(body.codex_permission_mode.as_deref()) {
+    let default_mode = configured_codex_default(state).await?;
+    if let Some(raw_mode) = trimmed_optional(requested) {
         let requested = canonical_codex_permission_mode(&raw_mode)?;
-        let escalates_above_default =
-            crate::domain::agents::adapter::parse_access_mode_wire(&requested)
-                == Some(crate::domain::agents::adapter::RuntimeAccessMode::FullAccess)
-                && crate::domain::agents::adapter::parse_access_mode_wire(&default_mode)
-                    != Some(crate::domain::agents::adapter::RuntimeAccessMode::FullAccess);
+        let escalates_above_default = is_above_default(&requested, &default_mode);
         return Ok(ResolvedCodexAccessMode {
             mode: Some(requested),
             escalates_above_default,
@@ -278,6 +302,31 @@ pub(super) async fn codex_permission_mode_for_spawn(
         mode: Some(default_mode),
         escalates_above_default: false,
     })
+}
+
+/// Whether an explicit Codex access mode asks for more than the default
+/// configured on this machine, whatever provider the spawn ends up on.
+pub(super) async fn codex_mode_escalates(
+    state: &AppState,
+    requested: &str,
+) -> Result<bool, AppError> {
+    let requested = canonical_codex_permission_mode(requested)?;
+    Ok(is_above_default(
+        &requested,
+        &configured_codex_default(state).await?,
+    ))
+}
+
+async fn configured_codex_default(state: &AppState) -> Result<String, AppError> {
+    let configured = configured_codex_access_mode(&state.read_pool).await?;
+    canonical_codex_permission_mode(&configured)
+}
+
+/// Only `fullAccess` over a default that is not escalates.
+fn is_above_default(requested: &str, default_mode: &str) -> bool {
+    use crate::domain::agents::adapter::{parse_access_mode_wire, RuntimeAccessMode};
+    parse_access_mode_wire(requested) == Some(RuntimeAccessMode::FullAccess)
+        && parse_access_mode_wire(default_mode) != Some(RuntimeAccessMode::FullAccess)
 }
 
 /// Preflight the settings that the initial dispatch can already resolve
@@ -306,16 +355,18 @@ pub(super) fn preflight_spawn_worktree(
 
 async fn effective_spawn_provider(
     state: &AppState,
-    source: &super::scope::SessionScope,
+    source: Option<&super::scope::SessionScope>,
     target_project: &TargetProject,
-    body: &SpawnSessionRequest,
+    body: RuntimeRequest<'_>,
 ) -> Result<String, AppError> {
-    if let Some(provider) = trimmed_optional(body.provider.as_deref()) {
+    if let Some(provider) = trimmed_optional(body.provider) {
         return Ok(provider);
     }
     // Only inherit the caller's feature-level override when spawning inside the
     // same project; otherwise the workspace's last-used provider applies.
-    let feature_scope = (target_project.id == source.project_id).then_some(source.feature_id);
+    let feature_scope = source
+        .filter(|source| target_project.id == source.project_id)
+        .map(|source| source.feature_id);
     match crate::domain::agents::resolve_selection(
         &state.read_pool,
         Some(std::path::Path::new(&target_project.path)),

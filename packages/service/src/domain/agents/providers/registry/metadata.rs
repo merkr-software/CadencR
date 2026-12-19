@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use cli_discovery::DiscoverySpec;
 
+use crate::domain::agents::auth_probe::ProviderAuthProbe;
 use crate::domain::agents::extensions::ExtensionCli;
 use crate::domain::agents::relocation::ProviderRelocator;
 use crate::domain::agents::updates::ProviderUpdater;
@@ -52,6 +53,8 @@ pub struct ProviderRegistrationMetadata {
     pub(super) extensions: Option<Arc<dyn ExtensionCli>>,
     /// Path-keyed provider state carried along when a project folder moves.
     pub(super) relocator: Option<Arc<dyn ProviderRelocator>>,
+    /// Whether the CLI is signed in, when it can tell without a turn.
+    pub(super) auth_probe: Option<Arc<dyn ProviderAuthProbe>>,
 }
 
 impl ProviderRegistrationMetadata {
@@ -81,5 +84,9 @@ impl ProviderRegistrationMetadata {
 
     pub fn relocator(&self) -> Option<&Arc<dyn ProviderRelocator>> {
         self.relocator.as_ref()
+    }
+
+    pub fn auth_probe(&self) -> Option<&Arc<dyn ProviderAuthProbe>> {
+        self.auth_probe.as_ref()
     }
 }

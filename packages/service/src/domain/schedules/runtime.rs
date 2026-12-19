@@ -152,6 +152,18 @@ async fn resolve_model(
     Ok((model.clone(), model.filter(|_| chosen)))
 }
 
+/// The provider a run of `target` starts on, as [`resolve`] picks it: for
+/// placing the run on a machine before anything else is resolved.
+pub(super) async fn run_provider(
+    state: &AppState,
+    project_id: i64,
+    project_path: &str,
+    target: &ScheduleTarget,
+) -> Result<String, AppError> {
+    let inherited = new_session_selection(state, target).await?;
+    resolve_provider(state, project_id, project_path, target, inherited.as_ref()).await
+}
+
 async fn resolve_provider(
     state: &AppState,
     project_id: i64,

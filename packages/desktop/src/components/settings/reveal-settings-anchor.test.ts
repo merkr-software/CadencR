@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { revealSettingsAnchor, showSettingsTarget } from "./reveal-settings-anchor";
+import { revealSettingsAnchor, showSettingsTarget, stopSettling } from "./reveal-settings-anchor";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -39,5 +39,60 @@ describe("revealSettingsAnchor", () => {
     expect(revealSettingsAnchor('no-such"anchor', main)).toBe(false);
     showSettingsTarget(main, "no-such-anchor");
     expect(main.scrollTop).toBe(0);
+  });
+
+  it("keeps the anchor at the top while the page settles, until the user scrolls", async () => {
+    const main = setup();
+    const section = main.querySelector("section");
+    if (!section) throw new Error("no section");
+    const scroll = vi.fn();
+    section.scrollIntoView = scroll;
+    const settle = (): Promise<void> => Promise.resolve();
+    showSettingsTarget(main, "sidebar");
+    expect(scroll).toHaveBeenCalledTimes(1);
+    // A group above finished loading: the anchor is brought back to the top.
+    main.prepend(document.createElement("div"));
+    await settle();
+    expect(scroll).toHaveBeenCalledTimes(2);
+    main.dispatchEvent(new Event("wheel"));
+    main.prepend(document.createElement("div"));
+    await settle();
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("follows the anchor when a loading group replaces it, and stops with the page", async () => {
+    const main = setup();
+    const settle = (): Promise<void> => Promise.resolve();
+    showSettingsTarget(main, "sidebar");
+    // The group's loading row gives way to its content, under the same id.
+    const replacement = document.createElement("section");
+    replacement.id = "sidebar";
+    const scroll = vi.fn();
+    replacement.scrollIntoView = scroll;
+    main.querySelector("section")?.replaceWith(replacement);
+    await settle();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    stopSettling(main);
+    main.prepend(document.createElement("div"));
+    await settle();
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops following once the page had time to settle", async () => {
+    vi.useFakeTimers();
+    try {
+      const main = setup();
+      const section = main.querySelector("section");
+      if (!section) throw new Error("no section");
+      const scroll = vi.fn();
+      section.scrollIntoView = scroll;
+      showSettingsTarget(main, "sidebar");
+      vi.advanceTimersByTime(2000);
+      main.prepend(document.createElement("div"));
+      await Promise.resolve();
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

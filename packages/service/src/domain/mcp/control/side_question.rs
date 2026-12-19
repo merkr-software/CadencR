@@ -17,8 +17,9 @@ use serde::{Deserialize, Serialize};
 
 use super::scope::{resolve_session_scope, SessionScope};
 use super::spawn_follow::SpawnFollowOptions;
+use super::spawn_handler::spawn_session_handler;
 use super::spawn_resolve::SpawnBranch;
-use super::spawn_session::{spawn_session_handler, SpawnSessionRequest};
+use super::spawn_session::SpawnSessionRequest;
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::models::FeatureStatus;
@@ -127,6 +128,7 @@ fn side_request(
         await_result: None,
         target_project_id: None,
         target_project_path: None,
+        node: None,
         start_archived: true,
         user_initiated: true,
     }
@@ -163,6 +165,7 @@ pub async fn ask_session_side_question(
         Json(side_request(&row, &body, question, &excerpt, branch)),
     )
     .await?;
+    let spawned = spawned.into_local()?;
     // The conversation exists but the question never reached its agent:
     // saying "sent" would leave the user waiting on nothing. It leaves the
     // archive so the user can find it and retry there.

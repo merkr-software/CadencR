@@ -563,7 +563,8 @@
           "queueHint": "エージェントが終了するまでメッセージをキューに入れる{{enter}}",
           "sending": "送信中…",
           "steer": "エージェントを盗む...",
-          "steerHint": "{{enter}} は、次のステップでエージェントを操縦するために、{{queueCombo}} はこのターン後にそれをキューに入れます"
+          "steerHint": "{{enter}} は、次のステップでエージェントを操縦するために、{{queueCombo}} はこのターン後にそれをキューに入れます",
+          "messageWithCommands": "エージェントにメッセージを送信 — {{commands}}"
         },
         "agentPromptPendingIndicator": {
           "finishTypingToReviewIt": "入力を終えてから内容を確認してください",
@@ -697,7 +698,9 @@
         },
         "launchManifest": {
           "branch": "プロンプトをもとに命名されるブランチ <branch>{{prefix}}…</branch>",
-          "runsIn": "で実行"
+          "runsIn": "で実行",
+          "runsOn": "実行先:",
+          "in": "場所:"
         },
         "modeControl": {
           "accessibleMode": "モード：{{label}}。{{risk}}。{{description}}",
@@ -756,7 +759,9 @@
           "stopAgent": "エージェントを停止",
           "stopTheAgent": "エージェントを停止",
           "stopping": "停止しています…",
-          "stoppingAgent": "エージェントを停止しています"
+          "stoppingAgent": "エージェントを停止しています",
+          "queueFor": "{{machine}} 向けにキューに追加",
+          "queueForTitle": "{{machine}} はオフラインです。このマシンがプロンプトを保持し、復帰したらそちらで会話を開始します"
         },
         "promptEditor": {
           "editorError": "エディターのエラー：{{error}}",
@@ -821,11 +826,11 @@
           "tapOneToFindItInThe": "タップして会話内で見つけます"
         },
         "runtimeModelPicker": {
+          "empty": "マッチングモデルはありません。",
+          "searchPlaceholder": "プロバイダーまたはモデルを検索する...",
           "load": "モデルを読み込む…",
           "loading": "モデルを読み込み中…",
-          "loadFailed": "モデルを読み込めませんでした",
-          "empty": "マッチングモデルはありません。",
-          "searchPlaceholder": "プロバイダーまたはモデルを検索する..."
+          "loadFailed": "モデルを読み込めませんでした"
         },
         "runtimeModelPickerChrome": {
           "collapse": "{{group}} を折りたたむ",
@@ -859,7 +864,8 @@
           "request": "要求 {{id}}",
           "resolved": "解決する",
           "session": "セッション {{id}}",
-          "titleUnavailable": "{{title}} (タイトルは使用できません)"
+          "titleUnavailable": "{{title}} (タイトルは使用できません)",
+          "stateUnavailable": "状態を取得できません"
         },
         "sessionGateDetails": {
           "freeTextResponse": "無料テキスト応答",
@@ -983,7 +989,33 @@
           "spawnedSession": "スパンセッション",
           "whatToTypeAfterTheCommand": "コマンドの後に入力するべきこと",
           "whereItWorks": "作品の場所",
-          "worktreeLocation": "作品場所: {{location}}"
+          "worktreeLocation": "作品場所: {{location}}",
+          "pushedBranch": "同じブランチ（プッシュ済み）",
+          "pushedBranchDescription": "このブランチをプッシュし、もう一方のマシンがワークツリーに取得します。"
+        },
+        "virtualSkillMachine": {
+          "loading": "マシンを読み込み中…",
+          "loadFailed": "マシンを読み込めませんでした。",
+          "runsOn": "実行先: {{machine}}",
+          "search": "マシンを検索",
+          "searchPlaceholder": "マシンを検索…",
+          "noMatch": "一致するマシンはありません。",
+          "runsOnHeading": "実行先",
+          "thisMachine": "このマシン",
+          "offline": "オフライン",
+          "unpaired": "未ペアリング",
+          "cannotRun": "セッションを実行できません",
+          "providerMissing": "{{provider}} 未インストール",
+          "providerSignedOut": "{{provider}} サインアウト中",
+          "providerMissingOn": "{{provider}} は {{machine}} にインストールされていません。",
+          "providerSignedOutOn": "{{provider}} は {{machine}} でサインアウトしています。",
+          "notInMesh": "{{machine}} はもうあなたのマシンではありません。",
+          "cannotTakeIt": "{{machine}} は現在セッションを引き受けられません（{{status}}）。",
+          "autoChooses": "自動: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "無題の会話",
+          "openOnMachine": "{{machine}} で会話を開く"
         }
       },
       "config": {
@@ -1240,9 +1272,20 @@
         "inProject": "で {{project}}",
         "newConversation": "新しい会話",
         "notStarted": "未開始",
+        "onMachine": "{{machine}} で実行",
         "startingConversation": "会話の開始",
         "theConversationCouldNotBeCreated": "会話は作成できませんでした。",
-        "unknownError": "不明なエラー"
+        "unknownError": "不明なエラー",
+        "remote": {
+          "loading": "ステータスを読み込み中…",
+          "unavailable": "ステータスを取得できません",
+          "running": "実行中",
+          "waiting": "回答待ち",
+          "done": "完了",
+          "failed": "失敗",
+          "gone": "相手側でアーカイブまたは削除済み",
+          "unreachable": "{{machine}} に接続できません：最後に確認した状態"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "最新のアクティビティが利用できなくなった",
@@ -2061,6 +2104,9 @@
           "openFile": "ファイルを開く",
           "pathCopied": "パスをコピーしました",
           "revealInFileManager": "ファイルマネージャーで表示"
+        },
+        "remoteSessionReply": {
+          "subject": "{{machine}} のセッション"
         },
         "stickyPrompt": {
           "attachmentsOnly": "添付ファイル付きのメッセージ",
@@ -3793,7 +3839,10 @@
         "updateError": "プッシュ通知を更新できませんでした"
       },
       "sendError": "通知を送信できませんでした",
-      "systemBlocked": "システム通知がブロックされた"
+      "systemBlocked": "システム通知がブロックされた",
+      "gate": {
+        "planWithTitle": "プランのレビュー待ち: {{title}}"
+      }
     },
     "onboarding": {
       "actions": {
@@ -4523,7 +4572,9 @@
         "worktreeDefaults": "Worktree のデフォルト",
         "worktreeDefaultsDescription": "デフォルトは、このプロジェクトのために作成されたワークツリーに適用されます。",
         "worktrees": "ワークツリー",
-        "worktreesDescription": "このプロジェクトの特徴のために作成されたGitのワークツリー。"
+        "worktreesDescription": "このプロジェクトの特徴のために作成されたGitのワークツリー。",
+        "machines": "マシン",
+        "autoPlacement": "自動配置"
       },
       "tree": {
         "addFailed": "プロジェクトを追加できません。",
@@ -4565,6 +4616,74 @@
         "worktreeDestroyCommands": "ワークツリーの破棄コマンド",
         "destroyCommandsDescription": "CadencR がワークツリーを削除する<strong>前に</strong>、そのワークツリー内で実行する独自のクリーンアップ（1 行に 1 コマンド）。コマンドが失敗した場合、ワークツリーは残ります。",
         "runsBeforeRemoval": "ワークツリーの削除前に実行 · 1 行に 1 コマンド"
+      },
+      "clone": {
+        "error": {
+          "authFailed": "ホストがこのマシンの認証情報を拒否しました",
+          "cancelled": "クローンはキャンセルされました",
+          "destinationConflict": "クローン先のフォルダーに別のものがすでにあります",
+          "diskFull": "このマシンのディスク容量が不足しています",
+          "dns": "ホスト名が見つかりません",
+          "gitMissing": "このマシンに Git がインストールされていません",
+          "jobLost": "サービスが再起動したため、Cadencr はこのクローンを追跡できなくなりました。もう一度開始してください。",
+          "notFound": "リポジトリが存在しないか、このマシンにアクセス権がありません",
+          "sshHostKey": "このマシンはまだホストの SSH 鍵を信頼していません",
+          "timeout": "ホストへの接続がタイムアウトしました",
+          "unreachable": "ホストに接続できません",
+          "startFailed": "クローンを開始できませんでした",
+          "unknown": "リポジトリをクローンできませんでした"
+        },
+        "hint": {
+          "sshKey": "鍵を SSH エージェントに読み込む (ssh-add) か、このマシンの公開鍵をホストのアカウントに追加してから再試行してください。HTTPS の URL を使うこともできます。",
+          "sshHostKey": "このマシンのターミナルで `ssh -T {{target}}` を一度実行し、フィンガープリントを確認して受け入れてから再試行してください。",
+          "httpsCredentials": "Git の credential helper を設定する (または gh auth login などフォージの CLI でサインインする) か、個人アクセストークンを使ってから再試行してください。SSH の URL を使うこともできます。",
+          "dns": "URL に誤りがないか、このマシンのネットワーク、DNS、VPN を確認してください。",
+          "network": "このマシンのネットワーク、VPN、プロキシ、ファイアウォールを確認してから再試行してください。",
+          "destination": "そのフォルダーを移動または削除してから再試行してください。",
+          "gitMissing": "Git をインストールしてから再試行してください (macOS: xcode-select --install、Linux: ディストリビューションの git パッケージ)。",
+          "notFound": "URL を確認してください。プライベートリポジトリの場合は、このマシンで Git が使うアカウントにアクセス権があることを確認してください。",
+          "diskFull": "ディスク容量を空けてから再試行してください。",
+          "cancelled": "何も残していません。いつでも再試行できます。",
+          "startFailed": "URL と Cadencr が動作していることを確認してから、もう一度お試しください。詳細に原因が表示されます。",
+          "unsafePath": "Cadencr はシンボリックリンク経由や、別のリポジトリのフォルダ内には決してクローンしません。リンクを通常のフォルダに置き換えるか、そのリポジトリを移動してから、もう一度お試しください。",
+          "authFailed": "このマシンで Git が使うアカウントがリポジトリにアクセスできることを確認してから、もう一度お試しください。",
+          "unknown": "原因は下の詳細に表示されます。もう一度試すか、ターミナルでコマンドを実行して詳しく確認してください。"
+        },
+        "stage": {
+          "connecting": "ホストに接続しています…",
+          "preparing": "ホストがリポジトリを準備しています…",
+          "receiving": "オブジェクトを受信中",
+          "resolving": "差分を解決中",
+          "checkingOut": "ファイルを書き込み中",
+          "registering": "プロジェクトを追加しています…"
+        },
+        "gitOutput": "Git の出力",
+        "commandCopied": "Git コマンドをコピーしました",
+        "copyCommand": "git コマンドをコピー",
+        "title": "URL からクローン",
+        "description": "Cadencr はこのマシン上の専用フォルダーにリポジトリをクローンし、プロジェクトとして追加します。.env などの無視されたファイルはクローンに含まれません。",
+        "urlLabel": "リポジトリの URL",
+        "cancelFailed": "クローンをキャンセルできませんでした。もう一度お試しください。",
+        "cancelling": "キャンセルしています…",
+        "cancel": "クローンをキャンセル",
+        "cloning": "クローン中…",
+        "submit": "クローン",
+        "progress": "クローンの進行状況",
+        "alreadyPresent": "{{name}} はすでにこのマシンのプロジェクトです",
+        "trackingLost": "現在このクローンに接続できません。再試行を続けています。クローンは続行中なので、このウィンドウを閉じても問題ありません。",
+        "counts": "{{done, number}}/{{total, number}}",
+        "rate": "{{size}}/s",
+        "details": "詳細"
+      },
+      "preferredMachine": {
+        "label": "優先マシン",
+        "sharedHint": "すべてのマシンに適用されます。引き受けられる間は、このプロジェクトの新しい会話を自動でこのマシンで開始します。引き受けられない場合は理由を示し、別のマシンを選びます。",
+        "loadFailed": "マシンを読み込めませんでした。",
+        "loading": "マシンを読み込み中…",
+        "none": "指定なし",
+        "thisMachine": "このマシン ({{name}})",
+        "offline": "{{name}} (オフライン)",
+        "unknown": "ペアリングが解除されたマシン ({{id}})"
       }
     },
     "projects": {
@@ -4599,13 +4718,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "リモートデバイスがこのコンピューターに接続しました。",
-        "viewDevices": "デバイスを表示"
+        "viewDevices": "デバイスを表示",
+        "openError": "デバイスを開けませんでした"
       },
       "devices": {
-        "empty": "ペアリング済みのデバイスはありません。上のコードで追加できます。",
         "revoke": "アクセスを取り消す",
         "revokeNamed": "{{name}} のアクセスを取り消す",
-        "revokeTitle": "このデバイスのアクセスを取り消す",
         "timestamps": "最終アクセス：{{lastSeen}} · ペアリング：{{pairedAt}}",
         "unnamed": "リモートデバイス"
       },
@@ -4613,7 +4731,6 @@
         "checking": "リモートアクセスを確認しています…",
         "connected_other": "リモートアクセスが有効 · {{count, number}} 台のデバイスが接続中",
         "connected_zero": "リモートアクセスが有効 · {{count, number}} 台のデバイスが接続中",
-        "enabled": "リモートアクセスは有効です",
         "errors": {
           "bind": "リモートアクセス用のポートを確保できませんでした。別のプロセスが使用している可能性があります。",
           "malformed": "リモートアクセスの状態を示す応答が不正です。",
@@ -4622,21 +4739,12 @@
           "unpacked": "サービスを利用できません。リモートアクセスにはパッケージ版が必要です（レンダラーのディレクトリがありません）。",
           "poll": "リモートアクセスの状態を更新できませんでした。"
         },
-        "opening": "リモートアクセスを開いています…",
         "sections": {
           "activity": "最近のアクティビティ",
-          "pairedDevices": "ペアリング済みのデバイス",
           "addresses": "アドレスと証明書",
           "awayFromHome": "外出先で使う"
         },
         "title": "リモートアクセス",
-        "subtitle": "スマートフォンやタブレットから、このワークスペースを使えます。",
-        "off": {
-          "title": "スマートフォンからエージェントを見守る",
-          "body": "有効にしてスマートフォンでコードを読み取ると、ネットワーク内のどこからでも会話を読んだり、回答したり、新しく始めたりできます。",
-          "enable": "リモートアクセスを有効にする",
-          "warning": "ペアリングしたデバイスは、このワークスペースにフルアクセスできます。信頼できるネットワークでのみ有効にしてください。"
-        },
         "status": {
           "noDevices": "ペアリング済みのデバイスはまだありません",
           "devices_other": "{{count, number}} 台のデバイスをペアリング済み · {{connected, number}} 台が接続中"
@@ -4796,7 +4904,10 @@
           "runCount_zero": "ran {{count, number}} 回",
           "runNow": "今すぐ実行する",
           "runScheduleNow": "今すぐ{{name}}を実行",
-          "sent": "罪の {{when}}"
+          "sent": "罪の {{when}}",
+          "onMachine": "{{machine}} で実行",
+          "startedOn": "前回の実行は {{machine}} で開始されました",
+          "waitsFor": "前回の実行は {{machine}} を待機中です"
         },
         "schedulesView": {
           "all": "すべて すべて すべて",
@@ -4832,7 +4943,9 @@
         "newConversationHelp": "指定した時刻に、Cadencr がプロジェクトのルートフォルダーでコマンドを実行します。終了コードが 0 の場合は何も送信しません。0 以外の場合は、コマンドの出力と一緒にプロンプトを送信します。",
         "passed": "{{at}} のチェックは成功しました。メッセージは送信していません",
         "timeoutAria": "コマンドのタイムアウト（秒）",
-        "timeoutRange": "タイムアウトは 1〜{{max, number}} 秒の範囲で指定してください。"
+        "timeoutRange": "タイムアウトは 1〜{{max, number}} 秒の範囲で指定してください。",
+        "elsewhereHelp": "コマンドはこのマシンで実行されるため、別のマシンで実行されるスケジュールはコマンドを条件にできません。条件を追加するには「このマシン」を選んでください。",
+        "elsewhereError": "このスケジュールは別のマシンで実行されますが、コマンドはこのマシンでしか実行できません。条件をオフにするか、「このマシン」を選んでください。"
       },
       "date": {
         "dayAt": "{{day}} {{time}}",
@@ -4870,12 +4983,21 @@
         "promptNameHint": "任意。空欄ならプロンプトの1行目を使用します",
         "scheduleKind": "スケジュールの動作",
         "sendTo": "送信先",
-        "when": "実行日時"
+        "when": "実行日時",
+        "machine": "マシン",
+        "machineAutoHint": "各実行はその時点で Auto が選んだマシンで行われます。対象がなければ、ここで実行せずに失敗します。",
+        "machineElsewhereHint": "各実行はそのマシンで会話を開始します。別のマシンでの実行はコマンドの結果を条件にできません。",
+        "machineOffline": "{{machine}}（オフライン）",
+        "machineOfflineHint": "現在オフラインです。実行はここで待機し、新しい実行が待機中のものを置き換えます。",
+        "machineNeedsNewConversation": "別のマシンで実行できるのは、新しい会話を開始するスケジュールだけです。",
+        "machineProfile": "プロフィールはこのマシンのものです。使うには「このマシン」を選んでください。"
       },
       "instruments": {
         "accessDescription": "このスケジュールの各実行で、ここで選んだモードを使用します。自分で開始する会話のモードは変わりません。",
         "currentSchedule": "このスケジュール",
-        "loading": "スケジュール設定を読み込み中"
+        "loading": "スケジュール設定を読み込み中",
+        "profileElsewhere": "そのマシンのプロフィール",
+        "profileElsewhereHint": "プロフィールはこのマシンのものです。別のマシンでの実行には、そちらで設定されたプロフィールが使われます。選ぶには「このマシン」を選んでください。"
       },
       "launch": {
         "loadingBranchOptions": "ブランチの選択肢を読み込み中"
@@ -5492,7 +5614,33 @@
           },
           "label": "ストレージ"
         },
-        "title": "設定"
+        "title": "設定",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "マシン名",
+              "keywords": "コンピューター, ホスト名, ノード, 識別子, 名前変更"
+            },
+            "capabilities": {
+              "label": "このマシンのプロバイダーと Git",
+              "keywords": "インストール済み, サインイン, 接続, バージョン, 機能"
+            },
+            "paired-machines": {
+              "label": "ペアリング済みのマシン",
+              "keywords": "メッシュ, ペアリング, マシンを追加, 参加, ペアリング解除, 同期, サーバー, cadencr serve, ヘッドレス, オンライン"
+            },
+            "devices": {
+              "label": "デバイスとリモートアクセス",
+              "keywords": "スマートフォン, タブレット, ブラウザー, QR コード, ペアリング, 取り消し, リモートアクセス, スリープさせない"
+            },
+            "remote-details": {
+              "label": "リモートアクセスの詳細",
+              "keywords": "アドレス, 証明書, フィンガープリント, トンネル, Tailscale, アクティビティ, 監査"
+            }
+          },
+          "label": "マシン",
+          "description": "あなたのマシンとデバイス: このマシン、ペアリングしたマシン、それらを操作するスマートフォンとブラウザー。"
+        }
       },
       "notifications": {
         "destination": "通知先",
@@ -5872,6 +6020,207 @@
       "save": {
         "conflict": "同時更新の競合が発生しました。もう一度お試しください。",
         "error": "設定「{{setting}}」を保存できませんでした：{{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "このマシン",
+          "system": "システム",
+          "headless": "画面なしで cadencr serve により動作しています。",
+          "desktop": "CadencR デスクトップアプリで動作しています。",
+          "version": "CadencR のバージョン",
+          "identifier": "識別子",
+          "identifierDescription": "他のマシンからこのマシンを識別します。変わることはありません。"
+        },
+        "name": {
+          "saveError": "このマシンの名前を変更できませんでした",
+          "label": "名前",
+          "description": "他のマシンとペアリング済みデバイスにこの名前が表示されます。空欄にするとこのコンピューター自身の名前を使います。",
+          "placeholder": "このコンピューターの名前",
+          "save": "保存"
+        },
+        "unknownError": "不明なエラー",
+        "capabilities": {
+          "refreshError": "再確認できませんでした",
+          "title": "実行できるもの",
+          "checked": "{{ago}}に確認済み。",
+          "checking": "確認中…",
+          "refresh": "再確認",
+          "probing": "エージェントプロバイダーと Git を確認しています…",
+          "execute": "エージェントを実行",
+          "executeYes": "Git が使え、少なくとも 1 つのプロバイダーが準備できています。",
+          "executeNo": "Git と、サインアウトしていないインストール済みプロバイダーが必要です。",
+          "ready": "準備完了",
+          "notReady": "未準備",
+          "git": "Git",
+          "available": "利用可能",
+          "notFound": "見つかりません",
+          "notInstalled": "未インストール",
+          "connected": "接続済み",
+          "notConnected": "未接続",
+          "unknown": "不明",
+          "probeError": "このマシンを確認できませんでした: {{error}}",
+          "unavailable": "このマシンを読み込めるまで利用できません。"
+        },
+        "loading": "このマシンの情報を読み込んでいます…",
+        "loadError": "このマシンを読み込めませんでした: {{error}}",
+        "devices": {
+          "title": "デバイス",
+          "remoteClient": "デバイスのペアリング、一覧、取り消しは、このマシンの CadencR アプリから行います。そこで取り消したデバイスはすべてのマシンからサインアウトされます。",
+          "empty": "ペアリング済みのデバイスはまだありません。上のコードをスマートフォンでスキャンして追加します。",
+          "connectedPaired": "現在接続中 · ペアリング：{{pairedAt}}",
+          "provisionedBy": "{{machine}} 経由で追加",
+          "revoke": {
+            "title": "{{name}} を取り消しますか？",
+            "description": "このマシンだけでなく、すべてのマシンからサインアウトされ、再度ペアリングするまで接続できません。",
+            "confirm": "すべてで取り消す"
+          },
+          "description": "このマシンのエージェントを確認・操作するスマートフォン、タブレット、ブラウザー。ここでペアリングしたデバイスは他のマシンにも接続できます。",
+          "off": "オンにすると、スマートフォンやブラウザーをペアリングでき、他のマシンもこのマシンに接続できます。ペアリングしたデバイスはこのワークスペースにフルアクセスできます。信頼できるネットワークでのみオンにしてください。"
+        },
+        "add": {
+          "title": "マシンを追加",
+          "subtitle": "このマシンを別のコンピューターや cadencr serve サーバーとペアリングします。どちらか一方で 1 つのコードを使えば、両方がペアリングされます。",
+          "share": {
+            "tab": "このマシンを別のマシンに追加",
+            "joined": "{{name}} がこのマシンとペアリングされました。",
+            "expired": "このコードは使われる前に期限切れになりました。",
+            "renew": "新しいコードを作成",
+            "instructions": "もう一方のマシンで 設定 › マシン › マシンを追加 › マシンに参加 を開き、このコードを貼り付けます。1 回だけ使えます。",
+            "copied": "コードをコピーしました",
+            "lifetime": "コードを使える残り時間",
+            "expiresIn": "{{time}} で期限切れ",
+            "headless": "もう一方のマシンは cadencr serve サーバーですか？そこでこれを実行します:",
+            "minting": "コードを作成しています…",
+            "make": "コードを作成",
+            "remoteOff": {
+              "title": "先にリモートアクセスをオンにしてください",
+              "body": "もう一方のマシンがこのマシンに接続するため、このマシンは接続を受け付ける必要があります。ペアリングしたマシンやデバイスはこのワークスペースにフルアクセスできます。信頼できるネットワークでのみオンにしてください。",
+              "enable": "リモートアクセスをオンにしてコードを作成"
+            }
+          },
+          "join": {
+            "tab": "マシンに参加",
+            "success": "{{name}} とペアリングしました",
+            "done": "完了",
+            "instructions": "もう一方のマシンで 設定 › マシン › マシンを追加 › このマシンを別のマシンに追加 を開き、コードをコピーしてここに貼り付けます。",
+            "pairing": "ペアリング中…",
+            "submit": "ペアリング",
+            "headless": "もう一方のマシンは cadencr serve サーバーですか？そこでこれを実行し、表示されたコードを貼り付けます:",
+            "progressMinute": "もう一方のマシンに接続しています。最大 1 分かかることがあります。"
+          },
+          "commandCopied": "コマンドをコピーしました",
+          "retry": "再試行"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "実行できるものはまだわかりません。",
+            "canExecute": "エージェントを実行",
+            "cannotExecute": "エージェントを実行しない",
+            "connected_other": "{{count, number}} 個のプロバイダーにサインイン済み",
+            "notConnected_other": "{{count, number}} 個がサインアウト",
+            "unknownSignIn_other": "{{count, number}} 個のサインイン状態が不明",
+            "noProvider": "プロバイダーがインストールされていません"
+          },
+          "headless": "ヘッドレス",
+          "versionMismatch": "このマシンは CadencR {{version}} です。両方を同じバージョンにすると互いに通信できます。",
+          "addresses": "アドレス",
+          "unpairNamed": "{{name}} のペアリングを解除",
+          "unpair": "ペアリング解除",
+          "online": "オンライン",
+          "neverSeen": "オフライン、未接続",
+          "offlineSeen": "オフライン、最終確認 {{age}}",
+          "noAddresses": "アドレスなし: リモートアクセスがオフです。それでも、そのマシンからこのマシンには接続できます。",
+          "addressCopied": "アドレスをコピーしました",
+          "loading": "ペアリング済みのマシンを読み込んでいます…",
+          "loadError": "ペアリング済みのマシンを読み込めませんでした: {{error}}",
+          "title": "ペアリング済みのマシン",
+          "description": "このマシンとペアリングしたコンピューターと cadencr serve サーバー。デバイスはそれぞれに直接接続します。",
+          "remoteDescription": "マシンのペアリングと解除は、このマシンの CadencR アプリから行います。スマートフォンやブラウザーではこの一覧を見ることしかできません。",
+          "syncError": "マシンを同期できませんでした",
+          "sync": "今すぐ同期",
+          "add": "マシンを追加",
+          "empty": {
+            "title": "他のマシンはまだありません",
+            "body": "別のコンピューターや cadencr serve サーバーをペアリングすると、そこでもエージェントを実行できます。ペアリングしたマシンは互いを知っており、そのどれかとペアリングしたスマートフォンはすべてに接続できます。"
+          },
+          "lastError": {
+            "unreachable": "接続できません。電源が入っているか、リモートアクセスがオンか、両方のマシンが同じネットワークまたはトンネルにあるかを確認してください。",
+            "forgotten": "このマシンをもう認識していません。もう一度ペアリングしてください。",
+            "unpaired": "このマシンとのペアリングが解除されました。再接続するにはもう一度ペアリングしてください。",
+            "starting": "起動中です。まもなく応答します。",
+            "unreadable": "応答を読み取れませんでした。両方のマシンの CadencR を同じバージョンにしてください。",
+            "introduction": "このマシンを別のマシンに紹介できませんでした。CadencR は次の同期で再試行します。",
+            "keyChanged": "ペアリング時とは別の鍵を提示しているため、このマシンは拒否しています。鍵を失った場合は、ペアリングを解除してから再度ペアリングしてください。",
+            "keyRefused": "このマシンを別の鍵で認識しているため、拒否されています。そのマシン上でこのマシンのペアリングを解除し、再度ペアリングしてください。",
+            "other": "前回の同期に失敗しました。CadencR は自動で再試行します。"
+          }
+        },
+        "remoteDetails": {
+          "title": "リモートアクセスの詳細"
+        },
+        "unpair": {
+          "title": "{{name}} のペアリングを解除しますか？",
+          "description": "このマシンだけでなく、すべてのマシンがそのマシンを忘れます。同期は止まり、そのマシンが追加したスマートフォンとブラウザーはすべてのマシンからサインアウトされます。再び使うには、新しいコードでペアリングしてください。",
+          "confirm": "すべてで解除",
+          "error": "ペアリングを解除できませんでした: {{error}}",
+          "force": "それでも解除",
+          "pending": "前回の同期以降に取り消された内容を {{name}} に送信しています。最大 30 秒かかることがあります。",
+          "refused": {
+            "title": "{{name}} は未受信の取り消しがあります",
+            "count_other": "{{name}} は {{count, number}} 件の取り消しを受信していません",
+            "warning": "受信させるために接続できませんでした。解除すると、今後も受信されません。その間に取り消したスマートフォンやブラウザーが、そのマシンでは引き続き受け入れられる可能性があります。キャンセルしてオンラインのときにもう一度解除するか、それでも解除してください。",
+            "warningCount_other": "受信させるために接続できませんでした。解除すると、今後も受信されません。その間に取り消したスマートフォンやブラウザーが、そのマシンでは引き続き受け入れられる可能性があります。キャンセルしてオンラインのときにもう一度解除するか、それでも解除してください。"
+          }
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "マシンのコードではありません",
+            "action": "コード全体をもう一度コピーしてください。cadencr-machine: で始まります。スマートフォンのペアリングリンクはここでは使えません。"
+          },
+          "version": {
+            "title": "別のバージョンの CadencR で作成されたコードです",
+            "action": "両方のマシンの CadencR を同じバージョンにしてから、新しいコードを作成してください。"
+          },
+          "invalid": {
+            "title": "コードは使用済みか期限切れです",
+            "action": "コードは 10 分間、1 回だけ使えます。もう一方のマシンで新しいコードを作成し、ここに貼り付けてください。"
+          },
+          "self": {
+            "title": "このマシン自身のコードです",
+            "action": "もう一方のマシンでコードを作成し、ここに貼り付けてください。"
+          },
+          "invalidMachine": {
+            "title": "コードが壊れています",
+            "action": "CadencR が使えないマシンを指しています。もう一方のマシンで新しいコードを作成してください。"
+          },
+          "unreachable": {
+            "title": "もう一方のマシンに接続できません",
+            "action": "そのマシンのリモートアクセスがオンか、両方のマシンが同じネットワークまたはトンネルにあるかを確認して、もう一度お試しください。"
+          },
+          "identity": {
+            "title": "そのアドレスで別のマシンが応答しました",
+            "action": "証明書または識別子がコードと一致しません。目的のマシン上で新しいコードを作成してください。"
+          },
+          "failed": {
+            "title": "もう一方のマシンに拒否されました",
+            "action": "もう一方のマシンで新しいコードを作成して、もう一度お試しください。再び拒否される場合は、両方のマシンの CadencR を更新してください。"
+          },
+          "remoteOff": {
+            "title": "リモートアクセスがオフです",
+            "action": "もう一方のマシンがこのマシンに接続できるよう、リモートアクセスをオンにしてください。"
+          },
+          "starting": {
+            "title": "このマシンは起動中です",
+            "action": "他のマシンとの同期を進めています。しばらくしてからもう一度お試しください。"
+          },
+          "unknown": {
+            "title": "ペアリングに失敗しました"
+          }
+        }
       }
     },
     "shell": {
@@ -6452,7 +6801,6 @@
           }
         },
         "lens": {
-          "description": "ブロックの下に会話がグループ化される方法:プロジェクトの下、またはステータス、ワークツリーのブランチ、プロバイダー、ラベル、または最後のアクティビティ、または1つのフラットリストでプロジェクトを横断します。",
           "label": "グループ別",
           "option": {
             "date": {
@@ -6475,8 +6823,12 @@
             },
             "worktree": {
               "label": "ワークツリー"
+            },
+            "machine": {
+              "label": "マシン"
             }
-          }
+          },
+          "descriptionWithMachine": "ブロックの下に会話がグループ化される方法:プロジェクトの下、またはステータス、ワークツリーのブランチ、プロバイダー、マシン、ラベル、または最後のアクティビティ、または1つのフラットリストでプロジェクトを横断します。"
         },
         "preview": {
           "description": "エージェントの最後の返信の開始でタイトルの下にライン。",
@@ -6706,6 +7058,26 @@
         "workingBlock": {
           "description": "あらゆるプロジェクトで作業する全てのエージェント。",
           "label": "進行中のブロック"
+        },
+        "machine": {
+          "label": "マシン",
+          "description": "会話が実行されているマシンを詳細に表示します。自動では、別のマシンの場合にのみ名前を表示します。",
+          "option": {
+            "auto": {
+              "label": "自動",
+              "title": "別のマシンで実行中の会話のみ"
+            },
+            "name": {
+              "label": "名前"
+            },
+            "icon": {
+              "label": "アイコン",
+              "title": "マシンのアイコン、ホバーで名前を表示"
+            },
+            "hidden": {
+              "label": "非表示"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -6789,7 +7161,7 @@
         "loadFailed": "保留リクエストをロードできません",
         "noGate": "答える終わりのゲート無し",
         "noPendingRequest": "申請書が見つかりません。",
-        "planReady": "レビューの準備を計画する"
+        "planReady": "プランのレビュー待ち"
       },
       "gatePopoverFrame": {
         "donTOpenAutomatically": "自動で開かない"
@@ -6849,7 +7221,8 @@
         "manageViews": "ビューを管理する...",
         "projects": "プロジェクト",
         "untitledView": "無題のビュー",
-        "views": "プロフィール"
+        "views": "プロフィール",
+        "byMachine": "マシン別"
       },
       "manualOrder": {
         "reorderFailed": "会話を並べ替えられませんでした：{{error}}",
@@ -6976,7 +7349,9 @@
         "addProject": "プロジェクトを追加",
         "collapseProjects": "プロジェクトを折りたたむ",
         "expandProjects": "プロジェクトの拡大",
-        "reSortProjects": "再ソートプロジェクト"
+        "reSortProjects": "再ソートプロジェクト",
+        "openFolder": "フォルダーを開く…",
+        "cloneFromUrl": "URL からクローン…"
       },
       "provider": {
         "defaultEffort": "デフォルト",
@@ -7243,6 +7618,17 @@
       "workingSection": {
         "inProgress": "処理中",
         "noAgentAtWork": "仕事でのエージェントなし"
+      },
+      "machine": {
+        "runsOn": "{{name}} で実行中",
+        "runsOnOffline": "{{name}} で実行中（オフライン）",
+        "thisMachine": "このマシン",
+        "offline": "{{name}} はオフラインです",
+        "runsHere": "このマシンで実行中",
+        "offlineShort": "オフライン"
+      },
+      "remoteProject": {
+        "onMachines": "{{machines}} 上"
       }
     },
     "system": {
@@ -8354,8 +8740,8 @@
           "cannotOpen": "ファイルを開けませんでした",
           "openFailed": "選択したエディターを開けませんでした",
           "opening": "{{path}} を開いています…",
-          "outsideWorktreeBuiltin": "ファイルがワークツリーの外にあるため、CodeMirror で開きました。",
-          "unsavedFallback": "エディターを切り替える前に、未保存のファイルを保存するか閉じてください。"
+          "unsavedFallback": "エディターを切り替える前に、未保存のファイルを保存するか閉じてください。",
+          "outsideWorktreeBuiltin": "ファイルがワークツリーの外にあるため、CodeMirror で開きました。"
         },
         "pdfDocumentView": {
           "openFailed": "PDF を開けませんでした",
@@ -8411,10 +8797,6 @@
         },
         "search-extension": {
           "invalidRegex": "無効な正規表現"
-        },
-        "selectedSurface": {
-          "returnToEditor": "エディターに戻る",
-          "unsavedBeforeReturn": "エディターに戻る前に、未保存のファイルを保存するか閉じてください。"
         },
         "sheet": {
           "columnCount_other": "{{count, number}} カラム",
@@ -8564,6 +8946,10 @@
           "isBinary": "このバイナリファイルはテキストエディターで開けません。",
           "openWithDefaultApp": "デフォルトのアプリで開く",
           "openDefaultFailed": "デフォルトのアプリケーションで開けませんでした"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "エディターに戻る前に、未保存のファイルを保存するか閉じてください。",
+          "returnToEditor": "エディターに戻る"
         }
       },
       "git": {
@@ -10137,7 +10523,8 @@
         "page": "ページ",
         "thisPage": "このページ",
         "onboarding": "初期設定",
-        "source": "ソース"
+        "source": "ソース",
+        "cloneProject": "URL からのクローン"
       },
       "loading": "{{label}} を読み込んでいます…",
       "failed": "{{label}} を読み込めませんでした。接続を確認してください。"
@@ -10193,6 +10580,196 @@
       "code": {
         "highlighting": "構文を強調表示中…",
         "highlightFailed": "構文の強調表示を読み込めませんでした。"
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "untitled": "会話",
+        "retry": "再試行",
+        "finding": "このマシンを検索中…",
+        "bundleFailed": "マシンの一覧を取得できませんでした",
+        "unknownMachine": "このマシンはあなたのマシンではありません",
+        "unknownMachineHint": "マシンの一覧から削除されたか、このリンクは別のデバイスのものです。",
+        "connecting": "{{machine}} に接続中…",
+        "offline": "{{machine}} はオフラインです",
+        "offlineHint": "マシンが復帰すると、ここで会話が開きます。",
+        "revoked": "{{machine}} はこのデバイスを受け付けなくなりました",
+        "revokedHint": "設定 › マシン からこのデバイスを再度ペアリングしてください。",
+        "error": "{{machine}} に接続できませんでした",
+        "notFound": "この会話は {{machine}} でアクティブではなくなりました",
+        "certificate": "{{machine}} の証明書を承認してください",
+        "openMachine": "{{machine}} を開く",
+        "certificateHint": "このブラウザーはまだこのマシンを信頼していません。マシンを開いて証明書を承認し、戻って再試行してください。",
+        "offlineComposer": "最後に受信したトランスクリプトです。マシンが復帰すると再び入力できます。",
+        "draftUnreadable": "この会話の下書きを読み取れなかったため、リセットしました。",
+        "draftNotSaved": "下書きをこのデバイスに保存できませんでした",
+        "linkNotListed": "この会話を開けませんでした。{{machine}} の一覧にありません（アーカイブ済み、またはまだ読み込まれていません）",
+        "fileOnMachine": "このファイルは {{machine}} にあります",
+        "bypassSettingUnread": "そのマシンの権限設定を読み取れなかったため、バイパスモードは表示されません",
+        "firstPromptSending": "{{machine}} に最初のプロンプトを送信中…",
+        "selfMissing": "この会話はこのマシンにありません",
+        "selfMissingHint": "ここで削除された可能性があります。",
+        "openingHere": "この会話を開いています…",
+        "selfReadFailed": "この会話を開けませんでした"
+      },
+      "registry": {
+        "bundleFailed": "他のマシンを読み込めませんでした"
+      },
+      "cache": {
+        "reset": "マシンの保存済み会話を読み取れなかったため、リセットしました",
+        "writeFailed": "マシンの会話を保存できませんでした"
+      },
+      "session": {
+        "machineUnavailable": "この会話のマシンに接続できません。",
+        "unpaired": "このマシンはこのデバイスとペアリングされなくなりました。これ以上何も送信されません。"
+      },
+      "launch": {
+        "thisMachine": "このマシン",
+        "pickerLabel": "エージェントを実行するマシン: {{machine}}",
+        "sheetTitle": "エージェントを実行するマシン",
+        "capabilitiesFailed": "各マシンで実行できるエージェントを読み取れませんでした。",
+        "unreachable": "ここからは接続できません",
+        "noOrigin": "このプロジェクトには git リモートがないため、別のマシンでは実行できません",
+        "peer": "ペアリング済みのマシン",
+        "servesPage": "このページを配信中",
+        "theAgent": "エージェント",
+        "providerMissing": "そのマシンには {{provider}} がインストールされていません",
+        "providerSignedOut": "そのマシンでは {{provider}} にサインインしていません",
+        "providerHint": "{{hint}}。{{machine}} では最初のプロンプトが失敗する可能性があります。",
+        "offlineQueue": "オフライン：復帰するまでプロンプトはここで待機します",
+        "targetGone": "この会話用に選んだマシンはペアリングが解除されています。実行先をもう一度選んでください。",
+        "registryUnavailable": "ほかのマシンを読み込めなかったため、会話は開始されませんでした: {{why}}",
+        "registryNotLoaded": "マシンの一覧がまだ読み込まれていません",
+        "notStarted": "会話は開始されませんでした"
+      },
+      "start": {
+        "finding": "{{machine}} でこのプロジェクトを探しています…",
+        "exporting": "このプロジェクトの設定を読み取っています…",
+        "cloning": "{{machine}} にプロジェクトをクローンしています…",
+        "creating": "{{machine}} で会話を開始しています…",
+        "opening": "{{machine}} の会話を開いています…",
+        "error": {
+          "requestFailed": "このマシンで会話を開始できませんでした",
+          "unreachable": "現在このマシンに接続できません",
+          "openTimeout": "会話は作成されましたが、時間内に表示されませんでした",
+          "uncommittedChanges": "そのマシンのプロジェクトフォルダーに未コミットの変更があります",
+          "agentWorking": "そのマシンのプロジェクトフォルダーでエージェントが作業中です",
+          "projectFolderMissing": "そのマシンにプロジェクトのフォルダーがありません",
+          "baseUnresolved": "そのマシンにベースブランチがありません",
+          "projectNoCommit": "そのマシンのプロジェクトにコミットがありません",
+          "branchCheckedOut": "そのマシンのプロジェクトフォルダーでブランチがチェックアウトされています",
+          "worktreePathTaken": "そのマシンでこのブランチの worktree 用フォルダーがすでに使われています",
+          "worktreeMissing": "そのマシンでブランチの worktree が削除されています",
+          "localFilesBlockCheckout": "そのマシンのプロジェクトフォルダにあるファイルが、そのブランチへの切り替えを妨げています",
+          "branchSwitched": "最初のプロンプトの前に、そのマシンのプロジェクトフォルダが別のブランチに切り替わりました"
+        },
+        "hint": {
+          "unreachable": "オンラインに戻るまで待つか、別のマシンを選んでください。",
+          "requestFailed": "マシンがオンラインか確認して、もう一度お試しください。詳細に失敗の内容が表示されます。",
+          "outcomeUnknown": "マシンが応答したら再送信してください。作成済みの会話があれば再利用され、二重には作成されません。",
+          "uncommittedChanges": "向こうでは何も切り替えていません。そのマシンで変更をコミットまたはスタッシュするか、新しいワークツリーで開始してください。",
+          "agentWorking": "向こうでは何も切り替えていません。作業が終わるまで待つか、新しいワークツリーで開始してください。",
+          "projectFolderMissing": "そのマシンには何も作成されていません。フォルダーを元に戻すか、そのマシンでプロジェクトを削除して再クローンさせてください。",
+          "baseUnresolved": "そのマシンには何も作成されていません。そのマシンでブランチを取得または作成するか、別のベースを選んでください。",
+          "projectNoCommit": "そのマシンには何も作成されていません。最初のコミットをプッシュするか、プロジェクトのフォルダーで開始してください。",
+          "branchCheckedOut": "そのマシンには何も作成されていません。そのフォルダーを別のブランチに切り替えるか、新しいブランチで開始してください。",
+          "worktreePathTaken": "そのマシンには何も作成されていません。そのフォルダーを移動するか、そこで git worktree prune を実行してから再試行してください。",
+          "worktreeMissing": "そのマシンには何も作成されていません。そこでプロジェクトの git worktree prune を実行してから再試行してください。",
+          "openTimeoutKept": "会話はそのマシンに残っています。もう一度送信して開くか、そのマシンの会話一覧から開いてください。",
+          "localFilesBlockCheckout": "向こうでは何も切り替えていません。そのマシンでそれらのファイルを移動するか（詳細にファイル名があります）、新しいワークツリーで開始してください。",
+          "branchSwitched": "最初のプロンプトは送信されていません。そのマシンでフォルダを元のブランチに戻すか、新しいワークツリーで開始してください。"
+        },
+        "placeholderDeleteFailed": "会話は別のマシンで開始されましたが、ここにある空のコピーを削除できませんでした",
+        "noOrigin": "このプロジェクトには git リモートがないため、別のマシンは取得できません。",
+        "failedOn": "{{machine}}: {{title}}",
+        "discardFailed": "未完了の会話をもう一方のマシンから削除できませんでした。そのサイドバーから削除してください",
+        "cancelNotTaken": "{{machine}} でクローンを停止できませんでした。そちらで完了する可能性があります",
+        "readyOn": "{{machine}} で会話の準備ができました。開くとプロンプトが送信されます",
+        "firstPromptNotKept": "再読み込み後のために最初のプロンプトを保持できませんでした。送信されるまでこのウィンドウを開いたままにしてください",
+        "firstPromptUnreadable": "別のマシンの会話用に保持していた最初のプロンプトを読み取れなかったため、破棄しました。",
+        "extrasUnchecked": "{{machine}} のプロファイルとモデルを確認できませんでした。最初のプロンプトはプロファイルと Fast mode なしで送信されます",
+        "profileMissing": "{{machine}} にはプロファイル「{{profile}}」がありません。会話はそこで既定のプロファイルを使います",
+        "profilesUnsupported": "このエージェントは {{machine}} にプロファイルがありません。会話は「{{profile}}」なしで始まります",
+        "fastModeUnsupported": "{{machine}} ではこのモデルで Fast mode を使えません。会話は Fast mode なしで始まります",
+        "firstPromptExpired": "この会話のために保存していた最初のプロンプトは1日以上前のものだったため、送信されませんでした",
+        "firstPromptSettingsRefused": "{{machine}} がこの会話用に選んだ設定を受け付けなかったため、最初のプロンプトは送信されませんでした",
+        "launchKeyNotKept": "この起動の識別子をこのデバイスに保存できませんでした。再読み込み後に再送信すると二重に起動する可能性があります",
+        "launchKeyUnreadable": "この起動の識別子を読み取れませんでした。新しい識別子を使用します",
+        "outcomeUnknown": "もう一方のマシンは会話を作成したかどうかを返しませんでした",
+        "discardKeptInUse": "会話はもう一方のマシンに残ります。向こうですでにプロンプトが送信されています"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
+      },
+      "placement": {
+        "auto": "自動",
+        "choosing": "マシンを選択中…",
+        "unavailable": "適したマシンを問い合わせられませんでした",
+        "autoOn": "自動 · {{machine}}",
+        "noEligibleWhy": "この会話を引き受けられるマシンがありません: {{why}}。",
+        "pickInstead": "マシンを選択:",
+        "autoHint": "送信時に最適なマシンを選びます",
+        "noEligible": "現在引き受けられるマシンがありません",
+        "choice": "{{machine}} — {{why}}",
+        "headerUnread": "このマシンが選ばれた理由を読み込めませんでした",
+        "headerTitle": "{{machine}} で実行 · 自動で選択: {{why}}",
+        "notKeptHere": "自動がこのマシンを選んだ理由を保存できませんでした",
+        "noEligibleSend": "この会話を引き受けられるマシンがありません: {{why}}。マシンを選択してください。",
+        "noProvider": "自動でマシンを選ぶ前にエージェントを選択してください。",
+        "failed": "この会話のマシンを選べませんでした",
+        "notKept": "{{machine}} は自動が選んだ理由を保存しませんでした",
+        "reason": {
+          "pinned": "固定",
+          "pinUnavailable": "固定したマシンが利用不可",
+          "hasProject": "プロジェクトあり",
+          "willClone": "プロジェクトをクローン予定",
+          "requestingMachine": "このマシン",
+          "providerAuthUnknown": "エージェントのサインイン未確認",
+          "lessLoaded": "負荷が低い",
+          "onAcPower": "AC 電源",
+          "nameOrder": "名前順で先頭"
+        },
+        "exclusion": {
+          "offline": "オフライン",
+          "unreachableFromDevice": "ここから到達不可",
+          "capabilitiesUnknown": "エージェント未確認",
+          "cannotExecute": "エージェントを実行できない",
+          "providerNotInstalled": "エージェント未インストール",
+          "providerSignedOut": "エージェントがサインアウト",
+          "gitMissing": "Git なし",
+          "versionIncompatible": "互換性のない CadencR バージョン",
+          "atCapacity": "上限に到達",
+          "projectUnavailable": "プロジェクト利用不可"
+        },
+        "headerTitleBare": "{{machine}} で実行 · 自動で選択",
+        "pinUnread": "このプロジェクトの優先マシンを読み込めませんでした",
+        "noProject": "自動でマシンを選べるのはプロジェクトがある場合のみです。"
+      },
+      "queue": {
+        "cancel": "{{machine}} での起動をキャンセル",
+        "cancelFailed": "キャンセルできませんでした",
+        "delivered": "{{machine}} で開始しました",
+        "delivering": "{{machine}} で開始中…",
+        "failed": "{{machine}} で開始できませんでした：{{error}}",
+        "queueFailed": "この会話を {{machine}} 向けにキューに追加できませんでした",
+        "queued": "{{machine}} 向けにキューに追加しました。オンラインに戻ると会話が開始されます",
+        "retry": "{{machine}} で再試行",
+        "retryFailed": "再試行できませんでした",
+        "waiting": "{{machine}} を待機中",
+        "waitingScheduled": "予定された実行が {{machine}} を待機中",
+        "dismissedUnreadable": "このデバイスで非表示にした起動を読み取れませんでした。再び表示されます",
+        "dismissedNotKept": "この非表示をこのデバイスに保存できませんでした。再読み込み後に再び表示される可能性があります",
+        "unreadable": "他のマシンを待っている起動を読み取れませんでした",
+        "deliveredWithoutPrompt": "{{machine}} で開始しましたが、プロンプトは実行されませんでした: {{error}}",
+        "openWithPrompt": "送信するプロンプト付きで {{machine}} で開く",
+        "dismiss": "非表示",
+        "unpairedAfterSending": "この起動を送信した後に {{machine}} のペアリングが解除されました。向こうで開始されている可能性があります",
+        "dropsSettings": "キューに入れた起動は {{machine}} の既定のプロファイルで、Fast モードなしで開始されます。キューに入れるには既定のプロファイルを選び Fast モードをオフにするか、{{machine}} がオンラインに戻ってから送信してください。"
+      },
+      "thisMachine": {
+        "otherMachine": "もう一方のマシン",
+        "reason": "この会話を実行している {{machine}} で利用できます",
+        "action": "{{action}}：この会話を実行している {{machine}} で利用できます"
       }
     }
   }

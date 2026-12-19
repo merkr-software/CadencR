@@ -8,16 +8,21 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
+import { createFileRoute } from '@tanstack/react-router'
+
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgentsRouteImport } from './routes/agents'
-import { Route as MarketplaceRouteImport } from './routes/marketplace'
 import { Route as SchedulesRouteImport } from './routes/schedules'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace.index'
 import { Route as WsSessionSessionIdRouteImport } from './routes/ws-session.$sessionId'
 import { Route as MarketplaceKindIdRouteImport } from './routes/marketplace.$kind.$id'
 import { Route as ProjectsProjectIdFeaturesFeatureIdRouteImport } from './routes/projects/$projectId/features/$featureId'
+
+const MarketplaceLazyRouteImport = createFileRoute('/marketplace')()
+const MachinesMachineIdConversationsConversationUuidLazyRouteImport =
+  createFileRoute('/machines/$machineId/conversations/$conversationUuid')()
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,7 +34,7 @@ const AgentsRoute = AgentsRouteImport.update({
   path: '/agents',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/agents.lazy').then((d) => d.Route))
-const MarketplaceRoute = MarketplaceRouteImport.update({
+const MarketplaceLazyRoute = MarketplaceLazyRouteImport.update({
   id: '/marketplace',
   path: '/marketplace',
   getParentRoute: () => rootRouteImport,
@@ -47,7 +52,7 @@ const SettingsRoute = SettingsRouteImport.update({
 const MarketplaceIndexRoute = MarketplaceIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => MarketplaceRoute,
+  getParentRoute: () => MarketplaceLazyRoute,
 } as any).lazy(() =>
   import('./routes/marketplace.index.lazy').then((d) => d.Route),
 )
@@ -59,10 +64,20 @@ const WsSessionSessionIdRoute = WsSessionSessionIdRouteImport.update({
 const MarketplaceKindIdRoute = MarketplaceKindIdRouteImport.update({
   id: '/$kind/$id',
   path: '/$kind/$id',
-  getParentRoute: () => MarketplaceRoute,
+  getParentRoute: () => MarketplaceLazyRoute,
 } as any).lazy(() =>
   import('./routes/marketplace.$kind.$id.lazy').then((d) => d.Route),
 )
+const MachinesMachineIdConversationsConversationUuidLazyRoute =
+  MachinesMachineIdConversationsConversationUuidLazyRouteImport.update({
+    id: '/machines/$machineId/conversations/$conversationUuid',
+    path: '/machines/$machineId/conversations/$conversationUuid',
+    getParentRoute: () => rootRouteImport,
+  } as any).lazy(() =>
+    import('./routes/machines.$machineId.conversations.$conversationUuid.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const ProjectsProjectIdFeaturesFeatureIdRoute =
   ProjectsProjectIdFeaturesFeatureIdRouteImport.update({
     id: '/projects/$projectId/features/$featureId',
@@ -73,13 +88,14 @@ const ProjectsProjectIdFeaturesFeatureIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRoute
-  '/marketplace': typeof MarketplaceRouteWithChildren
   '/schedules': typeof SchedulesRoute
   '/settings': typeof SettingsRoute
+  '/marketplace': typeof MarketplaceLazyRouteWithChildren
   '/ws-session/$sessionId': typeof WsSessionSessionIdRoute
   '/marketplace/': typeof MarketplaceIndexRoute
   '/marketplace/$kind/$id': typeof MarketplaceKindIdRoute
   '/projects/$projectId/features/$featureId': typeof ProjectsProjectIdFeaturesFeatureIdRoute
+  '/machines/$machineId/conversations/$conversationUuid': typeof MachinesMachineIdConversationsConversationUuidLazyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -90,31 +106,34 @@ export interface FileRoutesByTo {
   '/marketplace': typeof MarketplaceIndexRoute
   '/marketplace/$kind/$id': typeof MarketplaceKindIdRoute
   '/projects/$projectId/features/$featureId': typeof ProjectsProjectIdFeaturesFeatureIdRoute
+  '/machines/$machineId/conversations/$conversationUuid': typeof MachinesMachineIdConversationsConversationUuidLazyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agents': typeof AgentsRoute
-  '/marketplace': typeof MarketplaceRouteWithChildren
   '/schedules': typeof SchedulesRoute
   '/settings': typeof SettingsRoute
+  '/marketplace': typeof MarketplaceLazyRouteWithChildren
   '/ws-session/$sessionId': typeof WsSessionSessionIdRoute
   '/marketplace/': typeof MarketplaceIndexRoute
   '/marketplace/$kind/$id': typeof MarketplaceKindIdRoute
   '/projects/$projectId/features/$featureId': typeof ProjectsProjectIdFeaturesFeatureIdRoute
+  '/machines/$machineId/conversations/$conversationUuid': typeof MachinesMachineIdConversationsConversationUuidLazyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/agents'
-    | '/marketplace'
     | '/schedules'
     | '/settings'
+    | '/marketplace'
     | '/ws-session/$sessionId'
     | '/marketplace/'
     | '/marketplace/$kind/$id'
     | '/projects/$projectId/features/$featureId'
+    | '/machines/$machineId/conversations/$conversationUuid'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -125,27 +144,30 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/marketplace/$kind/$id'
     | '/projects/$projectId/features/$featureId'
+    | '/machines/$machineId/conversations/$conversationUuid'
   id:
     | '__root__'
     | '/'
     | '/agents'
-    | '/marketplace'
     | '/schedules'
     | '/settings'
+    | '/marketplace'
     | '/ws-session/$sessionId'
     | '/marketplace/'
     | '/marketplace/$kind/$id'
     | '/projects/$projectId/features/$featureId'
+    | '/machines/$machineId/conversations/$conversationUuid'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgentsRoute: typeof AgentsRoute
-  MarketplaceRoute: typeof MarketplaceRouteWithChildren
   SchedulesRoute: typeof SchedulesRoute
   SettingsRoute: typeof SettingsRoute
+  MarketplaceLazyRoute: typeof MarketplaceLazyRouteWithChildren
   WsSessionSessionIdRoute: typeof WsSessionSessionIdRoute
   ProjectsProjectIdFeaturesFeatureIdRoute: typeof ProjectsProjectIdFeaturesFeatureIdRoute
+  MachinesMachineIdConversationsConversationUuidLazyRoute: typeof MachinesMachineIdConversationsConversationUuidLazyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -168,7 +190,7 @@ declare module '@tanstack/react-router' {
       id: '/marketplace'
       path: '/marketplace'
       fullPath: '/marketplace'
-      preLoaderRoute: typeof MarketplaceRouteImport
+      preLoaderRoute: typeof MarketplaceLazyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/schedules': {
@@ -190,7 +212,7 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/marketplace/'
       preLoaderRoute: typeof MarketplaceIndexRouteImport
-      parentRoute: typeof MarketplaceRoute
+      parentRoute: typeof MarketplaceLazyRoute
     }
     '/ws-session/$sessionId': {
       id: '/ws-session/$sessionId'
@@ -204,7 +226,14 @@ declare module '@tanstack/react-router' {
       path: '/$kind/$id'
       fullPath: '/marketplace/$kind/$id'
       preLoaderRoute: typeof MarketplaceKindIdRouteImport
-      parentRoute: typeof MarketplaceRoute
+      parentRoute: typeof MarketplaceLazyRoute
+    }
+    '/machines/$machineId/conversations/$conversationUuid': {
+      id: '/machines/$machineId/conversations/$conversationUuid'
+      path: '/machines/$machineId/conversations/$conversationUuid'
+      fullPath: '/machines/$machineId/conversations/$conversationUuid'
+      preLoaderRoute: typeof MachinesMachineIdConversationsConversationUuidLazyRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/projects/$projectId/features/$featureId': {
       id: '/projects/$projectId/features/$featureId'
@@ -216,29 +245,31 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface MarketplaceRouteChildren {
+interface MarketplaceLazyRouteChildren {
   MarketplaceIndexRoute: typeof MarketplaceIndexRoute
   MarketplaceKindIdRoute: typeof MarketplaceKindIdRoute
 }
 
-const MarketplaceRouteChildren: MarketplaceRouteChildren = {
+const MarketplaceLazyRouteChildren: MarketplaceLazyRouteChildren = {
   MarketplaceIndexRoute: MarketplaceIndexRoute,
   MarketplaceKindIdRoute: MarketplaceKindIdRoute,
 }
 
-const MarketplaceRouteWithChildren = MarketplaceRoute._addFileChildren(
-  MarketplaceRouteChildren,
+const MarketplaceLazyRouteWithChildren = MarketplaceLazyRoute._addFileChildren(
+  MarketplaceLazyRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgentsRoute: AgentsRoute,
-  MarketplaceRoute: MarketplaceRouteWithChildren,
   SchedulesRoute: SchedulesRoute,
   SettingsRoute: SettingsRoute,
+  MarketplaceLazyRoute: MarketplaceLazyRouteWithChildren,
   WsSessionSessionIdRoute: WsSessionSessionIdRoute,
   ProjectsProjectIdFeaturesFeatureIdRoute:
     ProjectsProjectIdFeaturesFeatureIdRoute,
+  MachinesMachineIdConversationsConversationUuidLazyRoute:
+    MachinesMachineIdConversationsConversationUuidLazyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

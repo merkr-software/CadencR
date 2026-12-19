@@ -14,10 +14,7 @@ export function installCsp(): void {
       return;
     }
     callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        "Content-Security-Policy": [csp],
-      },
+      responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [csp] },
     });
   });
 }

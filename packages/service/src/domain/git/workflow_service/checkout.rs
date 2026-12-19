@@ -10,7 +10,10 @@
 //!   git's verbatim stderr (home-dir scrubbed) in `AppError::GitRejected`
 //!   on failure — returned as a 4xx `{error, code}` the toast surfaces as-is
 //!   (dirty-tree overlap → 409 `GIT_LOCAL_CHANGES_CONFLICT`, unknown branch →
-//!   422 `GIT_REF_NOT_FOUND`).
+//!   422 `GIT_REF_NOT_FOUND`). A checkout another machine asks for
+//!   (`refuse_work_in_progress`) also never overwrites an ignored file here
+//!   (`--no-overwrite-ignore`): Git's default replaces one the target branch
+//!   tracks, a `.env` nothing else holds.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -21,13 +24,20 @@ use crate::app_state::AppState;
 use crate::domain::features::service::ensure_belongs_to_project;
 use crate::domain::git::feature_dir::resolve_feature_dir_in_project;
 use crate::domain::git::models::{CheckoutBody, CheckoutValidateBody, SuccessResponse};
+use crate::domain::git::mutation_guard::GitMutationPermit;
 use crate::domain::git::porcelain::parse_porcelain_v2_entries;
 use crate::domain::git::repository;
+use crate::domain::workflow::worktree::only_remote_branch;
 use crate::error::AppError;
 use crate::shared::git_cli::{run_git_capture, run_git_safe, run_git_safe_refs};
 use crate::shared::git_z;
 
+use super::checkout_guard::LaunchCheckout;
 use super::{local_branch_exists, remote_branch_exists};
+
+/// Git refuses a switch that would overwrite an ignored file, as it does an
+/// untracked one. The user's own branch picker keeps Git's default.
+pub(crate) const KEEP_IGNORED: &str = "--no-overwrite-ignore";
 
 // Handlers live alongside the service implementation so the routes catalog
 // stays under the 400-line cap. `routes.rs` re-exports both.
@@ -111,7 +121,21 @@ async fn validate_checkout(
     Err(AppError::git_rejected(format_overwrite_error(&overlap)))
 }
 
-async fn checkout(state: &AppState, body: CheckoutBody) -> Result<SuccessResponse, AppError> {
+pub(super) async fn checkout(
+    state: &AppState,
+    body: CheckoutBody,
+) -> Result<SuccessResponse, AppError> {
+    switch(state, body).await.map(|_| SuccessResponse::ok())
+}
+
+/// A switched checkout, its Git permit still held.
+struct Switched {
+    _permit: GitMutationPermit,
+    repo: PathBuf,
+    branch: String,
+}
+
+async fn switch(state: &AppState, body: CheckoutBody) -> Result<Switched, AppError> {
     let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;
     let feature_dir = if let Some(feature_id) = body.feature_id {
         ensure_belongs_to_project(&state.read_pool, feature_id, body.project_id).await?;
@@ -124,20 +148,51 @@ async fn checkout(state: &AppState, body: CheckoutBody) -> Result<SuccessRespons
         None => PathBuf::from(project_path),
     };
     let resolved = validated_ref(&repo, &body.branch).await?;
-    let _permit = state
+    let permit = state
         .git_mutations
         .try_acquire(&repo)
         .map_err(|error| super::mutation_guard_error(error))?;
     if let Some(dir) = &feature_dir {
         dir.validate().await?;
     }
+    if body.refuse_work_in_progress {
+        super::checkout_guard::refuse_work_in_progress(&state.read_pool, &repo, &resolved).await?;
+    }
+    let flags: &[&str] = if body.refuse_work_in_progress {
+        &[KEEP_IGNORED]
+    } else {
+        &[]
+    };
     crate::shared::git_cli::in_linked_checkout(
         feature_dir.as_ref().and_then(|dir| dir.linked_binding()),
         &repo,
-        run_git_capture(&["checkout"], &[], &[&resolved], &repo),
+        run_git_capture(&["checkout"], flags, &[&resolved], &repo),
     )
     .await?;
-    Ok(SuccessResponse::ok())
+    Ok(Switched {
+        _permit: permit,
+        repo,
+        branch: resolved,
+    })
+}
+
+/// Switch the project's own folder (no worktree) to `branch` for a
+/// conversation another machine queued "on branch" here: never over work in
+/// progress (`checkout_guard`). Hold the [`LaunchCheckout`] until the
+/// conversation's first prompt is taken, taken before the Git permit goes.
+pub(crate) async fn checkout_project_branch(
+    state: &AppState,
+    project_id: i64,
+    branch: &str,
+) -> Result<LaunchCheckout, AppError> {
+    let body = CheckoutBody {
+        project_id,
+        feature_id: None,
+        branch: branch.to_string(),
+        refuse_work_in_progress: true,
+    };
+    let switched = switch(state, body).await?;
+    LaunchCheckout::hold(&switched.repo, &switched.branch).await
 }
 
 /// Validate inputs, look up the project path, and resolve the user-supplied
@@ -168,6 +223,11 @@ pub(crate) async fn resolve_ref(repo: &Path, branch: &str) -> Result<String, App
         if !suffix.is_empty() && remote_branch_exists(repo, branch).await? {
             return Ok(suffix.to_string());
         }
+    }
+    // Only a remote has it (a machine that never checked it out, as the
+    // destination of an "On branch" launch): Git creates it from that remote.
+    if only_remote_branch(repo, branch).await?.is_some() {
+        return Ok(branch.to_string());
     }
     Err(AppError::git_rejected(format!(
         "error: pathspec '{branch}' did not match any file(s) known to git"
@@ -294,6 +354,7 @@ mod tests {
                 feature_id: None,
                 project_id: 1,
                 branch: "other".into(),
+                refuse_work_in_progress: false,
             },
         )
         .await
@@ -306,6 +367,39 @@ mod tests {
                 .unwrap()
                 .trim(),
             "main"
+        );
+    }
+
+    /// A fresh clone has `release` only as `origin/release`: switching to it
+    /// creates the branch from there, as `git checkout release` would.
+    #[tokio::test]
+    async fn a_branch_only_a_remote_has_is_checked_out_from_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (origin, clone) = (dir.path().join("origin"), dir.path().join("clone"));
+        std::fs::create_dir(&origin).unwrap();
+        let commit = ["-c", "user.email=t@e", "-c", "user.name=T", "commit"];
+        for args in [
+            &["init", "-q", "-b", "main"][..],
+            &[&commit[..], &["-q", "--allow-empty", "-m", "seed"]].concat(),
+            &["branch", "release"],
+        ] {
+            run_git(args, &origin).await.unwrap();
+        }
+        let (from, to) = (origin.to_string_lossy(), clone.to_string_lossy());
+        run_git(&["clone", "-q", &from, &to], dir.path())
+            .await
+            .unwrap();
+
+        assert_eq!(resolve_ref(&clone, "release").await.unwrap(), "release");
+        run_git_capture(&["checkout"], &[], &["release"], &clone)
+            .await
+            .unwrap();
+        assert_eq!(
+            run_git(&["symbolic-ref", "--short", "HEAD"], &clone)
+                .await
+                .unwrap()
+                .trim(),
+            "release"
         );
     }
 

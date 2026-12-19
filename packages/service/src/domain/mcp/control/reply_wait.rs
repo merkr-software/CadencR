@@ -10,6 +10,7 @@ mod text;
 mod turn;
 pub(crate) use archived::cancel_archived;
 pub(super) use archived::settle_archived;
+pub(crate) use text::{omitted_marker, REPLY_TEXT_BYTES};
 pub(crate) use turn::{TurnReplies, Waiting};
 
 #[derive(Debug, Deserialize, sqlx::FromRow)]
@@ -368,6 +369,29 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(queued, 0, "automatic replies must steer instead of queue");
+    }
+
+    #[tokio::test]
+    async fn a_turn_end_also_settles_what_another_machine_waits_for() {
+        let (pool, state) = test_state().await;
+        sqlx::query(
+            "INSERT INTO mesh_peer_reply_waits
+                (node_id, source_session_uuid, session_id, request_message_id)
+             VALUES ('node-a', '9d3f7f8e-0c55-4f43-9a32-55a0d4c1e7b2', 888, 1)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        // The local requester cannot be reached here; the peer wait still ends.
+        assert!(deliver_completed(&state, 888).await.is_err());
+
+        let ended: (String, String) =
+            sqlx::query_as("SELECT status, body FROM mesh_peer_reply_waits")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(ended, ("completed".into(), "Finished successfully".into()));
     }
 
     pub(super) async fn test_state() -> (sqlx::SqlitePool, AppState) {

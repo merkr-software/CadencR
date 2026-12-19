@@ -14,7 +14,6 @@ import { LightboxThumbnail } from "@/components/image-lightbox/LightboxThumbnail
 import type { ImageAttachment } from "@/hooks/useImageAttachments";
 import { openImageLightbox, type LightboxImage } from "@/stores/image-lightbox-store";
 import {
-  composerKeyFor,
   useComposerContextItems,
   useComposerContextStore,
   type ComposerContextItem,
@@ -41,8 +40,7 @@ const KIND_ICON: Record<ComposerContextKind, typeof FileText> = {
  */
 export const ContextTray = memo(function ContextTray(): ReactElement | null {
   const { t } = useUiTranslation();
-  const { featureId, attachments } = useComposerContext();
-  const key = composerKeyFor(featureId);
+  const { composerKey: key, attachments } = useComposerContext();
   const items = useComposerContextItems(key);
   const remove = useCallback(
     (id: string) => useComposerContextStore.getState().remove(key, id),

@@ -21,6 +21,7 @@ const projects: Project[] = [
 function feature(id: number, overrides: Partial<Feature> = {}): Feature {
   return {
     id,
+    uuid: `feature-uuid-${id}`,
     project_id: 1,
     title: `Conversation ${id}`,
     status: "active",
@@ -46,6 +47,7 @@ const worktrees = new Map<number, FeatureWorktreeInfo>([
 const context: LensContext = {
   stateOf: (id) => states[id] ?? "idle",
   worktreeOf: (id) => worktrees.get(id),
+  machineOf: () => undefined,
   now: NOW,
 };
 

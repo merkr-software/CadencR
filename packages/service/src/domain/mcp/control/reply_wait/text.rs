@@ -6,8 +6,10 @@
 use crate::domain::mcp::message_queries::RecentText;
 
 /// The most a reply's texts take, in bytes: about 8k tokens in the
-/// requester's context.
-pub(super) const REPLY_TEXT_BYTES: usize = 32 * 1024;
+/// requester's context. Half of what one turn end may take on its way to
+/// another machine (`mesh_follow::reply_page`), so the JSON escapes of a
+/// typical body still fit and the body travels whole.
+pub(crate) const REPLY_TEXT_BYTES: usize = 32 * 1024;
 
 const SEPARATOR: &str = "\n\n---\n\n";
 
@@ -15,7 +17,7 @@ const SEPARATOR: &str = "\n\n---\n\n";
 const MARKER_ROOM: usize = 100;
 
 /// What a cut body starts with: how much of its start is left out.
-fn omitted_marker(omitted: usize) -> String {
+pub(crate) fn omitted_marker(omitted: usize) -> String {
     format!("… ({omitted} earlier characters omitted; read the session for the full text)\n\n")
 }
 

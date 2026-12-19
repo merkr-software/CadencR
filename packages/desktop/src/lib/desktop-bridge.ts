@@ -92,6 +92,8 @@ const browserBridge: CadencrBrowserBridge = {
   usesCustomWindowControls: false,
   runtimeConfig: () => unavailable("runtimeConfig"),
   setInterfaceLanguage: () => Promise.resolve(),
+  // A browser trusts certificates itself: the user accepts each machine's once.
+  refreshMeshPeerPins: () => Promise.resolve(),
   readFileBase64: () => unavailable("readFileBase64"),
   suppressNextNativeContextMenu: () => undefined,
   onFileDrop: () => () => undefined,

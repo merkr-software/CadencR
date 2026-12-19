@@ -13,6 +13,7 @@ import { makeErrorBlock } from "./ws-session-store-helpers";
 import { markPendingPromptsFailed, markPromptsReceived } from "./ws-pending-prompts";
 import type { StoreAccessors } from "./ws-envelope-types";
 import { notifyRateLimited, WS_RATE_LIMIT_RETRY_MS } from "@/lib/ws-reconnect";
+import { isRemoteSessionId } from "./ws-session-targets";
 import { isSettingsRepairError } from "@/lib/api-errors";
 
 /**
@@ -53,7 +54,8 @@ function handleTransportError(
   p: ReturnType<typeof parseErrorPayload>,
 ): boolean {
   if (p?.code === "RATE_LIMITED") {
-    notifyRateLimited(p.retryAfterMs ?? WS_RATE_LIMIT_RETRY_MS);
+    // Another machine's limit holds only that machine's socket, not this client's.
+    if (!isRemoteSessionId(sessionId)) notifyRateLimited(p.retryAfterMs ?? WS_RATE_LIMIT_RETRY_MS);
     toast.error(
       p.message ??
         translateUi(

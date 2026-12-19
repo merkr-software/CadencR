@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { FeaturePendingGateResponse } from "@/api/generated";
+import type { RowMachine } from "@/lib/row-machine";
 import type { RowSummary } from "@/lib/sidebar-row-summary";
 import type { SidebarSurface } from "@/stores/sidebar-surface-store";
 
@@ -7,7 +8,7 @@ import type { SidebarSurface } from "@/stores/sidebar-surface-store";
  * What the display options preview feeds the shared row components in place
  * of live data. The sample conversations and projects don't exist on the
  * service, so the few hooks a row reads by id (project color and logo, pending
- * request, gate popover, last reply and todos) answer from here instead of
+ * request, gate popover, last reply and todos, machine) answer from here instead of
  * fetching. Null everywhere else.
  */
 export interface SidebarSampleData {
@@ -15,6 +16,8 @@ export interface SidebarSampleData {
   projectIcons: ReadonlyMap<number, string>;
   gates: ReadonlyMap<number, FeaturePendingGateResponse>;
   summaries: ReadonlyMap<number, RowSummary>;
+  /** The samples that run on another machine; the rest run on this one. */
+  machines: ReadonlyMap<number, RowMachine>;
   /** The waiting sample whose popover may open by itself: set by a replay only. */
   mostRecentPendingFeatureId: number | null;
   /** Changes on every replay, so the popover reopens like on a new request. */

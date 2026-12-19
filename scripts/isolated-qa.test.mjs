@@ -11,7 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { clickablePoint, keyDescriptor, pickRendererTarget } from "./isolated-qa/cdp.mjs";
+import {
+  clickablePoint,
+  keyDescriptor,
+  keyEvents,
+  parseKeyCombo,
+  pickRendererTarget,
+} from "./isolated-qa/cdp.mjs";
 import { down, runWorktrees } from "./isolated-qa/down.mjs";
 import { evidenceTemplate, unvalidatedPlatforms } from "./isolated-qa/evidence.mjs";
 import { lockPath, withLock } from "./isolated-qa/lock.mjs";
@@ -341,6 +347,48 @@ test("CDP keys carry the codes that trigger their default actions", () => {
   assert.deepEqual(keyDescriptor("Tab"), { code: "Tab", keyCode: 9 });
   assert.deepEqual(keyDescriptor("1"), { code: "Digit1", keyCode: 49 });
   assert.deepEqual(keyDescriptor("k"), { code: "KeyK", keyCode: 75 });
+});
+
+test("a key combination names its modifiers and its key; a single key stays as is", () => {
+  assert.deepEqual(parseKeyCombo("Enter"), { modifiers: [], key: "Enter" });
+  assert.deepEqual(parseKeyCombo("+"), { modifiers: [], key: "+" });
+  assert.deepEqual(parseKeyCombo("Meta++"), { modifiers: ["Meta"], key: "+" });
+  assert.deepEqual(parseKeyCombo("Control+Shift+k"), { modifiers: ["Control", "Shift"], key: "k" });
+  assert.throws(() => parseKeyCombo("Cmd+Enter"), /unknown modifier/);
+});
+
+test("a single key goes down and up with no modifier held", () => {
+  assert.deepEqual(keyEvents("Enter"), [
+    { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 0 },
+    { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 0 },
+  ]);
+});
+
+test("a combination holds its modifiers around the key, as a real keyboard does", () => {
+  const events = keyEvents("Meta+Shift+Enter");
+  assert.deepEqual(
+    events.map(({ type, key, modifiers }) => `${type} ${key} ${modifiers}`),
+    [
+      "keyDown Meta 4",
+      "keyDown Shift 12",
+      "keyDown Enter 12",
+      "keyUp Enter 12",
+      "keyUp Shift 4",
+      "keyUp Meta 0",
+    ],
+  );
+  assert.deepEqual(events[0], {
+    type: "keyDown",
+    key: "Meta",
+    code: "MetaLeft",
+    windowsVirtualKeyCode: 91,
+    modifiers: 4,
+  });
+  const bits = (combo) => keyEvents(combo).find((event) => event.key === "k").modifiers;
+  assert.deepEqual(
+    [bits("Alt+k"), bits("Control+k"), bits("Meta+k"), bits("Shift+k")],
+    [1, 2, 4, 8],
+  );
 });
 
 test("allocated ports are distinct", async () => {

@@ -26,7 +26,7 @@ export interface RowLayout {
   holdsNowLine: boolean;
   /** Fixed: a line for the code (branch, then diff and pull request). */
   holdsCodeLane: boolean;
-  /** Fixed: a line for what goes on around it (label, todos, shells and tabs, ports, model). */
+  /** Fixed: a line for what goes on around it (label, machine, todos, shells and tabs, ports, model). */
   holdsActivityLane: boolean;
 }
 
@@ -46,6 +46,7 @@ type LayoutOptions = Pick<
   | "activity"
   | "label"
   | "provider"
+  | "machine"
 >;
 
 /** Whether the code lane can show anything (the options, not this row's data). */
@@ -60,7 +61,10 @@ function showsActivityDetail(options: LayoutOptions): boolean {
     options.activity ||
     options.todos ||
     options.label !== "hidden" ||
-    options.provider === "logo_model"
+    options.provider === "logo_model" ||
+    // `auto` names only other machines' rows: no line held for it.
+    options.machine === "name" ||
+    options.machine === "icon"
   );
 }
 
@@ -116,6 +120,8 @@ export interface FixedRowContent {
   editingLabel: boolean;
   /** Live sub-agents are running: borrows a reply line when no activity lane was reserved. */
   hasSubagents?: boolean;
+  /** Names another machine (Auto holds no line for it): borrows a reply line like sub-agents. */
+  namesMachine?: boolean;
 }
 
 /** How a fixed row spends its lines: each kind of content on its own, the reply on the rest. */
@@ -158,10 +164,14 @@ export function fixedRowLines(layout: RowLayout, content: FixedRowContent): Fixe
     ? fixedRowLineCount(layout, content.namesNextAction) - taken
     : 0;
   // Folded details (uniform rows) carry the editor beside the title.
-  // Label editing may displace a pending request; running sub-agents only
-  // borrow a spare reply line so pending requests and fixed row height stay intact.
+  // Label editing may displace a pending request; running sub-agents and
+  // another machine's name only borrow a spare reply line so pending requests
+  // and fixed row height stay intact.
   const canBorrowActivityLine = !lines.activity && layout.holdsNowLine && !layout.foldMeta;
-  if (canBorrowActivityLine && (content.editingLabel || (content.hasSubagents && replyLines > 0))) {
+  if (
+    canBorrowActivityLine &&
+    (content.editingLabel || ((content.hasSubagents || content.namesMachine) && replyLines > 0))
+  ) {
     if (replyLines > 0) replyLines -= 1;
     else lines.asks = false;
     lines.activity = true;

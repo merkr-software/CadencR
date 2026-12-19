@@ -10,8 +10,9 @@ use std::path::PathBuf;
 use super::condition::{self, CheckRecord, Evaluation};
 use super::custom_action::{self, Wait};
 use super::dispatch;
+use super::machine_target::{self, RemoteRun, Run};
 use super::models::{Schedule, ScheduleCheckStatus, ScheduleCondition, TargetKind};
-use super::repository;
+use super::repository::{self, RunBy};
 use crate::app_state::AppState;
 use crate::domain::mcp::control::is_active_db_state;
 use crate::domain::projects::service::resolve_project_root;
@@ -27,11 +28,18 @@ pub enum FireOutcome {
     /// The target's agent was still working, so the command wasn't run.
     Busy,
     /// The schedule was paused (by the user, or by archiving its conversation)
-    /// while its command ran: nothing is sent.
+    /// while its command ran, or because its target machine was unpaired:
+    /// nothing is sent.
     Paused,
+    /// Handed to another machine: queued for the mesh launch queue to
+    /// deliver there.
+    Elsewhere(RemoteRun),
+    /// The schedule was edited, paused or deleted after this run was
+    /// claimed: the run built from it as it was is dropped, nothing is sent.
+    Superseded,
 }
 
-/// Fire `schedule` once.
+/// Fire `schedule` once: a timer run under its claim, or a manual run.
 ///
 /// `skip_when_busy` is the timer's guard against piling up: a check that fails
 /// every 15 minutes while the agent spends an hour fixing it would otherwise
@@ -41,8 +49,10 @@ pub async fn fire(
     state: &AppState,
     schedule: &Schedule,
     occurrence: &str,
-    skip_when_busy: bool,
+    by: RunBy<'_>,
 ) -> FireOutcome {
+    // Only the timer guards against piling up (see above).
+    let skip_when_busy = by.claim().is_some();
     if schedule.target.kind == TargetKind::CustomAction {
         // Only the timer passes `skip_when_busy`: it records the run's exit
         // status, while a manual run reports as soon as the command started.
@@ -52,6 +62,15 @@ pub async fn fire(
             Wait::ForStart
         };
         return custom_action::fire(state, schedule, wait).await;
+    }
+    let schedule = match machine_target::resolve_auto_skill(state, schedule).await {
+        Ok(schedule) => schedule,
+        Err(error) => return FireOutcome::Failed { error },
+    };
+    let schedule = schedule.as_ref();
+    if let Some(node) = schedule.target.node.as_deref() {
+        let run = Run { occurrence, by };
+        return machine_target::fire_elsewhere(state, schedule, node, &run).await;
     }
     let Some(condition) = &schedule.condition else {
         return deliver(state, schedule, occurrence).await;
@@ -207,7 +226,14 @@ async fn target_is_busy(state: &AppState, schedule: &Schedule) -> Result<bool, S
 mod tests {
     use super::*;
     use crate::domain::schedules::repository::test_support::{fixture, once_into_conversation};
-    use crate::domain::schedules::repository::{get, insert};
+    use crate::domain::schedules::repository::{get, insert, RunClaim};
+
+    fn timer() -> RunClaim {
+        RunClaim {
+            token: "token".into(),
+            revision: 0,
+        }
+    }
 
     async fn conditional(
         pool: &sqlx::SqlitePool,
@@ -252,7 +278,7 @@ mod tests {
         let (pool, _, feature_id) = fixture().await;
         let (state, schedule) = conditional(&pool, feature_id, "exit 0").await;
 
-        let outcome = fire(&state, &schedule, "occurrence", true).await;
+        let outcome = fire(&state, &schedule, "occurrence", RunBy::Timer(&timer())).await;
         assert!(matches!(outcome, FireOutcome::Passed));
         assert_eq!(
             last_check(&pool, schedule.id).await,
@@ -268,7 +294,7 @@ mod tests {
         let (state, schedule) = conditional(&pool, feature_id, "exit 1").await;
         add_session(&pool, feature_id, "running", false).await;
 
-        let outcome = fire(&state, &schedule, "occurrence", true).await;
+        let outcome = fire(&state, &schedule, "occurrence", RunBy::Timer(&timer())).await;
         assert!(matches!(outcome, FireOutcome::Busy));
         assert_eq!(
             last_check(&pool, schedule.id).await,
@@ -284,7 +310,7 @@ mod tests {
         let (state, schedule) = conditional(&pool, feature_id, "exit 1").await;
         add_session(&pool, feature_id, "paused", true).await;
 
-        let outcome = fire(&state, &schedule, "occurrence", true).await;
+        let outcome = fire(&state, &schedule, "occurrence", RunBy::Timer(&timer())).await;
         assert!(matches!(outcome, FireOutcome::Busy));
     }
 
@@ -300,7 +326,7 @@ mod tests {
             .await
             .unwrap();
 
-        let outcome = fire(&state, &schedule, "occurrence", true).await;
+        let outcome = fire(&state, &schedule, "occurrence", RunBy::Timer(&timer())).await;
         assert!(matches!(outcome, FireOutcome::Paused));
         assert!(get(&pool, schedule.id)
             .await
@@ -316,7 +342,13 @@ mod tests {
         let (state, mut schedule) = conditional(&pool, feature_id, "sleep 5").await;
         schedule.condition.as_mut().unwrap().timeout_seconds = Some(1);
 
-        let FireOutcome::Failed { error } = fire(&state, &schedule, "occurrence", false).await
+        let FireOutcome::Failed { error } = fire(
+            &state,
+            &schedule,
+            "occurrence",
+            RunBy::Manual { revision: 0 },
+        )
+        .await
         else {
             panic!("expected a failed run");
         };

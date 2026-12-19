@@ -20,6 +20,9 @@ pub(super) async fn normalize_feature_setting_value(
             Ok(branch)
         }
         "worktree_mode" => normalize_worktree_mode_setting(read_pool, feature_id, value).await,
+        crate::domain::placement::PLACEMENT_SETTING_KEY => {
+            crate::domain::placement::normalize_summary(value)
+        }
         _ => Ok(value.to_string()),
     }
 }

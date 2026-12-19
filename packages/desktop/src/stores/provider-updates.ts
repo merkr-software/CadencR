@@ -17,6 +17,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { parseJsonSetting } from "@/lib/json-setting";
 import { queryClient } from "@/lib/queryClient";
 import { PROVIDER_UPDATES_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
+import { openSettingsSection } from "@/lib/settings-navigation";
 
 /**
  * Provider version detection and updates, host-side.
@@ -91,32 +92,20 @@ function readNotifiedVersions(): Record<string, string> {
 const openUpdateToasts = new Set<string>();
 
 function openProviderSettings(): void {
-  // Imported lazily: the router's route tree imports the settings page, which
-  // imports this module.
-  import("@/router")
-    .then(async ({ router }) => {
-      await router.navigate({
-        to: "/settings",
-        search: { section: PROVIDER_UPDATES_SETTINGS_ANCHOR },
-      });
-      // The settings page only scrolls when `section` changes, so a click while
-      // already on this URL would otherwise leave the card off-screen.
-      document.getElementById(PROVIDER_UPDATES_SETTINGS_ANCHOR)?.scrollIntoView({ block: "start" });
-    })
-    .catch((error: unknown) => {
-      toast.error(
-        translateUi(
-          "settings.providers.updatesToast.settingsError",
-          "Could not open provider settings",
+  openSettingsSection(PROVIDER_UPDATES_SETTINGS_ANCHOR).catch((error: unknown) => {
+    toast.error(
+      translateUi(
+        "settings.providers.updatesToast.settingsError",
+        "Could not open provider settings",
+      ),
+      {
+        description: apiErrorMessage(
+          error,
+          translateUi("settings.providers.updatesToast.navigationError", "Navigation failed"),
         ),
-        {
-          description: apiErrorMessage(
-            error,
-            translateUi("settings.providers.updatesToast.navigationError", "Navigation failed"),
-          ),
-        },
-      );
-    });
+      },
+    );
+  });
 }
 
 /** Toast every version detected since the last announcement. */

@@ -75,7 +75,42 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // the cached result, and an old Git is logged here once.
     tokio::task::spawn_blocking(shared::git_cli::version::detect);
     domain::git::forge::spawn(state.clone());
+    domain::mesh::spawn_startup_probe(state);
+    // Delivers launches queued here for other machines once they are online.
+    domain::mesh::launch_queue::worker::spawn(state);
+    // Closes the mesh gate before the remote listener is restored: devices
+    // and peers are served once peers' revocations are in.
+    domain::mesh::sync_runner::spawn(state);
+    // Prompts other machines sent that a stop left before reaching the agent
+    // here: handed over when they never began, or reported failed to the
+    // machine waiting for them (after `recover_orphaned_claims`).
+    match domain::mcp::control::mesh_follow::recover_peer_deliveries(state).await {
+        Ok(0) => {}
+        Ok(settled) => tracing::info!(settled, "settled prompts from other machines cut by a stop"),
+        Err(error) => {
+            tracing::error!("could not settle prompts from other machines cut by a stop: {error}")
+        }
+    }
+    // Conversations here following one on another machine pick up where
+    // they were: what they already delivered is recorded.
+    match domain::mcp::control::mesh_follow::resume_all(state).await {
+        Ok(0) => {}
+        Ok(resumed) => tracing::info!(resumed, "resumed following conversations on other machines"),
+        Err(error) => {
+            tracing::error!("could not resume following conversations on other machines: {error}")
+        }
+    }
     domain::git::linked_branches::spawn(state.clone());
+    // Fill and refresh each project's git origin (its identity across
+    // machines): one `git config` per project, after the listener is up.
+    domain::projects::origin::spawn_startup_backfill(state.write_pool.clone());
+    tokio::spawn(async {
+        match domain::projects::clone::sweep_stale_staging().await {
+            Ok(0) => {}
+            Ok(removed) => tracing::info!(removed, "removed staging folders of interrupted clones"),
+            Err(error) => tracing::warn!("could not sweep interrupted clones: {error}"),
+        }
+    });
     Ok(())
 }
 

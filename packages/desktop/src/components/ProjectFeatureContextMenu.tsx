@@ -202,6 +202,16 @@ function CopyWorktreeItems({
   );
 }
 
+/** The copy entries of another machine's row: it has no branch or worktree here, so those stay greyed. */
+export function CopyRemoteFeatureItems({ featureTitle }: { featureTitle: string }): ReactNode {
+  return (
+    <>
+      <CopyWorktreeItems branch="" worktreePath="" />
+      <CopyTitleItem featureTitle={featureTitle} />
+    </>
+  );
+}
+
 function CopyTitleItem({ featureTitle }: { featureTitle: string }): ReactNode {
   const { t } = useUiTranslation();
   return (

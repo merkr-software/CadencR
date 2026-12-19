@@ -1,11 +1,18 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { useSessionStatusStore } from "@/stores/session-status-store";
+import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
 import {
   mostRecentPendingFeatureId,
   useFeaturePendingRequestId,
-  useMostRecentPendingFeatureId,
+  useNewestQuickReplyFeatureId,
 } from "@/stores/pending-gate-popover-selectors";
+
+/** The newest quick-reply request, with `skip` marked as plans. */
+function renderNewest(skip: ReadonlySet<string> = new Set()) {
+  usePendingGatePopoverStore.setState({ planRequestIds: skip });
+  return renderHook(() => useNewestQuickReplyFeatureId());
+}
 import { renderHook } from "@testing-library/react";
 
 describe("pending-gate-popover-selectors", () => {
@@ -18,7 +25,7 @@ describe("pending-gate-popover-selectors", () => {
       },
     });
 
-    const { result } = renderHook(() => useMostRecentPendingFeatureId());
+    const { result } = renderNewest();
     expect(result.current).toBe(20);
   });
 
@@ -30,7 +37,7 @@ describe("pending-gate-popover-selectors", () => {
       },
     });
 
-    const { result } = renderHook(() => useMostRecentPendingFeatureId());
+    const { result } = renderNewest();
     expect(result.current).toBe(20);
   });
 
@@ -42,7 +49,7 @@ describe("pending-gate-popover-selectors", () => {
       },
     });
 
-    const { result } = renderHook(() => useMostRecentPendingFeatureId(new Set(["plan"])));
+    const { result } = renderNewest(new Set(["plan"]));
     expect(result.current).toBe(10);
   });
 

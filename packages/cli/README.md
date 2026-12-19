@@ -19,6 +19,8 @@ cadencr add [<folder>]                   # add a project (default: current folde
 cadencr update [--check] [--archive <cadencr-server-*.tar.gz>]
 cadencr serve [--remote-port 5006] [--no-remote]
 cadencr pair                             # new pairing link for the running `serve`
+cadencr pair --machine                   # one-time code pairing another CadencR machine with it
+cadencr pair --join <CODE>               # pair the running `serve` with the code's machine
 ```
 
 The binary ships inside the desktop app (`Cadencr.app/Contents/Resources/bin/cadencr`,
@@ -45,7 +47,8 @@ AppImage in `<config>/cli.json` (`src/app/install.rs`).
   without restoring the remote listener, then the CLI persists the disabled
   setting via `POST /api/remote/disable` before announcing readiness. While
   it runs, `<data>/run/serve.json` (0600) holds its pid, port and token for
-  `pair` and `add`; a file whose process is gone or whose port does not answer
+  `pair` and `add`; `pair --machine` and `pair --join` call
+  `POST /api/mesh/pairing-code` and `POST /api/mesh/pair` (`docs/MESH.md`); a file whose process is gone or whose port does not answer
   is stale and removed. `add` then dedupes against `GET /api/projects`
   (comparing resolved paths) before creating the project. Ctrl+C, SIGTERM or
   SIGHUP stops the service gracefully.

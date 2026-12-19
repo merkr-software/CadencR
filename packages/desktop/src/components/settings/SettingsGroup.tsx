@@ -38,8 +38,9 @@ export function SettingsGroup({
       data-settings-group=""
       className={cn("scroll-mt-6 space-y-3", className)}
     >
-      <div className="flex items-end justify-between gap-4 px-1">
-        <div className="min-w-0 space-y-1">
+      {/* The action wraps under the text rather than squeezing it on a phone. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1">
+        <div className="min-w-[min(100%,18rem)] flex-1 space-y-1">
           <h3 id={headingId} className="text-[13px] font-semibold leading-tight">
             {title}
           </h3>

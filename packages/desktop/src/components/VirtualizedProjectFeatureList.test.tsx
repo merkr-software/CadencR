@@ -53,6 +53,7 @@ vi.mock("react-virtuoso", () => ({
 function feature(id: number, parentId?: number): Feature {
   return {
     id,
+    uuid: `feature-uuid-${id}`,
     title: `Conversation ${id}`,
     status: "active",
     type: "ws-session",

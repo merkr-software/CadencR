@@ -14,7 +14,7 @@ import {
   updateSession,
 } from "./ws-session-types";
 import { isTurnActive } from "./ws-turn-lifecycle";
-import { connectSession } from "./ws-session-connect";
+import { connectSession, forceReconnectSession } from "./ws-session-connect";
 import { createHistoryActions } from "./ws-session-history-actions";
 import { createWsSessionSimpleActions } from "./ws-session-simple-actions";
 import { createWsSessionTransportActions } from "./ws-session-transport-actions";
@@ -26,6 +26,11 @@ import {
 export { installSessionPresentationEffects } from "./ws-session-presentation";
 export type { SessionPresentationEffects } from "./ws-session-presentation";
 import { createWsSessionConfigActions } from "./ws-session-config-actions";
+import { isRemoteSessionId, remoteSessionNode, sessionSocketTarget } from "./ws-session-targets";
+import {
+  onMachineTransportChange,
+  type MachineTransportChange,
+} from "@/lib/mesh/machine-transport-events";
 import { sendSessionCommand, type SessionCommandSpec } from "./ws-session-commands";
 
 export type { PermissionMode, PendingPlanApproval } from "./ws-session-types";
@@ -54,6 +59,39 @@ function getSessionEntry(get: WsStoreGet, sessionId: string): SessionEntry {
 /** Returns false when the envelope was parked in the outbound queue instead. */
 function sendRawEnvelope(ctx: StoreAccessors, sessionId: string, envelope: WsEnvelope): boolean {
   return !!ctx.get().sessions[sessionId] && ctx.transport.send(sessionId, envelope);
+}
+
+/**
+ * Every open conversation of `nodeId`. Unpaired: closed, what waits to be
+ * sent failing with a message that says so. Rebound: reconnected, so the
+ * socket uses the machine's new address and this device's new token.
+ */
+function followMachineSessions(
+  ctx: StoreAccessors,
+  nodeId: string,
+  change: MachineTransportChange,
+): void {
+  const sessionIds = Object.keys(ctx.get().sessions).filter(
+    (sessionId) => remoteSessionNode(sessionId) === nodeId,
+  );
+  for (const sessionId of sessionIds) {
+    if (change === "rebound") {
+      forceReconnectSession(ctx, sessionId);
+      // History that failed through the old address loads through the new one
+      // (none yet: it would only fail again until the machine has a client).
+      if (sessionSocketTarget(sessionId)) ctx.get().retryPersistedLoad(sessionId);
+      continue;
+    }
+    ctx
+      .get()
+      .release(
+        sessionId,
+        translateUi(
+          "mesh.session.unpaired",
+          "This machine is no longer paired with this device: nothing more is sent to it.",
+        ),
+      );
+  }
 }
 
 function createBranchActions(
@@ -100,7 +138,10 @@ function dispatchPrompt(
 ): string | null {
   const { get, set } = ctx;
   const session = getSessionEntry(get, sessionId);
-  if (session.featureId !== null) presentation.onUserPromptDispatched(session.featureId);
+  // Another machine's feature id is not this machine's: its layout and For me are not touched.
+  if (session.featureId !== null && !isRemoteSessionId(sessionId)) {
+    presentation.onUserPromptDispatched(session.featureId);
+  }
   const messageUuid = options.messageUuid ?? crypto.randomUUID();
   if (session.serverSessionId) {
     const envelope = createPromptSend(session.serverSessionId, text, {
@@ -182,6 +223,7 @@ function buildWsSessionStore(
       sendRaw,
       sourceKey,
     }),
+    followMachineTransport: (nodeId, change) => followMachineSessions(ctx, nodeId, change),
     ...createWsSessionConfigActions(ctx),
     ...createPromptActions(ctx, presentation),
     ...createHistoryActions(ctx),
@@ -203,4 +245,9 @@ export function createWsSessionStore(
 
 export const useWsSessionStore = create<WsSessionStore>(
   createWsSessionStore(sessionPresentationEffects),
+);
+
+// The registry tells when another machine's line changes; its conversations follow.
+onMachineTransportChange((nodeId, change) =>
+  useWsSessionStore.getState().followMachineTransport(nodeId, change),
 );

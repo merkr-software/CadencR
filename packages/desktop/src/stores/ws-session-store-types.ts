@@ -1,3 +1,4 @@
+import type { MachineTransportChange } from "@/lib/mesh/machine-transport-events";
 import type { SessionStatusEntry } from "./session-status-store";
 import type { HistoryReadDetail } from "@/lib/history-read-error";
 import type { AgentQuestionAnswers } from "@/types/agent-question";
@@ -62,11 +63,15 @@ export interface WsSessionStore {
   /** Set to navigate the originating client to a just-forked feature, then consumed. */
   forkNavigation: ForkNavigation | null;
 
-  /** Project a confirmed app-socket update or snapshot onto mounted conversations. */
+  /**
+   * Project a confirmed app-socket update or snapshot onto mounted conversations:
+   * this machine's, or those of the machine `nodeId` whose book it is.
+   */
   syncSessionStatuses: (
-    previous: Record<number, SessionStatusEntry>,
-    next: Record<number, SessionStatusEntry>,
+    previous: Readonly<Record<number, SessionStatusEntry>>,
+    next: Readonly<Record<number, SessionStatusEntry>>,
     onlySessionId?: number,
+    nodeId?: string,
   ) => void;
   connect: (sessionId: string) => void;
   /** Close the session's socket and stop its agent runtime. */
@@ -75,8 +80,15 @@ export interface WsSessionStore {
    * Close the session's socket but leave its agent runtime to the backend,
    * which stops it once it is idle with no background task still running
    * (a stopped runtime kills the task and the agent never resumes).
+   * `reason`: why prompts and commands still waiting to be sent fail.
    */
-  release: (sessionId: string) => void;
+  release: (sessionId: string, reason?: string) => void;
+  /**
+   * Another machine's line changed (`MachineTransportChange`): unpaired, its
+   * conversations close and what waits to be sent there fails with a reason;
+   * rebound, they reconnect through its new client and reload history that failed.
+   */
+  followMachineTransport: (nodeId: string, change: MachineTransportChange) => void;
 
   send: (sessionId: string, envelope: WsEnvelope) => void;
   initSession: (sessionId: string, config: SessionConfig) => void;
@@ -117,9 +129,10 @@ export interface WsSessionStore {
   /** Clear `forkNavigation` once the source session has navigated to the fork. */
   consumeForkNavigation: (sessionId: string) => void;
   compactSession: (sessionId: string) => void;
-  setProvider: (sessionId: string, providerId: string, modelId?: string) => void;
-  setModel: (sessionId: string, modelId: string, providerId: string) => void;
-  setThinkingEffort: (sessionId: string, thinkingEffort?: string) => void;
+  /** The settings below return false when refused locally (not connected, already toasted). */
+  setProvider: (sessionId: string, providerId: string, modelId?: string) => boolean;
+  setModel: (sessionId: string, modelId: string, providerId: string) => boolean;
+  setThinkingEffort: (sessionId: string, thinkingEffort?: string) => boolean;
   setFastMode: (sessionId: string, enabled: boolean) => Promise<void>;
   setProfile: (sessionId: string, profile: string) => void;
   /** A request: resolves once the backend answers (fast mode waits on it). */
@@ -132,8 +145,12 @@ export interface WsSessionStore {
     sessionId: string,
     setting: import("@/lib/ws-envelope").RuntimeSettingOverride,
   ) => void;
-  setPermissionMode: (sessionId: string, mode: PermissionMode) => void;
-  setAccessMode: (sessionId: string, mode: AccessMode) => void;
+  setPermissionMode: (sessionId: string, mode: PermissionMode) => boolean;
+  setAccessMode: (sessionId: string, mode: AccessMode) => boolean;
+  /** How every command still pending on the session ends (`ws-session-commands`). */
+  awaitPendingCommands: (
+    sessionId: string,
+  ) => Promise<import("./ws-session-transport").CommandOutcome[]>;
   approvePlan: (sessionId: string) => void;
   requestPlanChanges: (sessionId: string, feedback: string) => void;
   closeGate: (sessionId: string, reason: GateCloseReason) => void;

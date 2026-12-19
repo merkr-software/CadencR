@@ -17,6 +17,7 @@ import {
   toConditionDraft,
   type ConditionDraft,
 } from "@/lib/schedules/condition";
+import { runsOnAnotherMachine, scheduleMachineConflict } from "@/lib/schedules/machine";
 
 export interface ScheduleDraftParams {
   open: boolean;
@@ -64,6 +65,9 @@ export interface ScheduleDraft {
   busy: boolean;
   placement: ReturnType<typeof useSchedulePlacement>;
   worktreeError: string | null;
+  /** What the target's machine refuses besides a condition, which the
+   *  condition editor explains in place. */
+  machineError: string | null;
   canSave: boolean;
   save: () => Promise<void>;
   remove: () => Promise<void>;
@@ -163,7 +167,8 @@ function useDraftFields() {
 export function useSchedulePlacement(open: boolean, target: ScheduleTarget, prompt: string) {
   const enabled = open && target.kind !== "custom_action" && target.project_id != null;
   const git = useProjectGit(target.project_id, enabled);
-  const skill = useSkillPlacement(prompt, git, enabled);
+  // A run elsewhere works in that machine's copy of the project, not in this folder.
+  const skill = useSkillPlacement(prompt, runsOnAnotherMachine(target) ? null : git, enabled);
   return useMemo(() => ({ git, ...skill }), [git, skill]);
 }
 
@@ -222,7 +227,7 @@ export function useScheduleDraft({
   }, [open, firstProjectId, setTarget]);
 
   const placement = useSchedulePlacement(open, target, prompt);
-  const { worktreeError, canSave } = validate(t, fields, busy, placement);
+  const { worktreeError, machineError, canSave } = validate(t, fields, busy, placement);
 
   const save = useCallback(async (): Promise<void> => {
     if (!canSave) return;
@@ -278,9 +283,25 @@ export function useScheduleDraft({
   }, [onDelete, onOpenChange, schedule]);
 
   return useMemo(
-    () => ({ ...fields, busy, placement, worktreeError, canSave, save, remove }),
-    [busy, canSave, fields, placement, remove, save, worktreeError],
+    () => ({ ...fields, busy, placement, worktreeError, machineError, canSave, save, remove }),
+    [busy, canSave, fields, machineError, placement, remove, save, worktreeError],
   );
+}
+
+/**
+ * Whether the run's worktree can be made: a folder without a branch has none
+ * to start from ("unavailable"). This folder's Git state says nothing about
+ * another machine's copy.
+ */
+function worktreeCheck(
+  target: ScheduleTarget,
+  folderBranch: string | undefined,
+): "ok" | "unavailable" | "missing_branch" {
+  if (target.kind !== "new_conversation") return "ok";
+  if (target.worktree_mode !== "reuse" && target.worktree_mode !== "new") return "ok";
+  if (!folderBranch && !runsOnAnotherMachine(target)) return "unavailable";
+  const missing = target.worktree_mode === "reuse" && !target.reuse_branch?.trim();
+  return missing ? "missing_branch" : "ok";
 }
 
 /** What stops a save, in the order the user can act on it. */
@@ -289,33 +310,50 @@ function validate(
   { target, prompt, recurrence, condition, now, runsAction }: ReturnType<typeof useDraftFields>,
   busy: boolean,
   placement: ScheduleDraft["placement"],
-): { worktreeError: string | null; canSave: boolean } {
+): { worktreeError: string | null; machineError: string | null; canSave: boolean } {
   const missingTarget =
     target.kind === "new_conversation"
       ? !target.project_id
       : !target.feature_id || (runsAction && !target.action_id);
+  const worktree = worktreeCheck(target, placement.git.branch);
   // The backend rejects a reuse target with no branch; say so before the save
   // round-trip rather than after it.
-  const isolated =
-    target.kind === "new_conversation" &&
-    (target.worktree_mode === "reuse" || target.worktree_mode === "new");
   const worktreeError =
-    isolated &&
-    placement.git.branch &&
-    target.worktree_mode === "reuse" &&
-    !target.reuse_branch?.trim()
+    worktree === "missing_branch"
       ? t(
           "schedules.editor.missingReuseBranch",
           "Pick the branch whose worktree the run should use.",
         )
       : null;
+  // The service refuses these on another machine; block them here too.
+  const machineConflict = scheduleMachineConflict(target, !runsAction && condition.enabled);
   const canSave =
     !busy &&
     !placement.notice &&
-    (!isolated || !!placement.git.branch) &&
     !draftError(recurrence, now) &&
-    !worktreeError &&
+    worktree === "ok" &&
+    machineConflict === null &&
     !missingTarget &&
     (runsAction || (!conditionDraftError(condition) && prompt.trim().length > 0));
-  return { worktreeError, canSave };
+  return { worktreeError, machineError: machineConflictMessage(t, machineConflict), canSave };
+}
+
+function machineConflictMessage(
+  t: UiTranslator,
+  conflict: ReturnType<typeof scheduleMachineConflict>,
+): string | null {
+  switch (conflict) {
+    case "kind":
+      return t(
+        "schedules.editor.machineNeedsNewConversation",
+        "Only a schedule that starts a new conversation can run on another machine.",
+      );
+    case "profile":
+      return t(
+        "schedules.editor.machineProfile",
+        "A profile is one of this machine's. Choose This machine to run with it.",
+      );
+    default:
+      return null;
+  }
 }

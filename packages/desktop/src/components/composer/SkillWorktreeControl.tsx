@@ -1,6 +1,13 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import type { ReactElement, SetStateAction } from "react";
-import { Check, ChevronDown, FolderIcon, GitBranchIcon, GitForkIcon } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CloudUploadIcon,
+  FolderIcon,
+  GitBranchIcon,
+  GitForkIcon,
+} from "lucide-react";
 import type { SkillWorktree } from "@/api/generated";
 import {
   DropdownMenu,
@@ -11,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useWizardShortcut } from "./useSkillWizardFocus";
 
+/** Where a spawned session works, as the skill wizard offers it. */
 const WORKTREE_OPTIONS: Record<
   SkillWorktree,
   {
@@ -36,6 +44,15 @@ const WORKTREE_OPTIONS: Record<
         "A fresh worktree on a new branch from the current one.",
       ),
     icon: GitForkIcon,
+  },
+  pushed: {
+    label: (t) => t("conversation.composer.virtualSkillWizard.pushedBranch", "Same branch, pushed"),
+    description: (t) =>
+      t(
+        "conversation.composer.virtualSkillWizard.pushedBranchDescription",
+        "This branch is pushed, then the other machine fetches it into a worktree.",
+      ),
+    icon: CloudUploadIcon,
   },
   project: {
     label: (t) => t("conversation.composer.virtualSkillWizard.projectFolder", "Project folder"),

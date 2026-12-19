@@ -28,7 +28,12 @@ import { parseErrorPayload } from "./ws-envelope-payload";
 import { buildSlashCommandsKey } from "./ws-session-store-helpers";
 import type { PermissionMode, WsSessionStore } from "./ws-session-types";
 import { updateSession } from "./ws-session-types";
-import { SESSION_COMMANDS, settleInterrupt, type SessionCommandSpec } from "./ws-session-commands";
+import {
+  awaitPendingCommands,
+  SESSION_COMMANDS,
+  settleInterrupt,
+  type SessionCommandSpec,
+} from "./ws-session-commands";
 
 type SimpleSessionActions = Pick<
   WsSessionStore,
@@ -46,6 +51,7 @@ type SimpleSessionActions = Pick<
   | "queueRuntimeOverride"
   | "setPermissionMode"
   | "setAccessMode"
+  | "awaitPendingCommands"
   | "approvePlan"
   | "requestPlanChanges"
   | "closeGate"
@@ -116,7 +122,7 @@ function createConfigurationActions(deps: SimpleSessionActionDeps) {
   return {
     setProvider(sessionId: string, providerId: string, modelId?: string) {
       const session = getSession(sessionId);
-      sendCommand(
+      return sendCommand(
         sessionId,
         createProviderSet(session.serverSessionId, providerId, modelId),
         SESSION_COMMANDS.provider,
@@ -125,7 +131,7 @@ function createConfigurationActions(deps: SimpleSessionActionDeps) {
 
     setModel(sessionId: string, modelId: string, providerId: string) {
       const session = getSession(sessionId);
-      sendCommand(
+      return sendCommand(
         sessionId,
         createModelSet(session.serverSessionId, modelId, providerId),
         SESSION_COMMANDS.model,
@@ -134,13 +140,13 @@ function createConfigurationActions(deps: SimpleSessionActionDeps) {
 
     setThinkingEffort(sessionId: string, thinkingEffort?: string) {
       const session = getSession(sessionId);
-      sendCommand(
+      // No optimistic update: `currentThinkingEffort` is set only once the
+      // backend confirms via `effortSetOk` (see ws-envelope-handler.ts).
+      return sendCommand(
         sessionId,
         createEffortSet(session.serverSessionId, thinkingEffort),
         SESSION_COMMANDS.effort,
       );
-      // No optimistic update: `currentThinkingEffort` is set only once the
-      // backend confirms via `effortSetOk` (see ws-envelope-handler.ts).
     },
 
     async setFastMode(sessionId: string, enabled: boolean): Promise<void> {
@@ -175,8 +181,11 @@ function createConfigurationActions(deps: SimpleSessionActionDeps) {
         // the only signal that the live CLI actually accepted the new
         // mode (vs. e.g. MODE_NOT_SUPPORTED rejection). No optimistic
         // local write here (see no-optimistic-updates.md).
-        sendCommand(sessionId, createModeSet(session.serverSessionId, mode), SESSION_COMMANDS.mode);
-        return;
+        return sendCommand(
+          sessionId,
+          createModeSet(session.serverSessionId, mode),
+          SESSION_COMMANDS.mode,
+        );
       }
       // Pre-init: there's no CLI to be out of sync with. Hold the
       // selection locally so `buildQueuedInitEnvelopes` can replay it as
@@ -184,19 +193,24 @@ function createConfigurationActions(deps: SimpleSessionActionDeps) {
       set(
         updateSession(get(), sessionId, { permissionMode: mode, pendingInitPermissionMode: mode }),
       );
+      return true;
     },
 
     setAccessMode(sessionId: string, mode: AccessMode) {
       const session = getSession(sessionId);
       if (session.serverSessionId) {
-        sendCommand(
+        return sendCommand(
           sessionId,
           createAccessModeSet(session.serverSessionId, mode),
           SESSION_COMMANDS.accessMode,
         );
-        return;
       }
       set(updateSession(get(), sessionId, { accessMode: mode, pendingInitAccessMode: mode }));
+      return true;
+    },
+
+    awaitPendingCommands(sessionId: string) {
+      return awaitPendingCommands(ctx, sessionId);
     },
   };
 }

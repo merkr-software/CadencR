@@ -580,7 +580,8 @@
           "queueHint": "{{enter}}, um deine Nachricht in die Warteschlange zu stellen, bis der Agent fertig ist",
           "sending": "Wird gesendet…",
           "steer": "Agenten umlenken …",
-          "steerHint": "Mit {{enter}} den Agenten beim nächsten Schritt umlenken oder mit {{queueCombo}} die Nachricht nach dieser Runde senden"
+          "steerHint": "Mit {{enter}} den Agenten beim nächsten Schritt umlenken oder mit {{queueCombo}} die Nachricht nach dieser Runde senden",
+          "messageWithCommands": "Nachricht an den Agenten ({{commands}})"
         },
         "agentPromptPendingIndicator": {
           "finishTypingToReviewIt": "Beende die Eingabe, um sie zu prüfen",
@@ -715,7 +716,9 @@
         },
         "launchManifest": {
           "branch": "Branch <branch>{{prefix}}…</branch> mit einem Namen aus deiner Eingabe",
-          "runsIn": "Läuft"
+          "runsIn": "Läuft",
+          "runsOn": "Läuft auf",
+          "in": "in"
         },
         "modeControl": {
           "accessibleMode": "Modus: {{label}}. {{risk}}. {{description}}",
@@ -774,7 +777,9 @@
           "stopAgent": "Agenten stoppen",
           "stopTheAgent": "Agenten stoppen",
           "stopping": "Wird gestoppt …",
-          "stoppingAgent": "Agent wird gestoppt"
+          "stoppingAgent": "Agent wird gestoppt",
+          "queueFor": "Für {{machine}} einreihen",
+          "queueForTitle": "{{machine}} ist offline: Dieser Rechner behält den Prompt und startet die Unterhaltung dort, sobald er wieder da ist"
         },
         "promptEditor": {
           "editorError": "Editorfehler: {{error}}",
@@ -849,11 +854,11 @@
           "tapOneToFindItInThe": "Tippe auf einen Eintrag, um ihn in der Unterhaltung zu finden"
         },
         "runtimeModelPicker": {
+          "empty": "Kein passendes Modell.",
+          "searchPlaceholder": "Provider oder Modelle suchen …",
           "load": "Modelle laden…",
           "loading": "Modelle werden geladen…",
-          "loadFailed": "Modelle konnten nicht geladen werden",
-          "empty": "Kein passendes Modell.",
-          "searchPlaceholder": "Provider oder Modelle suchen …"
+          "loadFailed": "Modelle konnten nicht geladen werden"
         },
         "runtimeModelPickerChrome": {
           "collapse": "{{group}} einklappen",
@@ -888,7 +893,8 @@
           "request": "Anfrage {{id}}",
           "resolved": "Erledigt",
           "session": "Sitzung {{id}}",
-          "titleUnavailable": "{{title}} (Titel nicht verfügbar)"
+          "titleUnavailable": "{{title}} (Titel nicht verfügbar)",
+          "stateUnavailable": "Status nicht verfügbar"
         },
         "sessionGateDetails": {
           "freeTextResponse": "Freitext-Antwort",
@@ -1013,7 +1019,33 @@
           "spawnedSession": "Gestartete Sitzung",
           "whatToTypeAfterTheCommand": "Was nach dem Befehl einzugeben ist",
           "whereItWorks": "Arbeitsort",
-          "worktreeLocation": "Arbeitsort: {{location}}"
+          "worktreeLocation": "Arbeitsort: {{location}}",
+          "pushedBranch": "Gleicher Branch, gepusht",
+          "pushedBranchDescription": "Dieser Branch wird gepusht, dann holt die andere Maschine ihn in einen Worktree."
+        },
+        "virtualSkillMachine": {
+          "loading": "Maschinen werden geladen…",
+          "loadFailed": "Die Maschinen konnten nicht geladen werden.",
+          "runsOn": "Läuft auf: {{machine}}",
+          "search": "Maschinen suchen",
+          "searchPlaceholder": "Maschinen suchen…",
+          "noMatch": "Keine passende Maschine.",
+          "runsOnHeading": "Läuft auf",
+          "thisMachine": "Diese Maschine",
+          "offline": "offline",
+          "unpaired": "nicht gekoppelt",
+          "cannotRun": "kann keine Sitzungen ausführen",
+          "providerMissing": "{{provider}} nicht installiert",
+          "providerSignedOut": "{{provider}} abgemeldet",
+          "providerMissingOn": "{{provider}} ist auf {{machine}} nicht installiert.",
+          "providerSignedOutOn": "{{provider}} ist auf {{machine}} abgemeldet.",
+          "notInMesh": "{{machine}} gehört nicht mehr zu Ihren Maschinen.",
+          "cannotTakeIt": "{{machine}} kann die Sitzung gerade nicht übernehmen ({{status}}).",
+          "autoChooses": "Auto: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "Unbenannte Unterhaltung",
+          "openOnMachine": "Unterhaltung auf {{machine}} öffnen"
         }
       },
       "config": {
@@ -1278,9 +1310,20 @@
         "inProject": "in {{project}}",
         "newConversation": "Neue Unterhaltung",
         "notStarted": "Nicht begonnen",
+        "onMachine": "Auf {{machine}}",
         "startingConversation": "Beginn des Gesprächs",
         "theConversationCouldNotBeCreated": "Das Gespräch konnte nicht erstellt werden.",
-        "unknownError": "unbekannter Fehler"
+        "unknownError": "unbekannter Fehler",
+        "remote": {
+          "loading": "Status wird geladen…",
+          "unavailable": "Status nicht verfügbar",
+          "running": "Läuft",
+          "waiting": "Wartet auf eine Antwort",
+          "done": "Fertig",
+          "failed": "Fehlgeschlagen",
+          "gone": "Dort archiviert oder gelöscht",
+          "unreachable": "{{machine}} nicht erreichbar: zuletzt bekannter Status"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "Letzte Aktivität nicht verfügbar",
@@ -2116,6 +2159,9 @@
           "openFile": "Datei öffnen",
           "pathCopied": "Pfad kopiert",
           "revealInFileManager": "Im Dateimanager anzeigen"
+        },
+        "remoteSessionReply": {
+          "subject": "Sitzung auf {{machine}}"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Nachricht mit Anhängen",
@@ -3875,7 +3921,10 @@
         "updateError": "Push-Benachrichtigungen konnten nicht aktualisiert werden"
       },
       "sendError": "Benachrichtigung konnte nicht gesendet werden.",
-      "systemBlocked": "Systembenachrichtigung wurde blockiert"
+      "systemBlocked": "Systembenachrichtigung wurde blockiert",
+      "gate": {
+        "planWithTitle": "Plan bereit für die Überprüfung: {{title}}"
+      }
     },
     "onboarding": {
       "actions": {
@@ -4612,7 +4661,9 @@
         "worktreeDefaults": "Worktree-Standardeinstellungen",
         "worktreeDefaultsDescription": "Standardeinstellungen für in diesem Projekt erstellte Worktrees.",
         "worktrees": "Worktrees",
-        "worktreesDescription": "Git-Worktrees für die Unterhaltungen dieses Projekts."
+        "worktreesDescription": "Git-Worktrees für die Unterhaltungen dieses Projekts.",
+        "machines": "Maschinen",
+        "autoPlacement": "Automatische Platzierung"
       },
       "tree": {
         "addFailed": "Konnte das Projekt nicht hinzufügen",
@@ -4654,6 +4705,74 @@
         "worktreeDestroyCommands": "Worktree-Abbaubefehle",
         "destroyCommandsDescription": "Deine eigene Bereinigung, ausgeführt im Worktree, <strong>bevor</strong> CadencR ihn löscht (ein Befehl pro Zeile). Schlägt ein Befehl fehl, bleibt der Worktree erhalten.",
         "runsBeforeRemoval": "läuft vor dem Entfernen des Worktrees · ein Befehl pro Zeile"
+      },
+      "clone": {
+        "error": {
+          "authFailed": "Der Host hat die Anmeldedaten dieses Rechners abgelehnt",
+          "cancelled": "Das Klonen wurde abgebrochen",
+          "destinationConflict": "Der Klon-Ordner enthält bereits etwas anderes",
+          "diskFull": "Auf diesem Rechner ist kein Speicherplatz mehr frei",
+          "dns": "Der Hostname wurde nicht gefunden",
+          "gitMissing": "Git ist auf diesem Rechner nicht installiert",
+          "jobLost": "Cadencr hat den Überblick über diesen Klonvorgang verloren, vermutlich weil der Dienst neu gestartet wurde. Starten Sie ihn erneut.",
+          "notFound": "Das Repository existiert nicht, oder dieser Rechner hat keinen Zugriff darauf",
+          "sshHostKey": "Dieser Rechner vertraut dem SSH-Schlüssel des Hosts noch nicht",
+          "timeout": "Die Verbindung zum Host hat das Zeitlimit überschritten",
+          "unreachable": "Der Host ist nicht erreichbar",
+          "startFailed": "Der Klon konnte nicht starten",
+          "unknown": "Das Repository konnte nicht geklont werden"
+        },
+        "hint": {
+          "sshKey": "Laden Sie Ihren Schlüssel in den SSH-Agenten (ssh-add) oder fügen Sie den öffentlichen Schlüssel dieses Rechners Ihrem Konto beim Host hinzu, und versuchen Sie es dann erneut. Sie können auch die HTTPS-URL verwenden.",
+          "sshHostKey": "Führen Sie `ssh -T {{target}}` einmal in einem Terminal auf diesem Rechner aus, prüfen Sie den Fingerabdruck und akzeptieren Sie ihn, und versuchen Sie es dann erneut.",
+          "httpsCredentials": "Richten Sie einen Git-Credential-Helper ein (oder melden Sie sich mit der CLI Ihrer Forge an, etwa gh auth login) oder verwenden Sie ein persönliches Zugriffstoken, und versuchen Sie es dann erneut. Sie können auch die SSH-URL verwenden.",
+          "dns": "Prüfen Sie die URL auf Tippfehler sowie Netzwerk, DNS oder VPN dieses Rechners.",
+          "network": "Prüfen Sie Netzwerk, VPN, Proxy oder Firewall dieses Rechners, und versuchen Sie es dann erneut.",
+          "destination": "Verschieben oder löschen Sie diesen Ordner, und versuchen Sie es dann erneut.",
+          "gitMissing": "Installieren Sie Git (unter macOS: xcode-select --install; unter Linux: das git-Paket Ihrer Distribution), und versuchen Sie es dann erneut.",
+          "notFound": "Prüfen Sie die URL. Stellen Sie bei einem privaten Repository sicher, dass das Konto, das Git auf diesem Rechner verwendet, Zugriff hat.",
+          "diskFull": "Geben Sie Speicherplatz frei, und versuchen Sie es dann erneut.",
+          "cancelled": "Es wurde nichts behalten; versuchen Sie es jederzeit erneut.",
+          "startFailed": "Prüfen Sie die URL und ob Cadencr läuft, und versuchen Sie es dann erneut. Die Details nennen den Grund.",
+          "unsafePath": "Cadencr klont nie über einen symbolischen Link oder in den Ordner eines anderen Repositorys. Ersetzen Sie den Link durch einen normalen Ordner oder verschieben Sie dieses Repository, und versuchen Sie es dann erneut.",
+          "authFailed": "Prüfen Sie, ob das Konto, das Git auf diesem Rechner nutzt, auf das Repository zugreifen kann, und versuchen Sie es dann erneut.",
+          "unknown": "Die Details unten nennen den Grund. Versuchen Sie es erneut oder führen Sie den Befehl in einem Terminal aus, um mehr zu sehen."
+        },
+        "stage": {
+          "connecting": "Verbindung zum Host wird hergestellt…",
+          "preparing": "Der Host bereitet das Repository vor…",
+          "receiving": "Objekte werden empfangen",
+          "resolving": "Deltas werden aufgelöst",
+          "checkingOut": "Dateien werden geschrieben",
+          "registering": "Projekt wird hinzugefügt…"
+        },
+        "gitOutput": "Git-Ausgabe",
+        "commandCopied": "Git-Befehl kopiert",
+        "copyCommand": "Git-Befehl kopieren",
+        "title": "Von einer URL klonen",
+        "description": "Cadencr klont das Repository in einen eigenen Ordner auf diesem Rechner und fügt es als Projekt hinzu. Ignorierte Dateien wie .env sind nicht Teil eines Klons.",
+        "urlLabel": "Repository-URL",
+        "cancelFailed": "Das Klonen konnte nicht abgebrochen werden. Versuchen Sie es erneut.",
+        "cancelling": "Wird abgebrochen…",
+        "cancel": "Klonen abbrechen",
+        "cloning": "Wird geklont…",
+        "submit": "Klonen",
+        "progress": "Klon-Fortschritt",
+        "alreadyPresent": "{{name}} ist hier bereits ein Projekt",
+        "trackingLost": "Cadencr erreicht diesen Klon gerade nicht und versucht es weiter. Der Klon läuft weiter; Sie können dieses Fenster schließen.",
+        "counts": "{{done, number}}/{{total, number}}",
+        "rate": "{{size}}/s",
+        "details": "Details"
+      },
+      "preferredMachine": {
+        "label": "Bevorzugte Maschine",
+        "sharedHint": "Gilt auf allen deinen Maschinen. Auto startet neue Unterhaltungen dieses Projekts dort, solange sie sie übernehmen kann. Sonst nennt Auto den Grund und wählt eine andere Maschine.",
+        "loadFailed": "Deine Maschinen konnten nicht geladen werden.",
+        "loading": "Maschinen werden geladen…",
+        "none": "Keine Präferenz",
+        "thisMachine": "Diese Maschine ({{name}})",
+        "offline": "{{name}} (offline)",
+        "unknown": "Eine nicht mehr gekoppelte Maschine ({{id}})"
       }
     },
     "projects": {
@@ -4688,13 +4807,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "Ein Remote-Gerät, das mit diesem Computer verbunden ist.",
-        "viewDevices": "Sichtgeräte"
+        "viewDevices": "Sichtgeräte",
+        "openError": "Die Geräte konnten nicht geöffnet werden"
       },
       "devices": {
-        "empty": "Noch keine Geräte gepaart. Verwenden Sie den obigen Code, um einen hinzuzufügen.",
         "revoke": "Zugriff widerrufen",
         "revokeNamed": "Zugriff von {{name}} widerrufen",
-        "revokeTitle": "Zugriff dieses Geräts widerrufen",
         "timestamps": "Zuletzt gesehen {{lastSeen}} · gepaart {{pairedAt}}",
         "unnamed": "Verbundenes Gerät"
       },
@@ -4703,7 +4821,6 @@
         "connected_one": "Fernzugriff ON — {{count, number}} Gerät verbunden",
         "connected_other": "Fernzugriff ON — {{count, number}} Geräte verbunden",
         "connected_zero": "Fernzugriff ON — {{count, number}} Geräte verbunden",
-        "enabled": "Der Remote-Zugriff ist auf",
         "errors": {
           "bind": "konnte den Remote Listener nicht binden (Port kann verwendet werden)",
           "malformed": "Ungültige Antwort zum Status des Fernzugriffs.",
@@ -4712,21 +4829,12 @@
           "unpacked": "Service nicht verfügbar: Fernzugriff erfordert einen verpackten Build (kein Renderer dir)",
           "poll": "Der Status des Fernzugriffs konnte nicht aktualisiert werden."
         },
-        "opening": "Fernzugriff wird eingerichtet …",
         "sections": {
           "activity": "Jüngste Tätigkeit",
-          "pairedDevices": "Gekoppelte Geräte",
           "addresses": "Adressen und Zertifikat",
           "awayFromHome": "Unterwegs nutzen"
         },
         "title": "Fernzugriff",
-        "subtitle": "Nutze diesen Arbeitsbereich von deinem Telefon oder Tablet aus.",
-        "off": {
-          "title": "Verfolge deine Agenten vom Telefon aus",
-          "body": "Schalte ihn ein, scanne einen Code mit deinem Telefon und lies, beantworte und starte Unterhaltungen von überall in deinem Netzwerk.",
-          "enable": "Fernzugriff einschalten",
-          "warning": "Ein gekoppeltes Gerät erhält vollen Zugriff auf diesen Arbeitsbereich. Schalte ihn nur in Netzwerken ein, denen du vertraust."
-        },
         "status": {
           "noDevices": "Noch kein Gerät gekoppelt",
           "devices_one": "{{count, number}} Gerät gekoppelt · {{connected, number}} verbunden",
@@ -4888,7 +4996,10 @@
           "runCount_zero": "lief {{count, number}} mal",
           "runNow": "Jetzt laufen",
           "runScheduleNow": "Jetzt läuft {{name}}",
-          "sent": "Gesendet {{when}}"
+          "sent": "Gesendet {{when}}",
+          "onMachine": "Auf {{machine}}",
+          "startedOn": "Letzter Lauf auf {{machine}} gestartet",
+          "waitsFor": "Letzter Lauf wartet auf {{machine}}"
         },
         "schedulesView": {
           "all": "alle",
@@ -4926,7 +5037,9 @@
         "newConversationHelp": "Zu jeder geplanten Zeit führt Cadencr den Befehl im Stammordner des Projekts aus. Exit 0 sendet nichts; jeder andere Exit sendet die Eingabeaufforderung mit der Ausgabe des Befehls.",
         "passed": "Prüfung erfolgreich ({{at}}). Es wurde nichts gesendet.",
         "timeoutAria": "Timeout in Sekunden",
-        "timeoutRange": "Der Timeout muss zwischen 1 und {{max, number}} Sekunden liegen."
+        "timeoutRange": "Der Timeout muss zwischen 1 und {{max, number}} Sekunden liegen.",
+        "elsewhereHelp": "Ein Befehl läuft auf diesem Rechner, daher kann ein Zeitplan, der auf einem anderen Rechner läuft, nicht an einen gebunden werden. Wählen Sie Dieser Rechner, um eine Bedingung hinzuzufügen.",
+        "elsewhereError": "Dieser Zeitplan läuft auf einem anderen Rechner, und ein Befehl kann nur auf diesem laufen. Schalten Sie die Bedingung aus oder wählen Sie Dieser Rechner."
       },
       "date": {
         "dayAt": "{{day}} bei {{time}}",
@@ -4964,12 +5077,21 @@
         "promptNameHint": "Optional — fällt zurück auf die erste Zeile der Eingabeaufforderung",
         "scheduleKind": "Was der Zeitplan tut",
         "sendTo": "Senden Sie an",
-        "when": "Wann"
+        "when": "Wann",
+        "machine": "Rechner",
+        "machineAutoHint": "Jeder Lauf geht an den Rechner, den Auto dann wählt. Ist keiner geeignet, schlägt der Lauf fehl, statt hier zu laufen.",
+        "machineElsewhereHint": "Jeder Lauf startet dort eine Unterhaltung. Läufe auf einem anderen Rechner können nicht an einen Befehl gebunden werden.",
+        "machineOffline": "{{machine}} (offline)",
+        "machineOfflineHint": "Gerade offline: Ein Lauf wartet hier auf ihn, und ein neuerer Lauf ersetzt einen noch wartenden.",
+        "machineNeedsNewConversation": "Nur ein Zeitplan, der eine neue Unterhaltung startet, kann auf einem anderen Rechner laufen.",
+        "machineProfile": "Ein Profil gehört zu diesem Rechner. Wählen Sie Dieser Rechner, um damit zu laufen."
       },
       "instruments": {
         "accessDescription": "Jeder Durchlauf verwendet den hier gewählten Modus. Er gilt nur für diesen Zeitplan. Manuell gestartete Unterhaltungen behalten ihren eigenen Modus.",
         "currentSchedule": "Dieser Zeitplan",
-        "loading": "Einstellung des Ladeplans"
+        "loading": "Einstellung des Ladeplans",
+        "profileElsewhere": "Profil des anderen Rechners",
+        "profileElsewhereHint": "Ein Profil gehört zu diesem Rechner. Läufe auf einem anderen Rechner verwenden das dort eingestellte Profil. Wählen Sie Dieser Rechner, um eines auszuwählen."
       },
       "launch": {
         "loadingBranchOptions": "Branch-Optionen werden geladen"
@@ -5598,7 +5720,33 @@
           },
           "label": "Speicher"
         },
-        "title": "Einstellungen"
+        "title": "Einstellungen",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "Rechnername",
+              "keywords": "Computer, Hostname, Knoten, Kennung, umbenennen"
+            },
+            "capabilities": {
+              "label": "Anbieter und Git auf diesem Rechner",
+              "keywords": "installiert, angemeldet, verbunden, Version, Fähigkeiten"
+            },
+            "paired-machines": {
+              "label": "Gekoppelte Rechner",
+              "keywords": "Mesh, koppeln, Rechner hinzufügen, beitreten, entkoppeln, synchronisieren, Server, cadencr serve, ohne Oberfläche, online"
+            },
+            "devices": {
+              "label": "Geräte und Fernzugriff",
+              "keywords": "Telefon, Tablet, Browser, QR-Code, koppeln, widerrufen, Fernzugriff, wach halten"
+            },
+            "remote-details": {
+              "label": "Details zum Fernzugriff",
+              "keywords": "Adressen, Zertifikat, Fingerabdruck, Tunnel, Tailscale, Aktivität, Protokoll"
+            }
+          },
+          "label": "Rechner",
+          "description": "Ihre Rechner und Geräte: dieser Rechner, die mit ihm gekoppelten Rechner und die Telefone und Browser, die sie steuern."
+        }
       },
       "notifications": {
         "destination": "Bestimmungsort der Meldung",
@@ -5981,6 +6129,212 @@
       "save": {
         "conflict": "Konflikt bei gleichzeitiger Aktualisierung; bitte erneut versuchen.",
         "error": "Konnte nicht speichern Einstellung \"{{setting}}\": {{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "Dieser Rechner",
+          "system": "System",
+          "headless": "Läuft ohne Oberfläche mit cadencr serve.",
+          "desktop": "Läuft mit der CadencR-Desktop-App.",
+          "version": "CadencR-Version",
+          "identifier": "Kennung",
+          "identifierDescription": "Bezeichnet diesen Rechner für Ihre anderen Rechner; sie ändert sich nie."
+        },
+        "name": {
+          "saveError": "Dieser Rechner konnte nicht umbenannt werden",
+          "label": "Name",
+          "description": "Ihre anderen Rechner und gekoppelten Geräte zeigen diesen Namen. Leer lassen, um den eigenen Namen dieses Computers zu verwenden.",
+          "placeholder": "Name dieses Computers",
+          "save": "Speichern"
+        },
+        "unknownError": "unbekannter Fehler",
+        "capabilities": {
+          "refreshError": "Erneute Prüfung fehlgeschlagen",
+          "title": "Was er ausführen kann",
+          "checked": "Geprüft {{ago}}.",
+          "checking": "Wird geprüft…",
+          "refresh": "Erneut prüfen",
+          "probing": "Agent-Anbieter und Git werden geprüft…",
+          "execute": "Führt Agenten aus",
+          "executeYes": "Git funktioniert und mindestens ein Anbieter ist bereit.",
+          "executeNo": "Benötigt Git und einen installierten Anbieter, der nicht abgemeldet ist.",
+          "ready": "Bereit",
+          "notReady": "Nicht bereit",
+          "git": "Git",
+          "available": "Verfügbar",
+          "notFound": "Nicht gefunden",
+          "notInstalled": "Nicht installiert",
+          "connected": "Verbunden",
+          "notConnected": "Nicht verbunden",
+          "unknown": "Unbekannt",
+          "probeError": "Dieser Rechner konnte nicht geprüft werden: {{error}}",
+          "unavailable": "Nicht verfügbar, solange dieser Rechner nicht gelesen werden kann."
+        },
+        "loading": "Beschreibung dieses Rechners wird gelesen…",
+        "loadError": "Dieser Rechner konnte nicht gelesen werden: {{error}}",
+        "devices": {
+          "title": "Geräte",
+          "remoteClient": "Geräte koppeln, ansehen und widerrufen Sie in der CadencR-App auf diesem Rechner. Ein dort widerrufenes Gerät wird von allen Rechnern abgemeldet.",
+          "empty": "Noch kein Gerät gekoppelt. Scannen Sie den Code oben mit einem Telefon, um eines hinzuzufügen.",
+          "connectedPaired": "Gerade verbunden · gekoppelt {{pairedAt}}",
+          "provisionedBy": "hinzugefügt über {{machine}}",
+          "revoke": {
+            "title": "{{name}} widerrufen?",
+            "description": "Es wird von allen Ihren Rechnern abgemeldet, nicht nur von diesem, und kann sich erst nach einer erneuten Kopplung wieder verbinden.",
+            "confirm": "Überall widerrufen"
+          },
+          "description": "Telefone, Tablets und Browser, die die Agenten dieses Rechners verfolgen und steuern. Ein hier gekoppeltes Gerät erreicht auch Ihre anderen Rechner.",
+          "off": "Schalten Sie ihn ein, um ein Telefon oder einen Browser zu koppeln und Ihre anderen Rechner mit diesem verbinden zu lassen. Ein gekoppeltes Gerät erhält vollen Zugriff auf diesen Arbeitsbereich: Schalten Sie ihn nur in vertrauenswürdigen Netzwerken ein."
+        },
+        "add": {
+          "title": "Rechner hinzufügen",
+          "subtitle": "Koppeln Sie diesen Rechner mit einem anderen Computer oder einem cadencr serve-Server. Ein Code, auf einer der beiden Seiten verwendet, koppelt beide.",
+          "share": {
+            "tab": "Diesen Rechner einem anderen hinzufügen",
+            "joined": "{{name}} ist jetzt mit diesem Rechner gekoppelt.",
+            "expired": "Dieser Code ist abgelaufen, bevor er verwendet wurde.",
+            "renew": "Neuen Code erstellen",
+            "instructions": "Öffnen Sie auf dem anderen Rechner Einstellungen › Rechner › Rechner hinzufügen › Einem Rechner beitreten und fügen Sie diesen Code ein. Er funktioniert einmal.",
+            "copied": "Code kopiert",
+            "lifetime": "Verbleibende Zeit für den Code",
+            "expiresIn": "Läuft ab in {{time}}",
+            "headless": "Der andere Rechner ist ein cadencr serve-Server? Führen Sie dies dort aus:",
+            "minting": "Code wird erstellt…",
+            "make": "Code erstellen",
+            "remoteOff": {
+              "title": "Schalten Sie zuerst den Fernzugriff ein",
+              "body": "Der andere Rechner verbindet sich mit diesem, also muss dieser Verbindungen annehmen. Ein gekoppelter Rechner oder ein gekoppeltes Gerät erhält vollen Zugriff auf diesen Arbeitsbereich: Schalten Sie ihn nur in vertrauenswürdigen Netzwerken ein.",
+              "enable": "Fernzugriff einschalten und Code erstellen"
+            }
+          },
+          "join": {
+            "tab": "Einem Rechner beitreten",
+            "success": "Mit {{name}} gekoppelt",
+            "done": "Fertig",
+            "instructions": "Öffnen Sie auf dem anderen Rechner Einstellungen › Rechner › Rechner hinzufügen › Diesen Rechner einem anderen hinzufügen, kopieren Sie den Code und fügen Sie ihn hier ein.",
+            "pairing": "Wird gekoppelt…",
+            "submit": "Koppeln",
+            "headless": "Der andere Rechner ist ein cadencr serve-Server? Führen Sie dies dort aus und fügen Sie den ausgegebenen Code ein:",
+            "progressMinute": "Der andere Rechner wird erreicht. Das kann bis zu einer Minute dauern."
+          },
+          "commandCopied": "Befehl kopiert",
+          "retry": "Erneut versuchen"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "Was er ausführen kann, ist noch nicht bekannt.",
+            "canExecute": "Führt Agenten aus",
+            "cannotExecute": "Führt keine Agenten aus",
+            "connected_one": "{{count, number}} Anbieter angemeldet",
+            "connected_other": "{{count, number}} Anbieter angemeldet",
+            "notConnected_one": "{{count, number}} abgemeldet",
+            "notConnected_other": "{{count, number}} abgemeldet",
+            "unknownSignIn_one": "{{count, number}} Anmeldung unbekannt",
+            "unknownSignIn_other": "{{count, number}} Anmeldungen unbekannt",
+            "noProvider": "Kein Anbieter installiert"
+          },
+          "headless": "Ohne Oberfläche",
+          "versionMismatch": "Dieser Rechner verwendet CadencR {{version}}. Bringen Sie beide auf dieselbe Version, damit sie sich verstehen.",
+          "addresses": "Adressen",
+          "unpairNamed": "{{name}} entkoppeln",
+          "unpair": "Entkoppeln",
+          "online": "Online",
+          "neverSeen": "Offline, nie erreicht",
+          "offlineSeen": "Offline, zuletzt gesehen {{age}}",
+          "noAddresses": "Keine Adresse: Sein Fernzugriff ist aus. Er erreicht diesen Rechner trotzdem von sich aus.",
+          "addressCopied": "Adresse kopiert",
+          "loading": "Gekoppelte Rechner werden gelesen…",
+          "loadError": "Gekoppelte Rechner konnten nicht gelesen werden: {{error}}",
+          "title": "Gekoppelte Rechner",
+          "description": "Computer und cadencr serve-Server, die mit diesem gekoppelt sind. Ihre Geräte erreichen jeden davon direkt.",
+          "remoteDescription": "Rechner koppeln und entkoppeln Sie in der CadencR-App auf diesem Rechner: Ein Telefon oder Browser kann diese Liste nur lesen.",
+          "syncError": "Die Rechner konnten nicht synchronisiert werden",
+          "sync": "Jetzt synchronisieren",
+          "add": "Rechner hinzufügen",
+          "empty": {
+            "title": "Noch kein anderer Rechner",
+            "body": "Koppeln Sie einen anderen Computer oder einen cadencr serve-Server, um auch dort Agenten auszuführen. Jeder gekoppelte Rechner kennt die anderen, und ein mit einem von ihnen gekoppeltes Telefon erreicht sie alle."
+          },
+          "lastError": {
+            "unreachable": "Nicht erreichbar. Prüfen Sie, ob er eingeschaltet ist, ob sein Fernzugriff an ist und ob beide Rechner ein Netzwerk oder einen Tunnel teilen.",
+            "forgotten": "Er erkennt diesen Rechner nicht mehr. Koppeln Sie beide erneut.",
+            "unpaired": "Er hat diesen Rechner entkoppelt. Koppeln Sie beide erneut, um sie wieder zu verbinden.",
+            "starting": "Er startet gerade. Er antwortet gleich.",
+            "unreadable": "Seine Antwort war nicht lesbar. Bringen Sie CadencR auf beiden Rechnern auf dieselbe Version.",
+            "introduction": "Er konnte diesen Rechner keinem anderen vorstellen. CadencR versucht es bei der nächsten Synchronisierung erneut.",
+            "keyChanged": "Er legt einen anderen Schlüssel vor als beim Koppeln, daher lehnt dieser Rechner ihn ab. Hat er seinen Schlüssel verloren, entkoppeln Sie ihn und koppeln Sie beide erneut.",
+            "keyRefused": "Er kennt diesen Rechner unter einem anderen Schlüssel und lehnt ihn ab. Entkoppeln Sie diesen Rechner dort und koppeln Sie beide erneut.",
+            "other": "Die letzte Synchronisierung mit ihm ist fehlgeschlagen. CadencR versucht es von selbst erneut."
+          }
+        },
+        "remoteDetails": {
+          "title": "Details zum Fernzugriff"
+        },
+        "unpair": {
+          "title": "{{name}} entkoppeln?",
+          "description": "Alle Ihre Rechner vergessen ihn, nicht nur dieser: Sie synchronisieren sich nicht mehr mit ihm, und die Telefone und Browser, die er hinzugefügt hat, werden von allen abgemeldet. Um ihn wieder zu verwenden, koppeln Sie ihn mit einem neuen Code.",
+          "confirm": "Überall entkoppeln",
+          "error": "Entkoppeln fehlgeschlagen: {{error}}",
+          "force": "Trotzdem entkoppeln",
+          "pending": "{{name}} erhält, was seit Ihrer letzten Synchronisierung widerrufen wurde. Das kann bis zu 30 Sekunden dauern.",
+          "refused": {
+            "title": "{{name}} fehlen Widerrufe",
+            "count_one": "{{name}} fehlt {{count, number}} Widerruf",
+            "count_other": "{{name}} fehlen {{count, number}} Widerrufe",
+            "warning": "Der Rechner war nicht erreichbar, um sie zu empfangen, und nach dem Entkoppeln erhält er sie nie: Telefone und Browser, die Sie inzwischen widerrufen haben, können von diesem Rechner weiter akzeptiert werden. Brechen Sie ab und entkoppeln Sie ihn erneut, wenn er online ist, oder entkoppeln Sie ihn trotzdem.",
+            "warningCount_one": "Der Rechner war nicht erreichbar, um ihn zu empfangen, und nach dem Entkoppeln erhält er ihn nie: Ein Telefon oder Browser, den Sie inzwischen widerrufen haben, kann von diesem Rechner weiter akzeptiert werden. Brechen Sie ab und entkoppeln Sie ihn erneut, wenn er online ist, oder entkoppeln Sie ihn trotzdem.",
+            "warningCount_other": "Der Rechner war nicht erreichbar, um sie zu empfangen, und nach dem Entkoppeln erhält er sie nie: Telefone und Browser, die Sie inzwischen widerrufen haben, können von diesem Rechner weiter akzeptiert werden. Brechen Sie ab und entkoppeln Sie ihn erneut, wenn er online ist, oder entkoppeln Sie ihn trotzdem."
+          }
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "Das ist kein Rechner-Code",
+            "action": "Kopieren Sie den ganzen Code erneut: Er beginnt mit cadencr-machine:. Ein Kopplungslink für Telefone funktioniert hier nicht."
+          },
+          "version": {
+            "title": "Der Code stammt von einer anderen CadencR-Version",
+            "action": "Bringen Sie CadencR auf beiden Rechnern auf dieselbe Version und erstellen Sie dann einen neuen Code."
+          },
+          "invalid": {
+            "title": "Der Code wurde schon verwendet oder ist abgelaufen",
+            "action": "Ein Code funktioniert einmal, 10 Minuten lang. Erstellen Sie auf dem anderen Rechner einen neuen und fügen Sie ihn hier ein."
+          },
+          "self": {
+            "title": "Dieser Code gehört zu diesem Rechner",
+            "action": "Erstellen Sie den Code auf dem anderen Rechner und fügen Sie ihn dann hier ein."
+          },
+          "invalidMachine": {
+            "title": "Der Code ist beschädigt",
+            "action": "Er nennt einen Rechner, den CadencR nicht verwenden kann. Erstellen Sie auf dem anderen Rechner einen neuen Code."
+          },
+          "unreachable": {
+            "title": "Der andere Rechner ist nicht erreichbar",
+            "action": "Prüfen Sie, ob sein Fernzugriff an ist und ob beide Rechner ein Netzwerk oder einen Tunnel teilen, und versuchen Sie es erneut."
+          },
+          "identity": {
+            "title": "Unter dieser Adresse hat ein anderer Rechner geantwortet",
+            "action": "Sein Zertifikat oder seine Kennung passt nicht zum Code. Erstellen Sie auf dem gewünschten Rechner selbst einen neuen Code."
+          },
+          "failed": {
+            "title": "Der andere Rechner hat abgelehnt",
+            "action": "Erstellen Sie auf dem anderen Rechner einen neuen Code und versuchen Sie es erneut. Lehnt er wieder ab, aktualisieren Sie CadencR auf beiden Rechnern."
+          },
+          "remoteOff": {
+            "title": "Der Fernzugriff ist aus",
+            "action": "Schalten Sie den Fernzugriff ein, damit der andere Rechner diesen erreichen kann."
+          },
+          "starting": {
+            "title": "Dieser Rechner startet gerade",
+            "action": "Er gleicht sich mit seinen Rechnern ab. Versuchen Sie es gleich noch einmal."
+          },
+          "unknown": {
+            "title": "Kopplung fehlgeschlagen"
+          }
+        }
       }
     },
     "shell": {
@@ -6573,7 +6927,6 @@
           }
         },
         "lens": {
-          "description": "Gruppierung unterhalb der Bereiche: nach Projekt oder projektübergreifend nach Status, Worktree-Branch, Provider, Markierung oder letzter Aktivität. Du kannst auch eine einzelne Liste anzeigen.",
           "label": "Gruppieren nach",
           "option": {
             "date": {
@@ -6596,8 +6949,12 @@
             },
             "worktree": {
               "label": "Worktree"
+            },
+            "machine": {
+              "label": "Rechner"
             }
-          }
+          },
+          "descriptionWithMachine": "Gruppierung unterhalb der Bereiche: nach Projekt oder projektübergreifend nach Status, Worktree-Branch, Provider, Rechner, Markierung oder letzter Aktivität. Du kannst auch eine einzelne Liste anzeigen."
         },
         "preview": {
           "description": "Eine Zeile unter dem Titel mit dem Beginn der letzten Antwort des Agenten.",
@@ -6827,6 +7184,26 @@
         "workingBlock": {
           "description": "Alle aktiven Agenten aus allen Projekten.",
           "label": "Bereich „In Bearbeitung“"
+        },
+        "machine": {
+          "label": "Rechner",
+          "description": "Der Rechner, auf dem eine Unterhaltung läuft, unter ihren Details. Auto nennt ihn nur, wenn es ein anderer Rechner ist.",
+          "option": {
+            "auto": {
+              "label": "Auto",
+              "title": "Nur Unterhaltungen, die auf einem anderen Rechner laufen"
+            },
+            "name": {
+              "label": "Name"
+            },
+            "icon": {
+              "label": "Symbol",
+              "title": "Ein Rechnersymbol, der Name beim Darüberfahren"
+            },
+            "hidden": {
+              "label": "Ausgeblendet"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -6972,7 +7349,8 @@
         "manageViews": "Verwalten von Views...",
         "projects": "Projekte",
         "untitledView": "Unbetitelte Ansicht",
-        "views": "Ansichten"
+        "views": "Ansichten",
+        "byMachine": "Nach Rechner"
       },
       "manualOrder": {
         "reorderFailed": "Konnte Gespräche nicht neu ordnen: {{error}}",
@@ -7106,7 +7484,9 @@
         "addProject": "Projekt hinzufügen",
         "collapseProjects": "Kollapsprojekte",
         "expandProjects": "Ausbau der Projekte",
-        "reSortProjects": "Re-sort-Projekte"
+        "reSortProjects": "Re-sort-Projekte",
+        "openFolder": "Ordner öffnen…",
+        "cloneFromUrl": "Von einer URL klonen…"
       },
       "provider": {
         "defaultEffort": "Standard",
@@ -7389,6 +7769,17 @@
       "workingSection": {
         "inProgress": "In Bearbeitung",
         "noAgentAtWork": "Kein Agent bei der Arbeit"
+      },
+      "machine": {
+        "runsOn": "Läuft auf {{name}}",
+        "runsOnOffline": "Läuft auf {{name}} (offline)",
+        "thisMachine": "Dieser Rechner",
+        "offline": "{{name}} ist offline",
+        "runsHere": "Läuft auf diesem Rechner",
+        "offlineShort": "Offline"
+      },
+      "remoteProject": {
+        "onMachines": "Auf {{machines}}"
       }
     },
     "system": {
@@ -8525,8 +8916,8 @@
           "cannotOpen": "Datei kann nicht geöffnet werden",
           "openFailed": "Der gewählte Editor konnte nicht geöffnet werden",
           "opening": "{{path}} wird geöffnet…",
-          "outsideWorktreeBuiltin": "Die Datei liegt außerhalb des Worktrees und wurde in CodeMirror geöffnet.",
-          "unsavedFallback": "Speichern oder schließen Sie Ihre ungespeicherten Dateien, bevor Sie den Editor wechseln."
+          "unsavedFallback": "Speichern oder schließen Sie Ihre ungespeicherten Dateien, bevor Sie den Editor wechseln.",
+          "outsideWorktreeBuiltin": "Die Datei liegt außerhalb des Worktrees und wurde in CodeMirror geöffnet."
         },
         "pdfDocumentView": {
           "openFailed": "PDF konnte nicht geöffnet werden",
@@ -8586,10 +8977,6 @@
         },
         "search-extension": {
           "invalidRegex": "Ungültiger regulärer Ausdruck"
-        },
-        "selectedSurface": {
-          "returnToEditor": "Zurück zum Editor",
-          "unsavedBeforeReturn": "Speichern oder schließen Sie ungespeicherte Dateien, bevor Sie zum Editor zurückkehren."
         },
         "sheet": {
           "columnCount_one": "{{count, number}} Spalte",
@@ -8741,6 +9128,10 @@
           "isBinary": "Diese Binärdatei kann nicht im Texteditor geöffnet werden.",
           "openWithDefaultApp": "Mit Standard-App öffnen",
           "openDefaultFailed": "Konnte nicht in der Standardanwendung geöffnet werden"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "Speichern oder schließen Sie ungespeicherte Dateien, bevor Sie zum Editor zurückkehren.",
+          "returnToEditor": "Zurück zum Editor"
         }
       },
       "git": {
@@ -10365,7 +10756,8 @@
         "page": "Seite",
         "thisPage": "diese Seite",
         "onboarding": "Einrichtung",
-        "source": "Quelltext"
+        "source": "Quelltext",
+        "cloneProject": "Klonen von einer URL"
       },
       "loading": "Wird geladen: {{label}} …",
       "failed": "Laden fehlgeschlagen: {{label}}. Prüfe die Verbindung."
@@ -10422,6 +10814,196 @@
       "code": {
         "highlighting": "Syntax wird hervorgehoben…",
         "highlightFailed": "Syntaxhervorhebung konnte nicht geladen werden."
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "untitled": "Unterhaltung",
+        "retry": "Erneut versuchen",
+        "finding": "Rechner wird gesucht…",
+        "bundleFailed": "Ihre Rechner konnten nicht aufgelistet werden",
+        "unknownMachine": "Dieser Rechner gehört nicht zu Ihren Rechnern",
+        "unknownMachineHint": "Er wurde aus Ihren Rechnern entfernt, oder dieser Link stammt von einem anderen Gerät.",
+        "connecting": "Verbindung mit {{machine}}…",
+        "offline": "{{machine}} ist offline",
+        "offlineHint": "Die Unterhaltung öffnet sich hier, sobald der Rechner wieder erreichbar ist.",
+        "revoked": "{{machine}} akzeptiert dieses Gerät nicht mehr",
+        "revokedHint": "Koppeln Sie dieses Gerät erneut unter Einstellungen › Rechner.",
+        "error": "{{machine}} ist nicht erreichbar",
+        "notFound": "Diese Unterhaltung ist auf {{machine}} nicht mehr aktiv",
+        "certificate": "Zertifikat von {{machine}} akzeptieren",
+        "openMachine": "{{machine}} öffnen",
+        "certificateHint": "Dieser Browser vertraut dem Rechner noch nicht. Öffnen Sie ihn, akzeptieren Sie sein Zertifikat und versuchen Sie es dann hier erneut.",
+        "offlineComposer": "Dies ist der zuletzt empfangene Verlauf. Sie können wieder schreiben, sobald der Rechner zurück ist.",
+        "draftUnreadable": "Der Entwurf dieser Unterhaltung war nicht lesbar und wurde zurückgesetzt.",
+        "draftNotSaved": "Der Entwurf konnte auf diesem Gerät nicht gespeichert werden",
+        "linkNotListed": "Diese Unterhaltung konnte nicht geöffnet werden: {{machine}} führt sie nicht (archiviert oder noch nicht geladen)",
+        "fileOnMachine": "Diese Datei liegt auf {{machine}}",
+        "bypassSettingUnread": "Die Berechtigungseinstellungen dieser Maschine konnten nicht gelesen werden, daher wird ihr Bypass-Modus nicht angeboten",
+        "firstPromptSending": "Erster Prompt wird an {{machine}} gesendet…",
+        "selfMissing": "Diese Unterhaltung ist nicht auf diesem Rechner",
+        "selfMissingHint": "Sie wurde hier vielleicht gelöscht.",
+        "openingHere": "Diese Unterhaltung wird geöffnet…",
+        "selfReadFailed": "Diese Unterhaltung konnte nicht geöffnet werden"
+      },
+      "registry": {
+        "bundleFailed": "Ihre anderen Rechner konnten nicht geladen werden"
+      },
+      "cache": {
+        "reset": "Die gespeicherten Unterhaltungen eines Rechners waren unlesbar und wurden zurückgesetzt",
+        "writeFailed": "Die Unterhaltungen eines Rechners konnten nicht gespeichert werden"
+      },
+      "session": {
+        "machineUnavailable": "Der Rechner dieser Unterhaltung ist nicht erreichbar.",
+        "unpaired": "Dieser Rechner ist nicht mehr mit diesem Gerät gekoppelt: Es wird nichts mehr an ihn gesendet."
+      },
+      "launch": {
+        "thisMachine": "Dieser Rechner",
+        "pickerLabel": "Rechner, auf dem der Agent läuft: {{machine}}",
+        "sheetTitle": "Rechner, auf dem der Agent läuft",
+        "capabilitiesFailed": "Es konnte nicht gelesen werden, welche Agenten jeder Rechner ausführen kann.",
+        "unreachable": "Von hier aus nicht erreichbar",
+        "noOrigin": "Dieses Projekt hat kein Git-Remote und kann daher nicht auf einem anderen Rechner laufen",
+        "peer": "Gekoppelter Rechner",
+        "servesPage": "Stellt diese Seite bereit",
+        "theAgent": "Der Agent",
+        "providerMissing": "{{provider}} ist dort nicht installiert",
+        "providerSignedOut": "{{provider}} ist dort nicht angemeldet",
+        "providerHint": "{{hint}}. Der erste Prompt könnte auf {{machine}} fehlschlagen.",
+        "offlineQueue": "Offline: Dein Prompt wartet hier, bis er zurück ist",
+        "targetGone": "Der für diese Unterhaltung gewählte Rechner ist nicht mehr gekoppelt: Wähle erneut, wo sie läuft.",
+        "registryUnavailable": "Deine anderen Rechner konnten nicht geladen werden, daher wurde die Unterhaltung nicht gestartet: {{why}}",
+        "registryNotLoaded": "die Liste der Maschinen ist noch nicht geladen",
+        "notStarted": "Die Unterhaltung wurde nicht gestartet"
+      },
+      "start": {
+        "finding": "Dieses Projekt wird auf {{machine}} gesucht…",
+        "exporting": "Die Einstellungen dieses Projekts werden gelesen…",
+        "cloning": "Das Projekt wird auf {{machine}} geklont…",
+        "creating": "Die Unterhaltung wird auf {{machine}} gestartet…",
+        "opening": "Die Unterhaltung auf {{machine}} wird geöffnet…",
+        "error": {
+          "requestFailed": "Die Unterhaltung konnte auf diesem Rechner nicht starten",
+          "unreachable": "Dieser Rechner ist gerade nicht erreichbar",
+          "openTimeout": "Die Unterhaltung wurde dort erstellt, erschien aber nicht rechtzeitig",
+          "uncommittedChanges": "Der Projektordner auf dieser Maschine hat nicht committete Änderungen",
+          "agentWorking": "In dem Projektordner auf dieser Maschine arbeitet ein Agent",
+          "projectFolderMissing": "Der Projektordner existiert auf dieser Maschine nicht mehr",
+          "baseUnresolved": "Der Basis-Branch existiert auf dieser Maschine nicht",
+          "projectNoCommit": "Das Projekt hat auf dieser Maschine keinen Commit",
+          "branchCheckedOut": "Der Branch ist im Projektordner auf dieser Maschine ausgecheckt",
+          "worktreePathTaken": "Der Ordner für den Worktree dieses Branches ist auf dieser Maschine belegt",
+          "worktreeMissing": "Der Worktree des Branches wurde auf dieser Maschine gelöscht",
+          "localFilesBlockCheckout": "Dateien im Projektordner auf diesem Rechner verhindern den Wechsel auf diesen Branch",
+          "branchSwitched": "Der Projektordner auf diesem Rechner wurde vor dem ersten Prompt auf einen anderen Branch umgeschaltet"
+        },
+        "hint": {
+          "unreachable": "Warten Sie, bis er wieder online ist, oder wählen Sie einen anderen Rechner.",
+          "requestFailed": "Prüfen Sie, ob der Rechner online ist, und versuchen Sie es erneut. Die Details nennen den Fehler.",
+          "outcomeUnknown": "Senden Sie erneut, sobald die Maschine antwortet: Eine dort eventuell erstellte Unterhaltung wird wiederverwendet, nicht doppelt erstellt.",
+          "uncommittedChanges": "Dort wurde nichts umgeschaltet. Committe oder stashe sie auf dieser Maschine, oder starte in einem neuen Worktree.",
+          "agentWorking": "Dort wurde nichts umgeschaltet. Warte, bis er fertig ist, oder starte in einem neuen Worktree.",
+          "projectFolderMissing": "Dort wurde nichts erstellt. Stelle den Ordner wieder her oder entferne das Projekt dort, damit es neu geklont wird.",
+          "baseUnresolved": "Dort wurde nichts erstellt. Hole oder erstelle den Branch auf dieser Maschine oder wähle eine andere Basis.",
+          "projectNoCommit": "Dort wurde nichts erstellt. Pushe einen ersten Commit oder starte im Projektordner.",
+          "branchCheckedOut": "Dort wurde nichts erstellt. Wechsle diesen Ordner auf einen anderen Branch oder starte auf einem neuen Branch.",
+          "worktreePathTaken": "Dort wurde nichts erstellt. Verschiebe diesen Ordner oder führe dort git worktree prune aus und versuche es erneut.",
+          "worktreeMissing": "Dort wurde nichts erstellt. Führe dort im Projekt git worktree prune aus und versuche es erneut.",
+          "openTimeoutKept": "Sie bleibt auf diesem Rechner. Sende erneut, um sie zu öffnen, oder öffne sie in den Unterhaltungen dieses Rechners.",
+          "localFilesBlockCheckout": "Dort wurde nichts umgeschaltet. Verschiebe diese Dateien auf diesem Rechner (die Details nennen sie), oder starte in einem neuen Worktree.",
+          "branchSwitched": "Der erste Prompt wurde nicht gesendet. Schalte den Ordner auf diesem Rechner zurück, oder starte in einem neuen Worktree."
+        },
+        "placeholderDeleteFailed": "Die Unterhaltung wurde auf dem anderen Rechner gestartet, aber ihre leere Kopie hier konnte nicht entfernt werden",
+        "noOrigin": "Dieses Projekt hat kein Git-Remote, daher kann ein anderer Rechner es nicht abrufen.",
+        "failedOn": "{{machine}}: {{title}}",
+        "discardFailed": "Die unfertige Unterhaltung konnte nicht vom anderen Rechner entfernt werden: Lösche sie in dessen Seitenleiste",
+        "cancelNotTaken": "Das Klonen wurde auf {{machine}} nicht gestoppt: Es kann dort noch abgeschlossen werden",
+        "readyOn": "Die Unterhaltung ist auf {{machine}} bereit: Dein Prompt wird gesendet, sobald du sie öffnest",
+        "firstPromptNotKept": "Der erste Prompt konnte nicht für nach einem Neuladen gespeichert werden: Lass dieses Fenster offen, bis er gesendet ist",
+        "firstPromptUnreadable": "Der für eine Unterhaltung auf einem anderen Rechner gespeicherte erste Prompt war nicht lesbar und wurde verworfen.",
+        "extrasUnchecked": "Profile und Modelle von {{machine}} konnten nicht geprüft werden: Der erste Prompt geht ohne Profil und Fast mode",
+        "profileMissing": "{{machine}} hat kein Profil „{{profile}}“: Die Unterhaltung nutzt dort das Standardprofil",
+        "profilesUnsupported": "Dieser Agent hat auf {{machine}} keine Profile: Die Unterhaltung startet ohne „{{profile}}“",
+        "fastModeUnsupported": "Fast mode ist für dieses Modell auf {{machine}} nicht verfügbar: Die Unterhaltung startet ohne",
+        "firstPromptExpired": "Der für diese Unterhaltung aufbewahrte erste Prompt war älter als einen Tag und wurde daher nicht gesendet",
+        "firstPromptSettingsRefused": "{{machine}} hat eine für diese Unterhaltung gewählte Einstellung nicht übernommen, daher wurde ihr erster Prompt nicht gesendet",
+        "launchKeyNotKept": "Die Kennung dieses Starts konnte auf diesem Gerät nicht gespeichert werden: Nach einem Neuladen könnte erneutes Senden ihn doppelt starten",
+        "launchKeyUnreadable": "Die Kennung dieses Starts konnte nicht gelesen werden; eine neue wird verwendet",
+        "outcomeUnknown": "Die andere Maschine hat nicht mitgeteilt, ob sie die Unterhaltung erstellt hat",
+        "discardKeptInUse": "Die Unterhaltung bleibt auf dem anderen Rechner: Dort wurde bereits ein Prompt darin gesendet"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
+      },
+      "placement": {
+        "auto": "Auto",
+        "choosing": "Maschine wird gewählt…",
+        "unavailable": "Die passende Maschine konnte nicht abgefragt werden",
+        "autoOn": "Auto · {{machine}}",
+        "noEligibleWhy": "Keine Maschine kann diese Unterhaltung übernehmen: {{why}}.",
+        "pickInstead": "Wähle eine Maschine:",
+        "autoHint": "Wählt beim Senden die beste Maschine",
+        "noEligible": "Gerade kann keine Maschine sie übernehmen",
+        "choice": "{{machine}} — {{why}}",
+        "headerUnread": "Der Grund für die Wahl dieser Maschine konnte nicht gelesen werden",
+        "headerTitle": "Läuft auf {{machine}} · von Auto gewählt: {{why}}",
+        "notKeptHere": "Der Grund für Autos Wahl dieser Maschine wurde nicht gespeichert",
+        "noEligibleSend": "Keine Maschine kann diese Unterhaltung übernehmen: {{why}}. Wähle stattdessen eine Maschine.",
+        "noProvider": "Wähle einen Agenten, bevor Auto eine Maschine wählt.",
+        "failed": "Für diese Unterhaltung konnte keine Maschine gewählt werden",
+        "notKept": "{{machine}} hat den Grund für Autos Wahl nicht gespeichert",
+        "reason": {
+          "pinned": "angeheftet",
+          "pinUnavailable": "angeheftete Maschine nicht verfügbar",
+          "hasProject": "hat das Projekt",
+          "willClone": "klont das Projekt",
+          "requestingMachine": "diese Maschine",
+          "providerAuthUnknown": "Agent-Anmeldung nicht geprüft",
+          "lessLoaded": "weniger ausgelastet",
+          "onAcPower": "am Stromnetz",
+          "nameOrder": "zuerst nach Name"
+        },
+        "exclusion": {
+          "offline": "offline",
+          "unreachableFromDevice": "von hier nicht erreichbar",
+          "capabilitiesUnknown": "Agenten noch nicht geprüft",
+          "cannotExecute": "kann keine Agenten ausführen",
+          "providerNotInstalled": "Agent nicht installiert",
+          "providerSignedOut": "Agent abgemeldet",
+          "gitMissing": "Git fehlt",
+          "versionIncompatible": "inkompatible CadencR-Version",
+          "atCapacity": "voll ausgelastet",
+          "projectUnavailable": "Projekt nicht verfügbar"
+        },
+        "headerTitleBare": "Läuft auf {{machine}} · von Auto gewählt",
+        "pinUnread": "Die bevorzugte Maschine dieses Projekts konnte nicht gelesen werden",
+        "noProject": "Auto wählt nur für ein Projekt eine Maschine."
+      },
+      "queue": {
+        "cancel": "Start auf {{machine}} abbrechen",
+        "cancelFailed": "Konnte nicht abgebrochen werden",
+        "delivered": "Auf {{machine}} gestartet",
+        "delivering": "Wird auf {{machine}} gestartet…",
+        "failed": "Auf {{machine}} nicht gestartet: {{error}}",
+        "queueFailed": "Diese Unterhaltung konnte nicht für {{machine}} eingereiht werden",
+        "queued": "Für {{machine}} eingereiht: Die Unterhaltung startet dort, sobald er wieder online ist",
+        "retry": "Auf {{machine}} erneut versuchen",
+        "retryFailed": "Konnte nicht erneut versucht werden",
+        "waiting": "Wartet auf {{machine}}",
+        "waitingScheduled": "Geplanter Lauf wartet auf {{machine}}",
+        "dismissedUnreadable": "Die auf diesem Gerät ausgeblendeten Starts konnten nicht gelesen werden; sie werden wieder angezeigt",
+        "dismissedNotKept": "Das Ausblenden konnte auf diesem Gerät nicht gespeichert werden: Der Start erscheint nach einem Neuladen eventuell wieder",
+        "unreadable": "Die auf andere Maschinen wartenden Starts konnten nicht gelesen werden",
+        "deliveredWithoutPrompt": "Auf {{machine}} gestartet, aber der Prompt wurde nicht ausgeführt: {{error}}",
+        "openWithPrompt": "Auf {{machine}} öffnen, mit dem Prompt zum Senden",
+        "dismiss": "Ausblenden",
+        "unpairedAfterSending": "Die Kopplung mit {{machine}} wurde aufgehoben, nachdem dieser Start gesendet wurde: Er könnte dort trotzdem begonnen haben",
+        "dropsSettings": "Ein eingereihter Start beginnt mit dem Standardprofil von {{machine}} und ohne Fast-Modus. Wähle das Standardprofil und schalte den Fast-Modus aus, um ihn einzureihen, oder sende ihn, wenn {{machine}} wieder online ist."
+      },
+      "thisMachine": {
+        "otherMachine": "dem anderen Rechner",
+        "reason": "Verfügbar auf {{machine}}, wo diese Unterhaltung läuft",
+        "action": "{{action}}: verfügbar auf {{machine}}, wo diese Unterhaltung läuft"
       }
     }
   }

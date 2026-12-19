@@ -1,4 +1,4 @@
-import { BarChart3, HardDrive, Info } from "lucide-react";
+import { BarChart3, HardDrive, Info, Server } from "lucide-react";
 import { SETTINGS_ANCHORS as A } from "./settings-anchor-ids";
 import {
   settingsIcon,
@@ -12,7 +12,80 @@ import {
 export function systemSettings(t: SettingsTranslator): SettingsNavGroup {
   return {
     ...settingsLabel(t, "settings.nav.groups.system", "System"),
-    pages: [statsPage(t), storagePage(t), aboutPage(t)],
+    pages: [machinesPage(t), statsPage(t), storagePage(t), aboutPage(t)],
+  };
+}
+
+function machinesPage(t: SettingsTranslator): SettingsPageMeta {
+  return {
+    id: "machines",
+    label: "Machines",
+    icon: settingsIcon(Server),
+    description:
+      "Your machines and devices: this machine, the machines paired with it, and the phones and browsers that drive them.",
+    entries: [
+      {
+        ...settingsLabel(t, "settings.nav.machines.entries.machine-name.label", "Machine name"),
+        anchor: A.machineName,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.machine-name.keywords",
+          "computer, hostname, node, identifier, rename",
+        ),
+      },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.machines.entries.capabilities.label",
+          "Providers and Git on this machine",
+        ),
+        anchor: A.machineCapabilities,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.capabilities.keywords",
+          "installed, signed in, connected, version, capabilities",
+        ),
+      },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.machines.entries.paired-machines.label",
+          "Paired machines",
+        ),
+        anchor: A.pairedMachines,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.paired-machines.keywords",
+          "mesh, pair, add a machine, join, unpair, sync, server, cadencr serve, headless, online",
+        ),
+      },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.machines.entries.devices.label",
+          "Devices and remote access",
+        ),
+        anchor: A.machineDevices,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.devices.keywords",
+          "phone, tablet, browser, QR code, pair, revoke, remote access, keep awake",
+        ),
+      },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.machines.entries.remote-details.label",
+          "Remote access details",
+        ),
+        anchor: A.remoteAccessDetails,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.machines.entries.remote-details.keywords",
+          "addresses, certificate, fingerprint, tunnel, Tailscale, activity, audit",
+        ),
+      },
+    ],
   };
 }
 

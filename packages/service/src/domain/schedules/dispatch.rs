@@ -148,10 +148,11 @@ pub(super) async fn resolve_or_create_session(
         return Ok(id);
     }
     let id = sqlx::query_scalar::<_, i64>(
-        "INSERT INTO agent_sessions (feature_id, agent_type, status) VALUES (?, 'session', 'paused')
+        "INSERT INTO agent_sessions (feature_id, agent_type, status, uuid) VALUES (?, 'session', 'paused', ?)
          RETURNING id",
     )
     .bind(feature_id)
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;

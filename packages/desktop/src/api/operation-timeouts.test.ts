@@ -5,6 +5,7 @@ import {
   archiveOperationTimeout,
   autoNameOperationTimeout,
   isNoTimeoutPath,
+  meshOperationTimeout,
   neovimOperationTimeout,
   projectUpdateOperationTimeout,
   worktreeRemovalOperationTimeout,
@@ -213,5 +214,36 @@ describe("long-running git and LSP no-timeout paths", () => {
       }),
     });
     expect(timeout).toBe(30000);
+  });
+});
+
+describe("mesh pairing request timeout", () => {
+  // The service's pairing deadline is 45 s and unpairing waits up to 30 s on
+  // the machine first: the default 30 s cut lost their answer (and its code).
+  it.each([
+    { method: "POST", url: "/api/mesh/pair" },
+    { method: "DELETE", url: "/api/mesh/nodes/22222222-2222-4222-8222-222222222222" },
+  ])("waits a minute for $method $url", async ({ method, url }) => {
+    const timeout = await customInstance<number>({
+      method,
+      url,
+      params: { force: true },
+      adapter: async (config) => ({
+        data: config.timeout,
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      }),
+    });
+    expect(timeout).toBe(60000);
+  });
+
+  it.each([
+    { method: "POST", url: "/api/mesh/pairing-code" },
+    { method: "GET", url: "/api/mesh/nodes" },
+    { method: "POST", url: "/api/mesh/sync-now" },
+  ])("keeps $method $url on its normal timeout", (config) => {
+    expect(meshOperationTimeout(config)).toBeUndefined();
   });
 });

@@ -113,3 +113,30 @@ export function formatRemoteAge(
   if (Number.isNaN(ms)) return value;
   return formatCompactAge(ms, t, locale, { showDays: true });
 }
+
+/** A pairing code's life as a 2px `--acc-green` bar emptying, one step a second. */
+export function CodeLifetimeBar({
+  remainingSecs,
+  lifetimeSecs,
+  label,
+}: {
+  remainingSecs: number;
+  lifetimeSecs: number;
+  label: string;
+}): ReactElement {
+  return (
+    <div
+      className="h-0.5 overflow-hidden rounded-full bg-border"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={lifetimeSecs}
+      aria-valuenow={remainingSecs}
+    >
+      <div
+        className="h-full origin-left bg-[var(--acc-green)] transition-transform duration-1000 ease-linear"
+        style={{ transform: `scaleX(${lifetimeSecs > 0 ? remainingSecs / lifetimeSecs : 0})` }}
+      />
+    </div>
+  );
+}

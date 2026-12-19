@@ -248,7 +248,12 @@ async fn write_document(
     let mut previous = match &document {
         Document::Global => settings_store::global_set_many(&updates).await?,
         Document::Project(project) => {
-            settings_store::project_set_many(&state.write_pool, project.id, &updates).await?
+            let previous =
+                settings_store::project_set_many(&state.write_pool, project.id, &updates).await?;
+            if updates.contains_key(crate::domain::placement::PREFERRED_MACHINE_KEY) {
+                crate::domain::mesh::project_pins::note_local_change(state, project.id).await?;
+            }
+            previous
         }
     };
     let changes = updates
@@ -385,6 +390,40 @@ mod tests {
             .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert!(body["error"].as_str().unwrap().contains("setup_worktre"));
+    }
+
+    /// `preferred_machine` is shared by every machine: a change through MCP
+    /// is published to the mesh like one made in Project Settings.
+    #[tokio::test]
+    async fn a_preferred_machine_set_through_mcp_is_published_to_the_mesh() {
+        let caller = Caller::new().await;
+        sqlx::query("UPDATE projects SET origin_identity = 'github.com/acme/proj' WHERE id = ?")
+            .bind(caller.project_id)
+            .execute(&caller.pool)
+            .await
+            .unwrap();
+        let studio = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+        let (status, body) = caller
+            .call(
+                "/internal/mcp/project/update-settings",
+                json!({ "scope": "project", "values": { "preferred_machine": studio } }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let state = AppState::with_pool(caller.pool.clone());
+        let records = crate::domain::mesh::project_pins::outgoing(&state)
+            .await
+            .unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(
+            (records[0].origin.as_str(), records[0].node_id.as_str()),
+            ("github.com/acme/proj", studio)
+        );
+        assert_ne!(
+            records[0].changed_at,
+            crate::domain::mesh::project_pins::HELD_BEFORE,
+            "stamped now"
+        );
     }
 
     #[tokio::test]

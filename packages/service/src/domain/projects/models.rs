@@ -40,7 +40,7 @@ impl TryFrom<&str> for ProjectAuthoringTarget {
     }
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct Project {
     pub id: i64,
     pub name: String,
@@ -54,6 +54,12 @@ pub struct Project {
     /// The folder is not where the project records it (moved or deleted
     /// outside Cadencr); the user can locate it.
     pub path_missing: bool,
+    /// The folder's `remote.origin.url`, credentials removed; `None` without
+    /// an origin (or before the startup backfill read it).
+    pub origin_url: Option<String>,
+    /// `origin_url` normalized to `host/owner/repo`: the project's identity
+    /// across machines (`remote_identity`).
+    pub origin_identity: Option<String>,
 }
 
 /// Result of read-only, local preparation checks for an authored provider.
@@ -161,6 +167,8 @@ mod tests {
             authoring_target: None,
             plugin_id: None,
             path_missing: false,
+            origin_url: None,
+            origin_identity: None,
         };
         let json = serde_json::to_string(&project).unwrap();
         assert!(json.contains("Test Project"));

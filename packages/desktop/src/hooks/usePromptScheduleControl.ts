@@ -23,7 +23,10 @@ interface UsePromptScheduleControlParams {
   /** Live synchronous block check (e.g. a virtual skill preference save in flight). */
   isBlocked?: () => boolean;
   textRef: MutableRefObject<string>;
-  /** Rewrites the scheduled text like a send (the skill wizard's flags); history keeps it as typed. */
+  /**
+   * Rewrites the scheduled text like a send (the skill wizard's flags, Auto
+   * kept for the service to resolve at each run); history keeps it as typed.
+   */
   decorate: (text: string) => string;
   editorRef: RefObject<PromptEditorHandle | null>;
   setText: (text: string) => void;
@@ -57,8 +60,8 @@ export function usePromptScheduleControl({
 
   const requestSchedule = useCallback(() => {
     const trimmed = textRef.current.trim();
-    if (!enabled || isBlocked?.() || !trimmed) return;
-    onScheduleRequest?.(decorate(trimmed), onScheduled);
+    if (!enabled || isBlocked?.() || !trimmed || !onScheduleRequest) return;
+    onScheduleRequest(decorate(trimmed), onScheduled);
   }, [decorate, enabled, isBlocked, onScheduleRequest, onScheduled, textRef]);
 
   // Stable object so the prompt-bar action group can stay memoized.

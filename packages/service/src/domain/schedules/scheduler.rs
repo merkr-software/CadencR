@@ -13,9 +13,10 @@ use chrono::Utc;
 use tracing::{info, warn};
 
 use super::fire::{self, FireOutcome};
+use super::machine_target;
 use super::models::{Schedule, ScheduleRanEvent, TargetKind};
 use super::planner::{self, DueAction};
-use super::repository::{self, ClaimedSchedule, RunOutcome};
+use super::repository::{self, ClaimedSchedule, RunBy, RunClaim, RunOutcome};
 use crate::app_state::AppState;
 use crate::error::AppError;
 
@@ -74,6 +75,8 @@ async fn tick(state: &AppState) -> Result<(), AppError> {
         };
         if claimed.schedule.condition.is_some()
             || claimed.schedule.target.kind == TargetKind::CustomAction
+            // A clone on another machine can take minutes too.
+            || claimed.schedule.target.node.is_some()
         {
             // A condition command or a custom action can run for minutes;
             // evaluated inline it would hold every other schedule behind it.
@@ -94,10 +97,7 @@ async fn tick(state: &AppState) -> Result<(), AppError> {
 /// never succeed must still roll forward, or it would re-fire on every tick
 /// forever.
 async fn run_claimed(state: &AppState, claimed: ClaimedSchedule) {
-    let ClaimedSchedule {
-        schedule,
-        claim_token,
-    } = claimed;
+    let ClaimedSchedule { schedule, claim } = claimed;
     let now = Utc::now();
     let scheduled_for = schedule
         .next_run_at
@@ -117,11 +117,11 @@ async fn run_claimed(state: &AppState, claimed: ClaimedSchedule) {
                 "skipping a schedule that came due while Cadencr was closed"
             );
             let outcome = skipped(next_run_at);
-            repository::finish_run(&state.write_pool, schedule.id, &claim_token, outcome).await
+            repository::finish_run(&state.write_pool, schedule.id, &claim, outcome).await
         }
         DueAction::Run => {
-            let outcome = fire::fire(state, &schedule, &occurrence, true).await;
-            record(state, &schedule, &claim_token, outcome, next_run_at).await
+            let outcome = fire::fire(state, &schedule, &occurrence, RunBy::Timer(&claim)).await;
+            record(state, &schedule, &claim, outcome, next_run_at).await
         }
     };
 
@@ -143,7 +143,7 @@ async fn run_claimed(state: &AppState, claimed: ClaimedSchedule) {
 async fn record(
     state: &AppState,
     schedule: &Schedule,
-    claim_token: &str,
+    claim: &RunClaim,
     outcome: FireOutcome,
     next_run_at: Option<String>,
 ) -> Result<(), AppError> {
@@ -154,16 +154,20 @@ async fn record(
             return repository::release_claim(
                 &state.write_pool,
                 schedule.id,
-                claim_token,
+                claim,
                 schedule.next_run_at.as_deref(),
             )
             .await;
+        }
+        // The schedule's own change owns it now, `next_run_at` included.
+        FireOutcome::Superseded => {
+            return repository::drop_claim(&state.write_pool, schedule.id, &claim.token).await;
         }
         FireOutcome::Passed | FireOutcome::Busy => {
             return repository::release_claim(
                 &state.write_pool,
                 schedule.id,
-                claim_token,
+                claim,
                 next_run_at.as_deref(),
             )
             .await;
@@ -173,15 +177,29 @@ async fn record(
             error: None,
             feature_id: Some(feature_id),
             next_run_at,
+            elsewhere: None,
         },
         FireOutcome::Failed { error } => RunOutcome {
             status: "failed",
             error: Some(error),
             feature_id: None,
             next_run_at,
+            elsewhere: None,
+        },
+        FireOutcome::Elsewhere(run) => RunOutcome {
+            status: "sent",
+            error: None,
+            feature_id: None,
+            next_run_at,
+            elsewhere: Some(run),
         },
     };
-    repository::finish_run(&state.write_pool, schedule.id, claim_token, outcome).await
+    let elsewhere = outcome.elsewhere.clone();
+    repository::finish_run(&state.write_pool, schedule.id, claim, outcome).await?;
+    match &elsewhere {
+        Some(run) => machine_target::sync_run(state, run).await,
+        None => Ok(()),
+    }
 }
 
 fn skipped(next_run_at: Option<String>) -> RunOutcome {
@@ -192,6 +210,7 @@ fn skipped(next_run_at: Option<String>) -> RunOutcome {
         ),
         feature_id: None,
         next_run_at,
+        elsewhere: None,
     }
 }
 
@@ -216,7 +235,11 @@ mod tests {
             .unwrap();
         let state = AppState::with_pool(pool.clone());
 
-        record(&state, &schedule, "token", FireOutcome::Paused, None)
+        let claim = RunClaim {
+            token: "token".into(),
+            revision: 0,
+        };
+        record(&state, &schedule, &claim, FireOutcome::Paused, None)
             .await
             .unwrap();
 

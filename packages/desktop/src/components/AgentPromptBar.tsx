@@ -11,6 +11,7 @@ import { AgentGateStack, AgentPromptStack } from "./AgentPromptStack";
 import { AgentQuestionDrawer } from "./AgentQuestionDrawer";
 import { PlanApprovalBar } from "./PlanApprovalBar";
 import { PromptBarActions } from "./PromptBarActions";
+import { useQueueTargetName } from "./launch-machine/useQueueTargetName";
 import { PromptEditor } from "./prompt-editor/PromptEditor";
 import { ShellCommandModeMarker } from "./ShellCommandModeMarker";
 import { SplitSendActions } from "./SplitSendActions";
@@ -221,6 +222,7 @@ function PromptSurface({
           isBrowsingHistory={editorActions.isBrowsingHistory}
           placeholder={promptPlaceholder(props, controller, { citesKeys, queueCombo }, t)}
           className="min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-0 py-0 text-sm leading-[22px] shadow-none focus:border-0 focus:ring-0"
+          localReferences={props.localReferences}
           mentionProjectId={props.projectId}
           mentionFeatureId={props.featureId}
           slashCommands={slashCommands}
@@ -257,6 +259,7 @@ function ComposerInstruments({
 }) {
   const { sending, state } = controller;
   const stopping = useSessionCommandPending(props.wsSessionId, "interrupt");
+  const queueFor = useQueueTargetName(props.featureId);
   return (
     <>
       {place("autoscroll", props.instrumentStart)}
@@ -286,6 +289,7 @@ function ComposerInstruments({
           schedule={controller.isShellCommandMode ? undefined : sending.scheduleControl}
           onQueue={sending.canQueue ? sending.handleQueue : undefined}
           queuesOnEnter={sending.queuesOnEnter}
+          queueFor={queueFor}
         />,
       )}
     </>
@@ -347,6 +351,12 @@ function promptPlaceholder(
     return t(
       "conversation.composer.agentPromptBar.describeWithSyntax",
       "Describe the task — @ for files, / for commands",
+    );
+  if (props.localReferences === false)
+    return t(
+      "conversation.composer.agentPromptBar.messageWithCommands",
+      "Message the agent — {{commands}}",
+      { commands: controller.promptCommandHint },
     );
   return t(
     "conversation.composer.agentPromptBar.messageWithSyntax",

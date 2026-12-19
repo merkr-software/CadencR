@@ -149,6 +149,34 @@ describe("session status lifecycle sync", () => {
     }
   });
 
+  it("never applies this machine's book to another machine's session with the same id", () => {
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    const realSettle = useWsSessionStore.getState().settleInterrupt;
+    const settleInterrupt = vi.fn();
+    const remote = createSessionEntry();
+    remote.sessionDbId = 7;
+    remote.pendingCommandActions = ["interrupt"];
+    useWsSessionStore.setState({ sessions: { "ws-remote-box-7": remote }, settleInterrupt });
+    try {
+      useSessionStatusStore.getState().connect();
+      const ws = MockWebSocket.instances.at(-1)!;
+      for (const [status, seq] of [
+        ["question", 1],
+        ["idle", 2],
+      ] as const) {
+        ws.simulateMessage({
+          domain: "app",
+          action: "session_status.update",
+          payload: { session_id: 7, feature_id: 7, status, seq },
+        });
+      }
+      expect(settleInterrupt).not.toHaveBeenCalled();
+      expect(useWsSessionStore.getState().sessions["ws-remote-box-7"]).toBe(remote);
+    } finally {
+      useWsSessionStore.setState({ settleInterrupt: realSettle });
+    }
+  });
+
   it("does not clear a newer mounted gate when the older app gate closes", () => {
     vi.stubGlobal("WebSocket", MockWebSocket);
     const session = createSessionEntry();

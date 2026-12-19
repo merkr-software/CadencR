@@ -49,6 +49,7 @@ export function FeatureRowTitleLine({
   onOpenConversation,
   badgeRef,
   details,
+  beside,
   children,
 }: {
   feature: Feature;
@@ -62,6 +63,8 @@ export function FeatureRowTitleLine({
   onOpenConversation: () => void;
   badgeRef?: RefObject<HTMLSpanElement | null>;
   details?: ReactNode;
+  /** With `details`: what stays on the title's line, outside the fold that wraps (the machine). */
+  beside?: ReactNode;
   children?: ReactNode;
 }): ReactElement {
   const { t } = useUiTranslation();
@@ -93,18 +96,28 @@ export function FeatureRowTitleLine({
       {details ? (
         <div
           data-feature-title-fold
-          className="flex h-6 min-w-8 flex-1 flex-wrap content-start items-center gap-x-2 overflow-clip"
+          className={cn(
+            "flex h-6 min-w-8 flex-wrap content-start items-center gap-x-2 overflow-clip",
+            // A badge beside the fold shrinks first: the fold claims 6rem of title before it.
+            beside ? "shrink grow basis-24" : "flex-1",
+          )}
         >
-          {/* At least 6rem of title before any detail; it takes what they leave.
-              A full 24px line, so whatever wraps lands below the clip. `min-w-8`
-              on the fold: the trailing time never squeezes the title out. */}
+          {/* At least 6rem of title before any detail. The room they leave
+              goes to the title first, up to its full text (`fitText`), then to
+              a detail that grows (the machine name) up to its own, and the
+              rest to the spacer, which keeps the details at the far end (its
+              negative margin takes back its gap). A full 24px line, so
+              whatever wraps lands below the clip. `min-w-8` on the fold: the
+              trailing time never squeezes the title out. */}
           <RowTitle
             title={title}
             conversationTitle={conversationTitle}
             isAutoNaming={isAutoNaming}
             tone={tone}
-            className="min-w-0 shrink grow basis-24 leading-6"
+            className="min-w-0 shrink grow-[9999] basis-24 leading-6"
+            fitText
           />
+          <span aria-hidden className="-ml-2 h-6 shrink grow basis-0" />
           {details}
         </div>
       ) : (
@@ -117,6 +130,7 @@ export function FeatureRowTitleLine({
           className="min-w-8 flex-1"
         />
       )}
+      {details ? beside : null}
       {/* The hover actions and the time they replace. A fixed row height
           stacks them in one slot (`sidebar-row-height.css`), so the title never
           reflows on hover; otherwise they sit in the line's own flow. */}
@@ -124,18 +138,31 @@ export function FeatureRowTitleLine({
         {children}
         <FeatureRowTime feature={feature} />
       </span>
-      <span
-        data-sidebar-identity-slot
-        className="relative inline-flex size-4 shrink-0 items-center justify-center"
-      >
-        <SidebarProviderBadge
-          providerId={feature.runtime_provider}
-          modelId={feature.model_session}
-          thinkingEffort={feature.thinking_effort}
-        />
-        {badgeRef && <SidebarShortcutBadge ref={badgeRef} inline />}
-      </span>
+      <RowIdentitySlot feature={feature} badgeRef={badgeRef} />
     </div>
+  );
+}
+
+/** The trailing mono provider, with the row's shortcut badge in the same slot. */
+function RowIdentitySlot({
+  feature,
+  badgeRef,
+}: {
+  feature: Feature;
+  badgeRef: RefObject<HTMLSpanElement | null> | undefined;
+}): ReactElement {
+  return (
+    <span
+      data-sidebar-identity-slot
+      className="relative inline-flex size-4 shrink-0 items-center justify-center"
+    >
+      <SidebarProviderBadge
+        providerId={feature.runtime_provider}
+        modelId={feature.model_session}
+        thinkingEffort={feature.thinking_effort}
+      />
+      {badgeRef && <SidebarShortcutBadge ref={badgeRef} inline />}
+    </span>
   );
 }
 
@@ -148,20 +175,25 @@ function RowTitle({
   isAutoNaming,
   tone,
   className,
+  fitText = false,
 }: {
   title: string;
   conversationTitle: string;
   isAutoNaming: boolean;
   tone: TitleTone;
   className: string;
+  /** Grows no wider than its text (the skeleton, than its own 8rem). */
+  fitText?: boolean;
 }): ReactElement {
-  if (isAutoNaming) return <Skeleton className={cn("h-4 w-32", className)} />;
+  if (isAutoNaming) {
+    return <Skeleton className={cn("h-4 w-32", className, fitText && "max-w-32")} />;
+  }
   return (
     <span
       data-feature-title
       data-tone={tone}
       title={title === conversationTitle ? undefined : conversationTitle}
-      className={cn("truncate", className)}
+      className={cn("truncate", className, fitText && "max-w-fit")}
     >
       {title}
     </span>

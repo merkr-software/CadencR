@@ -1,15 +1,17 @@
 mod archive;
 mod claim;
+mod lifecycle;
 mod mutations;
 mod reads;
 mod row;
 
 pub use archive::{pause_for_archived_features, pause_for_features};
 pub use claim::{
-    claim_due, finish_run, record_check, record_manual_run, release_claim, ClaimedSchedule,
-    RunOutcome,
+    claim_due, drop_claim, finish_run, record_check, record_manual_run, release_claim, revision,
+    ClaimedSchedule, RunBy, RunClaim, RunOutcome,
 };
-pub use mutations::{delete, insert, set_enabled, update, update_in_place};
+pub use lifecycle::{delete, set_enabled, Deleted, Saved};
+pub use mutations::{insert, update, update_in_place};
 pub use reads::{get, list, ScheduleFilter};
 
 #[cfg(test)]
@@ -70,6 +72,7 @@ pub(crate) mod test_support {
                 worktree_mode: None,
                 reuse_branch: None,
                 base_branch: None,
+                node: None,
             },
             recurrence: RecurrenceInput {
                 kind: RecurrenceKind::Once,
@@ -103,6 +106,7 @@ pub(crate) mod test_support {
                 worktree_mode: Some("skip".into()),
                 reuse_branch: None,
                 base_branch: None,
+                node: None,
             },
             recurrence: RecurrenceInput {
                 kind: RecurrenceKind::Daily,

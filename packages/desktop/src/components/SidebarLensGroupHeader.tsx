@@ -1,6 +1,7 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import type { ReactElement } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { useRowMachineResolver } from "@/hooks/useRowMachine";
 import { useProviderMetadata } from "@/lib/provider-icons";
 import { ATTENTION_LABEL, type AttentionState } from "@/lib/sidebar-attention";
 import type { DateGroup, LensGroup } from "@/lib/sidebar-lens";
@@ -44,6 +45,28 @@ function ProviderName({ providerId }: { providerId: string | null }): string {
   );
 }
 
+/**
+ * A machine group's name: "This machine" for its own group, else the name of
+ * the machine its conversations run on, dimmed while it is offline.
+ */
+function MachineName({ group }: { group: LensGroup }): ReactElement {
+  const { t } = useUiTranslation();
+  const machineOf = useRowMachineResolver();
+  const first = group.features[0];
+  const machine = first && machineOf(first);
+  if (group.value === null || !machine) {
+    return <>{t("sidebar.machine.thisMachine", "This machine")}</>;
+  }
+  if (machine.online) return <>{machine.name}</>;
+  const offline = t("sidebar.machine.offline", "{{name}} is offline", { name: machine.name });
+  return (
+    <span data-machine-offline="" title={offline} className="opacity-55">
+      <span aria-hidden>{machine.name}</span>
+      <span className="sr-only">{offline}</span>
+    </span>
+  );
+}
+
 function GroupName({ group }: { group: LensGroup }): ReactElement | string {
   const { t } = useUiTranslation();
   const { lens, value } = group;
@@ -51,6 +74,7 @@ function GroupName({ group }: { group: LensGroup }): ReactElement | string {
   if (lens === "status") return ATTENTION_LABEL[value as AttentionState];
   if (lens === "date") return DATE_NAMES[value as DateGroup];
   if (lens === "provider") return <ProviderName providerId={value} />;
+  if (lens === "machine") return <MachineName group={group} />;
   if (lens === "worktree")
     return value ?? t("sidebar.lensGroup.projectCheckout", "Project checkout");
   if (lens === "label") return value ?? t("sidebar.lensGroup.noLabel", "No label");

@@ -125,6 +125,34 @@ authentication until the window expires, including valid credentials from that
 same IP. Known authenticated loopback and plugin traffic retain isolated buckets.
 The broad request ceiling remains an additional backstop.
 
+## Mesh authentication
+
+Machines pair with a one-time code (10 minutes, single use, rate-limited
+like phone pairing) that carries the code machine's URLs and certificate
+fingerprint. Calls to an IP URL are pinned to that fingerprint, as they are
+to the fingerprints relayed for machines a machine is introduced to; a URL
+with a DNS name (a tunnel, which terminates TLS with its own certificate)
+falls back to the system trust store when the pin fails (`docs/MESH.md`).
+Each machine mints its peers node tokens: 256-bit randoms stored as
+`sha256(pepper || token)` in `mesh_node_tokens` (a peer keeps its two latest),
+sent as `X-Cadencr-Node-Token`, accepted on the remote listener only and only
+on the routes their scopes name (`domain::mesh::scopes`); a node token never
+reaches the device API, and an unpaired machine's token is refused. The
+tokens a machine must present (to call a peer, and the device tokens peers
+provisioned through it) are stored sealed (ChaCha20-Poly1305) with a key
+derived from the pepper, so a database copy alone yields none.
+
+Paired machines form one trust domain: any of them can introduce a new
+machine and provision device tokens on the others. Revoking a device or
+unpairing a machine anywhere reaches every machine through sync. Received
+revocations are validated and clamped to the time of receipt, and a machine
+cannot lift its own unpairing. After a restart, a machine enforces every
+stored revocation again and serves mesh devices and node tokens (other than
+sync) only once each linked peer has synced, proved unreachable, or can no
+longer be called. Pages served by
+paired machines are the only cross-origin clients the remote listener admits
+(CORS, WebSocket `Origin`, CSP `connect-src`).
+
 ## Rust dependency review: 2026-10-23
 
 The review used RustSec advisory database commit

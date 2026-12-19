@@ -1,5 +1,7 @@
 //! CORS for the loopback listener: the renderer is a cross-origin client in
 //! dev (`http://localhost:<frontend port>`) and a `null` origin when packaged.
+//! On the remote listener, only pages served by paired machines are
+//! cross-origin clients ([`build_peer_cors_layer`]).
 
 use axum::http::header::{HeaderName, CONTENT_TYPE};
 use axum::http::Method;
@@ -45,6 +47,26 @@ pub fn build_cors_layer(frontend_port: u16) -> CorsLayer {
         ])
 }
 
+/// Remote listener: a page served by a paired machine may call this one
+/// with a device token. The allowed origins follow pairing and sync.
+pub fn build_peer_cors_layer(peers: crate::domain::mesh::runtime::PeerOrigins) -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(tower_http::cors::AllowOrigin::predicate(
+            move |origin, _request| origin.to_str().is_ok_and(|origin| peers.contains(origin)),
+        ))
+        .allow_headers([
+            HeaderName::from_static(super::middleware::AUTH_HEADER),
+            CONTENT_TYPE,
+        ])
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::PATCH,
+        ])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -52,6 +74,44 @@ mod tests {
     use axum::http::{header, Request, StatusCode};
     use axum::routing::post;
     use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn the_remote_listener_admits_paired_origins_only() {
+        let peers = crate::domain::mesh::runtime::PeerOrigins::default();
+        peers.replace(vec!["https://10.0.0.2:5006".into()]);
+        let app = axum::Router::new()
+            .route("/x", post(|| async { StatusCode::OK }))
+            .layer(build_peer_cors_layer(peers));
+        let preflight = |origin: &str| {
+            Request::builder()
+                .method(Method::OPTIONS)
+                .uri("/x")
+                .header(header::ORIGIN, origin)
+                .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "x-cadencr-token")
+                .body(Body::empty())
+                .unwrap()
+        };
+        let allowed = app
+            .clone()
+            .oneshot(preflight("https://10.0.0.2:5006"))
+            .await
+            .unwrap();
+        assert_eq!(
+            allowed.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+            "https://10.0.0.2:5006"
+        );
+        for origin in ["https://10.0.0.3:5006", "null", "https://evil.example"] {
+            let refused = app.clone().oneshot(preflight(origin)).await.unwrap();
+            assert!(
+                refused
+                    .headers()
+                    .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                    .is_none(),
+                "{origin}"
+            );
+        }
+    }
 
     #[tokio::test]
     async fn the_relay_headers_are_allowed_and_exposed() {

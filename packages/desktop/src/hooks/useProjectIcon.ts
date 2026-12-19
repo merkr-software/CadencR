@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useProjectSettingsList } from "@/hooks/useProjectColor";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
+import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
 import { PROJECT_ICON_SETTING_KEY, projectIconBlob, projectIconQueryKey } from "@/lib/project-icon";
 
@@ -39,7 +40,7 @@ export function useProjectIconUrl(projectId: number): string | null {
     // absolute paths the native file picker allows.
     queryKey: projectIconQueryKey(projectId, iconPath),
     queryFn: ({ signal }) => projectIconBlob(projectId, { signal }),
-    enabled: sample === null && iconPath.length > 0,
+    enabled: sample === null && iconPath.length > 0 && !isRemoteRowId(projectId),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

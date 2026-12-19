@@ -597,7 +597,8 @@
           "queueHint": "{{enter}} para marcar sua mensagem até o agente terminar.",
           "sending": "Enviando…",
           "steer": "Dirige o agente...",
-          "steerHint": "{{enter}} para orientar o agente na próxima etapa, {{queueCombo}} para enfileirar a mensagem até o fim deste turno"
+          "steerHint": "{{enter}} para orientar o agente na próxima etapa, {{queueCombo}} para enfileirar a mensagem até o fim deste turno",
+          "messageWithCommands": "Escreva para o agente — {{commands}}"
         },
         "agentPromptPendingIndicator": {
           "finishTypingToReviewIt": "Termine de digitar para revê-lo.",
@@ -733,7 +734,9 @@
         },
         "launchManifest": {
           "branch": "Branch. <branch>{{prefix}}…</branch> Nome do seu prompt.",
-          "runsIn": "Corre para dentro."
+          "runsIn": "Corre para dentro.",
+          "runsOn": "Executa em",
+          "in": "em"
         },
         "modeControl": {
           "accessibleMode": "Modo: {{label}}. {{risk}}. {{description}}",
@@ -792,7 +795,9 @@
           "stopAgent": "Parar o agente",
           "stopTheAgent": "Parar o agente",
           "stopping": "Parando…",
-          "stoppingAgent": "Parando o agente"
+          "stoppingAgent": "Parando o agente",
+          "queueFor": "Enfileirar para {{machine}}",
+          "queueForTitle": "{{machine}} está offline: esta máquina guarda o prompt e inicia a conversa lá assim que ela voltar"
         },
         "promptEditor": {
           "editorError": "Erro do editor: {{error}}",
@@ -877,11 +882,11 @@
           "tapOneToFindItInThe": "Toque em um para encontrá-lo na conversa"
         },
         "runtimeModelPicker": {
+          "empty": "Sem modelo correspondente.",
+          "searchPlaceholder": "Buscar provedores ou modelos...",
           "load": "Carregar modelos…",
           "loading": "Carregando modelos…",
-          "loadFailed": "Não foi possível carregar os modelos",
-          "empty": "Sem modelo correspondente.",
-          "searchPlaceholder": "Buscar provedores ou modelos..."
+          "loadFailed": "Não foi possível carregar os modelos"
         },
         "runtimeModelPickerChrome": {
           "collapse": "Recolher {{group}}",
@@ -917,7 +922,8 @@
           "request": "Solicitação {{id}}",
           "resolved": "Resolvido",
           "session": "Sessão {{id}}",
-          "titleUnavailable": "{{title}} (título indisponível)"
+          "titleUnavailable": "{{title}} (título indisponível)",
+          "stateUnavailable": "Status indisponível"
         },
         "sessionGateDetails": {
           "freeTextResponse": "Resposta em texto livre",
@@ -1043,7 +1049,33 @@
           "spawnedSession": "Sessão espaçada.",
           "whatToTypeAfterTheCommand": "O que digitar após o comando",
           "whereItWorks": "Onde ele trabalha",
-          "worktreeLocation": "Onde funciona: {{location}}"
+          "worktreeLocation": "Onde funciona: {{location}}",
+          "pushedBranch": "Mesmo branch, enviado",
+          "pushedBranchDescription": "Este branch é enviado e depois a outra máquina o busca em uma worktree."
+        },
+        "virtualSkillMachine": {
+          "loading": "Carregando máquinas…",
+          "loadFailed": "Não foi possível carregar as máquinas.",
+          "runsOn": "Executa em: {{machine}}",
+          "search": "Buscar máquinas",
+          "searchPlaceholder": "Buscar máquinas…",
+          "noMatch": "Nenhuma máquina corresponde.",
+          "runsOnHeading": "Executa em",
+          "thisMachine": "Esta máquina",
+          "offline": "offline",
+          "unpaired": "não pareada",
+          "cannotRun": "não pode executar sessões",
+          "providerMissing": "{{provider}} não instalado",
+          "providerSignedOut": "{{provider}} desconectado",
+          "providerMissingOn": "{{provider}} não está instalado em {{machine}}.",
+          "providerSignedOutOn": "{{provider}} está desconectado em {{machine}}.",
+          "notInMesh": "{{machine}} não é mais uma das suas máquinas.",
+          "cannotTakeIt": "{{machine}} não pode assumir a sessão agora ({{status}}).",
+          "autoChooses": "Auto: {{choice}}"
+        },
+        "remoteSessionGate": {
+          "untitled": "Conversa sem título",
+          "openOnMachine": "Abrir a conversa em {{machine}}"
         }
       },
       "config": {
@@ -1316,9 +1348,20 @@
         "inProject": "em {{project}}",
         "newConversation": "Nova conversa",
         "notStarted": "Não iniciada",
+        "onMachine": "Em {{machine}}",
         "startingConversation": "Iniciando conversa",
         "theConversationCouldNotBeCreated": "A conversa não pôde ser criada.",
-        "unknownError": "erro desconhecido"
+        "unknownError": "erro desconhecido",
+        "remote": {
+          "loading": "Carregando status…",
+          "unavailable": "Status indisponível",
+          "running": "Em execução",
+          "waiting": "Aguardando uma resposta",
+          "done": "Concluída",
+          "failed": "Falhou",
+          "gone": "Arquivada ou excluída lá",
+          "unreachable": "{{machine}} inacessível: último status conhecido"
+        }
       },
       "spawnedSessionPeek": {
         "latestActivityUnavailable": "Última atividade indisponível.",
@@ -2171,6 +2214,9 @@
           "openFile": "Abrir arquivo",
           "pathCopied": "Caminho copiado",
           "revealInFileManager": "Revelar no Gerenciador de Arquivos"
+        },
+        "remoteSessionReply": {
+          "subject": "Sessão em {{machine}}"
         },
         "stickyPrompt": {
           "attachmentsOnly": "Mensagem com anexos",
@@ -3957,7 +4003,10 @@
         "updateError": "Não foi possível atualizar notificações push"
       },
       "sendError": "Não foi possível enviar a notificação.",
-      "systemBlocked": "A notificação do sistema foi bloqueada"
+      "systemBlocked": "A notificação do sistema foi bloqueada",
+      "gate": {
+        "planWithTitle": "Plano pronto para revisão: {{title}}"
+      }
     },
     "onboarding": {
       "actions": {
@@ -4701,7 +4750,9 @@
         "worktreeDefaults": "Padrões de worktree",
         "worktreeDefaultsDescription": "Opções padrão aplicadas às worktrees criadas neste projeto.",
         "worktrees": "Worktrees",
-        "worktreesDescription": "Worktrees do Git criadas para as conversas deste projeto."
+        "worktreesDescription": "Worktrees do Git criadas para as conversas deste projeto.",
+        "machines": "Máquinas",
+        "autoPlacement": "Posicionamento automático"
       },
       "tree": {
         "addFailed": "Não foi possível adicionar o projeto.",
@@ -4743,6 +4794,74 @@
         "worktreeDestroyCommands": "Comandos de destruição da worktree",
         "destroyCommandsDescription": "Sua própria limpeza, executada dentro da worktree <strong>antes</strong> de o CadencR excluí-la (um por linha). Se um comando falhar, a worktree é mantida.",
         "runsBeforeRemoval": "executa antes de a worktree ser removida · um comando por linha"
+      },
+      "clone": {
+        "error": {
+          "authFailed": "O host recusou as credenciais desta máquina",
+          "cancelled": "A clonagem foi cancelada",
+          "destinationConflict": "A pasta de clonagem já contém outra coisa",
+          "diskFull": "Esta máquina ficou sem espaço em disco",
+          "dns": "O nome do host não foi encontrado",
+          "gitMissing": "O Git não está instalado nesta máquina",
+          "jobLost": "O Cadencr perdeu o acompanhamento deste clone, provavelmente porque o serviço foi reiniciado. Inicie-o novamente.",
+          "notFound": "O repositório não existe ou esta máquina não tem acesso a ele",
+          "sshHostKey": "Esta máquina ainda não confia na chave SSH do host",
+          "timeout": "A conexão com o host expirou",
+          "unreachable": "Não foi possível alcançar o host",
+          "startFailed": "Não foi possível iniciar o clone",
+          "unknown": "Não foi possível clonar o repositório"
+        },
+        "hint": {
+          "sshKey": "Carregue sua chave no agente SSH (ssh-add) ou adicione a chave pública desta máquina à sua conta no host e tente novamente. Você também pode usar a URL HTTPS.",
+          "sshHostKey": "Execute `ssh -T {{target}}` uma vez em um terminal nesta máquina, confira a impressão digital e aceite-a, depois tente novamente.",
+          "httpsCredentials": "Configure um credential helper do Git (ou entre com a CLI da sua forja, como gh auth login) ou use um token de acesso pessoal e tente novamente. Você também pode usar a URL SSH.",
+          "dns": "Verifique a URL e a rede, o DNS ou a VPN desta máquina.",
+          "network": "Verifique a rede, a VPN, o proxy ou o firewall desta máquina e tente novamente.",
+          "destination": "Mova ou exclua essa pasta e tente novamente.",
+          "gitMissing": "Instale o Git (no macOS: xcode-select --install; no Linux: o pacote git da sua distribuição) e tente novamente.",
+          "notFound": "Verifique a URL. Para um repositório privado, confirme que a conta usada pelo Git nesta máquina tem acesso.",
+          "diskFull": "Libere espaço em disco e tente novamente.",
+          "cancelled": "Nada foi mantido; tente novamente quando quiser.",
+          "startFailed": "Verifique a URL e se o Cadencr está em execução, depois tente de novo. Os detalhes dizem o que deu errado.",
+          "unsafePath": "O Cadencr nunca clona através de um link simbólico nem dentro da pasta de outro repositório. Substitua o link por uma pasta comum ou mova esse repositório, depois tente de novo.",
+          "authFailed": "Verifique se a conta que o Git usa nesta máquina tem acesso ao repositório, depois tente de novo.",
+          "unknown": "Os detalhes abaixo explicam o motivo. Tente de novo ou execute o comando em um terminal para ver mais."
+        },
+        "stage": {
+          "connecting": "Conectando ao host…",
+          "preparing": "O host está preparando o repositório…",
+          "receiving": "Recebendo objetos",
+          "resolving": "Resolvendo deltas",
+          "checkingOut": "Gravando arquivos",
+          "registering": "Adicionando o projeto…"
+        },
+        "gitOutput": "Saída do Git",
+        "commandCopied": "Comando do Git copiado",
+        "copyCommand": "Copiar o comando git",
+        "title": "Clonar de uma URL",
+        "description": "O Cadencr clona o repositório em uma pasta própria nesta máquina e o adiciona como projeto. Arquivos ignorados como .env não fazem parte de um clone.",
+        "urlLabel": "URL do repositório",
+        "cancelFailed": "Não foi possível cancelar a clonagem. Tente novamente.",
+        "cancelling": "Cancelando…",
+        "cancel": "Cancelar a clonagem",
+        "cloning": "Clonando…",
+        "submit": "Clonar",
+        "progress": "Progresso da clonagem",
+        "alreadyPresent": "{{name}} já é um projeto aqui",
+        "trackingLost": "O Cadencr não consegue acessar este clone agora e continua tentando. O clone continua; você pode fechar esta janela.",
+        "counts": "{{done, number}}/{{total, number}}",
+        "rate": "{{size}}/s",
+        "details": "Detalhes"
+      },
+      "preferredMachine": {
+        "label": "Máquina preferida",
+        "sharedHint": "Vale em todas as suas máquinas. O Auto inicia nela as novas conversas deste projeto enquanto ela puder assumi-las. Quando não puder, o Auto explica o motivo e escolhe outra máquina.",
+        "loadFailed": "Não foi possível carregar suas máquinas.",
+        "loading": "Carregando máquinas…",
+        "none": "Sem preferência",
+        "thisMachine": "Esta máquina ({{name}})",
+        "offline": "{{name}} (offline)",
+        "unknown": "Uma máquina que não está mais pareada ({{id}})"
       }
     },
     "projects": {
@@ -4777,13 +4896,12 @@
       },
       "connection": {
         "deviceConnectedDetail": "Um dispositivo remoto se conectou a este computador.",
-        "viewDevices": "Ver dispositivos"
+        "viewDevices": "Ver dispositivos",
+        "openError": "Não foi possível abrir os dispositivos"
       },
       "devices": {
-        "empty": "Nenhum dispositivo pareado. Use o código acima para adicionar um.",
         "revoke": "Revogar",
         "revokeNamed": "Revogar {{name}}",
-        "revokeTitle": "Revogar o acesso deste dispositivo",
         "timestamps": "Visto pela última vez {{lastSeen}} · pareado {{pairedAt}}",
         "unnamed": "Dispositivo remoto"
       },
@@ -4793,7 +4911,6 @@
         "connected_one": "Acesso remoto ativado — {{count, number}} dispositivo conectado",
         "connected_other": "Acesso remoto ativado — {{count, number}} dispositivos conectados",
         "connected_zero": "Acesso remoto ativado — {{count, number}} dispositivos conectados",
-        "enabled": "Acesso remoto ativado",
         "errors": {
           "bind": "não foi possível abrir a porta de acesso remoto (talvez já esteja em uso)",
           "malformed": "Resposta inválida ao consultar o estado do acesso remoto.",
@@ -4802,21 +4919,12 @@
           "unpacked": "Serviço indisponível: o acesso remoto exige uma versão empacotada (diretório da interface ausente)",
           "poll": "Não foi possível atualizar o estado do acesso remoto."
         },
-        "opening": "Ativando o acesso remoto…",
         "sections": {
           "activity": "Atividade recente",
-          "pairedDevices": "Dispositivos pareados",
           "addresses": "Endereços e certificado",
           "awayFromHome": "Usar fora de casa"
         },
         "title": "Acesso remoto",
-        "subtitle": "Use este espaço de trabalho no celular ou tablet.",
-        "off": {
-          "title": "Acompanhe seus agentes pelo celular",
-          "body": "Ative o acesso, escaneie um código com o celular e leia, responda e inicie conversas de qualquer lugar da sua rede.",
-          "enable": "Ativar acesso remoto",
-          "warning": "Um dispositivo pareado tem acesso total a este espaço de trabalho. Ative o acesso apenas em redes confiáveis."
-        },
         "status": {
           "noDevices": "Nenhum dispositivo pareado ainda",
           "devices_many": "{{count, number}} dispositivos pareados · {{connected, number}} on-line",
@@ -4980,7 +5088,10 @@
           "runCount_zero": "executado {{count, number}} vezes",
           "runNow": "Executar agora",
           "runScheduleNow": "Executar {{name}} agora",
-          "sent": "Enviado {{when}}"
+          "sent": "Enviado {{when}}",
+          "onMachine": "Em {{machine}}",
+          "startedOn": "Última execução iniciada em {{machine}}",
+          "waitsFor": "A última execução aguarda {{machine}}"
         },
         "schedulesView": {
           "all": "Todos",
@@ -5020,7 +5131,9 @@
         "newConversationHelp": "Em cada horário agendado, o Cadencr executa o comando na pasta raiz do projeto. O código de saída 0 não envia nada. Com qualquer outro código, o prompt é enviado junto com a saída do comando.",
         "passed": "Verificação bem-sucedida {{at}} — nada foi enviado",
         "timeoutAria": "Tempo limite do comando em segundos",
-        "timeoutRange": "O tempo limite deve ser de 1 a {{max, number}} segundos."
+        "timeoutRange": "O tempo limite deve ser de 1 a {{max, number}} segundos.",
+        "elsewhereHelp": "Um comando roda nesta máquina, então um agendamento que roda em outra máquina não pode depender de um. Escolha Esta máquina para adicionar uma condição.",
+        "elsewhereError": "Este agendamento roda em outra máquina, e um comando só pode rodar nesta. Desative a condição ou escolha Esta máquina."
       },
       "date": {
         "dayAt": "{{day}} às {{time}}",
@@ -5058,12 +5171,21 @@
         "promptNameHint": "Opcional — usa a primeira linha do prompt se ficar em branco",
         "scheduleKind": "O que o agendamento faz",
         "sendTo": "Enviar para",
-        "when": "Quando"
+        "when": "Quando",
+        "machine": "Máquina",
+        "machineAutoHint": "Cada execução vai para a máquina que o Auto escolher na hora. Se nenhuma for elegível, a execução falha em vez de rodar aqui.",
+        "machineElsewhereHint": "Cada execução inicia uma conversa lá. Execuções em outra máquina não podem depender de um comando.",
+        "machineOffline": "{{machine}} (offline)",
+        "machineOfflineHint": "Offline agora: uma execução espera por ela aqui, e uma mais recente substitui a que ainda espera.",
+        "machineNeedsNewConversation": "Só um agendamento que inicia uma nova conversa pode rodar em outra máquina.",
+        "machineProfile": "Um perfil pertence a esta máquina. Escolha Esta máquina para usá-lo."
       },
       "instruments": {
         "accessDescription": "Cada execução usa o modo escolhido aqui. Ele só vale para este agendamento. Conversas que você inicia manualmente mantêm o próprio modo.",
         "currentSchedule": "Este agendamento",
-        "loading": "Carregando configurações do agendamento…"
+        "loading": "Carregando configurações do agendamento…",
+        "profileElsewhere": "Perfil daquela máquina",
+        "profileElsewhereHint": "Um perfil pertence a esta máquina. Execuções em outra máquina usam o perfil definido lá. Escolha Esta máquina para selecionar um."
       },
       "launch": {
         "loadingBranchOptions": "Carregando opções de branch"
@@ -5704,7 +5826,33 @@
           },
           "label": "Armazenamento"
         },
-        "title": "Configurações"
+        "title": "Configurações",
+        "machines": {
+          "entries": {
+            "machine-name": {
+              "label": "Nome da máquina",
+              "keywords": "computador, hostname, nó, identificador, renomear"
+            },
+            "capabilities": {
+              "label": "Provedores e Git nesta máquina",
+              "keywords": "instalado, conectado, versão, capacidades"
+            },
+            "paired-machines": {
+              "label": "Máquinas pareadas",
+              "keywords": "malha, parear, adicionar uma máquina, entrar, desparear, sincronizar, servidor, cadencr serve, sem interface, on-line"
+            },
+            "devices": {
+              "label": "Dispositivos e acesso remoto",
+              "keywords": "celular, tablet, navegador, QR code, parear, revogar, acesso remoto, manter ativo"
+            },
+            "remote-details": {
+              "label": "Detalhes do acesso remoto",
+              "keywords": "endereços, certificado, impressão digital, túnel, Tailscale, atividade, registro"
+            }
+          },
+          "label": "Máquinas",
+          "description": "Suas máquinas e dispositivos: esta máquina, as máquinas pareadas com ela e os celulares e navegadores que as controlam."
+        }
       },
       "notifications": {
         "destination": "Destino da notificação",
@@ -6090,6 +6238,217 @@
       "save": {
         "conflict": "Conflito de atualização simultânea; tente novamente.",
         "error": "Não foi possível salvar a configuração \"{{setting}}\": {{reason}}"
+      },
+      "machines": {
+        "os": {
+          "macos": "macOS",
+          "linux": "Linux"
+        },
+        "self": {
+          "title": "Esta máquina",
+          "system": "Sistema",
+          "headless": "Roda sem interface, com cadencr serve.",
+          "desktop": "Roda o aplicativo de desktop do CadencR.",
+          "version": "Versão do CadencR",
+          "identifier": "Identificador",
+          "identifierDescription": "Identifica esta máquina para suas outras máquinas; nunca muda."
+        },
+        "name": {
+          "saveError": "Não foi possível renomear esta máquina",
+          "label": "Nome",
+          "description": "Suas outras máquinas e dispositivos pareados mostram este nome. Deixe vazio para usar o nome próprio deste computador.",
+          "placeholder": "Nome deste computador",
+          "save": "Salvar"
+        },
+        "unknownError": "erro desconhecido",
+        "capabilities": {
+          "refreshError": "Não foi possível verificar de novo",
+          "title": "O que ela pode executar",
+          "checked": "Verificado {{ago}}.",
+          "checking": "Verificando…",
+          "refresh": "Verificar de novo",
+          "probing": "Verificando provedores de agentes e Git…",
+          "execute": "Executa agentes",
+          "executeYes": "O Git funciona e pelo menos um provedor está pronto.",
+          "executeNo": "Precisa do Git e de um provedor instalado que não esteja desconectado.",
+          "ready": "Pronta",
+          "notReady": "Não pronta",
+          "git": "Git",
+          "available": "Disponível",
+          "notFound": "Não encontrado",
+          "notInstalled": "Não instalado",
+          "connected": "Conectado",
+          "notConnected": "Não conectado",
+          "unknown": "Desconhecido",
+          "probeError": "Não foi possível verificar esta máquina: {{error}}",
+          "unavailable": "Indisponível até que esta máquina possa ser lida."
+        },
+        "loading": "Lendo a descrição desta máquina…",
+        "loadError": "Não foi possível ler esta máquina: {{error}}",
+        "devices": {
+          "title": "Dispositivos",
+          "remoteClient": "Pareie, consulte e revogue dispositivos no aplicativo CadencR desta máquina. Um dispositivo revogado lá é desconectado de todas as máquinas.",
+          "empty": "Nenhum dispositivo pareado ainda. Escaneie o código acima com um celular para adicionar um.",
+          "connectedPaired": "Conectado agora · pareado {{pairedAt}}",
+          "provisionedBy": "adicionado por meio de {{machine}}",
+          "revoke": {
+            "title": "Revogar {{name}}?",
+            "description": "Ele é desconectado de todas as suas máquinas, não só desta, e não pode se reconectar até ser pareado de novo.",
+            "confirm": "Revogar em todas"
+          },
+          "description": "Celulares, tablets e navegadores que acompanham e controlam os agentes desta máquina. Um dispositivo pareado aqui também alcança suas outras máquinas.",
+          "off": "Ative para parear um celular ou um navegador e para que suas outras máquinas possam se conectar a esta. Um dispositivo pareado ganha acesso total a este espaço de trabalho: ative apenas em redes confiáveis."
+        },
+        "add": {
+          "title": "Adicionar uma máquina",
+          "subtitle": "Pareie esta máquina com outro computador ou um servidor cadencr serve. Um único código, usado em qualquer um dos lados, pareia os dois.",
+          "share": {
+            "tab": "Adicionar esta máquina a outra",
+            "joined": "{{name}} agora está pareada com esta máquina.",
+            "expired": "Este código expirou antes de ser usado.",
+            "renew": "Criar um novo código",
+            "instructions": "Na outra máquina, abra Configurações › Máquinas › Adicionar uma máquina › Entrar em uma máquina e cole este código. Ele funciona uma vez.",
+            "copied": "Código copiado",
+            "lifetime": "Tempo restante para usar o código",
+            "expiresIn": "Expira em {{time}}",
+            "headless": "A outra máquina é um servidor cadencr serve? Execute isto nela:",
+            "minting": "Criando um código…",
+            "make": "Criar um código",
+            "remoteOff": {
+              "title": "Ative primeiro o acesso remoto",
+              "body": "A outra máquina se conecta a esta, então esta precisa aceitar conexões. Uma máquina ou um dispositivo pareado ganha acesso total a este espaço de trabalho: ative apenas em redes confiáveis.",
+              "enable": "Ativar o acesso remoto e criar um código"
+            }
+          },
+          "join": {
+            "tab": "Entrar em uma máquina",
+            "success": "Pareada com {{name}}",
+            "done": "Concluído",
+            "instructions": "Na outra máquina, abra Configurações › Máquinas › Adicionar uma máquina › Adicionar esta máquina a outra, copie o código e cole aqui.",
+            "pairing": "Pareando…",
+            "submit": "Parear",
+            "headless": "A outra máquina é um servidor cadencr serve? Execute isto nela e cole o código exibido:",
+            "progressMinute": "Conectando à outra máquina. Pode levar até um minuto."
+          },
+          "commandCopied": "Comando copiado",
+          "retry": "Tentar de novo"
+        },
+        "peers": {
+          "capabilities": {
+            "unknown": "Ainda não se sabe o que ela pode executar.",
+            "canExecute": "Executa agentes",
+            "cannotExecute": "Não executa agentes",
+            "connected_one": "{{count, number}} provedor conectado",
+            "connected_many": "{{count, number}} provedores conectados",
+            "connected_other": "{{count, number}} provedores conectados",
+            "notConnected_one": "{{count, number}} desconectado",
+            "notConnected_many": "{{count, number}} desconectados",
+            "notConnected_other": "{{count, number}} desconectados",
+            "unknownSignIn_one": "{{count, number}} login desconhecido",
+            "unknownSignIn_many": "{{count, number}} logins desconhecidos",
+            "unknownSignIn_other": "{{count, number}} logins desconhecidos",
+            "noProvider": "Nenhum provedor instalado"
+          },
+          "headless": "Sem interface",
+          "versionMismatch": "Esta máquina usa o CadencR {{version}}. Coloque as duas na mesma versão para que se entendam.",
+          "addresses": "Endereços",
+          "unpairNamed": "Desparear {{name}}",
+          "unpair": "Desparear",
+          "online": "On-line",
+          "neverSeen": "Off-line, nunca alcançada",
+          "offlineSeen": "Off-line, vista {{age}}",
+          "noAddresses": "Sem endereço: o acesso remoto dela está desativado. Ainda assim ela alcança esta máquina por conta própria.",
+          "addressCopied": "Endereço copiado",
+          "loading": "Lendo as máquinas pareadas…",
+          "loadError": "Não foi possível ler as máquinas pareadas: {{error}}",
+          "title": "Máquinas pareadas",
+          "description": "Computadores e servidores cadencr serve pareados com esta. Seus dispositivos alcançam cada um deles diretamente.",
+          "remoteDescription": "Pareie e despareie máquinas no aplicativo CadencR desta máquina: um celular ou um navegador só pode ler esta lista.",
+          "syncError": "Não foi possível sincronizar as máquinas",
+          "sync": "Sincronizar agora",
+          "add": "Adicionar uma máquina",
+          "empty": {
+            "title": "Nenhuma outra máquina ainda",
+            "body": "Pareie outro computador ou um servidor cadencr serve para executar agentes lá também. Cada máquina pareada conhece as outras, e um celular pareado com uma delas alcança todas."
+          },
+          "lastError": {
+            "unreachable": "Inacessível. Verifique se ela está ligada, se o acesso remoto dela está ativado e se as duas máquinas compartilham uma rede ou um túnel.",
+            "forgotten": "Ela não reconhece mais esta máquina. Pareie as duas de novo.",
+            "unpaired": "Ela despareou esta máquina. Pareie as duas de novo para reconectar.",
+            "starting": "Ela está iniciando. Vai responder em instantes.",
+            "unreadable": "Não foi possível ler a resposta dela. Coloque o CadencR na mesma versão nas duas máquinas.",
+            "introduction": "Ela não conseguiu apresentar esta máquina a outra. O CadencR tenta de novo na próxima sincronização.",
+            "keyChanged": "Ela apresenta uma chave diferente da usada no pareamento, então esta máquina a recusa. Se ela perdeu a chave, despareie-a e pareie as duas de novo.",
+            "keyRefused": "Ela conhece esta máquina por outra chave e a recusa. Despareie esta máquina nela e pareie as duas de novo.",
+            "other": "A última sincronização com ela falhou. O CadencR tenta de novo por conta própria."
+          }
+        },
+        "remoteDetails": {
+          "title": "Detalhes do acesso remoto"
+        },
+        "unpair": {
+          "title": "Desparear {{name}}?",
+          "description": "Todas as suas máquinas a esquecem, não só esta: elas param de sincronizar com ela, e os celulares e navegadores que ela adicionou são desconectados de todas. Para usá-la de novo, pareie com um novo código.",
+          "confirm": "Desparear em todas",
+          "error": "Não foi possível desparear: {{error}}",
+          "force": "Desparear mesmo assim",
+          "pending": "Enviando a {{name}} o que foi revogado desde a sua última sincronização. Pode levar até 30 segundos.",
+          "refused": {
+            "title": "{{name}} não recebeu revogações",
+            "count_one": "{{name}} não recebeu {{count, number}} revogação",
+            "count_many": "{{name}} não recebeu {{count, number}} revogações",
+            "count_other": "{{name}} não recebeu {{count, number}} revogações",
+            "warning": "Não foi possível alcançá-la para enviá-las e, depois de despareada, ela nunca as receberá: celulares e navegadores que você revogou nesse meio-tempo podem continuar aceitos por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim.",
+            "warningCount_one": "Não foi possível alcançá-la para enviá-la e, depois de despareada, ela nunca a receberá: o celular ou navegador que você revogou nesse meio-tempo pode continuar aceito por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim.",
+            "warningCount_many": "Não foi possível alcançá-la para enviá-las e, depois de despareada, ela nunca as receberá: celulares e navegadores que você revogou nesse meio-tempo podem continuar aceitos por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim.",
+            "warningCount_other": "Não foi possível alcançá-la para enviá-las e, depois de despareada, ela nunca as receberá: celulares e navegadores que você revogou nesse meio-tempo podem continuar aceitos por essa máquina. Cancele e desparei-a de novo quando ela estiver online, ou desparei-a mesmo assim."
+          }
+        },
+        "pairErrors": {
+          "malformed": {
+            "title": "Isto não é um código de máquina",
+            "action": "Copie o código inteiro de novo: ele começa com cadencr-machine:. Um link de pareamento de celular não funciona aqui."
+          },
+          "version": {
+            "title": "O código vem de outra versão do CadencR",
+            "action": "Coloque o CadencR na mesma versão nas duas máquinas e depois crie um novo código."
+          },
+          "invalid": {
+            "title": "O código já foi usado ou expirou",
+            "action": "Um código funciona uma vez, por 10 minutos. Crie um novo na outra máquina e cole aqui."
+          },
+          "self": {
+            "title": "Este código é desta própria máquina",
+            "action": "Crie o código na outra máquina e depois cole aqui."
+          },
+          "invalidMachine": {
+            "title": "O código está danificado",
+            "action": "Ele indica uma máquina que o CadencR não pode usar. Crie um novo código na outra máquina."
+          },
+          "unreachable": {
+            "title": "A outra máquina está inacessível",
+            "action": "Verifique se o acesso remoto dela está ativado e se as duas máquinas compartilham uma rede ou um túnel, e tente de novo."
+          },
+          "identity": {
+            "title": "Outra máquina respondeu nesse endereço",
+            "action": "O certificado ou o identificador dela não corresponde ao código. Crie um novo código na máquina desejada, a partir dela mesma."
+          },
+          "failed": {
+            "title": "A outra máquina recusou",
+            "action": "Crie um novo código na outra máquina e tente de novo. Se ela recusar novamente, atualize o CadencR nas duas máquinas."
+          },
+          "remoteOff": {
+            "title": "O acesso remoto está desativado",
+            "action": "Ative o acesso remoto para que a outra máquina possa alcançar esta."
+          },
+          "starting": {
+            "title": "Esta máquina está iniciando",
+            "action": "Ela está se atualizando com suas máquinas. Tente de novo em instantes."
+          },
+          "unknown": {
+            "title": "Falha no pareamento"
+          }
+        }
       }
     },
     "shell": {
@@ -6694,7 +7053,6 @@
           }
         },
         "lens": {
-          "description": "Define como agrupar as conversas abaixo dos blocos: por projeto ou, entre projetos, por status, branch da worktree, provedor, etiqueta ou última atividade. Também é possível exibir uma única lista.",
           "label": "Agrupar por",
           "option": {
             "date": {
@@ -6717,8 +7075,12 @@
             },
             "worktree": {
               "label": "Worktree"
+            },
+            "machine": {
+              "label": "Máquina"
             }
-          }
+          },
+          "descriptionWithMachine": "Define como agrupar as conversas abaixo dos blocos: por projeto ou, entre projetos, por status, branch da worktree, provedor, máquina, etiqueta ou última atividade. Também é possível exibir uma única lista."
         },
         "preview": {
           "description": "Uma linha sob o título com o início da última resposta do agente.",
@@ -6948,6 +7310,26 @@
         "workingBlock": {
           "description": "Todos os agentes em execução em todos os projetos.",
           "label": "Bloco Em andamento"
+        },
+        "machine": {
+          "label": "Máquina",
+          "description": "A máquina em que uma conversa é executada, entre os seus detalhes. Auto só a nomeia quando é outra máquina.",
+          "option": {
+            "auto": {
+              "label": "Auto",
+              "title": "Só as conversas executadas em outra máquina"
+            },
+            "name": {
+              "label": "Nome"
+            },
+            "icon": {
+              "label": "Ícone",
+              "title": "Um ícone de máquina, o nome ao passar o cursor"
+            },
+            "hidden": {
+              "label": "Oculta"
+            }
+          }
         }
       },
       "displayGroups": {
@@ -7095,7 +7477,8 @@
         "manageViews": "Gerenciar visualizações…",
         "projects": "Projetos",
         "untitledView": "Visualização sem título",
-        "views": "Visualizações"
+        "views": "Visualizações",
+        "byMachine": "Por máquina"
       },
       "manualOrder": {
         "reorderFailed": "Não foi possível reordenar conversas: {{error}}",
@@ -7236,7 +7619,9 @@
         "addProject": "Adicionar projeto",
         "collapseProjects": "Recolher projetos",
         "expandProjects": "Expandir projetos",
-        "reSortProjects": "Reordenar projetos"
+        "reSortProjects": "Reordenar projetos",
+        "openFolder": "Abrir uma pasta…",
+        "cloneFromUrl": "Clonar de uma URL…"
       },
       "provider": {
         "defaultEffort": "Padrão",
@@ -7535,6 +7920,17 @@
       "workingSection": {
         "inProgress": "Em andamento",
         "noAgentAtWork": "Nenhum agente em execução"
+      },
+      "machine": {
+        "runsOn": "Executa em {{name}}",
+        "runsOnOffline": "Executa em {{name}} (offline)",
+        "thisMachine": "Esta máquina",
+        "offline": "{{name}} está offline",
+        "runsHere": "Executa nesta máquina",
+        "offlineShort": "Offline"
+      },
+      "remoteProject": {
+        "onMachines": "Em {{machines}}"
       }
     },
     "system": {
@@ -8696,8 +9092,8 @@
           "cannotOpen": "Não é possível abrir o arquivo",
           "openFailed": "Não foi possível abrir o editor selecionado",
           "opening": "Abrindo {{path}}…",
-          "outsideWorktreeBuiltin": "O arquivo está fora da worktree e foi aberto no CodeMirror.",
-          "unsavedFallback": "Salve ou feche os arquivos não salvos antes de trocar de editor."
+          "unsavedFallback": "Salve ou feche os arquivos não salvos antes de trocar de editor.",
+          "outsideWorktreeBuiltin": "O arquivo está fora da worktree e foi aberto no CodeMirror."
         },
         "pdfDocumentView": {
           "openFailed": "Não foi possível abrir PDF",
@@ -8761,10 +9157,6 @@
         },
         "search-extension": {
           "invalidRegex": "Regex inválido"
-        },
-        "selectedSurface": {
-          "returnToEditor": "Voltar ao editor",
-          "unsavedBeforeReturn": "Salve ou feche os arquivos não salvos antes de voltar ao editor."
         },
         "sheet": {
           "columnCount_many": "{{count, number}} colunas",
@@ -8918,6 +9310,10 @@
           "isBinary": "Este arquivo binário não pode ser aberto no editor de texto.",
           "openWithDefaultApp": "Abrir com o aplicativo padrão",
           "openDefaultFailed": "Não foi possível abrir no aplicativo padrão"
+        },
+        "selectedSurface": {
+          "unsavedBeforeReturn": "Salve ou feche os arquivos não salvos antes de voltar ao editor.",
+          "returnToEditor": "Voltar ao editor"
         }
       },
       "git": {
@@ -10593,7 +10989,8 @@
         "page": "página",
         "thisPage": "esta página",
         "onboarding": "configuração inicial",
-        "source": "código-fonte"
+        "source": "código-fonte",
+        "cloneProject": "clonar de uma URL"
       },
       "loading": "Carregando {{label}}…",
       "failed": "Falha ao carregar {{label}}. Verifique a conexão."
@@ -10651,6 +11048,196 @@
       "code": {
         "highlighting": "Realçando sintaxe…",
         "highlightFailed": "Não foi possível carregar o realce de sintaxe."
+      }
+    },
+    "mesh": {
+      "conversation": {
+        "untitled": "Conversa",
+        "retry": "Tentar novamente",
+        "finding": "Procurando esta máquina…",
+        "bundleFailed": "Não foi possível listar suas máquinas",
+        "unknownMachine": "Esta máquina não é uma das suas",
+        "unknownMachineHint": "Ela foi removida das suas máquinas ou este link vem de outro dispositivo.",
+        "connecting": "Conectando a {{machine}}…",
+        "offline": "{{machine}} está offline",
+        "offlineHint": "A conversa abrirá aqui quando a máquina voltar.",
+        "revoked": "{{machine}} não aceita mais este dispositivo",
+        "revokedHint": "Pareie este dispositivo novamente em Configurações › Máquinas.",
+        "error": "Não foi possível acessar {{machine}}",
+        "notFound": "Esta conversa não está mais ativa em {{machine}}",
+        "certificate": "Aceite o certificado de {{machine}}",
+        "openMachine": "Abrir {{machine}}",
+        "certificateHint": "Este navegador ainda não confia na máquina. Abra-a, aceite o certificado e volte para tentar novamente.",
+        "offlineComposer": "Esta é a transcrição como recebida por último. Você poderá escrever de novo quando a máquina voltar.",
+        "draftUnreadable": "Não foi possível ler o rascunho desta conversa; ele foi redefinido.",
+        "draftNotSaved": "Não foi possível salvar o rascunho neste dispositivo",
+        "linkNotListed": "Não foi possível abrir esta conversa: {{machine}} não a lista (arquivada, ou ainda não carregada)",
+        "fileOnMachine": "Este arquivo está em {{machine}}",
+        "bypassSettingUnread": "Não foi possível ler as configurações de permissão dessa máquina, então o modo bypass não é oferecido",
+        "firstPromptSending": "Enviando o primeiro prompt para {{machine}}…",
+        "selfMissing": "Esta conversa não está nesta máquina",
+        "selfMissingHint": "Ela pode ter sido excluída aqui.",
+        "openingHere": "Abrindo esta conversa…",
+        "selfReadFailed": "Não foi possível abrir esta conversa"
+      },
+      "registry": {
+        "bundleFailed": "Não foi possível carregar suas outras máquinas"
+      },
+      "cache": {
+        "reset": "As conversas salvas de uma máquina estavam ilegíveis e foram redefinidas",
+        "writeFailed": "Não foi possível salvar as conversas de uma máquina"
+      },
+      "session": {
+        "machineUnavailable": "A máquina desta conversa não está acessível.",
+        "unpaired": "Esta máquina não está mais pareada com este dispositivo: nada mais é enviado a ela."
+      },
+      "launch": {
+        "thisMachine": "Esta máquina",
+        "pickerLabel": "Máquina que executa o agente: {{machine}}",
+        "sheetTitle": "Máquina que executa o agente",
+        "capabilitiesFailed": "Não foi possível ler quais agentes cada máquina pode executar.",
+        "unreachable": "Não pode ser alcançada daqui",
+        "noOrigin": "Este projeto não tem remoto git, então não pode rodar em outra máquina",
+        "peer": "Máquina pareada",
+        "servesPage": "Serve esta página",
+        "theAgent": "O agente",
+        "providerMissing": "{{provider}} não está instalado lá",
+        "providerSignedOut": "{{provider}} não está conectado lá",
+        "providerHint": "{{hint}}. O primeiro prompt pode falhar em {{machine}}.",
+        "offlineQueue": "Offline: seu prompt espera aqui até ela voltar",
+        "targetGone": "A máquina escolhida para esta conversa não está mais pareada: escolha novamente onde ela roda.",
+        "registryUnavailable": "Não foi possível carregar suas outras máquinas, então a conversa não foi iniciada: {{why}}",
+        "registryNotLoaded": "a lista de máquinas ainda não foi carregada",
+        "notStarted": "A conversa não foi iniciada"
+      },
+      "start": {
+        "finding": "Procurando este projeto em {{machine}}…",
+        "exporting": "Lendo as configurações deste projeto…",
+        "cloning": "Clonando o projeto em {{machine}}…",
+        "creating": "Iniciando a conversa em {{machine}}…",
+        "opening": "Abrindo a conversa em {{machine}}…",
+        "error": {
+          "requestFailed": "A conversa não pôde começar nesta máquina",
+          "unreachable": "Esta máquina não pode ser alcançada agora",
+          "openTimeout": "A conversa foi criada lá, mas não apareceu a tempo",
+          "uncommittedChanges": "A pasta do projeto naquela máquina tem alterações não confirmadas",
+          "agentWorking": "Um agente está trabalhando na pasta do projeto naquela máquina",
+          "projectFolderMissing": "A pasta do projeto não existe mais nessa máquina",
+          "baseUnresolved": "A branch base não está nessa máquina",
+          "projectNoCommit": "O projeto não tem nenhum commit nessa máquina",
+          "branchCheckedOut": "A branch está em uso na pasta do projeto nessa máquina",
+          "worktreePathTaken": "A pasta do worktree desta branch já está ocupada nessa máquina",
+          "worktreeMissing": "O worktree da branch foi excluído nessa máquina",
+          "localFilesBlockCheckout": "Arquivos na pasta do projeto naquela máquina impedem trocá-la para essa branch",
+          "branchSwitched": "A pasta do projeto naquela máquina mudou para outra branch antes do primeiro prompt"
+        },
+        "hint": {
+          "unreachable": "Aguarde até ela voltar a ficar online ou escolha outra máquina.",
+          "requestFailed": "Verifique se a máquina está online e tente de novo. Os detalhes dizem o que deu errado.",
+          "outcomeUnknown": "Envie de novo quando a máquina responder: a conversa que ela talvez tenha criado é reutilizada, não criada duas vezes.",
+          "uncommittedChanges": "Nada foi trocado lá. Faça commit ou stash delas naquela máquina, ou comece em uma nova worktree.",
+          "agentWorking": "Nada foi trocado lá. Espere ele terminar ou comece em uma nova worktree.",
+          "projectFolderMissing": "Nada foi criado lá. Coloque a pasta de volta, ou remova o projeto nessa máquina para que seja clonado de novo.",
+          "baseUnresolved": "Nada foi criado lá. Busque ou crie a branch nessa máquina, ou escolha outra base.",
+          "projectNoCommit": "Nada foi criado lá. Envie um primeiro commit, ou comece na pasta do projeto.",
+          "branchCheckedOut": "Nada foi criado lá. Mude essa pasta para outra branch, ou comece em uma branch nova.",
+          "worktreePathTaken": "Nada foi criado lá. Mova essa pasta, ou execute git worktree prune lá, e tente de novo.",
+          "worktreeMissing": "Nada foi criado lá. Execute git worktree prune no projeto lá e tente de novo.",
+          "openTimeoutKept": "Ela continua naquela máquina. Envie de novo para abri-la, ou abra-a pelas conversas daquela máquina.",
+          "localFilesBlockCheckout": "Nada foi trocado lá. Mova esses arquivos naquela máquina (os detalhes os nomeiam) ou comece em uma nova worktree.",
+          "branchSwitched": "O primeiro prompt não foi enviado. Troque a pasta de volta naquela máquina ou comece em uma nova worktree."
+        },
+        "placeholderDeleteFailed": "A conversa começou na outra máquina, mas a cópia vazia aqui não pôde ser removida",
+        "noOrigin": "Este projeto não tem remoto git, então outra máquina não pode obtê-lo.",
+        "failedOn": "{{machine}}: {{title}}",
+        "discardFailed": "Não foi possível remover a conversa inacabada da outra máquina: exclua-a pela barra lateral dela",
+        "cancelNotTaken": "A clonagem não foi interrompida em {{machine}}: ela ainda pode terminar lá",
+        "readyOn": "A conversa está pronta em {{machine}}: seu prompt é enviado quando você abri-la",
+        "firstPromptNotKept": "Não foi possível guardar o primeiro prompt para depois de recarregar: mantenha esta janela aberta até ele ser enviado",
+        "firstPromptUnreadable": "Não foi possível ler o primeiro prompt guardado para uma conversa em outra máquina; ele foi descartado.",
+        "extrasUnchecked": "Não foi possível verificar os perfis e modelos de {{machine}}: o primeiro prompt vai sem o perfil nem o Fast mode",
+        "profileMissing": "{{machine}} não tem o perfil “{{profile}}”: a conversa usa lá o perfil padrão",
+        "profilesUnsupported": "Este agente não tem perfis em {{machine}}: a conversa começa sem “{{profile}}”",
+        "fastModeUnsupported": "O Fast mode não está disponível para este modelo em {{machine}}: a conversa começa sem ele",
+        "firstPromptExpired": "O primeiro prompt guardado para esta conversa tinha mais de um dia, então não foi enviado",
+        "firstPromptSettingsRefused": "{{machine}} não aceitou uma configuração escolhida para esta conversa, então o primeiro prompt não foi enviado",
+        "launchKeyNotKept": "Não foi possível guardar a identidade deste lançamento neste dispositivo: após recarregar, enviar de novo pode iniciá-lo duas vezes",
+        "launchKeyUnreadable": "Não foi possível ler a identidade deste lançamento; uma nova é usada",
+        "outcomeUnknown": "A outra máquina não disse se criou a conversa",
+        "discardKeptInUse": "A conversa continua na outra máquina: um prompt já foi enviado nela lá"
+      },
+      "notifications": {
+        "title": "{{conversation}} · {{machine}}"
+      },
+      "placement": {
+        "auto": "Auto",
+        "choosing": "Escolhendo uma máquina…",
+        "unavailable": "Não foi possível consultar qual máquina serve",
+        "autoOn": "Auto · {{machine}}",
+        "noEligibleWhy": "Nenhuma máquina pode assumir esta conversa: {{why}}.",
+        "pickInstead": "Escolha uma máquina:",
+        "autoHint": "Escolhe a melhor máquina ao enviar",
+        "noEligible": "Nenhuma máquina pode assumi-la agora",
+        "choice": "{{machine}} — {{why}}",
+        "headerUnread": "Não foi possível ler por que esta máquina foi escolhida",
+        "headerTitle": "Executa em {{machine}} · escolhida pelo Auto: {{why}}",
+        "notKeptHere": "O motivo da escolha do Auto por esta máquina não foi salvo",
+        "noEligibleSend": "Nenhuma máquina pode assumir esta conversa: {{why}}. Escolha uma máquina.",
+        "noProvider": "Escolha um agente antes que o Auto escolha uma máquina.",
+        "failed": "Não foi possível escolher uma máquina para esta conversa",
+        "notKept": "{{machine}} não salvou o motivo da escolha do Auto",
+        "reason": {
+          "pinned": "fixada",
+          "pinUnavailable": "máquina fixada indisponível",
+          "hasProject": "tem o projeto",
+          "willClone": "vai clonar o projeto",
+          "requestingMachine": "esta máquina",
+          "providerAuthUnknown": "login do agente não verificado",
+          "lessLoaded": "menos ocupada",
+          "onAcPower": "na tomada",
+          "nameOrder": "primeira por nome"
+        },
+        "exclusion": {
+          "offline": "offline",
+          "unreachableFromDevice": "inacessível daqui",
+          "capabilitiesUnknown": "agentes ainda não verificados",
+          "cannotExecute": "não pode executar agentes",
+          "providerNotInstalled": "agente não instalado",
+          "providerSignedOut": "agente desconectado",
+          "gitMissing": "Git ausente",
+          "versionIncompatible": "versão do CadencR incompatível",
+          "atCapacity": "na capacidade máxima",
+          "projectUnavailable": "projeto indisponível"
+        },
+        "headerTitleBare": "Executa em {{machine}} · escolhida pelo Auto",
+        "pinUnread": "Não foi possível ler a máquina preferida deste projeto",
+        "noProject": "O Auto só escolhe uma máquina para um projeto."
+      },
+      "queue": {
+        "cancel": "Cancelar o início em {{machine}}",
+        "cancelFailed": "Não foi possível cancelar",
+        "delivered": "Iniciada em {{machine}}",
+        "delivering": "Iniciando em {{machine}}…",
+        "failed": "Não iniciada em {{machine}}: {{error}}",
+        "queueFailed": "Não foi possível enfileirar esta conversa para {{machine}}",
+        "queued": "Na fila para {{machine}}: a conversa começa lá quando ela voltar a ficar online",
+        "retry": "Tentar novamente em {{machine}}",
+        "retryFailed": "Não foi possível tentar novamente",
+        "waiting": "Aguardando {{machine}}",
+        "waitingScheduled": "Execução agendada aguardando {{machine}}",
+        "dismissedUnreadable": "Não foi possível ler os lançamentos dispensados neste dispositivo; eles aparecem de novo",
+        "dismissedNotKept": "Não foi possível guardar esta dispensa neste dispositivo: o lançamento pode aparecer de novo após recarregar",
+        "unreadable": "Não foi possível ler os lançamentos aguardando outras máquinas",
+        "deliveredWithoutPrompt": "Iniciada em {{machine}}, mas o prompt não foi executado: {{error}}",
+        "openWithPrompt": "Abrir em {{machine}} com o prompt para enviar",
+        "dismiss": "Dispensar",
+        "unpairedAfterSending": "{{machine}} foi desemparelhada depois que este início foi enviado: ele pode ter começado lá mesmo assim",
+        "dropsSettings": "Um início na fila começa com o perfil padrão de {{machine}} e sem o modo Fast. Escolha o perfil padrão e desative o modo Fast para colocá-lo na fila, ou envie quando {{machine}} voltar a ficar online."
+      },
+      "thisMachine": {
+        "otherMachine": "outra máquina",
+        "reason": "Disponível em {{machine}}, onde esta conversa é executada",
+        "action": "{{action}}: disponível em {{machine}}, onde esta conversa é executada"
       }
     }
   }

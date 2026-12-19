@@ -47,7 +47,17 @@ pub async fn authenticate_ws(
             Ok((Some(proto.to_string()), None))
         }
         Some(ctx) => {
-            validate_ws_origin_remote(headers, &ctx.allowed_origins)?;
+            if !state.mesh.net().gate.is_open() {
+                return Err(super::node_auth::gate_closed(&state.mesh.net().gate));
+            }
+            let peers = &state.mesh.net().origins;
+            if !headers
+                .get(header::ORIGIN)
+                .and_then(|origin| origin.to_str().ok())
+                .is_some_and(|origin| peers.contains(origin))
+            {
+                validate_ws_origin_remote(headers, &ctx.allowed_origins)?;
+            }
             let (proto, device_id) = validate_ws_token_remote(
                 headers,
                 state.remote.token_cache(),

@@ -38,5 +38,6 @@ mod stream_reader_delta_flush;
 mod stream_reader_interruption;
 mod stream_reader_live_resume;
 mod stream_reader_mcp;
+mod stream_reader_peer_replies;
 mod stream_reader_replies;
 mod stream_reader_subagents;

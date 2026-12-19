@@ -26,8 +26,8 @@ import { usePromptQueue, type PromptQueueApi } from "./usePromptQueue";
  */
 export const QueueRail = memo(function QueueRail(): ReactElement | null {
   const { t } = useUiTranslation();
-  const { sessionId, isRunning } = useComposerContext();
-  const queue = usePromptQueue(sessionId);
+  const { queueTarget, isRunning } = useComposerContext();
+  const queue = usePromptQueue(queueTarget);
   if (queue.items.length === 0) return null;
   return (
     <StackSection

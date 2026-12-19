@@ -8,7 +8,8 @@ This virtual skill is self-contained. Follow the workflow below using the attach
   `delivery: "next_turn"` only when the workflow explicitly requires delayed,
   post-turn handling.
 - A spawned session with `follow.gates: true` automatically steers permission,
-  plan, and question `<cadencr-gate>` events to the parent.
+  plan, and question `<cadencr-gate>` events to the parent. Allow a child's
+  `project_read_session` read of your own session: its brief asks for it.
 - `follow.completion: true` and `reply: "on_turn_end"` automatically steer the
   resulting `<cadencr-reply>` to the requester after background work and scheduled
   wake-ups settle. It holds every text the child wrote since the request, in

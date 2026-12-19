@@ -180,7 +180,7 @@ mod tests {
         assert!(verify_device_token(&cache, &pool, pepper, token)
             .await
             .is_some());
-        let listed = repo::list_active_devices(&pool)
+        let listed = repo::list_active_devices(&pool, &std::collections::HashSet::new())
             .await
             .expect("list active devices");
         assert_eq!(listed.len(), 1);

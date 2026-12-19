@@ -17,6 +17,11 @@ export interface ConditionEditorProps {
    * project root and is never busy.
    */
   targetsExistingConversation: boolean;
+  /**
+   * The runs go to another machine (or Auto), where no command of this one
+   * can gate them: the switch only turns off, and says why.
+   */
+  runsElsewhere?: boolean;
 }
 
 /**
@@ -28,10 +33,15 @@ export const ConditionEditor = memo(function ConditionEditor({
   value,
   onChange,
   targetsExistingConversation,
+  runsElsewhere = false,
 }: ConditionEditorProps): ReactElement {
   const { t } = useUiTranslation();
   const switchId = useId();
   const error = conditionDraftError(value);
+  const elsewhereHelp = t(
+    "schedules.condition.elsewhereHelp",
+    "A command runs on this machine, so a schedule that runs on another machine can't wait on one. Choose This machine to add a condition.",
+  );
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -41,6 +51,7 @@ export const ConditionEditor = memo(function ConditionEditor({
           size="sm"
           className="mt-0.5"
           checked={value.enabled}
+          disabled={runsElsewhere && !value.enabled}
           onCheckedChange={(enabled) => onChange({ ...value, enabled })}
         />
         <label htmlFor={switchId} className="flex cursor-pointer flex-col gap-0.5">
@@ -48,21 +59,31 @@ export const ConditionEditor = memo(function ConditionEditor({
             {t("schedules.condition.enable", "Only send when a command fails")}
           </span>
           <span className="text-xs text-muted-foreground">
-            {targetsExistingConversation
-              ? t(
-                  "schedules.condition.existingConversationHelp",
-                  "At each scheduled time, Cadencr runs the command in the conversation's working copy. Exit 0 sends nothing; any other exit sends the prompt with the command's output. Checks are skipped while the agent is working or waiting on you.",
-                )
-              : t(
-                  "schedules.condition.newConversationHelp",
-                  "At each scheduled time, Cadencr runs the command in the project's root folder. Exit 0 sends nothing; any other exit sends the prompt with the command's output.",
-                )}
+            {runsElsewhere && !value.enabled
+              ? elsewhereHelp
+              : targetsExistingConversation
+                ? t(
+                    "schedules.condition.existingConversationHelp",
+                    "At each scheduled time, Cadencr runs the command in the conversation's working copy. Exit 0 sends nothing; any other exit sends the prompt with the command's output. Checks are skipped while the agent is working or waiting on you.",
+                  )
+                : t(
+                    "schedules.condition.newConversationHelp",
+                    "At each scheduled time, Cadencr runs the command in the project's root folder. Exit 0 sends nothing; any other exit sends the prompt with the command's output.",
+                  )}
           </span>
         </label>
       </div>
 
       {value.enabled && (
         <div className="flex flex-col gap-2 pl-[2.125rem]">
+          {runsElsewhere && (
+            <p className="text-xs text-destructive" role="alert">
+              {t(
+                "schedules.condition.elsewhereError",
+                "This schedule runs on another machine, and a command can only run on this one. Turn the condition off, or choose This machine.",
+              )}
+            </p>
+          )}
           <Input
             value={value.command}
             onChange={(event) => onChange({ ...value, command: event.target.value })}

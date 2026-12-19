@@ -31,6 +31,8 @@ interface PromptBarActionsProps {
   onQueue?: () => void;
   /** The provider can't take mid-turn prompts: the main button queues. */
   queuesOnEnter?: boolean;
+  /** The first prompt waits for this offline machine: Send reads "Queue for <machine>". */
+  queueFor?: string | null;
 }
 
 const PRIMARY =
@@ -59,8 +61,8 @@ export function PromptBarActions({
   schedule,
   onQueue,
   queuesOnEnter = false,
+  queueFor = null,
 }: PromptBarActionsProps) {
-  const { t } = useUiTranslation();
   const showMenu = !!schedule || !!onQueue;
   const showActionGroup = showSendButton || showMenu;
 
@@ -75,39 +77,16 @@ export function PromptBarActions({
       {showActionGroup && (
         <div className="inline-flex items-center">
           {showSendButton && (
-            <button
-              type="button"
-              data-composer-action="filled"
-              onClick={queuesOnEnter && onQueue ? onQueue : onSend}
-              disabled={!canSend}
-              aria-label={runLabel(t, isRunning, queuesOnEnter)}
-              aria-busy={sending}
-              title={runTitle(t, isRunning, queuesOnEnter)}
-              className={cn(
-                PRIMARY,
-                isRunning ? "px-2 text-[12px] font-medium" : "w-(--composer-instrument-size)",
-                showMenu ? "rounded-l-md rounded-r-none" : "rounded-md",
-              )}
-            >
-              {sending ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : isRunning ? (
-                <>
-                  {queuesOnEnter ? (
-                    <ListPlus className="size-3.5" />
-                  ) : (
-                    <CornerDownRight className="size-3.5" />
-                  )}
-                  <span className="@max-[30rem]:hidden">
-                    {queuesOnEnter
-                      ? t("conversation.composer.promptBarActions.queue", "Queue")
-                      : t("conversation.composer.promptBarActions.steer", "Steer")}
-                  </span>
-                </>
-              ) : (
-                <Send className="size-3.5" />
-              )}
-            </button>
+            <SendAction
+              onSend={onSend}
+              onQueue={onQueue}
+              canSend={canSend}
+              sending={sending}
+              isRunning={isRunning}
+              queuesOnEnter={queuesOnEnter}
+              queueFor={queueFor}
+              joinsMenu={showMenu}
+            />
           )}
           {showMenu && (
             <AutoMessageMenu
@@ -126,6 +105,97 @@ export function PromptBarActions({
         </div>
       )}
     </div>
+  );
+}
+
+type SendActionProps = Pick<
+  PromptBarActionsProps,
+  "onSend" | "onQueue" | "canSend" | "sending" | "isRunning"
+> & {
+  queuesOnEnter: boolean;
+  queueFor: string | null;
+  /** The schedule/queue menu sits right after it: the two read as one control. */
+  joinsMenu: boolean;
+};
+
+/** Send, Steer, Queue (a provider that takes no mid-turn prompt) or "Queue for <machine>". */
+function SendAction({
+  onSend,
+  onQueue,
+  canSend,
+  sending,
+  isRunning,
+  queuesOnEnter,
+  queueFor,
+  joinsMenu,
+}: SendActionProps) {
+  const { t } = useUiTranslation();
+  const queued = !isRunning && queueFor !== null;
+  return (
+    <button
+      type="button"
+      data-composer-action="filled"
+      onClick={queuesOnEnter && onQueue ? onQueue : onSend}
+      disabled={!canSend}
+      aria-label={queued ? queueLabel(t, queueFor) : runLabel(t, isRunning, queuesOnEnter)}
+      aria-busy={sending}
+      title={queued ? queueTitle(t, queueFor) : runTitle(t, isRunning, queuesOnEnter)}
+      data-queue-for={queued ? queueFor : undefined}
+      className={cn(
+        PRIMARY,
+        isRunning || queued ? "px-2 text-[12px] font-medium" : "w-(--composer-instrument-size)",
+        joinsMenu ? "rounded-l-md rounded-r-none" : "rounded-md",
+      )}
+    >
+      <SendActionContent
+        t={t}
+        sending={sending}
+        queued={queued}
+        queueFor={queueFor}
+        isRunning={isRunning}
+        queuesOnEnter={queuesOnEnter}
+      />
+    </button>
+  );
+}
+
+/** What the main button shows: a spinner while sending, else its glyph and, for Steer or Queue, its word. */
+function SendActionContent({
+  t,
+  sending,
+  queued,
+  queueFor,
+  isRunning,
+  queuesOnEnter,
+}: {
+  t: UiTranslator;
+  sending: boolean;
+  queued: boolean;
+  queueFor: string | null;
+  isRunning: boolean;
+  queuesOnEnter: boolean;
+}) {
+  if (sending) return <Loader2 className="size-3.5 animate-spin" />;
+  if (queued) {
+    return (
+      <>
+        <ListPlus className="size-3.5" />
+        <span className="max-w-[12rem] truncate @max-[30rem]:hidden">
+          {queueLabel(t, queueFor)}
+        </span>
+      </>
+    );
+  }
+  if (!isRunning) return <Send className="size-3.5" />;
+  return (
+    <>
+      {queuesOnEnter ? <ListPlus className="size-3.5" /> : <CornerDownRight className="size-3.5" />}
+      <span className="@max-[30rem]:hidden">
+        {queuesOnEnter
+          ? t("conversation.composer.promptBarActions.queue", "Queue")
+          : t("conversation.composer.promptBarActions.steer", "Steer")}
+      </span>
+    </>
   );
 }
 
@@ -166,6 +236,20 @@ function StopAction({
         </span>
       </button>
     </ShortcutTooltip>
+  );
+}
+
+function queueLabel(t: UiTranslator, machine: string | null): string {
+  return t("conversation.composer.promptBarActions.queueFor", "Queue for {{machine}}", {
+    machine: machine ?? "",
+  });
+}
+
+function queueTitle(t: UiTranslator, machine: string | null): string {
+  return t(
+    "conversation.composer.promptBarActions.queueForTitle",
+    "{{machine}} is offline: this machine keeps the prompt and starts the conversation there once it is back",
+    { machine: machine ?? "" },
   );
 }
 

@@ -2,6 +2,7 @@ mod bridge;
 mod bridge_user_message;
 pub(in crate::domain::ws_session) mod content;
 mod conversation_references;
+mod directives;
 mod errors;
 mod followup_delivery;
 mod followup_dispatch;

@@ -145,3 +145,20 @@ export function projectUpdateOperationTimeout(config: TimeoutConfig): number | u
     ? 600000
     : undefined;
 }
+
+// Pairing has one 45 s deadline end to end on the service (every address of
+// the code included), and unpairing first pushes pending revocations to the
+// machine for up to 30 s before it revokes it. Wait for the service's own
+// answer, which says what failed, instead of the default 30 s cut.
+const MESH_PAIR_PATH = /^\/api\/mesh\/pair$/;
+const MESH_UNPAIR_PATH = /^\/api\/mesh\/nodes\/[^/?]+(?:\?|$)/;
+
+export function meshOperationTimeout(config: TimeoutConfig): number | undefined {
+  if (config.timeout !== undefined) return config.timeout;
+  if (typeof config.url !== "string") return undefined;
+  const method = config.method?.toUpperCase();
+  const long =
+    (method === "POST" && MESH_PAIR_PATH.test(config.url)) ||
+    (method === "DELETE" && MESH_UNPAIR_PATH.test(config.url));
+  return long ? 60000 : undefined;
+}

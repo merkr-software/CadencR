@@ -35,6 +35,13 @@ const mocks = vi.hoisted(() => {
 });
 
 // Stable, like the router's own.
+// The mesh rows (launch queue, other machines' projects) have their own tests.
+vi.mock("@/components/QueuedLaunchRows", () => ({ QueuedLaunchRows: () => null }));
+vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RemoteProjectRows: () => null,
+}));
+
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({

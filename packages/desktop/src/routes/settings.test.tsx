@@ -17,6 +17,7 @@ import {
   noUsageStats,
 } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
+import { useRemoteStore } from "@/stores/remote-store";
 import { emptyLspCatalog } from "@/test-fixtures/lsp-queries";
 import { SIDEBAR_SETTING_KEYS } from "@/lib/sidebar-config";
 import { agentCatalogKey } from "@/lib/workspace-provider";
@@ -31,11 +32,14 @@ import {
   getGetAutoNamePromptQueryKey,
   getGetForgeAuthStatusQueryKey,
   getListProjectsQueryKey,
+  getListMeshNodesQueryKey,
+  getGetSelfNodeQueryKey,
   getListThemesQueryKey,
   getListCustomActionsQueryKey,
   getPluginTabListQueryKey,
   getGetGitVersionQueryKey,
   type GitVersionResponse,
+  type NodeInfo,
   type SettingsFileResponse,
   type AutoNamePromptResponse,
 } from "@/api/generated";
@@ -56,6 +60,24 @@ const render = renderWithQueries(
     } satisfies AutoNamePromptResponse);
     seedQuery(client, getGetForgeAuthStatusQueryKey(), []);
     seedQuery(client, getListProjectsQueryKey(), []);
+    seedQuery(client, getListMeshNodesQueryKey(), []);
+    seedQuery(client, getGetSelfNodeQueryKey(), {
+      id: "self",
+      name: "This Mac",
+      os: "macos",
+      arch: "aarch64",
+      cadencr_version: "0.17.0",
+      headless: false,
+      is_self: true,
+      capabilities: {
+        can_execute: true,
+        git: { available: true, version: "2.45.0" },
+        probed_at: "2026-01-01T00:00:00Z",
+        providers: [],
+      },
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    } satisfies NodeInfo);
     seedQuery(client, getListThemesQueryKey(), []);
     seedQuery(client, getListCustomActionsQueryKey({}), []);
     seedQuery(client, getPluginTabListQueryKey({ project_overrides: true }), []);
@@ -88,6 +110,8 @@ const render = renderWithQueries(
   },
 );
 beforeEach(rejectApiRequests);
+// The Machines page polls remote access through its store, which has its own tests.
+beforeEach(() => useRemoteStore.setState({ refresh: () => Promise.resolve() }));
 
 const mocks = vi.hoisted(() => {
   const mockGetWorkspaceSetting = vi.fn(() => ({

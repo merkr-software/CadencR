@@ -8,6 +8,14 @@ pub struct RemoteDevice {
     pub label: Option<String>,
     pub created_at: String,
     pub last_seen_at: Option<String>,
+    /// The device's identity on every machine of the mesh: revoking it here
+    /// revokes it everywhere.
+    pub uuid: String,
+    /// The peer machine that provisioned this device here (it paired with
+    /// that machine); `None` when it paired with this one.
+    pub provisioned_by: Option<String>,
+    /// It holds a live socket to this machine right now.
+    pub connected: bool,
 }
 
 /// One audit-trail entry (`pair` / `connect` / `revoke` / `pair_rejected`).

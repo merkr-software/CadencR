@@ -21,6 +21,14 @@ export function useRouteProjectId(): number | null {
   });
 }
 
+/** The conversation a router location shows, for a read at event time. */
+export function locationFeatureId(location: {
+  pathname: string;
+  search?: { featureId?: unknown };
+}): number | null {
+  return routeId(location.pathname, 2, location.search?.featureId);
+}
+
 /** The conversation the current route shows; re-renders the caller only when it changes. */
 export function useRouteFeatureId(): number | null {
   return useRouterState({

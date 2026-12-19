@@ -6,14 +6,21 @@ pub(crate) use crate::domain::agents::adapter::RuntimePromptAttachment as Prompt
 use crate::domain::agents::runtime_adapter;
 use crate::domain::ws_session::protocol::PromptSendPayload;
 
-use super::conversation_references::ResolvedConversationReference;
+use super::directives::PromptDirectives;
 
+/// `session_id` is the CadencR session the prompt is sent to: a virtual skill
+/// names it in the briefs it has the agent write.
 pub(crate) fn expand_prompt_for_provider<'a>(
     text: &'a str,
-    conversation_references: &[ResolvedConversationReference],
+    session_id: i64,
+    directives: &PromptDirectives,
 ) -> std::borrow::Cow<'a, str> {
-    let command_expanded = crate::domain::agents::orchestration_skills::expand_prompt(text);
-    super::conversation_references::append_instructions(command_expanded, conversation_references)
+    let command_expanded = crate::domain::agents::orchestration_skills::expand_prompt(
+        text,
+        session_id,
+        directives.machines.as_ref(),
+    );
+    super::conversation_references::append_instructions(command_expanded, &directives.references)
 }
 
 pub(crate) fn build_content_value_for_provider(

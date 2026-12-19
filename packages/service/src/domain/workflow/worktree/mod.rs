@@ -22,6 +22,7 @@ mod branch;
 mod db;
 mod destroy;
 mod envelope;
+pub(crate) mod launch_preflight;
 mod new_branch;
 mod provisional;
 mod replay;
@@ -41,6 +42,7 @@ pub use db::{
 };
 pub use destroy::{resolve_destroy_commands, run_destroy_commands, DestroyError};
 pub use new_branch::branch_prefix;
+pub(crate) use new_branch::only_remote_branch;
 pub use provisional::{
     adopt_provisional, create_provisional, discard_provisional, head_state, head_state_is,
     provisional_markers_dir, sweep_provisional_markers, ProvisionalWorktree,
@@ -132,7 +134,8 @@ pub async fn ensure_worktree(
 /// "On branch", just on a freshly forked branch. Called from the prompt send
 /// flow *after* auto-naming (see `prepare_branch_provisioning`) so the branch
 /// name reflects the prompt-derived feature title, matching how the worktree
-/// path names its branch. Returns the new branch name.
+/// path names its branch. Returns the new branch name. A conversation another
+/// machine started never overwrites an ignored file here to switch.
 ///
 /// The name is recorded under `feature_branch` — never `worktree_branch`,
 /// which the UI reads as "this feature has a worktree". Without that record
@@ -148,7 +151,11 @@ pub async fn create_project_branch(
 ) -> Result<String, String> {
     let project_dir = get_project_directory(read_pool, project_id).await?;
     let branch = new_branch::derive_branch_name(read_pool, feature_id, project_id).await?;
-    new_branch::create_branch_in_project(&project_dir, &branch, base).await?;
+    let keep_ignored =
+        crate::domain::features::launch_key::started_elsewhere(read_pool, feature_id)
+            .await
+            .map_err(|e| e.to_string())?;
+    new_branch::create_branch_in_project(&project_dir, &branch, base, keep_ignored).await?;
     set_setting(
         write_pool,
         feature_id,
@@ -436,6 +443,54 @@ mod tests {
 
         assert!(saved.is_err());
         assert_eq!(get_setting(&pool, 1, "worktree_path").await.unwrap(), None);
+    }
+
+    /// "From branch" in a folder where `secret.env` is ignored, from a base
+    /// that tracks it: another machine's conversation keeps the file and is
+    /// refused, a local one keeps Git's behavior.
+    #[tokio::test]
+    async fn a_conversation_from_another_machine_never_overwrites_an_ignored_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        crate::shared::git_cli::run_git(&["init", "-q", "-b", "main"], repo)
+            .await
+            .unwrap();
+        crate::domain::git::workflow_service::ignored_file_tracked_by(repo).await;
+        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'p', ?)")
+            .bind(repo.to_string_lossy().as_ref())
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO features (id, project_id, title, status) VALUES
+               (1, 1, 'Local', 'active'), (2, 1, 'Remote', 'active');
+             INSERT INTO feature_launch_keys (launch_key, feature_id)
+               VALUES ('6f1c1e9a-1d2b-4c3d-8e4f-5a6b7c8d9e0f', 2);",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let refused = create_project_branch(&pool, &pool, 2, 1, Some("tracked")).await;
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|e| e.contains("would be overwritten")),
+            "{refused:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("secret.env")).unwrap(),
+            "mine\n"
+        );
+
+        create_project_branch(&pool, &pool, 1, 1, Some("tracked"))
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(repo.join("secret.env")).unwrap(),
+            "theirs\n"
+        );
     }
 
     #[tokio::test]

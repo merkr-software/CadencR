@@ -36,6 +36,8 @@ pub enum ValueKind {
     IdList(&'static [&'static str]),
     /// A JSON object of replaceable built-in tab → custom tab id.
     TabReplacements,
+    /// A machine's node id (lowercase hyphenated UUID), or empty for none.
+    MachineId,
     /// A JSON object storing a virtual skill's last-used wizard configuration.
     VirtualSkillConfig,
 }
@@ -71,6 +73,7 @@ impl SettingSpec {
                 .is_ok_and(|number| (min..=max).contains(&number)),
             ValueKind::IdList(allowed) => is_id_list(value, allowed),
             ValueKind::TabReplacements => tab_replacements::is_valid(value),
+            ValueKind::MachineId => crate::domain::placement::is_preferred_machine_value(value),
             ValueKind::VirtualSkillConfig => virtual_skill_config::is_valid(value),
         }
     }
@@ -230,6 +233,9 @@ pub fn project_spec(key: &str) -> Option<SettingSpec> {
             ValueKind::Enum(&["new", "reuse", "skip"]),
             None,
         )),
+        crate::domain::placement::PREFERRED_MACHINE_KEY => {
+            Some(SettingSpec::new(ValueKind::MachineId, None))
+        }
         _ => None,
     }
 }
@@ -389,6 +395,15 @@ mod tests {
         assert!(workspace_spec("claude_cli_path").is_none());
         assert!(project_spec("branch_prefix").is_none());
         assert!(project_spec("setup_worktree").is_none());
+    }
+
+    #[test]
+    fn preferred_machine_takes_a_node_id_or_nothing() {
+        let spec = project_spec("preferred_machine").unwrap();
+        assert!(spec.is_valid(""));
+        assert!(spec.is_valid("3f2504e0-4f89-41d3-9a0c-0305e82c3301"));
+        assert!(!spec.is_valid("Studio"));
+        assert!(workspace_spec("preferred_machine").is_none());
     }
 
     #[test]

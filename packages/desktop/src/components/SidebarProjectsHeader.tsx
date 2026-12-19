@@ -1,7 +1,13 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo } from "react";
-import { ChevronDown, ChevronRight, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderOpen, GitBranch, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SidebarDisplayOptionsButton } from "@/components/SidebarDisplayOptionsPopover";
 import { HOVER_REVEAL_CLASS, SECTION_DIVIDER_CLASS } from "@/components/SidebarBlock";
 import type { SectionFold, SectionReorder } from "@/hooks/useSidebarSections";
@@ -9,9 +15,12 @@ import { SidebarLensMenu } from "@/components/SidebarLensMenu";
 import { cn } from "@/lib/utils";
 
 interface SidebarProjectsHeaderProps {
+  /** Pick a folder on this computer (desktop shell only). */
   onAddProject: () => void;
+  /** Clone a repository from its URL on the machine running the service. */
+  onCloneProject: () => void;
   isAddingProject: boolean;
-  canAddProject: boolean;
+  canPickFolder: boolean;
   /** Omitted when there is nothing to re-sort (projects sorted live or by name, or not shown). */
   onRefresh?: () => void;
   isRefreshing: boolean;
@@ -29,8 +38,9 @@ interface SidebarProjectsHeaderProps {
  */
 export const SidebarProjectsHeader = memo(function SidebarProjectsHeader({
   onAddProject,
+  onCloneProject,
   isAddingProject,
-  canAddProject,
+  canPickFolder,
   onRefresh,
   isRefreshing,
   fold,
@@ -61,19 +71,12 @@ export const SidebarProjectsHeader = memo(function SidebarProjectsHeader({
             <RefreshCw className={isRefreshing ? "animate-spin" : undefined} />
           </Button>
         )}
-        {canAddProject ? (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={onAddProject}
-            disabled={isAddingProject}
-            title={t("sidebar.projectsHeader.addProject", "Add project")}
-            aria-label={t("sidebar.projectsHeader.addProject", "Add project")}
-            className={cn(HOVER_REVEAL_CLASS, "phone:size-11")}
-          >
-            <Plus />
-          </Button>
-        ) : null}
+        <AddProjectMenu
+          onAddProject={onAddProject}
+          onCloneProject={onCloneProject}
+          isAddingProject={isAddingProject}
+          canPickFolder={canPickFolder}
+        />
         <Button
           variant="ghost"
           size="icon-xs"
@@ -98,3 +101,44 @@ export const SidebarProjectsHeader = memo(function SidebarProjectsHeader({
     </div>
   );
 });
+
+/** The header's "+": open a folder (desktop shell) or clone from a URL. */
+function AddProjectMenu({
+  onAddProject,
+  onCloneProject,
+  isAddingProject,
+  canPickFolder,
+}: Pick<
+  SidebarProjectsHeaderProps,
+  "onAddProject" | "onCloneProject" | "isAddingProject" | "canPickFolder"
+>) {
+  const { t } = useUiTranslation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          disabled={isAddingProject}
+          title={t("sidebar.projectsHeader.addProject", "Add project")}
+          aria-label={t("sidebar.projectsHeader.addProject", "Add project")}
+          className={cn(HOVER_REVEAL_CLASS, "phone:size-11")}
+        >
+          <Plus />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {canPickFolder ? (
+          <DropdownMenuItem onSelect={onAddProject}>
+            <FolderOpen />
+            {t("sidebar.projectsHeader.openFolder", "Open a folder…")}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem onSelect={onCloneProject}>
+          <GitBranch />
+          {t("sidebar.projectsHeader.cloneFromUrl", "Clone from a URL…")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

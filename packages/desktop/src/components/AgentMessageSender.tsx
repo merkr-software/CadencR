@@ -7,6 +7,9 @@ import { navigateToFeatureIdOrHome } from "@/components/project-feature-navigati
 import { formatStreamTimestamp } from "@/lib/date-utils";
 import { ProviderIcon } from "@/lib/provider-icons";
 import { usePointSidebarFeature } from "@/hooks/usePointSidebarFeature";
+import { useMachineScope } from "@/lib/mesh/machine-scope";
+import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
+import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 
 interface AgentMessageSenderProps {
   origin: AgentMessageOrigin;
@@ -41,6 +44,13 @@ export const AgentMessageSender = memo(function AgentMessageSender({
 });
 
 function SenderName({ origin }: { origin: AgentMessageOrigin }): ReactElement {
+  const machine = useMachineScope();
+  // Another machine's ids: its own list names the sender, never this machine's.
+  if (machine !== null) return <MachineSenderName nodeId={machine} origin={origin} />;
+  return <LocalSenderName origin={origin} />;
+}
+
+function LocalSenderName({ origin }: { origin: AgentMessageOrigin }): ReactElement {
   const { t } = useUiTranslation();
   const sourceFeatureId = origin.sourceFeatureId ?? 0;
   const featureQuery = useGetFeature(sourceFeatureId, {
@@ -58,15 +68,72 @@ function SenderName({ origin }: { origin: AgentMessageOrigin }): ReactElement {
   }
   if (feature) return <SourceConversationButton feature={feature} note={origin.note} />;
 
-  const tooltip = [
-    featureQuery.isError
-      ? t(
-          "conversation.stream.agentMessageSender.conversationCouldNotBeLoaded",
-          "Conversation could not be loaded",
-        )
-      : null,
-    origin.note,
-  ].filter((part): part is string => Boolean(part));
+  return (
+    <UnknownSender
+      origin={origin}
+      error={
+        featureQuery.isError
+          ? t(
+              "conversation.stream.agentMessageSender.conversationCouldNotBeLoaded",
+              "Conversation could not be loaded",
+            )
+          : null
+      }
+    />
+  );
+}
+
+/**
+ * A sender on another machine, from that machine's list of conversations;
+ * one it no longer lists (archived) is named by its session.
+ */
+function MachineSenderName({
+  nodeId,
+  origin,
+}: {
+  nodeId: string;
+  origin: AgentMessageOrigin;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  const open = useOpenRemoteConversation();
+  const feature = useMachineRegistryStore((state) =>
+    origin.sourceFeatureId
+      ? state.snapshots[nodeId]?.features.find((item) => item.id === origin.sourceFeatureId)
+      : undefined,
+  );
+  if (!feature) return <UnknownSender origin={origin} error={null} />;
+  return (
+    <button
+      type="button"
+      onClick={() => open({ nodeId, uuid: feature.uuid })}
+      className="-my-0.5 inline-flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      title={origin.note ?? undefined}
+      aria-label={t(
+        "conversation.stream.agentMessageSender.sentByOpenConversation",
+        "Sent by {{title}}. Open conversation",
+        { title: feature.title },
+      )}
+    >
+      <ProviderIcon
+        providerId={feature.runtime_provider}
+        alt=""
+        variant="mono"
+        className="size-3 shrink-0"
+      />
+      <span className="truncate">{feature.title}</span>
+    </button>
+  );
+}
+
+function UnknownSender({
+  origin,
+  error,
+}: {
+  origin: AgentMessageOrigin;
+  error: string | null;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  const tooltip = [error, origin.note].filter((part): part is string => Boolean(part));
   return (
     <span className="truncate font-medium text-foreground" title={tooltip.join(" · ") || undefined}>
       {origin.sourceSessionId

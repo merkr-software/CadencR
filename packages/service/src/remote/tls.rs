@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 /// `ring` explicitly, once, so TLS setup is deterministic. Ignoring the result
 /// is correct: a prior install by another component is fine — we only need *a*
 /// provider present.
-fn ensure_crypto_provider() {
+pub(crate) fn ensure_crypto_provider() {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {
         #[expect(
@@ -98,13 +98,17 @@ fn write_public(path: &Path, contents: &str) -> Result<()> {
 /// Colon-grouped uppercase SHA-256 of the DER cert — the standard
 /// "trust on first use" display form (`AB:CD:EF:...`).
 fn fingerprint_from_pem(pem: &str) -> Result<String> {
-    let der = first_cert_der(pem)?;
-    let digest = Sha256::digest(&der);
-    Ok(digest
+    Ok(fingerprint_of_der(&first_cert_der(pem)?))
+}
+
+/// The fingerprint form shown to users and pinned by mesh peers, for a DER
+/// certificate.
+pub fn fingerprint_of_der(der: &[u8]) -> String {
+    Sha256::digest(der)
         .iter()
         .map(|b| format!("{b:02X}"))
         .collect::<Vec<_>>()
-        .join(":"))
+        .join(":")
 }
 
 fn first_cert_der(pem: &str) -> Result<Vec<u8>> {

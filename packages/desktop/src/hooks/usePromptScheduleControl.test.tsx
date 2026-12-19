@@ -31,4 +31,27 @@ describe("usePromptScheduleControl", () => {
     onSaved();
     expect(addHistoryEntry).toHaveBeenCalledWith("/cadencr:review branch");
   });
+
+  it("schedules Auto as written: the service picks the machine at each run", () => {
+    const onScheduleRequest = vi.fn();
+    const { result } = renderHook(() =>
+      usePromptScheduleControl({
+        onScheduleRequest,
+        featureId: 1,
+        enabled: true,
+        textRef: { current: "/cadencr:review" },
+        decorate: (text) => text.replace("/cadencr:review", "/cadencr:review --machine=auto"),
+        editorRef: { current: null },
+        setText: vi.fn(),
+        saveDraft: vi.fn(),
+        addHistoryEntry: vi.fn(),
+        interactedRef: { current: false },
+      }),
+    );
+    result.current?.requestSchedule();
+    expect(onScheduleRequest).toHaveBeenCalledWith(
+      "/cadencr:review --machine=auto",
+      expect.any(Function),
+    );
+  });
 });

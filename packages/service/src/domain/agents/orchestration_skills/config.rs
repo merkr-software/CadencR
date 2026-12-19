@@ -9,6 +9,8 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::machines::SkillMachines;
+
 /// Where a spawned session works, relative to the invoking conversation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -19,6 +21,9 @@ pub enum SkillWorktree {
     New,
     /// The project's main checkout, without a worktree.
     Project,
+    /// On another machine: the branch this conversation pushed, in a worktree
+    /// of its own there (the cross-machine stand-in for `Same`).
+    Pushed,
 }
 
 impl SkillWorktree {
@@ -27,11 +32,12 @@ impl SkillWorktree {
             Self::Same => "same",
             Self::New => "new",
             Self::Project => "project",
+            Self::Pushed => "pushed",
         }
     }
 
     pub(crate) fn from_flag(value: &str) -> Option<Self> {
-        [Self::Same, Self::New, Self::Project]
+        [Self::Same, Self::New, Self::Project, Self::Pushed]
             .into_iter()
             .find(|worktree| worktree.flag_value() == value)
     }
@@ -47,6 +53,20 @@ impl SkillWorktree {
                  — a fresh worktree on a new branch from the current one"
             }
             Self::Project => "`{ \"mode\": \"none\" }` — the project's main checkout, no worktree",
+            Self::Pushed => {
+                "`{ \"mode\": \"pushed_branch\", \"reuse_branch\": \"<current branch>\" }` \
+                 — the branch this conversation pushed, in its own worktree on the target machine"
+            }
+        }
+    }
+
+    /// The placement on the chosen machine: this conversation's worktree does
+    /// not exist on another one, and a pushed branch means nothing here.
+    fn on(self, crosses: bool) -> Self {
+        match (self, crosses) {
+            (Self::Same, true) => Self::Pushed,
+            (Self::Pushed, false) => Self::Same,
+            (worktree, _) => worktree,
         }
     }
 }
@@ -60,13 +80,21 @@ pub struct SkillParameters {
     /// Offered worktree placements; the first is the skill's default. The
     /// wizard only shows a choice when there are at least two.
     pub worktrees: &'static [SkillWorktree],
+    /// The placements offered when the session runs on another machine of the
+    /// mesh, the default first. Empty: the skill has no machine choice.
+    pub machine_worktrees: &'static [SkillWorktree],
 }
 
 impl SkillParameters {
     pub const NONE: Self = Self {
         agent: false,
         worktrees: &[],
+        machine_worktrees: &[],
     };
+
+    pub fn offers_machine(&self) -> bool {
+        !self.machine_worktrees.is_empty()
+    }
 
     pub fn is_empty(&self) -> bool {
         !self.agent && self.worktrees.len() < 2
@@ -81,6 +109,9 @@ pub(super) struct SkillConfig {
     thinking: Option<String>,
     mode: Option<String>,
     worktree: Option<SkillWorktree>,
+    machine: Option<String>,
+    /// The skill's placement on another machine when none is chosen.
+    machine_default: Option<SkillWorktree>,
 }
 
 impl SkillConfig {
@@ -90,7 +121,10 @@ impl SkillConfig {
     /// merely contain `--` pass through untouched. A repeated flag keeps its
     /// last value.
     pub(super) fn parse<'a>(args: &'a str, parameters: &SkillParameters) -> (Self, &'a str) {
-        let mut config = Self::default();
+        let mut config = Self {
+            machine_default: parameters.machine_worktrees.first().copied(),
+            ..Self::default()
+        };
         let mut rest = args.trim_start();
         while let Some(flag) = rest.strip_prefix("--") {
             let end = flag.find(char::is_whitespace).unwrap_or(flag.len());
@@ -118,19 +152,34 @@ impl SkillConfig {
             "thinking" if parameters.agent => self.thinking = Some(value),
             "mode" if parameters.agent => self.mode = Some(value),
             "worktree" => match SkillWorktree::from_flag(&value) {
-                Some(worktree) if parameters.worktrees.contains(&worktree) => {
+                Some(worktree)
+                    if parameters.worktrees.contains(&worktree)
+                        || parameters.machine_worktrees.contains(&worktree) =>
+                {
                     self.worktree = Some(worktree)
                 }
                 _ => return false,
             },
+            "machine" if parameters.offers_machine() => self.machine = Some(value),
             _ => return false,
         }
         true
     }
 
+    /// The provider `--provider` pinned.
+    pub(super) fn provider(&self) -> Option<&str> {
+        self.provider.as_deref()
+    }
+
+    /// The machine id `--machine` named, for the caller to resolve.
+    pub(super) fn machine(&self) -> Option<&str> {
+        self.machine.as_deref()
+    }
+
     /// The section appended to the expanded prompt, or `None` when nothing
-    /// was pinned.
-    pub(super) fn render(&self) -> Option<String> {
+    /// was pinned. `machines` resolves `--machine`; without it the id alone is
+    /// named.
+    pub(super) fn render(&self, machines: Option<&SkillMachines>) -> Option<String> {
         let mut lines = Vec::new();
         let mut push = |parameter: &str, value: &Option<String>| {
             if let Some(value) = value {
@@ -141,7 +190,19 @@ impl SkillConfig {
         push("model", &self.model);
         push("thinking_level", &self.thinking);
         push("permission_mode", &self.mode);
-        if let Some(worktree) = self.worktree {
+        let crosses = machines.is_some_and(SkillMachines::crosses);
+        match (machines, self.machine.as_deref()) {
+            (Some(machines), _) => lines.push(machines.configuration_line()),
+            (None, Some(id)) => lines.push(format!("- `node`: `{id}`")),
+            (None, None) => {}
+        }
+        // On another machine the placement is always spelled out: the
+        // skill's own default may be this conversation's worktree.
+        let worktree = match self.worktree {
+            None if crosses => self.machine_default,
+            worktree => worktree.map(|worktree| worktree.on(crosses)),
+        };
+        if let Some(worktree) = worktree {
             lines.push(format!("- `branch`: {}", worktree.spawn_branch()));
         }
         if lines.is_empty() {
@@ -178,6 +239,11 @@ mod tests {
             SkillWorktree::New,
             SkillWorktree::Project,
         ],
+        machine_worktrees: &[
+            SkillWorktree::Pushed,
+            SkillWorktree::New,
+            SkillWorktree::Project,
+        ],
     };
 
     #[test]
@@ -195,6 +261,8 @@ mod tests {
                 thinking: Some("high".into()),
                 mode: Some("plan".into()),
                 worktree: Some(SkillWorktree::New),
+                machine: None,
+                machine_default: Some(SkillWorktree::Pushed),
             }
         );
     }
@@ -209,18 +277,25 @@ mod tests {
         let worktree_only = SkillParameters {
             agent: false,
             worktrees: &[SkillWorktree::Same, SkillWorktree::New],
+            ..SkillParameters::NONE
         };
         let (config, rest) = SkillConfig::parse("--model=opus x", &worktree_only);
         assert_eq!(config, SkillConfig::default());
         assert_eq!(rest, "--model=opus x");
 
-        // A worktree the skill doesn't offer is not consumed.
-        let (_, rest) = SkillConfig::parse("--worktree=project x", &worktree_only);
-        assert_eq!(rest, "--worktree=project x");
+        // A worktree the skill doesn't offer is not consumed, nor a machine.
+        for args in [
+            "--worktree=project x",
+            "--machine=abc x",
+            "--worktree=pushed x",
+        ] {
+            let (_, rest) = SkillConfig::parse(args, &worktree_only);
+            assert_eq!(rest, args);
+        }
 
         for args in ["--model x", "--model= x", "--verbose=1 x"] {
             let (config, rest) = SkillConfig::parse(args, &ALL);
-            assert_eq!(config, SkillConfig::default(), "{args}");
+            assert_eq!(config.render(None), None, "{args}");
             assert_eq!(rest, args, "{args}");
         }
     }
@@ -230,7 +305,7 @@ mod tests {
         // A backtick or quote would break out of the rendered code span.
         for args in ["--model=a`b x", "--model=\"opus\" x", "--mode=plan*now x"] {
             let (config, rest) = SkillConfig::parse(args, &ALL);
-            assert_eq!(config, SkillConfig::default(), "{args}");
+            assert_eq!(config.render(None), None, "{args}");
             assert_eq!(rest, args, "{args}");
         }
         let (config, _) = SkillConfig::parse("--model=opus[1m] --provider=open_code", &ALL);
@@ -248,9 +323,9 @@ mod tests {
 
     #[test]
     fn render_lists_only_pinned_values() {
-        assert_eq!(SkillConfig::default().render(), None);
+        assert_eq!(SkillConfig::default().render(None), None);
         let (config, _) = SkillConfig::parse("--model=opus --worktree=project", &ALL);
-        let section = config.render().unwrap();
+        let section = config.render(None).unwrap();
         assert!(section.starts_with("## Session configuration chosen by the user"));
         assert!(section.contains("- `model`: `opus`"));
         assert!(section.contains("`{ \"mode\": \"none\" }`"));
@@ -262,10 +337,41 @@ mod tests {
     fn empty_parameters_mean_no_wizard() {
         assert!(SkillParameters::NONE.is_empty());
         let single = SkillParameters {
-            agent: false,
             worktrees: &[SkillWorktree::New],
+            ..SkillParameters::NONE
         };
         assert!(single.is_empty());
         assert!(!ALL.is_empty());
+    }
+
+    #[test]
+    fn a_machine_is_named_and_swaps_the_worktree_for_the_pushed_branch() {
+        use crate::domain::agents::orchestration_skills::machines::fixtures::{
+            machines, SOURCE_ID, TARGET_ID,
+        };
+        let args = format!("--machine={TARGET_ID} --model=opus brief");
+        let (config, rest) = SkillConfig::parse(&args, &ALL);
+        assert_eq!(rest, "brief");
+        assert_eq!(config.machine(), Some(TARGET_ID));
+
+        // Another machine: the default placement becomes the pushed branch.
+        let section = config.render(Some(&machines(TARGET_ID))).unwrap();
+        assert!(section.contains(&format!("- `node`: `{TARGET_ID}` — **Linux box**")));
+        assert!(section.contains("\"mode\": \"pushed_branch\""));
+        assert!(!section.contains("reuse_worktree"));
+
+        // A hand-typed "same" means the pushed branch there; "new" stays new.
+        let (same, _) = SkillConfig::parse("--worktree=same", &ALL);
+        let section = same.render(Some(&machines(TARGET_ID))).unwrap();
+        assert!(section.contains("pushed_branch"));
+        let (new, _) = SkillConfig::parse("--worktree=new", &ALL);
+        let section = new.render(Some(&machines(TARGET_ID))).unwrap();
+        assert!(section.contains("\"mode\": \"new_worktree\""));
+
+        // This machine: no node, and a pushed branch is this worktree again.
+        let (pushed, _) = SkillConfig::parse("--worktree=pushed", &ALL);
+        let section = pushed.render(Some(&machines(SOURCE_ID))).unwrap();
+        assert!(section.contains("omit `node`"));
+        assert!(section.contains("reuse_worktree"));
     }
 }

@@ -17,8 +17,7 @@ pub(in crate::domain::ws_session) struct SpawnInputs {
     pub naming: super::super::prompt_worktree::FirstPromptNaming,
     pub receipt_message_uuid: Option<String>,
     pub dispatch_claim: Option<(i64, String)>,
-    pub conversation_references:
-        Vec<super::super::conversation_references::ResolvedConversationReference>,
+    pub directives: super::super::directives::PromptDirectives,
     pub user_shell_context: PendingUserShellContext,
     /// The prompt's message, checkpointed before the agent's first tool.
     pub checkpoint_message_id: Option<i64>,
@@ -33,7 +32,7 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
         naming,
         receipt_message_uuid,
         dispatch_claim,
-        conversation_references,
+        directives,
         user_shell_context,
         checkpoint_message_id,
     } = inputs;
@@ -42,7 +41,8 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
     let attachments = payload_attachments(&context.payload);
     // Expand Cadencr prompt directives only for the provider while keeping the
     // concise command and conversation-reference tokens persisted.
-    let prompt_text = expand_prompt_for_provider(&context.payload.text, &conversation_references);
+    let prompt_text =
+        expand_prompt_for_provider(&context.payload.text, context.db_session_id, &directives);
     let prompt_text = match user_shell_context.append_to_prompt(prompt_text) {
         Ok(prompt) => prompt,
         Err(error) => {

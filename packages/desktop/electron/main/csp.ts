@@ -57,6 +57,9 @@ export function rendererCsp(
       ...connectSources(developmentEndpoints.rendererUrl),
     );
   }
+  // The other machines of the mesh are reached through main, which checks
+  // each one's certificate for its exact origin (`mesh-peer-tls.ts`): the
+  // renderer connects to the local service only.
   const connectSrc = `connect-src 'self' data: ${[...new Set(connectUrls)].join(" ")}`;
   // The service's sandboxed visual shell (`/visual-frame`) is the only frame
   // the renderer embeds; its own CSP sandboxes whatever it renders, and this

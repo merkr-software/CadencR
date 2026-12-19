@@ -194,6 +194,14 @@ impl AppError {
         }
     }
 
+    /// The public details [`Self::with_public_details`] attached, if any.
+    pub(crate) fn public_details(&self) -> Option<&serde_json::Value> {
+        match self {
+            Self::WithPublicDetails { details, .. } => Some(details),
+            _ => None,
+        }
+    }
+
     pub(crate) fn with_public_details(self, details: serde_json::Value) -> Self {
         let error = match self {
             Self::WithPublicDetails { error, .. } => error,

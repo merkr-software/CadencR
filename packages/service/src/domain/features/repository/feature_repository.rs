@@ -6,7 +6,7 @@ use super::super::title::{
 };
 use crate::error::AppError;
 
-const FEATURE_COLUMNS: &str = r#"f.id, f.project_id, f.title, f.status,
+const FEATURE_COLUMNS: &str = r#"f.id, f.uuid, f.project_id, f.title, f.status,
            COALESCE(f.type, 'ws-session') as type_, f.label,
            COALESCE(ls.model, f.model_session) AS model_session,
            COALESCE(ls.runtime_provider, f.agent_runtime_session) AS runtime_provider,
@@ -203,22 +203,26 @@ pub async fn create_feature(
     type_: &str,
 ) -> Result<i64, AppError> {
     let result = sqlx::query(
-        "INSERT INTO features (project_id, title, status, type) VALUES (?, ?, 'active', ?)",
+        "INSERT INTO features (project_id, title, status, type, uuid) VALUES (?, ?, 'active', ?, ?)",
     )
     .bind(project_id)
     .bind(title)
     .bind(type_)
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .execute(pool)
     .await?;
     Ok(result.last_insert_rowid())
 }
 
-pub async fn get_max_session_num(pool: &SqlitePool, project_id: i64) -> Result<i64, AppError> {
+pub async fn get_max_session_num(
+    conn: &mut sqlx::SqliteConnection,
+    project_id: i64,
+) -> Result<i64, AppError> {
     let row: Option<(Option<i64>,)> = sqlx::query_as(
         "SELECT MAX(CAST(REPLACE(title, 'Session ', '') AS INTEGER)) FROM features WHERE project_id = ? AND title LIKE 'Session %'",
     )
     .bind(project_id)
-    .fetch_optional(pool)
+    .fetch_optional(conn)
     .await?;
     Ok(row.and_then(|r| r.0).unwrap_or(0))
 }
@@ -377,14 +381,8 @@ pub async fn is_empty(pool: &SqlitePool, id: i64) -> Result<bool, AppError> {
         return Ok(true);
     }
 
-    let message_exists: Option<(i64,)> = sqlx::query_as(
-        "SELECT 1 FROM agent_messages WHERE session_id IN \
-         (SELECT id FROM agent_sessions WHERE feature_id = ?) LIMIT 1",
-    )
-    .bind(id)
-    .fetch_optional(pool)
-    .await?;
-    Ok(message_exists.is_none())
+    let mut conn = pool.acquire().await?;
+    Ok(!super::delete::has_messages(&mut conn, id).await?)
 }
 
 #[cfg(test)]
@@ -396,7 +394,7 @@ mod tests {
         let pool = SqlitePool::connect(":memory:").await.unwrap();
         sqlx::query(
             r#"CREATE TABLE features (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 project_id INTEGER NOT NULL,
                 title TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'active',
@@ -427,7 +425,7 @@ mod tests {
         .unwrap();
         sqlx::query(
             r#"CREATE TABLE agent_sessions (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 feature_id INTEGER NOT NULL,
                 status TEXT NOT NULL,
                 is_pinned INTEGER NOT NULL DEFAULT 0,

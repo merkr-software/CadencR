@@ -106,12 +106,17 @@ the window to front and enables focus emulation (a hidden window otherwise break
 pnpm -s qa cdp "<run>" eval "<js expression; promises are awaited, the value is printed as JSON>"
 pnpm -s qa cdp "<run>" click 'button[aria-label="Send message"]'   # CSS selector, or text=<exact visible text>
 pnpm -s qa cdp "<run>" type "some text"                            # into the focused element
-pnpm -s qa cdp "<run>" key Enter
+pnpm -s qa cdp "<run>" key Enter                                   # or a combination: Meta+Enter, Control+Shift+K
 pnpm -s qa cdp "<run>" screenshot <name>                           # -> <run>/screenshots/<name>.png
 pnpm -s qa cdp "<run>" targets
 ```
 
 - `click` is a real mouse event; Radix triggers ignore synthetic `el.click()`.
+- `key` takes one key (`Enter`, `Escape`, `ArrowDown`, `k`) or modifiers joined with `+` (`Meta+`, `Control+`,
+  `Alt+`, `Shift+`): the modifiers go down before the key and come up after it, as on a real keyboard. Name the
+  platform's modifier yourself: `Meta` is ⌘ on macOS, `Control` on Linux. Only key events are sent (no
+  text, no editing command): `Shift+k` stays `k` (write `Shift+K`), and editing shortcuts such as Meta+A or
+  Meta+V do nothing in a text field.
 - Each command fails (instead of hanging) when the page reloads or the app exits, and after 180 s.
 - Quote run paths: a scratchpad or `$TMPDIR` may contain spaces. The commands `qa` prints are already quoted.
 - Wait for state before asserting: `eval` a promise that polls the DOM (with a deadline) instead of sleeping.

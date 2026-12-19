@@ -377,22 +377,42 @@ export function parseZoomFactor(rawFactor: unknown): number {
 export function parseNotifyOptions(rawOpts: unknown): NotifyOptions {
   if (!rawOpts || typeof rawOpts !== "object") throw new Error("Expected notification options.");
   const opts = rawOpts as Record<string, unknown>;
-  const routeType = opts.routeType;
-  if (routeType !== "session") {
+  if (opts.routeType !== "session" && opts.routeType !== "machine") {
     throw new Error("Invalid notification route type.");
   }
   const mode = opts.mode;
   if (mode !== "native" && mode !== "in_app") {
     throw new Error("Invalid notification mode.");
   }
-  return {
+  const text = {
     title: boundedString(opts.title, "title", 120),
     body: boundedString(opts.body, "body", 500),
+    mode,
+  } as const;
+  if (opts.routeType === "machine") {
+    return {
+      ...text,
+      routeType: "machine",
+      machineId: meshId(opts.machineId, "machineId"),
+      conversationUuid: meshId(opts.conversationUuid, "conversationUuid"),
+    };
+  }
+  return {
+    ...text,
+    routeType: "session",
     featureId: positiveInteger(opts.featureId, "featureId"),
     projectId: positiveInteger(opts.projectId, "projectId"),
-    routeType,
-    mode,
   };
+}
+
+/** Machine ids and conversation uuids: lowercase hyphenated UUIDs (docs/MESH.md). */
+const MESH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function meshId(value: unknown, name: string): string {
+  if (typeof value !== "string" || !MESH_ID.test(value)) {
+    throw new Error(`Invalid notification ${name}.`);
+  }
+  return value;
 }
 
 function boundedString(value: unknown, name: string, maxLength: number): string {

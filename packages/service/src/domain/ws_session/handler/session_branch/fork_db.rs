@@ -42,11 +42,12 @@ pub(super) async fn create_forked_feature(
     // The copied prefix carries any content storage cleanup removed, so the
     // fork inherits the marker the desktop warns from.
     let new_feature_id = sqlx::query(
-        "INSERT INTO features (project_id, title, status, type, content_compacted_at) \
-         SELECT ?, ?, 'active', 'ws-session', content_compacted_at FROM features WHERE id = ?",
+        "INSERT INTO features (project_id, title, status, type, content_compacted_at, uuid) \
+         SELECT ?, ?, 'active', 'ws-session', content_compacted_at, ? FROM features WHERE id = ?",
     )
     .bind(project_id)
     .bind(&fork_title)
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .bind(source_feature_id)
     .execute(&mut *tx)
     .await?
@@ -71,14 +72,15 @@ pub(super) async fn create_forked_feature(
     let new_session_id = sqlx::query(
         "INSERT INTO agent_sessions \
             (feature_id, agent_type, runtime_provider, runtime_session_id, status, \
-             model, profile, runtime_overrides, thinking_effort, fast_mode, permission_mode, codex_permission_mode, draft_prompt, started_at) \
+             model, profile, runtime_overrides, thinking_effort, fast_mode, permission_mode, codex_permission_mode, draft_prompt, started_at, uuid) \
          SELECT ?, agent_type, runtime_provider, ?, 'paused', \
-             model, profile, runtime_overrides, thinking_effort, fast_mode, permission_mode, codex_permission_mode, ?, datetime('now') \
+             model, profile, runtime_overrides, thinking_effort, fast_mode, permission_mode, codex_permission_mode, ?, datetime('now'), ? \
          FROM agent_sessions WHERE id = ?",
     )
     .bind(new_feature_id)
     .bind(new_runtime_session_id)
     .bind(draft_text)
+    .bind(crate::shared::cross_machine_id::new_uuid())
     .bind(source_session_id)
     .execute(&mut *tx)
     .await?
@@ -139,12 +141,12 @@ mod tests {
             .unwrap();
         sqlx::raw_sql(
             "CREATE TABLE features (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL,
+                id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))), project_id INTEGER NOT NULL,
                 title TEXT, status TEXT, type TEXT, content_compacted_at TEXT);
              CREATE TABLE feature_settings (
                 feature_id INTEGER, key TEXT, value TEXT, PRIMARY KEY (feature_id, key));
              CREATE TABLE agent_sessions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, feature_id INTEGER NOT NULL,
+                id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))), feature_id INTEGER NOT NULL,
                 agent_type TEXT, runtime_provider TEXT, runtime_session_id TEXT,
                 status TEXT, model TEXT, profile TEXT, permission_mode TEXT,
                 codex_permission_mode TEXT DEFAULT 'default', draft_prompt TEXT,
@@ -295,6 +297,26 @@ mod tests {
                 .unwrap();
         assert_eq!(project_id, 3);
         assert_eq!(title, "My feature (fork)");
+
+        // The fork and its session are new conversations on every machine.
+        for (table, id, source) in [
+            ("features", fork.new_feature_id, 9),
+            ("agent_sessions", fork.new_session_id, 1),
+        ] {
+            let sql = format!("SELECT uuid FROM {table} WHERE id = ?");
+            let uuid: String = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.clone()))
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let source_uuid: String = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+                .bind(source)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(uuid::Uuid::parse_str(&uuid).unwrap().get_version_num(), 4);
+            assert_ne!(uuid, source_uuid, "{table}");
+        }
 
         // Worktree settings copied verbatim so it resolves to the same dir; the
         // unrelated setting is NOT dragged along.

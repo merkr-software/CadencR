@@ -70,15 +70,16 @@ pub(in crate::domain::ws_session) async fn handle_pending_prompt(
         .dispatch_claim()
         .map(|(message_id, token)| (message_id, token.to_string()));
     let receipt_message_uuid = persistence.tracked_message_uuid(&context.payload);
-    let conversation_references = match super::conversation_references::resolve(
+    let directives = match super::directives::resolve(
         &context.app_state.read_pool,
         context.feature_id,
+        context.db_session_id,
         &context.payload.text,
         !context.internal_replay,
     )
     .await
     {
-        Ok(references) => references,
+        Ok(directives) => directives,
         Err(error) => {
             delivery_lifecycle::fail_pending_receipt(
                 &context,
@@ -201,7 +202,7 @@ pub(in crate::domain::ws_session) async fn handle_pending_prompt(
         naming,
         receipt_message_uuid,
         dispatch_claim,
-        conversation_references,
+        directives,
         user_shell_context,
         checkpoint_message_id: persistence.message_id(),
     };

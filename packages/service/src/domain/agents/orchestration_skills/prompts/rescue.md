@@ -7,12 +7,18 @@ Follow these steps exactly:
 
 1. Write a tight, self-contained **situation summary** the fresh model can act on
    without any of this conversation's history. Include:
-   - The goal — what the user is ultimately trying to achieve.
-   - What has been tried and what happened (approaches, errors, dead ends).
+   - The goal — what the user is ultimately trying to achieve, in their own
+     words where they matter.
+   - The state: branch, last commit (`git log -1 --format='%H %s'`) and
+     uncommitted changes (`git status --short`).
+   - What has been tried and what happened (approaches, exact errors, dead
+     ends), and what is already verified.
    - The **specific stuck point** — the exact question, error, or decision that is
-     blocking progress right now.
+     blocking progress right now, and the command that reproduces it.
    - Relevant files/paths and any constraints (from the repo, the task, or the
      user). Reference `$ARGUMENTS` if the user passed a hint about where to focus.
+   - That this conversation is CadencR session `$SESSION_ID`, readable with
+     `project_read_session` when the summary leaves something out.
 2. Identify the current project id with `workspace_list_projects` (the project whose
    `path` is the closest ancestor of your working directory).
 3. Spawn the rescue session with `project_spawn_session`:
@@ -27,7 +33,9 @@ Follow these steps exactly:
    - `source_note`: `"cadencr:rescue"`.
    - `initial_message`: the situation summary from step 1, ending with an explicit
      request: "You are a fresh pair of eyes on a stuck task. Diagnose the blocker
-     and propose one concrete next step, plus one alternative. Be specific."
+     without changing any file (another agent owns this worktree) and propose one
+     concrete next step, plus one alternative, each with how to check it works.
+     Be specific."
 4. After spawning, also record the relationship with `project_link_sessions`
    (`link_type: "handoff"`, `note: "cadencr:rescue"`) so the graph shows this was a
    handoff.

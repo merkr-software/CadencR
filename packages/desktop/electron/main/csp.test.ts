@@ -120,4 +120,14 @@ describe("rendererCsp", () => {
     expect(scriptSrcLine).not.toContain("'unsafe-eval'");
     expect(scriptSrcLine).not.toContain("'unsafe-inline'");
   });
+
+  it("connects to no other machine of the mesh itself, and frames none of them", () => {
+    const csp = rendererCsp(true);
+    const connect = csp.split("; ").find((line) => line.startsWith("connect-src")) ?? "";
+    expect(connect.split(" ")).not.toContain("https:");
+    expect(connect.split(" ")).not.toContain("wss:");
+    expect(connect.split(" ")).not.toContain("http:");
+    expect(connect.split(" ")).not.toContain("ws:");
+    expect(csp.split("; ").find((line) => line.startsWith("frame-src"))).not.toContain("https:");
+  });
 });

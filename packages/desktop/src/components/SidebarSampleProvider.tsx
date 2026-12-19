@@ -20,7 +20,11 @@ import {
   SAMPLE_PROJECT_ICONS,
   SAMPLE_PROJECTS,
 } from "@/lib/sidebar-sample-data";
-import { buildSampleGates, buildSampleSummaries } from "@/lib/sidebar-sample-content";
+import {
+  buildSampleGates,
+  buildSampleSummaries,
+  SAMPLE_MACHINES,
+} from "@/lib/sidebar-sample-content";
 import { sampleViews, type SampleRow, type SampleViews } from "@/lib/sidebar-sample-views";
 import { SidebarSampleContext, type SidebarSampleData } from "@/lib/sidebar-sample-context";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
@@ -157,6 +161,7 @@ function useSampleState(enabled: boolean): SidebarSamplePreview | null {
         projectIcons: SAMPLE_PROJECT_ICONS,
         gates: copy.gates,
         summaries: copy.summaries,
+        machines: SAMPLE_MACHINES,
         mostRecentPendingFeatureId: replays > 0 ? SAMPLE_NEWEST_REQUEST_FEATURE_ID : null,
         pendingRequestId: replays > 0 ? `sample-replay-${replays}` : null,
         gateOwner,

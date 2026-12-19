@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("./renderer-window-security", () => ({ rendererLoadTarget: vi.fn() }));
-import { serviceRequestHeaders } from "./service-transport";
+import { blocksTlsConnection, serviceRequestHeaders } from "./service-transport";
 
 const config = { baseUrl: "http://127.0.0.1:5106", authToken: "main-process-secret" };
 const target = { kind: "url", value: "http://127.0.0.1:1427/" } as const;
@@ -97,5 +97,29 @@ describe("main-process sidecar credential broker", () => {
       config,
     );
     expect(headers).toEqual({ "X-Cadencr-Plugin-Token": "grant" });
+  });
+
+  it("never lets a token the renderer set itself out of the window", () => {
+    for (const url of ["https://10.0.0.5:5004/api/features/active", `${config.baseUrl}/health`]) {
+      const headers = serviceRequestHeaders(
+        { ...request, url, requestHeaders: { "X-Cadencr-Token": "device-token-for-box" } },
+        renderer,
+        target,
+        config,
+      );
+      expect(Object.values(headers)).not.toContain("device-token-for-box");
+    }
+  });
+});
+
+describe("blocksTlsConnection", () => {
+  it("lets the app window open no TLS connection of its own", () => {
+    expect(blocksTlsConnection("https://10.0.0.5:5004/api/projects", "xhr")).toBe(true);
+    expect(blocksTlsConnection("wss://10.0.0.5:5004/ws", "webSocket")).toBe(true);
+    expect(blocksTlsConnection("https://evil.example/beacon", "ping")).toBe(true);
+    expect(blocksTlsConnection("https://evil.example/collect", "other")).toBe(true);
+    // This machine's service, and what the CSP already governs (images, frames), pass through.
+    expect(blocksTlsConnection("http://127.0.0.1:5004/api/projects", "xhr")).toBe(false);
+    expect(blocksTlsConnection("https://evil.example/a.png", "image")).toBe(false);
   });
 });
