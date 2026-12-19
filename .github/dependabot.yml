@@ -8,6 +8,14 @@ updates:
     # updates are not subject to cooldowns and can still open immediately.
     cooldown:
       default-days: 14
+    # Upgrade @pierre/trees manually with its version-bound pnpm patch.
+    # Remove this rule when the patch is retired. Security updates stay enabled.
+    ignore:
+      - dependency-name: "@pierre/trees"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
     groups:
       # Group only minor/patch bumps together. Major (breaking) updates get
       # their own PRs so risky migrations (e.g. react-query v5, TypeScript
