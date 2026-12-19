@@ -137,9 +137,16 @@ describe("sidebar views", () => {
   });
 
   it("returns for any nesting depth", () => {
-    expect(show(`${"(".repeat(50_000)}/label:bug`)).toEqual([1]);
+    expect(show(`${"(".repeat(50_000)}/label:bug`)).toEqual([1, 2, 3, 4]);
     expect(() => show(`${"- ".repeat(50_000)}login`)).not.toThrow();
     expect(() => show(`${"-(".repeat(50_000)}login`)).not.toThrow();
+  });
+
+  it("ignores a group past the depth limit whole, and reads what follows it", () => {
+    const deep = `${"(".repeat(33)}/label:bug${")".repeat(33)}`;
+    expect(show(`${deep} OR /status:failed /sort:-created`)).toEqual([3]);
+    expect(show(`${"- ".repeat(33)}/label:bug`)).toEqual([1, 2, 3, 4]);
+    expect(show(`${"-(".repeat(33)}/label:bug${")".repeat(33)} /pin:true`)).toEqual([2]);
   });
 
   it("keeps parentheses inside quoted values", () => {
@@ -267,6 +274,12 @@ describe("parseSidebarViews", () => {
       '/exclude:"fix(auth)" /label: /sort:created /sort:bogus',
     );
     expect(legacy("")?.query).toBe("");
+    // The old parser ignored a /last: it could not read, and took any worktree value but yes as no.
+    expect(legacy("/last:25 /last:bogus")?.query).toBe("/last:25");
+    expect(legacy("/last:2h /last:all")?.query).toBe("");
+    expect(legacy("/worktree:typo")?.query).toBe("/worktree:no");
+    expect(legacy("/worktree:")?.query).toBe("/worktree:yes");
+    expect(legacy("/sort:(created)")?.query).toBe('/sort:"(created)"');
     // Reading the migrated list again changes nothing.
     const once = parseSidebarViews(JSON.stringify([migrated])).views;
     expect(once).toEqual([migrated]);

@@ -2,8 +2,15 @@ import { translateUi } from "@/shared/ui-i18n";
 import { z } from "zod";
 import type { Feature, Project } from "@/api/generated";
 import type { UnifiedAgentsSortOrder } from "@/components/UnifiedAgentsFilterState";
-import { tokenizeFilterText } from "@/components/UnifiedAgentsFilterLanguage";
-import { normalizeFilterValue, splitFilterValues } from "@/components/unified-agents-filter-values";
+import {
+  parseUnifiedAgentsFilterText,
+  tokenizeFilterText,
+} from "@/components/UnifiedAgentsFilterLanguage";
+import {
+  isTruthyFilterValue,
+  normalizeFilterValue,
+  splitFilterValues,
+} from "@/components/unified-agents-filter-values";
 import { parseJsonSetting } from "@/lib/json-setting";
 import {
   groupConversations,
@@ -46,23 +53,36 @@ const viewSchema = z
 
 /**
  * Before the boolean syntax, a repeated key kept its last value (every
- * `/sort:` was read, the last valid one winning) and every other word joined
- * one title phrase, operators included. Parentheses inside a value were literal.
+ * `/sort:` and `/last:` was read, the last valid one winning), any
+ * `/worktree:` value but yes meant no, and every other word joined one title
+ * phrase, operators included. Parentheses inside a value were literal.
  */
 function migrateLegacyQuery(query: string): string {
   const keys = new Map<string, string>();
   const sorts: string[] = [];
+  const lasts: string[] = [];
   const words: string[] = [];
   for (const { text } of tokenizeFilterText(query)) {
     const key = filterKeyOf(text);
-    if (key === "sort") sorts.push(text);
+    if (key === "sort") sorts.push(quoteParentheses(text));
+    else if (key === "last") lasts.push(text);
     else if (key !== null) {
       keys.delete(key);
-      keys.set(key, quoteParentheses(text));
+      keys.set(key, key === "worktree" ? legacyWorktree(text) : quoteParentheses(text));
     } else if (!text.endsWith(":")) words.push(text.replace(/["“”]/g, ""));
   }
+  const last = parseUnifiedAgentsFilterText(lasts.join(" "), []);
+  const window = last.mode === "recent" ? [`/last:${last.freshMinutes}`] : [];
   const phrase = words.filter(Boolean).join(" ");
-  return [...keys.values(), ...sorts, ...(phrase ? [`"${phrase}"`] : [])].join(" ");
+  return [...keys.values(), ...window, ...sorts, ...(phrase ? [`"${phrase}"`] : [])].join(" ");
+}
+
+function legacyWorktree(token: string): string {
+  const value = token.slice(token.indexOf(":") + 1);
+  const first = splitFilterValues(value)
+    .map((part) => normalizeFilterValue(part).toLowerCase())
+    .find(Boolean);
+  return isTruthyFilterValue(value) || first === "yes" ? "/worktree:yes" : "/worktree:no";
 }
 
 function quoteParentheses(token: string): string {

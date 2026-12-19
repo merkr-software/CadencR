@@ -46,7 +46,7 @@ interface Cursor {
   sorts: string[];
 }
 
-/** Deeper groups and negations are ignored, so any input parses and matches. */
+/** Deeper groups and negations are ignored whole, so any input parses and matches. */
 const MAX_DEPTH = 32;
 
 /**
@@ -155,6 +155,7 @@ function parseAnd(cursor: Cursor): ViewPredicate | null {
 
 function parseUnary(cursor: Cursor): ViewPredicate | null {
   const token = cursor.tokens[cursor.index] ?? "";
+  if (cursor.depth >= MAX_DEPTH && (token === "(" || token === "-")) return skipUnary(cursor);
   cursor.index += 1;
   if (token === "(") {
     return nested(cursor, () => {
@@ -173,11 +174,24 @@ function parseUnary(cursor: Cursor): ViewPredicate | null {
 }
 
 function nested(cursor: Cursor, read: () => ViewPredicate | null): ViewPredicate | null {
-  if (cursor.depth >= MAX_DEPTH) return null;
   cursor.depth += 1;
   const predicate = read();
   cursor.depth -= 1;
   return predicate;
+}
+
+/** Consumes an operand past the depth limit without recursion: its `-`s, then a whole group or a term. */
+function skipUnary(cursor: Cursor): null {
+  while (cursor.tokens[cursor.index] === "-") cursor.index += 1;
+  if (atGroupEnd(cursor)) return null;
+  let open = 0;
+  do {
+    const token = cursor.tokens[cursor.index];
+    cursor.index += 1;
+    if (token === "(") open += 1;
+    if (token === ")") open -= 1;
+  } while (open > 0 && cursor.index < cursor.tokens.length);
+  return null;
 }
 
 function atGroupEnd(cursor: Cursor): boolean {
