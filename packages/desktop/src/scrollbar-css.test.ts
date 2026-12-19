@@ -63,15 +63,18 @@ describe("scrollbar CSS", () => {
     // lose them: they were keyed on the pair's ids in the material layer.
     expect(indexCss).toContain('@import "./feature-panes.css";');
     expect(panesCss).toContain('[data-has-floating-pane="true"]');
+    expect(panesCss).toContain('[data-pane-frame="floating"]');
     expect(panesCss).toContain("[data-grid-top]");
-    expect(panesCss).toContain("[data-root-beside-top-card]");
+    // The root pane of a split is one of the cards, so no rule of its own is
+    // left to compensate for a ground pane beside a card.
+    expect(panesCss).not.toContain('[data-pane-frame="root"]');
     expect(panesCss.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\[data-theme=/);
     expect(cadencrMaterialCss).not.toContain("[data-has-floating-pane");
   });
 
-  it("reserves end padding on floating-pane and closable tabs for their close control", () => {
+  it("reserves end padding on split-pane and closable tabs for their close control", () => {
     const rule =
-      /\[data-pane-frame="floating"\]\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\],\s*:root\[data-tabs="segmented"\]\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\]\[data-tab-closable\]\s*{[^}]*padding-inline-end:\s*2rem;/s;
+      /\[data-pane-id\]:not\(\[data-pane-root\]\)\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\],\s*:root\[data-tabs="segmented"\]\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\]\[data-tab-closable\]\s*{[^}]*padding-inline-end:\s*2rem;/s;
     expect(chromeCss).toMatch(rule);
   });
 

@@ -28,7 +28,7 @@ import {
 import { makeTabHostKey, useTabHostRegistry } from "@/stores/tab-host-registry";
 
 import { TabPane } from "./TabPane";
-import type { FeatureTabs } from "./types";
+import type { FeatureTabs, PaneSlot } from "./types";
 
 vi.mock("@/lib/auto-layout/auto-layout-controller", () => ({ noteUserLayoutChange: vi.fn() }));
 vi.mock("./AutoLayoutToggle", () => ({ AutoLayoutToggle: (): null => null }));
@@ -457,6 +457,43 @@ describe("TabPane", () => {
       );
       expect(screen.getByRole("button", { name: "Add tab" })).toBeInTheDocument();
     });
+  });
+
+  it("draws the root pane as a card once it shares the page", () => {
+    // Alone, the root pane is the page's ground: no frame gutter, no radius, no
+    // cast. Beside another pane it is one of the split's cards, so the main
+    // column and its neighbours share one frame (feature-panes.css).
+    const rootPane = (slot?: PaneSlot): { frame: Element | null; card: Element | null } => {
+      const view = render(
+        <DndContext>
+          <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={tabs} slot={slot} />
+        </DndContext>,
+      );
+      const result = {
+        frame: view.container.querySelector("[data-pane-frame]"),
+        card: view.container.querySelector("[data-pane-root]"),
+      };
+      view.unmount();
+      return result;
+    };
+    const beside = rootPane({
+      orientation: "horizontal",
+      index: 0,
+      pops: false,
+      popCollapsed: false,
+      slidingPx: null,
+      onFoldedSize: vi.fn(),
+      gridTop: true,
+    });
+    const alone = rootPane();
+
+    expect(alone.frame?.getAttribute("data-pane-frame")).toBe("root");
+    expect(alone.frame).toHaveClass("pt-px");
+    expect(alone.card).not.toHaveClass("rounded-lg");
+    expect(beside.frame?.getAttribute("data-pane-frame")).toBe("floating");
+    expect(beside.frame).toHaveClass("p-1.5");
+    expect(beside.card).toHaveClass("rounded-lg");
+    expect(beside.card).toHaveClass("border");
   });
 
   it("marks a floating frame that runs along the grid's top edge", () => {
