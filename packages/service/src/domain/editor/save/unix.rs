@@ -11,7 +11,7 @@ use rustix::fs::{
 };
 use sha2::{Digest, Sha256};
 
-use super::{conflict, invalid, WriteMode, MISSING, MUTATIONS};
+use super::{conflict, invalid, RevisionScope, WriteMode, MISSING, MUTATIONS};
 use crate::error::AppError;
 use crate::shared::discard::cleanup;
 
@@ -93,6 +93,7 @@ fn prepare(
     dir: &File,
     name: &OsStr,
     expected: &str,
+    scope: RevisionScope<'_>,
     temp: &File,
 ) -> Result<Option<Metadata>, AppError> {
     let source = {
@@ -107,7 +108,7 @@ fn prepare(
         };
     };
     let original = file.metadata().map_err(io_error)?;
-    let actual = revision(&file)?;
+    let actual = scope.revision(revision(&file)?);
     if actual != expected {
         return Err(conflict(&actual));
     }
@@ -115,7 +116,12 @@ fn prepare(
     Ok(Some(original))
 }
 
-fn recheck(dir: &File, name: &OsStr, original: &Metadata) -> Result<(), AppError> {
+fn recheck(
+    dir: &File,
+    name: &OsStr,
+    original: &Metadata,
+    scope: RevisionScope<'_>,
+) -> Result<(), AppError> {
     let Some(latest) = current_file(dir, name)? else {
         return Err(conflict(MISSING));
     };
@@ -126,7 +132,7 @@ fn recheck(dir: &File, name: &OsStr, original: &Metadata) -> Result<(), AppError
         || original.ctime_nsec() != now.ctime_nsec()
         || original.len() != now.len()
     {
-        return Err(conflict(&revision(&latest)?));
+        return Err(conflict(&scope.revision(revision(&latest)?)));
     }
     Ok(())
 }
@@ -154,7 +160,7 @@ pub(super) fn publish(
     let flags = OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
     let permissions = match mode {
         WriteMode::CreateNew => 0o666, // empty file from the explorer, subject to umask
-        WriteMode::Save(_) => 0o600,
+        WriteMode::Save(..) => 0o600,
     };
     let mut temp = File::from(
         openat(&dir, &sibling, flags, Mode::from_raw_mode(permissions)).map_err(io_error)?,
@@ -165,7 +171,7 @@ pub(super) fn publish(
             .map_err(io_error)?;
         let original = match mode {
             WriteMode::CreateNew => None,
-            WriteMode::Save(expected) => prepare(&dir, name, expected, &temp)?,
+            WriteMode::Save(expected, scope) => prepare(&dir, name, expected, scope, &temp)?,
         };
         temp.sync_all().map_err(io_error)?;
         let _guard = MUTATIONS.blocking_lock();
@@ -181,7 +187,7 @@ pub(super) fn publish(
         // Commit point. No fallible work after publication. An unrelated
         // process can still race the last inspection and the rename syscall.
         if let Some(original) = original {
-            recheck(&dir, name, &original)?;
+            recheck(&dir, name, &original, mode.scope())?;
             renameat(&dir, &sibling, &dir, name).map_err(io_error)
         } else {
             renameat_with(&dir, &sibling, &dir, name, RenameFlags::NOREPLACE).map_err(io_error)
@@ -212,7 +218,10 @@ mod tests {
         fs::write(&target, b"old").unwrap();
         let before = target.metadata().unwrap();
         for (path, mode) in [
-            (target.clone(), WriteMode::Save(&sha256_hex(b"old"))),
+            (
+                target.clone(),
+                WriteMode::Save(&sha256_hex(b"old"), RevisionScope::Content),
+            ),
             (root.path().join("new"), WriteMode::CreateNew),
         ] {
             let error = publish(&path, mode, |temp| {
@@ -235,17 +244,21 @@ mod tests {
         fs::write(&victim, b"untouched").unwrap();
         for change in ["edit", "delete", "link"] {
             fs::write(&path, b"original").unwrap();
-            let error = publish(&path, WriteMode::Save(&sha256_hex(b"original")), |temp| {
-                temp.write_all(b"mine")?;
-                match change {
-                    "edit" => fs::write(&path, b"external"),
-                    "delete" => fs::remove_file(&path),
-                    _ => {
-                        fs::remove_file(&path)?;
-                        symlink(&victim, &path)
+            let error = publish(
+                &path,
+                WriteMode::Save(&sha256_hex(b"original"), RevisionScope::Content),
+                |temp| {
+                    temp.write_all(b"mine")?;
+                    match change {
+                        "edit" => fs::write(&path, b"external"),
+                        "delete" => fs::remove_file(&path),
+                        _ => {
+                            fs::remove_file(&path)?;
+                            symlink(&victim, &path)
+                        }
                     }
-                }
-            })
+                },
+            )
             .unwrap_err();
             if change != "link" {
                 assert_eq!(error.coded_error_or(""), "EDITOR_FILE_CONFLICT");
@@ -269,9 +282,11 @@ mod tests {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o710)).unwrap();
         let mut reader = File::open(&path).unwrap();
         fsetxattr(&reader, "user.editor", b"test", XattrFlags::empty()).unwrap();
-        publish(&path, WriteMode::Save(&sha256_hex(b"before")), |file| {
-            file.write_all(b"after")
-        })
+        publish(
+            &path,
+            WriteMode::Save(&sha256_hex(b"before"), RevisionScope::Content),
+            |file| file.write_all(b"after"),
+        )
         .unwrap();
         let mut previous = String::new();
         reader.read_to_string(&mut previous).unwrap();
@@ -289,9 +304,11 @@ mod tests {
         let target = dir.path().join("target");
         fs::write(&target, "old").unwrap();
         let attempt = |path: &Path| {
-            publish(path, WriteMode::Save(&sha256_hex(b"old")), |file| {
-                file.write_all(b"new")
-            })
+            publish(
+                path,
+                WriteMode::Save(&sha256_hex(b"old"), RevisionScope::Content),
+                |file| file.write_all(b"new"),
+            )
         };
         assert!(attempt(dir.path()).is_err());
         let link = dir.path().join("link");

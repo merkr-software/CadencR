@@ -25,6 +25,19 @@ pub use types::{
     WriteFileResponse,
 };
 
+fn revision_scope<'a>(
+    root: &std::path::Path,
+    requested: &str,
+    canonical: &'a std::path::Path,
+    scope: PathAccessScope,
+) -> save::RevisionScope<'a> {
+    if scope == PathAccessScope::User && root.join(requested) != canonical {
+        save::RevisionScope::Target(canonical)
+    } else {
+        save::RevisionScope::Content
+    }
+}
+
 pub(super) async fn resolve_read_roots(
     state: &AppState,
     project_id: i64,
@@ -70,7 +83,8 @@ pub async fn read_file_handler(
             })));
         }
         let content = service::read_text(&resolved.canonical, &resolved_path)?;
-        let revision = crate::shared::file_digest::sha256_hex(content.as_bytes());
+        let revision = revision_scope(&roots.editor_root, &file_path, &resolved.canonical, scope)
+            .revision(crate::shared::file_digest::sha256_hex(content.as_bytes()));
         let line_count = content.lines().count() as u64;
         let large = file_size::is_large_file(content.len() as u64);
 
@@ -143,11 +157,17 @@ pub async fn write_file_handler(
     let content = body.content;
 
     let revision = tokio::task::spawn_blocking(move || {
-        let path = path_resolve::resolve_for_save(&roots, &file_path, scope)?;
+        let path = path_resolve::resolve_for_revisioned_save(
+            &roots,
+            &file_path,
+            scope,
+            &body.expected_revision,
+        )?;
+        let revision_scope = revision_scope(&roots.editor_root, &file_path, &path, scope);
         save::write_file_no_follow(
             &path,
             content.as_bytes(),
-            save::WriteMode::Save(&body.expected_revision),
+            save::WriteMode::Save(&body.expected_revision, revision_scope),
         )
     })
     .await
@@ -440,6 +460,86 @@ mod tests {
             main_repo,
             worktree,
         )
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn indirect_saves_stay_bound_to_the_file_that_was_read() {
+        use std::fs;
+        use std::os::unix::fs::symlink;
+
+        let (_base, state, project_id, feature_id, main, worktree) = setup_worktree_state().await;
+        let link = worktree.join("alias");
+        let original = worktree.join("README.md");
+        let copy = main.join("README.md");
+        let read = |file_path: &str| {
+            read_file_handler(
+                State(state.clone()),
+                PathAccessScope::User,
+                Query(ReadFileParams {
+                    project_id,
+                    feature_id: Some(feature_id),
+                    file_path: file_path.into(),
+                    allow_fallback: false,
+                }),
+            )
+        };
+        let write = |scope, file_path: &str, expected_revision: String| {
+            write_file_handler(
+                State(state.clone()),
+                scope,
+                Json(WriteFileRequest {
+                    project_id,
+                    feature_id: Some(feature_id),
+                    file_path: file_path.into(),
+                    expected_revision,
+                    content: "updated".into(),
+                }),
+            )
+        };
+
+        symlink(&original, &link).unwrap();
+        let before = read("alias").await.unwrap().0;
+        fs::remove_file(&link).unwrap();
+        symlink(&copy, &link).unwrap();
+        let after = read("alias").await.unwrap().0;
+        assert_eq!(before.content, after.content);
+        assert_ne!(before.revision, after.revision);
+        let conflict = write(PathAccessScope::User, "alias", before.revision)
+            .await
+            .unwrap_err();
+        assert_eq!(conflict.coded_error_or(""), "EDITOR_FILE_CONFLICT");
+        let AppError::WithPublicDetails { details, .. } = conflict else {
+            panic!("expected the new revision");
+        };
+        assert_eq!(details["revision"], after.revision);
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "root\n");
+        assert_eq!(fs::read_to_string(&original).unwrap(), "root\n");
+
+        fs::create_dir(worktree.join("src")).unwrap();
+        let path = "src/../README.md";
+        let opened = read(path).await.unwrap().0;
+        assert!(!opened.readonly);
+        assert!(write(
+            PathAccessScope::PluginConfined,
+            path,
+            opened.revision.clone()
+        )
+        .await
+        .is_err());
+        assert!(
+            write(PathAccessScope::User, "src/../new.md", "missing".into())
+                .await
+                .is_err()
+        );
+        assert!(!worktree.join("new.md").exists());
+        let saved = write(PathAccessScope::User, path, opened.revision)
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(saved.revision, read(path).await.unwrap().0.revision);
+        assert_eq!(fs::read_to_string(original).unwrap(), "updated");
+        assert_eq!(fs::read_to_string(copy).unwrap(), "root\n");
     }
 
     #[cfg(unix)]

@@ -22,7 +22,7 @@ pub struct ReadFileParams {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ReadFileResponse {
-    /// SHA-256 of the unmodified UTF-8 bytes.
+    /// Opaque content revision. Indirect user paths also bind the resolved target.
     pub revision: String,
     pub content: String,
     pub line_count: u64,

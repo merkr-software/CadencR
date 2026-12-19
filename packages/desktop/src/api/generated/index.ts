@@ -6157,7 +6157,7 @@ export interface ReadFileResponse {
   remapped: boolean;
   /** Canonical path on disk of the opened file. */
   resolved_path: string;
-  /** SHA-256 of the unmodified UTF-8 bytes. */
+  /** Opaque content revision. Indirect user paths also bind the resolved target. */
   revision: string;
 }
 

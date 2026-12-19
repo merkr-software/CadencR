@@ -1,4 +1,4 @@
-//! Text revisions are SHA-256 over the exact bytes returned by read, before
+//! Text revisions cover the exact bytes returned by read, before
 //! CodeMirror normalizes line endings. Even an explicit overwrite is conditional
 //! on the revision observed when the user chose it.
 use std::io::Write;
@@ -13,16 +13,45 @@ mod permissions;
 mod unix;
 
 pub(super) const MAX_BYTES: u64 = 100 * 1024 * 1024;
-const MISSING: &str = "missing";
+pub(super) const MISSING: &str = "missing";
 
 // Serialize final validation and publication with editor rename, move and
 // trash operations. Staging, hashing and syncing stay outside this lock.
 pub(super) static MUTATIONS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// A link can change targets without changing the file bytes. Keep direct
+/// paths and plugin reads compatible with their existing content digests.
+#[derive(Clone, Copy)]
+pub(super) enum RevisionScope<'a> {
+    Content,
+    Target(&'a Path),
+}
+
+impl RevisionScope<'_> {
+    pub(super) fn revision(self, digest: String) -> String {
+        match self {
+            Self::Content => digest,
+            Self::Target(path) => {
+                let target = sha256_hex(path.as_os_str().as_encoded_bytes());
+                format!("{target}:{digest}")
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum WriteMode<'a> {
     CreateNew,
-    Save(&'a str),
+    Save(&'a str, RevisionScope<'a>),
+}
+
+impl<'a> WriteMode<'a> {
+    fn scope(self) -> RevisionScope<'a> {
+        match self {
+            Self::CreateNew => RevisionScope::Content,
+            Self::Save(_, scope) => scope,
+        }
+    }
 }
 
 fn invalid(message: impl Into<String>) -> AppError {
@@ -64,7 +93,7 @@ pub(super) fn write_file_no_follow(
     unix::publish(path, mode, |file| file.write_all(contents))?;
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     publish_portable(path, contents, mode)?;
-    Ok(sha256_hex(contents))
+    Ok(mode.scope().revision(sha256_hex(contents)))
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -76,7 +105,7 @@ fn publish_portable(path: &Path, contents: &[u8], mode: WriteMode<'_>) -> Result
     temp.write_all(contents).map_err(failure)?;
     temp.as_file().sync_all().map_err(failure)?;
     let _guard = MUTATIONS.blocking_lock();
-    if let WriteMode::Save(expected) = mode {
+    if let WriteMode::Save(expected, scope) = mode {
         match std::fs::symlink_metadata(path) {
             Ok(metadata) if !metadata.is_file() || metadata.permissions().readonly() => {
                 return Err(invalid("Cannot replace a protected or non-regular file"));
@@ -84,6 +113,7 @@ fn publish_portable(path: &Path, contents: &[u8], mode: WriteMode<'_>) -> Result
             Ok(_) => {
                 let (actual, _) = crate::shared::file_digest::sha256_regular_file(path, MAX_BYTES)
                     .map_err(failure)?;
+                let actual = scope.revision(actual);
                 if actual != expected {
                     return Err(conflict(&actual));
                 }
@@ -117,9 +147,14 @@ mod tests {
     fn only_one_concurrent_save_from_a_shared_revision_can_succeed() {
         let dir = canonical_tempdir();
         let file = dir.path().join("text");
-        let initial = write_file_no_follow(&file, b"start", WriteMode::Save(MISSING)).unwrap();
+        let initial = write_file_no_follow(
+            &file,
+            b"start",
+            WriteMode::Save(MISSING, RevisionScope::Content),
+        )
+        .unwrap();
         let gate = std::sync::Barrier::new(2);
-        let mode = WriteMode::Save(&initial);
+        let mode = WriteMode::Save(&initial, RevisionScope::Content);
         let results = std::thread::scope(|scope| {
             let jobs = [b"first".as_slice(), b"second"].map(|contents| {
                 scope.spawn(|| {
@@ -146,7 +181,9 @@ mod tests {
         let dir = canonical_tempdir();
         let path = dir.path().join("file");
         let errors = tokio::task::spawn_blocking(move || {
-            let save = |rev: &str| write_file_no_follow(&path, b"mine", WriteMode::Save(rev));
+            let save = |rev: &str| {
+                write_file_no_follow(&path, b"mine", WriteMode::Save(rev, RevisionScope::Content))
+            };
             fs::write(&path, b"outside").unwrap();
             let changed = save(&sha256_hex(b"before!")).unwrap_err();
             assert_eq!(fs::read(&path).unwrap(), b"outside");

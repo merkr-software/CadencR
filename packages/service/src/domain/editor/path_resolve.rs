@@ -288,6 +288,27 @@ pub fn resolve_for_save(
     resolve_for_save_with_env(roots, requested, scope, None)
 }
 
+/// Only an existing target read through an indirect user path has a bound
+/// revision. Never relax the creation or plugin rules for parent components.
+pub(super) fn resolve_for_revisioned_save(
+    roots: &EditorRoots,
+    requested: &str,
+    scope: PathAccessScope,
+    expected: &str,
+) -> Result<PathBuf, AppError> {
+    if scope == PathAccessScope::User
+        && has_parent_dir(Path::new(requested))
+        && expected != super::save::MISSING
+    {
+        if roots.worktree_unavailable && !Path::new(requested).is_absolute() {
+            return Err(worktree_unavailable());
+        }
+        let (target, _) = resolve_canonical_for_read(roots, requested, scope, false)?;
+        return check_existing_save_target(roots, target);
+    }
+    resolve_for_save(roots, requested, scope)
+}
+
 fn worktree_unavailable() -> AppError {
     AppError::coded(
         StatusCode::CONFLICT,
