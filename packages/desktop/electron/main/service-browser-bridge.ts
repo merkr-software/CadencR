@@ -1,3 +1,4 @@
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import type { BrowserWindow } from "electron";
 import { agentActivityFor } from "./browser-agent-activity";
 import { startBrowserBridgeServer, type BrowserBridgeHandle } from "./browser-bridge-server";
@@ -14,7 +15,7 @@ export function startAgentBrowserBridge(
   return startBrowserBridgeServer({
     dispatch: async (toolName, args, featureId, signal) => {
       const manager = getManager();
-      if (!manager) throw new Error("Browser manager is not ready.");
+      if (!manager) throw new Error(BROWSER_ERROR.managerUnavailable);
       // Shield the renderer's focus (most visibly the agent prompt) from being
       // stolen by the guest page while the agent drives the browser.
       const result = await manager.focusGuard.run(() =>

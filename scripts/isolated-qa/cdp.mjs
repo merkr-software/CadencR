@@ -90,6 +90,10 @@ export async function evaluate(session, expression) {
     returnByValue: true,
     userGesture: true,
   });
+  return valueOfResult(result);
+}
+
+function valueOfResult(result) {
   if (result.exceptionDetails) {
     const detail = result.exceptionDetails.exception?.description ?? result.exceptionDetails.text;
     throw new Error(`page threw: ${detail}`);
@@ -98,34 +102,55 @@ export async function evaluate(session, expression) {
 }
 
 /** Centre of the first element matching a CSS selector, or `text=…` for visible text. */
-function locateExpression(locator, requireReady = false) {
-  const byText = locator.startsWith("text=");
-  const needle = JSON.stringify(byText ? locator.slice(5) : locator);
-  const find = byText
-    ? `[...document.querySelectorAll("button,a,[role],input,textarea,label,span,div")]
-        .filter((el) => el.offsetParent !== null && el.textContent.trim() === ${needle})
-        .at(-1)`
-    : `document.querySelector(${needle})`;
-  return `(() => { const el = ${find}; if (!el) return null;
-    el.scrollIntoView({ block: "center", inline: "center" });
-    const r = el.getBoundingClientRect();
-    const x = r.x + r.width / 2, y = r.y + r.height / 2;
-    if (${requireReady}) {
-      const dialog = el.closest('[role="dialog"]');
-      if (dialog?.getAnimations().some(a => a.playState === "running")) return null;
-      if (!el.contains(document.elementFromPoint(x, y))) return null;
-    }
-    return { x, y }; })()`;
+function locateElement(locator, requireReady) {
+  const text = locator.startsWith("text=") ? locator.slice(5) : null;
+  const el =
+    text !== null
+      ? [...document.querySelectorAll("button,a,[role],input,textarea,label,span,div")].findLast(
+          (item) => item.offsetParent !== null && item.textContent.trim() === text,
+        )
+      : document.querySelector(locator);
+  if (!el) return null;
+  el.scrollIntoView({ block: "center", inline: "center" });
+  const r = el.getBoundingClientRect();
+  const x = r.x + r.width / 2;
+  const y = r.y + r.height / 2;
+  if (requireReady) {
+    const dialog = el.closest('[role="dialog"]');
+    if (dialog?.getAnimations().some((a) => a.playState === "running")) return null;
+    if (!el.contains(document.elementFromPoint(x, y))) return null;
+  }
+  return { x, y };
+}
+
+// CDP serializes locators as arguments. They never become JavaScript source.
+async function locate(session, locator, requireReady) {
+  const { result } = await session.send("Runtime.evaluate", { expression: "document" });
+  if (!result.objectId) throw new Error("Cannot locate the renderer document");
+  const objectId = result.objectId;
+  try {
+    return valueOfResult(
+      await session.send("Runtime.callFunctionOn", {
+        objectId,
+        functionDeclaration: locateElement.toString(),
+        arguments: [{ value: locator }, { value: requireReady }],
+        returnByValue: true,
+        userGesture: true,
+      }),
+    );
+  } finally {
+    await session.send("Runtime.releaseObject", { objectId });
+  }
 }
 
 /** Wait for popovers to settle and the click to reach the intended control. */
 export function clickablePoint(session, locator) {
-  return evaluate(session, locateExpression(locator, true));
+  return locate(session, locator, true);
 }
 
 /** A real mouse click (Radix ignores synthetic `el.click()` for some triggers). */
 export async function click(session, locator) {
-  const point = await evaluate(session, locateExpression(locator));
+  const point = await locate(session, locator, false);
   if (!point) throw new Error(`nothing matches ${locator}`);
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
     await session.send("Input.dispatchMouseEvent", {

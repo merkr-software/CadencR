@@ -13,7 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
 import { invalidateSettingsDerivedQueries } from "@/lib/settingsInvalidation";
-import { SettingsWarningsBanner } from "./SettingsWarningsBanner";
+import { apiErrorMessage } from "@/lib/api-errors";
+import { SettingsBanner, SettingsWarningsBanner } from "./SettingsWarningsBanner";
 
 const SettingsJsonEditorDialog = lazy(() => import("./SettingsJsonEditorDialog"));
 
@@ -49,6 +50,7 @@ interface SettingsJsonControlsProps {
   path?: string;
   content?: string;
   warnings: SettingWarning[];
+  readError: unknown;
   isLoading: boolean;
   isSaving: boolean;
   onSave: (content: string) => Promise<SettingWarning[]>;
@@ -61,6 +63,7 @@ function SettingsJsonControls({
   path,
   content,
   warnings,
+  readError,
   isLoading,
   isSaving,
   onSave,
@@ -86,7 +89,7 @@ function SettingsJsonControls({
             variant="outline"
             size="sm"
             className="gap-1.5"
-            disabled={isLoading || content == null}
+            disabled={isLoading || readError != null || content == null}
             onClick={() => setOpen(true)}
           >
             <Code2 className="size-3.5" />
@@ -111,7 +114,18 @@ function SettingsJsonControls({
         </div>
       </div>
 
-      <SettingsWarningsBanner warnings={warnings} />
+      {readError != null ? (
+        <SettingsBanner tone="blocking" role="alert" title={title}>
+          <p className="mt-1.5 break-words">
+            {apiErrorMessage(
+              readError,
+              t("onboarding.unreadable.error", "The settings file could not be read."),
+            )}
+          </p>
+        </SettingsBanner>
+      ) : (
+        <SettingsWarningsBanner warnings={warnings} />
+      )}
 
       {open && content != null ? (
         <Suspense
@@ -137,7 +151,7 @@ function SettingsJsonControls({
 export function WorkspaceJsonSettings(): React.JSX.Element {
   const { t } = useUiTranslation();
   const queryClient = useQueryClient();
-  const { data, isLoading } = useGetSettingsFile();
+  const { data, error, isLoading } = useGetSettingsFile();
   const put = usePutSettingsFile();
   return (
     <SettingsJsonControls
@@ -145,6 +159,7 @@ export function WorkspaceJsonSettings(): React.JSX.Element {
       path={data?.path}
       content={data?.content}
       warnings={data?.warnings ?? []}
+      readError={error}
       isLoading={isLoading}
       isSaving={put.isPending}
       onSave={async (content) => (await put.mutateAsync({ data: { content } })).warnings}
@@ -163,7 +178,7 @@ export function ProjectJsonSettings({
 }): React.JSX.Element {
   const { t } = useUiTranslation();
   const queryClient = useQueryClient();
-  const { data, isLoading } = useGetProjectSettingsFile(projectId, { query: { enabled } });
+  const { data, error, isLoading } = useGetProjectSettingsFile(projectId, { query: { enabled } });
   const put = usePutProjectSettingsFile();
   return (
     <SettingsJsonControls
@@ -171,6 +186,7 @@ export function ProjectJsonSettings({
       path={data?.path}
       content={data?.content}
       warnings={data?.warnings ?? []}
+      readError={error}
       isLoading={isLoading}
       isSaving={put.isPending}
       onSave={async (content) =>

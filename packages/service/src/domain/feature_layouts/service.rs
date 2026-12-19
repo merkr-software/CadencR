@@ -1,9 +1,6 @@
 use crate::error::AppError;
+use crate::shared::json_input;
 
-/// Reject obviously bad payloads at the boundary so we don't store garbage that
-/// the frontend would have to defensively re-validate on every read. The full
-/// shape (split tree, tab kinds) is the frontend's responsibility — we only
-/// check that `config` is JSON-shaped.
 pub fn validate_name(name: &str) -> Result<(), AppError> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
@@ -17,14 +14,15 @@ pub fn validate_name(name: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+/// The frontend validates the split tree and tab kinds. At this boundary
+/// accept only a single, bounded JSON object that it can inspect.
 pub fn validate_config(config: &str) -> Result<(), AppError> {
     if config.trim().is_empty() {
         return Err(AppError::BadRequest("config is required".into()));
     }
-    if serde_json::from_str::<serde_json::Value>(config).is_err() {
-        return Err(AppError::BadRequest("config must be valid JSON".into()));
-    }
-    Ok(())
+    json_input::object(config, json_input::MAX_SETTING_BYTES)
+        .map(|_| ())
+        .map_err(|error| AppError::BadRequest(format!("invalid layout config: {error}")))
 }
 
 #[cfg(test)]
@@ -60,5 +58,8 @@ mod tests {
         assert!(validate_config("").is_err());
         assert!(validate_config("not json").is_err());
         assert!(validate_config("{").is_err());
+        for invalid in ["[]", "false", "null", "{} {}"] {
+            assert!(validate_config(invalid).is_err());
+        }
     }
 }

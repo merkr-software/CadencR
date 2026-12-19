@@ -11,16 +11,17 @@ vi.mock("./SettingsJsonEditorDialog", () => ({
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: vi.fn() }));
 
 const useGetSettingsFile = vi.fn();
+const useGetProjectSettingsFile = vi.fn();
 const usePutSettingsFile = vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false }));
 vi.mock("@/api/generated", () => ({
   useGetSettingsFile: () => useGetSettingsFile(),
   usePutSettingsFile: () => usePutSettingsFile(),
-  useGetProjectSettingsFile: () => ({ data: undefined, isLoading: true }),
+  useGetProjectSettingsFile: () => useGetProjectSettingsFile(),
   usePutProjectSettingsFile: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 import { copyToClipboard } from "@/lib/clipboard";
-import { WorkspaceJsonSettings } from "./SettingsJsonControls";
+import { ProjectJsonSettings, WorkspaceJsonSettings } from "./SettingsJsonControls";
 
 describe("WorkspaceJsonSettings", () => {
   beforeEach(() => {
@@ -61,6 +62,23 @@ describe("WorkspaceJsonSettings", () => {
     await waitFor(() => expect(screen.getByTestId("editor-dialog")).toBeInTheDocument());
     expect(screen.getByTestId("editor-dialog")).toHaveTextContent("/s/settings.json");
   });
+
+  it.each(["workspace", "project"])(
+    "blocks editing stale %s data after a read failure",
+    (scope) => {
+      const query = scope === "workspace" ? useGetSettingsFile : useGetProjectSettingsFile;
+      query.mockReturnValue({
+        data: { path: "/s/settings.json", content: "{}", warnings: [] },
+        error: new Error("settings file exceeds 16 MiB"),
+        isLoading: false,
+      });
+      render(
+        scope === "workspace" ? <WorkspaceJsonSettings /> : <ProjectJsonSettings projectId={1} />,
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent("settings file exceeds 16 MiB");
+      expect(screen.getByRole("button", { name: /edit json/i })).toBeDisabled();
+    },
+  );
 
   it("disables actions while the file is loading", () => {
     useGetSettingsFile.mockReturnValue({ data: undefined, isLoading: true });

@@ -5,18 +5,18 @@
 // - `capture` (Track B): the app's HTTPS_PROXY points here. CONNECTs to
 //   api.anthropic.com are terminated with a bench-local CA that only the agent
 //   CLI trusts (NODE_EXTRA_CA_CERTS), forwarded to the real API and logged
-//   (auth headers never logged). Every other host is tunneled untouched.
+//   (auth headers never logged). Other destinations are refused.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
-import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
 import zlib from "node:zlib";
 import { nowMs } from "./cdp.mjs";
 
-const MITM_HOSTS = new Set(["api.anthropic.com"]);
+const CAPTURE_URL = new URL("https://api.anthropic.com");
+const CAPTURE_AUTHORITY = CAPTURE_URL.hostname + ":443";
 const SECRET_HEADERS = /^(authorization|x-api-key|cookie|proxy-authorization)$/i;
 
 function openssl(args, cwd) {
@@ -212,6 +212,10 @@ function makeRecorder(dir) {
 
 /** Forwards `req` to `target` (http or https), streams the answer back, logs both. */
 function forward({ req, res, target, host, recorder }) {
+  if (!req.url.startsWith("/") || req.url.startsWith("//")) {
+    res.writeHead(400).end();
+    return;
+  }
   const tRequest = nowMs();
   const chunks = [];
   req.on("data", (chunk) => chunks.push(chunk));
@@ -220,6 +224,7 @@ function forward({ req, res, target, host, recorder }) {
     const client = target.protocol === "https:" ? https : http;
     const headers = { ...req.headers, host: target.host };
     delete headers["proxy-connection"];
+    delete headers["proxy-authorization"];
     const upstream = client.request(
       {
         protocol: target.protocol,
@@ -275,32 +280,30 @@ function forward({ req, res, target, host, recorder }) {
 /** Starts the proxy; `mode` is "replay" (with `upstream`) or "capture" (with `certs`). */
 export async function startProxy({ dir, mode, upstream, certs }) {
   const recorder = makeRecorder(dir);
+  const replay = mode === "replay" ? new URL(upstream) : null;
+  const secureContext =
+    mode === "capture"
+      ? tls.createSecureContext({
+          key: readFileSync(certs.key),
+          cert: readFileSync(certs.cert),
+        })
+      : null;
   const inner = http.createServer((req, res) =>
     forward({
       req,
       res,
-      target: new URL("https://api.anthropic.com"),
-      host: "api.anthropic.com",
+      target: CAPTURE_URL,
+      host: CAPTURE_URL.hostname,
       recorder,
     }),
   );
   const server = http.createServer((req, res) => {
-    if (mode === "replay") {
-      forward({ req, res, target: new URL(upstream), host: "replay", recorder });
+    if (replay) {
+      forward({ req, res, target: replay, host: "replay", recorder });
       return;
     }
-    // A plain-HTTP proxy request (absolute URL): pass it on, unlogged.
-    const target = new URL(req.url);
-    const passthrough = http.request(
-      target,
-      { method: req.method, headers: req.headers },
-      (answer) => {
-        res.writeHead(answer.statusCode ?? 502, answer.headers);
-        answer.pipe(res);
-      },
-    );
-    passthrough.on("error", () => res.writeHead(502).end());
-    req.pipe(passthrough);
+    // Capture only ever needs a CONNECT to the configured model API.
+    res.writeHead(403).end();
   });
   // Every socket, so stop() can end them: a raw socket wrapped by TLSSocket
   // never emits its own "close", and server.close() would wait for it forever.
@@ -311,34 +314,23 @@ export async function startProxy({ dir, mode, upstream, certs }) {
   };
   server.on("connection", track);
   server.on("connect", (req, socket, head) => {
-    const [hostname, port = "443"] = req.url.split(":");
-    if (mode === "capture" && MITM_HOSTS.has(hostname)) {
-      socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      const secure = new tls.TLSSocket(socket, {
-        isServer: true,
-        key: readFileSync(certs.key),
-        cert: readFileSync(certs.cert),
-        ALPNProtocols: ["http/1.1"],
-      });
-      track(secure);
-      secure.once("close", () => socket.destroy());
-      if (head.length) secure.unshift(head);
-      inner.emit("connection", secure);
+    // Node detaches its HTTP handlers on CONNECT. Close our half even
+    // when the client never sends a FIN or disconnects during the reply.
+    socket.once("error", () => socket.destroy());
+    if (!secureContext || req.url.toLowerCase() !== CAPTURE_AUTHORITY) {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n", () => socket.destroy());
       return;
     }
-    const tunnel = net.connect(Number(port), hostname, () => {
-      socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (head.length) tunnel.write(head);
-      tunnel.pipe(socket);
-      socket.pipe(tunnel);
+    socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+    const secure = new tls.TLSSocket(socket, {
+      isServer: true,
+      secureContext,
+      ALPNProtocols: ["http/1.1"],
     });
-    const close = () => {
-      tunnel.destroy();
-      socket.destroy();
-    };
-    track(tunnel);
-    tunnel.on("error", close);
-    socket.on("error", close);
+    track(secure);
+    secure.once("close", () => socket.destroy());
+    if (head.length) secure.unshift(head);
+    inner.emit("connection", secure);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {

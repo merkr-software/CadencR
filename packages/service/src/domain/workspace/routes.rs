@@ -37,7 +37,7 @@ pub struct WriteSettingsFileResponse {
 
 #[utoipa::path(get, path = "/api/workspace/settings-file", responses((status = 200, body = SettingsFileResponse)))]
 pub async fn get_settings_file_handler() -> Result<Json<SettingsFileResponse>, AppError> {
-    let (path, content, warnings) = settings_store::global_read_for_edit();
+    let (path, content, warnings) = settings_store::global_read_for_edit()?;
     Ok(Json(SettingsFileResponse {
         path: path.display().to_string(),
         content,

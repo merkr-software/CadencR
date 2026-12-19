@@ -9,6 +9,21 @@ use std::time::Duration;
 use cadencr_service::app_state::AppState;
 use cadencr_service::remote::{RemoteConfig, RemoteController};
 
+/// Trust only the certificate generated for this listener. Keep hostname and
+/// validity checks enabled, including in the pairing and WebSocket tests.
+pub(super) fn tls_client(dir: &std::path::Path) -> reqwest::Client {
+    let pem = std::fs::read(dir.join("cert.pem")).unwrap();
+    reqwest::Client::builder()
+        .use_rustls_tls()
+        .tls_built_in_root_certs(false)
+        .add_root_certificate(reqwest::Certificate::from_pem(&pem).unwrap())
+        .no_proxy()
+        .http1_only() // make Host-header overrides deterministic
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap()
+}
+
 #[tokio::test]
 async fn remote_listener_serves_over_tls_then_stops() {
     let pool = sqlx::SqlitePool::connect("sqlite::memory:")
@@ -43,12 +58,7 @@ async fn remote_listener_serves_over_tls_then_stops() {
         "SHA-256 fingerprint should be 32 colon-grouped bytes"
     );
 
-    let client = reqwest::Client::builder()
-        .use_rustls_tls()
-        .danger_accept_invalid_certs(true)
-        .timeout(Duration::from_secs(5))
-        .build()
-        .unwrap();
+    let client = tls_client(data.path());
     let resp = client
         .get(format!("https://127.0.0.1:{}/", info.port))
         .send()

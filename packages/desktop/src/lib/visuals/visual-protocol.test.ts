@@ -3,8 +3,8 @@ import { parseVisualFrameMessage } from "./visual-protocol";
 
 describe("parseVisualFrameMessage", () => {
   it("accepts the shell's and the bridge's messages", () => {
-    expect(parseVisualFrameMessage({ type: "cadencr-visual:ready" })).toEqual({
-      type: "cadencr-visual:ready",
+    expect(parseVisualFrameMessage({ type: "cadencr-visual:port-ready" })).toEqual({
+      type: "cadencr-visual:port-ready",
     });
     expect(parseVisualFrameMessage({ type: "cadencr-visual:size", height: 240 })).toEqual({
       type: "cadencr-visual:size",
@@ -34,7 +34,8 @@ describe("parseVisualFrameMessage", () => {
   it("rejects anything else posted to the window", () => {
     for (const data of [
       null,
-      "cadencr-visual:ready",
+      "cadencr-visual:port-ready",
+      { type: "cadencr-visual:ready" },
       { type: "cadencr-visual:size", height: -1 },
       { type: "cadencr-visual:size", height: Number.POSITIVE_INFINITY },
       { type: "cadencr-visual:render", html: "<p>" },

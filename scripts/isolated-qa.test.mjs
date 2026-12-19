@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { keyDescriptor, pickRendererTarget } from "./isolated-qa/cdp.mjs";
+import { clickablePoint, keyDescriptor, pickRendererTarget } from "./isolated-qa/cdp.mjs";
 import { down, runWorktrees } from "./isolated-qa/down.mjs";
 import { evidenceTemplate, unvalidatedPlatforms } from "./isolated-qa/evidence.mjs";
 import { lockPath, withLock } from "./isolated-qa/lock.mjs";
@@ -346,4 +346,30 @@ test("CDP keys carry the codes that trigger their default actions", () => {
 test("allocated ports are distinct", async () => {
   const ports = await allocatePorts(["service", "frontend", "remote", "cdp"]);
   assert.equal(new Set(Object.values(ports)).size, 4);
+});
+
+test("CDP passes CSS and text locators by value and releases the renderer handle", async () => {
+  for (const locator of ['[title="a\\\\b"]', "text=quotes'\\n\\u2028 and `backticks`"]) {
+    const calls = [];
+    const session = {
+      async send(method, params) {
+        calls.push({ method, params });
+        if (method === "Runtime.evaluate") return { result: { objectId: "doc" } };
+        return { result: { value: null } };
+      },
+    };
+    assert.equal(await clickablePoint(session, locator), null);
+    assert.equal(calls[0].params.expression, "document");
+    assert.equal(calls[1].method, "Runtime.callFunctionOn");
+    assert.ok(!calls[1].params.functionDeclaration.includes(locator));
+    assert.deepEqual(calls[1].params.arguments, [{ value: locator }, { value: true }]);
+    assert.deepEqual(calls[2], { method: "Runtime.releaseObject", params: { objectId: "doc" } });
+    session.send = async (method, params) => {
+      if (method === "Runtime.evaluate") return { result: { objectId: "doc" } };
+      if (method === "Runtime.callFunctionOn") throw new Error("locator failed");
+      calls.push({ method, params });
+    };
+    await assert.rejects(clickablePoint(session, locator), /locator failed/);
+    assert.deepEqual(calls[3], calls[2]);
+  }
 });

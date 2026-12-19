@@ -39,19 +39,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          # Read the source-bound tag as Git objects; never check out dispatch input.
+          fetch-depth: 0
           path: trusted
           persist-credentials: false
-      - name: Check reviewed policy before candidate checkout
+      - name: Check reviewed policy before reading candidate objects
         env:
           SOURCE: ${{ inputs.source_commit }}
           DIGEST: ${{ inputs.request_sha256 }}
         run: sh trusted/scripts/official-plugin-author-gate.sh "$SOURCE" "$DIGEST"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.source_commit }}
-          path: candidate
-          fetch-depth: 0
-          persist-credentials: false
       - name: Reconstruct exact request without publication credentials
         id: stage
         env:
@@ -60,7 +56,7 @@ jobs:
           TAG: ${{ inputs.tag }}
           DIGEST: ${{ inputs.request_sha256 }}
         run: |
-          SHA=$(sh trusted/scripts/official-plugin-author-stage.sh "$GITHUB_WORKSPACE/candidate" "$SOURCE" "$TAG" "$DIGEST" "$RUNNER_TEMP/author-stage")
+          SHA=$(sh trusted/scripts/official-plugin-author-stage.sh "$GITHUB_WORKSPACE/trusted" "$SOURCE" "$TAG" "$DIGEST" "$RUNNER_TEMP/author-stage")
           printf 'Request SHA-256: `%s`\n' "$SHA" >> "$GITHUB_STEP_SUMMARY"
           if [ "$DIGEST" != 0000000000000000000000000000000000000000000000000000000000000000 ]; then
             echo 'confirmed=true' >> "$GITHUB_OUTPUT"
@@ -88,6 +84,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          # Read the source-bound tag as Git objects; never check out dispatch input.
+          fetch-depth: 0
           path: trusted
           persist-credentials: false
       - name: Independently recheck trusted policy
@@ -95,12 +93,6 @@ jobs:
           SOURCE: ${{ inputs.source_commit }}
           DIGEST: ${{ inputs.request_sha256 }}
         run: sh trusted/scripts/official-plugin-author-gate.sh "$SOURCE" "$DIGEST"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.source_commit }}
-          path: candidate
-          fetch-depth: 0
-          persist-credentials: false
       - name: Independently reconstruct and verify (no downloaded run artifacts)
         env:
           SOURCE: ${{ inputs.source_commit }}
@@ -108,7 +100,7 @@ jobs:
           TAG: ${{ inputs.tag }}
           DIGEST: ${{ inputs.request_sha256 }}
         run: |
-          sh trusted/scripts/official-plugin-author-stage.sh "$GITHUB_WORKSPACE/candidate" "$SOURCE" "$TAG" "$DIGEST" "$RUNNER_TEMP/author-stage" > /dev/null
+          sh trusted/scripts/official-plugin-author-stage.sh "$GITHUB_WORKSPACE/trusted" "$SOURCE" "$TAG" "$DIGEST" "$RUNNER_TEMP/author-stage" > /dev/null
           sh trusted/tooling/marketplace-registry/scripts/ci/fetch-released-cli.sh trusted/scripts/official-plugin-author-cli.env "$RUNNER_TEMP/author-cli" > /dev/null
           "$RUNNER_TEMP/author-cli/cadencr" plugin inspect-release --request "$RUNNER_TEMP/author-stage/request.json" --directory "$RUNNER_TEMP/author-stage" > /dev/null 2>&1
       - name: Publish exact confirmed request with separately scoped author credential

@@ -19,8 +19,7 @@ pub struct FeatureLayout {
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateFeatureLayoutRequest {
     pub name: String,
-    /// JSON-serialized layout. Frontend owns the schema; backend only checks
-    /// it parses as JSON to fail fast on obviously bad payloads.
+    /// A serialized JSON object. The frontend owns the layout schema.
     pub config: String,
 }
 

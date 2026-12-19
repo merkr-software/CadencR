@@ -1,7 +1,7 @@
 //! `GET /visual-frame`: the sandbox shell agent-drawn HTML visuals render in.
 //!
 //! A `cadencr-html` fence in an agent reply becomes an iframe pointed here; the
-//! renderer posts the assembled document and the shell writes it over itself.
+//! renderer sends one document over a private port created by the sandbox.
 //! The shell holds no data and needs no credential (an iframe navigation cannot
 //! carry `X-Cadencr-Token`), so both listeners serve it outside their auth
 //! layers. Containment comes from the response itself, whoever frames it:
@@ -26,24 +26,35 @@ const FRAME_HTML: &str = include_str!("frame.html");
 pub const CONTENT_SECURITY_POLICY: &str = "sandbox allow-scripts; default-src 'none'; \
 script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; \
 font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; \
-worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
-/// The public route, merged into both routers outside their auth layers.
+/// Only the same-origin remote SPA may embed the remote shell.
 pub fn router<S: Clone + Send + Sync + 'static>() -> Router<S> {
-    Router::new().route(VISUAL_FRAME_PATH, get(serve))
+    with_policy(HeaderValue::from_static(CONTENT_SECURITY_POLICY))
 }
 
-async fn serve() -> Response {
+/// Packaged Electron loads a file. Development also uses the configured Vite port.
+pub fn loopback_router<S: Clone + Send + Sync + 'static>(frontend_port: u16) -> Router<S> {
+    let mut policy = format!("{CONTENT_SECURITY_POLICY} file:");
+    for origin in crate::api::cors::dev_renderer_origins(frontend_port) {
+        policy.push(' ');
+        policy.push_str(&origin);
+    }
+    with_policy(HeaderValue::from_str(&policy).expect("static CSP with numeric ports"))
+}
+
+fn with_policy<S: Clone + Send + Sync + 'static>(policy: HeaderValue) -> Router<S> {
+    Router::new().route(VISUAL_FRAME_PATH, get(move || serve(policy)))
+}
+
+async fn serve(policy: HeaderValue) -> Response {
     (
         [
             (
                 header::CONTENT_TYPE,
                 HeaderValue::from_static("text/html; charset=utf-8"),
             ),
-            (
-                header::CONTENT_SECURITY_POLICY,
-                HeaderValue::from_static(CONTENT_SECURITY_POLICY),
-            ),
+            (header::CONTENT_SECURITY_POLICY, policy),
             (
                 header::X_CONTENT_TYPE_OPTIONS,
                 HeaderValue::from_static("nosniff"),
@@ -88,6 +99,7 @@ mod tests {
         assert!(!csp.contains("allow-same-origin"));
         assert!(csp.contains("connect-src 'none'"));
         assert!(csp.contains("form-action 'none'"));
+        assert!(csp.ends_with("frame-ancestors 'self'"));
         assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
         assert!(headers[header::CONTENT_TYPE]
             .to_str()
@@ -98,7 +110,8 @@ mod tests {
             .unwrap();
         let html = String::from_utf8_lossy(&body);
         assert!(html.contains("cadencr-visual:render"));
-        assert!(html.contains("cadencr-visual:ready"));
+        assert!(html.contains("cadencr-visual:port-ready"));
+        assert!(!html.contains("cadencr-visual:ready"));
     }
 
     #[tokio::test]
@@ -107,11 +120,20 @@ mod tests {
         let state = crate::app_state::AppState::with_pool(pool);
         let host = format!("127.0.0.1:{}", state.port);
         let peer = std::net::SocketAddr::from(([127, 0, 0, 1], 40_000));
+        let frontend_port = state.frontend_port;
         let router = crate::api::build_router(state)
             .layer(axum::Extension(axum::extract::ConnectInfo(peer)));
 
         let frame = get_frame(router.clone(), &host).await;
         assert_eq!(frame.status(), StatusCode::OK);
+        let csp = frame.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(csp.contains("frame-ancestors 'self' file:"));
+        assert_eq!(
+            csp.contains(&format!("http://127.0.0.1:{frontend_port}")),
+            cfg!(debug_assertions)
+        );
 
         // The DNS-rebinding Host check still guards it.
         let rebound = get_frame(router.clone(), "attacker.example").await;

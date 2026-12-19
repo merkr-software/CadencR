@@ -105,6 +105,18 @@ test("workflow has no artifact authority or write token and scopes author secret
   assert.match(workflow, /environment: official-plugin-publication/);
   assert.match(workflow, /ref: \$\{\{ github.sha \}\}/);
   const parsed = parse(workflow);
+  for (const { steps } of Object.values(parsed.jobs)) {
+    const checkouts = steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    assert.equal(checkouts.length, 1);
+    assert.deepEqual(checkouts[0].with, {
+      ref: "${{ github.sha }}",
+      "fetch-depth": 0,
+      path: "trusted",
+      "persist-credentials": false,
+    });
+    const stage = steps.find((step) => step.run?.includes("official-plugin-author-stage.sh"));
+    assert.ok(stage.run.includes('"$GITHUB_WORKSPACE/trusted" "$SOURCE" "$TAG"'));
+  }
   assert.ok("tag" in parsed.on.workflow_dispatch.inputs);
   assert.ok("request_sha256" in parsed.on.workflow_dispatch.inputs);
   assert.equal(parsed.concurrency.group, "official-plugin-author-${{ inputs.tag }}");

@@ -19,7 +19,7 @@ impl OpenCodeClient {
         let response = self
             .maybe_scoped_request(
                 self.http
-                    .post(format!("{}/session/{session_id}/shell", self.base_url))
+                    .post(self.endpoint(&["session", session_id, "shell"])?)
                     .json(&serde_json::json!({
                         "agent": agent,
                         "command": command,
@@ -41,9 +41,8 @@ mod tests {
     use axum::routing::post;
     use axum::{Json, Router};
     use serde_json::{json, Value};
-    use tokio::net::TcpListener;
 
-    use super::OpenCodeClient;
+    use crate::client::tests::serve;
 
     #[derive(Clone, Default)]
     struct RequestState(Arc<Mutex<Vec<(String, Value)>>>);
@@ -73,10 +72,7 @@ mod tests {
         let app = Router::new()
             .route("/session/{id}/shell", post(record_shell))
             .with_state(state.clone());
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let client =
-            OpenCodeClient::with_base_url(format!("http://{}", listener.local_addr().unwrap()));
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client = serve(app).await;
 
         client
             .shell_command()

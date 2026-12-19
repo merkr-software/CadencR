@@ -7,7 +7,7 @@ use cadencr_service::api;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mcp::control_client::McpControlClient;
 use cadencr_service::domain::mcp::control_grant::{
-    McpControlGrant, McpControlServer, TEST_MCP_CONTROL_SECRET,
+    test_mcp_control_secret, McpControlGrant, McpControlServer,
 };
 use cadencr_service::domain::mcp::McpContext;
 use sqlx::SqlitePool;
@@ -47,7 +47,7 @@ pub fn mcp_context(
         feature_id,
         session_id,
     }
-    .mint(TEST_MCP_CONTROL_SECRET);
+    .mint(test_mcp_control_secret());
     Arc::new(
         McpContext::builder()
             .read_pool(read_pool)

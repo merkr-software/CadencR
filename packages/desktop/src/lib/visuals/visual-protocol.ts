@@ -12,7 +12,8 @@ import { VISUAL_FRAME_PATH } from "@/shared/visual-frame";
  */
 export const VISUAL_MESSAGE = {
   render: "cadencr-visual:render",
-  ready: "cadencr-visual:ready",
+  // Older renderers must time out instead of sending HTML on the global channel.
+  ready: "cadencr-visual:port-ready",
   size: "cadencr-visual:size",
   error: "cadencr-visual:error",
   escape: "cadencr-visual:escape",

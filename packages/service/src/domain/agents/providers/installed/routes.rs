@@ -326,7 +326,10 @@ mod tests {
         let response = entry(&installation("/nonexistent/cadencr/acme"), false);
         let serialized = serde_json::to_string(&response).unwrap();
         for secret in ["super-secret", "ACME_TOKEN", "--token", "argument-secret"] {
-            assert!(!serialized.contains(secret), "{secret} in {serialized}");
+            assert!(
+                !serialized.contains(secret),
+                "response leaked a launch input"
+            );
         }
     }
 

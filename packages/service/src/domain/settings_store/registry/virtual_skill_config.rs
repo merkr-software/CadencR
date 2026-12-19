@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::domain::agents::orchestration_skills::{is_valid_flag_value, SkillWorktree};
 use crate::domain::agents::permission_modes::parse_permission_mode_wire;
+use crate::shared::json_input;
 
 fn is_token(value: &Value) -> bool {
     value.as_str().is_some_and(is_valid_flag_value)
@@ -33,7 +34,7 @@ fn is_valid_target(value: &Value) -> bool {
 /// A JSON object with optional `target`, `thinking`, `permissionMode`, and
 /// `worktree` fields. `{}` is valid (default/reset configuration).
 pub(super) fn is_valid(value: &str) -> bool {
-    let Ok(Value::Object(map)) = serde_json::from_str::<Value>(value) else {
+    let Ok(map) = json_input::object(value, json_input::MAX_SETTING_BYTES) else {
         return false;
     };
     map.iter().all(|(key, val)| match key.as_str() {

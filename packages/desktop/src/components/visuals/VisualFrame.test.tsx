@@ -29,12 +29,16 @@ const THEME: VisualTheme = {
 
 interface FakeFrameWindow {
   postMessage: ReturnType<typeof vi.fn>;
+  port: { postMessage: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
 }
 
 /** happy-dom gives frames no browsing context: stand one in for the shell's window. */
 function stubFrameWindow(): FakeFrameWindow {
   const frame = screen.getByTitle("Agent visual");
-  const fake: FakeFrameWindow = { postMessage: vi.fn() };
+  const fake: FakeFrameWindow = {
+    postMessage: vi.fn(),
+    port: { postMessage: vi.fn(), close: vi.fn() },
+  };
   Object.defineProperty(frame, "contentWindow", {
     value: fake,
     configurable: true,
@@ -47,15 +51,16 @@ const MOTION_OFF = /<html[^>]*\sdata-animations="off"/;
 
 /** The document the frame renders once the shell says it is ready. */
 async function renderedDocument(frame: FakeFrameWindow): Promise<string> {
-  postFrom(frame, { type: "cadencr-visual:ready" });
-  await waitFor(() => expect(frame.postMessage).toHaveBeenCalled());
-  const [message] = frame.postMessage.mock.calls[0] as [{ html: string }];
+  postFrom(frame, { type: "cadencr-visual:port-ready" }, [frame.port]);
+  await waitFor(() => expect(frame.port.postMessage).toHaveBeenCalled());
+  const [message] = frame.port.postMessage.mock.calls[0] as [{ html: string }];
   return message.html;
 }
 
-function postFrom(source: unknown, data: unknown) {
+function postFrom(source: unknown, data: unknown, ports: unknown[] = [], origin = "null") {
   act(() => {
-    const event = new MessageEvent("message", { data });
+    const event = new MessageEvent("message", { data, origin });
+    Object.defineProperty(event, "ports", { value: ports });
     Object.defineProperty(event, "source", { value: source });
     window.dispatchEvent(event);
   });
@@ -126,23 +131,36 @@ describe("VisualFrame", () => {
   it("answers the shell's ready with the assembled document", async () => {
     render(<VisualFrame html="<p>hello</p>" theme={THEME} />);
     const frame = stubFrameWindow();
-    postFrom(frame, { type: "cadencr-visual:ready" });
-    await waitFor(() => expect(frame.postMessage).toHaveBeenCalledTimes(1));
-    const [message, target] = frame.postMessage.mock.calls[0] as [
-      { type: string; html: string },
-      string,
-    ];
-    expect(target).toBe("*");
+    postFrom(frame, { type: "cadencr-visual:port-ready" }, [frame.port]);
+    await waitFor(() => expect(frame.port.postMessage).toHaveBeenCalledTimes(1));
+    const [message] = frame.port.postMessage.mock.calls[0] as [{ type: string; html: string }];
+    expect(frame.port.close).toHaveBeenCalledOnce();
+    expect(frame.postMessage).not.toHaveBeenCalled();
     expect(message.type).toBe("cadencr-visual:render");
     expect(message.html).toContain("<p>hello</p>");
     expect(message.html).toContain("--background: #101010;");
+  });
+
+  it("requires a single port from the opaque frame and ignores replacement ports", async () => {
+    render(<VisualFrame html="<p>private</p>" theme={THEME} />);
+    const frame = stubFrameWindow();
+    const other = { postMessage: vi.fn(), close: vi.fn() };
+    const ready = { type: "cadencr-visual:port-ready" };
+    postFrom(frame, ready);
+    postFrom({}, ready, [other]);
+    postFrom(frame, ready, [other], "https://example.org");
+    postFrom(frame, ready, [other, other]);
+    expect(await renderedDocument(frame)).toContain("<p>private</p>");
+    postFrom(frame, ready, [other]);
+    expect(other.postMessage).not.toHaveBeenCalled();
+    expect(frame.postMessage).not.toHaveBeenCalled();
   });
 
   it("names each loading step: libraries, then the first paint", async () => {
     render(<VisualFrame html={'<script src="cadencr:d3"></script>'} theme={THEME} />);
     const frame = stubFrameWindow();
     expect(screen.getByText("Loading d3…")).toBeInTheDocument();
-    postFrom(frame, { type: "cadencr-visual:ready" });
+    postFrom(frame, { type: "cadencr-visual:port-ready" }, [frame.port]);
     expect(await screen.findByText("Rendering visual…")).toBeInTheDocument();
     postFrom(frame, { type: "cadencr-visual:size", height: 120 });
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

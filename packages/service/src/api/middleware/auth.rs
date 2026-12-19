@@ -252,7 +252,7 @@ mod tests {
             feature_id: 42,
             session_id: 777,
         }
-        .mint("test-mcp-secret")
+        .mint(crate::domain::mcp::control_grant::test_mcp_control_secret())
     }
 
     #[tokio::test]
@@ -435,7 +435,7 @@ mod tests {
             // The process secret itself is not a grant.
             (
                 "/internal/mcp/project/send-message",
-                "test-mcp-secret".into(),
+                crate::domain::mcp::control_grant::test_mcp_control_secret().into(),
                 own,
                 StatusCode::UNAUTHORIZED,
             ),

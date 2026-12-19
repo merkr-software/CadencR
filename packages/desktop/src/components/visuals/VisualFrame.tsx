@@ -303,7 +303,7 @@ function useVisualFrameLifecycle({
     const frame = frameRef.current;
     if (!frame) return;
     let cancelled = false;
-    let frameReady = false;
+    let renderPort: MessagePort | undefined;
     let assembled: string | null = null;
     const addError = (message: string) => {
       if (cancelled) return;
@@ -313,8 +313,10 @@ function useVisualFrameLifecycle({
     };
     // The document is built while the shell loads; whichever finishes last sends it.
     const send = () => {
-      if (cancelled || !frameReady || assembled === null) return;
-      frame.contentWindow?.postMessage({ type: VISUAL_MESSAGE.render, html: assembled }, "*");
+      if (cancelled || !renderPort || assembled === null) return;
+      renderPort.postMessage({ type: VISUAL_MESSAGE.render, html: assembled });
+      assembled = null;
+      renderPort.close();
       setPhase((current) => (current === "painted" ? current : "rendering"));
     };
     const { html } = source;
@@ -333,7 +335,7 @@ function useVisualFrameLifecycle({
         ),
     );
     const timeout = window.setTimeout(() => {
-      if (!frameReady)
+      if (!renderPort)
         addError(
           translateUi(
             "conversation.stream.visualFrame.theVisualSandboxDidNotLoadIs",
@@ -347,7 +349,10 @@ function useVisualFrameLifecycle({
       const message = parseVisualFrameMessage(event.data);
       if (!message) return;
       if (message.type === VISUAL_MESSAGE.ready) {
-        frameReady = true;
+        // The opaque shell transfers one port. A later navigation or a
+        // second ready message must never receive the assembled document.
+        if (renderPort || event.origin !== "null" || event.ports.length !== 1) return;
+        renderPort = event.ports[0];
         send();
       } else if (message.type === VISUAL_MESSAGE.size) {
         setPhase("painted");
@@ -375,6 +380,7 @@ function useVisualFrameLifecycle({
     window.addEventListener("message", onMessage);
     return () => {
       cancelled = true;
+      renderPort?.close();
       window.clearTimeout(timeout);
       window.removeEventListener("message", onMessage);
     };

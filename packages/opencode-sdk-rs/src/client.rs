@@ -13,9 +13,9 @@
 //!   sub-agent permission prompts that never reach the ACP wire.
 //! - `delete_session` — remove a session Cadencr opened and never prompted.
 //!
-//! This is intentionally not a general-purpose OpenCode HTTP client; the
-//! legacy long-lived-server transport that used to live here is retired.
+//! HTTP is limited to loopback IPs. Other endpoints require HTTPS.
 
+mod endpoint;
 mod session_delete;
 mod session_move;
 mod shell;
@@ -41,21 +41,6 @@ pub struct OpenCodeClient {
 }
 
 impl OpenCodeClient {
-    pub fn new(port: u16) -> Self {
-        Self::with_base_url(format!("http://127.0.0.1:{port}"))
-    }
-
-    pub fn with_base_url(base_url: impl Into<String>) -> Self {
-        Self {
-            base_url: base_url.into(),
-            http: reqwest::Client::new(),
-        }
-    }
-
-    pub fn base_url(&self) -> &str {
-        &self.base_url
-    }
-
     /// Return MCP servers visible to the OpenCode CLI for the current
     /// workspace. OpenCode exposes this through `opencode mcp list`, not the
     /// embedded ACP HTTP backend.
@@ -83,7 +68,7 @@ impl OpenCodeClient {
         let response = self
             .maybe_scoped_request(
                 self.http
-                    .get(format!("{}/session/{session_id}/message", self.base_url)),
+                    .get(self.endpoint(&["session", session_id, "message"])?),
                 directory,
             )
             .send()
@@ -105,7 +90,7 @@ impl OpenCodeClient {
         let response = self
             .maybe_scoped_request(
                 self.http
-                    .get(format!("{}/session/{session_id}/children", self.base_url)),
+                    .get(self.endpoint(&["session", session_id, "children"])?),
                 directory,
             )
             .send()
@@ -127,7 +112,7 @@ impl OpenCodeClient {
         let response = self
             .maybe_scoped_request(
                 self.http
-                    .post(format!("{}/session/{session_id}/fork", self.base_url))
+                    .post(self.endpoint(&["session", session_id, "fork"])?)
                     .json(&body),
                 directory,
             )
@@ -147,10 +132,7 @@ impl OpenCodeClient {
         directory: Option<&str>,
     ) -> Result<Vec<PendingPermission>, SdkError> {
         let response = self
-            .maybe_scoped_request(
-                self.http.get(format!("{}/permission", self.base_url)),
-                directory,
-            )
+            .maybe_scoped_request(self.http.get(self.endpoint(&["permission"])?), directory)
             .send()
             .await?;
         let body = ensure_success(response).await?;
@@ -176,7 +158,7 @@ impl OpenCodeClient {
         let response = self
             .maybe_scoped_request(
                 self.http
-                    .post(format!("{}/permission/{request_id}/reply", self.base_url))
+                    .post(self.endpoint(&["permission", request_id, "reply"])?)
                     .json(&serde_json::json!({ "reply": reply.wire() })),
                 directory,
             )
@@ -254,6 +236,13 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use tokio::net::TcpListener;
 
+    pub(super) async fn serve(app: Router) -> OpenCodeClient {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = OpenCodeClient::new(listener.local_addr().unwrap().port());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        client
+    }
+
     #[derive(Clone)]
     struct ServerState {
         body: Arc<str>,
@@ -283,12 +272,7 @@ mod tests {
             .route("/permission", get(record_request))
             .route("/permission/{id}/reply", post(record_reply))
             .with_state(state);
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let base_url = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move {
-            axum::serve(listener, app).await.unwrap();
-        });
-        (OpenCodeClient::with_base_url(base_url), requests, replies)
+        (serve(app).await, requests, replies)
     }
 
     async fn record_request(

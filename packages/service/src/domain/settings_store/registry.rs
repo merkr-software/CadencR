@@ -14,6 +14,8 @@ mod sidebar;
 mod tab_replacements;
 mod virtual_skill_config;
 
+use crate::shared::json_input;
+
 /// The shape a setting's string value must take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ValueKind {
@@ -54,8 +56,10 @@ impl SettingSpec {
         match self.kind {
             ValueKind::Bool => value == "true" || value == "false",
             ValueKind::LspLanguages => crate::domain::lsp::selection::valid_preferences(value),
-            ValueKind::StringArray => serde_json::from_str::<Vec<String>>(value)
-                .is_ok_and(|ids| ids.iter().all(|id| !id.is_empty())),
+            ValueKind::StringArray => {
+                json_input::array::<String>(value, json_input::MAX_SETTING_BYTES)
+                    .is_ok_and(|ids| ids.iter().all(|id| !id.is_empty()))
+            }
             ValueKind::Enum(allowed) => allowed.contains(&value),
             ValueKind::Number => value
                 .trim()
