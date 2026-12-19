@@ -2,7 +2,7 @@ import { useGetBlame } from "@/api/generated";
 import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { Text } from "@codemirror/state";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
 import CodeMirrorEditor from "../CodeMirrorEditor";
 import { clampEditorLineNumber } from "../editor-lines";
 import { gitBlameExtension } from "../git-blame-extension";
@@ -40,7 +40,15 @@ vi.mock("@codemirror/view", () => {
   };
 });
 
-const baseEditorProps = vi.fn();
+interface MockEditorProps {
+  className?: string;
+  initialContent?: string;
+  readOnly?: boolean;
+  onSave: () => void;
+  onDocChange: (doc: Text) => void;
+  editorViewRef?: React.MutableRefObject<unknown>;
+}
+const baseEditorProps = vi.fn<(props: MockEditorProps) => void>();
 
 // Mock BaseCodeMirrorEditor to render a simple div with the className
 let mockViewDoc = "";
@@ -59,16 +67,13 @@ vi.mock("../BaseCodeMirrorEditor", () => ({
     className,
     initialContent,
     readOnly,
+    onSave,
+    onDocChange,
     editorViewRef,
-  }: {
-    className?: string;
-    initialContent?: string;
-    readOnly?: boolean;
-    editorViewRef?: React.MutableRefObject<unknown>;
-  }) => {
-    baseEditorProps({ className, initialContent, readOnly });
+  }: MockEditorProps) => {
+    baseEditorProps({ className, initialContent, readOnly, onSave, onDocChange });
     if (mockViewDoc.length === 0) mockViewDoc = initialContent ?? "";
-    if (editorViewRef) {
+    if (editorViewRef && !editorViewRef.current) {
       editorViewRef.current = {
         state: {
           get doc() {
@@ -143,10 +148,11 @@ interface BlameLine {
 }
 let mockBlameReturn: { data: { lines: BlameLine[] } | undefined } = { data: undefined };
 
+const mockWrite = vi.fn();
 vi.mock("@/api/generated", () => ({
   getReadFileQueryKey: (params?: unknown) => ["/api/editor/read", params] as const,
   useReadFile: vi.fn(() => mockReadFileReturn),
-  useWriteFile: vi.fn(() => ({ mutateAsync: vi.fn() })),
+  useWriteFile: vi.fn(() => ({ mutateAsync: mockWrite })),
   useGetBlame: vi.fn(() => mockBlameReturn),
   useGetFeatureWorkingDir: vi.fn(() => ({ data: undefined })),
   // Consumed by useEditorFormat → useProjectEditorTooling.
@@ -232,6 +238,7 @@ beforeEach(() => {
   mockEditorDispatch.mockClear();
   baseEditorProps.mockClear();
   mockSetDirty.mockClear();
+  mockWrite.mockReset().mockResolvedValue({ revision: "saved" });
   vi.mocked(gitBlameExtension).mockClear();
   vi.mocked(getLanguageExtension).mockClear();
   vi.mocked(useGetBlame).mockClear();
@@ -460,6 +467,26 @@ describe("CodeMirrorEditor", () => {
   });
 
   describe("external, main-repository, read-only, and coded error states", () => {
+    it("retries a draft while permissions are stale but skips a clean read-only file", async () => {
+      const data = { content: "disk", revision: "base" };
+      mockReadFileReturn = { data, isLoading: false, error: null };
+      const { rerender } = render(<CodeMirrorEditor {...defaultProps} />);
+      mockViewDoc = "draft";
+      act(() => baseEditorProps.mock.lastCall?.[0].onDocChange(Text.of([mockViewDoc])));
+      mockReadFileReturn.data = { ...data, readonly: true };
+      rerender(<CodeMirrorEditor {...defaultProps} onCloseSearch={() => {}} />);
+      expect(baseEditorProps.mock.lastCall?.[0].readOnly).toBe(true);
+
+      await act(async () => baseEditorProps.mock.lastCall?.[0].onSave());
+      await waitFor(() =>
+        expect(mockWrite).toHaveBeenCalledWith({
+          data: expect.objectContaining({ content: "draft", expected_revision: "base" }),
+        }),
+      );
+      await act(async () => baseEditorProps.mock.lastCall?.[0].onSave());
+      expect(mockWrite).toHaveBeenCalledTimes(1);
+    });
+
     it("renders external file banner, read-only mode, and disables workspace git/LSP for external files", () => {
       mockDebouncedSettings["editor_git_blame"] = "true";
       mockReadFileReturn = {

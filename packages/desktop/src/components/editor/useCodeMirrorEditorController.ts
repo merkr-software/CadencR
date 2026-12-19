@@ -327,7 +327,8 @@ function useEditorBuffer(props: CodeMirrorEditorProps, data: EditorFileData) {
     handleChange,
     handleEditorViewChange,
     handleSave: (): void => {
-      if (data.isReadOnly) return;
+      // Permissions can change before the watcher refreshes. Let the service recheck a draft.
+      if (data.largeFile.largeMode || (data.fileReadOnly && !saveState.isDirty())) return;
       void saveState.save();
     },
     lspCompartment,
