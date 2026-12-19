@@ -8525,6 +8525,7 @@
           "cannotOpen": "Cannot open file",
           "openFailed": "Could not open the selected editor",
           "opening": "Opening {{path}}…",
+          "outsideWorktreeBuiltin": "File is outside the worktree — opened in CodeMirror.",
           "unsavedFallback": "Save or close your unsaved files before switching editors."
         },
         "pdfDocumentView": {
@@ -8585,6 +8586,10 @@
         },
         "search-extension": {
           "invalidRegex": "Invalid regex"
+        },
+        "selectedSurface": {
+          "returnToEditor": "Return to editor",
+          "unsavedBeforeReturn": "Save or close unsaved files before returning to the editor."
         },
         "sheet": {
           "columnCount_zero": "{{count, number}} columns",

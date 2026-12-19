@@ -877,6 +877,9 @@
           "tapOneToFindItInThe": "Toca uno para encontrarlo en la conversación"
         },
         "runtimeModelPicker": {
+          "load": "Cargar modelos…",
+          "loading": "Cargando modelos…",
+          "loadFailed": "No se pudieron cargar los modelos",
           "empty": "No hay modelo que coincida.",
           "searchPlaceholder": "Proveedores de búsqueda o modelos…"
         },
@@ -8693,6 +8696,7 @@
           "cannotOpen": "No se puede abrir el archivo",
           "openFailed": "No se pudo abrir el editor seleccionado",
           "opening": "Abriendo {{path}}…",
+          "outsideWorktreeBuiltin": "El archivo está fuera del worktree y se ha abierto en CodeMirror.",
           "unsavedFallback": "Guarda o cierra los archivos sin guardar antes de cambiar de editor."
         },
         "pdfDocumentView": {
@@ -8757,6 +8761,10 @@
         },
         "search-extension": {
           "invalidRegex": "Expresión regular no válida"
+        },
+        "selectedSurface": {
+          "returnToEditor": "Volver al editor",
+          "unsavedBeforeReturn": "Guarda o cierra los archivos sin guardar antes de volver al editor."
         },
         "sheet": {
           "columnCount_many": "{{count, number}} columnas",

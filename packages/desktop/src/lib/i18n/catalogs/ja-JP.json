@@ -821,6 +821,9 @@
           "tapOneToFindItInThe": "タップして会話内で見つけます"
         },
         "runtimeModelPicker": {
+          "load": "モデルを読み込む…",
+          "loading": "モデルを読み込み中…",
+          "loadFailed": "モデルを読み込めませんでした",
           "empty": "マッチングモデルはありません。",
           "searchPlaceholder": "プロバイダーまたはモデルを検索する..."
         },
@@ -8351,6 +8354,7 @@
           "cannotOpen": "ファイルを開けませんでした",
           "openFailed": "選択したエディターを開けませんでした",
           "opening": "{{path}} を開いています…",
+          "outsideWorktreeBuiltin": "ファイルがワークツリーの外にあるため、CodeMirror で開きました。",
           "unsavedFallback": "エディターを切り替える前に、未保存のファイルを保存するか閉じてください。"
         },
         "pdfDocumentView": {
@@ -8407,6 +8411,10 @@
         },
         "search-extension": {
           "invalidRegex": "無効な正規表現"
+        },
+        "selectedSurface": {
+          "returnToEditor": "エディターに戻る",
+          "unsavedBeforeReturn": "エディターに戻る前に、未保存のファイルを保存するか閉じてください。"
         },
         "sheet": {
           "columnCount_other": "{{count, number}} カラム",
