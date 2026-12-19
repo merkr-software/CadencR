@@ -1,6 +1,6 @@
 [package]
 name = "cadencr-app-paths"
-version = "0.17.1"
+version = "0.17.2"
 edition = "2021"
 license.workspace = true
 description = "Cadencr's per-user data, config and cache locations on macOS and Linux"

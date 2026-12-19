@@ -67,6 +67,11 @@ RELEASE_NOTES = {
         "reuse the native MCP inventory per workspace for 60 seconds when .cursor/mcp.json is unchanged, "
         "and skip redundant model and effort configuration calls when session/new already selects them."
     ),
+    ("cursor", "0.1.4"): (
+        "Keep Cursor idle on empty drafts in CadencR 0.17.2. Discover models when opening the picker or "
+        "starting a session, and check for updates only on request. Show the actual MCP tool name and "
+        "arguments when Cursor supplies them late, including calls approved in Full Access."
+    ),
     ("antigravity", "0.1.1"): (
         "Allow empty Antigravity plugins directories, disabled plugin entries, and local file:// folder project resources "
         "during MCP inventory verification so Auto-mode one-time approval for attached CadencR MCP tools succeeds cleanly. "
@@ -77,6 +82,11 @@ RELEASE_NOTES = {
         "report the installed agy version and support updates from provider settings, "
         "fail pending host requests promptly when agy exits, "
         "and poll journals only while background work is pending."
+    ),
+    ("antigravity", "0.1.3"): (
+        "Keep Antigravity idle on empty drafts in CadencR 0.17.2. Discover models when opening the picker "
+        "or starting a session, and check for updates only on request. Show the underlying MCP tool and "
+        "arguments in calls and approval requests when agy wraps them in call_mcp_tool."
     ),
 }
 
