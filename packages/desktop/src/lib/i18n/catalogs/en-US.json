@@ -926,6 +926,9 @@
           "tapOneToFindItInThe": "Tap one to find it in the conversation"
         },
         "runtimeModelPicker": {
+          "load": "Load models…",
+          "loading": "Loading models…",
+          "loadFailed": "Could not load models",
           "empty": "No matching model.",
           "searchPlaceholder": "Search providers or models..."
         },

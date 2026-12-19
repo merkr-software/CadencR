@@ -7,6 +7,10 @@ import sys
 import time
 from pathlib import Path
 
+if log := os.environ.get("AGY_FIXTURE_LOG"):
+    with open(log, "a", encoding="utf-8") as handle:
+        print(json.dumps(sys.argv[1:]), file=handle)
+
 scenario = os.environ.get("AGY_FIXTURE_SCENARIO")
 state_path = Path("fixture-session.json")
 trace_path = Path("fixture-requests.jsonl")
@@ -329,6 +333,11 @@ def run():
                 ],
             })
         elif method is None and request_id == "approval-1":
+            if msg.get("error", {}).get("code") == -32800:
+                if pending is not None:
+                    send(id=pending, result={"stopReason": "cancelled"})
+                    pending = None
+                continue
             result = msg["result"]
             assert result["outcome"]["optionId"] == "deny"
             send(id=pending, result={"stopReason": "end_turn"})
@@ -351,6 +360,7 @@ def run():
         elif method == "session/cancel":
             if pending is not None:
                 send(id=pending, result={"stopReason": "cancelled"})
+                pending = None
         elif method == "session/close":
             send(id=request_id, result={})
         else:

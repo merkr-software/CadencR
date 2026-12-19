@@ -1,4 +1,27 @@
+import type { RuntimeProviderOption } from "@/api/agentRuntime";
+
+export const DEFERRED_DEFAULT = "__cadencr_provider_default__";
+
+/** The saved provider default stays an alias after the account catalog
+ * replaces the local selector. Only the local row opens discovery. */
+export function withProviderDefault(
+  entry: RuntimeProviderOption,
+  cwd?: string,
+): RuntimeProviderOption {
+  if (entry.origin !== "installed_local" || !entry.default_model) return entry;
+  return {
+    ...entry,
+    models: entry.models.map((model) => {
+      if (model.id !== entry.default_model) return model;
+      return model.id === DEFERRED_DEFAULT
+        ? { ...model, discovery: { cwd } }
+        : { ...model, providerDefault: true };
+    }),
+  };
+}
+
 export interface CatalogModelLike {
+  providerDefault?: boolean;
   id: string;
   label: string;
 }
@@ -48,5 +71,8 @@ export function resolveProviderModelAlias(
   modelId: string,
   models: readonly CatalogModelLike[],
 ): string {
+  if (modelId === DEFERRED_DEFAULT) {
+    return models.find((model) => model.providerDefault)?.id ?? modelId;
+  }
   return PROVIDER_MODEL_ALIAS_RESOLVERS[providerId]?.(modelId, models) ?? modelId;
 }

@@ -2,6 +2,7 @@ export interface RuntimeModelPickerModel {
   id: string;
   label: string;
   description?: string;
+  discovery?: { cwd?: string };
 }
 
 export interface RuntimeModelPickerProvider {

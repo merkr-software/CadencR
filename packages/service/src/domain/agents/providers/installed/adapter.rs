@@ -37,6 +37,7 @@ pub struct GenericAcpAdapter {
     installation: Arc<HostInstallation>,
     session_scope: Result<Option<super::managed::ManagedSessionScope>, String>,
     catalog_cache: Arc<InstalledCatalogCache>,
+    requested_catalog: InstalledCatalogCache,
     host_integration: Arc<HostIntegrationCache>,
     slash_commands: Arc<SlashCommandCatalog>,
 }
@@ -75,15 +76,20 @@ impl GenericAcpAdapter {
         let session_scope =
             super::managed::ManagedSessionScope::load(&installation.executable().command);
         let agent = installation.agent();
-        let catalog_cache = Arc::new(LiveCatalogCache::new(CatalogProvider::owned(
-            agent.id.clone(),
-            agent.name.clone(),
-            agent.name.clone(),
-        )));
+        let cache = || {
+            LiveCatalogCache::new(CatalogProvider::owned(
+                agent.id.clone(),
+                agent.name.clone(),
+                agent.name.clone(),
+            ))
+        };
+        let catalog_cache = Arc::new(cache());
+        let requested_catalog = cache();
         Self {
             session_scope,
             installation,
             catalog_cache,
+            requested_catalog,
             host_integration,
             slash_commands: Arc::default(),
         }
@@ -111,6 +117,30 @@ impl AgentRuntimeAdapter for GenericAcpAdapter {
             Some(quarantine) => self.unavailable_catalog(&quarantine.message),
             None => self.unavailable_catalog("provider model discovery has not completed"),
         }
+    }
+
+    async fn load_models(&self, cwd: Option<&Path>) -> Result<(), RuntimeError> {
+        let cwd = cwd.map(Path::to_owned).unwrap_or_else(default_cwd);
+        self.request_models(&cwd).await.map(drop)
+    }
+
+    async fn manual_update_checks(&self) -> bool {
+        let integration = self
+            .host_integration
+            .ensure_loaded(&self.installation)
+            .await;
+        if integration.manual_update_checks {
+            return true;
+        }
+        // If the declaration failed, only a known non-deferred startup
+        // catalog can distinguish a legacy package from a deferred one.
+        super::host_integration::host_integration_diagnostic(self.installation.provider_id())
+            .is_some()
+            && self
+                .catalog_cache
+                .cached(&default_cwd())
+                .await
+                .is_none_or(|entry| entry.extra.is_none() || entry.catalog.deferred())
     }
 
     async fn catalog_entry_live_for_cwd(&self, cwd: Option<&Path>) -> ProviderCatalogEntry {
@@ -334,6 +364,101 @@ mod tests {
             .is_none());
     }
 
+    async fn wait_for_startup_catalog(adapter: &GenericAcpAdapter) {
+        adapter.spawn_startup_warmup();
+        let cwd = super::default_cwd();
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while adapter.catalog_cache.cached(&cwd).await.is_none() {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("startup discovery should finish");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn deferred_catalog_stays_passive_until_prompt_or_picker_even_after_expiry() {
+        use crate::domain::agents::runtime::DEFERRED_DEFAULT;
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path();
+        let log = cwd.join("calls");
+        let script = super::super::test_fixtures::write_script(
+            cwd,
+            "connector",
+            &format!(
+                r#"#!/bin/sh
+if [ "$1" = host-integration ]; then
+    echo '{{"manualUpdateChecks":true}}'
+    exit 0
+fi
+if [ "$1" = models ] && {{ [ "$CADENCR_PASSIVE_DISCOVERY" = 1 ] || [ -f invalid-response ]; }}; then
+    echo '[{{"id":"model","name":"Model","category":"model","type":"select","currentValue":"{DEFERRED_DEFAULT}","options":[{{"value":"{DEFERRED_DEFAULT}","name":"Provider default"}}]}}]'
+    exit 0
+fi
+echo "$1" >> '{}'
+exec python3 '{}/tests/fixtures/fake_acp_agent.py' "$@"
+"#,
+                log.display(),
+                env!("CARGO_MANIFEST_DIR")
+            ),
+        );
+        let adapter = adapter(&script.to_string_lossy());
+        wait_for_startup_catalog(&adapter).await;
+        assert!(adapter.manual_update_checks().await);
+        let catalog = adapter.catalog_entry_live_for_cwd(Some(cwd)).await;
+        assert_eq!(catalog.default_model.as_deref(), Some(DEFERRED_DEFAULT));
+        adapter.workspace_capabilities(cwd).await.unwrap();
+        let config = RuntimeSpawnConfig {
+            cwd: cwd.to_owned(),
+            model: catalog.default_model,
+            ..Default::default()
+        };
+        assert!(adapter.prewarm(config.clone()).await.is_none());
+        assert!(!log.exists());
+        let mut session = adapter.spawn(json!("hello"), config.clone()).await.unwrap();
+        let mut rx = session.take_message_rx();
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while !rx.recv().await.unwrap().unwrap().is_result() {}
+        })
+        .await
+        .unwrap();
+        session.close().await.unwrap();
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "models\nrun\n");
+        adapter
+            .requested_catalog
+            .force_expire_for_test(&cwd.to_owned())
+            .await;
+        let catalog = adapter.catalog_entry_live_for_cwd(Some(cwd)).await;
+        assert_eq!(catalog.default_model.as_deref(), Some("fake-small"));
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "models\nrun\n");
+        let (one, two) = tokio::join!(
+            adapter.load_models(Some(cwd)),
+            adapter.load_models(Some(cwd))
+        );
+        one.unwrap();
+        two.unwrap();
+        std::fs::write(cwd.join("invalid-response"), "").unwrap();
+        adapter
+            .requested_catalog
+            .force_expire_for_test(&cwd.to_owned())
+            .await;
+        let error = adapter
+            .spawn(json!("hello"), config)
+            .await
+            .err()
+            .expect("invalid account catalog");
+        assert!(error.to_string().contains("reserved model id"), "{error}");
+        assert!(adapter
+            .catalog_entry_live_for_cwd(Some(cwd))
+            .await
+            .deferred());
+        assert_eq!(
+            std::fs::read_to_string(&log).unwrap(),
+            "models\nrun\nmodels\n"
+        );
+    }
+
     #[tokio::test]
     async fn live_catalog_comes_from_the_provider_models_command() {
         let dir = tempfile::tempdir().unwrap();
@@ -363,15 +488,8 @@ fi
 "#,
         );
         let adapter = adapter(&script.to_string_lossy());
-        adapter.spawn_startup_warmup();
+        wait_for_startup_catalog(&adapter).await;
         let cwd = super::default_cwd();
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while adapter.catalog_cache.cached(&cwd).await.is_none() {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("startup discovery should finish");
         assert!(
             adapter
                 .workspace_capabilities(&cwd)

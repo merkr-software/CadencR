@@ -28,6 +28,7 @@ pub struct HostIntegration {
     /// nothing in the agent's history, so the host may open one before the
     /// user's first prompt.
     pub prewarm: bool,
+    pub manual_update_checks: bool,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +41,8 @@ struct RawHostIntegration {
     exclude_launcher_ports: bool,
     #[serde(default)]
     prewarm: bool,
+    #[serde(default)]
+    manual_update_checks: bool,
 }
 
 #[derive(Deserialize)]
@@ -66,6 +69,7 @@ pub fn parse_host_integration(bytes: &[u8]) -> Result<HostIntegration, String> {
         resume_command,
         exclude_launcher_ports: raw.exclude_launcher_ports,
         prewarm: raw.prewarm,
+        manual_update_checks: raw.manual_update_checks,
     })
 }
 

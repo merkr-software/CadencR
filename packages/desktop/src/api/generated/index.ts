@@ -8992,6 +8992,8 @@ export type WsSessionEvent =
 export type GetAgentCatalogParams = {
   /** Workspace path used to discover project-local provider modes */
   cwd?: string;
+  /** Explicitly run model discovery for this provider */
+  load_models?: string;
   /** Provider owning the scoped profile selection */
   provider?: string;
   /** Provider profile to scope the model probe to; defaults to the provider's active profile */
@@ -9638,7 +9640,7 @@ export const getGetAgentCatalogQueryKey = (params?: GetAgentCatalogParams) => {
 
 export const getGetAgentCatalogQueryOptions = <
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: GetAgentCatalogParams,
   options?: {
@@ -9660,11 +9662,11 @@ export const getGetAgentCatalogQueryOptions = <
 };
 
 export type GetAgentCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentCatalog>>>;
-export type GetAgentCatalogQueryError = ErrorType<unknown>;
+export type GetAgentCatalogQueryError = ErrorType<void>;
 
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params: undefined | GetAgentCatalogParams,
   options: {
@@ -9682,7 +9684,7 @@ export function useGetAgentCatalog<
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: GetAgentCatalogParams,
   options?: {
@@ -9700,7 +9702,7 @@ export function useGetAgentCatalog<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: GetAgentCatalogParams,
   options?: {
@@ -9710,7 +9712,7 @@ export function useGetAgentCatalog<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useGetAgentCatalog<
   TData = Awaited<ReturnType<typeof getAgentCatalog>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: GetAgentCatalogParams,
   options?: {

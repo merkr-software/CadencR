@@ -47,6 +47,10 @@ pub struct ModelCatalogEntry {
     pub supports_auto_mode: Option<bool>,
 }
 
+/// Local placeholder from a connector that defers account discovery until
+/// the user requests models or sends a prompt. Never sent to ACP.
+pub(crate) const DEFERRED_DEFAULT: &str = "__cadencr_provider_default__";
+
 impl ModelCatalogEntry {
     /// Bare alias constructor for catalog entries that don't carry capability
     /// flags or descriptions (e.g. fallback lists and third-party providers
@@ -90,6 +94,22 @@ pub struct ProviderCatalogEntry {
 }
 
 impl ProviderCatalogEntry {
+    pub(crate) fn deferred(&self) -> bool {
+        self.default_model.as_deref() == Some(DEFERRED_DEFAULT)
+    }
+
+    /// Keep a saved id until launch can validate it. Once the account catalog
+    /// is available, the local default refers to its actual default model.
+    pub(crate) fn selected_model(&self, requested: Option<&str>) -> Option<ModelCatalogEntry> {
+        let id = requested
+            .filter(|id| *id != DEFERRED_DEFAULT)
+            .or(self.default_model.as_deref())?;
+        if self.deferred() && !id.is_empty() && id != DEFERRED_DEFAULT {
+            return Some(ModelCatalogEntry::alias(id, id));
+        }
+        self.models.iter().find(|model| model.id == id).cloned()
+    }
+
     pub fn unavailable(
         id: impl Into<String>,
         label: impl Into<String>,
@@ -276,6 +296,27 @@ mod tests {
         validate_agent_type,
     };
     use crate::error::AppError;
+
+    #[test]
+    fn deferred_selection_keeps_saved_ids_and_resolves_the_default_after_discovery() {
+        use super::{ModelCatalogEntry, ProviderCatalogEntry, ProviderStatus, DEFERRED_DEFAULT};
+        let mut catalog = ProviderCatalogEntry::unavailable("fixture", "Fixture", "");
+        catalog.status = ProviderStatus::Available;
+        catalog.default_model = Some(DEFERRED_DEFAULT.into());
+        catalog.models = vec![ModelCatalogEntry::alias(
+            DEFERRED_DEFAULT,
+            "Provider default",
+        )];
+        assert_eq!(catalog.selected_model(Some("saved")).unwrap().id, "saved");
+        assert!(catalog.selected_model(Some("")).is_none());
+        catalog.default_model = Some("actual".into());
+        catalog.models = vec![ModelCatalogEntry::alias("actual", "Actual")];
+        assert_eq!(
+            catalog.selected_model(Some(DEFERRED_DEFAULT)).unwrap().id,
+            "actual"
+        );
+        assert!(catalog.selected_model(Some("saved")).is_none());
+    }
 
     #[test]
     fn validates_supported_agent_types() {

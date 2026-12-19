@@ -10,6 +10,7 @@ export interface ModelEntry {
   providerLabel: string;
   modelId: string;
   modelLabel: string;
+  discovery?: { cwd?: string };
   description?: string;
   value: string;
   keywords: string[];
@@ -82,6 +83,7 @@ export function getModelEntries(providers: RuntimeModelPickerProvider[]): ModelE
       providerLabel: provider.label,
       modelId: model.id,
       modelLabel: model.label,
+      discovery: model.discovery,
       description: model.description,
       value: favoriteModelKey(provider.id, model.id),
       keywords: [provider.label, provider.id, model.label, model.id, model.description ?? ""],

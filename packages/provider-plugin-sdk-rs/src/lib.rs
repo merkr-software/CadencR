@@ -22,6 +22,25 @@ pub use slash_commands::{
 pub use updates::{UpdateReport, UPDATE_REPORT_FORMAT};
 
 pub const MODEL_DISCOVERY_FORMAT: &str = "acp-config-options-v1";
+/// During an automatic catalog read a connector can return this selector
+/// alongside its local controls. The host resolves the default against a
+/// regular `models` response before starting ACP.
+pub fn deferred_model_option() -> Option<SessionConfigOption> {
+    use agent_client_protocol::schema::v1::{
+        SessionConfigOptionCategory, SessionConfigSelectOption,
+    };
+    const DEFAULT: &str = "__cadencr_provider_default__";
+    (std::env::var_os("CADENCR_PASSIVE_DISCOVERY").as_deref() == Some("1".as_ref())).then(|| {
+        SessionConfigOption::select(
+            "model",
+            "Model",
+            DEFAULT,
+            vec![SessionConfigSelectOption::new(DEFAULT, "Provider default")],
+        )
+        .category(SessionConfigOptionCategory::Model)
+    })
+}
+
 pub const ACP_V1_PROTOCOL: &str = "acp-v1";
 
 #[derive(Debug)]

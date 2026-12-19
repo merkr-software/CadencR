@@ -124,7 +124,10 @@ function useModelGroups(
     [allEntries, favorites, t],
   );
   const needsCollapse = catalogNeedsCollapse(modelGroups);
-  const modelValues = useMemo(() => new Set(allEntries.map((entry) => entry.value)), [allEntries]);
+  const modelValues = useMemo(
+    () => new Set(allEntries.filter((entry) => !entry.discovery).map((entry) => entry.value)),
+    [allEntries],
+  );
 
   const toggleHighlightedFavorite = useCallback(() => {
     const highlighted = listRef.current?.querySelector<HTMLElement>('[data-selected="true"]');

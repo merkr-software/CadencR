@@ -510,7 +510,7 @@ async fn permissions_and_cancellation_work_while_a_prompt_is_in_flight() {
         "sessionId": session["result"]["sessionId"],
         "prompt": [{"type":"text", "text":"Fixture prompt"}]
     });
-    for cancelled in [false, true] {
+    for action in ["deny", "cancel permission", "cancel session"] {
         let id = host.start_request("session/prompt", params.clone()).await;
         loop {
             let frame = host.next().await;
@@ -524,7 +524,12 @@ async fn permissions_and_cancellation_work_while_a_prompt_is_in_flight() {
             }
             assert_eq!(frame["method"], "session/update", "{frame}");
         }
-        if cancelled {
+        if action == "cancel permission" {
+            host.send(json!({"jsonrpc":"2.0", "id":"approval-1", "error":{
+                "code":-32800, "message":"session closed"
+            }}))
+            .await;
+        } else if action == "cancel session" {
             host.send(
                 json!({"jsonrpc":"2.0", "method":"session/cancel", "params":{
                     "sessionId":params["sessionId"]
@@ -540,7 +545,11 @@ async fn permissions_and_cancellation_work_while_a_prompt_is_in_flight() {
         let result = host.response(id).await;
         assert_eq!(
             result["result"]["stopReason"],
-            if cancelled { "cancelled" } else { "end_turn" }
+            if action == "deny" {
+                "end_turn"
+            } else {
+                "cancelled"
+            }
         );
     }
     let closed = host
@@ -572,7 +581,7 @@ async fn an_unprompted_session_leaves_the_saved_conversations_on_close() {
 }
 
 #[tokio::test]
-async fn host_integration_declares_prewarm() {
+async fn host_integration_defers_native_cli_startup() {
     let fixture = Fixture::new("normal");
     let output = fixture
         .command()
@@ -586,7 +595,20 @@ async fn host_integration_declares_prewarm() {
         .unwrap();
     assert!(output.status.success(), "{:?}", output.stderr);
     let integration: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(integration["prewarm"], true, "{integration}");
+    assert!(integration.get("prewarm").is_none());
+    assert_eq!(integration["manualUpdateChecks"], true);
+
+    let log = fixture.directory.path().join("spawns");
+    let mut command = fixture.command();
+    command
+        .env("CADENCR_PASSIVE_DISCOVERY", "1")
+        .env("AGY_FIXTURE_LOG", &log);
+    let output = run_models(command, &fixture).await;
+    assert!(output.status.success(), "{:?}", output.stderr);
+    assert!(!log.exists());
+    let options: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(options[0]["currentValue"], "__cadencr_provider_default__");
+    assert_eq!(options[1]["id"], "mode");
     assert_eq!(integration["compactCommand"], "compact", "{integration}");
 }
 
