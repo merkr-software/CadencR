@@ -17,12 +17,16 @@ pub mod permission_modes;
 pub(crate) mod process_sessions;
 mod profile_error;
 pub mod providers;
+pub mod question_answers;
 pub mod relocation;
 pub mod response_style;
 pub mod runtime;
 pub(crate) mod runtime_overrides;
 pub mod selection;
 pub mod updates;
+
+/// Time allowed to close runtimes and again to drain their streams.
+pub(crate) const RUNTIME_SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub use discovery::apply_binary_overrides_from_settings;
 pub(crate) use profile_error::profile_read_error;

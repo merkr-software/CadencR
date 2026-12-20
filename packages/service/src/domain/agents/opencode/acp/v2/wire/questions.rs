@@ -10,7 +10,7 @@
 
 use serde_json::{json, Map, Value};
 
-use crate::domain::ws_session::question_answers::extract_answer_lists;
+use crate::domain::agents::question_answers::decode_answer_lists;
 
 pub(super) const ANSWER_OPTION_ID: &str = "answer";
 const DECLINE_OPTION_ID: &str = "decline";
@@ -172,13 +172,12 @@ impl PendingQuestion {
     /// The form content for the host's answers, decoded as for every other
     /// `AskUserQuestion` (keyed by question text, by index, or a list).
     fn content(&self, answers: &Value) -> Value {
-        let questions: Vec<Value> = self
+        let labels: Vec<_> = self
             .fields
             .iter()
-            .map(|field| json!({ "question": field.question }))
+            .map(|field| field.question.as_str())
             .collect();
-        let lists = extract_answer_lists(&json!({ "questions": questions, "answers": answers }))
-            .unwrap_or_default();
+        let lists = decode_answer_lists(answers, &labels).unwrap_or_default();
         let mut content = Map::new();
         for (field, answers) in self.fields.iter().zip(lists) {
             field.answer_into(&answers, &mut content);

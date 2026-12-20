@@ -762,16 +762,24 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn unresponsive_session_close_still_closes_runtime_stream() {
+    #[tokio::test(start_paused = true)]
+    async fn unresponsive_session_close_preserves_buffered_events_before_eof() {
         let (client, _agent_stdout, mut agent_stdin) = build_in_memory_client().await;
         let mut session = assembled_session(&client, "s-close-timeout", true);
         let mut runtime_rx = session.take_message_rx();
+        session
+            .local_tx
+            .as_ref()
+            .unwrap()
+            .try_send(Ok(RuntimeEvent::prompt_received_event("last".into())))
+            .unwrap();
+        let started = tokio::time::Instant::now();
         let agent = tokio::spawn(async move {
             let close = read_one_request(&mut agent_stdin).await;
             assert_eq!(close["method"], "session/close");
             let cancel_request = read_one_request(&mut agent_stdin).await;
             assert_eq!(cancel_request["method"], "$/cancel_request");
+            assert_eq!(started.elapsed(), Duration::from_secs(1));
             let cancel = read_one_request(&mut agent_stdin).await;
             assert_eq!(cancel["method"], "session/cancel");
             assert!(cancel.get("id").is_none());
@@ -783,6 +791,8 @@ mod tests {
             .unwrap();
         agent.await.unwrap();
 
+        let last = runtime_rx.try_recv().unwrap().unwrap();
+        assert_eq!(last.prompt_received_client_message_id(), Some("last"));
         assert!(
             tokio::time::timeout(Duration::from_millis(100), runtime_rx.recv())
                 .await

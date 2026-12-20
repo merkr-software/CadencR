@@ -9,8 +9,8 @@ use crate::domain::agents::adapter::{
     RuntimeContentBlock, RuntimeError, RuntimeEvent, RuntimePermissionDecision,
     RuntimePermissionResponse,
 };
-use crate::domain::ws_session::question_answers::{
-    extract_answer_lists, format_answers_plain_text,
+use crate::domain::agents::question_answers::{
+    decode_answer_lists, extract_question_labels, format_answer_groups,
 };
 
 mod queue;
@@ -132,9 +132,8 @@ pub(super) fn answer_prompt(
         .as_ref()
         .and_then(|input| input.get("answers"))
         .ok_or_else(|| RuntimeError::new("Missing answers for Codex question"))?;
-    let mut input = input.clone();
-    input["answers"] = answers.clone();
-    let groups = extract_answer_lists(&input)
+    let labels = extract_question_labels(input);
+    let groups = decode_answer_lists(answers, &labels)
         .ok_or_else(|| RuntimeError::new("Invalid answers for Codex question"))?;
     let question_count = input["questions"].as_array().map_or(0, Vec::len);
     if groups.len() != question_count
@@ -147,8 +146,7 @@ pub(super) fn answer_prompt(
             "Every Codex question requires a non-empty answer",
         ));
     }
-    format_answers_plain_text(&input)
-        .ok_or_else(|| RuntimeError::new("Invalid answers for Codex question"))
+    Ok(format_answer_groups(&labels, &groups))
 }
 
 #[cfg(test)]

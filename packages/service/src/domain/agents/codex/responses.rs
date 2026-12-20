@@ -7,6 +7,7 @@ use super::permissions::{
 };
 use super::server_request_method::CodexServerRequestMethod;
 use crate::domain::agents::adapter::{RuntimePermissionDecision, RuntimePermissionResponse};
+use crate::domain::agents::question_answers::answer_group;
 
 /// Build the JSON-RPC result for an allow-listed Codex server request. The
 /// match is exhaustive on purpose: an approval-shaped `{"decision": ...}` is
@@ -136,15 +137,7 @@ fn answer_values(
         .or_else(|| question_text.and_then(|text| raw_answers.get(text)))
         .or_else(|| raw_answers.get(index_key.as_str()))
         .or_else(|| raw_answers.as_array().and_then(|items| items.get(index)));
-    match value {
-        Some(Value::Array(items)) => items
-            .iter()
-            .filter_map(Value::as_str)
-            .map(ToOwned::to_owned)
-            .collect(),
-        Some(Value::String(answer)) => vec![answer.clone()],
-        _ => Vec::new(),
-    }
+    value.map(answer_group).unwrap_or_default()
 }
 
 fn permissions_response(params: &Value, response: &RuntimePermissionResponse) -> Value {

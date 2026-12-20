@@ -3,9 +3,9 @@ use super::super::prompt::{
     persist_and_publish_user_message, CanonicalUserMessageMode, CanonicalUserMessageRequest,
 };
 use super::permission_context::PermissionMessageContext;
+use crate::domain::agents::question_answers::format_answers_plain_text;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::sessions::user_messages::canonical_user_message_uuid;
-use crate::domain::ws_session::question_answers::format_answers_plain_text;
 
 pub(super) async fn persist_question_answer(
     context: &PermissionMessageContext<'_>,
