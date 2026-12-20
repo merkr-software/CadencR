@@ -4,11 +4,14 @@ import { isToday } from "date-fns/isToday";
 import { ImageIcon, Loader2Icon, MessageSquareTextIcon, PaperclipIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { PromptInlineText } from "@/components/prompt-editor/reference";
+import { usePromptCommandMatcher } from "@/hooks/usePromptCommandMatcher";
 import type { UserMessageMark } from "@/lib/agent-message-navigator";
 import { KBD_HINT_PROPS, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import { Badge } from "@/components/ui/badge";
 import { parseUTCDateTime } from "@/lib/date-utils";
 import { formattingLocale } from "@/lib/i18n/formatting-locale";
+import { useAgentSessionContext } from "./agent-session-context";
 
 export interface RailBox {
   /** Rail box in viewport coordinates. */
@@ -107,12 +110,14 @@ function PreviewFooter({ loading }: { loading: boolean }): ReactElement {
 
 function PreviewBody({ mark }: { mark: UserMessageMark }): ReactElement {
   const { t } = useUiTranslation();
+  const { wsSessionId, projectName } = useAgentSessionContext();
+  const isCommand = usePromptCommandMatcher(wsSessionId);
   const hasExtras = mark.imageCount > 0 || mark.attachmentCount > 0;
   return (
     <div className="px-3 pb-3">
       {mark.text ? (
         <p className="line-clamp-6 border-l-2 border-primary/60 pl-2.5 text-[13px] leading-relaxed break-words text-foreground">
-          {mark.text}
+          <PromptInlineText text={mark.text} isCommand={isCommand} currentProject={projectName} />
         </p>
       ) : (
         <p className="border-l-2 border-border pl-2.5 text-xs text-muted-foreground italic">

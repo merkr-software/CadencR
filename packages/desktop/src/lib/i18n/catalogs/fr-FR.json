@@ -640,8 +640,9 @@
           "composerKeysSyntax": "Raccourcis et syntaxe de la saisie",
           "conversation": "Référencer une autre conversation",
           "file": "Joindre un fichier ou un dossier",
+          "markdown": "Markdown, mis en forme pendant la saisie",
           "mode": "Modifier le mode d'autonomie",
-          "newline": "Nouvelle ligne",
+          "newlineInList": "Nouvelle ligne — continue une liste",
           "queue": "Mettre en file d’attente pour la fin du tour de l’agent",
           "search": "Rechercher dans l’historique et les brouillons mis de côté",
           "send": "Envoyer — ou diriger l'agent pendant qu'il fonctionne",
@@ -708,7 +709,11 @@
           "invalidList": "Tableau d’identifiants de modèles attendu"
         },
         "fileMentionPopover": {
-          "files": "Fichiers"
+          "files": "Fichiers",
+          "noCloseMatch": "Aucun résultat proche de « {{query}} »",
+          "noFiles": "Aucun fichier dans ce projet pour le moment",
+          "noMatch": "Aucun fichier ne correspond à « {{query}} »",
+          "searching": "Recherche de fichiers…"
         },
         "historyButton": {
           "draftStashed": "Brouillon mis de côté",
@@ -819,7 +824,7 @@
           "failedCount_one": "{{count}} non transmis ·",
           "failedCount_other": "{{count}} non transmis ·",
           "heldSendsAfterTheNextTurnOr": "En attente : envoie après le prochain tour, ou envoie-le maintenant",
-          "next": "Suivant: {{message}}",
+          "nextPrompt": "Suivant : <prompt />",
           "queued": "En file d’attente",
           "queuedMessages": "Messages en attente",
           "remove": "Supprimer",
@@ -828,6 +833,17 @@
           "sending": "Envoi",
           "sendsWhenTheAgentFinishesThisTurn": "Envoie quand l'agent termine ce tour",
           "unknownError": "erreur inconnue"
+        },
+        "recentCommands": {
+          "expected": "une liste de noms de commandes",
+          "reset": "Les commandes récentes étaient illisibles et ont été réinitialisées",
+          "saveError": "Impossible de mémoriser cette commande"
+        },
+        "reference": {
+          "command": "Commande {{command}}",
+          "conversation": "Conversation {{title}}",
+          "file": "Fichier {{path}}",
+          "folder": "Dossier {{path}}"
         },
         "queuedSettingsHint": {
           "accessMode": "mode d'accès",
@@ -941,11 +957,12 @@
           "exitShellCommandModeAndKeepThe": "Quitter le mode de commande shell et garder le texte de la commande"
         },
         "slashCommandPopover": {
+          "cadencr": "Cadencr",
           "commands": "Commandes",
           "disabledHint": "Activer le projet et l'espace de travail MCP (Réglages → MCP) pour utiliser les compétences d'orchestration de Cadencr.",
           "loadingCommands": "Chargement des commandes…",
-          "noCommands": "Aucune commande correspondante",
-          "orchestration": "Orchestration de Cadencr",
+          "noMatch": "Aucune commande ne correspond à « {{query}} »",
+          "recent": "Récentes",
           "skills": "Compétences"
         },
         "stash": {
@@ -1122,11 +1139,11 @@
         "unreachable": "Service inaccessible"
       },
       "conversationReferencePopover": {
-        "archived": "Archivé",
         "conversations": "Conversations",
         "couldNotLoadConversations": "Impossible de charger les conversations",
         "enableTheWorkspaceMcpInSettingsMcpToReferenceConversations": "Activer l'espace de travail MCP dans Réglages → MCP pour référencer les conversations.",
         "loadingConversations": "Chargement des conversations…",
+        "noMatch": "Aucune conversation ne correspond à « {{query}} »",
         "noMatchingConversations": "Pas de conversations correspondantes"
       },
       "delivery": {
@@ -6711,7 +6728,7 @@
         "escape": "Échap",
         "shift": "Maj",
         "space": "Espace",
-        "tab": "Tabule"
+        "tab": "Tab"
       },
       "noMatches": "Aucun raccourci ne correspond à {{query}}.",
       "platformCount": "{{platform}} · {{shown}} de {{total}}",

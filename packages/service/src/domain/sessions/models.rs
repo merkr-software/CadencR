@@ -61,6 +61,8 @@ pub struct ConversationReferenceCandidate {
     pub project_id: i64,
     pub project_name: String,
     pub feature_status: FeatureStatus,
+    /// The last prompt of its session, which the list is ordered by.
+    pub last_message_at: Option<String>,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]

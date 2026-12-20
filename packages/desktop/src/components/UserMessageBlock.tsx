@@ -1,9 +1,19 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { PaperclipIcon } from "lucide-react";
-import { useMemo, useRef, type ReactElement, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { useAgentSessionContext } from "@/components/agent-session/agent-session-context";
 import { Markdown } from "@/components/Markdown";
 import { UserMessageImages } from "@/components/UserMessageImages";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { usePromptCommandMatcher } from "@/hooks/usePromptCommandMatcher";
+import { copyPromptReferences } from "@/lib/selection-to-markdown";
 import { cn } from "@/lib/utils";
 import { parseUserMessageContent, type ParsedPromptAttachment } from "@/types/agent-types";
 import type { PromptDeliveryState } from "@/types/agent";
@@ -20,6 +30,9 @@ interface UserMessageBlockProps {
   renderActions?: (bubbleRef: RefObject<HTMLDivElement | null>) => ReactNode;
 }
 
+/** A word that could be a command: without one, the command list changes nothing. */
+const COMMAND_LIKE = /(?:^|\s)[/$]\S/;
+
 const DELIVERY_BUBBLE_STYLES: Record<PromptDeliveryState, string> = {
   pending_agent: "border-amber-500/50 bg-amber-500/10",
   received_agent: "border-primary/30 bg-primary/10",
@@ -33,16 +46,17 @@ export function UserMessageBlock({
   senderTab,
   renderActions,
 }: UserMessageBlockProps): ReactElement {
-  const { t } = useUiTranslation();
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const { wsSessionId, projectName } = useAgentSessionContext();
+  const isCommand = usePromptCommandMatcher(wsSessionId);
+  // A selection may start outside the bubble, so the document listens. Adding
+  // the same listener again does nothing: one serves every bubble, for good.
+  useEffect(() => document.addEventListener("copy", copyPromptReferences), []);
   const {
     text: textContent,
     images,
     attachments,
   } = useMemo(() => parseUserMessageContent(content), [content]);
-  const isPendingDelivery = deliveryState === "pending_agent";
-  const isUnknownDelivery = deliveryState === "delivery_unknown";
-  const isFailedDelivery = deliveryState === "delivery_failed";
   const surface = deliveryState
     ? DELIVERY_BUBBLE_STYLES[deliveryState]
     : "border-primary/30 bg-primary/10";
@@ -77,18 +91,36 @@ export function UserMessageBlock({
             senderTab && "rounded-tr-none",
           )}
         >
-          <Markdown content={textContent} className="user-message-markdown" />
+          <Markdown
+            content={textContent}
+            className="user-message-markdown"
+            isPrompt
+            // Each only where it changes the drawing: a new one parses the message again.
+            isCommand={COMMAND_LIKE.test(textContent) ? isCommand : undefined}
+            currentProject={textContent.includes("[@@") ? projectName : undefined}
+          />
           {images.length > 0 && <UserMessageImages images={images} />}
           {attachments.length > 0 && <AttachmentFileList attachments={attachments} />}
         </div>
       </div>
+      <DeliveryNotice state={deliveryState} />
+      {renderActions?.(bubbleRef)}
+    </div>
+  );
+}
+
+/** What is known of the message's delivery, when it is worth saying. */
+function DeliveryNotice({ state }: { state: PromptDeliveryState | undefined }): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <>
       {/*
         Collapse the pending-receipt row on exit so the surrounding stream
         slides up smoothly instead of jumping when the agent acknowledges the
         message. CollapsibleSection honours the global `data-animations` kill-
         switch, so it unmounts instantly when Fluid animations are off.
       */}
-      <CollapsibleSection open={isPendingDelivery}>
+      <CollapsibleSection open={state === "pending_agent"}>
         <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px]">
           <span
             className="size-1.5 animate-pulse rounded-full bg-amber-400/90"
@@ -102,7 +134,7 @@ export function UserMessageBlock({
           </span>
         </div>
       </CollapsibleSection>
-      {isUnknownDelivery && (
+      {state === "delivery_unknown" && (
         <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground">
           <span className="size-1.5 rounded-full bg-muted-foreground/70" aria-hidden="true" />
           <span>
@@ -113,7 +145,7 @@ export function UserMessageBlock({
           </span>
         </div>
       )}
-      {isFailedDelivery && (
+      {state === "delivery_failed" && (
         <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px] text-destructive">
           <span className="size-1.5 rounded-full bg-destructive/80" aria-hidden="true" />
           <span>
@@ -124,8 +156,7 @@ export function UserMessageBlock({
           </span>
         </div>
       )}
-      {renderActions?.(bubbleRef)}
-    </div>
+    </>
   );
 }
 

@@ -1,27 +1,58 @@
 use crate::error::SdkError;
 use crate::types::SlashCommand;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 
 mod builtins;
 mod filesystem;
 mod plugins;
+mod synced;
+
+pub use synced::synced_skill_names;
+
+/// What an entry is on disk. The CLI's own command list does not say it, so
+/// only a filesystem scan can tell a skill from a command file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CatalogCommandKind {
+    /// A `commands/*.md` file, or a built-in of the CLI.
+    Command,
+    /// A `skills/<name>/SKILL.md` folder.
+    Skill,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogCommand {
+    pub name: String,
+    pub description: Option<String>,
+    pub kind: CatalogCommandKind,
+}
 
 #[derive(Default)]
 struct CommandCollector {
-    commands: Vec<SlashCommand>,
-    seen: HashSet<String>,
+    commands: Vec<CatalogCommand>,
+    index_by_name: HashMap<String, usize>,
 }
 
 impl CommandCollector {
-    fn add(&mut self, name: impl Into<String>, description: Option<String>) {
-        let name = name.into();
-        if self.seen.insert(name.clone()) {
-            self.commands.push(SlashCommand { name, description });
+    /// The first entry of a name keeps its place and description. A skill
+    /// found later under that name still makes it a skill: Claude Code runs
+    /// the skill when a command file has the same name.
+    fn add(&mut self, name: String, description: Option<String>, kind: CatalogCommandKind) {
+        if let Some(&index) = self.index_by_name.get(&name) {
+            if kind == CatalogCommandKind::Skill {
+                self.commands[index].kind = kind;
+            }
+            return;
         }
+        self.index_by_name.insert(name.clone(), self.commands.len());
+        self.commands.push(CatalogCommand {
+            name,
+            description,
+            kind,
+        });
     }
 
-    fn into_commands(self) -> Vec<SlashCommand> {
+    fn into_commands(self) -> Vec<CatalogCommand> {
         self.commands
     }
 }
@@ -35,11 +66,15 @@ pub async fn list_commands(
     cwd: &str,
     config_dir: Option<&Path>,
     path_to_cli: Option<&Path>,
-) -> Result<Vec<SlashCommand>, SdkError> {
+) -> Result<Vec<CatalogCommand>, SdkError> {
     let mut collector = CommandCollector::default();
     filesystem::collect_filesystem_commands(&mut collector, cwd, config_dir)?;
     for command in list_builtin_commands(path_to_cli).await {
-        collector.add(command.name, command.description);
+        collector.add(
+            command.name,
+            command.description,
+            CatalogCommandKind::Command,
+        );
     }
     Ok(collector.into_commands())
 }
@@ -49,7 +84,7 @@ pub async fn list_commands(
 pub async fn list_filesystem_commands(
     cwd: &str,
     config_dir: Option<&Path>,
-) -> Result<Vec<SlashCommand>, SdkError> {
+) -> Result<Vec<CatalogCommand>, SdkError> {
     filesystem_commands(cwd, config_dir)
 }
 
@@ -91,7 +126,7 @@ pub async fn list_builtin_commands(path_to_cli: Option<&Path>) -> Vec<SlashComma
 fn filesystem_commands(
     cwd: &str,
     config_dir: Option<&Path>,
-) -> Result<Vec<SlashCommand>, SdkError> {
+) -> Result<Vec<CatalogCommand>, SdkError> {
     let mut collector = CommandCollector::default();
     filesystem::collect_filesystem_commands(&mut collector, cwd, config_dir)?;
     Ok(collector.into_commands())
@@ -113,7 +148,10 @@ fn static_builtin_commands() -> Vec<SlashCommand> {
 
 #[cfg(test)]
 mod tests {
-    use super::{filesystem_commands, list_builtin_commands, list_commands};
+    use super::{
+        filesystem_commands, list_builtin_commands, list_commands, CatalogCommand,
+        CatalogCommandKind, CommandCollector,
+    };
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
@@ -137,6 +175,31 @@ mod tests {
     /// fail fast into the static fallback.
     fn missing_cli_path() -> PathBuf {
         PathBuf::from("/nonexistent/cadencr-test/claude-cli-that-does-not-exist")
+    }
+
+    fn kind_of(commands: &[CatalogCommand], name: &str) -> CatalogCommandKind {
+        let mut named = commands.iter().filter(|command| command.name == name);
+        let command = named.next().unwrap_or_else(|| panic!("missing {name}"));
+        assert!(named.next().is_none(), "{name} is listed twice");
+        command.kind
+    }
+
+    #[test]
+    fn a_skill_wins_the_kind_in_any_order_and_the_first_entry_keeps_the_rest() {
+        use CatalogCommandKind::{Command, Skill};
+        for order in [[Command, Skill], [Skill, Command]] {
+            let mut collector = CommandCollector::default();
+            collector.add("review".into(), Some("first".into()), order[0]);
+            collector.add("other".into(), None, Command);
+            collector.add("review".into(), Some("second".into()), order[1]);
+
+            let commands = collector.into_commands();
+            let names: Vec<&str> = commands.iter().map(|c| c.name.as_str()).collect();
+            assert_eq!(names, ["review", "other"]);
+            assert_eq!(commands[0].description.as_deref(), Some("first"));
+            assert_eq!(commands[0].kind, Skill);
+            assert_eq!(commands[1].kind, Command);
+        }
     }
 
     #[tokio::test]
@@ -254,6 +317,12 @@ exec sleep 60
             .iter()
             .any(|command| command.name == "security-review"));
         assert!(commands.iter().any(|command| command.name == "commit"));
+        for name in ["component", "security-review"] {
+            assert_eq!(kind_of(&commands, name), CatalogCommandKind::Command);
+        }
+        for name in ["review", "commit"] {
+            assert_eq!(kind_of(&commands, name), CatalogCommandKind::Skill);
+        }
     }
 
     #[tokio::test]
@@ -287,6 +356,7 @@ exec sleep 60
             .find(|command| command.name == "qa")
             .unwrap();
         assert_eq!(qa.description.as_deref(), Some("Run project QA"));
+        assert_eq!(qa.kind, CatalogCommandKind::Skill);
     }
 
     #[tokio::test]
@@ -347,6 +417,9 @@ exec sleep 60
 
         assert!(custom_index < compact_index);
         assert!(plugin_index < compact_index);
+        assert_eq!(commands[custom_index].kind, CatalogCommandKind::Skill);
+        assert_eq!(commands[plugin_index].kind, CatalogCommandKind::Skill);
+        assert_eq!(commands[compact_index].kind, CatalogCommandKind::Command);
     }
 
     #[tokio::test]
@@ -454,6 +527,11 @@ exec sleep 60
         assert!(commands
             .iter()
             .any(|command| command.name == "superpowers:debug"));
+        assert_eq!(plan.kind, CatalogCommandKind::Command);
+        assert_eq!(
+            kind_of(&commands, "superpowers:debug"),
+            CatalogCommandKind::Skill
+        );
     }
 
     #[tokio::test]

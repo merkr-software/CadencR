@@ -1,4 +1,5 @@
 import type { SessionPrompt } from "@/api/generated";
+import { withoutCutReference } from "@/components/prompt-editor/prompt-syntax";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import { parseUserMessageContent } from "@/types/agent-types";
@@ -139,7 +140,7 @@ export function mergeMarks(
       messageDbId: prompt.id,
       blockId: loadedPrompt?.blockId ?? null,
       rowIndex: loadedPrompt?.rowIndex ?? null,
-      text: prompt.preview,
+      text: withoutCutReference(prompt.preview),
       createdAt: prompt.created_at ?? undefined,
       imageCount: prompt.image_count,
       attachmentCount: prompt.attachment_count,

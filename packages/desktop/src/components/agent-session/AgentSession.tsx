@@ -23,6 +23,7 @@ import type { StartJump } from "./agent-session-scroll-utils";
 import type { MetaBarHandle } from "./MetaBar";
 import { useAutoScrollShortcut } from "./useAutoScrollShortcut";
 import { AgentImageScope } from "@/components/AgentMarkdownImage";
+import { useProjectName } from "@/hooks/useProjectColor";
 import { useSetting } from "@/hooks/useSetting";
 import { useMessageNavigatorDisplay } from "./useMessageNavigatorDisplay";
 import {
@@ -180,11 +181,11 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
  * the composer's agent list: the transcript reports its cards and reveals one.
  */
 function useAgentSessionContextValue(
-  wsSessionId: string | undefined,
-  featureId: number | undefined,
+  { wsSessionId, featureId, projectId }: AgentSessionProps,
   metaBarRef: RefObject<MetaBarHandle | null>,
   startJump: StartJump,
 ) {
+  const projectName = useProjectName(projectId);
   const sendRef = useRef<((text: string) => void) | null>(null);
   const [cards] = useState(() => new SubagentCards());
   const subagentLink = useMemo<SubagentLink>(() => ({ cards, startJump }), [cards, startJump]);
@@ -192,23 +193,17 @@ function useAgentSessionContextValue(
     () => ({
       wsSessionId: wsSessionId ?? null,
       featureId: featureId ?? null,
+      projectName,
       sendPrompt: (text: string) => sendRef.current?.(text),
       openModelPicker: () => metaBarRef.current?.openModelPicker(),
     }),
-    [featureId, metaBarRef, wsSessionId],
+    [featureId, metaBarRef, projectName, wsSessionId],
   );
   return { sendRef, subagentLink, agentSessionContextValue };
 }
 
 function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHandle>) {
-  const {
-    blocks,
-    status,
-    pendingQuestions,
-    collapsible = false,
-    pendingPlanApproval,
-    wsSessionId,
-  } = props;
+  const { blocks, status, pendingQuestions, collapsible = false, pendingPlanApproval } = props;
   const {
     promptBarRef,
     metaBarRef,
@@ -221,8 +216,7 @@ function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHan
   const { agentCatalog, projectPath, verbosityMode, summaryMode, messageNavigator, scroll } =
     useAgentSessionScrollAndCatalog(props);
   const { sendRef, subagentLink, agentSessionContextValue } = useAgentSessionContextValue(
-    wsSessionId,
-    props.featureId,
+    props,
     metaBarRef,
     scroll.startJump,
   );

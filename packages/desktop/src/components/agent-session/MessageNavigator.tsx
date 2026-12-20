@@ -16,9 +16,11 @@ import {
 import type { VirtuosoHandle } from "react-virtuoso";
 import type { DisplayItem } from "@/types/agent-stream";
 import { markIndexAtFraction, type UserMessageMark } from "@/lib/agent-message-navigator";
+import { promptPlainText } from "@/lib/prompt-plain-text";
 import { cn } from "@/lib/utils";
 import { forwardWheel } from "./message-navigator-scroll";
 import { MessageNavigatorPreview, type RailBox } from "./MessageNavigatorPreview";
+import { useAgentSessionContext } from "./agent-session-context";
 import { StickyPrompt } from "./StickyPrompt";
 import { useMessageNavigator, type MessageNavigatorControls } from "./useMessageNavigator";
 
@@ -64,8 +66,8 @@ function railIndexFromPointer(
   return markIndexAtFraction((event.clientY - rect.top) / rect.height, count);
 }
 
-function tickLabel(mark: UserMessageMark, index: number, count: number): string {
-  const preview = mark.text.length > 80 ? `${mark.text.slice(0, 80)}…` : mark.text;
+function tickLabel({ mark, index, count, projectName }: TickProps): string {
+  const preview = promptPlainText(mark.text, { currentProject: projectName, maxChars: 80 });
   return translateUi(
     "conversation.stream.messageNavigator.jumpToMessageOf",
     "Jump to message {{position}} of {{count}}{{preview}}",
@@ -83,17 +85,12 @@ interface TickProps {
   isPending: boolean;
   /** Passed resolved, so only the ticks the magnification reaches re-render. */
   width: number;
+  /** The conversation's project. */
+  projectName: string | undefined;
 }
 
-const Tick = memo(function Tick({
-  mark,
-  index,
-  count,
-  isActive,
-  isHovered,
-  isPending,
-  width,
-}: TickProps): ReactElement {
+const Tick = memo(function Tick(props: TickProps): ReactElement {
+  const { index, count, isActive, isHovered, isPending, width } = props;
   const style: CSSProperties = {
     top: `${tickFraction(index, count) * 100}%`,
     width,
@@ -105,7 +102,7 @@ const Tick = memo(function Tick({
     <button
       type="button"
       tabIndex={-1}
-      aria-label={tickLabel(mark, index, count)}
+      aria-label={tickLabel(props)}
       aria-current={isActive ? "location" : undefined}
       aria-busy={isPending || undefined}
       data-testid="message-navigator-tick"
@@ -211,6 +208,7 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
   onWheel,
 }: RailProps): ReactElement {
   const { t } = useUiTranslation();
+  const { projectName } = useAgentSessionContext();
   const [hover, setHover] = useState<HoverState | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const [pendingRail, setPendingRail] = useState<RailBox | null>(null);
@@ -294,6 +292,7 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
           isHovered={index === hovered}
           isPending={mark.key === pendingKey}
           width={tickWidthPx(index, hovered, index === activeIndex || mark.key === pendingKey)}
+          projectName={projectName}
         />
       ))}
       {shownMark && shown && (

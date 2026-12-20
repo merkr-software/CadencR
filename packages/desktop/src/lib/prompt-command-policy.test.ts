@@ -27,6 +27,25 @@ describe("prompt command policy", () => {
     expect(supportsDollarSkillReferences(anywhere)).toBe(false);
   });
 
+  it.each(["prompt_start", "anywhere"] as const)(
+    "offers skills wherever it offers commands for a slash provider (%s)",
+    (slashCommandPlacement) => {
+      const triggers = promptCommandTriggers({
+        slashCommandPlacement,
+        skillReferenceTrigger: "slash",
+        userShell: false,
+      });
+
+      expect(triggers.map((trigger) => trigger.triggerChar)).toEqual(["/"]);
+      for (const kinds of [
+        triggers[0].commandKindsAtPromptStart,
+        triggers[0].commandKindsMidPrompt,
+      ]) {
+        expect(kinds.includes("skill")).toBe(kinds.includes("command"));
+      }
+    },
+  );
+
   it("projects dollar skill references separately from slash commands", () => {
     const policy: PromptCommandPolicy = {
       slashCommandPlacement: "prompt_start",

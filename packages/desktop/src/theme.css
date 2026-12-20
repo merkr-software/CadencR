@@ -1134,8 +1134,67 @@
   }
 }
 
+/* A sent message keeps the shape it had in the composer: every line is one
+ * 22px line and only a blank line separates two blocks (`promptRemarkPlugin`
+ * writes it as an empty div). */
 .user-message-markdown {
   text-align: left;
+  line-height: 22px;
+}
+.user-message-markdown > div > div:empty {
+  height: 22px;
+}
+.user-message-markdown > div > *,
+.user-message-markdown :is(p, ul, ol, li) {
+  margin-block: 0;
+}
+.user-message-markdown li {
+  padding-block: 0;
+}
+.user-message-markdown ul {
+  padding-inline-start: 1.25em;
+}
+/* Items the prompt separates by a blank line. */
+.user-message-markdown li > p {
+  display: block;
+}
+.user-message-markdown :is(li > p + p, li:has(> p) + li) {
+  margin-top: 22px;
+}
+.user-message-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 650;
+  color: inherit;
+}
+/* Framed blocks keep some air around their frame. */
+.user-message-markdown > div > :not(p, ul, ol, :is(h1, h2, h3, h4, h5, h6), :empty) {
+  margin-block: 4px;
+}
+
+/* A reference of a sent message: the composer's token inside its link. */
+.prompt-reference-link {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  vertical-align: top;
+}
+.prompt-reference-link > .prompt-reference {
+  min-width: 0;
+}
+a.prompt-reference-link {
+  outline: none;
+}
+a.prompt-reference-link:hover > .prompt-reference {
+  background-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+a.prompt-reference-link:focus-visible > .prompt-reference {
+  outline: 1.5px solid var(--primary);
+  outline-offset: -1.5px;
+}
+/* The link's own title says which machine the file is on. */
+.prompt-reference-link[data-elsewhere] > .prompt-reference {
+  pointer-events: none;
 }
 
 /* In-conversation search (⌘F) match painting uses the CSS Custom Highlight API;

@@ -1,17 +1,10 @@
-import { fragmentToMarkdown } from "@/lib/selection-to-markdown";
+import { asTableCell, fragmentToMarkdown } from "@/lib/selection-to-markdown";
 
-/**
- * A cell's content as one line of Markdown, its inline marks kept: a line
- * break (a `<br>`, a newline) is written `<br>`, the only break a GFM table
- * cell can hold, and a pipe is escaped so it does not end the cell.
- */
+/** A cell's content as one line of Markdown, its inline marks kept. */
 function cellMarkdown(cell: HTMLTableCellElement): string {
   const fragment = document.createDocumentFragment();
   for (const child of cell.childNodes) fragment.append(child.cloneNode(true));
-  return fragmentToMarkdown(fragment)
-    .trim()
-    .replace(/[^\S\n]*\n[^\S\n]*/g, "<br>")
-    .replaceAll("|", "\\|");
+  return asTableCell(fragmentToMarkdown(fragment));
 }
 
 /**

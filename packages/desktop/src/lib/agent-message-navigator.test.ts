@@ -86,6 +86,20 @@ describe("mergeMarks", () => {
     expect(marks.at(-1)).toMatchObject({ key: "ws-user-1", rowIndex: 6, text: "Just sent" });
   });
 
+  it.each([
+    ["like [@@qa / Old wo…", "like…"],
+    ["like [@@qa / Old work](cadencr-conversation:feature/4…", "like…"],
+    ["read @src/components/comp…", "read…"],
+    ['read @"src/a b…', "read…"],
+    // Nothing cut: whole references, plain words, an email.
+    ["[@@qa / Old](cadencr-conversation:feature/4) and th…", null],
+    ["read @src/a.ts and th…", null],
+    ["ask dev@team.r…", null],
+    ["read @src/a.ts", null],
+  ])("drops a reference the server's clipping cut: %s", (preview, text) => {
+    expect(mergeMarks([prompt(1, preview)], [])[0].text).toBe(text ?? preview);
+  });
+
   it("falls back to the loaded prompts without a server list", () => {
     expect(mergeMarks(undefined, collectLoadedMarks(ITEMS)).map((m) => m.key)).toEqual([
       "db:30",

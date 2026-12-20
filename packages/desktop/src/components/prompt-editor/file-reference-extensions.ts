@@ -1,3 +1,22 @@
+/** Files named without an extension, lowercase: a whole basename, never a suffix. */
+const EXTENSIONLESS_FILE_NAMES = new Set([
+  "dockerfile",
+  "containerfile",
+  "makefile",
+  "justfile",
+  "rakefile",
+  "gemfile",
+  "podfile",
+  "brewfile",
+  "procfile",
+  "vagrantfile",
+  "license",
+  "changelog",
+  "sha256sums",
+  "md5sums",
+  "codeowners",
+]);
+
 // Extensions considered plausible file references. A missing extension here
 // is a silent false negative (a real reference goes unlinked); an extension
 // NOT gated behind this list risks a false positive (ordinary prose becomes
@@ -167,22 +186,8 @@ export const KNOWN_EXTENSIONS = new Set([
   "7z",
   "wasm",
   "wat",
-  // Extensionless well-known names & dotfiles (basename without leading dot)
-  "dockerfile",
-  "containerfile",
-  "makefile",
-  "justfile",
-  "rakefile",
-  "gemfile",
-  "podfile",
-  "brewfile",
-  "procfile",
-  "vagrantfile",
-  "license",
-  "changelog",
-  "sha256sums",
-  "md5sums",
-  "codeowners",
+  // Extensionless well-known names, and dotfiles (basename without leading dot)
+  ...EXTENSIONLESS_FILE_NAMES,
   "gitignore",
   "gitattributes",
   "dockerignore",
@@ -229,3 +234,19 @@ export const REQUIRE_SLASH_IN_PROSE = new Set([
   "timer",
   "work",
 ]);
+
+/** Dotfiles whose trailing suffix may vary (e.g. `.env.local`, `.env.production`). */
+export const DOTFILE_PREFIX =
+  /^\.(?:env|eslintrc|prettierrc|babelrc|gitignore|dockerignore)(?:\.[\w.-]+)?$/i;
+
+/**
+ * Whether a basename names a file: a known extension (`a.test.ts`), dotfile
+ * (`.npmrc`) or extensionless name (`Makefile`). Unlike an extension, a bare
+ * word such as `desktop` or `service` does not.
+ */
+export function isKnownFileName(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (EXTENSIONLESS_FILE_NAMES.has(lower) || DOTFILE_PREFIX.test(name)) return true;
+  const dot = lower.lastIndexOf(".");
+  return dot !== -1 && KNOWN_EXTENSIONS.has(lower.slice(dot + 1));
+}

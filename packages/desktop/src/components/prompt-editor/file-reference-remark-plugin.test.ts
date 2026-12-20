@@ -2,6 +2,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import type { Root, Link, Text } from "mdast";
 import { describe, expect, it } from "vitest";
+import { parseFileReferenceHref } from "./file-reference";
 import { fileReferenceRemarkPlugin } from "./file-reference-remark-plugin";
 
 function runSync(markdown: string): Root {
@@ -59,6 +60,48 @@ describe("fileReferenceRemarkPlugin", () => {
   it("does not touch fenced code blocks", () => {
     const tree = runSync("```\nsrc/main.rs:42\n```");
     expect(collectLinks(tree)).toHaveLength(0);
+  });
+
+  it.each([
+    ["@src/components/composer/PromptEditor.tsx", "src/components/composer/PromptEditor.tsx"],
+    ["@./docs/README.md", "./docs/README.md"],
+  ])("links the mention %s to its path, showing it as written", (mention, path) => {
+    const links = collectLinks(runSync(`look at ${mention}, then go`));
+    expect(links.map((link) => parseFileReferenceHref(link.url))).toEqual([{ path }]);
+    expect((links[0].children[0] as Text).value).toBe(mention);
+  });
+
+  it("keeps the position of a mention, and links it beside plain paths", () => {
+    const links = collectLinks(runSync("src/b.ts:3 and @src/a.ts:12:3 and @src/c.ts#L4"));
+    expect(links.map((link) => parseFileReferenceHref(link.url))).toEqual([
+      { path: "src/b.ts", line: 3 },
+      { path: "src/a.ts", line: 12, col: 3 },
+      { path: "src/c.ts", line: 4 },
+    ]);
+  });
+
+  it.each(["@next.js", "@license", "@README.md", "@types/", "@cadencr/desktop/"])(
+    "leaves %s as text: in prose it is as often a package or a person",
+    (name) => {
+      expect(collectLinks(runSync(`thanks to ${name}, it works`))).toEqual([]);
+    },
+  );
+
+  it("links a mention glued to other text to its path", () => {
+    const links = collectLinks(runSync("src/a.ts,@src/b.ts"));
+    expect(links.map((link) => parseFileReferenceHref(link.url)?.path)).toEqual([
+      "src/a.ts",
+      "src/b.ts",
+    ]);
+  });
+
+  it("keeps an @ inside a file name, and emails and packages as text", () => {
+    const links = collectLinks(
+      runSync("patches/pkg@1.0.patch by dev@team.rs in @cadencr/desktop for @someone"),
+    );
+    expect(links.map((link) => parseFileReferenceHref(link.url))).toEqual([
+      { path: "patches/pkg@1.0.patch" },
+    ]);
   });
 
   it("leaves text with no file reference untouched", () => {

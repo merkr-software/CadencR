@@ -1,9 +1,10 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
+import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { memo, useState, type ReactElement } from "react";
-import { Textarea } from "@/components/ui/textarea";
 import { AlertCircle, ArrowUp, ListOrdered, Loader2, Pencil, X } from "lucide-react";
 import type { QueuedPrompt } from "@/api/generated";
 import { AgentMessageSender } from "@/components/AgentMessageSender";
+import { PromptInlineText } from "@/components/prompt-editor/reference";
+import { promptPlainText } from "@/lib/prompt-plain-text";
 import { cn } from "@/lib/utils";
 import { useComposerContext } from "./ComposerContext";
 import {
@@ -13,7 +14,9 @@ import {
   StackRowButton,
   StackSection,
 } from "./ComposerStack";
+import { QueueRowEditor } from "./QueueRowEditor";
 import { usePromptQueue, type PromptQueueApi } from "./usePromptQueue";
+import { usePromptReading } from "./usePromptReading";
 
 /**
  * Messages queued for after the agent's current turn, stacked on top of the
@@ -62,6 +65,7 @@ export const QueueRail = memo(function QueueRail(): ReactElement | null {
 /** The next message to go out, and whether any failed to. */
 function QueueSummary({ items }: { items: readonly QueuedPrompt[] }): ReactElement {
   const { t } = useUiTranslation();
+  const reading = usePromptReading();
   const failed = items.filter((item) => item.status === "error").length;
   return (
     <>
@@ -73,9 +77,13 @@ function QueueSummary({ items }: { items: readonly QueuedPrompt[] }): ReactEleme
           })}{" "}
         </span>
       )}
-      {t("conversation.composer.queueRail.next", "Next: {{message}}", {
-        message: items[0]?.content,
-      })}
+      <UiTrans
+        i18nKey="conversation.composer.queueRail.nextPrompt"
+        defaults="Next: <prompt />"
+        components={{
+          prompt: <PromptInlineText text={items[0]?.content ?? ""} {...reading} />,
+        }}
+      />
     </>
   );
 }
@@ -91,6 +99,7 @@ function QueueRow({
 }): ReactElement {
   const { t } = useUiTranslation();
   const [editing, setEditing] = useState(false);
+  const reading = usePromptReading();
   const delivering = item.status === "delivering";
   const failed = item.status === "error";
   if (editing) {
@@ -110,8 +119,11 @@ function QueueRow({
       </span>
       <span className="min-w-0 flex-1">
         {item.origin && <AgentMessageSender origin={item.origin} />}
-        <span className="block truncate" title={item.content}>
-          {item.content}
+        <span
+          className="block truncate"
+          title={promptPlainText(item.content, { currentProject: reading.currentProject })}
+        >
+          <PromptInlineText text={item.content} {...reading} />
         </span>
         {failed && (
           <span className="flex items-center gap-1 text-xs text-destructive">
@@ -151,65 +163,6 @@ function QueueRow({
           </StackRowButton>
         </StackRowActions>
       )}
-    </li>
-  );
-}
-
-function QueueRowEditor({
-  item,
-  queue,
-  onDone,
-}: {
-  item: QueuedPrompt;
-  queue: PromptQueueApi;
-  onDone: () => void;
-}): ReactElement {
-  const { t } = useUiTranslation();
-  const [value, setValue] = useState(item.content);
-  const save = (): void => {
-    const next = value.trim();
-    if (!next) return;
-    // A refusal is toasted by the hook; the editor stays open with the text.
-    void queue.update(item.id, next).then((saved) => saved && onDone());
-  };
-  return (
-    <li className="flex flex-col gap-1.5 rounded-md bg-background/80 p-1.5">
-      <Textarea
-        autoFocus
-        aria-label={t("conversation.composer.queueRail.editQueuedMessage", "Edit queued message")}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            save();
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            onDone();
-          }
-        }}
-        rows={Math.min(6, Math.max(2, value.split("\n").length))}
-        className="min-h-0 resize-none px-2 py-1.5 text-[13px] shadow-none md:text-[13px]"
-      />
-      <span className="flex items-center justify-end gap-1.5 text-xs">
-        <button
-          type="button"
-          className="composer-instrument text-muted-foreground"
-          onClick={onDone}
-        >
-          {t("conversation.composer.queueRail.cancel", "Cancel")}
-        </button>
-        <button
-          type="button"
-          className="composer-instrument bg-primary/15 text-primary"
-          onClick={save}
-          disabled={queue.busy || value.trim().length === 0}
-        >
-          {t("conversation.composer.queueRail.save", "Save")}
-        </button>
-      </span>
     </li>
   );
 }

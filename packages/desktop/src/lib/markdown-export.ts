@@ -1,9 +1,17 @@
 import { translateUi } from "./i18n/ui";
 import { toast } from "sonner";
+import {
+  parsePromptReferences,
+  type PromptReferenceMatch,
+} from "@/components/prompt-editor/prompt-syntax";
 import { apiErrorMessage } from "@/lib/api-errors";
 
 /** Supported clipboard export formats for markdown sources. */
 export type ExportFormat = "email" | "markdown" | "plain" | "slack";
+
+/** Around the index of a reference while the rules run: SOH, which no rule reads. */
+const HOLD = "\u0001";
+const HELD_REFERENCE = new RegExp(`${HOLD}(\\d+)${HOLD}`, "g");
 
 /**
  * Strip markdown syntax to produce plain text suitable for non-markdown
@@ -12,8 +20,36 @@ export type ExportFormat = "email" | "markdown" | "plain" | "slack";
  * The input is treated as Github-flavored markdown. The transformations are
  * intentionally simple line-by-line rewrites; full mdast parsing is overkill
  * for clipboard-quality output.
+ *
+ * References keep every character of their name: a path without its underscores
+ * names nothing. A conversation's link only means something to Cadencr, so it is
+ * dropped like any other.
  */
 export function toPlainText(md: string): string {
+  const references = parsePromptReferences(md);
+  let cursor = 0;
+  let source = "";
+  for (const [index, { start, end }] of references.entries()) {
+    source += `${md.slice(cursor, start)}${HOLD}${index}${HOLD}`;
+    cursor = end;
+  }
+  return stripMarkdown(source + md.slice(cursor)).replace(HELD_REFERENCE, (held, index: string) => {
+    const match = references[Number(index)];
+    return match ? referenceText(match) : held;
+  });
+}
+
+function referenceText({ reference, raw }: PromptReferenceMatch): string {
+  return reference.kind === "conversation" ? `@@${reference.label}` : raw;
+}
+
+/** One reference, given as the prompt holds it, for a target without Markdown. */
+export function plainReference(source: string): string {
+  const [match] = parsePromptReferences(source);
+  return match ? referenceText(match) : source;
+}
+
+function stripMarkdown(md: string): string {
   let out = md;
   // Fenced code blocks: keep content, drop fences.
   out = out.replace(/^```[^\n]*\n([\s\S]*?)\n```$/gm, "$1");

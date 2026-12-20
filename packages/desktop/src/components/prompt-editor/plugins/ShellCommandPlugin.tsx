@@ -8,7 +8,7 @@ import {
   $isRangeSelection,
   TextNode,
 } from "lexical";
-import { getEditorText } from "../editor-utils";
+import { $isShellPrompt } from "../format-prompt";
 import {
   $createShellCommandPrefixNode,
   $isShellCommandPrefixNode,
@@ -80,11 +80,12 @@ export function ShellCommandPlugin({ enabled, onStateChange }: ShellCommandPlugi
         publishState(false, false);
         return;
       }
-      const firstParagraph = $getRoot().getFirstChild();
-      const firstNode = $isElementNode(firstParagraph) ? firstParagraph.getFirstChild() : null;
-      const text = getEditorText();
-      const active = $isShellCommandPrefixNode(firstNode) || text.startsWith("!");
-      publishState(active, active && text === "!");
+      const root = $getRoot();
+      const active = $isShellPrompt({ shellCommands: true });
+      publishState(
+        active,
+        active && root.getChildrenSize() === 1 && root.getFirstChild()?.getTextContent() === "!",
+      );
     };
     editor.getEditorState().read(readAndPublish);
     return editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves }) => {
