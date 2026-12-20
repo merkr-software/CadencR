@@ -5,6 +5,7 @@ pub mod canonical;
 pub(crate) mod catalog_cache;
 pub mod claude_code;
 pub mod codex;
+pub mod codex_profiles;
 pub mod config_migration;
 pub mod discovery;
 pub mod extensions;

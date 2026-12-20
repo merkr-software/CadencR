@@ -11,6 +11,7 @@ mod event_mode;
 mod event_prompt;
 mod event_types;
 mod permission;
+mod profiles;
 mod prompt_attachments;
 mod session;
 mod session_config;
@@ -26,10 +27,10 @@ pub use capabilities::{
     AccessModes, CatalogSnapshot, PermissionModes, PromptReceipts, RuntimeCapabilities,
 };
 pub use config::{
-    access_mode_wire, parse_access_mode_wire, static_config_paths, ResolvedRuntimeProfile,
-    RuntimeAccessMode, RuntimeAccessModeChange, RuntimeConfigOverrides, RuntimeEffectiveConfig,
-    RuntimeMcpServerConfig, RuntimeMcpServerStatus, RuntimePermissionMode, RuntimePurpose,
-    RuntimeSpawnConfig, RuntimeTokenUsage, RuntimeTokenUsageEntry, RuntimeUsage,
+    access_mode_wire, parse_access_mode_wire, static_config_paths, LegacyAccessMode,
+    ResolvedRuntimeProfile, RuntimeAccessMode, RuntimeAccessModeChange, RuntimeConfigOverrides,
+    RuntimeEffectiveConfig, RuntimeMcpServerConfig, RuntimeMcpServerStatus, RuntimePermissionMode,
+    RuntimePurpose, RuntimeSpawnConfig, RuntimeTokenUsage, RuntimeTokenUsageEntry, RuntimeUsage,
 };
 pub use error::{RuntimeError, RuntimeProfileError};
 pub use event::RuntimeStreamScope;
@@ -46,6 +47,7 @@ pub use permission::{
     RuntimePromptCommandPolicy, RuntimeSkillReferenceTrigger, RuntimeSlashCommand,
     RuntimeSlashCommandKind, RuntimeToolPermissionRequest, RuntimeToolPermissionResult,
 };
+pub use profiles::LocalProfileSource;
 #[cfg(test)]
 pub(crate) use session::test_support::DummySession;
 pub use session::{

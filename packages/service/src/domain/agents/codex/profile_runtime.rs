@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, SystemTime};
@@ -18,12 +17,10 @@ pub(super) use super::native_config::{
 };
 
 use super::spawn_options::app_server_spawn_options;
-use super::{profiles, PROVIDER_ID};
+use super::LocalProfileSource;
 use crate::domain::agents::adapter::{ResolvedRuntimeProfile, RuntimeError, RuntimeSpawnConfig};
 use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimeEffectiveConfig};
-use crate::domain::agents::profile_read_error;
 use crate::domain::agents::runtime::ProviderCatalogEntry;
-use crate::domain::agents::runtime::{ProviderProfileEntry, ProviderProfilesResponse};
 use crate::shared::keyed_locks::KeyedLocks;
 
 pub(super) async fn probe_models_and_config(
@@ -66,11 +63,12 @@ async fn probe_config_and_models(
 }
 
 pub(super) async fn resolved_effective_config(
+    profiles: &dyn LocalProfileSource,
     selection: Option<&str>,
     cwd: &Path,
     overrides: &RuntimeConfigOverrides,
 ) -> Result<RuntimeEffectiveConfig, RuntimeError> {
-    let profile = resolve_profile_for_selection(selection)?;
+    let profile = profiles.resolve(selection)?;
     // The result is written into the session's runtime config, so a config
     // the user just edited must win: a probe is reused only while no config
     // file changed, and its models only briefly. While the app-server is down,
@@ -197,6 +195,7 @@ fn remember_probe(
 /// probe, and the next resolution reads the folder again. Only when the session
 /// runs with exactly the profile's environment, which the probe would use.
 pub(super) fn remember_session_probe(
+    profiles: &dyn LocalProfileSource,
     config: &RuntimeSpawnConfig,
     config_read: &Value,
     models: &[CodexModel],
@@ -204,7 +203,7 @@ pub(super) fn remember_session_probe(
 ) {
     // A profile that no longer resolves fails the next resolution itself,
     // which reports it; nothing is kept for it meanwhile.
-    let Ok(profile) = resolve_profile_for_selection(config.profile.as_deref()) else {
+    let Ok(profile) = profiles.resolve(config.profile.as_deref()) else {
         return;
     };
     let session_env = config.env.clone().unwrap_or_default();
@@ -224,110 +223,32 @@ fn revision_key(profile: &ResolvedRuntimeProfile, cwd: &Path) -> revision_cache:
     revision_cache::RevisionKey::new(&profile.env, &profile.env_unset, cwd, &profile.revision)
 }
 
-pub(super) fn profile_catalog() -> Result<ProviderProfilesResponse, RuntimeError> {
-    let (profiles, active) = profiles::list_with_active().map_err(profile_read_error)?;
-    let mut entries = vec![ProviderProfileEntry {
-        id: "default".to_string(),
-        label: "Default Codex home".to_string(),
-        description: Some("Uses the user's shared Codex home and config".to_string()),
-        is_default: true,
-    }];
-    entries.extend(profiles.into_iter().map(|profile| ProviderProfileEntry {
-        id: profile.id,
-        label: profile.name,
-        description: None,
-        is_default: false,
-    }));
-    Ok(ProviderProfilesResponse {
-        provider: PROVIDER_ID.to_string(),
-        active_profile: active.unwrap_or_else(|| "default".to_string()),
-        default_profile: "default".to_string(),
-        profiles: entries,
-    })
-}
-
 pub(super) async fn resolve_profile(
+    profiles: &dyn LocalProfileSource,
     selection: Option<&str>,
     cwd: &Path,
 ) -> Result<ResolvedRuntimeProfile, RuntimeError> {
-    let mut profile = resolve_profile_for_selection(selection)?;
+    let mut profile = profiles.resolve(selection)?;
     profile.revision = fingerprint(&profile, cwd).await?.revision;
     Ok(profile)
 }
 
-/// Selection/catalog preparation is local. Runtime resolution replaces this
-/// storage revision with a fresh fingerprint of Codex's effective config.
-pub(super) fn resolve_profile_for_selection(
-    selection: Option<&str>,
-) -> Result<ResolvedRuntimeProfile, RuntimeError> {
-    let resolved = if selection == Some("default") {
-        None
-    } else {
-        profiles::resolve(selection).map_err(profile_read_error)?
-    };
-    let Some(resolved) = resolved else {
-        return Ok(ResolvedRuntimeProfile {
-            identity: "default".to_string(),
-            revision: "default".to_string(),
-            env: HashMap::new(),
-            env_unset: Vec::new(),
-            state_identity: Some(
-                profiles::default_home()
-                    .map(|home| home.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "unresolved-codex-home".to_string()),
-            ),
-        });
-    };
-    let mut env = resolved.profile.env;
-    if resolved.profile.config_path.is_some() {
-        let home = resolved
-            .effective_home
-            .as_deref()
-            .expect("configured profile home");
-        env.insert(
-            "CODEX_HOME".to_string(),
-            home.to_string_lossy().into_owned(),
-        );
-    }
-    Ok(ResolvedRuntimeProfile {
-        identity: resolved.profile.id,
-        revision: resolved.revision,
-        env,
-        env_unset: resolved.profile.env_unset,
-        state_identity: Some(
-            resolved
-                .effective_home
-                .map(|home| home.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "unresolved-codex-home".to_string()),
-        ),
-    })
-}
-
 /// The catalog of `profile` (none: the active one) in `cwd` (none: no workspace).
 pub(super) async fn catalog_for_profile(
+    profiles: &dyn LocalProfileSource,
     profile: Option<&str>,
     cwd: Option<&Path>,
 ) -> Result<ProviderCatalogEntry, RuntimeError> {
-    let resolved = resolve_profile_for_selection(profile)?;
+    let resolved = profiles.resolve(profile)?;
     Ok(super::live_catalog::profile_catalog(&resolved, cwd).await)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{effective_config_from, resolve_profile_for_selection};
+    use super::effective_config_from;
     use crate::domain::agents::adapter::RuntimeConfigOverrides;
     use codex_app_server_sdk_rs::CodexModel;
     use serde_json::json;
-
-    #[test]
-    fn native_default_selection_does_not_need_a_running_cli() {
-        let profile = resolve_profile_for_selection(Some("default")).unwrap();
-        assert_eq!(profile.identity, "default");
-        assert_eq!(profile.revision, "default");
-        assert!(profile.env.is_empty());
-        assert!(profile.env_unset.is_empty());
-        assert!(profile.state_identity.is_some());
-    }
 
     #[test]
     fn the_effective_config_completes_the_reported_one_from_the_models() {

@@ -183,6 +183,13 @@ pub enum RuntimeAccessMode {
     AutoReview,
 }
 
+/// Opt-in to the original session access-mode field. The host reads the
+/// workspace default even for explicit requests to detect privilege escalation.
+pub struct LegacyAccessMode {
+    pub setting_key: &'static str,
+    pub resolve: fn(Option<&str>) -> Result<RuntimeAccessMode, super::RuntimeError>,
+}
+
 /// How a live runtime takes an access-mode change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuntimeAccessModeChange {

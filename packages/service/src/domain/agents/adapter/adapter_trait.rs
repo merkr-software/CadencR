@@ -78,9 +78,14 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         None
     }
 
-    /// Compatibility mirror for the original access-mode field.
-    fn legacy_access_mode_wire(&self, _access_mode: Option<&str>) -> Option<String> {
+    fn legacy_access_mode(&self) -> Option<super::LegacyAccessMode> {
         None
+    }
+
+    /// Compatibility mirror for the original access-mode field.
+    fn legacy_access_mode_wire(&self, access_mode: Option<&str>) -> Option<String> {
+        self.legacy_access_mode()?;
+        access_mode.map(str::to_owned)
     }
 
     fn is_valid_resume_session_id(&self, _session_id: &str) -> bool {
@@ -274,6 +279,16 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         .await
     }
 
+    /// Normalize a historical tool call the same way as a live call.
+    fn imported_tool_name(&self, name: &str, _namespace: Option<&str>) -> String {
+        name.to_owned()
+    }
+
+    /// Commands available even when native discovery fails or times out.
+    fn builtin_slash_commands(&self) -> Vec<RuntimeSlashCommand> {
+        Vec::new()
+    }
+
     /// The provider's own `/` catalog for `cwd`. The default has none, which
     /// is not an error: the menu still lists host and Cadencr commands. An
     /// `Err` is a failed discovery and is shown to the user.
@@ -336,7 +351,8 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     /// this on the adapter avoids provider ids and setting keys in shared
     /// session orchestration.
     fn access_mode_setting_key(&self) -> Option<Cow<'static, str>> {
-        None
+        self.legacy_access_mode()
+            .map(|policy| Cow::Borrowed(policy.setting_key))
     }
 
     /// Wire string selected after plan approval; `model` may refine the choice.

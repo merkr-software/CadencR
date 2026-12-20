@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::app_state::AppState;
+use crate::domain::agents::providers::CODEX_PROVIDER_ID;
 use crate::error::AppError;
 
-use super::profiles::{self, CodexProfileView, ProfileDraft, ProfileUpdate, ValidationResult};
-use super::PROVIDER_ID;
+use super::{CodexProfileView, ProfileDraft, ProfileUpdate, ValidationResult};
 
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(as = CodexProfilesResponse)]
@@ -31,14 +31,14 @@ pub struct SuccessResponse {
 
 #[utoipa::path(get, path = "/api/codex/profiles", operation_id = "codex_list_profiles", responses((status = 200, body = ProfilesResponse)))]
 pub async fn list_profiles_handler() -> Result<Json<ProfilesResponse>, AppError> {
-    Ok(Json(response(profiles::list_with_active()?)))
+    Ok(Json(response(super::list_with_active()?)))
 }
 
 #[utoipa::path(post, path = "/api/codex/profiles", operation_id = "codex_create_profile", request_body = ProfileDraft, responses((status = 200, body = CodexProfileView)))]
 pub async fn create_profile_handler(
     Json(body): Json<ProfileDraft>,
 ) -> Result<Json<CodexProfileView>, AppError> {
-    Ok(Json(profiles::create(body).await?))
+    Ok(Json(super::create(body).await?))
 }
 
 #[utoipa::path(put, path = "/api/codex/profiles/{id}", operation_id = "codex_update_profile", params(("id" = String, Path)), request_body = ProfileUpdate, responses((status = 200, body = CodexProfileView)))]
@@ -48,7 +48,7 @@ pub async fn update_profile_handler(
     Json(body): Json<ProfileUpdate>,
 ) -> Result<Json<CodexProfileView>, AppError> {
     let referenced = profile_reference_counts(&state, &id).await? != (0, 0);
-    let updated = profiles::update(&id, body, !referenced).await?;
+    let updated = super::update(&id, body, !referenced).await?;
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(updated))
 }
@@ -59,7 +59,7 @@ pub async fn delete_profile_handler(
     Path(id): Path<String>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     reject_referenced_profile(&state, &id).await?;
-    profiles::delete(&id).await?;
+    super::delete(&id).await?;
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(SuccessResponse { ok: true }))
 }
@@ -68,14 +68,14 @@ pub async fn delete_profile_handler(
 pub async fn set_active_profile_handler(
     Json(body): Json<SetActiveProfileRequest>,
 ) -> Result<Json<ProfilesResponse>, AppError> {
-    let stored = profiles::set_active(body.profile_id.as_deref()).await?;
+    let stored = super::set_active(body.profile_id.as_deref()).await?;
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(response(stored)))
 }
 
 #[utoipa::path(post, path = "/api/codex/profiles/validate", operation_id = "codex_validate_profile", request_body = ProfileDraft, responses((status = 200, body = ValidationResult)))]
 pub async fn validate_profile_handler(Json(body): Json<ProfileDraft>) -> Json<ValidationResult> {
-    Json(profiles::validate_draft(body))
+    Json(super::validate_draft(body))
 }
 
 pub fn codex_router() -> Router<AppState> {
@@ -99,10 +99,10 @@ pub fn codex_router() -> Router<AppState> {
 }
 
 fn response(
-    (stored, active_profile_id): (Vec<profiles::CodexProfile>, Option<String>),
+    (stored, active_profile_id): (Vec<super::CodexProfile>, Option<String>),
 ) -> ProfilesResponse {
     ProfilesResponse {
-        profiles: profiles::views(stored, active_profile_id.as_deref()),
+        profiles: super::views(stored, active_profile_id.as_deref()),
         active_profile_id,
     }
 }
@@ -121,13 +121,13 @@ async fn profile_reference_counts(state: &AppState, id: &str) -> Result<(i64, i6
     let session_count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM agent_sessions WHERE runtime_provider = ? AND profile = ?",
     )
-    .bind(PROVIDER_ID)
+    .bind(CODEX_PROVIDER_ID)
     .bind(id)
     .fetch_one(&state.read_pool)
     .await?;
     let schedule_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM schedules WHERE provider = ? AND profile = ?")
-            .bind(PROVIDER_ID)
+            .bind(CODEX_PROVIDER_ID)
             .bind(id)
             .fetch_one(&state.read_pool)
             .await?;

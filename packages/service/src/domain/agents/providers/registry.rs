@@ -9,11 +9,13 @@ use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
 
 use crate::domain::agents::adapter::AgentRuntimeAdapter;
+use crate::domain::agents::codex_profiles::CodexProfiles;
 use crate::domain::agents::runtime::ProviderOrigin;
 use crate::domain::agents::updates::ProviderUpdater;
 
 mod builtin_metadata;
 mod metadata;
+pub(crate) use super::super::codex::PROVIDER_ID as CODEX_PROVIDER_ID;
 use builtin_metadata::{claude_metadata, codex_metadata, opencode_metadata};
 pub use metadata::{ProviderDiscoveryMetadata, ProviderRegistrationMetadata};
 
@@ -161,7 +163,9 @@ static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[
     // construct an installed provider.
     BuiltinProvider {
         id: super::super::codex::PROVIDER_ID,
-        adapter: || ProviderAdapterHandle::owned(super::super::codex::CodexAdapter),
+        adapter: || {
+            ProviderAdapterHandle::owned(super::super::codex::CodexAdapter::new(&CodexProfiles))
+        },
         metadata: codex_metadata,
     },
     BuiltinProvider {
@@ -513,7 +517,9 @@ mod tests {
 
     #[test]
     fn duplicate_registrations_keep_the_first_entry() {
-        let codex = ProviderAdapterHandle::owned(crate::domain::agents::codex::CodexAdapter);
+        let codex = ProviderAdapterHandle::owned(crate::domain::agents::codex::CodexAdapter::new(
+            &super::CodexProfiles,
+        ));
         let registry = ProviderRegistry::from_providers([
             RegisteredProvider::new("codex_cli", codex.clone()),
             RegisteredProvider::new("codex_cli", codex),

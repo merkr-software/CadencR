@@ -11,7 +11,10 @@ use super::mcp::mcp_server_names;
 use super::session::{self, CodexSession, PendingThread, ThreadOpen};
 use super::spawn_options::app_server_spawn_options;
 use super::thread_params::{thread_resume_params, thread_start_params};
-use super::{app_server_failure, launch, naming, native_config, profile_runtime, trusted_mcp};
+use super::{
+    app_server_failure, launch, naming, native_config, profile_runtime, trusted_mcp,
+    LocalProfileSource,
+};
 use crate::domain::agents::adapter::{RuntimeError, RuntimeSpawnConfig};
 
 /// When the session's thread opens.
@@ -23,11 +26,12 @@ pub(super) enum ThreadStart {
 }
 
 pub(super) async fn start_session(
+    profiles: &dyn LocalProfileSource,
     config: RuntimeSpawnConfig,
     thread_start: ThreadStart,
 ) -> Result<CodexSession, RuntimeError> {
     let naming = config.is_auto_name();
-    let booted = boot(&config).await?;
+    let booted = boot(profiles, &config).await?;
     let config = naming::lean_spawn_config(config, &booted.models);
     let session = assemble(booted, config);
     if let ThreadStart::Now(content) = thread_start {
@@ -50,7 +54,10 @@ struct Booted {
     models: Vec<CodexModel>,
 }
 
-async fn boot(config: &RuntimeSpawnConfig) -> Result<Booted, RuntimeError> {
+async fn boot(
+    profiles: &dyn LocalProfileSource,
+    config: &RuntimeSpawnConfig,
+) -> Result<Booted, RuntimeError> {
     let mut options = app_server_spawn_options(
         config.env.clone(),
         config.env_unset.clone(),
@@ -78,7 +85,13 @@ async fn boot(config: &RuntimeSpawnConfig) -> Result<Booted, RuntimeError> {
             return Err(app_server_failure::explain(&client, error, &secrets));
         }
     };
-    profile_runtime::remember_session_probe(config, &effective_config, &models, read_started);
+    profile_runtime::remember_session_probe(
+        profiles,
+        config,
+        &effective_config,
+        &models,
+        read_started,
+    );
     Ok(Booted {
         client,
         effective_config,

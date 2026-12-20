@@ -14,7 +14,7 @@ use codex_app_server_sdk_rs::CodexModel;
 use serde_json::Value;
 
 use super::profile_runtime::{self, catalog_with_effective_config};
-use super::{PROVIDER_ID, PROVIDER_LABEL};
+use super::{LocalProfileSource, PROVIDER_ID, PROVIDER_LABEL};
 use crate::domain::agents::adapter::{ResolvedRuntimeProfile, RuntimeError};
 use crate::domain::agents::catalog_cache::{CachedCatalog, CatalogProvider, LiveCatalogCache};
 use crate::domain::agents::runtime::ProviderCatalogEntry;
@@ -62,8 +62,8 @@ static CATALOG_CACHE: LazyLock<Arc<LiveCatalogCache<CatalogKey, CodexProbe>>> =
 
 /// The catalog read without a workspace, for the active profile: the entry
 /// the settings pages read, so warming it up at startup is not wasted.
-pub(super) async fn live_catalog() -> ProviderCatalogEntry {
-    match profile_runtime::catalog_for_profile(None, None).await {
+pub(super) async fn live_catalog(profiles: &dyn LocalProfileSource) -> ProviderCatalogEntry {
+    match profile_runtime::catalog_for_profile(profiles, None, None).await {
         Ok(catalog) => catalog,
         Err(error) => super::unavailable_catalog(error.to_string()),
     }
@@ -145,7 +145,8 @@ mod tests {
     /// The native default profile under an identity no other test shares:
     /// the cache is process-global.
     fn test_profile(name: &str) -> ResolvedRuntimeProfile {
-        let mut profile = profile_runtime::resolve_profile_for_selection(Some("default"))
+        let mut profile = crate::domain::agents::codex_profiles::CodexProfiles
+            .resolve(Some("default"))
             .expect("the default profile resolves without a CLI");
         profile.identity = format!("test-{name}");
         profile

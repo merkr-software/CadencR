@@ -3,13 +3,10 @@ use serde::{Deserialize, Serialize};
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
 use crate::app_state::AppState;
-use crate::domain::agents::codex::{
-    canonical_access_mode_wire, configured_access_mode as configured_codex_access_mode,
-    PROVIDER_ID as CODEX_PROVIDER_ID,
-};
+use crate::domain::agents::adapter::{access_mode_wire, LegacyAccessMode, RuntimeAccessMode};
 use crate::domain::agents::providers::{
     canonical_provider_or_error, default_provider_id, provider_model_catalog_entry,
-    resolve_model_or_error_for_profile, runtime_adapter,
+    resolve_model_or_error_for_profile, runtime_adapter, ProviderAdapterHandle, CODEX_PROVIDER_ID,
 };
 use crate::domain::settings_store::{self, file, Scope};
 use crate::error::AppError;
@@ -66,6 +63,7 @@ pub(super) struct SpawnRuntimeSelection {
     pub(super) model: Option<String>,
     pub(super) thinking_level: Option<String>,
     pub(super) effective_provider: String,
+    pub(super) adapter: ProviderAdapterHandle,
     pub(super) profile: Option<String>,
 }
 
@@ -265,6 +263,7 @@ pub(super) async fn resolve_spawn_runtime(
         model,
         thinking_level,
         effective_provider,
+        adapter,
         profile,
     })
 }
@@ -282,51 +281,63 @@ pub(super) async fn codex_permission_mode_for_spawn(
     runtime: &SpawnRuntimeSelection,
     requested: Option<&str>,
 ) -> Result<ResolvedCodexAccessMode, AppError> {
-    if runtime.effective_provider != CODEX_PROVIDER_ID {
+    let Some(policy) = runtime.adapter.legacy_access_mode() else {
         return Ok(ResolvedCodexAccessMode {
             mode: None,
             escalates_above_default: false,
         });
-    }
-    let default_mode = configured_codex_default(state).await?;
-    if let Some(raw_mode) = trimmed_optional(requested) {
-        let requested = canonical_codex_permission_mode(&raw_mode)?;
-        let escalates_above_default = is_above_default(&requested, &default_mode);
-        return Ok(ResolvedCodexAccessMode {
-            mode: Some(requested),
-            escalates_above_default,
-        });
-    }
-
+    };
+    let default_mode = configured_default(state, &policy).await?;
+    let mode = match trimmed_optional(requested) {
+        Some(raw) => resolve_mode(&policy, Some(&raw))?,
+        None => default_mode.clone(),
+    };
     Ok(ResolvedCodexAccessMode {
-        mode: Some(default_mode),
-        escalates_above_default: false,
+        mode: Some(access_mode_wire(&mode).to_owned()),
+        escalates_above_default: is_above_default(mode, default_mode),
     })
 }
 
-/// Whether an explicit Codex access mode asks for more than the default
-/// configured on this machine, whatever provider the spawn ends up on.
+/// The peer decides which provider runs. Check an explicit legacy mode here
+/// against this machine's default even if the caller uses another provider.
 pub(super) async fn codex_mode_escalates(
     state: &AppState,
     requested: &str,
 ) -> Result<bool, AppError> {
-    let requested = canonical_codex_permission_mode(requested)?;
+    let policy = runtime_adapter(CODEX_PROVIDER_ID)
+        .and_then(|adapter| adapter.legacy_access_mode())
+        .ok_or_else(|| AppError::internal("missing access mode policy for peer spawn"))?;
+    let requested = resolve_mode(&policy, Some(requested))?;
     Ok(is_above_default(
-        &requested,
-        &configured_codex_default(state).await?,
+        requested,
+        configured_default(state, &policy).await?,
     ))
 }
 
-async fn configured_codex_default(state: &AppState) -> Result<String, AppError> {
-    let configured = configured_codex_access_mode(&state.read_pool).await?;
-    canonical_codex_permission_mode(&configured)
+async fn configured_default(
+    state: &AppState,
+    policy: &LegacyAccessMode,
+) -> Result<RuntimeAccessMode, AppError> {
+    let configured = crate::domain::settings::resolve_setting(
+        &state.read_pool,
+        policy.setting_key,
+        None,
+        None,
+        None,
+    )
+    .await?;
+    resolve_mode(policy, configured.as_deref())
 }
 
-/// Only `fullAccess` over a default that is not escalates.
-fn is_above_default(requested: &str, default_mode: &str) -> bool {
-    use crate::domain::agents::adapter::{parse_access_mode_wire, RuntimeAccessMode};
-    parse_access_mode_wire(requested) == Some(RuntimeAccessMode::FullAccess)
-        && parse_access_mode_wire(default_mode) != Some(RuntimeAccessMode::FullAccess)
+fn resolve_mode(
+    policy: &LegacyAccessMode,
+    value: Option<&str>,
+) -> Result<RuntimeAccessMode, AppError> {
+    (policy.resolve)(value).map_err(|error| AppError::BadRequest(error.to_string()))
+}
+
+fn is_above_default(requested: RuntimeAccessMode, default_mode: RuntimeAccessMode) -> bool {
+    requested == RuntimeAccessMode::FullAccess && default_mode != RuntimeAccessMode::FullAccess
 }
 
 /// Preflight the settings that the initial dispatch can already resolve
@@ -390,11 +401,6 @@ async fn effective_spawn_provider(
         }
         Err(error) => Err(error.into()),
     }
-}
-
-fn canonical_codex_permission_mode(raw_mode: &str) -> Result<String, AppError> {
-    canonical_access_mode_wire(raw_mode)
-        .ok_or_else(|| AppError::BadRequest(format!("unsupported Codex access mode '{raw_mode}'")))
 }
 
 #[cfg(test)]

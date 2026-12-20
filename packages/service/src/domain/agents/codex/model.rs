@@ -1,45 +1,16 @@
-use crate::domain::agents::adapter::{RuntimeAccessMode, RuntimePermissionMode};
-use crate::domain::settings;
+use crate::domain::agents::adapter::{
+    parse_access_mode_wire, RuntimeAccessMode, RuntimeError, RuntimePermissionMode,
+};
 
 #[cfg(test)]
 pub type CodexAccessMode = RuntimeAccessMode;
 
-pub const ACCESS_MODE_SETTING_KEY: &str = "codex_permission_mode";
-pub const DEFAULT_ACCESS_MODE_WIRE: &str = "default";
-
-pub fn parse_access_mode_wire(mode: &str) -> Option<RuntimeAccessMode> {
-    match mode {
-        "default" => Some(RuntimeAccessMode::Default),
-        "fullAccess" => Some(RuntimeAccessMode::FullAccess),
-        "autoReview" => Some(RuntimeAccessMode::AutoReview),
-        _ => None,
-    }
-}
-
-pub fn access_mode_wire(mode: &RuntimeAccessMode) -> &'static str {
-    match mode {
-        RuntimeAccessMode::Default => "default",
-        RuntimeAccessMode::FullAccess => "fullAccess",
-        RuntimeAccessMode::AutoReview => "autoReview",
-    }
-}
-
-pub async fn configured_access_mode(
-    read_pool: &sqlx::SqlitePool,
-) -> Result<String, crate::error::AppError> {
-    Ok(settings::resolve_setting(
-        read_pool,
-        ACCESS_MODE_SETTING_KEY,
-        None,
-        None,
-        Some(DEFAULT_ACCESS_MODE_WIRE),
-    )
-    .await?
-    .unwrap_or_else(|| DEFAULT_ACCESS_MODE_WIRE.to_string()))
-}
-
-pub fn canonical_access_mode_wire(raw_mode: &str) -> Option<String> {
-    parse_access_mode_wire(raw_mode).map(|mode| access_mode_wire(&mode).to_string())
+pub(super) fn spawn_access_mode(mode: Option<&str>) -> Result<RuntimeAccessMode, RuntimeError> {
+    let Some(mode) = mode else {
+        return Ok(RuntimeAccessMode::Default);
+    };
+    parse_access_mode_wire(mode)
+        .ok_or_else(|| RuntimeError::new(format!("unsupported Codex access mode '{mode}'")))
 }
 
 pub fn approval_policy(

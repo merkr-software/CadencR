@@ -4,7 +4,7 @@ use utoipa::ToSchema;
 /// Provider identifier. Stable wire value used by runtime provider settings
 /// and by imported `agent_sessions` provenance.
 pub const PROVIDER_CLAUDE_CODE: &str = crate::domain::agents::claude_code::PROVIDER_ID;
-pub const PROVIDER_CODEX_CLI: &str = crate::domain::agents::codex::PROVIDER_ID;
+pub const PROVIDER_CODEX_CLI: &str = crate::domain::agents::providers::CODEX_PROVIDER_ID;
 pub const PROVIDER_OPENCODE: &str = crate::domain::agents::opencode::PROVIDER_ID;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

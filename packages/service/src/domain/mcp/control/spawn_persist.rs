@@ -207,6 +207,7 @@ mod tests {
             model: body.model.clone(),
             thinking_level: None,
             effective_provider: "claude_code".into(),
+            adapter: crate::domain::agents::runtime_adapter("claude_code").unwrap(),
             profile: Some("bedrock".into()),
         };
 

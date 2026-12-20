@@ -8,6 +8,7 @@ use tower::ServiceExt;
 use crate::{isolated_settings, support::mcp_control::seeded_control_pool};
 
 const ACTIVE: &str = "/api/codex/profiles/active";
+const PROFILES: &str = "/api/codex/profiles";
 
 async fn request(app: &Router, builder: Builder, body: Option<Value>, status: StatusCode) -> Value {
     let request = builder
@@ -22,12 +23,87 @@ async fn request(app: &Router, builder: Builder, body: Option<Value>, status: St
 }
 
 #[tokio::test]
+async fn profile_edits_preserve_secrets_and_referenced_profiles_cannot_move_or_disappear() {
+    let _settings = isolated_settings().await;
+    let pool = seeded_control_pool().await;
+    let app = build_api_routes().with_state(AppState::with_pool(pool.clone()));
+    let invalid = request(
+        &app,
+        Request::post(format!("{PROFILES}/validate")),
+        Some(json!({"name":"Invalid", "env":{"CODEX_HOME":"other"}})),
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(invalid["valid"], false);
+    assert_eq!(invalid["errors"][0]["code"], "INVALID_CODEX_PROFILE");
+    let profile = request(
+        &app,
+        Request::post(PROFILES),
+        Some(json!({"name":"Work", "env":{"TOKEN":"fixture-value"}})),
+        StatusCode::OK,
+    )
+    .await;
+    let id = profile["id"].as_str().unwrap();
+    let path = format!("{PROFILES}/{id}");
+    sqlx::query(
+        "UPDATE agent_sessions SET runtime_provider = 'codex_cli', profile = ? WHERE id = 777",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let updated = request(
+        &app,
+        Request::put(&path),
+        Some(
+            json!({"name":"Renamed", "env":{}, "preserve_env_keys":["TOKEN"], "env_unset":["OLD"]}),
+        ),
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(updated["name"], "Renamed");
+    assert_eq!(updated["env_keys"], json!(["TOKEN"]));
+    assert!(updated.get("env").is_none());
+    let adapter = cadencr_service::domain::agents::runtime_adapter("codex_cli").unwrap();
+    let resolved = adapter
+        .resolve_profile_for_selection(Some(id), std::path::Path::new("/tmp/proj"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(resolved.identity, id);
+    assert_eq!(resolved.revision, updated["revision"]);
+    assert_eq!(resolved.env["TOKEN"], "fixture-value");
+    assert_eq!(resolved.env_unset, ["OLD"]);
+    let moved = request(
+        &app,
+        Request::put(&path),
+        Some(json!({"config_path":"/tmp/other/config.toml"})),
+        StatusCode::CONFLICT,
+    )
+    .await;
+    assert_eq!(moved["code"], "CONFLICT");
+    let rejected = request(&app, Request::delete(&path), None, StatusCode::CONFLICT).await;
+    assert!(rejected["error"]
+        .as_str()
+        .unwrap()
+        .contains("1 session(s) and 0 schedule(s)"));
+    let listed = request(&app, Request::get(PROFILES), None, StatusCode::OK).await;
+    assert_eq!(listed["profiles"], json!([updated]));
+    sqlx::query("UPDATE agent_sessions SET profile = NULL WHERE id = 777")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let deleted = request(&app, Request::delete(&path), None, StatusCode::OK).await;
+    assert_eq!(deleted, json!({"ok":true}));
+}
+
+#[tokio::test]
 async fn rejected_activation_keeps_the_active_codex_profile_in_agent_profiles_and_catalog() {
     let _settings = isolated_settings().await;
     let app = build_api_routes().with_state(AppState::with_pool(seeded_control_pool().await));
     let created = request(
         &app,
-        Request::post("/api/codex/profiles"),
+        Request::post(PROFILES),
         Some(json!({"name": "Work", "env": {"OPENAI_API_KEY": "fixture-value"}})),
         StatusCode::OK,
     )

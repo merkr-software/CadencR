@@ -15,11 +15,42 @@ impl From<CodexCommandKind> for RuntimeSlashCommandKind {
     }
 }
 
+/// Hand-maintained: Codex's app-server protocol has no `commands/list` RPC
+/// (verified via `codex app-server generate-json-schema`), so we can't
+/// discover these the way we do Claude Code's built-ins.
+pub(super) fn builtin_commands() -> Vec<RuntimeSlashCommand> {
+    [
+        (
+            "feedback",
+            "Open a form to send feedback about the current Codex session",
+        ),
+        ("goal", "set or view the goal for a long-running task"),
+        (
+            "mcp",
+            "Show configured Model Context Protocol servers and tools",
+        ),
+        (
+            "plan-mode",
+            "Ask Codex to plan first and wait for approval before editing",
+        ),
+        ("review", "Review the current code changes"),
+        ("status", "Show Codex session and environment status"),
+    ]
+    .into_iter()
+    .map(|(name, description)| RuntimeSlashCommand {
+        name: name.to_string(),
+        description: Some(description.to_string()),
+        kind: RuntimeSlashCommandKind::Command,
+    })
+    .collect()
+}
+
 pub(super) async fn runtime_slash_commands(
+    adapter: &CodexAdapter,
     cwd: &str,
     profile: Option<&str>,
 ) -> Result<Vec<RuntimeSlashCommand>, RuntimeError> {
-    let resolved = CodexAdapter
+    let resolved = adapter
         .resolve_profile(profile, std::path::Path::new(cwd))
         .await?
         .expect("Codex always resolves a default profile");

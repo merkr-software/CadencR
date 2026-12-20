@@ -28,9 +28,7 @@ const LEGACY_NAMED_DEPENDENCY_FILES = new Set([
   "packages/service/src/main.rs",
   // OpenCode agent modes still use their legacy wire codec from shared mode parsing.
   "packages/service/src/domain/agents/permission_modes.rs",
-  "packages/service/src/domain/mcp/control/spawn_resolve.rs",
   "packages/service/src/domain/ws_session/routes.rs",
-  "packages/service/src/domain/ws_session/slash_commands/mod.rs",
   "packages/service/src/domain/ws_session/handler/commands.rs",
   "packages/service/src/domain/ws_session/handler/session_compact.rs",
   "packages/service/src/domain/ws_session/handler/session_control/mode.rs",

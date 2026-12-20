@@ -153,12 +153,13 @@ pub(super) async fn enforce_bypass_permission_opt_in(
     runtime: &SpawnRuntimeSelection,
     permissions: &SpawnPermissions,
 ) -> Result<(), AppError> {
-    let Some(adapter) = crate::domain::agents::runtime_adapter(&runtime.effective_provider) else {
-        return Ok(());
-    };
-    let allow_bypass =
-        bypass_permission_opt_in(&*adapter, &state.read_pool, None, Some(target_project_id))
-            .await?;
+    let allow_bypass = bypass_permission_opt_in(
+        &*runtime.adapter,
+        &state.read_pool,
+        None,
+        Some(target_project_id),
+    )
+    .await?;
     let requests_bypass = permissions
         .permission_mode
         .as_deref()

@@ -6,14 +6,10 @@ use crate::domain::agents::adapter::{
     AgentRuntimeAdapter, BranchContext, BranchError, BranchResult, SessionBranching,
 };
 
-pub(super) static CODEX_SESSION_BRANCHING: CodexSessionBranching = CodexSessionBranching;
-
-pub(super) struct CodexSessionBranching;
-
 #[async_trait]
-impl SessionBranching for CodexSessionBranching {
+impl SessionBranching for CodexAdapter {
     async fn truncate_before(&self, ctx: &BranchContext) -> Result<BranchResult, BranchError> {
-        let resolved = CodexAdapter
+        let resolved = self
             .resolve_profile(Some(ctx.profile.as_deref().unwrap_or("default")), &ctx.cwd)
             .await
             .map_err(|error| BranchError::Surgery(error.to_string()))?

@@ -104,9 +104,7 @@ pub(super) async fn prepare(
     let runtime = resolve_spawn_runtime(state, None, &project, runtime_request(request)).await?;
     let permissions = permissions(state, &runtime, request).await?;
     let (base_branch, held) = bring_branch_here(state, &project, &request.branch).await?;
-    if let Some(adapter) = crate::domain::agents::runtime_adapter(&runtime.effective_provider) {
-        bypass_permission_opt_in(&*adapter, &state.read_pool, None, Some(project.id)).await?;
-    }
+    bypass_permission_opt_in(&*runtime.adapter, &state.read_pool, None, Some(project.id)).await?;
     let feature = NewFeature {
         project_id: project.id,
         title: trimmed_optional(request.title.as_deref()),

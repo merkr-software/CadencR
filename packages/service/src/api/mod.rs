@@ -6,7 +6,7 @@ pub mod openapi;
 
 use crate::app_state::{AppState, BrowserBridgeConfig};
 use crate::domain::agents::claude_code::routes::claude_code_router;
-use crate::domain::agents::codex::routes::codex_router;
+use crate::domain::agents::codex_profiles::routes::codex_router;
 use crate::domain::agents::discovery::routes::discovery_router;
 use crate::domain::agents::providers::development::routes::provider_development_router;
 use crate::domain::agents::providers::installed::managed::routes::{

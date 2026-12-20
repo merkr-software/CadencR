@@ -1,18 +1,15 @@
-use super::profile_read_error;
-
 #[async_trait]
 impl AgentRuntimeAdapter for CodexAdapter {
     fn prompt_attachment_block(&self, attachment: &super::adapter::RuntimePromptAttachment<'_>) -> Value {
         prompt_attachments::attachment_block(attachment)
     }
-    fn legacy_access_mode_wire(&self, access_mode: Option<&str>) -> Option<String> { access_mode.map(ToOwned::to_owned) }
 
     async fn resolve_profile_for_selection(
         &self,
         selection: Option<&str>,
         _cwd: &std::path::Path,
     ) -> Result<Option<ResolvedRuntimeProfile>, RuntimeError> {
-        profile_runtime::resolve_profile_for_selection(selection).map(Some)
+        self.profiles.resolve(selection).map(Some)
     }
     fn supports_profile_config_inheritance(&self) -> bool {
         true
@@ -23,13 +20,13 @@ impl AgentRuntimeAdapter for CodexAdapter {
         cwd: &std::path::Path,
         overrides: &RuntimeConfigOverrides,
     ) -> Result<RuntimeEffectiveConfig, RuntimeError> {
-        profile_runtime::resolved_effective_config(selection, cwd, overrides).await
+        profile_runtime::resolved_effective_config(self.profiles, selection, cwd, overrides).await
     }
     async fn profile_catalog(
         &self,
         _cwd: Option<&std::path::Path>,
     ) -> Result<Option<super::runtime::ProviderProfilesResponse>, RuntimeError> {
-        profile_runtime::profile_catalog().map(Some)
+        self.profiles.catalog().map(Some)
     }
 
     fn default_profile_id(&self) -> Option<&'static str> {
@@ -37,7 +34,7 @@ impl AgentRuntimeAdapter for CodexAdapter {
     }
 
     fn active_profile_id(&self) -> Result<Option<String>, RuntimeError> {
-        profiles::active_id().map_err(profile_read_error)
+        self.profiles.active_id()
     }
 
     async fn resolve_profile(
@@ -45,7 +42,7 @@ impl AgentRuntimeAdapter for CodexAdapter {
         selection: Option<&str>,
         cwd: &std::path::Path,
     ) -> Result<Option<ResolvedRuntimeProfile>, RuntimeError> {
-        profile_runtime::resolve_profile(selection, cwd)
+        profile_runtime::resolve_profile(self.profiles, selection, cwd)
             .await
             .map(Some)
     }
@@ -55,7 +52,7 @@ impl AgentRuntimeAdapter for CodexAdapter {
         cwd: Option<&std::path::Path>,
         profile: Option<&str>,
     ) -> Result<ProviderCatalogEntry, RuntimeError> {
-        profile_runtime::catalog_for_profile(profile, cwd).await
+        profile_runtime::catalog_for_profile(self.profiles, profile, cwd).await
     }
 
     fn user_shell_strategy(&self) -> RuntimeUserShellStrategy {
@@ -71,7 +68,7 @@ impl AgentRuntimeAdapter for CodexAdapter {
     }
 
     fn session_branching(&self) -> Option<&dyn super::adapter::SessionBranching> {
-        Some(&branching::CODEX_SESSION_BRANCHING)
+        Some(self)
     }
 
     fn parse_permission_request(&self, raw: &Value) -> Option<RuntimePermissionRequest> {
@@ -92,16 +89,17 @@ impl AgentRuntimeAdapter for CodexAdapter {
     }
 
     async fn catalog_entry_live(&self) -> ProviderCatalogEntry {
-        live_catalog().await
+        live_catalog(self.profiles).await
     }
 
     async fn default_model_id(&self) -> Result<Option<String>, RuntimeError> {
-        Ok(live_catalog().await.default_model)
+        Ok(live_catalog(self.profiles).await.default_model)
     }
 
     fn spawn_startup_warmup(&self) {
-        tokio::spawn(async {
-            let _ = live_catalog().await;
+        let profiles = self.profiles;
+        tokio::spawn(async move {
+            let _ = live_catalog(profiles).await;
         });
     }
 
@@ -109,11 +107,19 @@ impl AgentRuntimeAdapter for CodexAdapter {
         static_config_paths(worktree_config::CONFIG_PATHS)
     }
 
+    fn imported_tool_name(&self, name: &str, namespace: Option<&str>) -> String {
+        raw_tool_names::normalized_function_name(name, namespace)
+    }
+
+    fn builtin_slash_commands(&self) -> Vec<RuntimeSlashCommand> {
+        commands::builtin_commands()
+    }
+
     async fn runtime_slash_commands(
         &self,
         cwd: &str,
     ) -> Result<Vec<RuntimeSlashCommand>, RuntimeError> {
-        commands::runtime_slash_commands(cwd, None).await
+        commands::runtime_slash_commands(self, cwd, None).await
     }
 
     async fn runtime_slash_commands_for_profile(
@@ -121,7 +127,7 @@ impl AgentRuntimeAdapter for CodexAdapter {
         cwd: &str,
         profile: Option<&str>,
     ) -> Result<Vec<RuntimeSlashCommand>, RuntimeError> {
-        commands::runtime_slash_commands(cwd, profile).await
+        commands::runtime_slash_commands(self, cwd, profile).await
     }
 
     fn resume_command(&self) -> Option<crate::domain::agents::runtime::ProviderResumeCommand> {
@@ -164,8 +170,11 @@ impl AgentRuntimeAdapter for CodexAdapter {
         }
     }
 
-    fn access_mode_setting_key(&self) -> Option<Cow<'static, str>> {
-        Some(Cow::Borrowed(self::model::ACCESS_MODE_SETTING_KEY))
+    fn legacy_access_mode(&self) -> Option<super::adapter::LegacyAccessMode> {
+        Some(super::adapter::LegacyAccessMode {
+            setting_key: "codex_permission_mode",
+            resolve: model::spawn_access_mode,
+        })
     }
 
     async fn spawn(
@@ -173,7 +182,8 @@ impl AgentRuntimeAdapter for CodexAdapter {
         content: Value,
         config: RuntimeSpawnConfig,
     ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
-        let session = runtime_start::start_session(config, ThreadStart::Now(content)).await?;
+        let session =
+            runtime_start::start_session(self.profiles, config, ThreadStart::Now(content)).await?;
         Ok(Box::new(session))
     }
 
@@ -183,7 +193,8 @@ impl AgentRuntimeAdapter for CodexAdapter {
         &self,
         config: RuntimeSpawnConfig,
     ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
-        let session = runtime_start::start_session(config, ThreadStart::AtFirstInput).await;
+        let session =
+            runtime_start::start_session(self.profiles, config, ThreadStart::AtFirstInput).await;
         Some(session.map(|session| Box::new(session) as Box<dyn AgentRuntimeSession>))
     }
 }

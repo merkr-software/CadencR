@@ -4,14 +4,14 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::domain::agents::codex::profile_runtime::resolve_profile_for_selection;
-use crate::domain::agents::codex::profiles::default_home;
+use crate::domain::agents::adapter::LocalProfileSource;
+use crate::domain::agents::codex_profiles::{default_home, CodexProfiles};
 use crate::domain::agents::extensions::{CliRunner, ExtensionError};
 
 const CODEX_HOME: &str = "CODEX_HOME";
 
 pub fn active(cli: &CliRunner) -> Result<CliRunner, ExtensionError> {
-    let profile = resolve_profile_for_selection(None).map_err(|error| {
+    let profile = CodexProfiles.resolve(None).map_err(|error| {
         ExtensionError::failed(format!("The active Codex profile cannot be used: {error}"))
     })?;
     let home = home_of(profile.env.get(CODEX_HOME).map(String::as_str));

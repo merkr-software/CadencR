@@ -1,14 +1,22 @@
 use serde_json::Value;
 
-pub(crate) fn function_tool_name(item: &Value) -> String {
-    let raw_name = string_field(item, "name", "function_call");
-    let canonical = canonical_tool_name(&raw_name);
+pub(super) fn function_tool_name(item: &Value) -> String {
+    let name = item
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty())
+        .unwrap_or("function_call");
+    normalized_function_name(name, item.get("namespace").and_then(Value::as_str))
+}
+
+pub(super) fn normalized_function_name(raw_name: &str, namespace: Option<&str>) -> String {
+    let canonical = canonical_tool_name(raw_name);
     if canonical != raw_name || raw_name.starts_with("mcp__") {
         return canonical;
     }
-    match item.get("namespace").and_then(Value::as_str) {
-        Some(namespace) if !namespace.is_empty() => namespaced_tool_name(namespace, &raw_name),
-        _ => raw_name,
+    match namespace {
+        Some(namespace) if !namespace.is_empty() => namespaced_tool_name(namespace, raw_name),
+        _ => canonical,
     }
 }
 

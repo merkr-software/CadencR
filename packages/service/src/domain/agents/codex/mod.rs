@@ -51,14 +51,12 @@ mod permission_options;
 mod permission_options_tests;
 mod permissions;
 mod profile_runtime;
-pub mod profiles;
 mod prompt_attachments;
 mod prompt_receipts;
 mod raw_tool_names;
 pub(crate) mod relocation;
 mod responses;
 mod revision_cache;
-pub mod routes;
 pub(crate) mod runtime_error;
 mod runtime_start;
 mod server_request_method;
@@ -82,19 +80,28 @@ use codex_app_server_sdk_rs::CodexModel;
 use serde_json::Value;
 
 use self::live_catalog::live_catalog;
-pub(crate) use self::model::{canonical_access_mode_wire, configured_access_mode};
-pub(crate) use self::raw_tool_names::function_tool_name;
 use self::runtime_start::ThreadStart;
 use super::adapter::{
-    static_config_paths, AgentRuntimeAdapter, AgentRuntimeSession, ResolvedRuntimeProfile,
-    RuntimeAccessMode, RuntimeCompactionStrategy, RuntimeConfigOverrides, RuntimeEffectiveConfig,
-    RuntimeError, RuntimePermissionRequest, RuntimePromptCommandPlacement,
+    static_config_paths, AgentRuntimeAdapter, AgentRuntimeSession, LocalProfileSource,
+    ResolvedRuntimeProfile, RuntimeAccessMode, RuntimeCompactionStrategy, RuntimeConfigOverrides,
+    RuntimeEffectiveConfig, RuntimeError, RuntimePermissionRequest, RuntimePromptCommandPlacement,
     RuntimePromptCommandPolicy, RuntimeSkillReferenceTrigger, RuntimeSlashCommand,
     RuntimeSpawnConfig, RuntimeUserShellStrategy,
 };
+// Keep the public service paths for profile-management clients.
+pub use super::codex_profiles::{self as profiles, routes};
 use super::runtime::{ModelCatalogEntry, ProviderCatalogEntry, ProviderStatus};
 
-pub struct CodexAdapter;
+pub struct CodexAdapter {
+    profiles: &'static dyn LocalProfileSource,
+}
+
+impl CodexAdapter {
+    pub fn new(profiles: &'static dyn LocalProfileSource) -> Self {
+        Self { profiles }
+    }
+}
+
 pub const PROVIDER_ID: &str = "codex_cli";
 const PROVIDER_LABEL: &str = "Codex CLI";
 const DEFAULT_MODE_REQUEST_USER_INPUT_FEATURE: &str = "default_mode_request_user_input";
@@ -201,6 +208,7 @@ include!("adapter_impl.rs");
 mod tests {
     use super::{catalog_from_models, model_entry, CodexAdapter};
     use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeUserShellStrategy};
+    use crate::domain::agents::codex_profiles::CodexProfiles;
     use codex_app_server_sdk_rs::{CodexModel, CodexServiceTier};
     use serde_json::Value;
 
@@ -310,21 +318,21 @@ mod tests {
 
     #[test]
     fn advertises_prompt_receipts_for_steering_messages() {
-        let adapter = CodexAdapter;
+        let adapter = CodexAdapter::new(&CodexProfiles);
         assert!(adapter.provider_capabilities().receipts.supported());
     }
 
     #[test]
     fn delegates_user_shell_to_codex() {
         assert_eq!(
-            CodexAdapter.user_shell_strategy(),
+            CodexAdapter::new(&CodexProfiles).user_shell_strategy(),
             RuntimeUserShellStrategy::ProviderNative
         );
     }
 
     #[test]
     fn preserves_explicit_bare_model_id() {
-        let adapter = CodexAdapter;
+        let adapter = CodexAdapter::new(&CodexProfiles);
         let catalog = adapter.catalog_entry();
 
         assert_eq!(
@@ -335,15 +343,18 @@ mod tests {
 
     #[test]
     fn advertises_session_branching_capability() {
-        let adapter = CodexAdapter;
+        let adapter = CodexAdapter::new(&CodexProfiles);
         assert!(adapter.session_branching().is_some());
     }
     #[test]
     fn adapter_owns_legacy_access_mode_mirroring() {
         assert_eq!(
-            CodexAdapter.legacy_access_mode_wire(Some("fullAccess")),
+            CodexAdapter::new(&CodexProfiles).legacy_access_mode_wire(Some("fullAccess")),
             Some("fullAccess".into())
         );
-        assert_eq!(CodexAdapter.legacy_access_mode_wire(None), None);
+        assert_eq!(
+            CodexAdapter::new(&CodexProfiles).legacy_access_mode_wire(None),
+            None
+        );
     }
 }
