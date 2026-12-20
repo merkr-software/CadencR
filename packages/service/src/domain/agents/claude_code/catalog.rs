@@ -3,6 +3,7 @@ use std::future::Future;
 use std::hash::{Hash, Hasher};
 use std::time::{Duration, Instant};
 
+use super::runtime_error::map_sdk_error;
 use crate::domain::agents::adapter::RuntimeError;
 use crate::domain::agents::discovery::cli_not_found_message;
 use crate::domain::agents::runtime::ModelCatalogEntry;
@@ -145,7 +146,7 @@ impl ClaudeCodeAdapter {
             let cwd = std::env::temp_dir().to_string_lossy().into_owned();
             claude_agent_sdk_rs::supported_models_with_env(&cwd, None, env)
                 .await
-                .map_err(RuntimeError::from)
+                .map_err(map_sdk_error)
         })
         .await
     }

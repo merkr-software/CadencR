@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::app_server_failure;
 use super::config_fingerprint::fingerprint_effective_config;
 use super::revision_cache;
+use super::runtime_error::map_sdk_error;
 use super::timeouts::{
     with_probe_timeout, with_timeout, FINGERPRINT_MODELS_TIMEOUT, PROBE_TIMEOUT,
 };
@@ -17,9 +18,10 @@ pub(super) use super::native_config::{
 };
 
 use super::spawn_options::app_server_spawn_options;
-use super::LocalProfileSource;
-use crate::domain::agents::adapter::{ResolvedRuntimeProfile, RuntimeError, RuntimeSpawnConfig};
-use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimeEffectiveConfig};
+use crate::domain::agents::adapter::{
+    LocalProfileSource, ResolvedRuntimeProfile, RuntimeConfigOverrides, RuntimeEffectiveConfig,
+    RuntimeError, RuntimeSpawnConfig,
+};
 use crate::domain::agents::runtime::ProviderCatalogEntry;
 use crate::shared::keyed_locks::KeyedLocks;
 
@@ -45,10 +47,14 @@ async fn probe_config_and_models(
             .unwrap_or_default(),
         Some(cwd.to_path_buf()),
     ))
-    .await?;
+    .await
+    .map_err(map_sdk_error)?;
     let secrets = app_server_failure::secrets(profile.map(|profile| &profile.env));
     let result = async {
-        client.initialize_with_timeout(PROBE_TIMEOUT).await?;
+        client
+            .initialize_with_timeout(PROBE_TIMEOUT)
+            .await
+            .map_err(map_sdk_error)?;
         let config = with_probe_timeout("Codex config/read", client.config_read(cwd))
             .await
             .map_err(|error| app_server_failure::config_unreadable(error, &secrets))?;

@@ -3,6 +3,7 @@ use std::future::Future;
 use codex_app_server_sdk_rs::SdkError;
 use serde_json::{json, Value};
 
+use super::super::runtime_error::map_sdk_error;
 use super::CodexSession;
 use crate::domain::agents::adapter::{
     AgentRuntimeSession, RuntimeError, RuntimePermissionResponse,
@@ -92,13 +93,15 @@ impl CodexSession {
                     .map(|_| ())
             }
         })
-        .await?;
+        .await
+        .map_err(map_sdk_error)?;
         if !delivered {
             let _starting = self.turn_start.lock().await;
             let turn = self
                 .client
                 .turn_start(json!({"threadId": thread_id, "input": input}))
-                .await?;
+                .await
+                .map_err(map_sdk_error)?;
             self.child_turn_ids
                 .write()
                 .await

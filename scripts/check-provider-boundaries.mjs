@@ -3,7 +3,7 @@ import { extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const SCAN_ROOTS = ["packages/service/src", "packages/desktop/src"];
+const SCAN_ROOTS = ["packages/service/src", "packages/agent-api/src", "packages/desktop/src"];
 const PROVIDER_ASSEMBLY = "packages/service/src/domain/agents/providers/registry/assembly.rs";
 
 const STATIC_ALLOWED_PREFIXES = [
@@ -302,7 +302,7 @@ export function scanProviderBoundaries(root = ROOT) {
           }
         }
       }
-      if (path.startsWith("packages/service/") && !allowedNamedDependency(path, allowedPrefixes)) {
+      if (scanRoot !== "packages/desktop/src" && !allowedNamedDependency(path, allowedPrefixes)) {
         for (const dependency of namedDependencies(
           lines,
           manifest.modules,

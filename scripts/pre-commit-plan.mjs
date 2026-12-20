@@ -50,7 +50,7 @@ const LANDING_READS_DESKTOP = /^packages\/desktop\/src\/(lib\/shortcuts|shared)\
 const TAB_KIT_READS_DESKTOP =
   /^packages\/desktop\/src\/(components\/ui\/|lib\/utils\.ts$|lib\/themes\/tokens\.ts$|theme-cadencr\.css$)/;
 const MODULE_FILE = /\.(c|m)?[jt]sx?$|\.css$|\.json$/;
-const PROVIDER_BOUNDARY_ROOTS = /^packages\/(service|desktop)\/src\//;
+const PROVIDER_BOUNDARY_ROOTS = /^packages\/(service|agent-api|desktop)\/src\//;
 
 // Must match scripts/complexity/source.py `production(file)`.
 const COMPLEXITY_SOURCE_ROOT =

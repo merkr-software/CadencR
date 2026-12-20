@@ -270,7 +270,7 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         source_project_path: &Path,
         worktree_path: &Path,
     ) -> Result<(), RuntimeError> {
-        super::adapter_defaults::copy_worktree_config(
+        crate::config_migration::copy_provider_config_paths(
             &self.catalog_entry().label,
             source_project_path,
             worktree_path,

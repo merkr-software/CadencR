@@ -36,6 +36,7 @@ use std::sync::Arc;
 use opencode_sdk_rs::{OpenCodeClient, OpenCodeGeneration};
 use serde_json::Value;
 
+use super::runtime_error::map_sdk_error;
 use crate::domain::agents::acp::runtime::{spawn_acp_runtime_session, AcpRuntimeSpawnArgs};
 use crate::domain::agents::acp::{
     AcpClient, AcpClientInfo, AcpProcessTreePolicy, AcpSpawnOptions, AcpStderrPolicy,
@@ -125,7 +126,9 @@ pub(in crate::domain::agents::opencode) async fn discard_unprompted(
 pub(in crate::domain::agents::opencode) async fn spawn_acp_probe(
     cwd: &OsStr,
 ) -> Result<AcpProbe, RuntimeError> {
-    let installation = opencode_sdk_rs::resolve_installation().await?;
+    let installation = opencode_sdk_rs::resolve_installation()
+        .await
+        .map_err(map_sdk_error)?;
     if installation.generation == OpenCodeGeneration::V1 {
         let (client, port) = spawn_headless_acp(cwd).await?;
         return Ok(AcpProbe {
@@ -151,7 +154,9 @@ pub(in crate::domain::agents::opencode) async fn spawn_headless_acp(
 ) -> Result<(AcpClient, u16), RuntimeError> {
     let port_reservation = reserve_local_port()?;
     let port = port_reservation.port();
-    let binary = opencode_sdk_rs::process::resolve_binary().await?;
+    let binary = opencode_sdk_rs::process::resolve_binary()
+        .await
+        .map_err(map_sdk_error)?;
     let mut command = acp_command(&binary, cwd, port, None);
     command.env("OPENCODE_ENABLE_QUESTION_TOOL", "0");
 
@@ -173,7 +178,9 @@ pub(super) async fn spawn_acp_session(
     content: Value,
     config: RuntimeSpawnConfig,
 ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
-    let installation = opencode_sdk_rs::resolve_installation().await?;
+    let installation = opencode_sdk_rs::resolve_installation()
+        .await
+        .map_err(map_sdk_error)?;
     match installation.generation {
         OpenCodeGeneration::V1 => spawn_v1_session(installation.path, content, config).await,
         OpenCodeGeneration::V2 => v2::spawn_session(installation.path, content, config).await,
@@ -189,7 +196,7 @@ pub(super) async fn prewarm_acp_session(
 ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
     let installation = match opencode_sdk_rs::resolve_installation().await {
         Ok(installation) => installation,
-        Err(error) => return Some(Err(error.into())),
+        Err(error) => return Some(Err(map_sdk_error(error))),
     };
     match installation.generation {
         OpenCodeGeneration::V1 => {

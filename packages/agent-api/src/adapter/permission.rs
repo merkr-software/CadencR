@@ -1,3 +1,4 @@
+use async_trait::async_trait;
 use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +113,14 @@ pub struct RuntimePermissionOption {
     pub label: String,
     pub description: String,
     pub collect_feedback: bool,
+}
+
+#[async_trait]
+pub trait RuntimeToolPermissionHandler: Send + Sync {
+    async fn can_use_tool(
+        &self,
+        request: RuntimeToolPermissionRequest,
+    ) -> RuntimeToolPermissionResult;
 }
 
 #[derive(Debug, Clone)]

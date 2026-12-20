@@ -1,19 +1,11 @@
 use codex_app_server_sdk_rs::{CodexAppServerClient, CodexCommandKind};
 
+use super::runtime_error::map_sdk_error;
 use super::timeouts::{with_probe_timeout, PROBE_TIMEOUT};
 use super::{spawn_options::app_server_spawn_options, CodexAdapter};
 use crate::domain::agents::adapter::{
     AgentRuntimeAdapter, RuntimeError, RuntimeSlashCommand, RuntimeSlashCommandKind,
 };
-
-impl From<CodexCommandKind> for RuntimeSlashCommandKind {
-    fn from(kind: CodexCommandKind) -> Self {
-        match kind {
-            CodexCommandKind::Command => Self::Command,
-            CodexCommandKind::Skill => Self::Skill,
-        }
-    }
-}
 
 /// Hand-maintained: Codex's app-server protocol has no `commands/list` RPC
 /// (verified via `codex app-server generate-json-schema`), so we can't
@@ -61,9 +53,12 @@ pub(super) async fn runtime_slash_commands(
         Some(cwd.into()),
     ))
     .await
-    .map_err(RuntimeError::from)?;
+    .map_err(map_sdk_error)?;
     let result = async {
-        client.initialize_with_timeout(PROBE_TIMEOUT).await?;
+        client
+            .initialize_with_timeout(PROBE_TIMEOUT)
+            .await
+            .map_err(map_sdk_error)?;
         with_probe_timeout("Codex skills/list", client.list_commands_in_directory(cwd)).await
     }
     .await;
@@ -74,7 +69,10 @@ pub(super) async fn runtime_slash_commands(
         .map(|command| RuntimeSlashCommand {
             name: command.name,
             description: command.description,
-            kind: command.kind.into(),
+            kind: match command.kind {
+                CodexCommandKind::Command => RuntimeSlashCommandKind::Command,
+                CodexCommandKind::Skill => RuntimeSlashCommandKind::Skill,
+            },
         })
         .collect())
 }

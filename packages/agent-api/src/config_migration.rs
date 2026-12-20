@@ -113,6 +113,21 @@ mod tests {
     use tempfile::tempdir;
 
     #[tokio::test]
+    async fn rejects_absolute_and_parent_paths_even_when_the_source_is_missing() {
+        let source = tempdir().unwrap();
+        let dest = tempdir().unwrap();
+        for path in ["/outside", "rules/../outside"] {
+            let err = copy_provider_config_paths("Example", source.path(), dest.path(), &[path])
+                .await
+                .unwrap_err();
+            assert_eq!(
+                err.to_string(),
+                format!("failed to migrate Example config into worktree: provider config path must be relative: {path}")
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn copy_policy_copies_missing_file_and_skips_existing_destination() {
         let source = tempdir().unwrap();
         let dest = tempdir().unwrap();
@@ -129,10 +144,24 @@ mod tests {
             .await
             .unwrap();
 
-        copy_missing_provider_paths(source.path(), dest.path(), &[".claude/settings.local.json"])
+        fs::write(source.path().join(".claude/rules.md"), "rules")
             .await
             .unwrap();
+        copy_missing_provider_paths(
+            source.path(),
+            dest.path(),
+            &["missing", ".claude/settings.local.json", ".claude/rules.md"],
+        )
+        .await
+        .unwrap();
 
+        assert!(!dest.path().join("missing").exists());
+        assert_eq!(
+            fs::read_to_string(dest.path().join(".claude/rules.md"))
+                .await
+                .unwrap(),
+            "rules"
+        );
         let content = tokio::fs::read_to_string(dest.path().join(".claude/settings.local.json"))
             .await
             .unwrap();

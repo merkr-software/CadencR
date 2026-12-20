@@ -1,6 +1,3 @@
-use std::borrow::Cow;
-use std::path::Path;
-
 use super::{RuntimeConfigOverrides, RuntimeEffectiveConfig, RuntimeError, RuntimeEvent};
 
 /// What a provider without profiles runs: exactly the requested overrides.
@@ -21,19 +18,4 @@ pub(super) fn context_window_for_event(runtime_event: &RuntimeEvent) -> Option<u
 
 pub(super) fn slash_command_refresh_unsupported() -> RuntimeError {
     RuntimeError::new("runtime slash command refresh is not supported by this provider")
-}
-
-pub(super) async fn copy_worktree_config(
-    label: &str,
-    source: &Path,
-    target: &Path,
-    paths: &[Cow<'static, str>],
-) -> Result<(), RuntimeError> {
-    if paths.is_empty() {
-        return Ok(());
-    }
-    crate::domain::agents::config_migration::copy_provider_config_paths(
-        label, source, target, paths,
-    )
-    .await
 }

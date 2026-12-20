@@ -2,6 +2,7 @@
 //! then end the commands those turns started, which Codex keeps running past
 //! `turn/interrupt` (see `turn_commands`).
 
+use super::super::runtime_error::map_sdk_error;
 use crate::shared::discard::IgnoreClosed;
 use std::future::Future;
 use std::sync::atomic::Ordering;
@@ -141,7 +142,7 @@ async fn interrupt_turns(
                 Err(SdkError::Timeout(operation)) => {
                     InterruptOutcome::TimedOut(format!("{operation} timed out"))
                 }
-                Err(error) => InterruptOutcome::Failed(RuntimeError::from(error)),
+                Err(error) => InterruptOutcome::Failed(map_sdk_error(error)),
             };
         }
         _ => {}

@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "packages/agent-api",
     "packages/app-paths-rs",
     "packages/cli",
     "packages/plugin-core",

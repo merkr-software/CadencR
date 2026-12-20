@@ -4,6 +4,7 @@ use codex_app_server_sdk_rs::SdkError;
 use serde_json::Value;
 use tracing::warn;
 
+use super::super::runtime_error::map_sdk_error;
 use super::CodexSession;
 use crate::domain::agents::adapter::{
     AgentRuntimeSession, RuntimeAccessMode, RuntimeEffectiveConfig, RuntimeError,
@@ -63,7 +64,7 @@ impl CodexSession {
             Ok(turn) => turn,
             Err(error) => {
                 self.automatic_mcp.lock().await.start(false);
-                return Err(error.into());
+                return Err(map_sdk_error(error));
             }
         };
         self.automatic_mcp.lock().await.started(&turn.id);
@@ -111,13 +112,13 @@ impl CodexSession {
                 return Ok(());
             };
             if recovered_steer_failure {
-                return Err(RuntimeError::from(error));
+                return Err(map_sdk_error(error));
             }
             if self.recover_steer_failure(&turn_id, &error).await {
                 recovered_steer_failure = true;
                 continue;
             }
-            return Err(RuntimeError::from(error));
+            return Err(map_sdk_error(error));
         }
     }
 

@@ -8,7 +8,7 @@ pub struct RuntimePromptAttachment<'a> {
     pub kind: Option<&'a str>,
 }
 
-pub(crate) fn default_prompt_attachment_block(
+pub fn default_prompt_attachment_block(
     attachment: &RuntimePromptAttachment<'_>,
 ) -> serde_json::Value {
     let kind = attachment.kind.unwrap_or("image");
@@ -35,7 +35,7 @@ fn text_block(text: &str) -> serde_json::Value {
     serde_json::json!({"type":"text","text":text})
 }
 
-pub(crate) fn decode_text(base64_data: &str) -> String {
+pub fn decode_text(base64_data: &str) -> String {
     decode_text_if_valid(base64_data).unwrap_or_else(|| "[binary content omitted]".to_string())
 }
 

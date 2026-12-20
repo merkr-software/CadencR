@@ -7,6 +7,7 @@ mod question;
 mod stream;
 mod thread;
 
+use super::runtime_error::map_sdk_error;
 use crate::domain::agents::adapter::RuntimeEffectiveConfig;
 use crate::shared::discard::IgnoreClosed;
 use std::collections::HashMap;
@@ -280,7 +281,7 @@ impl AgentRuntimeSession for CodexSession {
             .client
             .thread_shell_command(self.thread_id(), command)
             .await
-            .map_err(RuntimeError::from);
+            .map_err(map_sdk_error);
         self.list_mcp_statuses().await;
         result
     }
@@ -345,8 +346,8 @@ impl AgentRuntimeSession for CodexSession {
         let result = response_value(pending.method, &pending.params, &response);
         self.client
             .respond_server_request(pending.id.clone(), result)
-            .await?;
-        Ok(())
+            .await
+            .map_err(map_sdk_error)
     }
 
     fn permission_response_kind(&self, request_id: &str) -> RuntimePermissionResponseKind {

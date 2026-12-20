@@ -13,23 +13,12 @@ pub const STOP_ESCALATION_GRACE: Duration = Duration::from_secs(15);
 use super::config::{RuntimeAccessMode, RuntimeMcpServerStatus, RuntimePermissionMode};
 use super::error::RuntimeError;
 use super::event_types::RuntimeEvent;
-use super::permission::{
-    RuntimePermissionResponse, RuntimePermissionResponseKind, RuntimeToolPermissionRequest,
-    RuntimeToolPermissionResult,
-};
+use super::permission::{RuntimePermissionResponse, RuntimePermissionResponseKind};
 use super::session_config::{RuntimeSessionConfigSnapshot, RuntimeSessionConfigValue};
 
 pub type RuntimeMessageRx = mpsc::Receiver<Result<RuntimeEvent, RuntimeError>>;
 pub type RuntimeSessionHandle = Arc<RwLock<Box<dyn AgentRuntimeSession>>>;
 pub type RuntimeSessionWeakHandle = Weak<RwLock<Box<dyn AgentRuntimeSession>>>;
-
-#[async_trait]
-pub trait RuntimeToolPermissionHandler: Send + Sync {
-    async fn can_use_tool(
-        &self,
-        request: RuntimeToolPermissionRequest,
-    ) -> RuntimeToolPermissionResult;
-}
 
 /// What [`AgentRuntimeSession::withdraw_pending_inputs`] withdrew.
 #[derive(Debug, Default)]
@@ -253,15 +242,15 @@ pub trait AgentRuntimeSession: Send + Sync {
     fn pid(&self) -> Option<u32>;
 }
 
-#[cfg(test)]
-pub(crate) mod test_support {
+#[cfg(any(test, feature = "test-support"))]
+pub(super) mod test_support {
     use async_trait::async_trait;
 
     use super::super::config::RuntimePermissionMode;
     use super::super::error::RuntimeError;
     use super::{AgentRuntimeSession, RuntimeMessageRx};
 
-    pub(crate) struct DummySession;
+    pub struct DummySession;
 
     #[async_trait]
     impl AgentRuntimeSession for DummySession {

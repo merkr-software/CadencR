@@ -7,6 +7,7 @@ use tokio::sync::Mutex;
 
 use opencode_sdk_rs::OpenCodeGeneration;
 
+use super::runtime_error::map_sdk_error;
 use crate::domain::agents::adapter::RuntimeError;
 use crate::domain::agents::runtime::ProviderModeCatalogEntry;
 use crate::shared::cli_stderr;
@@ -116,7 +117,9 @@ async fn refresh_modes(cwd: &Path) -> Option<Vec<ProviderModeCatalogEntry>> {
 /// The agent listing of the resolved CLI: `opencode agent list` (text) on
 /// 1.x, `opencode debug agents` (JSON) on 2.x.
 async fn list_agents_output(cwd: &Path) -> Result<(OpenCodeGeneration, String), RuntimeError> {
-    let installation = opencode_sdk_rs::resolve_installation().await?;
+    let installation = opencode_sdk_rs::resolve_installation()
+        .await
+        .map_err(map_sdk_error)?;
     // `--standalone`: without it 2.x starts its background service and
     // leaves it running.
     let args: &[&str] = match installation.generation {
@@ -131,7 +134,8 @@ async fn list_agents_output(cwd: &Path) -> Result<(OpenCodeGeneration, String), 
         args,
         AGENT_LIST_TIMEOUT,
     )
-    .await?;
+    .await
+    .map_err(map_sdk_error)?;
     if !run.status.success() {
         return Err(agent_list_failure(&run.label, &run.status, &run.stderr));
     }

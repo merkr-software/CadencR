@@ -418,10 +418,7 @@ async fn test_stream_reader_transitions_active_to_pending_on_error() {
         .await
         .unwrap();
     msg_tx
-        .send(Err(RuntimeError::from(SdkError::ProcessExit {
-            code: Some(1),
-            stderr: "something went wrong".to_string(),
-        })))
+        .send(Err(RuntimeError::process_ended("something went wrong")))
         .await
         .unwrap();
     drop(msg_tx);

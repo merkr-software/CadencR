@@ -2,17 +2,16 @@ use codex_app_server_sdk_rs::SdkError;
 
 use crate::domain::agents::adapter::RuntimeError;
 
-impl From<SdkError> for RuntimeError {
-    fn from(value: SdkError) -> Self {
-        match value {
-            SdkError::CliNotFound { searched } => Self::cli_not_found("codex", searched),
-            // The app-server turned the request down without running it: a
-            // protocol mismatch, never the provider being overloaded.
-            other if other.rpc_kind().is_some_and(|kind| kind.is_rejection()) => {
-                Self::request_rejected(format!("Codex {other}"))
-            }
-            other => Self::Generic(other.to_string()),
-        }
+pub(super) fn map_sdk_error(error: SdkError) -> RuntimeError {
+    if let SdkError::CliNotFound { searched } = error {
+        return RuntimeError::cli_not_found("codex", searched);
+    }
+    // The app-server turned the request down without running it: a
+    // protocol mismatch, never the provider being overloaded.
+    if error.rpc_kind().is_some_and(|kind| kind.is_rejection()) {
+        RuntimeError::request_rejected(format!("Codex {error}"))
+    } else {
+        RuntimeError::new(error.to_string())
     }
 }
 
@@ -42,7 +41,7 @@ mod tests {
     }
 
     fn rpc(code: i64, message: &str) -> RuntimeError {
-        RuntimeError::from(SdkError::Rpc {
+        map_sdk_error(SdkError::Rpc {
             code,
             message: message.to_string(),
         })

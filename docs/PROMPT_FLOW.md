@@ -90,7 +90,7 @@ tables define the wire names.
 
 ### Which capabilities apply
 
-- **Provider.** [`AgentRuntimeAdapter::provider_capabilities`](../packages/service/src/domain/agents/adapter/adapter_trait.rs)
+- **Provider.** [`AgentRuntimeAdapter::provider_capabilities`](../packages/agent-api/src/adapter/adapter_trait.rs)
   supplies fixed policy. The default workspace implementation uses it directly.
 - **Workspace.** Before launch, [`GenericAcpAdapter`](../packages/service/src/domain/agents/providers/installed/adapter.rs)
   discovers models, permission and access mappings, and provisional steering

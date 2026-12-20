@@ -9,6 +9,7 @@ use super::event_lifecycle::SessionLifecycle;
 use super::event_state::IndexState;
 use super::event_subagent_routes::{lineage_error, thread_spawn_parent};
 use super::events::notification_events;
+use super::runtime_error::map_sdk_error;
 use super::timeouts::RECOVERY_TIMEOUT;
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
 
@@ -40,7 +41,7 @@ pub(super) async fn recover_interacted_routes(
                 RECOVERY_TIMEOUT,
             )
             .await
-            .map_err(RuntimeError::from)
+            .map_err(map_sdk_error)
     });
     let result = tokio::time::timeout(RECOVERY_TIMEOUT, recovery)
         .await

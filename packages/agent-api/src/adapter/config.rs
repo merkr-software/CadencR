@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::session::RuntimeToolPermissionHandler;
+use super::permission::RuntimeToolPermissionHandler;
 
 /// Wrap a built-in's compiled config-path list in the owned shape
 /// [`super::AgentRuntimeAdapter::worktree_config_paths`] returns. Borrowing
@@ -107,7 +107,7 @@ impl RuntimeTokenUsage {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn scoped_cumulative(scope_id: String, entry: RuntimeTokenUsageEntry) -> Self {
         Self::Cumulative { scope_id, entry }
     }

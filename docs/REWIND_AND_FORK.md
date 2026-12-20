@@ -22,7 +22,7 @@ and edit the same files. Independent implementation requires separate worktrees.
 ## Provider implementations
 
 The provider-neutral `SessionBranching::truncate_before` contract lives in
-`agents/adapter/branching.rs`. Registration is through each adapter's
+[`cadencr-agent-api`](../packages/agent-api/src/adapter/branching.rs). Registration is through each adapter's
 `session_branching()` capability. Shared orchestration does not branch on IDs.
 
 | Provider | Context cut | Important limit |

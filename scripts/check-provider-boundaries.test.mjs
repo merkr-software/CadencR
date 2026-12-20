@@ -79,6 +79,10 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   );
   write("packages/desktop/src/leak.ts", 'export const provider = "acme_cli";');
   write(
+    "packages/agent-api/src/adapter.rs",
+    'use acme_sdk_rs::Client;\nconst PROVIDER: &str = "acme_cli";',
+  );
+  write(
     "packages/acme-sdk-rs/Cargo.toml",
     '[package]\nname = "acme-sdk-rs"\n[dependencies]\ncadencr-service = { path = "../service" }\n',
   );
@@ -86,6 +90,14 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   assert.deepEqual(providerBoundaryManifest(root).modules, ["acme"]);
   assert.deepEqual(providerBoundaryManifest(root).ids, ["acme_cli"]);
   const violations = scanProviderBoundaries(root);
+  assert.deepEqual(
+    violations
+      .filter(({ path }) => path === "packages/agent-api/src/adapter.rs")
+      .map(({ providerId }) => providerId)
+      .sort(),
+    ["acme_cli", "acme_sdk_rs"],
+    "the agent contracts reject provider ids and SDK imports",
+  );
   assert.ok(
     violations.some(
       ({ path, providerId, kind }) =>

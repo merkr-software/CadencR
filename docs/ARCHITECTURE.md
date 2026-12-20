@@ -91,7 +91,10 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
 
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
-- **Built-in providers.** The service resolves [`AgentRuntimeAdapter`](../packages/service/src/domain/agents/adapter/adapter_trait.rs)
+- **Agent contracts.** [cadencr-agent-api](../packages/agent-api/src/lib.rs) defines runtime
+  events, capabilities and sessions, decodes question answers and copies missing worktree
+  configuration. The service re-exports these modules under `domain::agents`.
+- **Built-in providers.** The service resolves [`AgentRuntimeAdapter`](../packages/agent-api/src/adapter/adapter_trait.rs)
   through the [provider registry](../packages/service/src/domain/agents/providers/registry.rs).
   Keep provider-specific behavior in the [adapters](../packages/service/src/domain/agents/).
   The [Claude](../packages/claude-agent-sdk-rs/), [Codex](../packages/codex-app-server-sdk-rs/)

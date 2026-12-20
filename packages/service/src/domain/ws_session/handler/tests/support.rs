@@ -31,7 +31,7 @@ pub(super) use crate::domain::agents::adapter::{
     RuntimeSessionWeakHandle,
 };
 pub(super) use crate::domain::agents::claude_code::ClaudeCodeSession;
-pub(super) use claude_agent_sdk_rs::{Query, SdkError};
+pub(super) use claude_agent_sdk_rs::Query;
 pub(super) use serde_json::Value;
 
 // Re-exported so the `use super::support::*` glob keeps reaching it; the body

@@ -5,6 +5,7 @@
 use opencode_sdk_rs::{ConfigProvidersResponse, OpenCodeGeneration, SdkError};
 
 use crate::domain::agents::adapter::RuntimeError;
+use crate::domain::agents::opencode::runtime_error::map_sdk_error;
 use crate::shared::cli_stderr;
 
 const PROBE_LOG_PREFIX: &str = "opencode models probe";
@@ -42,7 +43,7 @@ fn probe_error(error: SdkError) -> RuntimeError {
             &cli_stderr::secret_values([]),
         ));
     }
-    match RuntimeError::from(error) {
+    match map_sdk_error(error) {
         RuntimeError::Generic(message) => {
             RuntimeError::new(format!("{PROBE_LOG_PREFIX}: {message}"))
         }

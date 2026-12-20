@@ -19,7 +19,7 @@ use super::{RuntimeEvent, RuntimeStreamStatus};
 /// and the model's longest silent generations (a large patch, long reasoning)
 /// reach ~190 s. Live streams send deltas those rollouts do not record, so
 /// 90 s marks only the rarest genuine silences, briefly, as degraded.
-pub(crate) const STALL_THRESHOLD: Duration = Duration::from_secs(90);
+pub const STALL_THRESHOLD: Duration = Duration::from_secs(90);
 
 /// How often a runtime re-checks a quiet turn: the status appears at most
 /// this late past the threshold.
@@ -29,25 +29,25 @@ const STALL_CHECK_INTERVAL: Duration = Duration::from_secs(5);
 /// agent's exit may take to be reaped. A dying process closes its pipes as
 /// it exits and the reaper reports the exit within milliseconds; output that
 /// broke with the process alive waits this long once before failing.
-pub(crate) const PROCESS_EXIT_GRACE: Duration = Duration::from_secs(3);
+pub const PROCESS_EXIT_GRACE: Duration = Duration::from_secs(3);
 
 /// The timer a runtime checks a quiet turn on. A check missed while the
 /// loop was busy runs once, late, rather than in a burst.
-pub(crate) fn stall_check_interval() -> tokio::time::Interval {
+pub fn stall_check_interval() -> tokio::time::Interval {
     let mut interval = tokio::time::interval(STALL_CHECK_INTERVAL);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     interval
 }
 
 #[derive(Debug)]
-pub(crate) struct StallWatch {
+pub struct StallWatch {
     threshold: Duration,
     quiet_since: Instant,
     degraded: bool,
 }
 
 impl StallWatch {
-    pub(crate) fn new(threshold: Duration) -> Self {
+    pub fn new(threshold: Duration) -> Self {
         Self {
             threshold,
             quiet_since: Instant::now(),
@@ -57,7 +57,7 @@ impl StallWatch {
 
     /// The agent sent something: restart the clock, and clear the status if
     /// it was shown.
-    pub(crate) fn activity(&mut self, now: Instant) -> Option<RuntimeEvent> {
+    pub fn activity(&mut self, now: Instant) -> Option<RuntimeEvent> {
         self.quiet_since = now;
         std::mem::take(&mut self.degraded)
             .then(|| RuntimeEvent::stream_status_event(RuntimeStreamStatus::Recovered))
@@ -67,7 +67,7 @@ impl StallWatch {
     /// from the agent (no turn, a tool running, a question pending): the
     /// clock then restarts, so a turn that resumes after a long tool call or
     /// a slow answer is measured from that moment.
-    pub(crate) fn check(&mut self, now: Instant, owes_output: bool) -> Option<RuntimeEvent> {
+    pub fn check(&mut self, now: Instant, owes_output: bool) -> Option<RuntimeEvent> {
         if !owes_output {
             self.quiet_since = now;
             return None;

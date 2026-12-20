@@ -10,6 +10,7 @@ use codex_app_server_sdk_rs::AppServerEvent;
 use serde_json::Value;
 use tokio::sync::{broadcast, Mutex};
 
+use super::super::runtime_error::map_sdk_error;
 use super::CodexSession;
 use crate::domain::agents::adapter::RuntimeError;
 use crate::domain::agents::codex::mcp_status;
@@ -82,7 +83,7 @@ impl CodexSession {
             Ok(handle) => handle,
             Err(error) => {
                 *pending = Some(thread);
-                return Err(error.into());
+                return Err(map_sdk_error(error));
             }
         };
         self.thread.id.keep_first(handle.id);

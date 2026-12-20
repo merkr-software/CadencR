@@ -2,6 +2,7 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 
+use super::super::runtime_error::map_sdk_error;
 use super::CodexSession;
 use crate::domain::agents::adapter::RuntimeError;
 
@@ -62,7 +63,7 @@ impl CodexSession {
         self.compaction.begin()?;
         if let Err(error) = self.client.thread_compact_start(self.thread_id()).await {
             *self.compaction.0.lock().expect("compaction state poisoned") = State::default();
-            return Err(error.into());
+            return Err(map_sdk_error(error));
         }
         Ok(())
     }

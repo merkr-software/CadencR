@@ -6,7 +6,7 @@ pub(in crate::domain::agents::opencode) mod commands;
 pub(crate) mod permissions;
 mod prompt_attachments;
 mod questions;
-mod runtime_error;
+pub(in crate::domain::agents) mod runtime_error;
 mod stream_synthesizer;
 mod tool_names;
 pub mod updates;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
@@ -78,6 +78,18 @@ test("watches the service, its migrations, the workspace manifests and every dep
     join("vendor", "pty", "src"),
     join("vendor", "pty", "Cargo.toml"),
   ]);
+});
+
+test("the real service dependency graph watches agent contracts and their manifest", () => {
+  const repoRoot = join(import.meta.dirname, "..");
+  const serviceDir = join(repoRoot, "packages", "service");
+  const dependencyDirs = collectPathDependencyDirs(serviceDir, (path) =>
+    readFileSync(path, "utf8"),
+  );
+  const paths = buildWatchPaths({ repoRoot, serviceDir, dependencyDirs });
+  for (const entry of ["src", "Cargo.toml"]) {
+    assert.ok(paths.includes(join("..", "agent-api", entry)), entry);
+  }
 });
 
 test("builds a restarting watchexec invocation", () => {

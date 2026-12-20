@@ -8,14 +8,12 @@ use codex_app_server_sdk_rs::{CodexAppServerClient, CodexModel};
 use serde_json::Value;
 
 use super::mcp::mcp_server_names;
+use super::runtime_error::map_sdk_error;
 use super::session::{self, CodexSession, PendingThread, ThreadOpen};
 use super::spawn_options::app_server_spawn_options;
 use super::thread_params::{thread_resume_params, thread_start_params};
-use super::{
-    app_server_failure, launch, naming, native_config, profile_runtime, trusted_mcp,
-    LocalProfileSource,
-};
-use crate::domain::agents::adapter::{RuntimeError, RuntimeSpawnConfig};
+use super::{app_server_failure, launch, naming, native_config, profile_runtime, trusted_mcp};
+use crate::domain::agents::adapter::{LocalProfileSource, RuntimeError, RuntimeSpawnConfig};
 
 /// When the session's thread opens.
 pub(super) enum ThreadStart {
@@ -66,16 +64,18 @@ async fn boot(
     if config.purpose.is_none() {
         options.child_session = crate::domain::agents::process_sessions::new();
     }
-    let client = CodexAppServerClient::spawn_with_options(options).await?;
+    let client = CodexAppServerClient::spawn_with_options(options)
+        .await
+        .map_err(map_sdk_error)?;
     let secrets = app_server_failure::secrets(config.env.as_ref());
     let read_started = SystemTime::now();
     let startup = async {
-        client.initialize().await?;
+        client.initialize().await.map_err(map_sdk_error)?;
         let (effective_config, models) =
             tokio::join!(client.config_read(&config.cwd), client.model_list());
         let effective_config = effective_config
             .map_err(|error| app_server_failure::config_unreadable(error, &secrets))?;
-        Ok::<_, RuntimeError>((effective_config, models?))
+        Ok::<_, RuntimeError>((effective_config, models.map_err(map_sdk_error)?))
     }
     .await;
     let (effective_config, models) = match startup {

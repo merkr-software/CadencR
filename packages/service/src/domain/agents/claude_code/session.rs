@@ -12,6 +12,7 @@ use super::prompt_receipts::{
     acknowledge_response_start_prompt_receipts, acknowledge_user_prompt_receipt,
     is_unmatched_replay_user_message, ClaudePromptReceipts,
 };
+use super::runtime_error::map_sdk_error;
 use super::subagents::ClaudeSubagentState;
 use crate::domain::agents::adapter::{
     AgentRuntimeSession, KnownSubagent, RuntimeError, RuntimeMcpServerConfig,
@@ -232,7 +233,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
                         }
                     }
                     Err(error) => {
-                        if tx.send(Err(RuntimeError::from(error))).await.is_err() {
+                        if tx.send(Err(map_sdk_error(error))).await.is_err() {
                             break;
                         }
                     }
@@ -256,7 +257,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
             .query
             .available_mcp_servers()
             .await
-            .map_err(RuntimeError::from)?
+            .map_err(map_sdk_error)?
             .into_iter()
             .map(|server| RuntimeMcpServerStatus {
                 name: server.name,
@@ -270,7 +271,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
             .query
             .refresh_mcp_server_status()
             .await
-            .map_err(RuntimeError::from)?
+            .map_err(map_sdk_error)?
             .into_iter()
             .map(|server| RuntimeMcpServerStatus {
                 name: server.name,
@@ -283,7 +284,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
         self.query
             .stream_input(content)
             .await
-            .map_err(RuntimeError::from)
+            .map_err(map_sdk_error)
     }
 
     async fn stream_input_with_client_message_id(
@@ -302,7 +303,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
             .query
             .stream_input_with_uuid(content, Some(&wire_uuid))
             .await
-            .map_err(RuntimeError::from);
+            .map_err(map_sdk_error);
         if result.is_err() {
             self.prompt_receipts.discard(&client_message_id);
         }
@@ -338,7 +339,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
                 }
                 Ok(false) => {}
                 // Keep going: the others may still be withdrawn.
-                Err(error) => outcome.error = Some(RuntimeError::from(error)),
+                Err(error) => outcome.error = Some(map_sdk_error(error)),
             }
         }
         outcome
@@ -376,7 +377,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
         self.query
             .set_model(&self.cli_models.resolve(model))
             .await
-            .map_err(RuntimeError::from)
+            .map_err(map_sdk_error)
     }
 
     async fn set_permission_mode(&self, mode: RuntimePermissionMode) -> Result<(), RuntimeError> {
@@ -384,7 +385,8 @@ impl AgentRuntimeSession for ClaudeCodeSession {
         self.automatic_mcp.store(false, Ordering::Release);
         self.query
             .set_permission_mode(map_permission_mode(mode))
-            .await?;
+            .await
+            .map_err(map_sdk_error)?;
         self.automatic_mcp.store(automatic, Ordering::Release);
         Ok(())
     }

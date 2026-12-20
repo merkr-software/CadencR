@@ -1,5 +1,6 @@
 ---
 paths:
+  - "packages/agent-api/src/**"
   - "packages/service/src/**"
   - "packages/desktop/src/**"
   - "packages/*-sdk-rs/src/**"
@@ -7,6 +8,7 @@ paths:
 
 Cadencr is provider-neutral by design — don't scatter provider-specific logic across shared codepaths.
 
+- `packages/agent-api/` holds runtime contracts and shared defaults. Keep the service, database, HTTP errors and provider SDKs out of its dependencies. Translate SDK errors in the owning adapter.
 - `packages/*-sdk-rs/` crates carry transport and protocol details only.
 - Provider-specific business logic belongs in that provider's backend adapter directory (`packages/service/src/domain/agents/<provider>/`, e.g. `claude_code/`, `codex/`, `opencode/`). `packages/service/src/domain/agents/providers/` holds the shared registry and provider-neutral resolution, not per-provider behavior.
 - Shared backend runtime, workflow, and API code consumes the unified adapter interface and provider-neutral types.

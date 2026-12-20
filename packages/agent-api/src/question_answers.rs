@@ -8,7 +8,7 @@ pub fn extract_answer_lists(updated_input: &Value) -> Option<Vec<Vec<String>>> {
     decode_answer_lists(answers, &extract_question_labels(updated_input))
 }
 
-pub(super) fn answer_group(value: &Value) -> Vec<String> {
+pub fn answer_group(value: &Value) -> Vec<String> {
     match value {
         Value::String(answer) => vec![answer.clone()],
         Value::Array(values) => values
@@ -20,7 +20,7 @@ pub(super) fn answer_group(value: &Value) -> Vec<String> {
     }
 }
 
-pub(super) fn decode_answer_lists(answers: &Value, labels: &[&str]) -> Option<Vec<Vec<String>>> {
+pub fn decode_answer_lists(answers: &Value, labels: &[&str]) -> Option<Vec<Vec<String>>> {
     let object = match answers {
         Value::String(_) => return Some(vec![answer_group(answers)]),
         Value::Array(items) => return Some(items.iter().map(answer_group).collect()),
@@ -56,7 +56,7 @@ pub fn format_answers_plain_text(updated_input: &Value) -> Option<String> {
     Some(format_answer_groups(&questions, &groups))
 }
 
-pub(super) fn format_answer_groups(questions: &[&str], answers: &[Vec<String>]) -> String {
+pub fn format_answer_groups(questions: &[&str], answers: &[Vec<String>]) -> String {
     answers
         .iter()
         .enumerate()
@@ -92,7 +92,7 @@ pub fn format_answers_markdown(updated_input: &Value) -> Option<String> {
     Some(formatted)
 }
 
-pub(super) fn extract_question_labels(updated_input: &Value) -> Vec<&str> {
+pub fn extract_question_labels(updated_input: &Value) -> Vec<&str> {
     updated_input
         .get("questions")
         .and_then(Value::as_array)

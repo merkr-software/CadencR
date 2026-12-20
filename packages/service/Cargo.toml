@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
 bon.workspace = true
+cadencr-agent-api = { path = "../agent-api" }
 cadencr-app-paths = { path = "../app-paths-rs" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
@@ -132,6 +133,7 @@ workspace = true
 
 [dev-dependencies]
 assert-json-diff = "2"
+cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
 tower = { version = "0.5", features = ["util"] }
 # `rustls-tls` (with webpki roots) is dev-only: the remote-listener test needs
