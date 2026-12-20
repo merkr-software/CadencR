@@ -18,6 +18,9 @@ pub(super) fn claude_metadata() -> ProviderRegistrationMetadata {
         )),
         // Checked at each release, like every light naming model.
         light_model: Some(Cow::Borrowed("haiku")),
+        extra_models: Some(|pool| {
+            Box::pin(crate::domain::agents::claude_code::custom_models::list_custom_models(pool))
+        }),
         ..with_native_updates(
             discovery(
                 "claude",

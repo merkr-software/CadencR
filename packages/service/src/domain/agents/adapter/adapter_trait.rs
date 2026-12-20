@@ -5,9 +5,12 @@ use async_trait::async_trait;
 use serde_json::Value;
 
 use super::branching::SessionBranching;
+use super::catalog::{
+    ModelCatalogEntry, ProviderCatalogEntry, ProviderProfilesResponse, ProviderResumeCommand,
+};
 use super::config::{
-    ResolvedRuntimeProfile, RuntimeAccessMode, RuntimeConfigOverrides, RuntimeEffectiveConfig,
-    RuntimePermissionMode, RuntimeSpawnConfig,
+    ResolvedRuntimeProfile, RuntimeConfigOverrides, RuntimeEffectiveConfig, RuntimePermissionMode,
+    RuntimeSpawnConfig,
 };
 use super::error::RuntimeError;
 use super::event_types::RuntimeEvent;
@@ -45,7 +48,7 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     async fn profile_catalog(
         &self,
         _cwd: Option<&Path>,
-    ) -> Result<Option<super::super::runtime::ProviderProfilesResponse>, RuntimeError> {
+    ) -> Result<Option<ProviderProfilesResponse>, RuntimeError> {
         Ok(None)
     }
     /// The built-in profile identity, independent of the workspace's selection.
@@ -70,15 +73,11 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     fn prompt_attachment_block(&self, attachment: &super::RuntimePromptAttachment<'_>) -> Value {
         super::prompt_attachments::default_prompt_attachment_block(attachment)
     }
-    /// Optional scoped opt-in for permission bypass; None leaves provider policy unchanged.
-    async fn bypass_permission_opt_in(
-        &self,
-        _pool: &sqlx::SqlitePool,
-        _feature_id: Option<i64>,
-        _project_id: Option<i64>,
-    ) -> Result<Option<bool>, crate::error::AppError> {
-        Ok(None)
+    /// When present, the host requires an explicit scoped opt-in to allow bypass.
+    fn bypass_permission_setting_key(&self) -> Option<&'static str> {
+        None
     }
+
     /// Compatibility mirror for the original access-mode field.
     fn legacy_access_mode_wire(&self, _access_mode: Option<&str>) -> Option<String> {
         None
@@ -137,14 +136,10 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     }
 
     /// Startup catalog; shared resolution uses exact model membership.
-    fn catalog_entry(&self) -> super::super::runtime::ProviderCatalogEntry;
+    fn catalog_entry(&self) -> ProviderCatalogEntry;
 
     /// Canonicalize model aliases against this provider's catalog; default preserves input.
-    fn canonicalize_model_id(
-        &self,
-        model_id: &str,
-        _catalog: &[super::super::runtime::ModelCatalogEntry],
-    ) -> String {
+    fn canonicalize_model_id(&self, model_id: &str, _catalog: &[ModelCatalogEntry]) -> String {
         model_id.to_string()
     }
 
@@ -159,27 +154,23 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     }
 
     /// Live catalog entry (may fetch from external service). Defaults to static.
-    async fn catalog_entry_live(&self) -> super::super::runtime::ProviderCatalogEntry {
+    async fn catalog_entry_live(&self) -> ProviderCatalogEntry {
         self.catalog_entry()
     }
 
     /// Live catalog entry scoped to a workspace path. Providers whose catalog
     /// includes project-local data (OpenCode agents, commands, etc.) can
     /// override this without forcing global settings pages to pick a cwd.
-    async fn catalog_entry_live_for_cwd(
-        &self,
-        _cwd: Option<&Path>,
-    ) -> super::super::runtime::ProviderCatalogEntry {
+    async fn catalog_entry_live_for_cwd(&self, _cwd: Option<&Path>) -> ProviderCatalogEntry {
         self.catalog_entry_live().await
     }
 
-    /// Live catalog entry with persisted settings and an optional provider profile.
-    async fn catalog_entry_live_for_settings(
+    /// Live catalog entry for the selected profile, or the active one when omitted.
+    async fn catalog_entry_live_for_profile(
         &self,
-        _read_pool: &sqlx::SqlitePool,
         cwd: Option<&Path>,
         _profile: Option<&str>,
-    ) -> Result<super::super::runtime::ProviderCatalogEntry, RuntimeError> {
+    ) -> Result<ProviderCatalogEntry, RuntimeError> {
         Ok(self.catalog_entry_live_for_cwd(cwd).await)
     }
 
@@ -187,21 +178,10 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     /// presentation-only work here (for example enumerating agent labels).
     async fn model_snapshot(
         &self,
-        read_pool: &sqlx::SqlitePool,
         cwd: Option<&Path>,
         profile: Option<&str>,
     ) -> Result<super::CatalogSnapshot, RuntimeError> {
-        self.catalog_snapshot(read_pool, cwd, profile).await
-    }
-
-    /// Extra models contributed by user configuration (e.g. custom Claude Code
-    /// model aliases stored in SQLite). Returned entries are merged into the
-    /// adapter's catalog; on id collision the user entry wins.
-    async fn extra_models(
-        &self,
-        _read_pool: &sqlx::SqlitePool,
-    ) -> Vec<super::super::runtime::ModelCatalogEntry> {
-        Vec::new()
+        self.catalog_snapshot(cwd, profile).await
     }
 
     /// Preferred default model id for this provider.
@@ -209,22 +189,8 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     /// Defaults to the static catalog entry so shared callers can stay
     /// provider-neutral. Providers with live catalogs (like Claude Code)
     /// should override this.
-    async fn default_model_id(&self) -> Option<String> {
-        self.catalog_entry().default_model
-    }
-
-    /// Preferred default model id with access to persisted settings.
-    async fn default_model_id_for_settings(
-        &self,
-        _read_pool: &sqlx::SqlitePool,
-    ) -> Result<Option<String>, crate::error::AppError> {
-        Ok(self.default_model_id().await)
-    }
-
-    /// Profile persisted before dispatch so headless launch and UI use the same configuration.
-    /// None means this provider has no profile concept.
-    fn profile_name_for_new_session(&self) -> Option<String> {
-        None
+    async fn default_model_id(&self) -> Result<Option<String>, RuntimeError> {
+        Ok(self.catalog_entry().default_model)
     }
 
     /// Provider-owned environment for a new host-initiated session.
@@ -263,14 +229,11 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     /// Keep discovery metadata and the entry it describes on the same cache generation.
     async fn catalog_snapshot(
         &self,
-        read_pool: &sqlx::SqlitePool,
         cwd: Option<&Path>,
         profile: Option<&str>,
     ) -> Result<super::CatalogSnapshot, RuntimeError> {
         Ok(super::CatalogSnapshot {
-            entry: self
-                .catalog_entry_live_for_settings(read_pool, cwd, profile)
-                .await?,
+            entry: self.catalog_entry_live_for_profile(cwd, profile).await?,
             capabilities: Some(self.provider_capabilities()),
             prompt_capabilities: None,
         })
@@ -365,7 +328,7 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     }
 
     /// Terminal command resuming a session outside Cadencr (`{session_id}` placeholder).
-    fn resume_command(&self) -> Option<super::super::runtime::ProviderResumeCommand> {
+    fn resume_command(&self) -> Option<ProviderResumeCommand> {
         None
     }
 
@@ -374,18 +337,6 @@ pub trait AgentRuntimeAdapter: Send + Sync {
     /// session orchestration.
     fn access_mode_setting_key(&self) -> Option<Cow<'static, str>> {
         None
-    }
-
-    async fn configured_access_mode(
-        &self,
-        read_pool: &sqlx::SqlitePool,
-    ) -> Result<Option<RuntimeAccessMode>, crate::error::AppError> {
-        let Some(setting_key) = self.access_mode_setting_key() else {
-            return Ok(None);
-        };
-        super::adapter_defaults::configured_access_mode(read_pool, setting_key.as_ref())
-            .await
-            .map(Some)
     }
 
     /// Wire string selected after plan approval; `model` may refine the choice.
@@ -451,6 +402,7 @@ mod tests {
     use serde_json::json;
     use tokio::sync::RwLock;
 
+    use super::super::catalog::{ProviderCatalogEntry, ProviderStatus};
     use super::super::config::{RuntimeConfigOverrides, RuntimeSpawnConfig};
     use super::super::error::RuntimeError;
     use super::super::permission::RuntimePermissionResponseRoute;
@@ -463,12 +415,12 @@ mod tests {
 
     #[async_trait]
     impl AgentRuntimeAdapter for DummyAdapter {
-        fn catalog_entry(&self) -> crate::domain::agents::runtime::ProviderCatalogEntry {
-            crate::domain::agents::runtime::ProviderCatalogEntry {
+        fn catalog_entry(&self) -> ProviderCatalogEntry {
+            ProviderCatalogEntry {
                 id: "dummy".to_string(),
                 label: "Dummy".to_string(),
                 icon_data: None,
-                status: crate::domain::agents::runtime::ProviderStatus::Available,
+                status: ProviderStatus::Available,
                 status_message: None,
                 refresh_error: None,
                 models: vec![],
@@ -505,16 +457,13 @@ mod tests {
             RuntimePermissionResponseRoute::Session
         );
         assert_eq!(adapter.legacy_access_mode_wire(Some("fullAccess")), None);
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        assert_eq!(
-            adapter
-                .bypass_permission_opt_in(&pool, Some(1), None)
-                .await
-                .unwrap(),
-            None
-        );
-        assert_eq!(adapter.profile_name_for_new_session(), None);
         assert_eq!(adapter.environment_for_new_session(), None);
+        assert_eq!(adapter.bypass_permission_setting_key(), None);
+        assert_eq!(adapter.access_mode_setting_key(), None);
+        assert_eq!(adapter.default_model_id().await.unwrap(), None);
+        let snapshot = adapter.model_snapshot(None, None).await.unwrap();
+        assert_eq!(snapshot.entry.id, "dummy");
+        assert!(!snapshot.capabilities.unwrap().receipts.supported());
         assert_eq!(
             adapter.user_shell_strategy(),
             RuntimeUserShellStrategy::Unsupported
@@ -549,7 +498,7 @@ mod tests {
 
     #[async_trait]
     impl AgentRuntimeAdapter for FinishedAdapter {
-        fn catalog_entry(&self) -> crate::domain::agents::runtime::ProviderCatalogEntry {
+        fn catalog_entry(&self) -> ProviderCatalogEntry {
             DummyAdapter.catalog_entry()
         }
 

@@ -149,7 +149,6 @@ impl AgentRuntimeAdapter for GenericAcpAdapter {
 
     async fn catalog_snapshot(
         &self,
-        _: &sqlx::SqlitePool,
         cwd: Option<&Path>,
         _: Option<&str>,
     ) -> Result<CatalogSnapshot, RuntimeError> {
@@ -304,6 +303,7 @@ mod tests {
         AgentRuntimeAdapter, RuntimeAccessMode, RuntimeAccessModeChange, RuntimePermissionMode,
         RuntimeSpawnConfig, RuntimeUserShellStrategy,
     };
+    use crate::domain::agents::permission_modes::initial_permission_mode;
     use crate::domain::agents::providers::installed::installation::HostInstallation;
     use crate::domain::agents::runtime::ProviderStatus;
     use serde_json::json;
@@ -680,12 +680,9 @@ echo ']}]'
             (second.path(), RuntimePermissionMode::Default),
             (first.path(), RuntimePermissionMode::Auto),
         ] {
+            let capabilities = adapter.workspace_capabilities(cwd).await.unwrap();
             assert_eq!(
-                adapter
-                    .workspace_capabilities(cwd)
-                    .await
-                    .unwrap()
-                    .initial_permission_mode(Some("auto")),
+                initial_permission_mode(&capabilities, Some("auto")),
                 Some(expected)
             );
         }
@@ -889,7 +886,7 @@ JSON
             assert!(!controls.supports_permission_mode(&mode));
         }
         assert!(!controls.supports_access_mode(&RuntimeAccessMode::FullAccess));
-        assert!(adapter.default_model_id().await.is_none());
+        assert!(adapter.default_model_id().await.unwrap().is_none());
     }
 
     #[test]

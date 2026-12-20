@@ -90,7 +90,7 @@ async fn a_refused_config_read_reaches_the_user_with_the_profile_secret_masked()
     .expect("profile saved");
     let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
     let Ok(catalog) = codex
-        .catalog_entry_live_for_settings(&pool, Some(&cwd), Some(&profile.id))
+        .catalog_entry_live_for_profile(Some(&cwd), Some(&profile.id))
         .await
     else {
         panic!("a refused config/read is reported as an unavailable catalog entry");

@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{PromptReceipts, RuntimeSpawnConfig};
-use crate::domain::agents::permission_modes::permission_mode_wire;
+use crate::domain::agents::permission_modes::{
+    initial_permission_mode, permission_mode_wire, resolve_permission_mode,
+};
 use crate::domain::agents::{default_provider_id, resolve_effective_provider, runtime_adapter};
 use crate::domain::settings;
 use crate::domain::workflow::worktree;
@@ -151,9 +153,9 @@ async fn runtime_options(
         .await
         .map_err(|error| AppError::internal(error.to_string()))?;
     options.permission_mode = if inherited {
-        capabilities.initial_permission_mode(row.permission_mode.as_deref())
+        initial_permission_mode(&capabilities, row.permission_mode.as_deref())
     } else {
-        capabilities.permission_mode(row.permission_mode.as_deref())
+        resolve_permission_mode(&capabilities, row.permission_mode.as_deref())
     };
     if row.runtime_overrides.is_none() && adapter.supports_profile_config_inheritance() {
         crate::domain::ws_session::persistence::WsSessionPersistence::update_runtime_overrides_static(
@@ -163,7 +165,7 @@ async fn runtime_options(
         )
         .await?;
     }
-    options.access_mode = runtime_access_mode(app_state, provider, row, &capabilities).await?;
+    options.access_mode = runtime_access_mode(provider, row, &capabilities)?;
     let selected_profile =
         crate::domain::ws_session::runtime::session_runtime_config::persisted_profile_selection(
             provider,
@@ -195,8 +197,7 @@ async fn runtime_options(
     Ok((options, claude_profile, capabilities.receipts))
 }
 
-async fn runtime_access_mode(
-    app_state: &AppState,
+fn runtime_access_mode(
     provider: &str,
     row: &SessionRow,
     capabilities: &crate::domain::agents::adapter::RuntimeCapabilities,
@@ -210,7 +211,7 @@ async fn runtime_access_mode(
     {
         None
     } else {
-        configured_access_mode(provider, &app_state.read_pool).await?
+        configured_access_mode(provider)?
     };
     Ok(capabilities.access_mode(stored, configured))
 }

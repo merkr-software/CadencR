@@ -1,4 +1,5 @@
 use crate::domain::agents::adapter::{RuntimePermissionMode, RuntimeSpawnConfig};
+use crate::domain::agents::providers::bypass_permission_opt_in;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::error::AppError;
 
@@ -27,7 +28,7 @@ pub(in crate::domain::ws_session) async fn apply_provider_settings(
     let resolved = adapter
         .resolve_profile(stored_profile, &runtime_config.cwd)
         .await
-        .map_err(|error| error.into_profile_error())?;
+        .map_err(AppError::from_profile)?;
     if let Some(profile) = resolved {
         runtime_config.profile = Some(profile.identity.clone());
         runtime_config.env = (!profile.env.is_empty()).then_some(profile.env);
@@ -60,9 +61,13 @@ pub(in crate::domain::ws_session) async fn apply_bypass_opt_in(
     let Some(adapter) = crate::domain::agents::providers::runtime_adapter(provider) else {
         return Ok(());
     };
-    let Some(allow_bypass_permissions) = adapter
-        .bypass_permission_opt_in(context.read_pool, Some(feature_id), Some(project_id))
-        .await?
+    let Some(allow_bypass_permissions) = bypass_permission_opt_in(
+        &*adapter,
+        context.read_pool,
+        Some(feature_id),
+        Some(project_id),
+    )
+    .await?
     else {
         return Ok(());
     };

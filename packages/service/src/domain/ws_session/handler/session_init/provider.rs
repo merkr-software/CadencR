@@ -31,11 +31,8 @@ pub(super) async fn resolve(
         .await?
         .unwrap_or_else(|| default_provider_id().to_string()),
     };
-    let access_mode = crate::domain::ws_session::handler::access::configured_access_mode(
-        &provider,
-        &app_state.read_pool,
-    )
-    .await?;
+    let access_mode =
+        crate::domain::ws_session::handler::access::configured_access_mode(&provider)?;
     Ok((provider, access_mode))
 }
 
@@ -57,19 +54,14 @@ async fn recorded_provider(
 
 /// The configured access mode for the provider the session finally runs: the
 /// one already read for the initial provider, or a fresh read for another.
-pub(super) async fn access_mode_for(
-    app_state: &AppState,
+pub(super) fn access_mode_for(
     (initial_provider, initial_mode): (&str, Option<RuntimeAccessMode>),
     effective_provider: &str,
 ) -> Result<Option<RuntimeAccessMode>, AppError> {
     if effective_provider == initial_provider {
         return Ok(initial_mode);
     }
-    crate::domain::ws_session::handler::access::configured_access_mode(
-        effective_provider,
-        &app_state.read_pool,
-    )
-    .await
+    crate::domain::ws_session::handler::access::configured_access_mode(effective_provider)
 }
 
 pub(super) struct InitialSelection {

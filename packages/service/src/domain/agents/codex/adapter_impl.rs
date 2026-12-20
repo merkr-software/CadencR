@@ -1,3 +1,5 @@
+use super::profile_read_error;
+
 #[async_trait]
 impl AgentRuntimeAdapter for CodexAdapter {
     fn prompt_attachment_block(&self, attachment: &super::adapter::RuntimePromptAttachment<'_>) -> Value {
@@ -35,7 +37,7 @@ impl AgentRuntimeAdapter for CodexAdapter {
     }
 
     fn active_profile_id(&self) -> Result<Option<String>, RuntimeError> {
-        profiles::active_id().map_err(RuntimeError::Profile)
+        profiles::active_id().map_err(profile_read_error)
     }
 
     async fn resolve_profile(
@@ -48,9 +50,8 @@ impl AgentRuntimeAdapter for CodexAdapter {
             .map(Some)
     }
 
-    async fn catalog_entry_live_for_settings(
+    async fn catalog_entry_live_for_profile(
         &self,
-        _read_pool: &sqlx::SqlitePool,
         cwd: Option<&std::path::Path>,
         profile: Option<&str>,
     ) -> Result<ProviderCatalogEntry, RuntimeError> {
@@ -94,8 +95,8 @@ impl AgentRuntimeAdapter for CodexAdapter {
         live_catalog().await
     }
 
-    async fn default_model_id(&self) -> Option<String> {
-        live_catalog().await.default_model
+    async fn default_model_id(&self) -> Result<Option<String>, RuntimeError> {
+        Ok(live_catalog().await.default_model)
     }
 
     fn spawn_startup_warmup(&self) {

@@ -1,11 +1,9 @@
 use async_trait::async_trait;
 use serde_json::Value;
-use sqlx::SqlitePool;
 use std::borrow::Cow;
 use std::path::Path;
 
 use super::catalog::fallback_models;
-use super::custom_models;
 use super::events::context_window_for_model_from_raw;
 use super::worktree_config;
 use super::{ClaudeCodeAdapter, CLAUDE_CODE_ADAPTER};
@@ -15,19 +13,13 @@ use crate::domain::agents::adapter::{
     RuntimePromptCommandPolicy, RuntimeSkillReferenceTrigger, RuntimeSlashCommand,
     RuntimeSpawnConfig, RuntimeUserShellStrategy,
 };
+use crate::domain::agents::profile_read_error;
 use crate::domain::agents::runtime::{ModelCatalogEntry, ProviderCatalogEntry, ProviderStatus};
 
 #[async_trait]
 impl AgentRuntimeAdapter for ClaudeCodeAdapter {
-    async fn bypass_permission_opt_in(
-        &self,
-        pool: &SqlitePool,
-        feature_id: Option<i64>,
-        project_id: Option<i64>,
-    ) -> Result<Option<bool>, crate::error::AppError> {
-        super::bypass_permissions::enabled(pool, feature_id, project_id)
-            .await
-            .map(Some)
+    fn bypass_permission_setting_key(&self) -> Option<&'static str> {
+        Some("claude_bypass_permissions_enabled")
     }
 
     async fn profile_catalog(
@@ -45,7 +37,7 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
     fn active_profile_id(&self) -> Result<Option<String>, RuntimeError> {
         super::profiles::get_active_profile_name()
             .map(Some)
-            .map_err(RuntimeError::Profile)
+            .map_err(profile_read_error)
     }
 
     async fn resolve_profile(
@@ -228,9 +220,8 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         provider_catalog_entry_from_models(models)
     }
 
-    async fn catalog_entry_live_for_settings(
+    async fn catalog_entry_live_for_profile(
         &self,
-        _read_pool: &SqlitePool,
         _cwd: Option<&Path>,
         profile: Option<&str>,
     ) -> Result<ProviderCatalogEntry, RuntimeError> {
@@ -238,7 +229,7 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         // `profile` lets the prompt-area selector preview a non-active profile's
         // models (Bedrock/Vertex model ids differ from Anthropic).
         let (_, profile_env) =
-            super::profiles::resolve_profile_env_by_name(profile).map_err(RuntimeError::Profile)?;
+            super::profiles::resolve_profile_env_by_name(profile).map_err(profile_read_error)?;
         if let Err(error @ claude_agent_sdk_rs::SdkError::CliNotFound { .. }) =
             claude_agent_sdk_rs::transport::find_cli(None).await
         {
@@ -251,28 +242,6 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         Ok(provider_catalog_entry_from_models(models))
     }
 
-    async fn default_model_id(&self) -> Option<String> {
-        ClaudeCodeAdapter::default_model_id(self).await
-    }
-
-    async fn default_model_id_for_settings(
-        &self,
-        _read_pool: &SqlitePool,
-    ) -> Result<Option<String>, crate::error::AppError> {
-        let (_, profile_env) = super::profiles::resolve_active_profile_env()?;
-        Ok(ClaudeCodeAdapter::default_model_id_with_env(self, profile_env).await)
-    }
-
-    fn profile_name_for_new_session(&self) -> Option<String> {
-        match super::profiles::get_active_profile_name() {
-            Ok(name) => Some(name),
-            Err(error) => {
-                tracing::warn!(%error, "could not determine the active Claude Code profile");
-                None
-            }
-        }
-    }
-
     fn environment_for_new_session(&self) -> Option<std::collections::HashMap<String, String>> {
         match super::profiles::resolve_active_profile_env() {
             Ok((_, env)) => env,
@@ -283,17 +252,10 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         }
     }
 
-    async fn extra_models(&self, read_pool: &sqlx::SqlitePool) -> Vec<ModelCatalogEntry> {
-        match custom_models::list_custom_models(read_pool).await {
-            Ok(models) => models,
-            Err(error) => {
-                tracing::warn!(
-                    error = %error,
-                    "failed to load claude_code custom models; returning empty"
-                );
-                Vec::new()
-            }
-        }
+    async fn default_model_id(&self) -> Result<Option<String>, RuntimeError> {
+        let (_, profile_env) =
+            super::profiles::resolve_active_profile_env().map_err(profile_read_error)?;
+        Ok(self.default_model_id_with_env(profile_env).await)
     }
 
     /// Context window the CLI knows for `model_id`, without spawning anything.

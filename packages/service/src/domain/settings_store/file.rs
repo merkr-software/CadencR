@@ -137,7 +137,7 @@ pub(crate) fn read_failed(path: &Path, cause: impl std::fmt::Display) -> AppErro
     ))
 }
 
-pub(super) fn read_failed_from_message(message: String) -> AppError {
+pub(crate) fn read_failed_from_message(message: String) -> AppError {
     AppError::coded(
         axum::http::StatusCode::UNPROCESSABLE_ENTITY,
         SETTINGS_READ_FAILED,

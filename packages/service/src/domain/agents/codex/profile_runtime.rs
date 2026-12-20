@@ -21,6 +21,7 @@ use super::spawn_options::app_server_spawn_options;
 use super::{profiles, PROVIDER_ID};
 use crate::domain::agents::adapter::{ResolvedRuntimeProfile, RuntimeError, RuntimeSpawnConfig};
 use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimeEffectiveConfig};
+use crate::domain::agents::profile_read_error;
 use crate::domain::agents::runtime::ProviderCatalogEntry;
 use crate::domain::agents::runtime::{ProviderProfileEntry, ProviderProfilesResponse};
 use crate::shared::keyed_locks::KeyedLocks;
@@ -224,7 +225,7 @@ fn revision_key(profile: &ResolvedRuntimeProfile, cwd: &Path) -> revision_cache:
 }
 
 pub(super) fn profile_catalog() -> Result<ProviderProfilesResponse, RuntimeError> {
-    let (profiles, active) = profiles::list_with_active().map_err(RuntimeError::Profile)?;
+    let (profiles, active) = profiles::list_with_active().map_err(profile_read_error)?;
     let mut entries = vec![ProviderProfileEntry {
         id: "default".to_string(),
         label: "Default Codex home".to_string(),
@@ -262,7 +263,7 @@ pub(super) fn resolve_profile_for_selection(
     let resolved = if selection == Some("default") {
         None
     } else {
-        profiles::resolve(selection).map_err(RuntimeError::Profile)?
+        profiles::resolve(selection).map_err(profile_read_error)?
     };
     let Some(resolved) = resolved else {
         return Ok(ResolvedRuntimeProfile {

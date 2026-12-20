@@ -118,16 +118,8 @@ pub(super) fn apply_model_probe_result(
 }
 
 impl ClaudeCodeAdapter {
-    /// Return the CLI's preferred default model ID (`"default"` if present,
-    /// else the first model in the list).
-    pub(super) async fn default_model_id(&self) -> Option<String> {
-        self.default_model_id_with_env(None).await
-    }
-
-    /// Env-aware variant of [`default_model_id`]. Probes the catalog under the
-    /// active profile env so the default is resolved against the same model
-    /// list the picker shows — and crucially under the same cache key, so the
-    /// default-model probe and the catalog probe never thrash the shared cell.
+    /// Use the active profile's environment so the CLI default and the picker
+    /// share both the model list and the probe cache key.
     pub(super) async fn default_model_id_with_env(
         &self,
         env: Option<HashMap<String, String>>,

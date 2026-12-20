@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use super::adapter::RuntimePermissionMode;
+use super::adapter::{RuntimeCapabilities, RuntimePermissionMode};
 use super::runtime_adapter;
 
 /// Strictly parse a permission mode wire string, returning `None` for unknown
@@ -40,6 +40,25 @@ pub(crate) fn permission_mode_wire(mode: &RuntimePermissionMode) -> String {
             super::opencode::agents::mode_id_for_agent(name)
         }
     }
+}
+
+/// Interpret a stored or requested wire value against the controls discovered
+/// for this workspace. The adapter only evaluates normalized modes.
+pub(crate) fn resolve_permission_mode(
+    capabilities: &RuntimeCapabilities,
+    requested: Option<&str>,
+) -> Option<RuntimePermissionMode> {
+    let mode = parse_permission_mode(requested.unwrap_or(&capabilities.default_mode));
+    capabilities.supports_permission_mode(&mode).then_some(mode)
+}
+
+pub(crate) fn initial_permission_mode(
+    capabilities: &RuntimeCapabilities,
+    requested: Option<&str>,
+) -> Option<RuntimePermissionMode> {
+    requested
+        .and_then(|wire| resolve_permission_mode(capabilities, Some(wire)))
+        .or_else(|| resolve_permission_mode(capabilities, None))
 }
 
 /// How a permission answer reaches this provider's runtime. Unknown providers
@@ -95,7 +114,10 @@ pub(crate) fn post_plan_approval_fallback_mode_wire(
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_permission_mode, permission_mode_wire};
+    use super::{
+        initial_permission_mode, parse_permission_mode, permission_mode_wire,
+        resolve_permission_mode,
+    };
     use crate::domain::agents::adapter::RuntimePermissionMode;
 
     #[test]
@@ -126,10 +148,10 @@ mod tests {
             .unwrap()
             .provider_capabilities();
         assert_eq!(
-            caps.permission_mode(Some("plan")),
+            resolve_permission_mode(&caps, Some("plan")),
             Some(RuntimePermissionMode::Plan)
         );
-        assert_eq!(caps.permission_mode(Some("ask")), None);
+        assert_eq!(resolve_permission_mode(&caps, Some("ask")), None);
     }
 
     #[test]
@@ -138,15 +160,15 @@ mod tests {
             .unwrap()
             .provider_capabilities();
         assert_eq!(
-            caps.initial_permission_mode(Some("auto")),
+            initial_permission_mode(&caps, Some("auto")),
             Some(RuntimePermissionMode::Default)
         );
         assert_eq!(
-            caps.initial_permission_mode(Some("plan")),
+            initial_permission_mode(&caps, Some("plan")),
             Some(RuntimePermissionMode::Plan)
         );
         assert_eq!(
-            caps.initial_permission_mode(None),
+            initial_permission_mode(&caps, None),
             Some(RuntimePermissionMode::Default)
         );
     }

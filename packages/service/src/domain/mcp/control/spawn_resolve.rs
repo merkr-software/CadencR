@@ -228,7 +228,7 @@ pub(super) async fn resolve_spawn_runtime(
             std::path::Path::new(&target_project.path),
         )
         .await
-        .map_err(|error| error.into_profile_error())?
+        .map_err(AppError::from_profile)?
         .map(|resolved| resolved.identity);
     let (model, model_entry) = match trimmed_optional(body.model) {
         Some(model) => {

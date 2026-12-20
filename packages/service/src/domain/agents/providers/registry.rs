@@ -235,14 +235,17 @@ impl ProviderRegistry {
         )
     }
 
+    pub(crate) fn get(&self, provider_id: &str) -> Option<&RegisteredProvider> {
+        self.iter().find(|provider| provider.id() == provider_id)
+    }
+
     pub fn adapter(&self, provider_id: &str) -> Option<ProviderAdapterHandle> {
-        self.iter()
-            .find(|provider| provider.id() == provider_id)
+        self.get(provider_id)
             .map(|provider| provider.adapter().clone())
     }
 
     pub fn contains(&self, provider_id: &str) -> bool {
-        self.iter().any(|provider| provider.id() == provider_id)
+        self.get(provider_id).is_some()
     }
 
     /// Registered providers in catalog order.

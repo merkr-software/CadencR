@@ -11,10 +11,11 @@ use utoipa::ToSchema;
 
 use super::providers::{
     canonical_provider_or_error, provider_catalog_entry_live_for_models,
-    provider_model_catalog_entry, provider_registry, runtime_adapter,
+    provider_model_catalog_entry, provider_registry,
 };
 use super::runtime::{model_setting_key, runtime_setting_key, ProviderCatalogEntry};
 use crate::domain::settings::{self, SettingOrigin};
+use crate::error::AppError;
 
 mod error;
 pub use error::SelectionError;
@@ -160,17 +161,12 @@ async fn provider_is_available(
     profile: Option<&str>,
     provider_id: &str,
 ) -> Result<bool, SelectionError> {
-    let Some(adapter) = super::providers::runtime_adapter(provider_id) else {
+    let Some(registered) = provider_registry().get(provider_id) else {
         return Ok(false);
     };
-    let entry = super::providers::provider_catalog_entry_live_for_models(
-        read_pool,
-        cwd,
-        profile,
-        adapter.as_adapter(),
-    )
-    .await
-    .map_err(|error| error.into_profile_error())?;
+    let entry = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
+        .await
+        .map_err(AppError::from_profile)?;
     Ok(entry.status == crate::domain::agents::runtime::ProviderStatus::Available)
 }
 
@@ -224,25 +220,16 @@ async fn light_default(
     if agent_type != "auto_name" {
         return Ok(None);
     }
-    let (Some(light_model), Some(adapter)) = (
-        declared_light_model(provider_id),
-        runtime_adapter(provider_id),
-    ) else {
+    let Some(registered) = provider_registry().get(provider_id) else {
         return Ok(None);
     };
-    let catalog =
-        provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
-            .await
-            .map_err(|error| error.into_profile_error())?;
-    Ok(listed(light_model, &catalog))
-}
-
-/// The light naming model `provider_id` declares in its registration.
-fn declared_light_model(provider_id: &str) -> Option<String> {
-    provider_registry()
-        .iter()
-        .find(|provider| provider.id() == provider_id)
-        .and_then(|provider| provider.metadata().light_model().map(str::to_string))
+    let Some(light_model) = registered.metadata().light_model() else {
+        return Ok(None);
+    };
+    let catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
+        .await
+        .map_err(AppError::from_profile)?;
+    Ok(listed(light_model.to_string(), &catalog))
 }
 
 /// `model` when `catalog` lists it. A light model the provider retired is
@@ -263,8 +250,8 @@ mod tests {
     use crate::domain::agents::runtime::DEFAULT_PROVIDER;
 
     use super::{
-        declared_light_model, listed, provider_model_catalog_entry, resolve_model,
-        resolve_provider, resolve_selection, SelectionOrigin,
+        listed, provider_model_catalog_entry, provider_registry, resolve_model, resolve_provider,
+        resolve_selection, SelectionOrigin,
     };
 
     /// Pool with a feature-level SQLite surface (features + feature_settings)
@@ -444,7 +431,13 @@ mod tests {
     #[test]
     fn a_retired_light_model_falls_back_to_the_default() {
         let codex = crate::domain::agents::codex::PROVIDER_ID;
-        let light = declared_light_model(codex).expect("Codex declares a light model");
+        let light = provider_registry()
+            .get(codex)
+            .unwrap()
+            .metadata()
+            .light_model()
+            .expect("Codex declares a light model")
+            .to_string();
         assert_eq!(light, "gpt-6-luna");
         let mut catalog = crate::domain::agents::runtime::ProviderCatalogEntry::unavailable(
             codex,
@@ -464,7 +457,7 @@ mod tests {
                 "GPT-6 Luna",
             ));
         assert_eq!(listed(light, &catalog).as_deref(), Some("gpt-6-luna"));
-        assert_eq!(declared_light_model("not_a_provider"), None);
+        assert!(provider_registry().get("not_a_provider").is_none());
     }
 
     /// A naming model the user picked wins over the light model, and a

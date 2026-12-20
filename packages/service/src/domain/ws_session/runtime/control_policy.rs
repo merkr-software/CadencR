@@ -1,6 +1,7 @@
 use super::state::{QueryState, SdkHandle, SdkSessions};
 use super::turns::ActiveTurnRegistry;
 use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimePermissionMode};
+use crate::domain::agents::providers::bypass_permission_opt_in;
 use crate::error::AppError;
 
 /// Point a handle at `overrides`: its next spawn, and a respawn of its live
@@ -52,9 +53,7 @@ pub(in crate::domain::ws_session) async fn should_rearm_bypass(
     let Some(adapter) = crate::domain::agents::runtime_adapter(&handle.runtime_provider) else {
         return Ok(false);
     };
-    let opt_in = adapter
-        .bypass_permission_opt_in(pool, Some(handle.feature_id), None)
-        .await?;
+    let opt_in = bypass_permission_opt_in(&*adapter, pool, Some(handle.feature_id), None).await?;
     Ok(opt_in == Some(true))
 }
 

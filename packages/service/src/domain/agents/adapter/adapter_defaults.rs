@@ -1,9 +1,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use super::{
-    RuntimeAccessMode, RuntimeConfigOverrides, RuntimeEffectiveConfig, RuntimeError, RuntimeEvent,
-};
+use super::{RuntimeConfigOverrides, RuntimeEffectiveConfig, RuntimeError, RuntimeEvent};
 
 /// What a provider without profiles runs: exactly the requested overrides.
 pub(super) fn effective_config(overrides: &RuntimeConfigOverrides) -> RuntimeEffectiveConfig {
@@ -38,22 +36,4 @@ pub(super) async fn copy_worktree_config(
         label, source, target, paths,
     )
     .await
-}
-
-pub(super) async fn configured_access_mode(
-    read_pool: &sqlx::SqlitePool,
-    setting_key: &str,
-) -> Result<RuntimeAccessMode, crate::error::AppError> {
-    let configured = crate::domain::settings::resolve_setting(
-        read_pool,
-        setting_key,
-        None,
-        None,
-        Some(super::access_mode_wire(&RuntimeAccessMode::Default)),
-    )
-    .await?;
-    Ok(configured
-        .as_deref()
-        .and_then(super::parse_access_mode_wire)
-        .unwrap_or(RuntimeAccessMode::Default))
 }

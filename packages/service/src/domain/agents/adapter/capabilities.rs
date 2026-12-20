@@ -4,11 +4,10 @@
 
 use std::borrow::Cow;
 
+use super::catalog::{ProviderCatalogEntry, ProviderPromptCapabilities};
 use super::{
     parse_access_mode_wire, RuntimeAccessMode, RuntimeAccessModeChange, RuntimePermissionMode,
 };
-use crate::domain::agents::permission_modes::parse_permission_mode;
-use crate::domain::agents::runtime::{ProviderCatalogEntry, ProviderPromptCapabilities};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptReceipts {
@@ -80,20 +79,6 @@ impl RuntimeCapabilities {
             PermissionModes::Fixed(supports) => supports(mode),
             PermissionModes::Mapped(modes) => modes.contains(mode),
         }
-    }
-
-    pub fn permission_mode(&self, requested: Option<&str>) -> Option<RuntimePermissionMode> {
-        let mode = parse_permission_mode(requested.unwrap_or(&self.default_mode));
-        self.supports_permission_mode(&mode).then_some(mode)
-    }
-
-    pub fn initial_permission_mode(
-        &self,
-        requested: Option<&str>,
-    ) -> Option<RuntimePermissionMode> {
-        requested
-            .and_then(|wire| self.permission_mode(Some(wire)))
-            .or_else(|| self.permission_mode(None))
     }
 
     pub fn supports_access_mode(&self, mode: &RuntimeAccessMode) -> bool {

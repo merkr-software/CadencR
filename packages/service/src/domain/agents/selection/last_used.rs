@@ -5,10 +5,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use super::super::adapter::RuntimeError;
+use super::super::adapter::{RuntimeError, RuntimeProfileError};
 use super::super::permission_modes::parse_permission_mode_wire;
 use super::super::providers::{
-    model_supports_thinking_level, provider_catalog_entry_live_for_models, runtime_adapter,
+    model_supports_thinking_level, provider_catalog_entry_live_for_models, provider_registry,
 };
 use super::super::runtime::{model_setting_key, runtime_setting_key, ProviderStatus};
 use super::{resolve_configured_selection, ResolvedSelection, SelectionError, SelectionOrigin};
@@ -106,26 +106,28 @@ impl PromptedSelection {
         let Some(mut saved) = stored? else {
             return Ok(None);
         };
-        let Some(adapter) = runtime_adapter(&saved.provider) else {
+        let Some(registered) = provider_registry().get(&saved.provider) else {
             return Ok(None);
         };
-        if saved.profile.is_some() && adapter.default_profile_id().is_none() {
+        if saved.profile.is_some() && registered.adapter().default_profile_id().is_none() {
             return Ok(None);
         }
         let entry = match provider_catalog_entry_live_for_models(
             pool,
             cwd,
             saved.profile.as_deref(),
-            adapter.as_adapter(),
+            registered,
         )
         .await
         {
             Ok(entry) => entry,
             // A saved prompt can refer to a profile that the user later deleted.
-            Err(RuntimeError::Profile(AppError::NotFound(_))) if saved.profile.is_some() => {
+            Err(RuntimeError::Profile(RuntimeProfileError::NotFound(_)))
+                if saved.profile.is_some() =>
+            {
                 return Ok(None)
             }
-            Err(error) => return Err(error.into_profile_error().into()),
+            Err(error) => return Err(AppError::from_profile(error).into()),
         };
         if entry.status != ProviderStatus::Available {
             return Ok(None);
@@ -164,7 +166,7 @@ impl PromptedSelection {
 
 #[cfg(test)]
 mod tests {
-    use super::remember_session_selection;
+    use super::{remember_session_selection, PromptedSelection};
     use crate::domain::settings_store;
 
     #[tokio::test]
@@ -193,6 +195,34 @@ mod tests {
             Some("codex")
         );
         assert_eq!(settings_store::global_get_nonempty("model_session"), None);
+    }
+
+    #[tokio::test]
+    async fn a_deleted_saved_profile_is_ignored_but_an_invalid_one_stops_selection() {
+        let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
+        PromptedSelection {
+            provider: "claude_code".into(),
+            model: Some("opus".into()),
+            profile: Some("work".into()),
+            thinking_effort: None,
+            fast_mode: false,
+            permission_mode: None,
+        }
+        .remember()
+        .await
+        .unwrap();
+        let read = || PromptedSelection::for_new_session(&pool, None, None);
+        assert_eq!(read().await.unwrap(), None);
+
+        settings_store::global_modify_object("profiles", |profiles| {
+            profiles.insert("work".into(), serde_json::json!({"ENV_KEY": []}));
+            Ok(())
+        })
+        .await
+        .unwrap();
+        let error = read().await.unwrap_err();
+        assert_eq!(error.code(), "SETTINGS_INVALID");
+        assert!(error.to_string().contains("work"));
     }
 
     #[test]

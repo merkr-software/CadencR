@@ -2,6 +2,7 @@ mod adapter_defaults;
 mod adapter_trait;
 mod branching;
 mod capabilities;
+pub mod catalog;
 mod config;
 mod error;
 mod event;
@@ -30,7 +31,7 @@ pub use config::{
     RuntimeMcpServerConfig, RuntimeMcpServerStatus, RuntimePermissionMode, RuntimePurpose,
     RuntimeSpawnConfig, RuntimeTokenUsage, RuntimeTokenUsageEntry, RuntimeUsage,
 };
-pub use error::RuntimeError;
+pub use error::{RuntimeError, RuntimeProfileError};
 pub use event::RuntimeStreamScope;
 pub use event_types::{
     BackgroundAgentSignal, RuntimeAssistantMessage, RuntimeCompactMetadata, RuntimeContentBlock,

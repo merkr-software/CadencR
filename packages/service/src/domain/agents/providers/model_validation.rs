@@ -6,7 +6,7 @@ use std::path::Path;
 use sqlx::SqlitePool;
 
 use super::registry::provider_identifier_key;
-use super::{provider_catalog_entry_live_for_models, provider_registry, runtime_adapter};
+use super::{provider_catalog_entry_live_for_models, provider_registry};
 use crate::domain::agents::runtime::{ModelCatalogEntry, ProviderCatalogEntry};
 use crate::error::AppError;
 
@@ -177,21 +177,22 @@ pub(crate) async fn resolve_profile_model(
 ) -> Result<(String, ModelCatalogEntry), AppError> {
     let provider_id = canonical_provider_or_error(provider_id)
         .map_err(|error| AppError::BadRequest(error.to_string()))?;
-    let adapter = runtime_adapter(&provider_id).expect("canonical provider has adapter");
+    let registered = provider_registry()
+        .get(&provider_id)
+        .expect("canonical provider has adapter");
+    let adapter = registered.adapter();
     let static_catalog = adapter.catalog_entry();
-    let mut catalog =
-        provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
-            .await
-            .map_err(|error| error.into_profile_error())?;
+    let mut catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
+        .await
+        .map_err(AppError::from_profile)?;
     if explicit && catalog.deferred() && model_id != super::super::runtime::DEFERRED_DEFAULT {
         adapter
             .load_models(cwd)
             .await
-            .map_err(|error| error.into_profile_error())?;
-        catalog =
-            provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
-                .await
-                .map_err(|error| error.into_profile_error())?;
+            .map_err(AppError::from_profile)?;
+        catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
+            .await
+            .map_err(AppError::from_profile)?;
     }
     let model_id = if model_id == super::super::runtime::DEFERRED_DEFAULT {
         catalog.default_model.as_deref().unwrap_or(model_id)
@@ -268,15 +269,14 @@ pub async fn provider_model_catalog_entry(
     model_id: Option<&str>,
     profile: Option<&str>,
 ) -> Result<Option<ModelCatalogEntry>, AppError> {
-    let Some(adapter) = runtime_adapter(provider_id) else {
+    let Some(registered) = provider_registry().get(provider_id) else {
         return Ok(None);
     };
-    let live_catalog =
-        provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
-            .await
-            .map_err(|error| error.into_profile_error())?;
+    let live_catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
+        .await
+        .map_err(AppError::from_profile)?;
     Ok(model_from_catalog(
-        adapter.as_adapter(),
+        registered.adapter().as_adapter(),
         &live_catalog,
         model_id,
     ))

@@ -17,6 +17,7 @@ use crate::domain::agents::adapter::{
     parse_access_mode_wire, RuntimeAccessMode, RuntimePermissionMode,
 };
 use crate::domain::agents::permission_modes::parse_permission_mode_wire;
+use crate::domain::agents::providers::bypass_permission_opt_in;
 use crate::error::AppError;
 
 /// The `permission_mode` value that copies the caller's permission settings.
@@ -74,13 +75,13 @@ impl CallerSessionModes {
         if !mode_is_bypass {
             return Ok(false);
         }
-        let bypass_opt_in = adapter
-            .bypass_permission_opt_in(
-                &state.read_pool,
-                Some(source.feature_id),
-                Some(source.project_id),
-            )
-            .await?;
+        let bypass_opt_in = bypass_permission_opt_in(
+            &*adapter,
+            &state.read_pool,
+            Some(source.feature_id),
+            Some(source.project_id),
+        )
+        .await?;
         Ok(bypass_opt_in != Some(false))
     }
 
@@ -155,9 +156,9 @@ pub(super) async fn enforce_bypass_permission_opt_in(
     let Some(adapter) = crate::domain::agents::runtime_adapter(&runtime.effective_provider) else {
         return Ok(());
     };
-    let allow_bypass = adapter
-        .bypass_permission_opt_in(&state.read_pool, None, Some(target_project_id))
-        .await?;
+    let allow_bypass =
+        bypass_permission_opt_in(&*adapter, &state.read_pool, None, Some(target_project_id))
+            .await?;
     let requests_bypass = permissions
         .permission_mode
         .as_deref()

@@ -10,8 +10,6 @@ use std::sync::Arc;
 
 use tokio::sync::watch;
 
-use crate::shared::discard::IgnoreClosed;
-
 /// Counts the holds in place; tools run only when there are none.
 #[derive(Debug)]
 pub struct RuntimeToolBarrier {
@@ -36,8 +34,10 @@ impl RuntimeToolBarrier {
     /// Wait until no hold is in place.
     pub async fn wait_open(&self) {
         let mut holds = self.holds.subscribe();
-        // The sender lives as long as `self`, so this only ends with no hold.
-        holds.wait_for(|holds| *holds == 0).await.ignore_closed();
+        let _open = holds
+            .wait_for(|holds| *holds == 0)
+            .await
+            .expect("the barrier owns the sender throughout the wait");
     }
 }
 

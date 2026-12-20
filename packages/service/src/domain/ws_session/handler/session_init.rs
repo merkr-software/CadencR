@@ -208,9 +208,8 @@ pub(super) async fn handle_init(
     runtime_config.validate_restored_permission_mode =
         offline_mode.as_ref().is_some_and(|o| o.wire.is_some());
     let initial = (initial_provider.as_str(), configured_initial_access_mode);
-    let read = provider::access_mode_for(app_state, initial, &effective_provider);
-    let Some(configured_access_mode) =
-        setting_or_report(sender, &envelope.id, "access mode", read.await)
+    let read = provider::access_mode_for(initial, &effective_provider);
+    let Some(configured_access_mode) = setting_or_report(sender, &envelope.id, "access mode", read)
     else {
         return Some(db_session_id);
     };

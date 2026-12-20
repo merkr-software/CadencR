@@ -7,7 +7,7 @@ use super::super::helpers::{parse_session_id, send_error};
 use super::super::types::{SdkSessions, WsSender};
 use super::session_has_messages;
 use crate::app_state::AppState;
-use crate::domain::agents::runtime_adapter;
+use crate::domain::agents::providers::{provider_registry, RegisteredProvider};
 
 mod persistence;
 mod selection;
@@ -22,8 +22,8 @@ async fn validate_provider_set(
     payload: &ProviderSetPayload,
     db_session_id: i64,
     app_state: &AppState,
-) -> Result<crate::domain::agents::providers::ProviderAdapterHandle, ProviderSetError> {
-    let Some(adapter) = runtime_adapter(&payload.provider) else {
+) -> Result<&'static RegisteredProvider, ProviderSetError> {
+    let Some(registered) = provider_registry().get(&payload.provider) else {
         return Err(ProviderSetError::new(
             "UNSUPPORTED_PROVIDER",
             format!(
@@ -41,7 +41,7 @@ async fn validate_provider_set(
     if has_messages {
         return Err(ProviderSetError::locked());
     }
-    Ok(adapter)
+    Ok(registered)
 }
 
 /// Handle session.provider.set: change the provider before the first prompt only.
@@ -90,7 +90,7 @@ async fn apply_provider_set(
     payload: &ProviderSetPayload,
     db_session_id: i64,
 ) -> Result<(), ProviderSetError> {
-    let adapter = validate_provider_set(payload, db_session_id, app_state).await?;
+    let registered = validate_provider_set(payload, db_session_id, app_state).await?;
     let snapshot = switch::snapshot(sdk_sessions, db_session_id).await?;
     if snapshot.unchanged(payload) {
         let receipts = snapshot.config.prompt_receipts;
@@ -108,7 +108,7 @@ async fn apply_provider_set(
             .ignore_closed();
         return Ok(());
     }
-    let selection = selection::resolve(app_state, adapter.as_adapter(), payload, snapshot).await?;
+    let selection = selection::resolve(app_state, registered, payload, snapshot).await?;
     let reply = selection::reply(&selection.provider, &selection.runtime, selection.receipts);
     let mode = selection
         .provider_changed

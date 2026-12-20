@@ -146,7 +146,7 @@ pub async fn get_agent_profiles(
     let catalog = adapter
         .profile_catalog(query.cwd.as_deref())
         .await
-        .map_err(|error| error.into_profile_error())?
+        .map_err(AppError::from_profile)?
         .ok_or_else(|| {
             AppError::NotFound(format!(
                 "provider '{}' does not expose profiles",

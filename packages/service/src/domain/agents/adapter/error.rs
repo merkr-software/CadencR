@@ -2,12 +2,27 @@ use std::borrow::Cow;
 use std::fmt::{Display, Formatter};
 use std::path::PathBuf;
 
+/// Profile failures that the host handles differently during selection and launch.
+#[derive(Debug, thiserror::Error)]
+pub enum RuntimeProfileError {
+    #[error("Not found: {0}")]
+    NotFound(String),
+    #[error("Bad request: {0}")]
+    Invalid(String),
+    #[error("{0}")]
+    InvalidSettings(String),
+    #[error("{0}")]
+    SettingsReadFailed(String),
+    #[error("Internal error: {0}")]
+    Internal(String),
+}
+
 #[derive(Debug)]
 pub enum RuntimeError {
     /// Generic runtime failure with a free-form message.
     Generic(String),
-    /// Preserve the settings response through profile resolution.
-    Profile(crate::error::AppError),
+    /// Only a missing saved profile allows selection to retry without it.
+    Profile(RuntimeProfileError),
     /// The provider's CLI binary could not be located on disk. Carries the
     /// directories that were probed so the host can render an actionable
     /// message and prompt the user to set an explicit path via onboarding.
@@ -86,15 +101,6 @@ impl std::error::Error for RuntimeError {}
 impl RuntimeError {
     pub fn new(message: impl Into<String>) -> Self {
         Self::Generic(message.into())
-    }
-
-    pub(crate) fn into_profile_error(self) -> crate::error::AppError {
-        use crate::error::AppError;
-        match self {
-            Self::Profile(AppError::NotFound(message)) => AppError::BadRequest(message),
-            Self::Profile(error) => error,
-            error => AppError::BadRequest(error.to_string()),
-        }
     }
 
     pub fn compact_failed(message: impl Into<String>) -> Self {
