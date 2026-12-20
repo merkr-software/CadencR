@@ -155,6 +155,6 @@ native protocol preserves behavior ACP v1 cannot represent. In that case it must
 1. keep provider-specific decisions and native-to-neutral translation inside
    `packages/service/src/domain/agents/<provider>/`;
 2. keep its SDK transport-only;
-3. register its factory once in `providers/registry.rs::BUILTIN_PROVIDERS`;
+3. register its factory once in `BUILTIN_PROVIDERS` in `providers/registry/assembly.rs`;
 4. add or update a companion coverage document and executable parity fixtures;
 5. add no provider-ID branch to shared service or desktop code.

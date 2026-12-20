@@ -52,8 +52,12 @@ test("new registry entries extend id and grouped-import enforcement automaticall
     writeFileSync(absolute, source);
   };
   write(
+    "packages/service/src/domain/agents/providers/registry/assembly.rs",
+    "static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[BuiltinProvider { id: crate::domain::agents::acme::PROVIDER_ID }];",
+  );
+  write(
     "packages/service/src/domain/agents/providers/registry.rs",
-    "static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[BuiltinProvider { id: super::super::acme::PROVIDER_ID }];",
+    "use crate::domain::agents::acme::Adapter;",
   );
   write(
     "packages/service/src/domain/agents/acme/mod.rs",
@@ -82,6 +86,13 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   assert.deepEqual(providerBoundaryManifest(root).modules, ["acme"]);
   assert.deepEqual(providerBoundaryManifest(root).ids, ["acme_cli"]);
   const violations = scanProviderBoundaries(root);
+  assert.ok(
+    violations.some(
+      ({ path, providerId, kind }) =>
+        path.endsWith("providers/registry.rs") && providerId === "acme" && kind === "dependency",
+    ),
+    "only the assembly may import concrete adapters into the registry",
+  );
   assert.ok(
     violations.some(
       ({ path, providerId, kind }) =>

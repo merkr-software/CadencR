@@ -70,6 +70,9 @@ async fn serve(config: Config, dotenv_path: Option<std::path::PathBuf>) -> anyho
     // `/dev/null`, so children never inherit the shell's open pipe.
     let parent_watch = (!is_mcp && config.exit_with_parent).then(shutdown::watch_parent);
 
+    // Install the same built-ins for the server and every subcommand. Only
+    // settings-aware modes will activate the installed adapters later.
+    domain::agents::providers::provider_registry();
     match &config.command {
         Some(Command::McpServe {
             agent_type,

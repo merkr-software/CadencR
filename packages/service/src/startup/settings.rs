@@ -25,13 +25,7 @@ pub(super) async fn prepare(
     let settings_dir = std::fs::canonicalize(&settings_dir).unwrap_or(settings_dir);
     domain::settings_store::init(settings_dir.clone());
     domain::telemetry::initialize(config.app_version.as_deref());
-    domain::agents::providers::installed::managed::trust::initialize_pinned_registry_trust()
-        .await?;
-    // Bind the provider registry to that settings dir immediately: it
-    // scans `<settings-dir>/providers` exactly once, and a lazy first
-    // lookup before this point would cache an empty scan of the
-    // uninitialized fallback path for the life of the process.
-    domain::agents::providers::provider_registry();
+    initialize_providers().await?;
     domain::settings_store::migrate::migrate_from_sqlite(&pools.read, &settings_dir).await;
     // Claude Code profiles moved out of SQLite into the nested `profiles`
     // section of settings.json — copy any legacy rows over, then drop the
@@ -42,4 +36,13 @@ pub(super) async fn prepare(
     // file and carry renamed workspace keys over.
     domain::settings_store::tidy_global_at_startup().await;
     Ok(settings_dir)
+}
+
+/// Both HTTP and MCP must bind installed providers to the configured directory
+/// after trust initialization and before handling the first request.
+pub(super) async fn initialize_providers() -> anyhow::Result<()> {
+    domain::agents::providers::installed::managed::trust::initialize_pinned_registry_trust()
+        .await?;
+    domain::agents::providers::provider_registry();
+    Ok(())
 }

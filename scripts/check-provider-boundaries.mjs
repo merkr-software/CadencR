@@ -4,9 +4,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const SCAN_ROOTS = ["packages/service/src", "packages/desktop/src"];
+const PROVIDER_ASSEMBLY = "packages/service/src/domain/agents/providers/registry/assembly.rs";
 
 const STATIC_ALLOWED_PREFIXES = [
-  "packages/service/src/domain/agents/providers/registry",
+  PROVIDER_ASSEMBLY,
+  "packages/service/src/domain/agents/providers/registry/builtin_metadata.rs",
   "packages/service/src/domain/agents/providers/opencode/",
   // Import adapters translate provider-owned history into neutral records.
   "packages/service/src/domain/imports/",
@@ -203,15 +205,12 @@ function providerSdkMetadata(root) {
     });
 }
 
-/// Derive the boundary vocabulary from the registry table the service compiles,
+/// Derive the boundary vocabulary from the factory table the service compiles,
 /// so adding a built-in automatically extends the scanner.
 export function providerBoundaryManifest(root = ROOT) {
-  const registry = readFileSync(
-    join(root, "packages/service/src/domain/agents/providers/registry.rs"),
-    "utf8",
-  );
+  const registry = readFileSync(join(root, PROVIDER_ASSEMBLY), "utf8");
   const modules = [
-    ...registry.matchAll(/\bid:\s*super::super::([a-z][a-z0-9_]*)::PROVIDER_ID\b/g),
+    ...registry.matchAll(/\bid:\s*crate::domain::agents::([a-z][a-z0-9_]*)::PROVIDER_ID\b/g),
   ].map((match) => match[1]);
   if (modules.length === 0) throw new Error("BUILTIN_PROVIDERS contains no provider modules");
 

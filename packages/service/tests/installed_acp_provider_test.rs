@@ -12,9 +12,8 @@
 //! `providers/installed/loader.rs`, which exercise the same pure `load_from_dir`
 //! without a subprocess.
 //!
-//! Own test binary: it calls `settings_store::init` (a first-call-wins
-//! `OnceLock`) and then `provider_registry()`, which scans the providers dir
-//! exactly once per process.
+//! Own test binary: look up built-ins before `settings_store::init`, then
+//! verify that the same registry still scans the configured directory once.
 
 mod common;
 
@@ -474,6 +473,13 @@ fn prompt_payload(session_id: &str, text: &str) -> PromptSendPayload {
 /// selectable, can create a session, streams a prompt, and cancels.
 #[tokio::test]
 async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
+    let early = provider_registry();
+    assert_eq!(
+        early.provider_ids(),
+        ["claude_code", "codex_cli", "opencode"]
+    );
+    assert_eq!(early.default_provider_id(), "claude_code");
+    let claude = early.adapter("claude_code").unwrap();
     let home = tempfile::tempdir().expect("settings dir");
     let providers = home.path().join("providers");
     std::fs::create_dir_all(&providers).expect("providers dir");
@@ -552,6 +558,11 @@ async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
 
     // --- catalog -----------------------------------------------------------
     let registry = provider_registry();
+    assert!(std::ptr::eq(early, registry));
+    assert!(std::ptr::addr_eq(
+        claude.as_adapter(),
+        registry.adapter("claude_code").unwrap().as_adapter()
+    ));
     let ids = registry.provider_ids();
     assert_eq!(
         ids,

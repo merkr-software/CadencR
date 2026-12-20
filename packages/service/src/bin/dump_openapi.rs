@@ -17,6 +17,8 @@ use std::process::ExitCode;
 const PLUGIN_SURFACE_FLAG: &str = "--plugin-surface";
 
 fn main() -> ExitCode {
+    // Schema generation shares the service's built-ins without opening settings.
+    cadencr_service::domain::agents::providers::provider_registry();
     let args: Vec<String> = env::args().skip(1).collect();
     let plugin_surface = args.iter().any(|arg| arg == PLUGIN_SURFACE_FLAG);
     let spec = cadencr_service::api::openapi::api_doc();
