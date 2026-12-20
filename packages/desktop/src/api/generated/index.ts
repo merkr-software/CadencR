@@ -1760,6 +1760,11 @@ export interface ConversationReferenceCandidate {
   feature_id: number;
   feature_status: FeatureStatus;
   feature_title: string;
+  /**
+   * The last prompt of its session, which the list is ordered by.
+   * @nullable
+   */
+  last_message_at?: string | null;
   project_id: number;
   project_name: string;
 }

@@ -166,6 +166,7 @@ mod tests {
             rows.iter().map(|row| row.feature_id).collect::<Vec<_>>(),
             vec![2, 3]
         );
+        assert_eq!(rows[0].last_message_at.as_deref(), Some("2026-02-01"));
         assert_eq!(rows[1].project_id, 2);
         assert_eq!(
             rows[1].feature_status,
