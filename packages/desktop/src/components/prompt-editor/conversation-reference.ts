@@ -3,7 +3,10 @@ export interface ConversationReferenceData {
   label: string;
 }
 
-const REFERENCE_PATTERN = /\[@@([^\r\n]*?)\]\(cadencr-conversation:feature\/([0-9]+)\)/g;
+// The service's `REFERENCE_REGEX` reads a label as "anything but `]`"; stopping
+// at the next `[@@` too names the same conversations in linear time.
+const REFERENCE_PATTERN =
+  /\[@@((?:(?!\[@@)[^\]\r\n])*)\]\(cadencr-conversation:feature\/([0-9]+)\)/g;
 const REFERENCE_HREF_PATTERN = /^cadencr-conversation:feature\/([0-9]+)$/;
 
 export interface ParsedConversationReference extends ConversationReferenceData {

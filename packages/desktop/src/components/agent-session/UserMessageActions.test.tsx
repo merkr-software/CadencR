@@ -17,7 +17,7 @@ vi.mock("@/lib/blob-ref", async (importOriginal) => ({
 
 vi.mock("@/stores/ws-session-store", () => ({
   useWsSessionStore: (selector: (s: unknown) => unknown) =>
-    selector({ rewindToMessage, forkFromMessage, sendPrompt }),
+    selector({ rewindToMessage, forkFromMessage, sendPrompt, sessions: {} }),
 }));
 vi.mock("@/lib/markdown-export", () => ({
   copyAs: (...args: unknown[]) => copyAs(...args),

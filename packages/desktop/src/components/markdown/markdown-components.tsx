@@ -5,6 +5,8 @@ import { CodeBlockShell } from "@/components/CodeBlockShell";
 import { MarkdownImg } from "@/components/markdown-image";
 import type { HastNode } from "@/components/markdown/agent-file-href-sanitize";
 import { MarkdownLink } from "@/components/markdown/markdown-link";
+import { parsePromptReferenceHref } from "@/components/markdown/prompt-reference-href";
+import { PromptReferenceLink } from "@/components/markdown/PromptReferenceLink";
 import { LargeCodeBlock, isLargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
 import { MarkdownCodeBlock, MarkdownTable } from "@/components/markdown/RichBlocks";
 import { HtmlVisual, loadHtmlVisual, once } from "@/components/visuals/visual-loaders";
@@ -175,6 +177,21 @@ const MarkdownTableOverride: NonNullable<Components["table"]> = ({ children }) =
   <MarkdownTable>{children}</MarkdownTable>
 );
 
+/** Module-level, so an open link menu survives option changes. */
+const MarkdownAnchor: NonNullable<Components["a"]> = ({ href, children, node }) => {
+  const promptReference = parsePromptReferenceHref(href);
+  if (promptReference) return <PromptReferenceLink {...promptReference} />;
+  return (
+    <MarkdownLink
+      href={href}
+      wrapsImage={isImageOnlyLabel(node)}
+      containsImage={hasImageDescendant(node)}
+    >
+      {children}
+    </MarkdownLink>
+  );
+};
+
 interface MarkdownComponentOptions {
   contentRef: RefObject<string>;
   sendToTerminal?: (command: string) => void;
@@ -288,15 +305,7 @@ export function buildMarkdownComponents({
       cacheHighlights,
     }),
     pre: ({ children }) => <>{children}</>,
-    a: ({ href, children, node }) => (
-      <MarkdownLink
-        href={href}
-        wrapsImage={isImageOnlyLabel(node)}
-        containsImage={hasImageDescendant(node)}
-      >
-        {children}
-      </MarkdownLink>
-    ),
+    a: MarkdownAnchor,
     img: ({ src, alt, title, width, height }) => (
       <MarkdownImg src={src} alt={alt} title={title} width={width} height={height} />
     ),
@@ -321,7 +330,11 @@ export function buildMarkdownComponents({
       </blockquote>
     ),
     ul: ({ children }) => <ul className="my-1 ps-[2em] list-disc space-y-0.5">{children}</ul>,
-    ol: ({ children }) => <ol className="my-1 ps-[2em] list-decimal space-y-0.5">{children}</ol>,
+    ol: ({ children, start }) => (
+      <ol start={start} className="my-1 ps-[2em] list-decimal space-y-0.5">
+        {children}
+      </ol>
+    ),
     hr: () => <hr className="my-3 border-border" />,
     p: ({ children }) => <p className="my-1">{children}</p>,
   };

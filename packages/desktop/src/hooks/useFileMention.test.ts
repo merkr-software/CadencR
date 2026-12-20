@@ -1,325 +1,156 @@
 // @vitest-environment happy-dom
-import { renderHook, act } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FileSearchParams } from "@/api/generated";
 
-const { entries, search, cache } = vi.hoisted(() => ({
-  /** What the mocked endpoint answers to the next query it fetches. */
-  search: {
-    skippedEntries: 0,
-    invalidIgnoreRules: 0,
-    error: null as Error | null,
-    inFlight: false,
-    /** The key the hook asked for last, and the one whose fetch still runs. */
-    lastKey: null as string | null,
-    pendingKey: null as string | null,
-  },
-  /** Outcomes by query key: a disabled query still hands back what it cached. */
-  cache: new Map<string, { data: unknown; error: Error | null }>(),
-  entries: [
-    { path: "src", is_dir: true },
-    { path: "src/components", is_dir: true },
-    { path: "src/index.ts", is_dir: false },
-    { path: "src/utils/helper.ts", is_dir: false },
-    { path: "src/components/Button.tsx", is_dir: false },
-    { path: "README.md", is_dir: false },
-  ],
-}));
-
-const files = entries.map((e) => e.path);
-
-function fetched(query: string, previous: unknown): { data: unknown; error: Error | null } {
-  if (search.error) return { data: previous, error: search.error };
-  const q = query.toLowerCase();
-  const matched = entries.filter((e) => !q || e.path.toLowerCase().includes(q));
-  const data = {
-    files: matched.map((e) => ({ ...e, positions: [] })),
-    skipped_entries: search.skippedEntries,
-    invalid_ignore_rules: search.invalidIgnoreRules,
-  };
-  return { data, error: null };
+interface SearchState {
+  data?: unknown;
+  error: Error | null;
+  isFetching: boolean;
+  isPlaceholderData: boolean;
 }
 
-// Stand in for the backend fuzzy-search endpoint, the way React Query serves
-// it: a query fetches when its key changes (substring-filtering the entry set,
-// or failing with `search.error`), and each key keeps its last outcome, data
-// included after a failure. A disabled query hands that outcome back (nothing
-// for a key never fetched, as with a missing project); a fetch left in flight
-// (`search.inFlight`) shows it, with no new error, until another key settles.
+const search = vi.hoisted(() => ({
+  state: {} as SearchState,
+  asked: [] as { query: string | null | undefined; enabled: boolean }[],
+}));
+
 vi.mock("@/api/generated", () => ({
-  useFileSearch: (
-    params: { query?: string | null },
-    options?: { query?: { enabled?: boolean } },
-  ) => {
-    const key = JSON.stringify(params);
-    const cached = cache.get(key) ?? { data: undefined, error: null };
-    if (options?.query?.enabled === false) {
-      return { ...cached, isFetching: false, isPlaceholderData: false };
-    }
-    if (key !== search.lastKey) {
-      search.lastKey = key;
-      search.pendingKey = search.inFlight ? key : null;
-      if (!search.inFlight) cache.set(key, fetched(params.query ?? "", cached.data));
-    }
-    const outcome = cache.get(key) ?? cached;
-    return { ...outcome, isFetching: search.pendingKey === key, isPlaceholderData: false };
+  useFileSearch: (params: FileSearchParams, options: { query: { enabled: boolean } }) => {
+    search.asked.push({ query: params.query, enabled: options.query.enabled });
+    return search.state;
   },
 }));
 
-import { useFileMention } from "./useFileMention";
+import { namesFile, useFileMention } from "./useFileMention";
 
-const PARAMS = { projectId: 1, featureId: 2 };
+const IDLE = { error: null, isFetching: false, isPlaceholderData: false };
 
-type MentionHook = ReturnType<typeof useFileMention>;
-
-// Type the result so we don't pull React types into the test signatures.
-function open(result: { current: MentionHook }, text: string, cursor: number) {
-  act(() => {
-    result.current.handleChange(text, cursor);
-  });
-  // Flush the debounce so the query reaches the (mocked) backend.
-  act(() => {
-    vi.advanceTimersByTime(150);
-  });
+function answered(...paths: string[]): SearchState {
+  return {
+    ...IDLE,
+    data: {
+      files: paths.map((path) => ({ path, is_dir: !path.includes("."), positions: [0] })),
+      skipped_entries: 2,
+      invalid_ignore_rules: 1,
+    },
+  };
 }
+
+function mount(query: string | null, projectId: number | undefined = 1) {
+  return renderHook(
+    (props: { query: string | null; urgent: boolean }) =>
+      useFileMention({ projectId, featureId: 2, ...props }),
+    { initialProps: { query, urgent: false } },
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  search.state = { ...IDLE, data: undefined };
+  search.asked = [];
+});
+afterEach(() => vi.useRealTimers());
 
 describe("useFileMention", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    search.skippedEntries = 0;
-    search.invalidIgnoreRules = 0;
-    search.error = null;
-    search.inFlight = false;
-    search.lastKey = null;
-    search.pendingKey = null;
-    cache.clear();
-  });
-  afterEach(() => {
-    vi.useRealTimers();
+  it("is closed without a query or a project", () => {
+    search.state = answered("src/app.ts");
+    expect(mount(null).result.current).toMatchObject({ isOpen: false, items: [], gaps: undefined });
+    const noProject = renderHook(() =>
+      useFileMention({ projectId: undefined, featureId: undefined, query: "a", urgent: false }),
+    );
+    expect(noProject.result.current).toMatchObject({ isOpen: false, items: [] });
+    expect(search.asked.every(({ enabled }) => !enabled)).toBe(true);
   });
 
-  it("passes on what the search couldn't cover, only while open", () => {
-    search.skippedEntries = 2;
-    search.invalidIgnoreRules = 1;
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    expect(result.current.gaps).toBeUndefined();
-    open(result, "@src", 4);
-    expect(result.current.gaps).toMatchObject({ skipped_entries: 2, invalid_ignore_rules: 1 });
-    expect(result.current.error).toBeNull();
-
-    // Closed, the query is disabled but still hands back its cached answer.
-    act(() => result.current.close());
-    expect(result.current.gaps).toBeUndefined();
+  it("lists files and folders, a folder with its slash, and what the search missed", () => {
+    search.state = answered("src", "src/index.ts");
+    const { items, phase, gaps } = mount("src").result.current;
+    expect(phase).toBe("ready");
+    expect(items).toEqual([
+      { path: "src/", isDir: true, positions: [0] },
+      { path: "src/index.ts", isDir: false, positions: [0] },
+    ]);
+    expect(gaps).toMatchObject({ skipped_entries: 2, invalid_ignore_rules: 1 });
   });
 
-  it("surfaces a failed search instead of an empty menu", () => {
-    search.error = new Error("network down");
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@src", 4);
-    expect(result.current.filteredItems).toEqual([]);
-    expect(result.current.error).toBe("network down");
+  it("is pending from the keystroke until that query is answered", () => {
+    search.state = answered("src/format.ts");
+    const { result, rerender } = mount("fo");
+    expect(result.current.phase).toBe("ready");
+
+    rerender({ query: "foot", urgent: false });
+    expect(result.current.phase).toBe("pending");
+    search.state = { ...search.state, isFetching: true, isPlaceholderData: true };
+    act(() => vi.advanceTimersByTime(150));
+    expect(search.asked.at(-1)?.query).toBe("foot");
+    expect(result.current.phase).toBe("pending");
+
+    search.state = answered("src/Footer.tsx");
+    rerender({ query: "foot", urgent: false });
+    expect(result.current.phase).toBe("ready");
+  });
+
+  it("does not let the debounce run when someone waits", () => {
+    const { rerender } = mount("fo");
+    rerender({ query: "foot", urgent: true });
+    act(() => vi.advanceTimersByTime(0));
+    expect(search.asked.at(-1)?.query).toBe("foot");
+  });
+
+  it("shows a query's own cached answer as ready even while it refetches", () => {
+    search.state = { ...answered("src/app.ts"), isFetching: true };
+    expect(mount("app").result.current.phase).toBe("ready");
+  });
+
+  it("offers nothing under a failure, even over files it found before", () => {
+    search.state = { ...answered("src/app.ts"), error: new Error("network down") };
+    expect(mount("app").result.current).toMatchObject({
+      phase: "failed",
+      error: "network down",
+      items: [],
+    });
   });
 
   it("keeps a failure until the next request settles, and drops it on close", () => {
-    search.error = new Error("network down");
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@src", 4);
-
-    search.error = null;
-    search.inFlight = true;
-    open(result, "@srcx", 5);
+    search.state = { ...IDLE, error: new Error("network down") };
+    const { result, rerender } = mount("app");
     expect(result.current.error).toBe("network down");
 
-    search.inFlight = false;
-    open(result, "@src", 4);
-    expect(result.current.error).toBeNull();
-    expect(result.current.filteredItems.length).toBeGreaterThan(0);
+    search.state = { ...IDLE, isFetching: true };
+    rerender({ query: "app", urgent: false });
+    expect(result.current).toMatchObject({ error: "network down", phase: "pending" });
 
-    search.error = new Error("network down");
-    open(result, "@srcy", 5);
-    expect(result.current.error).toBe("network down");
-    // Closed, the disabled query still hands back its cached failure.
-    act(() => result.current.close());
+    rerender({ query: null, urgent: false });
     expect(result.current.error).toBeNull();
   });
+});
 
-  it("offers nothing to insert while a failure shows, even over the query's cached files", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@src", 4);
-    open(result, "@srcx", 5);
-
-    // `src` was answered while the folder was readable; asked again, it fails.
-    search.error = new Error("network down");
-    open(result, "@src", 4);
-
-    expect(result.current.error).toBe("network down");
-    expect(result.current.filteredItems).toEqual([]);
-    expect(result.current.confirm("@src")).toBeNull();
-    const enter = { key: "Enter", preventDefault: () => {} };
-    expect(
-      result.current.handleKeyDown(enter as React.KeyboardEvent<HTMLTextAreaElement>, "@src"),
-    ).toBe(false);
+describe("namesFile", () => {
+  it.each([
+    ["src/components/Footer.tsx", "foot"],
+    ["src/components/Footer.tsx", "comp/foot"],
+    ["src/PromptEditor.tsx", "pe"],
+    ["src/PromptEditor.tsx", "prmpt"],
+    ["src/components/", "components"],
+    [".env", ".env"],
+    ["anything.ts", ""],
+    ["src/stores/ws-session-store.ts", "wssessionstore"],
+    ["src/stores/ws-session-store.ts", "stores/wssession"],
+    ["electron.vite.config.ts", "electronviteconfig"],
+    ["src/server/main.rs", "srvmain"],
+    ["src/foo/FooComponent.tsx", "foocomp"],
+  ])("finds %s in @%s", (path, query) => {
+    expect(namesFile(path, query)).toBe(true);
   });
 
-  it("shows a query's own cached answer at once instead of the last failure", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@src", 4);
-    const cachedItems = result.current.filteredItems;
-
-    search.error = new Error("network down");
-    open(result, "@srcx", 5);
-    expect(result.current.error).toBe("network down");
-
-    // Back to a query answered before: its refetch is in flight, but its
-    // cached files are its own, not a placeholder.
-    search.error = null;
-    search.inFlight = true;
-    open(result, "@src", 4);
-    expect(result.current.error).toBeNull();
-    expect(result.current.filteredItems).toEqual(cachedItems);
-  });
-
-  it("starts closed", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    expect(result.current.isOpen).toBe(false);
-    expect(result.current.filteredItems).toEqual([]);
-  });
-
-  it("opens when @ is typed at start", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@", 1);
-    expect(result.current.isOpen).toBe(true);
-    expect(result.current.query).toBe("");
-  });
-
-  it("opens with query when @src is typed", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@src", 4);
-    expect(result.current.isOpen).toBe(true);
-    expect(result.current.query).toBe("src");
-    expect(result.current.filteredItems.length).toBeGreaterThan(0);
-    expect(result.current.filteredItems.every((i) => i.path.toLowerCase().includes("src"))).toBe(
-      true,
-    );
-  });
-
-  it("lists files and directories from the backend results", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@", 1);
-    expect(result.current.filteredItems.length).toBe(files.length);
-  });
-
-  it("renders directories with a trailing slash", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@src", 4);
-    const dirs = result.current.filteredItems.filter((i) => i.isDir);
-    expect(dirs.length).toBeGreaterThan(0);
-    expect(dirs.every((d) => d.path.endsWith("/"))).toBe(true);
-  });
-
-  it("closes on close()", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@src", 4);
-    act(() => {
-      result.current.close();
-    });
-    expect(result.current.isOpen).toBe(false);
-  });
-
-  it("closes when text does not start with @", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@src", 4);
-    act(() => {
-      result.current.handleChange("hello", 5);
-    });
-    expect(result.current.isOpen).toBe(false);
-  });
-
-  it("closes when @ is not at start or after whitespace", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    act(() => {
-      result.current.handleChange("foo@bar", 7);
-    });
-    expect(result.current.isOpen).toBe(false);
-  });
-
-  it("confirm inserts selected file path", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@README", 7);
-    let confirmed: { newText: string; newCursorPos: number } | null = null;
-    act(() => {
-      confirmed = result.current.confirm("@README");
-    });
-    expect(confirmed).not.toBeNull();
-    expect(confirmed!.newText).toContain("README.md");
-    expect(result.current.isOpen).toBe(false);
-  });
-
-  it("confirm returns null when not open", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    const res = result.current.confirm("hello");
-    expect(res).toBeNull();
-  });
-
-  it("handles ArrowDown navigation", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@", 1);
-    const initial = result.current.selectedIndex;
-    act(() => {
-      result.current.handleKeyDown(
-        { key: "ArrowDown", preventDefault: () => {} } as React.KeyboardEvent<HTMLTextAreaElement>,
-        "@",
-      );
-    });
-    expect(result.current.selectedIndex).toBe((initial + 1) % result.current.filteredItems.length);
-  });
-
-  it("handles ArrowUp navigation", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@", 1);
-    act(() => {
-      result.current.handleKeyDown(
-        { key: "ArrowDown", preventDefault: () => {} } as React.KeyboardEvent<HTMLTextAreaElement>,
-        "@",
-      );
-    });
-    const afterDown = result.current.selectedIndex;
-    act(() => {
-      result.current.handleKeyDown(
-        { key: "ArrowUp", preventDefault: () => {} } as React.KeyboardEvent<HTMLTextAreaElement>,
-        "@",
-      );
-    });
-    expect(result.current.selectedIndex).toBe(
-      (afterDown - 1 + result.current.filteredItems.length) % result.current.filteredItems.length,
-    );
-  });
-
-  it("handles Escape to close", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    open(result, "@", 1);
-    act(() => {
-      result.current.handleKeyDown(
-        { key: "Escape", preventDefault: () => {} } as React.KeyboardEvent<HTMLTextAreaElement>,
-        "@",
-      );
-    });
-    expect(result.current.isOpen).toBe(false);
-  });
-
-  it("returns false from handleKeyDown when not open", () => {
-    const { result } = renderHook(() => useFileMention(PARAMS));
-    const res = result.current.handleKeyDown(
-      { key: "ArrowDown", preventDefault: () => {} } as React.KeyboardEvent<HTMLTextAreaElement>,
-      "",
-    );
-    expect(res).toBe(false);
-  });
-
-  it("yields no items when project scope is missing", () => {
-    const { result } = renderHook(() =>
-      useFileMention({ projectId: undefined, featureId: undefined }),
-    );
-    open(result, "@", 1);
-    expect(result.current.filteredItems).toEqual([]);
+  it.each([
+    ["src/new-onboarding/body.ts", "nobody"],
+    ["packages/shared/types/hot-nodes.ts", "someone"],
+    ["src/Footer.tsx", "button"],
+    ["src/stores/ws-session-store.ts", "wsessions"],
+    ["src/server/main.rs", "mainsrv"],
+  ])("does not take %s for @%s", (path, query) => {
+    expect(namesFile(path, query)).toBe(false);
   });
 });

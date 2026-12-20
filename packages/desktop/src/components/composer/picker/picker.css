@@ -1,0 +1,80 @@
+/* The composer's pickers: `@` files, `@@` conversations, `/` commands
+ * (`ComposerPopover`), and the history list, which shares their rows. */
+
+.composer-picker {
+  container: composer-picker / inline-size;
+}
+
+/* Most answers land within a few frames: a loading line that came and went
+ * would read as a flicker. */
+.composer-picker[data-loading] {
+  animation: composer-picker-appear 0s linear 150ms both;
+}
+@keyframes composer-picker-appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+.composer-picker-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.composer-picker-row {
+  /* Scrolling back up to a group's first row brings its label along. */
+  scroll-margin-block: 28px 4px;
+  /* All ~90 commands are listed: only the rows in view are laid out. Their
+   * minimum height holds the place of the others. */
+  content-visibility: auto;
+}
+.composer-picker-row:hover {
+  background-color: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+/* `--accent` is within 1.1:1 of the CadencR popovers: the wash is made from
+ * the ink instead, so it stands out on every theme's popover. */
+.composer-picker-row[data-selected="true"] {
+  background-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+/* A keystroke leaves no row active until its answer lands. Hold the wash for
+ * the usual wait, or it would blink on every letter. */
+[aria-busy="true"] > .composer-picker-row,
+[aria-busy="true"] > [role="group"] > .composer-picker-row {
+  transition: background-color 120ms ease 300ms;
+}
+
+.composer-picker-meta {
+  color: var(--muted-foreground);
+}
+.composer-picker-row[data-selected="true"] .composer-picker-meta {
+  color: color-mix(in oklab, var(--foreground) 90%, transparent);
+}
+.composer-picker-row[aria-disabled="true"] .composer-picker-name {
+  color: var(--muted-foreground);
+}
+
+/* The matched letters. Some ink in the hue keeps 4.5:1 over the wash. */
+.composer-picker-name .cp-hl {
+  color: color-mix(in oklab, var(--primary) 72%, var(--foreground));
+  font-weight: 700;
+}
+
+/* ── Command detail ─────────────────────────────────────────────────────── */
+
+.composer-picker-detail {
+  display: none;
+}
+@container composer-picker (min-width: 42rem) {
+  :root:not([data-shell="phone"]) .composer-picker-body:has(> .composer-picker-detail) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  :root:not([data-shell="phone"]) .composer-picker-detail {
+    display: block;
+    overflow-y: auto;
+    border-left: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+}

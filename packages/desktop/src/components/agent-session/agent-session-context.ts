@@ -12,6 +12,8 @@ export interface AgentSessionContextValue {
   wsSessionId: string | null;
   /** Feature whose conversation this is; scopes its sub-agent registry. */
   featureId: number | null;
+  /** The conversation's project, once its name is known; absent for another machine's. */
+  projectName?: string;
   /**
    * Session actions for transcript affordances (Resume after a stop, an
    * error's recovery buttons). Identity-stable; no-ops outside a session.

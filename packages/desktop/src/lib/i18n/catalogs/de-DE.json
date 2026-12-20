@@ -623,8 +623,9 @@
           "composerKeysSyntax": "Tastenkürzel und Syntax der Eingabe",
           "conversation": "Auf eine andere Unterhaltung verweisen",
           "file": "Datei oder Ordner anhängen",
+          "markdown": "Markdown, schon beim Tippen formatiert",
           "mode": "Autonomiemodus wechseln",
-          "newline": "Neue Zeile",
+          "newlineInList": "Neue Zeile, führt eine Liste fort",
           "queue": "Für nach der Runde des Agenten vormerken",
           "search": "Verlauf und gespeicherte Entwürfe durchsuchen",
           "send": "Senden oder den Agenten während der Arbeit umlenken",
@@ -690,7 +691,11 @@
           "invalidList": "Erwartet wird eine Liste mit Modellschlüsseln"
         },
         "fileMentionPopover": {
-          "files": "Dateien"
+          "files": "Dateien",
+          "noCloseMatch": "Kein ähnlicher Treffer für „{{query}}“",
+          "noFiles": "In diesem Projekt gibt es noch keine Dateien",
+          "noMatch": "Keine Datei passt zu „{{query}}“",
+          "searching": "Dateien werden gesucht …"
         },
         "historyButton": {
           "draftStashed": "Entwurf gespeichert",
@@ -800,7 +805,7 @@
           "failedCount_one": "{{count}} nicht gesendet ·",
           "failedCount_other": "{{count}} nicht gesendet ·",
           "heldSendsAfterTheNextTurnOr": "Zurückgestellt: Wird nach der nächsten Runde gesendet. Du kannst die Nachricht auch jetzt senden.",
-          "next": "Weiter: {{message}}",
+          "nextPrompt": "Als Nächstes: <prompt />",
           "queued": "In der Warteschlange",
           "queuedMessages": "Nachrichten in der Warteschlange",
           "remove": "Entfernen",
@@ -809,6 +814,17 @@
           "sending": "Wird gesendet",
           "sendsWhenTheAgentFinishesThisTurn": "Wird gesendet, sobald der Agent diese Runde beendet hat",
           "unknownError": "unbekannter Fehler"
+        },
+        "recentCommands": {
+          "expected": "eine Liste von Befehlsnamen",
+          "reset": "Die zuletzt verwendeten Befehle waren nicht lesbar und wurden zurückgesetzt",
+          "saveError": "Dieser Befehl konnte nicht gemerkt werden"
+        },
+        "reference": {
+          "command": "Befehl {{command}}",
+          "conversation": "Unterhaltung {{title}}",
+          "file": "Datei {{path}}",
+          "folder": "Ordner {{path}}"
         },
         "queuedSettingsHint": {
           "accessMode": "Zugriffsmodus",
@@ -912,11 +928,12 @@
           "exitShellCommandModeAndKeepThe": "Shell-Befehlsmodus verlassen und Befehlstext beibehalten"
         },
         "slashCommandPopover": {
+          "cadencr": "Cadencr",
           "commands": "Befehle",
           "disabledHint": "Aktiviere die MCP-Server für Projekt und Arbeitsbereich unter „Einstellungen → MCP“, um die Cadencr-Orchestrierungs-Skills zu nutzen.",
           "loadingCommands": "Befehle werden geladen …",
-          "noCommands": "Keine passenden Befehle",
-          "orchestration": "Cadencr-Orchestrierung",
+          "noMatch": "Kein Befehl passt zu „{{query}}“",
+          "recent": "Zuletzt verwendet",
           "skills": "Skills"
         },
         "stash": {
@@ -1090,11 +1107,11 @@
         "unreachable": "Backend unerreichbar"
       },
       "conversationReferencePopover": {
-        "archived": "Archiviert",
         "conversations": "Unterhaltungen",
         "couldNotLoadConversations": "Konnte keine Gespräche laden",
         "enableTheWorkspaceMcpInSettingsMcpToReferenceConversations": "Aktiviere den Arbeitsbereich MCP in Einstellungen → MCP, um Gespräche zu verweisen.",
         "loadingConversations": "Unterhaltungen werden geladen …",
+        "noMatch": "Keine Unterhaltung passt zu „{{query}}“",
         "noMatchingConversations": "Keine passenden Gespräche"
       },
       "delivery": {

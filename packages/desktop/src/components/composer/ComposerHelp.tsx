@@ -4,8 +4,14 @@ import { KBD_HINT_PROPS, KbdShortcut } from "@/components/KbdShortcut";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import type { ShortcutId } from "@/lib/shortcuts/registry";
 
-/** A literal trigger, or a registry shortcut shown as currently bound (`twice`: pressed twice). */
-type HelpKey = readonly string[] | { shortcut: ShortcutId; twice?: boolean };
+/**
+ * A literal trigger, several that do the same kind of thing (`each`), or a
+ * registry shortcut shown as currently bound (`twice`: pressed twice).
+ */
+type HelpKey =
+  | readonly string[]
+  | { each: readonly string[] }
+  | { shortcut: ShortcutId; twice?: boolean };
 
 /** `typed`: the row's trigger is characters any keyboard types, so it stays on touch. */
 const ROWS: ReadonlyArray<readonly [string, HelpKey, (t: UiTranslator) => string, "typed"?]> = [
@@ -44,6 +50,12 @@ const ROWS: ReadonlyArray<readonly [string, HelpKey, (t: UiTranslator) => string
     "typed",
   ],
   [
+    "markdown",
+    { each: ["**", "`", "-"] },
+    (t) => t("conversation.composer.composerHelp.markdown", "Markdown, styled as you type"),
+    "typed",
+  ],
+  [
     "send",
     ["enter"],
     (t) => t("conversation.composer.composerHelp.send", "Send — or steer the agent while it works"),
@@ -56,7 +68,7 @@ const ROWS: ReadonlyArray<readonly [string, HelpKey, (t: UiTranslator) => string
   [
     "newline",
     ["shift", "enter"],
-    (t) => t("conversation.composer.composerHelp.newline", "New line"),
+    (t) => t("conversation.composer.composerHelp.newlineInList", "New line — continues a list"),
   ],
   [
     "walk",
@@ -121,6 +133,15 @@ export function ComposerHelp(): ReactElement {
 
 function HelpKeys({ value, typed }: { value: HelpKey; typed: boolean }): ReactElement {
   if ("shortcut" in value) return <BoundKeys {...value} />;
+  if ("each" in value) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        {value.each.map((key) => (
+          <KbdShortcut key={key} keys={[key]} variant="hint" persistent={typed} />
+        ))}
+      </span>
+    );
+  }
   return <KbdShortcut keys={[...value]} variant="hint" persistent={typed} />;
 }
 

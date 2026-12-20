@@ -15,6 +15,7 @@ import { useCodeBlockActions } from "@/components/CodeBlockActionsContext";
 import { parseConversationReferenceHref } from "@/components/prompt-editor/conversation-reference";
 import { parseFileReferenceHref } from "@/components/prompt-editor/file-reference";
 import { fileReferenceRemarkPlugin } from "@/components/prompt-editor/file-reference-remark-plugin";
+import type { PromptReferenceOptions } from "@/components/prompt-editor/prompt-syntax";
 import { defaultRemarkPlugins } from "streamdown";
 import {
   AGENT_FILE_HREF_SCHEME,
@@ -23,10 +24,16 @@ import {
 } from "@/components/markdown/agent-file-href-sanitize";
 import { INCOMPLETE_MARKDOWN_IMAGE_SRC } from "@/components/markdown-image";
 import { buildMarkdownComponents } from "@/components/markdown/markdown-components";
-import { markdownTreeCache } from "@/components/markdown/markdown-tree-cache";
+import { callbackIdentity, markdownTreeCache } from "@/components/markdown/markdown-tree-cache";
+import {
+  parsePromptReferenceHref,
+  PROMPT_REFERENCE_SCHEME,
+} from "@/components/markdown/prompt-reference-href";
+import { promptRemarkPlugin } from "@/components/markdown/prompt-remark-plugin";
 import "./dracula-highlight.css";
 
 type RehypePlugins = NonNullable<StreamdownProps["rehypePlugins"]>;
+type RemarkPlugins = NonNullable<StreamdownProps["remarkPlugins"]>;
 
 interface MarkdownProps {
   content: string;
@@ -51,6 +58,12 @@ interface MarkdownProps {
   instantFirstChunk?: boolean;
   /** Render settled content without retaining its potentially large trees globally. */
   disableCache?: boolean;
+  /** A prompt: drawn as its composer drew it (see `promptRemarkPlugin`). */
+  isPrompt?: boolean;
+  /** Whether a word of the prompt is a command. Keep it stable: a new one parses again. */
+  isCommand?: PromptReferenceOptions["isCommand"];
+  /** The prompt's own project: conversations of other projects show theirs. */
+  currentProject?: string;
 }
 
 /**
@@ -77,6 +90,8 @@ function preprocessContent(raw: string): string {
 }
 
 const markdownUrlTransform: UrlTransform = (url, key, node) => {
+  // Written by `promptRemarkPlugin` alone, for a user message.
+  if (url.startsWith(`${PROMPT_REFERENCE_SCHEME}:`)) return "";
   // Only the exact image sentinel may reach our renderer, which consumes it
   // before an img/proxy is created. Pending links must not be navigable.
   if (/^streamdown:/i.test(url)) {
@@ -86,6 +101,9 @@ const markdownUrlTransform: UrlTransform = (url, key, node) => {
     ? defaultUrlTransform(url, key, node)
     : url;
 };
+
+const promptUrlTransform: UrlTransform = (url, key, node) =>
+  parsePromptReferenceHref(url) === null ? markdownUrlTransform(url, key, node) : url;
 
 /**
  * Sanitization schema for raw HTML embedded in markdown. Agent output (which
@@ -108,6 +126,7 @@ const sanitizeSchema: typeof defaultSchema = {
       ...(defaultSchema.protocols?.href ?? []),
       "cadencr-conversation",
       "cadencr-file",
+      PROMPT_REFERENCE_SCHEME,
       AGENT_FILE_HREF_SCHEME,
     ],
   },
@@ -140,7 +159,8 @@ const NO_RAW_HTML_PLUGINS: RehypePlugins = [];
  * `defaultRemarkPlugins` is required — passing `remarkPlugins` replaces
  * Streamdown's own defaults (GFM, etc.) rather than extending them.
  */
-const REMARK_PLUGINS = [...Object.values(defaultRemarkPlugins), fileReferenceRemarkPlugin];
+const DEFAULT_REMARK_PLUGINS = Object.values(defaultRemarkPlugins);
+const REMARK_PLUGINS: RemarkPlugins = [...DEFAULT_REMARK_PLUGINS, fileReferenceRemarkPlugin];
 
 /**
  * True while a streaming block still shows the first non-empty content it
@@ -166,13 +186,17 @@ export const Markdown = memo(function Markdown({
   isStreaming = false,
   instantFirstChunk = false,
   disableCache = false,
+  isPrompt = false,
+  isCommand,
+  currentProject,
 }: MarkdownProps) {
   const { sendToTerminal } = useCodeBlockActions();
   const instant = useShowsFirstChunk(content, isStreaming && instantFirstChunk);
   // Both signals are required: callers opt stable blocks into caching with
   // `cacheKey`, while `isStreaming` fail-closes an accidentally keyed live block.
   const isSettled = cacheKey !== undefined && !isStreaming;
-  const shouldCache = isSettled && !disableCache;
+  // A prompt also depends on its commands and project, which the cache does not key.
+  const shouldCache = isSettled && !disableCache && !isPrompt;
   // Streaming renderers read a mutable ref so their identity survives each token.
   // Settled renderers instead capture immutable content: a cached tree must not
   // observe this component instance later switching to a different block.
@@ -198,6 +222,19 @@ export const Markdown = memo(function Markdown({
     [disableCache, isSettled, isStreaming, settledContent, sendToTerminal],
   );
 
+  const remarkPlugins = useMemo<RemarkPlugins>(
+    () =>
+      isPrompt
+        ? // First: it needs the source positions the file plugin drops.
+          [
+            ...DEFAULT_REMARK_PLUGINS,
+            [promptRemarkPlugin, { isCommand, currentProject }],
+            fileReferenceRemarkPlugin,
+          ]
+        : REMARK_PLUGINS,
+    [currentProject, isCommand, isPrompt],
+  );
+
   const tree = useMemo<ReactElement>(() => {
     // Streamdown splits the markdown into blocks and memoizes each one, so a
     // streaming tick re-parses only the block still being written instead of
@@ -206,15 +243,17 @@ export const Markdown = memo(function Markdown({
     // entirely, so history never pays for the per-word spans.
     const build = (): ReactElement => (
       <Streamdown
+        // Its own memo ignores `remarkPlugins`: what they read needs a new one.
+        key={`${callbackIdentity(isCommand)} ${currentProject ?? ""}`}
         mode={isStreaming ? "streaming" : "static"}
         // Withholding `animated` is what keeps the per-word spans off settled
         // blocks; `mode="static"` alone only stops the animation from firing.
         animated={isStreaming ? STREAM_ANIMATION : false}
         isAnimating={isStreaming}
         rehypePlugins={content.includes("<") ? RAW_HTML_PLUGINS : NO_RAW_HTML_PLUGINS}
-        remarkPlugins={REMARK_PLUGINS}
+        remarkPlugins={remarkPlugins}
         components={components}
-        urlTransform={markdownUrlTransform}
+        urlTransform={isPrompt ? promptUrlTransform : markdownUrlTransform}
         controls={false}
         lineNumbers={false}
       >
@@ -226,7 +265,18 @@ export const Markdown = memo(function Markdown({
     // never pass both, but that invariant lives in AgentBlock, not here.
     if (!shouldCache || cacheKey === undefined) return build();
     return markdownTreeCache.getOrCreate({ cacheKey, content, sendToTerminal }, build);
-  }, [cacheKey, content, components, isStreaming, sendToTerminal, shouldCache]);
+  }, [
+    cacheKey,
+    content,
+    components,
+    currentProject,
+    isCommand,
+    isPrompt,
+    isStreaming,
+    remarkPlugins,
+    sendToTerminal,
+    shouldCache,
+  ]);
 
   return (
     <div

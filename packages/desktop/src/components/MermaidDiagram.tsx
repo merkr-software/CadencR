@@ -107,6 +107,7 @@ const MermaidDiagram = memo(function MermaidDiagram({ code }: MermaidDiagramProp
     <CodeBlockShell
       language="mermaid"
       code={code}
+      isDrawn
       leadingActions={
         <SourceToggle
           showingSource={view === "source"}

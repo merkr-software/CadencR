@@ -700,8 +700,9 @@
           "composerKeysSyntax": "Composer keys & syntax",
           "conversation": "Reference another conversation",
           "file": "Attach a file or folder",
+          "markdown": "Markdown, styled as you type",
           "mode": "Change the autonomy mode",
-          "newline": "New line",
+          "newlineInList": "New line — continues a list",
           "queue": "Queue for after the agent's turn",
           "search": "Search history and stashed drafts",
           "send": "Send — or steer the agent while it works",
@@ -767,7 +768,11 @@
           "invalidList": "Expected an array of model keys"
         },
         "fileMentionPopover": {
-          "files": "Files"
+          "files": "Files",
+          "noCloseMatch": "No close match for “{{query}}”",
+          "noFiles": "No files in this project yet",
+          "noMatch": "No file matches “{{query}}”",
+          "searching": "Searching files…"
         },
         "historyButton": {
           "draftStashed": "Draft stashed",
@@ -890,7 +895,7 @@
           "failedCount_one": "{{count}} not delivered ·",
           "failedCount_other": "{{count}} not delivered ·",
           "heldSendsAfterTheNextTurnOr": "Held: sends after the next turn, or send it now",
-          "next": "Next: {{message}}",
+          "nextPrompt": "Next: <prompt />",
           "queued": "Queued",
           "queuedMessages": "Queued messages",
           "remove": "Remove",
@@ -899,6 +904,17 @@
           "sendNow": "Send now",
           "sendsWhenTheAgentFinishesThisTurn": "Sends when the agent finishes this turn",
           "unknownError": "unknown error"
+        },
+        "recentCommands": {
+          "expected": "a list of command names",
+          "reset": "Recent commands were unreadable and have been reset",
+          "saveError": "Couldn't remember this command"
+        },
+        "reference": {
+          "command": "Command {{command}}",
+          "conversation": "Conversation {{title}}",
+          "file": "File {{path}}",
+          "folder": "Folder {{path}}"
         },
         "review-comments": {
           "clearFailed": "Sent, but couldn't clear the review comments from the Git pane"
@@ -989,11 +1005,12 @@
           "exitShellCommandModeAndKeepThe": "Exit shell command mode and keep the command text"
         },
         "slashCommandPopover": {
+          "cadencr": "Cadencr",
           "commands": "Commands",
           "disabledHint": "Enable the project and workspace MCP (Settings → MCP) to use Cadencr orchestration skills.",
           "loadingCommands": "Loading commands…",
-          "noCommands": "No matching commands",
-          "orchestration": "Cadencr orchestration",
+          "noMatch": "No command matches “{{query}}”",
+          "recent": "Recent",
           "skills": "Skills"
         },
         "stash": {
@@ -1167,11 +1184,11 @@
         "unreachable": "Backend unreachable"
       },
       "conversationReferencePopover": {
-        "archived": "Archived",
         "conversations": "Conversations",
         "couldNotLoadConversations": "Could not load conversations",
         "enableTheWorkspaceMcpInSettingsMcpToReferenceConversations": "Enable the workspace MCP in Settings → MCP to reference conversations.",
         "loadingConversations": "Loading conversations…",
+        "noMatch": "No conversation matches “{{query}}”",
         "noMatchingConversations": "No matching conversations"
       },
       "delivery": {

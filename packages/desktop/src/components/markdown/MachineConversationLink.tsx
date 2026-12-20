@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useOpenScopedFeature } from "@/hooks/useScopedFeature";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
+import { CONVERSATION_LINK_CLASS, referenceLinkProps } from "./reference-link-props";
 
 /**
  * An `@@` conversation link in a conversation shown from another machine: the
@@ -14,11 +15,14 @@ export function MachineConversationLink({
   nodeId,
   featureId,
   href,
+  source,
   children,
 }: {
   nodeId: string;
   featureId: number;
   href: string;
+  /** Set for a reference of a prompt: `children` is then its token. */
+  source?: string;
   children: ReactNode;
 }): ReactElement {
   const { t } = useUiTranslation();
@@ -29,7 +33,7 @@ export function MachineConversationLink({
     <a
       href={href}
       data-machine-id={nodeId}
-      className="rounded-sm font-semibold text-[var(--chip-fuchsia-fg)] underline decoration-[var(--chip-fuchsia-fg)]/50 underline-offset-2 hover:bg-[var(--chip-fuchsia-bg)]/15 hover:decoration-[var(--chip-fuchsia-fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+      {...referenceLinkProps(source, CONVERSATION_LINK_CLASS)}
       onClick={(event) => {
         event.preventDefault();
         if (open) {

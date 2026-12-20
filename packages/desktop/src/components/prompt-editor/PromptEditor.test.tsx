@@ -81,6 +81,7 @@ vi.mock("@/api/generated", async (importOriginal) => {
           project_id: 3,
           project_name: "Cadencr",
           feature_status: "active",
+          last_message_at: "2026-11-01 10:00:00",
         },
       ],
       isLoading: false,
@@ -109,7 +110,7 @@ function clientWithReferencedProject(): QueryClient {
 function referenceChip(): HTMLElement | null {
   return screen
     .getByRole("textbox")
-    .querySelector<HTMLElement>('[data-conversation-feature-id="42"]');
+    .querySelector<HTMLElement>('[data-prompt-reference="conversation"]');
 }
 
 describe("PromptEditor", () => {
@@ -547,7 +548,7 @@ describe("PromptEditor", () => {
         ref.current!.setText(input);
       });
       await act(async () => {
-        fireEvent.mouseDown(screen.getByText(`${kind === "skill" ? "$" : "/"}review`));
+        fireEvent.mouseDown(screen.getByRole("option"));
       });
 
       expect(ref.current!.getText()).toBe(expected);
@@ -589,13 +590,36 @@ describe("PromptEditor", () => {
       ref.current!.setText("Compare @@auth");
     });
     await act(async () => {
-      fireEvent.mouseDown(await screen.findByText("Authentication work"));
+      fireEvent.mouseDown(await screen.findByRole("option"));
     });
 
     expect(ref.current!.getText()).toBe(
       "Compare [@@Cadencr / Authentication work](cadencr-conversation:feature/42) ",
     );
     expect(referenceChip()).not.toBeNull();
+  });
+
+  it("reads the query around the caret, though its marks are drawn as they are typed", async () => {
+    const path = "src/__tests__/a.ts";
+    fileSearch.result = {
+      data: {
+        files: [{ path, is_dir: false, positions: [] }],
+        skipped_entries: 0,
+        invalid_ignore_rules: 0,
+      },
+      error: null,
+      isFetching: false,
+    };
+    const ref = createRef<PromptEditorHandle>();
+    render(<PromptEditor ref={ref} mentionProjectId={3} mentionFeatureId={7} />);
+    await act(async () => {
+      ref.current!.setText("**see** @__tests__");
+    });
+    await act(async () => {
+      fireEvent.mouseDown(await screen.findByRole("option"));
+    });
+    expect(ref.current!.getText()).toBe(`**see** @${path} `);
+    fileSearch.result = { data: undefined, error: null, isFetching: false };
   });
 
   it("opens @ on a file search failure and keeps it while the next query runs", async () => {
@@ -700,8 +724,8 @@ describe("PromptEditor", () => {
       ref.current!.setText(REFERENCE_PROMPT);
     });
     const chip = referenceChip();
-    expect(chip).toHaveAttribute("data-project-badge", "dot");
-    expect(chip?.style.getPropertyValue("--conversation-project-color")).toBe("#e11d48");
+    expect(chip).toHaveTextContent(/^Authentication work$/);
+    expect(chip?.style.getPropertyValue("--prompt-reference-color")).toBe("#e11d48");
     expect(ref.current!.getText()).toBe(REFERENCE_PROMPT);
   });
 
@@ -712,7 +736,7 @@ describe("PromptEditor", () => {
       ref.current!.setText(REFERENCE_PROMPT);
     });
     const original = referenceChip();
-    expect(original).toHaveAttribute("data-project-badge", "dot");
+    expect(original?.style.getPropertyValue("--prompt-reference-color")).toBe("#e11d48");
     // Same node key, new element, and no render in between: only the revision
     // counter tells the badge to repaint.
     await act(async () => {
@@ -726,6 +750,6 @@ describe("PromptEditor", () => {
     });
     const restored = referenceChip();
     expect(restored).not.toBe(original);
-    expect(restored).toHaveAttribute("data-project-badge", "dot");
+    expect(restored?.style.getPropertyValue("--prompt-reference-color")).toBe("#e11d48");
   });
 });

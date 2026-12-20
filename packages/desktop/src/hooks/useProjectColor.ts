@@ -1,4 +1,10 @@
-import { useGetProjectSettings, type ProjectSetting } from "@/api/generated";
+import { useCallback } from "react";
+import {
+  useGetProjectSettings,
+  useListProjects,
+  type Project,
+  type ProjectSetting,
+} from "@/api/generated";
 import { DEFAULT_PROJECT_COLOR } from "@/lib/project-colors";
 import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
@@ -30,4 +36,16 @@ export function useProjectSettingsList(projectId: number): ProjectSetting[] | un
     query: { staleTime: Infinity, enabled: sample === null && !isRemoteRowId(projectId) },
   });
   return data;
+}
+
+/**
+ * A project's name, from the list the app already holds: a label is not worth a
+ * request. `undefined` while it is not known, as for a project of another machine.
+ */
+export function useProjectName(projectId: number | null | undefined): string | undefined {
+  const select = useCallback(
+    (projects: Project[]) => projects.find(({ id }) => id === projectId)?.name,
+    [projectId],
+  );
+  return useListProjects({ query: { enabled: false, select } }).data;
 }

@@ -285,6 +285,37 @@ describe("MessageNavigator", () => {
     expect(scrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
   });
 
+  it("names the references of the prompt it recalls", async () => {
+    const asked = item("msg-1", "/ping fix @src/lib/a.ts", 1);
+    setup({ items: [asked, item("a1", "Done")], mounted: ["a1"] });
+    const sticky = await screen.findByTestId("sticky-prompt");
+    expect(sticky).toHaveTextContent("ping fix a.ts");
+    expect(sticky.querySelectorAll(".prompt-reference")).toHaveLength(2);
+    const button = screen.getByRole("button", { name: "Scroll to your message: /ping fix a.ts" });
+    expect(button).toHaveAttribute("title", "/ping fix a.ts");
+    // A token inside this button is never a button itself.
+    expect(button.querySelector("button, a")).toBeNull();
+  });
+
+  it("labels a tick with whole references, by name", () => {
+    const text = `${"word ".repeat(13)}then @src/lib/a.ts and @src/components/LongFileName.tsx`;
+    setup({ items: [item("msg-1", text, 1), item("msg-2", "Second", 2)] });
+    expect(
+      screen.getByRole("button", {
+        name: `Jump to message 1 of 2: ${"word ".repeat(13)}then a.ts and…`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("previews references as tokens", () => {
+    setup({ items: [item("msg-1", "fix @src/lib/a.ts", 1), item("msg-2", "Second", 2)] });
+    const rail = mockRailRect();
+    fireEvent.pointerMove(rail, { clientY: 110 });
+    const preview = screen.getByTestId("message-navigator-preview");
+    expect(preview).toHaveTextContent("fix a.ts");
+    expect(preview).not.toHaveTextContent("src/lib");
+  });
+
   it("recalls nothing while the prompt is still on screen", async () => {
     const { scroller } = setup({ mounted: ["msg-2", "a2"] });
     const promptRow = scroller.querySelector<HTMLElement>('[data-block-id="msg-2"]')?.parentElement;

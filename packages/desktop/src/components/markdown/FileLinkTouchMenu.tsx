@@ -2,10 +2,11 @@ import type { ReactElement, RefObject } from "react";
 import { AdaptivePopover, AdaptivePopoverContent } from "@/components/PhoneSheetMenu";
 import { PHONE_SHEET_ROW_CLASS, useInPhoneSheet } from "@/components/PhoneSheet";
 import { useRevealFileInFileManager } from "@/components/diff/OpenDiffInEditorContext";
+import { formatFileLocation } from "@/components/prompt-editor/file-reference";
 import { PopoverAnchor } from "@/components/ui/popover";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
-import { fileLinkActions, formatFileLocation, type FileLinkTarget } from "./file-link-target";
+import { fileLinkActions, type FileLinkTarget } from "./file-link-target";
 import { FileLinkPathPreview } from "./FileLinkPathPreview";
 
 interface FileLinkTouchMenuProps {

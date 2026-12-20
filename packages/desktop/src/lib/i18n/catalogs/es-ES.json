@@ -640,8 +640,9 @@
           "composerKeysSyntax": "Atajos y sintaxis del editor de mensajes",
           "conversation": "Mencionar otra conversación",
           "file": "Adjuntar un archivo o carpeta",
+          "markdown": "Markdown, con formato mientras escribes",
           "mode": "Cambiar el modo de autonomía",
-          "newline": "Nueva línea",
+          "newlineInList": "Nueva línea (continúa la lista)",
           "queue": "Poner en cola para después del turno del agente",
           "search": "Buscar en el historial y en los borradores guardados",
           "send": "Enviar el mensaje o redirigir al agente mientras trabaja",
@@ -708,7 +709,11 @@
           "invalidList": "Se espera una gama de llaves modelo"
         },
         "fileMentionPopover": {
-          "files": "Archivos"
+          "files": "Archivos",
+          "noCloseMatch": "No hay coincidencias cercanas para «{{query}}»",
+          "noFiles": "Aún no hay archivos en este proyecto",
+          "noMatch": "Ningún archivo coincide con «{{query}}»",
+          "searching": "Buscando archivos…"
         },
         "historyButton": {
           "draftStashed": "Borrador guardado",
@@ -819,7 +824,7 @@
           "failedCount_one": "{{count}} sin enviar ·",
           "failedCount_other": "{{count}} sin enviar ·",
           "heldSendsAfterTheNextTurnOr": "En espera: se enviará después del siguiente turno. También puedes enviarlo ahora.",
-          "next": "Siguiente: {{message}}",
+          "nextPrompt": "Siguiente: <prompt />",
           "queued": "En cola",
           "queuedMessages": "Mensajes en cola",
           "remove": "Retirar",
@@ -828,6 +833,17 @@
           "sending": "Enviando",
           "sendsWhenTheAgentFinishesThisTurn": "Se enviará cuando el agente termine este turno",
           "unknownError": "error desconocido"
+        },
+        "recentCommands": {
+          "expected": "una lista de nombres de comandos",
+          "reset": "Los comandos recientes no se podían leer y se han restablecido",
+          "saveError": "No se ha podido recordar este comando"
+        },
+        "reference": {
+          "command": "Comando {{command}}",
+          "conversation": "Conversación {{title}}",
+          "file": "Archivo {{path}}",
+          "folder": "Carpeta {{path}}"
         },
         "queuedSettingsHint": {
           "accessMode": "modo de acceso",
@@ -941,11 +957,12 @@
           "exitShellCommandModeAndKeepThe": "Salir del modo de comandos de shell y conservar el texto del comando"
         },
         "slashCommandPopover": {
+          "cadencr": "Cadencr",
           "commands": "Comandos",
           "disabledHint": "Activa las herramientas MCP de proyectos y espacios de trabajo en Ajustes → MCP para usar las habilidades de orquestación de Cadencr.",
           "loadingCommands": "Carga comandos…",
-          "noCommands": "No hay órdenes de coincidencia",
-          "orchestration": "Orquestación de Cadencr",
+          "noMatch": "Ningún comando coincide con «{{query}}»",
+          "recent": "Recientes",
           "skills": "Habilidades"
         },
         "stash": {
@@ -1122,11 +1139,11 @@
         "unreachable": "No se puede acceder al servicio"
       },
       "conversationReferencePopover": {
-        "archived": "Archivado",
         "conversations": "Conversaciones",
         "couldNotLoadConversations": "No se ha podido cargar conversaciones",
         "enableTheWorkspaceMcpInSettingsMcpToReferenceConversations": "Habilitar el espacio de trabajo MCP en Ajustes → MCP a las conversaciones de referencia.",
         "loadingConversations": "Cargando conversaciones…",
+        "noMatch": "Ninguna conversación coincide con «{{query}}»",
         "noMatchingConversations": "Sin conversaciones coincidentes"
       },
       "delivery": {
