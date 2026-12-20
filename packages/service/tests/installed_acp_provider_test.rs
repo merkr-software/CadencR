@@ -542,6 +542,13 @@ async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
         ),
     );
     cadencr_service::domain::settings_store::init(home.path().to_path_buf());
+    // Only Codex is available among the built-ins. The client must fall back
+    // to it without probing the developer's installed CLIs.
+    claude_agent_sdk_rs::set_binary_override(Some(home.path().join("no-claude")));
+    codex_app_server_sdk_rs::set_binary_override(Some(
+        agent.with_file_name("fake_codex_conversation.py"),
+    ));
+    opencode_sdk_rs::set_binary_override(Some(home.path().join("no-opencode")));
 
     // --- catalog -----------------------------------------------------------
     let registry = provider_registry();
@@ -736,26 +743,26 @@ async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
         .json()
         .await
         .expect("catalog JSON");
-    assert!(catalog["providers"]
-        .as_array()
-        .expect("provider catalog")
-        .iter()
-        .filter(|entry| {
-            entry["id"] == PROVIDER_ID
-                || entry["id"] == RICH_PROVIDER_ID
-                || entry["id"] == DURABLE_PROVIDER_ID
-                || entry["id"] == MIXED_CAPABILITY_PROVIDER_ID
-        })
-        .all(|entry| entry["origin"] == "installed_local"));
-    assert!(catalog["providers"]
-        .as_array()
-        .expect("provider catalog")
-        .iter()
-        .filter(|entry| entry["id"] == "claude_code" || entry["id"] == "codex_cli")
-        .all(|entry| entry["origin"] == "built_in"));
-    assert!(catalog["providers"]
-        .as_array()
-        .expect("provider catalog")
+    let listed = catalog["providers"].as_array().expect("provider catalog");
+    assert_eq!(catalog["default_provider"], "codex_cli");
+    assert_eq!(
+        listed
+            .iter()
+            .map(|entry| (
+                entry["id"].as_str().unwrap(),
+                entry["origin"].as_str().unwrap()
+            ))
+            .collect::<Vec<_>>(),
+        [
+            ("codex_cli", "built_in"),
+            (PROVIDER_ID, "installed_local"),
+            (CONFIG_PROVIDER_ID, "installed_local"),
+            (DURABLE_PROVIDER_ID, "installed_local"),
+            (MIXED_CAPABILITY_PROVIDER_ID, "installed_local"),
+            (RICH_PROVIDER_ID, "installed_local"),
+        ]
+    );
+    assert!(listed
         .iter()
         .find(|entry| entry["id"] == PROVIDER_ID)
         .and_then(|entry| entry["icon_data"].as_str())

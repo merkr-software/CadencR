@@ -3,24 +3,16 @@
 
 use super::support::*;
 use crate::domain::agents::adapter::RuntimePermissionResponse;
+use serde_json::json;
 
 struct AcceptingPermissionSession {
-    message_rx: Option<RuntimeMessageRx>,
-}
-
-impl AcceptingPermissionSession {
-    fn new() -> Self {
-        let (_tx, rx) = mpsc::channel(1);
-        Self {
-            message_rx: Some(rx),
-        }
-    }
+    delivered: mpsc::UnboundedSender<RuntimePermissionResponse>,
 }
 
 #[async_trait::async_trait]
 impl AgentRuntimeSession for AcceptingPermissionSession {
     fn take_message_rx(&mut self) -> RuntimeMessageRx {
-        self.message_rx.take().unwrap()
+        mpsc::channel(1).1
     }
 
     async fn session_id(&self) -> Option<String> {
@@ -49,8 +41,9 @@ impl AgentRuntimeSession for AcceptingPermissionSession {
 
     async fn respond_permission(
         &self,
-        _response: RuntimePermissionResponse,
+        response: RuntimePermissionResponse,
     ) -> Result<(), RuntimeError> {
+        self.delivered.send(response).unwrap();
         Ok(())
     }
 
@@ -59,101 +52,141 @@ impl AgentRuntimeSession for AcceptingPermissionSession {
     }
 }
 
-fn make_permission_handle(feature_id: i64) -> SdkHandle {
+fn make_permission_handle(
+    feature_id: i64,
+) -> (
+    SdkHandle,
+    mpsc::UnboundedReceiver<RuntimePermissionResponse>,
+) {
     let mut handle = make_in_place_effort_handle(feature_id);
+    let (delivered, responses) = mpsc::unbounded_channel();
     let (permission_tx, _permission_rx) = session_prompt::permission_response_channel();
     handle.state = QueryState::Active {
-        query: Arc::new(RwLock::new(Box::new(AcceptingPermissionSession::new()))),
+        query: Arc::new(RwLock::new(Box::new(AcceptingPermissionSession {
+            delivered,
+        }))),
         permission_tx,
     };
-    handle
+    (handle, responses)
+}
+
+async fn respond(state: &AppState, sessions: &SdkSessions, payload: Value) -> Vec<Value> {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let command = make_envelope("session", "permission.respond", payload);
+    let id = command.id.clone();
+    dispatch_envelope(command, &tx, sessions, state).await;
+
+    let mut events = Vec::new();
+    while let Ok(message) = rx.try_recv() {
+        let Message::Text(text) = message else {
+            panic!("expected a text frame");
+        };
+        let event: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(event["domain"], "session");
+        events.push(event);
+    }
+    let reply = events.first().expect("permission.respond must reply");
+    assert_eq!(reply["ref"], id, "{events:?}");
+    events
 }
 
 #[tokio::test]
 async fn test_permission_respond_persists_ask_user_question_answer() {
     let app_state = make_test_app_state().await;
-
-    let feature_id = 1i64;
-    let db_session_id = sqlx::query_scalar::<_, i64>(
-        "INSERT INTO agent_sessions (feature_id, agent_type, status) VALUES (?, 'session', 'running') RETURNING id"
-    )
-    .bind(feature_id)
-    .fetch_one(&app_state.write_pool)
-    .await
-    .unwrap();
-
-    // Test the persistence logic that handle_permission_respond uses
-    // for AskUserQuestion answers (updated_input with answers field).
-    let p = WsSessionPersistence::with_session_id(
-        app_state.write_pool.clone(),
-        feature_id,
-        Some(db_session_id),
-    );
-
-    // Simulate what handle_permission_respond does for AskUserQuestion
-    let updated_input = serde_json::json!({
-        "question": "What is the project name?",
-        "answers": [["Cadencr"]]
+    // The form order differs from both alphabetical and answer insertion order.
+    let questions = json!([
+        {"question": "Targets?", "multiSelect": true},
+        {"question": "Color?"}
+    ]);
+    let pending = json!({
+        "request_id": "q-1", "tool_name": "AskUserQuestion",
+        "tool_input": {"questions": questions}
     });
-    let answer_text =
-        crate::domain::ws_session::question_answers::format_answers_plain_text(&updated_input)
-            .unwrap();
-    let message_uuid = uuid::Uuid::new_v4();
-    p.persist_user_message(&answer_text, message_uuid)
-        .await
-        .unwrap();
-
-    // Verify it was persisted
-    let (role, content, msg_type, stored_uuid): (String, String, String, String) = sqlx::query_as(
-        "SELECT role, content, message_type, message_uuid
-         FROM agent_messages WHERE session_id = ?",
+    sqlx::query(
+        "INSERT INTO agent_sessions (id, feature_id, status, runtime_provider, pending_questions)
+         VALUES (1, 1, 'running', 'opencode', ?)",
     )
-    .bind(db_session_id)
-    .fetch_one(&app_state.read_pool)
+    .bind(pending.to_string())
+    .execute(&app_state.write_pool)
     .await
     .unwrap();
 
+    let (handle, mut delivered) = make_permission_handle(1);
+    let sessions = Arc::new(Mutex::new(HashMap::from([(1, handle)])));
+    let message_uuid = uuid::Uuid::new_v4().to_string();
+    let payload = json!({
+        "session_id": "1", "request_id": "q-1", "decision": "allow_once",
+        "message_uuid": message_uuid,
+        "updated_input": {
+            "questions": questions,
+            "answers": {"Color?": "Blue", "Targets?": ["Tests", "Docs"]}
+        }
+    });
+    let events = respond(&app_state, &sessions, payload.clone()).await;
+    let [ack, message] = events.as_slice() else {
+        panic!("expected one acknowledgement and one user message: {events:?}");
+    };
+    assert_eq!(ack["action"], "acknowledged");
+    assert_eq!(ack["payload"]["action"], "permission.respond");
+    assert_eq!(message["action"], "user_message");
+    let expected = "Targets?\nAnswer: Tests, Docs\n\nColor?\nAnswer: Blue";
+    assert_eq!(message["payload"]["text"], expected);
+    assert_eq!(message["payload"]["message_uuid"], message_uuid);
+    let answer = delivered.try_recv().expect("the agent receives the answer");
+    assert_eq!(answer.request_id, "q-1");
+    assert_eq!(answer.updated_input.as_ref(), payload.get("updated_input"));
+
+    let retry = respond(&app_state, &sessions, payload).await;
+    assert_eq!(retry.len(), 1, "{retry:?}");
+    assert_eq!(retry[0]["action"], "error");
+    assert_eq!(retry[0]["payload"]["code"], "STALE_GATE");
+    assert!(delivered.is_empty(), "the agent must not receive a retry");
+
+    let rows: Vec<(i64, String, String, String, String)> = sqlx::query_as(
+        "SELECT id, role, content, message_type, message_uuid FROM agent_messages WHERE session_id = 1",
+    )
+    .fetch_all(&app_state.read_pool)
+    .await
+    .unwrap();
+    let [(id, role, content, msg_type, stored_uuid)] = rows.as_slice() else {
+        panic!("expected exactly one stored answer: {rows:?}");
+    };
+    assert_eq!(message["payload"]["message_id"], *id);
     assert_eq!(role, "user");
-    assert_eq!(content, "What is the project name?\nAnswer: Cadencr");
+    assert_eq!(content, expected);
     assert_eq!(msg_type, "user_message");
-    assert_eq!(stored_uuid, message_uuid.to_string());
+    assert_eq!(stored_uuid, &message_uuid);
 }
 
 #[tokio::test]
 async fn test_permission_respond_no_persist_without_answers() {
     let app_state = make_test_app_state().await;
-    let feature_id = 1i64;
-    let db_session_id = sqlx::query_scalar::<_, i64>(
-        "INSERT INTO agent_sessions (feature_id, agent_type, status) VALUES (?, 'session', 'running') RETURNING id"
+    let input = json!({"file_path": "/tmp/test.txt"});
+    let pending = json!({"request_id": "write", "tool_name": "Write", "tool_input": input});
+    sqlx::query(
+        "INSERT INTO agent_sessions (id, feature_id, status, runtime_provider, pending_permission)
+         VALUES (1, 1, 'running', 'opencode', ?)",
     )
-    .bind(feature_id)
-    .fetch_one(&app_state.write_pool)
+    .bind(pending.to_string())
+    .execute(&app_state.write_pool)
     .await
     .unwrap();
 
-    // Permission respond without answers (regular permission, not AskUserQuestion)
-    let updated_input = serde_json::json!({
-        "tool_name": "Write",
-        "file_path": "/tmp/test.txt"
-    });
-
-    // The handler checks for structured answers — this should NOT persist anything
-    if let Some(answer_text) =
-        crate::domain::ws_session::question_answers::format_answers_plain_text(&updated_input)
-    {
-        let p = WsSessionPersistence::with_session_id(
-            app_state.write_pool.clone(),
-            feature_id,
-            Some(db_session_id),
-        );
-        p.persist_user_message(&answer_text, uuid::Uuid::new_v4())
-            .await
-            .unwrap();
-    }
-
-    // Verify nothing was persisted
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_messages WHERE session_id = ?")
-        .bind(db_session_id)
+    let (handle, mut delivered) = make_permission_handle(1);
+    let sessions = Arc::new(Mutex::new(HashMap::from([(1, handle)])));
+    let events = respond(
+        &app_state,
+        &sessions,
+        json!({
+            "session_id": "1", "request_id": "write", "decision": "allow_once",
+            "updated_input": input
+        }),
+    )
+    .await;
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0]["action"], "acknowledged");
+    assert_eq!(delivered.try_recv().unwrap().updated_input, Some(input));
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_messages WHERE session_id = 1")
         .fetch_one(&app_state.read_pool)
         .await
         .unwrap();
@@ -246,10 +279,8 @@ async fn test_permission_respond_keeps_newer_pending_permission_stacked() {
     .await
     .unwrap();
 
-    sdk_sessions
-        .lock()
-        .await
-        .insert(db_session_id, make_permission_handle(feature_id));
+    let (handle, _delivered) = make_permission_handle(feature_id);
+    sdk_sessions.lock().await.insert(db_session_id, handle);
     app_state
         .pending_gates
         .register(
@@ -324,10 +355,8 @@ async fn test_permission_respond_clears_answered_pending_permission() {
     .await
     .unwrap();
 
-    sdk_sessions
-        .lock()
-        .await
-        .insert(db_session_id, make_permission_handle(feature_id));
+    let (handle, _delivered) = make_permission_handle(feature_id);
+    sdk_sessions.lock().await.insert(db_session_id, handle);
     dispatch_envelope(
         make_envelope(
             "session",
