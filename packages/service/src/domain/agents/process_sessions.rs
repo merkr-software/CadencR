@@ -72,12 +72,12 @@ pub(crate) async fn confirm_stopped() -> anyhow::Result<()> {
     Ok(())
 }
 
-pub(crate) async fn pinned_session_has_work(pid: u32) -> std::io::Result<bool> {
+pub(super) fn session_anchor(pid: u32) -> Option<i32> {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
-    return crate::shared::process_table::pinned_session_has_work(pid, owned::anchor_of(pid)).await;
+    return owned::anchor_of(pid);
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         let _ = pid;
-        Ok(true)
+        None
     }
 }

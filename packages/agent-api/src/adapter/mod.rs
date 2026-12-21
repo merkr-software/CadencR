@@ -3,6 +3,9 @@ mod adapter_trait;
 mod branching;
 mod capabilities;
 pub mod catalog;
+
+/// Time allowed to close runtimes and again to drain their streams.
+pub const RUNTIME_SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 mod config;
 mod error;
 mod event;

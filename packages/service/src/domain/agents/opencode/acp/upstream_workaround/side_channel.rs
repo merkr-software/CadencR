@@ -24,7 +24,7 @@ use super::root_usage_listener::{self, RootUsageState};
 use super::subagent_listener::{self, ListenerState, PermissionRegistry};
 use super::usage_window::UsagePollWindow;
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
-use crate::domain::mcp::trusted::CadencrMcpTrust;
+use cadencr_acp::host::McpApproval;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 /// After this many usage polls without new tokens, a turn that only streams
@@ -50,7 +50,7 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
     context_window: Option<u64>,
     pending_tasks: PendingSubagentTasks,
     permissions: PermissionRegistry,
-    browser_trust: CadencrMcpTrust,
+    browser_trust: McpApproval,
     usage_window: Arc<UsagePollWindow>,
     runtime_tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
 ) -> JoinHandle<()> {
@@ -288,7 +288,7 @@ mod tests {
             .root_session_id("ses_root".into())
             .pending_tasks(Arc::new(Mutex::new(PendingSubagentState::default())))
             .permissions(Arc::new(RwLock::new(HashMap::new())))
-            .browser_trust(CadencrMcpTrust::default())
+            .browser_trust(McpApproval::default())
             .usage_window(Arc::clone(&window))
             .runtime_tx(tx)
             .call();

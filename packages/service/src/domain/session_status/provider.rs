@@ -90,6 +90,18 @@ mod tests {
     }
 
     #[test]
+    fn manual_compaction_marks_the_session_busy_without_a_stream_message() {
+        use crate::domain::agents::adapter::RuntimeTurnStartedSource;
+
+        let event =
+            RuntimeEvent::turn_started_signal(None, RuntimeTurnStartedSource::ManualCompact, None);
+        assert_eq!(
+            provider_signal_for_event(&event),
+            Some(ProviderSignal::TurnStarted)
+        );
+    }
+
+    #[test]
     fn event_starts_fresh_turn_only_on_message_start() {
         use crate::domain::agents::adapter::{
             RuntimeAssistantMessage, RuntimeContentBlock, RuntimeEvent, RuntimeEventKind,

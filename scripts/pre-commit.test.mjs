@@ -12,6 +12,7 @@ import {
   runPlan,
 } from "./pre-commit.mjs";
 import { parseWorkspaceMembers } from "./cargo-workspace.mjs";
+import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 
 const plan = (paths, options) =>
   buildPrecommitPlan(
@@ -182,10 +183,12 @@ test("Rust fmt runs before slow web checks; clippy and tests run last", () => {
 test("agent contracts, adapters and provider SDKs trigger boundaries and Rust checks", () => {
   for (const path of [
     "packages/agent-api/src/lib.rs",
+    "packages/acp/src/lib.rs",
+    "packages/acp-runtime/src/runtime/turn_result.rs",
+    "packages/process/Cargo.toml",
     "packages/claude-code/src/session.rs",
-    "packages/claude-code/Cargo.toml",
+    ...providerBoundaryManifest().adapters.map(({ manifest }) => manifest),
     "packages/codex/src/event_loop.rs",
-    "packages/codex/Cargo.toml",
     "packages/host/Cargo.toml",
     "packages/turn-api/Cargo.toml",
     "packages/turn-engine/src/runtime_hold.rs",

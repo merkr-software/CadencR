@@ -7,7 +7,7 @@
 ![Current OpenCode settings](../../packages/landing/src/assets/docs/v0.13.0/provider-opencode.png)
 
 The adapter lives in `packages/service/src/domain/agents/opencode/`. It launches
-`opencode acp` and uses the shared `agents/acp/runtime/` for line-delimited
+`opencode acp` and uses the shared `cadencr-acp` client and `cadencr-acp-runtime` engine for line-delimited
 JSON-RPC over stdio. OpenCode-specific hooks stay in `opencode/acp/`.
 The transport SDK lives in `packages/opencode-sdk-rs/`.
 
@@ -249,7 +249,7 @@ is replaced with an untrimmed native history.
 ## Evidence and remaining limitations
 
 - Source anchors: `opencode/mod.rs`, `opencode/acp/{mod,adapter}.rs`,
-  `opencode/branching.rs`, and `acp/runtime/lifecycle.rs`.
+  `opencode/branching.rs`, and `packages/acp-runtime/src/runtime/lifecycle.rs`.
 - Older CLI builds can omit optional config, restore, or close methods. Advertised
   live capabilities and acknowledgments are authoritative.
 - The dedicated plan-approval handoff remains absent; use explicit mode switching.

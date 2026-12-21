@@ -1,0 +1,30 @@
+[package]
+name = "cadencr-process"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+bon.workspace = true
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+tempfile = { version = "3", optional = true }
+tokio = { version = "1", features = ["process", "rt", "macros", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", optional = true }
+uuid = "1"
+
+[features]
+test-support = ["dep:tempfile", "dep:tracing-subscriber", "tokio/sync", "uuid/v4"]
+
+[dev-dependencies]
+uuid = { version = "1", features = ["v4"] }
+futures = "0.3"
+serde_json = "1"
+cli-discovery = { path = "../cli-discovery" }
+tempfile = "3"
+tokio = { version = "1", features = ["io-util", "sync", "test-util"] }
+
+[lints]
+workspace = true

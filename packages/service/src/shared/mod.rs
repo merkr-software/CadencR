@@ -8,7 +8,50 @@ pub use cadencr_agent_api::cli_stderr;
 pub mod cross_machine_id;
 pub mod data_roots;
 pub mod db;
-pub mod discard;
+pub mod discard {
+    //! Named ways to drop a `Result` on purpose.
+    //!
+    //! The crate denies `clippy::let_underscore_must_use` (see `lib.rs`), so a bare
+    //! `let _ = fallible();` does not compile. An intentional discard goes through
+    //! one of these helpers instead, which states why nobody needs the error, or
+    //! carries a `#[expect(..., reason = "...")]` when no helper fits.
+
+    use std::fmt::Display;
+
+    pub use cadencr_agent_api::discard::{IgnoreClosed, KeepFirst, SendIgnoreClosed};
+
+    /// A WebSocket write fails once the peer's connection is gone; the socket's
+    /// read loop observes the same loss and ends the session.
+    pub trait IgnoreSocketClosed {
+        fn ignore_closed(self);
+    }
+
+    impl IgnoreSocketClosed for Result<(), axum::Error> {
+        fn ignore_closed(self) {}
+    }
+
+    pub use cadencr_process::cleanup;
+
+    /// A notice for the process's stderr when `tracing` cannot carry it: a failure
+    /// of the log itself. `eprintln!` would panic on a closed stderr (`EPIPE`);
+    /// here a stderr nobody reads any more just drops the notice, since nothing
+    /// else is left to tell.
+    pub fn stderr_notice(notice: impl Display) {
+        use std::io::Write as _;
+        drop(writeln!(std::io::stderr(), "{notice}"));
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn cleanup_accepts_failures() {
+            cleanup(Err::<(), _>("already gone"), "test step");
+            cleanup(Ok::<_, String>(()), "test step");
+        }
+    }
+}
 pub mod disk_space;
 pub mod document_file;
 pub mod env_file;
@@ -31,8 +74,7 @@ pub mod migrate;
 pub mod no_replace_rename;
 pub mod path_rebase;
 pub mod private_temp;
-pub mod process_group;
-pub mod process_table;
+pub use cadencr_process::{process_group, process_table};
 pub mod quarantine;
 pub mod security;
 pub mod service_log;
@@ -47,13 +89,13 @@ pub(crate) mod test_db;
 #[cfg(test)]
 pub(crate) mod test_dirs;
 #[cfg(test)]
-pub mod test_env;
+pub use cadencr_process::test_env;
 #[cfg(all(test, unix))]
-pub mod test_processes;
+pub use cadencr_process::test_processes;
 #[cfg(test)]
 pub(crate) mod test_query_plan;
 #[cfg(test)]
-pub(crate) mod test_tracing;
+pub(crate) use cadencr_process::test_tracing;
 pub mod trash;
 pub mod user_shell;
 pub mod watch_limits;

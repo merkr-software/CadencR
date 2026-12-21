@@ -1,10 +1,13 @@
 [workspace]
 members = [
+    "packages/acp",
+    "packages/acp-runtime",
     "packages/agent-api",
     "packages/app-paths-rs",
     "packages/cli",
     "packages/host",
     "packages/plugin-core",
+    "packages/process",
     "packages/registry-core",
     "packages/registry-publisher",
     "packages/service",

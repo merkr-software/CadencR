@@ -1,6 +1,7 @@
 //! The service composition root for turns and runtime providers. Every entry point,
 //! including library consumers, uses the same injected factories.
 
+use crate::domain::agents::acp::runtime::{AcpRuntime, RUNTIMES};
 use crate::domain::agents::providers::{
     claude_metadata_with_discovery, codex_metadata, opencode_metadata, BuiltinProvider,
     ProviderAdapterHandle, ProviderRegistrationMetadata, BUILTIN_TABLES,
@@ -8,6 +9,16 @@ use crate::domain::agents::providers::{
 
 #[linkme::distributed_slice(cadencr_turn_api::ENGINES)]
 static TURN_ENGINE: &'static dyn cadencr_turn_api::TurnEngine = &cadencr_turn_engine::Engine;
+
+#[linkme::distributed_slice(RUNTIMES)]
+static ACP_RUNTIME: AcpRuntime = AcpRuntime {
+    spawn: |args| {
+        Box::pin(cadencr_acp_runtime::runtime::spawn_acp_runtime_session(
+            args,
+        ))
+    },
+    stop_all_terminals: || Box::pin(cadencr_acp_runtime::runtime::stop_all_terminals()),
+};
 
 /// Keep the service's metadata factory callable before registry initialization.
 pub fn claude_metadata() -> ProviderRegistrationMetadata {

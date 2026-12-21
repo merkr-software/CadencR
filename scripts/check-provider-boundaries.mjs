@@ -239,18 +239,22 @@ export function scanProviderBoundaries(root = ROOT) {
   const adapters = manifest.adapters.map((entry) => entry.crate);
   const named = [...adapters, ...manifest.sdk.map((entry) => entry.crate)];
   const host = ["cadencr_service", "cadencr_host"];
+  const acp = ["cadencr_acp", "cadencr_acp_runtime"];
   const rules = SCAN_ROOTS.map((src) => ({
     src,
-    forbidden: src === "packages/service/src" ? named : [...named, ...host],
+    forbidden: src === "packages/service/src" ? named : [...named, ...host, ...acp],
   }));
+  for (const shared of manifest.shared) {
+    rules.push({ ...shared, checkIds: true, forbidden: [...host, ...named] });
+  }
   for (const adapter of manifest.adapters) {
-    rules.push({ ...adapter, forbidden: host });
+    rules.push({ ...adapter, forbidden: [...host, "cadencr_acp_runtime"] });
   }
   for (const sdk of manifest.sdk) {
-    rules.push({ ...sdk, forbidden: [...host, ...adapters, "cadencr_agent_api"] });
+    rules.push({ ...sdk, forbidden: [...host, ...adapters, "cadencr_agent_api", ...acp] });
   }
 
-  for (const { src: scanRoot, manifest: cargo, dependencies, forbidden } of rules) {
+  for (const { src: scanRoot, manifest: cargo, dependencies, forbidden, checkIds } of rules) {
     for (const name of dependencies ?? []) {
       if (forbidden.includes(name.replaceAll("-", "_"))) {
         violations.push({
@@ -269,7 +273,7 @@ export function scanProviderBoundaries(root = ROOT) {
       if (![".rs", ".ts", ".tsx"].includes(extension) || isTestOrGenerated(path)) continue;
       const source = readFileSync(absolutePath, "utf8");
       const lines = productionLines(source, extension);
-      if (!cargo) {
+      if (!cargo || checkIds) {
         for (const { text, line } of lines) {
           for (const providerId of stringLiterals(text, extension)) {
             if (providerIds.has(providerId) && !allowed(path, providerId, allowedPrefixes)) {

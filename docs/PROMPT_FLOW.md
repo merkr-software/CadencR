@@ -84,7 +84,7 @@ tables define the wire names.
    Concurrent sends with the same UUID produce one insert and one dispatch
    winner. Here [`handle_followup_prompt`](../packages/service/src/domain/ws_session/runtime/prompt/prompt_followup.rs)
    calls `stream_input_with_delivery_order` on the existing runtime.
-   [`AcpRuntimeSession::prompt_input`](../packages/service/src/domain/agents/acp/runtime/session/prompt.rs)
+   [`AcpRuntimeSession::prompt_input`](../packages/acp-runtime/src/runtime/session/prompt.rs)
    converts content to ACP blocks and calls `session/prompt` with the agent's
    own session ID.
 
@@ -113,8 +113,8 @@ at initialization and the service [publishes `session.prompt_steering`](../packa
 
 - With **steering** enabled, Enter sends another prompt on the live session.
   The desktop sets `track_prompt_receipt` for this mid-turn send.
-  The row starts as `pending_agent`. A matching [ACP update](../packages/service/src/domain/agents/acp/runtime/prompt_receipts.rs)
-  or [successful response](../packages/service/src/domain/agents/acp/runtime/prompt_settlement.rs)
+  The row starts as `pending_agent`. A matching [ACP update](../packages/acp-runtime/src/runtime/prompt_receipts.rs)
+  or [successful response](../packages/acp-runtime/src/runtime/prompt_settlement.rs)
   can confirm `received_agent`. A [failed delivery](../packages/service/src/domain/ws_session/runtime/prompt/prompt_receipt.rs)
   can set `delivery_failed`. ACP steering keeps pending rows in submission order.
 - Without acknowledged steering, [`useEnterOrQueue`](../packages/desktop/src/components/useAgentPromptBarController.tsx)
@@ -140,11 +140,11 @@ acknowledged submission. See the [late acknowledgement regression test](../packa
 
 ## How P and ONG become one block
 
-[`session_update_to_events`](../packages/service/src/domain/agents/acp/runtime/events/implementation.rs)
+[`session_update_to_events`](../packages/acp-runtime/src/runtime/events/implementation.rs)
 maps ACP `agent_message_chunk` updates to the [shared stream events](PROVIDER_SPEC/CAPABILITY_PROJECTION.md#3-partial--streaming-messages).
 After `MessageStart`, the first text emits `ContentBlockStart`. Both
-`ContentBlockDelta` events [share the same index](../packages/service/src/domain/agents/acp/runtime/events.rs)
-within their stream scope. [`publish_prompt_boundary`](../packages/service/src/domain/agents/acp/runtime/turn_lifecycle.rs)
+`ContentBlockDelta` events [share the same index](../packages/acp-runtime/src/runtime/events.rs)
+within their stream scope. [`publish_prompt_boundary`](../packages/acp-runtime/src/runtime/prompt_settlement.rs)
 emits `ContentBlockStop` for open blocks before the final result.
 
 1. [`persist_and_forward_event`](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_task_event.rs)
