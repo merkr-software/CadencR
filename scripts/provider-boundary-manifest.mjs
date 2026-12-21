@@ -49,7 +49,7 @@ export function readProviderManifest(root) {
     modules.push(module);
     let path = `packages/service/src/domain/agents/${module}/mod.rs`;
     if (prefix === "cadencr_") {
-      const adapter = crateMetadata(root, module);
+      const adapter = crateMetadata(root, module.replaceAll("_", "-"));
       if (adapter.crate !== prefix + module)
         throw new Error(`unexpected adapter crate for ${module}`);
       adapters.push(adapter);

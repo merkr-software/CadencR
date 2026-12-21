@@ -11,6 +11,7 @@ members = [
     "packages/turn-api",
     "packages/turn-engine",
     "packages/claude-agent-sdk-rs",
+    "packages/claude-code",
     "packages/cli-discovery",
     "packages/codex",
     "packages/codex-app-server-sdk-rs",

@@ -27,26 +27,36 @@ resolver = "2"
 test("the repository's own members are explicit paths", () => {
   const members = workspaceMembers(new URL("..", import.meta.url).pathname);
   assert.ok(members.includes("packages/agent-api"));
+  assert.ok(members.includes("packages/claude-code"));
   assert.ok(members.includes("packages/codex"));
   assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/service"));
   assert.ok(members.includes("packages/registry-publisher"));
 });
 
-test("the service links independent host, turn engine and Codex production graphs", () => {
+const runtimes = [
+  ["claude-code", "claude-agent-sdk-rs"],
+  ["codex", "codex-app-server-sdk-rs"],
+];
+
+test("the service links independent host, turn engine and adapter production graphs", () => {
   const dir = (name) => join(import.meta.dirname, "..", "packages", name);
   const graph = (name) =>
     collectPathDependencies(dir(name), (path) => readFileSync(path, "utf8")).map(({ dir }) => dir);
   const service = graph("service");
   assert.ok(service.includes(dir("host")));
-  assert.ok(service.includes(dir("codex")));
   assert.ok(service.includes(dir("turn-engine")));
   const host = graph("host");
   assert.ok(host.includes(dir("turn-api")));
-  for (const name of ["codex", "codex-app-server-sdk-rs", "service", "turn-engine"]) {
+  for (const name of ["service", "turn-engine", ...runtimes.flat()]) {
     assert.ok(!host.includes(dir(name)), `host depends on ${name}`);
   }
-  assert.ok(!graph("codex").includes(dir("host")));
+  for (const [adapter, sdk] of runtimes) {
+    assert.ok(service.includes(dir(adapter)), `service must link ${adapter}`);
+    const deps = graph(adapter);
+    assert.ok(deps.includes(dir(sdk)), `${adapter} must link ${sdk}`);
+    assert.ok(!deps.includes(dir("host")), `${adapter} depends on the host`);
+  }
 });
 
 test("turns depend only on runtime contracts and never pull in a provider or storage", () => {
@@ -104,23 +114,28 @@ function lockedDependencies(packages, root) {
   return names;
 }
 
-test("agent contracts and the standalone Codex adapter stay independent of the host", () => {
+test("agent contracts and standalone adapters stay independent of the host", () => {
   const { sdk, adapters } = providerBoundaryManifest();
   const crates = [...sdk, ...adapters];
   const packages = lockedPackages();
   assert.equal(packages.get("cadencr-host").version, packages.get("cadencr-service").version);
   const api = isolatedGraph(packages, "cadencr-agent-api");
-  const codex = isolatedGraph(packages, "cadencr-codex");
+  const adapterGraphs = new Map(adapters.map(({ name }) => [name, isolatedGraph(packages, name)]));
   const providerCrates = (graph) =>
     crates
       .map(({ name }) => name)
       .filter((name) => graph.has(name))
       .sort();
   assert.deepEqual(providerCrates(api), []);
-  assert.ok(codex.has("cadencr-agent-api"));
-  assert.deepEqual(providerCrates(codex), ["cadencr-codex", "codex-app-server-sdk-rs"]);
-  const transport = lockedDependencies(packages, "codex-app-server-sdk-rs");
-  for (const name of ["cadencr-codex", "cadencr-agent-api", "cadencr-service", "cadencr-host"]) {
-    assert.ok(!transport.has(name), `Codex transport depends on ${name}`);
+  for (const [directory, sdkName] of runtimes) {
+    const name = `cadencr-${directory}`;
+    const adapter = adapterGraphs.get(name);
+    assert.ok(adapter, `missing registered adapter ${name}`);
+    assert.ok(adapter.has("cadencr-agent-api"));
+    assert.deepEqual(providerCrates(adapter), [name, sdkName].sort());
+    const transport = lockedDependencies(packages, sdkName);
+    for (const dep of [name, "cadencr-agent-api", "cadencr-service", "cadencr-host"]) {
+      assert.ok(!transport.has(dep), `${sdkName} depends on ${dep}`);
+    }
   }
 });

@@ -11,7 +11,10 @@ use crate::domain::agents::extensions::ExtensionCli;
 use crate::domain::agents::relocation::ProviderRelocator;
 use crate::domain::agents::updates::native_cli::{LatestVersionSource, NativeCliUpdater};
 
-pub fn claude_metadata() -> ProviderRegistrationMetadata {
+pub fn claude_metadata_with_discovery(
+    spec: DiscoverySpec,
+    apply_override: fn(Option<PathBuf>),
+) -> ProviderRegistrationMetadata {
     ProviderRegistrationMetadata {
         aliases: aliases(&["claude", "claude-code", "Claude Code", "anthropic"]),
         model_guidance: Some(Cow::Borrowed(
@@ -23,12 +26,7 @@ pub fn claude_metadata() -> ProviderRegistrationMetadata {
             Box::pin(crate::domain::agents::claude_code::custom_models::list_custom_models(pool))
         }),
         ..with_native_updates(
-            discovery(
-                "claude",
-                "claude_cli_path",
-                claude_agent_sdk_rs::claude_discovery_spec(),
-                claude_agent_sdk_rs::set_binary_override,
-            ),
+            discovery("claude", "claude_cli_path", spec, apply_override),
             crate::domain::agents::claude_code::updates::latest_version,
             &["update"],
         )

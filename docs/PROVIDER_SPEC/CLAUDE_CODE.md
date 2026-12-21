@@ -6,15 +6,18 @@
 ![Current provider settings](../../packages/landing/src/assets/docs/v0.13.0/provider-claude.png)
 
 The Phase 0 catalog contract is pinned by
-[`claude_code_catalog.json`](../../packages/service/tests/fixtures/provider_parity/v1/claude_code_catalog.json)
+[`claude_code_catalog.json`](../../packages/claude-code/tests/fixtures/provider_parity/v1/claude_code_catalog.json)
 and asserted by an inline adapter test. It covers bootstrap identity, fallback
 models, ordering, and default without depending on a locally installed CLI.
 
 Status of the Claude Code adapter against [`FEATURES.md`](./FEATURES.md).
 
-The adapter lives in `packages/service/src/domain/agents/claude_code/`
-and speaks to the `claude` CLI via the
-`packages/claude-agent-sdk-rs/` SDK. The wire protocol is line-delimited
+The [Claude Code adapter](../../packages/claude-code/src/lib.rs) speaks to
+the `claude` CLI via the [SDK](../../packages/claude-agent-sdk-rs/).
+The [service assembly](../../packages/service/src/assembly.rs) registers one
+static instance. Startup warmup, local and mesh requests, and live sessions
+share its catalogs and learned context windows. The [host](../../packages/service/src/domain/agents/claude_code/)
+owns profile storage, custom models, CLI updates, process tracking, and MCP trust. The wire protocol is line-delimited
 JSON on the CLI's stdio (`--output-format stream-json
 --include-partial-messages`) plus typed `control_request` /
 `control_response` envelopes for out-of-band commands.
@@ -31,13 +34,13 @@ JSON on the CLI's stdio (`--output-format stream-json
 | 6 | Sub-agents | ✅ | `Task` tool + `parent_tool_use_id` on every child message; preserved verbatim. |
 | 7 | Todo | ✅ | `TodoWrite` is a native CLI tool; input shape already matches the canonical schema. |
 | 8 | Thinking level changes | ✅ | `CLAUDE_CODE_EFFORT_LEVEL` env + `--effort` at spawn; effort changes re-spawn the session transparently for the user. |
-| 9 | Model selection changes | ✅ | `set_model` control command applies on next turn. |
+| 9 | Model selection changes | ✅ | The next turn uses the selected model. The host can resume the conversation or switch a live runtime with `set_model`. |
 | 10 | Permissions: yes / no / always / session | ✅ | SDK `can_use_tool` callback bridged to Cadencr's permission UI. `AllowFuture` writes a `PermissionUpdate` to `userSettings` / `projectSettings` / `localSettings`. |
 | 11 | MCP | ✅ | `--mcp-config` at spawn, `set_mcp_servers` mid-session, status from `initialize.mcp_servers`. |
 | 12 | Plan approval | ✅ | `ExitPlanMode` gated through `can_use_tool`; on approve, `post_plan_approval_mode_wire` picks `Auto` for capable models else `AcceptEdits`. |
 | 13 | Context usage | ✅ | Authoritative `result.modelUsage[model].contextWindow`; `usage.total_input_tokens()` includes cache tokens. |
 | 14 | Compaction | ✅ | `compact_boundary` system events mapped to `CompactBoundary { trigger, pre_tokens }`. CLI does not expose a `/compact` command; user-initiated compaction falls back to Cadencr `SummaryReplay`. |
-| 15 | Command + skill list | ✅ | `slash_commands` + `skills` from `initialize`; both surfaced as `RuntimeSlashCommand` (kind `Command`). |
+| 15 | Command + skill list | ✅ | `initialize.commands` with a bundled fallback. Filesystem and synced skills appear as `Skill`. |
 | 16 | Replay / send-target detection | ✅ | `--resume <uuid>` on spawn; subsequent user messages routed via `session_id` on the user envelope. |
 
 Legend: ✅ implemented · 🟡 partial · ❌ missing.
@@ -50,7 +53,7 @@ Legend: ✅ implemented · 🟡 partial · ❌ missing.
 
 Cadencr's `RuntimePermissionMode` is mapped to the CLI's
 `--permission-mode` flag at spawn time
-(`claude_code/mod.rs::map_permission_mode`):
+(`packages/claude-code/src/session.rs::map_permission_mode`):
 
 | Cadencr mode | CLI flag |
 |---|---|
@@ -110,7 +113,7 @@ default; Cadencr forces summarized output explicitly.
 
 The CLI runs with `--output-format stream-json
 --include-partial-messages`. The SDK's reader task
-(`claude-agent-sdk-rs/src/query.rs`) deserializes each NDJSON line into
+(`packages/claude-agent-sdk-rs/src/query/reader.rs`) deserializes each NDJSON line into
 `SdkMessage` and forwards it on an mpsc channel. Stream event mapping:
 
 | SDK | Runtime |
@@ -154,10 +157,12 @@ The `Task` tool spawns a sub-agent. The CLI emits subsequent messages
 from the child carrying `parent_tool_use_id` set to the spawning
 `Task`'s `tool_use_id`. The adapter preserves that field on every
 `AssistantMessage`, `UserMessage`, and `StreamEvent` mapping it
-forwards (`claude_code/events.rs`).
+forwards (`packages/claude-code/src/events.rs`).
 
-The runtime does no extra correlation — the CLI already nests, and the
-UI uses `parent_tool_use_id` to render the child block under its parent.
+The [adapter](../../packages/claude-code/src/subagents.rs) also correlates
+task lifecycle events with tool results so background launches and
+completions remain distinct. The UI uses `parent_tool_use_id` to render
+the child block under its parent.
 
 ### 7. Todo
 
@@ -189,6 +194,11 @@ response (`supported_effort_levels`); shared code never hardcodes it.
 
 ### 9. Model selection changes
 
+When a new prompt changes the model, the [host](../../packages/service/src/domain/ws_session/runtime/prompt/prompt_runtime_config.rs)
+normally starts a new CLI process with `--resume` and the selected model.
+For a live change, the adapter resolves the model against the profile's
+catalog from session startup, using the same alias rules as a new launch.
+
 `Query::set_model(model)` sends:
 
 ```json
@@ -199,8 +209,9 @@ The CLI applies the new model on the next user turn — the in-flight
 turn keeps the model it started with — and the SDK awaits the matching
 `control_response` before returning. The runtime exposes this via
 `AgentRuntimeSession::set_model`. Available models come from
-`initialize.supported_models`, where each entry carries its own effort,
-fast-mode, and auto-mode capability flags.
+`initialize.models`, which reports each model's capabilities.
+The adapter leaves fast mode out of the catalog until the transport can
+apply it to a live session.
 
 ### 10. Permissions: yes / no / always / session
 
@@ -279,7 +290,7 @@ chosen by `post_plan_approval_mode_wire(model)`:
   4.6+, Sonnet 4.7+, …) → `auto`.
 - Older capable models → `acceptEdits`.
 
-The catalog is the live `initialize.supported_models` — the adapter
+The catalog is the live `initialize.models` — the adapter
 also handles aliases (`sonnet`, `opus`, `default`) by resolving them
 against models the catalog advertises.
 
@@ -317,12 +328,11 @@ asks for compaction, Cadencr falls back to the
 
 ### 15. Command + skill list
 
-`initialize` returns `slash_commands` and `skills` arrays. The adapter
-fetches both via `claude_agent_sdk_rs::list_commands(cwd, …)` and maps
-each entry to `RuntimeSlashCommand { name, description, kind: Command }`
-— skills and commands are presented uniformly in the UI's slash menu.
-
-The list is CWD-scoped; switching projects re-queries it.
+The [adapter](../../packages/claude-code/src/slash_catalog.rs) caches a
+nonempty list of CLI built-ins for the process. Each menu request scans the
+working directory and the selected profile again. Filesystem entries take
+precedence over matching CLI names. Synced skills are classified on a copy
+of the cached list so one profile cannot change another profile's menu.
 
 ### 16. Replay / send-target detection
 
@@ -355,7 +365,7 @@ step — the adapter holds a single live session per slot.
 
 ## Conversation branching
 
-`claude_code/branching.rs` implements `SessionBranching` by writing a new transcript
+`packages/claude-code/src/branching.rs` implements `SessionBranching` by writing a new transcript
 containing the prefix before the selected real user-prompt ordinal. Tool-result,
 meta, and compaction-summary records are excluded from prompt counting.
 

@@ -23,8 +23,8 @@ Read what the change needs, not everything below; a typo fix needs none of it.
 
 - `packages/desktop/`: Electron + React (`@cadencr/desktop`); `@` aliases `src/`. Requests to the backend use HTTP (Axios, generated client); updates arrive over WebSocket.
 - `packages/service/`: Rust backend (axum, utoipa), packaged as the Electron sidecar. Its `src/` holds two crates: `cadencr-host` (`host.rs`, manifest in `packages/host/`), with the HTTP, WebSocket, persistence and domain code, and `cadencr-service`, which links the host and the providers.
-- `packages/agent-api/`: runtime contracts for providers. `packages/codex/`: the Codex runtime.
-- `packages/*-sdk-rs/`: provider transport and protocol only; business behavior belongs in the service adapters. `packages/cli-discovery/` detects agent CLIs.
+- `packages/agent-api/`: runtime contracts for providers. `packages/claude-code/`, `packages/codex/` hold the standalone runtime adapters.
+- `packages/*-sdk-rs/`: provider transport and protocol only; business behavior belongs in the adapters. `packages/cli-discovery/` detects agent CLIs.
 - `packages/landing/`: Astro marketing site and docs. `packages/brand/`: brand assets. `plugins/`: official marketplace plugins.
 
 ## Commands
@@ -113,8 +113,8 @@ Generated from `.claude/rules/*.md`, like the scoped `AGENTS.md` files: edit tho
 | [no-destructive-ops](.claude/rules/no-destructive-ops.md) | Production database, disposable databases, rollbacks | Every task |
 | [no-optimistic-updates](.claude/rules/no-optimistic-updates.md) | State the backend owns follows its events, and the single source of agent status | `packages/desktop/src/**` |
 | [no-session-docs](.claude/rules/no-session-docs.md) | What may be committed as documentation | Every task |
-| [platform-support](.claude/rules/platform-support.md) | macOS and Linux behavior, and per-user paths | `packages/service/**`, `packages/host/**`, `packages/agent-api/**`, `packages/codex/**`, `packages/desktop/src/**`, `packages/desktop/electron/**`, `packages/desktop/build/**`, `packages/desktop/native/**`, `packages/desktop/scripts/**`, `packages/desktop/electron-builder*.yml`, `packages/app-paths-rs/**`, `packages/cli/**`, `packages/cli-discovery/**`, `packages/*-sdk-rs/**`, `packages/plugin-core/**`, `packages/registry-core/**`, `packages/registry-publisher/**`, `plugins/**`, `scripts/**` |
-| [provider-boundaries](.claude/rules/provider-boundaries.md) | Where provider-specific code goes (Claude, Codex, OpenCode, ACP) | `packages/agent-api/src/**`, `packages/codex/src/**`, `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
+| [platform-support](.claude/rules/platform-support.md) | macOS and Linux behavior, and per-user paths | `packages/service/**`, `packages/host/**`, `packages/agent-api/**`, `packages/codex/**`, `packages/claude-code/**`, `packages/turn-api/**`, `packages/turn-engine/**`, `packages/desktop/src/**`, `packages/desktop/electron/**`, `packages/desktop/build/**`, `packages/desktop/native/**`, `packages/desktop/scripts/**`, `packages/desktop/electron-builder*.yml`, `packages/app-paths-rs/**`, `packages/cli/**`, `packages/cli-discovery/**`, `packages/*-sdk-rs/**`, `packages/plugin-core/**`, `packages/registry-core/**`, `packages/registry-publisher/**`, `plugins/**`, `scripts/**` |
+| [provider-boundaries](.claude/rules/provider-boundaries.md) | Where provider-specific code goes (Claude, Codex, OpenCode, ACP) | `packages/agent-api/src/**`, `packages/claude-code/src/**`, `packages/codex/src/**`, `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
 | [routes](.claude/rules/routes.md) | TanStack routes, lazy pages, generated route tree | `packages/desktop/src/routes/**`, `packages/desktop/src/routeTree.gen.ts` |
 | [strict-typing](.claude/rules/strict-typing.md) | No `any`, and validating external data in TypeScript | `**/*.ts`, `**/*.tsx`, `**/*.mts` |
 
