@@ -5,19 +5,16 @@ mod provider_gate;
 #[path = "codex_prompt_queue/scenarios.rs"]
 mod scenarios;
 
-use cadencr_service::domain::ws_session::protocol::WsEnvelope;
+#[path = "common/ws.rs"]
+mod ws;
+
 use cadencr_service::shared::app_paths;
-use common::TEST_AUTH_TOKEN;
-use futures::{SinkExt, StreamExt};
 use provider_gate::ProviderGate;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tokio::net::TcpStream;
-use tokio_tungstenite::tungstenite::{client::IntoClientRequest, http::HeaderValue, Message};
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
+use ws::Socket;
 
-type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 struct Harness {
     base: String,
     client: reqwest::Client,
@@ -61,14 +58,7 @@ impl Harness {
                 .bind(feature["id"].as_i64().unwrap()).bind(uuid::Uuid::new_v4().to_string())
                 .execute(&self.pool).await.unwrap();
         }
-        let mut req = format!("{}/ws", self.base.replace("http://", "ws://"))
-            .into_client_request()
-            .unwrap();
-        req.headers_mut().insert(
-            "Sec-WebSocket-Protocol",
-            HeaderValue::from_str(&format!("cadencr-token.{TEST_AUTH_TOKEN}")).unwrap(),
-        );
-        let mut socket = tokio_tungstenite::connect_async(req).await.unwrap().0;
+        let mut socket = ws::connect(&self.base).await;
         send(&mut socket, "init", json!({"feature_id":feature["id"],"provider":"codex_cli","model":"qa-model","cwd":self.repo})).await;
         let initialized = until(&mut socket, "initialized").await;
         (
@@ -174,13 +164,8 @@ impl Harness {
         .unwrap()
     }
 }
-async fn send(socket: &mut Socket, action: &str, payload: Value) {
-    socket
-        .send(Message::Text(
-            String::from(WsEnvelope::new("session", action, payload)).into(),
-        ))
-        .await
-        .unwrap();
+async fn send(socket: &mut Socket, action: &str, payload: Value) -> String {
+    ws::send(socket, "session", action, payload).await
 }
 async fn prompt(socket: &mut Socket, session: i64, text: &str) {
     send(
@@ -193,14 +178,11 @@ async fn prompt(socket: &mut Socket, session: i64, text: &str) {
 async fn until(socket: &mut Socket, action: &str) -> Value {
     tokio::time::timeout(Duration::from_secs(15), async {
         loop {
-            let msg = socket.next().await.unwrap().unwrap();
-            if let Message::Text(text) = msg {
-                let event: Value = serde_json::from_str(&text).unwrap();
-                assert_ne!(event["action"], "error", "{event}");
-                if event["action"] == action {
-                    return event;
-                }
+            let event = ws::next(socket).await;
+            if event["action"] == action {
+                return event;
             }
+            assert_ne!(event["action"], "error", "{event}");
         }
     })
     .await
@@ -412,4 +394,5 @@ async fn codex_queue_and_steering_survive_compaction_and_normal_turns() {
     scenarios::deferred_retransmissions_run_once(&h).await;
     scenarios::queue_waits_for_compaction_initialization(&h).await;
     scenarios::completed_compaction_with_late_ack_drains_queue(&h).await;
+    scenarios::stop_overtakes_history_while_compaction_resumes(&h).await;
 }

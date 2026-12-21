@@ -37,3 +37,4 @@ mod project_mcp_visuals;
 mod project_mcp_worktree;
 mod remote_auth;
 mod remote_listener;
+mod session_transport;

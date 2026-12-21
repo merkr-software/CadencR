@@ -190,6 +190,8 @@ test("agent contracts, adapters and provider SDKs trigger boundaries and Rust ch
     ...providerBoundaryManifest().adapters.map(({ manifest }) => manifest),
     "packages/codex/src/event_loop.rs",
     "packages/host/Cargo.toml",
+    "packages/session-transport-api/Cargo.toml",
+    "packages/session-transport/src/inbound_lanes.rs",
     "packages/turn-api/Cargo.toml",
     "packages/turn-engine/src/runtime_hold.rs",
     "packages/codex-app-server-sdk-rs/src/lib.rs",

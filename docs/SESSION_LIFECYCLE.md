@@ -26,7 +26,17 @@ generation and interruption markers. Each reader owns its stream state and
 shares its hold with the prompt and Stop paths. The engine makes synchronous
 decisions against those states and synchronizes follow-up reservations.
 The host serializes generation and hold changes and owns runtime handles,
-durable writes, recovery, message UUIDs and WebSocket delivery.
+durable writes, recovery, message UUIDs, sequence numbers and viewer registration.
+
+After authentication and upgrade, the host delegates each session socket to
+the [session transport](../packages/session-transport/src/connection.rs).
+The host decodes and classifies each command, dispatches it and builds replies.
+The transport owns the [command lanes](../packages/session-transport/src/inbound_lanes.rs),
+their ordering barriers, rate limits and delivery to that socket. On disconnect
+the host releases read-only watchers before the transport drains accepted commands.
+The host then detaches the viewer. Revoking a remote device cancels an active
+connection and its workers. Once a disconnected socket has begun draining,
+accepted commands finish even if the caller stops waiting.
 
 ## Live status
 

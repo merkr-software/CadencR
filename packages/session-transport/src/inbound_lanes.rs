@@ -1,4 +1,4 @@
-//! The two lanes one connection runs its inbound commands on.
+//! The lanes one connection runs its inbound commands on.
 //!
 //! Commands run one at a time, in arrival order. A long one — a
 //! `session.compact` or `session.prompt.send` that first spawns its runtime —
@@ -14,22 +14,20 @@
 //!   steer or end a turn ended, or reached the point where the control acts
 //!   on it and called [`let_controls_through`]: a Stop sent after a prompt
 //!   stops the turn that prompt starts, without waiting for its runtime to
-//!   launch. Commands that cannot ([`is_neutral`]) never hold a control back:
+//!   launch. Commands that cannot ([`Lane::Neutral`]) never hold a control back:
 //!   the desktop records `/compact` in the prompt history (`history.add`)
 //!   between the compaction and the Stop, and that record would otherwise
 //!   wait behind the compaction and keep the Stop waiting with it.
 
-use crate::shared::discard::IgnoreClosed;
+use cadencr_agent_api::discard::IgnoreClosed;
 use std::future::Future;
 use std::sync::Arc;
 
-use tokio::sync::{mpsc, watch, Notify, Semaphore};
+use tokio::sync::{mpsc, watch, Notify};
 use tokio::task::{JoinHandle, JoinSet};
 use tracing::error;
 
-use crate::domain::ws_session::protocol::{
-    canonical_session_command_action, WsEnvelope, WsSessionCommandAction as Command,
-};
+use cadencr_session_transport_api::Lane;
 
 /// Commands queued on a lane before reading the socket waits for room again.
 const LANE_CAPACITY: usize = 64;
@@ -77,15 +75,15 @@ impl RunningCommand {
 #[derive(Debug)]
 pub(super) struct LaneClosed;
 
-struct OrderedCommand {
-    envelope: WsEnvelope,
+struct OrderedCommand<E> {
+    envelope: E,
     position: u64,
     /// Controls received before this command, all handled before it runs.
     controls_before: u64,
 }
 
-struct ControlCommand {
-    envelope: WsEnvelope,
+struct ControlCommand<E> {
+    envelope: E,
     /// Position of the last command received before this control that can
     /// change a turn; it and every command before it settle before it runs.
     commands_before: u64,
@@ -100,10 +98,10 @@ impl Drop for LaneEndGuard {
     }
 }
 
-pub(super) struct InboundLanes {
-    ordered: Option<mpsc::Sender<OrderedCommand>>,
-    control: Option<mpsc::Sender<ControlCommand>>,
-    concurrent: Option<mpsc::Sender<WsEnvelope>>,
+pub(super) struct InboundLanes<E> {
+    ordered: Option<mpsc::Sender<OrderedCommand<E>>>,
+    control: Option<mpsc::Sender<ControlCommand<E>>>,
+    concurrent: Option<mpsc::Sender<E>>,
     controls_received: u64,
     commands_received: u64,
     /// Position of the last received command that can change a turn.
@@ -112,19 +110,19 @@ pub(super) struct InboundLanes {
     workers: Vec<JoinHandle<()>>,
 }
 
-impl InboundLanes {
+impl<E: Send + 'static> InboundLanes<E> {
     /// Start the ordered, control, and bounded concurrent-read lanes; each
     /// runs `dispatch` on its commands.
     pub(super) fn spawn<D, F>(dispatch: D) -> Self
     where
-        D: Fn(WsEnvelope) -> F + Send + Sync + 'static,
+        D: Fn(E) -> F + Send + Sync + 'static,
         F: Future<Output = ()> + Send + 'static,
     {
         let dispatch = Arc::new(dispatch);
         let ended = Arc::new(Notify::new());
-        let (control_tx, mut control_rx) = mpsc::channel::<ControlCommand>(LANE_CAPACITY);
-        let (ordered_tx, mut ordered_rx) = mpsc::channel::<OrderedCommand>(LANE_CAPACITY);
-        let (concurrent_tx, concurrent_rx) = mpsc::channel::<WsEnvelope>(LANE_CAPACITY);
+        let (control_tx, mut control_rx) = mpsc::channel::<ControlCommand<E>>(LANE_CAPACITY);
+        let (ordered_tx, mut ordered_rx) = mpsc::channel::<OrderedCommand<E>>(LANE_CAPACITY);
+        let (concurrent_tx, concurrent_rx) = mpsc::channel::<E>(LANE_CAPACITY);
         let (handled_tx, mut handled_rx) = watch::channel(0u64);
         let (settled_tx, mut settled_rx) = watch::channel(0u64);
         let settled_tx = Arc::new(settled_tx);
@@ -183,31 +181,34 @@ impl InboundLanes {
     }
 
     /// Queue `envelope` on its lane. Waits only when that lane is full.
-    pub(super) async fn route(&mut self, envelope: WsEnvelope) -> Result<(), LaneClosed> {
-        if is_control(&envelope) {
-            let lane = self.control.as_ref().ok_or(LaneClosed)?;
-            let control = ControlCommand {
-                envelope,
-                commands_before: self.last_turn_command,
-            };
-            lane.send(control).await.map_err(|_| LaneClosed)?;
-            self.controls_received += 1;
-        } else if is_concurrent_read(&envelope) {
-            let lane = self.concurrent.as_ref().ok_or(LaneClosed)?;
-            lane.send(envelope).await.map_err(|_| LaneClosed)?;
-        } else {
-            let lane = self.ordered.as_ref().ok_or(LaneClosed)?;
-            let position = self.commands_received + 1;
-            let neutral = is_neutral(&envelope);
-            let command = OrderedCommand {
-                envelope,
-                position,
-                controls_before: self.controls_received,
-            };
-            lane.send(command).await.map_err(|_| LaneClosed)?;
-            self.commands_received = position;
-            if !neutral {
-                self.last_turn_command = position;
+    pub(super) async fn route(&mut self, lane: Lane, envelope: E) -> Result<(), LaneClosed> {
+        match lane {
+            Lane::Control => {
+                let lane = self.control.as_ref().ok_or(LaneClosed)?;
+                let control = ControlCommand {
+                    envelope,
+                    commands_before: self.last_turn_command,
+                };
+                lane.send(control).await.map_err(|_| LaneClosed)?;
+                self.controls_received += 1;
+            }
+            Lane::ConcurrentRead => {
+                let lane = self.concurrent.as_ref().ok_or(LaneClosed)?;
+                lane.send(envelope).await.map_err(|_| LaneClosed)?;
+            }
+            Lane::Neutral | Lane::Ordered => {
+                let ordered = self.ordered.as_ref().ok_or(LaneClosed)?;
+                let position = self.commands_received + 1;
+                let command = OrderedCommand {
+                    envelope,
+                    position,
+                    controls_before: self.controls_received,
+                };
+                ordered.send(command).await.map_err(|_| LaneClosed)?;
+                self.commands_received = position;
+                if lane == Lane::Ordered {
+                    self.last_turn_command = position;
+                }
             }
         }
         Ok(())
@@ -219,6 +220,8 @@ impl InboundLanes {
         self.ordered = None;
         self.control = None;
         self.concurrent = None;
+        // Once the peer has closed, the workers own the drain. Cancelling
+        // the waiter must not interrupt an accepted draft save or destroy.
         for worker in std::mem::take(&mut self.workers) {
             if let Err(join_error) = worker.await {
                 error!(%join_error, "WebSocket command lane ended abnormally");
@@ -227,41 +230,28 @@ impl InboundLanes {
     }
 }
 
-fn spawn_concurrent_lane<D, F>(
-    mut rx: mpsc::Receiver<WsEnvelope>,
+fn spawn_concurrent_lane<E: Send + 'static, D, F>(
+    mut rx: mpsc::Receiver<E>,
     dispatch: Arc<D>,
     end_guard: LaneEndGuard,
 ) -> JoinHandle<()>
 where
-    D: Fn(WsEnvelope) -> F + Send + Sync + 'static,
+    D: Fn(E) -> F + Send + Sync + 'static,
     F: Future<Output = ()> + Send + 'static,
 {
     tokio::spawn(async move {
         let _end = end_guard;
-        let semaphore = Arc::new(Semaphore::new(CONCURRENT_READ_LIMIT));
         let mut tasks = JoinSet::new();
         loop {
-            let permit = tokio::select! {
-                result = Arc::clone(&semaphore).acquire_owned() => match result {
-                    Ok(permit) => permit,
-                    Err(_) => break,
-                },
-                Some(joined) = tasks.join_next(), if !tasks.is_empty() => {
-                    reap_concurrent_task(joined);
-                    continue;
-                }
-            };
             tokio::select! {
-                maybe_envelope = rx.recv() => {
+                maybe_envelope = rx.recv(), if tasks.len() < CONCURRENT_READ_LIMIT => {
                     let Some(envelope) = maybe_envelope else { break; };
                     let dispatch = Arc::clone(&dispatch);
                     tasks.spawn(async move {
-                        let _permit = permit;
                         dispatch(envelope).await;
                     });
                 }
                 Some(joined) = tasks.join_next(), if !tasks.is_empty() => {
-                    drop(permit);
                     reap_concurrent_task(joined);
                 }
             }
@@ -280,14 +270,7 @@ fn reap_concurrent_task(joined: Result<(), tokio::task::JoinError>) {
     }
 }
 
-/// Stateless read-only requests that never mutate session state or depend on
-/// earlier ordered commands (so they run off the ordered lane with bounded
-/// concurrency).
-fn is_concurrent_read(envelope: &WsEnvelope) -> bool {
-    envelope.domain == "commands"
-}
-
-impl Drop for InboundLanes {
+impl<E> Drop for InboundLanes<E> {
     /// A connection cancelled mid-command (remote device revoked) drops what
     /// it was running, as it did when commands ran inline.
     fn drop(&mut self) {
@@ -295,40 +278,6 @@ impl Drop for InboundLanes {
             worker.abort();
         }
     }
-}
-
-/// Commands that only read or record beside the conversation (prompt history,
-/// drafts, config reads, app requests): they never start, steer or end a turn,
-/// so a control has nothing to wait for in them.
-fn is_neutral(envelope: &WsEnvelope) -> bool {
-    match envelope.domain.as_str() {
-        "app" => true,
-        "session" => matches!(
-            canonical_session_command_action(&envelope.action),
-            Some(
-                Command::HistoryGet
-                    | Command::HistoryAdd
-                    | Command::DraftGet
-                    | Command::DraftSave
-                    | Command::ConfigGet
-            )
-        ),
-        _ => false,
-    }
-}
-
-fn is_control(envelope: &WsEnvelope) -> bool {
-    envelope.domain == "session"
-        && matches!(
-            canonical_session_command_action(&envelope.action),
-            Some(
-                Command::Interrupt
-                    | Command::Suspend
-                    | Command::Resume
-                    | Command::PermissionRespond
-                    | Command::GateClose
-            )
-        )
 }
 
 #[cfg(test)]
@@ -339,87 +288,60 @@ mod tests {
 
     use super::*;
 
-    fn envelope(action: &str, tag: &str) -> WsEnvelope {
-        WsEnvelope {
-            id: tag.to_string(),
-            domain: "session".to_string(),
-            action: action.to_string(),
-            r#ref: None,
-            payload: serde_json::Value::Null,
-        }
-    }
+    type CommandLog = Arc<Mutex<Vec<&'static str>>>;
 
     /// Lanes whose dispatch records each command's id, and holds the command
     /// tagged `blocked` (or `yielding`, which first lets controls through)
     /// until the returned sender fires. `panics` panics.
-    fn recording_lanes() -> (InboundLanes, Arc<Mutex<Vec<String>>>, oneshot::Sender<()>) {
+    fn recording_lanes() -> (InboundLanes<&'static str>, CommandLog, oneshot::Sender<()>) {
         let log = Arc::new(Mutex::new(Vec::new()));
         let (release_tx, release_rx) = oneshot::channel::<()>();
         let release = Arc::new(Mutex::new(Some(release_rx)));
         let recorded = Arc::clone(&log);
-        let lanes = InboundLanes::spawn(move |envelope: WsEnvelope| {
+        let lanes = InboundLanes::spawn(move |id: &'static str| {
             let log = Arc::clone(&recorded);
             let release = Arc::clone(&release);
             async move {
-                assert_ne!(envelope.id, "panics", "a handler panicked");
-                if envelope.id == "yielding" {
+                assert_ne!(id, "panics", "a handler panicked");
+                if id == "yielding" {
                     let_controls_through();
                 }
-                if envelope.id == "blocked" || envelope.id == "yielding" {
+                if id == "blocked" || id == "yielding" {
                     let gate = release.lock().await.take().expect("one blocked command");
                     gate.await.expect("the test releases the blocked command");
                 }
-                log.lock().await.push(envelope.id);
+                log.lock().await.push(id);
             }
         });
         (lanes, log, release_tx)
     }
 
-    async fn stays_unrun(log: &Mutex<Vec<String>>, len: usize) {
+    async fn stays_unrun(log: &Mutex<Vec<&'static str>>, len: usize) {
         tokio::time::sleep(Duration::from_millis(20)).await;
         assert_eq!(log.lock().await.len(), len, "the command still waits");
     }
 
-    async fn wait_for_log(log: &Mutex<Vec<String>>, len: usize) -> Vec<String> {
+    async fn wait_for_log(log: &Mutex<Vec<&'static str>>, len: usize) -> Vec<&'static str> {
         tokio::time::timeout(Duration::from_secs(1), async {
             loop {
                 let entries = log.lock().await.clone();
                 if entries.len() >= len {
                     return entries;
                 }
-                tokio::task::yield_now().await;
+                tokio::time::sleep(Duration::from_millis(1)).await;
             }
         })
         .await
         .expect("the lanes ran the commands")
     }
 
-    #[test]
-    fn controls_are_the_commands_that_steer_running_work() {
-        for action in [
-            "interrupt",
-            "suspend",
-            "resume",
-            "permission.respond",
-            "gate.close",
-        ] {
-            assert!(is_control(&envelope(action, "c")), "{action}");
-        }
-        for action in ["init", "prompt.send", "compact", "destroy", "model.set"] {
-            assert!(!is_control(&envelope(action, "c")), "{action}");
-        }
-        let mut app = envelope("interrupt", "c");
-        app.domain = "app".to_string();
-        assert!(!is_control(&app));
-    }
-
     /// The live defect: a Stop sent right after `session.compact` waited for
     /// the compaction's runtime spawn, so Codex compacted to the end.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_stop_runs_once_the_earlier_command_lets_controls_through() {
         let (mut lanes, log, release) = recording_lanes();
-        lanes.route(envelope("compact", "yielding")).await.unwrap();
-        lanes.route(envelope("interrupt", "stop")).await.unwrap();
+        lanes.route(Lane::Ordered, "yielding").await.unwrap();
+        lanes.route(Lane::Control, "stop").await.unwrap();
 
         assert_eq!(wait_for_log(&log, 1).await, vec!["stop"]);
 
@@ -430,14 +352,11 @@ mod tests {
 
     /// A Stop sent after a follow-up prompt must not overtake it: the prompt
     /// would reach a runtime already stopped and start a new turn.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_stop_waits_for_an_earlier_command_that_keeps_it_out() {
         let (mut lanes, log, release) = recording_lanes();
-        lanes
-            .route(envelope("prompt.send", "blocked"))
-            .await
-            .unwrap();
-        lanes.route(envelope("interrupt", "stop")).await.unwrap();
+        lanes.route(Lane::Ordered, "blocked").await.unwrap();
+        lanes.route(Lane::Control, "stop").await.unwrap();
         stays_unrun(&log, 0).await;
 
         release.send(()).unwrap();
@@ -448,15 +367,12 @@ mod tests {
     /// Found live from the desktop: `/compact` sends `compact`, records the
     /// prompt with `history.add`, then the Stop. The record queued behind the
     /// compaction must not keep the Stop waiting until the compaction started.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn the_desktop_compact_sequence_lets_its_stop_through() {
         let (mut lanes, log, release) = recording_lanes();
-        lanes.route(envelope("compact", "yielding")).await.unwrap();
-        lanes
-            .route(envelope("history.add", "history"))
-            .await
-            .unwrap();
-        lanes.route(envelope("interrupt", "stop")).await.unwrap();
+        lanes.route(Lane::Ordered, "yielding").await.unwrap();
+        lanes.route(Lane::Neutral, "history").await.unwrap();
+        lanes.route(Lane::Control, "stop").await.unwrap();
 
         assert_eq!(wait_for_log(&log, 1).await, vec!["stop"]);
 
@@ -469,57 +385,26 @@ mod tests {
     }
 
     /// The same sequence after a prompt keeps the Stop behind the prompt.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn the_desktop_prompt_sequence_keeps_its_stop_after_the_prompt() {
         let (mut lanes, log, release) = recording_lanes();
-        lanes
-            .route(envelope("prompt.send", "blocked"))
-            .await
-            .unwrap();
-        lanes
-            .route(envelope("history.add", "history"))
-            .await
-            .unwrap();
-        lanes.route(envelope("interrupt", "stop")).await.unwrap();
+        lanes.route(Lane::Ordered, "blocked").await.unwrap();
+        lanes.route(Lane::Neutral, "history").await.unwrap();
+        lanes.route(Lane::Control, "stop").await.unwrap();
         stays_unrun(&log, 0).await;
 
         release.send(()).unwrap();
         let entries = wait_for_log(&log, 3).await;
-        let position = |id: &str| entries.iter().position(|entry| entry == id).unwrap();
+        let position = |id: &str| entries.iter().position(|entry| *entry == id).unwrap();
         assert!(position("blocked") < position("stop"));
         lanes.finish().await;
     }
 
-    #[test]
-    fn neutral_commands_cannot_change_a_turn() {
-        for action in [
-            "history.add",
-            "history.get",
-            "draft.save",
-            "draft.get",
-            "config.get",
-        ] {
-            assert!(is_neutral(&envelope(action, "n")), "{action}");
-        }
-        for action in [
-            "prompt.send",
-            "compact",
-            "init",
-            "model.set",
-            "branch.rewind",
-        ] {
-            assert!(!is_neutral(&envelope(action, "n")), "{action}");
-        }
-        let mut app = envelope("subscribe.git_status", "n");
-        app.domain = "app".to_string();
-        assert!(is_neutral(&app));
-    }
-
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_panicking_handler_ends_the_lanes_at_once() {
         let (mut lanes, _log, _release) = recording_lanes();
         let ended = lanes.ended();
-        lanes.route(envelope("model.set", "panics")).await.unwrap();
+        lanes.route(Lane::Ordered, "panics").await.unwrap();
 
         tokio::time::timeout(Duration::from_secs(1), ended.notified())
             .await
@@ -531,12 +416,12 @@ mod tests {
         let_controls_through();
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_command_waits_for_the_controls_received_before_it() {
         let (mut lanes, log, release) = recording_lanes();
-        lanes.route(envelope("model.set", "before")).await.unwrap();
-        lanes.route(envelope("interrupt", "blocked")).await.unwrap();
-        lanes.route(envelope("prompt.send", "after")).await.unwrap();
+        lanes.route(Lane::Ordered, "before").await.unwrap();
+        lanes.route(Lane::Control, "blocked").await.unwrap();
+        lanes.route(Lane::Ordered, "after").await.unwrap();
 
         assert_eq!(wait_for_log(&log, 1).await, vec!["before"]);
         stays_unrun(&log, 1).await;
@@ -549,29 +434,23 @@ mod tests {
         lanes.finish().await;
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn finishing_runs_every_command_already_received() {
         let (mut lanes, log, release) = recording_lanes();
-        lanes.route(envelope("init", "blocked")).await.unwrap();
-        lanes
-            .route(envelope("prompt.send", "prompt"))
-            .await
-            .unwrap();
-        lanes.route(envelope("gate.close", "gate")).await.unwrap();
+        lanes.route(Lane::Ordered, "blocked").await.unwrap();
+        lanes.route(Lane::Ordered, "prompt").await.unwrap();
+        lanes.route(Lane::Control, "gate").await.unwrap();
         release.send(()).unwrap();
 
         lanes.finish().await;
 
-        let entries = log.lock().await.clone();
-        assert_eq!(entries.len(), 3);
-        let position = |id: &str| entries.iter().position(|entry| entry == id).unwrap();
-        assert!(position("blocked") < position("prompt"));
+        assert_eq!(*log.lock().await, ["blocked", "prompt", "gate"]);
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn dropping_the_lanes_cancels_the_running_command() {
         let (mut lanes, log, _release) = recording_lanes();
-        lanes.route(envelope("compact", "blocked")).await.unwrap();
+        lanes.route(Lane::Ordered, "blocked").await.unwrap();
         tokio::task::yield_now().await;
         let workers: Vec<_> = lanes.workers.iter().map(JoinHandle::abort_handle).collect();
 
@@ -579,7 +458,7 @@ mod tests {
 
         tokio::time::timeout(Duration::from_secs(1), async {
             while !workers.iter().all(tokio::task::AbortHandle::is_finished) {
-                tokio::task::yield_now().await;
+                tokio::time::sleep(Duration::from_millis(1)).await;
             }
         })
         .await
@@ -587,13 +466,26 @@ mod tests {
         assert!(log.lock().await.is_empty());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
+    async fn dropping_the_waiter_after_peer_close_still_drains_in_order() {
+        let (mut lanes, log, release) = recording_lanes();
+        lanes.route(Lane::Ordered, "blocked").await.unwrap();
+        lanes.route(Lane::Neutral, "draft").await.unwrap();
+        let mut drain = Box::pin(lanes.finish());
+        assert!(futures::poll!(&mut drain).is_pending());
+        drop(drain);
+        release.send(()).unwrap();
+        assert_eq!(wait_for_log(&log, 2).await, ["blocked", "draft"]);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn commands_get_runs_off_the_ordered_lane_with_bounded_concurrency() {
         let (mut lanes, log, release) = recording_lanes();
-        lanes.route(envelope("init", "blocked")).await.unwrap();
-        let mut cmd = envelope("get", "commands-1");
-        cmd.domain = "commands".to_string();
-        lanes.route(cmd).await.unwrap();
+        lanes.route(Lane::Ordered, "blocked").await.unwrap();
+        lanes
+            .route(Lane::ConcurrentRead, "commands-1")
+            .await
+            .unwrap();
 
         assert_eq!(wait_for_log(&log, 1).await, vec!["commands-1"]);
 
@@ -602,7 +494,7 @@ mod tests {
         lanes.finish().await;
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn concurrent_read_lane_caps_in_flight_tasks() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         let active = Arc::new(AtomicUsize::new(0));
@@ -620,19 +512,9 @@ mod tests {
             }
         });
         for i in 0..(CONCURRENT_READ_LIMIT * 2) {
-            let mut cmd = envelope("get", &format!("cmd-{i}"));
-            cmd.domain = "commands".to_string();
-            lanes.route(cmd).await.unwrap();
+            lanes.route(Lane::ConcurrentRead, i).await.unwrap();
         }
         lanes.finish().await;
-        let observed_peak = peak.load(Ordering::SeqCst);
-        assert!(
-            observed_peak >= 2,
-            "expected concurrent execution, peak={observed_peak}"
-        );
-        assert!(
-            observed_peak <= CONCURRENT_READ_LIMIT,
-            "expected peak <= {CONCURRENT_READ_LIMIT}, got {observed_peak}"
-        );
+        assert_eq!(peak.load(Ordering::SeqCst), 4);
     }
 }

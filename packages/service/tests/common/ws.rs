@@ -21,12 +21,14 @@ pub async fn connect(base: &str) -> Socket {
     tokio_tungstenite::connect_async(request).await.unwrap().0
 }
 
-pub async fn send(socket: &mut Socket, domain: &str, action: &str, payload: Value) {
+pub async fn send(socket: &mut Socket, domain: &str, action: &str, payload: Value) -> String {
     let envelope = WsEnvelope::new(domain, action, payload);
+    let id = envelope.id.clone();
     socket
         .send(Message::Text(String::from(envelope).into()))
         .await
         .unwrap();
+    id
 }
 
 pub async fn next(socket: &mut Socket) -> Value {

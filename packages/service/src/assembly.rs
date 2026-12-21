@@ -1,11 +1,18 @@
-//! The service composition root for turns and runtime providers. Every entry point,
-//! including library consumers, uses the same injected factories.
+//! The service composition root for session sockets, turns and providers.
+//! Library consumers use the same injected factories.
+
+use cadencr_session_transport_api::SessionTransport;
 
 use crate::domain::agents::acp::runtime::{AcpRuntime, RUNTIMES};
 use crate::domain::agents::providers::{
     claude_metadata_with_discovery, codex_metadata, opencode_metadata, BuiltinProvider,
     ProviderAdapterHandle, ProviderRegistrationMetadata, BUILTIN_TABLES,
 };
+use crate::domain::ws_session::handler::{SessionSocket, TRANSPORTS};
+
+#[linkme::distributed_slice(TRANSPORTS)]
+static SESSION_TRANSPORT: &'static dyn SessionTransport<SessionSocket> =
+    &cadencr_session_transport::Transport;
 
 #[linkme::distributed_slice(cadencr_turn_api::ENGINES)]
 static TURN_ENGINE: &'static dyn cadencr_turn_api::TurnEngine = &cadencr_turn_engine::Engine;
