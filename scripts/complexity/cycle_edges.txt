@@ -26,12 +26,6 @@ packages/service/src/app_state.rs -> packages/service/src/domain/ports/cache.rs
 packages/service/src/app_state.rs -> packages/service/src/remote/mod.rs
 packages/service/src/domain/agents/extensions/service.rs -> packages/service/src/domain/agents/extensions/skills_service.rs
 packages/service/src/domain/agents/extensions/skills_service.rs -> packages/service/src/domain/agents/extensions/service.rs
-packages/service/src/domain/agents/opencode/acp/adapter.rs -> packages/service/src/domain/agents/opencode/commands.rs
-packages/service/src/domain/agents/opencode/acp/mod.rs -> packages/service/src/domain/agents/opencode/acp/adapter.rs
-packages/service/src/domain/agents/opencode/acp/v2/wire/mod.rs -> packages/service/src/domain/agents/opencode/acp/v2/wire/subagents.rs
-packages/service/src/domain/agents/opencode/acp/v2/wire/subagents.rs -> packages/service/src/domain/agents/opencode/acp/v2/wire/mod.rs
-packages/service/src/domain/agents/opencode/commands.rs -> packages/service/src/domain/agents/opencode/commands/probe.rs
-packages/service/src/domain/agents/opencode/commands/probe.rs -> packages/service/src/domain/agents/opencode/acp/mod.rs
 packages/service/src/domain/agents/providers/installed/slash_commands.rs -> packages/service/src/domain/agents/providers/installed/updates.rs
 packages/service/src/domain/agents/providers/installed/updates.rs -> packages/service/src/domain/agents/providers/installed/slash_commands.rs
 packages/service/src/domain/editor/content_search.rs -> packages/service/src/domain/editor/routes.rs

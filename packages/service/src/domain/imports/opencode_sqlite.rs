@@ -2,12 +2,11 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use opencode_sdk_rs::parsing::parse_message_from;
-use opencode_sdk_rs::types::{MessagePart, MessageRole, ModelRef};
 use serde_json::{json, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::{Row, SqlitePool};
 
+use crate::domain::agents::opencode::bindings;
 use crate::error::AppError;
 
 use super::types::{truncate_title, ImportedConversation, ImportedMessage};
@@ -99,14 +98,14 @@ async fn list_v1_conversations(
     .await?;
 
     let mut out = Vec::with_capacity(sessions.len());
+    let session_model = bindings().session_model;
     for session in sessions {
         let source_session_id: String = session.try_get("id")?;
         if known.contains(&source_session_id) {
             continue;
         }
         let title: String = session.try_get("title")?;
-        let model =
-            opencode_session_model(session.try_get::<Option<String>, _>("model").ok().flatten());
+        let model = session_model(session.try_get::<Option<String>, _>("model").ok().flatten());
         let started_at = int_timestamp_field(&session, "time_created");
         let modified_at = int_timestamp_field(&session, "time_updated").or(started_at.clone());
         let messages = load_session_messages(pool, &source_session_id).await?;
@@ -128,11 +127,6 @@ async fn list_v1_conversations(
         });
     }
     Ok(out)
-}
-
-fn opencode_session_model(raw: Option<String>) -> Option<String> {
-    let model_ref = serde_json::from_str::<ModelRef>(raw.as_deref()?).ok()?;
-    Some(format!("{}/{}", model_ref.provider_id, model_ref.model_id))
 }
 
 fn opencode_db_files() -> Result<Vec<PathBuf>, AppError> {
@@ -183,6 +177,7 @@ async fn load_session_messages(
     .await?;
 
     let mut out = Vec::new();
+    let append_message = bindings().append_message;
     for row in rows {
         let message_id: String = row.try_get("id")?;
         let data: String = row.try_get("data")?;
@@ -197,19 +192,7 @@ async fn load_session_messages(
         if !parts.is_empty() {
             ensure_object_field(&mut message_json, "parts", Value::Array(parts));
         }
-        let Some(message) = parse_message_from(&message_json) else {
-            continue;
-        };
-        for part in message.parts {
-            if let Some(imported) = imported_message_from_part(
-                &message.role,
-                message.model.as_deref(),
-                part,
-                message.created_at.as_deref(),
-            ) {
-                out.push(imported);
-            }
-        }
+        append_message(&message_json, &mut out);
     }
     Ok(out)
 }
@@ -236,87 +219,9 @@ async fn load_message_parts(
         .collect())
 }
 
-fn imported_message_from_part(
-    role: &MessageRole,
-    model: Option<&str>,
-    part: MessagePart,
-    created_at: Option<&str>,
-) -> Option<ImportedMessage> {
-    match part {
-        MessagePart::Text { text, .. } => Some(ImportedMessage {
-            role: role_name(role),
-            content: text,
-            message_type: "text".to_string(),
-            tool_name: None,
-            tool_use_id: None,
-            model: model.map(ToOwned::to_owned),
-            created_at: created_at.map(ToOwned::to_owned),
-        }),
-        MessagePart::Thinking { thinking, .. } => Some(ImportedMessage {
-            role: "assistant".to_string(),
-            content: thinking,
-            message_type: "thinking".to_string(),
-            tool_name: None,
-            tool_use_id: None,
-            model: model.map(ToOwned::to_owned),
-            created_at: created_at.map(ToOwned::to_owned),
-        }),
-        MessagePart::ToolUse {
-            tool_id,
-            name,
-            input,
-            ..
-        } => Some(ImportedMessage {
-            role: "assistant".to_string(),
-            content: serde_json::to_string(&input).unwrap_or_default(),
-            message_type: "tool_call".to_string(),
-            tool_name: Some(name),
-            tool_use_id: Some(tool_id),
-            model: model.map(ToOwned::to_owned),
-            created_at: created_at.map(ToOwned::to_owned),
-        }),
-        MessagePart::ToolResult {
-            tool_use_id,
-            is_error,
-            content,
-            ..
-        } => Some(ImportedMessage {
-            role: "tool".to_string(),
-            content: string_content(content),
-            message_type: if is_error {
-                "tool_error"
-            } else {
-                "tool_result"
-            }
-            .to_string(),
-            tool_name: None,
-            tool_use_id: Some(tool_use_id),
-            model: None,
-            created_at: created_at.map(ToOwned::to_owned),
-        }),
-        MessagePart::StepFinish { .. } | MessagePart::Other(_) => None,
-    }
-}
-
-fn role_name(role: &MessageRole) -> String {
-    match role {
-        MessageRole::User => "user".to_string(),
-        MessageRole::Assistant => "assistant".to_string(),
-        MessageRole::System => "system".to_string(),
-        MessageRole::Other(role) => role.clone(),
-    }
-}
-
 fn ensure_object_field(value: &mut Value, key: &str, field: Value) {
     if let Some(object) = value.as_object_mut() {
         object.entry(key.to_string()).or_insert(field);
-    }
-}
-
-fn string_content(value: Value) -> String {
-    match value {
-        Value::String(text) => text,
-        other => serde_json::to_string(&other).unwrap_or_default(),
     }
 }
 

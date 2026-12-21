@@ -34,6 +34,7 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/process"));
   assert.ok(members.includes("packages/claude-code"));
   assert.ok(members.includes("packages/codex"));
+  assert.ok(members.includes("packages/opencode"));
   assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/service"));
   for (const dir of socketCrates) assert.ok(members.includes(`packages/${dir}`), dir);
@@ -45,6 +46,7 @@ const { adapters, sdk, shared } = providerBoundaryManifest();
 const runtimes = [
   ["claude-code", "claude-agent-sdk-rs"],
   ["codex", "codex-app-server-sdk-rs"],
+  ["opencode", "opencode-sdk-rs"],
 ];
 
 test("the service links independent host, session transport, turn engine and adapter production graphs", () => {
@@ -78,6 +80,8 @@ test("the service links independent host, session transport, turn engine and ada
     assert.ok(service.includes(dir(adapter)), `service must link ${adapter}`);
     const deps = graph(adapter);
     assert.ok(deps.includes(dir(sdk)), `${adapter} must link ${sdk}`);
+    assert.equal(deps.includes(dir("acp")), adapter === "opencode", adapter);
+    assert.ok(!deps.includes(dir("acp-runtime")), adapter);
     assert.ok(!deps.includes(dir("host")), `${adapter} depends on the host`);
   }
 });
@@ -136,7 +140,7 @@ function isolatedGraph(name, { allowAcp = false, allowAxumWs = false } = {}) {
     // The workspace lock includes axum-macros even for the WebSocket-only crates.
     if (allowAxumWs && ["axum", "axum-core", "axum-macros"].includes(dep)) continue;
     assert.doesNotMatch(dep, /^(cadencr-service|cadencr-host|axum|sqlx|rusqlite)(-|$)/);
-    if (!allowAcp) assert.doesNotMatch(dep, /^agent-client-protocol(-|$)/);
+    if (!allowAcp) assert.doesNotMatch(dep, /^(agent-client-protocol|cadencr-acp)(-|$)/);
   }
   return graph;
 }
@@ -152,6 +156,24 @@ function lockedPackages() {
   return index;
 }
 
+// Cargo.lock combines production and test edges. Both OpenCode crates run a
+// loopback HTTP fixture. Never drop a production edge, including a renamed
+// or target-specific one, or an edge from a different crate.
+function usesTestServerOnly({ manifest }) {
+  const cargo = parseToml(readFileSync(join(import.meta.dirname, "..", manifest), "utf8"));
+  return (
+    cargo["dev-dependencies"]?.axum !== undefined &&
+    ![...crateDependencies(cargo)].some(([key, spec]) => (spec.package ?? key) === "axum")
+  );
+}
+
+const testServers = new Set(
+  [...sdk, ...adapters]
+    .filter(({ name }) => ["opencode-sdk-rs", "cadencr-opencode"].includes(name))
+    .filter(usesTestServerOnly)
+    .map(({ name }) => name),
+);
+
 function lockedDependencies(root) {
   const pending = new Set([root]);
   const names = new Set();
@@ -159,7 +181,10 @@ function lockedDependencies(root) {
     const pkg = packages.get(id);
     assert.ok(pkg, `missing locked package ${id}`);
     names.add(pkg.name);
-    for (const dep of pkg.dependencies ?? []) pending.add(dep);
+    for (const dep of pkg.dependencies ?? []) {
+      if (testServers.has(pkg.name) && packages.get(dep)?.name === "axum") continue;
+      pending.add(dep);
+    }
   }
   return names;
 }
@@ -168,7 +193,12 @@ test("agent contracts and standalone adapters stay independent of the host", () 
   const crates = [...sdk, ...adapters];
   assert.equal(packages.get("cadencr-host").version, packages.get("cadencr-service").version);
   const api = isolatedGraph("cadencr-agent-api");
-  const adapterGraphs = new Map(adapters.map(({ name }) => [name, isolatedGraph(name)]));
+  const adapterGraphs = new Map(
+    adapters.map(({ name }) => [
+      name,
+      isolatedGraph(name, { allowAcp: name === "cadencr-opencode" }),
+    ]),
+  );
   const providerCrates = (graph) =>
     crates
       .map(({ name }) => name)
@@ -180,6 +210,8 @@ test("agent contracts and standalone adapters stay independent of the host", () 
     const adapter = adapterGraphs.get(name);
     assert.ok(adapter, `missing registered adapter ${name}`);
     assert.ok(adapter.has("cadencr-agent-api"));
+    assert.equal(adapter.has("cadencr-acp"), name === "cadencr-opencode", name);
+    assert.ok(!adapter.has("cadencr-acp-runtime"), name);
     assert.deepEqual(providerCrates(adapter), [name, sdkName].sort());
     const transport = lockedDependencies(sdkName);
     for (const dep of [name, "cadencr-agent-api", "cadencr-service", "cadencr-host"]) {
@@ -215,6 +247,8 @@ test("ACP crates, adapters, transport SDKs and session transport follow the serv
     .split("\n");
   for (const { name, manifest } of [...shared, ...adapters, ...transports]) {
     assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
+    const cargo = parseToml(readFileSync(join(import.meta.dirname, "..", manifest), "utf8"));
+    assert.equal(cargo.package.version, packages.get("cadencr-service").version, manifest);
     assert.ok(release.includes(manifest), manifest);
   }
   for (const dir of socketCrates) assert.ok(release.includes(`packages/${dir}/Cargo.toml`), dir);

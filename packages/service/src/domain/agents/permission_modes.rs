@@ -6,10 +6,6 @@ use super::runtime_adapter;
 /// Strictly parse a permission mode wire string, returning `None` for unknown
 /// values instead of defaulting to `Default`.
 pub(crate) fn parse_permission_mode_wire(mode: &str) -> Option<RuntimePermissionMode> {
-    if let Some(agent_name) = super::opencode::agents::agent_name_from_mode_id(mode) {
-        return Some(RuntimePermissionMode::OpenCodeAgent(agent_name.to_string()));
-    }
-
     match mode {
         "default" => Some(RuntimePermissionMode::Default),
         "acceptEdits" => Some(RuntimePermissionMode::AcceptEdits),
@@ -18,7 +14,8 @@ pub(crate) fn parse_permission_mode_wire(mode: &str) -> Option<RuntimePermission
         "ask" => Some(RuntimePermissionMode::Ask),
         "auto" => Some(RuntimePermissionMode::Auto),
         "dontAsk" => Some(RuntimePermissionMode::DontAsk),
-        _ => None,
+        _ => (super::opencode::bindings().agent_name_from_mode_id)(mode)
+            .map(|name| RuntimePermissionMode::OpenCodeAgent(name.to_owned())),
     }
 }
 
@@ -37,7 +34,7 @@ pub(crate) fn permission_mode_wire(mode: &RuntimePermissionMode) -> String {
         RuntimePermissionMode::Auto => "auto".to_string(),
         RuntimePermissionMode::DontAsk => "dontAsk".to_string(),
         RuntimePermissionMode::OpenCodeAgent(name) => {
-            super::opencode::agents::mode_id_for_agent(name)
+            (super::opencode::bindings().mode_id_for_agent)(name)
         }
     }
 }

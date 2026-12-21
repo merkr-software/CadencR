@@ -1,7 +1,6 @@
 pub mod development;
 pub mod installed;
 mod model_validation;
-pub(crate) mod opencode;
 mod ownership;
 mod registry;
 mod settings;

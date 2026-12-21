@@ -198,7 +198,7 @@ fn tool_messages(
     let name = item
         .get("name")
         .and_then(Value::as_str)
-        .map(|name| opencode_sdk_rs::canonical_tool_name(name.to_owned()));
+        .map(|name| (super::bindings().canonical_tool_name)(name.to_owned()));
     let state = item.get("state").unwrap_or(&Value::Null);
     let input = state.get("input").unwrap_or(&Value::Null);
     let mut call = message("assistant", input.to_string(), "tool_call");

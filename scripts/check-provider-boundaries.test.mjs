@@ -66,7 +66,7 @@ function registryFixture(context) {
   write("packages/acme/Cargo.toml", '[package]\nname = "cadencr-acme"');
   write(
     "packages/acme/src/lib.rs",
-    'pub const PROVIDER_ID: &str = "acme_cli";\nuse acme_sdk_rs::Client;\nuse cadencr_service::AppState;',
+    'pub const PROVIDER_ID: &str = "acme_cli";\nuse acme_sdk_rs::Client;\nuse cadencr_service::AppState;\nuse cadencr_acp::AcpClient;\nuse cadencr_acp_runtime::runtime;',
   );
   write(
     "packages/acme-sdk-rs/src/lib.rs",
@@ -154,8 +154,8 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   );
   assert.deepEqual(
     dependencies("packages/acme/src/lib.rs"),
-    ["cadencr_service"],
-    "the adapter can import its transport and cannot import the service",
+    ["cadencr_acp", "cadencr_acp_runtime", "cadencr_service"],
+    "only the OpenCode adapter may use the ACP client and no adapter may use the engine",
   );
   assert.deepEqual(
     dependencies("packages/service/src/shared/leak.rs"),
