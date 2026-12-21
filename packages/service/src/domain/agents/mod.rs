@@ -9,7 +9,7 @@ pub mod codex_profiles;
 pub mod discovery;
 pub mod extensions;
 mod mcp_tool_names;
-pub(crate) mod mcp_wrapper;
+pub(crate) use cadencr_agent_api::mcp_wrapper;
 pub mod model_refs;
 pub mod opencode;
 pub mod orchestration_skills;
@@ -25,7 +25,7 @@ pub mod selection;
 pub mod updates;
 
 /// Time allowed to close runtimes and again to drain their streams.
-pub(crate) const RUNTIME_SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+pub(crate) use cadencr_agent_api::adapter::RUNTIME_SHUTDOWN_TIMEOUT;
 
 pub use cadencr_agent_api::{config_migration, question_answers};
 pub use discovery::apply_binary_overrides_from_settings;

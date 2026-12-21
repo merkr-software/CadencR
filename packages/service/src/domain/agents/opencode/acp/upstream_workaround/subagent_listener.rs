@@ -29,7 +29,7 @@ use crate::domain::agents::adapter::{
     RuntimeSubagentUpdate,
 };
 use crate::domain::agents::opencode::stream_synthesizer::StreamSynthesizer;
-use crate::domain::mcp::trusted::CadencrMcpTrust;
+use cadencr_acp::host::McpApproval;
 
 /// Pending-permissions map; the adapter's `respond_permission_fallback`
 /// reads it to route a reply to `POST /permission/{id}/reply`.
@@ -116,7 +116,7 @@ async fn poll_permissions(
     };
     state.prune_surfaced_permissions(&entries);
     for entry in entries {
-        let trust = state.browser_trust;
+        let trust = &state.browser_trust;
         if try_auto_allow_trusted_cadencr_browser_permission(client, directory, &entry, trust).await
         {
             continue;
@@ -146,11 +146,11 @@ pub(super) struct ListenerState {
     /// still ends on the previous run until the new prompt lands.
     resumed_at: HashMap<String, usize>,
     /// Whether Cadencr's browser tools skip the permission prompt.
-    browser_trust: CadencrMcpTrust,
+    browser_trust: McpApproval,
 }
 
 impl ListenerState {
-    pub(super) fn new(root_session_id: String, browser_trust: CadencrMcpTrust) -> Self {
+    pub(super) fn new(root_session_id: String, browser_trust: McpApproval) -> Self {
         Self {
             root_session_id,
             browser_trust,

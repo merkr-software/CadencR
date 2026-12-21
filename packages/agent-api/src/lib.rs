@@ -12,5 +12,6 @@ pub mod config_migration;
 pub mod discard;
 pub mod frontmatter;
 pub mod keyed_locks;
+pub mod mcp_wrapper;
 pub mod question_answers;
 pub mod response_style;

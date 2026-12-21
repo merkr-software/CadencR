@@ -19,6 +19,14 @@ pub mod domain {
     pub mod agents {
         pub use cadencr_host::domain::agents::*;
 
+        pub mod acp {
+            pub use cadencr_host::domain::agents::acp::*;
+            pub mod runtime {
+                pub use cadencr_acp_runtime::runtime::*;
+                pub use cadencr_host::domain::agents::acp::runtime::{AcpRuntime, RUNTIMES};
+            }
+        }
+
         pub mod providers {
             pub use crate::assembly::claude_metadata;
             pub use cadencr_host::domain::agents::providers::*;

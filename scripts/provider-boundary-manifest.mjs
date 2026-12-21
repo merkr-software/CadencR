@@ -61,5 +61,8 @@ export function readProviderManifest(root) {
     return id;
   });
   if (modules.length === 0) throw new Error("BUILTIN_PROVIDERS contains no provider modules");
-  return { modules, ids, adapters, sdk: providerSdkMetadata(root) };
+  const shared = ["acp", "acp-runtime", "process"].map((directory) =>
+    crateMetadata(root, directory),
+  );
+  return { modules, ids, adapters, sdk: providerSdkMetadata(root), shared };
 }

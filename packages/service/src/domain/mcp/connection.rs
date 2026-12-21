@@ -10,17 +10,15 @@ use futures::{stream::FuturesUnordered, StreamExt};
 use tempfile::TempDir;
 use tokio::io::AsyncReadExt;
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 pub(crate) use reporter::Reporter;
 
 use super::servers::{mcp_server_name, AgentType};
 use super::trusted::is_cadencr_server;
-use crate::domain::agents::adapter::{
-    RuntimeError, RuntimeEvent, RuntimeEventKind, RuntimeEventMetadata, RuntimeMcpServerConfig,
-    RuntimeMcpServerStatus,
-};
+use crate::domain::agents::adapter::RuntimeMcpServerConfig;
+use cadencr_acp::connection::{ConnectionState, Connections, ServerStates};
 
 const SOCKET_ENV: &str = "CADENCR_MCP_STATUS_SOCKET";
 
@@ -75,7 +73,7 @@ impl Listener {
         ))
     }
 
-    async fn run(self, index: usize, statuses: watch::Sender<Vec<&'static str>>) {
+    async fn run(self, statuses: watch::Sender<ServerStates>) {
         let mut clients = FuturesUnordered::new();
         loop {
             let next = tokio::select! {
@@ -83,24 +81,27 @@ impl Listener {
                 result = self.socket.accept() => match result {
                     Ok((mut stream, _)) => {
                         clients.push(async move { wait_for_close(&mut stream).await });
-                        "connected"
+                        ConnectionState::Connected
                     }
                     Err(error) if matches!(error.kind(), io::ErrorKind::Interrupted | io::ErrorKind::ConnectionAborted) => continue,
                     Err(error) => {
                         tracing::warn!(%error, server = %self.name, "MCP status listener failed");
-                        "unknown"
+                        ConnectionState::Unknown
                     }
                 },
                 _ = clients.next(), if !clients.is_empty() => {
                     if !clients.is_empty() { continue; }
-                    "disconnected"
+                    ConnectionState::Disconnected
                 }
             };
             statuses.send_if_modified(|statuses| {
-                let previous = std::mem::replace(&mut statuses[index], next);
+                let state = statuses
+                    .get_mut(&self.name)
+                    .expect("registered MCP listener");
+                let previous = std::mem::replace(state, next);
                 previous != next
             });
-            if next == "unknown" {
+            if next == ConnectionState::Unknown {
                 return;
             }
         }
@@ -116,135 +117,32 @@ async fn wait_for_close(stream: &mut UnixStream) {
     }
 }
 
-#[derive(Default)]
-pub(crate) struct Connections {
-    names: Vec<String>,
-    statuses: Option<watch::Receiver<Vec<&'static str>>>,
-    tasks: JoinSet<()>,
+pub(crate) fn attach(servers: Option<&mut HashMap<String, RuntimeMcpServerConfig>>) -> Connections {
+    start(Listener::attach(servers))
 }
 
-#[derive(Clone, Default)]
-pub(crate) struct ConnectedServers {
-    names: Vec<String>,
-    statuses: Option<watch::Receiver<Vec<&'static str>>>,
-}
-
-impl ConnectedServers {
-    pub(crate) fn contains(&self, server: &str) -> bool {
-        self.names
-            .iter()
-            .position(|name| name == server)
-            .zip(self.statuses.as_ref())
-            .is_some_and(|(index, states)| states.borrow()[index] == "connected")
+fn start(listeners: Vec<Listener>) -> Connections {
+    if listeners.is_empty() {
+        return Connections::default();
     }
-}
-
-impl Connections {
-    pub(crate) fn attach(servers: Option<&mut HashMap<String, RuntimeMcpServerConfig>>) -> Self {
-        Self::start(Listener::attach(servers))
+    let states = listeners
+        .iter()
+        .map(|listener| (listener.name.clone(), ConnectionState::Configured))
+        .collect();
+    let (statuses, receiver) = watch::channel(states);
+    let mut tasks = JoinSet::new();
+    for listener in listeners {
+        tasks.spawn(listener.run(statuses.clone()));
     }
-
-    fn start(listeners: Vec<Listener>) -> Self {
-        let mut connections = Self::default();
-        if !listeners.is_empty() {
-            let (statuses, receiver) = watch::channel(vec!["configured"; listeners.len()]);
-            connections.statuses = Some(receiver);
-            for (index, listener) in listeners.into_iter().enumerate() {
-                connections.names.push(listener.name.clone());
-                connections
-                    .tasks
-                    .spawn(listener.run(index, statuses.clone()));
-            }
-        }
-        connections
-    }
-
-    pub(crate) fn observed(&self) -> ConnectedServers {
-        ConnectedServers {
-            names: self.names.clone(),
-            statuses: self.statuses.clone(),
-        }
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.names.is_empty()
-    }
-
-    pub(crate) fn apply_initial(&mut self, statuses: &mut [RuntimeMcpServerStatus]) {
-        if let Some(observed) = &mut self.statuses {
-            let current = observed.borrow_and_update();
-            overlay(&self.names, statuses, |index| current[index]);
-        }
-    }
-
-    // Called after queueing the initial snapshot. The receiver remembers its
-    // version, so any transition since then still wakes the relay.
-    pub(crate) fn publish_changes(
-        &mut self,
-        events: &mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
-    ) {
-        if let Some(observed) = &self.statuses {
-            self.tasks
-                .spawn(publish_changes(observed.clone(), events.clone()));
-        }
-    }
-
-    pub(crate) fn apply(&self, statuses: &mut [RuntimeMcpServerStatus]) {
-        if let Some(observed) = &self.statuses {
-            let current = observed.borrow();
-            overlay(&self.names, statuses, |index| current[index]);
-        } else {
-            self.apply_disconnected(statuses);
-        }
-    }
-
-    pub(crate) fn apply_disconnected(&self, statuses: &mut [RuntimeMcpServerStatus]) -> bool {
-        !self.is_empty() && overlay(&self.names, statuses, |_| "disconnected")
-    }
-
-    pub(crate) async fn stop(&mut self) {
-        self.tasks.shutdown().await;
-        self.statuses = None;
-    }
-}
-
-fn overlay(
-    names: &[String],
-    statuses: &mut [RuntimeMcpServerStatus],
-    observed: impl Fn(usize) -> &'static str,
-) -> bool {
-    let mut applied = false;
-    for status in statuses.iter_mut().filter(|s| s.status == "unknown") {
-        if let Some(index) = names.iter().position(|name| *name == status.name) {
-            status.status = observed(index).into();
-            applied = true;
-        }
-    }
-    applied
-}
-
-async fn publish_changes(
-    mut observed: watch::Receiver<Vec<&'static str>>,
-    events: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
-) {
-    while observed.changed().await.is_ok() {
-        let Ok(permit) = events.reserve().await else {
-            return;
-        };
-        // The consumer reads the latest snapshot. Changes during the wait
-        // for queue capacity belong to this same invalidation.
-        drop(observed.borrow_and_update());
-        permit.send(Ok(RuntimeEvent::new(
-            RuntimeEventMetadata::default(),
-            RuntimeEventKind::McpServersChanged,
-        )));
-    }
+    Connections::new(receiver, tasks)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent, RuntimeMcpServerStatus};
     use std::time::Duration;
+    use tokio::sync::mpsc;
 
     const TIMEOUT: Duration = Duration::from_secs(2);
     const NAME: &str = "cadencr-workspace";
@@ -277,8 +175,8 @@ mod tests {
         let (other_listener, other_path) = Listener::bind(NAME.into()).unwrap();
         let (tx, mut updates) = mpsc::channel(8);
         let (other_tx, mut other_updates) = mpsc::channel(8);
-        let mut connections = Connections::start(vec![listener]);
-        let mut other = Connections::start(vec![other_listener]);
+        let mut connections = start(vec![listener]);
+        let mut other = start(vec![other_listener]);
         connections.publish_changes(&tx);
         other.publish_changes(&other_tx);
         assert_eq!(status(&connections), "configured");
@@ -317,7 +215,10 @@ mod tests {
         replacement.tools_listed();
         changed(&mut updates).await;
         assert_eq!(status(&connections), "connected");
+        let approval_view = connections.observed();
+        assert!(approval_view.contains(NAME));
         connections.stop().await;
+        assert!(!approval_view.contains(NAME));
         assert!(!std::path::Path::new(&path).exists());
         assert_eq!(status(&connections), "disconnected");
         assert_eq!(status(&other), "connected");
@@ -326,8 +227,8 @@ mod tests {
     #[tokio::test]
     async fn init_covers_existing_connections_and_the_relay_catches_later_changes() {
         let (listener, path) = Listener::bind(NAME.into()).unwrap();
-        let mut connections = Connections::start(vec![listener]);
-        let mut observed = connections.statuses.as_ref().unwrap().clone();
+        let mut connections = start(vec![listener]);
+        let mut observed = connections.receiver();
         let child = UnixStream::connect(&path).await.unwrap();
         tokio::time::timeout(TIMEOUT, observed.changed())
             .await
@@ -353,8 +254,8 @@ mod tests {
     async fn listeners_keep_tracking_while_the_runtime_event_queue_is_full() {
         let (first, first_path) = Listener::bind(NAME.into()).unwrap();
         let (second, second_path) = Listener::bind("cadencr-project".into()).unwrap();
-        let mut connections = Connections::start(vec![first, second]);
-        let mut observed = connections.statuses.as_ref().unwrap().clone();
+        let mut connections = start(vec![first, second]);
+        let mut observed = connections.receiver();
         let (tx, mut updates) = mpsc::channel(1);
         tx.send(Err(RuntimeError::new("occupy the event queue")))
             .await
@@ -365,7 +266,10 @@ mod tests {
         let _second = UnixStream::connect(second_path).await.unwrap();
         tokio::time::timeout(
             TIMEOUT,
-            observed.wait_for(|states| states == &["connected", "connected"]),
+            observed.wait_for(|states| {
+                states[NAME] == ConnectionState::Connected
+                    && states["cadencr-project"] == ConnectionState::Connected
+            }),
         )
         .await
         .unwrap()
@@ -373,7 +277,10 @@ mod tests {
         drop(first);
         tokio::time::timeout(
             TIMEOUT,
-            observed.wait_for(|states| states == &["disconnected", "connected"]),
+            observed.wait_for(|states| {
+                states[NAME] == ConnectionState::Disconnected
+                    && states["cadencr-project"] == ConnectionState::Connected
+            }),
         )
         .await
         .unwrap()

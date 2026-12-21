@@ -2,6 +2,9 @@
 description: Where provider-specific code goes (Claude, Codex, OpenCode, ACP)
 paths:
   - "packages/agent-api/src/**"
+  - "packages/acp/src/**"
+  - "packages/acp-runtime/src/**"
+  - "packages/process/src/**"
   - "packages/claude-code/src/**"
   - "packages/codex/src/**"
   - "packages/service/src/**"
@@ -17,6 +20,9 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | `packages/*-sdk-rs/` | Transport and protocol details only |
 | `packages/claude-code/`, `packages/codex/` | Each adapter implements runtime behavior using the agent API and its own transport SDK |
 | `packages/service/src/domain/agents/opencode/` | OpenCode runtime behavior |
+| `packages/acp/` | Shared ACP client and adapter hooks, independent of the host and provider SDKs |
+| `packages/acp-runtime/` | ACP sessions and lifecycle, independent of the host and provider SDKs. Only the service façade links this crate in production. Without host authorization the runtime must request permission. |
+| `packages/process/` | Shared process observation and process group shutdown |
 | `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | Host integration, profile storage, process ownership, MCP trust checks, extensions, updates and relocation. The host owns the registry and validates installed descriptors. |
 | `cadencr-service` | The only production crate that links the host and the standalone adapters |
 | `packages/service/src/domain/agents/providers/` | The shared registry and provider-neutral resolution |

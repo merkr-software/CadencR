@@ -14,7 +14,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 use super::super::adapter_normalize::{normalize_edit_input, normalize_tool_name, opencode_mode};
-use super::super::browser_trust::opencode_browser_trust;
+use super::super::browser_trust::foreign_server_names;
 use super::super::mcp_status::opencode_mcp_statuses;
 use super::super::prompt_usage::prompt_response_usage;
 use super::super::resolved_mcp::ResolvedMcpConfig;
@@ -25,7 +25,6 @@ use crate::domain::agents::adapter::{
 };
 use crate::domain::agents::mcp_tool_names::McpToolNameResolver;
 use crate::domain::agents::opencode::commands::LiveCommandCatalog;
-use crate::domain::mcp::trusted::CadencrMcpTrust;
 
 pub(super) struct OpenCodeV2Hooks {
     binary: PathBuf,
@@ -138,15 +137,8 @@ impl AcpProviderHooks for OpenCodeV2Hooks {
         matches!(tool_name, "Task" | "Agent")
     }
 
-    async fn cadencr_browser_trust(
-        &self,
-        cwd: &Path,
-        injected: CadencrMcpTrust,
-    ) -> CadencrMcpTrust {
-        if !injected.is_trusted() {
-            return injected;
-        }
-        opencode_browser_trust(injected, self.resolved_mcp.servers(cwd).await)
+    async fn foreign_mcp_servers(&self, cwd: &Path) -> Option<Vec<String>> {
+        foreign_server_names(self.resolved_mcp.servers(cwd).await)
     }
 
     async fn record_available_commands(&self, cwd: &Path, commands: Vec<RuntimeSlashCommand>) {

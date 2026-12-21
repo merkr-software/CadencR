@@ -788,6 +788,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-acp"
+version = "0.17.3"
+dependencies = [
+ "agent-client-protocol",
+ "async-trait",
+ "bon",
+ "cadencr-agent-api",
+ "cadencr-process",
+ "cli-discovery",
+ "futures",
+ "libc",
+ "linkme",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "cadencr-acp-runtime"
+version = "0.17.3"
+dependencies = [
+ "agent-client-protocol",
+ "async-trait",
+ "bon",
+ "cadencr-acp",
+ "cadencr-agent-api",
+ "cadencr-process",
+ "cli-discovery",
+ "futures",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "cadencr-agent-api"
 version = "0.17.3"
 dependencies = [
@@ -888,11 +931,14 @@ dependencies = [
  "base64 0.23.1",
  "bon",
  "bzip2",
+ "cadencr-acp",
+ "cadencr-acp-runtime",
  "cadencr-agent-api",
  "cadencr-app-paths",
  "cadencr-claude-code",
  "cadencr-codex",
  "cadencr-plugin-core",
+ "cadencr-process",
  "cadencr-registry-core",
  "cadencr-registry-publisher",
  "cadencr-tab-backend",
@@ -1013,6 +1059,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-process"
+version = "0.17.3"
+dependencies = [
+ "bon",
+ "cli-discovery",
+ "futures",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "cadencr-provider-sdk"
 version = "0.6.0"
 dependencies = [
@@ -1076,6 +1139,7 @@ dependencies = [
  "anyhow",
  "axum",
  "bon",
+ "cadencr-acp-runtime",
  "cadencr-claude-code",
  "cadencr-codex",
  "cadencr-host",

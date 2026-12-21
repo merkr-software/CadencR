@@ -114,7 +114,12 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   The [Claude](../packages/claude-agent-sdk-rs/), [Codex](../packages/codex-app-server-sdk-rs/)
   and [OpenCode](../packages/opencode-sdk-rs/) SDKs handle protocol details
   and share [cli-discovery](../packages/cli-discovery/) to locate executables.
-  OpenCode sessions use the service's [Agent Client Protocol transport](../packages/service/src/domain/agents/acp/).
+- **Agent Client Protocol.** OpenCode and installed providers use the
+  [ACP client and hooks](../packages/acp/src/lib.rs). The service links the
+  [session engine](../packages/acp-runtime/src/lib.rs) for prompts, replies,
+  event delivery and shutdown. The [host](../packages/service/src/domain/agents/acp/mod.rs)
+  supplies process ownership, shutdown state and MCP authorization. The
+  engine cannot grant automatic approval without a host decision.
 - **Installed providers.** [`GenericAcpAdapter`](../packages/service/src/domain/agents/providers/installed/adapter.rs)
   consumes [ACP descriptors](./PROVIDER_SPEC/INSTALLED_ACP_PROVIDERS.md).
   [In-tree providers](../plugins/providers/) use [provider-plugin-sdk-rs](../packages/provider-plugin-sdk-rs/)

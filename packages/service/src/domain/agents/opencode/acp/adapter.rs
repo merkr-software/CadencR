@@ -1,5 +1,5 @@
 use super::adapter_normalize::{normalize_edit_input, normalize_tool_name, opencode_mode};
-use super::browser_trust::opencode_browser_trust;
+use super::browser_trust::foreign_server_names;
 use super::events_subagent_synthesis::{extract_subagent_body, synthesize_subagent_text_event};
 use super::events_tool_call_question::{question_start_event, question_update_event};
 use super::mcp_status::opencode_mcp_statuses;
@@ -25,8 +25,8 @@ use crate::domain::agents::adapter::{
 use crate::domain::agents::mcp_tool_names::McpToolNameResolver;
 use crate::domain::agents::opencode::commands::LiveCommandCatalog;
 use crate::domain::agents::opencode::questions::extract_question_answers;
-use crate::domain::mcp::trusted::CadencrMcpTrust;
 use async_trait::async_trait;
+use cadencr_acp::host::McpApproval;
 use opencode_sdk_rs::OpenCodeClient;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -265,7 +265,7 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
         session_id: &str,
         cwd: &Path,
         context_window: Option<u64>,
-        browser_trust: CadencrMcpTrust,
+        browser_trust: McpApproval,
         tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
     ) -> Option<JoinHandle<()>> {
         if self.naming {
@@ -292,16 +292,10 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
     async fn discard_unprompted_session(&self, session_id: &str) -> Result<(), RuntimeError> {
         super::discard_unprompted(&self.http, session_id, &self.cwd).await
     }
-    async fn cadencr_browser_trust(
-        &self,
-        cwd: &Path,
-        injected: CadencrMcpTrust,
-    ) -> CadencrMcpTrust {
-        if !injected.is_trusted() {
-            return injected;
-        }
-        opencode_browser_trust(injected, self.resolved_mcp.servers(cwd).await)
+    async fn foreign_mcp_servers(&self, cwd: &Path) -> Option<Vec<String>> {
+        foreign_server_names(self.resolved_mcp.servers(cwd).await)
     }
+
     async fn record_available_commands(&self, cwd: &Path, commands: Vec<RuntimeSlashCommand>) {
         self.live_commands.record(cwd, commands).await;
     }
@@ -411,7 +405,7 @@ mod tests {
                 "ses",
                 std::path::Path::new("/tmp"),
                 None,
-                crate::domain::mcp::trusted::CadencrMcpTrust::default(),
+                cadencr_acp::host::McpApproval::default(),
                 tx,
             )
             .is_none());

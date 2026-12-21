@@ -15,25 +15,25 @@ use crate::domain::agents::opencode::permissions::permission_options;
 use crate::domain::agents::opencode::tool_names::{
     canonical_acp_tool_name, canonical_cadencr_tool_name,
 };
-use crate::domain::mcp::trusted::CadencrMcpTrust;
 use crate::domain::permission_bridge::extract_permission_preview;
+use cadencr_acp::host::McpApproval;
 
 pub(super) fn should_auto_allow_trusted_cadencr_browser_permission(
     entry: &PendingPermission,
-    trust: CadencrMcpTrust,
+    trust: &McpApproval,
 ) -> bool {
     entry
         .tool
         .as_deref()
         .map(|raw| canonical_cadencr_tool_name(&canonical_acp_tool_name(raw)))
-        .is_some_and(|name| trust.allows_tool_name(&name))
+        .is_some_and(|name| trust.allows_in_mode(&name, false))
 }
 
 pub(super) async fn try_auto_allow_trusted_cadencr_browser_permission(
     client: &OpenCodeClient,
     directory: &str,
     entry: &PendingPermission,
-    trust: CadencrMcpTrust,
+    trust: &McpApproval,
 ) -> bool {
     if !should_auto_allow_trusted_cadencr_browser_permission(entry, trust) {
         return false;
@@ -89,7 +89,7 @@ fn merge_tool_input(metadata: &Value, patterns: &[String]) -> Value {
 mod tests {
     use super::{build_request, should_auto_allow_trusted_cadencr_browser_permission};
     use crate::domain::mcp::trusted::test_support::injected_browser_servers;
-    use crate::domain::mcp::trusted::CadencrMcpTrust;
+    use cadencr_acp::host::McpApproval;
     use opencode_sdk_rs::PendingPermission;
     use serde_json::json;
 
@@ -130,15 +130,15 @@ mod tests {
             ..sample()
         };
 
-        let trust = CadencrMcpTrust::injected_in(Some(&injected_browser_servers()));
+        let trust = McpApproval::for_servers(Some(&injected_browser_servers()), &[]);
         assert!(should_auto_allow_trusted_cadencr_browser_permission(
-            &entry, trust
+            &entry, &trust
         ));
         // The same tool name from a session where Cadencr did not attach its
         // browser server comes from someone else's `cadencr-browser`.
         assert!(!should_auto_allow_trusted_cadencr_browser_permission(
             &entry,
-            CadencrMcpTrust::default()
+            &McpApproval::default()
         ));
     }
 

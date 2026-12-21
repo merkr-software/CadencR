@@ -121,6 +121,9 @@ test("the real watcher covers the host, turns, agent contracts, adapters and the
   }
   for (const dependency of [
     "agent-api",
+    "acp",
+    "acp-runtime",
+    "process",
     "claude-code",
     "claude-agent-sdk-rs",
     "codex",

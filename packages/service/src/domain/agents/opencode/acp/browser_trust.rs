@@ -6,45 +6,38 @@
 //! browser trust therefore holds only when OpenCode's resolved config has no
 //! server that could answer as `cadencr-browser`.
 
-use opencode_sdk_rs::OpenCodeMcpServerStatus;
-
 use super::resolved_mcp::ResolvedServers;
-use crate::domain::mcp::trusted::{normalized_server_name, CadencrMcpTrust};
+use crate::domain::mcp::trusted::normalized_server_name;
 
 /// The tool-name prefix Cadencr reads as its browser server's as is
 /// (`canonical_cadencr_tool_name` passes `mcp__cadencr-…` names through).
 const CANONICAL_BROWSER_PREFIX: &str = "mcp__cadencr-browser__";
 
-/// `resolved`: OpenCode's resolved config. Only a config that was read and
-/// parsed keeps the trust; otherwise the browser tools go through the
-/// permission prompt the user sees, which is the safe outcome.
-pub(super) fn opencode_browser_trust(
-    injected: CadencrMcpTrust,
-    resolved: ResolvedServers,
-) -> CadencrMcpTrust {
-    match resolved {
-        Ok(configured) => trust_beside(injected, &configured),
+/// Only an unambiguous inventory can rule out a collision. The host checks
+/// these foreign names against the servers it actually attached.
+pub(super) fn foreign_server_names(resolved: ResolvedServers) -> Option<Vec<String>> {
+    let configured = match resolved {
+        Ok(configured) => configured,
         Err(error) => {
             tracing::warn!(
                 %error,
                 "could not read OpenCode's resolved MCP config; Cadencr browser tools will ask for permission"
             );
-            CadencrMcpTrust::default()
+            return None;
         }
+    };
+    if configured
+        .iter()
+        .any(|server| flattens_into_canonical_browser_names(&server.name))
+    {
+        return None;
     }
-}
-
-/// `configured`: the servers of OpenCode's own config, never the ones
-/// Cadencr passes over ACP.
-fn trust_beside(
-    injected: CadencrMcpTrust,
-    configured: &[OpenCodeMcpServerStatus],
-) -> CadencrMcpTrust {
-    let names = || configured.iter().map(|server| server.name.as_str());
-    if names().any(flattens_into_canonical_browser_names) {
-        return CadencrMcpTrust::default();
-    }
-    injected.shadowed_by(names())
+    Some(
+        configured
+            .iter()
+            .map(|server| server.name.clone())
+            .collect(),
+    )
 }
 
 /// OpenCode names a tool `<server>_<tool>`, so a foreign server whose
@@ -60,9 +53,9 @@ fn flattens_into_canonical_browser_names(server: &str) -> bool {
 mod tests {
     use opencode_sdk_rs::OpenCodeMcpServerStatus;
 
-    use super::{opencode_browser_trust, trust_beside};
+    use super::{foreign_server_names, ResolvedServers};
     use crate::domain::mcp::trusted::test_support::injected_browser_servers;
-    use crate::domain::mcp::trusted::CadencrMcpTrust;
+    use cadencr_acp::host::McpApproval;
     use std::sync::Arc;
 
     fn configured(name: &str) -> OpenCodeMcpServerStatus {
@@ -72,8 +65,15 @@ mod tests {
         }
     }
 
-    fn injected() -> CadencrMcpTrust {
-        CadencrMcpTrust::injected_in(Some(&injected_browser_servers()))
+    fn approval(resolved: ResolvedServers) -> McpApproval {
+        let Some(foreign) = foreign_server_names(resolved) else {
+            return McpApproval::default();
+        };
+        McpApproval::for_servers(Some(&injected_browser_servers()), &foreign)
+    }
+
+    fn trust_beside(server: &str) -> McpApproval {
+        approval(Ok(Arc::new(vec![configured(server)])))
     }
 
     #[test]
@@ -83,12 +83,9 @@ mod tests {
             "cadencr_browser",
             "cadencr-browser_browser",
         ] {
-            assert!(
-                !trust_beside(injected(), &[configured(name)]).is_trusted(),
-                "{name}"
-            );
+            assert!(!trust_beside(name).is_trusted(), "{name}");
         }
-        assert!(trust_beside(injected(), &[configured("chrome-devtools")]).is_trusted());
+        assert!(trust_beside("chrome-devtools").is_trusted());
     }
 
     #[test]
@@ -100,19 +97,16 @@ mod tests {
             "mcp__cadencr-browser",
             "mcp__cadencr-browser__x",
         ] {
-            assert!(
-                !trust_beside(injected(), &[configured(name)]).is_trusted(),
-                "{name}"
-            );
+            assert!(!trust_beside(name).is_trusted(), "{name}");
         }
-        assert!(trust_beside(injected(), &[configured("mcp-tools")]).is_trusted());
+        assert!(trust_beside("mcp-tools").is_trusted());
     }
 
     #[test]
     fn only_a_config_that_was_read_keeps_the_trust() {
         let read = Ok(Arc::new(vec![configured("chrome-devtools")]));
-        assert!(opencode_browser_trust(injected(), read).is_trusted());
+        assert!(approval(read).is_trusted());
         let unreadable = Err("opencode debug config returned invalid JSON".to_string());
-        assert!(!opencode_browser_trust(injected(), unreadable).is_trusted());
+        assert!(!approval(unreadable).is_trusted());
     }
 }

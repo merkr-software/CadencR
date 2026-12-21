@@ -174,7 +174,7 @@ after unexpected exit.
 1. Under the database lock, [startup](../packages/service/src/startup/recovery.rs)
    reconciles the quit journal and checks the [process ownership journal](../packages/service/src/domain/agents/process_sessions/journal.rs).
    Recovery must verify that the previous service's agents have stopped. The OS
-   can reuse a PID. [Process identity](../packages/service/src/shared/process_table/owned_session.rs)
+   can reuse a PID. [Process identity](../packages/process/src/process_table/owned_session.rs)
    uses kernel process generations and audit tokens on macOS, `/proc` and pidfds on Linux.
 2. [Capture](../packages/service/src/domain/restart_continuations/store.rs)
    distinguishes unfinished top-level agent turns from recorded background work.
