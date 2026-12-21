@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 use super::verification::verify_receipt_trust;
 use super::ManagedStorage;
 use crate::domain::agents::providers::installed::managed::blocklist::load_enforced_blocklist;
-use crate::domain::agents::providers::installed::managed::history::read_state;
+use crate::domain::agents::providers::installed::managed::history::{
+    read_state, ManagedProviderState,
+};
 use crate::domain::agents::providers::installed::managed::quarantine::{
     append as quarantine, ManagedFailureStage,
 };
@@ -41,6 +43,15 @@ impl ManagedLaunchGuardCode {
             Self::BlocklistInvalid => "MANAGED_BLOCKLIST_INVALID",
             Self::TrustInvalid => "MANAGED_TRUST_INVALID",
         }
+    }
+
+    /// Whether `code` is a refusal the user asked for by removing or disabling
+    /// the provider. That is already in the install history and says nothing
+    /// about the package, so it is no quarantine evidence.
+    pub(crate) fn is_user_refusal(code: &str) -> bool {
+        [Self::RevisionInactive, Self::ProviderDisabled]
+            .iter()
+            .any(|refusal| refusal.as_str() == code)
     }
 }
 
@@ -79,7 +90,11 @@ pub(crate) fn verify_managed_launch_in(
     };
     let result =
         verify_active_managed_launch(storage, executable, &provider_id, &revision, &relative);
-    if let Err(error) = &result {
+    if let Some(error) = result
+        .as_ref()
+        .err()
+        .filter(|error| !ManagedLaunchGuardCode::is_user_refusal(error.code.as_str()))
+    {
         if let Err(record_error) = quarantine(
             storage,
             &provider_id,
@@ -109,13 +124,26 @@ fn verify_active_managed_launch(
 ) -> Result<(), ManagedLaunchGuardError> {
     let state_path = storage.state_path(provider_id).map_err(guard_state)?;
     let state = read_state(&state_path, provider_id).map_err(guard_state)?;
-    let active = state.active.ok_or_else(|| {
+    check_activation(&state, revision)?;
+    verify_launch_receipt(storage, executable, provider_id, revision, relative)
+}
+
+/// The runtime registry is fixed at startup, so after an update or a rollback
+/// this process still launches the revision it started with. That revision
+/// stays launchable until the restart that applies the change; it still goes
+/// through every receipt, payload, trust and blocklist check.
+fn check_activation(
+    state: &ManagedProviderState,
+    revision: &ManagedRevision,
+) -> Result<(), ManagedLaunchGuardError> {
+    let provider_id = &state.provider_id;
+    let active = state.active.as_ref().ok_or_else(|| {
         guard(
             ManagedLaunchGuardCode::RevisionInactive,
             format!("managed provider {provider_id} is removed"),
         )
     })?;
-    if &active.revision != revision {
+    if &active.revision != revision && !state.was_active_since_removal(revision) {
         return Err(guard(
             ManagedLaunchGuardCode::RevisionInactive,
             format!("managed provider {provider_id} revision is no longer active"),
@@ -127,7 +155,7 @@ fn verify_active_managed_launch(
             format!("managed provider {provider_id} is disabled"),
         ));
     }
-    verify_launch_receipt(storage, executable, provider_id, revision, relative)
+    Ok(())
 }
 
 fn verify_launch_receipt(
@@ -267,8 +295,9 @@ fn guard_tampered(error: AppError) -> ManagedLaunchGuardError {
 mod tests {
     use super::*;
     use crate::domain::agents::providers::installed::managed::history::{
-        write_state, ManagedActiveRevision, ManagedHistoryAction, ManagedProviderState,
+        write_state, ManagedActiveRevision, ManagedHistoryAction,
     };
+    use crate::domain::agents::providers::installed::managed::installer::tests::staged_receipt;
     use crate::domain::agents::providers::installed::managed::quarantine::records;
 
     #[test]
@@ -278,33 +307,132 @@ mod tests {
         assert!(verify_managed_launch_in(&storage, &directory.path().join("local-agent")).is_ok());
     }
 
+    fn revision(version: &str) -> ManagedRevision {
+        ManagedRevision {
+            version: version.into(),
+            digest: "a".repeat(64),
+        }
+    }
+
+    fn active(version: &str, enabled: bool) -> Option<ManagedActiveRevision> {
+        Some(ManagedActiveRevision {
+            revision: revision(version),
+            enabled,
+        })
+    }
+
+    /// The refusal of `version` against `state`, as the running process sees it.
+    fn refusal(state: &ManagedProviderState, version: &str) -> Option<ManagedLaunchGuardCode> {
+        check_activation(state, &revision(version))
+            .err()
+            .map(|error| error.code)
+    }
+
     #[test]
-    fn launch_refusal_is_recorded_without_provider_output() {
+    fn a_superseded_revision_stays_launchable_until_restart() {
+        let mut state = ManagedProviderState::empty("acme-agent");
+        state.transition(ManagedHistoryAction::Installed, active("1.0.0", true));
+        state.transition(ManagedHistoryAction::Updated, active("1.1.0", true));
+        assert_eq!(refusal(&state, "1.0.0"), None);
+        assert_eq!(refusal(&state, "1.1.0"), None);
+        assert_eq!(
+            refusal(&state, "0.9.0"),
+            Some(ManagedLaunchGuardCode::RevisionInactive),
+            "a revision that never ran here is not launchable"
+        );
+        let other_build = ManagedRevision {
+            digest: "b".repeat(64),
+            ..revision("1.0.0")
+        };
+        assert!(
+            check_activation(&state, &other_build).is_err(),
+            "the same version from another archive never ran here"
+        );
+
+        state.transition(ManagedHistoryAction::Disabled, active("1.1.0", false));
+        assert_eq!(
+            refusal(&state, "1.0.0"),
+            Some(ManagedLaunchGuardCode::ProviderDisabled)
+        );
+    }
+
+    /// Staying launchable skips no check on the package itself.
+    #[test]
+    fn a_superseded_revision_is_still_verified() {
         let directory = tempfile::tempdir().unwrap();
         let storage = ManagedStorage::new(directory.path().join("managed"));
-        let revision = ManagedRevision {
-            version: "1.2.3".into(),
-            digest: "a".repeat(64),
-        };
-        let payload = storage.payload_dir("acme-agent", &revision).unwrap();
-        std::fs::create_dir_all(payload.join("bin")).unwrap();
-        let executable = payload.join("bin/acme-agent");
-        std::fs::write(&executable, b"agent").unwrap();
+        let (_staging, receipt) = staged_receipt(&storage);
+        let superseded = receipt.revision();
         let mut state = ManagedProviderState::empty("acme-agent");
         state.transition(
             ManagedHistoryAction::Installed,
             Some(ManagedActiveRevision {
-                revision,
-                enabled: false,
+                revision: superseded.clone(),
+                enabled: true,
             }),
         );
+        state.transition(ManagedHistoryAction::Updated, active("9.0.0", true));
         write_state(&storage.state_path("acme-agent").unwrap(), &state).unwrap();
+        let executable = storage
+            .payload_dir("acme-agent", &superseded)
+            .unwrap()
+            .join(&receipt.executable);
+        let launch = || {
+            verify_managed_launch_in(&storage, &executable)
+                .unwrap_err()
+                .code
+        };
+
+        // The fixture is signed by a key this build does not pin.
+        assert_eq!(launch(), ManagedLaunchGuardCode::TrustInvalid);
+        std::fs::write(&executable, b"tampered").unwrap();
+        assert_eq!(launch(), ManagedLaunchGuardCode::PayloadTampered);
+    }
+
+    #[test]
+    fn removal_ends_every_earlier_revision_even_after_a_reinstall() {
+        let mut state = ManagedProviderState::empty("acme-agent");
+        state.transition(ManagedHistoryAction::Installed, active("1.0.0", true));
+        state.transition(ManagedHistoryAction::Removed, None);
+        assert_eq!(
+            refusal(&state, "1.0.0"),
+            Some(ManagedLaunchGuardCode::RevisionInactive)
+        );
+        state.transition(ManagedHistoryAction::Installed, active("2.0.0", true));
+        assert_eq!(
+            refusal(&state, "1.0.0"),
+            Some(ManagedLaunchGuardCode::RevisionInactive)
+        );
+    }
+
+    #[test]
+    fn only_package_failures_are_quarantined_and_repeats_keep_one_record() {
+        let directory = tempfile::tempdir().unwrap();
+        let storage = ManagedStorage::new(directory.path().join("managed"));
+        let payload = storage
+            .payload_dir("acme-agent", &revision("1.2.3"))
+            .unwrap();
+        std::fs::create_dir_all(payload.join("bin")).unwrap();
+        let executable = payload.join("bin/acme-agent");
+        std::fs::write(&executable, b"agent").unwrap();
+        let state_path = storage.state_path("acme-agent").unwrap();
+        let mut state = ManagedProviderState::empty("acme-agent");
+        state.transition(ManagedHistoryAction::Installed, active("1.2.3", false));
+        write_state(&state_path, &state).unwrap();
 
         let error = verify_managed_launch_in(&storage, &executable).unwrap_err();
         assert_eq!(error.code, ManagedLaunchGuardCode::ProviderDisabled);
+        assert!(records(&storage, "acme-agent").unwrap().is_empty());
+
+        state.transition(ManagedHistoryAction::Enabled, active("1.2.3", true));
+        write_state(&state_path, &state).unwrap();
+        for _ in 0..3 {
+            let error = verify_managed_launch_in(&storage, &executable).unwrap_err();
+            assert_eq!(error.code, ManagedLaunchGuardCode::ReceiptInvalid);
+        }
         let quarantines = records(&storage, "acme-agent").unwrap();
         assert_eq!(quarantines.len(), 1);
         assert_eq!(quarantines[0].stage, ManagedFailureStage::Launch);
-        assert_eq!(quarantines[0].code, "MANAGED_PROVIDER_DISABLED");
+        assert_eq!(quarantines[0].code, "MANAGED_RECEIPT_INVALID");
     }
 }

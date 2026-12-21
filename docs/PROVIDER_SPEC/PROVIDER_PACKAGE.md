@@ -621,8 +621,9 @@ For install or update, the backend performs this ordered transaction:
 9. record source, digest, installed version, previous version, conformance
    receipt, activation state, and timestamps in durable install history;
 10. leave prior immutable versions, history, and redacted quarantine evidence
-    retained. Garbage collection and an explicit retention cap are deferred;
-    current uninstall removes activation, not audit or rollback bytes.
+    retained, except that a launch refused repeatedly for one cause keeps its
+    latest record only. Garbage collection and an explicit retention cap are
+    deferred; current uninstall removes activation, not audit or rollback bytes.
 
 A failure before activation removes only staging data and leaves the current
 version unchanged. Cleanup failures are returned and the stable failure gate is
@@ -636,8 +637,12 @@ then performs the same activation compare-and-swap.
 
 Disable, uninstall, update, and rollback never delete Cadencr sessions or
 transcripts. An active provider ID remains reserved until restart, matching the
-immutable runtime-registry rule. Managed descriptors cannot be modified through
-the local-descriptor lifecycle API; callers receive `USE_MANAGED_PROVIDER_API`.
+immutable runtime-registry rule. After an update or rollback the running process
+keeps launching the revision it started with, under the same launch checks, until
+the restart that applies the change. Disable and removal refuse new launches at
+once; a removal also ends every earlier revision, even after a reinstall.
+Managed descriptors cannot be modified through the local-descriptor lifecycle
+API; callers receive `USE_MANAGED_PROVIDER_API`.
 
 ### Bounded conformance before activation
 
@@ -749,6 +754,9 @@ quarantine records, blocklist health, and applied/unavailable process controls.
   unrelated package changes. The selected signed package and immutable launch,
   asset, checksum, and payload metadata must still agree; the original receipt
   and its signed evidence are retained.
+- The quarantine ledger records package failures. Launches refused because the
+  user disabled or removed the provider are not recorded, and a launch refused
+  repeatedly for one cause keeps its latest record only.
 - Quarantine append operations serialize the complete read/modify/write cycle.
   A corrupt provider state, receipt, or quarantine ledger produces per-entry
   `error_code` / redacted `error` diagnostics instead of hiding other installs or

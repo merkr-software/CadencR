@@ -913,8 +913,9 @@ documented in `PROVIDER_PACKAGE.md` under "Local integrity boundary".
       Managed lifecycle routes never touch session/transcript rows, serialize through
       one mutation lock, compare-and-swap the complete prior activation, and retain
       immutable version/digest trees, monotonic history, signed receipts, and redacted
-      quarantine evidence for rollback/audit. Garbage collection and a retention cap
-      are explicitly deferred; removal only clears desired activation.
+      quarantine evidence for rollback/audit (one record per cause for repeated
+      launch refusals). Garbage collection and a retention cap are explicitly
+      deferred; removal only clears desired activation.
 - [x] Distinguish ACP conformance from trust, publisher verification, and sandbox
       policy; protocol compliance is not a security endorsement. The installation
       model and its receipt explicitly separate signed publisher/package trust,
