@@ -156,9 +156,11 @@ def published_baseline(cli, work, output):
     work.mkdir()
     output.mkdir()
     runtime = work / "runtime"
-    unpack(source / "payload", runtime, "0.1.0", "0.16.1")
+    version = descriptor["version"]
+    min_app_version = package["package"]["host"]["compatibility"]["min_app_version"]
+    unpack(source / "payload", runtime, version, min_app_version)
     recipe = {**{key: value for key, value in descriptor.items() if key not in ("distribution", "protocol_version", "version")},
-              "package_version": "0.1.0", "min_app_version": "0.16.1", "entry": "lib/cli.mjs", "runtime": "node",
+              "package_version": version, "min_app_version": min_app_version, "entry": "lib/cli.mjs", "runtime": "node",
               "runtime_requirements": {"minimum_version": "20.0.0", "qualified_version": "22.19.0"}}
     for target in TARGETS:
         signed, data, _ = pack_target(cli, recipe, target, (runtime, source / "payload/source-lock.json"), work)
@@ -196,8 +198,8 @@ def cli_provenance(args):
                 "released CLI mode requires the checked-in qualification pin")
         raw = regular(args.released_pin, 4096)
         pins = dict(line.split("=", 1) for line in raw.decode().splitlines() if line and not line.startswith("#"))
-        require(pins == {"CADENCR_RELEASE_VERSION": "0.15.7", "CADENCR_RELEASE_SHA256": args.cli_sha256,
-                         "CADENCR_RELEASE_TAG": "cli/v0.15.7"}, "released CLI pin is not the reviewed 0.15.7 pin")
+        require(pins == {"CADENCR_RELEASE_VERSION": "0.15.11", "CADENCR_RELEASE_SHA256": args.cli_sha256,
+                         "CADENCR_RELEASE_TAG": "cli/v0.15.11"}, "released CLI pin is not the reviewed 0.15.11 pin")
         pin_sha256 = digest(raw)
     else:
         require(args.released_pin is None, "source builds cannot claim a released CLI pin")

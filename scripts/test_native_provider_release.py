@@ -215,8 +215,9 @@ class RequestTests:
         return digest, args.output
 
     def test_inspect_and_publish_reconstruction_have_identical_request_bytes(self):
-        first, one = self.build("inspection")
-        second, two = self.build("publication")
+        with patch.dict(prepare.MEDIA, {}, clear=True):
+            first, one = self.build("inspection")
+            second, two = self.build("publication")
         self.assertEqual(first, second)
         self.assertEqual((one / "request.json").read_bytes(), (two / "request.json").read_bytes())
         request = json.loads((one / "request.json").read_bytes())
@@ -231,7 +232,7 @@ class RequestTests:
     def test_changed_artifact_is_refused_before_request_creation(self):
         target = prepare.TARGETS[0]
         (self.inputs / f"{self.provider.id}-native-{target}-{self.source}" / "bin/provider").write_bytes(b"changed")
-        with self.assertRaises(ValueError):
+        with patch.dict(prepare.MEDIA, {}, clear=True), self.assertRaises(ValueError):
             self.build("refused")
         self.assertFalse((self.root / "refused/request.json").exists())
 
@@ -265,8 +266,9 @@ class MediaRequestTests(RequestTests):
         return git(self.root, "rev-parse", "HEAD").decode().strip()
 
     def test_declared_media_only_add_assets_submission_media_and_request_entries(self):
-        _, plain = self.build("plain")
-        with patch.dict(prepare.MEDIA, {self.provider.id: self.declaration}):
+        with patch.dict(prepare.MEDIA, {}, clear=True):
+            _, plain = self.build("plain")
+        with patch.dict(prepare.MEDIA, {self.provider.id: self.declaration}, clear=True):
             first, one = self.build("media")
             second, two = self.build("repeat")
         self.assertEqual(first, second)

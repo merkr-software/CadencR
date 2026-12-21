@@ -4,16 +4,14 @@
     "theme-graphite": {
       "kind": "theme",
       "id": "graphite",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/graphite.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/graphite",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "ec1af0e82fdaacbda8fd7648eafa638fa2e515fb0ca10c449d27c0eb9b2347c5",
@@ -21,21 +19,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-graphite/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "f43f6f631904cdd8d8899b14aadb20452af94f96983e929a3e4938c863cfe2e0",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "561da4c3b5ccc6ec4a58e8f72631a6d8543335f40af2d314ce1172a8cea3ce6b",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "5da32a153fe781907779192012761dbcdd865c5e3868a1441cc5439b6c4f41ef",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "1d8b702dced90249cbf47bbc0a61ced9dc9e0d8fdfe8aef68f9f941df2e31552",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "30b98d53945e4240b4a877b0681e64da3fe4560658c09a7f1e4996d07ff60a82",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-ember": {
       "kind": "theme",
       "id": "ember",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/ember.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/ember",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "a021721902aba17a5fa8b9156941482cd98b40a3b5c33763f2f3ec9c07aa4079",
@@ -43,21 +64,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-ember/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "9988daa5c5198cfab0c67ad5db0a1e1193cb5492af990cc324f2045ad1971581",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "ac2512723209b5f3925214a514251060ad80c363d8635262ee79c3209325c7d0",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "94c6c27cc935e6d861cd9df68c910b67203da9df5ad4661b7bacae86238a0b91",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "67ecfe2caaf91e9c3e2cc50c99c968bdfd2e7083fcbf353697d4181d1abca87c",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "9a8f086fcad7ea0725fd74f09df51878ec0e2d5506035a8fa096db03767f114a",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-fjord": {
       "kind": "theme",
       "id": "fjord",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/fjord.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/fjord",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "05cd4fb4b1819bdae1a3316c5cb0d398fcefd9813dd30c220468828e7eebe14e",
@@ -65,21 +109,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-fjord/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "b1317e5772e49a093b16abd3d69e31bfd9b20ea2b3fc7cf8866db7978920c9d6",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "1aecc6b3f80210585b0fbb3a004736c105f44e5ca06161a8cf78a3d3fe7469da",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "e7c7b10a5b9d18e27b926aeaf77a7015fc6417876ce8dc78837963becc2f428f",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "eb70292ce54955002e1caf28a72ec41bc9837a2dc1d707302f2a03a148c113c1",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "f19de6f2b74a14ed61ef2453a1068785334508b71d3b35acb304584fe96dcd68",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-cadencr-mono-dark": {
       "kind": "theme",
       "id": "cadencr-mono-dark",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/cadencr-mono-dark.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/cadencr-mono-dark",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "1c296c18dd0c6fb714f2e0db87373f2b2a7d4a93bb1b172f3fcca2dde6a70e6f",
@@ -87,21 +154,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-cadencr-mono-dark/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "c8e1578f4ea32703fa4929dd36db0cedb89bfeeee065346dab68e5e607655c30",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "8e1c737faacc08165cc39545b8a8b589793bd5e6be1ca62989bfc5ede5ac8337",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "6692b7ca23efb7dd66ad588825168141dd89d2c408dc33369cd623e85cf5d681",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "be4ca238633dec9eba7658275f7496f4efcecdcccac2d58bb2f0642bbe7b5ea0",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "912268b392b90a765041ffabe4faa36fcf86fc59284bc06145d1ad61867ce63f",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-cadencr-mono-light": {
       "kind": "theme",
       "id": "cadencr-mono-light",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/cadencr-mono-light.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/cadencr-mono-light",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "9ae617d7259258fb1f608cba7ae2d5b84fb5c596e5de7faaa9f6863849983cc8",
@@ -109,21 +199,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-cadencr-mono-light/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "cf8dcaaebf50503c520eb981dc2fee1bf8f5166d844b7afa31b58726dfe104b7",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "4c5018115e0c95d4c7c34373c2722bbe263ed09bf3dc2433ceb97cefa489a07c",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "e66b7f5f2293b3847802488dac3ca464e702350e7d068d936a8dab08c1bf3a11",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "42d5079592678ad41d56cdc7abfc94c6185618fe218f93c463bd5a07390e0561",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "898301bea8bba89c2a97849db291fb5022f3e9a4ecf1c4b1736aec1f61a3daef",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-cadencr-cobalt-dark": {
       "kind": "theme",
       "id": "cadencr-cobalt-dark",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/cadencr-cobalt-dark.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/cadencr-cobalt-dark",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "88d577c0db0c9b72fc5e14d00aa6e5bdd4f460bbed1bda77fe106483159c12b3",
@@ -131,21 +244,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-cadencr-cobalt-dark/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "cd19b12a3ab8f5732ad19d5afb213d1f3de76c76558442cf5758274f113447ab",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "91756abce224879ef4f9d21bf17f1f3b6c55b6cf06753699d290b2954f7ae1e6",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "99333885d0baa4386f9b4fad17bac2cd74c9df226ebfd0c28ecb1f33f6a8d930",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "3bc579c8ca992ea48583589125b520e447f8115041d738b77c244fab8a5d3566",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "0c8b4d3b761216ef872ffce663f2313107fcf8f86619c9abd67d9e20353865a3",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-cadencr-cobalt-light": {
       "kind": "theme",
       "id": "cadencr-cobalt-light",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/cadencr-cobalt-light.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/cadencr-cobalt-light",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "6d8803a505edc781b07ace34071331fdf1c55e9ab936e29f7e33a8ad38bbf5d3",
@@ -153,21 +289,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-cadencr-cobalt-light/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "59c9269ad41570486def02f5bedbe7ed79ea34673e730cfaacad32fedac93536",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "62fd2ed7d227d7986eeb0fd2756a02f5faa85fd5d0e3d732c3d76f9b7d80fe79",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "2c7900824890a58f53a356357cfa5985568e64fb154d62595cf98d361a2ddc33",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "da10f17324aa59a2114cee748c786be8c38b13edf7223247fec3a856edd3ff92",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "56059803474d7fc6549c4a18b1117dd0babb464916bbcfcb5ce3b211ba853590",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-cadencr-amber-dark": {
       "kind": "theme",
       "id": "cadencr-amber-dark",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/cadencr-amber-dark.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/cadencr-amber-dark",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "771fbbbb5f627b54349ebeb9ef22ecd1ca0dea00f999f9fd59d71f6be4c436a0",
@@ -175,21 +334,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-cadencr-amber-dark/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "81e487f69b8fb6858aebb348bb7cd1dc653fb4e665fddb2b6a28c03a35f9a63b",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "d0ea0d133660fcc0ae465a6cfaaf3f9fccaebdaf8a5d7c875948fc06bea35598",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "b45641860fbc12e6cb17cefcfc7c54f6f146be30788970b47c2211a587e078bc",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "9c22e73aea53118852b09e77a65a6ae58a8247af488623aeae258cd822021a2b",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "0eb528062e1b799f16de8a684da9720f91a3ed4d4ce80ec9a4eb1b1dd645bae2",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-cadencr-amber-light": {
       "kind": "theme",
       "id": "cadencr-amber-light",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/cadencr-amber-light.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/cadencr-amber-light",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "c10019acfc98b8d95373b4c22ee85f60729dcd834aaac126d6cb4236930dfb9f",
@@ -197,21 +379,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-cadencr-amber-light/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "073865264738bea983341d4361023c7c01971cce80b7f225ccfe85f5e0bf372f",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "a94182096042068aa3c56eb4563d85002ba1d92887944e2ce12c9b098e940fa3",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "7dc0855346780e254cef02ee7a119eccbbed8dbaf2d1408e5d7ff3fd6025cf70",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "5d9cbaf7ed15b2395fe7cb036b7e3cfefb0a72471c153200d49fd1338171b700",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "cb2cc99d375f44c0a9966b93aaac80a3c9e3108d4d1ecb46a6d9e50099d295cb",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-cadencr-violet-dark": {
       "kind": "theme",
       "id": "cadencr-violet-dark",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/cadencr-violet-dark.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/cadencr-violet-dark",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "0eb9b83e4d7939f857bbc0adbcb4b76b47d8836b4b7500afac38631be742ede6",
@@ -219,21 +424,44 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-cadencr-violet-dark/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "331bbfc240b029871fda2efbfb454f6ab5b284460c6bd3b191c4b314c9b5fcea",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "14f7d0cc2ab74f5ffcb2618b39b2929c1efd63ea8616598026bd2ae450ad5f13",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "72581a9ac030d6a152843b922fffc49dc75dd75d396ca2f94d72b655c46de4b7",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "1ff3ea1fede0bb212af63d37328207c15f43020d7854a6366fce2257ed9c43fa",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "505e72d5ca6e0e0ea113ef3e2d74cecaaf133c9f1ec180a89f8203b585c32392",
+            "mode": "100644"
+          }
+        }
       }
     },
     "theme-cadencr-violet-light": {
       "kind": "theme",
       "id": "cadencr-violet-light",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/themes",
       "package": "plugins/themes/package-templates/cadencr-violet-light.json",
       "preparation": "READY",
       "payloads": {
         "theme": {
           "directory": "plugins/themes/cadencr-violet-light",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "theme.json": {
               "sha256": "93fdcf742c666b3cce27c698c1e9f2e7e52864c48a13782e97de8b457e51da3e",
@@ -241,66 +469,110 @@
             }
           }
         }
+      },
+      "media": {
+        "manifest": "plugins/media/theme-cadencr-violet-light/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "b021d7d37a9112d9a02bcb4030f95040abcf009d794a552f739c6663121f4d24",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "26be06f70e090845b0a660b227fdd710eb55ec4ac033e276ecd10ce9a5159b38",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "7ae87619c8355bae717b5c9ff84a314c0fb26f7ecccd0325d52254e172b18384",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "e6e6ecdc7806acf084ef3ceef4296371c2c74c94bbd05e92146355714332028e",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "cb4a0be745bc271dfa75f8a9697221ee8872db072d863f44760950008f6336f9",
+            "mode": "100644"
+          }
+        }
       }
     },
     "lsp-typescript-language-server": {
       "kind": "lsp",
       "id": "typescript-language-server",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/lsp/typescript-language-server",
       "package": "plugins/lsp/typescript-language-server/package-template.json",
       "preparation": "READY",
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/typescript-language-server/payload",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286",
               "mode": "100644"
             },
             "source-lock.json": {
-              "sha256": "dfd04ebc92a461bf968e65bdc78d421a956dec7dfce655d17531c5518769f387",
+              "sha256": "a0ef04f93a992a6cd04a58248ce53f91fa38cc0e311b1caea89f9cb2bfaf9541",
               "mode": "100644"
             }
           }
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/typescript-language-server/payload",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286",
               "mode": "100644"
             },
             "source-lock.json": {
-              "sha256": "dfd04ebc92a461bf968e65bdc78d421a956dec7dfce655d17531c5518769f387",
+              "sha256": "a0ef04f93a992a6cd04a58248ce53f91fa38cc0e311b1caea89f9cb2bfaf9541",
               "mode": "100644"
             }
           }
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/typescript-language-server/payload",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286",
               "mode": "100644"
             },
             "source-lock.json": {
-              "sha256": "dfd04ebc92a461bf968e65bdc78d421a956dec7dfce655d17531c5518769f387",
+              "sha256": "a0ef04f93a992a6cd04a58248ce53f91fa38cc0e311b1caea89f9cb2bfaf9541",
               "mode": "100644"
             }
           }
         }
       },
-      "release_notes": "TypeScript / JavaScript language server package 0.1.0\n\nIncludes typescript-language-server 5.3.0 and TypeScript 6.0.3, prepared together with their license notices. Requires an existing Node.js >=20; runtime qualification used Node.js 22.19.0 on Linux x86_64, macOS ARM64 and macOS Intel. No npm install or lifecycle scripts run in Cadencr.\n\nMinimum Cadencr application version: 0.16.1. This release publishes package assets only. Production marketplace catalog admission and the LSP revocation feed remain held for the application 0.16.1 rollout. Managed client install/update/remove/revocation and minimum macOS 12 certification remain separate rollout checks.\n\nQualified archives: SHA-256 295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286 (5,014,231 bytes each). Runtime qualification: https://github.com/merkr-software/cadencr-registry-qa/actions/runs/41727012894"
+      "release_notes": "TypeScript / JavaScript language server package 0.1.1\n\nPublishes verified marketplace listing media (official TypeScript icon and editor screenshots) for the marketplace-v2-media catalog channel alongside the unchanged qualified bundle (typescript-language-server 5.3.0 and TypeScript 6.0.3, requiring an existing Node.js >=20).\n\nQualified archives: SHA-256 295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286 (5,014,231 bytes each).",
+      "media": {
+        "manifest": "plugins/media/lsp-typescript-language-server/media.json",
+        "files": {
+          "gallery-1.webp": {
+            "sha256": "e4eeea13dcac39b425abb9e9ac8d1fc7c47fd1e75cd64add8b5fc3f182e126fe",
+            "mode": "100644"
+          },
+          "gallery-2.webp": {
+            "sha256": "a8534e0f896141f3997ed3f82e38f50954d1d8d56c048d89c8aa4501926445e8",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "db1f8fc45d4fbfd24996ff68d4a869a8fc1e5ba5113e1ab1b03077f574b1996e",
+            "mode": "100644"
+          },
+          "icon.png": {
+            "sha256": "690ae0990f2758c897c3d3a8c15f89fb38b56878c5b050710b3fa255c719a1b4",
+            "mode": "100644"
+          },
+          "media.json": {
+            "sha256": "b19abba59c3a96780d4f284c38793dd3c94c6167b9fa46e12397041bf8c31fbf",
+            "mode": "100644"
+          }
+        }
+      }
     },
     "lsp-astro-ls": {
       "kind": "lsp",
@@ -312,9 +584,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/astro-ls/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "acbfd39ebe34c92a345ac06deca71f4fec5cb69bffe7cafb94f8e0fe289f9b07",
@@ -328,9 +598,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/astro-ls/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "acbfd39ebe34c92a345ac06deca71f4fec5cb69bffe7cafb94f8e0fe289f9b07",
@@ -344,9 +612,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/astro-ls/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "acbfd39ebe34c92a345ac06deca71f4fec5cb69bffe7cafb94f8e0fe289f9b07",
@@ -371,9 +637,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/bash-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "5f65af865bd1809665fdcf9ca1eff104bebd1f9430fdb92a5dea604681612bef",
@@ -387,9 +651,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/bash-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "5f65af865bd1809665fdcf9ca1eff104bebd1f9430fdb92a5dea604681612bef",
@@ -403,9 +665,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/bash-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "5f65af865bd1809665fdcf9ca1eff104bebd1f9430fdb92a5dea604681612bef",
@@ -430,9 +690,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/biome/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "53a7be45e9945e9442cdffc05e0ac4b7e30a2202e926846889ceba96a3bb2723",
@@ -446,9 +704,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/biome/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "346482d79df142b87c2248145e111d1860ca0a5ea2d6c3f3677bc405b073130a",
@@ -462,9 +718,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/biome/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "d323cd9d5955c383b62c821146fbe71919d8f7196c4f5f5e1e52d41ed8fbfc21",
@@ -489,9 +743,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/clangd/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "d2844e861f483909c881509041b8e0662f56c5b8edaf05c952a157e5140600f5",
@@ -505,9 +757,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/clangd/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "1a2303a058273e4ff085adfcc74f031744cb1387f7137fd344213514b5c2c655",
@@ -521,9 +771,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/clangd/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "84db32e591ecb4015ac7cb0f7018067acfbaa72ffe64613334e4e308d9f2be1d",
@@ -548,9 +796,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/css-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "77207590e924c12351601041aa14d0191c4b7a15159662a77712fa7cad38ecde",
@@ -564,9 +810,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/css-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "77207590e924c12351601041aa14d0191c4b7a15159662a77712fa7cad38ecde",
@@ -580,9 +824,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/css-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "77207590e924c12351601041aa14d0191c4b7a15159662a77712fa7cad38ecde",
@@ -607,9 +849,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/docker-langserver/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "4230264e2d669af1bc852774927288f3fb9e06ae0fbc60daeb579e29cdc7f1a6",
@@ -623,9 +863,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/docker-langserver/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "4230264e2d669af1bc852774927288f3fb9e06ae0fbc60daeb579e29cdc7f1a6",
@@ -639,9 +877,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/docker-langserver/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "4230264e2d669af1bc852774927288f3fb9e06ae0fbc60daeb579e29cdc7f1a6",
@@ -666,9 +902,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/eslint/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "66dc0a73a2e84a9aa046ebfca3865c494e32208143ff3d3fe8094a6e7e8929c7",
@@ -682,9 +916,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/eslint/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "66dc0a73a2e84a9aa046ebfca3865c494e32208143ff3d3fe8094a6e7e8929c7",
@@ -698,9 +930,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/eslint/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "66dc0a73a2e84a9aa046ebfca3865c494e32208143ff3d3fe8094a6e7e8929c7",
@@ -725,9 +955,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/gopls/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "45f9d9ee4973c0e91a9b837a66ec93d9f6e8206f1e8830ca9ea5417b204d31d8",
@@ -741,9 +969,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/gopls/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "4e561528942986f91835915fa386e3fe79c3a079a8adb13aef460700db5150d3",
@@ -757,9 +983,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/gopls/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "fa091aa611c97b4bdd1e940a94bada9be5c02c5a40a419465a1dd6c366e7a746",
@@ -784,9 +1008,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/graphql-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "ff78d516fa6cc2ef024105ade6c514abeabb4940a7916fb6a92155950ae89d58",
@@ -800,9 +1022,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/graphql-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "ff78d516fa6cc2ef024105ade6c514abeabb4940a7916fb6a92155950ae89d58",
@@ -816,9 +1036,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/graphql-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "ff78d516fa6cc2ef024105ade6c514abeabb4940a7916fb6a92155950ae89d58",
@@ -843,9 +1061,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/html-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "af5f99a92d740da950971dcd9580242aba68b588d5afb1ae1aed121c9d11391d",
@@ -859,9 +1075,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/html-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "af5f99a92d740da950971dcd9580242aba68b588d5afb1ae1aed121c9d11391d",
@@ -875,9 +1089,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/html-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "af5f99a92d740da950971dcd9580242aba68b588d5afb1ae1aed121c9d11391d",
@@ -902,9 +1114,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/json-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "d9d8fe954bdf0b3af5988b772be0d6f912955bc2ed7ebacfea4dceef58d126b9",
@@ -918,9 +1128,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/json-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "d9d8fe954bdf0b3af5988b772be0d6f912955bc2ed7ebacfea4dceef58d126b9",
@@ -934,9 +1142,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/json-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "d9d8fe954bdf0b3af5988b772be0d6f912955bc2ed7ebacfea4dceef58d126b9",
@@ -961,9 +1167,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/lua-language-server/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "570a204b5e8cda39649da5d3da3304f81bb2f85725c977f9c1523b9af9794b13",
@@ -977,9 +1181,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/lua-language-server/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "20f68798d1160f2a581387b17b6c0dbc43ae8d88db5b92f17225edc7a0df2980",
@@ -993,9 +1195,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/lua-language-server/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "50cc58e359b6b52aa92b2763ca0ce7a9b5a967f189a494f1f319fdea573d879f",
@@ -1020,9 +1220,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/marksman/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "52c794ff3cc77f29205d4a1527f37106769e7e5e8da0ea12411e1d597fe6d790",
@@ -1036,9 +1234,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/marksman/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "52c794ff3cc77f29205d4a1527f37106769e7e5e8da0ea12411e1d597fe6d790",
@@ -1052,9 +1248,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/marksman/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "f2889938a954b416919280c070cd6db3bcab389c50a29b6047d9c216eb003574",
@@ -1079,9 +1273,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/oxlint/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "75c7abeea4f5c1216328468fbe6ccc1d88e337f7b4524e2e6a89d52fc71fe3b8",
@@ -1095,9 +1287,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/oxlint/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "29acad80888b437895ec3391f7be15bf52cd3bbd0f8830b6851beb1ce9efcaaa",
@@ -1111,9 +1301,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/oxlint/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "5b96395d24d03f3b0cc4ede8536d3d012a3d6c684a671ae98064894543d063b6",
@@ -1138,9 +1326,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/pyright/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "764e4969792b5ddc0bb3fbdb552e6b05b5d10fea0083677404a027b570cf8b65",
@@ -1154,9 +1340,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/pyright/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "764e4969792b5ddc0bb3fbdb552e6b05b5d10fea0083677404a027b570cf8b65",
@@ -1170,9 +1354,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/pyright/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "764e4969792b5ddc0bb3fbdb552e6b05b5d10fea0083677404a027b570cf8b65",
@@ -1197,9 +1379,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/ruff/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "388278dd7cd6aff9e8e5d8743f22a498d179815bb5f3e1cd2013fd7a6a1d742c",
@@ -1213,9 +1393,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/ruff/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "c162c379cd0638c05e82fd62a50512ba217feb538936302f4656308aad81a3b8",
@@ -1229,9 +1407,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/ruff/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "5832a46183d03b85f12692fa682c309293b34a4f7d719fc51c132ed1798c73a2",
@@ -1256,9 +1432,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/rust-analyzer/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "48487c2db008d02bcf4ceb11c178057581e749ab7a1d5a8a84e0cf674616c95c",
@@ -1272,9 +1446,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/rust-analyzer/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "b256926251c177c1f83aecccdfa947a73f30c99988f707db0dcda6983ef8fc8c",
@@ -1288,9 +1460,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/rust-analyzer/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "373e17665b3e673d1ff27c3751f7acc91924858afb3f35d3c4126a67cefc5c36",
@@ -1315,9 +1485,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/svelte-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "a2acb825494faeb7a3972a8ea83fa4c8e603dac00e11d6d42969158a797b3b61",
@@ -1331,9 +1499,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/svelte-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "a2acb825494faeb7a3972a8ea83fa4c8e603dac00e11d6d42969158a797b3b61",
@@ -1347,9 +1513,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/svelte-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "a2acb825494faeb7a3972a8ea83fa4c8e603dac00e11d6d42969158a797b3b61",
@@ -1374,9 +1538,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/tailwindcss-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "266c5757803eff13c73a1cd0a4179a510b1830d9a61da64a8ef06dd7d9ac228d",
@@ -1390,9 +1552,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/tailwindcss-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "266c5757803eff13c73a1cd0a4179a510b1830d9a61da64a8ef06dd7d9ac228d",
@@ -1406,9 +1566,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/tailwindcss-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "266c5757803eff13c73a1cd0a4179a510b1830d9a61da64a8ef06dd7d9ac228d",
@@ -1433,9 +1591,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/taplo/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "d2b28a9944f9fa4f6d27527c9f8b531f0297eadd2c3020e68546cc345f03204f",
@@ -1449,9 +1605,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/taplo/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "2b0e579cd22f7a1120fa46e66d54bc2418a68ad70125db3b68ef480b7cb7c4f7",
@@ -1465,9 +1619,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/taplo/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "df5797ee10fe3c3ea13274c906a0418314e04bf06d1c4f167f9265283e251362",
@@ -1492,9 +1644,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/terraform-ls/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "8b54ee0156cbade49ef067966fe296afa04ace2552836091c2242e71daf49f60",
@@ -1508,9 +1658,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/terraform-ls/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "9f515220a182311bc3a8ae2f64e818acd66c356acc60a348d1cb72859ce2bc32",
@@ -1524,9 +1672,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/terraform-ls/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "c2b6369a2767774122d767ef146ce57028c44a5672b2b407fb88387b8ba2faab",
@@ -1551,9 +1697,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/tsgo/payload/darwin-aarch64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "857108d35ee025041a44a6ab46401d60f500ba5d41bc61edf42d3314852527bd",
@@ -1567,9 +1711,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/tsgo/payload/darwin-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "a95fcc3b2f6dc098df15707eb3e8c8970f4e1023c741b1c8ffe2ef3583359021",
@@ -1583,9 +1725,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/tsgo/payload/linux-x86_64",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "3fa243ff28648eba2e0fd3d7edc6a7d04b249488652cbd6fbdf0fb7a687ee2bd",
@@ -1610,9 +1750,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/vue-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "68b5de84c747d8ee00424d9d16e9cc1889e2dc9c1d0780ae0749352f7322ccae",
@@ -1626,9 +1764,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/vue-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "68b5de84c747d8ee00424d9d16e9cc1889e2dc9c1d0780ae0749352f7322ccae",
@@ -1642,9 +1778,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/vue-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "68b5de84c747d8ee00424d9d16e9cc1889e2dc9c1d0780ae0749352f7322ccae",
@@ -1669,9 +1803,7 @@
       "payloads": {
         "darwin-aarch64": {
           "directory": "plugins/lsp/yaml-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "a9fab99f367aea4a6a6b8849446170ed659e38da7270e9c9f88bf3fd62f50053",
@@ -1685,9 +1817,7 @@
         },
         "darwin-x86_64": {
           "directory": "plugins/lsp/yaml-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "a9fab99f367aea4a6a6b8849446170ed659e38da7270e9c9f88bf3fd62f50053",
@@ -1701,9 +1831,7 @@
         },
         "linux-x86_64": {
           "directory": "plugins/lsp/yaml-language-server/payload/all",
-          "closed_directories": [
-            "."
-          ],
+          "closed_directories": ["."],
           "files": {
             "bundle.tar.gz": {
               "sha256": "a9fab99f367aea4a6a6b8849446170ed659e38da7270e9c9f88bf3fd62f50053",

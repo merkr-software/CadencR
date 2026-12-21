@@ -56,6 +56,7 @@ export const defaultImages = () => [
  */
 export function addMedia(f, images = defaultImages(), { declare = true } = {}) {
   const directory = `plugins/media/${f.plugin}`;
+  for (const key of Object.keys(f.files)) if (key.startsWith(`${directory}/`)) delete f.files[key];
   const manifest = { schema_version: 1, target: { kind: f.entry.kind, id: f.entry.id } };
   const files = {};
   for (const image of images) {

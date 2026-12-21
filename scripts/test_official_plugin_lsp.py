@@ -69,9 +69,13 @@ def stage_fixture(root):
         (stage / name).write_bytes(data)
         (stage / name).chmod(0o644)
     package = json.loads((ROOT / SOURCE / "package-template.json").read_bytes())
+    package["package"]["lsp"]["version"] = "0.1.0"
     targets = package["package"]["lsp"]["distribution"]["binary"]
     for target in TARGETS:
-        targets[target].update(sha256=digest(canonical), size=len(canonical),
+        targets[target].pop("node_min_version", None)
+        targets[target].update(
+            archive=f"https://github.com/merkr-software/CadencR/releases/download/{TAG}/lsp-typescript-language-server-0.1.0-{target}.tar.gz",
+            sha256=digest(canonical), size=len(canonical),
             entry_sha256=digest(contents[ENTRY]), entry_size=len(contents[ENTRY]))
     entry = dict(kind="lsp", id="typescript-language-server")
     return contents, canonical, stage, entry, package
@@ -427,8 +431,10 @@ class ArchiveTests(unittest.TestCase):
 class PolicyTests(unittest.TestCase):
     def test_flat_tag_requires_exact_allowlisted_policy_identity_source_and_version(self):
         policy = json.loads((ROOT / "plugins/release-policy.json").read_bytes())
-        self.assertEqual(release_tag(TAG, policy), (PLUGIN, "0.1.0"))
-        for tag in ("plugins/lsp-typescript-language-server/v0.1.0", "lsp-other-v0.1.0", TAG + "\n", TAG.replace("0.1.0", "00.1.0")):
+        version = policy["plugins"][PLUGIN]["version"]
+        policy_tag = f"{PLUGIN}-v{version}"
+        self.assertEqual(release_tag(policy_tag, policy), (PLUGIN, version))
+        for tag in (f"plugins/{PLUGIN}/v{version}", f"lsp-other-v{version}", policy_tag + "\n", policy_tag.replace(version, "0" + version)):
             with self.assertRaises(ValueError):
                 release_tag(tag, policy)
         for field, value in (("kind", "provider"), ("id", "other"), ("version", "1.0.0"),
@@ -436,17 +442,18 @@ class PolicyTests(unittest.TestCase):
             changed = copy.deepcopy(policy)
             changed["plugins"][PLUGIN][field] = value
             with self.assertRaises(ValueError):
-                release_tag(TAG, changed)
+                release_tag(policy_tag, changed)
         self.assertEqual(release_tag("plugins/theme-graphite/v0.1.0", {}), ("theme-graphite", "0.1.0"))
 
     def test_lsp_candidate_policy_must_equal_trusted_main_policy(self):
         module = load_prepare()
         policy = json.loads((ROOT / "plugins/release-policy.json").read_bytes())
+        policy_tag = f"{PLUGIN}-v{policy['plugins'][PLUGIN]['version']}"
         changed = copy.deepcopy(policy)
         changed["plugins"][PLUGIN]["release_notes"] += " unreviewed change"
         with patch.dict(os.environ, {"ROOT": str(ROOT)}), patch.object(module, "source", return_value=json_bytes(changed)):
             with self.assertRaises(SystemExit):
-                module.read_policy("unused", "a" * 40, TAG, "author-approved")
+                module.read_policy("unused", "a" * 40, policy_tag, "author-approved")
 
     def test_reviewed_lsp_notes_are_bounded_and_other_kinds_keep_generic_notes(self):
         self.assertEqual(release_notes({"kind": "lsp", "release_notes": "Reviewed\nnotes"}, TAG), "Reviewed\nnotes")
