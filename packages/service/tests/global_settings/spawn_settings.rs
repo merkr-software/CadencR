@@ -11,7 +11,7 @@ use crate::support::mcp_control::{
 use crate::{isolated_settings, SUITE_ROOT};
 
 #[tokio::test]
-async fn spawn_refuses_invalid_codex_modes_before_creation_and_skips_unused_settings() {
+async fn spawn_validates_the_codex_default_before_the_requested_mode_and_before_creation() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let _project = temp_project_path(&pool).await;
@@ -26,10 +26,16 @@ async fn spawn_refuses_invalid_codex_modes_before_creation_and_skips_unused_sett
             "codex_permission_mode": access,
         })))
     };
-    settings_store::global_write_content(r#"{"codex_permission_mode":"unknown"}"#)
+    for (configured, input, invalid) in [
+        ("default", Some("  bad  "), "bad"),
+        ("unknown", Some("  bad  "), "unknown"),
+        ("unknown", Some(" "), "unknown"),
+    ] {
+        settings_store::global_write_content(
+            &json!({"codex_permission_mode": configured}).to_string(),
+        )
         .await
         .unwrap();
-    for (input, invalid) in [(Some("  bad  "), "bad"), (Some(" "), "unknown")] {
         let response = spawn(input).await.unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
@@ -45,14 +51,19 @@ async fn spawn_refuses_invalid_codex_modes_before_creation_and_skips_unused_sett
     settings_store::global_write_content(r#"{"codex_permission_mode":[]}"#)
         .await
         .unwrap();
-    let invalid = spawn(None).await.unwrap();
-    assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
-    let bytes = to_bytes(invalid.into_body(), usize::MAX).await.unwrap();
-    assert_eq!(
-        serde_json::from_slice::<Value>(&bytes).unwrap()["code"],
-        "SETTINGS_INVALID"
-    );
-    assert_eq!(spawn_rows(&pool).await, baseline);
+    for input in [None, Some(" autoReview ")] {
+        let invalid = spawn(input).await.unwrap();
+        assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+        let bytes = to_bytes(invalid.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&bytes).unwrap()["code"],
+            "SETTINGS_INVALID"
+        );
+        assert_eq!(spawn_rows(&pool).await, baseline);
+    }
+    settings_store::global_write_content(r#"{"codex_permission_mode":"default"}"#)
+        .await
+        .unwrap();
     assert_eq!(
         spawn(Some(" autoReview ")).await.unwrap().status(),
         StatusCode::OK

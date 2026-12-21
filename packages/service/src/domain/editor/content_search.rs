@@ -489,7 +489,7 @@ mod tests {
 
     /// Wall time of a search per walker thread count over
     /// `CADENCR_SEARCH_BENCH_DIR`, gitignored files included and excluded:
-    /// `pnpm rust -- test -p cadencr-service --release --lib content_search_thread_scaling -- --ignored --nocapture`
+    /// `pnpm rust -- test -p cadencr-host --release --lib content_search_thread_scaling -- --ignored --nocapture`
     #[test]
     #[ignore = "benchmark: needs CADENCR_SEARCH_BENCH_DIR"]
     fn content_search_thread_scaling() {

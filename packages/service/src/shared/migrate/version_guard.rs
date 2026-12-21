@@ -91,7 +91,7 @@ mod tests {
     #[tokio::test]
     async fn allows_database_without_sqlx_migration_table() {
         let pool = memory_pool().await;
-        let migrator = sqlx::migrate!("./migrations");
+        let migrator = crate::shared::migrate::MIGRATOR;
 
         ensure_database_not_newer(&pool, &migrator).await.unwrap();
     }
@@ -99,7 +99,7 @@ mod tests {
     #[tokio::test]
     async fn rejects_database_migrated_by_newer_app() {
         let pool = memory_pool().await;
-        let migrator = sqlx::migrate!("./migrations");
+        let migrator = crate::shared::migrate::MIGRATOR;
         let future_version = embedded_max_migration_version(&migrator).unwrap() + 1;
         create_sqlx_migrations_table(&pool).await;
         insert_migration_row(&pool, future_version, true).await;
@@ -124,7 +124,7 @@ mod tests {
         let tmp = tempfile::NamedTempFile::new().unwrap();
         let path = tmp.path().to_str().unwrap();
         let pool = file_pool(path).await;
-        let migrator = sqlx::migrate!("./migrations");
+        let migrator = crate::shared::migrate::MIGRATOR;
         let future_version = embedded_max_migration_version(&migrator).unwrap() + 1;
         create_sqlx_migrations_table(&pool).await;
         insert_migration_row(&pool, future_version, true).await;
@@ -147,7 +147,7 @@ mod tests {
     #[tokio::test]
     async fn ignores_failed_future_migration_rows() {
         let pool = memory_pool().await;
-        let migrator = sqlx::migrate!("./migrations");
+        let migrator = crate::shared::migrate::MIGRATOR;
         let future_version = embedded_max_migration_version(&migrator).unwrap() + 1;
         create_sqlx_migrations_table(&pool).await;
         insert_migration_row(&pool, future_version, false).await;

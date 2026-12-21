@@ -51,14 +51,14 @@ const VENDOR_FILES: [(&str, &[u8]); 2] = [
         "vendor/cadencr-tab-sdk.tgz",
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/resources/plugin-tabs/vendor/cadencr-tab-sdk.tgz"
+            "/../service/resources/plugin-tabs/vendor/cadencr-tab-sdk.tgz"
         )),
     ),
     (
         "vendor/cadencr-tab-kit.tgz",
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/resources/plugin-tabs/vendor/cadencr-tab-kit.tgz"
+            "/../service/resources/plugin-tabs/vendor/cadencr-tab-kit.tgz"
         )),
     ),
 ];

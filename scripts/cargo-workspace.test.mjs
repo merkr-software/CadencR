@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { parse as parseToml } from "smol-toml";
 import { parseWorkspaceMembers, workspaceMembers } from "./cargo-workspace.mjs";
 import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
+import { collectPathDependencies } from "./service-dev-watch.mjs";
 
 test("workspace members are read from [workspace] and globs are refused", () => {
   const manifest = `[package]
@@ -26,8 +28,23 @@ test("the repository's own members are explicit paths", () => {
   const members = workspaceMembers(new URL("..", import.meta.url).pathname);
   assert.ok(members.includes("packages/agent-api"));
   assert.ok(members.includes("packages/codex"));
+  assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/service"));
   assert.ok(members.includes("packages/registry-publisher"));
+});
+
+test("the service links two independent host and Codex production graphs", () => {
+  const dir = (name) => join(import.meta.dirname, "..", "packages", name);
+  const graph = (name) =>
+    collectPathDependencies(dir(name), (path) => readFileSync(path, "utf8")).map(({ dir }) => dir);
+  const service = graph("service");
+  assert.ok(service.includes(dir("host")));
+  assert.ok(service.includes(dir("codex")));
+  const host = graph("host");
+  for (const name of ["codex", "codex-app-server-sdk-rs", "service"]) {
+    assert.ok(!host.includes(dir(name)), `host depends on ${name}`);
+  }
+  assert.ok(!graph("codex").includes(dir("host")));
 });
 
 function lockedPackages() {
@@ -57,6 +74,9 @@ test("agent contracts and the standalone Codex adapter stay independent of the h
   const { sdk, adapters } = providerBoundaryManifest();
   const crates = [...sdk, ...adapters];
   const packages = lockedPackages();
+  for (const name of ["cadencr-host", "cadencr-agent-api", "cadencr-codex"]) {
+    assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
+  }
   const api = lockedDependencies(packages, "cadencr-agent-api");
   const codex = lockedDependencies(packages, "cadencr-codex");
   for (const name of new Set([...api, ...codex])) {

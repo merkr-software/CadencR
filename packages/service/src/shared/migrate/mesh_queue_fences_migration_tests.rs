@@ -10,7 +10,7 @@ async fn pool_before_fences() -> (SqlitePool, Migrator) {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = super::MIGRATOR;
     let before = Migrator {
         migrations: migrator
             .iter()

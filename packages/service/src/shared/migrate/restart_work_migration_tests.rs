@@ -10,7 +10,7 @@ async fn existing_work_and_stops_survive_the_upgrade() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = super::MIGRATOR;
     let before = Migrator {
         migrations: migrator
             .iter()

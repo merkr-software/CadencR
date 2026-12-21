@@ -12,7 +12,7 @@ async fn existing_projects_gain_empty_origin_columns() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = super::MIGRATOR;
     let before = Migrator {
         migrations: migrator
             .iter()
@@ -75,7 +75,7 @@ async fn exact_and_case_insensitive_lookups_both_use_an_index() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    super::MIGRATOR.run(&pool).await.unwrap();
     for (query, index) in [
         (
             "SELECT id FROM projects WHERE origin_identity = 'git.corp/O/R'",

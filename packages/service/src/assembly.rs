@@ -1,0 +1,38 @@
+//! The service composition root for runtime providers. Every entry point,
+//! including library consumers, uses the same injected factories.
+
+use crate::domain::agents::providers::{
+    claude_metadata, codex_metadata, opencode_metadata, BuiltinProvider, ProviderAdapterHandle,
+    BUILTIN_TABLES,
+};
+
+/// The picker and catalog use this order. The first entry is the default.
+#[linkme::distributed_slice(BUILTIN_TABLES)]
+static BUILTIN_PROVIDERS: &'static [BuiltinProvider] = &[
+    // Claude Code caches its model catalog and slash commands *inside* the
+    // adapter value, so every caller must see the same instance.
+    BuiltinProvider {
+        id: crate::domain::agents::claude_code::PROVIDER_ID,
+        adapter: || {
+            ProviderAdapterHandle::borrowed(
+                &crate::domain::agents::claude_code::CLAUDE_CODE_ADAPTER,
+            )
+        },
+        metadata: claude_metadata,
+    },
+    BuiltinProvider {
+        id: cadencr_codex::PROVIDER_ID,
+        adapter: || ProviderAdapterHandle::owned(crate::domain::agents::codex::adapter()),
+        metadata: || {
+            codex_metadata(
+                cadencr_codex::codex_discovery_spec(),
+                cadencr_codex::set_binary_override,
+            )
+        },
+    },
+    BuiltinProvider {
+        id: crate::domain::agents::opencode::PROVIDER_ID,
+        adapter: || ProviderAdapterHandle::owned(crate::domain::agents::opencode::OpenCodeAdapter),
+        metadata: opencode_metadata,
+    },
+];

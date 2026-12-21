@@ -1,20 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parse as parseToml } from "smol-toml";
+import { crateDependencies, parseCrateManifest } from "./cargo-workspace.mjs";
 
-export const PROVIDER_ASSEMBLY =
-  "packages/service/src/domain/agents/providers/registry/assembly.rs";
+export const PROVIDER_ASSEMBLY = "packages/service/src/assembly.rs";
 
 function crateMetadata(root, directory) {
   const manifest = `packages/${directory}/Cargo.toml`;
-  const cargo = parseToml(readFileSync(join(root, manifest), "utf8"));
+  const cargo = parseCrateManifest(readFileSync(join(root, manifest), "utf8"));
   const dependencies = new Set();
-  for (const scope of [cargo, ...Object.values(cargo.target ?? {})]) {
-    for (const table of ["dependencies", "dev-dependencies", "build-dependencies"]) {
-      for (const [name, spec] of Object.entries(scope[table] ?? {})) {
-        dependencies.add(spec.package ?? name);
-      }
-    }
+  for (const [name, spec] of crateDependencies(cargo, { includeDev: true })) {
+    dependencies.add(spec.package ?? name);
   }
   return {
     manifest,
@@ -45,29 +40,26 @@ function providerSdkMetadata(root) {
 /// so adding a built-in automatically extends the scanner.
 export function readProviderManifest(root) {
   const registry = readFileSync(join(root, PROVIDER_ASSEMBLY), "utf8");
-  const modules = [
-    ...registry.matchAll(/\bid:\s*crate::domain::agents::([a-z][a-z0-9_]*)::PROVIDER_ID\b/g),
-  ].map((match) => match[1]);
-  if (modules.length === 0) throw new Error("BUILTIN_PROVIDERS contains no provider modules");
-
-  const uniqueModules = [...new Set(modules)];
+  const entries = registry.matchAll(
+    /\bid:\s*(crate::domain::agents::|cadencr_)([a-z][a-z0-9_]*)::PROVIDER_ID\b/g,
+  );
+  const modules = [];
   const adapters = [];
-  const ids = uniqueModules.map((module) => {
-    let source = readFileSync(
-      join(root, `packages/service/src/domain/agents/${module}/mod.rs`),
-      "utf8",
-    );
-    // A standalone adapter keeps the service module as its re-export boundary.
-    const reexport = source.match(/\bpub use (\w+)::(?:PROVIDER_ID|\{[^}]*\bPROVIDER_ID\b)/);
-    if (reexport) {
+  const ids = Array.from(entries, ([, prefix, module]) => {
+    modules.push(module);
+    let path = `packages/service/src/domain/agents/${module}/mod.rs`;
+    if (prefix === "cadencr_") {
       const adapter = crateMetadata(root, module);
-      if (adapter.crate !== reexport[1]) throw new Error(`unexpected adapter crate for ${module}`);
+      if (adapter.crate !== prefix + module)
+        throw new Error(`unexpected adapter crate for ${module}`);
       adapters.push(adapter);
-      source = readFileSync(join(root, adapter.src, "lib.rs"), "utf8");
+      path = join(adapter.src, "lib.rs");
     }
+    const source = readFileSync(join(root, path), "utf8");
     const id = source.match(/\bpub const PROVIDER_ID:\s*&str\s*=\s*"([^"]+)"\s*;/)?.[1];
     if (!id) throw new Error(`could not derive PROVIDER_ID for ${module}`);
     return id;
   });
-  return { modules: uniqueModules, ids, adapters, sdk: providerSdkMetadata(root) };
+  if (modules.length === 0) throw new Error("BUILTIN_PROVIDERS contains no provider modules");
+  return { modules, ids, adapters, sdk: providerSdkMetadata(root) };
 }

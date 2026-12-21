@@ -397,7 +397,7 @@ if [ "$1" = models ] && {{ [ "$CADENCR_PASSIVE_DISCOVERY" = 1 ] || [ -f invalid-
     exit 0
 fi
 echo "$1" >> '{}'
-exec python3 '{}/tests/fixtures/fake_acp_agent.py' "$@"
+exec python3 '{}/../service/tests/fixtures/fake_acp_agent.py' "$@"
 "#,
                 log.display(),
                 env!("CARGO_MANIFEST_DIR")

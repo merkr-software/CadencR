@@ -52,8 +52,8 @@ function registryFixture(context) {
     writeFileSync(absolute, source);
   };
   write(
-    "packages/service/src/domain/agents/providers/registry/assembly.rs",
-    "static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[BuiltinProvider { id: crate::domain::agents::acme::PROVIDER_ID }];",
+    "packages/service/src/assembly.rs",
+    "static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[BuiltinProvider { id: cadencr_acme::PROVIDER_ID }];",
   );
   write(
     "packages/service/src/domain/agents/providers/registry.rs",
@@ -61,7 +61,7 @@ function registryFixture(context) {
   );
   write(
     "packages/service/src/domain/agents/acme/mod.rs",
-    "pub use cadencr_acme::{Adapter, PROVIDER_ID};",
+    'pub const PROVIDER_ID: &str = "acme_cli";',
   );
   write("packages/acme/Cargo.toml", '[package]\nname = "cadencr-acme"');
   write(

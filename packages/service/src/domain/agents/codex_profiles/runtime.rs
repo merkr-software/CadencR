@@ -5,7 +5,7 @@ use crate::domain::agents::adapter::{LocalProfileSource, ResolvedRuntimeProfile,
 use crate::domain::agents::profile_read_error;
 use crate::domain::agents::providers::CODEX_PROVIDER_ID;
 
-pub(crate) struct CodexProfiles;
+pub struct CodexProfiles;
 
 impl LocalProfileSource for CodexProfiles {
     fn active_id(&self) -> Result<Option<String>, RuntimeError> {

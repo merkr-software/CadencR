@@ -29,7 +29,8 @@ pub(crate) use registry::{
     builtin_provider_identifiers, provider_identifier_key, CODEX_PROVIDER_ID,
 };
 pub use registry::{
-    provider_registry, ProviderAdapterHandle, ProviderDiscoveryMetadata, RegisteredProvider,
+    claude_metadata, codex_metadata, opencode_metadata, provider_registry, BuiltinProvider,
+    ProviderAdapterHandle, ProviderDiscoveryMetadata, RegisteredProvider, BUILTIN_TABLES,
 };
 pub(crate) use settings::{bypass_permission_opt_in, configured_access_mode};
 

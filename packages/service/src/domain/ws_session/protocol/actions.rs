@@ -215,7 +215,8 @@ mod tests {
         let raw_session =
             regex_lite::Regex::new(r#"WsEnvelope::(?:new|reply)\(\s*(?:[^,]+,\s*)?"session"\s*,"#)
                 .unwrap();
-        let mut directories = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let mut directories =
+            vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../service/src")];
         while let Some(directory) = directories.pop() {
             for entry in std::fs::read_dir(&directory).unwrap() {
                 let path = entry.unwrap().path();

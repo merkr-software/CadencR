@@ -167,7 +167,7 @@ mod tests {
             ManagedConformanceRequest::builder()
                 .executable(
                     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                        .join("tests/fixtures/managed_reject_active_resume_agent.py"),
+                        .join("../service/tests/fixtures/managed_reject_active_resume_agent.py"),
                 )
                 .args(args)
                 .env(BTreeMap::new())

@@ -3,6 +3,7 @@ members = [
     "packages/agent-api",
     "packages/app-paths-rs",
     "packages/cli",
+    "packages/host",
     "packages/plugin-core",
     "packages/registry-core",
     "packages/registry-publisher",
@@ -24,6 +25,7 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 bon = "3.9"
+linkme = "0.3.40"
 
 [workspace.lints.rust]
 dead_code = "deny"

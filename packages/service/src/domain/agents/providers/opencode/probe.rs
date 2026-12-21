@@ -57,7 +57,7 @@ mod tests {
     //! `opencode` binary. The latter is ignored by default — it requires
     //! `opencode` on PATH (or the SDK binary override pointed at a working
     //! install with a readable model cache). Run manually with
-    //! `cargo test -p cadencr-service probe_end_to_end -- --ignored`.
+    //! `pnpm rust -- test -p cadencr-host probe_end_to_end -- --ignored`.
 
     use super::{probe_error, run};
     use opencode_sdk_rs::{CommandStderr, SdkError};

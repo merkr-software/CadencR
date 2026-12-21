@@ -1,5 +1,5 @@
-//! Provider-neutral runtime registry. The service supplies the ordered built-ins
-//! and a factory for the installed entries in [`assembly`].
+//! Provider-neutral runtime registry. The service supplies one ordered table of
+//! built-ins. The host appends installed entries once settings are available.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -13,8 +13,10 @@ use crate::domain::agents::updates::ProviderUpdater;
 mod assembly;
 mod builtin_metadata;
 mod metadata;
-pub use assembly::provider_registry;
-pub(crate) use assembly::{builtin_provider_identifiers, CODEX_PROVIDER_ID};
+pub(crate) use assembly::builtin_provider_identifiers;
+pub use assembly::{provider_registry, BUILTIN_TABLES};
+pub(crate) use builtin_metadata::CODEX_PROVIDER_ID;
+pub use builtin_metadata::{claude_metadata, codex_metadata, opencode_metadata};
 pub use metadata::{ProviderDiscoveryMetadata, ProviderRegistrationMetadata};
 
 /// A cloneable, `'static` handle to a registered adapter.
@@ -132,10 +134,10 @@ impl RegisteredProvider {
     }
 }
 
-struct BuiltinProvider {
-    id: &'static str,
-    adapter: fn() -> ProviderAdapterHandle,
-    metadata: fn() -> ProviderRegistrationMetadata,
+pub struct BuiltinProvider {
+    pub id: &'static str,
+    pub adapter: fn() -> ProviderAdapterHandle,
+    pub metadata: fn() -> ProviderRegistrationMetadata,
 }
 
 /// Ordered set of runtime providers available to this process. Built-ins can be

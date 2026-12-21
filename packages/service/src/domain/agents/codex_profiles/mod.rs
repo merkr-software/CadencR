@@ -20,7 +20,7 @@ mod types;
 use configuration::read_config_and_revision;
 pub use draft::validate_draft;
 use draft::{apply_update, profile_from_draft, validate_profile};
-pub(crate) use runtime::CodexProfiles;
+pub use runtime::CodexProfiles;
 pub use types::*;
 
 fn stored_profile(id: &str, value: &Value) -> Result<CodexProfile, AppError> {

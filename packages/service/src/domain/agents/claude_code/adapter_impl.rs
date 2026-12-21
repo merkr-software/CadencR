@@ -352,7 +352,7 @@ mod tests {
             .expect("Claude fallback catalog should serialize");
         let expected: Value = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/provider_parity/v1/claude_code_catalog.json"
+            "/../service/tests/fixtures/provider_parity/v1/claude_code_catalog.json"
         )))
         .expect("Claude parity fixture should be valid JSON");
 

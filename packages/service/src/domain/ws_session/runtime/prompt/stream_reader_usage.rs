@@ -250,7 +250,7 @@ mod tests {
         command
             .arg(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/tests/fixtures/fake_acp_steering_usage.py"
+                "/../service/tests/fixtures/fake_acp_steering_usage.py"
             ))
             .kill_on_drop(true);
         let mut session = spawn_acp_runtime_session(AcpRuntimeSpawnArgs {

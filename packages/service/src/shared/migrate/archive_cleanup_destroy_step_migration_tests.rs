@@ -27,7 +27,7 @@ async fn existing_journals_survive_and_the_destroy_step_is_accepted() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = super::MIGRATOR;
     let before = Migrator {
         migrations: migrator
             .iter()

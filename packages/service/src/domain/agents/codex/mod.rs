@@ -5,40 +5,25 @@ pub mod extensions;
 pub(crate) mod relocation;
 pub mod updates;
 
-use std::sync::Arc;
-
 pub use super::codex_profiles::{self as profiles, routes};
-use crate::domain::mcp::{servers, trusted::CadencrMcpTrust};
-pub(crate) use cadencr_codex::{codex_discovery_spec, set_binary_override};
-pub use cadencr_codex::{CodexAdapter, PROVIDER_ID};
-use cadencr_codex::{CodexHost, McpServerOptions};
+pub use super::process_sessions::new as child_session;
+
+/// Persisted provider id used by imports and host-owned profiles.
+pub const PROVIDER_ID: &str = "codex_cli";
+
+#[cfg(test)]
+mod adapter;
+#[cfg(test)]
+pub(crate) use adapter::adapter;
 
 #[cfg(test)]
 pub(crate) mod runtime_error {
     pub(crate) use cadencr_codex::app_server_exited;
 }
 
-static HOST: CodexHost = CodexHost {
-    child_session: super::process_sessions::new,
-    ssh_auth_sock_parent: crate::shared::ssh_env::current_ssh_auth_sock_parent,
-    private_temp_dir: crate::shared::private_temp::private_temp_dir,
-    mcp_server_options: |name| McpServerOptions {
-        tool_timeout: servers::cadencr_mcp_tool_timeout(name),
-        approval_elicitation: servers::cadencr_mcp_uses_approval_elicitation(name),
-    },
-    mcp_approval: |injected, foreign| {
-        let trust = CadencrMcpTrust::injected_in(injected).shadowed_by(foreign);
-        Arc::new(move |server, tool, automatic| trust.allows(server, tool, automatic))
-    },
-};
-
-pub(crate) fn adapter() -> CodexAdapter {
-    CodexAdapter::new(&profiles::CodexProfiles, &HOST)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{adapter, HOST};
+    use super::adapter::{adapter, HOST};
     use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeUserShellStrategy};
     use crate::domain::mcp::trusted::test_support::injected_servers;
 

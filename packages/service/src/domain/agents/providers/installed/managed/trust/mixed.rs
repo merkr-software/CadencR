@@ -54,7 +54,7 @@ mod tests {
     fn fixture(providers: bool) -> (ManagedTrustStore, SignedMixedCatalog) {
         let legacy: Value = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/managed_provider_index/v1/valid.json"
+            "/../service/tests/fixtures/managed_provider_index/v1/valid.json"
         )))
         .unwrap();
         let provider = legacy["signed"]["packages"][0].clone();

@@ -332,7 +332,7 @@ mod tests {
 
     const VALID_INDEX: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/managed_provider_index/v1/valid.json"
+        "/../service/tests/fixtures/managed_provider_index/v1/valid.json"
     ));
 
     fn signed_fixture() -> (ManagedTrustStore, SignedManagedProviderIndex) {

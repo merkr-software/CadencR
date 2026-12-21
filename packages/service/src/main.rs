@@ -1,6 +1,4 @@
-//! Thin binary entry point. Every module lives in the `cadencr_service` lib so
-//! the crate compiles (and its unit tests run) once; declaring them again here
-//! with `mod` would build a second full copy of the service.
+//! Thin binary entry point for the service assembled by `cadencr_service`.
 #![deny(clippy::let_underscore_must_use, clippy::unused_result_ok)] // as in lib.rs
 
 use std::path::Path;

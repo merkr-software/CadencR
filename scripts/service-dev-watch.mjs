@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { crateDependencies, parseCrateManifest } from "./cargo-workspace.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = dirname(dirname(scriptPath));
@@ -27,45 +28,39 @@ export const INSTALL_HINT =
   `Install one: ${WATCHEXEC_INSTALL}.`;
 
 /**
- * Local `path = "..."` dependencies declared in a Cargo.toml. Dev-dependencies
+ * Library entry point and local paths from a Cargo.toml. Dev-dependencies
  * are skipped: they never end up in the `cargo run` binary.
  */
-export function parsePathDependencies(cargoToml) {
+export function parseCratePaths(cargoToml) {
+  const cargo = parseCrateManifest(cargoToml);
   const paths = [];
-  let inDependencyTable = false;
-  for (const rawLine of cargoToml.split("\n")) {
-    const line = rawLine.replace(/#.*$/, "").trim();
-    const header = line.match(/^\[+([^\]]+)\]+$/);
-    if (header) {
-      const name = header[1].replace(/\s+/g, "");
-      inDependencyTable = /(^|\.)(build-)?dependencies(\.|$)/.test(name);
-      continue;
-    }
-    if (!inDependencyTable) continue;
-    const path = line.match(/\bpath\s*=\s*"([^"]+)"/);
-    if (path) paths.push(path[1]);
+  for (const [, spec] of crateDependencies(cargo)) {
+    if (typeof spec.path === "string") paths.push(spec.path);
   }
-  return paths;
+  return { lib: cargo.lib?.path ?? "src/lib.rs", paths };
 }
 
-/** Every crate directory reachable from `crateDir` through path dependencies. */
-export function collectPathDependencyDirs(crateDir, readManifest) {
-  const seen = new Set();
+/** Resolve the library root as well as each manifest. The host shares the service source tree. */
+export function collectPathDependencies(crateDir, readManifest) {
+  const dependencies = [];
+  const seen = new Set([crateDir]);
   const pending = [crateDir];
   while (pending.length > 0) {
     const dir = pending.pop();
-    for (const dep of parsePathDependencies(readManifest(join(dir, "Cargo.toml")))) {
+    const { lib, paths } = parseCratePaths(readManifest(join(dir, "Cargo.toml")));
+    if (dir !== crateDir) dependencies.push({ dir, src: dirname(resolve(dir, lib)) });
+    for (const dep of paths) {
       const depDir = resolve(dir, dep);
-      if (seen.has(depDir) || depDir === crateDir) continue;
+      if (seen.has(depDir)) continue;
       seen.add(depDir);
       pending.push(depDir);
     }
   }
-  return [...seen].sort();
+  return dependencies.sort((a, b) => a.dir.localeCompare(b.dir));
 }
 
 /** Paths to watch, relative to the service dir (the watcher's cwd). */
-export function buildWatchPaths({ repoRoot: root, serviceDir: service, dependencyDirs }) {
+export function buildWatchPaths({ repoRoot: root, serviceDir: service, dependencies }) {
   const absolute = [
     join(service, "src"),
     join(service, "migrations"),
@@ -73,7 +68,12 @@ export function buildWatchPaths({ repoRoot: root, serviceDir: service, dependenc
     join(service, "Cargo.toml"),
     join(root, "Cargo.toml"),
     join(root, "Cargo.lock"),
-    ...dependencyDirs.flatMap((dir) => [join(dir, "src"), join(dir, "Cargo.toml")]),
+    ...dependencies.flatMap(({ dir, src }) => {
+      const inputs = [src, join(dir, "Cargo.toml")];
+      const build = join(dir, "build.rs");
+      if (statSync(build, { throwIfNoEntry: false })?.isFile()) inputs.push(build);
+      return inputs;
+    }),
   ];
   return [...new Set(absolute)].map((path) => relative(service, path) || ".");
 }
@@ -140,10 +140,8 @@ function main() {
     process.exit(1);
   }
 
-  const dependencyDirs = collectPathDependencyDirs(serviceDir, (path) =>
-    readFileSync(path, "utf8"),
-  );
-  const watchPaths = buildWatchPaths({ repoRoot, serviceDir, dependencyDirs });
+  const dependencies = collectPathDependencies(serviceDir, (path) => readFileSync(path, "utf8"));
+  const watchPaths = buildWatchPaths({ repoRoot, serviceDir, dependencies });
   const { command, args } = buildWatchCommand(tool, watchPaths);
   if (tool === "cargo-watch") {
     console.warn("service-dev-watch: using cargo-watch (unmaintained); prefer watchexec.");

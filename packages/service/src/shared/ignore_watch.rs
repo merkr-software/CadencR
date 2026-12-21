@@ -315,7 +315,7 @@ mod tests {
     /// Measures what a recursive inotify watch costs on a worktree with a
     /// large `node_modules/`, against the gitignore-aware one. Counts are
     /// process-wide, so run it alone:
-    /// `cargo test -p cadencr-service --lib inotify_watch_budget -- --ignored --nocapture`
+    /// `pnpm rust -- test -p cadencr-host --lib inotify_watch_budget -- --ignored --nocapture`
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "counts process-wide inotify watches; run alone"]

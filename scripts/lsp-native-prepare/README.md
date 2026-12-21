@@ -172,7 +172,7 @@ identity and existing registration IDs are atomically replaced.
 
 ```sh
 CADENCR_TEST_TSGO_BIN=/path/to/verified/runtime/lib/tsgo \
-  pnpm --config.verify-deps-before-run=false rust -- test -p cadencr-service \
+  pnpm --config.verify-deps-before-run=false rust -- test -p cadencr-host \
   real_tsgo_import_create_edit_delete_flows_through_proxy_watchers --lib
 ```
 

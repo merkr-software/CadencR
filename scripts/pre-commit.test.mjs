@@ -184,6 +184,7 @@ test("agent contracts, Codex and provider SDKs trigger boundaries and Rust check
     "packages/agent-api/src/lib.rs",
     "packages/codex/src/event_loop.rs",
     "packages/codex/Cargo.toml",
+    "packages/host/Cargo.toml",
     "packages/codex-app-server-sdk-rs/src/lib.rs",
     "packages/codex-app-server-sdk-rs/Cargo.toml",
   ]) {

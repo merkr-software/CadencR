@@ -115,7 +115,8 @@ pub async fn run_mcp_serve(
         domain::settings_store::dir::resolve_from_config(config.settings_dir.as_deref(), &db_path);
     domain::settings_store::dir::secure(&settings_dir)?;
     domain::settings_store::init(settings_dir);
-    settings::initialize_providers().await?;
+    domain::agents::providers::installed::managed::trust::initialize_pinned_registry_trust()
+        .await?;
     domain::mcp::stdio::run_mcp_stdio(&db_path, agent_type, feature_id, session_id).await
 }
 

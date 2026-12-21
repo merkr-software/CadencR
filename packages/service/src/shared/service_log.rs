@@ -41,7 +41,8 @@ use sink::ServiceLog;
 pub use status::{ServiceLogOffReason, ServiceLogStatus};
 
 /// Include runtime diagnostics that used to originate in the service crate.
-pub const DEFAULT_FILTER: &str = "cadencr_service=info,cadencr_agent_api=info,cadencr_codex=info";
+pub const DEFAULT_FILTER: &str =
+    "cadencr_service=info,cadencr_host=info,cadencr_agent_api=info,cadencr_codex=info";
 
 /// Up to 10 MiB in `service.log` plus four previous files: about 50 MiB.
 const RETENTION: Retention = Retention::new(10 * 1024 * 1024, 4);
@@ -236,13 +237,15 @@ mod tests {
                 "request rejected"
             );
             tracing::debug!("filtered out like on the console");
+            tracing::info!(target: "cadencr_service", "service startup");
             tracing::info!(target: "cadencr_codex::events", "provider retry");
             tracing::warn!(target: "cadencr_agent_api::catalog_cache", "catalog unavailable");
             tracing::warn!(target: "codex_app_server_sdk_rs", "raw transport");
         });
 
         let written = std::fs::read_to_string(path).unwrap();
-        assert_eq!(written.lines().count(), 3, "{written}");
+        assert_eq!(written.lines().count(), 4, "{written}");
+        assert!(written.contains("service startup"), "{written}");
         assert!(written.contains("provider retry"), "{written}");
         assert!(written.contains("catalog unavailable"), "{written}");
         assert!(!written.contains("raw transport"), "{written}");

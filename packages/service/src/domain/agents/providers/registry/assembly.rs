@@ -1,44 +1,25 @@
-//! The service composition root for runtime providers. Every entry point,
-//! including library consumers, uses the same injected factories.
+//! The process registry is lazy even for library callers that never run main.
 
 use std::sync::LazyLock;
 
-use super::builtin_metadata::{claude_metadata, codex_metadata, opencode_metadata};
-use super::{BuiltinProvider, ProviderAdapterHandle, ProviderRegistry};
-pub(crate) use crate::domain::agents::codex::PROVIDER_ID as CODEX_PROVIDER_ID;
+use super::{BuiltinProvider, ProviderRegistry};
 use crate::domain::agents::providers::installed;
 use crate::domain::settings_store;
 
-/// The picker and catalog use this order. The first entry is the default.
-static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[
-    // Claude Code caches its model catalog and slash commands *inside* the
-    // adapter value, so every caller must see the same instance.
-    BuiltinProvider {
-        id: crate::domain::agents::claude_code::PROVIDER_ID,
-        adapter: || {
-            ProviderAdapterHandle::borrowed(
-                &crate::domain::agents::claude_code::CLAUDE_CODE_ADAPTER,
-            )
-        },
-        metadata: claude_metadata,
-    },
-    BuiltinProvider {
-        id: crate::domain::agents::codex::PROVIDER_ID,
-        adapter: || ProviderAdapterHandle::owned(crate::domain::agents::codex::adapter()),
-        metadata: codex_metadata,
-    },
-    BuiltinProvider {
-        id: crate::domain::agents::opencode::PROVIDER_ID,
-        adapter: || ProviderAdapterHandle::owned(crate::domain::agents::opencode::OpenCodeAdapter),
-        metadata: opencode_metadata,
-    },
-];
+// The service links one complete table. Linking individual entries would let
+// linker order choose the default provider. No code runs before main.
+#[linkme::distributed_slice]
+pub static BUILTIN_TABLES: [&'static [BuiltinProvider]];
 
 // Built-ins and their metadata are settings-independent. In particular, the
 // descriptor loader must be able to reserve their names without re-entering
 // its own initialization.
-static REGISTRY: LazyLock<ProviderRegistry> =
-    LazyLock::new(|| ProviderRegistry::from_factories(BUILTIN_PROVIDERS));
+static REGISTRY: LazyLock<ProviderRegistry> = LazyLock::new(|| {
+    let [factories] = &BUILTIN_TABLES[..] else {
+        panic!("link exactly one built-in provider table through cadencr_service");
+    };
+    ProviderRegistry::from_factories(factories)
+});
 
 pub(crate) fn builtin_provider_identifiers() -> &'static [String] {
     &REGISTRY.builtin_identifiers
@@ -80,6 +61,7 @@ mod tests {
         ] {
             let metadata = registry.get(id).unwrap().metadata();
             assert!(metadata.updater().is_some(), "{id}");
+            assert!(metadata.auth_probe().is_some(), "{id}");
             assert_eq!(metadata.light_model(), light_model, "{id}");
             assert_eq!(
                 metadata.extensions().map(|cli| cli.support().skill_update),

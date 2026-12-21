@@ -322,7 +322,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          pnpm rust -- test -p cadencr-service --lib shared::process_table::tests -- --color never | tee "$RUNNER_TEMP/process-table.txt"
+          pnpm rust -- test -p cadencr-host --lib shared::process_table::tests -- --color never | tee "$RUNNER_TEMP/process-table.txt"
           grep -F 'a_failed_group_listing_is_an_error_not_an_empty_group ... ok' "$RUNNER_TEMP/process-table.txt"
       - name: Run conversation regressions
         timeout-minutes: 12

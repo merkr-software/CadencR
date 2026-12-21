@@ -276,16 +276,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "assert-json-diff"
-version = "2.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47e4f2b81832e72834d7518d8487a0396a28cc408186a2e8854c0f98011faf12"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "async-channel"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -867,6 +857,90 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-host"
+version = "0.17.2"
+dependencies = [
+ "agent-client-protocol",
+ "anyhow",
+ "async-trait",
+ "axum",
+ "axum-server",
+ "base64 0.23.1",
+ "bon",
+ "bzip2",
+ "cadencr-agent-api",
+ "cadencr-app-paths",
+ "cadencr-codex",
+ "cadencr-plugin-core",
+ "cadencr-registry-core",
+ "cadencr-registry-publisher",
+ "cadencr-tab-backend",
+ "chrono",
+ "chrono-tz",
+ "clap",
+ "claude-agent-sdk-rs",
+ "cli-discovery",
+ "curve25519-dalek",
+ "dashmap",
+ "dirs",
+ "dotenvy",
+ "ed25519-dalek",
+ "flate2",
+ "futures",
+ "globset",
+ "hmac 0.13.0",
+ "if-addrs",
+ "ignore",
+ "ironcalc",
+ "jwt-simple",
+ "libc",
+ "linkme",
+ "notify-debouncer-mini",
+ "nucleo-matcher",
+ "nvim-rs",
+ "opencode-sdk-rs",
+ "openssl",
+ "percent-encoding",
+ "portable-pty",
+ "rand 0.10.4",
+ "rcgen",
+ "regex-lite",
+ "reqwest",
+ "ring",
+ "rmcp",
+ "rmpv",
+ "roxmltree",
+ "rustix",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "sqlx",
+ "subtle",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "tokio-util",
+ "toml",
+ "toml_edit",
+ "tower",
+ "tower-http 0.7.0",
+ "tracing",
+ "tracing-subscriber",
+ "trash",
+ "utoipa",
+ "utoipa-axum",
+ "uuid",
+ "web-push",
+ "windows-sys 0.61.2",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
 name = "cadencr-plugin-core"
 version = "0.17.2"
 dependencies = [
@@ -976,85 +1050,38 @@ dependencies = [
 name = "cadencr-service"
 version = "0.17.2"
 dependencies = [
- "agent-client-protocol",
  "anyhow",
- "assert-json-diff",
- "async-trait",
  "axum",
- "axum-server",
- "base64 0.23.1",
  "bon",
- "bzip2",
- "cadencr-agent-api",
- "cadencr-app-paths",
  "cadencr-codex",
- "cadencr-plugin-core",
+ "cadencr-host",
  "cadencr-registry-core",
- "cadencr-registry-publisher",
- "cadencr-tab-backend",
  "chrono",
- "chrono-tz",
  "clap",
  "claude-agent-sdk-rs",
  "cli-discovery",
  "codex-app-server-sdk-rs",
- "curve25519-dalek",
- "dashmap",
- "dirs",
- "dotenvy",
- "ed25519-dalek",
  "flate2",
  "futures",
- "globset",
- "hmac 0.13.0",
- "if-addrs",
- "ignore",
- "ironcalc",
- "jwt-simple",
  "libc",
- "notify-debouncer-mini",
- "nucleo-matcher",
- "nvim-rs",
+ "linkme",
  "opencode-sdk-rs",
- "openssl",
  "percent-encoding",
- "portable-pty",
- "rand 0.10.4",
- "rcgen",
- "regex-lite",
  "reqwest",
- "ring",
  "rmcp",
- "rmpv",
- "roxmltree",
- "rustix",
- "rustls",
- "semver",
  "serde",
  "serde_json",
  "sha2 0.11.0",
  "sqlx",
- "subtle",
  "tar",
  "tempfile",
- "thiserror 2.0.18",
  "tokio",
  "tokio-tungstenite 0.30.0",
- "tokio-util",
- "toml",
- "toml_edit",
  "tower",
  "tower-http 0.7.0",
  "tracing",
  "tracing-subscriber",
- "trash",
- "utoipa",
- "utoipa-axum",
  "uuid",
- "web-push",
- "windows-sys 0.61.2",
- "zeroize",
- "zip",
 ]
 
 [[package]]
@@ -3102,6 +3129,26 @@ dependencies = [
  "cc",
  "pkg-config",
  "vcpkg",
+]
+
+[[package]]
+name = "linkme"
+version = "0.3.40"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a32418c0e069ee13344374f84c2bb831175c60d6c4d0441a61a8797ced9c2387"
+dependencies = [
+ "linkme-impl",
+]
+
+[[package]]
+name = "linkme-impl"
+version = "0.3.40"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "727a35e5aafc17c085ffc275143ba03972fc5678d0736301cf8bb477e6b35d2e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.3",
 ]
 
 [[package]]

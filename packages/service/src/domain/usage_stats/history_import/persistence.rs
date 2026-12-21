@@ -86,7 +86,7 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
-        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+        crate::shared::migrate::MIGRATOR.run(&pool).await.unwrap();
         sqlx::query(
             "INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p');
              INSERT INTO features (id, project_id, title) VALUES (1, 1, 'f');

@@ -15,7 +15,7 @@ async fn walked_features_are_marked_and_queued_for_the_current_rules() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = super::MIGRATOR;
     let before = Migrator {
         migrations: migrator
             .iter()

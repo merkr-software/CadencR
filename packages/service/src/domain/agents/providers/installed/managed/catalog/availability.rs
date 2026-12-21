@@ -37,7 +37,7 @@ mod tests {
     fn package(id: &str, version: &str) -> ManagedProviderPackage {
         let index: SignedManagedProviderIndex = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/managed_provider_index/v1/valid.json"
+            "/../service/tests/fixtures/managed_provider_index/v1/valid.json"
         )))
         .unwrap();
         let mut package = index.signed.packages[0].clone();
