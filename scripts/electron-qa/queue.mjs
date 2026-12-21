@@ -208,7 +208,7 @@ async function cancel({ ui, submit, pending, release, completed }) {
   await pending(first);
   const edited = first.content + "-edited";
   await ui.press(rail + ' button[aria-label="Edit"]');
-  await ui.press(rail + ' textarea[aria-label="Edit queued message"]');
+  await ui.press(rail + ' [aria-label="Edit queued message"]');
   await pressKey(ui.session, "ArrowDown");
   await typeText(ui.session, "-edited");
   await pressKey(ui.session, "Enter");
