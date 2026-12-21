@@ -105,7 +105,10 @@ pub struct StashEntry {
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct FileBlobSha {
     pub file_path: String,
-    pub sha: String,
+    /// Absent on an untracked folder too large to hash (`file_path` ends with
+    /// `/`): its files still exist, but none of them has an entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha: Option<String>,
 }
 
 /// Where the feature's directory sits in its checkout. Git tab paths are

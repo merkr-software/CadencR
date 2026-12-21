@@ -61,12 +61,14 @@ export function useViewedFiles(
     `diff-blob-shas-${featureId}`,
   );
   const blobShaItems = commentChecksPaused ? undefined : blobShasQuery.data;
-  const blobShas: Record<string, string> = useMemo(() => {
-    const map: Record<string, string> = {};
+  const { blobShas, unhashedFolders } = useMemo(() => {
+    const shas: Record<string, string> = {};
+    const folders: string[] = [];
     for (const item of blobShaItems ?? []) {
-      if (item.sha) map[item.file_path] = item.sha;
+      if (item.sha) shas[item.file_path] = item.sha;
+      else folders.push(item.file_path);
     }
-    return map;
+    return { blobShas: shas, unhashedFolders: folders };
   }, [blobShaItems]);
   const viewedQuery = useListDiffViewed(featureId);
   useQueryErrorToast(viewedQuery, viewedFilesErrorLabel, `diff-viewed-${featureId}`);
@@ -92,8 +94,8 @@ export function useViewedFiles(
     },
   });
   const viewed = useMemo(
-    () => ({ blobShas, viewedFilesSet, markViewed, unmarkViewed }),
-    [blobShas, markViewed, unmarkViewed, viewedFilesSet],
+    () => ({ blobShas, unhashedFolders, viewedFilesSet, markViewed, unmarkViewed }),
+    [blobShas, markViewed, unhashedFolders, unmarkViewed, viewedFilesSet],
   );
   // Kept out of the memo: the timestamp moves on every refetch, and only the
   // stale-comment gate reads it.

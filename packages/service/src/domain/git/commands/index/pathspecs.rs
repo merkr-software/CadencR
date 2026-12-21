@@ -110,7 +110,7 @@ fn unmatched_row_error(repo: &Path, file_path: &str) -> AppError {
     ))
 }
 
-fn literal_pathspec(file_path: &str) -> String {
+pub(super) fn literal_pathspec(file_path: &str) -> String {
     format!(":(literal){file_path}")
 }
 

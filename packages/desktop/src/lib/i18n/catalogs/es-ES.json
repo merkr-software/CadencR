@@ -10003,6 +10003,20 @@
         },
         "runInBackgroundFooter": {
           "runInBackground": "Continuar en segundo plano"
+        },
+        "foldedFolders": {
+          "notListed_one": "{{count, number}} archivo en carpetas grandes sin seguimiento no aparece en la lista.",
+          "notListed_many": "{{count, number}} archivos en carpetas grandes sin seguimiento no aparecen en la lista.",
+          "notListed_other": "{{count, number}} archivos en carpetas grandes sin seguimiento no aparecen en la lista.",
+          "ignoreHint": "Si son datos generados, añade las carpetas a .gitignore.",
+          "moreFolders_one": "y {{count, number}} carpeta más",
+          "moreFolders_many": "y {{count, number}} carpetas más",
+          "moreFolders_other": "y {{count, number}} carpetas más"
+        },
+        "uncommittedFileRow": {
+          "folderFiles_one": "{{count, number}} archivo",
+          "folderFiles_many": "{{count, number}} archivos",
+          "folderFiles_other": "{{count, number}} archivos"
         }
       },
       "links": {

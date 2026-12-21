@@ -1,28 +1,24 @@
-//! Bounded synthesis and line-counting for untracked files. Both the diff and
-//! the stat endpoints have to represent untracked files (which git itself won't
-//! emit), and both must do so without reading every file fully into memory or
-//! shipping a multi-MB string to the renderer. They share one binary heuristic
-//! here so a file is absent from the diff iff it's absent from the stat count.
+//! Bounded diff synthesis for untracked files, which git itself won't emit,
+//! without shipping a multi-MB string to the renderer. It shares its binary
+//! heuristic with the line counts of [`super::untracked_lines`], so a file
+//! those read is absent from the diff iff it's absent from the stat count.
 
 use std::path::Path;
 
-use crate::domain::git::file_size::{BINARY_SNIFF_BYTES, LARGE_FILE_BYTES};
+use crate::domain::git::file_size::{
+    bytes_have_binary_marker, BINARY_SNIFF_BYTES, LARGE_FILE_BYTES,
+};
 use crate::error::AppError;
 
 use super::util::{format_bytes, read_file_prefix};
 
-/// git's binary heuristic, shared by the diff-synthesis and stats-counting
-/// untracked paths so the two can never disagree about which files to skip: a
-/// NUL byte within the first 8 KB marks the file binary. A non-UTF-8 file with
-/// no NUL is still "text" to git — it is rendered/counted lossily, not skipped.
-fn head_looks_binary(head: &[u8]) -> bool {
-    head[..head.len().min(BINARY_SNIFF_BYTES)].contains(&0)
-}
-
 /// An untracked file deleted between the listing and the read has nothing left
 /// to show (`None`); any other read failure is an error, never a file silently
 /// left out of the diff or drawn as a binary.
-fn unless_gone<T>(result: std::io::Result<T>, path: &Path) -> Result<Option<T>, AppError> {
+pub(super) fn unless_gone<T>(
+    result: std::io::Result<T>,
+    path: &Path,
+) -> Result<Option<T>, AppError> {
     match result {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -33,57 +29,11 @@ fn unless_gone<T>(result: std::io::Result<T>, path: &Path) -> Result<Option<T>, 
     }
 }
 
-/// Count the added lines of an untracked file for the stat total without
-/// holding it all in memory: reads in bounded chunks, sniffs the first 8 KB for
-/// a NUL byte to skip binaries ([`head_looks_binary`]), and counts newlines plus
-/// a trailing unterminated line. `None` skips the file (binary, not a regular
-/// file, or deleted since it was listed), matching exactly how
-/// [`synthesize_untracked_new_file_diff`] treats it.
-///
-/// An empty file is `Some(0)`. Read failures let the caller mark its count
-/// unavailable while keeping the other files.
-pub(super) async fn count_untracked_lines(path: &Path) -> Result<Option<u32>, AppError> {
-    if regular_file_metadata(path).await?.is_none() {
-        return Ok(None);
-    }
-    Ok(unless_gone(count_lines(path).await, path)?.flatten())
-}
-
 /// Untracked entries that are not regular files once symlinks are followed —
 /// a link to a directory, a dangling link — have no lines to show, like a
 /// binary: `None` for them, and for a file deleted since it was listed.
 async fn regular_file_metadata(path: &Path) -> Result<Option<std::fs::Metadata>, AppError> {
     Ok(unless_gone(tokio::fs::metadata(path).await, path)?.filter(|m| m.is_file()))
-}
-
-async fn count_lines(path: &Path) -> std::io::Result<Option<u32>> {
-    use tokio::io::AsyncReadExt;
-
-    let mut file = tokio::fs::File::open(path).await?;
-    let mut buf = [0u8; 64 * 1024];
-    let mut lines: u32 = 0;
-    let mut last_byte: Option<u8> = None;
-    let mut sniffed = false;
-    loop {
-        let n = file.read(&mut buf).await?;
-        if n == 0 {
-            break;
-        }
-        let chunk = &buf[..n];
-        if !sniffed {
-            if head_looks_binary(chunk) {
-                return Ok(None); // binary — skip, like the diff endpoint
-            }
-            sniffed = true;
-        }
-        lines += chunk.iter().filter(|&&b| b == b'\n').count() as u32;
-        last_byte = Some(chunk[n - 1]);
-    }
-    // A final line with no trailing newline still counts (matches `lines()`).
-    if last_byte.is_some_and(|b| b != b'\n') {
-        lines += 1;
-    }
-    Ok(Some(lines))
 }
 
 /// Build the synthetic "new file" unified diff for a single untracked file,
@@ -92,8 +42,8 @@ async fn count_lines(path: &Path) -> std::io::Result<Option<u32>> {
 /// to inline, instead of being read fully into memory and expanded to `+`-lines
 /// (shipping + JSON-parsing a multi-MB string on the main thread is the exact
 /// storm we're avoiding). Binary files are skipped via git's NUL heuristic
-/// ([`head_looks_binary`]) — the same rule [`count_untracked_lines`] uses, so a
-/// file is absent from the diff iff it's absent from the stat count. Non-UTF-8
+/// ([`bytes_have_binary_marker`]) — the same rule the line counts use, so a file
+/// they read is absent from the diff iff it's absent from the stat count. Non-UTF-8
 /// *text* (no NUL) is decoded lossily and still shown, matching `git diff`.
 /// Returns `None` when nothing should be emitted (binary, or deleted since it
 /// was listed); an unreadable file is an error.
@@ -110,7 +60,7 @@ pub(super) async fn synthesize_untracked_new_file_diff(
         // does) rather than mislabeled as text "too large to display".
         let head = read_file_prefix(&full_path, BINARY_SNIFF_BYTES, Some(metadata.len())).await;
         match unless_gone(head, &full_path)? {
-            Some(head) if !head_looks_binary(&head) => {}
+            Some(head) if !bytes_have_binary_marker(&head) => {}
             _ => return Ok(None),
         }
         let size = format_bytes(metadata.len());
@@ -122,7 +72,7 @@ pub(super) async fn synthesize_untracked_new_file_diff(
     let Some(bytes) = unless_gone(tokio::fs::read(&full_path).await, &full_path)? else {
         return Ok(None);
     };
-    if head_looks_binary(&bytes) {
+    if bytes_have_binary_marker(&bytes) {
         return Ok(None);
     }
     let content = String::from_utf8_lossy(&bytes);
@@ -143,6 +93,7 @@ pub(super) async fn synthesize_untracked_new_file_diff(
 
 #[cfg(test)]
 mod tests {
+    use super::super::untracked_lines::{count_untracked_lines, UntrackedLines};
     use super::*;
 
     #[tokio::test]
@@ -221,10 +172,10 @@ mod tests {
         assert!(block.contains("@@ -0,0 +1,2 @@"));
 
         assert_eq!(
-            count_untracked_lines(&dir.path().join("latin.txt"))
+            count_untracked_lines(dir.path(), vec!["latin.txt".into()])
                 .await
                 .unwrap(),
-            Some(2),
+            [UntrackedLines::Counted(2)],
             "same file must be counted, not skipped — diff/stats parity",
         );
     }
@@ -241,51 +192,6 @@ mod tests {
             .await
             .unwrap()
             .is_none());
-    }
-
-    #[tokio::test]
-    async fn count_untracked_lines_matches_lines_semantics() {
-        let dir = tempfile::tempdir().unwrap();
-        let cases = [
-            ("trailing.txt", "a\nb\n", 2),  // trailing newline: 2 lines
-            ("no_trailing.txt", "a\nb", 2), // final unterminated line counts
-            ("single.txt", "a", 1),         // one line, no newline
-            ("just_newline.txt", "\n", 1),  // one (empty) line
-            ("empty.txt", "", 0),           // empty file: 0
-        ];
-        for (name, content, expected) in cases {
-            std::fs::write(dir.path().join(name), content).unwrap();
-            let got = count_untracked_lines(&dir.path().join(name)).await.unwrap();
-            assert_eq!(got, Some(expected), "line count for {name:?} ({content:?})");
-        }
-    }
-
-    #[tokio::test]
-    async fn count_untracked_lines_skips_binaries() {
-        let dir = tempfile::tempdir().unwrap();
-        // NUL byte in the first 8 KB → treated as binary and skipped.
-        std::fs::write(dir.path().join("blob.bin"), b"abc\0def\n").unwrap();
-        assert_eq!(
-            count_untracked_lines(&dir.path().join("blob.bin"))
-                .await
-                .unwrap(),
-            None
-        );
-    }
-
-    #[tokio::test]
-    async fn count_untracked_lines_streams_multichunk_files() {
-        let dir = tempfile::tempdir().unwrap();
-        // Larger than the 64 KB read buffer to exercise the streaming loop and
-        // cross-chunk newline counting. 100_000 lines of "x\n".
-        let content = "x\n".repeat(100_000);
-        std::fs::write(dir.path().join("many.txt"), &content).unwrap();
-        assert_eq!(
-            count_untracked_lines(&dir.path().join("many.txt"))
-                .await
-                .unwrap(),
-            Some(100_000)
-        );
     }
 
     /// A file deleted since it was listed, or a link to a directory, has
@@ -306,22 +212,10 @@ mod tests {
                 .unwrap(),
             None
         );
-        assert_eq!(
-            count_untracked_lines(&dir.path().join("gone.txt"))
-                .await
-                .unwrap(),
-            None
-        );
 
         std::os::unix::fs::symlink(dir.path(), dir.path().join("dir-link")).unwrap();
         assert_eq!(
             synthesize_untracked_new_file_diff(dir.path(), "dir-link")
-                .await
-                .unwrap(),
-            None
-        );
-        assert_eq!(
-            count_untracked_lines(&dir.path().join("dir-link"))
                 .await
                 .unwrap(),
             None
@@ -331,9 +225,9 @@ mod tests {
         std::fs::write(&locked, "secret\n").unwrap();
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
         let synthesized = synthesize_untracked_new_file_diff(dir.path(), "locked.txt").await;
-        let counted = count_untracked_lines(&locked).await;
+        let counted = count_untracked_lines(dir.path(), vec!["locked.txt".into()]).await;
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
         assert!(synthesized.is_err(), "{synthesized:?}");
-        assert!(counted.is_err(), "{counted:?}");
+        assert_eq!(counted.unwrap(), [UntrackedLines::Unavailable]);
     }
 }

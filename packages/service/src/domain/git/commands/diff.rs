@@ -21,7 +21,9 @@ use crate::shared::git_cli::{
 };
 use crate::shared::git_z;
 
-use super::untracked::{count_untracked_lines, synthesize_untracked_new_file_diff};
+use super::untracked::synthesize_untracked_new_file_diff;
+use super::untracked_folders::fold_large_untracked_folders;
+use super::untracked_lines::{count_untracked_lines, UntrackedLines};
 use super::util::{branch_read_error, format_bytes};
 
 mod commit;
@@ -159,18 +161,26 @@ pub async fn get_stats(
     stats_unstaged.deletions += stats_staged.deletions;
 
     // Count untracked files. `--exclude-standard` already filters gitignored
-    // paths, so we only see files that count. Lines are counted with a buffered
-    // stream (bounded memory, not a full read-into-String of every file) and
-    // binaries are skipped.
-    for file in git_z::paths(&untracked) {
-        match count_untracked_lines(&worktree_path.join(file)).await {
-            Ok(Some(line_count)) => {
+    // paths, so we only see files that count. Binaries are skipped, and a file
+    // past the read budget counts as a changed file with an unknown length. So
+    // do the files of a folded folder, like its row in the file list: reading
+    // them would spend the budget before it reaches the user's own new files.
+    let mut untracked = git_z::paths(&untracked);
+    let paths = untracked.iter().map(String::as_str).collect();
+    let folded = fold_large_untracked_folders(worktree_path, paths).await?;
+    for folder in folded.iter() {
+        stats_unstaged.files_changed += folder.files as i32;
+        stats_unstaged.unavailable_line_counts += folder.files as u32;
+    }
+    untracked.retain(|path| !folded.cover(path));
+    for lines in count_untracked_lines(worktree_path, untracked).await? {
+        match lines {
+            UntrackedLines::Counted(lines) => {
                 stats_unstaged.files_changed += 1;
-                stats_unstaged.insertions += line_count as i32;
+                stats_unstaged.insertions += lines as i32;
             }
-            Ok(None) => {}
-            Err(error) => {
-                tracing::warn!(%error, "untracked file line count unavailable");
+            UntrackedLines::Skipped => {}
+            UntrackedLines::Unavailable => {
                 stats_unstaged.files_changed += 1;
                 stats_unstaged.unavailable_line_counts += 1;
             }

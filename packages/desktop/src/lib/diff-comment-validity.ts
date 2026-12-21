@@ -29,13 +29,15 @@ export type StaleCheckComment = Pick<
  * - Only `status === "pending"` comments are considered.
  * - Comments with no recorded sha (`null`/`undefined`) are skipped (legacy).
  * - If the file is missing from `currentBlobShas` entirely (deleted/renamed),
- *   all comments on that file are considered stale.
+ *   all comments on that file are considered stale, unless it is inside one of
+ *   `unhashedFolders`: it still exists, and its comments wait to be compared.
  * - If any comment on a file is stale, every pending comment on that file
  *   is returned — never a partial drop.
  */
 export function findStalePendingCommentIds(
   comments: ReadonlyArray<StaleCheckComment>,
   currentBlobShas: Readonly<Record<string, string>>,
+  unhashedFolders: readonly string[],
 ): number[] {
   const pendingByFile = new Map<string, StaleCheckComment[]>();
   for (const c of comments) {
@@ -48,6 +50,7 @@ export function findStalePendingCommentIds(
   const stale: number[] = [];
   for (const [filePath, fileComments] of pendingByFile) {
     const current = currentBlobShas[filePath];
+    if (!current && unhashedFolders.some((folder) => filePath.startsWith(folder))) continue;
     const anyMismatch = fileComments.some((c) => {
       if (!c.original_blob_sha) return false; // legacy: fail-open
       if (!current) return true; // file gone from blob-sha map

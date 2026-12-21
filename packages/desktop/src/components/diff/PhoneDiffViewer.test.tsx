@@ -443,6 +443,14 @@ describe("DiffViewer on the phone layout", () => {
     expect(screen.queryByRole("button", { name: "Commit" })).not.toBeInTheDocument();
   });
 
+  it("shows the Commit bar when a folder too large to list is the only change", () => {
+    withFiles([{ ...fooFile, file: "exports/", stage_state: "untracked", folded_files: 100_000 }]);
+    render(<DiffViewer featureId={9} mode="uncommitted" />);
+    act(() => setUncommitted(9, 100_000));
+    expect(screen.getByRole("status")).toHaveTextContent("100,000 files");
+    expect(screen.getByRole("button", { name: "Commit" })).toBeInTheDocument();
+  });
+
   it("returns to the list when the open file leaves it", async () => {
     withFiles([fooFile, barFile]);
     const { user, rerender } = render(<DiffViewer featureId={1} mode="uncommitted" />);

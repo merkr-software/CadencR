@@ -875,6 +875,14 @@ name the grant's.
 | POST   | `/api/plugin-tabs/self/backend`              | —                | SelfPlugin               |
 | DELETE | `/api/plugin-tabs/grants/current`            | —                | SelfPlugin               |
 
+`changed-files` and `uncommitted-files` list untracked files one by one up to
+2,000. Past that, the largest entirely untracked folders are one row each: the
+path ends with `/` and `folded_files` says how many files it holds. Such a row
+has no diff and no content to fetch. Files beside a tracked one have no such
+folder and stay listed, so a list can still be longer. Line counts come from
+one bounded read (2,000 untracked files, 64 MiB): past it a row has
+`line_count_unavailable`.
+
 ### 6.2 Levels
 
 What a tab may do is the union of its manifest's declarations, summarized as

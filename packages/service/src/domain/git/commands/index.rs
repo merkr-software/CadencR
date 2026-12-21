@@ -8,7 +8,7 @@ use crate::shared::git_cli::{git_ref_resolves_background, run_git_safe};
 
 mod pathspecs;
 
-use pathspecs::{mutation_pathspecs, reset_pathspecs};
+use pathspecs::{literal_pathspec, mutation_pathspecs, reset_pathspecs};
 
 pub async fn stage_file(repo: &Path, file_path: &str) -> Result<(), AppError> {
     let pathspecs = mutation_pathspecs(repo, file_path).await?;
@@ -22,19 +22,26 @@ pub async fn stage_file(repo: &Path, file_path: &str) -> Result<(), AppError> {
 /// `HEAD`, so `rm --cached -f` is the safe index-only equivalent there.
 pub async fn reset_file(repo: &Path, file_path: &str) -> Result<(), AppError> {
     let pathspecs = reset_pathspecs(repo, file_path).await?;
-    let positionals = pathspecs.iter().map(String::as_str).collect::<Vec<_>>();
-    let has_head = git_ref_resolves_background("HEAD", repo).await?;
-    if has_head {
+    if git_ref_resolves_background("HEAD", repo).await? {
+        let positionals = pathspecs.iter().map(String::as_str).collect::<Vec<_>>();
         run_git_safe(&["restore"], &["--staged"], &positionals, repo).await?;
+        Ok(())
     } else {
-        run_git_safe(
-            &["rm"],
-            &["--cached", "--ignore-unmatch", "-f"],
-            &positionals,
-            repo,
-        )
-        .await?;
+        remove_from_index(repo, &pathspecs).await
     }
+}
+
+/// Undo `git add` on whole `folders` the index held nothing of. Not `restore`:
+/// `HEAD` may hold files there whose staged removal it would lose.
+pub(super) async fn unstage_folders(repo: &Path, folders: &[&str]) -> Result<(), AppError> {
+    let pathspecs: Vec<_> = folders.iter().copied().map(literal_pathspec).collect();
+    remove_from_index(repo, &pathspecs).await
+}
+
+async fn remove_from_index(repo: &Path, pathspecs: &[String]) -> Result<(), AppError> {
+    let positionals = pathspecs.iter().map(String::as_str).collect::<Vec<_>>();
+    let flags = ["-r", "-q", "--cached", "--ignore-unmatch", "-f"];
+    run_git_safe(&["rm"], &flags, &positionals, repo).await?;
     Ok(())
 }
 
