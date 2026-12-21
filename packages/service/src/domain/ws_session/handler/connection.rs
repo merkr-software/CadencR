@@ -1,149 +1,44 @@
-//! WebSocket upgrade + per-connection loop, dispatch, and disconnect cleanup.
+//! Upgrade, remote revocation and host bindings for the session WebSocket.
 
-use crate::domain::ws_session::protocol::WsSessionEvent;
-use crate::shared::discard::IgnoreClosed;
-use std::time::Duration;
+use std::sync::{Arc, LazyLock};
 
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{State, WebSocketUpgrade};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::Extension;
-use futures::StreamExt;
-use tokio::sync::mpsc;
-use tokio::time::Instant;
-use tracing::{debug, warn};
+use cadencr_session_transport_api::{Lane, SessionHost, SessionTransport};
+use futures::future::BoxFuture;
+use tracing::debug;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
-use crate::domain::ws_session::protocol::{SessionErrorPayload, WsEnvelope};
+use crate::domain::ws_session::protocol::{
+    canonical_session_command_action, SessionErrorPayload, WsEnvelope,
+    WsSessionCommandAction as Command, WsSessionEvent,
+};
 use crate::remote::RemoteContext;
+use crate::shared::discard::IgnoreClosed;
 
 use super::dispatch::dispatch_envelope;
 use super::types::{new_sdk_sessions, WsSender};
 
-mod inbound_lanes;
-mod outbound;
+pub struct SessionSocket(AppState);
 
-pub(crate) use inbound_lanes::let_controls_through;
-use inbound_lanes::InboundLanes;
+#[linkme::distributed_slice]
+pub static TRANSPORTS: [&'static dyn SessionTransport<SessionSocket>];
 
-use outbound::{
-    retryable_error_shutdown, retryable_shutdown, spawn_outbound_bridge, spawn_socket_sender,
-    OutboundBridgeExit, OUTBOUND_SOCKET_CAPACITY, OUTBOUND_SOCKET_SEND_TIMEOUT,
-    RETRY_CLOSE_SEND_TIMEOUT,
-};
-
-const MAX_INBOUND_MESSAGES_PER_SECOND: u16 = 120;
-const INBOUND_RATE_RETRY_AFTER_MS: u64 = 5_000;
-const GRACEFUL_CLOSE_SEND_TIMEOUT: Duration =
-    Duration::from_secs(RETRY_CLOSE_SEND_TIMEOUT.as_secs() + 1);
-const GRACEFUL_CLOSE_ECHO_TIMEOUT: Duration = Duration::from_secs(1);
-
-/// Detach the viewer even when remote revocation cancels the connection future.
-struct ConnectionLifetime {
-    state: AppState,
-    sender: Option<mpsc::UnboundedSender<Message>>,
-    bridge: tokio::task::AbortHandle,
-    socket: tokio::task::AbortHandle,
+fn transport() -> &'static dyn SessionTransport<SessionSocket> {
+    static TRANSPORT: LazyLock<&'static dyn SessionTransport<SessionSocket>> =
+        LazyLock::new(|| match &TRANSPORTS[..] {
+            [transport] => *transport,
+            _ => panic!("link exactly one session transport through cadencr_service"),
+        });
+    *TRANSPORT
 }
 
-impl ConnectionLifetime {
-    /// Immediately abort socket transport tasks so `outbound_rx` drops and
-    /// `sender.closed()` fires for all app broadcast forwarders, and detach
-    /// read-only watchers before draining in-flight ordered commands.
-    async fn detach_transport_and_watchers(&self) {
-        self.bridge.abort();
-        self.socket.abort();
-        if let Some(sender) = self.sender.as_ref() {
-            detach_read_only_watchers(&self.state, sender).await;
-        }
-    }
-
-    async fn finish(mut self) {
-        self.bridge.abort();
-        self.socket.abort();
-        if let Some(sender) = self.sender.as_ref() {
-            detach_viewer(&self.state, sender).await;
-        }
-        self.sender = None;
-    }
-}
-
-impl Drop for ConnectionLifetime {
-    fn drop(&mut self) {
-        self.bridge.abort();
-        self.socket.abort();
-        if let Some(sender) = self.sender.take() {
-            let state = self.state.clone();
-            tokio::spawn(async move {
-                detach_viewer(&state, &sender).await;
-            });
-        }
-    }
-}
-
-async fn detach_read_only_watchers(state: &AppState, sender: &mpsc::UnboundedSender<Message>) {
-    state.git_watcher.unsubscribe_sender(sender).await;
-    state.editor_watchers.unsubscribe_sender(sender).await;
-}
-
-async fn detach_viewer(state: &AppState, sender: &mpsc::UnboundedSender<Message>) {
-    detach_read_only_watchers(state, sender).await;
-    state.ws_feature_senders.unregister_sender(sender).await;
-    state
-        .session_runtimes
-        .prune_unobserved(&state.ws_feature_senders)
-        .await;
-}
-
-struct InboundRateLimit {
-    window_started: Instant,
-    count: u16,
-}
-
-impl InboundRateLimit {
-    fn new() -> Self {
-        Self {
-            window_started: Instant::now(),
-            count: 0,
-        }
-    }
-
-    fn allow(&mut self, now: Instant) -> bool {
-        if now.duration_since(self.window_started) >= Duration::from_secs(1) {
-            self.window_started = now;
-            self.count = 0;
-        }
-        self.count = self.count.saturating_add(1);
-        self.count <= MAX_INBOUND_MESSAGES_PER_SECOND
-    }
-}
-
-async fn finish_graceful_close(
-    send_task: &mut tokio::task::JoinHandle<()>,
-    ws_stream: &mut futures::stream::SplitStream<WebSocket>,
-) {
-    if !matches!(
-        tokio::time::timeout(GRACEFUL_CLOSE_SEND_TIMEOUT, send_task).await,
-        Ok(Ok(()))
-    ) {
-        return;
-    }
-    // Wait for the close echo; dropping immediately produces code 1006.
-    #[expect(
-        clippy::let_underscore_must_use,
-        reason = "bounded wait for the peer's close echo; the socket closes either way"
-    )]
-    let _ = tokio::time::timeout(GRACEFUL_CLOSE_ECHO_TIMEOUT, async {
-        while let Some(message) = ws_stream.next().await {
-            match message {
-                Ok(Message::Close(_)) | Err(_) => break,
-                Ok(_) => {}
-            }
-        }
-    })
-    .await;
+pub(crate) fn let_controls_through() {
+    transport().let_controls_through();
 }
 
 pub async fn ws_handler(
@@ -211,185 +106,93 @@ fn record_remote_connect(state: &AppState, device_id: i64) {
     });
 }
 
-/// Runs the WebSocket connection loop after upgrade.
 async fn handle_connection(socket: WebSocket, state: AppState) {
-    let (ws_sink, mut ws_stream) = socket.split();
-    let (outbound_tx, outbound_rx) = mpsc::unbounded_channel::<Message>();
-    let (socket_tx, socket_rx) = mpsc::channel::<Message>(OUTBOUND_SOCKET_CAPACITY);
-    let (bridge_task, mut bridge_exit_rx) = spawn_outbound_bridge(outbound_rx, socket_tx);
+    transport().run(socket, SessionSocket(state)).await;
+}
 
-    // A separate priority channel lets overload shutdown bypass the full data
-    // queue and cancel an in-progress normal `send`. The framed socket may
-    // still need to flush bytes it already accepted before it can enqueue the
-    // close, so graceful teardown gives that bounded flush time to recover.
-    let (mut send_task, close_tx) = spawn_socket_sender(ws_sink, socket_rx);
-    let lifetime = ConnectionLifetime {
-        state: state.clone(),
-        sender: Some(outbound_tx.clone()),
-        bridge: bridge_task.abort_handle(),
-        socket: send_task.abort_handle(),
-    };
-    let mut lanes = {
-        let sender = outbound_tx.clone();
-        let state = state.clone();
-        InboundLanes::spawn(move |envelope| {
-            let sender = sender.clone();
-            let state = state.clone();
-            async move { run_envelope(envelope, &sender, &state).await }
+fn classify(envelope: &WsEnvelope) -> Lane {
+    match envelope.domain.as_str() {
+        "commands" => Lane::ConcurrentRead,
+        "app" => Lane::Neutral,
+        "session" => match canonical_session_command_action(&envelope.action) {
+            Some(
+                Command::Interrupt
+                | Command::Suspend
+                | Command::Resume
+                | Command::PermissionRespond
+                | Command::GateClose,
+            ) => Lane::Control,
+            Some(
+                Command::HistoryGet
+                | Command::HistoryAdd
+                | Command::DraftGet
+                | Command::DraftSave
+                | Command::ConfigGet,
+            ) => Lane::Neutral,
+            _ => Lane::Ordered,
+        },
+        _ => Lane::Ordered,
+    }
+}
+
+fn error_frame(payload: SessionErrorPayload) -> Message {
+    let envelope = WsEnvelope::session_event(&WsSessionEvent::Error(payload))
+        .expect("session event payload should serialize");
+    Message::Text(String::from(envelope).into())
+}
+
+impl SessionHost for SessionSocket {
+    type Envelope = WsEnvelope;
+
+    fn decode(text: &str) -> Result<(Lane, WsEnvelope), Message> {
+        let envelope = WsEnvelope::decode(text).map_err(|error| {
+            error_frame(SessionErrorPayload {
+                code: "PARSE_ERROR".into(),
+                message: format!("Invalid envelope: {error}"),
+                ..Default::default()
+            })
+        })?;
+        Ok((classify(&envelope), envelope))
+    }
+
+    fn rate_limit_error(retry_after_ms: u64) -> Message {
+        error_frame(SessionErrorPayload {
+            code: "RATE_LIMITED".into(),
+            message: "WebSocket message rate exceeded".into(),
+            retry_after_ms: Some(retry_after_ms),
+            ..Default::default()
         })
-    };
-
-    let graceful_close_requested = run_inbound_loop(
-        &mut ws_stream,
-        &mut send_task,
-        &mut bridge_exit_rx,
-        &mut lanes,
-        &outbound_tx,
-        &close_tx,
-    )
-    .await;
-
-    if graceful_close_requested {
-        finish_graceful_close(&mut send_task, &mut ws_stream).await;
     }
 
-    // Abort transport tasks and detach read-only watchers before draining
-    // in-flight lane commands so `sender.closed()` immediately tears down
-    // broadcast forwarders while in-flight `destroy`/`draft.save` still finish.
-    lifetime.detach_transport_and_watchers().await;
-    lanes.finish().await;
-    lifetime.finish().await;
-}
-
-/// Read frames until the peer closes, a lane/sink fails, or backpressure/rate
-/// limits request a graceful close. Returns `true` when the caller should wait
-/// for the queued close frame to flush.
-async fn run_inbound_loop(
-    ws_stream: &mut futures::stream::SplitStream<WebSocket>,
-    send_task: &mut tokio::task::JoinHandle<()>,
-    bridge_exit_rx: &mut tokio::sync::oneshot::Receiver<OutboundBridgeExit>,
-    lanes: &mut InboundLanes,
-    outbound_tx: &WsSender,
-    close_tx: &mpsc::Sender<outbound::PriorityShutdown>,
-) -> bool {
-    let mut inbound_rate = InboundRateLimit::new();
-    let lane_ended = lanes.ended();
-    loop {
-        tokio::select! {
-            biased;
-            _ = &mut *send_task => {
-                debug!("ws_sink closed; ending inbound loop");
-                return false;
+    fn run_envelope(
+        self: Arc<Self>,
+        envelope: WsEnvelope,
+        sender: WsSender,
+    ) -> BoxFuture<'static, ()> {
+        Box::pin(async move {
+            let state = &self.0;
+            let touched_session =
+                dispatch_envelope(envelope, &sender, &new_sdk_sessions(), state).await;
+            if let Some(id) = touched_session {
+                state
+                    .session_runtimes
+                    .prune_session(id, &state.ws_feature_senders)
+                    .await;
             }
-            _ = lane_ended.notified() => {
-                warn!("WebSocket command lane ended; ending connection");
-                return false;
-            }
-            bridge_exit = &mut *bridge_exit_rx => {
-                return handle_bridge_exit(bridge_exit, close_tx).await;
-            }
-            msg = ws_stream.next() => match msg {
-                Some(Ok(Message::Text(text))) => {
-                    if !inbound_rate.allow(Instant::now()) {
-                        send_rate_limit_shutdown(close_tx).await;
-                        return true;
-                    }
-                    let envelope = match WsEnvelope::try_from(text.as_str().to_string()) {
-                        Ok(envelope) => envelope,
-                        Err(e) => {
-                            let err_env = WsEnvelope::session_event(&WsSessionEvent::Error(
-                                SessionErrorPayload {
-                                    code: "PARSE_ERROR".into(),
-                                    message: format!("Invalid envelope: {e}"),
-                                    ..Default::default()
-                                },
-                            ))
-                            .expect("session event payload should serialize");
-                            outbound_tx.send(Message::Text(String::from(err_env).into())).ignore_closed();
-                            continue;
-                        }
-                    };
-                    let routed = tokio::select! {
-                        biased;
-                        _ = &mut *send_task => {
-                            debug!("ws_sink closed while routing inbound envelope; ending inbound loop");
-                            return false;
-                        }
-                        _ = lane_ended.notified() => {
-                            warn!("WebSocket command lane ended while routing; ending connection");
-                            return false;
-                        }
-                        bridge_exit = &mut *bridge_exit_rx => {
-                            return handle_bridge_exit(bridge_exit, close_tx).await;
-                        }
-                        result = lanes.route(envelope) => result,
-                    };
-                    if routed.is_err() {
-                        warn!("WebSocket command lane closed; ending connection");
-                        return false;
-                    }
-                }
-                Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return false,
-                Some(Ok(_)) => {} // ignore binary, ping, pong
-            },
-        }
+        })
     }
-}
 
-async fn send_rate_limit_shutdown(close_tx: &mpsc::Sender<outbound::PriorityShutdown>) {
-    warn!(
-        max_messages_per_second = MAX_INBOUND_MESSAGES_PER_SECOND,
-        retry_after_ms = INBOUND_RATE_RETRY_AFTER_MS,
-        "WebSocket inbound message rate exceeded"
-    );
-    let err_env = WsEnvelope::session_event(&WsSessionEvent::Error(SessionErrorPayload {
-        code: "RATE_LIMITED".into(),
-        message: "WebSocket message rate exceeded".into(),
-        retry_after_ms: Some(INBOUND_RATE_RETRY_AFTER_MS),
-        ..Default::default()
-    }))
-    .expect("session event payload should serialize");
-    let shutdown =
-        retryable_error_shutdown(Message::Text(String::from(err_env).into()), "rate-limited");
-    if close_tx.send(shutdown).await.is_err() {
-        debug!("WebSocket sender closed before rate-limit shutdown could be requested");
+    async fn detach_read_only_watchers(&self, sender: &WsSender) {
+        self.0.git_watcher.unsubscribe_sender(sender).await;
+        self.0.editor_watchers.unsubscribe_sender(sender).await;
     }
-}
 
-async fn handle_bridge_exit(
-    bridge_exit: Result<OutboundBridgeExit, tokio::sync::oneshot::error::RecvError>,
-    close_tx: &mpsc::Sender<outbound::PriorityShutdown>,
-) -> bool {
-    match bridge_exit {
-        Ok(OutboundBridgeExit::SendTimeout) => {
-            warn!(
-                capacity = OUTBOUND_SOCKET_CAPACITY,
-                timeout_ms = OUTBOUND_SOCKET_SEND_TIMEOUT.as_millis(),
-                "WebSocket peer did not drain the outbound queue before timeout"
-            );
-            if close_tx
-                .send(retryable_shutdown("overloaded"))
-                .await
-                .is_err()
-            {
-                debug!("WebSocket sender closed before overload close could be requested");
-            }
-            true
-        }
-        Ok(OutboundBridgeExit::SocketClosed) | Err(_) => {
-            debug!("WebSocket outbound bridge closed");
-            false
-        }
-    }
-}
-
-/// Run one inbound command (see [`InboundLanes`] for which lane it runs on).
-async fn run_envelope(envelope: WsEnvelope, sender: &WsSender, state: &AppState) {
-    let touched_session = dispatch_envelope(envelope, sender, &new_sdk_sessions(), state).await;
-    if let Some(id) = touched_session {
-        state
+    async fn detach_viewer(&self, sender: &WsSender) {
+        self.detach_read_only_watchers(sender).await;
+        self.0.ws_feature_senders.unregister_sender(sender).await;
+        self.0
             .session_runtimes
-            .prune_session(id, &state.ws_feature_senders)
+            .prune_unobserved(&self.0.ws_feature_senders)
             .await;
     }
 }
@@ -397,19 +200,62 @@ async fn run_envelope(envelope: WsEnvelope, sender: &WsSender, state: &AppState)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::sync::mpsc;
 
     #[test]
-    fn inbound_rate_limit_resets_after_one_second() {
-        let mut limiter = InboundRateLimit::new();
-        let start = limiter.window_started;
-        for _ in 0..MAX_INBOUND_MESSAGES_PER_SECOND {
-            assert!(limiter.allow(start));
+    fn session_commands_keep_their_lane_after_decoding() {
+        for (domain, actions, expected) in [
+            (
+                "session",
+                &[
+                    "interrupt",
+                    "suspend",
+                    "resume",
+                    "permission.respond",
+                    "gate.close",
+                ][..],
+                Lane::Control,
+            ),
+            (
+                "session",
+                &[
+                    "history.add",
+                    "history.get",
+                    "draft.save",
+                    "draft.get",
+                    "config.get",
+                ],
+                Lane::Neutral,
+            ),
+            (
+                "session",
+                &[
+                    "init",
+                    "prompt.send",
+                    "compact",
+                    "destroy",
+                    "model.set",
+                    "branch.rewind",
+                    "codex_permission_mode.set",
+                    "unknown",
+                ],
+                Lane::Ordered,
+            ),
+            ("app", &["interrupt", "subscribe.git_status"], Lane::Neutral),
+            ("commands", &["get"], Lane::ConcurrentRead),
+            ("other", &["interrupt"], Lane::Ordered),
+        ] {
+            for action in actions {
+                let wire = serde_json::json!({"id":"request","ref":"original","domain":domain,"action":action,"payload":{"a":1}});
+                let (lane, envelope) = SessionSocket::decode(&wire.to_string()).unwrap();
+                assert_eq!(lane, expected, "{domain}.{action}");
+                assert_eq!(serde_json::to_value(envelope).unwrap(), wire);
+            }
         }
-        assert!(!limiter.allow(start));
-        assert!(limiter.allow(start + Duration::from_secs(1)));
     }
+
     #[tokio::test]
-    async fn cancelled_connection_detaches_observer_and_aborts_socket_tasks() {
+    async fn detaching_watchers_retains_the_viewer_until_the_final_drain() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         let state = AppState::with_pool(pool);
         let (sender, _receiver) = mpsc::unbounded_channel();
@@ -420,29 +266,12 @@ mod tests {
             .subscribe(&sender, root.path().canonicalize().unwrap(), Some(1))
             .await
             .unwrap();
-        let bridge = tokio::spawn(std::future::pending::<()>());
-        let socket = tokio::spawn(std::future::pending::<()>());
-        drop(ConnectionLifetime {
-            state: state.clone(),
-            sender: Some(sender),
-            bridge: bridge.abort_handle(),
-            socket: socket.abort_handle(),
-        });
-        tokio::time::timeout(Duration::from_secs(1), async {
-            while !state.ws_feature_senders.get_senders(1).await.is_empty() {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .unwrap();
-        tokio::time::timeout(Duration::from_secs(1), async {
-            while state.editor_watchers.counts().await != (0, 0) {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("the editor watch is released with the connection");
-        assert!(bridge.await.unwrap_err().is_cancelled());
-        assert!(socket.await.unwrap_err().is_cancelled());
+
+        let host = SessionSocket(state);
+        host.detach_read_only_watchers(&sender).await;
+        assert_eq!(host.0.editor_watchers.counts().await, (0, 0));
+        assert_eq!(host.0.ws_feature_senders.get_senders(1).await.len(), 1);
+        host.detach_viewer(&sender).await;
+        assert!(host.0.ws_feature_senders.get_senders(1).await.is_empty());
     }
 }

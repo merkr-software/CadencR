@@ -101,7 +101,7 @@ test("watches the service, its migrations, the workspace manifests and every dep
   ]);
 });
 
-test("the real watcher covers the host, turns, agent contracts, adapters and their transports", () => {
+test("the real watcher covers the host, session transport, turns, agent contracts and adapters", () => {
   const repoRoot = join(import.meta.dirname, "..");
   const serviceDir = join(repoRoot, "packages", "service");
   const dependencies = collectPathDependencies(serviceDir, (path) => readFileSync(path, "utf8"));
@@ -128,6 +128,8 @@ test("the real watcher covers the host, turns, agent contracts, adapters and the
     "claude-agent-sdk-rs",
     "codex",
     "codex-app-server-sdk-rs",
+    "session-transport",
+    "session-transport-api",
     "turn-api",
     "turn-engine",
   ]) {

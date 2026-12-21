@@ -41,6 +41,8 @@ packages/agent-api/Cargo.toml
 packages/claude-code/Cargo.toml
 packages/codex/Cargo.toml
 packages/host/Cargo.toml
+packages/session-transport-api/Cargo.toml
+packages/session-transport/Cargo.toml
 packages/turn-api/Cargo.toml
 packages/turn-engine/Cargo.toml
 packages/service/Cargo.toml

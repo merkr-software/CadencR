@@ -1,12 +1,12 @@
 //! Bounded WebSocket outbound queue and priority close delivery.
 
-use crate::shared::discard::SendIgnoreClosed;
 use std::fmt::Display;
 use std::time::Duration;
 
 use axum::extract::ws::{CloseFrame, Message};
 use futures::{Sink, SinkExt};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 use tracing::{debug, warn};
 
 pub(super) const OUTBOUND_SOCKET_CAPACITY: usize = 256;
@@ -19,81 +19,39 @@ pub(super) enum OutboundBridgeExit {
     SocketClosed,
 }
 
-pub(super) fn retryable_close(reason: &'static str) -> CloseFrame {
-    CloseFrame {
-        code: 1013,
-        reason: reason.into(),
-    }
-}
-
-pub(super) struct PriorityShutdown {
-    before_close: Option<Message>,
-    close: CloseFrame,
-}
-
-pub(super) fn retryable_shutdown(reason: &'static str) -> PriorityShutdown {
-    PriorityShutdown {
-        before_close: None,
-        close: retryable_close(reason),
-    }
-}
-
-pub(super) fn retryable_error_shutdown(error: Message, reason: &'static str) -> PriorityShutdown {
-    PriorityShutdown {
-        before_close: Some(error),
-        close: retryable_close(reason),
-    }
+pub(super) enum PriorityShutdown {
+    Overloaded,
+    RateLimited(Message),
 }
 
 pub(super) fn spawn_outbound_bridge(
-    outbound_rx: mpsc::UnboundedReceiver<Message>,
-    socket_tx: mpsc::Sender<Message>,
-) -> (
-    tokio::task::JoinHandle<()>,
-    oneshot::Receiver<OutboundBridgeExit>,
-) {
-    spawn_outbound_bridge_with_timeout(outbound_rx, socket_tx, OUTBOUND_SOCKET_SEND_TIMEOUT)
-}
-
-fn spawn_outbound_bridge_with_timeout(
     mut outbound_rx: mpsc::UnboundedReceiver<Message>,
     socket_tx: mpsc::Sender<Message>,
-    send_timeout: Duration,
-) -> (
-    tokio::task::JoinHandle<()>,
-    oneshot::Receiver<OutboundBridgeExit>,
-) {
-    let (exit_tx, exit_rx) = oneshot::channel();
-    let task = tokio::spawn(async move {
+) -> JoinHandle<OutboundBridgeExit> {
+    tokio::spawn(async move {
         while let Some(message) = outbound_rx.recv().await {
             let message = match socket_tx.try_send(message) {
                 Ok(()) => continue,
                 Err(mpsc::error::TrySendError::Full(message)) => message,
                 Err(mpsc::error::TrySendError::Closed(_)) => {
-                    exit_tx.send_ignore_closed(OutboundBridgeExit::SocketClosed);
-                    return;
+                    return OutboundBridgeExit::SocketClosed
                 }
             };
-            match tokio::time::timeout(send_timeout, socket_tx.send(message)).await {
+            match tokio::time::timeout(OUTBOUND_SOCKET_SEND_TIMEOUT, socket_tx.send(message)).await
+            {
                 Ok(Ok(())) => {}
-                Ok(Err(_)) => {
-                    exit_tx.send_ignore_closed(OutboundBridgeExit::SocketClosed);
-                    return;
-                }
-                Err(_) => {
-                    exit_tx.send_ignore_closed(OutboundBridgeExit::SendTimeout);
-                    return;
-                }
+                Ok(Err(_)) => return OutboundBridgeExit::SocketClosed,
+                Err(_) => return OutboundBridgeExit::SendTimeout,
             }
         }
-    });
-    (task, exit_rx)
+        OutboundBridgeExit::SocketClosed
+    })
 }
 
 pub(super) fn spawn_socket_sender<S>(
     sink: S,
     socket_rx: mpsc::Receiver<Message>,
-) -> (tokio::task::JoinHandle<()>, mpsc::Sender<PriorityShutdown>)
+) -> (JoinHandle<()>, mpsc::Sender<PriorityShutdown>)
 where
     S: Sink<Message> + Unpin + Send + 'static,
     S::Error: Display + Send + 'static,
@@ -162,10 +120,18 @@ where
     S::Error: Display,
 {
     let send = async {
-        if let Some(message) = shutdown.before_close {
-            sink.send(message).await?;
-        }
-        sink.send(Message::Close(Some(shutdown.close))).await
+        let reason = match shutdown {
+            PriorityShutdown::Overloaded => "overloaded",
+            PriorityShutdown::RateLimited(error) => {
+                sink.send(error).await?;
+                "rate-limited"
+            }
+        };
+        sink.send(Message::Close(Some(CloseFrame {
+            code: 1013,
+            reason: reason.into(),
+        })))
+        .await
     };
     match tokio::time::timeout(RETRY_CLOSE_SEND_TIMEOUT, send).await {
         Ok(Ok(())) => {}
@@ -177,49 +143,54 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use futures::StreamExt;
+    use tokio::sync::oneshot;
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn outbound_bridge_waits_before_signalling_a_slow_socket() {
         let (socket_tx, _socket_rx) = mpsc::channel(1);
         socket_tx
             .try_send(Message::Text("already full".into()))
             .expect("prefill bounded queue");
         let (outbound_tx, outbound_rx) = mpsc::unbounded_channel();
-        let (task, exit) =
-            spawn_outbound_bridge_with_timeout(outbound_rx, socket_tx, Duration::from_millis(20));
+        let start = tokio::time::Instant::now();
+        let task = spawn_outbound_bridge(outbound_rx, socket_tx);
 
         outbound_tx
             .send(Message::Text("overflow".into()))
             .expect("enqueue outbound message");
 
-        let reason = tokio::time::timeout(Duration::from_secs(1), exit)
+        let reason = tokio::time::timeout(Duration::from_secs(6), task)
             .await
             .expect("slow socket should be signalled")
-            .expect("exit sender should not drop");
+            .expect("bridge should exit cleanly");
         assert_eq!(reason, OutboundBridgeExit::SendTimeout);
-        task.await.expect("bridge should exit cleanly");
+        assert_eq!(start.elapsed(), Duration::from_secs(5));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn outbound_bridge_drains_after_temporary_backpressure() {
         let (socket_tx, mut socket_rx) = mpsc::channel(1);
         socket_tx
             .try_send(Message::Text("already full".into()))
             .expect("prefill bounded queue");
         let (outbound_tx, outbound_rx) = mpsc::unbounded_channel();
-        let (task, _exit) =
-            spawn_outbound_bridge_with_timeout(outbound_rx, socket_tx, Duration::from_secs(1));
+        let task = spawn_outbound_bridge(outbound_rx, socket_tx);
         outbound_tx
             .send(Message::Text("event".into()))
             .expect("enqueue outbound message");
 
-        let _ = socket_rx.recv().await;
-        assert!(matches!(socket_rx.recv().await, Some(Message::Text(_))));
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        assert_eq!(
+            socket_rx.recv().await,
+            Some(Message::Text("already full".into()))
+        );
+        assert_eq!(socket_rx.recv().await, Some(Message::Text("event".into())));
         drop(outbound_tx);
         task.await.expect("bridge should exit cleanly");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn retry_close_bypasses_queued_socket_messages() {
         let (socket_tx, socket_rx) = mpsc::channel(2);
         socket_tx
@@ -228,26 +199,15 @@ mod tests {
             .expect("queue normal message");
         let (close_tx, close_rx) = mpsc::channel(1);
         close_tx
-            .send(retryable_shutdown("overloaded"))
+            .send(PriorityShutdown::Overloaded)
             .await
             .expect("queue priority close");
 
-        let recorded = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let recorded_for_sink = recorded.clone();
-        let sink = Box::pin(futures::sink::unfold((), move |(), message| {
-            let recorded = recorded_for_sink.clone();
-            async move {
-                recorded
-                    .lock()
-                    .expect("recording sink poisoned")
-                    .push(message);
-                Ok::<_, std::convert::Infallible>(())
-            }
-        }));
+        let (sink, recorded) = futures::channel::mpsc::unbounded();
 
         run_socket_sender(sink, socket_rx, close_rx).await;
 
-        let messages = recorded.lock().expect("recording sink poisoned");
+        let messages = recorded.collect::<Vec<_>>().await;
         assert_eq!(messages.len(), 1);
         assert!(matches!(
             messages.first(),
@@ -310,7 +270,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn priority_close_waits_for_a_blocked_sink_to_recover() {
         let blocked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let waker = std::sync::Arc::new(std::sync::Mutex::new(None::<std::task::Waker>));
@@ -332,7 +292,7 @@ mod tests {
             .expect("queue normal message");
         normal_started_rx.await.expect("normal send starts");
         close_tx
-            .send(retryable_shutdown("overloaded"))
+            .send(PriorityShutdown::Overloaded)
             .await
             .expect("request priority close");
 
@@ -356,7 +316,7 @@ mod tests {
         ));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn retry_close_follows_a_bridge_that_left_before_the_decision() {
         let (socket_tx, socket_rx) = mpsc::channel(2);
         socket_tx
@@ -364,31 +324,20 @@ mod tests {
             .await
             .expect("queue normal message");
         let (close_tx, close_rx) = mpsc::channel(1);
-        let recorded = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let recorded_for_sink = recorded.clone();
-        let sink = Box::pin(futures::sink::unfold((), move |(), message| {
-            let recorded = recorded_for_sink.clone();
-            async move {
-                recorded
-                    .lock()
-                    .expect("recording sink poisoned")
-                    .push(message);
-                Ok::<_, std::convert::Infallible>(())
-            }
-        }));
+        let (sink, recorded) = futures::channel::mpsc::unbounded();
         let sender = tokio::spawn(run_socket_sender(sink, socket_rx, close_rx));
 
         // The bridge timed out and left, then the peer drained the queue
         // before the connection loop asked for the overload close.
         drop(socket_tx);
         tokio::time::sleep(Duration::from_millis(100)).await;
-        let _ = close_tx.send(retryable_shutdown("overloaded")).await;
+        close_tx.send(PriorityShutdown::Overloaded).await.unwrap();
 
         tokio::time::timeout(Duration::from_secs(1), sender)
             .await
             .expect("sender finishes after the close")
             .expect("sender task succeeds");
-        let messages = recorded.lock().expect("recording sink poisoned");
+        let messages = recorded.collect::<Vec<_>>().await;
         assert!(
             matches!(
                 messages.last(),
@@ -398,34 +347,22 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn rate_limit_error_precedes_priority_close() {
         let (_socket_tx, socket_rx) = mpsc::channel(1);
         let (close_tx, close_rx) = mpsc::channel(1);
         close_tx
-            .send(retryable_error_shutdown(
-                Message::Text("rate limited".into()),
-                "rate-limited",
-            ))
+            .send(PriorityShutdown::RateLimited(Message::Text(
+                "rate limited".into(),
+            )))
             .await
             .expect("queue priority shutdown");
 
-        let recorded = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let recorded_for_sink = recorded.clone();
-        let sink = Box::pin(futures::sink::unfold((), move |(), message| {
-            let recorded = recorded_for_sink.clone();
-            async move {
-                recorded
-                    .lock()
-                    .expect("recording sink poisoned")
-                    .push(message);
-                Ok::<_, std::convert::Infallible>(())
-            }
-        }));
+        let (sink, recorded) = futures::channel::mpsc::unbounded();
 
         run_socket_sender(sink, socket_rx, close_rx).await;
 
-        let messages = recorded.lock().expect("recording sink poisoned");
+        let messages = recorded.collect::<Vec<_>>().await;
         assert!(
             matches!(messages.first(), Some(Message::Text(text)) if text.as_str() == "rate limited")
         );

@@ -98,20 +98,19 @@ impl WsEnvelope {
         }
         Ok((&self.domain, &self.action))
     }
+
+    pub(super) fn decode(text: &str) -> anyhow::Result<Self> {
+        let envelope: Self = serde_json::from_str(text)?;
+        envelope.parse_action()?;
+        Ok(envelope)
+    }
 }
 
 impl TryFrom<String> for WsEnvelope {
     type Error = anyhow::Error;
 
     fn try_from(value: String) -> anyhow::Result<Self> {
-        let envelope: WsEnvelope = serde_json::from_str(&value)?;
-        if envelope.domain.is_empty() {
-            anyhow::bail!("domain is required");
-        }
-        if envelope.action.is_empty() {
-            anyhow::bail!("action is required");
-        }
-        Ok(envelope)
+        Self::decode(&value)
     }
 }
 

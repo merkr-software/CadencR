@@ -94,10 +94,11 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
 - **Service assembly.** Electron starts a single `cadencr-service` sidecar.
   Its [library](../packages/service/src/lib.rs) re-exports the
   [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly.rs).
-  The host compiles HTTP, WebSocket, state, persistence and domains from
-  [host.rs](../packages/service/src/host.rs). The host, Claude Code and Codex are independent
-  production dependencies of the service. Host unit tests link the same table
-  through development dependencies. Library clients use `cadencr_service` so
+  The host compiles HTTP, WebSocket routes, state, persistence and domains from
+  [host.rs](../packages/service/src/host.rs). The host, [session transport](../packages/session-transport/src/lib.rs),
+  [turn engine](../packages/turn-engine/src/lib.rs), ACP runtime, Claude Code and Codex
+  are independent production dependencies of the service. Host unit tests link the
+  same assembly through development dependencies. Library clients use `cadencr_service` so
   the table is available even before settings initialization.
 - **Agent contracts.** [cadencr-agent-api](../packages/agent-api/src/lib.rs) defines runtime
   events, capabilities and sessions, shares catalog caching and CLI error handling,

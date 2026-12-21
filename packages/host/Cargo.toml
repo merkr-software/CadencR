@@ -19,6 +19,7 @@ cadencr-process = { path = "../process" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
 cadencr-registry-publisher = { path = "../registry-publisher" }
+cadencr-session-transport-api = { path = "../session-transport-api" }
 # The stdio protocol's reference types and limits (transport only).
 cadencr-tab-backend = { path = "../tab-backend-sdk-rs" }
 cadencr-turn-api = { path = "../turn-api" }
@@ -132,6 +133,7 @@ cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 cadencr-codex = { path = "../codex" }
+cadencr-session-transport = { path = "../session-transport" }
 cadencr-turn-engine = { path = "../turn-engine" }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }

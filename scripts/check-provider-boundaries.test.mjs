@@ -96,6 +96,11 @@ function registryFixture(context) {
     "packages/turn-api/src/lib.rs",
     "use cadencr_host::app_state::AppState;\nuse cadencr_acp::AcpClient;",
   );
+  write("packages/session-transport-api/src/lib.rs", "use cadencr_host::app_state::AppState;");
+  write(
+    "packages/session-transport/src/lib.rs",
+    "use cadencr_acme::Adapter;\nuse cadencr_acp_runtime::runtime;",
+  );
   write("packages/turn-engine/src/lib.rs", 'const PROVIDER: &str = "acme_cli";');
   write(
     "packages/acme-sdk-rs/Cargo.toml",
@@ -126,6 +131,11 @@ test("new registry entries extend id and grouped-import enforcement automaticall
       .map(({ providerId }) => providerId)
       .sort();
   assert.deepEqual(dependencies("packages/turn-api/src/lib.rs"), ["cadencr_acp", "cadencr_host"]);
+  assert.deepEqual(dependencies("packages/session-transport-api/src/lib.rs"), ["cadencr_host"]);
+  assert.deepEqual(dependencies("packages/session-transport/src/lib.rs"), [
+    "cadencr_acme",
+    "cadencr_acp_runtime",
+  ]);
   assert.ok(
     violations.some(
       ({ path, providerId }) =>

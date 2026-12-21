@@ -8,8 +8,8 @@
 //!   `persist_and_close_query`) shared across handlers.
 //! - [`dispatch`] — domain-level routing of inbound `WsEnvelope`s to the
 //!   matching `session_*` / `workflow` / `app` / `commands` handler.
-//! - [`connection`] — the axum upgrade hook and the per-connection
-//!   inbound/outbound loop, including the disconnect cleanup path.
+//! - [`connection`] — the axum upgrade hook, protocol bindings and viewer
+//!   cleanup for the session transport.
 //!
 //! The dispatch-layer integration tests live in the [`tests`] submodule.
 //! They are grouped by responsibility into thematic files under `tests/`
@@ -45,6 +45,8 @@ mod types;
 
 pub(crate) use connection::let_controls_through;
 pub use connection::ws_handler;
+#[doc(hidden)]
+pub use connection::{SessionSocket, TRANSPORTS};
 pub(crate) use session_control::{
     owner_sessions, stop_session, suspend_session, AGENT_STARTING, NOTHING_TO_STOP,
 };
